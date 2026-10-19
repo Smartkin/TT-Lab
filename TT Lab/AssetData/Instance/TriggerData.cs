@@ -3,18 +3,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.Serialization;
-using GlmSharp;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
 using TT_Lab.Extensions;
-using TT_Lab.Rendering.Objects;
-using TT_Lab.Util;
-using TT_Lab.ViewModels;
-using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.PropertyGraph;
-using TT_Lab.ViewModels.Interfaces;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
@@ -83,7 +76,7 @@ public class TriggerData : AbstractAssetData
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "What sets the trigger off, a bit per type of object. Triggers of the playable character's bit alone (only the player then) or of none (any playable character) are checked by the characters themselves every frame unless they send a message on leaving, the others check their box every check interval for instances of those types")]
     [EditorCaptionIn("Camera", hint: "A camera needs the playable character's bit, which every camera of the game's levels has alone: the characters offer the cameras they're in to the camera controller every frame. Without it the camera checks its box for nothing")]
-    [EditorLinkedField(typeof(NotASoundBox), nameof(Kind))]
+    [ReadWhen(typeof(NotASoundBox), nameof(Kind))]
     public TriggerActivatorObjects ObjectActivatorMask { get; set; }
     
     [JsonProperty(Required = Required.Always)]
@@ -106,38 +99,31 @@ public class TriggerData : AbstractAssetData
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "Object instances of the trigger's layout also told the messages the trigger sends, with what set it off as the event's argument. The game finds them by their index among the layout's object instances and keeps 35")]
     [EditorCaptionIn("Camera", hint: "Object instances of the camera's layout: the follow camera frames them with Frames Instances, and each gets a camera event when something enters the box. The game finds them by their index among the layout's object instances and keeps 35. The camera layouts (1 and 4) hold no object instances, only cameras in a layout with some can list them (the game's 5 boss cameras of layout 0)")]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(ObjectInstance))]
-    [EditorParam(UriLinkViewModel.BrowseScope, UriLinkViewModel.Scope.Chunk)]
-    [EditorParam(DocumentCollectionViewModel.MaxCount, MaxInstances)]
+    [EditorParam(EditorParams.BrowseType, typeof(ObjectInstance))]
+    [EditorParam(EditorParams.BrowseScope, LinkScope.Chunk)]
+    [EditorParam(EditorParams.MaxCount, MaxInstances)]
     [OnReferenceDeleted(DeletedReferenceAction.Remove)]
     [OverrideList(ListOverride.ByUri)]
-    [EditorLinkedField(typeof(NotASoundBox), nameof(Kind))]
+    [ReadWhen(typeof(NotASoundBox), nameof(Kind))]
     public List<LabURI> Instances { get; set; }
     
+    // It and the fields below shown of it follow each other in the editor (TT Lab's TriggerDataFields)
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Header (raw)", Hint = "The kind byte, the message bits and the polling bit as one word, edited through the fields below")]
-    [EditorLinkedField(typeof(Trigger1HeaderController), nameof(OnEnterOnceEnabled))]
-    [EditorLinkedField(typeof(Trigger2HeaderController), nameof(OnEnterEnabled))]
-    [EditorLinkedField(typeof(Trigger3HeaderController), nameof(OnStayEnabled))]
-    [EditorLinkedField(typeof(Trigger4HeaderController), nameof(OnExitEnabled))]
-    [EditorLinkedField(typeof(KindHeaderController), nameof(Kind))]
-    [EditorLinkedField(typeof(NotPolledHeaderController), nameof(NotPolled))]
     public UInt32 Header { get; set; }
 
     [Editable(Hint = "The kind the game's tools gave the trigger, 50 on most, nothing reads it but for 0: that makes the trigger a box of its chunk's second reverb instead (the sounds take the chunk's box reverb, which scripts set with SetReverb, while the listener is in one of them; 7 a chunk), which only takes the trigger's position, rotation and scale")]
     [EditorCaptionIn("Camera", "Priority", "Of the cameras the playable character is in, the camera controller takes the one of the highest priority, the one in use on a tie (0 on most of the game's cameras, up to 80)")]
-    [EditorLinkedField(typeof(HeaderKindController), nameof(Header))]
     public Byte Kind { get; set; }
 
     [Editable(Caption = "Not polled", Hint = "The trigger never checks its box itself, only the playable characters' own check sets it off (the player alone unless nothing activates it). No trigger of the game's levels has it")]
-    [EditorLinkedField(typeof(HeaderNotPolledController), nameof(Header))]
-    [EditorLinkedField(typeof(NotASoundBox), nameof(Kind))]
+    [ReadWhen(typeof(NotASoundBox), nameof(Kind))]
     public Boolean NotPolled { get; set; }
     
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Check interval", Hint = "Seconds between two checks of what's inside the box, 0.3 on nearly every trigger of the game's levels. The triggers the characters check themselves don't use it")]
     [EditorCaptionIn("Camera", hint: "Seconds between two checks of the box, which send what enters it and the camera's instances a camera event (0, every frame, on most cameras of the game's levels). The characters offer the cameras they're in to the camera controller themselves, whatever it says")]
-    [EditorLinkedField(typeof(NotASoundBox), nameof(Kind))]
+    [ReadWhen(typeof(NotASoundBox), nameof(Kind))]
     public Single CheckInterval { get; set; }
     
     [JsonProperty(Required = Required.Always)]
@@ -146,54 +132,50 @@ public class TriggerData : AbstractAssetData
     public UInt32 InstancesGrowth { get; set; }
     
     [Editable(Hint = "Header bit 11: the first message is sent to what enters the box until anything has been inside it")]
-    [EditorLinkedField(typeof(HeaderTrigger1Controller), nameof(Header))]
-    [EditorLinkedField(typeof(NotASoundBox), nameof(Kind))]
+    [ReadWhen(typeof(NotASoundBox), nameof(Kind))]
     [EditorHiddenIn("Camera")]
     public Boolean OnEnterOnceEnabled { get; set; }
     
     [JsonProperty(Required = Required.Always)]
     [Editable]
-    [EditorLinkedField(typeof(Message1Read), nameof(OnEnterOnceEnabled))]
-    [EditorLinkedField(typeof(Message1Read), nameof(Kind))]
+    [ReadWhen(typeof(Message1Read), nameof(OnEnterOnceEnabled))]
+    [ReadWhen(typeof(Message1Read), nameof(Kind))]
     [EditorHiddenIn("Camera")]
     public UInt16 OnEnterOnce { get; set; }
     
     [Editable(Hint = "Header bit 8: the second message is sent to what enters the box when the first isn't")]
-    [EditorLinkedField(typeof(HeaderTrigger2Controller), nameof(Header))]
-    [EditorLinkedField(typeof(NotASoundBox), nameof(Kind))]
+    [ReadWhen(typeof(NotASoundBox), nameof(Kind))]
     [EditorHiddenIn("Camera")]
     public Boolean OnEnterEnabled { get; set; }
     
     [JsonProperty(Required = Required.Always)]
     [Editable]
-    [EditorLinkedField(typeof(Message2Read), nameof(OnEnterEnabled))]
-    [EditorLinkedField(typeof(Message2Read), nameof(Kind))]
+    [ReadWhen(typeof(Message2Read), nameof(OnEnterEnabled))]
+    [ReadWhen(typeof(Message2Read), nameof(Kind))]
     [EditorHiddenIn("Camera")]
     public UInt16 OnEnter { get; set; }
     
     [Editable(Hint = "Header bit 9: the third message is sent to what stays in the box at every check, and to what enters it when neither of the first two is")]
-    [EditorLinkedField(typeof(HeaderTrigger3Controller), nameof(Header))]
-    [EditorLinkedField(typeof(NotASoundBox), nameof(Kind))]
+    [ReadWhen(typeof(NotASoundBox), nameof(Kind))]
     [EditorHiddenIn("Camera")]
     public Boolean OnStayEnabled { get; set; }
     
     [JsonProperty(Required = Required.Always)]
     [Editable]
-    [EditorLinkedField(typeof(Message3Read), nameof(OnStayEnabled))]
-    [EditorLinkedField(typeof(Message3Read), nameof(Kind))]
+    [ReadWhen(typeof(Message3Read), nameof(OnStayEnabled))]
+    [ReadWhen(typeof(Message3Read), nameof(Kind))]
     [EditorHiddenIn("Camera")]
     public UInt16 OnStay { get; set; }
     
     [Editable(Hint = "Header bit 10: the fourth message is sent to what leaves the box")]
-    [EditorLinkedField(typeof(HeaderTrigger4Controller), nameof(Header))]
-    [EditorLinkedField(typeof(NotASoundBox), nameof(Kind))]
+    [ReadWhen(typeof(NotASoundBox), nameof(Kind))]
     [EditorHiddenIn("Camera")]
     public Boolean OnExitEnabled { get; set; }
     
     [JsonProperty(Required = Required.Always)]
     [Editable]
-    [EditorLinkedField(typeof(Message4Read), nameof(OnExitEnabled))]
-    [EditorLinkedField(typeof(Message4Read), nameof(Kind))]
+    [ReadWhen(typeof(Message4Read), nameof(OnExitEnabled))]
+    [ReadWhen(typeof(Message4Read), nameof(Kind))]
     [EditorHiddenIn("Camera")]
     public UInt16 OnExit { get; set; }
     
@@ -306,73 +288,13 @@ public class TriggerData : AbstractAssetData
         return factory.GenerateTrigger(ms);
     }
 
-    public override List<ViewportObject> GetViewportObjects(ViewportContext viewportContext, PropertyNode property)
-    {
-        var visual = BufferGeneration.GetVolumeBuffer(viewportContext.RenderContext).Model!;
-        var color = System.Drawing.Color.FromKnownColor(System.Drawing.KnownColor.Orange);
-        visual.Diffuse = new vec4(color.R / 255.0f, color.G / 255.0f, color.B / 255.0f,  color.A / 255.0f * BufferGeneration.VolumeOpacity);
-        
-        // The cube goes from -1 to 1 before the trigger's scale
-        var size = vec3.Ones * 2.0f;
-        var offset = -vec3.Ones;
-        var editableObject = new EditableObject(viewportContext.RenderContext, visual, Owner.FullDataPath, offset, size);
-        color = System.Drawing.Color.FromKnownColor(System.Drawing.KnownColor.Yellow);
-        editableObject.SelectedColor = new vec4(color.R / 255.0f, color.G / 255.0f, color.B / 255.0f,  color.A / 255.0f * BufferGeneration.SelectedVolumeOpacity);
-        editableObject.UnselectedColor = visual.Diffuse;
-        editableObject.SetPosition(Position.ToGlm());
-        editableObject.SetRotation(new quat(Rotation.ToRadiansGlm()));
-        editableObject.SetScale(Scale.ToGlm());
-        editableObject.AddChild(viewportContext.EditingContext.CreateTriggerBillboard());
-        
-        return [new ViewportObject(editableObject, $"TRIGGER_{property.Path}", property)
-        {
-            Position = property.Find($"[data].AssetData.{nameof(Position)}"),
-            Rotation = property.Find($"[data].AssetData.{nameof(Rotation)}"),
-            Scale = property.Find($"[data].AssetData.{nameof(Scale)}"),
-            Category = ViewportObjectCategory.Triggers,
-        }];
-    }
-
-    private class KindHeaderController : IFieldChange
-    {
-        public void DataChanged(PropertyNode listener, PropertyNode linkedViewModel)
-        {
-            listener.SetValue(listener.GetValue<UInt32>() & 0xFFFFFF00 | linkedViewModel.GetValue<Byte>());
-        }
-    }
-
-    private class HeaderKindController : IFieldChange
-    {
-        public void DataChanged(PropertyNode listener, PropertyNode linkedViewModel)
-        {
-            listener.SetValue((Byte)linkedViewModel.GetValue<UInt32>());
-        }
-    }
-
-    private class NotPolledHeaderController : IFieldChange
-    {
-        public void DataChanged(PropertyNode listener, PropertyNode linkedViewModel)
-        {
-            var data = listener.GetValue<UInt32>() & ~(1U << 0xC);
-            listener.SetValue(linkedViewModel.GetValue<bool>() ? data | 1U << 0xC : data);
-        }
-    }
-
-    private class HeaderNotPolledController : IFieldChange
-    {
-        public void DataChanged(PropertyNode listener, PropertyNode linkedViewModel)
-        {
-            listener.SetValue((linkedViewModel.GetValue<UInt32>() >> 0xC & 0x1) != 0);
-        }
-    }
-
     // A trigger of kind 0 is a box of its chunk's second reverb, which only takes the trigger's position, rotation and scale
     // (LayoutInstances::RegisterTrigger, SoundBox::Construct); a camera's kind is its priority
-    private class NotASoundBox : ReadWhen<TriggerData>
+    private class NotASoundBox : ReadRule<TriggerData>
     {
         protected override Boolean IsRead(TriggerData owner) => owner.Kind != 0;
 
-        protected override Boolean IsRead(TriggerData owner, PropertyNode node) => node.Parent?.Target is CameraData || IsRead(owner);
+        protected override Boolean IsRead(TriggerData owner, object? container) => container is CameraData || IsRead(owner);
     }
 
     // A message is only sent with its bit
@@ -394,117 +316,5 @@ public class TriggerData : AbstractAssetData
     private sealed class Message4Read : NotASoundBox
     {
         protected override Boolean IsRead(TriggerData owner) => owner.Kind != 0 && owner.OnExitEnabled;
-    }
-
-    private class Trigger1HeaderController : IFieldChange
-    {
-        public void DataChanged(PropertyNode listener, PropertyNode linkedViewModel)
-        {
-            var data = listener.GetValue<UInt32>();
-            if (linkedViewModel.GetValue<bool>())
-            {
-                data |= 1 << 0xB;
-            }
-            else
-            {
-                var mask = ~(1 << 0xB);
-                data &= (UInt32)mask;
-            }
-            
-            listener.SetValue(data);
-        }
-    }
-
-    private class HeaderTrigger1Controller : IFieldChange
-    {
-        public void DataChanged(PropertyNode listener, PropertyNode linkedViewModel)
-        {
-            var data = linkedViewModel.GetValue<UInt32>();
-            listener.SetValue((data >> 0xB & 0x1) != 0);
-        }
-    }
-    
-    private class Trigger2HeaderController : IFieldChange
-    {
-        public void DataChanged(PropertyNode listener, PropertyNode linkedViewModel)
-        {
-            var data = listener.GetValue<UInt32>();
-            if (linkedViewModel.GetValue<bool>())
-            {
-                data |= 1 << 0x8;
-            }
-            else
-            {
-                var mask = ~(1 << 0x8);
-                data &= (UInt32)mask;
-            }
-            
-            listener.SetValue(data);
-        }
-    }
-    
-    private class HeaderTrigger2Controller : IFieldChange
-    {
-        public void DataChanged(PropertyNode listener, PropertyNode linkedViewModel)
-        {
-            var data = linkedViewModel.GetValue<UInt32>();
-            listener.SetValue((data >> 0x8 & 0x1) != 0);
-        }
-    }
-    
-    private class Trigger3HeaderController : IFieldChange
-    {
-        public void DataChanged(PropertyNode listener, PropertyNode linkedViewModel)
-        {
-            var data = listener.GetValue<UInt32>();
-            if (linkedViewModel.GetValue<bool>())
-            {
-                data |= 1 << 0x9;
-            }
-            else
-            {
-                var mask = ~(1 << 0x9);
-                data &= (UInt32)mask;
-            }
-            
-            listener.SetValue(data);
-        }
-    }
-    
-    private class HeaderTrigger3Controller : IFieldChange
-    {
-        public void DataChanged(PropertyNode listener, PropertyNode linkedViewModel)
-        {
-            var data = linkedViewModel.GetValue<UInt32>();
-            listener.SetValue((data >> 0x9 & 0x1) != 0);
-        }
-    }
-    
-    private class Trigger4HeaderController : IFieldChange
-    {
-        public void DataChanged(PropertyNode listener, PropertyNode linkedViewModel)
-        {
-            var data = listener.GetValue<UInt32>();
-            if (linkedViewModel.GetValue<bool>())
-            {
-                data |= 1 << 0xA;
-            }
-            else
-            {
-                var mask = ~(1 << 0xA);
-                data &= (UInt32)mask;
-            }
-            
-            listener.SetValue(data);
-        }
-    }
-    
-    private class HeaderTrigger4Controller : IFieldChange
-    {
-        public void DataChanged(PropertyNode listener, PropertyNode linkedViewModel)
-        {
-            var data = linkedViewModel.GetValue<UInt32>();
-            listener.SetValue((data >> 0xA & 0x1) != 0);
-        }
     }
 }

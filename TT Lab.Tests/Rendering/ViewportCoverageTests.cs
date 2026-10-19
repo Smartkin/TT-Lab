@@ -75,6 +75,13 @@ public sealed class ViewportCoverageTests
         return null;
     }
 
+    // The shown types whose objects a provider of their own makes, their data having no override left
+    public static TheoryData<Type, Type> ProvidedTypes => new()
+    {
+        { typeof(TriggerData), typeof(TriggerDataObjects) },
+        { typeof(CameraData), typeof(CameraDataObjects) },
+    };
+
     [Theory]
     [MemberData(nameof(ShownTypes))]
     public void EveryShownTypeHasItsProviderOrItsOverride(Type type)
@@ -84,6 +91,15 @@ public sealed class ViewportCoverageTests
 
         Assert.False(provided && overridden, $"{type.Name} has a provider, its override of GetViewportObjects is never asked");
         Assert.True(provided || overridden, $"{type.Name} has neither a provider nor an override of GetViewportObjects, a viewport shows nothing of it");
+    }
+
+    [Theory]
+    [MemberData(nameof(ProvidedTypes))]
+    public void ATypeMovedToAProviderHasItsOwnAndNoOverride(Type type, Type provider)
+    {
+        Assert.Contains(type, ((IEnumerable<object[]>)ShownTypes).Select(row => (Type)row[0]));
+        Assert.IsType(provider, ViewportObjectProviders.ProviderFor(type));
+        Assert.Equal(typeof(AbstractAssetData), OverrideOf(type));
     }
 
     // Moving a base class's override into a provider before its derived classes' (the particles' and the default chunk's particles') would
