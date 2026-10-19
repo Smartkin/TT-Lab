@@ -17,11 +17,11 @@ public static class ProjectMigration
 {
     private static readonly Regex VersionValue = new("(\"Version\"\\s*:\\s*)\"[^\"]*\"");
 
-    // Every version a released TT Lab wrote, with the step that takes its projects to the next one
-    private static readonly IReadOnlyList<(string From, string To, Action<MigrationContext> Apply)> Steps =
-    [
-        ("1.0.0", "1.1.0", Version110.Apply),
-    ];
+    /// <summary>
+    /// Every version a released TT Lab wrote, with the step that takes its projects to the next one. 1.x projects have none, 2.0.0
+    /// doesn't migrate them. Tests give their own
+    /// </summary>
+    internal static IReadOnlyList<(string From, string To, Action<MigrationContext> Apply)> Steps { get; set; } = [];
 
     /// <summary>
     /// The version the project file says its project is, null when it says none

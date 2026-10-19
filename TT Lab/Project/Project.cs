@@ -52,8 +52,8 @@ namespace TT_Lab.Project;
 /// </summary>
 public class Project : IProject
 {
-    // 1.1.0 keeps sceneries' meshes and LODs as a list, the build makes the tree the game culls them with
-    internal const string CURRENT_VERSION = "1.1.0";
+    // 2.0.0 broke with 1.x without a migration: its projects are created again
+    internal const string CURRENT_VERSION = "2.0.0";
 
     public AssetManager AssetManager { get; private set; }
 
