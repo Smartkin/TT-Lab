@@ -308,6 +308,33 @@ public sealed class SafeExtractionTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(Destination, "lib", "real", "loop")));
     }
 
+    // A backslash separates the folders of a link's target like an entry's: the link leads where its checks followed it, a link with the
+    // system's separators or a copy
+    [Theory]
+    [InlineData("zip", false)]
+    [InlineData("zip", true)]
+    [InlineData("tar.gz", false)]
+    [InlineData("tar.gz", true)]
+    public void BackslashesSeparateTheFoldersOfALinksTarget(string format, bool copyLinks)
+    {
+        // Making links needs a privilege there
+        if (!copyLinks && OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var archive = Archive(format, Text("lib/real/x.so", "x"), Link("lib64", "lib\\real"), Link("bin\\tool", "..\\lib\\real\\x.so"));
+        SafeExtraction.Extract(FormatOf(format), archive, Destination, ExtractionLimits.None, LinkPolicy.Keep, false, copyLinks, CancellationToken.None);
+
+        Assert.Equal("x", ReadOut("lib64/x.so"));
+        Assert.Equal("x", ReadOut("bin/tool"));
+        if (!copyLinks)
+        {
+            Assert.Equal("lib/real", new DirectoryInfo(Path.Combine(Destination, "lib64")).LinkTarget);
+            Assert.Equal("../lib/real/x.so", new FileInfo(Path.Combine(Destination, "bin", "tool")).LinkTarget);
+        }
+    }
+
     [Fact]
     public void HardLinksAreCopiesOfTheirFile()
     {
@@ -388,6 +415,47 @@ public sealed class SafeExtractionTests : IDisposable
 
         Extract(format, ExtractionLimits.None, LinkPolicy.Refuse, false, bomb);
         Assert.Equal(4 << 20, new FileInfo(Path.Combine(Destination, "bomb.bin")).Length);
+    }
+
+    // No file is held to the ratio up to RatioFloorBytes, the archive is: files of zeros just that long would fill a disk all the same
+    [Theory]
+    [InlineData("zip")]
+    [InlineData("tar.gz")]
+    public void ManySmallFilesAreHeldToTheRatioTogether(string format)
+    {
+        var bombs = Enumerable.Range(0, 16).Select(i => Zeros($"bomb{i}.bin", SafeExtraction.RatioFloorBytes)).ToArray();
+
+        var refusal = Refused(format, ModLimits, LinkPolicy.Refuse, false, bombs);
+        Assert.Equal(ExtractionRefusal.RatioTooHigh, refusal.Reason);
+        AssertNothingLeft();
+
+        // What hardly compresses keeps the archive's ratio down (a tar.gz is held to it as it's read: before the files of zeros here)
+        var noise = new byte[2 << 20];
+        new Random(1).NextBytes(noise);
+        Extract(format, ModLimits, LinkPolicy.Refuse, false, [Bytes("noise.bin", noise), .. bombs[..2]]);
+        Assert.Equal(SafeExtraction.RatioFloorBytes, new FileInfo(Path.Combine(Destination, "bomb1.bin")).Length);
+    }
+
+    // The copies links make are written too, held to the archive's ratio like what it inflates to
+    [Theory]
+    [InlineData("zip")]
+    [InlineData("tar.gz")]
+    public void CopiesOfLinksAreHeldToTheRatio(string format)
+    {
+        Entry[] entries =
+        [
+            Zeros("d/zeros.bin", 512 << 10),
+            .. Enumerable.Range(0, 20).Select(i => format == "zip" ? Link($"l{i}", "d/zeros.bin") : HardLink($"l{i}", "d/zeros.bin"))
+        ];
+
+        var refusal = Assert.Throws<ExtractionRefusedException>(() => SafeExtraction.Extract(FormatOf(format), Archive(format, entries), Destination, ModLimits,
+            LinkPolicy.Keep, false, true, CancellationToken.None));
+        Assert.Equal(ExtractionRefusal.RatioTooHigh, refusal.Reason);
+        AssertNothingLeft();
+
+        SafeExtraction.Extract(FormatOf(format), Archive(format, entries), Destination, ExtractionLimits.None, LinkPolicy.Keep, false, true,
+            CancellationToken.None);
+        Assert.Equal(512 << 10, new FileInfo(Path.Combine(Destination, "l19")).Length);
     }
 
     [Theory]

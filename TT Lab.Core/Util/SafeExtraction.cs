@@ -18,9 +18,10 @@ public enum LinkPolicy
     Keep
 }
 
-// MaxEntries and MaxTotalBytes count the copies links are where they're copies. MaxRatio is uncompressed over compressed bytes: each entry's in
-// a zip, the whole stream's so far in a tar.gz (its entries aren't compressed one by one). Neither is held to it under
-// SafeExtraction.RatioFloorBytes: small files of zeros compress past any ratio and can't fill a disk
+// MaxEntries and MaxTotalBytes count the copies links are where they're copies. MaxRatio is uncompressed over compressed bytes: everything
+// written, the copies too, over the archive's size (a zip's whole file, what's been read of a tar.gz so far, whose tar is held to it as well:
+// the reader takes an extended header into memory), and each entry's of a zip. Nothing is held to it up to SafeExtraction.RatioFloorBytes: a
+// small file of one byte over and over compresses past any ratio, many of them are held to the archive's
 public readonly record struct ExtractionLimits(int MaxEntries, long MaxTotalBytes, int MaxRatio)
 {
     public static ExtractionLimits None => new(int.MaxValue, long.MaxValue, int.MaxValue);
@@ -65,10 +66,10 @@ internal enum ArchiveFormat
 }
 
 // Archives TT Lab can't trust (mods, plugins, downloaded tools) extracted into a folder they can't leave: no absolute paths, no '..', no links
-// leading out of the folder or written through, within limits of entries, bytes and compression. Both separators split a name whatever the
-// system, so an archive extracts the same way everywhere, and Unix modes are kept as far as the umask lets them. Everything goes into
-// <destination>.partial, which becomes the destination once it's all there: a refused, failed or cancelled extraction leaves neither, and a
-// destination that's there already is left alone (the caller decides whether to delete it first)
+// leading out of the folder or written through, within limits of entries, bytes and compression. Both separators split a name and a link's
+// target whatever the system, so an archive extracts the same way everywhere, and Unix modes are kept as far as the umask lets them.
+// Everything goes into <destination>.partial, which becomes the destination once it's all there: a refused, failed or cancelled extraction
+// leaves neither, and a destination that's there already is left alone (the caller decides whether to delete it first)
 public static class SafeExtraction
 {
     internal const long RatioFloorBytes = 1 << 20;
@@ -264,6 +265,9 @@ public static class SafeExtraction
         private string? _topFolder;
         private int _entries;
         private long _bytes;
+        // What everything written is held to the ratio against: a zip's whole file (the central directory's compressed sizes add up to more
+        // where entries share their bytes), what's been read of a tar.gz so far
+        private long _archiveBytes;
 
         public Extraction(string root, ExtractionLimits limits, LinkPolicy linkPolicy, bool strip, bool copyLinks, CancellationToken cancellationToken)
         {
@@ -297,6 +301,7 @@ public static class SafeExtraction
 
         public void ReadZip(Stream zip)
         {
+            _archiveBytes = zip.Length;
             using var archive = new ZipArchive(zip, ZipArchiveMode.Read, leaveOpen: true);
             var entries = archive.Entries;
             if (entries.Count > _limits.MaxEntries)
@@ -332,6 +337,11 @@ public static class SafeExtraction
                 {
                     throw Refused(ExtractionRefusal.RatioTooHigh, entry.FullName, $"it inflates more than {_limits.MaxRatio} times");
                 }
+
+                if (TooCompressed(declared, _archiveBytes))
+                {
+                    throw Refused(ExtractionRefusal.RatioTooHigh, entry.FullName, $"the archive inflates more than {_limits.MaxRatio} times its size");
+                }
             }
 
             _entries = entries.Count;
@@ -362,10 +372,10 @@ public static class SafeExtraction
 
         public void ReadTarGz(Stream tarGz)
         {
-            var compressed = new CountingStream(tarGz, null);
+            var compressed = new CountingStream(tarGz, read => _archiveBytes = read);
             using var gzip = new GZipStream(compressed, CompressionMode.Decompress, leaveOpen: true);
             // Checked as the tar is read, its headers too: the reader takes a whole extended header into memory
-            using var tar = new CountingStream(gzip, read => CheckStreamRatio(read, compressed.Count));
+            using var tar = new CountingStream(gzip, CheckStreamRatio);
             using var reader = new TarReader(tar, leaveOpen: true);
             while (reader.GetNextEntry() is { } entry)
             {
@@ -707,6 +717,8 @@ public static class SafeExtraction
             return (string.Join('/', place), hops);
         }
 
+        // The archive's targets with the system's separators, both of which they were followed by: Linux would take "lib\real" for one name,
+        // which no entry can have, and the link would lead nowhere
         private void MakeLinks()
         {
             foreach (var link in _symbolicLinks.Values)
@@ -714,7 +726,7 @@ public static class SafeExtraction
                 _cancellationToken.ThrowIfCancellationRequested();
                 var path = FullPathOf(link.Entry, link.Parts);
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.CreateSymbolicLink(path, link.Target);
+                File.CreateSymbolicLink(path, link.Target.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar));
             }
         }
 
@@ -837,14 +849,18 @@ public static class SafeExtraction
             }
 
             _bytes += count;
+            if (TooCompressed(_bytes, _archiveBytes))
+            {
+                throw Refused(ExtractionRefusal.RatioTooHigh, entry, $"the archive inflates more than {_limits.MaxRatio} times its size");
+            }
         }
 
-        private void CheckStreamRatio(long decompressed, long compressed)
+        private void CheckStreamRatio(long decompressed)
         {
             _cancellationToken.ThrowIfCancellationRequested();
-            if (TooCompressed(decompressed, compressed))
+            if (TooCompressed(decompressed, _archiveBytes))
             {
-                throw Refused(ExtractionRefusal.RatioTooHigh, "", $"it inflates more than {_limits.MaxRatio} times");
+                throw Refused(ExtractionRefusal.RatioTooHigh, "", $"it inflates more than {_limits.MaxRatio} times its size");
             }
         }
 

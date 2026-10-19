@@ -4,9 +4,9 @@ using System.Text;
 
 namespace TT_Lab.Tests.Support;
 
-// Zips and tar.gz files made in tests, entry by entry: files of text or of zeros (which compress to almost nothing), folders, links and Unix
-// modes, and the tricks safe extraction refuses (names going up or absolute, links leading out, devices and pipes). Names and targets go in
-// as they're given, separators and all
+// Zips and tar.gz files made in tests, entry by entry: files of text, of bytes or of zeros (which compress to almost nothing), folders,
+// links and Unix modes, and the tricks safe extraction refuses (names going up or absolute, links leading out, devices and pipes). Names
+// and targets go in as they're given, separators and all
 public static class TestArchives
 {
     public enum Kind
@@ -23,6 +23,11 @@ public static class TestArchives
     public static Entry Text(string name, string text, UnixFileMode? mode = null)
     {
         return new Entry(name, Kind.File, Encoding.UTF8.GetBytes(text), 0, mode, null);
+    }
+
+    public static Entry Bytes(string name, byte[] content, UnixFileMode? mode = null)
+    {
+        return new Entry(name, Kind.File, content, 0, mode, null);
     }
 
     public static Entry Zeros(string name, long length)
