@@ -1,19 +1,13 @@
-using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Splat;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Global;
 using TT_Lab.Controls;
 using TT_Lab.Hosting;
-using TT_Lab.Project;
 using TT_Lab.ServiceProviders;
 using TT_Lab.Services.Hosting;
 using TT_Lab.Tests.Support;
-using TT_Lab.ViewModels;
-using TT_Lab.ViewModels.Composite;
-using TT_Lab.Views;
 using Path = System.IO.Path;
 
 namespace TT_Lab.Tests;
@@ -28,11 +22,7 @@ public sealed class CoreWiringTests : IDisposable
 
     private readonly TestProject _project = new();
 
-    public void Dispose()
-    {
-        Locator.CurrentMutable.UnregisterAll<EditorsViewModel>();
-        _project.Dispose();
-    }
+    public void Dispose() => _project.Dispose();
 
     [Fact]
     public void TheCoreReachesTheUiThreadTheEditorsAndTheDialogues()
@@ -79,18 +69,17 @@ public sealed class CoreWiringTests : IDisposable
         var folder = _project.GetFolder(package, "Code");
         var crash = CreateGameObject(folder, "Crash");
         var kong = CreateGameObject(folder, "Kong");
-        var (editors, window) = ShowEditors();
-        await Open(editors, crash);
-        var kongsTab = await Open(editors, kong);
+        using var editors = new TestEditors();
+        await editors.Open(crash);
+        var kongsTab = await editors.Open(kong);
         kongsTab.RequestClose();
-        await WaitUntil(() => editors.RecentlyClosed.Any(closed => closed.Uri == kong.URI));
+        await TestEditors.WaitUntil(() => editors.Editors.RecentlyClosed.Any(closed => closed.Uri == kong.URI));
 
         Assert.True(await AssetDeletion.DeleteAsync(crash));
         Assert.True(await AssetDeletion.DeleteAsync(kong));
 
-        Assert.Empty(editors.ResourcesEditorsViewModel.Tabs);
-        Assert.DoesNotContain(editors.RecentlyClosed, closed => closed.Uri == kong.URI);
-        window.Close();
+        Assert.Empty(editors.Tabs);
+        Assert.DoesNotContain(editors.Editors.RecentlyClosed, closed => closed.Uri == kong.URI);
     }
 
     // The level select open in its editor takes a new chunk as an edit of the editor's own, undone with it, and its file stays as it was
@@ -100,8 +89,8 @@ public sealed class CoreWiringTests : IDisposable
         var file = _project.Add(new TextFile(_project.Project.GlobalPackagePS2.URI, true, "startup_levelselect.txt", LevelSelect.FileName, LevelSelectText)
             { GlobalPath = "Startup" }, LevelSelect.FileName);
         file.Serialize(SerializationFlags.SaveData);
-        var (editors, window) = ShowEditors();
-        var document = (await Open(editors, file)).Document!;
+        using var editors = new TestEditors();
+        var document = (await editors.Open(file)).Document!;
         var chunk = _project.Add(new LevelChunk { AdditionalPath = Path.Combine("levels", "mymod", "start") }, "start", package: _project.Project.Ps2Package);
 
         LevelSelect.AddChunk(chunk);
@@ -112,7 +101,6 @@ public sealed class CoreWiringTests : IDisposable
         Assert.Equal(LevelSelectText, File.ReadAllText(file.FullDataPath, System.Text.Encoding.Latin1));
         document.Undo();
         Assert.Equal(LevelSelectText, text.GetValue());
-        window.Close();
     }
 
     // A package open in its editor gets a dependency as an edit of the editor's own, saved right away
@@ -121,47 +109,19 @@ public sealed class CoreWiringTests : IDisposable
     {
         var package = _project.Project.Ps2Package;
         var dependency = _project.Project.XboxPackage;
-        var (editors, window) = ShowEditors();
-        var document = (await Open(editors, package)).Document!;
+        using var editors = new TestEditors();
+        var document = (await editors.Open(package)).Document!;
 
         PackageDependencies.Add(package, dependency);
 
         Assert.Single(package.Dependencies, uri => uri == dependency.URI);
         Assert.True(document.History.CanUndo);
         Assert.False(document.IsDirty);
-        window.Close();
     }
 
     private static GameObject CreateGameObject(Folder folder, string name)
     {
         return (GameObject)AssetFactory.CreateAsset(typeof(GameObject), folder, name, string.Empty, TwinIdGeneratorServiceProvider.GetGenerator<GameObject>(),
             AssetDataFactory.CreateGameObjectData)!;
-    }
-
-    // The editors as TT Lab has them, its resources' panel shown
-    private static (EditorsViewModel Editors, Window Window) ShowEditors()
-    {
-        var editors = new EditorsViewModel(new ScenesEditorsViewModel(), new ResourcesEditorsViewModel(), Locator.Current.GetService<ProjectManager>()!);
-        Locator.CurrentMutable.RegisterConstant(editors);
-        var window = new Window { Content = new EditorsViewerView { DataContext = editors.ResourcesEditorsViewModel }, Width = 1200, Height = 800 };
-        window.Show();
-        return (editors, window);
-    }
-
-    private static async Task<TabbedEditorViewModel> Open(EditorsViewModel editors, IAsset asset)
-    {
-        editors.OpenEditor(asset);
-        var tab = editors.ResourcesEditorsViewModel.Tabs.Single(tab => tab.EditableResource == asset.URI);
-        await WaitUntil(() => tab.IsLoaded);
-        Assert.True(tab.IsLoaded);
-        return tab;
-    }
-
-    private static async Task WaitUntil(Func<bool> condition)
-    {
-        for (var waited = 0; waited < 5000 && !condition(); waited += 20)
-        {
-            await Task.Delay(20);
-        }
     }
 }

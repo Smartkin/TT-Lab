@@ -2,6 +2,7 @@ using Avalonia.Headless.XUnit;
 using System.Numerics;
 using System.Text.Json.Nodes;
 using GlmSharp;
+using Splat;
 using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Global;
 using TT_Lab.AssetData.Graphics;
@@ -14,6 +15,7 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Project;
 using TT_Lab.Tests.Support;
 using Twinsanity.TwinsanityInterchange.Common.Animation;
 using Path = System.IO.Path;
@@ -255,6 +257,30 @@ public sealed class TlmFixtureTests : IDisposable
         var texture = _assets.Get<Texture>(data.Shaders[0].TextureId);
         Assert.NotNull(texture.Parameters[TlmMaterials.BlenderImageParameter]);
         Assert.Equal(0xFFFF0000, ((IAsset)texture).GetData<TextureData>().GetPixels()[0]);
+    }
+
+    // The editor showing a material the add-on's export changed is made again and shows what Blender changed: the core tells TT Lab's
+    // editors through its editor host
+    [AvaloniaFact]
+    public async Task AnOpenEditorShowsTheMaterialSettingsChangedInBlender()
+    {
+        _project.BuildProjectTree("Global PS2_Test/Material", "Global PS2_Test/Texture");
+        Locator.Current.GetService<ProjectManager>()!.WorkableProject = true;
+        var fur = _project.AssetManager.GetAllAssetsOf<Material>().Single(material => material.Alias == "Crash Fur");
+        _assets.AddTexture("Fur", 0xFF3264C8);
+        _assets.AddTexture("Gloss", 0xFF282828);
+        ((IAsset)fur).GetData<MaterialData>().PopulateFrom(File.ReadAllText(FixturePath(MaterialsBaseName)));
+        using var editors = new TestEditors(showsPanel: false);
+        var tab = await editors.Open(fur);
+        var document = tab.Document!;
+        Assert.Equal("CRASH_FUR", document.PropertyGraph.Find("Root.AssetData.Name")!.GetValue());
+
+        new OGIData(_ogi).ReadTlm(TlmFile.Load(FixturePath(MaterialsName)));
+        await TestEditors.WaitUntil(() => tab.IsLoaded && tab.Document != document);
+
+        Assert.NotSame(document, tab.Document);
+        Assert.Equal("FUR", tab.Document!.PropertyGraph.Find("Root.AssetData.Name")!.GetValue());
+        Assert.False(tab.Document.IsDirty);
     }
 
     // Nothing was edited in Blender, the model comes back as the game has it

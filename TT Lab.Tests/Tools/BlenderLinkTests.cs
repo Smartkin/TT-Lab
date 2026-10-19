@@ -54,6 +54,7 @@ public sealed class BlenderLinkTests : IDisposable
     {
         _blender?.Dispose();
         _server?.Dispose();
+        Locator.CurrentMutable.UnregisterAll<BlenderLinkServer>();
         LinkedDocuments.CloseAll();
         LinkedDocuments.Tabs = _tabs;
         BlendFiles.Folder = _blendFiles;
@@ -968,6 +969,52 @@ public sealed class BlenderLinkTests : IDisposable
         Assert.False(_project.AssetManager.DoesAssetExist(painted));
     }
 
+    // Nor while an open editor shows it (the deletion asks TT Lab's editors through the core's editor host): deleting it closed the editor,
+    // asking about its unsaved changes in the middle of a Blender save. Another one the model doesn't draw goes with the same write
+    [AvaloniaFact]
+    public async Task WhatAnOpenEditorShowsIsntDeletedAsUnused()
+    {
+        var blender = await Link();
+        var (model, checker, _) = await LinkModel(blender);
+        async Task<LabURI> Create(string name)
+        {
+            var created = await blender.Ask(new JsonObject
+            {
+                ["type"] = "create_material", ["owner"] = model.URI.ToString(), ["blender_id"] = name.ToLowerInvariant(), ["name"] = name, ["data"] = MaterialJson(checker),
+                ["images"] = new JsonArray()
+            });
+            var uri = new LabURI(created.Header["uri"]!.GetValue<string>());
+            Assert.Equal("ok", (await blender.Ask(new JsonObject { ["type"] = "save", ["uris"] = new JsonArray(uri.ToString()) })).Type);
+            return uri;
+        }
+
+        var shown = await Create("Shown");
+        var spare = await Create("Spare");
+        LinkedDocuments.CloseAll();
+        using var editors = new TestEditors(showsPanel: false);
+        var tab = await editors.Open(_project.AssetManager.GetAsset(shown));
+        var file = TlmFile.Load(model.FullDataPath);
+        file.Json[TlmMaterials.ExportedByKey] = "twin_tech_tools test";
+        var written = Path.Combine(_state, "written.tlm");
+        Directory.CreateDirectory(_state);
+        file.Save(written);
+        var write = new JsonObject { ["type"] = "write_model", ["uri"] = model.URI.ToString(), ["force"] = true };
+
+        Assert.Equal("ok", (await blender.Ask(write.DeepClone().AsObject(), File.ReadAllBytes(written))).Type);
+        await WaitUntil(() => !_project.AssetManager.DoesAssetExist(spare));
+        await Settle();
+
+        Assert.False(_project.AssetManager.DoesAssetExist(spare));
+        Assert.True(_project.AssetManager.DoesAssetExist(shown));
+
+        // Its editor closed, the next write deletes it
+        tab.RequestClose();
+        await WaitUntil(() => !editors.Tabs.Any());
+        Assert.Equal("ok", (await blender.Ask(write.DeepClone().AsObject(), File.ReadAllBytes(written))).Type);
+        await WaitUntil(() => !_project.AssetManager.DoesAssetExist(shown));
+        Assert.False(_project.AssetManager.DoesAssetExist(shown));
+    }
+
     // What the dispatcher was handed meanwhile (the deletion of what a model doesn't draw any more) has run
     private static async Task Settle()
     {
@@ -1483,7 +1530,8 @@ public sealed class BlenderLinkTests : IDisposable
     }
 
     // Moved in TT Lab: the Blender is told the model's new place, keeps it by its new URI and writes it there, and the blend file remembered
-    // for it is the one of its new place
+    // for it is the one of its new place. TT Lab's editors tell it, which the move reaches through the core's editor host, and they find the
+    // link in the service locator like the app's
     [AvaloniaFact]
     public async Task AMovedModelIsTheBlendersAtItsNewPlace()
     {
@@ -1497,6 +1545,8 @@ public sealed class BlenderLinkTests : IDisposable
         var graphics = _project.GetFolder(_package, "Graphics");
         var characters = (Folder)AssetFactory.CreateAsset(typeof(Folder), graphics, "Characters", string.Empty, TwinIdGeneratorServiceProvider.GetGenerator<Folder>(),
             asset => AssetDataFactory.CreateFolderData(graphics, asset))!;
+        using var editors = new TestEditors(showsPanel: false);
+        Locator.CurrentMutable.RegisterConstant(_server!);
         var ask = AssetRelocation.Ask;
         AssetRelocation.Ask = (_, _, answers) => Task.FromResult<int?>(answers.Count == 0 ? null : 0);
         try
@@ -1509,12 +1559,11 @@ public sealed class BlenderLinkTests : IDisposable
         }
 
         Assert.NotEqual(from, model.URI);
-        _server!.TellMoved(new Dictionary<LabURI, LabURI> { [from] = model.URI });
 
         var moved = await blender.WaitFor("moved");
         Assert.Equal((from.ToString(), model.URI.ToString(), model.FullDataPath),
             (moved.Header["uri"]!.GetValue<string>(), moved.Header["new_uri"]!.GetValue<string>(), moved.Header["path"]!.GetValue<string>()));
-        Assert.Contains(model.URI, Assert.Single(_server.Sessions).Assets.Models);
+        Assert.Contains(model.URI, Assert.Single(_server!.Sessions).Assets.Models);
         Assert.Equal(blend, BlendFiles.Of(uuid, model.URI));
         Assert.Null(BlendFiles.Of(uuid, from));
         var written = await blender.Ask(new JsonObject { ["type"] = "write_model", ["uri"] = model.URI.ToString(), ["revision"] = Sha256(File.ReadAllBytes(model.FullDataPath)) },
