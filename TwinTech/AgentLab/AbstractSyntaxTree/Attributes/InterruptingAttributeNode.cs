@@ -1,5 +1,5 @@
 namespace Twinsanity.AgentLab.AbstractSyntaxTree.Attributes;
 
-internal class InterruptingAttributeNode : IAttributeNode
+internal class InterruptingAttributeNode : AgentLabTreeNode, IAttributeNode
 {
 }

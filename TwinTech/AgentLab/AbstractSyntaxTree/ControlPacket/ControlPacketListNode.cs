@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace Twinsanity.AgentLab.AbstractSyntaxTree.ControlPacket;
 
-internal class ControlPacketListNode : IAgentLabListNode
+internal class ControlPacketListNode : AgentLabTreeNode, IAgentLabListNode
 {
     public IList<IAgentLabTreeNode> Children { get; }
 

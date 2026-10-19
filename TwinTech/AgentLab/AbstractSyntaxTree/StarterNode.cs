@@ -1,6 +1,6 @@
 namespace Twinsanity.AgentLab.AbstractSyntaxTree;
 
-internal class StarterNode : IAgentLabTreeNode
+internal class StarterNode : AgentLabTreeNode
 {
     public StarterBodyNode Body { get; }
     

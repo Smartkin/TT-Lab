@@ -1,6 +1,6 @@
 namespace Twinsanity.AgentLab.AbstractSyntaxTree.Attributes;
 
-internal class UseObjectSlotAttributeNode : IAttributeNode
+internal class UseObjectSlotAttributeNode : AgentLabTreeNode, IAttributeNode
 {
     public ObjectSlotNameNode SlotName { get; }
     

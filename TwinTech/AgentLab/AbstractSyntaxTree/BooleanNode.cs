@@ -2,7 +2,7 @@ using System;
 
 namespace Twinsanity.AgentLab.AbstractSyntaxTree;
 
-internal class BooleanNode : IAgentLabTreeNode
+internal class BooleanNode : AgentLabTreeNode
 {
     public AgentLabToken Token { get; }
     public Boolean Value { get; }

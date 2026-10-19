@@ -1,6 +1,6 @@
 namespace Twinsanity.AgentLab.AbstractSyntaxTree;
 
-internal class ParamNode : IAgentLabTreeNode
+internal class ParamNode : AgentLabTreeNode
 {
     public IAgentLabTreeNode Value { get; }
     

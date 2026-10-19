@@ -1,6 +1,6 @@
 namespace Twinsanity.AgentLab.AbstractSyntaxTree.Attributes;
 
-internal class GlobalIndexAttributeNode : IAttributeNode
+internal class GlobalIndexAttributeNode : AgentLabTreeNode, IAttributeNode
 {
     public NumberNode Index { get; }
     

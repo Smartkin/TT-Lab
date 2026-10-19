@@ -1,6 +1,6 @@
 namespace Twinsanity.AgentLab.AbstractSyntaxTree;
 
-internal class AliasNode : IAgentLabTreeNode
+internal class AliasNode : AgentLabTreeNode
 {
     public string Name { get; }
     
