@@ -332,6 +332,25 @@ def kind_layouts(union, own, path, out, layouts):
     out.extend(sorted(taken + [leaf for leaf in own_leaves if not bits(leaf) & covered]))
 
 
+def gaps(used):
+    # The runs of a word's bits no member covers (used's clear bits): the bit each starts at and its width, which the PS2's
+    # words and the Xbox's own layouts name their own way
+    start = 0
+    while start < 32:
+        if used >> start & 1:
+            start += 1
+            continue
+        end = start
+        while end < 32 and not used >> end & 1:
+            end += 1
+        yield start, end - start
+        start = end
+
+
+def field_type(width, ctype):
+    return "bool" if width == 1 else ("sint" if ctype in SIGNED else "int")
+
+
 def words(root, layouts):
     out = []
     for member in root.children:
@@ -353,16 +372,8 @@ def words(root, layouts):
         used = 0
         for bit, width, _, _ in word:
             used |= ((1 << width) - 1) << (bit - start)
-        gap = 0
-        while gap < 32:
-            if not used >> gap & 1:
-                end = gap
-                while end < 32 and not used >> end & 1:
-                    end += 1
-                word.append((start + gap, end - gap, "u32", [f"unused{(start - BASE_BITS) // 8 + gap // 8:X}"]))
-                gap = end
-            else:
-                gap += 1
+        for gap, width in gaps(used):
+            word.append((start + gap, width, "u32", [f"unused{(start - BASE_BITS) // 8 + gap // 8:X}"]))
         word.sort()
     return grouped
 
@@ -413,8 +424,7 @@ def command_arguments(root, old, layouts):
                 kind = "int32" if old_type == "int32" else "hex"
             arguments.append({"name": name, "type": kind, "unread": unread(path, ctype), "path": ".".join(path)})
             continue
-        fields = [{"Name": p[-1], "Bit": b - start, "Width": w,
-                   "Type": "bool" if w == 1 else ("sint" if c in SIGNED else "int")} for b, w, c, p in word]
+        fields = [{"Name": p[-1], "Bit": b - start, "Width": w, "Type": field_type(w, c)} for b, w, c, p in word]
         for field, (_, _, ctype, path) in zip(fields, word):
             if unread(path, ctype):
                 field["Unread"] = True
@@ -630,17 +640,8 @@ def xbox_word_fields(ps2, source, bits):
             raise SystemExit(f"XBOX_LAYOUTS puts {ps2['Name']}'s {argument}.{name} at bit {bit}, where it doesn't fit")
         used |= mask
         fields.append(field)
-    start = 0
-    while start < 32:
-        if used >> start & 1:
-            start += 1
-            continue
-        end = start
-        while end < 32 and not used >> end & 1:
-            end += 1
-        width = end - start
-        fields.append({"Name": f"unused{start}", "Bit": start, "Width": width, "Type": "bool" if width == 1 else "int"})
-        start = end
+    for start, width in gaps(used):
+        fields.append({"Name": f"unused{start}", "Bit": start, "Width": width, "Type": field_type(width, "u32")})
     return sorted(fields, key=lambda field: field["Bit"])
 
 
