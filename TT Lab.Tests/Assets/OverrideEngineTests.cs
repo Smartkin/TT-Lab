@@ -435,6 +435,55 @@ public sealed class OverrideEngineTests
         Assert.ThrowsAny<JsonException>(() => OverrideFile.Parse("""{ "Format": 1, "Format": 1 }"""));
     }
 
+    private static JObject EmptyOverrideFile() => new OverrideFile { Asset = new LabURI($"{Beach}/beach"), Type = TypeKeys.KeyOf(typeof(LevelChunk)) }.ToJson();
+
+    // An override file is anyone's text: what applying it couldn't take is refused as it's read, saying where it is. Paths and keys that
+    // aren't text threw when they were applied (null), as they were read (a link) or were taken for a path (a number), sections of another
+    // kind were passed over, a format past a long threw an OverflowException and an asset that isn't a link failed LabURI's assertion
+    [Theory]
+    [InlineData("Unset", "[null]")]
+    [InlineData("Unset", """[{ "_uri": "res://PS2/x" }]""")]
+    [InlineData("Unset", "[5]")]
+    [InlineData("Lists", """{ "ChunkResources": { "Remove": [null] } }""")]
+    [InlineData("Lists", """{ "ChunkResources": { "Remove": [{ "_uri": "res://PS2/x" }] } }""")]
+    [InlineData("Lists", """{ "AssetData.Links": { "Change": { "res://PS2/x": { "Unset": [null] } } } }""")]
+    [InlineData("Set", "[]")]
+    [InlineData("Unset", "\"Name\"")]
+    [InlineData("Lists", """{ "ChunkResources": [] }""")]
+    [InlineData("Lists", """{ "ChunkResources": { "Add": {} } }""")]
+    [InlineData("Lists", """{ "AssetData.Links": { "Change": { "res://PS2/x": 1 } } }""")]
+    [InlineData("Data", "\"beach.tlm\"")]
+    [InlineData("Format", "99999999999999999999")]
+    [InlineData("Asset", "\"beach\"")]
+    public void WhatAnOverrideFileCantHaveIsRefusedAsItsRead(string section, string value)
+    {
+        var json = EmptyOverrideFile();
+        json[section] = JToken.Parse(value);
+
+        var exception = Assert.Throws<InvalidDataException>(() => OverrideFile.Parse(json.ToString()));
+        Assert.Contains(section, exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void WhatAnOverrideReadCantDoIsToldAsConflicts()
+    {
+        var json = EmptyOverrideFile();
+        json["Set"] = JObject.Parse("""{ "['open": 1 }""");
+        json["Unset"] = JArray.Parse("""["['open"]""");
+        json["Lists"] = JObject.Parse("""{ "['open": { "Remove": ["x"] }, "ChunkResources": { "Remove": ["res://PS2/nothing"] } }""");
+        var file = OverrideFile.Parse(json.ToString());
+        var document = ChunkDocument("A");
+        var before = document.DeepClone();
+
+        var conflicts = new OverrideConflicts();
+        LayerApply.Apply(document, file.Delta, ChunkRules, conflicts, "Mod");
+
+        AssertSame(before, document);
+        Assert.Equal(
+            [OverrideConflictKind.BadPath, OverrideConflictKind.MissingKey, OverrideConflictKind.BadPath, OverrideConflictKind.BadPath],
+            conflicts.Found.Select(conflict => conflict.Kind));
+    }
+
     [Fact]
     public void PackageDocumentsLeaveOutWhatMakesTheAssetOne()
     {

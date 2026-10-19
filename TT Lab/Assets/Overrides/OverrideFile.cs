@@ -14,7 +14,9 @@ namespace TT_Lab.Assets.Overrides;
 /// <remarks>
 /// Written indented with a line feed after every line, the delta's maps in the ordinal order of their keys and values in the order the
 /// serializer gave them, as UTF-8 without a byte order mark, so the same override is the same bytes and reading and writing one again
-/// changes none
+/// changes none. Reading text that isn't JSON is a <see cref="JsonException"/> and JSON TT Lab doesn't write as an override file an
+/// <see cref="InvalidDataException"/> (a section, path or key of another kind, a newer format, an asset that isn't a URI), so applying
+/// what was read never throws: what it can't do goes to the conflicts (<see cref="LayerApply"/>)
 /// </remarks>
 public sealed class OverrideFile
 {
@@ -93,7 +95,8 @@ public sealed class OverrideFile
             throw new InvalidDataException("An override file has no format");
         }
 
-        if ((long)format > CurrentFormat)
+        // A number past a long's is no format this one reads either
+        if (format.Value is not long number || number > CurrentFormat)
         {
             throw new InvalidDataException($"An override file is of format {format}, made by a newer TT Lab (this one reads {CurrentFormat})");
         }
@@ -104,17 +107,20 @@ public sealed class OverrideFile
             JValue value => value,
             _ => null
         };
-        if (uri is not { Type: JTokenType.String } || json["Type"] is not JValue { Type: JTokenType.String } type)
+        // LabURI asserts its prefix, which ends a Debug build
+        if (uri is not { Type: JTokenType.String, Value: string asset } || !asset.StartsWith(AssetLinks.UriPrefix, StringComparison.Ordinal) ||
+            json["Type"] is not JValue { Type: JTokenType.String } type)
         {
             throw new InvalidDataException("An override file doesn't name its asset and its type");
         }
 
         OverrideReplacement? data = null;
-        if (json["Data"] is JObject replacement)
+        if (json["Data"] is { } section)
         {
-            if (replacement["File"] is not JValue { Type: JTokenType.String } file || replacement["BaseSha256"] is not JValue { Type: JTokenType.String } hash)
+            if (section is not JObject replacement || replacement["File"] is not JValue { Type: JTokenType.String } file ||
+                replacement["BaseSha256"] is not JValue { Type: JTokenType.String } hash)
             {
-                throw new InvalidDataException($"The override of {uri} doesn't name its data file and the hash of what it replaces");
+                throw new InvalidDataException($"The override of {asset} doesn't name its data file and the hash of what it replaces");
             }
 
             data = new OverrideReplacement((string)file!, (string)hash!);
@@ -122,8 +128,8 @@ public sealed class OverrideFile
 
         return new OverrideFile
         {
-            Format = (int)(long)format,
-            Asset = new LabURI((string)uri!),
+            Format = (int)number,
+            Asset = new LabURI(asset),
             Type = (string)type!,
             Delta = OverrideDelta.FromJson(json),
             Data = data

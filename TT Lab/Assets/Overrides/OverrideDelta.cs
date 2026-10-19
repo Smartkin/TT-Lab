@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -85,7 +86,7 @@ public sealed class OverrideDelta
     public static OverrideDelta FromJson(JObject json)
     {
         var delta = new OverrideDelta();
-        if (json["Set"] is JObject set)
+        if (DeltaJson.Section<JObject>(json, "Set") is { } set)
         {
             foreach (var (path, value) in set)
             {
@@ -93,16 +94,16 @@ public sealed class OverrideDelta
             }
         }
 
-        if (json["Unset"] is JArray unset)
+        if (DeltaJson.Section<JArray>(json, "Unset") is { } unset)
         {
-            delta.Unset.UnionWith(unset.Select(path => (string)path!));
+            delta.Unset.UnionWith(unset.Select(path => DeltaJson.Text(path, "a path")));
         }
 
-        if (json["Lists"] is JObject lists)
+        if (DeltaJson.Section<JObject>(json, "Lists") is { } lists)
         {
             foreach (var (path, list) in lists)
             {
-                delta.Lists[path] = ListDelta.FromJson(list as JObject ?? throw new JsonSerializationException($"The list {path} isn't an object of its changes"));
+                delta.Lists[path] = ListDelta.FromJson(DeltaJson.Of<JObject>(list!));
             }
         }
 
@@ -155,24 +156,41 @@ public sealed class ListDelta
     public static ListDelta FromJson(JObject json)
     {
         var list = new ListDelta();
-        if (json["Remove"] is JArray remove)
+        if (DeltaJson.Section<JArray>(json, "Remove") is { } remove)
         {
-            list.Remove.UnionWith(remove.Select(key => (string)key!));
+            list.Remove.UnionWith(remove.Select(key => DeltaJson.Text(key, "a key")));
         }
 
-        if (json["Add"] is JArray add)
+        if (DeltaJson.Section<JArray>(json, "Add") is { } add)
         {
             list.Add.AddRange(add.Select(element => element.DeepClone()));
         }
 
-        if (json["Change"] is JObject change)
+        if (DeltaJson.Section<JObject>(json, "Change") is { } change)
         {
             foreach (var (key, delta) in change)
             {
-                list.Change[key] = OverrideDelta.FromJson(delta as JObject ?? throw new JsonSerializationException($"The change of the element {key} isn't an object"));
+                list.Change[key] = OverrideDelta.FromJson(DeltaJson.Of<JObject>(delta!));
             }
         }
 
         return list;
+    }
+}
+
+// An override file is anyone's text: what TT Lab doesn't write in a delta's sections is refused as it's read, naming where it is in the
+// file, so applying what was read never throws (a null path threw when it was applied)
+file static class DeltaJson
+{
+    public static T? Section<T>(JObject json, string name) where T : JContainer => json[name] is { } section ? Of<T>(section) : null;
+
+    public static T Of<T>(JToken token) where T : JContainer
+    {
+        return token as T ?? throw new InvalidDataException($"An override file's {token.Path} isn't {(typeof(T) == typeof(JArray) ? "an array" : "an object")}");
+    }
+
+    public static string Text(JToken token, string what)
+    {
+        return token is JValue { Type: JTokenType.String, Value: string text } ? text : throw new InvalidDataException($"An override file's {token.Path} isn't {what}");
     }
 }
