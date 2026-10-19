@@ -30,12 +30,17 @@ public static partial class BehaviourEdits
         public int Trailing { get; }
     }
 
-    // The text's lines: which hold a token, which only a comment and which nothing
+    // The text's lines: which hold a token, which only a comment and which nothing. The lexer reads every character as whitespace, a
+    // comment's (the script's comments) or a token's, so a line holds a token where it has anything else; a line inside a string that
+    // has only whitespace passes for blank, which no layout reaches (the lines of the string's quotes are between it and any element)
     private sealed class Lines
     {
         private readonly int[] _starts;
         private readonly bool[] _code;
         private readonly bool[] _comment;
+        private readonly int[] _commentStarts;
+        // Read only for the keywords, the end of the script last
+        private IReadOnlyList<AgentLabToken> _tokens;
 
         public Lines(AgentLabScript script)
         {
@@ -45,35 +50,23 @@ public static partial class BehaviourEdits
             _starts = AgentLabScript.LineStarts(Text);
             _code = new bool[_starts.Length];
             _comment = new bool[_starts.Length];
-            // The lexer's comments and strings, without its tokens: a comment runs from // to its line's end, a string from its quote to the
-            // same quote, over lines too, both only outside the other
+            var comments = script.Comments;
+            _commentStarts = new int[comments.Count];
+            var next = 0;
             var line = 0;
             for (var i = 0; i < Text.Length; i++)
             {
-                var character = Text[i];
-                if (character == '\n')
+                if (next < comments.Count && comments[next].Span.Start == i)
+                {
+                    _commentStarts[next] = i;
+                    _comment[line] = true;
+                    i = comments[next++].Span.End - 1;
+                }
+                else if (Text[i] == '\n')
                 {
                     line++;
                 }
-                else if (character == '/' && i + 1 < Text.Length && Text[i + 1] == '/')
-                {
-                    _comment[line] = true;
-                    var end = Text.IndexOf('\n', i);
-                    i = (end < 0 ? Text.Length : end) - 1;
-                }
-                else if (character is '"' or '\'')
-                {
-                    _code[line] = true;
-                    var end = Text.IndexOf(character, i + 1);
-                    for (end = end < 0 ? Text.Length : end; i < end; i++)
-                    {
-                        if (Text[i] == '\n')
-                        {
-                            _code[++line] = true;
-                        }
-                    }
-                }
-                else if (!char.IsWhiteSpace(character))
+                else if (!char.IsWhiteSpace(Text[i]))
                 {
                     _code[line] = true;
                 }
@@ -112,7 +105,7 @@ public static partial class BehaviourEdits
             return Text.Substring(start, end - start);
         }
 
-        // Only whitespace is before it on its line
+        // Only whitespace is before the token starting there on its line (a comment runs to its line's end, none is before a token)
         public bool StartsLine(int offset)
         {
             for (var i = _starts[Of(offset)]; i < offset; i++)
@@ -126,7 +119,7 @@ public static partial class BehaviourEdits
             return true;
         }
 
-        // Only whitespace and a comment are after it on its line
+        // Only whitespace and a comment are after the token ending there on its line
         public bool EndsLine(int end)
         {
             var i = end;
@@ -135,7 +128,36 @@ public static partial class BehaviourEdits
                 i++;
             }
 
-            return i == Text.Length || Text[i] == '\n' || (Text[i] == '/' && i + 1 < Text.Length && Text[i + 1] == '/');
+            return i == Text.Length || Text[i] == '\n' || Array.BinarySearch(_commentStarts, i) >= 0;
+        }
+
+        // Where the token before the one starting there starts when it's the keyword, whatever comments are between them; -1 otherwise
+        public int KeywordBefore(int offset, AgentLabToken.TokenType keyword)
+        {
+            _tokens ??= AgentLabLexer.Tokenize(Text).Tokens;
+            var index = TokenFrom(offset);
+            return index > 0 && _tokens[index - 1].Type == keyword ? _tokens[index - 1].Start : -1;
+        }
+
+        // The first token starting there or after it
+        private int TokenFrom(int offset)
+        {
+            var low = 0;
+            var high = _tokens.Count - 1;
+            while (low < high)
+            {
+                var middle = low + (high - low) / 2;
+                if (_tokens[middle].Start < offset)
+                {
+                    low = middle + 1;
+                }
+                else
+                {
+                    high = middle;
+                }
+            }
+
+            return low;
         }
 
         public int BlankAbove(int line)
@@ -184,7 +206,7 @@ public static partial class BehaviourEdits
         // Whitespace on a line, a \r on its own included like the lexer takes it
         public static bool IsSpace(char character) => character != '\n' && char.IsWhiteSpace(character);
 
-        private static bool IsIndent(char character) => character is not ('\n' or '\r') && char.IsWhiteSpace(character);
+        public static bool IsIndent(char character) => character is not ('\n' or '\r') && char.IsWhiteSpace(character);
     }
 
     // An element of a list: where it is, and when it starts and ends its lines the lines it takes (the comment lines right above it and
@@ -481,7 +503,7 @@ public static partial class BehaviourEdits
 
     private static Container BodyBlock(BodySyntax body) => new(body.OpenBrace, body.CloseBrace, StatementsOf(body).Select(statement => statement.Span).ToList());
 
-    private static Container PacketContainer(string text, ControlPacketSyntax packet) => new(packet.OpenBrace, packet.CloseBrace, BlocksOf(text, packet));
+    private static Container PacketContainer(Lines lines, ControlPacketSyntax packet) => new(packet.OpenBrace, packet.CloseBrace, BlocksOf(lines, packet));
 
     private static Container ValuesContainer(ControlPacketSyntax packet, PacketBlock block)
     {
@@ -491,38 +513,26 @@ public static partial class BehaviourEdits
     }
 
     // A packet's blocks, from their keyword to their closing brace
-    private static List<TextSpan> BlocksOf(string text, ControlPacketSyntax packet)
+    private static List<TextSpan> BlocksOf(Lines lines, ControlPacketSyntax packet)
     {
         var blocks = new List<TextSpan>(2);
         if (packet.SettingsBraces is { } settings)
         {
-            blocks.Add(BlockSpan(text, settings, "settings"));
+            blocks.Add(BlockSpan(lines, settings, AgentLabToken.TokenType.Settings));
         }
 
         if (packet.DataBraces is { } data)
         {
-            blocks.Add(BlockSpan(text, data, "data"));
+            blocks.Add(BlockSpan(lines, data, AgentLabToken.TokenType.Data));
         }
 
         return blocks;
     }
 
-    private static TextSpan BlockSpan(string text, TextSpan braces, string keyword)
+    private static TextSpan BlockSpan(Lines lines, TextSpan braces, AgentLabToken.TokenType keyword)
     {
-        var start = KeywordBefore(text, braces.Start, keyword);
+        var start = lines.KeywordBefore(braces.Start, keyword);
         return start < 0 ? braces : TextSpan.FromBounds(start, braces.End);
-    }
-
-    // Where the keyword right before the place starts, whitespace between them; -1 when it isn't there
-    private static int KeywordBefore(string text, int place, string keyword)
-    {
-        var end = place;
-        while (end > 0 && char.IsWhiteSpace(text[end - 1]))
-        {
-            end--;
-        }
-
-        return end >= keyword.Length && string.CompareOrdinal(text, end - keyword.Length, keyword, 0, keyword.Length) == 0 ? end - keyword.Length : -1;
     }
 
     private enum StatementKind

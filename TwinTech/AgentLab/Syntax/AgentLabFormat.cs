@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using Twinsanity.Libraries;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 
 namespace Twinsanity.AgentLab.Syntax;
@@ -61,11 +62,11 @@ public readonly struct FormattedLine : IEquatable<FormattedLine>
     }
 
     /// <summary>
-    /// The line indented by its depth, for debugging
+    /// The line indented by its depth the way the decompiler indents, for debugging
     /// </summary>
     public override string ToString()
     {
-        return $"{new string(' ', 3 * Depth)}{Text}";
+        return StringUtils.GetTabulatedString(Text, Depth);
     }
 }
 
@@ -75,11 +76,6 @@ public readonly struct FormattedLine : IEquatable<FormattedLine>
 /// </summary>
 public static class AgentLabFormat
 {
-    /// <summary>
-    /// What the decompiler indents a level with
-    /// </summary>
-    public const string IndentUnit = "   ";
-
     /// <summary>
     /// The brace closing a block, on a line of its own
     /// </summary>

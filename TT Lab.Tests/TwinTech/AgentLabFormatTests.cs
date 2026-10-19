@@ -10,9 +10,12 @@ namespace TT_Lab.Tests.TwinTech;
 
 public class AgentLabFormatTests
 {
-    // What the decompiler wrote of the made-up graph before it went through AgentLabFormat: a starter, packets of float, integer and an
-    // instance's float data, a completion body with values, an inverted if with a weight, a condition's parameter, an else body with
-    // its threshold and window, an object slot, [SkipFirstBody], children by name, a reserved word and a reference with a double quote
+    // The decompiler's text of the made-up graph: a starter, packets of float, integer and an instance's float data, a completion body
+    // with values, an inverted if with a weight, a condition's parameter, an else body with its threshold and window, an object slot,
+    // [SkipFirstBody], children by name, a reserved word and a reference with a double quote. It's what the decompiler wrote before it
+    // went through AgentLabFormat but for State_3's reference: that was "a"b", a string that doesn't read, and is in single quotes
+    // since (AgentLabFormat.Reference). The round trip harness showed the retail scripts' text didn't change (the hashes of every script
+    // lossless --save-scripts writes of the three discs, before and after); this text only pins what the decompiler writes now
     private static readonly string Decompiled = """
         [StartFrom(State_1)]
         [Priority(1)]
@@ -135,7 +138,7 @@ public class AgentLabFormatTests
     private static readonly string[] Children = ["COM_CHILD", null!, "state", "a\"b", null!];
 
     [Fact]
-    public void TheDecompilerWritesWhatItWroteBeforeTheFormatter()
+    public void TheDecompilerWritesTheMadeUpGraphsText()
     {
         var (graph, starter) = MakeUpGraph();
 

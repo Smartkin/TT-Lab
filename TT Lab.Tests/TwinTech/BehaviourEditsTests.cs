@@ -307,6 +307,55 @@ public class BehaviourEditsTests
         Assert.Equal(Base, Edit(moved, script => BehaviourEdits.MoveCommand(script, "Walk", 0, 1, 0)));
     }
 
+    // A command written over lines takes the script's end of line, its lines after the first as far past the body's indent as they were
+    // past the line it started on in the text; a string's own line ends stay as they are
+    [Fact]
+    public void ACommandWrittenOverLinesTakesTheScriptsLineEndsAndIndent()
+    {
+        const string commandLines = "         NextKey();\n         execute Idle;";
+        var crlf = Base.Replace("\n", "\r\n");
+        var change = BehaviourEdits.InsertCommands(AgentLabScript.Parse(crlf), "Walk", 0, 2, "SetKey({index = 1,\nblendTimeGiven = true});");
+
+        Assert.Equal(Replaced(Base, commandLines, "         NextKey();\n         SetKey({index = 1,\n         blendTimeGiven = true});\n         execute Idle;").Replace("\n", "\r\n"), Changed(change));
+        Assert.Equal("Added 1 command to body 0 of Walk", change.Description);
+        // past the line it started on, the text's own indent left out
+        var hanging = Replaced(Base, commandLines, "         NextKey();\n         SetKey({index = 1,\n            blendTimeGiven = true}); // set\n         execute Idle;");
+        Assert.Equal(hanging, Edit(Base, script => BehaviourEdits.InsertCommands(script, "Walk", 0, 2, "SetKey({index = 1,\n   blendTimeGiven = true}); // set")));
+        Assert.Equal(hanging, Edit(Base, script => BehaviourEdits.InsertCommands(script, "Walk", 0, 2, "      SetKey({index = 1,\r\n         blendTimeGiven = true}); // set")));
+        // a line of nothing has no indent, a comment between its tokens stays on its line
+        Assert.Equal(Replaced(Base, commandLines, "         NextKey();\n         SetKey({index = 1, // first\n\n         blendTimeGiven = true});\n         execute Idle;").Replace("\n", "\r\n"),
+            Edit(crlf, script => BehaviourEdits.InsertCommands(script, "Walk", 0, 2, "SetKey({index = 1, // first\n  \nblendTimeGiven = true});")));
+        Assert.Contains("         NextKey();\r\n         Say(\"one\n  two\");\r\n         execute Idle;", Edit(crlf, script => BehaviourEdits.InsertCommands(script, "Walk", 0, 2, "Say(\"one\n  two\");")));
+        // in a command's place, on lines of their own
+        Assert.Equal(Replaced(crlf, "         SetKey({index = 1});\r\n", "         SetKey({index = 2,\r\n            blendTimeGiven = true});\r\n"),
+            Edit(crlf, script => BehaviourEdits.ReplaceCommand(script, "Walk", 0, 0, "SetKey({index = 2,\n   blendTimeGiven = true});")));
+        Assert.Equal("behaviour A {\n   state S() {\n      else {\n         SetKey({index = 1,\n         blendTimeGiven = true});\n      }\n   }\n}\n",
+            Edit("behaviour A {\n   state S() {\n      else { NextKey(); }\n   }\n}\n", script => BehaviourEdits.ReplaceCommand(script, "S", 0, 0, "SetKey({index = 1,\nblendTimeGiven = true});")));
+    }
+
+    // A comment between a keyword and the name or brace after it is trivia like any other: the keyword is still the token before them
+    [Fact]
+    public void CommentsAfterAKeywordStayWithIt()
+    {
+        const string behaviour = "behaviour // the director\nTEST {\n   state S() {\n   }\n}\n";
+        Assert.Equal("[Priority(1)]\n[GraphPriority(3)]\n" + behaviour, Edit("[Priority(1)]\n" + behaviour, script => BehaviourEdits.SetGraphPriority(script, 3)));
+        Assert.Equal("[StartFrom(S)]\n[Priority(2)]\n" + behaviour, Edit("[StartFrom(S)]\n" + behaviour, script => BehaviourEdits.SetPriority(script, 2)));
+        const string state = "\n   [ControlPacket(P)]\n   state S() {\n   }\n}\n";
+        const string data = "behaviour A {\n   packet P {\n      data // what it moves by\n      {\n         MoveSpeed = 2.5;\n      }\n   }\n" + state;
+        Assert.Equal(Replaced(data, "      data // what", "      settings {\n         Space = WORLD_SPACE;\n      }\n      data // what"),
+            Edit(data, script => BehaviourEdits.SetPacketValue(script, "P", PacketBlock.Settings, "Space", "WORLD_SPACE")));
+        // a packet's block spread onto lines of its own with its keyword
+        const string settings = "behaviour A {\n   packet P { settings // how\n      { Space = WORLD_SPACE; } }\n" + state;
+        Assert.Equal("behaviour A {\n   packet P {\n      settings // how\n      { Space = WORLD_SPACE; }\n      data {\n         Yaw = 1.0;\n      }\n   }\n" + state,
+            Edit(settings, script => BehaviourEdits.SetPacketValue(script, "P", PacketBlock.Data, "Yaw", "1.0")));
+        Assert.Equal("behaviour A {\n   packet P {\n      settings // how\n      {\n         Space = WORLD_SPACE;\n         Motion = CONSTANT_VEL;\n      }\n   }\n" + state,
+            Edit(settings, script => BehaviourEdits.SetPacketValue(script, "P", PacketBlock.Settings, "Motion", "CONSTANT_VEL")));
+        // a keyword is the lexer's in any case
+        const string upper = "behaviour A {\n   packet P { DATA { MoveSpeed = 2.5; } }\n" + state;
+        Assert.Equal("behaviour A {\n   packet P {\n      settings {\n         Space = WORLD_SPACE;\n      }\n      DATA { MoveSpeed = 2.5; }\n   }\n" + state,
+            Edit(upper, script => BehaviourEdits.SetPacketValue(script, "P", PacketBlock.Settings, "Space", "WORLD_SPACE")));
+    }
+
     [Fact]
     public void AnExecutesStateIsReplacedPutInLastOrTakenOut()
     {

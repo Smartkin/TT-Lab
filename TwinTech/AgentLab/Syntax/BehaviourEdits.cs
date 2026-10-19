@@ -290,7 +290,6 @@ public static partial class BehaviourEdits
         var target = editing.Body(state, body);
         CheckCall(condition, parameter);
         CheckValue(threshold, "The threshold");
-        var lines = editing.Lines;
         var edits = editing.NewEdits();
         if (target.Kind == BodyKind.If)
         {
@@ -320,7 +319,7 @@ public static partial class BehaviourEdits
             edits.Replace(target.HeadSpan, AgentLabFormat.IfCondition(condition, parameter, isNot, threshold));
             if (target.Threshold?.StatementSpan is { } statement)
             {
-                RemoveStatement(edits, lines, target, statement);
+                RemoveStatement(edits, editing.Lines, target, statement);
             }
         }
 
@@ -436,8 +435,10 @@ public static partial class BehaviourEdits
     }
 
     /// <summary>
-    /// Puts commands into the body before its command of the index (after its last for the number of commands), each command on a line
-    /// of its own (two written on one line become two), the comments with them kept
+    /// Puts commands into the body before its command of the index (after its last for the number of commands), each command on lines
+    /// of its own (two written on one line become two), the comments with them kept. A command written over lines keeps them, with
+    /// the script's end of line: each line after its first as far past the indent the command goes at as it's past the indent of the
+    /// line the command starts on in the text (a string's own line ends stay as they are)
     /// </summary>
     /// <exception cref="AgentLabEditException">The text isn't commands</exception>
     public static ScriptChange InsertCommands(AgentLabScript script, string state, int body, int index, string commands)
@@ -449,22 +450,22 @@ public static partial class BehaviourEdits
             throw new AgentLabEditException($"Body {body} of {state} has {target.Commands.Count} commands, none go in at {index}");
         }
 
-        var written = CommandLines(commands, out _);
+        var written = CommandLines(commands);
         editing.EnsureLineBased(e => BehaviourBlock(e.Behaviour), e => StateBlock(e.State(state)), e => BodyBlock(e.Body(state, body)));
         target = editing.Body(state, body);
         var lines = editing.Lines;
         var statements = StatementsOf(target);
         var items = ItemsOf(lines, statements.Select(statement => statement.Span));
         var at = StatementIndexOfCommand(statements, index);
-        var indent = IndentFor(lines, items, at, target.OpenBrace);
         var edits = editing.NewEdits();
-        Insert(edits, lines, items, at, string.Concat(written.Select(line => indent + line + lines.NewLine)), NoSeparators, lines.Of(target.CloseBrace.Start));
+        Insert(edits, lines, items, at, Indented(written.Lines, IndentFor(lines, items, at, target.OpenBrace), lines), NoSeparators, lines.Of(target.CloseBrace.Start));
         editing.Apply(edits);
-        return editing.Finish($"Added {Count(written.Count(IsCommandLine), "command")} to body {body} of {state}");
+        return editing.Finish($"Added {Count(written.Count, "command")} to body {body} of {state}");
     }
 
     /// <summary>
-    /// Puts commands in the place of the body's command of the index, each on a line of its own
+    /// Puts commands in the place of the body's command of the index, each on lines of its own the way <see cref="InsertCommands"/>
+    /// lays them out
     /// </summary>
     /// <exception cref="AgentLabEditException">The text isn't commands</exception>
     public static ScriptChange ReplaceCommand(AgentLabScript script, string state, int body, int index, string commands)
@@ -472,13 +473,13 @@ public static partial class BehaviourEdits
         var editing = new Editing(script);
         var target = editing.Body(state, body);
         var command = CommandAt(target, state, index);
-        var written = CommandLines(commands, out var commented);
+        var written = CommandLines(commands);
         var description = $"Changed command {index} of body {body} of {state}";
         // A comment would take in what's after the command on its line
-        if (written.Count == 1 && !commented)
+        if (written.Lines.Count == 1 && !written.Commented)
         {
             var edits = editing.NewEdits();
-            edits.Replace(command.Span, written[0]);
+            edits.Replace(command.Span, written.Lines[0]);
             editing.Apply(edits);
             return editing.Finish(description);
         }
@@ -486,8 +487,10 @@ public static partial class BehaviourEdits
         editing.EnsureLineBased(e => BehaviourBlock(e.Behaviour), e => StateBlock(e.State(state)), e => BodyBlock(e.Body(state, body)));
         command = editing.Body(state, body).Commands[index];
         var lines = editing.Lines;
+        // The first line in the command's place, the others on lines of their own after it; what's after the command on its line stays
+        var rest = Indented(written.Lines.Skip(1), lines.Indent(lines.Of(command.Span.Start)), lines);
         var replacement = editing.NewEdits();
-        replacement.Replace(command.Span, string.Join(lines.NewLine + lines.Indent(lines.Of(command.Span.Start)), written));
+        replacement.Replace(command.Span, written.Lines[0] + (rest.Length == 0 ? string.Empty : lines.NewLine + rest[..^lines.NewLine.Length]));
         editing.Apply(replacement);
         return editing.Finish(description);
     }
@@ -598,11 +601,10 @@ public static partial class BehaviourEdits
             throw new AgentLabEditException(exception.Message, exception);
         }
 
-        var lines = editing.Lines;
         var edits = editing.NewEdits();
         foreach (var attribute in owner.Attributes.Where(attribute => attribute.Kind == AttributeKind.UseObjectSlot))
         {
-            RemoveAttribute(edits, lines, attribute);
+            RemoveAttribute(edits, editing.Lines, attribute);
         }
 
         edits.Replace(owner.Child.Span, reference);
@@ -624,14 +626,13 @@ public static partial class BehaviourEdits
             throw new AgentLabEditException($"{slot} isn't an object slot's name");
         }
 
-        var lines = editing.Lines;
         var edits = editing.NewEdits();
         var slots = owner.Attributes.Where(attribute => attribute.Kind == AttributeKind.UseObjectSlot).ToList();
         if (slot == null)
         {
             foreach (var attribute in slots)
             {
-                RemoveAttribute(edits, lines, attribute);
+                RemoveAttribute(edits, editing.Lines, attribute);
             }
         }
         else
@@ -642,7 +643,7 @@ public static partial class BehaviourEdits
             }
             else
             {
-                InsertStateAttribute(edits, lines, owner, AttributeKind.UseObjectSlot, AgentLabFormat.ObjectSlotAttribute(slot));
+                InsertStateAttribute(edits, editing.Lines, owner, AttributeKind.UseObjectSlot, AgentLabFormat.ObjectSlotAttribute(slot));
             }
 
             edits.Replace(owner.Child.Span, string.Empty);
@@ -747,13 +748,13 @@ public static partial class BehaviourEdits
         var description = value == null ? $"Took {name} out of {packet}" : $"Set {name} of {packet} to {value}";
         var values = ValuesOf(declaration, block);
         var existing = values.FirstOrDefault(line => line.Name == name);
-        var lines = editing.Lines;
         var edits = editing.NewEdits();
         if (existing != null)
         {
             if (value == null)
             {
-                Remove(edits, lines, ItemsOf(lines, values.Select(line => line.Span)), values.ToList().IndexOf(existing));
+                var valueLines = editing.Lines;
+                Remove(edits, valueLines, ItemsOf(valueLines, values.Select(line => line.Span)), values.ToList().IndexOf(existing));
             }
             else if (existing.ValueText != value)
             {
@@ -772,10 +773,10 @@ public static partial class BehaviourEdits
         var line = AgentLabFormat.PacketValue(name, value);
         if ((block == PacketBlock.Settings ? declaration.SettingsBraces : declaration.DataBraces) != null)
         {
-            editing.EnsureLineBased(e => BehaviourBlock(e.Behaviour), e => PacketContainer(e.Script.Text, PacketNamed(e.Behaviour, packet)),
+            editing.EnsureLineBased(e => BehaviourBlock(e.Behaviour), e => PacketContainer(e.Lines, PacketNamed(e.Behaviour, packet)),
                 e => ValuesContainer(PacketNamed(e.Behaviour, packet), block));
             declaration = PacketNamed(editing.Behaviour, packet);
-            lines = editing.Lines;
+            var lines = editing.Lines;
             values = ValuesOf(declaration, block);
             var items = ItemsOf(lines, values.Select(v => v.Span));
             var index = block == PacketBlock.Settings ? SettingIndex(values, name) : values.Count;
@@ -785,10 +786,10 @@ public static partial class BehaviourEdits
         }
         else
         {
-            editing.EnsureLineBased(e => BehaviourBlock(e.Behaviour), e => PacketContainer(e.Script.Text, PacketNamed(e.Behaviour, packet)));
+            editing.EnsureLineBased(e => BehaviourBlock(e.Behaviour), e => PacketContainer(e.Lines, PacketNamed(e.Behaviour, packet)));
             declaration = PacketNamed(editing.Behaviour, packet);
-            lines = editing.Lines;
-            var blocks = ItemsOf(lines, BlocksOf(lines.Text, declaration));
+            var lines = editing.Lines;
+            var blocks = ItemsOf(lines, BlocksOf(lines, declaration));
             var index = block == PacketBlock.Settings ? 0 : blocks.Count;
             var text = AgentLabFormat.Text(new[]
             {
@@ -832,7 +833,6 @@ public static partial class BehaviourEdits
         }
 
         var behaviour = editing.Behaviour;
-        var lines = editing.Lines;
         var edits = editing.NewEdits();
         var present = behaviour.Attributes.Where(a => a.Kind == kind).ToList();
         var what = kind == AttributeKind.Priority ? "priority" : "graph priority";
@@ -840,7 +840,7 @@ public static partial class BehaviourEdits
         {
             foreach (var existing in present)
             {
-                RemoveAttribute(edits, lines, existing);
+                RemoveAttribute(edits, editing.Lines, existing);
             }
         }
         else if (present.Count > 0)
@@ -849,8 +849,9 @@ public static partial class BehaviourEdits
         }
         else
         {
+            var lines = editing.Lines;
             var later = behaviour.Attributes.FirstOrDefault(a => BehaviourAttributeOrder(a.Kind) > BehaviourAttributeOrder(kind));
-            InsertAttribute(edits, lines, later?.Span.Start ?? BehaviourKeyword(lines.Text, behaviour), attribute);
+            InsertAttribute(edits, lines, later?.Span.Start ?? BehaviourKeyword(lines, behaviour), attribute);
         }
 
         editing.Apply(edits);
@@ -870,13 +871,12 @@ public static partial class BehaviourEdits
             _ => null
         };
         var existingSpan = kind == StatementKind.Execute ? target.Execute?.Span : existing?.StatementSpan;
-        var lines = editing.Lines;
         var edits = editing.NewEdits();
         if (existingSpan is { } span)
         {
             if (value == null)
             {
-                RemoveStatement(edits, lines, target, span);
+                RemoveStatement(edits, editing.Lines, target, span);
             }
             else if (kind == StatementKind.Execute)
             {
@@ -920,17 +920,16 @@ public static partial class BehaviourEdits
         var editing = new Editing(script);
         var owner = editing.State(state);
         var present = owner.Attributes.Where(a => a.Kind == kind).ToList();
-        var lines = editing.Lines;
         var edits = editing.NewEdits();
         if (on && present.Count == 0)
         {
-            InsertStateAttribute(edits, lines, owner, kind, attribute);
+            InsertStateAttribute(edits, editing.Lines, owner, kind, attribute);
         }
         else if (!on)
         {
             foreach (var existing in present)
             {
-                RemoveAttribute(edits, lines, existing);
+                RemoveAttribute(edits, editing.Lines, existing);
             }
         }
 
@@ -969,15 +968,15 @@ public static partial class BehaviourEdits
         };
     }
 
-    // Where the behaviour keyword starts: the behaviour's own start without attributes, else right before its name
-    private static int BehaviourKeyword(string text, BehaviourSyntax behaviour)
+    // Where the behaviour keyword starts: the behaviour's own start without attributes, else the token before its name
+    private static int BehaviourKeyword(Lines lines, BehaviourSyntax behaviour)
     {
         if (behaviour.Attributes.Count == 0)
         {
             return behaviour.Span.Start;
         }
 
-        var start = KeywordBefore(text, behaviour.NameSpan.Start, "behaviour");
+        var start = lines.KeywordBefore(behaviour.NameSpan.Start, AgentLabToken.TokenType.Behaviour);
         return start < 0 ? behaviour.NameSpan.Start : start;
     }
 
@@ -1112,9 +1111,9 @@ public static partial class BehaviourEdits
         return last >= 0 ? last + 1 : statements.FindLastIndex(statement => statement.Kind < StatementKind.Command) + 1;
     }
 
-    // The lines commands written as text become: each command on a line of its own with the comment trailing it, the comments on lines
-    // of their own kept as lines
-    private static List<string> CommandLines(string commands, out bool commented)
+    // The lines commands written as text become, without the indent they go at: each command on lines of its own with the comment
+    // trailing it, the comments on lines of their own kept as lines; how many commands they are, and whether they have a comment
+    private static (List<string> Lines, int Count, bool Commented) CommandLines(string commands)
     {
         var fragment = AgentLabFragment.Parse(FragmentKind.Commands, commands);
         if (fragment.Error != null)
@@ -1122,35 +1121,15 @@ public static partial class BehaviourEdits
             throw new AgentLabEditException($"The commands don't read, {fragment.Error}");
         }
 
-        var lines = new List<string>();
         var tokens = AgentLabLexer.Tokenize(commands);
-        var comments = new List<(int Start, string Text, bool Trailing)>();
-        for (var i = 0; i < tokens.Tokens.Count; i++)
-        {
-            foreach (var trivia in tokens.LeadingTrivia(i))
-            {
-                if (trivia.Kind == AgentLabTrivia.TriviaKind.Comment)
-                {
-                    comments.Add((trivia.Start, tokens.GetText(trivia), false));
-                }
-            }
-
-            foreach (var trivia in tokens.TrailingTrivia(i))
-            {
-                if (trivia.Kind == AgentLabTrivia.TriviaKind.Comment)
-                {
-                    comments.Add((trivia.Start, tokens.GetText(trivia), true));
-                }
-            }
-        }
-
-        commented = comments.Count > 0;
+        var comments = SyntaxModelBuilder.Comments(tokens);
+        var lines = new List<string>();
         var next = 0;
         void TakeCommentsBefore(int end)
         {
-            for (; next < comments.Count && comments[next].Start < end; next++)
+            for (; next < comments.Count && comments[next].Span.Start < end; next++)
             {
-                if (comments[next].Trailing && lines.Count > 0)
+                if (comments[next].IsTrailing && lines.Count > 0)
                 {
                     lines[^1] += " " + comments[next].Text;
                 }
@@ -1161,21 +1140,92 @@ public static partial class BehaviourEdits
             }
         }
 
+        var token = 0;
         foreach (var command in fragment.Commands)
         {
             TakeCommentsBefore(command.Span.Start);
-            lines.Add(command.Text);
-            // What's inside the command stays in its text
-            for (; next < comments.Count && comments[next].Start < command.Span.End; next++)
+            while (tokens.Tokens[token].Start < command.Span.Start)
+            {
+                token++;
+            }
+
+            lines.AddRange(CommandTextLines(tokens, token, command.Span.End));
+            // The comments between its tokens are in its lines
+            for (; next < comments.Count && comments[next].Span.Start < command.Span.End; next++)
             {
             }
         }
 
         TakeCommentsBefore(commands.Length + 1);
+        return (lines, fragment.Commands.Count, comments.Count > 0);
+    }
+
+    // A command's lines from its first token through the one ending it: split where a line ends between its tokens (a string's own line
+    // ends stay in it), each line after the first indented as far as it's past the indent of the line the command starts on, a line of
+    // nothing empty
+    private static List<string> CommandTextLines(AgentLabTokenList tokens, int first, int end)
+    {
+        var text = tokens.Text;
+        var start = tokens.Tokens[first].Start;
+        var lineStart = start == 0 ? 0 : text.LastIndexOf('\n', start - 1) + 1;
+        var indentEnd = lineStart;
+        while (indentEnd < start && Lines.IsIndent(text[indentEnd]))
+        {
+            indentEnd++;
+        }
+
+        var commandIndent = text[lineStart..indentEnd];
+        var lines = new List<string>();
+        var line = new StringBuilder();
+        var hasText = false;
+        var startsLine = false;
+        void Add(ReadOnlySpan<AgentLabTrivia> trivia)
+        {
+            foreach (var piece in trivia)
+            {
+                var written = tokens.GetText(piece);
+                if (piece.Kind == AgentLabTrivia.TriviaKind.EndOfLine)
+                {
+                    lines.Add(hasText ? line.ToString() : string.Empty);
+                    line.Clear();
+                    hasText = false;
+                    startsLine = true;
+                    continue;
+                }
+
+                if (piece.Kind == AgentLabTrivia.TriviaKind.Whitespace && startsLine)
+                {
+                    written = written.StartsWith(commandIndent, StringComparison.Ordinal) ? written[commandIndent.Length..] : string.Empty;
+                }
+
+                line.Append(written);
+                hasText |= piece.Kind == AgentLabTrivia.TriviaKind.Comment;
+                startsLine = false;
+            }
+        }
+
+        for (var i = first; tokens.Tokens[i].Start < end; i++)
+        {
+            if (i > first)
+            {
+                Add(tokens.TrailingTrivia(i - 1));
+                Add(tokens.LeadingTrivia(i));
+            }
+
+            line.Append(tokens.GetText(tokens.Tokens[i]));
+            hasText = true;
+            startsLine = false;
+        }
+
+        lines.Add(line.ToString());
         return lines;
     }
 
-    private static bool IsCommandLine(string line) => !line.StartsWith("//", StringComparison.Ordinal);
+    // The lines at the indent, each with the script's end of line, one of nothing without the indent
+    private static string Indented(IEnumerable<string> lines, string indent, Lines layout)
+    {
+        return AgentLabFormat.Text(lines.Select(line => new FormattedLine(0, line)), indent, layout.IndentUnit, layout.NewLine);
+    }
 
     private static void CheckCall(string condition, string parameter)
     {
@@ -1212,30 +1262,7 @@ public static partial class BehaviourEdits
     }
 
     // A text put in among others' tokens has no comment: it would run to its line's end over them
-    private static bool HasComment(string text)
-    {
-        var tokens = AgentLabLexer.Tokenize(text);
-        for (var i = 0; i < tokens.Tokens.Count; i++)
-        {
-            foreach (var trivia in tokens.LeadingTrivia(i))
-            {
-                if (trivia.Kind == AgentLabTrivia.TriviaKind.Comment)
-                {
-                    return true;
-                }
-            }
-
-            foreach (var trivia in tokens.TrailingTrivia(i))
-            {
-                if (trivia.Kind == AgentLabTrivia.TriviaKind.Comment)
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
+    private static bool HasComment(string text) => SyntaxModelBuilder.Comments(AgentLabLexer.Tokenize(text)).Count > 0;
 
     // A completion block or [SkipFirstBody] makes the state's first body run on completion
     private static bool HasCompletionBody(StateSyntax state)
