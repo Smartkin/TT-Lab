@@ -57,8 +57,8 @@ namespace Twinsanity.TwinsanityInterchange.Enumerations
             CarriesRiders = 1 << 4,
             [Description("The instance keeps its transform of the previous frame (dynamic scenery always does), which what stands on it moves by")]
             TracksMovement = 1 << 5,
-            [Description("The instance gets a slot among its chunk's persistent flags, set by scripts (SetPersistentFlag) and the movies it played, " +
-                         "and tested by CheckPersistentFlagCondition")]
+            [Description("The instance gets a slot among its chunk's persistent flags, set by scripts (SetState, ToggleState) and the movies it played, " +
+                         "and tested by the scripts' IsLoadZoneStateSet condition")]
             PersistentFlag = 1 << 6,
             [Description("The persistent flag is kept in the chunk's own store, which every instance's flag goes to, instead of the level's")]
             FlagInChunkStore = 1 << 7,
@@ -233,7 +233,7 @@ namespace Twinsanity.TwinsanityInterchange.Enumerations
 
         /// <summary>
         /// An AI position's flags (the game's AiPosition): route searches can ask for some and rule some out (the nearest point search with
-        /// flags, GetShortRoute's), the scripts' conditions test the ones of the route's step (SubPathPointFlags56 none of 1, 2, 4 and 6)
+        /// flags, GetShortRoute's), the scripts' conditions test the ones of the route's step (EdgeStartNodeFlagsClear none of 1, 2, 4 and 6)
         /// and SetNearestPointFlags switches bits 0-2 of the position nearest the agent. Bits 1, 2 and 4 are set on positions of the
         /// retail levels
         /// </summary>
@@ -242,21 +242,21 @@ namespace Twinsanity.TwinsanityInterchange.Enumerations
         {
             // The members' descriptions document them, the inspector shows them as the check boxes' tooltips
 #pragma warning disable CS1591
-            [Description("No route goes through the position (the path finder's step cost), the scripts' SubPathPointFlag0 tests it")]
+            [Description("No route goes through the position (the path finder's step cost), the scripts' EdgeStartNodeBlocked tests it")]
             Blocked = 1 << 0,
             [Description("The scripts' NodeIsAirborne condition tests it on the route's step")]
             Airborne = 1 << 1,
             [Description("SetFocusPositionToNearestPoint takes a position with it however far it is (others within 30 units), the scripts' " +
-                         "SubPathPointFlag2 conditions test it")]
+                         "EdgeStartNodeFlag2 conditions test it")]
             AlwaysTaken = 1 << 2,
             [Description("Only the scripts give it a meaning: the searches with flags they ask for and their conditions read it")]
             ScriptFlag3 = 1 << 3,
-            [Description("SetFocusPositionToNearestPoint never takes a position with it, the scripts' SubPathPointFlag4 conditions test it")]
+            [Description("SetFocusPositionToNearestPoint never takes a position with it, the scripts' EdgeStartNodeFlag4 conditions test it")]
             NeverTaken = 1 << 4,
             [Description("The game sets it while an instance is attached to the position (AttachToAiPosition) and clears it when it's let go, the " +
-                         "scripts' SubPathPointFlag5 conditions test it. No retail position has it")]
+                         "scripts' EdgeStartNodeFlag5 conditions test it. No retail position has it")]
             Attached = 1 << 5,
-            [Description("Only the scripts give it a meaning: the searches with flags they ask for and their SubPathPointFlag6 conditions read it")]
+            [Description("Only the scripts give it a meaning: the searches with flags they ask for and their EdgeStartNodeFlag6 conditions read it")]
             ScriptFlag6 = 1 << 6,
 #pragma warning restore CS1591
         }
@@ -287,7 +287,7 @@ namespace Twinsanity.TwinsanityInterchange.Enumerations
             ScriptFlag6 = 1 << 6,
             [Description("Requests with bit 22 rule it out")]
             ScriptFlag7 = 1 << 7,
-            [Description("Requests with bit 23 rule it out, the scripts' PathSegmentFlag0 condition tests it")]
+            [Description("Requests with bit 23 rule it out, the scripts' EdgeFlag8 condition tests it")]
             ScriptFlag8 = 1 << 8,
 #pragma warning restore CS1591
         }
@@ -364,19 +364,19 @@ namespace Twinsanity.TwinsanityInterchange.Enumerations
             // The members' descriptions document them, the inspector shows them as the check boxes' tooltips
 #pragma warning disable CS1591
             Unused0 = 1 << 0,
-            [Description("Explosions (crates, bombs, mines, grenades), the tiki monsters' fireballs and the mantraps' snaps. Scripts test it with ObjectContextFlag1")]
+            [Description("Explosions (crates, bombs, mines, grenades), the tiki monsters' fireballs and the mantraps' snaps. Scripts test it with HitByExplosion")]
             Explosion = 1 << 1,
-            [Description("The fall-through death surfaces. Scripts test it with ObjectContextFlag2")]
+            [Description("The fall-through death surfaces. Scripts test it with HitByFallThrough")]
             FallingThrough = 1 << 2,
             [Description("Particles with collision spheres touching a character (1 hit point), Dingodile's flames and lava, which melts the Rollerbrawl's " +
-                         "snow instead of hurting while it has any. Scripts test it, or Kind22, with ObjectContextFlags3or22")]
+                         "snow instead of hurting while it has any. Scripts test it, or Kind22, with HitByBurning")]
             Burning = 1 << 3,
             [Description("The iceteroids' hits. Nothing tests it")]
             Iceteroid = 1 << 4,
-            [Description("Missiles, rocks and the beetles' bombs. Scripts test it with HitBySpinHitbox")]
+            [Description("Missiles, rocks and the beetles' bombs. Scripts test it with HitByProjectile")]
             Projectile = 1 << 5,
             Unused6 = 1 << 6,
-            [Description("The electric death surfaces, the ant prods, N. Gin's driver and Cortex's lasers. Scripts test it with HitByCortexBolt")]
+            [Description("The electric death surfaces, the ant prods, N. Gin's driver and Cortex's lasers. Scripts test it with HitByElectric")]
             Electric = 1 << 7,
             Unused8 = 1 << 8,
             Unused9 = 1 << 9,
@@ -390,25 +390,25 @@ namespace Twinsanity.TwinsanityInterchange.Enumerations
             Unused14 = 1 << 14,
             [Description("The piranha plants' bites. Nothing tests it")]
             Bite = 1 << 15,
-            [Description("The characters' spin, spin punch and knee slide. Scripts test it with HitByPunch")]
+            [Description("The characters' spin, spin punch and knee slide. Scripts test it with HitBySpin")]
             Spin = 1 << 16,
-            [Description("Crash's flying and stomp kicks. Scripts test it with ObjectContextFlag17")]
+            [Description("Crash's flying and stomp kicks. Scripts test it with HitByKick")]
             Kick = 1 << 17,
-            [Description("Scripts test it with HitByBodySlam2, nothing in retail sends it")]
+            [Description("Scripts test it with HitByKind18, nothing in retail sends it")]
             Kind18 = 1 << 18,
             [Description("Cortex's down blast and super laser and the mecha's rockets (with Electric), Crash's stomp kick (with Kick). Scripts test " +
-                         "it with ObjectContextFlag19")]
+                         "it with HitByHeavy")]
             Heavy = 1 << 19,
             Unused20 = 1 << 20,
             Unused21 = 1 << 21,
-            [Description("Scripts test it, or Burning, with ObjectContextFlags3or22, nothing in retail sends it")]
+            [Description("Scripts test it, or Burning, with HitByBurning, nothing in retail sends it")]
             Kind22 = 1 << 22,
             [Description("The lava and drowning surfaces (with Burning or Water). Nothing tests it")]
             Sinking = 1 << 23,
-            [Description("The characters' knee drop landing, Crash's super knee drop's too. Scripts test it with HitByBodySlamHitbox")]
+            [Description("The characters' knee drop landing, Crash's super knee drop's too. Scripts test it with HitByKneeDrop")]
             KneeDrop = 1 << 24,
             [Description("Water and the drowning surfaces: a dead character with it isn't moved any more (drowned). Scripts test it with " +
-                         "ObjectContextFlag25")]
+                         "HitByWater")]
             Water = 1 << 25,
             Unused26 = 1 << 26,
             Unused27 = 1 << 27,

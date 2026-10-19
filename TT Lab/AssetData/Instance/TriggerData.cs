@@ -124,7 +124,7 @@ public class TriggerData : AbstractAssetData
     [EditorLinkedField(typeof(NotPolledHeaderController), nameof(NotPolled))]
     public UInt32 Header { get; set; }
 
-    [Editable(Hint = "The kind the game's tools gave the trigger, 50 on most, nothing reads it but for 0: that makes the trigger a box of its chunk's second reverb instead (the sounds take the chunk's box reverb, which scripts set with SetSound, while the listener is in one of them; 7 a chunk), which only takes the trigger's position, rotation and scale")]
+    [Editable(Hint = "The kind the game's tools gave the trigger, 50 on most, nothing reads it but for 0: that makes the trigger a box of its chunk's second reverb instead (the sounds take the chunk's box reverb, which scripts set with SetReverb, while the listener is in one of them; 7 a chunk), which only takes the trigger's position, rotation and scale")]
     [EditorCaptionIn("Camera", "Priority", "Of the cameras the playable character is in, the camera controller takes the one of the highest priority, the one in use on a tie (0 on most of the game's cameras, up to 80)")]
     [EditorLinkedField(typeof(HeaderKindController), nameof(Header))]
     public Byte Kind { get; set; }

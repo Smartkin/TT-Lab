@@ -117,13 +117,22 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
         {
             AgentLabDefs defs = Defs;
             StringUtils.WriteTabulated(writer, $"{MapCommand(CommandIndex, defs)}(", tabs);
+            // Scripts don't have the arguments the game never reads, whatever the game's files left there
+            defs.CommandMap.TryGetValue(CommandIndex.ToString(), out var def);
+            var written = 0;
             for (Int32 i = 0; i < Arguments.Count; ++i)
             {
-                writer.Write($"{ToStringArgument(Arguments[i], i, CommandIndex, defs)}");
-                if (i < Arguments.Count - 1)
+                if (def != null && def.IsUnread(i))
+                {
+                    continue;
+                }
+
+                if (written++ > 0)
                 {
                     writer.Write(", ");
                 }
+
+                writer.Write($"{ToStringArgument(Arguments[i], i, CommandIndex, defs)}");
             }
             writer.WriteLine(");");
         }
@@ -157,6 +166,8 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
 
             return type switch
             {
+                // The NTSC tools' memory is no value (a motion block's words only other kinds read have it)
+                "int32" or "single" when arg == AgentLabDefs.Filler => "0x" + arg.ToString("X8"),
                 // The lexer reads a negative literal's magnitude as an int, which int.MinValue's doesn't fit
                 "int32" when arg == 0x80000000 => "0x80000000",
                 "int32" => BitConverter.ToInt32(BitConverter.GetBytes(arg), 0).ToString(),

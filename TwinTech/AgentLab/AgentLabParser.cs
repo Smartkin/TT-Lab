@@ -15,17 +15,22 @@ namespace Twinsanity.AgentLab;
 ///******************************* GRAMMAR RULES ************************************
 /// * action_definition_list : action_definition - parser implemented
 /// *                         | action_definition_list
-/// * action_definition : ACTION action_name LPAREN param_definition_list RPAREN - parser implemented
-/// *                               ((ATTRIBUTE_OPEN alias_list ATTRIBUTE_CLOSE) | empty) ((COLON INTEGER) | empty) SEMICOLON
+/// * action_definition : (TILDE | empty) ACTION action_name LPAREN param_definition_list RPAREN - parser implemented
+/// *                               ((ATTRIBUTE_OPEN alias_list ATTRIBUTE_CLOSE) | empty) (STRING | empty) ((COLON INTEGER) | empty) SEMICOLON
+/// *                     (~ a command the game has no class for, the aliases its old names and the string its description)
 /// * alias_list : alias - parser implemented
 /// *            | (alias COMMA alias_list)
 /// * param_definition_list : param_definition - parser implemented
 /// *                        | (param_definition COLON param_definition_list)
-/// * param_definition : (BOOL | INT | FLOAT | TFLOAT | TINT | TANGLE) param_name - parser implemented
+/// * param_definition : (TILDE | empty) ((BOOL | INT | FLOAT | TFLOAT | TINT | TANGLE) param_name | param_name field_group) - parser implemented
+/// *                               ((ATTRIBUTE_OPEN field_group ATTRIBUTE_CLOSE) | empty)
+/// *                    (~ what the game never reads, the bracketed group the parameter's old fields)
+/// * field_group : OPEN_BRACKET field_definition (COMMA field_definition)* CLOSE_BRACKET - parser implemented
+/// * field_definition : (TILDE | empty) ((INT | SINT) field_name COLON INTEGER | BOOL field_name) - parser implemented
 /// * condition_definition_list : condition_definition - parser implemented
 /// *                            | condition_definition_list
-/// * condition_definition : CONDITION condition_name LPAREN (param_definition | empty) RPAREN - parser implemented
-/// *                               ((ATTRIBUTE_OPEN alias_list ATTRIBUTE_CLOSE) | empty)  ((COLON INTEGER) | empty) SEMICOLON
+/// * condition_definition : (TILDE | empty) CONDITION condition_name LPAREN (param_definition | empty) RPAREN - parser implemented
+/// *                               ((ATTRIBUTE_OPEN alias_list ATTRIBUTE_CLOSE) | empty) (STRING | empty) ((COLON INTEGER) | empty) SEMICOLON
 /// * behaviour_library : global_index_attribute instance_key_attribute LIBRARY behaviour_library_name OPEN_BRACKET linear_behaviour_list action CLOSE_BRACKET - parser implemented
 /// * global_index_attribute : ATTRIBUTE_OPEN GLOBAL_INDEX LPAREN INTEGER RPAREN ATTRIBUTE_CLOSE - parser implemented
 /// * instance_key_attribute : ATTRIBUTE_OPEN INSTANCE_KEY LPAREN KEY RPAREN ATTRIBUTE_CLOSE - parser implemented
@@ -46,17 +51,17 @@ namespace Twinsanity.AgentLab;
 /// *                         STATE state_name LPAREN (behaviour_name | empty) RPAREN OPEN_BRACKET (state_body_list | empty) CLOSE_BRACKET)
 /// *                     | empty
 /// * state_body_list : state_body | state_body_list - parser implemented
-/// * state_body : (IF condition (GREATER | LESS | GEQUAL | LEQUAL) factor | ELSE | COMPLETION) OPEN_BRACKET body_value_list (action_list | empty) (state_execute | empty) CLOSE_BRACKET - parser implemented
+/// * state_body : (IF condition (GREATER | LESS) factor | ELSE | COMPLETION) OPEN_BRACKET body_value_list (action_list | empty) (state_execute | empty) CLOSE_BRACKET - parser implemented
 /// * body_value_list : ((WINDOW | WEIGHT | THRESHOLD) ASSIGN factor SEMICOLON | RESTART ASSIGN bool SEMICOLON)* - parser implemented
-/// *                   (interval and unknown are the old names of window and restart)
+/// *                   (the old spellings GEQUAL, LEQUAL, interval and unknown are errors naming these)
 /// * condition : CONDITION_ID LPAREN (INTEGER | empty) RPAREN - parser implemented
 /// * action_list : action | action_list - parser implemented
 /// * action : ACTION_ID LPAREN (param_list | empty) RPAREN SEMICOLON - parser implemented
 /// * param_list : param | (param COLON param_list) - parser implemented
-/// * param : (factor | bool | tagged_literal) - parser implemented
+/// * param : (factor | bool | tagged_literal | OPEN_BRACKET (field_name ASSIGN expression (COMMA field_name ASSIGN expression)*)? CLOSE_BRACKET) - parser implemented
 /// * tagged_literal : (PROP | RAW | FLOAT | INT | ANGLE) LPAREN factor RPAREN - parser implemented
 /// * state_execute : EXECUTE state_name - parser implemented
-/// * interrupting_attribute : ATTRIBUTE_OPEN (INTERRUPTING | NON_BLOCKING) ATTRIBUTE_CLOSE - parser implemented
+/// * interrupting_attribute : ATTRIBUTE_OPEN INTERRUPTING ATTRIBUTE_CLOSE - parser implemented (NON_BLOCKING, and UNKNOWN LPAREN number RPAREN, are errors)
 /// * skip_first_body_attribute : ATTRIBUTE_OPEN SKIP_FIRST_BODY ATTRIBUTE_CLOSE - parser implemented
 /// * use_object_slot_attribute : ATTRIBUTE_OPEN USE_OBJECT_SLOT LPAREN SLOT_NAME RPAREN ATTRIBUTE_CLOSE - parser implemented
 /// * control_packet_attribute : ATTRIBUTE_OPEN CONTROL_PACKET LPAREN packet_name RPAREN ATTRIBUTE_CLOSE - parser implemented
@@ -117,10 +122,9 @@ public class AgentLabParser : IDisposable
         else switch (_currentToken.Type)
         {
             case AgentLabToken.TokenType.Action:
-                result = ActionDefinitionList();
-                break;
             case AgentLabToken.TokenType.Condition:
-                result = ConditionDefinitionList();
+            case AgentLabToken.TokenType.Tilde:
+                result = DefinitionList();
                 break;
             default:
             {
@@ -190,21 +194,43 @@ public class AgentLabParser : IDisposable
 
     private ParamDefinitionNode ParamDefinition()
     {
-        // name { int a : 4, bool b, sint c : 16 } declares the fields the game packs into one dword
-        if (_currentToken.Type == AgentLabToken.TokenType.Identifier)
+        // ~ marks a parameter the game never reads; [{ ... }] after it the fields scripts gave it before
+        var unread = TryEat(AgentLabToken.TokenType.Tilde);
+        var parameter = PlainOrPackedParamDefinition();
+        List<FieldDefinitionNode> oldFields = null;
+        if (_currentToken.Type == AgentLabToken.TokenType.AttributeOpen)
         {
-            var groupName = _currentToken;
-            EatToken(AgentLabToken.TokenType.Identifier);
-            EatToken(AgentLabToken.TokenType.OpenBracket);
-            var fields = new List<FieldDefinitionNode> { FieldDefinition() };
-            while (_currentToken.Type == AgentLabToken.TokenType.Comma)
-            {
-                EatToken(AgentLabToken.TokenType.Comma);
-                fields.Add(FieldDefinition());
-            }
+            EatToken(AgentLabToken.TokenType.AttributeOpen);
+            oldFields = FieldDefinitionGroup();
+            EatToken(AgentLabToken.TokenType.AttributeClose);
+        }
 
-            EatToken(AgentLabToken.TokenType.CloseBracket);
-            return new ParamDefinitionNode(groupName, fields);
+        parameter.Unread = unread;
+        parameter.OldFields = oldFields;
+        return parameter;
+    }
+
+    private List<FieldDefinitionNode> FieldDefinitionGroup()
+    {
+        EatToken(AgentLabToken.TokenType.OpenBracket);
+        var fields = new List<FieldDefinitionNode> { FieldDefinition() };
+        while (_currentToken.Type == AgentLabToken.TokenType.Comma)
+        {
+            EatToken(AgentLabToken.TokenType.Comma);
+            fields.Add(FieldDefinition());
+        }
+
+        EatToken(AgentLabToken.TokenType.CloseBracket);
+        return fields;
+    }
+
+    private ParamDefinitionNode PlainOrPackedParamDefinition()
+    {
+        // name { int a : 4, bool b, sint c : 16 } declares the fields the game packs into one dword
+        if (IsDefinitionName(_currentToken))
+        {
+            var groupName = DefinitionName();
+            return new ParamDefinitionNode(groupName, FieldDefinitionGroup());
         }
 
         var type = _currentToken;
@@ -223,13 +249,30 @@ public class AgentLabParser : IDisposable
                 throw Error($"Unsupported parameter type {_currentToken.Type}");
         }
 
-        var identifier = _currentToken;
-        EatToken(AgentLabToken.TokenType.Identifier);
+        var identifier = DefinitionName();
         return new ParamDefinitionNode(identifier, new TypeNode(type));
+    }
+
+    // Parameters and fields are named after what the game does with them, which can be a word scripts have as a keyword (threshold,
+    // interval, settings, priority): where only a name can be, any word is one
+    private static bool IsDefinitionName(AgentLabToken token) => token.IsWord;
+
+    private AgentLabToken DefinitionName()
+    {
+        var token = _currentToken;
+        if (token.Type == AgentLabToken.TokenType.Identifier || !token.IsWord)
+        {
+            EatToken(AgentLabToken.TokenType.Identifier);
+            return token;
+        }
+
+        _currentToken = _lexer.GetNextToken();
+        return AgentLabToken.Name(token.GetValue<string>()).WithPosition(token.Line, token.Column);
     }
 
     private FieldDefinitionNode FieldDefinition()
     {
+        var unread = TryEat(AgentLabToken.TokenType.Tilde);
         var type = _currentToken;
         if (type.Type is not (AgentLabToken.TokenType.IntegerType or AgentLabToken.TokenType.SignedIntegerType or AgentLabToken.TokenType.BooleanType))
         {
@@ -237,8 +280,7 @@ public class AgentLabParser : IDisposable
         }
 
         EatToken(type.Type);
-        var name = _currentToken;
-        EatToken(AgentLabToken.TokenType.Identifier);
+        var name = DefinitionName();
         var width = type.Type == AgentLabToken.TokenType.BooleanType ? 1 : 0;
         if (_currentToken.Type == AgentLabToken.TokenType.Colon)
         {
@@ -253,10 +295,10 @@ public class AgentLabParser : IDisposable
             throw Error($"Field {name.GetValue<string>()} needs a width of 1 to 32 bits");
         }
 
-        return new FieldDefinitionNode(name, type, width);
+        return new FieldDefinitionNode(name, type, width) { Unread = unread };
     }
 
-    private ActionDefinitionNode ActionDefinition()
+    private ActionDefinitionNode ActionDefinition(bool deleted)
     {
         EatToken(AgentLabToken.TokenType.Action);
         var token = _currentToken;
@@ -271,6 +313,7 @@ public class AgentLabParser : IDisposable
             aliases = AliasList();
         }
 
+        var description = Description();
         IAgentLabTreeNode number = Empty();
         if (_currentToken.Type == AgentLabToken.TokenType.Colon)
         {
@@ -280,19 +323,57 @@ public class AgentLabParser : IDisposable
         
         EatToken(AgentLabToken.TokenType.Semicolon);
         
-        return new ActionDefinitionNode(token, parameters, number, aliases);
+        return new ActionDefinitionNode(token, parameters, number, aliases) { Deleted = deleted, Description = description };
     }
 
-    private ActionDefinitionListNode ActionDefinitionList()
+    // What a definition's hover hint says: a string after its aliases
+    private string Description()
     {
-        var node = new ActionDefinitionListNode();
-
-        while (_currentToken.Type == AgentLabToken.TokenType.Action)
+        if (_currentToken.Type != AgentLabToken.TokenType.String)
         {
-            node.Children.Add(ActionDefinition());
+            return null;
         }
 
-        return node;
+        var description = _currentToken.GetValue<string>();
+        EatToken(AgentLabToken.TokenType.String);
+        return description;
+    }
+
+    // Definitions of actions or of conditions, each with ~ before it when the game has no class for it
+    private IAgentLabTreeNode DefinitionList()
+    {
+        var deleted = TryEat(AgentLabToken.TokenType.Tilde);
+        if (_currentToken.Type == AgentLabToken.TokenType.Condition)
+        {
+            var conditions = new ConditionDefinitionListNode();
+            conditions.Children.Add(ConditionDefinition(deleted));
+            while (_currentToken.Type is AgentLabToken.TokenType.Condition or AgentLabToken.TokenType.Tilde)
+            {
+                conditions.Children.Add(ConditionDefinition(TryEat(AgentLabToken.TokenType.Tilde)));
+            }
+
+            return conditions;
+        }
+
+        var actions = new ActionDefinitionListNode();
+        actions.Children.Add(ActionDefinition(deleted));
+        while (_currentToken.Type is AgentLabToken.TokenType.Action or AgentLabToken.TokenType.Tilde)
+        {
+            actions.Children.Add(ActionDefinition(TryEat(AgentLabToken.TokenType.Tilde)));
+        }
+
+        return actions;
+    }
+
+    private bool TryEat(AgentLabToken.TokenType tokenType)
+    {
+        if (_currentToken.Type != tokenType)
+        {
+            return false;
+        }
+
+        EatToken(tokenType);
+        return true;
     }
 
     private AliasListNode AliasList()
@@ -316,7 +397,7 @@ public class AgentLabParser : IDisposable
         return new AliasNode(token);
     }
 
-    private ConditionDefinitionNode ConditionDefinition()
+    private ConditionDefinitionNode ConditionDefinition(bool deleted)
     {
         EatToken(AgentLabToken.TokenType.Condition);
         var token = _currentToken;
@@ -335,6 +416,7 @@ public class AgentLabParser : IDisposable
             aliases = AliasList();
         }
 
+        var description = Description();
         IAgentLabTreeNode number = Empty();
         if (_currentToken.Type == AgentLabToken.TokenType.Colon)
         {
@@ -344,19 +426,7 @@ public class AgentLabParser : IDisposable
         
         EatToken(AgentLabToken.TokenType.Semicolon);
         
-        return new ConditionDefinitionNode(token, parameter, number, aliases);
-    }
-
-    private ConditionDefinitionListNode ConditionDefinitionList()
-    {
-        var node = new ConditionDefinitionListNode();
-
-        while (_currentToken.Type == AgentLabToken.TokenType.Condition)
-        {
-            node.Children.Add(ConditionDefinition());
-        }
-
-        return node;
+        return new ConditionDefinitionNode(token, parameter, number, aliases) { Deleted = deleted, Description = description };
     }
 
     private AttributeListNode AttributeList()
@@ -391,6 +461,7 @@ public class AgentLabParser : IDisposable
                 node = GraphPriorityAttribute();
                 break;
             case AgentLabToken.TokenType.NonBlocking:
+                throw Error("[NonBlocking] was renamed, write [Interrupting]");
             case AgentLabToken.TokenType.Interrupting:
             case AgentLabToken.TokenType.SkipFirstBody:
             case AgentLabToken.TokenType.UseObjectSlot:
@@ -402,9 +473,7 @@ public class AgentLabParser : IDisposable
                 node = BehaviourLibraryAttribute();
                 break;
             case AgentLabToken.TokenType.Unknown:
-                SkipUnknownAttribute();
-                node = null;
-                break;
+                throw Error("[Unknown(n)] held state bits the game never reads, remove it");
             default:
                 // TODO: Raise parser error instead of throwing an exception
                 throw Error($"Unknown attribute {_currentToken.Value} {_currentToken.Type}");
@@ -771,10 +840,10 @@ public class AgentLabParser : IDisposable
         return _currentToken.Type == AgentLabToken.TokenType.Identifier && _currentToken.GetValue<string>() == keyword;
     }
 
+    // else and completion run the fallback and the always passing condition, neither reads its parameter
     private static ConditionNode BuiltInCondition(AgentLabToken at, string name)
     {
-        var token = new AgentLabToken(AgentLabToken.TokenType.Identifier, name).WithPosition(at.Line, at.Column);
-        return new ConditionNode(token, new NumberNode(new AgentLabToken(AgentLabToken.TokenType.Integer, 0).WithPosition(at.Line, at.Column)));
+        return new ConditionNode(new AgentLabToken(AgentLabToken.TokenType.Identifier, name).WithPosition(at.Line, at.Column));
     }
 
     private StateBodyNode StateBody()
@@ -803,14 +872,16 @@ public class AgentLabParser : IDisposable
             switch (_currentToken.Type)
             {
                 case AgentLabToken.TokenType.Greater:
-                case AgentLabToken.TokenType.GreaterEqual:
-                    EatToken(_currentToken.Type);
+                    EatToken(AgentLabToken.TokenType.Greater);
                     break;
                 case AgentLabToken.TokenType.Less:
-                case AgentLabToken.TokenType.LessEqual:
-                    EatToken(_currentToken.Type);
+                    EatToken(AgentLabToken.TokenType.Less);
                     isNot = true;
                     break;
+                case AgentLabToken.TokenType.GreaterEqual:
+                    throw Error("Write >, the game only compares greater than");
+                case AgentLabToken.TokenType.LessEqual:
+                    throw Error("Write <, the game only compares less than");
                 default:
                     throw Error($"Expected a comparison after the condition, found {_currentToken.Type}");
             }
@@ -824,8 +895,17 @@ public class AgentLabParser : IDisposable
         IAgentLabTreeNode restart = null;
         while (true)
         {
-            // interval and unknown are what the values used to be called
-            if (_currentToken.Type == AgentLabToken.TokenType.Interval || IsKeyword("window"))
+            if (_currentToken.Type == AgentLabToken.TokenType.Interval)
+            {
+                throw Error("interval was renamed, write window");
+            }
+
+            if (_currentToken.Type == AgentLabToken.TokenType.Unknown)
+            {
+                throw Error("unknown was renamed, write restart");
+            }
+
+            if (IsKeyword("window"))
             {
                 window = BodyValue(ref window, "window");
             }
@@ -837,14 +917,14 @@ public class AgentLabParser : IDisposable
             {
                 threshold = BodyValue(ref threshold, "threshold");
             }
-            else if (_currentToken.Type == AgentLabToken.TokenType.Unknown || IsKeyword("restart"))
+            else if (IsKeyword("restart"))
             {
                 if (restart != null)
                 {
                     throw Error("restart is set twice");
                 }
 
-                EatToken(_currentToken.Type);
+                EatToken(AgentLabToken.TokenType.Identifier);
                 EatToken(AgentLabToken.TokenType.Assign);
                 restart = Boolean();
                 EatToken(AgentLabToken.TokenType.Semicolon);
@@ -951,7 +1031,7 @@ public class AgentLabParser : IDisposable
         return _currentToken.Type == AgentLabToken.TokenType.OpenBracket ? FieldGroup() : Factor();
     }
 
-    // {name = value, ...}: the fields of a packed parameter, the ones left out are 0
+    // {name = value, ...}: the fields of a packed parameter, the ones left out are 0 (the ones the game never reads the filler's bits)
     private FieldGroupNode FieldGroup()
     {
         var token = _currentToken;
@@ -959,8 +1039,7 @@ public class AgentLabParser : IDisposable
         var fields = new List<(AgentLabToken, IAgentLabTreeNode)>();
         while (_currentToken.Type != AgentLabToken.TokenType.CloseBracket)
         {
-            var name = _currentToken;
-            EatToken(AgentLabToken.TokenType.Identifier);
+            var name = DefinitionName();
             EatToken(AgentLabToken.TokenType.Assign);
             fields.Add((name, Expression()));
             if (_currentToken.Type != AgentLabToken.TokenType.Comma)
@@ -973,15 +1052,6 @@ public class AgentLabParser : IDisposable
 
         EatToken(AgentLabToken.TokenType.CloseBracket);
         return new FieldGroupNode(token, fields);
-    }
-
-    // [Unknown(n)] of older scripts held the state's bits the game never reads, it's dropped
-    private void SkipUnknownAttribute()
-    {
-        EatToken(AgentLabToken.TokenType.Unknown);
-        EatToken(AgentLabToken.TokenType.LeftParen);
-        Number();
-        EatToken(AgentLabToken.TokenType.RightParen);
     }
 
     private UseObjectSlotAttributeNode UseObjectSlot()
@@ -1079,9 +1149,8 @@ public class AgentLabParser : IDisposable
         IAttributeNode attribute;
         switch (_currentToken.Type)
         {
-            case AgentLabToken.TokenType.NonBlocking:
             case AgentLabToken.TokenType.Interrupting:
-                EatToken(_currentToken.Type);
+                EatToken(AgentLabToken.TokenType.Interrupting);
                 attribute = new InterruptingAttributeNode();
                 break;
             case AgentLabToken.TokenType.SkipFirstBody:

@@ -59,7 +59,7 @@
     "keywords": {
       "patterns": [
         { "match": "\\b(library|behaviour|state|starter|assigner|settings|data|packet)\\b", "name": "storage.type.agentlab" },
-        { "match": "\\b(if|else|completion|execute|window|weight|threshold|restart|interval|unknown|const)\\b", "name": "keyword.control.agentlab" },
+        { "match": "\\b(if|else|completion|execute|window|weight|threshold|restart|const)\\b", "name": "keyword.control.agentlab" },
         { "match": "\\b(bool|int|sint|float|tfloat|tint|tangle|string|action|condition)\\b", "name": "storage.type.primitive.agentlab" },
         { "match": "\\b(Prop|Raw|Float|Int|Angle)(?=\\()", "name": "support.function.agentlab" },
         { "match": "\\b(true|false)\\b", "name": "constant.language.agentlab" }
@@ -82,7 +82,7 @@
       "name": "variable.other.constant.agentlab"
     },
     "operators": {
-      "match": ">=|<=|==|=|>|<|!|\\+|-|\\*|/",
+      "match": "==|=|>|<|!|\\+|-|\\*|/",
       "name": "keyword.operator.agentlab"
     }
   }

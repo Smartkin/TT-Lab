@@ -46,12 +46,12 @@ public class BehaviourGraphData : AbstractAssetData
                                                         // is above the threshold (below it with <) and among the passing bodies the one with the largest
                                                         // (result - threshold) * weight runs its commands top to bottom, then jumps where its execute says.
                                                         // weight = ...; sets the weight, 1 / threshold without it
-                                                        if IsCollidable(0) > 0.5 {
+                                                        if IsCollidable() > 0.5 {
                                                             window = 0.2; // Only some conditions read it: the event conditions (touched, spun, got a message) pass when the event happened within this many seconds
                                                             // Commands come from the action definitions (Ctrl+Space lists them with their parameters). Some arguments are
                                                             // several fields the game packs into one value, written in braces: any order, the fields left out are 0, {} for none.
-                                                            // A number instead of the braces sets the whole value at once
-                                                            DoAnimation({slotCount = 1, blendTimeGiven = true}, 0.2, 0.0, 0.0, 0.0, {slot1 = 0, slot2 = 255, slot3 = 255, slot4 = 255});
+                                                            // What the game never reads isn't written at all
+                                                            DoAnimation({slotCount = 1, blendTimeGiven = true}, 0.2, 0.0, 0.0, 0.0, {slots0 = 0, slots1 = 255, slots2 = 255, slots3 = 255});
                                                             // tfloat, tint and tangle arguments (like the blend time above) take a literal or Prop(n), the instance's float, int
                                                             // or angle property n, read when the command runs. Their low 3 bits hold the tag, so a literal keeps 21 bits of precision
                                                             execute NextState;
@@ -74,7 +74,7 @@ public class BehaviourGraphData : AbstractAssetData
                                                     state NextState() {
                                                     }
 
-                                                    // Commands renamed since a script was written still compile under their old names (AUnknown_N and the like).
+                                                    // The names commands and conditions had before TT Lab 2.0.0 get an error naming them as they are now.
                                                     // Look at the game's scripts for control packets and the rest
                                                }
                                                """;

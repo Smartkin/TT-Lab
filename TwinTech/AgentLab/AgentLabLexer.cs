@@ -12,7 +12,7 @@ public class AgentLabLexer : IDisposable
     private StringReader _reader;
     private AgentLabToken _currentToken;
     private List<AgentLabToken> _reservedKeywords = new();
-    private char[] _reservedChar = { '/', '*', '!', '[', ']', '{', '}', '(', ')', '+', '-', '=', ';', ':', ',', '>', '<', '"', '\'' };
+    private char[] _reservedChar = { '/', '*', '!', '[', ']', '{', '}', '(', ')', '+', '-', '=', ';', ':', ',', '>', '<', '"', '\'', '~' };
     private static readonly Lazy<HashSet<string>> ReservedWords = new(() => new AgentLabLexer(string.Empty)._reservedKeywords.Select(keyword => keyword.ToString()).ToHashSet());
     private Char? _currentChar;
     private int _line = 1;
@@ -248,6 +248,7 @@ public class AgentLabLexer : IDisposable
                     ')' => new AgentLabToken(AgentLabToken.TokenType.RightParen, ')'),
                     '{' => new AgentLabToken(AgentLabToken.TokenType.OpenBracket, '{'),
                     '}' => new AgentLabToken(AgentLabToken.TokenType.CloseBracket, '}'),
+                    '~' => new AgentLabToken(AgentLabToken.TokenType.Tilde, '~'),
                     _ => token
                 };
                 

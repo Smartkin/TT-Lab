@@ -3,12 +3,50 @@ using System.Collections.Generic;
 
 namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
 {
+    /// <summary>
+    /// The commands and conditions of a version of the game as the decompilation has them (AgentLabSync.py writes them), which
+    /// LabActionGenerator.py writes the compiler's definitions of
+    /// </summary>
     public class AgentLabDefs
     {
-        public Dictionary<String, String> ConditionMap { get; set; }
+        /// <summary>
+        /// What a word or the bits of a field the game never reads hold, the NTSC version's tools' uninitialised memory: scripts
+        /// don't have them, the compiler writes this there
+        /// </summary>
+        public const UInt32 Filler = 0xCDCDCDCD;
+
+        /// <summary>
+        /// The conditions by index, both versions have the same (the PS2 definitions keep them)
+        /// </summary>
+        public Dictionary<String, AgentLabConditionDef> Conditions { get; set; }
         public List<String> CommandSizes { get; set; }
         public List<Int32> DeletedCommands { get; set; }
         public Dictionary<String, AgentLabCommandDef> CommandMap { get; set; }
+
+        public AgentLabConditionDef GetCondition(UInt32 index)
+        {
+            if (Conditions == null || !Conditions.TryGetValue(index.ToString(), out var condition))
+            {
+                return null;
+            }
+
+            return condition;
+        }
+    }
+    /// <summary>
+    /// A condition: its name, the parameter its check reads (none: it reads none, scripts don't give one and the compiler writes 0),
+    /// what it does and the names it went by before, which scripts get an error for
+    /// </summary>
+    public class AgentLabConditionDef
+    {
+        public String Name { get; set; }
+        public String Parameter { get; set; }
+        public String Description { get; set; }
+        public List<String> OldNames { get; set; }
+        /// <summary>
+        /// The game has no condition of the index, scripts naming it get an error
+        /// </summary>
+        public Boolean Deleted { get; set; }
     }
     public class AgentLabCommandDef
     {
@@ -22,14 +60,32 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
         /// </summary>
         public List<String> ArgumentNames { get; set; }
         /// <summary>
-        /// Names the command went by before, which scripts written with them still compile under
-        /// </summary>
-        public List<String> Aliases { get; set; }
-        /// <summary>
         /// The fields of the arguments the game packs into one dword (flags, bytes, halfwords), by argument index. The
-        /// fields of an argument cover all its 32 bits, so scripts can hold every value the game's do
+        /// fields of an argument cover all its 32 bits
         /// </summary>
         public Dictionary<String, List<AgentLabArgumentField>> ArgumentFields { get; set; }
+        /// <summary>
+        /// The arguments the game never reads, by index: scripts don't have them, they're the filler
+        /// </summary>
+        public List<Int32> Unread { get; set; }
+        /// <summary>
+        /// The fields arguments had before (their old layouts), by argument index, which scripts get an error naming the new ones for
+        /// </summary>
+        public Dictionary<String, List<AgentLabArgumentField>> OldFields { get; set; }
+        /// <summary>
+        /// Names the command went by before, which scripts get an error naming the new one for
+        /// </summary>
+        public List<String> OldNames { get; set; }
+        public String Description { get; set; }
+        /// <summary>
+        /// The game has no command of the index, scripts naming it get an error
+        /// </summary>
+        public Boolean Deleted { get; set; }
+
+        public Boolean IsUnread(Int32 argument)
+        {
+            return Unread != null && Unread.Contains(argument);
+        }
 
         public List<AgentLabArgumentField> GetFields(Int32 argument)
         {
@@ -54,6 +110,10 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
         public Int32 Bit { get; set; }
         public Int32 Width { get; set; }
         public String Type { get; set; }
+        /// <summary>
+        /// The game never reads the field: scripts don't have it, it's the filler's bits
+        /// </summary>
+        public Boolean Unread { get; set; }
 
         public Boolean IsBool => Type == BoolType;
         public Boolean IsSigned => Type == SignedIntType;
@@ -95,9 +155,18 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
         {
             return (dword & ~Mask) | (((UInt32)value << Bit) & Mask);
         }
+
+        /// <summary>
+        /// The field as the definitions declare it: <c>bool name</c>, <c>int name : width</c> or <c>sint name : width</c>
+        /// </summary>
+        public override String ToString()
+        {
+            return IsBool ? $"bool {Name}" : $"{(IsSigned ? SignedIntType : IntType)} {Name} : {Width}";
+        }
     }
     /// <summary>
-    /// The script form of a packed argument: <c>{name = value, ...}</c> with the fields that aren't 0 in the order they're declared
+    /// The script form of a packed argument: <c>{name = value, ...}</c> with the fields the game reads that aren't 0 in the order
+    /// they're declared
     /// </summary>
     public static class PackedArgument
     {
@@ -107,7 +176,7 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
             foreach (var field in fields)
             {
                 var fieldValue = field.Get(value);
-                if (fieldValue == 0)
+                if (field.Unread || fieldValue == 0)
                 {
                     continue;
                 }
@@ -118,7 +187,7 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
                 }
                 else if (field.Name.StartsWith("unused"))
                 {
-                    // leftover tool memory, kept for byte exact scripts, is easier to tell apart in hex
+                    // leftover tool memory the Xbox's own layouts keep is easier to tell apart in hex
                     parts.Add($"{field.Name} = 0x{(UInt32)fieldValue & (field.Mask >> field.Bit):X}");
                 }
                 else

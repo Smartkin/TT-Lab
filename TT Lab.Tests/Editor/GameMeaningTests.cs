@@ -160,7 +160,7 @@ public sealed class GameMeaningTests : IDisposable
 
         var boxes = kinds.Nodes.ToDictionary(node => node.Property.Name);
         Assert.DoesNotContain(nameof(Enums.ContactKinds.Unused0), boxes.Keys);
-        Assert.Contains("ObjectContextFlags3or22", boxes[nameof(Enums.ContactKinds.Burning)].Hint);
+        Assert.Contains("HitByBurning", boxes[nameof(Enums.ContactKinds.Burning)].Hint);
         Assert.Contains("Nothing tests it", boxes[nameof(Enums.ContactKinds.Sinking)].Hint);
         boxes[nameof(Enums.ContactKinds.Water)].Property.SetValue(true);
         Assert.Equal(Enums.ContactKinds.Burning | Enums.ContactKinds.Sinking | Enums.ContactKinds.Unused0 | Enums.ContactKinds.Water, data.ContactMessage.Kinds);

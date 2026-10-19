@@ -9,6 +9,10 @@ internal class FieldDefinitionNode : IAgentLabTreeNode
     public string Name { get; }
     public AgentLabToken.TokenType Type { get; }
     public int Width { get; }
+    /// <summary>
+    /// A field the game never reads: scripts don't have it, it's written as the 0xCD filler's bits
+    /// </summary>
+    public bool Unread { get; init; }
 
     public FieldDefinitionNode(AgentLabToken name, AgentLabToken type, int width)
     {

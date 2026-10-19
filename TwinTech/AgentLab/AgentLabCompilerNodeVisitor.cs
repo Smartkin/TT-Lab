@@ -220,13 +220,6 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
             return (uint)(int)value;
         }
 
-        // Scripts written before the tagged values were known have the bits of a property reference printed as a
-        // denormal float, which no real value is, so those bits are kept as they are
-        if (taggedType != null && value is float tiny && tiny != 0.0f && MathF.Abs(tiny) < 1e-30f)
-        {
-            return BitConverter.SingleToUInt32Bits(tiny);
-        }
-
         switch (parameterType)
         {
             case nameof(AgentLabToken.TokenType.FloatType):
@@ -250,13 +243,19 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
         };
     }
 
-    // The dword a {name = value, ...} argument stands for: every field at its bits, the ones left out 0
+    // The dword a {name = value, ...} argument stands for: every field at its bits, the ones left out 0, the filler's bits where the game never reads them
     private uint PackFields(FieldGroupNode group, AgentLabParamSymbol parameter)
     {
-        var dword = 0u;
+        if (parameter?.Fields == null)
+        {
+            throw new AgentLabSyntaxException("The parameter takes no fields", group.Token.Line, group.Token.Column);
+        }
+
+        var dword = parameter.FillerBits;
         foreach (var (name, valueNode) in group.Fields)
         {
-            var field = parameter?.FindField(name.GetValue<string>()) ?? throw new AgentLabSyntaxException($"No field {name.GetValue<string>()}", name.Line, name.Column);
+            var fieldName = name.GetValue<string>();
+            var field = parameter.FindField(fieldName) ?? throw new AgentLabSyntaxException(parameter.WhyNoField(fieldName, "the command"), name.Line, name.Column);
             var value = Visit(valueNode) switch
             {
                 bool b => b ? 1L : 0L,
@@ -284,13 +283,27 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
         action.CommandIndex = (ushort)actionSymbol.Id;
         var parameters = actionSymbol.Parameters?.GetSymbols<AgentLabParamSymbol>().ToList() ?? new List<AgentLabParamSymbol>();
         var arguments = new List<uint>();
-        if (actionNode.Parameters != null)
+        var given = actionNode.Parameters?.Children ?? new List<IAgentLabTreeNode>();
+        // Scripts don't have what the game never reads, the filler goes there
+        var next = 0;
+        foreach (var parameter in parameters)
         {
-            for (var i = 0; i < actionNode.Parameters.Children.Count; i++)
+            if (parameter.IsUnread)
             {
-                var paramNode = (ParamNode)actionNode.Parameters.Children[i];
-                arguments.Add(EncodeArgument(paramNode.Value, i < parameters.Count ? parameters[i] : null));
+                arguments.Add(AgentLabCompilerFiller.Word);
+                continue;
             }
+
+            if (next < given.Count)
+            {
+                arguments.Add(EncodeArgument(((ParamNode)given[next++]).Value, parameter));
+            }
+        }
+
+        // Commands of no definition take what they're given
+        while (next < given.Count)
+        {
+            arguments.Add(EncodeArgument(((ParamNode)given[next++]).Value, null));
         }
 
         action.Arguments = arguments;
@@ -331,7 +344,7 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
         var condition = new TwinBehaviourCondition();
         var conditionSymbol = _symbolTable.Lookup<AgentLabConditionSymbol>(conditionNode.Name);
         condition.ConditionIndex = (ushort)conditionSymbol.Id;
-        condition.Parameter = (ushort)(int)Visit(conditionNode.Number);
+        condition.Parameter = conditionNode.Number == null ? AgentLabCompilerFiller.ConditionParameter : (ushort)(int)Visit(conditionNode.Number);
         
         return condition;
     }
@@ -571,16 +584,7 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
         }
         else
         {
-            // GlobalObjectId is the old name, when the index still got resolved as an object
-            var value = Visit(assign.Assign.Right);
-            if (value is string stringValue)
-            {
-                assigner.RefListIndex = string.IsNullOrEmpty(stringValue) ? TwinBehaviourAssigner.NoRefListIndex : _options.Resolver.GetObjectIdResolver().ResolveGlobalObjectId(stringValue);
-            }
-            else
-            {
-                assigner.RefListIndex = (ushort)ToInt(value);
-            }
+            assigner.RefListIndex = (ushort)ToInt(Visit(assign.Assign.Right));
         }
         
         return null;
