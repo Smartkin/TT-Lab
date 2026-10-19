@@ -42,12 +42,7 @@ public static class OverrideWriter
         }
 
         var project = ProjectContext.Current ?? throw new InvalidOperationException($"{asset.Alias} can't be saved without a project");
-        if (!File.Exists(Path.Combine(asset.FullPath, $"{asset.Name}.json")))
-        {
-            throw new ReadOnlyPackageException($"{asset.Alias} isn't in the files of the game's package {asset.Package.GetPackageName()}, which is read-only: " +
-                                               "new assets go into your own packages, and the game's files come back by unpacking the game's packages again", asset.Package);
-        }
-
+        CheckHasFiles(asset);
         var store = project.Overrides;
         bool changed;
         lock (store.WriteLockOf(asset.URI))
@@ -61,6 +56,19 @@ public static class OverrideWriter
         }
 
         LinkIndex.Saved(asset);
+    }
+
+    /// <summary>
+    /// Refuses, naming it, an asset the writer has nothing to override of: one whose metadata file the game's package doesn't have (made
+    /// in it, never written, or missing)
+    /// </summary>
+    internal static void CheckHasFiles(SerializableAsset asset)
+    {
+        if (!File.Exists(Path.Combine(asset.FullPath, $"{asset.Name}.json")))
+        {
+            throw new ReadOnlyPackageException($"{asset.Alias} isn't in the files of the game's package {asset.Package.GetPackageName()}, which is read-only: " +
+                                               "new assets go into your own packages, and the game's files come back by unpacking the game's packages again", asset.Package);
+        }
     }
 
     // Whether the override or its data file changed

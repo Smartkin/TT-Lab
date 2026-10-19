@@ -153,6 +153,13 @@ public class LevelChunk : SerializableAsset
     {
         var assetManager = AssetManager.Get();
         var allCurrentAssets = ChunkResources.Select(assetManager.GetAsset).ToList();
+        // A new resource the writer takes (in a game's package) has no files of the game's to override and is refused, before the chunk is
+        // written: its override listed the resource, which never got files and wasn't in the project opened again
+        foreach (var asset in allCurrentAssets.OfType<SerializableAsset>().Where(asset => asset.IsUnsaved && OverrideWriter.Takes(asset)))
+        {
+            OverrideWriter.CheckHasFiles(asset);
+        }
+
         var chunkFolder = GetChunkFolder();
         foreach (var asset in chunkFolder.Children.Select(assetManager.GetAsset))
         {
@@ -173,7 +180,7 @@ public class LevelChunk : SerializableAsset
             }
 
             // The game's resources saved into overrides are saved by the document that changed them (its changed assets): the layers below
-            // aren't read again for every instance of the chunk. One never written is refused by the writer
+            // aren't read again for every instance of the chunk. A new one is saved here, it was checked above
             if (OverrideWriter.Takes(asset) && asset is not SerializableAsset { IsUnsaved: true })
             {
                 continue;

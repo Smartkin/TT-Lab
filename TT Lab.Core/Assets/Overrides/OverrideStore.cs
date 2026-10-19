@@ -790,15 +790,31 @@ public sealed class OverrideStore
     internal object WriteLockOf(LabURI uri) => _writeLocks.GetOrAdd(uri, _ => new object());
 
     /// <summary>
-    /// Takes the project's override of the asset away: its file and its data file go, the asset's metadata is read again in place with the
-    /// layers below, its data is let go of so what reads it next reads theirs, and the editors showing it show it again, asking first about
-    /// their unsaved changes to it. False when the project has no override of the asset
+    /// Takes the project's override of the asset away: the editors showing the asset close first, asking about their unsaved changes like
+    /// for deleting and moving it, then the override's file and its data file go, the asset's metadata is read again in place with the
+    /// layers below, its data is let go of so what reads it next reads theirs, and the editors that drew it without showing it (a scene
+    /// drawing a texture) draw it again. False when the project has no override of the asset or closing its editors was cancelled, which
+    /// leaves everything as it was
     /// </summary>
     /// <remarks>
-    /// The data an open editor shows stays with the asset until the editors are asked: the one keeping its unsaved changes saves them
+    /// The editors close before anything is read again: one keeping its unsaved changes lost what they changed of the metadata read again
+    /// under it, and went on editing lists the asset no longer had (a chunk's resources). An editor opened meanwhile keeps the data until
+    /// the editors showing the asset again let go of it
     /// </remarks>
-    public bool Revert(IAsset asset)
+    public async Task<bool> RevertAsync(IAsset asset)
     {
+        if (!HasProjectOverride(asset))
+        {
+            return false;
+        }
+
+        var editors = EditorHost.Current;
+        if (editors != null && !await editors.CloseEditorsReferencing(new HashSet<LabURI> { asset.URI }))
+        {
+            Log.WriteLine($"Reverting {asset.Alias} was cancelled.");
+            return false;
+        }
+
         lock (WriteLockOf(asset.URI))
         {
             if (!OverrideWriter.DeleteOwn(this, asset))
@@ -812,8 +828,7 @@ public sealed class OverrideStore
             }
         }
 
-        var editors = EditorHost.Current;
-        if (editors == null || !editors.IsShown(asset.URI))
+        if (editors?.IsShown(asset.URI) != true)
         {
             asset.UnloadData();
         }

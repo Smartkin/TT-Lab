@@ -7,6 +7,7 @@ using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Assets.Overrides;
+using TT_Lab.Hosting;
 using TT_Lab.Project;
 using TT_Lab.Project.Links;
 using TT_Lab.Tests.Support;
@@ -454,7 +455,7 @@ public sealed class OverrideWriterTests : IDisposable
 
     // Reverting takes the override away and reads the game's asset again: its metadata in place, its data from its file once it's read
     [Fact]
-    public void RevertingPutsTheGamesAssetBack()
+    public async Task RevertingPutsTheGamesAssetBack()
     {
         Open();
         var crab = AddCrab();
@@ -469,8 +470,8 @@ public sealed class OverrideWriterTests : IDisposable
         graph.Save();
         var told = TellsOfLayers();
 
-        Assert.True(Store.Revert(crab));
-        Assert.True(Store.Revert(graph));
+        Assert.True(await Store.RevertAsync(crab));
+        Assert.True(await Store.RevertAsync(graph));
 
         Assert.Empty(ProjectLayerFiles());
         Assert.Equal(retail, RetailFiles());
@@ -483,7 +484,129 @@ public sealed class OverrideWriterTests : IDisposable
         Assert.Equal(2, told.Count);
         Assert.Same(crab, Assert.Single(told[0]));
         Assert.Same(graph, Assert.Single(told[1]));
-        Assert.False(Store.Revert(crab));
+        Assert.False(await Store.RevertAsync(crab));
+    }
+
+    // The editors showing the asset close before anything is reverted, asking about their unsaved changes: the metadata read again under
+    // an editor keeping them lost what they changed of it, and its lists were others than the editor's. Cancelled, nothing changes
+    [Fact]
+    public async Task RevertingClosesTheEditorsShowingTheAssetFirst()
+    {
+        Open();
+        var crab = AddCrab();
+        Project.WriteRetail();
+        var data = ((IAsset)crab).GetData<GameObjectData>();
+        data.ExitPointCount = 5;
+        crab.Alias = "Big crab";
+        crab.Save();
+        var told = TellsOfLayers();
+        var before = EditorHost.Current;
+        try
+        {
+            var kept = new FakeEditors(crab.URI, closes: false);
+            EditorHost.Current = kept;
+
+            Assert.False(await Store.RevertAsync(crab));
+
+            Assert.Equal([crab.URI], Assert.Single(kept.Closed));
+            Assert.True(File.Exists(OverridePath(crab.URI)));
+            Assert.Equal("Big crab", crab.Alias);
+            Assert.Same(data, crab.AssetData);
+            Assert.Empty(told);
+            Assert.Empty(kept.Changed);
+
+            var closed = new FakeEditors(crab.URI, closes: true);
+            var whileClosing = new List<(bool OverrideThere, string Alias, bool Loaded)>();
+            closed.WhileClosing = () => whileClosing.Add((File.Exists(OverridePath(crab.URI)), crab.Alias, crab.IsLoaded));
+            EditorHost.Current = closed;
+
+            Assert.True(await Store.RevertAsync(crab));
+
+            Assert.Equal([(true, "Big crab", true)], whileClosing);
+            Assert.False(File.Exists(OverridePath(crab.URI)));
+            Assert.Equal("Crab", crab.Alias);
+            Assert.False(crab.IsLoaded);
+            Assert.Same(crab, Assert.Single(Assert.Single(told)));
+            // What drew it without showing it (a scene drawing a texture) draws it again
+            Assert.Same(crab, Assert.Single(Assert.Single(closed.Changed)));
+            Assert.Equal((byte)2, ((IAsset)crab).GetData<GameObjectData>().ExitPointCount);
+        }
+        finally
+        {
+            EditorHost.Current = before;
+        }
+    }
+
+    // An editor that opened on the asset while the others closed keeps its data, the editors showing the asset again let go of it
+    [Fact]
+    public async Task AnEditorOpenedMeanwhileKeepsTheDataUntilTheEditorsShowTheAssetAgain()
+    {
+        Open();
+        var crab = AddCrab();
+        Project.WriteRetail();
+        ((IAsset)crab).GetData<GameObjectData>().ExitPointCount = 5;
+        crab.Save();
+        var data = ((IAsset)crab).GetData<GameObjectData>();
+        var before = EditorHost.Current;
+        try
+        {
+            var editors = new FakeEditors(crab.URI, closes: true, showsAfterClosing: true);
+            EditorHost.Current = editors;
+
+            Assert.True(await Store.RevertAsync(crab));
+
+            Assert.Same(data, crab.AssetData);
+            Assert.Same(crab, Assert.Single(Assert.Single(editors.Changed)));
+            Assert.False(File.Exists(OverridePath(crab.URI)));
+        }
+        finally
+        {
+            EditorHost.Current = before;
+        }
+    }
+
+    // The open editors as the core asks them: showing the asset until they're closed, which they answer as told
+    private sealed class FakeEditors(LabURI shown, bool closes, bool showsAfterClosing = false) : IEditorHost
+    {
+        private bool _shows = true;
+
+        public List<IReadOnlySet<LabURI>> Closed { get; } = [];
+
+        public List<IReadOnlyCollection<IAsset>> Changed { get; } = [];
+
+        public Action? WhileClosing { get; set; }
+
+        public Task<bool> CloseEditorsReferencing(IReadOnlySet<LabURI> assets)
+        {
+            Closed.Add(assets);
+            WhileClosing?.Invoke();
+            _shows = !closes || showsAfterClosing;
+            return Task.FromResult(closes);
+        }
+
+        public bool IsShown(LabURI asset) => _shows && asset == shown;
+
+        public Task ShowChangedAssets(IReadOnlyCollection<IAsset> assets)
+        {
+            Changed.Add(assets);
+            return Task.CompletedTask;
+        }
+
+        public void ForgetDeletedAssets(IReadOnlySet<LabURI> assets)
+        {
+        }
+
+        public void FollowMovedAssets(IReadOnlyDictionary<LabURI, LabURI> moved)
+        {
+        }
+
+        public IReadOnlyList<string> UnsavedEditorsReferencing(IReadOnlySet<LabURI> assets) => [];
+
+        public bool? TryEdit(LabURI asset, string nodePath, Func<object?, object?> change) => null;
+
+        public bool TryAddDependency(LabURI package, LabURI dependency) => false;
+
+        public IReadOnlySet<string> LinksKeptByHistory(IReadOnlySet<string> links) => new HashSet<string>();
     }
 
     // The game's assets can't be deleted while their packages are read-only, in legacy mode they can and get recorded
@@ -509,6 +632,95 @@ public sealed class OverrideWriterTests : IDisposable
         Assert.True(await AssetDeletion.DeleteAsync(crab));
         Assert.False(File.Exists(Path.Combine(crab.FullPath, "Crab.json")));
         Assert.Equal([crab.URI], LegacyWrites.Of(Project.Project));
+    }
+
+    // Deleting a game's asset in legacy mode deletes the project's override of it and its data file too, which is told: they stayed and
+    // overrode nothing once the project was opened again
+    [Fact]
+    public async Task DeletingInLegacyModeDeletesTheProjectsOverrideOfTheAsset()
+    {
+        Open();
+        var crab = AddCrab();
+        var graph = AddGraph("behaviour COM_CRAB {}");
+        Project.WriteRetail();
+        ((IAsset)crab).GetData<GameObjectData>().ExitPointCount = 5;
+        crab.Save();
+        ((IAsset)graph).GetData<BehaviourGraphData>().Graph = "behaviour COM_CRAB { state Walk {} }";
+        graph.Save();
+        Assert.Equal(["Global PS2/BehaviourGraph/COM_CRAB.lab", "Global PS2/BehaviourGraph/COM_CRAB.override", "Global PS2/GameObject/Crab.override"],
+            ProjectLayerFiles());
+        var gameFiles = new[] { Path.Combine(crab.FullPath, "Crab.json"), Path.Combine(Project.Project.ProjectPath, crab.RetailDataLoadPath),
+            Path.Combine(graph.FullPath, "COM_CRAB.json"), Path.Combine(Project.Project.ProjectPath, graph.RetailDataLoadPath) };
+        Assert.All(gameFiles, file => Assert.True(File.Exists(file)));
+        Project.Project.LegacyMode = true;
+        var told = TellsOfLayers();
+
+        Assert.True(await AssetDeletion.DeleteAsync(crab));
+        Assert.True(await AssetDeletion.DeleteAsync(graph));
+
+        Assert.Empty(ProjectLayerFiles());
+        Assert.All(gameFiles, file => Assert.False(File.Exists(file)));
+        Assert.Equal([crab, graph], told.Select(assets => Assert.Single(assets)));
+        Assert.Equal([graph.URI, crab.URI], LegacyWrites.Of(Project.Project));
+        var opened = Project.Reopen();
+        Assert.Empty(opened.Overrides.Orphans);
+        Assert.False(opened.AssetManager.DoesAssetExist(crab.URI));
+        Assert.False(opened.AssetManager.DoesAssetExist(graph.URI));
+    }
+
+    // Legacy mode records a game's chunk and package written in place like any of the game's assets, a chunk saved as it was not
+    [Fact]
+    public void LegacyModeRecordsAGamesChunkAndPackageWrittenInPlace()
+    {
+        Open(true);
+        var first = AddPosition("Position 0", 0, new Vector3(1, 0, 0));
+        var second = AddPosition("Position 1", 1, new Vector3(2, 0, 0));
+        var chunk = AddBeach(first);
+        Project.WriteRetail();
+        var retail = RetailFiles();
+
+        chunk.Serialize();
+        Assert.Empty(LegacyWrites.Of(Project.Project));
+
+        chunk.ChunkResources.Add(second.URI);
+        chunk.Serialize();
+        Project.Project.Ps2Package.Enabled = false;
+        Project.Project.Ps2Package.Serialize();
+
+        Assert.Empty(ProjectLayerFiles());
+        var chunkFile = Path.GetFullPath(Path.Combine(chunk.FullPath, "beach.json"));
+        var packageFile = Path.GetFullPath(Path.Combine(Project.AssetsPath, Project.Project.Ps2Package.SavePath, "PS2.json"));
+        Assert.NotEqual(retail[chunkFile], RetailFiles()[chunkFile]);
+        Assert.NotEqual(retail[packageFile], RetailFiles()[packageFile]);
+        Assert.Equal([Project.Project.Ps2Package.URI, chunk.URI], LegacyWrites.Of(Project.Project));
+        LegacyWrites.Flush();
+        var file = JObject.Parse(File.ReadAllText(LegacyWrites.PathOf(Project.Project)));
+        Assert.Equal([Project.Project.Ps2Package.URI.ToString(), chunk.URI.ToString()], file["Written"]!.Select(uri => (string)uri!));
+    }
+
+    // A new resource of a game's chunk (its package's, which the game's files don't have) is refused before anything is written: the
+    // chunk's override listed it, and the project opened again had a chunk listing an asset it didn't have
+    [Fact]
+    public void ANewResourceOfAGamesChunkIsRefusedBeforeTheChunkIsWritten()
+    {
+        Open();
+        var first = AddPosition("Position 0", 0, new Vector3(1, 0, 0));
+        var chunk = AddBeach(first);
+        Project.WriteRetail();
+        Project.BuildProjectTree();
+        var retail = RetailFiles();
+        var added = AddPosition("Position 1", 1, new Vector3(2, 0, 0));
+        added.IsUnsaved = true;
+        chunk.ChunkResources.Add(added.URI);
+
+        var refused = Assert.Throws<ReadOnlyPackageException>(() => chunk.Save());
+
+        Assert.Contains("Position 1", refused.Message);
+        Assert.Equal(Project.Project.Ps2Package.URI, refused.Package);
+        Assert.Empty(ProjectLayerFiles());
+        Assert.Equal(retail, RetailFiles());
+        Assert.False(Store.HasProjectOverride(chunk));
+        Assert.Equal([first.URI], Project.Reopen().AssetManager.GetAsset<LevelChunk>(chunk.URI).ChunkResources);
     }
 
     // Saving a game's chunk leaves its game's resources to the documents that changed them: their overrides aren't worked out for nothing
