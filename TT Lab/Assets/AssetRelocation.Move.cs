@@ -4,11 +4,9 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Splat;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Global;
-using TT_Lab.ViewModels;
-using TT_Lab.ViewModels.Editors;
+using TT_Lab.Hosting;
 
 using Path = System.IO.Path;
 
@@ -502,7 +500,7 @@ public static partial class AssetRelocation
 
         RemapLinkingFiles(plan.LinkingFiles, map);
         MoveRows(plan);
-        Locator.Current.GetService<EditorsViewModel>()?.FollowMovedAssets(plan.Map);
+        EditorHost.Current?.FollowMovedAssets(plan.Map);
         Relocated?.Invoke();
         Log.WriteLine($"{(plan.IsRename ? $"Renamed {LastSegment(plan.Units[0].OldDirectory)} to {plan.Item.Alias}" : $"Moved {plan.Item.Alias} into {plan.Target.Alias}")} in {timer.Elapsed}: {Counted(plan.Moved.Count, "asset")} moved{(plan.Brought.Count > 0 ? $" ({plan.Brought.Count} came along)" : string.Empty)}, "
                       + $"links given to {Counted(plan.Linking.All.Count + plan.Scripts.Count(script => !plan.Linking.Scripts.Contains(script.Graph)), "asset")} and {Counted(plan.LinkingFiles.Count, "file")}");
@@ -725,7 +723,7 @@ public static partial class AssetRelocation
         }
 
         // There are no editors to close without the UI
-        var editors = Locator.Current.GetService<EditorsViewModel>();
+        var editors = EditorHost.Current;
         if (editors != null && !await editors.CloseEditorsReferencing(Affected(plan)))
         {
             Log.WriteLine($"Moving {item.Alias} was cancelled");

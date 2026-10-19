@@ -4,19 +4,15 @@ using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
-using Avalonia;
-using Avalonia.Threading;
 using Newtonsoft.Json;
-using Splat;
 using TT_Lab.AssetData.Graphics;
 using TT_Lab.AssetData.Graphics.TlModel;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Graphics;
+using TT_Lab.Hosting;
 using TT_Lab.ServiceProviders;
 using TT_Lab.Util;
-using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels;
 
 namespace TT_Lab.Tools.Blender;
 
@@ -103,11 +99,10 @@ public static class BlenderAssets
             return;
         }
 
-        OnUiThread(() =>
+        MainThread.Current.Invoke(() =>
         {
             asset.Parameters[OwnerParameter] = owner.URI.ToString();
             asset.Serialize();
-            return true;
         });
     }
 
@@ -128,7 +123,7 @@ public static class BlenderAssets
     /// </summary>
     public static Material CreateMaterial(IAsset owner, string name, Func<IAsset, MaterialData> data, string? blenderId, TlmMaterialUse use, bool unsaved = false)
     {
-        return OnUiThread(() =>
+        return MainThread.Current.Invoke(() =>
         {
             var package = AssetManager.Get().GetAsset<Package>(owner.Package);
             var material = (Material)AssetFactory.CreateAsset(typeof(Material), TypeFolder(package.GetPackageFolder(), typeof(Material)), UniqueName<Material>(owner.Package, name),
@@ -159,7 +154,7 @@ public static class BlenderAssets
     /// </summary>
     public static Texture CreateTexture(IAsset owner, string name, Byte[] png, string? blenderId, bool owned = true, bool unsaved = false)
     {
-        return OnUiThread(() =>
+        return MainThread.Current.Invoke(() =>
         {
             var package = AssetManager.Get().GetAsset<Package>(owner.Package);
             var texture = (Texture)AssetFactory.CreateAsset(typeof(Texture), TypeFolder(package.GetPackageFolder(), typeof(Texture)), UniqueName<Texture>(owner.Package, name, true),
@@ -192,7 +187,7 @@ public static class BlenderAssets
     /// <returns>Whether the texture's pixels changed</returns>
     public static bool ReplacePicture(Texture texture, string name, Byte[] png)
     {
-        return OnUiThread(() =>
+        return MainThread.Current.Invoke(() =>
         {
             var current = ((IAsset)texture).GetData<TextureData>();
             var made = GameTexture(texture, name, png);
@@ -224,7 +219,7 @@ public static class BlenderAssets
     /// <returns>Whether the material changed</returns>
     public static bool ApplySettings(Material material, JsonObject settings, JsonArray? changed, JsonArray? sources)
     {
-        return OnUiThread(() =>
+        return MainThread.Current.Invoke(() =>
         {
             var data = ((IAsset)material).GetData<MaterialData>();
             var before = JsonConvert.SerializeObject(data);
@@ -326,13 +321,13 @@ public static class BlenderAssets
             return;
         }
 
-        if (Application.Current == null)
+        if (!MainThread.Current.IsAvailable)
         {
             DeleteUnusedAsync(owner, unused).GetAwaiter().GetResult();
             return;
         }
 
-        Dispatcher.UIThread.Post(() => _ = DeleteUnusedAsync(owner, unused));
+        MainThread.Current.Post(() => _ = DeleteUnusedAsync(owner, unused));
     }
 
     private static async Task DeleteUnusedAsync(IAsset owner, List<IAsset> unused)
@@ -344,7 +339,7 @@ public static class BlenderAssets
 
         // The materials first, the textures only they drew go with them. What an open editor shows (showed) stays until it's closed: deleting
         // it closed the editor, asking about its unsaved changes in the middle of a Blender save
-        var editors = Locator.Current.GetService<EditorsViewModel>();
+        var editors = EditorHost.Current;
         foreach (var kind in new List<IAsset>[] { unused.OfType<Material>().Cast<IAsset>().ToList(), unused.OfType<Texture>().Cast<IAsset>().ToList() })
         {
             var assetManager = AssetManager.Get();
@@ -410,7 +405,7 @@ public static class BlenderAssets
             }
         }
 
-        var kept = UndoHistory.LinksKept(texts);
+        var kept = EditorHost.Current?.LinksKeptByHistory(texts) ?? new HashSet<string>();
         return asset => unreadable || linked.Contains(asset.URI) || kept.Contains(asset.URI.ToString());
     }
 
@@ -476,12 +471,12 @@ public static class BlenderAssets
     /// </summary>
     public static void TellEditors(IReadOnlyCollection<IAsset> changed)
     {
-        if (changed.Count == 0 || Application.Current == null || Locator.Current.GetService<EditorsViewModel>() is not { } editors)
+        if (changed.Count == 0 || !MainThread.Current.IsAvailable || EditorHost.Current is not { } editors)
         {
             return;
         }
 
-        Dispatcher.UIThread.Post(() => _ = editors.ShowChangedAssets(changed));
+        MainThread.Current.Post(() => _ = editors.ShowChangedAssets(changed));
     }
 
     private static Folder TypeFolder(Folder packageFolder, Type type)
@@ -494,10 +489,5 @@ public static class BlenderAssets
     private static bool Is(IAsset asset, string parameter, string value)
     {
         return asset.Parameters.TryGetValue(parameter, out var recorded) && recorded?.ToString() == value;
-    }
-
-    private static T OnUiThread<T>(Func<T> action)
-    {
-        return Application.Current != null && !Dispatcher.UIThread.CheckAccess() ? Dispatcher.UIThread.Invoke(action) : action();
     }
 }

@@ -3,6 +3,7 @@ using Caliburn.Micro;
 using Splat;
 using TT_Lab.Assets;
 using TT_Lab.Project;
+using TT_Lab.Services.Hosting;
 
 namespace TT_Lab.Tests.Support;
 
@@ -24,6 +25,7 @@ public sealed class TestProject : IDisposable
 
     public TestProject()
     {
+        CoreWiring.Connect();
         Root = Path.Combine(Path.GetTempPath(), "TT Lab Tests", Guid.NewGuid().ToString("N"));
         _projectManager = new ProjectManager(new NullEventAggregator());
         Locator.CurrentMutable.RegisterConstant(_projectManager);

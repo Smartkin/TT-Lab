@@ -1,8 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Splat;
-using TT_Lab.ViewModels;
+using TT_Lab.Hosting;
 
 namespace TT_Lab.Assets;
 
@@ -65,7 +64,7 @@ public static class AssetDeletion
         }
 
         // There are no editors to close when running without the UI
-        var editors = Locator.Current.GetService<EditorsViewModel>();
+        var editors = EditorHost.Current;
         var affectedAssets = deletedAssets.Concat(dependents.Select(d => d.URI)).ToHashSet();
         if (editors != null && !await editors.CloseEditorsReferencing(affectedAssets))
         {

@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Instance;
-using TT_Lab.Controls;
 using TT_Lab.Project;
 using TT_Lab.Project.Build;
 using TT_Lab.Project.Prefabs;
@@ -29,10 +28,10 @@ public static partial class AssetRelocation
     /// </summary>
     public static event Action? Relocated;
 
-    // What the dialogues ask, tests answer them
-    internal static Func<string, string, IReadOnlyList<string>, Task<int?>> Ask { get; set; } = ChoiceDialogue.Ask;
-    internal static Func<NameRequest, Task<NameAnswer?>> AskName { get; set; } = NameDialogue.Ask;
-    internal static Func<IAsset, Task<Folder?>> AskFolder { get; set; } = FolderPickerDialogue.Ask;
+    // What the dialogues ask, tests answer them: TT Lab's CoreWiring gives them its dialogues, without them nothing is asked and null cancels
+    internal static Func<string, string, IReadOnlyList<string>, Task<int?>> Ask { get; set; } = (_, _, _) => Task.FromResult<int?>(null);
+    internal static Func<NameRequest, Task<NameAnswer?>> AskName { get; set; } = _ => Task.FromResult<NameAnswer?>(null);
+    internal static Func<IAsset, Task<Folder?>> AskFolder { get; set; } = _ => Task.FromResult<Folder?>(null);
 
     private static TT_Lab.Project.Project? OpenedProject => ProjectContext.Current as TT_Lab.Project.Project;
 

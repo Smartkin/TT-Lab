@@ -4,13 +4,11 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Splat;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Hosting;
 using TT_Lab.Project;
-using TT_Lab.ViewModels;
-using TT_Lab.ViewModels.Editors;
 
 using Path = System.IO.Path;
 
@@ -598,16 +596,9 @@ public static partial class AssetRelocation
         }
     }
 
-    private static List<string> UnsavedEditorsOf(CopySet set)
+    private static IReadOnlyList<string> UnsavedEditorsOf(CopySet set)
     {
-        var editors = Locator.Current.GetService<EditorsViewModel>();
-        if (editors == null)
-        {
-            return [];
-        }
-
-        var uris = set.Assets.Select(asset => asset.URI).ToHashSet();
-        return editors.GetUnsavedEditors().Where(editor => editor.GetReferencedAssets().Any(uris.Contains)).Select(editor => editor.AssetName).ToList();
+        return EditorHost.Current?.UnsavedEditorsReferencing(set.Assets.Select(asset => asset.URI).ToHashSet()) ?? [];
     }
 
     // What the item's copy is named: free in its folder, a chunk's path free in its version, a package's name free in the project
