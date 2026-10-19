@@ -392,8 +392,8 @@ def check_other_projects_models(fake, paths, directory):
     slot = animation.slots.new(id_type="MATERIAL", name=fur.name)
     fur.animation_data.action = animation
     fur.animation_data.action_slot = slot
-    # TT Lab's Target draws this project's Crash Fur and Fur, other settings and another picture at the same URIs (the projects' names are
-    # the same), and the other model's material has a change its project's TT Lab doesn't have yet
+    # TT Lab's Target draws this project's Crash Fur and Fur, other settings and another picture at the same URIs (the game's package's,
+    # every project's), and the other model's material has a change its project's TT Lab doesn't have yet
     picture[material_settings.PNG_CONFIRMED_PROPERTY] = link_sync._png_hash(picture)
     confirmed = picture[material_settings.PNG_CONFIRMED_PROPERTY]
     material_settings.settings_of(fur).render_bucket = "BUCKET_8"
@@ -456,7 +456,7 @@ def check_other_projects_models(fake, paths, directory):
     check(fur.name == "Crash Fur" and fur.get(tlm_blender.URI_PROPERTY) == fur_uri and picture.get(material_settings.TEXTURE_URI_PROPERTY) == picture_uri,
           "TT Lab's rename or deletion reached the other model's material or picture")
     keeper_is_its_projects("told")
-    # A model of a third project of the same name draws its own project's, not the other model's of the same URIs
+    # A model of a third project draws its own project's, not the other model's of the same URIs
     third = make_copy(os.path.join(directory, "Third"), "33333333-4444-5555-6666-777777777777")
     add_project_material(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(third)))), theirs, (10, 200, 30, 255))
     imported = model(third, "Third")
@@ -806,8 +806,8 @@ def check_pending_replacements_kept(fake, paths, directory):
 
 
 def check_split_copies_by_project(directory):
-    """Two projects of one name draw materials of the same URIs: they aren't copies of each other (the timer made one of them a material made
-    in Blender); a copy within one project's model still is."""
+    """Two projects draw materials of the same URIs (the game's package's): they aren't copies of each other (the timer made one of them a
+    material made in Blender); a copy within one project's model still is."""
     fresh()
     first = model(make_copy(os.path.join(directory, "SplitA"), "aaaaaaaa-0000-0000-0000-000000000001"), "SplitA")
     second = model(make_copy(os.path.join(directory, "SplitB"), "aaaaaaaa-0000-0000-0000-000000000002"), "SplitB")

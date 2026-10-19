@@ -960,7 +960,7 @@ def import_file(context: bpy.types.Context, path: str, refresh_materials: bool =
     context.scene.collection.children.link(collection)
     from . import materials as blender_materials
 
-    # Another project of the same name has the same URIs: what its models draw stays theirs
+    # Other projects have the same URIs of the game's assets (of all of them when they're named the same): what their models draw stays theirs
     blocks = blender_materials.ProjectBlocks(project.root if project is not None else projects.find_root(path))
     materials = [_material_for(project, entry, file, refresh_materials, blocks) for entry in file.materials]
     root_node = file.root or {"kind": "model"}

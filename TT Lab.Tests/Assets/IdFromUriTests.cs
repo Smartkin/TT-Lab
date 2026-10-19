@@ -87,7 +87,8 @@ public sealed class IdFromUriTests : IDisposable
         Assert.Equal(assets.Count, assets.Select(asset => asset.ID).Distinct().Count());
     }
 
-    // Moved or renamed, a chunk, package or file of the game gets the ID of its new URI, which the game doesn't read
+    // Its URI made again, a chunk, package or file of the game gets the ID of its new URI, which the game doesn't read (a chunk moved in the
+    // tree: AssetRelocationTests.AMovedChunkTakesItsPathAndWhatsInItAlong)
     [Fact]
     public void TheIdChangesWithTheUri()
     {

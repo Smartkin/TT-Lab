@@ -130,14 +130,23 @@ public sealed class RetailAssetsTests : IDisposable
         Assert.All(check.Versions, version => Assert.True(version.Missing));
         Assert.All(check.Versions, version => Assert.False(version.Required));
 
+        // Packages whose names only start like a version's package's, and the names TT Lab 1.x gave the game's packages, need neither version
+        foreach (var package in new[] { "PS2 mod", "XBOX Remix" })
+        {
+            WriteOwnFile(package, "Crate.data", $"{{\"ObjectId\":{{\"_uri\":\"res://{package}/GameObject/CRATE\"}},\"Old\":[\"res://XBOX_Test/x\",\"res://Global PS2_Test/y\"]}}");
+            File.WriteAllText(Path.Combine(Assets, package, $"{package}.json"), $"{{\"URI\":{{\"_uri\":\"res://{package}\"}},\"Dependencies\":[{{\"_uri\":\"res://Test\"}}]}}");
+        }
+
+        Assert.All(RetailAssets.Of(ProjectFile, "Test").Versions, version => Assert.False(version.Required));
+
         WriteOwnFile("Test", "Crate.data", "{\"ObjectId\":{\"_uri\":\"res://Global PS2/GameObject/CRATE\"}}");
         check = RetailAssets.Of(ProjectFile, "Test");
         Assert.True(VersionOf(check, GamePlatform.PS2).Required);
         Assert.False(VersionOf(check, GamePlatform.Xbox).Required);
 
-        // A package of the project depending on a version's package needs it, a package whose name only starts like one doesn't count
+        // A package of the project depending on a version's package needs it
         Directory.CreateDirectory(Path.Combine(Assets, "Mod"));
-        File.WriteAllText(Path.Combine(Assets, "Mod", "Mod.json"), "{\"Dependencies\":[{\"_uri\":\"res://XBOX\"}],\"Other\":\"res://XBOX_Test/x\"}");
+        File.WriteAllText(Path.Combine(Assets, "Mod", "Mod.json"), "{\"Dependencies\":[{\"_uri\":\"res://XBOX\"}]}");
         Assert.All(RetailAssets.Of(ProjectFile, "Test").Versions, version => Assert.True(version.Required));
     }
 

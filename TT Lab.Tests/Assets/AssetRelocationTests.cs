@@ -373,11 +373,16 @@ public sealed class AssetRelocationTests : IDisposable
         profiles.Save(new BuildProfile { Name = "Mine", ExcludedChunks = [beach.URI.ToString()] });
         var inChunk = AssetRelocation.AssetsUnder(Ps2.URI, "levels/earth/beach");
         Assert.Equal(5, inChunk.Count);
+        var oldId = beach.ID;
 
         Assert.True(await AssetRelocation.MoveAsync(beach.GetChunkFolder(), _project.GetFolder(Ps2, "levels", "ice")), Said);
 
         Assert.Equal("levels/ice/beach", beach.AdditionalPath);
         Assert.Equal(new LabURI($"res://{Ps2.Name}/levels/ice/beach/beach"), beach.URI);
+        // Its ID is its new URI's, in its file too
+        Assert.Equal(SerializableAsset.HashOf(beach.URI), beach.ID);
+        Assert.NotEqual(oldId, beach.ID);
+        Assert.Equal(beach.ID, JsonNode.Parse(File.ReadAllText(JsonPath(beach)))!["ID"]!.GetValue<UInt32>());
         foreach (var asset in inChunk)
         {
             Assert.StartsWith($"res://{Ps2.Name}/levels/ice/beach", asset.URI.ToString());

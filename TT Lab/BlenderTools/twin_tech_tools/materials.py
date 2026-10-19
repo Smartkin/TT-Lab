@@ -120,9 +120,10 @@ def _blocks_drawn(roots: typing.Iterable[bpy.types.Object]) -> typing.Set[int]:
 
 
 class ProjectBlocks:
-    """The materials and pictures the scene's models draw by whose project they are, worked out once asked: a URI is its project's, and two
-    projects of one name have the same URIs. A block of a URI is the project's own one (its models draw it), else one no other project's
-    model draws (left over by a deleted model, a model of no file's), never another project's. A model of no file is of no project."""
+    """The materials and pictures the scene's models draw by whose project they are, worked out once asked: a URI is its project's, and
+    every project has the same URIs of the game's assets, two projects of one name all the same URIs. A block of a URI is the project's own
+    one (its models draw it), else one no other project's model draws (left over by a deleted model, a model of no file's), never another
+    project's. A model of no file is of no project."""
 
     def __init__(self, folder: typing.Optional[str]):
         self._project = project_id(folder)
@@ -267,7 +268,7 @@ def split_copies() -> typing.List[bpy.types.Material]:
     """A material copied in Blender (a single-user copy, the material's copy button) keeps the URI and Blender ID of the one it was copied
     from, and the next model written sent it as that one: the copies become materials of their own made in Blender, the one of the name
     without Blender's number (or the oldest) stays what it was."""
-    # Two projects of one name have the same URIs: materials of one drawn by different projects' models aren't copies of each other
+    # Projects have the same URIs of the game's assets: materials of one drawn by different projects' models aren't copies of each other
     drawing: typing.Dict[int, typing.Set[str]] = {}
     ids: typing.Dict[str, typing.Optional[str]] = {}
     with tlm_blender.objects_walked():
