@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Reflection;
 using TT_Lab.Attributes;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
@@ -28,7 +27,7 @@ public abstract partial record EditorDesc
         result.Caption = caption;
         result.Hint = Node.Metadata?.Editable?.Hint;
         result.IsReadOnly = Node.IsReadOnly;
-        result.EditorParameters = Node.Metadata?.EditorParams ?? new Dictionary<String, Object>();
+        result.EditorParameters = EditorAttributeAppliers.ParametersOf(Node.Metadata);
         ApplyAttributeWrappers(result);
         Finish(result);
         return result;
@@ -44,20 +43,10 @@ public abstract partial record EditorDesc
         IsConstructible = Node.Metadata?.Editable?.IsConstructible ?? false,
     };
 
-    // The side of the editor its caption goes on: the attribute's Avalonia one while it isn't the default, else its Orientation
+    // The side of the editor its caption goes on
     internal static Avalonia.Controls.Dock OrientationOf(EditableAttribute? editable)
     {
-        if (editable == null)
-        {
-            return Avalonia.Controls.Dock.Left;
-        }
-
-        if (editable.EditorOrientation != Avalonia.Controls.Dock.Left)
-        {
-            return editable.EditorOrientation;
-        }
-
-        return editable.Orientation switch
+        return editable?.Orientation switch
         {
             EditorOrientation.Top => Avalonia.Controls.Dock.Top,
             EditorOrientation.Right => Avalonia.Controls.Dock.Right,

@@ -21,7 +21,8 @@ public record DocumentMetadata : EditorMetadata
         EditorDescType = DescTypeOf(Editable);
         EditorParams = type.GetCustomAttributes<EditorParamAttribute>().ToDictionary(x => x.Param, x => x.Value);
         EditorParamWrappers = type.GetCustomAttributes<EditorParamWrapperBaseAttribute>().ToArray();
-        FieldReactors = GetFieldReactors(type);
+        // A type follows no fields of its own, its properties do
+        FieldReactors = [];
 
         if (type.IsAssignableTo(typeof(IList)))
         {
@@ -123,7 +124,8 @@ public record DocumentMetadata : EditorMetadata
                     Editable = editableAttribute,
                     EditorParams = property.GetCustomAttributes<EditorParamAttribute>().ToDictionary(x => x.Param, x => x.Value),
                     EditorParamWrappers = property.GetCustomAttributes<EditorParamWrapperBaseAttribute>().ToArray(),
-                    FieldReactors = ReactorsOf(property, property.GetCustomAttributes())
+                    // The data's own fields are its read rules, what else follows a field is a linked field set's
+                    FieldReactors = ReactorsOf(property, property.GetCustomAttributes<ReadWhenAttribute>())
                 });
             }
             
@@ -132,8 +134,8 @@ public record DocumentMetadata : EditorMetadata
         Properties = editableProps.ToArray();
     }
     
-    // The editor's key, or its desc as the attribute names it until every attribute names a key
-    private static Type? DescTypeOf(EditableAttribute? editable) => EditorDescRegistry.TypeOf(editable?.Editor) ?? editable?.EditorDescType;
+    // The desc of the editor's key
+    private static Type? DescTypeOf(EditableAttribute? editable) => EditorDescRegistry.TypeOf(editable?.Editor);
 
     // Reflection gives properties in no promised order: the inspector lays them out as they're declared, a base class's before its
     // subclasses'
@@ -153,8 +155,9 @@ public record DocumentMetadata : EditorMetadata
         return depth;
     }
 
-    // The fields the property follows and what their changes do: its [EditorLinkedField]s, its read rules ([ReadWhen], a ReadRuleChange
-    // each) and what the linked field sets link it to. A foreign type's property has ForeignPropertyAttributes' attributes
+    // The fields the property follows and what their changes do: its read rules ([ReadWhen], a ReadRuleChange each) and what the linked
+    // field sets link it to. A foreign type's property has ForeignPropertyAttributes' attributes, whose [EditorLinkedField]s count too: the
+    // attribute is TT Lab's like the table, the data (the core's) can't name it
     private static Dictionary<string, List<IFieldChange>> ReactorsOf(PropertyInfo property, IEnumerable<Attribute> attributes)
     {
         var reactors = GetFieldReactors(attributes);
@@ -164,11 +167,6 @@ public record DocumentMetadata : EditorMetadata
         }
 
         return reactors;
-    }
-
-    private static Dictionary<string, List<IFieldChange>> GetFieldReactors(MemberInfo provider)
-    {
-        return GetFieldReactors(provider.GetCustomAttributes<EditorLinkedFieldAttribute>());
     }
 
     private static Dictionary<string, List<IFieldChange>> Merge(Dictionary<string, List<IFieldChange>> first, Dictionary<string, List<IFieldChange>> second)

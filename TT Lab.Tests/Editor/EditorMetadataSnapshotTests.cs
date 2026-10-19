@@ -67,8 +67,7 @@ public class EditorMetadataSnapshotTests
             DocumentMetadata metadata;
             try
             {
-                // Made anew: an editor writes its list's item caption prefix into the parameters of the metadata it's made of, which the
-                // cache keeps for the tests after it
+                // Made anew rather than taken from the cache, whatever the tests before it did with the cache
                 metadata = new DocumentMetadata(type, searchesAll);
             }
             catch (Exception exception)

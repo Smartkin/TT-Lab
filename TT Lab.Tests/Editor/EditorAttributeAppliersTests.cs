@@ -7,6 +7,7 @@ using TT_Lab.Attributes.EditorParamWrappers;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Descs;
+using TT_Lab.ViewModels.Editors.PropertyGraph;
 
 namespace TT_Lab.Tests.Editor;
 
@@ -64,5 +65,35 @@ public sealed class EditorAttributeAppliersTests : IDisposable
         path.SetData(new AiPathData(path));
         Assert.False(Editor(path, "Root.AssetData.ChunkA").IsVisible);
         Assert.True(Editor(path, "Root.AssetData.Flags").IsVisible);
+    }
+
+    // A list's item caption prefix is a parameter its editors get, never written into the metadata every editor of the list shares and the
+    // cache keeps: the Replace links dialogue captioned a chunk link by the metadata's parameters, which only had the prefix once an editor
+    // of the list had been made
+    [AvaloniaFact]
+    public void AnItemCaptionPrefixIsTheEditorsParameterNotTheMetadatas()
+    {
+        var links = _project.Add(new ChunkLinks { Chunk = "default" }, "Links");
+        var data = new ChunkLinksData(links) { Links = [new ChunkLink()] };
+        links.SetData(data);
+
+        // Of metadata no editor was ever made of
+        var fresh = new DocumentMetadata(typeof(ChunkLinksData)).Properties.Single(property => property.PropertyInfo.Name == nameof(ChunkLinksData.Links));
+        var freshList = PropertyGraphBuilder.BuildNode(data, fresh, "Root.Links", new PropertyGraphTracker());
+        Assert.Equal("Chunk Link 0", DocumentCollectionViewModel.CaptionOf(freshList, freshList.Children[0]));
+
+        var document = new DocumentViewModel(links);
+        document.Initialize();
+        var list = document.PropertyGraph.Find("Root.AssetData.Links")!;
+        Assert.Equal("Chunk Link", EditorDescRegistry.GetDesc(document, list).Construct().GetEditorParameter<string>(EditorParams.ItemCaptionPrefix));
+        Assert.Equal("Chunk Link", EditorDescRegistry.GetDesc(document, list.Children[0]).Construct().GetEditorParameter<string>(EditorParams.ItemCaptionPrefix));
+        Assert.DoesNotContain(EditorParams.ItemCaptionPrefix, list.Metadata!.EditorParams.Keys);
+        Assert.DoesNotContain(EditorParams.ItemCaptionPrefix, list.Children[0].Metadata!.EditorParams.Keys);
+
+        // The dialogue's tree has the link's element captioned like its list shows it
+        var tree = LinkReplacement.Find(document, document.PropertyGraph.Root);
+        var element = Assert.Single(Assert.Single(tree.Branches, branch => branch.Caption == "Links").Branches);
+        Assert.Equal("Chunk Link 0", element.Caption);
+        Assert.Equal("Path", Assert.Single(element.Links).Caption);
     }
 }

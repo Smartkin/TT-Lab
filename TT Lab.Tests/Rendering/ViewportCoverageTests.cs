@@ -16,9 +16,9 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.Tests.Rendering;
 
-// What a viewport shows of a document model comes from the provider registered for its class or the nearest of its base classes, else
-// (until every kind of data has a provider) from the data's own override: a kind that lost both, or whose override a base class's
-// provider stands in front of, would show nothing of its own without a word
+// What a viewport shows of a document model comes from the provider registered for its class or the nearest of its base classes, nothing
+// otherwise: a kind TT Lab shows that lost its provider would show nothing without a word, and one whose provider is a base class's the
+// base's objects
 [Collection(ProjectCollection.Name)]
 public sealed class ViewportCoverageTests
 {
@@ -32,30 +32,8 @@ public sealed class ViewportCoverageTests
         ViewportObjectProviders.Register(new RedrawnObjects());
     }
 
-    // Everything TT Lab shows in a viewport
-    public static TheoryData<Type> ShownTypes => new()
-    {
-        typeof(SerializableAsset),
-        typeof(LevelChunk),
-        typeof(OGIData),
-        typeof(SaveIconData),
-        typeof(MaterialData),
-        typeof(SkydomeData),
-        typeof(AiPathData),
-        typeof(AiPositionData),
-        typeof(CameraData),
-        typeof(ChunkLinksData),
-        typeof(ParticleData),
-        typeof(DefaultParticleData),
-        typeof(ObjectInstanceData),
-        typeof(PathData),
-        typeof(PositionData),
-        typeof(SceneryData),
-        typeof(TriggerData),
-    };
-
-    // The shown types whose objects a provider of their own makes, not the data's override: the core split moves them one group at a time
-    public static TheoryData<Type, Type> ProvidedTypes => new()
+    // Everything TT Lab shows in a viewport and the provider of its own making its objects
+    public static TheoryData<Type, Type> ShownTypes => new()
     {
         { typeof(SerializableAsset), typeof(SerializableAssetObjects) },
         { typeof(LevelChunk), typeof(LevelChunkObjects) },
@@ -81,56 +59,24 @@ public sealed class ViewportCoverageTests
 
     private static List<string> Names(IEnumerable<ViewportObject> objects) => objects.Select(viewportObject => viewportObject.DocumentName).ToList();
 
-    // The class declaring the data's override that runs, AbstractAssetData's own when none does
-    private static Type OverrideOf(Type type) => type.GetMethod(nameof(AbstractAssetData.GetViewportObjects))!.DeclaringType!;
-
-    private static Type? NearestProvided(Type type)
-    {
-        for (var provided = type; provided != null; provided = provided.BaseType)
-        {
-            if (ViewportObjectProviders.ProviderFor(provided) != null)
-            {
-                return provided;
-            }
-        }
-
-        return null;
-    }
-
+    // The provider registered for the type itself, not one of its base classes' (the default chunk's particles have their own, not the
+    // particles')
     [Theory]
     [MemberData(nameof(ShownTypes))]
-    public void EveryShownTypeHasItsProviderOrItsOverride(Type type)
+    public void EveryShownTypeHasAProviderOfItsOwn(Type type, Type provider)
     {
-        var provided = ViewportObjectProviders.ProviderFor(type) != null;
-        var overridden = typeof(AbstractAssetData).IsAssignableFrom(type) && OverrideOf(type) == type;
-
-        Assert.False(provided && overridden, $"{type.Name} has a provider, its override of GetViewportObjects is never asked");
-        Assert.True(provided || overridden, $"{type.Name} has neither a provider nor an override of GetViewportObjects, a viewport shows nothing of it");
-    }
-
-    [Theory]
-    [MemberData(nameof(ProvidedTypes))]
-    public void TheProvidedTypesHaveTheirOwnProviders(Type type, Type provider)
-    {
-        Assert.Contains<object[]>(ShownTypes, row => (Type)row[0] == type);
         Assert.IsType(provider, ViewportObjectProviders.ProviderFor(type));
-        Assert.False(typeof(AbstractAssetData).IsAssignableFrom(type) && OverrideOf(type) != typeof(AbstractAssetData),
-            $"{type.Name} has its provider, an override of GetViewportObjects it or a base class has is never asked");
     }
 
-    // Moving a base class's override into a provider before its derived classes' (the particles' and the default chunk's particles') would
-    // show the base's objects for theirs
+    // A provider TT Lab has is for a kind it shows: one the list doesn't have is a kind no test asks for
     [Fact]
-    public void NoProviderStandsInFrontOfAnOverrideOfAClassDerivedFromItsOwn()
+    public void EveryProviderOfTtLabIsOfAShownType()
     {
-        var hidden = typeof(AbstractAssetData).Assembly.GetTypes()
-            .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(AbstractAssetData).IsAssignableFrom(type))
-            .Where(type => NearestProvided(type) is { } provided && OverrideOf(type) is var overriding && overriding != typeof(AbstractAssetData)
-                           && (overriding == provided || overriding.IsSubclassOf(provided)))
-            .Select(type => type.Name)
-            .ToList();
+        var listed = ShownTypes.Select(row => (Type)row[1]).ToList();
 
-        Assert.Empty(hidden);
+        Assert.Equal(listed.Count, listed.Distinct().Count());
+        // Both by name, the order the registry finds them in
+        Assert.Equal(listed.OrderBy(type => type.FullName, StringComparer.Ordinal), RegistryEntries<IViewportObjectProvider>.TypesIn(typeof(ViewportObjectProviders).Assembly));
     }
 
     // Every provider class TT Lab has is registered: one the registry can't make or take (no constructor without parameters, a provider of an
@@ -161,11 +107,10 @@ public sealed class ViewportCoverageTests
         Assert.Equal(["redrawn Own"], Names(ViewportObjectProviders.Of(new Redrawn(null!, "Own"), Context, null!)));
     }
 
-    // Until every kind of data has its provider, its own override makes the objects of data without one; anything else shows nothing
+    // The core's data has no viewport code: data of a kind without a provider, and a part of a document, show nothing
     [Fact]
-    public void DataWithoutAProviderMakesItsOwnObjects()
+    public void WhatHasNoProviderShowsNothing()
     {
-        Assert.Equal(["itself Shown"], Names(ViewportObjectProviders.Of(new SelfDrawn(null!, "Shown"), Context, null!)));
         Assert.Empty(ViewportObjectProviders.Of(new Undrawn(null!, "Nothing"), Context, null!));
         Assert.Empty(ViewportObjectProviders.Of(new Part(), Context, null!));
     }
@@ -175,7 +120,8 @@ public sealed class ViewportCoverageTests
     public void AnAssetShowsWhatItsLoadedDataShows()
     {
         Assert.Equal(["drawn Model"], Names(ViewportObjectProviders.Of(new ShownAsset(owner => new Drawn(owner, "Model")), Context, null!)));
-        Assert.Equal(["itself Picture"], Names(ViewportObjectProviders.Of(new ShownAsset(owner => new SelfDrawn(owner, "Picture")), Context, null!)));
+        Assert.Equal(["drawn Kept"], Names(ViewportObjectProviders.Of(new ShownAsset(owner => new KeptDrawn(owner, "Kept")), Context, null!)));
+        Assert.Empty(ViewportObjectProviders.Of(new ShownAsset(owner => new Undrawn(owner, "Picture")), Context, null!));
         Assert.Empty(ViewportObjectProviders.Of(new ShownAsset(), Context, null!));
     }
 
@@ -190,7 +136,7 @@ public sealed class ViewportCoverageTests
         var sky = project.Add(new ShownAsset(owner => new Drawn(owner, "Sky")) { AdditionalPath = chunk.AdditionalPath }, "Sky");
         var first = project.Add(new ShownAsset(owner => new Redrawn(owner, "First")), "First");
         var links = project.Add(WithData(new ChunkLinks { Chunk = chunk.AdditionalPath! }, owner => new Drawn(owner, "Links")), "Links");
-        var second = project.Add(new ShownAsset(owner => new SelfDrawn(owner, "Second")), "Second");
+        var second = project.Add(new ShownAsset(owner => new KeptDrawn(owner, "Second")), "Second");
         var scenery = project.Add(WithData(new Scenery { Chunk = chunk.AdditionalPath! }, owner => new Drawn(owner, "Scenery")), "Scenery");
         chunk.Skydome = sky.URI;
         chunk.ChunkResources.AddRange([first.URI, links.URI, second.URI, scenery.URI]);
@@ -200,7 +146,7 @@ public sealed class ViewportCoverageTests
         var objects = ViewportObjectProviders.Of(chunk, Context with { Progress = (what, done, total) => progress.Add($"{what} ({done + 1} of {total})") },
             graph.Root);
 
-        Assert.Equal(["drawn Sky", "drawn Scenery", "drawn Links", "redrawn First", "itself Second"], Names(objects));
+        Assert.Equal(["drawn Sky", "drawn Scenery", "drawn Links", "redrawn First", "drawn Second"], Names(objects));
         Assert.Equal(["Root.Skydome", "Root.ChunkResources[3]", "Root.ChunkResources[1]", "Root.ChunkResources[0]", "Root.ChunkResources[2]"],
             objects.Select(viewportObject => viewportObject.Property.Path));
         Assert.Equal(["Skydome (1 of 5)", "Scenery: Scenery (2 of 5)", "Chunk Links: Links (3 of 5)", "Shown Asset: First (4 of 5)", "Shown Asset: Second (5 of 5)"],
@@ -247,11 +193,6 @@ public sealed class ViewportCoverageTests
     private sealed class KeptDrawn(IAsset owner, string name) : Drawn(owner, name);
 
     private sealed class Redrawn(IAsset owner, string name) : Drawn(owner, name);
-
-    private sealed class SelfDrawn(IAsset owner, string name) : FakeData(owner, name)
-    {
-        public override List<ViewportObject> GetViewportObjects(ViewportContext viewportContext, PropertyNode property) => [Named($"itself {Name}", property)];
-    }
 
     private sealed class Undrawn(IAsset owner, string name) : FakeData(owner, name);
 

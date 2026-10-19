@@ -1,13 +1,9 @@
 ﻿using Newtonsoft.Json;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Project;
-using TT_Lab.ViewModels;
-using TT_Lab.ViewModels.Editors.PropertyGraph;
-using TT_Lab.ViewModels.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.AssetData;
@@ -63,8 +59,6 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
             throw new JsonSerializationException($"{dataPath} can't be read: {ex.Message}", ex);
         }
     }
-
-    public virtual List<ViewportObject> GetViewportObjects(ViewportContext viewportContext, PropertyNode property) => [];
 
     protected virtual void LoadInternal(String dataPath, JsonSerializerSettings? settings = null)
     {
