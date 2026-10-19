@@ -36,7 +36,8 @@ public class EditorKeysTests
         }
     }
 
-    // Every editor the metadata gives, by a key or by the desc's type data still names, has a key: data can name all of them by key
+    // Every editor the metadata gives, by a key or by the desc's type a list's elements' editor can be, has a key: data can name all of them
+    // by key
     [Fact]
     public void EveryEditorTheAttributesGiveHasAKey()
     {
@@ -81,8 +82,6 @@ public class EditorKeysTests
         Assert.Equal(Avalonia.Controls.Dock.Left, EditorDesc.OrientationOf(null));
         Assert.Equal(Avalonia.Controls.Dock.Bottom, EditorDesc.OrientationOf(new EditableAttribute { Orientation = EditorOrientation.Bottom }));
         Assert.Equal(Avalonia.Controls.Dock.Right, EditorDesc.OrientationOf(new EditableAttribute { Orientation = EditorOrientation.Right }));
-        // The Avalonia orientation the attributes still give goes first while it isn't the default
-        Assert.Equal(Avalonia.Controls.Dock.Top, EditorDesc.OrientationOf(new EditableAttribute { EditorOrientation = Avalonia.Controls.Dock.Top, Orientation = EditorOrientation.Bottom }));
     }
 
     // A plugin's key registered once metadata was made: the metadata is made again with it

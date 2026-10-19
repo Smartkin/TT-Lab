@@ -86,7 +86,7 @@ public partial class DocumentCollectionViewModel : DocumentCompositeViewModel
     // What an element of the list is called where the list shows it, by the list's editor parameters
     internal static string CaptionOf(PropertyNode list, PropertyNode element)
     {
-        var parameters = list.Metadata?.EditorParams ?? [];
+        var parameters = EditorAttributeAppliers.ParametersOf(list.Metadata);
         object? Parameter(string name) => parameters.TryGetValue(name, out var value) ? value : null;
         return CaptionOf(element, element.Index ?? 0, Parameter(ItemIndexAsChars) is true, Parameter(ItemCaptionPrefix) as string, Parameter(ItemCaptionField) as string);
     }

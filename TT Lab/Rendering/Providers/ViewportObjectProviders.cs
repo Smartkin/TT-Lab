@@ -32,7 +32,8 @@ public abstract class ViewportObjectProvider<TModel> : IViewportObjectProvider w
 }
 
 // The objects a viewport shows of a document model come from the provider registered for its class or the nearest of its base classes
-// with one. TT Lab's providers are found in its assembly, a plugin's come through Register or RegisterFrom
+// with one, a model without one shows nothing (the core's data has no viewport code). TT Lab's providers are found in its assembly, a
+// plugin's come through Register or RegisterFrom
 public static class ViewportObjectProviders
 {
     private static readonly ConcurrentDictionary<Type, IViewportObjectProvider> Providers = new();
@@ -89,8 +90,7 @@ public static class ViewportObjectProviders
             }
         }
 
-        // Data whose objects its own override still makes, until every kind of data has a provider
-        return model is AbstractAssetData data ? data.GetViewportObjects(viewportContext, property) : [];
+        return [];
     }
 
     // Only the provider registered for the type itself, not one of its base classes'

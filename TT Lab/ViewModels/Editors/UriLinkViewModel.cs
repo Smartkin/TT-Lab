@@ -47,14 +47,6 @@ public partial class UriLinkViewModel : DocumentDataViewModel<LabURI>
 
     private (Package Current, Package Referenced)? _missingDependency;
 
-    // LinkScope's old name, its members in the same order: data gives the browse scope as either until every attribute gives a LinkScope
-    public enum Scope
-    {
-        Project,
-        Document,
-        Chunk
-    }
-    
     public UriLinkViewModel(DocumentViewModel document, PropertyNode data, params DocumentNodeViewModel[] dependencies) : base(document, data, dependencies)
     {
     }
@@ -70,12 +62,7 @@ public partial class UriLinkViewModel : DocumentDataViewModel<LabURI>
             _browseType = asset.GetType();
         }
         
-        _browseScope = GetEditorParameter<object>(BrowseScope) switch
-        {
-            LinkScope scope => scope,
-            Scope scope => (LinkScope)scope,
-            _ => LinkScope.Project,
-        };
+        _browseScope = GetEditorParameter(BrowseScope, LinkScope.Project);
         _browseExcludeWhen = GetEditorParameter<string>(BrowseExcludeWhen);
         _browseExcludeOwnerChunk = GetEditorParameter(BrowseExcludeOwnerChunk, false);
         _openInInspector = GetEditorParameter(OpenInInspector, false);

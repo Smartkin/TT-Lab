@@ -9,7 +9,7 @@ using TT_Lab.ViewModels.Editors.Descs;
 
 namespace TT_Lab.Tests.Editor;
 
-// A link's browse scope is the core's LinkScope, the data that still gives the link editor's own Scope browses the same
+// A link's browse scope is the core's LinkScope: what the link's browser offers of the asset's chunk or of the whole project
 [Collection(ProjectCollection.Name)]
 public sealed class LinkScopeTests : IDisposable
 {
@@ -24,16 +24,8 @@ public sealed class LinkScopeTests : IDisposable
         return instance;
     }
 
-    // The old scope is cast to LinkScope
-    [Fact]
-    public void TheOldScopeHasLinkScopesMembersInItsOrder()
-    {
-        Assert.Equal(Enum.GetNames<LinkScope>(), Enum.GetNames<UriLinkViewModel.Scope>());
-        Assert.Equal(Enum.GetValues<LinkScope>().Select(scope => (int)scope), Enum.GetValues<UriLinkViewModel.Scope>().Select(scope => (int)scope));
-    }
-
     [AvaloniaFact]
-    public void ABrowseScopeIsALinkScopeOrTheOldScope()
+    public void ALinkBrowsesWhatItsScopeHas()
     {
         var own = AddInstance("levels/test", "Own");
         var neighbour = AddInstance("levels/test", "Neighbour");
@@ -44,7 +36,7 @@ public sealed class LinkScopeTests : IDisposable
         var link = Assert.IsType<UriLinkViewModel>(EditorDescRegistry.GetDesc(document, document.PropertyGraph.Find("Root.AssetData.Instances[0]")!).Construct());
 
         // A dictionary of its own: the editor's is its metadata's
-        List<LabURI> CandidatesIn(object scope)
+        List<LabURI> CandidatesIn(LinkScope scope)
         {
             link.EditorParameters = new Dictionary<string, object>(link.EditorParameters) { [EditorParams.BrowseScope] = scope };
             link.ReadReplacementKind();
@@ -54,9 +46,8 @@ public sealed class LinkScopeTests : IDisposable
         var inChunk = CandidatesIn(LinkScope.Chunk);
         Assert.Contains(neighbour.URI, inChunk);
         Assert.DoesNotContain(elsewhere.URI, inChunk);
-        Assert.Equal(inChunk, CandidatesIn(UriLinkViewModel.Scope.Chunk));
         var inProject = CandidatesIn(LinkScope.Project);
+        Assert.Contains(neighbour.URI, inProject);
         Assert.Contains(elsewhere.URI, inProject);
-        Assert.Equal(inProject, CandidatesIn(UriLinkViewModel.Scope.Project));
     }
 }
