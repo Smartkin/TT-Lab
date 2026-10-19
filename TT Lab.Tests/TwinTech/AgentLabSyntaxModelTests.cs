@@ -63,9 +63,12 @@ public class AgentLabSyntaxModelTests
         Assert.Equal(["// A state without bodies ends the behaviour"], behaviour.States[1].LeadingComments.Select(comment => comment.Text));
 
         Assert.Equal(text.Contains("\r\n") ? "\r\n" : "\n", script.NewLine);
-        var stateLine = text.Split('\n').Single(line => line.TrimStart().StartsWith("state StartingState"));
-        Assert.Equal(stateLine[..(stateLine.Length - stateLine.TrimStart().Length)], script.IndentUnit);
-        Assert.NotEmpty(script.IndentUnit);
+        // Its 4 spaces stay 4 (the design's decision 6): the step from a state's line to its bodies'
+        var lines = text.Split('\n');
+        var stateLine = lines.Single(line => line.TrimStart().StartsWith("state StartingState"));
+        var bodyLine = lines.Single(line => line.TrimStart().StartsWith("if IsCollidable"));
+        Assert.Equal("    ", script.IndentUnit);
+        Assert.Equal(Indent(bodyLine), Indent(stateLine) + script.IndentUnit);
         AssertModel(script);
         // a checkout of either end of line
         foreach (var newLine in new[] { "\n", "\r\n" })
@@ -298,7 +301,14 @@ public class AgentLabSyntaxModelTests
         Assert.Equal((2, (1, 3), 4, 3), (lone.OffsetOf(1, 3), lone.PositionOf(2), lone.OffsetOf(2, 1), lone.OffsetOf(1, 9)));
     }
 
+    // A state's first body starting its own line past its state's line first, where edits nest (the first case is the new graph
+    // template's layout); else the first state or other member past the behaviour's line; else 3 spaces
     [Theory]
+    [InlineData("behaviour A {\n     state S() {\n         else {\n         }\n     }\n}\n", "    ")]
+    [InlineData("behaviour A {\n  state S() { else { } }\n  state T() {\n      else {\n      }\n  }\n}\n", "    ")]
+    [InlineData("behaviour A {\n  [Interrupting]\n  state S() {\n        else {\n        }\n  }\n}\n", "      ")]
+    [InlineData("behaviour A {\n\tstate S() {\n    else {\n    }\n\t}\n}\n", "\t")]
+    [InlineData("behaviour A { state S() {\n      else {\n      }\n   }\n}\n", "   ")]
     [InlineData("behaviour A {\n\tstate S() {\n\t}\n}\n", "\t")]
     [InlineData("  behaviour A {\n      state S() {\n      }\n  }\n", "    ")]
     [InlineData("[Priority(1)]\nbehaviour A {\n  starter {\n  }\n}\n", "  ")]
@@ -350,6 +360,25 @@ public class AgentLabSyntaxModelTests
         Assert.Equal(text ?? "", script.Text);
         Assert.Equal(text?.StartsWith("//") == true ? 1 : 0, script.Comments.Count);
         Assert.Equal((null, null, null), script.ElementAt(offset));
+    }
+
+    // The error is the one the compiler's checks give, what the code editor shows: a character no token is made of named
+    [Theory]
+    [InlineData("behaviour A {\n   state S() {\n      else {\n         X(@);\n      }\n   }\n}\n", "Unknown character '@'")]
+    [InlineData("behaviour A {\n   state S() {\n      if Random() > 0.5 # {\n      }\n   }\n}\n", "Unknown character '#'")]
+    [InlineData("Foo(1);\nBar(x.y);\n", "Unknown character '.'")]
+    [InlineData("SetShadow({}, 1.0,\u200B 10.0, 0);", "Unknown character U+200B")]
+    [InlineData("behaviour A {\n   state S() {\n      if Else() >= 0.5 {\n", "Write >, the game only compares greater than")]
+    [InlineData("SetShadow({}, 99999999999, 10.0, 0);", "Invalid number 99999999999")]
+    [InlineData("behaviour A {", "Unexpected token type Eof")]
+    public void ErrorsAreTheChecks(string text, string message)
+    {
+        var error = AgentLabScript.Parse(text).Error!;
+        var checks = AgentLabCompiler.Diagnose(text, "ActionDefinitionsPs2.lab").SyntaxError!;
+
+        Assert.Contains(message, error.Message);
+        Assert.Equal((checks.Message, checks.Line, checks.Column, checks.Offset, checks.Length, checks.ToString()),
+            (error.Message, error.Line, error.Column, error.Offset, error.Length, error.ToString()));
     }
 
     // The model is the parser's: what it takes of a behaviour's attributes (the first of each) and of a state's (the compiler the last)
@@ -467,6 +496,19 @@ public class AgentLabSyntaxModelTests
         Assert.Equal((offset, length, line, column), (error.Offset, error.Length, error.Line, error.Column));
         Assert.Equal((null, null, null), (fragment.Value, fragment.Condition, fragment.Reference));
         Assert.Empty(fragment.Commands);
+    }
+
+    // A fragment names a character no token is made of like a script does
+    [Theory]
+    [InlineData(FragmentKind.Commands, "X(@);", 2, "'@'")]
+    [InlineData(FragmentKind.Factor, "0.5 #", 4, "'#'")]
+    [InlineData(FragmentKind.ConditionCall, "Random(\u200B)", 7, "U+200B")]
+    [InlineData(FragmentKind.BehaviourReference, "COM_X.Y", 5, "'.'")]
+    public void FragmentsNameUnknownCharacters(FragmentKind kind, string text, int offset, string named)
+    {
+        var error = AgentLabFragment.Parse(kind, text).Error!;
+
+        Assert.Equal(($"Unknown character {named}", offset, 1, 1, offset + 1), (error.Message, error.Offset, error.Length, error.Line, error.Column));
     }
 
     private static (PS2BehaviourGraph Graph, string Script) MakeUpGraph()
@@ -785,6 +827,8 @@ public class AgentLabSyntaxModelTests
     }
 
     private static int LineOf(string[] lines, string what) => Array.FindIndex(lines, line => line.Contains(what));
+
+    private static string Indent(string line) => line[..(line.Length - line.TrimStart().Length)];
 
     private static string Text(string text, TextSpan span) => text.Substring(span.Start, span.Length);
 }

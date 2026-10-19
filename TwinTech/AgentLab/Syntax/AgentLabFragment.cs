@@ -106,7 +106,8 @@ public sealed class AgentLabFragment
     public string Text { get; }
 
     /// <summary>
-    /// Where and why the fragment stopped parsing, its place counted in the fragment; null when it parsed
+    /// Where and why the fragment stopped parsing, its place counted in the fragment, told like a script's
+    /// (<see cref="AgentLabScript.Error"/>); null when it parsed
     /// </summary>
     public AgentLabSyntaxError Error { get; }
 

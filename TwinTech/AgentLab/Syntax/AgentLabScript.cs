@@ -75,7 +75,8 @@ public sealed class AgentLabScript
     public string Text { get; }
 
     /// <summary>
-    /// Where and why the script stopped parsing, null when it parsed
+    /// Where and why the script stopped parsing, null when it parsed: the error the compiler's checks give
+    /// (<see cref="AgentLabCompiler.Diagnose(string, string, Func{string, bool})"/>'s <see cref="AgentLabDiagnostics.SyntaxError"/>)
     /// </summary>
     public AgentLabSyntaxError Error { get; }
 
@@ -96,8 +97,11 @@ public sealed class AgentLabScript
     public string NewLine { get; }
 
     /// <summary>
-    /// What the script indents a level with: the indent of the line its behaviour's first state starts on (its first member of another
-    /// kind without states) past the indent of the behaviour's line; the decompiler's 3 spaces when there's no such line
+    /// What the script indents a level with: the indent a line has past the line it's nested in, measured first where edits nest. That's
+    /// the first body (in the script's order) starting its own line past its state's line, of a state starting its own line (its
+    /// attributes included); without one, the behaviour's first state (with no state, its first starter, const or packet) starting its
+    /// own line past the line of the behaviour's name. A line is only past another when its indent goes on from the other's (starts with
+    /// it and is longer); the decompiler's 3 spaces when no line is
     /// </summary>
     public string IndentUnit { get; }
 
@@ -191,22 +195,25 @@ public sealed class AgentLabScript
         return index >= 0 ? index : ~index - 1;
     }
 
-    // An exception of the parser has its token's place, one of a line and column (or none) gets the place they name
+    // The error a parse of the text threw, told the way the compiler's checks tell it (AgentLabCompiler's parse and Diagnose): a
+    // character no token is made of named, the place AgentLabDiagnostic.Of gives; one of only a line and column gets the place they
+    // name, one of none (no syntax error, a bug) the text's start
     internal static AgentLabSyntaxError ErrorOf(Exception exception, string text, int[] lineStarts)
     {
-        if (exception is not AgentLabSyntaxException syntax)
+        if (exception is AgentLabSyntaxException syntax && AgentLabLexer.IsUnknownCharacterAt(text, syntax.Offset))
         {
-            return new AgentLabSyntaxError(exception.Message, 1, 1, 0, 0);
+            exception = AgentLabLexer.UnknownCharacterError(text, syntax);
         }
 
-        if (syntax.Offset >= 0)
+        var diagnostic = AgentLabDiagnostic.Of(exception);
+        if (diagnostic.Offset >= 0)
         {
-            return new AgentLabSyntaxError(syntax.Message, syntax.Line, syntax.Column, syntax.Offset, syntax.Length);
+            return new AgentLabSyntaxError(diagnostic.Message, diagnostic.Line, diagnostic.Column, diagnostic.Offset, diagnostic.Length);
         }
 
-        var offset = syntax.Line > 0 ? OffsetOf(text, lineStarts, syntax.Line, Math.Max(syntax.Column, 1)) : 0;
+        var offset = diagnostic.Line > 0 ? OffsetOf(text, lineStarts, diagnostic.Line, Math.Max(diagnostic.Column, 1)) : 0;
         var (line, column) = PositionOf(lineStarts, offset);
-        return new AgentLabSyntaxError(syntax.Message, line, column, offset, 0);
+        return new AgentLabSyntaxError(diagnostic.Message, line, column, offset, 0);
     }
 
     private static T At<T>(IReadOnlyList<T> elements, int offset, Func<T, TextSpan> spanOf) where T : class
@@ -236,24 +243,49 @@ public sealed class AgentLabScript
             return DefaultIndentUnit;
         }
 
+        // A state's bodies first, where edits nest: a top level indented otherwise than the levels under it (5 spaces over 4 in the new
+        // graph template) doesn't spill into them
+        foreach (var state in Behaviour.States)
+        {
+            if (!StartsLine(state.Span.Start))
+            {
+                continue;
+            }
+
+            var stateLine = LineIndex(_lineStarts, state.Span.Start);
+            foreach (var body in state.Bodies)
+            {
+                if (IndentPast(stateLine, body.Span.Start) is { } unit)
+                {
+                    return unit;
+                }
+            }
+        }
+
         var member = Behaviour.States.Count > 0 ? Behaviour.States[0].Span.Start : FirstOtherMember();
-        if (member < 0)
+        return member >= 0 && IndentPast(LineIndex(_lineStarts, Behaviour.NameSpan.Start), member) is { } memberUnit ? memberUnit : DefaultIndentUnit;
+    }
+
+    // The indent of the line an element starts past the indent of a line before it, null when the element doesn't start its line or
+    // its line's indent doesn't go on from the other's
+    private string IndentPast(int outerLine, int inner)
+    {
+        var innerLine = LineIndex(_lineStarts, inner);
+        if (innerLine <= outerLine || !StartsLine(inner))
         {
-            return DefaultIndentUnit;
+            return null;
         }
 
-        var memberLine = LineIndex(_lineStarts, member);
-        var behaviourLine = LineIndex(_lineStarts, Behaviour.NameSpan.Start);
-        var memberIndent = IndentOf(memberLine);
-        var behaviourIndent = IndentOf(behaviourLine);
-        // Only a member that starts its line indents it
-        if (memberLine == behaviourLine || _lineStarts[memberLine] + memberIndent.Length != member || memberIndent.Length <= behaviourIndent.Length
-            || !memberIndent.StartsWith(behaviourIndent, StringComparison.Ordinal))
-        {
-            return DefaultIndentUnit;
-        }
+        var innerIndent = IndentOf(innerLine);
+        var outerIndent = IndentOf(outerLine);
+        return innerIndent.Length > outerIndent.Length && innerIndent.StartsWith(outerIndent, StringComparison.Ordinal) ? innerIndent[outerIndent.Length..] : null;
+    }
 
-        return memberIndent[behaviourIndent.Length..];
+    // Whether only whitespace is before a place on its line
+    private bool StartsLine(int offset)
+    {
+        var line = LineIndex(_lineStarts, offset);
+        return _lineStarts[line] + IndentOf(line).Length == offset;
     }
 
     // Where the behaviour's first const, starter or packet starts, -1 for a behaviour of none
