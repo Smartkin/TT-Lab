@@ -1,0 +1,152 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using Twinsanity.TwinsanityInterchange.Interfaces;
+
+namespace TT_Lab.Assets;
+
+/// <summary>
+/// The names TT Lab writes types by (an asset file's <see cref="IAsset.Type"/>, a prefab's types, copied values): a type's full name, without
+/// its assembly so files don't depend on the assembly a type is in, found again only among the types of the registered assemblies (TT Lab's,
+/// TwinTech's and the plugins' that register theirs). <see cref="Type.GetType(string)"/> on a file's text loads any assembly the text names,
+/// and mods are anyone's files
+/// </summary>
+public static class TypeKeys
+{
+    private static readonly object RegisterLock = new();
+    private static readonly HashSet<Assembly> Registered = [];
+    // The types' keys and aliases. Replaced whole and never changed after: assets are read in parallel while a plugin may register its
+    // assembly
+    private static volatile Dictionary<string, Type> _names = new(StringComparer.Ordinal);
+
+    static TypeKeys()
+    {
+        Register(typeof(TypeKeys).Assembly);
+        Register(typeof(ITwinItem).Assembly);
+    }
+
+    // A name a type of an assembly registered before has, its key or an alias, stays that type's: a plugin can't take the place of TT
+    // Lab's types, nor of the names they had before they got renamed. Within an assembly a type's key comes before another type's alias
+    public static void Register(Assembly assembly)
+    {
+        lock (RegisterLock)
+        {
+            if (!Registered.Add(assembly))
+            {
+                return;
+            }
+
+            var names = new Dictionary<string, Type>(_names, StringComparer.Ordinal);
+            var types = KeyedTypesOf(assembly).ToList();
+            foreach (var type in types)
+            {
+                AddName(names, KeyOf(type), type);
+            }
+
+            foreach (var type in types.Where(type => type.IsDefined(typeof(TypeKeyAliasAttribute), false)))
+            {
+                foreach (var alias in type.GetCustomAttributes<TypeKeyAliasAttribute>(false))
+                {
+                    AddName(names, alias.Key, type);
+                }
+            }
+
+            _names = names;
+        }
+    }
+
+    private static void AddName(Dictionary<string, Type> names, string name, Type type)
+    {
+        if (!names.TryGetValue(name, out var taken))
+        {
+            names.Add(name, type);
+            return;
+        }
+
+        // An alias given twice, or that's the type's own key, names nothing new
+        if (taken == type)
+        {
+            return;
+        }
+
+        var role = KeyOf(type) == name ? "key" : "alias";
+        var takenRole = KeyOf(taken) == name ? "the key" : "an alias";
+        Log.WriteLine($"{Describe(type)} has the {role} {name}, which is {takenRole} of {Describe(taken)}, files naming it get that one", Log.LogType.Warning);
+    }
+
+    private static string Describe(Type type) => $"{KeyOf(type)} of {type.Assembly.GetName().Name}";
+
+    public static string KeyOf(Type type)
+    {
+        return type.FullName ?? throw new ArgumentException($"{type} has no full name to be written as", nameof(type));
+    }
+
+    // A type's key or an alias of a renamed type, then the type's part of an assembly-qualified name whatever its assembly: files written
+    // before the keys name types as "X, TT Lab, Version=1.1.0.0, ...", and the types go to TT Lab.Core
+    public static Type? Resolve(string? key)
+    {
+        if (string.IsNullOrEmpty(key))
+        {
+            return null;
+        }
+
+        var names = _names;
+        return names.GetValueOrDefault(key) ?? (WithoutAssembly(key) is { } name ? names.GetValueOrDefault(name) : null);
+    }
+
+    // What an asset file can name: a type TT Lab makes assets of
+    internal static Type? ResolveAsset(string? key)
+    {
+        return Resolve(key) is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false } type && typeof(IAsset).IsAssignableFrom(type) ? type : null;
+    }
+
+    // The type's part of an assembly-qualified name, before the first comma outside of the brackets of generic arguments
+    private static string? WithoutAssembly(string key)
+    {
+        var depth = 0;
+        for (var index = 0; index < key.Length; index++)
+        {
+            switch (key[index])
+            {
+                case '[':
+                    depth++;
+                    break;
+                case ']':
+                    depth--;
+                    break;
+                case ',' when depth == 0:
+                    return key[..index].Trim();
+            }
+        }
+
+        return null;
+    }
+
+    internal static IEnumerable<Type> KeyedTypesOf(Assembly assembly)
+    {
+        Type?[] types;
+        try
+        {
+            types = assembly.GetTypes();
+        }
+        catch (ReflectionTypeLoadException exception)
+        {
+            types = exception.Types;
+        }
+
+        // The compiler's types (closures, state machines, the attributes it puts into every assembly) have the same names in every
+        // assembly, and nothing writes them
+        return types.OfType<Type>().Where(type => type.FullName is { } name && !name.Contains('<') && !type.IsDefined(typeof(CompilerGeneratedAttribute), false));
+    }
+}
+
+/// <summary>
+/// A key the type was written as before it got renamed, files written before still name it so
+/// </summary>
+[AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
+public sealed class TypeKeyAliasAttribute(string key) : Attribute
+{
+    public string Key => key;
+}

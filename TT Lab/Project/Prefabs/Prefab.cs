@@ -51,7 +51,8 @@ public sealed class PrefabItem
 }
 
 /// <summary>
-/// Something of a chunk saved to be placed in any chunk, a JSON file in the project's prefabs folder
+/// Something of a chunk saved to be placed in any chunk, a JSON file in the project's prefabs folder. Its types are named by their keys and
+/// read through <see cref="TT_Lab.Assets.TypeKeys.Resolve"/>, never compared as text: a file can name one by an alias or with its assembly
 /// </summary>
 public sealed class Prefab
 {

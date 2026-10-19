@@ -93,7 +93,7 @@ public static class InstancePrefabs
         return (made, kept);
     }
 
-    private static bool IsObjectInstance(Prefab prefab) => prefab.Kind == PrefabKind.Instance && prefab.AssetType == typeof(ObjectInstance).FullName;
+    private static bool IsObjectInstance(Prefab prefab) => prefab.Kind == PrefabKind.Instance && TypeKeys.Resolve(prefab.AssetType) == typeof(ObjectInstance);
 
     // What the instance is made of without where it is, as the prefab's file has it: the data captured and the data read back write
     // their values the same way

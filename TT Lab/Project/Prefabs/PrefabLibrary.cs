@@ -656,9 +656,14 @@ public sealed class PrefabLibrary
     /// </summary>
     public static PropertyNode? FindResource(DocumentViewModel document, Prefab prefab)
     {
+        if (TypeKeys.Resolve(prefab.AssetType) is not { } type)
+        {
+            return null;
+        }
+
         var resources = document.PropertyGraph.Root.Find(nameof(LevelChunk.ChunkResources));
         return resources?.Children.Select(resource => resource.Find("[data]"))
-            .FirstOrDefault(data => data?.GetValue()?.GetType().FullName == prefab.AssetType);
+            .FirstOrDefault(data => data?.GetValue()?.GetType() == type);
     }
 
     public static string Describe(Prefab prefab)
@@ -690,16 +695,7 @@ public sealed class PrefabLibrary
 
     private static Type ResolveType(string? name)
     {
-        if (name != null)
-        {
-            var type = typeof(PrefabLibrary).Assembly.GetType(name) ?? typeof(Enums).Assembly.GetType(name);
-            if (type != null)
-            {
-                return type;
-            }
-        }
-
-        throw new InvalidDataException($"Unknown prefab type {name}");
+        return TypeKeys.Resolve(name) ?? throw new InvalidDataException($"Unknown prefab type {name}");
     }
 
     private static string FileName(string name)

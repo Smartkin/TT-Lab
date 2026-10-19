@@ -62,7 +62,7 @@ internal sealed class PrefabPreview(Prefab prefab, IReadOnlyList<PrefabPreviewPa
     private static PrefabPreviewPart PartOf(string assetType, JObject data, vec3 offset)
     {
         var marker = new PrefabPreviewPart(null, offset, quat.Identity);
-        if (assetType != typeof(TT_Lab.Assets.Instance.ObjectInstance).FullName || data[nameof(ObjectInstanceData.ObjectId)]?.ToObject<LabURI>() is not { } objectUri)
+        if (TypeKeys.Resolve(assetType) != typeof(TT_Lab.Assets.Instance.ObjectInstance) || data[nameof(ObjectInstanceData.ObjectId)]?.ToObject<LabURI>() is not { } objectUri)
         {
             return marker;
         }

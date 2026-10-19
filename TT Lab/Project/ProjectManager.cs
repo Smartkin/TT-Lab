@@ -1063,19 +1063,31 @@ namespace TT_Lab.Project
         // Folders and assets in the order of their names, the file system's order looked random
         private static readonly StringComparer TreeOrder = StringComparer.OrdinalIgnoreCase;
 
-        // Only asset files matter, anything else like build outputs can live in the project's folders too
+        // Only asset files matter (a URI and the key of a type TT Lab makes assets of), anything else like build outputs can live in the
+        // project's folders too
         private static (Type Type, LabURI Uri)? ReadAssetHeader(FileInfo fileInfo)
         {
             try
             {
                 using var reader = new JsonTextReader(new StreamReader(fileInfo.FullName));
-                if (JsonSerializer.Create().Deserialize(reader) is not JObject deserialized || deserialized["Type"]?.ToObject<Type>() is not { } assetType
+                if (JsonSerializer.Create().Deserialize(reader) is not JObject deserialized || deserialized["Type"] is not JValue { Value: string typeKey }
                     || deserialized["URI"]?.ToObject<LabURI>() is not { } assetUri)
                 {
                     return null;
                 }
 
-                return (assetType, assetUri);
+                if (TypeKeys.ResolveAsset(typeKey) is { } assetType)
+                {
+                    return (assetType, assetUri);
+                }
+
+                // The file of a type TT Lab knows but makes no assets of (an abstract one, a helper) is a broken asset file
+                if (TypeKeys.Resolve(typeKey) != null)
+                {
+                    Log.WriteLine($"Couldn't load {fileInfo.FullName} into the project tree: {typeKey} is no type TT Lab makes assets of", Log.LogType.Warning);
+                }
+
+                return null;
             }
             catch (Exception ex) when (ex is JsonException or IOException)
             {

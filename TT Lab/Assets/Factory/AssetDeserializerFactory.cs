@@ -25,8 +25,9 @@ public static class AssetDeserializerFactory
                     using System.IO.FileStream fs = new(str, System.IO.FileMode.Open, System.IO.FileAccess.Read);
                     using System.IO.StreamReader reader = new(fs);
                     var json = reader.ReadToEnd();
-                    var baseAss = JsonConvert.DeserializeObject<BaseAsset>(json)!;
-                    var newAsset = (IAsset)Activator.CreateInstance(baseAss.Type)!;
+                    var key = JsonConvert.DeserializeObject<BaseAsset>(json)!.Type;
+                    var type = TypeKeys.ResolveAsset(key) ?? throw new ProjectException(key == null ? "it names no asset type" : $"unknown asset type {key}");
+                    var newAsset = (IAsset)Activator.CreateInstance(type)!;
                     newAsset.Deserialize(json);
                     read.Add((str, newAsset));
                 }
@@ -64,6 +65,6 @@ public static class AssetDeserializerFactory
     [JsonObject]
     private class BaseAsset
     {
-        public Type Type { get; set; }
+        public string? Type { get; set; }
     }
 }
