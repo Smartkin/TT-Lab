@@ -450,7 +450,10 @@ internal sealed class VariantMerger(AssetManager assetManager, string assetsPath
             builder.Replace(from, to);
         }
 
-        File.WriteAllText(file, builder.ToString());
+        using (WriteGuard.Check(file))
+        {
+            File.WriteAllText(file, builder.ToString());
+        }
     }
 
     // Models keep the URIs of their materials as strings in their tree

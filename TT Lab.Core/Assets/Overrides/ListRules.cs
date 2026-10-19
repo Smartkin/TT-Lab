@@ -71,6 +71,61 @@ public sealed class ListRules
         return elementType == null ? None : For(elementType);
     }
 
+    /// <summary>
+    /// The type of the value at the path as the document's types declare it, none where they don't tell
+    /// </summary>
+    internal Type? TypeAt(string path)
+    {
+        Walk(null, AssetOverrides.Segments(path), out var type);
+        return type;
+    }
+
+    /// <summary>
+    /// The type of the elements of a list of the type, none for what isn't a list
+    /// </summary>
+    internal static Type? ElementTypeOf(Type? listType) => listType != null && Resolve(listType) is JsonArrayContract array ? array.CollectionItemType : null;
+
+    /// <summary>
+    /// Whether the value has what can't be read where its type has links: anything but a link (<c>{"_uri": "res://..."}</c>) or null where the
+    /// type has a <see cref="LabURI"/>, which a plain string would be made into (LabURI asserts its prefix, which ends a Debug build), and a
+    /// link to no asset anywhere. Where the type doesn't tell, only the links found are looked at. An override file is anyone's text
+    /// </summary>
+    internal static bool HasBadLink(JToken value, Type? type)
+    {
+        if (type == null)
+        {
+            return (value is JContainer container ? container.DescendantsAndSelf() : [value]).OfType<JObject>().Any(link => link.ContainsKey("_uri") && !IsLink(link));
+        }
+
+        if (typeof(LabURI).IsAssignableFrom(type))
+        {
+            return value.Type != JTokenType.Null && !IsLink(value);
+        }
+
+        if (value is JObject candidate && candidate.ContainsKey("_uri"))
+        {
+            return !IsLink(candidate);
+        }
+
+        switch (Resolve(RuntimeTypeOf(type, value)))
+        {
+            case JsonObjectContract contract when value is JObject container:
+                return container.Properties().Any(property => HasBadLink(property.Value,
+                    contract.Properties.GetClosestMatchProperty(property.Name) is { Ignored: false } member ? member.PropertyType : null));
+            case JsonDictionaryContract dictionary when value is JObject container:
+                return container.Properties().Any(property => HasBadLink(property.Value, dictionary.DictionaryValueType));
+            case JsonArrayContract array when value is JArray list:
+                return list.Any(element => HasBadLink(element, array.CollectionItemType));
+            default:
+                return HasBadLink(value, null);
+        }
+    }
+
+    private static bool IsLink(JToken token)
+    {
+        return token is JObject link && link["_uri"] is JValue { Type: JTokenType.String, Value: string text } && text.StartsWith(AssetLinks.UriPrefix, StringComparison.Ordinal);
+    }
+
     // The object contract's type and member of the property the path ends at, and the type at the end of the path
     private (Type Owner, JsonProperty Member)? Walk(JToken? document, IReadOnlyList<string> segments, out Type? type)
     {

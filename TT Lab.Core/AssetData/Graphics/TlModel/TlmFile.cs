@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using TT_Lab.Assets.Overrides;
 
 namespace TT_Lab.AssetData.Graphics.TlModel;
 
@@ -199,6 +200,7 @@ public sealed class TlmFile
     public void Save(string path)
     {
         var json = JsonBytes();
+        using var guard = WriteGuard.Check(path);
         using var stream = new FileStream(path, FileMode.Create, FileAccess.Write);
         WriteTo(stream, json);
     }

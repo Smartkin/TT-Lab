@@ -25,8 +25,7 @@ public static class OverrideWriter
     /// </summary>
     public static bool Takes(IAsset asset)
     {
-        return !RetailWrites.AreAllowed && PackageAccess.IsLayered(asset) && ProjectContext.Current is { } project &&
-               (!project.LegacyMode || project.Overrides.HasProjectOverride(asset));
+        return !RetailWrites.AreAllowed && PackageAccess.SavesIntoOverride(asset, ProjectContext.Current);
     }
 
     /// <summary>

@@ -35,6 +35,24 @@ public static class PackageAccess
     }
 
     /// <summary>
+    /// Whether what's saved of the asset goes into the project's override of it: an asset of the game's packages while they're read-only, or
+    /// one the project overrides in legacy mode
+    /// </summary>
+    public static bool SavesIntoOverride(IAsset asset, IProject? project)
+    {
+        return IsLayered(asset) && project != null && (!project.LegacyMode || project.Overrides.HasProjectOverride(asset));
+    }
+
+    /// <summary>
+    /// The package keeping what's saved of the asset, what its links have to be able to reach: the project's own package for an asset saved
+    /// into the project's override of it, else the asset's
+    /// </summary>
+    public static LabURI KeepingPackage(IAsset asset, IProject? project)
+    {
+        return SavesIntoOverride(asset, project) && project!.BasePackage is { } own ? own.URI : asset.Package;
+    }
+
+    /// <summary>
     /// Why the asset can't be deleted, none when it can: the game's assets can't be while their package is read-only, a chunk takes its
     /// instances out instead. Unpacking deletes what it merges, and what was never written has no files of the game's
     /// </summary>

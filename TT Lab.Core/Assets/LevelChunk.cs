@@ -201,6 +201,7 @@ public class LevelChunk : SerializableAsset
 
         // By its URI like every asset: the chunk's path has the separators of the system the project was made on, a Windows path is the
         // name of one folder on Linux, and its folder can be named in another case (the default chunk's in a project made on Windows)
+        WriteGuard.CheckReadOnly(FullPath);
         var path = DirectoryCase.Create(FullPath);
         var file = Path.Combine(path, $"{Name}.json");
         using var legacyWrite = LegacyWrites.Watch(this, file);

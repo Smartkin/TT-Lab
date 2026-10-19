@@ -71,6 +71,7 @@ public class Package : SerializableAsset
         }
 
         var path = Path.Combine(ProjectContext.Current!.ProjectPath, "assets", SavePath);
+        WriteGuard.CheckReadOnly(path);
         Directory.CreateDirectory(path);
         var file = Path.Combine(path, $"{Name}.json");
         using var legacyWrite = LegacyWrites.Watch(this, file);

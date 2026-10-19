@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Project;
 using TT_Lab.Project.Build;
 using TT_Lab.Project.Prefabs;
@@ -125,6 +126,11 @@ public static partial class AssetRelocation
         }
 
         item = RowItem(item);
+        if (ReadOnlyReason(item) is { } readOnly)
+        {
+            return readOnly;
+        }
+
         if (item is not Folder folder)
         {
             return WhyNotOnItsOwn(item) ?? StaysReason(item);
@@ -166,7 +172,7 @@ public static partial class AssetRelocation
 
         if (item is not Folder folder)
         {
-            return WhyNotOnItsOwn(item);
+            return WhyNotOnItsOwn(item) ?? ReadOnlyReason(item);
         }
 
         if (PackageOf(folder) is { } folderPackage)
@@ -179,7 +185,7 @@ public static partial class AssetRelocation
             return FixedInside(folder);
         }
 
-        if (WhyFolderStays(folder) is { } why)
+        if ((WhyFolderStays(folder) ?? ReadOnlyReason(folder)) is { } why)
         {
             return why;
         }
@@ -190,6 +196,14 @@ public static partial class AssetRelocation
         }
 
         return FixedInside(folder);
+    }
+
+    // The game's assets stay where they are while their packages are read-only, and nothing is copied into them: a package of theirs is
+    // copied into a package of its own
+    private static string? ReadOnlyReason(IAsset item)
+    {
+        var package = item is Folder folder ? folder.Package : item.Package;
+        return PackageAccess.IsReadOnly(package) ? $"it's in the game's package {package!.GetPackageName()}, which is read-only" : null;
     }
 
     private static string? WhyFolderStays(Folder folder)
@@ -633,7 +647,7 @@ public static partial class AssetRelocation
     private static bool HasJsonData(IAsset asset) => asset.Data.EndsWith(".data", StringComparison.OrdinalIgnoreCase);
 
     // The assets an asset links to: what it keeps in itself, what its data file has (its JSON, its model file's, the behaviours its
-    // script names). Internal assets and links to nothing are left out
+    // script names), a game's asset's data with the values of its overrides. Internal assets and links to nothing are left out
     private static IEnumerable<IAsset> DependenciesOf(IAsset asset)
     {
         var uris = new HashSet<LabURI>(AssetLinks.MetadataLinks(asset));
@@ -647,7 +661,9 @@ public static partial class AssetRelocation
             }
             else if (HasJsonData(asset))
             {
-                uris.UnionWith(AssetLinks.UrisIn(AssetLinks.ReadText(dataPath).Text).Select(uri => new LabURI(uri)));
+                var store = OpenedProject!.Overrides;
+                var json = store.DataValuesOf(asset).Count > 0 ? store.EffectiveDataDocument(asset)!.ToString() : AssetLinks.ReadText(dataPath).Text;
+                uris.UnionWith(AssetLinks.UrisIn(json).Select(uri => new LabURI(uri)));
             }
             else if (asset is BehaviourGraph)
             {
@@ -842,13 +858,17 @@ public static partial class AssetRelocation
             while (missing.Count > 0)
             {
                 var directory = missing.Pop();
+                WriteGuard.CheckReadOnly(directory);
                 Directory.CreateDirectory(directory);
                 _createdDirectories.Add(directory);
             }
         }
 
+        // Nothing moves into or out of a read-only package, in legacy mode what moves out of the game's packages is recorded
         public void MoveDirectory(string from, string to)
         {
+            WriteGuard.CheckReadOnly(from);
+            WriteGuard.CheckReadOnly(to);
             CreateDirectory(Path.GetDirectoryName(to)!);
             Directory.Move(from, to);
             _moves.Add((from, to, true));
@@ -856,6 +876,8 @@ public static partial class AssetRelocation
 
         public void MoveFile(string from, string to)
         {
+            using var leaving = WriteGuard.Check(from);
+            using var arriving = WriteGuard.Check(to);
             CreateDirectory(Path.GetDirectoryName(to)!);
             File.Move(from, to);
             _moves.Add((from, to, false));

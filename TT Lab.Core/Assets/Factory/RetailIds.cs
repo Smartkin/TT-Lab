@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using TT_Lab.Assets.Overrides;
 
 namespace TT_Lab.Assets.Factory;
 
@@ -164,6 +165,9 @@ public sealed class RetailIds
             metadata[property] = JToken.FromObject(value);
         }
 
-        File.WriteAllText(path, metadata.ToString(Formatting.Indented));
+        using (WriteGuard.Check(path))
+        {
+            File.WriteAllText(path, metadata.ToString(Formatting.Indented));
+        }
     }
 }

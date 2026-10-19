@@ -145,7 +145,11 @@ internal static class AssetLinks
 
     public static void WriteText(string path, string text, bool bom)
     {
-        File.WriteAllText(path, text, new UTF8Encoding(bom));
+        using (WriteGuard.Check(path))
+        {
+            File.WriteAllText(path, text, new UTF8Encoding(bom));
+        }
+
         AssetFileStamps.Record(path);
         Project.Links.LinkIndex.Written(path);
     }
@@ -161,8 +165,7 @@ internal static class AssetLinks
         {
             if (destination != null)
             {
-                File.Copy(path, destination);
-                Project.Links.LinkIndex.Written(destination);
+                Copy(path, destination);
             }
 
             return false;
@@ -314,8 +317,7 @@ internal static class AssetLinks
         {
             if (destination != null)
             {
-                File.Copy(path, destination);
-                Project.Links.LinkIndex.Written(destination);
+                Copy(path, destination);
             }
 
             return false;
@@ -324,6 +326,7 @@ internal static class AssetLinks
         // The JSON is padded to 4 bytes with spaces, the binary data after it is written as it was
         var json = Encoding.UTF8.GetBytes(remapped.TrimEnd(' '));
         var padding = -json.Length & 3;
+        using (WriteGuard.Check(destination ?? path))
         using (var stream = new FileStream(destination ?? path, FileMode.Create, FileAccess.Write))
         using (var writer = new BinaryWriter(stream))
         {
@@ -341,6 +344,17 @@ internal static class AssetLinks
         AssetFileStamps.Record(destination ?? path);
         Project.Links.LinkIndex.Written(destination ?? path);
         return true;
+    }
+
+    // A copy's file as it is, nothing of it to give other URIs
+    private static void Copy(string path, string destination)
+    {
+        using (WriteGuard.Check(destination))
+        {
+            File.Copy(path, destination);
+        }
+
+        Project.Links.LinkIndex.Written(destination);
     }
 
     public static bool IsModelFile(string path) => path.EndsWith(".tlm", StringComparison.OrdinalIgnoreCase);

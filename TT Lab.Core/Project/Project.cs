@@ -170,7 +170,8 @@ public class Project : IProject
         System.IO.Directory.SetCurrentDirectory(path);
         System.IO.Directory.SetCurrentDirectory("assets");
         var dirInfo = new System.IO.DirectoryInfo($"{path}/assets");
-        foreach (var packageDirectory in dirInfo.GetDirectories().Where(directory => tidiedPackages?.Contains(directory.Name) ?? true))
+        // A read-only package's folders stay as they are
+        foreach (var packageDirectory in dirInfo.GetDirectories().Where(directory => (tidiedPackages?.Contains(directory.Name) ?? true) && WriteGuard.CanWrite(directory.FullName)))
         {
             DeleteEmptyFolders(packageDirectory);
         }

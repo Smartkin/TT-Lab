@@ -9,6 +9,7 @@ using TT_Lab.AssetData.Graphics.TlModel;
 using TT_Lab.AssetData.Instance.DynamicScenery;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
+using TT_Lab.Assets.Overrides;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.SM;
@@ -70,7 +71,7 @@ public class DynamicSceneryData : AbstractAssetData
         var materials = new TlmMaterials(file, Owner);
         ReadTlmNodes(file, materials, file.Root == null ? [] : TlmTreeNode.Of(file.Root).Traverse().Where(node => node.Kind == DynamicSceneryModelData.TlmKind));
         DisposedValue = false;
-        if (materials.Finish() && !AssetDataScope.IsReadingDry)
+        if (materials.Finish() && !AssetDataScope.IsReadingDry && WriteGuard.CanWriteBack(Owner, dataPath))
         {
             SaveInternal(dataPath, settings);
         }

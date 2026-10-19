@@ -183,15 +183,17 @@ internal sealed class ParticleSystemLinks
                 var (renamedEmitters, changedFiles, ownPlayed) = (0, 0, new List<(string Chunk, string Name)>());
                 foreach (var asset in unloaded)
                 {
-                    var data = new ParticleData(asset);
-                    data.Load(asset.FullDataPath);
+                    // Read and saved the way the asset is, a game's into the project's override of it, in a scope of its own: an editor
+                    // opening the chunk meanwhile reads its own
+                    using var scope = new AssetDataScope();
+                    var data = ((IAsset)asset).GetData<ParticleData>();
                     var count = RenameEmitters(data, renames, (emitter, name) => emitter.Name = name, name => ownPlayed.Add((asset.Alias, name)));
                     if (count == 0)
                     {
                         continue;
                     }
 
-                    data.Save(asset.FullDataPath);
+                    asset.Serialize(SerializationFlags.SaveData);
                     renamedEmitters += count;
                     changedFiles++;
                 }

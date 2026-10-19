@@ -17,6 +17,7 @@ using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Project;
 using Twinsanity.Libraries;
 using Twinsanity.TwinsanityInterchange.Common;
@@ -77,7 +78,9 @@ public static class AssetDataFactory
         var folder = (Folder)asset;
         folder.Parent = parentFolder.URI;
         // The folder's path starts at the root, from the project's folder
-        Directory.CreateDirectory(Path.Combine(projectPath, parentFolder.GetPath().TrimStart('/'), asset.Alias));
+        var directory = Path.Combine(projectPath, parentFolder.GetPath().TrimStart('/'), asset.Alias);
+        WriteGuard.CheckReadOnly(directory);
+        Directory.CreateDirectory(directory);
         return AssetCreationStatus.Success;
     }
     

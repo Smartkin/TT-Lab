@@ -12,6 +12,7 @@ using TT_Lab.AssetData.Instance.Scenery;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Graphics;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Attributes;
 using TT_Lab.Extensions;
 using TT_Lab.Util;
@@ -76,7 +77,7 @@ public class OGIData : AbstractAssetData
         // Chunks building in parallel load the same OGIs, and loading one can write its file
         lock (Owner)
         {
-            if (ReadTlm(TlmFile.Load(dataPath)) && !AssetDataScope.IsReadingDry)
+            if (ReadTlm(TlmFile.Load(dataPath)) && !AssetDataScope.IsReadingDry && WriteGuard.CanWriteBack(Owner, dataPath))
             {
                 // Animations edited in Blender are kept as the game stores them from now on, new ones keep the IDs they got and materials
                 // made in Blender are referred to

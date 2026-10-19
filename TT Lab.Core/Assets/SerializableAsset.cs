@@ -228,8 +228,10 @@ public abstract class SerializableAsset : IAsset
             return;
         }
 
+        // What isn't taken into an override of the project's never goes into a read-only package (an internal asset of one). In legacy mode
+        // what's written of the game's assets is recorded
+        WriteGuard.CheckReadOnly(FullPath);
         var path = DirectoryCase.Create(FullPath);
-        // In legacy mode what's written of the game's assets is recorded
         using var legacyWrite = LegacyWrites.Watch(this, Path.Combine(path, $"{Name}.json"), Path.Combine(path, Data));
         
         // Created or loaded data needs to be saved on disk but then disposed of since we are not going to need it
@@ -341,11 +343,13 @@ public abstract class SerializableAsset : IAsset
         {
             if (File.Exists(jsonPath))
             {
+                WriteGuard.CheckReadOnly(jsonPath);
                 File.Delete(jsonPath);
             }
 
             if (File.Exists(dataPath))
             {
+                WriteGuard.CheckReadOnly(dataPath);
                 File.Delete(dataPath);
             }
         }
