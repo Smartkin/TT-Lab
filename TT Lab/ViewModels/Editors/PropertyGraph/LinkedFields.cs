@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using TT_Lab.Attributes;
+using TT_Lab.Util;
 
 namespace TT_Lab.ViewModels.Editors.PropertyGraph;
 
@@ -39,12 +40,13 @@ public abstract class LinkedFieldSet<TOwner> : ILinkedFieldSet where TOwner : cl
 public static class LinkedFields
 {
     private static readonly object RegistrationLock = new();
+    private static readonly RegistryEntries<ILinkedFieldSet> Entries = new();
     // Made again whenever a set is registered: documents build their metadata on the task pool
     private static volatile ILinkedFieldSet[] _sets = [];
 
     static LinkedFields()
     {
-        foreach (var set in Make(SetTypesIn(typeof(LinkedFields).Assembly)))
+        foreach (var set in Entries.Search(typeof(LinkedFields).Assembly))
         {
             Add(set);
         }
@@ -63,8 +65,7 @@ public static class LinkedFields
 
     public static void RegisterFrom(Assembly assembly)
     {
-        ArgumentNullException.ThrowIfNull(assembly);
-        foreach (var set in Make(SetTypesIn(assembly)))
+        foreach (var set in Entries.Search(assembly))
         {
             Add(set);
         }
@@ -95,24 +96,7 @@ public static class LinkedFields
     // Every set an assembly has, by name so the sets of an owner always link in the same order
     internal static IReadOnlyList<Type> SetTypesIn(Assembly assembly)
     {
-        return assembly.GetTypes()
-            .Where(type => typeof(ILinkedFieldSet).IsAssignableFrom(type) && type is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false })
-            .OrderBy(type => type.FullName, StringComparer.Ordinal)
-            .ToList();
-    }
-
-    private static IEnumerable<ILinkedFieldSet> Make(IEnumerable<Type> types)
-    {
-        foreach (var type in types)
-        {
-            if (type.GetConstructor(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, Type.EmptyTypes) == null)
-            {
-                Log.WriteLine($"The linked fields {type.FullName} have no constructor without parameters, the fields they link aren't linked", Log.LogType.Error);
-                continue;
-            }
-
-            yield return (ILinkedFieldSet)Activator.CreateInstance(type, nonPublic: true)!;
-        }
+        return RegistryEntries<ILinkedFieldSet>.TypesIn(assembly);
     }
 
     private static void Add(ILinkedFieldSet set)
