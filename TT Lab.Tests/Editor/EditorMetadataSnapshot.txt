@@ -1,0 +1,736 @@
+TT_Lab.AssetData.Code.Behaviour.BehaviourCommandsSequenceData (type) desc=- orientation=Left
+TT_Lab.AssetData.Code.Behaviour.BehaviourCommandsSequenceData.Code editable desc=CodeEditorDesc orientation=Top caption="Behaviour Commands Sequence Editor" params={CODE_EDITOR_VALIDATE_AGENT_LAB_CODE=true}
+TT_Lab.AssetData.Code.Behaviour.BehaviourGraphData (type) desc=- orientation=Left
+TT_Lab.AssetData.Code.Behaviour.BehaviourGraphData.Graph editable desc=CodeEditorDesc orientation=Top caption="Behaviour Graph Editor" params={CODE_EDITOR_VALIDATE_AGENT_LAB_CODE=true}
+TT_Lab.AssetData.Code.GameObjectData (type) desc=- orientation=Left
+TT_Lab.AssetData.Code.GameObjectData.Type editable desc=- orientation=Left hint=7ff2c87b reactors={Type:[TypeChange]}
+TT_Lab.AssetData.Code.GameObjectData.SubType editable desc=ObjectSubTypeEditorDesc orientation=Left caption="Sub type" hint=33043fe6
+TT_Lab.AssetData.Code.GameObjectData.JointIdCount editable desc=- orientation=Left hint=bcf1154a params={TEXT_FIELD_NUMBER_RANGE=Int32[0,63]}
+TT_Lab.AssetData.Code.GameObjectData.ExitPointCount editable desc=- orientation=Left hint=bf52c671 params={TEXT_FIELD_NUMBER_RANGE=Int32[0,63]}
+TT_Lab.AssetData.Code.GameObjectData.TriggerBehaviours editable desc=- orientation=Top caption="Trigger Messages" elements params={DOCUMENT_COLLECTION_FIELD_ITEM_CAPTION_PREFIX="Message", DOCUMENT_COLLECTION_MAX_COUNT=Int32:255}
+TT_Lab.AssetData.Code.GameObjectData.ModelSlots editable desc=- orientation=Top caption="Model Slots" elements params={DOCUMENT_COLLECTION_FIELD_ITEM_CAPTION_PREFIX="Model Slot", DOCUMENT_COLLECTION_MAX_COUNT=Int32:255}
+TT_Lab.AssetData.Code.GameObjectData.BehaviourSlots editable desc=- orientation=Top caption="Behaviour Slots" hint=0651bd35 elements params={DOCUMENT_COLLECTION_FIELD_ITEM_CAPTION_PREFIX="Behaviour Slot", DOCUMENT_COLLECTION_MAX_COUNT=Int32:255, URI_LINK_FIELD_BROWSE_INCLUDE_EMPTY=true, URI_LINK_FIELD_BROWSE_TYPE_NAME=BehaviourGraph} reactors={BehaviourSlots:[SlotCaptions], Type:[SlotCaptions]}
+TT_Lab.AssetData.Code.GameObjectData.ObjectSlots editable desc=- orientation=Top caption="Object Slots" elements params={DOCUMENT_COLLECTION_FIELD_ITEM_CAPTION_PREFIX="Object Slot", DOCUMENT_COLLECTION_MAX_COUNT=Int32:255, URI_LINK_FIELD_BROWSE_INCLUDE_EMPTY=true, URI_LINK_FIELD_BROWSE_TYPE_NAME=GameObject}
+TT_Lab.AssetData.Code.GameObjectData.SoundSlots editable desc=- orientation=Top caption="Sound Slots" elements params={DOCUMENT_COLLECTION_FIELD_ITEM_CAPTION_PREFIX="Sound Slot", DOCUMENT_COLLECTION_MAX_COUNT=Int32:255, URI_LINK_FIELD_BROWSE_INCLUDE_EMPTY=true, URI_LINK_FIELD_BROWSE_TYPE_NAME=SoundEffect}
+TT_Lab.AssetData.Code.GameObjectData.InstanceStateFlags editable desc=- orientation=Left caption="Template Instance State" hint=2d0310c7
+TT_Lab.AssetData.Code.GameObjectData.TaggedProperties editable desc=- orientation=Top caption="Template Instance Tagged Values" hint=c79fc99a elements params={DOCUMENT_COLLECTION_FIELD_ITEM_CAPTION_PREFIX="Tagged", DOCUMENT_COLLECTION_IS_EDITABLE=false}
+TT_Lab.AssetData.Code.GameObjectData.FloatProperties editable desc=- orientation=Top caption="Template Instance Floats" hint=d41d6054 elements params={DOCUMENT_COLLECTION_FIELD_ITEM_CAPTION_PREFIX="Float", DOCUMENT_COLLECTION_IS_EDITABLE=false}
+TT_Lab.AssetData.Code.GameObjectData.IntProperties editable desc=- orientation=Top caption="Template Instance Integers" hint=bd6e3e75 elements params={DOCUMENT_COLLECTION_FIELD_ITEM_CAPTION_PREFIX="Integer", DOCUMENT_COLLECTION_IS_EDITABLE=false}
+TT_Lab.AssetData.Code.GameObjectData.BehaviourPack editable desc=CodeEditorDesc orientation=Top caption="Object's AgentLab Commands" params={CODE_EDITOR_AGENT_LAB_COMMANDS_ONLY=true, CODE_EDITOR_VALIDATE_AGENT_LAB_CODE=true, DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647}
+TT_Lab.AssetData.Code.ModelSlot (type) desc=- orientation=Left
+TT_Lab.AssetData.Code.ModelSlot.Ogi editable desc=- orientation=Left caption="OGI" params={URI_LINK_FIELD_BROWSE_INCLUDE_EMPTY=true, URI_LINK_FIELD_BROWSE_TYPE_NAME=OGI}
+TT_Lab.AssetData.Code.ModelSlot.Animation editable desc=OgiAnimationEditorDesc orientation=Left caption="Animation"
+TT_Lab.AssetData.Code.OGIData (type) desc=- orientation=Left
+TT_Lab.AssetData.Code.OGIData.Animations editable desc=OgiAnimationsEditorDesc orientation=Top caption="Animations" elements
+TT_Lab.AssetData.Code.OGIData.MaterialSlots editable desc=- orientation=Left caption="Materials" hint=960f9c28 elements params={DOCUMENT_COLLECTION_FIELD_ITEM_CAPTION_PREFIX="Slot", DOCUMENT_COLLECTION_IS_EDITABLE=false, DOCUMENT_COLLECTION_ITEM_CAPTION_FIELD="Material"}
+TT_Lab.AssetData.Code.Object.ObjectTriggerBehaviourData (type) desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:0}
+TT_Lab.AssetData.Code.Object.ObjectTriggerBehaviourData.TriggerBehaviour editable desc=- orientation=Left hint=0437e7a9 params={URI_LINK_FIELD_BROWSE_TYPE_NAME=BehaviourGraph}
+TT_Lab.AssetData.Code.Object.ObjectTriggerBehaviourData.MessageID editable desc=- orientation=Left caption="Trigger Message ID" hint=c52a5d12 params={TEXT_FIELD_NUMBER_RANGE=Int32[0,1023]}
+TT_Lab.AssetData.Code.Object.ObjectTriggerBehaviourData.BehaviourRunner editable desc=TriggerMessageRunnerEditorDesc orientation=Left hint=3e84d09f params={TEXT_FIELD_NUMBER_RANGE=Int32[0,1]}
+TT_Lab.AssetData.Code.OgiMaterialSlot (type) desc=- orientation=Left
+TT_Lab.AssetData.Code.OgiMaterialSlot.Material editable desc=- orientation=Left hint=6fa9e545 depth=2 params={URI_LINK_FIELD_BROWSE_TYPE_NAME=Material}
+TT_Lab.AssetData.Code.OgiMaterialSlot.Parts editable desc=- orientation=Left caption="Drawn By" hint=dad55285 wrappers=[EditorReadOnly]
+TT_Lab.AssetData.Code.SoundEffectData (type) editable desc=SoundEffectEditorDesc orientation=Top caption="SFX Editor"
+TT_Lab.AssetData.Global.FontData (type) desc=- orientation=Left
+TT_Lab.AssetData.Global.FontData.FontPages editable desc=- orientation=Left caption="Font Pages" hint=cb0ecb94 elements params={DOCUMENT_COLLECTION_MAX_COUNT=Int32:3}
+TT_Lab.AssetData.Global.FontData.CharacterData editable desc=FontEditorDesc orientation=Top caption="Characters" elements
+TT_Lab.AssetData.Global.FontData.FirstCharacter editable desc=- orientation=Left hint=a352b2cf
+TT_Lab.AssetData.Global.PSMData (type) desc=- orientation=Left
+TT_Lab.AssetData.Global.PSMData.PTCs editable desc=PsmEditorDesc orientation=Top caption="Picture" elements
+TT_Lab.AssetData.Global.PTCData (type) desc=- orientation=Left
+TT_Lab.AssetData.Global.PTCData.TextureID editable desc=- orientation=Left
+TT_Lab.AssetData.Global.PTCData.MaterialID editable desc=- orientation=Left
+TT_Lab.AssetData.Global.SaveIconData (type) desc=- orientation=Left
+TT_Lab.AssetData.Global.SaveIconData.Icon editable desc=SaveIconAnimationEditorDesc orientation=Top caption="Animation" hint=b9db89a2
+TT_Lab.AssetData.Global.TextFileData (type) desc=- orientation=Left
+TT_Lab.AssetData.Global.TextFileData.Text editable desc=TextFileEditorDesc orientation=Top
+TT_Lab.AssetData.Global.UiSoundLibraryData (type) desc=- orientation=Left
+TT_Lab.AssetData.Global.UiSoundLibraryData.UiSounds editable desc=- orientation=Left elements
+TT_Lab.AssetData.Graphics.MaterialData (type) desc=- orientation=Left
+TT_Lab.AssetData.Graphics.MaterialData.ActivatedShaders editable desc=ActivatedShadersEditorDesc orientation=Top hint=f1a678e2 wrappers=[EditorReadOnly]
+TT_Lab.AssetData.Graphics.MaterialData.Name editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-2, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.AssetData.Graphics.MaterialData.RenderBucket editable desc=RenderBucketEditorDesc orientation=Left hint=6e836824 params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-1}
+TT_Lab.AssetData.Graphics.MaterialData.Shaders editable desc=- orientation=Left caption="Shaders" hint=48bf7b34 elements params={DOCUMENT_COLLECTION_FIELD_ITEM_CAPTION_PREFIX="Shader", DOCUMENT_COLLECTION_MAX_COUNT=Int32:4, DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:1}
+TT_Lab.AssetData.Graphics.Shaders.LabShader (type) desc=- orientation=Left
+TT_Lab.AssetData.Graphics.Shaders.LabShader.ShaderType editable desc=- orientation=Left
+TT_Lab.AssetData.Graphics.Shaders.LabShader.IntParam editable desc=- orientation=Left hint=71ef19c3 reactors={ShaderType:[ShaderParams]}
+TT_Lab.AssetData.Graphics.Shaders.LabShader.FloatParam editable desc=- orientation=Left hint=45b392c1 elements params={DOCUMENT_COLLECTION_IS_EDITABLE=false} reactors={ShaderType:[ShaderParams]}
+TT_Lab.AssetData.Graphics.Shaders.LabShader.ABlending editable desc=- orientation=Left
+TT_Lab.AssetData.Graphics.Shaders.LabShader.AlphaRegSettingsIndex editable desc=- orientation=Left
+TT_Lab.AssetData.Graphics.Shaders.LabShader.ATest editable desc=- orientation=Left
+TT_Lab.AssetData.Graphics.Shaders.LabShader.ATestMethod editable desc=- orientation=Left
+TT_Lab.AssetData.Graphics.Shaders.LabShader.AlphaValueToBeComparedTo editable desc=- orientation=Left
+TT_Lab.AssetData.Graphics.Shaders.LabShader.ProcessMethodWhenAlphaTestFailed editable desc=- orientation=Left
+TT_Lab.AssetData.Graphics.Shaders.LabShader.DAlphaTest editable desc=- orientation=Left
+TT_Lab.AssetData.Graphics.Shaders.LabShader.DAlphaTestMode editable desc=- orientation=Left reactors={DAlphaTest:[DestinationAlphaRead]}
+TT_Lab.AssetData.Graphics.Shaders.LabShader.DepthTest editable desc=- orientation=Left reactors={ShaderType:[DepthTestRead]}
+TT_Lab.AssetData.Graphics.Shaders.LabShader.ShdMethod editable desc=- orientation=Left
+TT_Lab.AssetData.Graphics.Shaders.LabShader.TxtMapping editable desc=- orientation=Left
+TT_Lab.AssetData.Graphics.Shaders.LabShader.MethodOfSpecifyingTextureCoordinates editable desc=- orientation=Left
+TT_Lab.AssetData.Graphics.Shaders.LabShader.Fog editable desc=- orientation=Left
+TT_Lab.AssetData.Graphics.Shaders.LabShader.ContextNum editable desc=- orientation=Left
+TT_Lab.AssetData.Graphics.Shaders.LabShader.UseCustomAlphaRegSettings editable desc=- orientation=Left
+TT_Lab.AssetData.Graphics.Shaders.LabShader.SpecOfColA editable desc=- orientation=Left reactors={UseCustomAlphaRegSettings:[CustomBlendRead]}
+TT_Lab.AssetData.Graphics.Shaders.LabShader.SpecOfColB editable desc=- orientation=Left reactors={UseCustomAlphaRegSettings:[CustomBlendRead]}
+TT_Lab.AssetData.Graphics.Shaders.LabShader.SpecOfAlphaC editable desc=- orientation=Left reactors={UseCustomAlphaRegSettings:[CustomBlendRead]}
+TT_Lab.AssetData.Graphics.Shaders.LabShader.SpecOfColD editable desc=- orientation=Left reactors={UseCustomAlphaRegSettings:[CustomBlendRead]}
+TT_Lab.AssetData.Graphics.Shaders.LabShader.FixedAlphaValue editable desc=- orientation=Left reactors={SpecOfAlphaC:[FixedAlphaRead], UseCustomAlphaRegSettings:[FixedAlphaRead]}
+TT_Lab.AssetData.Graphics.Shaders.LabShader.TextureFilterWhenTextureIsExpanded editable desc=- orientation=Left
+TT_Lab.AssetData.Graphics.Shaders.LabShader.ReceivesShadows editable desc=- orientation=Left hint=48c68416
+TT_Lab.AssetData.Graphics.Shaders.LabShader.ZValueDrawingMask editable desc=- orientation=Left
+TT_Lab.AssetData.Graphics.Shaders.LabShader.LodK editable desc=- orientation=Left caption="LOD K" hint=f44034d4
+TT_Lab.AssetData.Graphics.Shaders.LabShader.LodParamL editable desc=- orientation=Left caption="LOD L" hint=f4452980
+TT_Lab.AssetData.Graphics.Shaders.LabShader.TextureId editable desc=- orientation=Left params={URI_LINK_FIELD_BROWSE_INCLUDE_EMPTY=true, URI_LINK_FIELD_BROWSE_TYPE_NAME=Texture}
+TT_Lab.AssetData.Graphics.Shaders.LabShader.UnusedValue editable desc=- orientation=Left caption="Unused value" hint=6503a357 wrappers=[EditorHidden]
+TT_Lab.AssetData.Graphics.Shaders.LabShader.XScrollSettings editable desc=- orientation=Left
+TT_Lab.AssetData.Graphics.Shaders.LabShader.YScrollSettings editable desc=- orientation=Left
+TT_Lab.AssetData.Graphics.Shaders.LabShader.UnusedFlag editable desc=- orientation=Left caption="Unused flag" hint=9a9389ec wrappers=[EditorHidden]
+TT_Lab.AssetData.Graphics.Shaders.LabShader.AntiAliasing editable desc=- orientation=Left caption="Anti-aliasing" hint=837f2396
+TT_Lab.AssetData.Graphics.Shaders.LabShader.AnimationDrivesColor editable desc=- orientation=Left caption="Animation drives color" hint=4b0dc3ff reactors={Animation:[AnimationColorRead]}
+TT_Lab.AssetData.Graphics.Shaders.LabShader.LeftoverVector editable desc=- orientation=Left caption="Leftover vector" hint=556ff104 wrappers=[EditorHidden]
+TT_Lab.AssetData.Graphics.Shaders.LabShader.ShaderColor editable desc=- orientation=Left caption="Shader color" hint=42a3b40b reactors={Animation:[ShaderColorRead], AnimationDrivesColor:[ShaderColorRead]}
+TT_Lab.AssetData.Graphics.Shaders.LabShader.UvScroll editable desc=- orientation=Left caption="UV scroll" hint=2365b682 reactors={XScrollSettings:[ScrollRead], YScrollSettings:[ScrollRead]}
+TT_Lab.AssetData.Graphics.Shaders.LabShader.Animation editable desc=ShaderAnimationEditorDesc orientation=Top hint=fbf2c923 constructible whole constructors=[TwinShaderAnimation]
+TT_Lab.AssetData.Graphics.TextureData (type) editable desc=TextureEditorDesc orientation=Top caption="Texture Editor"
+TT_Lab.AssetData.Instance.AiPathData (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.AiPathData.PathBegin editable desc=- orientation=Left hint=cb71e385 params={URI_LINK_FIELD_BROWSE_SCOPE=Chunk, URI_LINK_FIELD_BROWSE_TYPE_NAME=AiPosition}
+TT_Lab.AssetData.Instance.AiPathData.PathEnd editable desc=- orientation=Left hint=eee88795 params={URI_LINK_FIELD_BROWSE_SCOPE=Chunk, URI_LINK_FIELD_BROWSE_TYPE_NAME=AiPosition}
+TT_Lab.AssetData.Instance.AiPathData.Flags editable desc=- orientation=Left hint=2cf476e5
+TT_Lab.AssetData.Instance.AiPathData.ChunkA editable desc=- orientation=Left hint=60aff681 wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.AiPathData.ChunkB editable desc=- orientation=Left hint=8943910e wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.AiPositionData (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.AiPositionData.Coords editable desc=- orientation=Left hint=e2eecaee
+TT_Lab.AssetData.Instance.AiPositionData.Radius editable desc=- orientation=Left hint=91ddefd8
+TT_Lab.AssetData.Instance.AiPositionData.Flags editable desc=- orientation=Left hint=6056a47c
+TT_Lab.AssetData.Instance.CameraData (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.CameraData.Trigger editable desc=- orientation=Left
+TT_Lab.AssetData.Instance.CameraData.Flags editable desc=- orientation=Left hint=32746a24
+TT_Lab.AssetData.Instance.CameraData.Switches editable desc=- orientation=Left hint=29aad85a
+TT_Lab.AssetData.Instance.CameraData.BlendTime editable desc=- orientation=Left caption="Blend time" hint=691a4e25
+TT_Lab.AssetData.Instance.CameraData.TargetBoxMin editable desc=- orientation=Left hint=a1a176e7 reactors={Flags:[ReadWithTargetBox]}
+TT_Lab.AssetData.Instance.CameraData.TargetBoxMax editable desc=- orientation=Left hint=11bfc94a reactors={Flags:[ReadWithTargetBox]}
+TT_Lab.AssetData.Instance.CameraData.FramingDistance editable desc=- orientation=Left hint=cec49035 reactors={Flags:[ReadWithFraming]}
+TT_Lab.AssetData.Instance.CameraData.FramingShare editable desc=- orientation=Left hint=c3053771 reactors={Flags:[ReadWithFraming]}
+TT_Lab.AssetData.Instance.CameraData.FovStart editable desc=AngleEditorDesc orientation=Left hint=e4463762 reactors={Flags:[ReadWithFov]}
+TT_Lab.AssetData.Instance.CameraData.FovEnd editable desc=AngleEditorDesc orientation=Left hint=e063ff4c reactors={Flags:[ReadWithFov]}
+TT_Lab.AssetData.Instance.CameraData.PitchStart editable desc=AngleEditorDesc orientation=Left hint=baafb7b7 reactors={Flags:[ReadWithPitch]}
+TT_Lab.AssetData.Instance.CameraData.PitchEnd editable desc=AngleEditorDesc orientation=Left hint=7d016d46 reactors={Flags:[ReadWithPitch]}
+TT_Lab.AssetData.Instance.CameraData.YawStart editable desc=AngleEditorDesc orientation=Left hint=3e95013b reactors={Flags:[ReadAsYawStart]}
+TT_Lab.AssetData.Instance.CameraData.YawEnd editable desc=AngleEditorDesc orientation=Left hint=d0430f69 reactors={Flags:[ReadWithYaw]}
+TT_Lab.AssetData.Instance.CameraData.DistanceStart editable desc=- orientation=Left hint=728da8b4 reactors={Flags:[ReadWithDistance]}
+TT_Lab.AssetData.Instance.CameraData.DistanceEnd editable desc=- orientation=Left hint=75d0504c reactors={Flags:[ReadWithDistance]}
+TT_Lab.AssetData.Instance.CameraData.PositionFollowRate editable desc=- orientation=Left hint=c5233e11 reactors={Flags:[ReadWithPositionFollowRate]}
+TT_Lab.AssetData.Instance.CameraData.TargetFollowRate editable desc=- orientation=Left hint=99f57d23 reactors={Flags:[ReadWithTargetFollowRate]}
+TT_Lab.AssetData.Instance.CameraData.YawSpeed editable desc=AngleEditorDesc orientation=Left hint=997c8203 reactors={Flags:[ReadWithYawSpeed]}
+TT_Lab.AssetData.Instance.CameraData.BlendInYaw editable desc=AngleEditorDesc orientation=Left hint=1263a088 reactors={Flags:[ReadAsBlendInYaw]}
+TT_Lab.AssetData.Instance.CameraData.BlendInPitch editable desc=AngleEditorDesc orientation=Left hint=3fcd7c17 reactors={Flags:[ReadWithBlendInPitch]}
+TT_Lab.AssetData.Instance.CameraData.BlendInDistance editable desc=- orientation=Left hint=db7d2e40 reactors={Flags:[ReadWithBlendInDistance]}
+TT_Lab.AssetData.Instance.CameraData.Group editable desc=- orientation=Left hint=a91f1e72
+TT_Lab.AssetData.Instance.CameraData.CameraLookAt editable desc=- orientation=Left hint=b1ad668c constructible constructors=[BossCamera,CameraLine,CameraLine2,CameraPath,CameraPoint,CameraPoint2,CameraSpline,CameraZone,OrbitCamera,SplineArmCamera]
+TT_Lab.AssetData.Instance.CameraData.CameraPositioning editable desc=- orientation=Left hint=b86577ca constructible constructors=[BossCamera,CameraLine,CameraLine2,CameraPath,CameraPoint,CameraPoint2,CameraSpline,CameraZone,OrbitCamera,SplineArmCamera]
+TT_Lab.AssetData.Instance.ChunkLink (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.ChunkLink.LoadsWithoutPlayer editable desc=- orientation=Left hint=18c7c4b6 reactors={Hulls:[LoadsWithoutPlayerRead]}
+TT_Lab.AssetData.Instance.ChunkLink.Path editable desc=- orientation=Left depth=4 params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-1, URI_LINK_FIELD_BROWSE_EXCLUDE_OWNER_CHUNK=true, URI_LINK_FIELD_BROWSE_EXCLUDE_WHEN="IsGlobalDefaultChunk", URI_LINK_FIELD_BROWSE_TYPE_NAME=LevelChunk}
+TT_Lab.AssetData.Instance.ChunkLink.Visibility editable desc=- orientation=Left hint=c070cc20
+TT_Lab.AssetData.Instance.ChunkLink.Keep editable desc=- orientation=Left hint=7a4fa6f2 params={TEXT_FIELD_NUMBER_RANGE=Int32[0,127]}
+TT_Lab.AssetData.Instance.ChunkLink.ObjectMatrix editable desc=- orientation=Left wrappers=[EditorReadOnly] reactors={ChunkMatrix:[InverseMatrixChange]}
+TT_Lab.AssetData.Instance.ChunkLink.ChunkMatrix editable desc=- orientation=Left
+TT_Lab.AssetData.Instance.ChunkLink.LoadingWall editable desc=- orientation=Left
+TT_Lab.AssetData.Instance.ChunkLink.Hulls editable desc=- orientation=Left caption="Loading hulls" hint=b7773a03 elements wrappers=[EditorCollectionItemPrefix(Caption="Hull")]
+TT_Lab.AssetData.Instance.ChunkLinkHull (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.ChunkLinkHull.Placement editable desc=- orientation=Left hint=9578bf58
+TT_Lab.AssetData.Instance.ChunkLinkHull.Vertexes editable desc=- orientation=Left hint=7fa31ef6 elements params={DOCUMENT_COLLECTION_IS_EDITABLE=false}
+TT_Lab.AssetData.Instance.ChunkLinksData (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.ChunkLinksData.Links editable desc=- orientation=Left elements wrappers=[EditorCollectionItemPrefix(Caption="Chunk Link")]
+TT_Lab.AssetData.Instance.CollisionSurfaceData (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.CollisionSurfaceData.SurfaceID editable desc=- orientation=Left hint=94d5f719
+TT_Lab.AssetData.Instance.CollisionSurfaceData.CollisionMask editable desc=- orientation=Left hint=42f1818a
+TT_Lab.AssetData.Instance.CollisionSurfaceData.ImpactSoundId editable desc=- orientation=Left caption="Impact sound" hint=b03b0ba0 params={URI_LINK_FIELD_BROWSE_INCLUDE_EMPTY=true, URI_LINK_FIELD_BROWSE_TYPE_NAME=SoundEffect}
+TT_Lab.AssetData.Instance.CollisionSurfaceData.ImpactSoundVolume editable desc=- orientation=Left caption="Impact sound volume" hint=2c432341
+TT_Lab.AssetData.Instance.CollisionSurfaceData.ImpactParticles editable desc=DefaultParticleSystemEditorDesc orientation=Left caption="Impact particles" hint=4e145cdf
+TT_Lab.AssetData.Instance.CollisionSurfaceData.StepSoundId1 editable desc=- orientation=Left caption="Step sound 1" hint=9f359aab params={URI_LINK_FIELD_BROWSE_INCLUDE_EMPTY=true, URI_LINK_FIELD_BROWSE_TYPE_NAME=SoundEffect}
+TT_Lab.AssetData.Instance.CollisionSurfaceData.StepSoundId2 editable desc=- orientation=Left caption="Step sound 2" hint=cd183958 params={URI_LINK_FIELD_BROWSE_INCLUDE_EMPTY=true, URI_LINK_FIELD_BROWSE_TYPE_NAME=SoundEffect}
+TT_Lab.AssetData.Instance.CollisionSurfaceData.StepSoundVolume editable desc=- orientation=Left caption="Step sound volume" hint=019af116
+TT_Lab.AssetData.Instance.CollisionSurfaceData.StepParticles editable desc=DefaultParticleSystemEditorDesc orientation=Left caption="Step particles" hint=b40c1cc2
+TT_Lab.AssetData.Instance.CollisionSurfaceData.LandSoundId editable desc=- orientation=Left caption="Land sound" hint=40c6a50d params={URI_LINK_FIELD_BROWSE_INCLUDE_EMPTY=true, URI_LINK_FIELD_BROWSE_TYPE_NAME=SoundEffect}
+TT_Lab.AssetData.Instance.CollisionSurfaceData.LandSoundVolume editable desc=- orientation=Left caption="Land sound volume" hint=b4910c54
+TT_Lab.AssetData.Instance.CollisionSurfaceData.HardImpactSoundId editable desc=- orientation=Left caption="Hard impact sound" hint=132e0fb7 params={URI_LINK_FIELD_BROWSE_INCLUDE_EMPTY=true, URI_LINK_FIELD_BROWSE_TYPE_NAME=SoundEffect}
+TT_Lab.AssetData.Instance.CollisionSurfaceData.HardImpactSoundVolume editable desc=- orientation=Left caption="Hard impact sound volume" hint=32ef6f34
+TT_Lab.AssetData.Instance.CollisionSurfaceData.HardImpactParticles editable desc=DefaultParticleSystemEditorDesc orientation=Left caption="Hard impact particles" hint=67a0eb54
+TT_Lab.AssetData.Instance.CollisionSurfaceData.ScrapeSoundId editable desc=- orientation=Left caption="Scrape sound" hint=ad7c4dbc params={URI_LINK_FIELD_BROWSE_INCLUDE_EMPTY=true, URI_LINK_FIELD_BROWSE_TYPE_NAME=SoundEffect}
+TT_Lab.AssetData.Instance.CollisionSurfaceData.ScrapeSoundVolume editable desc=- orientation=Left caption="Scrape sound volume" hint=f244cac5
+TT_Lab.AssetData.Instance.CollisionSurfaceData.Friction editable desc=- orientation=Left hint=9b3fb782
+TT_Lab.AssetData.Instance.CollisionSurfaceData.Restitution editable desc=- orientation=Left hint=4a462a34
+TT_Lab.AssetData.Instance.CollisionSurfaceData.GroundAcceleration editable desc=- orientation=Left hint=01461893
+TT_Lab.AssetData.Instance.CollisionSurfaceData.DownhillPull editable desc=- orientation=Left hint=2ab3f4c7
+TT_Lab.AssetData.Instance.CollisionSurfaceData.DownhillPullSlope editable desc=- orientation=Left hint=0b39bebc reactors={DownhillPull:[DownhillSlopeRead]}
+TT_Lab.AssetData.Instance.CollisionSurfaceData.Flow editable desc=- orientation=Left hint=6891c384
+TT_Lab.AssetData.Instance.CollisionSurfaceData.ContactMessage editable desc=- orientation=Left caption="Contact message" hint=9c5e0cfa reactors={CollisionMask:[ContactMessageRead]}
+TT_Lab.AssetData.Instance.ContactMessage (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.ContactMessage.Point editable desc=- orientation=Left hint=f226c282
+TT_Lab.AssetData.Instance.ContactMessage.Kinds editable desc=- orientation=Left hint=e8410092
+TT_Lab.AssetData.Instance.ContactMessage.Damage editable desc=- orientation=Left hint=bd393779
+TT_Lab.AssetData.Instance.DefaultParticleData (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.DefaultParticleData.ParticleSystems editable desc=- orientation=Left hint=c4262ecd elements params={DOCUMENT_COLLECTION_MAX_COUNT=Int32:300, DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-10}
+TT_Lab.AssetData.Instance.DefaultParticleData.ParticleInstances editable desc=- orientation=Left elements params={DOCUMENT_COLLECTION_MAX_COUNT=Int32:768, DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-10} wrappers=[EditorHiddenWhen(ConditionMember="CannotHaveEmitters")]
+TT_Lab.AssetData.Instance.DefaultParticleData.TextureIDs editable desc=- orientation=Left elements params={DOCUMENT_COLLECTION_IS_EDITABLE=false}
+TT_Lab.AssetData.Instance.DefaultParticleData.MaterialIDs editable desc=- orientation=Left elements params={DOCUMENT_COLLECTION_IS_EDITABLE=false}
+TT_Lab.AssetData.Instance.DefaultParticleData.DecalTextureID editable desc=- orientation=Left
+TT_Lab.AssetData.Instance.DefaultParticleData.DecalMaterialID editable desc=- orientation=Left
+TT_Lab.AssetData.Instance.DefaultParticleData.UnusedDecalInt editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.DefaultParticleData.DecalUvPacket editable desc=- orientation=Left
+TT_Lab.AssetData.Instance.DefaultParticleData.DecalTypeMarkers editable desc=- orientation=Left elements params={DOCUMENT_COLLECTION_IS_EDITABLE=false} wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.DefaultParticleData.DecalTypes editable desc=- orientation=Left elements params={DOCUMENT_COLLECTION_MAX_COUNT=Int32:16}
+TT_Lab.AssetData.Instance.InstanceTemplateData (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.InstanceTemplateData.TemplateName editable desc=- orientation=Left hint=16a6b4cd params={TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.AssetData.Instance.InstanceTemplateData.ObjectId editable desc=- orientation=Left hint=7e687725 params={URI_LINK_FIELD_BROWSE_TYPE_NAME=GameObject}
+TT_Lab.AssetData.Instance.InstanceTemplateData.BehaviourStarters editable desc=- orientation=Left caption="Behaviours" hint=26320d16 elements params={URI_LINK_FIELD_BROWSE_TYPE_NAME=BehaviourGraph}
+TT_Lab.AssetData.Instance.InstanceTemplateData.InstanceStateFlags editable desc=- orientation=Left caption="Instance state flags" hint=eda829bb
+TT_Lab.AssetData.Instance.InstanceTemplateData.TaggedProperties editable desc=- orientation=Left caption="Tagged values" hint=15e65611 elements params={DOCUMENT_COLLECTION_MAX_COUNT=Int32:255}
+TT_Lab.AssetData.Instance.InstanceTemplateData.FloatProperties editable desc=- orientation=Left caption="Floats" elements params={DOCUMENT_COLLECTION_MAX_COUNT=Int32:255}
+TT_Lab.AssetData.Instance.InstanceTemplateData.IntProperties editable desc=- orientation=Left caption="Integers" elements params={DOCUMENT_COLLECTION_MAX_COUNT=Int32:255}
+TT_Lab.AssetData.Instance.ObjectInstanceData (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.ObjectInstanceData.Position editable desc=- orientation=Left
+TT_Lab.AssetData.Instance.ObjectInstanceData.Rotation editable desc=- orientation=Left hint=2ea11e69
+TT_Lab.AssetData.Instance.ObjectInstanceData.Instances editable desc=- orientation=Left hint=b34999ad elements params={DOCUMENT_COLLECTION_MAX_COUNT=Int32:16, URI_LINK_FIELD_BROWSE_SCOPE=Chunk, URI_LINK_FIELD_BROWSE_TYPE_NAME=ObjectInstance}
+TT_Lab.AssetData.Instance.ObjectInstanceData.Positions editable desc=- orientation=Left hint=56ed190a elements params={DOCUMENT_COLLECTION_MAX_COUNT=Int32:255, URI_LINK_FIELD_BROWSE_SCOPE=Chunk, URI_LINK_FIELD_BROWSE_TYPE_NAME=Position}
+TT_Lab.AssetData.Instance.ObjectInstanceData.Paths editable desc=- orientation=Left hint=58f8352d elements params={DOCUMENT_COLLECTION_MAX_COUNT=Int32:255, URI_LINK_FIELD_BROWSE_SCOPE=Chunk, URI_LINK_FIELD_BROWSE_TYPE_NAME=Path}
+TT_Lab.AssetData.Instance.ObjectInstanceData.ObjectId editable desc=- orientation=Left hint=d840e381 reactors={ObjectId:[ObjectChange]}
+TT_Lab.AssetData.Instance.ObjectInstanceData.RefListIndex editable desc=- orientation=Left hint=ec58e7cb params={TEXT_FIELD_NUMBER_RANGE=Int32[-1,255]}
+TT_Lab.AssetData.Instance.ObjectInstanceData.SpawnScript editable desc=- orientation=Left hint=1632bf28 params={URI_LINK_FIELD_BROWSE_INCLUDE_EMPTY=true, URI_LINK_FIELD_BROWSE_TYPE_NAME=BehaviourGraph}
+TT_Lab.AssetData.Instance.ObjectInstanceData.StateFlags editable desc=- orientation=Left hint=eaa2aa97
+TT_Lab.AssetData.Instance.ObjectInstanceData.TaggedProperties editable desc=- orientation=Left caption="Tagged values" hint=0be38d64 elements params={DOCUMENT_COLLECTION_IS_EDITABLE=false}
+TT_Lab.AssetData.Instance.ObjectInstanceData.FloatProperties editable desc=- orientation=Left caption="Floats" hint=08cd920f elements params={DOCUMENT_COLLECTION_IS_EDITABLE=false}
+TT_Lab.AssetData.Instance.ObjectInstanceData.IntProperties editable desc=- orientation=Left caption="Integers" hint=08cd920f elements params={DOCUMENT_COLLECTION_IS_EDITABLE=false}
+TT_Lab.AssetData.Instance.Particle.DecalType (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.Particle.DecalType.VariantCount editable desc=- orientation=Left
+TT_Lab.AssetData.Instance.Particle.DecalType.Variants editable desc=- orientation=Left elements params={DOCUMENT_COLLECTION_IS_EDITABLE=false}
+TT_Lab.AssetData.Instance.Particle.DecalUvPacket (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.Particle.DecalUvPacket.Uvs editable desc=- orientation=Left elements params={DOCUMENT_COLLECTION_IS_EDITABLE=false}
+TT_Lab.AssetData.Instance.Particle.DecalUvPacket.UvCount editable desc=- orientation=Left
+TT_Lab.AssetData.Instance.Particle.DecalVariant (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.Particle.DecalVariant.Name editable desc=- orientation=Left params={TEXT_FIELD_ASCII_ONLY=true, TEXT_FIELD_STRING_LENGTH=UInt32:8}
+TT_Lab.AssetData.Instance.Particle.DecalVariant.Colors editable desc=- orientation=Left caption="Colors (r, g, b, alpha)" elements params={DOCUMENT_COLLECTION_IS_EDITABLE=false}
+TT_Lab.AssetData.Instance.Particle.DecalVariant.Sizes editable desc=- orientation=Left caption="Sizes (x, y, z, time; the first's W the lifetime)" elements params={DOCUMENT_COLLECTION_IS_EDITABLE=false}
+TT_Lab.AssetData.Instance.Particle.ParticleSystem (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.Version editable desc=- orientation=Left wrappers=[EditorReadOnly]
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.Name editable desc=ParticleSystemNameEditorDesc orientation=Left hint=6a539d29 params={TEXT_FIELD_ASCII_ONLY=true, TEXT_FIELD_STRING_LENGTH=UInt32:16}
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.GenRate editable desc=- orientation=Left caption="Gen Rate (per frame, -N = every N frames)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.MaxParticleCount editable desc=- orientation=Left wrappers=[EditorReadOnly]
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.TimingOffset editable desc=- orientation=Left caption="Timing Offset (frames)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.OnTime editable desc=- orientation=Left caption="On Time (frames)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.OnTimeRandom editable desc=- orientation=Left caption="On Time Random (frames)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.OffTime editable desc=- orientation=Left caption="Off Time (frames)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.OffTimeRandom editable desc=- orientation=Left caption="Off Time Random (frames)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.GenSort editable desc=- orientation=Left reactors={GenSort:[EmittersFollowGenerator]}
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.GenCode editable desc=- orientation=Left caption="Gen Code (velocity rule)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.BlendMode editable desc=ParticleBlendModeEditorDesc orientation=Left hint=006d9366
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.UnusedByte editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.UnusedFloat1 editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.CutOnRadius editable desc=- orientation=Left caption="Cut On Radius (camera at least)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.CutOffRadius editable desc=- orientation=Left caption="Cut Off Radius (camera at most, 0 any)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.DrawCutOff editable desc=- orientation=Left caption="Draw Cut Off (camera at most)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.UnusedFloat5 editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.UnusedFloat6 editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.Velocity editable desc=- orientation=Left reactors={CollisionNumSpheres:[VelocityRead], GenSort:[VelocityRead]}
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.RandomEmit editable desc=- orientation=Left reactors={GenSort:[BoxRead]}
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.RandomStart editable desc=- orientation=Left reactors={GenSort:[BoxRead]}
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.StartRandomScale editable desc=- orientation=Left caption="Start Random Scale (Ranges sorts)" reactors={GenSort:[RangesRead]}
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.StartBase editable desc=- orientation=Left caption="Start Base (Ranges sorts)" reactors={GenSort:[RangesRead]}
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.VelocityRandomScale editable desc=- orientation=Left caption="Velocity Random Scale (Ranges sorts)" reactors={GenSort:[RangesRead]}
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.VelocityBase editable desc=- orientation=Left caption="Velocity Base (Ranges sorts)" reactors={GenSort:[RangesRead]}
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.Gravity editable desc=- orientation=Left caption="Gravity (× t², negative falls)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.ParticleLifeTime editable desc=- orientation=Left caption="Particle Life Time (seconds)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.TextureFrameCount editable desc=- orientation=Left caption="Texture Frame Count (never read by the game)" wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.TextureFrameStart editable desc=- orientation=Left caption="Texture Frame Start (never read by the game)" wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.TextureFrameHold editable desc=- orientation=Left caption="Texture Frame Hold (never read by the game)" wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.TextureFrameRate editable desc=- orientation=Left wrappers=[EditorHidden, EditorReadOnly]
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.JibberXFreq editable desc=- orientation=Left caption="Jibber X Freq (cycles per life)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.JibberXAmp editable desc=- orientation=Left caption="Jibber X Amp (ten thousandths)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.JibberYFreq editable desc=- orientation=Left caption="Jibber Y Freq (cycles per life)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.JibberYAmp editable desc=- orientation=Left caption="Jibber Y Amp (ten thousandths)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.ColorGradients editable desc=ParticleGradientEditorDesc orientation=Top caption="Color (128 leaves the texture as is)" elements
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.AlphaGradient editable desc=ParticleCurveEditorDesc orientation=Top caption="Alpha" elements
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.Distortion editable desc=- orientation=Left caption="Distortion (Distortion mode)" hint=a8420d98 reactors={BlendMode:[DistortionRead]}
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.MinSize editable desc=- orientation=Left caption="Min Size (editor range)" wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.MaxSize editable desc=- orientation=Left caption="Max Size (editor range)" wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.SizeWidth editable desc=ParticleCurveEditorDesc orientation=Top caption="Width (ten thousandths)" elements
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.SizeHeight editable desc=ParticleCurveEditorDesc orientation=Top caption="Height (ten thousandths)" elements
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.MinRotation editable desc=- orientation=Left caption="Min Rotation (editor range)" wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.MaxRotation editable desc=- orientation=Left caption="Max Rotation (editor range)" wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.Rotation editable desc=ParticleCurveEditorDesc orientation=Top caption="Angle (65536ths of a turn)" elements
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.UnusedGradient1 editable desc=ParticleCurveEditorDesc orientation=Top caption="Unused Gradient 1" elements wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.UnusedGradient2 editable desc=ParticleCurveEditorDesc orientation=Top caption="Unused Gradient 2" elements wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.TextureStart editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.TextureEnd editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.CollisionRadius editable desc=ParticleCurveEditorDesc orientation=Top caption="Collision Radius" elements reactors={CollisionNumSpheres:[CollisionRead]}
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.CollisionNumSpheres editable desc=- orientation=Left
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.DrawList editable desc=ParticleDrawListEditorDesc orientation=Left hint=3733963a reactors={BlendMode:[DrawListRead]}
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.ScaleFactor editable desc=- orientation=Left caption="Scale Factor (super scale)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.ParticleGhostsNum editable desc=- orientation=Left
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.GhostSeparation editable desc=- orientation=Left caption="Ghost Separation (seconds)" reactors={ParticleGhostsNum:[GhostsRead]}
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.StarRadialPoints editable desc=- orientation=Left caption="Star Radial Points (Star sort)" reactors={GenSort:[StarRead]}
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.StarRadiusRatio editable desc=- orientation=Left caption="Star Radius Ratio (Star sort)" reactors={GenSort:[StarRead]}
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.RampTime editable desc=- orientation=Left caption="Ramp Time (radial sorts, seconds)" reactors={GenSort:[RampRead]}
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.TexturePage editable desc=ParticleTextureEditorDesc orientation=Top caption="Texture" hint=48cfb462
+TT_Lab.AssetData.Instance.Particle.ParticleSystem.BoundingExtents editable desc=- orientation=Left
+TT_Lab.AssetData.Instance.Particle.ParticleSystemInstance (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.Particle.ParticleSystemInstance.Version editable desc=- orientation=Left wrappers=[EditorReadOnly]
+TT_Lab.AssetData.Instance.Particle.ParticleSystemInstance.Position editable desc=- orientation=Left
+TT_Lab.AssetData.Instance.Particle.ParticleSystemInstance.GravityTilt editable desc=AngleEditorDesc orientation=Left caption="Gravity Tilt (degrees, about Z)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystemInstance.GravityYaw editable desc=AngleEditorDesc orientation=Left caption="Gravity Yaw (degrees, about Y)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystemInstance.EmitTilt editable desc=AngleEditorDesc orientation=Left caption="Emit Tilt (degrees, about Z)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystemInstance.EmitYaw editable desc=AngleEditorDesc orientation=Left caption="Emit Yaw (degrees, about Y)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystemInstance.EmitRoll editable desc=AngleEditorDesc orientation=Left caption="Emit Roll (degrees, about X)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystemInstance.TimingOffset editable desc=- orientation=Left caption="Timing Offset (frames)"
+TT_Lab.AssetData.Instance.Particle.ParticleSystemInstance.Name editable desc=ParticleSystemEditorDesc orientation=Left caption="Particle System" params={TEXT_FIELD_ASCII_ONLY=true, TEXT_FIELD_STRING_LENGTH=UInt32:16}
+TT_Lab.AssetData.Instance.Particle.ParticleSystemInstance.SwitchType editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.Particle.ParticleSystemInstance.SwitchId editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.Particle.ParticleSystemInstance.SwitchValue editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.Particle.ParticleSystemInstance.UnusedShort editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.Particle.ParticleSystemInstance.BouncePlaneAngle editable desc=AngleEditorDesc orientation=Left caption="Bounce Plane Angle (degrees, BounceXZ)" reactors={Name:[BounceRead]}
+TT_Lab.AssetData.Instance.Particle.ParticleSystemInstance.PlaneOffset editable desc=- orientation=Left caption="Plane Offset (Bounce sorts)" reactors={Name:[BounceRead]}
+TT_Lab.AssetData.Instance.Particle.ParticleSystemInstance.BounceFactor editable desc=- orientation=Left caption="Bounce Factor" reactors={Name:[BounceRead]}
+TT_Lab.AssetData.Instance.Particle.ParticleSystemInstance.GroupId editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.ParticleData (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.ParticleData.ParticleSystems editable desc=- orientation=Left hint=c4262ecd elements params={DOCUMENT_COLLECTION_MAX_COUNT=Int32:300, DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-10}
+TT_Lab.AssetData.Instance.ParticleData.ParticleInstances editable desc=- orientation=Left elements params={DOCUMENT_COLLECTION_MAX_COUNT=Int32:768, DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-10} wrappers=[EditorHiddenWhen(ConditionMember="CannotHaveEmitters")]
+TT_Lab.AssetData.Instance.PathData (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.PathData.Points editable desc=- orientation=Left hint=1d974433 elements
+TT_Lab.AssetData.Instance.PositionData (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.PositionData.Coords editable desc=- orientation=Left hint=1c0b462f
+TT_Lab.AssetData.Instance.Scenery.SceneryBounds (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.Scenery.SceneryBounds.Center editable desc=- orientation=Left hint=0e06f981 computed
+TT_Lab.AssetData.Instance.Scenery.SceneryBounds.HalfSize editable desc=- orientation=Left caption="Half Size" hint=31eae4e1 computed
+TT_Lab.AssetData.Instance.Scenery.SceneryPlacement (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.Scenery.SceneryPlacement.Description editable desc=- orientation=Left caption="Placed" hint=68b2b8ff wrappers=[EditorReadOnly]
+TT_Lab.AssetData.Instance.Scenery.SceneryPlacement.Matrix editable desc=- orientation=Left hint=d4ae3687
+TT_Lab.AssetData.Instance.SceneryData (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.SceneryData.Fog editable desc=FogEditorDesc orientation=Left hint=b6a831f8
+TT_Lab.AssetData.Instance.SceneryData.Bounds editable desc=- orientation=Left hint=a085dd19 computed
+TT_Lab.AssetData.Instance.SceneryData.TreeDepth editable desc=- orientation=Left caption="Tree Depth" hint=56431e5a params={TEXT_FIELD_NUMBER_RANGE=Int32[1,8]}
+TT_Lab.AssetData.Instance.SceneryData.AmbientLights editable desc=- orientation=Left caption="Ambient Lights" hint=a1224f5c elements params={DOCUMENT_COLLECTION_FIELD_ITEM_CAPTION_PREFIX="Ambient", DOCUMENT_COLLECTION_MAX_COUNT=Int32:128}
+TT_Lab.AssetData.Instance.SceneryData.DirectionalLights editable desc=- orientation=Left caption="Directional Lights" hint=553a35cb elements params={DOCUMENT_COLLECTION_FIELD_ITEM_CAPTION_PREFIX="Directional", DOCUMENT_COLLECTION_MAX_COUNT=Int32:128}
+TT_Lab.AssetData.Instance.SceneryData.PointLights editable desc=- orientation=Left caption="Point Lights" hint=3999cd7c elements params={DOCUMENT_COLLECTION_FIELD_ITEM_CAPTION_PREFIX="Point", DOCUMENT_COLLECTION_MAX_COUNT=Int32:128}
+TT_Lab.AssetData.Instance.SceneryData.SpotLights editable desc=- orientation=Left caption="Spot Lights" hint=8d9676c4 elements params={DOCUMENT_COLLECTION_FIELD_ITEM_CAPTION_PREFIX="Spot", DOCUMENT_COLLECTION_MAX_COUNT=Int32:128}
+TT_Lab.AssetData.Instance.SceneryData.Placements editable desc=- orientation=Left elements wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.SceneryData.CollisionShape editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.TriggerData (type) desc=- orientation=Left
+TT_Lab.AssetData.Instance.TriggerData.ObjectActivatorMask editable desc=- orientation=Left hint=67cac7cb wrappers=[EditorCaptionIn(Caption=null, EditorName="Camera", Hint=de3b145d)] reactors={Kind:[NotASoundBox]}
+TT_Lab.AssetData.Instance.TriggerData.Position editable desc=- orientation=Left hint=7c594fdb
+TT_Lab.AssetData.Instance.TriggerData.Rotation editable desc=- orientation=Left hint=040dfc2f
+TT_Lab.AssetData.Instance.TriggerData.Scale editable desc=- orientation=Left hint=206da6a1
+TT_Lab.AssetData.Instance.TriggerData.Instances editable desc=- orientation=Left hint=9c15e25d elements params={DOCUMENT_COLLECTION_MAX_COUNT=Int32:35, URI_LINK_FIELD_BROWSE_SCOPE=Chunk, URI_LINK_FIELD_BROWSE_TYPE_NAME=ObjectInstance} wrappers=[EditorCaptionIn(Caption=null, EditorName="Camera", Hint=583251da)] reactors={Kind:[NotASoundBox]}
+TT_Lab.AssetData.Instance.TriggerData.Header editable desc=- orientation=Left caption="Header (raw)" hint=bfeb9d57 reactors={Kind:[KindHeaderController], NotPolled:[NotPolledHeaderController], OnEnterEnabled:[Trigger2HeaderController], OnEnterOnceEnabled:[Trigger1HeaderController], OnExitEnabled:[Trigger4HeaderController], OnStayEnabled:[Trigger3HeaderController]}
+TT_Lab.AssetData.Instance.TriggerData.Kind editable desc=- orientation=Left hint=c1e6ac99 wrappers=[EditorCaptionIn(Caption="Priority", EditorName="Camera", Hint=5e2ccf21)] reactors={Header:[HeaderKindController]}
+TT_Lab.AssetData.Instance.TriggerData.NotPolled editable desc=- orientation=Left caption="Not polled" hint=15975b2f reactors={Header:[HeaderNotPolledController], Kind:[NotASoundBox]}
+TT_Lab.AssetData.Instance.TriggerData.CheckInterval editable desc=- orientation=Left caption="Check interval" hint=51d4ada0 wrappers=[EditorCaptionIn(Caption=null, EditorName="Camera", Hint=281a8d93)] reactors={Kind:[NotASoundBox]}
+TT_Lab.AssetData.Instance.TriggerData.InstancesGrowth editable desc=- orientation=Left hint=4e72f998 wrappers=[EditorHidden]
+TT_Lab.AssetData.Instance.TriggerData.OnEnterOnceEnabled editable desc=- orientation=Left hint=4f525f50 wrappers=[EditorHiddenIn(EditorName="Camera", PartialComparison=true)] reactors={Header:[HeaderTrigger1Controller], Kind:[NotASoundBox]}
+TT_Lab.AssetData.Instance.TriggerData.OnEnterOnce editable desc=- orientation=Left wrappers=[EditorHiddenIn(EditorName="Camera", PartialComparison=true)] reactors={Kind:[Message1Read], OnEnterOnceEnabled:[Message1Read]}
+TT_Lab.AssetData.Instance.TriggerData.OnEnterEnabled editable desc=- orientation=Left hint=a065700b wrappers=[EditorHiddenIn(EditorName="Camera", PartialComparison=true)] reactors={Header:[HeaderTrigger2Controller], Kind:[NotASoundBox]}
+TT_Lab.AssetData.Instance.TriggerData.OnEnter editable desc=- orientation=Left wrappers=[EditorHiddenIn(EditorName="Camera", PartialComparison=true)] reactors={Kind:[Message2Read], OnEnterEnabled:[Message2Read]}
+TT_Lab.AssetData.Instance.TriggerData.OnStayEnabled editable desc=- orientation=Left hint=fcc0c12c wrappers=[EditorHiddenIn(EditorName="Camera", PartialComparison=true)] reactors={Header:[HeaderTrigger3Controller], Kind:[NotASoundBox]}
+TT_Lab.AssetData.Instance.TriggerData.OnStay editable desc=- orientation=Left wrappers=[EditorHiddenIn(EditorName="Camera", PartialComparison=true)] reactors={Kind:[Message3Read], OnStayEnabled:[Message3Read]}
+TT_Lab.AssetData.Instance.TriggerData.OnExitEnabled editable desc=- orientation=Left hint=0482b3b4 wrappers=[EditorHiddenIn(EditorName="Camera", PartialComparison=true)] reactors={Header:[HeaderTrigger4Controller], Kind:[NotASoundBox]}
+TT_Lab.AssetData.Instance.TriggerData.OnExit editable desc=- orientation=Left wrappers=[EditorHiddenIn(EditorName="Camera", PartialComparison=true)] reactors={Kind:[Message4Read], OnExitEnabled:[Message4Read]}
+TT_Lab.Assets.Code.Behaviour (type) desc=- orientation=Left
+TT_Lab.Assets.Code.Behaviour.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Code.Behaviour.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Code.Behaviour.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Code.BehaviourCommandsSequence (type) desc=- orientation=Left
+TT_Lab.Assets.Code.BehaviourCommandsSequence.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Code.BehaviourCommandsSequence.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Code.BehaviourCommandsSequence.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Code.BehaviourGraph (type) desc=- orientation=Left
+TT_Lab.Assets.Code.BehaviourGraph.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Code.BehaviourGraph.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Code.BehaviourGraph.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Code.GameObject (type) desc=- orientation=Left
+TT_Lab.Assets.Code.GameObject.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Code.GameObject.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Code.GameObject.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Code.OGI (type) desc=- orientation=Left
+TT_Lab.Assets.Code.OGI.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Code.OGI.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Code.OGI.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Code.SoundEffect (type) desc=- orientation=Left
+TT_Lab.Assets.Code.SoundEffect.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Code.SoundEffect.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Code.SoundEffect.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Code.SoundEffect.Pitch editable desc=SampleRateEditorDesc orientation=Left caption="Sample rate" hint=c84c9bb2
+TT_Lab.Assets.Code.SoundEffect.Param1 editable desc=- orientation=Left hint=a4187295
+TT_Lab.Assets.Code.SoundEffect.UnusedParam2 editable desc=- orientation=Left hint=391bc0a9 wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffect.UnusedParam3 editable desc=- orientation=Left hint=9df44e3a wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffect.UnusedParam4 editable desc=- orientation=Left hint=9df44e3a wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffect.LoopStart editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffect.LoopEnd editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectEN (type) desc=- orientation=Left
+TT_Lab.Assets.Code.SoundEffectEN.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Code.SoundEffectEN.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Code.SoundEffectEN.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Code.SoundEffectEN.Pitch editable desc=SampleRateEditorDesc orientation=Left caption="Sample rate" hint=c84c9bb2
+TT_Lab.Assets.Code.SoundEffectEN.Param1 editable desc=- orientation=Left hint=a4187295
+TT_Lab.Assets.Code.SoundEffectEN.UnusedParam2 editable desc=- orientation=Left hint=391bc0a9 wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectEN.UnusedParam3 editable desc=- orientation=Left hint=9df44e3a wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectEN.UnusedParam4 editable desc=- orientation=Left hint=9df44e3a wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectEN.LoopStart editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectEN.LoopEnd editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectFR (type) desc=- orientation=Left
+TT_Lab.Assets.Code.SoundEffectFR.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Code.SoundEffectFR.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Code.SoundEffectFR.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Code.SoundEffectFR.Pitch editable desc=SampleRateEditorDesc orientation=Left caption="Sample rate" hint=c84c9bb2
+TT_Lab.Assets.Code.SoundEffectFR.Param1 editable desc=- orientation=Left hint=a4187295
+TT_Lab.Assets.Code.SoundEffectFR.UnusedParam2 editable desc=- orientation=Left hint=391bc0a9 wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectFR.UnusedParam3 editable desc=- orientation=Left hint=9df44e3a wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectFR.UnusedParam4 editable desc=- orientation=Left hint=9df44e3a wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectFR.LoopStart editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectFR.LoopEnd editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectGR (type) desc=- orientation=Left
+TT_Lab.Assets.Code.SoundEffectGR.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Code.SoundEffectGR.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Code.SoundEffectGR.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Code.SoundEffectGR.Pitch editable desc=SampleRateEditorDesc orientation=Left caption="Sample rate" hint=c84c9bb2
+TT_Lab.Assets.Code.SoundEffectGR.Param1 editable desc=- orientation=Left hint=a4187295
+TT_Lab.Assets.Code.SoundEffectGR.UnusedParam2 editable desc=- orientation=Left hint=391bc0a9 wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectGR.UnusedParam3 editable desc=- orientation=Left hint=9df44e3a wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectGR.UnusedParam4 editable desc=- orientation=Left hint=9df44e3a wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectGR.LoopStart editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectGR.LoopEnd editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectIT (type) desc=- orientation=Left
+TT_Lab.Assets.Code.SoundEffectIT.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Code.SoundEffectIT.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Code.SoundEffectIT.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Code.SoundEffectIT.Pitch editable desc=SampleRateEditorDesc orientation=Left caption="Sample rate" hint=c84c9bb2
+TT_Lab.Assets.Code.SoundEffectIT.Param1 editable desc=- orientation=Left hint=a4187295
+TT_Lab.Assets.Code.SoundEffectIT.UnusedParam2 editable desc=- orientation=Left hint=391bc0a9 wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectIT.UnusedParam3 editable desc=- orientation=Left hint=9df44e3a wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectIT.UnusedParam4 editable desc=- orientation=Left hint=9df44e3a wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectIT.LoopStart editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectIT.LoopEnd editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectJP (type) desc=- orientation=Left
+TT_Lab.Assets.Code.SoundEffectJP.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Code.SoundEffectJP.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Code.SoundEffectJP.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Code.SoundEffectJP.Pitch editable desc=SampleRateEditorDesc orientation=Left caption="Sample rate" hint=c84c9bb2
+TT_Lab.Assets.Code.SoundEffectJP.Param1 editable desc=- orientation=Left hint=a4187295
+TT_Lab.Assets.Code.SoundEffectJP.UnusedParam2 editable desc=- orientation=Left hint=391bc0a9 wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectJP.UnusedParam3 editable desc=- orientation=Left hint=9df44e3a wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectJP.UnusedParam4 editable desc=- orientation=Left hint=9df44e3a wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectJP.LoopStart editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectJP.LoopEnd editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectSP (type) desc=- orientation=Left
+TT_Lab.Assets.Code.SoundEffectSP.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Code.SoundEffectSP.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Code.SoundEffectSP.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Code.SoundEffectSP.Pitch editable desc=SampleRateEditorDesc orientation=Left caption="Sample rate" hint=c84c9bb2
+TT_Lab.Assets.Code.SoundEffectSP.Param1 editable desc=- orientation=Left hint=a4187295
+TT_Lab.Assets.Code.SoundEffectSP.UnusedParam2 editable desc=- orientation=Left hint=391bc0a9 wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectSP.UnusedParam3 editable desc=- orientation=Left hint=9df44e3a wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectSP.UnusedParam4 editable desc=- orientation=Left hint=9df44e3a wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectSP.LoopStart editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.Assets.Code.SoundEffectSP.LoopEnd editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.Assets.DiscFile (type) desc=- orientation=Left
+TT_Lab.Assets.DiscFile.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.DiscFile.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.DiscFile.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Folder (type) desc=- orientation=Left
+TT_Lab.Assets.Folder.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Folder.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Folder.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Global.Font (type) desc=- orientation=Left
+TT_Lab.Assets.Global.Font.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Global.Font.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Global.Font.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Global.GlobalAsset (type) desc=- orientation=Left
+TT_Lab.Assets.Global.GlobalAsset.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Global.GlobalAsset.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Global.GlobalAsset.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Global.PSM (type) desc=- orientation=Left
+TT_Lab.Assets.Global.PSM.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Global.PSM.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Global.PSM.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Global.PTC (type) desc=- orientation=Left
+TT_Lab.Assets.Global.PTC.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Global.PTC.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Global.PTC.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Global.SaveIcon (type) desc=- orientation=Left
+TT_Lab.Assets.Global.SaveIcon.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Global.SaveIcon.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Global.SaveIcon.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Global.TextFile (type) desc=- orientation=Left
+TT_Lab.Assets.Global.TextFile.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Global.TextFile.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Global.TextFile.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Global.UiSoundLibrary (type) desc=- orientation=Left
+TT_Lab.Assets.Global.UiSoundLibrary.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Global.UiSoundLibrary.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Global.UiSoundLibrary.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Graphics.BlendSkin (type) desc=- orientation=Left
+TT_Lab.Assets.Graphics.BlendSkin.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Graphics.BlendSkin.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Graphics.BlendSkin.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Graphics.LodModel (type) desc=- orientation=Left
+TT_Lab.Assets.Graphics.LodModel.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Graphics.LodModel.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Graphics.LodModel.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Graphics.Material (type) desc=- orientation=Left
+TT_Lab.Assets.Graphics.Material.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Graphics.Material.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Graphics.Material.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Graphics.Mesh (type) desc=- orientation=Left
+TT_Lab.Assets.Graphics.Mesh.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Graphics.Mesh.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Graphics.Mesh.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Graphics.Model (type) desc=- orientation=Left
+TT_Lab.Assets.Graphics.Model.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Graphics.Model.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Graphics.Model.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Graphics.RigidModel (type) desc=- orientation=Left
+TT_Lab.Assets.Graphics.RigidModel.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Graphics.RigidModel.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Graphics.RigidModel.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Graphics.Skin (type) desc=- orientation=Left
+TT_Lab.Assets.Graphics.Skin.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Graphics.Skin.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Graphics.Skin.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Graphics.Skydome (type) desc=- orientation=Left
+TT_Lab.Assets.Graphics.Skydome.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Graphics.Skydome.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Graphics.Skydome.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Graphics.Texture (type) desc=- orientation=Left
+TT_Lab.Assets.Graphics.Texture.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Graphics.Texture.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Graphics.Texture.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Graphics.Texture.TextureFunction editable desc=- orientation=Left
+TT_Lab.Assets.Graphics.Texture.PixelFormat editable desc=- orientation=Left wrappers=[EditorHidden]
+TT_Lab.Assets.Graphics.Texture.GenerateMipmaps editable desc=- orientation=Left
+TT_Lab.Assets.Instance.AiPath (type) desc=- orientation=Left
+TT_Lab.Assets.Instance.AiPath.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Instance.AiPath.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Instance.AiPath.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Instance.AiPosition (type) desc=- orientation=Left
+TT_Lab.Assets.Instance.AiPosition.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Instance.AiPosition.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Instance.AiPosition.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Instance.Camera (type) desc=- orientation=Left
+TT_Lab.Assets.Instance.Camera.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Instance.Camera.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Instance.Camera.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Instance.ChunkLinks (type) desc=- orientation=Left
+TT_Lab.Assets.Instance.ChunkLinks.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Instance.ChunkLinks.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Instance.ChunkLinks.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Instance.Collision (type) desc=- orientation=Left
+TT_Lab.Assets.Instance.Collision.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Instance.Collision.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Instance.Collision.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Instance.CollisionSurface (type) desc=- orientation=Left
+TT_Lab.Assets.Instance.CollisionSurface.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Instance.CollisionSurface.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Instance.CollisionSurface.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Instance.DefaultParticles (type) desc=- orientation=Left
+TT_Lab.Assets.Instance.DefaultParticles.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Instance.DefaultParticles.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Instance.DefaultParticles.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Instance.DynamicScenery (type) desc=- orientation=Left
+TT_Lab.Assets.Instance.DynamicScenery.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Instance.DynamicScenery.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Instance.DynamicScenery.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Instance.InstanceTemplate (type) desc=- orientation=Left
+TT_Lab.Assets.Instance.InstanceTemplate.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Instance.InstanceTemplate.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Instance.InstanceTemplate.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Instance.ObjectInstance (type) desc=- orientation=Left
+TT_Lab.Assets.Instance.ObjectInstance.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Instance.ObjectInstance.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Instance.ObjectInstance.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Instance.Particles (type) desc=- orientation=Left
+TT_Lab.Assets.Instance.Particles.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Instance.Particles.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Instance.Particles.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Instance.Path (type) desc=- orientation=Left
+TT_Lab.Assets.Instance.Path.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Instance.Path.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Instance.Path.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Instance.Position (type) desc=- orientation=Left
+TT_Lab.Assets.Instance.Position.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Instance.Position.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Instance.Position.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Instance.Scenery (type) desc=- orientation=Left
+TT_Lab.Assets.Instance.Scenery.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Instance.Scenery.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Instance.Scenery.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Instance.SerializableInstance (type) desc=- orientation=Left
+TT_Lab.Assets.Instance.SerializableInstance.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Instance.SerializableInstance.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Instance.SerializableInstance.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Instance.Trigger (type) desc=- orientation=Left
+TT_Lab.Assets.Instance.Trigger.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Instance.Trigger.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Instance.Trigger.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.LevelChunk (type) desc=- orientation=Left
+TT_Lab.Assets.LevelChunk.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.LevelChunk.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.LevelChunk.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.LevelChunk.ChunkResources editable desc=ChunkResourcesEditorDesc orientation=Top caption="Resources" elements
+TT_Lab.Assets.LevelChunk.Skydome editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4, URI_LINK_FIELD_BROWSE_INCLUDE_EMPTY=true, URI_LINK_FIELD_BROWSE_TYPE_NAME=Skydome} wrappers=[EditorHiddenWhen(ConditionMember="IsGlobalDefaultChunk")]
+TT_Lab.Assets.Package (type) desc=- orientation=Left
+TT_Lab.Assets.Package.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Package.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Package.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Package.Enabled editable desc=- orientation=Left
+TT_Lab.Assets.Package.Dependencies editable desc=- orientation=Left depth=2 elements
+TT_Lab.Assets.SerializableAsset (type) desc=- orientation=Left
+TT_Lab.Assets.SerializableAsset.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.SerializableAsset.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.SerializableAsset.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.BossCamera (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.BossCamera.Follow editable desc=- orientation=Left hint=d04b5ed3
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.BossCamera.FollowRate editable desc=- orientation=Left hint=a2cf5510 reactors={Follow:[FollowRateRead]}
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.BossCamera.Offset desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.BossCamera.WorldToArena editable desc=- orientation=Left hint=704bbd3e wrappers=[EditorReadOnly] reactors={ArenaToWorld:[InverseMatrixChange]}
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.BossCamera.ArenaToWorld editable desc=- orientation=Left hint=6e53247e
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.BossCamera.Orbit desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.BossCamera.UsesDistanceCurves desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.BossCamera.RadiusBlend editable desc=- orientation=Left hint=69dbdd99 reactors={UsesDistanceCurves:[BossCurvesRead]}
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.BossCamera.NearHeightOffset editable desc=- orientation=Left hint=df626c13 reactors={UsesDistanceCurves:[BossCurvesRead]}
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.BossCamera.FarHeightOffset editable desc=- orientation=Left hint=b0d1012e reactors={UsesDistanceCurves:[BossCurvesRead]}
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.BossCamera.TurnLimit desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.BossCamera.DistanceIncludesHeight editable desc=- orientation=Left hint=48061245 reactors={UsesDistanceCurves:[BossCurvesRead]}
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraLine (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraLine.Follow editable desc=- orientation=Left hint=d04b5ed3
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraLine.FollowRate editable desc=- orientation=Left hint=a2cf5510 reactors={Follow:[FollowRateRead]}
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraLine.Offset desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraLine.LineStart desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraLine.LineEnd desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraLine2 (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraLine2.Follow editable desc=- orientation=Left hint=d04b5ed3
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraLine2.FollowRate editable desc=- orientation=Left hint=a2cf5510 reactors={Follow:[FollowRateRead]}
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraLine2.Offset desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraLine2.LineStart desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraLine2.LineEnd desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraLine2.NearDistance editable desc=- orientation=Left hint=a061aff0
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraLine2.FarDistance editable desc=- orientation=Left hint=5dc069c3
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPath (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPath.Follow editable desc=- orientation=Left hint=d04b5ed3
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPath.FollowRate editable desc=- orientation=Left hint=a2cf5510 reactors={Follow:[FollowRateRead]}
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPath.Offset desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPath.PathPoints desc=- orientation=Left elements
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPath.ArcLengths desc=- orientation=Left elements
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPath.InverseSteps desc=- orientation=Left elements
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPoint (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPoint.Follow editable desc=- orientation=Left hint=d04b5ed3
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPoint.FollowRate editable desc=- orientation=Left hint=a2cf5510 reactors={Follow:[FollowRateRead]}
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPoint.Offset desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPoint.Point desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPoint2 (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPoint2.Follow editable desc=- orientation=Left hint=d04b5ed3
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPoint2.FollowRate editable desc=- orientation=Left hint=a2cf5510 reactors={Follow:[FollowRateRead]}
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPoint2.Offset desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPoint2.Point desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPoint2.Distance editable desc=- orientation=Left hint=11307048
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPoint2.Mode editable desc=- orientation=Left hint=f4aae57a
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraSpline (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraSpline.Follow editable desc=- orientation=Left hint=d04b5ed3
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraSpline.FollowRate editable desc=- orientation=Left hint=a2cf5510 reactors={Follow:[FollowRateRead]}
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraSpline.Offset editable desc=- orientation=Left hint=9dd979dd reactors={SplineFlags:[SplineOffsetRead]}
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraSpline.StepLength desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraSpline.Samples editable desc=- orientation=Left hint=6d336188 elements params={DOCUMENT_COLLECTION_ELEMENT_EDITOR=SplineSampleEditorDesc}
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraSpline.Tangents desc=- orientation=Left elements
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraSpline.ArcLengths desc=- orientation=Left elements
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraSpline.InverseSteps desc=- orientation=Left elements
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraSpline.SplineFlags editable desc=- orientation=Left hint=98d80436
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraZone (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraZone.Follow desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraZone.FollowRate desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraZone.Offset desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraZone.CameraBox desc=- orientation=Left elements
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraZone.TargetBox desc=- orientation=Left elements
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraZone.CameraBoxTransform desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraZone.TargetBoxTransform desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.OrbitCamera (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.OrbitCamera.Follow editable desc=- orientation=Left hint=d04b5ed3
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.OrbitCamera.FollowRate desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.OrbitCamera.Offset desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.SplineArmCamera (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.SplineArmCamera.Follow editable desc=- orientation=Left hint=d04b5ed3
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.SplineArmCamera.FollowRate editable desc=- orientation=Left hint=a2cf5510 reactors={Follow:[FollowRateRead]}
+Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.SplineArmCamera.Offset desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Lights.AmbientLight (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Lights.AmbientLight.Enabled desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.Lights.AmbientLight.Intensity editable desc=- orientation=Left hint=d54312d9
+Twinsanity.TwinsanityInterchange.Common.Lights.AmbientLight.Color editable desc=LightColorEditorDesc orientation=Left hint=3eabd22e
+Twinsanity.TwinsanityInterchange.Common.Lights.AmbientLight.Position editable desc=- orientation=Left hint=cf3b07a8
+Twinsanity.TwinsanityInterchange.Common.Lights.AmbientLight.BoundsMin desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.Lights.AmbientLight.BoundsMax desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.Lights.AmbientLight.Type desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.Lights.DirectionalLight (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Lights.DirectionalLight.Enabled desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.Lights.DirectionalLight.Intensity editable desc=- orientation=Left hint=d54312d9
+Twinsanity.TwinsanityInterchange.Common.Lights.DirectionalLight.Color editable desc=LightColorEditorDesc orientation=Left hint=3eabd22e
+Twinsanity.TwinsanityInterchange.Common.Lights.DirectionalLight.Position editable desc=- orientation=Left hint=cf3b07a8
+Twinsanity.TwinsanityInterchange.Common.Lights.DirectionalLight.BoundsMin desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.Lights.DirectionalLight.BoundsMax desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.Lights.DirectionalLight.Direction editable desc=- orientation=Left hint=3691e26f
+Twinsanity.TwinsanityInterchange.Common.Lights.DirectionalLight.Leftover desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.Lights.DirectionalLight.Type desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.Lights.PointLight (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Lights.PointLight.Enabled desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.Lights.PointLight.Intensity editable desc=- orientation=Left hint=d54312d9
+Twinsanity.TwinsanityInterchange.Common.Lights.PointLight.Color editable desc=LightColorEditorDesc orientation=Left hint=3eabd22e
+Twinsanity.TwinsanityInterchange.Common.Lights.PointLight.Position editable desc=- orientation=Left hint=cf3b07a8
+Twinsanity.TwinsanityInterchange.Common.Lights.PointLight.BoundsMin desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.Lights.PointLight.BoundsMax desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.Lights.PointLight.AttenuationPower editable desc=- orientation=Left hint=6d21f48d
+Twinsanity.TwinsanityInterchange.Common.Lights.PointLight.Type desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.Lights.SpotLight (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Lights.SpotLight.Enabled desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.Lights.SpotLight.Intensity editable desc=- orientation=Left hint=d54312d9
+Twinsanity.TwinsanityInterchange.Common.Lights.SpotLight.Color editable desc=LightColorEditorDesc orientation=Left hint=3eabd22e
+Twinsanity.TwinsanityInterchange.Common.Lights.SpotLight.Position editable desc=- orientation=Left hint=cf3b07a8
+Twinsanity.TwinsanityInterchange.Common.Lights.SpotLight.BoundsMin desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.Lights.SpotLight.BoundsMax desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.Lights.SpotLight.Direction editable desc=- orientation=Left hint=88f6deef
+Twinsanity.TwinsanityInterchange.Common.Lights.SpotLight.InnerConeCosine editable desc=- orientation=Left hint=a8a8b05a wrappers=[EditorReadOnly] reactors={ConeAngle:[SpotConeCosineChange]}
+Twinsanity.TwinsanityInterchange.Common.Lights.SpotLight.OuterConeCosine editable desc=- orientation=Left hint=fd65fe9b wrappers=[EditorReadOnly] reactors={ConeAngle:[SpotConeCosineChange], FalloffAngle:[SpotConeCosineChange]}
+Twinsanity.TwinsanityInterchange.Common.Lights.SpotLight.ConeAngle editable desc=AngleEditorDesc orientation=Left caption="Cone Angle (degrees)" hint=8f0574fc
+Twinsanity.TwinsanityInterchange.Common.Lights.SpotLight.FalloffAngle editable desc=AngleEditorDesc orientation=Left caption="Falloff Angle (degrees)" hint=dd7962e3
+Twinsanity.TwinsanityInterchange.Common.Lights.SpotLight.AttenuationPower editable desc=- orientation=Left hint=4407af19
+Twinsanity.TwinsanityInterchange.Common.Lights.SpotLight.SpotExponent editable desc=- orientation=Left hint=de1b03fd
+Twinsanity.TwinsanityInterchange.Common.Lights.SpotLight.Type desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.Lights.SpotLight.ConeAngleDegrees desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.Lights.SpotLight.FalloffAngleDegrees desc=- orientation=Left wrappers=[EditorHidden]
+Twinsanity.TwinsanityInterchange.Common.Matrix4 (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Matrix4.Column1 desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Matrix4.Column2 desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Matrix4.Column3 desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Matrix4.Column4 desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.TwinChunkLinkHull (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.TwinChunkLinkHull.Flags desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.TwinChunkLinkHull.Hull desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.TwinCollisionHull (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.TwinCollisionHull.Vertexes desc=- orientation=Left elements
+Twinsanity.TwinsanityInterchange.Common.TwinCollisionHull.Planes desc=- orientation=Left elements
+Twinsanity.TwinsanityInterchange.Common.TwinCollisionHull.EdgeDirections desc=- orientation=Left elements
+Twinsanity.TwinsanityInterchange.Common.TwinCollisionHull.FaceNormals desc=- orientation=Left elements
+Twinsanity.TwinsanityInterchange.Common.TwinCollisionHull.Faces desc=- orientation=Left elements
+Twinsanity.TwinsanityInterchange.Common.TwinCollisionHull.Edges desc=- orientation=Left elements
+Twinsanity.TwinsanityInterchange.Common.Vector2 (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Vector2.X desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Vector2.Y desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Vector3 (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Vector3.X desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Vector3.Y desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Vector3.Z desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Vector4 (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Vector4.X desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Vector4.Y desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Vector4.Z desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Vector4.W desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.Vector4.StoresColorWithAlphaBlend desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.VectorCharacterData (type) desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.VectorCharacterData.PageUv desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.VectorCharacterData.Size desc=- orientation=Left
+Twinsanity.TwinsanityInterchange.Common.VectorCharacterData.FontPageSpecifier desc=- orientation=Left

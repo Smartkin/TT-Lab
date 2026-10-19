@@ -10,6 +10,7 @@ public class EditorHiddenInAttribute(string editorName, bool partialComparison =
         viewModel.IsVisible = !IsWithin(viewModel, editorName, PartialComparison);
     }
     
+    public string EditorName => editorName;
     public bool PartialComparison => partialComparison;
 
     // Whether a node above the editor's is named so (or has the name in its own)

@@ -7,6 +7,8 @@ public class EditorHiddenWhenAttribute(string conditionMember) : EditorParamWrap
 {
     private const BindingFlags ConditionFlags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
+    public string ConditionMember => conditionMember;
+
     public override void ApplyTo(DocumentNodeViewModel viewModel)
     {
         var target = viewModel.Property.Target;
