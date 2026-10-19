@@ -12,15 +12,21 @@ using Newtonsoft.Json.Linq;
 using TT_Lab.Project;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels;
+using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Tests.Editor;
 
 // Dock's tabs bind through every dockable's capability overrides and its dock's capability policy, which nothing set: starting TT Lab
 // logged binding errors for every tab of the shell. The panels log through the global log, hence the collection
 [Collection(ProjectCollection.Name)]
-public class DockLayoutTests
+public sealed class DockLayoutTests : IDisposable
 {
     private const int ShellTabs = 8;
+
+    // The Project Tree panel's rows, which follow the project's folders until they're disposed
+    private readonly ProjectTreeController _tree = new(new TestProject.NullEventAggregator());
+
+    public void Dispose() => _tree.Dispose();
 
     [AvaloniaFact]
     public async Task TheShellsLayoutShowsWithoutBindingErrors()
@@ -122,14 +128,14 @@ public class DockLayoutTests
         _ => [],
     };
 
-    private static DockFactory CreateShellFactory()
+    private DockFactory CreateShellFactory()
     {
         var aggregator = new TestProject.NullEventAggregator();
         var projectManager = new ProjectManager(aggregator);
         var scenes = new ScenesEditorsViewModel();
         var resources = new ResourcesEditorsViewModel();
         var log = new LogViewModel(aggregator, projectManager);
-        var projectTree = new ProjectTreeViewModel(projectManager, aggregator, scenes, resources);
+        var projectTree = new ProjectTreeViewModel(_tree, aggregator, scenes, resources);
         var chunkResources = new ChunkResourcesViewModel(scenes);
         var chunkInspector = new ChunkInspectorViewModel(scenes);
         var history = new HistoryViewModel(scenes, resources);

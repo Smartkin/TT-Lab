@@ -46,12 +46,12 @@ public sealed class ProjectTreeLocateTests : IDisposable
         return gameObject;
     }
 
-    private ProjectTreeViewModel CreateTree() => new(Manager, new TestProject.NullEventAggregator(), _scenes, _resources);
+    private ProjectTreeViewModel CreateTree() => new(_project.Tree, new TestProject.NullEventAggregator(), _scenes, _resources);
 
     // The row at the path of aliases from the top of the tree
-    private static ResourceTreeElementViewModel Row(params string[] path)
+    private ResourceTreeElementViewModel Row(params string[] path)
     {
-        IEnumerable<ResourceTreeElementViewModel> rows = Manager.FullProjectTree;
+        IEnumerable<ResourceTreeElementViewModel> rows = _project.Tree.FullProjectTree;
         ResourceTreeElementViewModel? row = null;
         foreach (var alias in path)
         {
@@ -254,8 +254,8 @@ public sealed class ProjectTreeLocateTests : IDisposable
         var shown = tree.ProjectTree;
         Manager.SyncProjectTree();
         Assert.NotSame(shown, tree.ProjectTree);
-        // What the project manager's message does in TT Lab
-        await tree.HandleAsync(new ProjectManagerMessage(nameof(ProjectManager.ProjectTree)), CancellationToken.None);
+        // What the tree controller's message does in TT Lab
+        await tree.HandleAsync(new ProjectManagerMessage(nameof(ProjectTreeController.ProjectTree)), CancellationToken.None);
 
         await WaitUntil(() => ShownNames(view).Contains("Added"));
         Assert.Contains("Crate", ShownNames(view));

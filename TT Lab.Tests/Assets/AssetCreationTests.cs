@@ -64,7 +64,7 @@ public sealed class AssetCreationTests : IDisposable
     }
 
     private static Folder ProjectAssetsFolder =>
-        (Folder)Assert.Single(Locator.Current.GetService<ProjectManager>()!.FullProjectTree, element => element.Alias == "assets").Asset;
+        (Folder)Assert.Single(Locator.Current.GetService<ProjectTreeController>()!.FullProjectTree, element => element.Alias == "assets").Asset;
 
     private Package CreatePackage(string name)
     {

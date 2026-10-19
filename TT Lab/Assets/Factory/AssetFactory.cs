@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using TT_Lab.Project;
 using TT_Lab.Services;
 using TT_Lab.Util;
-using TT_Lab.ViewModels.ResourceTree;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 
 namespace TT_Lab.Assets.Factory;
@@ -61,9 +60,7 @@ public static class AssetFactory
         }
 
         // The tree shows the new asset, or the first folder made for it
-        var parent = (createdIn ?? containingFolder).GetResourceTreeElement();
-        IAsset treeAsset = createdFolder ?? newAsset;
-        parent.AddNewChild(treeAsset.GetResourceTreeElement(parent));
+        ProjectFolders.TellAdded(createdIn ?? containingFolder, createdFolder ?? newAsset);
         
         return newAsset;
     }
@@ -206,9 +203,7 @@ public static class AssetFactory
 
         newAsset.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData | SerializationFlags.FixReferences);
         
-        var parent = (createdIn ?? containingFolder).GetResourceTreeElement();
-        IAsset treeAsset = createdFolder ?? newAsset;
-        parent.AddNewChild(treeAsset.GetResourceTreeElement(parent));
+        ProjectFolders.TellAdded(createdIn ?? containingFolder, createdFolder ?? newAsset);
         
         return newAsset;
     }

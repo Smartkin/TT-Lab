@@ -74,7 +74,7 @@ public sealed class AssetRelocationTests : IDisposable
 
     private Package Ps2 => _project.Project.Ps2Package;
 
-    private static Folder ProjectAssetsFolder => (Folder)Assert.Single(Manager.FullProjectTree, element => element.Alias == "assets").Asset;
+    private static Folder ProjectAssetsFolder => (Folder)Assert.Single(Locator.Current.GetService<ProjectTreeController>()!.FullProjectTree, element => element.Alias == "assets").Asset;
 
     private static string JsonPath(IAsset asset) => Path.Combine(asset.FullPath, $"{asset.Name}.json");
 

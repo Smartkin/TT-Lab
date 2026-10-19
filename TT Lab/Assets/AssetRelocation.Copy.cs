@@ -9,7 +9,6 @@ using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Hosting;
 using TT_Lab.Project;
-using TT_Lab.ViewModels.ResourceTree;
 
 using Path = System.IO.Path;
 
@@ -490,13 +489,13 @@ public static partial class AssetRelocation
             if (plan.PackageCopy != null && packageName.Length == 0)
             {
                 var assetsFolder = Assets.GetAsset<Folder>(plan.Set.CopiedPackage!.GetPackageFolder().Parent);
-                top = manager.AddDirectoryToTree(assetsFolder, Path.Combine(OpenedProject!.ProjectPath, "assets", plan.PackageCopy.Name));
+                top = manager.AddDirectory(assetsFolder, Path.Combine(OpenedProject!.ProjectPath, "assets", plan.PackageCopy.Name));
                 continue;
             }
 
             var package = new LabURI($"res://{packageName}");
             var parent = EnsureFolder(package, ParentPath(path));
-            var added = manager.AddDirectoryToTree(parent, AbsoluteDirectory(packageName, path));
+            var added = manager.AddDirectory(parent, AbsoluteDirectory(packageName, path));
             top ??= added;
         }
 
@@ -504,9 +503,8 @@ public static partial class AssetRelocation
         {
             var listing = plan.Listing ?? EnsureFolder(copy.Package, DirectoryOf(copy));
             listing.AddChild(copy);
-            var row = listing.GetResourceTreeElement();
-            row.AddNewChild(copy.GetResourceTreeElement(row));
-            manager.RefreshTreeSearch();
+            ProjectFolders.TellAdded(listing, copy);
+            ProjectFolders.TellChanged();
             top = copy;
         }
 

@@ -33,7 +33,7 @@ public sealed class DiscFileTests : IDisposable
 
     private ResourceTreeElementViewModel Folder(params string[] path)
     {
-        var element = Assert.Single(Manager.FullProjectTree, item => item.Alias == path[0]);
+        var element = Assert.Single(_project.Tree.FullProjectTree, item => item.Alias == path[0]);
         foreach (var name in path.Skip(1))
         {
             element = Assert.Single(element.GetInternalChildren()!, item => item.Alias == name);

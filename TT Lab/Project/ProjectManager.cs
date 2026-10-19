@@ -16,21 +16,16 @@ using TT_Lab.Controls;
 using TT_Lab.Project.Messages;
 using TT_Lab.Project.Migration;
 using TT_Lab.Util;
-using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Project
 {
     public class ProjectManager
     {
         private readonly IEventAggregator _eventAggregator;
-        private readonly object _treeLock = new();
 
         private IProject? _openedProject;
         private bool _isCreatingProject;
-        private BindableCollection<ResourceTreeElementViewModel> _projectTree = new();
-        private readonly BindableCollection<ResourceTreeElementViewModel> _internalTree = new();
         private bool _workableProject = false;
-        private string _searchAsset = "";
         private Folder? _treeRoot;
         private ProjectTreeWatcher? _treeWatcher;
 
@@ -42,7 +37,6 @@ namespace TT_Lab.Project
 
         public ProjectManager(IEventAggregator eventAggregator)
         {
-            // BindingOperations.EnableCollectionSynchronization(_projectTree, _treeLock);
             _eventAggregator = eventAggregator;
         }
 
@@ -90,100 +84,7 @@ namespace TT_Lab.Project
             }
         }
 
-        public String SearchAsset
-        {
-            get => _searchAsset;
-            set
-            {
-                if (value != _searchAsset)
-                {
-                    _searchAsset = value;
-                    DoSearch();
-                    _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage());
-                }
-            }
-        }
-
-        private void DoSearch()
-        {
-            lock (_treeLock)
-            {
-                ProjectTree = new BindableCollection<ResourceTreeElementViewModel>();
-            }
-
-            foreach (var item in _internalTree)
-            {
-                item.ClearChildren();
-            }
-
-            if (_searchAsset == string.Empty)
-            {
-                // The folders stay open the way they were: the tree's view gets new items, which open by their rows (every sync of the file
-                // system closed the whole tree)
-                foreach (var item in _internalTree)
-                {
-                    item.LoadChildrenBack();
-                }
-                lock (_treeLock)
-                {
-                    ProjectTree.AddRange(_internalTree);
-                }
-            }
-            else
-            {
-                // The matches stay in closed folders: the tree's view makes a row for everything in an open folder, and a few letters
-                // opening every folder holding a match made thousands of them on every keystroke
-                foreach (var e in _internalTree)
-                {
-                    if (e.Asset.Type == typeof(Folder) || e.Asset.Type == typeof(Package))
-                    {
-                        lock (_treeLock)
-                        {
-                            ProjectTree.Add(e);
-                        }
-                    }
-                    FilterAsset(e, _searchAsset);
-                }
-            }
-            _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage(nameof(ProjectTree)));
-        }
-
-        private ResourceTreeElementViewModel? FilterAsset(ResourceTreeElementViewModel asset, String filter)
-        {
-            if (asset.GetInternalChildren() == null)
-            {
-                if (!asset.Alias.ToUpper().Contains(filter.ToUpper()))
-                {
-                    return null;
-                }
-            }
-            else
-            {
-                var foundChild = false;
-                foreach (var c in asset.GetInternalChildren()!)
-                {
-                    var child = FilterAsset(c, filter);
-                    if (child != null)
-                    {
-                        foundChild = true;
-                        asset.AddChild(child);
-                    }
-                }
-                // If subsequent folders don't contain the search we don't need that hierarchy
-                if (!foundChild) return null;
-            }
-            return asset;
-        }
-
-        public BindableCollection<ResourceTreeElementViewModel> ProjectTree
-        {
-            get => _projectTree;
-            private set => _projectTree = value;
-        }
-
         public bool ProjectOpened => OpenedProject != null;
-
-        public BindableCollection<ResourceTreeElementViewModel> FullProjectTree => _internalTree;
 
         public string ProjectTitle => OpenedProject != null ? $"TT Lab - {OpenedProject.Name}" : "TT Lab";
 
@@ -715,17 +616,16 @@ namespace TT_Lab.Project
             ProjectReadyAt = null;
             OpenedProject = null;
             WorkableProject = false;
-            ProjectTree.Clear();
-            _internalTree.Clear();
+            // Before the memory is collected, what follows the folders (TT Lab's tree) holds the project's assets
+            ProjectFolders.TellCleared();
             Log.Clear();
             MiscUtils.CollectReleasedMemory();
             _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage(nameof(WorkableProject)));
             _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage(nameof(ProjectOpened)));
             _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage(nameof(ProjectTitle)));
-            _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage(nameof(ProjectTree)));
         }
 
-        private void BuildProjectTree()
+        internal void BuildProjectTree()
         {
             var root = new Folder(OpenedProject!.Name)
             {
@@ -736,10 +636,7 @@ namespace TT_Lab.Project
             var dirInfo = new DirectoryInfo(assetRoot);
             ExploreFolder(root, dirInfo, false, false);
             _treeRoot = root;
-            ProjectTree = new BindableCollection<ResourceTreeElementViewModel>(root.Children.Select(uri => OpenedProject!.AssetManager.GetAsset(uri).GetResourceTreeElement()));
-            _internalTree.Clear();
-            _internalTree.AddRange(ProjectTree);
-            _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage(nameof(ProjectTree)));
+            ProjectFolders.TellBuilt(root);
             StopTreeWatcher();
             try
             {
@@ -777,7 +674,7 @@ namespace TT_Lab.Project
                 {
                     RemoveFolderTree(folder);
                     _treeRoot.Children.Remove(folderUri);
-                    _internalTree.Remove(folder.GetResourceTreeElement());
+                    ProjectFolders.TellRemoved(_treeRoot, folder);
                     changed = true;
                     continue;
                 }
@@ -793,9 +690,7 @@ namespace TT_Lab.Project
                 }
 
                 var folder = ExploreNewFolder(_treeRoot, directory, false, true);
-                var element = folder.GetResourceTreeElement();
-                var index = _internalTree.TakeWhile(existing => TreeOrder.Compare(existing.Alias, element.Alias) < 0).Count();
-                _internalTree.Insert(index, element);
+                ProjectFolders.TellAdded(_treeRoot, folder);
                 changed = true;
             }
 
@@ -804,14 +699,13 @@ namespace TT_Lab.Project
                 return;
             }
 
-            DoSearch();
+            ProjectFolders.TellSynced();
         }
 
         // Whether anything under the folder changed
         private bool SyncFolder(Folder folder, DirectoryInfo directory)
         {
             var assetManager = OpenedProject!.AssetManager;
-            var element = folder.GetResourceTreeElement();
             var changed = false;
             var files = new Dictionary<LabURI, (Type Type, FileInfo File)>();
             foreach (var fileInfo in directory.GetFiles("*.json"))
@@ -837,7 +731,7 @@ namespace TT_Lab.Project
                     }
 
                     folder.Children.Remove(childUri);
-                    element.RemoveChild(child.GetResourceTreeElement());
+                    ProjectFolders.TellRemoved(folder, child);
                     assetManager.RemoveAsset(child);
                     changed = true;
                     continue;
@@ -859,7 +753,7 @@ namespace TT_Lab.Project
 
                     RemoveFolderTree(childFolder);
                     folder.Children.Remove(childUri);
-                    element.RemoveChild(childFolder.GetResourceTreeElement());
+                    ProjectFolders.TellRemoved(folder, childFolder);
                     changed = true;
                     continue;
                 }
@@ -871,7 +765,7 @@ namespace TT_Lab.Project
                 }
 
                 folder.Children.Remove(childUri);
-                element.RemoveChild(child.GetResourceTreeElement());
+                ProjectFolders.TellRemoved(folder, child);
                 // An asset whose file is in another directory only leaves this folder, the one its file is in lists it
                 if (!HasFile(child))
                 {
@@ -901,7 +795,7 @@ namespace TT_Lab.Project
                 }
 
                 folder.AddChild(uri);
-                element.AddNewChild(asset.GetResourceTreeElement(element));
+                ProjectFolders.TellAdded(folder, asset);
                 changed = true;
             }
 
@@ -913,7 +807,7 @@ namespace TT_Lab.Project
                 }
 
                 AddDiscFile(folder, discFile);
-                element.AddNewChild(assetManager.GetAsset(discFile.URI).GetResourceTreeElement(element));
+                ProjectFolders.TellAdded(folder, assetManager.GetAsset(discFile.URI));
                 changed = true;
             }
 
@@ -930,7 +824,7 @@ namespace TT_Lab.Project
                 }
 
                 var newFolder = ExploreNewFolder(folder, childDirectory, true, true);
-                element.AddNewChild(newFolder.GetResourceTreeElement(element));
+                ProjectFolders.TellAdded(folder, newFolder);
                 changed = true;
             }
 
@@ -938,27 +832,15 @@ namespace TT_Lab.Project
         }
 
         /// <summary>
-        /// Reads a directory TT Lab made into the tree under the folder the way opening the project does, its folders with their marks and
-        /// rows (the copies of a folder, chunk or package)
+        /// Reads a directory TT Lab made into the folders under the folder the way opening the project does, its folders with their marks
+        /// (the copies of a folder, chunk or package)
         /// </summary>
-        internal Folder AddDirectoryToTree(Folder parent, string directory)
+        internal Folder AddDirectory(Folder parent, string directory)
         {
             var folder = ExploreNewFolder(parent, new DirectoryInfo(directory), true, true);
-            var row = parent.GetResourceTreeElement();
-            row.AddNewChild(folder.GetResourceTreeElement(row));
-            RefreshTreeSearch();
+            ProjectFolders.TellAdded(parent, folder);
+            ProjectFolders.TellChanged();
             return folder;
-        }
-
-        /// <summary>
-        /// Filters the tree again when it's searched, after its rows changed
-        /// </summary>
-        internal void RefreshTreeSearch()
-        {
-            if (!string.IsNullOrEmpty(_searchAsset))
-            {
-                DoSearch();
-            }
         }
 
         private static bool HasFile(IAsset asset)
@@ -1038,7 +920,7 @@ namespace TT_Lab.Project
         internal static readonly string[] ShownRootDirectories = ["assets", DiscDirectory];
 
         // Folders and assets in the order of their names, the file system's order looked random
-        private static readonly StringComparer TreeOrder = StringComparer.OrdinalIgnoreCase;
+        internal static readonly StringComparer TreeOrder = StringComparer.OrdinalIgnoreCase;
 
         // Only asset files matter (a URI and the key of a type TT Lab makes assets of), anything else like build outputs can live in the
         // project's folders too

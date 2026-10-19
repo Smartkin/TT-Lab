@@ -9,8 +9,8 @@ using Avalonia.Layout;
 using Avalonia.Media.Imaging;
 using Splat;
 using TT_Lab.Assets;
-using TT_Lab.Project;
 using TT_Lab.Util;
+using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Controls;
 
@@ -69,7 +69,7 @@ public partial class FolderPickerDialogue : Window
     /// </summary>
     internal static List<FolderChoice> Choices(IAsset item)
     {
-        var manager = Locator.Current.GetService<ProjectManager>()!;
+        var tree = Locator.Current.GetService<ProjectTreeController>()!;
         var destinations = new AssetRelocation.Destinations(item);
         var assets = AssetManager.Get();
         var current = item is Folder folder && assets.DoesAssetExist(folder.Parent) ? assets.GetAsset<Folder>(folder.Parent) : AssetRelocation.FolderListing(item);
@@ -79,7 +79,7 @@ public partial class FolderPickerDialogue : Window
             expanded.Add(parent);
         }
 
-        return manager.FullProjectTree.Select(row => row.Asset).OfType<Folder>().Where(Shown).Select(Choice).ToList();
+        return tree.FullProjectTree.Select(row => row.Asset).OfType<Folder>().Where(Shown).Select(Choice).ToList();
 
         FolderChoice Choice(Folder shown)
         {

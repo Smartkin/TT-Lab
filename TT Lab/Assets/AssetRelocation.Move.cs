@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Global;
 using TT_Lab.Hosting;
-using TT_Lab.ViewModels.ResourceTree;
+using TT_Lab.Project;
 
 using Path = System.IO.Path;
 
@@ -500,7 +500,7 @@ public static partial class AssetRelocation
         }
 
         RemapLinkingFiles(plan.LinkingFiles, map);
-        MoveRows(plan);
+        ProjectFolders.TellMoved(plan.Units.Select(unit => (unit.Item, unit.Target!)).ToList());
         EditorHost.Current?.FollowMovedAssets(plan.Map);
         Relocated?.Invoke();
         Log.WriteLine($"{(plan.IsRename ? $"Renamed {LastSegment(plan.Units[0].OldDirectory)} to {plan.Item.Alias}" : $"Moved {plan.Item.Alias} into {plan.Target.Alias}")} in {timer.Elapsed}: {Counted(plan.Moved.Count, "asset")} moved{(plan.Brought.Count > 0 ? $" ({plan.Brought.Count} came along)" : string.Empty)}, "
@@ -580,20 +580,6 @@ public static partial class AssetRelocation
     }
 
     private static string LastSegment(string path) => path[(path.LastIndexOf('/') + 1)..];
-
-    private static void MoveRows(MovePlan plan)
-    {
-        foreach (var unit in plan.Units)
-        {
-            var row = unit.Item.GetResourceTreeElement();
-            var targetRow = unit.Target!.GetResourceTreeElement();
-            row.Parent?.RemoveChild(row);
-            targetRow.AddNewChild(row);
-            row.NotifyOfPropertyChange(nameof(row.Alias));
-        }
-
-        TT_Lab.Project.ProjectContext.Manager?.RefreshTreeSearch();
-    }
 
     private static void RemapDataFile(IAsset asset, IReadOnlyDictionary<string, string> map)
     {
