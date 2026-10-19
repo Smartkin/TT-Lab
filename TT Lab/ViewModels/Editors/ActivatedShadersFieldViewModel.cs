@@ -36,7 +36,7 @@ public partial class ActivatedShadersFieldViewModel : DocumentDataViewModel<obje
     {
         var used = shaders.Select(shader => shader.ShaderType).ToHashSet();
         return TypesWithBits.Concat(used.Where(type => !TypesWithBits.Contains(type)).Order())
-            .Select(type => new ShaderTypeItem(type.ToString(), used.Contains(type), EnumCaptions.HintOf(typeof(TwinShader.Type), type.ToString()))).ToList();
+            .Select(type => new ShaderTypeItem(type.ToString(), used.Contains(type), EnumMembers.HintOf(typeof(TwinShader.Type), type.ToString()))).ToList();
     }
 
     protected override void OnActivated(CompositeDisposable disposables)

@@ -65,7 +65,7 @@ public sealed class ParticleBlendModeTests : IDisposable
         Assert.Equal(ParticleBlendModes.Additive, data.ParticleSystems[0].BlendMode);
         Assert.Equal("Additive", field.SelectedChoice!.Name);
 
-        var list = Assert.IsType<ChoiceFieldViewModel>(EditorDescRegistry.GetDesc(document, document.PropertyGraph.Find("Root.AssetData.ParticleSystems[0].DrawFlag")!).Construct());
+        var list = Assert.IsType<ChoiceFieldViewModel>(EditorDescRegistry.GetDesc(document, document.PropertyGraph.Find("Root.AssetData.ParticleSystems[0].DrawList")!).Construct());
         Assert.Equal("Drawn", list.SelectedChoice!.Name);
         window.Close();
     }

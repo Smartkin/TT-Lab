@@ -262,11 +262,11 @@ def main():
         material_settings.settings_of(material).render_bucket = "BUCKET_6"
         check(tick_until(lambda: fake.of("update_material")), "the changed setting wasn't sent")
         update = fake.of("update_material")[-1][0]
-        check(update["uri"] == FUR and update["changed"] == [["DmaChainIndex"]] and update["data"]["DmaChainIndex"] == 6, "the update is %s" % update)
+        check(update["uri"] == FUR and update["changed"] == [["RenderBucket"]] and update["data"]["RenderBucket"] == 6, "the update is %s" % update)
 
         # What TT Lab changes comes in
         theirs = json.loads(json.dumps(fake.material))
-        theirs["DmaChainIndex"] = 6
+        theirs["RenderBucket"] = 6
         theirs["Shaders"][0]["FixedAlphaValue"] = 77
         fake.push({"type": "material_changed", "uri": FUR, "data": theirs})
         check(tick_until(lambda: material_settings.settings_of(material).shaders[0].fixed_alpha == 77), "TT Lab's change didn't come in")

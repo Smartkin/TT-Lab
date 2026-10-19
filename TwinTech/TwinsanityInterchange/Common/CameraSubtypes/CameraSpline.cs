@@ -21,7 +21,7 @@ namespace Twinsanity.TwinsanityInterchange.Common.CameraSubtypes
         /// to the target (n × 5 / 128 - 5), interpolated between the keys. The ends are keys on every retail spline (an end without
         /// one reads 0, an offset of -50 and a share of -5), 0x7FFF80 is a key of neither
         /// </summary>
-        public List<Vector4> PathPoints { get; set; }
+        public List<Vector4> Samples { get; set; }
         /// <summary>
         /// A unit tangent for every sample, W 1
         /// </summary>
@@ -42,7 +42,7 @@ namespace Twinsanity.TwinsanityInterchange.Common.CameraSubtypes
 
         public CameraSpline()
         {
-            PathPoints = new List<Vector4>();
+            Samples = new List<Vector4>();
             Tangents = new List<Vector4>();
             ArcLengths = new List<Single>();
             InverseSteps = new List<Single>();
@@ -50,7 +50,7 @@ namespace Twinsanity.TwinsanityInterchange.Common.CameraSubtypes
 
         public override int GetLength()
         {
-            return base.GetLength() + 4 + 4 + PathPoints.Count * Constants.SIZE_VECTOR4 + Tangents.Count * Constants.SIZE_VECTOR4 + 4 * (ArcLengths.Count + InverseSteps.Count) + 2;
+            return base.GetLength() + 4 + 4 + Samples.Count * Constants.SIZE_VECTOR4 + Tangents.Count * Constants.SIZE_VECTOR4 + 4 * (ArcLengths.Count + InverseSteps.Count) + 2;
         }
 
         public override void Read(BinaryReader reader, int length)
@@ -58,13 +58,13 @@ namespace Twinsanity.TwinsanityInterchange.Common.CameraSubtypes
             base.Read(reader, base.GetLength());
             int segments = reader.ReadInt32();
             StepLength = reader.ReadSingle();
-            PathPoints.Clear();
+            Samples.Clear();
             Tangents.Clear();
             for (int i = 0; i < segments + 1; ++i)
             {
                 Vector4 point = new Vector4();
                 point.Read(reader, Constants.SIZE_VECTOR4);
-                PathPoints.Add(point);
+                Samples.Add(point);
                 Vector4 tangent = new Vector4();
                 tangent.Read(reader, Constants.SIZE_VECTOR4);
                 Tangents.Add(tangent);
@@ -80,9 +80,9 @@ namespace Twinsanity.TwinsanityInterchange.Common.CameraSubtypes
             base.Write(writer);
             writer.Write(ArcLengths.Count);
             writer.Write(StepLength);
-            for (var i = 0; i < PathPoints.Count; ++i)
+            for (var i = 0; i < Samples.Count; ++i)
             {
-                PathPoints[i].Write(writer);
+                Samples[i].Write(writer);
                 Tangents[i].Write(writer);
             }
 

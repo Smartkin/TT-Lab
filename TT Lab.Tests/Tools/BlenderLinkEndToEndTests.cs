@@ -140,7 +140,7 @@ public sealed class BlenderLinkEndToEndTests : IDisposable
 
         // Saving the blend file saved what Blender changed and made
         var changed = _project.AssetManager.GetAsset<Material>(new LabURI(seen["changed"]!.GetValue<string>()));
-        Assert.Equal(6u, JsonNode.Parse(await File.ReadAllTextAsync(changed.FullDataPath))!["DmaChainIndex"]!.GetValue<UInt32>());
+        Assert.Equal(6u, JsonNode.Parse(await File.ReadAllTextAsync(changed.FullDataPath))!["RenderBucket"]!.GetValue<UInt32>());
         var painted = _project.AssetManager.GetAsset<Material>(new LabURI(seen["material"]!.GetValue<string>()));
         var picture = _project.AssetManager.GetAsset<Texture>(new LabURI(seen["picture"]!.GetValue<string>()));
         Assert.Equal("Varnished", painted.Alias);

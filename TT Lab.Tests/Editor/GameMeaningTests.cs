@@ -18,10 +18,10 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 
 namespace TT_Lab.Tests.Editor;
 
-// Values whose names say something else than what the game does with them (the decomp's) are captioned by what it does, the names
-// stay until a version of TT Lab renames them
+// Values are named after what the game does with them (the decomp's), and the inspector shows them by their names: TT Lab 1.x captioned
+// the ones whose names said something else
 [Collection(ProjectCollection.Name)]
-public sealed class GameMeaningCaptionsTests : IDisposable
+public sealed class GameMeaningTests : IDisposable
 {
     private readonly TestProject _project = new();
 
@@ -35,16 +35,30 @@ public sealed class GameMeaningCaptionsTests : IDisposable
     }
 
     [Fact]
-    public void EnumMembersShowWhatTheGameDoes()
+    public void EnumMembersAreNamedAfterWhatTheGameDoes()
     {
-        Assert.Equal("NeedsFlying", EnumCaptions.Of(typeof(Enums.AiPathFlags), nameof(Enums.AiPathFlags.Flag5)));
-        Assert.Equal("Unused0", EnumCaptions.Of(typeof(Enums.AiPathFlags), nameof(Enums.AiPathFlags.Flag0)));
-        Assert.Equal("NeedsJump", EnumCaptions.Of(typeof(Enums.AiPathFlags), nameof(Enums.AiPathFlags.NeedsJump)));
-        Assert.Equal("Soft", EnumCaptions.Of(typeof(Enums.SurfaceCollisionFlags), nameof(Enums.SurfaceCollisionFlags.LeavesFootprints)));
+        Assert.Equal(1U << 5, (UInt32)Enums.AiPathFlags.NeedsFlying);
+        Assert.Equal(1U << 0, (UInt32)Enums.AiPathFlags.Unused0);
+        Assert.Equal(1U << 11, (UInt32)Enums.SurfaceCollisionFlags.Soft);
         // Only scripts read these, with SoftFlagSet(n)
-        Assert.Equal("SoftFlag20", EnumCaptions.Of(typeof(Enums.InstanceState), Enum.GetName((Enums.InstanceState)(1U << 20))!));
+        Assert.Equal(nameof(Enums.InstanceState.SoftFlag20), Enum.GetName((Enums.InstanceState)(1U << 20)));
         // The instance's flag 14, which the characters' solver and rigid bodies read: it was taken for a bit nothing reads
-        Assert.Equal("CarriesRiders", EnumCaptions.Of(typeof(Enums.InstanceState), nameof(Enums.InstanceState.PlayableCharacterCanMoveAlong)));
+        Assert.Equal(1U << 4, (UInt32)Enums.InstanceState.CarriesRiders);
+        Assert.Equal(1U << 2, (UInt32)Enums.AiPositionFlags.AlwaysTaken);
+        Assert.Equal(1U << 4, (UInt32)Enums.AiPositionFlags.NeverTaken);
+    }
+
+    // The flags' check boxes show the bits' names
+    [AvaloniaFact]
+    public void FlagsShowTheirBitsNames()
+    {
+        var surface = _project.Add(new CollisionSurface { Chunk = "default", LayoutID = ChunkLayouts.CollisionSurfaces }, "Ground");
+        surface.SetData(new CollisionSurfaceData(surface));
+        var mask = Assert.IsType<FlagsFieldViewModel>(Editor(surface, "Root.AssetData.CollisionMask"));
+        mask.Activator.Activate();
+        mask.IsExpanded = true;
+
+        Assert.Equal(nameof(Enums.SurfaceCollisionFlags.Soft), mask.Nodes.Single(node => node.Property.Name == nameof(Enums.SurfaceCollisionFlags.Soft)).Caption);
     }
 
     // Bits the game never reads get no check box, they keep what they have when the others are ticked
@@ -52,7 +66,7 @@ public sealed class GameMeaningCaptionsTests : IDisposable
     public void FlagsTheGameNeverReadsGetNoCheckBox()
     {
         var surface = _project.Add(new CollisionSurface { Chunk = "default", LayoutID = ChunkLayouts.CollisionSurfaces }, "Ground");
-        var data = new CollisionSurfaceData(surface) { CollisionMask = Enums.SurfaceCollisionFlags.Default12 | Enums.SurfaceCollisionFlags.SolidToPlayer };
+        var data = new CollisionSurfaceData(surface) { CollisionMask = Enums.SurfaceCollisionFlags.Unused12 | Enums.SurfaceCollisionFlags.SolidToPlayer };
         surface.SetData(data);
         var mask = Assert.IsType<FlagsFieldViewModel>(Editor(surface, "Root.AssetData.CollisionMask"));
         mask.Activator.Activate();
@@ -60,14 +74,16 @@ public sealed class GameMeaningCaptionsTests : IDisposable
 
         var boxes = mask.Nodes.Select(node => node.Property.Name).ToList();
         Assert.Contains(nameof(Enums.SurfaceCollisionFlags.SolidToPlayer), boxes);
-        Assert.DoesNotContain(nameof(Enums.SurfaceCollisionFlags.Default12), boxes);
-        Assert.DoesNotContain(nameof(Enums.SurfaceCollisionFlags.Default19), boxes);
-        Assert.DoesNotContain(nameof(Enums.SurfaceCollisionFlags.Unknown22), boxes);
-        Assert.DoesNotContain(nameof(Enums.SurfaceCollisionFlags.Unknown32), boxes);
-        Assert.True(EnumCaptions.IsNeverRead(typeof(Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout.ITwinCamera.CameraFlags), "Unused14"));
+        Assert.DoesNotContain(nameof(Enums.SurfaceCollisionFlags.Unused0), boxes);
+        Assert.DoesNotContain(nameof(Enums.SurfaceCollisionFlags.Unused3), boxes);
+        Assert.DoesNotContain(nameof(Enums.SurfaceCollisionFlags.Unused12), boxes);
+        Assert.DoesNotContain(nameof(Enums.SurfaceCollisionFlags.Unused19), boxes);
+        Assert.DoesNotContain(nameof(Enums.SurfaceCollisionFlags.Unused21), boxes);
+        Assert.DoesNotContain(nameof(Enums.SurfaceCollisionFlags.Unused31), boxes);
+        Assert.True(EnumMembers.IsNeverRead(typeof(Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout.ITwinCamera.CameraFlags), "Unused14"));
 
         mask.Nodes.Single(node => node.Property.Name == nameof(Enums.SurfaceCollisionFlags.Sticky)).Property.SetValue(true);
-        Assert.Equal(Enums.SurfaceCollisionFlags.Default12 | Enums.SurfaceCollisionFlags.SolidToPlayer | Enums.SurfaceCollisionFlags.Sticky, data.CollisionMask);
+        Assert.Equal(Enums.SurfaceCollisionFlags.Unused12 | Enums.SurfaceCollisionFlags.SolidToPlayer | Enums.SurfaceCollisionFlags.Sticky, data.CollisionMask);
     }
 
     // Every check box of the game's flags says what the game does with its bit: the members' descriptions are the tooltips. The two flags
@@ -78,13 +94,13 @@ public sealed class GameMeaningCaptionsTests : IDisposable
         // The material's activated shaders are shown by their shader types, which say what they draw
         Type[] neverShown = [typeof(ITwinObject.ResourcesBitfield), typeof(Twinsanity.Libraries.SampleLineFlags), typeof(Enums.AppliedShaders)];
         Assert.All(Enum.GetNames<Twinsanity.TwinsanityInterchange.Common.TwinShader.Type>(),
-            type => Assert.False(string.IsNullOrWhiteSpace(EnumCaptions.HintOf(typeof(Twinsanity.TwinsanityInterchange.Common.TwinShader.Type), type)), type));
+            type => Assert.False(string.IsNullOrWhiteSpace(EnumMembers.HintOf(typeof(Twinsanity.TwinsanityInterchange.Common.TwinShader.Type), type)), type));
         var flags = typeof(Enums).Assembly.GetTypes().Where(type => type.IsEnum && type.IsDefined(typeof(FlagsAttribute), false) && !neverShown.Contains(type)).ToList();
         Assert.Contains(typeof(Enums.InstanceState), flags);
         Assert.Contains(typeof(Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout.ITwinCamera.CameraFlags), flags);
 
         var withoutHint = flags.SelectMany(type => Enum.GetNames(type)
-                .Where(member => !EnumCaptions.IsNeverRead(type, member) && string.IsNullOrWhiteSpace(EnumCaptions.HintOf(type, member)))
+                .Where(member => !EnumMembers.IsNeverRead(type, member) && string.IsNullOrWhiteSpace(EnumMembers.HintOf(type, member)))
                 .Select(member => $"{type.Name}.{member}"))
             .ToList();
         Assert.Empty(withoutHint);
@@ -108,7 +124,7 @@ public sealed class GameMeaningCaptionsTests : IDisposable
 
         var mask = window.GetVisualDescendants().OfType<FlagsFieldView>().Single(view => view.ViewModel!.Property.Name == nameof(CollisionSurfaceData.CollisionMask));
         var sticky = mask.GetVisualDescendants().OfType<UniformGrid>().Single(row => row.DataContext is BoolFieldViewModel { Property.Name: nameof(Enums.SurfaceCollisionFlags.Sticky) });
-        Assert.Equal(EnumCaptions.HintOf(typeof(Enums.SurfaceCollisionFlags), nameof(Enums.SurfaceCollisionFlags.Sticky)), ToolTip.GetTip(sticky));
+        Assert.Equal(EnumMembers.HintOf(typeof(Enums.SurfaceCollisionFlags), nameof(Enums.SurfaceCollisionFlags.Sticky)), ToolTip.GetTip(sticky));
         Assert.Contains("Rollerbrawl", (string)ToolTip.GetTip(sticky)!);
 
         var caption = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.DataContext == mask.ViewModel && text.Text == mask.ViewModel!.Caption);
@@ -160,7 +176,7 @@ public sealed class GameMeaningCaptionsTests : IDisposable
     public void ACamerasKindIsItsPriority()
     {
         var camera = _project.Add(new Camera { Chunk = "default", LayoutID = 4 }, "Camera");
-        camera.SetData(new CameraData(camera) { MainCamera1 = new CameraSpline() });
+        camera.SetData(new CameraData(camera) { CameraLookAt = new CameraSpline() });
         var trigger = _project.Add(new Trigger { Chunk = "default", LayoutID = 0 }, "Trigger");
         trigger.SetData(new TriggerData(trigger));
 
@@ -174,7 +190,7 @@ public sealed class GameMeaningCaptionsTests : IDisposable
         Assert.Contains("frames", Editor(camera, "Root.AssetData.Trigger.Instances").Hint);
         Assert.Contains("messages", Editor(trigger, "Root.AssetData.Instances").Hint);
         // Lists of TwinTech's types get their hints too
-        Assert.Contains("word", Editor(camera, "Root.AssetData.MainCamera1.PathPoints").Hint);
+        Assert.Contains("word", Editor(camera, "Root.AssetData.CameraLookAt.Samples").Hint);
     }
 
     // The first subtype moves the follow camera's target and the second its place (FollowCameraTarget::TakeCamera,
@@ -183,10 +199,10 @@ public sealed class GameMeaningCaptionsTests : IDisposable
     public void ACamerasSubtypesAreWhereItLooksAndWhereItStands()
     {
         var camera = _project.Add(new Camera { Chunk = "default", LayoutID = 4 }, "Camera");
-        camera.SetData(new CameraData(camera) { MainCamera1 = new CameraLine2(), MainCamera2 = new BossCamera() });
+        camera.SetData(new CameraData(camera) { CameraLookAt = new CameraLine2(), CameraPositioning = new BossCamera() });
 
-        var lookAt = Editor(camera, "Root.AssetData.MainCamera1");
-        var positioning = Editor(camera, "Root.AssetData.MainCamera2");
+        var lookAt = Editor(camera, "Root.AssetData.CameraLookAt");
+        var positioning = Editor(camera, "Root.AssetData.CameraPositioning");
 
         Assert.Equal("Camera Look At", lookAt.Caption);
         Assert.Contains("looks at", lookAt.Hint);

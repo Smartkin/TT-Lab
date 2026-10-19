@@ -38,7 +38,7 @@ public sealed class SceneLights
 
     public static SceneLights Of(SceneryData scenery)
     {
-        return From(scenery.HasLighting, scenery.AmbientLights, scenery.DirectionalLights, scenery.PointLights, scenery.SpotLights, scenery.LightOrder);
+        return From(scenery.HasLights, scenery.AmbientLights, scenery.DirectionalLights, scenery.PointLights, scenery.SpotLights, scenery.LightOrder);
     }
 
     /// <param name="order">Index and kind of every light (<see cref="SceneryData.LightOrder"/>), kind by kind when it doesn't list every light once</param>

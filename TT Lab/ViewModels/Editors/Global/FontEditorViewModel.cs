@@ -37,7 +37,7 @@ public sealed partial class FontCharacter : ReactiveObject
 
     public int Index { get; }
 
-    public int Code => _editor.SpaceIdentifier + Index;
+    public int Code => _editor.FirstCharacter + Index;
 
     public string Symbol => Code is > 31 and <= Char.MaxValue ? ((char)Code).ToString() : $"#{Code}";
 
@@ -123,7 +123,7 @@ public partial class FontEditorViewModel : DocumentDataViewModel<List<VectorChar
     {
     }
 
-    public int SpaceIdentifier => Property.Parent?.Find(nameof(FontData.SpaceIdentifier))?.GetValue() is int space ? space : 32;
+    public int FirstCharacter => Property.Parent?.Find(nameof(FontData.FirstCharacter))?.GetValue() is int space ? space : 32;
 
     protected override void OnActivated(CompositeDisposable disposables)
     {

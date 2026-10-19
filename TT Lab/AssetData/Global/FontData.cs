@@ -44,8 +44,8 @@ public class FontData : AbstractAssetData
     public List<VectorCharacterData> CharacterData { get; set; }
     
     [JsonProperty(Required = Required.Always)]
-    [Editable(Caption = "Space Identifier")]
-    public Int32 SpaceIdentifier { get; set; }
+    [Editable(Hint = "The character of the first glyph: a character's glyph is its code's place after it")]
+    public Int32 FirstCharacter { get; set; }
 
     public override ITwinItem Export(ITwinItemFactory factory)
     {
@@ -57,7 +57,7 @@ public class FontData : AbstractAssetData
             pages.Add((ITwinPTC)assetManager.GetAssetData<PTCData>(page).Export(factory));
         }
 
-        return factory.GenerateFont(pages, CharacterData, SpaceIdentifier);
+        return factory.GenerateFont(pages, CharacterData, FirstCharacter);
     }
 
     public override void Import(LabURI package, String? variant, Int32? layoutId)
@@ -77,7 +77,7 @@ public class FontData : AbstractAssetData
         }
 
         CharacterData = CloneUtils.CloneList(psf.CharacterData);
-        SpaceIdentifier = psf.SpaceIdentifier;
+        FirstCharacter = psf.FirstCharacter;
     }
 
     protected override void Dispose(Boolean disposing)

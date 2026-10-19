@@ -464,7 +464,7 @@ public sealed class TlmMaterials(TlmFile file, IAsset? owner = null)
             ShaderType = use == TlmMaterialUse.Skin ? TwinShader.Type.LitSkinnedModel : TwinShader.Type.StandardUnlit,
             TxtMapping = texture != LabURI.Empty ? TwinShader.TextureMapping.ON : TwinShader.TextureMapping.OFF,
             TextureId = texture,
-            AlphaCorrectionValue = use != TlmMaterialUse.Skin
+            ReceivesShadows = use != TlmMaterialUse.Skin
         };
         if (entry.GetString("alpha") == "BLEND")
         {
@@ -478,6 +478,6 @@ public sealed class TlmMaterials(TlmFile file, IAsset? owner = null)
             shader.AlphaValueToBeComparedTo = (Byte)Math.Clamp(Math.Round(entry.GetFloat("alpha_cutoff", 0.5f) * 128.0f), 0, 255);
         }
 
-        return new MaterialData(asset) { Name = name, Shaders = [shader], ActivatedShaders = Enum.Parse<AppliedShaders>(shader.ShaderType.ToString()), DmaChainIndex = RenderBucket(owner, shader) };
+        return new MaterialData(asset) { Name = name, Shaders = [shader], ActivatedShaders = Enum.Parse<AppliedShaders>(shader.ShaderType.ToString()), RenderBucket = RenderBucket(owner, shader) };
     }
 }

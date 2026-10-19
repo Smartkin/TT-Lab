@@ -50,7 +50,7 @@ public sealed class StartupFolderTests : IDisposable
     private static void GiveData(TextFile readme, CollisionSurface surface)
     {
         readme.SetData(new TextFileData(readme, "Startup's own"));
-        surface.SetData(new CollisionSurfaceData(surface) { ImpactParticleSystemId = 7 });
+        surface.SetData(new CollisionSurfaceData(surface) { ImpactParticles = 7 });
     }
 
     // What Windows makes of both names: one folder, named in the case of whichever got written first
@@ -181,7 +181,7 @@ public sealed class StartupFolderTests : IDisposable
             var openedChunk = assets.GetAsset<LevelChunk>(chunk.URI);
             var openedSurface = assets.GetAsset<CollisionSurface>(surface.URI);
             Assert.Equal("Startup's own", ((IAsset)openedReadme).GetData<TextFileData>().Text);
-            Assert.Equal(7, ((IAsset)openedSurface).GetData<CollisionSurfaceData>().ImpactParticleSystemId);
+            Assert.Equal(7, ((IAsset)openedSurface).GetData<CollisionSurfaceData>().ImpactParticles);
 
             // The chunk's folder in the tree is the one there, new instances of the default chunk go into it
             var chunkFolder = openedChunk.GetChunkFolder();

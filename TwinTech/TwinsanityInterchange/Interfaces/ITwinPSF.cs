@@ -17,6 +17,6 @@ namespace Twinsanity.TwinsanityInterchange.Interfaces
         /// <summary>
         /// Index of space character in ASCII table (generally should be 32 or 0x20)
         /// </summary>
-        public Int32 SpaceIdentifier { get; set; }
+        public Int32 FirstCharacter { get; set; }
     }
 }

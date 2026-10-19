@@ -13,7 +13,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2
     {
         public List<ITwinPTC> FontPages { get; set; } = new();
         public List<VectorCharacterData> CharacterData { get; set; } = new();
-        public Int32 SpaceIdentifier { get; set; }
+        public Int32 FirstCharacter { get; set; }
 
         public override Int32 GetLength()
         {
@@ -30,7 +30,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2
                 FontPages.Add(page);
             }
             var vecAmt = reader.ReadInt32();
-            SpaceIdentifier = reader.ReadInt32();
+            FirstCharacter = reader.ReadInt32();
             for (var i = 0; i < vecAmt; ++i)
             {
                 var vec = new VectorCharacterData();
@@ -47,7 +47,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2
                 page.Write(writer);
             }
             writer.Write(CharacterData.Count);
-            writer.Write(SpaceIdentifier);
+            writer.Write(FirstCharacter);
             foreach (var v in CharacterData)
             {
                 v.Write(writer);

@@ -12,9 +12,9 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.SM2
 {
     public class PS2AnyScenery : BaseTwinItem, ITwinScenery
     {
-        public Boolean HasLighting { get; set; }
+        public Boolean HasLights { get; set; }
         public String Name { get; set; }
-        public UInt32 FogColor { get; set; }
+        public UInt32 Fog { get; set; }
         /// <summary>
         /// Read into the chunk's data and never read again, 0 on every retail chunk but one
         /// </summary>
@@ -41,7 +41,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.SM2
         {
             return 4 + 4 + Name.Length + 4 + 4 + 1 +
                 (SkydomeID != 0 ? 4 : 0) +
-                (HasLighting ? 0x400 + 4 * 5 + AmbientLights.Sum(a => a.GetLength()) +
+                (HasLights ? 0x400 + 4 * 5 + AmbientLights.Sum(a => a.GetLength()) +
                     DirectionalLights.Sum(d => d.GetLength()) + PointLights.Sum(p => p.GetLength()) +
                     SpotLights.Sum(n => n.GetLength()) : 0) +
                 Sceneries.Sum(s => s.GetLength());
@@ -51,18 +51,18 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.SM2
         {
             var flags = reader.ReadUInt32();
             {
-                HasLighting = (flags & 0x20000) != 0;
+                HasLights = (flags & 0x20000) != 0;
             }
             var NameLen = reader.ReadInt32();
             Name = GameText.ReadString(reader, NameLen);
-            FogColor = reader.ReadUInt32();
+            Fog = reader.ReadUInt32();
             var sceneryType = reader.ReadInt32();
             UnusedByte = reader.ReadByte();
             if ((flags & 0x10000) != 0)
             {
                 SkydomeID = reader.ReadUInt32();
             }
-            if (HasLighting)
+            if (HasLights)
             {
                 var accessors = reader.ReadBytes(0x400);
                 var totalLights = reader.ReadInt32();
@@ -122,21 +122,21 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.SM2
             {
                 newFlags |= 0x10000;
             }
-            if (HasLighting)
+            if (HasLights)
             {
                 newFlags |= 0x20000;
             }
             writer.Write(newFlags);
             writer.Write(Name.Length);
             GameText.Write(writer, Name);
-            writer.Write(FogColor);
+            writer.Write(Fog);
             writer.Write(Sceneries.Count != 0 ? 0x160A : 3);
             writer.Write(UnusedByte);
             if ((newFlags & 0x10000) != 0)
             {
                 writer.Write(SkydomeID);
             }
-            if (HasLighting)
+            if (HasLights)
             {
                 var defaultOrder = GetDefaultLightOrder(AmbientLights.Count, DirectionalLights.Count, PointLights.Count, SpotLights.Count);
                 // An order that no longer lists every light once goes back to the default one

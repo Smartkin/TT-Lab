@@ -5,10 +5,10 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 namespace Twinsanity.TwinsanityInterchange.Common.CameraSubtypes
 {
     /// <summary>
-    /// A camera around a point at the target's height (Camera1C0C, no data has one): its read only takes the four bytes of its follow
-    /// flags, nothing gives it its other values
+    /// A camera around a centre at the target's height (0x1C0C, the scripts' top-down mode's, no data has one): its read only takes the
+    /// four bytes of its follow flags, nothing gives it its other values
     /// </summary>
-    public class CameraSub1C0C : CameraSubBase
+    public class OrbitCamera : CameraSubBase
     {
         public override int GetLength()
         {
@@ -27,7 +27,7 @@ namespace Twinsanity.TwinsanityInterchange.Common.CameraSubtypes
 
         public override ITwinCamera.CameraType GetCameraType()
         {
-            return ITwinCamera.CameraType.CameraSub1C0C;
+            return ITwinCamera.CameraType.OrbitCamera;
         }
     }
 }

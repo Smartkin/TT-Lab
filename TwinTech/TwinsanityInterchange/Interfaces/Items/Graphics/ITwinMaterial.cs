@@ -12,9 +12,9 @@ namespace Twinsanity.TwinsanityInterchange.Interfaces.Items
         /// </summary>
         AppliedShaders ActivatedShaders { get; set; }
         /// <summary>
-        /// Special DMA index in game's DMA chain manager
+        /// Which of the game's 28 render buckets the material's draws go into (Material::bucket), drawn in bucket order
         /// </summary>
-        UInt32 DmaChainIndex { get; set; }
+        UInt32 RenderBucket { get; set; }
         /// <summary>
         /// Name of the material
         /// </summary>

@@ -33,8 +33,8 @@ public sealed class ObjectTypeBuildTests : IDisposable
         {
             Type = values.Type,
             SubType = values.SubType,
-            ExitPointAmount = values.ExitPointAmount,
-            CameraReactJointAmount = values.CameraReactJointAmount,
+            ExitPointCount = values.ExitPointCount,
+            JointIdCount = values.JointIdCount,
             TaggedProperties = values.TaggedProperties,
             FloatProperties = values.FloatProperties,
             IntProperties = values.IntProperties,
@@ -70,7 +70,7 @@ public sealed class ObjectTypeBuildTests : IDisposable
     [AvaloniaFact]
     public void AKindPastItsShareWhileAnotherIsShortIsRefused()
     {
-        var graple = AddObject(new GameObjectData(null!) { Type = ITwinObject.ObjectType.Graple, CameraReactJointAmount = 2 });
+        var graple = AddObject(new GameObjectData(null!) { Type = ITwinObject.ObjectType.Graple, JointIdCount = 2 });
         var grabbable = AddInstance(graple, asset => new ObjectInstanceData(asset)
             { TaggedProperties = [new TaggedProperty(0)], FloatProperties = [1, 1, 0.1f, 0], IntProperties = [1, 255] });
         // The game's graples are spawned with 1 float and 2 integers, short of the class's without anything past them
@@ -106,7 +106,7 @@ public sealed class ObjectTypeBuildTests : IDisposable
         {
             var character = AddObject(new GameObjectData(null!)
             {
-                Type = ITwinObject.ObjectType.Character, ExitPointAmount = exitPoints, CameraReactJointAmount = jointIds, ModelSlots = [new ModelSlot { Ogi = ogi.URI }],
+                Type = ITwinObject.ObjectType.Character, ExitPointCount = exitPoints, JointIdCount = jointIds, ModelSlots = [new ModelSlot { Ogi = ogi.URI }],
             });
             return AddInstance(character, asset => new ObjectInstanceData(asset)
             {
@@ -129,7 +129,7 @@ public sealed class ObjectTypeBuildTests : IDisposable
         var customCrate = AddObject(new GameObjectData(null!) { Type = ITwinObject.ObjectType.Crate, SubType = ObjectTypes.CustomPickupSubType });
         Assert.Contains("only pickups can have", Assert.Throws<InvalidOperationException>(() => ExportObject(customCrate)).Message);
 
-        var rope = AddObject(new GameObjectData(null!) { Type = ITwinObject.ObjectType.Graple, CameraReactJointAmount = 1 });
+        var rope = AddObject(new GameObjectData(null!) { Type = ITwinObject.ObjectType.Graple, JointIdCount = 1 });
         Assert.Contains("joints 0 and 1", Assert.Throws<InvalidOperationException>(() => ExportObject(rope)).Message);
 
         // The template values instances its scripts spawn get

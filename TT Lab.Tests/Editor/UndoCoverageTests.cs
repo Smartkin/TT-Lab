@@ -56,16 +56,16 @@ public sealed class UndoCoverageTests : IDisposable
         graph.SetData(new TT_Lab.AssetData.Code.Behaviour.BehaviourGraphData(graph) { Graph = "graph COM_TEST { state Start { } }" });
         var document = Open(instance);
 
-        Change(document, "Root.AssetData.StateFlags.SnapToGround", true);
+        Change(document, "Root.AssetData.StateFlags.SnapsToGround", true);
         Change(document, "Root.AssetData.StateFlags.Visible", false);
         Change(document, "Root.AssetData.SpawnScript", graph.URI);
-        Assert.Equal(Enums.InstanceState.SnapToGround, data.StateFlags);
+        Assert.Equal(Enums.InstanceState.SnapsToGround, data.StateFlags);
         Assert.Equal(graph.URI, data.SpawnScript);
 
         document.Undo();
         Assert.Equal(LabURI.Empty, data.SpawnScript);
         document.Undo();
-        Assert.Equal(Enums.InstanceState.Visible | Enums.InstanceState.SnapToGround, data.StateFlags);
+        Assert.Equal(Enums.InstanceState.Visible | Enums.InstanceState.SnapsToGround, data.StateFlags);
         document.Undo();
         Assert.Equal(Enums.InstanceState.Visible, data.StateFlags);
         Assert.False(document.CanUndo);
@@ -73,7 +73,7 @@ public sealed class UndoCoverageTests : IDisposable
         document.Redo();
         document.Redo();
         Assert.Equal(graph.URI, data.SpawnScript);
-        Assert.Equal(Enums.InstanceState.SnapToGround, data.StateFlags);
+        Assert.Equal(Enums.InstanceState.SnapsToGround, data.StateFlags);
     }
 
     [AvaloniaFact]
@@ -107,30 +107,30 @@ public sealed class UndoCoverageTests : IDisposable
     {
         var camera = _project.Add(new Camera { Chunk = "default", LayoutID = 4 }, "Camera");
         var zone = new CameraZone();
-        var spline = new CameraSpline { PathPoints = [new Vector4(0, 0, 0, 0), new Vector4(1, 0, 0, 0)], Tangents = [new Vector4(1, 0, 0, 1), new Vector4(1, 0, 0, 1)], ArcLengths = [1], InverseSteps = [0.2f] };
-        camera.SetData(new CameraData(camera) { MainCamera1 = zone, MainCamera2 = spline });
+        var spline = new CameraSpline { Samples = [new Vector4(0, 0, 0, 0), new Vector4(1, 0, 0, 0)], Tangents = [new Vector4(1, 0, 0, 1), new Vector4(1, 0, 0, 1)], ArcLengths = [1], InverseSteps = [0.2f] };
+        camera.SetData(new CameraData(camera) { CameraLookAt = zone, CameraPositioning = spline });
         var document = Open(camera);
 
-        Change(document, "Root.AssetData.MainCamera2.PathPoints[1]", new Vector4(5, 0, 0, 0));
-        var moved = document.PropertyGraph.Find("Root.AssetData.MainCamera1.CameraBoxTransform")!;
+        Change(document, "Root.AssetData.CameraPositioning.Samples[1]", new Vector4(5, 0, 0, 0));
+        var moved = document.PropertyGraph.Find("Root.AssetData.CameraLookAt.CameraBoxTransform")!;
         var box = new Matrix4 { Column1 = new Vector4(2, 0, 0, 0), Column2 = new Vector4(0, 2, 0, 0), Column3 = new Vector4(0, 0, 2, 0), Column4 = new Vector4(9, 9, 9, 1) };
-        Change(document, "Root.AssetData.MainCamera1.CameraBoxTransform", box);
+        Change(document, "Root.AssetData.CameraLookAt.CameraBoxTransform", box);
         using (document.History.BeginGroup())
         {
-            document.PropertyGraph.Find("Root.AssetData.MainCamera2.PathPoints")!.AddElement();
+            document.PropertyGraph.Find("Root.AssetData.CameraPositioning.Samples")!.AddElement();
         }
 
-        Assert.Equal(3, spline.PathPoints.Count);
+        Assert.Equal(3, spline.Samples.Count);
         Assert.Equal(9.0f, zone.CameraBox[CameraZone.Origin].X);
-        Assert.Equal(5.0f, spline.PathPoints[1].X);
+        Assert.Equal(5.0f, spline.Samples[1].X);
 
         document.Undo();
-        Assert.Equal(2, spline.PathPoints.Count);
+        Assert.Equal(2, spline.Samples.Count);
         document.Undo();
         Assert.Equal(0.0f, zone.CameraBox[CameraZone.Origin].X);
         Assert.Equal(1.0f, zone.CameraBox[CameraZone.Size].X);
         document.Undo();
-        Assert.Equal(1.0f, spline.PathPoints[1].X);
+        Assert.Equal(1.0f, spline.Samples[1].X);
         Assert.False(document.CanUndo);
 
         document.Redo();
@@ -196,42 +196,42 @@ public sealed class UndoCoverageTests : IDisposable
         var data = new CameraData(camera);
         camera.SetData(data);
         var document = Open(camera);
-        var (editor, window) = Show<DocumentModelViewModel>(document, "Root.AssetData.MainCamera1");
+        var (editor, window) = Show<DocumentModelViewModel>(document, "Root.AssetData.CameraLookAt");
         editor.IsExpanded = true;
         Pump();
         Assert.Empty(editor.Nodes);
 
         editor.ConstructType(typeof(CameraPoint));
         Pump();
-        var point = Assert.IsType<CameraPoint>(data.MainCamera1);
+        var point = Assert.IsType<CameraPoint>(data.CameraLookAt);
         Assert.Equal("CameraPoint", editor.TypeConstructed);
         AssertShows(editor, "Point", "LineStart");
 
         document.Undo();
         Pump();
-        Assert.Null(data.MainCamera1);
+        Assert.Null(data.CameraLookAt);
         Assert.Equal("null", editor.TypeConstructed);
-        Assert.Empty(document.PropertyGraph.Find("Root.AssetData.MainCamera1")!.Children);
+        Assert.Empty(document.PropertyGraph.Find("Root.AssetData.CameraLookAt")!.Children);
         Assert.Empty(editor.Nodes);
 
         document.Redo();
         Pump();
-        Assert.Same(point, data.MainCamera1);
+        Assert.Same(point, data.CameraLookAt);
         AssertShows(editor, "Point", "LineStart");
 
         // From one subtype to another and back, the values shown are the ones the camera has
         editor.ConstructType(typeof(CameraLine));
         Pump();
-        Assert.IsType<CameraLine>(data.MainCamera1);
+        Assert.IsType<CameraLine>(data.CameraLookAt);
         AssertShows(editor, "LineStart", "Point");
-        Change(document, "Root.AssetData.MainCamera1.LineStart", new Vector4(1, 2, 3, 0));
+        Change(document, "Root.AssetData.CameraLookAt.LineStart", new Vector4(1, 2, 3, 0));
         document.Undo();
         document.Undo();
         Pump();
-        Assert.Same(point, data.MainCamera1);
+        Assert.Same(point, data.CameraLookAt);
         AssertShows(editor, "Point", "LineStart");
         // The nodes read and write the value the camera has now
-        Change(document, "Root.AssetData.MainCamera1.Point", new Vector4(7, 0, 0, 0));
+        Change(document, "Root.AssetData.CameraLookAt.Point", new Vector4(7, 0, 0, 0));
         Assert.Equal(7.0f, point.Point.X);
         window.Close();
     }
@@ -242,20 +242,20 @@ public sealed class UndoCoverageTests : IDisposable
     public void LinkedFieldsFollowTheirValueBackAndForth()
     {
         var trigger = _project.Add(new Trigger { Chunk = "levels/test", LayoutID = 0 }, "Trigger");
-        var data = new TriggerData(trigger) { Header = 0x832, Kind = 0x32, TriggerArgument1Enabled = true };
+        var data = new TriggerData(trigger) { Header = 0x832, Kind = 0x32, OnEnterOnceEnabled = true };
         trigger.SetData(data);
         var document = Open(trigger);
-        Assert.Equal((0x32, true), (data.Kind, data.TriggerArgument1Enabled));
+        Assert.Equal((0x32, true), (data.Kind, data.OnEnterOnceEnabled));
 
         document.PropertyGraph.Find("Root.AssetData.Header")!.SetValue(1u);
-        Assert.Equal((1u, (byte)1, false), (data.Header, data.Kind, data.TriggerArgument1Enabled));
+        Assert.Equal((1u, (byte)1, false), (data.Header, data.Kind, data.OnEnterOnceEnabled));
         Assert.Same(document.History.Root, document.History.Current.Parent);
 
         document.Undo();
-        Assert.Equal((0x832u, (byte)0x32, true), (data.Header, data.Kind, data.TriggerArgument1Enabled));
+        Assert.Equal((0x832u, (byte)0x32, true), (data.Header, data.Kind, data.OnEnterOnceEnabled));
         Assert.False(document.CanUndo);
         document.Redo();
-        Assert.Equal((1u, (byte)1, false), (data.Header, data.Kind, data.TriggerArgument1Enabled));
+        Assert.Equal((1u, (byte)1, false), (data.Header, data.Kind, data.OnEnterOnceEnabled));
 
         // And the other way round
         document.Undo();
@@ -284,7 +284,7 @@ public sealed class UndoCoverageTests : IDisposable
 
         document.PropertyGraph.Find("Root.ChunkResources[0][data].AssetData.Kind")!.SetValue((byte)9);
         Assert.Equal(9u, data.Header);
-        document.PropertyGraph.Find("Root.ChunkResources[0][data].AssetData.TriggerArgument1Enabled")!.SetValue(true);
+        document.PropertyGraph.Find("Root.ChunkResources[0][data].AssetData.OnEnterOnceEnabled")!.SetValue(true);
         Assert.Equal(0x809u, data.Header);
     }
 
@@ -298,7 +298,7 @@ public sealed class UndoCoverageTests : IDisposable
         original.Trigger.SetHeader(0x140846);
         var data = (CameraData)original.CopyFor(camera);
         camera.SetData(data);
-        Assert.Equal(((byte)0x46, true), (data.Trigger.Kind, data.Trigger.TriggerArgument1Enabled));
+        Assert.Equal(((byte)0x46, true), (data.Trigger.Kind, data.Trigger.OnEnterOnceEnabled));
         Open(camera);
         Assert.Equal(0x140846u, data.Trigger.Header);
 
@@ -307,7 +307,7 @@ public sealed class UndoCoverageTests : IDisposable
         var triggerData = new TriggerData(trigger);
         triggerData.SetHeader(0x1832);
         var copy = (TriggerData)triggerData.CopyFor(trigger);
-        Assert.Equal(((byte)0x32, true, true), (copy.Kind, copy.TriggerArgument1Enabled, copy.NotPolled));
+        Assert.Equal(((byte)0x32, true, true), (copy.Kind, copy.OnEnterOnceEnabled, copy.NotPolled));
         // New cameras have what most of the game's have
         Assert.Equal((0x140000u, 0.0f), (new CameraData(camera).Trigger.Header, new CameraData(camera).Trigger.CheckInterval));
     }
@@ -415,7 +415,7 @@ public sealed class UndoCoverageTests : IDisposable
         flags.IsExpanded = true;
         Pump();
         var visible = Assert.IsType<BoolFieldViewModel>(flags.Nodes.Single(node => node.Property.Name == nameof(Enums.InstanceState.Visible)));
-        var snap = Assert.IsType<BoolFieldViewModel>(flags.Nodes.Single(node => node.Property.Name == nameof(Enums.InstanceState.SnapToGround)));
+        var snap = Assert.IsType<BoolFieldViewModel>(flags.Nodes.Single(node => node.Property.Name == nameof(Enums.InstanceState.SnapsToGround)));
         Assert.True(visible.IsChecked);
         visible.IsChecked = false;
         Assert.Equal(default, instanceData.StateFlags & Enums.InstanceState.Visible);
@@ -423,7 +423,7 @@ public sealed class UndoCoverageTests : IDisposable
         Assert.Same(instanceDocument.History.Root, instanceDocument.History.Current.Parent);
         instanceDocument.History.CloseStep();
         snap.IsChecked = true;
-        Assert.Equal(Enums.InstanceState.SnapToGround, instanceData.StateFlags);
+        Assert.Equal(Enums.InstanceState.SnapsToGround, instanceData.StateFlags);
 
         instanceDocument.Undo();
         Assert.False(snap.IsChecked);

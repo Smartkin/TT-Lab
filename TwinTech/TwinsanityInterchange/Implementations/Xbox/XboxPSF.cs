@@ -20,7 +20,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.Xbox
 
         public List<ITwinPTC> FontPages { get; set; }
         public List<VectorCharacterData> CharacterData { get; set; }
-        public Int32 SpaceIdentifier { get; set; }
+        public Int32 FirstCharacter { get; set; }
 
         public XboxPSF()
         {
@@ -44,7 +44,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.Xbox
             }
 
             var characters = reader.ReadInt32();
-            SpaceIdentifier = reader.ReadInt32();
+            FirstCharacter = reader.ReadInt32();
             storedCharacters = new List<Byte[]>(characters);
             for (var i = 0; i < characters; ++i)
             {
@@ -63,7 +63,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.Xbox
             }
 
             writer.Write(CharacterData.Count);
-            writer.Write(SpaceIdentifier);
+            writer.Write(FirstCharacter);
             for (var i = 0; i < CharacterData.Count; ++i)
             {
                 var character = CharacterData[i];

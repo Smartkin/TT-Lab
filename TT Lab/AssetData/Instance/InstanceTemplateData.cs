@@ -124,8 +124,8 @@ public class InstanceTemplateData : AbstractAssetData
         {
             writer.Write((UInt16)(assetManager.GetAsset(s).ExportTwinID - 1));
         }
-        writer.Write(objectData.ExitPointAmount);
-        writer.Write(objectData.CameraReactJointAmount);
+        writer.Write(objectData.ExitPointCount);
+        writer.Write(objectData.JointIdCount);
         writer.Write(PS2AnyTemplate.PropertiesHeader(TaggedProperties.Count, FloatProperties.Count, IntProperties.Count));
         writer.Write((UInt32)InstanceStateFlags);
         writer.Write(TaggedProperties.Count);

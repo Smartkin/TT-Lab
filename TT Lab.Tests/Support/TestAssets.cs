@@ -169,7 +169,7 @@ public sealed class TestAssets(TestProject project, int seed = 31)
         var data = new MaterialData(material)
         {
             Name = name,
-            DmaChainIndex = 2,
+            RenderBucket = 2,
             // The game's flags don't always match the shaders
             ActivatedShaders = Enums.AppliedShaders.UnlitBillboard | Enums.AppliedShaders.LitEnvironmentMap,
             Shaders =
@@ -229,7 +229,7 @@ public sealed class TestAssets(TestProject project, int seed = 31)
             SkinInverseMatrices = Enumerable.Range(0, 3).Select(i => System.Numerics.Matrix4x4.CreateTranslation(0, -i * 0.7f, 0.01f * i).ToTwin()).ToList(),
             ExitPoints = [new TwinExitPoint { ID = 0, ParentJointIndex = 2, Matrix = MatrixWithNegativeZeros() }],
             RigidModelIds = [rigidModel.URI],
-            RigidModelJointIndices = [1],
+            RigidModelJoints = [1],
             CollisionHulls = [TwinCollisionHull.CreateBox(new Vector4(-0.5f, 0, -0.5f, 1), new Vector4(0.5f, 1, 0.5f, 1))],
             CollisionHullJoints = [2],
             Skin = skin.URI,
@@ -294,7 +294,7 @@ public sealed class TestAssets(TestProject project, int seed = 31)
                 new TwinExitPoint { ID = 2, ParentJointIndex = 6, Matrix = (Matrix4x4.CreateRotationY(-0.6f) * Matrix4x4.CreateTranslation(0.03f, 0.015f, -0.01f)).ToTwin() }
             ],
             RigidModelIds = [arm.URI, glove.URI],
-            RigidModelJointIndices = [7, 10],
+            RigidModelJoints = [7, 10],
             CollisionHulls = [TwinCollisionHull.CreateBox(new Vector4(-0.05f, -0.03f, -0.04f, 1), new Vector4(0.05f, 0.03f, 0.04f, 1))],
             CollisionHullJoints = [8],
             Skin = skin.URI
@@ -465,7 +465,7 @@ public sealed class TestAssets(TestProject project, int seed = 31)
         var rock = AddMesh("Rock");
         var tree = AddMesh("Tree");
         var lod = project.Add(new LodModel(), "Bush");
-        lod.SetData(new LodModelData(lod) { Type = Enums.LodType.COMPRESSED, MinDrawDistance = 10, MaxDrawDistance = 300, ModelsDrawDistances = [50, 100, 200], Meshes = [rock.URI, tree.URI] });
+        lod.SetData(new LodModelData(lod) { Type = Enums.LodType.SquaredDistances, MinDrawDistance = 10, MaxDrawDistance = 300, SwitchDistances = [50, 100, 200], Meshes = [rock.URI, tree.URI] });
         var collision = new Collision { Package = scenery.Package, Chunk = scenery.Chunk, InvariantName = "Collision", Alias = "Collision", IsInternal = true, InternalOwner = scenery };
         AddCollision(collision);
         var dynamicScenery = new DynamicScenery { Package = scenery.Package, Chunk = scenery.Chunk, InvariantName = "Dynamic Scenery", Alias = "Dynamic Scenery", IsInternal = true, InternalOwner = scenery };
@@ -481,7 +481,7 @@ public sealed class TestAssets(TestProject project, int seed = 31)
         // octant the rule would put in one of its octants
         var data = new SceneryData(scenery)
         {
-            FogColor = 3,
+            Fog = 3,
             UnusedByte = 0x12,
             TreeDepth = 2,
             BoundsMin = new System.Numerics.Vector3(-100, -20, -100),

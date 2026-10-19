@@ -138,11 +138,11 @@ public class GsDrawingTests
     {
         var phases = new vec2(0.25f, 0.5f);
         var speeds = new vec2(0.5f, 1.0f);
-        var wrapped = ShaderScroll.At(TwinShader.XScrollFormula.Linear, TwinShader.YScrollFormula.Linear, phases, speeds, 2.0, vec2.Zero);
+        var wrapped = ShaderScroll.At(TwinShader.XScrollFormula.Scroll, TwinShader.YScrollFormula.Scroll, phases, speeds, 2.0, vec2.Zero);
         Assert.Equal(0.25f, wrapped.x, 5);
         Assert.Equal(0.5f, wrapped.y, 5);
 
-        var swayed = ShaderScroll.At(TwinShader.XScrollFormula.LinearPlus_1, TwinShader.YScrollFormula.Disabled, phases, speeds, 0.0, vec2.Zero);
+        var swayed = ShaderScroll.At(TwinShader.XScrollFormula.SineSway, TwinShader.YScrollFormula.Disabled, phases, speeds, 0.0, vec2.Zero);
         Assert.Equal(1.0f, swayed.x, 5);
         Assert.Equal(0.0f, swayed.y);
     }
@@ -153,11 +153,11 @@ public class GsDrawingTests
     {
         var phases = new vec2(0.0f, 0.25f);
         var speeds = new vec2(0.0f, 0.0f);
-        var cosine = ShaderScroll.At(TwinShader.XScrollFormula.LinearPlus_2, TwinShader.YScrollFormula.Disabled, phases, speeds, 0.0, vec2.Zero);
+        var cosine = ShaderScroll.At(TwinShader.XScrollFormula.CosineSway, TwinShader.YScrollFormula.Disabled, phases, speeds, 0.0, vec2.Zero);
         Assert.Equal(0.0f, cosine.x);
         Assert.Equal(1.0f, cosine.y, 5);
 
-        var overridden = ShaderScroll.At(TwinShader.XScrollFormula.LinearPlus_2, TwinShader.YScrollFormula.Linear, phases, speeds, 0.0, vec2.Zero);
+        var overridden = ShaderScroll.At(TwinShader.XScrollFormula.CosineSway, TwinShader.YScrollFormula.Scroll, phases, speeds, 0.0, vec2.Zero);
         Assert.Equal(0.25f, overridden.y, 5);
 
         var animated = ShaderScroll.At(TwinShader.XScrollFormula.FromAnimation, TwinShader.YScrollFormula.FromAnimation, phases, speeds, 0.0, new vec2(0.1f, 0.2f));
@@ -192,7 +192,7 @@ public class GsDrawingTests
     [Fact]
     public void NonFiniteScrollsStayPut()
     {
-        var offset = ShaderScroll.At(TwinShader.XScrollFormula.Linear, TwinShader.YScrollFormula.LinearPlus_1, new vec2(float.NaN, 0.0f), new vec2(1.0f, float.PositiveInfinity), 1.0, vec2.Zero);
+        var offset = ShaderScroll.At(TwinShader.XScrollFormula.Scroll, TwinShader.YScrollFormula.SineSway, new vec2(float.NaN, 0.0f), new vec2(1.0f, float.PositiveInfinity), 1.0, vec2.Zero);
         Assert.Equal(0.0f, offset.x);
         Assert.Equal(0.0f, offset.y);
     }

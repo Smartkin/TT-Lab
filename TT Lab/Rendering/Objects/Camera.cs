@@ -29,14 +29,14 @@ public class Camera : EditableObject
 
         // var primitiveRender = Context.GetPrimitiveRenderer();
         // primitiveRender.DrawSphere(Pos, 1.0f, new vec4(0.0f, 0.0f, 1.0f, 0.3f));
-        // if (_cameraData.MainCamera1 != null)
+        // if (_cameraData.CameraLookAt != null)
         // {
-        //     RenderMainCamera(_cameraData.MainCamera1);
+        //     RenderMainCamera(_cameraData.CameraLookAt);
         // }
         //
-        // if (_cameraData.MainCamera2 != null)
+        // if (_cameraData.CameraPositioning != null)
         // {
-        //     RenderMainCamera(_cameraData.MainCamera2);
+        //     RenderMainCamera(_cameraData.CameraPositioning);
         // }
     }
 
@@ -46,7 +46,7 @@ public class Camera : EditableObject
         const float cameraPointRadius = 0.2f;
         switch (mainCamera.GetCameraType())
         {
-            case ITwinCamera.CameraType.Null:
+            case ITwinCamera.CameraType.None:
                 break;
             case ITwinCamera.CameraType.BossCamera:
                 break;
@@ -75,13 +75,13 @@ public class Camera : EditableObject
             case ITwinCamera.CameraType.CameraSpline:
                 {
                     var camera = (CameraSpline)mainCamera;
-                    foreach (var cameraPath in camera.PathPoints)
+                    foreach (var cameraPath in camera.Samples)
                     {
                         primitiveRender.DrawSphere(GetCamerasPoint(cameraPath), cameraPointRadius, new vec4(0, 0, 1.0f, 0.8f));
                     }
                 }
                 break;
-            case ITwinCamera.CameraType.CameraSub1C09:
+            case ITwinCamera.CameraType.SplineArmCamera:
                 break;
             case ITwinCamera.CameraType.CameraPoint2:
                 {
@@ -89,7 +89,7 @@ public class Camera : EditableObject
                     primitiveRender.DrawSphere(GetCamerasPoint(camera.Point), cameraPointRadius, new vec4(0, 0, 1.0f, 0.8f));
                 }
                 break;
-            case ITwinCamera.CameraType.CameraSub1C0C:
+            case ITwinCamera.CameraType.OrbitCamera:
                 break;
             case ITwinCamera.CameraType.CameraLine2:
                 {

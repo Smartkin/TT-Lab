@@ -88,26 +88,16 @@ public sealed class LoadWallCorners : ITransformConverter
 /// </summary>
 public sealed class LoadWallVisual : Renderable, IPrimitiveRenderable
 {
-    private static readonly vec4 ActiveColor = new(0.3f, 0.85f, 1.0f, 1.0f);
-    // An inactive wall can't be crossed, only the linked chunk's scenery gets shown
-    private static readonly vec4 InactiveColor = new(0.6f, 0.62f, 0.66f, 1.0f);
+    private static readonly vec4 Color = new(0.3f, 0.85f, 1.0f, 1.0f);
 
     private readonly EditableObject _owner;
     private readonly LoadWallCorners _corners;
-    private volatile bool _isActive;
 
-    public LoadWallVisual(RenderContext context, EditableObject owner, LoadWallCorners corners, bool isActive) : base(context, "LOAD_WALL")
+    public LoadWallVisual(RenderContext context, EditableObject owner, LoadWallCorners corners) : base(context, "LOAD_WALL")
     {
         _owner = owner;
         _corners = corners;
-        _isActive = isActive;
         owner.AddChild(this);
-    }
-
-    public bool IsActive
-    {
-        get => _isActive;
-        set => _isActive = value;
     }
 
     public void DrawPrimitives(PrimitiveRenderer renderer, FrameCamera camera)
@@ -120,7 +110,7 @@ public sealed class LoadWallVisual : Renderable, IPrimitiveRenderable
             corners[i] = (world * new vec4(local[i], 1.0f)).xyz;
         }
 
-        var color = _isActive ? ActiveColor : InactiveColor;
+        var color = Color;
         var isSelected = _owner.IsSelected;
         // Filled as the rectangle between the corners, the outline goes through the corners themselves
         renderer.DrawQuad(world.Column3.xyz, world.Column0.xyz, world.Column1.xyz, color with { w = isSelected ? 0.3f : 0.14f }, PrimitiveLayer.WorldXRay);

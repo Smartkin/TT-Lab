@@ -13,8 +13,8 @@ public static class PathGeometry
     private const float PointMarkerRadius = 4.0f;
 
     public static readonly vec4 PathColor = new(0.35f, 0.85f, 1.0f, 1.0f);
-    public static readonly vec4 MainCamera1Color = new(0.35f, 0.55f, 1.0f, 1.0f);
-    public static readonly vec4 MainCamera2Color = new(0.78f, 0.45f, 1.0f, 1.0f);
+    public static readonly vec4 LookAtColor = new(0.35f, 0.55f, 1.0f, 1.0f);
+    public static readonly vec4 PositioningColor = new(0.78f, 0.45f, 1.0f, 1.0f);
 
     /// <summary>
     /// The curve along with the points shaping it, which it doesn't go through
@@ -69,7 +69,7 @@ public static class PathGeometry
                 break;
             // Already sampled densely enough to be drawn as is
             case CameraSpline spline:
-                points = spline.PathPoints.Select(point => point.ToGlm().xyz).ToArray();
+                points = spline.Samples.Select(point => point.ToGlm().xyz).ToArray();
                 if (points.Length > 1)
                 {
                     strokes.Add(new PolylineStroke(points, color, 3.0f, true));

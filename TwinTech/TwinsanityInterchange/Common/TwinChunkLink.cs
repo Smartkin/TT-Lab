@@ -27,15 +27,12 @@ namespace Twinsanity.TwinsanityInterchange.Common
         /// </summary>
         public ChunkLinkVisibility Visibility { get; set; }
         /// <summary>
-        /// Marks if the load wall is collidable, when turned off the linked chunk can not be transitioned into and only the scenery of the linked chunk will be rendered.
-        /// The loader reads it together with <see cref="KeepLoaded"/> (bits 7-13 of the flags): a link with either set loads
-        /// the linked chunk's own links one level deeper, one without leaves them at the last level
+        /// Bits 7-13 of the flags as one number (ChunkLinkFlags::keep). A nonzero keep makes a keep link: the linked chunk's RM2 (its
+        /// objects) loads with the focus chunk's, a plain link's linked chunk only gets its scenery (the loaders' keep depth,
+        /// LoadLinkedChunks). An instance moves to the chunk of the deepest keep link above 1 holding it, through its load wall or,
+        /// without a wall, in the linked chunk's scenery (ChunkUpdateInstanceChunk). The tools wrote 1 (their bit 7), 2 or 3 (bit 8)
         /// </summary>
-        public Boolean IsLoadWallActive { get; set; }
-        /// <summary>
-        /// Marks whether the chunk should be preloaded/kept in memory. Used for chunks that are not directly linked and are seperated by another chunk
-        /// </summary>
-        public Boolean KeepLoaded { get; set; }
+        public Byte Keep { get; set; }
         /// <summary>
         /// How object is translated when crossing the load wall as well as how camera occlussion culling is calculated
         /// </summary>
@@ -49,22 +46,23 @@ namespace Twinsanity.TwinsanityInterchange.Common
         /// </summary>
         public Matrix4 LoadingWall { get; set; }
         /// <summary>
-        /// Loading bounding boxes. When set will create a bounding box that the playable must be in for the chunk to start loading/be loaded.
+        /// The link's hulls (GameChunkLink::hulls): the linked chunk only loads while the player is inside one of them, a link without any
+        /// always loads it
         /// </summary>
-        public List<TwinChunkLinkHull> ChunkLinksCollisionData { get; set; }
+        public List<TwinChunkLinkHull> Hulls { get; set; }
 
         public TwinChunkLink()
         {
             ObjectMatrix = new Matrix4();
             ChunkMatrix = new Matrix4();
             LoadingWall = null;
-            ChunkLinksCollisionData = new List<TwinChunkLinkHull>();
+            Hulls = new List<TwinChunkLinkHull>();
         }
         public int GetLength()
         {
             return 4 + 4 + Path.Length + 4 + Constants.SIZE_MATRIX4 * 2
                 + (LoadingWall != null ? Constants.SIZE_MATRIX4 : 0)
-                + ChunkLinksCollisionData.Sum(l => l.GetLength());
+                + Hulls.Sum(l => l.GetLength());
         }
 
         public void Compile()
@@ -83,8 +81,7 @@ namespace Twinsanity.TwinsanityInterchange.Common
             flags = reader.ReadUInt32();
             {
                 Visibility = (ChunkLinkVisibility)(flags & 0x7F);
-                KeepLoaded = (flags & 0x80) != 0;
-                IsLoadWallActive = (flags & 0x100) != 0;
+                Keep = (Byte)(flags >> 0x7 & 0x7F);
             }
             ObjectMatrix.Read(reader, Constants.SIZE_MATRIX4);
             ChunkMatrix.Read(reader, Constants.SIZE_MATRIX4);
@@ -100,8 +97,8 @@ namespace Twinsanity.TwinsanityInterchange.Common
                 do
                 {
                     clOgi3.Read(reader, length);
-                    ChunkLinksCollisionData.Add(clOgi3);
-                    hasNext = (clOgi3.Type & 0x1) != 0;
+                    Hulls.Add(clOgi3);
+                    hasNext = (clOgi3.Flags & 0x1) != 0;
                     if (hasNext)
                     {
                         clOgi3 = new TwinChunkLinkHull();
@@ -114,19 +111,12 @@ namespace Twinsanity.TwinsanityInterchange.Common
         {
             flags = (UInt32)Visibility & 0x7F;
             type = 0;
-            if (KeepLoaded)
-            {
-                flags |= 0x80;
-            }
-            if (IsLoadWallActive)
-            {
-                flags |= 0x100;
-            }
+            flags |= (UInt32)(Keep & 0x7F) << 0x7;
             if (LoadingWall != null)
             {
                 flags |= 0x80000;
             }
-            if (ChunkLinksCollisionData.Count != 0)
+            if (Hulls.Count != 0)
             {
                 type |= 0x1;
             }
@@ -144,12 +134,12 @@ namespace Twinsanity.TwinsanityInterchange.Common
             LoadingWall?.Write(writer);
             if ((type & 0x1) != 0)
             {
-                foreach (var colData in ChunkLinksCollisionData)
+                foreach (var colData in Hulls)
                 {
-                    colData.Type &= ~0x1;
-                    if (!colData.Equals(ChunkLinksCollisionData.Last()))
+                    colData.Flags &= ~0x1;
+                    if (!colData.Equals(Hulls.Last()))
                     {
-                        colData.Type |= 0x1;
+                        colData.Flags |= 0x1;
                     }
                     colData.Write(writer);
                 }

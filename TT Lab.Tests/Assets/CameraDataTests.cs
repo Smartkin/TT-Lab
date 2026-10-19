@@ -37,7 +37,7 @@ public sealed class CameraDataTests : IDisposable
     private (Camera Asset, CameraData Data) AddCamera(CameraSubBase? first, CameraSubBase? second = null)
     {
         var camera = _project.Add(new Camera { Chunk = "default", LayoutID = 4 }, "Camera");
-        var data = new CameraData(camera) { MainCamera1 = first, MainCamera2 = second, Flags = (ITwinCamera.CameraFlags)0x118, BlendTime = 1.0f };
+        var data = new CameraData(camera) { CameraLookAt = first, CameraPositioning = second, Flags = (ITwinCamera.CameraFlags)0x118, BlendTime = 1.0f };
         camera.SetData(data);
         return (camera, data);
     }
@@ -60,7 +60,7 @@ public sealed class CameraDataTests : IDisposable
         for (var i = 0; i < 4; i++)
         {
             // The ends have values, what's between passes over
-            spline.PathPoints.Add(new Vector4(i * 2, 0, 0, Word(i is 0 or 3 ? CameraGeometry.NeutralKeySample : CameraGeometry.InBetweenSample)));
+            spline.Samples.Add(new Vector4(i * 2, 0, 0, Word(i is 0 or 3 ? CameraGeometry.NeutralKeySample : CameraGeometry.InBetweenSample)));
             spline.Tangents.Add(new Vector4(1, 0, 0, 1));
         }
 
@@ -100,19 +100,19 @@ public sealed class CameraDataTests : IDisposable
         var unchanged = _assets.Reload<CameraData>(camera);
         Assert.Equal(before, _assets.Export(camera));
 
-        ((CameraPath)unchanged.MainCamera1!).PathPoints[2] = new Vector4(20, 5, 0, 1);
-        ((CameraSpline)unchanged.MainCamera2!).PathPoints[1] = new Vector4(2, 2, 0, 0);
+        ((CameraPath)unchanged.CameraLookAt!).PathPoints[2] = new Vector4(20, 5, 0, 1);
+        ((CameraSpline)unchanged.CameraPositioning!).Samples[1] = new Vector4(2, 2, 0, 0);
         var moved = _assets.Reload<CameraData>(camera);
 
         Assert.NotEqual(before, _assets.Export(camera));
-        var path = (CameraPath)moved.MainCamera1!;
+        var path = (CameraPath)moved.CameraLookAt!;
         // The segments' lengths from the start and 1 over their steps: the segments got longer through the raised point and every one
         // keeps taking steps of 0.5
         Assert.Equal(3, path.ArcLengths.Count);
         Assert.True(path.ArcLengths[0] > 10.0f);
         Assert.True(path.ArcLengths[1] > path.ArcLengths[0] + 10.0f);
         Assert.Equal(1 / 21.0f, path.InverseSteps[0], 1e-4f);
-        var spline = (CameraSpline)moved.MainCamera2!;
+        var spline = (CameraSpline)moved.CameraPositioning!;
         Assert.Equal(3, spline.ArcLengths.Count);
         // The two segments around the raised sample got longer
         Assert.Equal(MathF.Sqrt(8), spline.ArcLengths[0], 1e-4f);
@@ -135,15 +135,15 @@ public sealed class CameraDataTests : IDisposable
     public void NewSplineSamplesPassOverAndTheEndsHaveValues()
     {
         var spline = Spline();
-        spline.PathPoints.Insert(2, new Vector4(3, 1, 0, 0));
-        spline.PathPoints.Add(new Vector4(8, 0, 0, 0));
-        spline.PathPoints[0].W = Word(CameraGeometry.InBetweenSample);
+        spline.Samples.Insert(2, new Vector4(3, 1, 0, 0));
+        spline.Samples.Add(new Vector4(8, 0, 0, 0));
+        spline.Samples[0].W = Word(CameraGeometry.InBetweenSample);
         // 11.5 units further along, as on the game's cogpa01 cameras
-        spline.PathPoints[1].W = Word(0x9D7080);
+        spline.Samples[1].W = Word(0x9D7080);
 
         CameraGeometry.UpdateDerived(spline, null);
 
-        Assert.Equal(new[] { 0x7FFF80U, 0x9D7080U, 0x1000000U, 0x1000000U, 0x7FFF80U, 0x7FFF80U }, spline.PathPoints.Select(sample => BitConverter.SingleToUInt32Bits(sample.W)));
+        Assert.Equal(new[] { 0x7FFF80U, 0x9D7080U, 0x1000000U, 0x1000000U, 0x7FFF80U, 0x7FFF80U }, spline.Samples.Select(sample => BitConverter.SingleToUInt32Bits(sample.W)));
     }
 
     [Fact]
@@ -158,8 +158,8 @@ public sealed class CameraDataTests : IDisposable
         var unchanged = _assets.Reload<CameraData>(camera);
         Assert.Equal(before, _assets.Export(camera));
 
-        ((BossCamera)unchanged.MainCamera1!).ArenaToWorld = GlmSharp.mat4.Translate(new GlmSharp.vec3(0, 0, 20)).ToTwin();
-        var moved = (BossCamera)_assets.Reload<CameraData>(camera).MainCamera1!;
+        ((BossCamera)unchanged.CameraLookAt!).ArenaToWorld = GlmSharp.mat4.Translate(new GlmSharp.vec3(0, 0, 20)).ToTwin();
+        var moved = (BossCamera)_assets.Reload<CameraData>(camera).CameraLookAt!;
 
         Assert.Equal((0f, 0f, -20f), (moved.WorldToArena.Column4.X, moved.WorldToArena.Column4.Y, moved.WorldToArena.Column4.Z));
     }
@@ -175,8 +175,8 @@ public sealed class CameraDataTests : IDisposable
         var stored = (boss.WorldToArena.ToGlm(), boss.ArenaToWorld.ToGlm());
         var document = new DocumentViewModel(camera);
         document.Initialize();
-        var arenaToWorld = document.PropertyGraph.Find("Root.AssetData.MainCamera2.ArenaToWorld")!;
-        var worldToArena = document.PropertyGraph.Find("Root.AssetData.MainCamera2.WorldToArena")!;
+        var arenaToWorld = document.PropertyGraph.Find("Root.AssetData.CameraPositioning.ArenaToWorld")!;
+        var worldToArena = document.PropertyGraph.Find("Root.AssetData.CameraPositioning.WorldToArena")!;
 
         // Opening keeps the game's values
         Assert.Equal(stored, (boss.WorldToArena.ToGlm(), boss.ArenaToWorld.ToGlm()));
@@ -244,7 +244,7 @@ public sealed class CameraDataTests : IDisposable
         var (camera, _) = AddCamera(null, spline);
         var document = new DocumentViewModel(camera);
         document.Initialize();
-        var flags = document.PropertyGraph.Find("Root.AssetData.MainCamera2.SplineFlags")!;
+        var flags = document.PropertyGraph.Find("Root.AssetData.CameraPositioning.SplineFlags")!;
 
         var takesOffset = Assert.Single(flags.Children);
         Assert.True(takesOffset.GetValue<bool>());
@@ -272,11 +272,11 @@ public sealed class CameraDataTests : IDisposable
         var (camera, _) = AddCamera(spline);
         var document = new DocumentViewModel(camera);
         document.Initialize();
-        Assert.IsType<CollectionEditorDesc>(EditorDescRegistry.GetDesc(document, document.PropertyGraph.Find("Root.AssetData.MainCamera1.PathPoints")!));
+        Assert.IsType<CollectionEditorDesc>(EditorDescRegistry.GetDesc(document, document.PropertyGraph.Find("Root.AssetData.CameraLookAt.Samples")!));
         var sample = Assert.IsType<SplineSampleFieldViewModel>(
-            EditorDescRegistry.GetDesc(document, document.PropertyGraph.Find("Root.AssetData.MainCamera1.PathPoints[1]")!).Construct());
+            EditorDescRegistry.GetDesc(document, document.PropertyGraph.Find("Root.AssetData.CameraLookAt.Samples[1]")!).Construct());
         sample.Activator.Activate();
-        UInt32 WordOf(int index) => SplineSampleWord.Of(spline.PathPoints[index].W);
+        UInt32 WordOf(int index) => SplineSampleWord.Of(spline.Samples[index].W);
 
         Assert.False(sample.IsKey);
         sample.IsKey = true;
@@ -309,8 +309,8 @@ public sealed class CameraDataTests : IDisposable
         var (camera, _) = AddCamera(spline);
         var document = new DocumentViewModel(camera);
         document.Initialize();
-        var samples = document.PropertyGraph.Find("Root.AssetData.MainCamera1.PathPoints")!;
-        document.OpenInspector(document.PropertyGraph.Find("Root.AssetData.MainCamera1"), samples.Children[1]);
+        var samples = document.PropertyGraph.Find("Root.AssetData.CameraLookAt.Samples")!;
+        document.OpenInspector(document.PropertyGraph.Find("Root.AssetData.CameraLookAt"), samples.Children[1]);
         var window = new Window { Content = new DocumentScrollViewer { Content = document.Inspector }, Width = 800, Height = 700 };
         window.Show();
         for (var i = 0; i < 10; i++)
@@ -329,8 +329,8 @@ public sealed class CameraDataTests : IDisposable
         Assert.True(row.OffsetField.IsEnabled);
         row.OffsetField.Text = "3";
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(3.0f, SplineSampleWord.Offset(SplineSampleWord.Of(spline.PathPoints[1].W)), 0.001f);
-        Assert.True(SplineSampleWord.IsKey(SplineSampleWord.Of(spline.PathPoints[1].W)));
+        Assert.Equal(3.0f, SplineSampleWord.Offset(SplineSampleWord.Of(spline.Samples[1].W)), 0.001f);
+        Assert.True(SplineSampleWord.IsKey(SplineSampleWord.Of(spline.Samples[1].W)));
         window.Close();
     }
 }

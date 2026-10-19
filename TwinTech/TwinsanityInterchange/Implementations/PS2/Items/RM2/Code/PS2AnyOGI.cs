@@ -17,13 +17,13 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code
         public Byte JointIdCount { get; set; }
         public List<TwinExitPoint> ExitPoints { get; set; }
         public Vector4[] BoundingBox { get; set; }
-        public List<Byte> JointIndices { get; set; }
+        public List<Byte> RigidModelJoints { get; set; }
         public List<UInt32> RigidModelIds { get; set; }
         public List<Matrix4> SkinInverseBindMatrices { get; set; }
         public UInt32 SkinID { get; set; }
         public UInt32 BlendSkinID { get; set; }
         public List<TwinCollisionHull> CollisionHulls { get; set; }
-        public List<Byte> CollisionJointIndices { get; set; }
+        public List<Byte> CollisionHullJoints { get; set; }
 
         public PS2AnyOGI()
         {
@@ -33,11 +33,11 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code
             BoundingBox[1] = new Vector4();
             Joints = new List<TwinJoint>();
             ExitPoints = new List<TwinExitPoint>();
-            JointIndices = new List<byte>();
+            RigidModelJoints = new List<byte>();
             RigidModelIds = new List<uint>();
             SkinInverseBindMatrices = new List<Matrix4>();
             CollisionHulls = new List<TwinCollisionHull>();
-            CollisionJointIndices = new List<byte>();
+            CollisionHullJoints = new List<byte>();
         }
 
         public override int GetLength()
@@ -50,10 +50,10 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code
             return headerData.Length + Constants.SIZE_VECTOR4 * 2
                 + Constants.SIZE_JOINT * Joints.Count
                 + Constants.SIZE_EXIT_POINT * ExitPoints.Count
-                + JointIndices.Count
+                + RigidModelJoints.Count
                 + Constants.SIZE_UINT32 * RigidModelIds.Count
                 + Constants.SIZE_MATRIX4 * SkinInverseBindMatrices.Count
-                + 8 + dynamic_size + CollisionJointIndices.Count;
+                + 8 + dynamic_size + CollisionHullJoints.Count;
         }
 
         public override void Read(BinaryReader reader, int length)
@@ -61,7 +61,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code
             reader.Read(headerData, 0, headerData.Length);
             Byte jointAmount = headerData[(int)ITwinOGI.HeaderInfo.JOINT_AMOUNT];
             Byte exitPointAmount = headerData[(int)ITwinOGI.HeaderInfo.EXIT_POINT_AMOUNT];
-            JointIdCount = headerData[(int)ITwinOGI.HeaderInfo.REACT_JOINT_AMOUNT];
+            JointIdCount = headerData[(int)ITwinOGI.HeaderInfo.JOINT_ID_COUNT];
             Byte rigidModelsAmount = headerData[(int)ITwinOGI.HeaderInfo.RIGID_MODELS_AMOUNT];
             Byte skinFlag = headerData[(int)ITwinOGI.HeaderInfo.HAS_SKIN];
             Byte blendFlag = headerData[(int)ITwinOGI.HeaderInfo.HAS_BLEND_SKIN];
@@ -82,10 +82,10 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code
                 exitPoint.Read(reader, exitPoint.GetLength());
                 ExitPoints.Add(exitPoint);
             }
-            JointIndices.Clear();
+            RigidModelJoints.Clear();
             for (int i = 0; i < rigidModelsAmount; ++i)
             {
-                JointIndices.Add(reader.ReadByte());
+                RigidModelJoints.Add(reader.ReadByte());
             }
             RigidModelIds.Clear();
             for (int i = 0; i < rigidModelsAmount; ++i)
@@ -108,10 +108,10 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code
                 hull.Read(reader, length);
                 CollisionHulls.Add(hull);
             }
-            CollisionJointIndices.Clear();
+            CollisionHullJoints.Clear();
             for (int i = 0; i < collidersAmount; ++i)
             {
-                CollisionJointIndices.Add(reader.ReadByte());
+                CollisionHullJoints.Add(reader.ReadByte());
             }
         }
 
@@ -119,7 +119,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code
         {
             headerData[(int)ITwinOGI.HeaderInfo.JOINT_AMOUNT] = (Byte)Joints.Count;
             headerData[(int)ITwinOGI.HeaderInfo.EXIT_POINT_AMOUNT] = (Byte)ExitPoints.Count;
-            headerData[(int)ITwinOGI.HeaderInfo.REACT_JOINT_AMOUNT] = JointIdCount;
+            headerData[(int)ITwinOGI.HeaderInfo.JOINT_ID_COUNT] = JointIdCount;
             headerData[(int)ITwinOGI.HeaderInfo.RIGID_MODELS_AMOUNT] = (Byte)RigidModelIds.Count;
             headerData[(int)ITwinOGI.HeaderInfo.HAS_SKIN] = (Byte)((SkinID == 0) ? 0 : 1);
             headerData[(int)ITwinOGI.HeaderInfo.HAS_BLEND_SKIN] = (Byte)((BlendSkinID == 0) ? 0 : 1);
@@ -135,7 +135,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code
             {
                 item.Write(writer);
             }
-            foreach (Byte item in JointIndices)
+            foreach (Byte item in RigidModelJoints)
             {
                 writer.Write(item);
             }
@@ -153,7 +153,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code
             {
                 item.Write(writer);
             }
-            foreach (Byte item in CollisionJointIndices)
+            foreach (Byte item in CollisionHullJoints)
             {
                 writer.Write(item);
             }

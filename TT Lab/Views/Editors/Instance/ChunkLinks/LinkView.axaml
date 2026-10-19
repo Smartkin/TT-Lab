@@ -14,10 +14,9 @@
     <ScrollViewer>
         <StackPanel>
             <composite:ResourceBrowserOpener IncludeEmptyResourceInBrowse="False" BrowserName="Linked Chunk" LinkedResource="{Binding Path}" BrowseType="{x:Type assets:LevelChunk}"/>
-            <UniformGrid Columns="3">
+            <UniformGrid Columns="2">
                 <controls1:LabeledCheckBox LayoutOrientation="Horizontal" CheckBoxName="Loads Without Player" Checked="{Binding LoadsWithoutPlayer}"/>
-                <controls1:LabeledCheckBox LayoutOrientation="Horizontal" CheckBoxName="Is Load Wall Active" Checked="{Binding IsLoadWallActive}"/>
-                <controls1:LabeledCheckBox LayoutOrientation="Horizontal" CheckBoxName="Keep Loaded" Checked="{Binding KeepLoaded}"/>
+                <controls1:LabeledTextBox LayoutOrientation="Horizontal" TextBoxName="Keep" Text="{Binding Keep}"/>
             </UniformGrid>
             <controls1:LabeledTextBox LayoutOrientation="Horizontal" Text="{Binding Visibility}" TextBoxName="Visibility (Hidden, Always, ThroughLoadWall)"/>
             <controls:GroupBox Header="Chunk Matrix">

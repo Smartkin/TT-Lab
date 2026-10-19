@@ -105,11 +105,11 @@ public sealed class BlenderLinkTests : IDisposable
     private static JsonObject UpdateBucket(Material material, UInt32 bucket)
     {
         var data = MaterialJson(material);
-        data["DmaChainIndex"] = bucket;
-        return new JsonObject { ["type"] = "update_material", ["uri"] = material.URI.ToString(), ["data"] = data, ["changed"] = new JsonArray(new JsonArray("DmaChainIndex")), ["images"] = new JsonArray() };
+        data["RenderBucket"] = bucket;
+        return new JsonObject { ["type"] = "update_material", ["uri"] = material.URI.ToString(), ["data"] = data, ["changed"] = new JsonArray(new JsonArray("RenderBucket")), ["images"] = new JsonArray() };
     }
 
-    private static UInt32 SavedBucket(Material material) => JsonNode.Parse(File.ReadAllText(material.FullDataPath))!["DmaChainIndex"]!.GetValue<UInt32>();
+    private static UInt32 SavedBucket(Material material) => JsonNode.Parse(File.ReadAllText(material.FullDataPath))!["RenderBucket"]!.GetValue<UInt32>();
 
     private static byte[] Png(int size, UInt32 argb) => TextureData.EncodePng(Enumerable.Repeat(argb, size * size).ToArray(), size, size);
 
@@ -181,20 +181,20 @@ public sealed class BlenderLinkTests : IDisposable
     {
         var blender = await Link();
         var (_, material, _) = await LinkModel(blender);
-        var bucket = DataOf<MaterialData>(material).DmaChainIndex;
+        var bucket = DataOf<MaterialData>(material).RenderBucket;
 
         Assert.Equal("ok", (await blender.Ask(UpdateBucket(material, 6))).Type);
 
-        Assert.Equal(6u, DataOf<MaterialData>(material).DmaChainIndex);
+        Assert.Equal(6u, DataOf<MaterialData>(material).RenderBucket);
         Assert.Equal(bucket, SavedBucket(material));
         var document = LinkedDocuments.Find(material)!.Document;
         Assert.True(document.IsDirty);
         Assert.Equal($"From Blender: {material.Alias}", document.History.Current.Description);
         Assert.True(LinkedDocuments.IsBlenders(document.History.Current));
         document.Undo();
-        Assert.Equal(bucket, DataOf<MaterialData>(material).DmaChainIndex);
+        Assert.Equal(bucket, DataOf<MaterialData>(material).RenderBucket);
         document.Redo();
-        Assert.Equal(6u, DataOf<MaterialData>(material).DmaChainIndex);
+        Assert.Equal(6u, DataOf<MaterialData>(material).RenderBucket);
 
         Assert.Equal("ok", (await blender.Ask(new JsonObject { ["type"] = "save", ["uris"] = new JsonArray(material.URI.ToString()) })).Type);
         Assert.Equal(6u, SavedBucket(material));
@@ -206,7 +206,7 @@ public sealed class BlenderLinkTests : IDisposable
     {
         var blender = await Link();
         var (model, checker, _) = await LinkModel(blender);
-        var bucket = DataOf<MaterialData>(checker).DmaChainIndex;
+        var bucket = DataOf<MaterialData>(checker).RenderBucket;
         var made = await blender.Ask(new JsonObject { ["type"] = "create_picture", ["owner"] = model.URI.ToString(), ["blender_id"] = "wood", ["name"] = "Wood.png" }, Png(16, 0xFF804020));
         var texture = _project.AssetManager.GetAsset<Texture>(new LabURI(made.Header["uri"]!.GetValue<string>()));
         var data = MaterialJson(checker);
@@ -228,7 +228,7 @@ public sealed class BlenderLinkTests : IDisposable
 
         Assert.False(_project.AssetManager.DoesAssetExist(texture.URI) || _project.AssetManager.DoesAssetExist(material.URI));
         Assert.Null(LinkedDocuments.Find(checker));
-        Assert.Equal(bucket, DataOf<MaterialData>(checker).DmaChainIndex);
+        Assert.Equal(bucket, DataOf<MaterialData>(checker).RenderBucket);
     }
 
     [AvaloniaFact]
@@ -264,10 +264,10 @@ public sealed class BlenderLinkTests : IDisposable
 
         var material = new JsonObject { ["type"] = "create_material", ["owner"] = model.URI.ToString(), ["blender_id"] = "painted", ["name"] = "Painted", ["data"] = MaterialJson(checker), ["images"] = new JsonArray() };
         var made = await blender.Ask(material.DeepClone().AsObject());
-        material["data"]!["DmaChainIndex"] = 6;
+        material["data"]!["RenderBucket"] = 6;
         var madeAgain = await blender.Ask(material.DeepClone().AsObject());
         Assert.Equal(made.Header["uri"]!.GetValue<string>(), madeAgain.Header["uri"]!.GetValue<string>());
-        Assert.Equal(6u, DataOf<MaterialData>(_project.AssetManager.GetAsset<Material>(new LabURI(made.Header["uri"]!.GetValue<string>()))).DmaChainIndex);
+        Assert.Equal(6u, DataOf<MaterialData>(_project.AssetManager.GetAsset<Material>(new LabURI(made.Header["uri"]!.GetValue<string>()))).RenderBucket);
         Assert.Single(_project.AssetManager.GetAllAssetsOf<Material>(), asset => asset.Alias.StartsWith("Painted"));
     }
 
@@ -297,7 +297,7 @@ public sealed class BlenderLinkTests : IDisposable
     {
         var blender = await Link();
         var (_, material, _) = await LinkModel(blender);
-        var bucket = DataOf<MaterialData>(material).DmaChainIndex;
+        var bucket = DataOf<MaterialData>(material).RenderBucket;
         await blender.Ask(UpdateBucket(material, 6));
         var resources = new ResourcesEditorsViewModel();
         LinkedDocuments.Tabs = () => resources.Tabs;
@@ -310,12 +310,12 @@ public sealed class BlenderLinkTests : IDisposable
         Assert.True(tab.Document!.IsDirty);
         Assert.True(LinkedDocuments.IsBlenders(tab.Document.History.Current));
         tab.Document.Undo();
-        Assert.Equal(bucket, DataOf<MaterialData>(material).DmaChainIndex);
-        Assert.Equal(bucket, tab.Document.PropertyGraph.Find("Root.AssetData.DmaChainIndex")!.GetValue());
+        Assert.Equal(bucket, DataOf<MaterialData>(material).RenderBucket);
+        Assert.Equal(bucket, tab.Document.PropertyGraph.Find("Root.AssetData.RenderBucket")!.GetValue());
 
         // Blender's next change is a step of the tab's
         await blender.Ask(UpdateBucket(material, 8));
-        Assert.Equal(8u, tab.Document.PropertyGraph.Find("Root.AssetData.DmaChainIndex")!.GetValue());
+        Assert.Equal(8u, tab.Document.PropertyGraph.Find("Root.AssetData.RenderBucket")!.GetValue());
         Assert.Equal($"From Blender: {material.Alias}", tab.Document.History.Current.Description);
         await tab.CloseTab(discardChanges: true);
     }
@@ -331,11 +331,11 @@ public sealed class BlenderLinkTests : IDisposable
         Assert.Empty(blender.Pushed("material_changed"));
 
         var document = LinkedDocuments.Find(material)!.Document;
-        document.PropertyGraph.Find("Root.AssetData.DmaChainIndex")!.SetValue(10u);
+        document.PropertyGraph.Find("Root.AssetData.RenderBucket")!.SetValue(10u);
 
         var told = await blender.WaitFor("material_changed");
         Assert.Equal(material.URI.ToString(), told.Header["uri"]!.GetValue<string>());
-        Assert.Equal(10u, told.Header["data"]!["DmaChainIndex"]!.GetValue<UInt32>());
+        Assert.Equal(10u, told.Header["data"]!["RenderBucket"]!.GetValue<UInt32>());
 
         material.Alias = "Fur";
         DocumentViewModel.TellChanged(material);
@@ -427,10 +427,10 @@ public sealed class BlenderLinkTests : IDisposable
         var (_, material, _) = await LinkModel(_blender);
 
         var document = (await LinkedDocumentsFor(material)).Document;
-        document.PropertyGraph.Find("Root.AssetData.DmaChainIndex")!.SetValue(10u);
+        document.PropertyGraph.Find("Root.AssetData.RenderBucket")!.SetValue(10u);
 
         var told = await _blender.WaitFor("material_changed");
-        Assert.Equal(10u, told.Header["data"]!["DmaChainIndex"]!.GetValue<UInt32>());
+        Assert.Equal(10u, told.Header["data"]!["RenderBucket"]!.GetValue<UInt32>());
     }
 
     // The discovery file names the project once the server's timer followed it
@@ -747,7 +747,7 @@ public sealed class BlenderLinkTests : IDisposable
         var place = LinkedDocuments.Find(checker)!;
         var document = place.Document;
         var group = document.History.BeginGroup("Dragged");
-        document.PropertyGraph.Find(place.Data.Path + ".DmaChainIndex")!.SetValue(8u);
+        document.PropertyGraph.Find(place.Data.Path + ".RenderBucket")!.SetValue(8u);
 
         var answer = blender.Ask(UpdateBucket(checker, 10));
         await Task.Delay(300);
@@ -755,7 +755,7 @@ public sealed class BlenderLinkTests : IDisposable
         Assert.False(answer.IsCompleted);
         group.Dispose();
         Assert.Equal("ok", (await answer).Type);
-        Assert.Equal(10u, DataOf<MaterialData>(checker).DmaChainIndex);
+        Assert.Equal(10u, DataOf<MaterialData>(checker).RenderBucket);
         Assert.Equal($"From Blender: {checker.Alias}", document.History.Current.Description);
         Assert.Equal("Dragged", document.History.Current.Parent!.Description);
     }
@@ -999,7 +999,7 @@ public sealed class BlenderLinkTests : IDisposable
             asset => AssetDataFactory.CreateChunkData(folder, asset))!;
         var scenery = chunk.ChunkResources.Select(_project.AssetManager.GetAsset).OfType<Scenery>().Single();
         var file = TlmFile.Load(scenery.FullDataPath);
-        file.Root!.GetData()["FogColor"] = 3;
+        file.Root!.GetData()["Fog"] = 3;
         var written = Path.Combine(_state, "scenery.tlm");
         Directory.CreateDirectory(_state);
         file.Save(written);
@@ -1029,13 +1029,13 @@ public sealed class BlenderLinkTests : IDisposable
         var answer = await blender.Ask(new JsonObject { ["type"] = "write_model", ["uri"] = scenery.URI.ToString(), ["revision"] = linked.Header["revision"]!.DeepClone() }, written);
 
         Assert.True(answer.Type == "ok", answer.Header.ToJsonString());
-        Assert.Equal(3u, DataOf<SceneryData>(scenery).FogColor);
+        Assert.Equal(3u, DataOf<SceneryData>(scenery).Fog);
         Assert.Same(tab.Document, LinkedDocuments.Find(scenery)!.Document);
         Assert.Equal($"From Blender: {scenery.Alias} written", tab.Document!.History.Current.Description);
         Assert.False(tab.Document.IsDirty);
         tab.Document.Undo();
-        Assert.Equal(0u, DataOf<SceneryData>(scenery).FogColor);
-        Assert.Equal(0u, tab.Document.PropertyGraph.Find(LinkedDocuments.Find(scenery)!.Data.Path + ".FogColor")!.GetValue());
+        Assert.Equal(0u, DataOf<SceneryData>(scenery).Fog);
+        Assert.Equal(0u, tab.Document.PropertyGraph.Find(LinkedDocuments.Find(scenery)!.Data.Path + ".Fog")!.GetValue());
         await tab.CloseTab(discardChanges: true);
     }
 
@@ -1050,7 +1050,7 @@ public sealed class BlenderLinkTests : IDisposable
         Assert.Equal("ok", answer.Type);
         // Undone where it was written: unsaved, the scene takes it
         LinkedDocuments.Find(scenery)!.Document.Undo();
-        Assert.Equal(0u, DataOf<SceneryData>(scenery).FogColor);
+        Assert.Equal(0u, DataOf<SceneryData>(scenery).Fog);
         var scenes = new ScenesEditorsViewModel();
         LinkedDocuments.Tabs = () => scenes.Tabs;
 
@@ -1060,14 +1060,14 @@ public sealed class BlenderLinkTests : IDisposable
         Assert.True(tab.Document!.IsDirty);
         Assert.True(tab.Document.HasChangesIn(new HashSet<LabURI> { scenery.URI }));
         tab.SaveTab();
-        Assert.Equal(0, TlmFile.Load(scenery.FullDataPath).Root!.GetData().GetInt("FogColor", -1));
+        Assert.Equal(0, TlmFile.Load(scenery.FullDataPath).Root!.GetData().GetInt("Fog", -1));
         await tab.CloseTab(discardChanges: true);
     }
 
     private byte[] WithFog(Scenery scenery, int fog)
     {
         var file = TlmFile.Load(scenery.FullDataPath);
-        file.Root!.GetData()["FogColor"] = fog;
+        file.Root!.GetData()["Fog"] = fog;
         var written = Path.Combine(_state, "scenery.tlm");
         Directory.CreateDirectory(_state);
         file.Save(written);
@@ -1106,7 +1106,7 @@ public sealed class BlenderLinkTests : IDisposable
             WithFog(scenery, 4));
 
         Assert.True(second.Type == "ok", second.Header.ToJsonString());
-        Assert.Equal(4u, DataOf<SceneryData>(scenery).FogColor);
+        Assert.Equal(4u, DataOf<SceneryData>(scenery).Fog);
         Assert.True(document.IsDirty);
         Assert.True(await LinksUnchanged(scenery, second.Header["revision"]!.GetValue<string>()));
         tab.SaveTab();
@@ -1136,7 +1136,7 @@ public sealed class BlenderLinkTests : IDisposable
         Assert.Equal("ok", (await blender.Ask(UpdateBucket(again, 8))).Type);
         Assert.Same(again, LinkedDocuments.Find(again)!.Document.DocumentModel);
         Assert.DoesNotContain(LinkedDocuments.Documents(), document => document.DocumentModel == painted);
-        Assert.Equal(8u, DataOf<MaterialData>(again).DmaChainIndex);
+        Assert.Equal(8u, DataOf<MaterialData>(again).RenderBucket);
         Assert.Equal("ok", (await blender.Ask(new JsonObject { ["type"] = "save", ["uris"] = new JsonArray(again.URI.ToString()) })).Type);
         Assert.False(again.IsUnsaved);
         Assert.True(File.Exists(Path.Combine(again.FullPath, $"{again.Name}.json")));
@@ -1168,11 +1168,11 @@ public sealed class BlenderLinkTests : IDisposable
         Assert.Equal("model", (await second.Ask(new JsonObject { ["type"] = "link_model", ["path"] = model.FullDataPath })).Type);
         Assert.Equal("ok", (await second.Ask(UpdateBucket(checker, 8))).Type);
         Assert.Equal("ok", (await first.Ask(UpdateBucket(checker, 6))).Type);
-        Assert.Equal(6u, DataOf<MaterialData>(checker).DmaChainIndex);
+        Assert.Equal(6u, DataOf<MaterialData>(checker).RenderBucket);
 
         Assert.Equal("ok", (await first.Ask(new JsonObject { ["type"] = "drop" })).Type);
 
-        Assert.Equal(8u, DataOf<MaterialData>(checker).DmaChainIndex);
+        Assert.Equal(8u, DataOf<MaterialData>(checker).RenderBucket);
         var document = LinkedDocuments.Find(checker)!.Document;
         Assert.True(document.IsDirty);
         Assert.Equal("ok", (await second.Ask(new JsonObject { ["type"] = "save", ["uris"] = new JsonArray(checker.URI.ToString()) })).Type);
@@ -1335,7 +1335,7 @@ public sealed class BlenderLinkTests : IDisposable
         tab.SaveTab();
         await tab.CloseTab(discardChanges: true);
         // What's told after them: they were told before, if at all
-        (await LinkedDocumentsFor(checker)).Document.PropertyGraph.Find("Root.AssetData.DmaChainIndex")!.SetValue(10u);
+        (await LinkedDocumentsFor(checker)).Document.PropertyGraph.Find("Root.AssetData.RenderBucket")!.SetValue(10u);
         await blender.WaitFor("material_changed");
 
         Assert.Empty(blender.Pushed("model_changed"));

@@ -108,8 +108,14 @@ namespace Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout
         /// yaw is at least as near <see cref="BlendInYaw"/> as <see cref="YawStart"/>
         /// </summary>
         Single BlendInDistance { get; set; } // 106
-        CameraType TypeIndex1 { get; set; }
-        CameraType TypeIndex2 { get; set; } // 114
+        /// <summary>
+        /// The type of <see cref="CameraLookAt"/>, <see cref="CameraType.None"/> without one
+        /// </summary>
+        CameraType CameraLookAtType { get; set; }
+        /// <summary>
+        /// The type of <see cref="CameraPositioning"/>, <see cref="CameraType.None"/> without one
+        /// </summary>
+        CameraType CameraPositioningType { get; set; } // 114
         /// <summary>
         /// Cameras of different groups don't replace each other while both are nonzero (0 on most cameras, 1 to 5 on a few)
         /// </summary>
@@ -117,23 +123,26 @@ namespace Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout
         /// <summary>
         /// The point the camera looks at for the player's position (the follow camera's target), none to look at the player
         /// </summary>
-        CameraSubBase MainCamera1 { get; set; }
+        CameraSubBase CameraLookAt { get; set; }
         /// <summary>
         /// Where the camera stands for the player's position, none to follow the player from behind
         /// </summary>
-        CameraSubBase MainCamera2 { get; set; }
+        CameraSubBase CameraPositioning { get; set; }
 
+        /// <summary>
+        /// A subtype's type in the camera's file (CameraSubtype::Types)
+        /// </summary>
         enum CameraType
         {
-            Null = 3,
+            None = 3,
             BossCamera = 0xA19,
             CameraPoint = 0x1C02,
             CameraLine = 0x1C03,
             CameraPath = 0x1C04,
             CameraSpline = 0x1C06,
-            CameraSub1C09 = 0x1C09,
+            SplineArmCamera = 0x1C09,
             CameraPoint2 = 0x1C0B,
-            CameraSub1C0C = 0x1C0C,
+            OrbitCamera = 0x1C0C,
             CameraLine2 = 0x1C0D,
             CameraZone = 0x1C0F,
         }

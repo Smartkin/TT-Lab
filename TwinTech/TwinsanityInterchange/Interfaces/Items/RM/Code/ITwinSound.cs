@@ -22,15 +22,15 @@ namespace Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code
         /// <summary>
         /// Read with the sound and never used by the PAL executable, 16 on every retail sound
         /// </summary>
-        UInt16 Param2 { get; set; }
+        UInt16 UnusedParam2 { get; set; }
         /// <summary>
         /// Read with the sound and never used by the PAL executable, 8192 on every retail sound
         /// </summary>
-        UInt16 Param3 { get; set; }
+        UInt16 UnusedParam3 { get; set; }
         /// <summary>
         /// Read with the sound and never used by the PAL executable, 8192 on every retail sound
         /// </summary>
-        UInt16 Param4 { get; set; }
+        UInt16 UnusedParam4 { get; set; }
         Byte[] Sound { get; set; }
         /// <summary>
         /// Sets the sample rate the sound plays at

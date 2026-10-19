@@ -5,11 +5,14 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 namespace Twinsanity.TwinsanityInterchange.Common
 {
     /// <summary>
-    /// A collision hull of a chunk link, bit 0 of its type says another one follows
+    /// A collision hull of a chunk link (the game's LinkHullList)
     /// </summary>
     public class TwinChunkLinkHull : ITwinSerializable
     {
-        public Int32 Type { get; set; }
+        /// <summary>
+        /// Bit 0 says another hull follows, the rest is never read
+        /// </summary>
+        public Int32 Flags { get; set; }
         public TwinCollisionHull Hull { get; set; }
 
         public TwinChunkLinkHull()
@@ -28,13 +31,13 @@ namespace Twinsanity.TwinsanityInterchange.Common
 
         public void Read(BinaryReader reader, Int32 length)
         {
-            Type = reader.ReadInt32();
+            Flags = reader.ReadInt32();
             Hull.Read(reader, length);
         }
 
         public void Write(BinaryWriter writer)
         {
-            writer.Write(Type);
+            writer.Write(Flags);
             Hull.Write(writer);
         }
     }

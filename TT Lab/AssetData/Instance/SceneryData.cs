@@ -67,8 +67,8 @@ public class SceneryData : AbstractAssetData
     
     public LabURI Collision { get; set; }
 
-    [Editable(Caption = "Fog", EditorDescType = typeof(FogColorEditorDesc), Hint = "The fog the game mixes into the distance while the player is in the chunk: the PS2 version from about 25 units on, up to 40% of its color far away and 30% on the sky, over everything but what's blended, the decals and the particles; the Xbox version half as much, all of it from 50 units on. The viewport draws it. Hover a choice for its colors")]
-    public UInt32 FogColor { get; set; }
+    [Editable(EditorDescType = typeof(FogEditorDesc), Hint = "The fog the game mixes into the distance while the player is in the chunk: the PS2 version from about 25 units on, up to 40% of its color far away and 30% on the sky, over everything but what's blended, the decals and the particles; the Xbox version half as much, all of it from 50 units on. The viewport draws it. Hover a choice for its colors")]
+    public UInt32 Fog { get; set; }
 
     /// <summary>
     /// The game's fog of the chunk, its table the way the chunk's version of the game draws it
@@ -77,7 +77,7 @@ public class SceneryData : AbstractAssetData
     {
         var xbox = Owner != null && Locator.Current.GetService<ProjectManager>()?.OpenedProject is Project.Project project
                    && project.GetPlatform(Owner.Package) == Project.Project.GamePlatform.Xbox;
-        return GameFog.Of(FogColor, xbox);
+        return GameFog.Of(Fog, xbox);
     }
     
     public Byte UnusedByte { get; set; }
@@ -101,7 +101,7 @@ public class SceneryData : AbstractAssetData
     /// </summary>
     [JsonIgnore]
     [System.Text.Json.Serialization.JsonIgnore]
-    public Boolean HasLighting => LightCount > 0;
+    public Boolean HasLights => LightCount > 0;
 
     /// <summary>
     /// Index and kind of every light in the order the scenery lists them, empty when they're listed kind by kind. Only the Xbox version
@@ -223,7 +223,7 @@ public class SceneryData : AbstractAssetData
         var (paths, kept) = TreeToWrite();
         var rootData = new JsonObject
         {
-            ["FogColor"] = (Int32)FogColor,
+            ["Fog"] = (Int32)Fog,
             ["UnusedByte"] = (Int32)UnusedByte,
             ["TreeDepth"] = TlmJson.ToJson(TreeDepth),
             ["BoundsMin"] = TlmJson.ToJson([BoundsMin.X, BoundsMin.Y, BoundsMin.Z]),
@@ -243,7 +243,7 @@ public class SceneryData : AbstractAssetData
         var root = TlmNodes.Create(TlmKind, Owner.Name, rootData);
         AddPlacementNodes(file, materials, root, Placements, i => Placements[i].Matrix.ToSystem(), i => paths[i]);
 
-        if (HasLighting)
+        if (HasLights)
         {
             var lights = root.AddChild(TlmNodes.Create(LightsKind, "Lights"));
             WriteLights(lights, AmbientLights, AmbientLightKind, (light, json) => { });
@@ -323,7 +323,7 @@ public class SceneryData : AbstractAssetData
         json["LodType"] = lodData.Type.ToString();
         json["MinDrawDistance"] = lodData.MinDrawDistance;
         json["MaxDrawDistance"] = lodData.MaxDrawDistance;
-        json["ModelsDrawDistances"] = TlmJson.ToJson(lodData.ModelsDrawDistances);
+        json["SwitchDistances"] = TlmJson.ToJson(lodData.SwitchDistances);
         var lodNode = TlmNodes.Create(LodInstanceKind, $"LOD {number}", json);
         lodNode.SetTransform(matrix);
         for (var level = 0; level < lodData.Meshes.Count; level++)
@@ -552,7 +552,7 @@ public class SceneryData : AbstractAssetData
         var root = TlmTreeNode.Of(file.Root ?? new JsonObject());
         var materials = new TlmMaterials(file, Owner);
         var data = root.Data;
-        FogColor = (UInt32)data.GetInt("FogColor", (Int32)FogColor);
+        Fog = (UInt32)data.GetInt("Fog", (Int32)Fog);
         UnusedByte = (Byte)data.GetInt("UnusedByte", UnusedByte);
         LightOrder = data.GetInts("LightOrder").ToList();
         TreeDepth = data.GetUInt("TreeDepth", SceneryTree.DefaultDepth);
@@ -800,13 +800,13 @@ public class SceneryData : AbstractAssetData
         };
         var lodData = new LodModelData(lod)
         {
-            Type = json.GetEnum("LodType", Enums.LodType.COMPRESSED),
+            Type = json.GetEnum("LodType", Enums.LodType.SquaredDistances),
             MinDrawDistance = json.GetInt("MinDrawDistance"),
             MaxDrawDistance = json.GetInt("MaxDrawDistance", UInt16.MaxValue),
             Meshes = []
         };
-        var distances = json.GetInts("ModelsDrawDistances");
-        lodData.ModelsDrawDistances = distances.Length == 3 ? distances : new Int32[3];
+        var distances = json.GetInts("SwitchDistances");
+        lodData.SwitchDistances = distances.Length == 3 ? distances : new Int32[3];
         (Vector3 Min, Vector3 Max)? bounds = null;
         var levels = node.Traverse().Where(n => n != node && n.Mesh != null)
             .Select((levelNode, levelIndex) => (Node: levelNode, Level: levelNode.HasData ? levelNode.Data.GetInt("Level", Int32.MaxValue) : Int32.MaxValue, Index: levelIndex))
@@ -877,9 +877,9 @@ public class SceneryData : AbstractAssetData
     public override void Import(LabURI package, String? variant, Int32? layoutId)
     {
         var scenery = GetTwinItem<ITwinScenery>();
-        FogColor = scenery.FogColor;
+        Fog = scenery.Fog;
         UnusedByte = scenery.UnusedByte;
-        if (scenery.HasLighting)
+        if (scenery.HasLights)
         {
             AmbientLights = CloneUtils.DeepClone(scenery.AmbientLights);
             DirectionalLights = CloneUtils.DeepClone(scenery.DirectionalLights);
@@ -936,11 +936,11 @@ public class SceneryData : AbstractAssetData
         using var ms = new MemoryStream();
         using var writer = new BinaryWriter(ms);
         writer.Write(factory.ChunkPath.Replace('/', '\\'));
-        writer.Write(FogColor);
+        writer.Write(Fog);
         writer.Write(UnusedByte);
         writer.Write(SkydomeID == LabURI.Empty ? 0 : assetManager.GetAsset(SkydomeID).ExportTwinID);
-        writer.Write(HasLighting);
-        if (HasLighting)
+        writer.Write(HasLights);
+        if (HasLights)
         {
             writer.Write(AmbientLights.Count);
             foreach (var ambient in AmbientLights)
@@ -1019,12 +1019,12 @@ public class SceneryData : AbstractAssetData
         if (DynamicScenery != LabURI.Empty)
         {
             assetManager.GetAssetData<DynamicSceneryData>(DynamicScenery).ResolveChunkResources(factory, section,
-                Constants.SCENERY_DYNAMIC_SECENERY_ITEM, layoutId);
+                Constants.SCENERY_DYNAMIC_SCENERY_ITEM, layoutId);
         }
         else
         {
             var dummyDynamicScenery = new DynamicSceneryData(null);
-            dummyDynamicScenery.ResolveChunkResources(factory, section, Constants.SCENERY_DYNAMIC_SECENERY_ITEM, layoutId);
+            dummyDynamicScenery.ResolveChunkResources(factory, section, Constants.SCENERY_DYNAMIC_SCENERY_ITEM, layoutId);
         }
 
         var meshSection = graphicsSection.GetItem<ITwinSection>(Constants.GRAPHICS_MESHES_SECTION);
@@ -1034,7 +1034,7 @@ public class SceneryData : AbstractAssetData
             assetManager.GetAsset(placement.Model).ResolveChunkResources(factory, placement.IsLod ? lodSection : meshSection);
         }
 
-        return base.ResolveChunkResources(factory, section, Constants.SCENERY_SECENERY_ITEM, layoutId);
+        return base.ResolveChunkResources(factory, section, Constants.SCENERY_SCENERY_ITEM, layoutId);
     }
 
     public override List<ViewportObject> GetViewportObjects(ViewportContext viewportContext,
@@ -1056,7 +1056,7 @@ public class SceneryData : AbstractAssetData
         };
         PropertyNode?[] lighting = [property.Find($"[data].AssetData.{nameof(AmbientLights)}"), property.Find($"[data].AssetData.{nameof(DirectionalLights)}"),
             property.Find($"[data].AssetData.{nameof(PointLights)}"), property.Find($"[data].AssetData.{nameof(SpotLights)}"),
-            property.Find($"[data].AssetData.{nameof(FogColor)}")];
+            property.Find($"[data].AssetData.{nameof(Fog)}")];
         result.Add(new ViewportObject(editingObject, $"SCENERY_{property.Path}", property)
         {
             Category = ViewportObjectCategory.Scenery,

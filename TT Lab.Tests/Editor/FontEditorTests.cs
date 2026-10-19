@@ -90,7 +90,7 @@ public sealed class FontEditorTests : IDisposable
         characters['Z' - ' '] = Character(5, 3, 2, 2, 2);
         var (first, texture) = AddPage("Crash page 0", 0);
         var font = _project.Add(new Font { GlobalPath = "Startup/Fonts" }, "Crash");
-        var data = new FontData(font) { FontPages = [first.URI, AddPage("Crash page 1", 1).Page.URI], CharacterData = characters, SpaceIdentifier = 32 };
+        var data = new FontData(font) { FontPages = [first.URI, AddPage("Crash page 1", 1).Page.URI], CharacterData = characters, FirstCharacter = 32 };
         font.SetData(data);
         return (font, data, texture);
     }

@@ -45,7 +45,7 @@ namespace Twinsanity.TwinsanityInterchange.Common
         /// and the shadows' pass (bucket 21) only darkens pixels whose alpha has it clear. Set on every retail scenery material, clear on
         /// the characters that cast shadows.
         /// </summary>
-        public bool AlphaCorrectionValue;
+        public bool ReceivesShadows;
         /// <summary>
         /// Never read by the game, false in every retail material.
         /// </summary>
@@ -71,10 +71,10 @@ namespace Twinsanity.TwinsanityInterchange.Common
         /// </summary>
         public Vector4 ShaderColor { get; set; }
         /// <summary>
-        /// Z component contains the U/X scroll speed and W component contains the V/Y scroll speed
-        /// X and Y components are for internal code usage and are used as accumulators
+        /// The U and V scrolls' phases (X and Y, in turns) and speeds (Z and W, turns a second) of the <see cref="XScrollFormula"/> and
+        /// <see cref="YScrollFormula"/> that scroll and sway (Shader::scrollPhases, scrollSpeeds)
         /// </summary>
-        public Vector4 UvScrollSpeed { get; set; }
+        public Vector4 UvScroll { get; set; }
         public UInt32 TextureId { get; set; }
         public TwinShaderAnimation Animation { get; set; }
         public TwinShader()
@@ -82,7 +82,7 @@ namespace Twinsanity.TwinsanityInterchange.Common
             FloatParam = new float[4];
             LeftoverVector = new Vector4();
             ShaderColor = new Vector4();
-            UvScrollSpeed = new Vector4();
+            UvScroll = new Vector4();
             Animation = null;
         }
         public int GetLength()
@@ -149,7 +149,7 @@ namespace Twinsanity.TwinsanityInterchange.Common
             SpecOfColD = (ColorSpecMethod)reader.ReadByte();
             FixedAlphaValue = reader.ReadByte();
             TextureFilterWhenTextureIsExpanded = (TextureFilter)reader.ReadByte();
-            AlphaCorrectionValue = reader.ReadBoolean();
+            ReceivesShadows = reader.ReadBoolean();
             UnusedFlag = reader.ReadBoolean();
             AntiAliasing = reader.ReadBoolean();
             ZValueDrawingMask = (ZValueDrawMask)reader.ReadByte();
@@ -159,7 +159,7 @@ namespace Twinsanity.TwinsanityInterchange.Common
             LodParamL = reader.ReadUInt16();
             LeftoverVector.Read(reader, Constants.SIZE_VECTOR4);
             ShaderColor.Read(reader, Constants.SIZE_VECTOR4);
-            UvScrollSpeed.Read(reader, Constants.SIZE_VECTOR4);
+            UvScroll.Read(reader, Constants.SIZE_VECTOR4);
             TextureId = reader.ReadUInt32();
             reader.ReadUInt32(); // ShaderType
             if (hasAnimation)
@@ -227,7 +227,7 @@ namespace Twinsanity.TwinsanityInterchange.Common
             writer.Write((byte)SpecOfColD);
             writer.Write(FixedAlphaValue);
             writer.Write((byte)TextureFilterWhenTextureIsExpanded);
-            writer.Write(AlphaCorrectionValue);
+            writer.Write(ReceivesShadows);
             writer.Write(UnusedFlag);
             writer.Write(AntiAliasing);
             writer.Write((byte)ZValueDrawingMask);
@@ -237,7 +237,7 @@ namespace Twinsanity.TwinsanityInterchange.Common
             writer.Write(LodParamL);
             LeftoverVector.Write(writer);
             ShaderColor.Write(writer);
-            UvScrollSpeed.Write(writer);
+            UvScroll.Write(writer);
             writer.Write(TextureId);
             writer.Write((UInt32)ShaderType);
             Animation?.Write(writer);
@@ -358,7 +358,7 @@ namespace Twinsanity.TwinsanityInterchange.Common
         public enum ShadingMethod
         {
             FLAT = 0,
-            GOURAND = 1
+            GOURAUD = 1
         }
         public enum TextureMapping
         {
@@ -438,29 +438,29 @@ namespace Twinsanity.TwinsanityInterchange.Common
 
         /// <summary>
         /// How the U coordinate moves (UpdateShader, FUN_001cd208): 1 takes the shader animation's U track, 2 scrolls it at
-        /// <see cref="UvScrollSpeed"/>.Z turns a second from the phase UvScrollSpeed.X, wrapped from 0 to 1, 3 sways it by the sine
+        /// <see cref="UvScroll"/>.Z turns a second from the phase UvScroll.X, wrapped from 0 to 1, 3 sways it by the sine
         /// of that phase and 4 by its cosine, which the game puts into V's offset instead of U's
         /// </summary>
         public enum XScrollFormula
         {
             Disabled = 0,
             FromAnimation = 0x1,
-            Linear = 0x2,
-            LinearPlus_1 = 0x3,
-            LinearPlus_2 = 0x4,
+            Scroll = 0x2,
+            SineSway = 0x3,
+            CosineSway = 0x4,
         }
 
         /// <summary>
-        /// How the V coordinate moves, like <see cref="XScrollFormula"/> with the animation's V track, <see cref="UvScrollSpeed"/>.W
-        /// turns a second and the phase UvScrollSpeed.Y
+        /// How the V coordinate moves, like <see cref="XScrollFormula"/> with the animation's V track, <see cref="UvScroll"/>.W
+        /// turns a second and the phase UvScroll.Y
         /// </summary>
         public enum YScrollFormula
         {
             Disabled = 0,
             FromAnimation = 0x1,
-            Linear = 0x2,
-            LinearPlus_1 = 0x3,
-            LinearPlus_2 = 0x4,
+            Scroll = 0x2,
+            SineSway = 0x3,
+            CosineSway = 0x4,
         }
         #endregion
     }

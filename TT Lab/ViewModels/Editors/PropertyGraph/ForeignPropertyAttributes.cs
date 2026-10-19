@@ -46,7 +46,7 @@ public static class ForeignPropertyAttributes
         [
             new EditableAttribute { Hint = "From this flat distance of the target from the line's start on the camera stays at the line's end, closer it goes along by the share of the way between the distances" },
         ],
-        [(typeof(CameraSpline), nameof(CameraSpline.PathPoints))] =
+        [(typeof(CameraSpline), nameof(CameraSpline.Samples))] =
         [
             new EditableAttribute { Hint = "The samples the camera slides along, each a place and whether it's a key: a key has an offset along the curve and a share of the way toward the target, which the camera takes between the keys around where it is, the other samples pass over (their W is a word of the game's holding these). New samples pass over, new ends are keys of no offset and share" },
             new EditorParamAttribute(DocumentCollectionViewModel.ElementEditor, typeof(SplineSampleEditorDesc)),

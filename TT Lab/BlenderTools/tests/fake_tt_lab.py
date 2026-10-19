@@ -132,7 +132,7 @@ class _Server:
         os.makedirs(folder, exist_ok=True)
         self.discovery = os.path.join(folder, "link-%d.json" % os.getpid())
         with open(self.discovery, "w", encoding="utf-8") as file:
-            json.dump({"protocol": 1, "port": self.port, "token": TOKEN, "pid": os.getpid(), "version": "2.0.0", "addon_version": config["addon_version"],
+            json.dump({"protocol": 2, "port": self.port, "token": TOKEN, "pid": os.getpid(), "version": "2.0.0", "addon_version": config["addon_version"],
                        "project": {"uuid": config["uuid"], "path": config["project_root"], "name": "Test"}}, file)
 
         threading.Thread(target=self._serve, daemon=True).start()

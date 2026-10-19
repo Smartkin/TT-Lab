@@ -16,7 +16,7 @@ namespace TT_Lab.Tools.Blender;
 /// </summary>
 public static class LinkProtocol
 {
-    public const int Version = 1;
+    public const int Version = 2;
     public const int MostHeader = 16 * 1024 * 1024;
     public const int MostPayload = 1024 * 1024 * 1024;
     // Before the token is checked a frame is a hello: anyone can connect to the port, and a frame's buffers are made before it's read

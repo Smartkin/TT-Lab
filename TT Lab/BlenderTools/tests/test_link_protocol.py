@@ -46,10 +46,10 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_the_tt_lab_with_the_project_open_is_found_by_its_uuid_or_folder(self):
         alive = os.getpid()
-        self._write("link-%d.json" % alive, {"protocol": 1, "port": 5000, "token": "a", "pid": alive,
+        self._write("link-%d.json" % alive, {"protocol": 2, "port": 5000, "token": "a", "pid": alive,
                                              "project": {"uuid": "u-1", "path": "/projects/Mod", "name": "Mod"}})
         # A TT Lab that's gone left its file behind
-        self._write("link-999999999.json", {"protocol": 1, "port": 5001, "token": "b", "pid": 999999999,
+        self._write("link-999999999.json", {"protocol": 2, "port": 5001, "token": "b", "pid": 999999999,
                                             "project": {"uuid": "u-2", "path": "/projects/Other", "name": "Other"}})
 
         self.assertEqual(5000, link_protocol.tt_lab_of("", "u-1", [self.folder])["port"])
@@ -59,7 +59,7 @@ class DiscoveryTests(unittest.TestCase):
     def test_any_running_tt_lab_opens_another_project(self):
         self.assertIsNone(link_protocol.any_tt_lab([self.folder]))
         alive = os.getpid()
-        self._write("link-%d.json" % alive, {"protocol": 1, "port": 5000, "token": "a", "pid": alive, "project": None})
+        self._write("link-%d.json" % alive, {"protocol": 2, "port": 5000, "token": "a", "pid": alive, "project": None})
 
         self.assertEqual(5000, link_protocol.any_tt_lab([self.folder])["port"])
 

@@ -159,7 +159,7 @@ public class OGI : Renderable, IPrimitiveRenderable, ILightAnchor
         var jointIndex = 0;
         foreach (var rigidModelUri in ogiData.RigidModelIds)
         {
-            var node = defaultSkeleton.Bones[ogiData.RigidModelJointIndices[jointIndex++]];
+            var node = defaultSkeleton.Bones[ogiData.RigidModelJoints[jointIndex++]];
             if (rigidModelUri == LabURI.Empty)
             {
                 continue;

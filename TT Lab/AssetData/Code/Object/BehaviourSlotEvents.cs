@@ -17,7 +17,7 @@ public static class BehaviourSlotEvents
     // An attack reaches the scripts while the instance takes hits and its part isn't invulnerable (its state's bits), and while the part
     // takes the attack's kind: all of them when it's made, scripts switch the walk into, landing on, from below, spin, slam and slide
     // (SetAttacksTaken). Only the playable characters attack, never a graple
-    private const string Hits = ", while the instance's state has ReceiveOnTriggerSignals and not CanAlwaysDamageCharacter";
+    private const string Hits = ", while the instance's state has ReceivesTriggerSignals and not CanAlwaysDamageCharacter";
     private const string Switchable = " and its scripts haven't turned the attack off (SetObjectFlags587)";
     private const string Contacts = "a surface or water it touches as a physics body, or a script's CreateDamage, DamageOriginator or HitInstancesInBoxes";
 

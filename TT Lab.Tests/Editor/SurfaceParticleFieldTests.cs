@@ -16,7 +16,7 @@ namespace TT_Lab.Tests.Editor;
 [Collection(ProjectCollection.Name)]
 public sealed class SurfaceParticleFieldTests : IDisposable
 {
-    private const string ImpactParticles = "Root.AssetData.ImpactParticleSystemId";
+    private const string ImpactParticles = "Root.AssetData.ImpactParticles";
 
     private readonly TestProject _project = new();
 
@@ -30,7 +30,7 @@ public sealed class SurfaceParticleFieldTests : IDisposable
         defaults.SetData(defaultData);
 
         var surface = _project.Add(new CollisionSurface { Chunk = "default" }, "SURF_WATER");
-        var data = new CollisionSurfaceData(surface) { ImpactParticleSystemId = impactParticles };
+        var data = new CollisionSurfaceData(surface) { ImpactParticles = impactParticles };
         surface.SetData(data);
         var document = new DocumentViewModel(surface);
         document.Initialize();
@@ -66,16 +66,16 @@ public sealed class SurfaceParticleFieldTests : IDisposable
 
         editor.Pick(editor.ShownChoices[0]);
 
-        Assert.Equal(0, data.ImpactParticleSystemId);
+        Assert.Equal(0, data.ImpactParticles);
         Assert.Equal("0  CRATE_BREAK", editor.SystemName);
         editor.LoadChoices();
         editor.Pick(editor.ShownChoices[0]);
-        Assert.Equal(0xFFFF, data.ImpactParticleSystemId);
+        Assert.Equal(0xFFFF, data.ImpactParticles);
         Assert.Equal("None", editor.SystemName);
         Assert.False(editor.HasSystem);
         // Changes of one value in a row are one step
         document.Undo();
-        Assert.Equal(1, data.ImpactParticleSystemId);
+        Assert.Equal(1, data.ImpactParticles);
         Assert.Equal("1  WATER_SPLASH_1A", editor.SystemName);
     }
 
@@ -89,6 +89,6 @@ public sealed class SurfaceParticleFieldTests : IDisposable
         Assert.True(editor.IsLinkBroken);
         Assert.Equal("The default chunk has 2 particle systems", editor.LinkState);
         // New surfaces play none
-        Assert.Equal(0xFFFF, new CollisionSurfaceData(new CollisionSurface()).StepParticleSystemId);
+        Assert.Equal(0xFFFF, new CollisionSurfaceData(new CollisionSurface()).StepParticles);
     }
 }

@@ -196,7 +196,7 @@ public sealed class PrefabLibraryTests : IDisposable
     {
         var first = CreateChunk("first");
         var second = CreateChunk("second");
-        var camera = AddInstance<Camera>(first, "Camera", asset => new CameraData(asset) { MainCamera2 = new CameraPoint { Point = new Vector4(1, 2, 3, 0) } });
+        var camera = AddInstance<Camera>(first, "Camera", asset => new CameraData(asset) { CameraPositioning = new CameraPoint { Point = new Vector4(1, 2, 3, 0) } });
         var prefab = _library.Capture(new PrefabSource(camera, null, null, "Camera"), "Camera");
 
         var placed = (Camera)_library.PlaceInstance(prefab, second);
@@ -257,7 +257,7 @@ public sealed class PrefabLibraryTests : IDisposable
         var first = CreateChunk("first");
         var second = CreateChunk("second");
         var third = CreateChunk("third");
-        var link = new ChunkLink { Path = third.URI, Visibility = ChunkLinkVisibility.Always, KeepLoaded = true };
+        var link = new ChunkLink { Path = third.URI, Visibility = ChunkLinkVisibility.Always, Keep = 1 };
         link.Hulls.Add(new ChunkLinkHull());
         LinksOf(first).Links.Add(link);
         var document = Open(first);
@@ -285,7 +285,7 @@ public sealed class PrefabLibraryTests : IDisposable
         var placed = Assert.Single(LinksOf(second).Links);
         Assert.Equal(third.URI, placed.Path);
         Assert.Equal(ChunkLinkVisibility.Always, placed.Visibility);
-        Assert.True(placed.KeepLoaded);
+        Assert.Equal(1, placed.Keep);
         Assert.Single(placed.Hulls);
         Assert.True(target.CanUndo);
         Assert.True(target.IsDirty);

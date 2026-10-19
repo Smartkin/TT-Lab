@@ -18,7 +18,7 @@
                     <controls:LabeledTextBox HorizontalAlignment="Stretch" TextBoxName="Unknown float 3" Text="{Binding RadiusBlend}"/>
                     <controls:LabeledTextBox HorizontalAlignment="Stretch" TextBoxName="Unknown float 4" Text="{Binding NearHeightOffset}"/>
                     <controls:LabeledTextBox HorizontalAlignment="Stretch" TextBoxName="Unknown float 5" Text="{Binding FarHeightOffset}"/>
-                    <controls:LabeledTextBox HorizontalAlignment="Stretch" TextBoxName="Unknown float 6" Text="{Binding MaxTurnRate}"/>
+                    <controls:LabeledTextBox HorizontalAlignment="Stretch" TextBoxName="Turn limit" Text="{Binding TurnLimit}"/>
                     <controls:LabeledCheckBox HorizontalAlignment="Stretch" LayoutOrientation="Horizontal" CheckBoxName="Uses distance curves" Checked="{Binding UsesDistanceCurves}"/>
                     <controls:LabeledCheckBox HorizontalAlignment="Stretch" LayoutOrientation="Horizontal" CheckBoxName="Distance includes height" Checked="{Binding DistanceIncludesHeight}"/>
                 </StackPanel>

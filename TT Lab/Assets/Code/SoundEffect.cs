@@ -38,17 +38,17 @@ public class SoundEffect : SerializableAsset
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "Never read by the game, 16 on every sound of the game")]
     [EditorHidden]
-    public UInt16 Param2 { get; set; }
+    public UInt16 UnusedParam2 { get; set; }
         
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "Never read by the game, 8192 on every sound of the game")]
     [EditorHidden]
-    public UInt16 Param3 { get; set; }
+    public UInt16 UnusedParam3 { get; set; }
         
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "Never read by the game, 8192 on every sound of the game")]
     [EditorHidden]
-    public UInt16 Param4 { get; set; }
+    public UInt16 UnusedParam4 { get; set; }
 
     /// <summary>
     /// The sample the PS2 plays the sound again from once it played the loop's last one, -1 when it plays once. The PS2 keeps loops in
@@ -73,9 +73,9 @@ public class SoundEffect : SerializableAsset
         Header = 3;
         Pitch = ITwinSound.PitchOf(22050);
         Param1 = 32;
-        Param2 = 16;
-        Param3 = 8192;
-        Param4 = Param3;
+        UnusedParam2 = 16;
+        UnusedParam3 = 8192;
+        UnusedParam4 = UnusedParam3;
         Raw = false;
     }
 
@@ -85,9 +85,9 @@ public class SoundEffect : SerializableAsset
         Header = sound.Header;
         Pitch = sound.Pitch;
         Param1 = sound.Param1;
-        Param2 = sound.Param2;
-        Param3 = sound.Param3;
-        Param4 = sound.Param4;
+        UnusedParam2 = sound.UnusedParam2;
+        UnusedParam3 = sound.UnusedParam3;
+        UnusedParam4 = sound.UnusedParam4;
         LoopStart = sound.LoopStart;
         LoopEnd = sound.LoopEnd;
         Raw = false;
@@ -129,9 +129,9 @@ public class SoundEffect : SerializableAsset
                 item.SetFreq((UInt16)soundData.GetFrequency());
                 item.Pitch = Pitch;
                 item.Param1 = Param1;
-                item.Param2 = Param2;
-                item.Param3 = Param3;
-                item.Param4 = Param4;
+                item.UnusedParam2 = UnusedParam2;
+                item.UnusedParam3 = UnusedParam3;
+                item.UnusedParam4 = UnusedParam4;
                 item.SetDataFromPCM(soundData.GetPcm(), LoopStart, LoopEnd);
             }
 

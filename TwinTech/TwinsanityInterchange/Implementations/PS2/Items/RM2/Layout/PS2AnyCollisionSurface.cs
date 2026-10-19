@@ -14,21 +14,21 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Layout
         public SurfaceType SurfaceId { get; set; }
         public UInt16 StepSoundId1 { get; set; }
         public UInt16 StepSoundId2 { get; set; }
-        public UInt16 ImpactParticleSystemId { get; set; }
-        public UInt16 HardImpactParticleSystemId { get; set; }
+        public UInt16 ImpactParticles { get; set; }
+        public UInt16 HardImpactParticles { get; set; }
         public UInt16 ImpactSoundId { get; set; }
         public UInt16 HardImpactSoundId { get; set; }
-        public UInt16 StepParticleSystemId { get; set; }
+        public UInt16 StepParticles { get; set; }
         public UInt16 LandSoundId { get; set; }
         public UInt16 ScrapeSoundId { get; set; }
         public Single[] PhysicsParameters { get; set; }
-        public Vector4 UnusedVector { get; set; }
+        public Vector4 Flow { get; set; }
         public TwinContactMessage ContactMessage { get; set; }
 
         public PS2AnyCollisionSurface()
         {
             PhysicsParameters = new float[SurfacePhysics.Count];
-            UnusedVector = new Vector4();
+            Flow = new Vector4();
             ContactMessage = new TwinContactMessage();
         }
 
@@ -43,11 +43,11 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Layout
             SurfaceId = (SurfaceType)reader.ReadUInt16();
             StepSoundId1 = reader.ReadUInt16();
             StepSoundId2 = reader.ReadUInt16();
-            ImpactParticleSystemId = reader.ReadUInt16();
-            HardImpactParticleSystemId = reader.ReadUInt16();
+            ImpactParticles = reader.ReadUInt16();
+            HardImpactParticles = reader.ReadUInt16();
             ImpactSoundId = reader.ReadUInt16();
             HardImpactSoundId = reader.ReadUInt16();
-            StepParticleSystemId = reader.ReadUInt16();
+            StepParticles = reader.ReadUInt16();
             LandSoundId = reader.ReadUInt16();
             ScrapeSoundId = reader.ReadUInt16();
             reader.ReadUInt16(); // Unused ID
@@ -55,7 +55,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Layout
             {
                 PhysicsParameters[i] = reader.ReadSingle();
             }
-            UnusedVector.Read(reader, Constants.SIZE_VECTOR4);
+            Flow.Read(reader, Constants.SIZE_VECTOR4);
             ContactMessage.Read(reader, ContactMessage.GetLength());
         }
 
@@ -65,11 +65,11 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Layout
             writer.Write((UInt16)SurfaceId);
             writer.Write(StepSoundId1);
             writer.Write(StepSoundId2);
-            writer.Write(ImpactParticleSystemId);
-            writer.Write(HardImpactParticleSystemId);
+            writer.Write(ImpactParticles);
+            writer.Write(HardImpactParticles);
             writer.Write(ImpactSoundId);
             writer.Write(HardImpactSoundId);
-            writer.Write(StepParticleSystemId);
+            writer.Write(StepParticles);
             writer.Write(LandSoundId);
             writer.Write(ScrapeSoundId);
             writer.Write((UInt16)0xFFFF);
@@ -77,7 +77,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Layout
             {
                 writer.Write(PhysicsParameters[i]);
             }
-            UnusedVector.Write(writer);
+            Flow.Write(writer);
             ContactMessage.Write(writer);
         }
 

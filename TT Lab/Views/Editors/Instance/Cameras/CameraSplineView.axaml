@@ -27,7 +27,7 @@
                     </Grid.RowDefinitions>
                     <controls1:GroupBox Grid.Row="0">
                         <ListBox x:Name="PathPointList"
-                                 ItemsSource="{Binding PathPoints}">
+                                 ItemsSource="{Binding Samples}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <TextBlock Text="{Binding DisplayString}"></TextBlock>

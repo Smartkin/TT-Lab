@@ -18,7 +18,7 @@ def vector(*values):
 # Twin Tech values the way TT Lab writes them, one of every type
 SAMPLES = {
     "Ogi": {"Type": "Ogi", "BoundingBoxMin": vector(-1, 0, -1, 1), "BoundingBoxMax": vector(1, 2, 1, 1), "JointIdCount": 9},
-    "Scenery": {"Type": "Scenery", "FogColor": 2, "TreeDepth": 4, "BoundsMin": vector(-210, -136, -251), "BoundsMax": vector(210, 136, 251), "UnusedByte": 18,
+    "Scenery": {"Type": "Scenery", "Fog": 2, "TreeDepth": 4, "BoundsMin": vector(-210, -136, -251), "BoundsMax": vector(210, 136, 251), "UnusedByte": 18,
                 "LightOrder": [0, 0, 0, 2, 1, 0],
                 "TreeNodes": {"0": {"Path": "07", "BoundsMin": vector(-0.5, -20, -100, 150), "BoundsMax": vector(100, 20, 0, 150), "BoundsCenter": vector(49.75, 0, -50, 75),
                                     "BoundsHalfSize": vector(50.25, 20, 50, 150), "LightsEnabler": [index % 3 == 0 for index in range(128)]},
@@ -26,8 +26,8 @@ SAMPLES = {
                                     "BoundsHalfSize": vector(210, 136, 251, 1)}}},
     "SceneryMesh": {"Type": "SceneryMesh", "Order": 0, "Node": "073", "Matrix": vector(2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, 5, -3, 1, 1),
                     "BoundingBox": vector(-1, -2, -3, 4, 1, 2, 3, 0)},
-    "SceneryLod": {"Type": "SceneryLod", "Order": 1, "Node": "", "Matrix": vector(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1), "LodType": "FULL", "MinDrawDistance": 10,
-                   "MaxDrawDistance": 300, "ModelsDrawDistances": [50, 100, 200], "BoundingBox": []},
+    "SceneryLod": {"Type": "SceneryLod", "Order": 1, "Node": "", "Matrix": vector(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1), "LodType": "SquaredDistances", "MinDrawDistance": 10,
+                   "MaxDrawDistance": 300, "SwitchDistances": [50, 100, 200], "BoundingBox": []},
     "LodMesh": {"Type": "LodMesh", "Level": 2},
     "DirectionalLight": {"Type": "DirectionalLight", "Order": 0, "Color": vector(1, 1, 0.5, 1), "Intensity": 7.5, "Enabled": False, "PositionW": 1.0,
                          "BoundsMin": vector(0, 0, 0, 1), "BoundsMax": vector(0, 0, 0, 1), "Leftover": -3, "Direction": vector(0, 1, 0, 0)},
@@ -128,7 +128,7 @@ class SchemaTests(unittest.TestCase):
     def test_numbers_of_enums_are_their_names(self):
         _, values, _ = schema.read_twin(schema.OBJECT_TYPES, {schema.KEY: {"Type": "SceneryLod", "LodType": 4097}})
 
-        self.assertEqual(values["lod_type"], "FULL")
+        self.assertEqual(values["lod_type"], "Distances")
 
     def test_lights_are_ranges(self):
         self.assertEqual(schema.format_ranges([0, 1, 2, 3, 7, 9, 10]), "0-3, 7, 9-10")
@@ -155,19 +155,19 @@ class ContainerTests(unittest.TestCase):
 
         self.assertEqual(element.ttt.type, "SceneryLod")
         lod = element.ttt.scenery_lod
-        self.assertEqual((lod.order, lod.lod_type, lod.models_draw_distances), (1, "FULL", (50, 100, 200)))
+        self.assertEqual((lod.order, lod.lod_type, lod.switch_distances), (1, "SquaredDistances", (50, 100, 200)))
         self.assertFalse(lod.bounding_box_stored)
 
     def test_edits_are_written(self):
         element = Element(schema.OBJECT_TYPES)
         twintech.read_container(element.ttt, schema.OBJECT_TYPES, extras("SceneryLod"))
-        element.ttt.scenery_lod.lod_type = "COMPRESSED"
+        element.ttt.scenery_lod.lod_type = "Distances"
         element.ttt.scenery_lod.bounding_box = (-1.0, -1.0, -1.0, 2.0, 1.0, 1.0, 1.0, 0.0)
         element.ttt.scenery_lod.bounding_box_stored = True
 
         written = twintech.write_container(element.ttt, schema.OBJECT_TYPES)
 
-        self.assertEqual(written["LodType"], "COMPRESSED")
+        self.assertEqual(written["LodType"], "Distances")
         self.assertEqual(written["BoundingBox"], vector(-1, -1, -1, 2, 1, 1, 1, 0))
 
     def test_lights_are_edited_as_ranges(self):

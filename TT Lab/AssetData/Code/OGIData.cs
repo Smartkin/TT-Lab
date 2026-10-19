@@ -55,7 +55,7 @@ public class OGIData : AbstractAssetData
             rootJoint
         };
         ExitPoints = [];
-        RigidModelJointIndices = [0];
+        RigidModelJoints = [0];
         RigidModelIds = [LabURI.Empty];
         SkinInverseMatrices = [mat4.Identity.ToTwin()];
         Skin = LabURI.Empty;
@@ -127,7 +127,7 @@ public class OGIData : AbstractAssetData
         var half = PlaceholderSize / 2.0f;
         BoundingBox = [new Vector4(-half, 0, -half, 1), new Vector4(half, PlaceholderSize, half, 1)];
         RigidModelIds = [LabURI.Empty];
-        RigidModelJointIndices = [0];
+        RigidModelJoints = [0];
         var file = WriteTlm();
         var material = SceneryPlaceholders.UseCheckerMaterial(file, Owner.Package);
         var cube = PlaceholderShapes.Make(PlaceholderShape.Cube, PlaceholderSize);
@@ -202,7 +202,7 @@ public class OGIData : AbstractAssetData
         for (var i = 0; i < RigidModelIds.Count; i++)
         {
             var body = bodies.AddChild(TlmNodes.Create(BodyKind, $"Rigid Model {i}", new JsonObject { ["Order"] = i }));
-            body[TlmNodes.JointKey] = (Int32)RigidModelJointIndices.ElementAtOrDefault(i);
+            body[TlmNodes.JointKey] = (Int32)RigidModelJoints.ElementAtOrDefault(i);
             if (RigidModelIds[i] != LabURI.Empty && assetManager.DoesAssetExist(RigidModelIds[i]))
             {
                 body[TlmNodes.MeshKey] = assetManager.GetAssetData<RigidModelData>(RigidModelIds[i]).WriteTlmMesh(file, materials);
@@ -271,11 +271,11 @@ public class OGIData : AbstractAssetData
             rigidModels.Add((body.GetData().GetInt("Order", Int32.MaxValue), ToJoint(body), rigidModel));
         }
 
-        RigidModelJointIndices.Clear();
+        RigidModelJoints.Clear();
         RigidModelIds.Clear();
         foreach (var (_, joint, rigidModel) in rigidModels.OrderBy(r => r.Order))
         {
-            RigidModelJointIndices.Add(joint);
+            RigidModelJoints.Add(joint);
             RigidModelIds.Add(rigidModel);
         }
 
@@ -865,7 +865,7 @@ public class OGIData : AbstractAssetData
     /// The joint IDs the game binds, every ID below it (<see cref="ITwinOGI.JointIdCount"/>)
     /// </summary>
     public Byte JointIdCount { get; set; }
-    public List<Byte> RigidModelJointIndices { get; set; }
+    public List<Byte> RigidModelJoints { get; set; }
     public List<LabURI> RigidModelIds { get; set; }
     public List<Matrix4> SkinInverseMatrices { get; set; }
     public LabURI Skin { get; set; }
@@ -887,7 +887,7 @@ public class OGIData : AbstractAssetData
     {
         Joints.Clear();
         ExitPoints.Clear();
-        RigidModelJointIndices.Clear();
+        RigidModelJoints.Clear();
         RigidModelIds.Clear();
         SkinInverseMatrices.Clear();
         CollisionHulls.Clear();
@@ -898,13 +898,13 @@ public class OGIData : AbstractAssetData
     {
         ITwinOGI ogi = GetTwinItem<ITwinOGI>();
         BoundingBox = CloneUtils.CloneArray(ogi.BoundingBox);
-        RigidModelJointIndices = CloneUtils.CloneList(ogi.JointIndices);
+        RigidModelJoints = CloneUtils.CloneList(ogi.RigidModelJoints);
         RigidModelIds = new List<LabURI>();
         foreach (var model in ogi.RigidModelIds)
         {
             RigidModelIds.Add(AssetManager.Get().GetUriByTwinId<RigidModel>(Owner, model));
         }
-        CollisionHullJoints = CloneUtils.CloneList(ogi.CollisionJointIndices);
+        CollisionHullJoints = CloneUtils.CloneList(ogi.CollisionHullJoints);
         Joints = CloneUtils.DeepClone(ogi.Joints);
         JointIdCount = ogi.JointIdCount;
         ExitPoints = CloneUtils.DeepClone(ogi.ExitPoints);
@@ -924,8 +924,8 @@ public class OGIData : AbstractAssetData
             vec.Write(writer);
         }
 
-        writer.Write(RigidModelJointIndices.Count);
-        foreach (var jointIndex in RigidModelJointIndices)
+        writer.Write(RigidModelJoints.Count);
+        foreach (var jointIndex in RigidModelJoints)
         {
             writer.Write(jointIndex);
         }

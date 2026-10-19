@@ -12,10 +12,10 @@ namespace Twinsanity.TwinsanityInterchange.Common
         public UInt32 Offset;
         public Int32 SampleRate;
         /// <summary>
-        /// 0 on every record but the looping music streams', where it's a multiple of 16 below the bank's interleave. The executable
-        /// hands the bank to the IOP's driver without reading the records, so what the driver does with it isn't known
+        /// A value handed to an interleaved track's stream (MusicTrack::value): 0 on every record but the looping music streams', where
+        /// it's a multiple of 16 below the bank's interleave
         /// </summary>
-        public Int32 UnkInt;
+        public Int32 StreamValue;
 
         public Int32 GetLength()
         {
@@ -33,7 +33,7 @@ namespace Twinsanity.TwinsanityInterchange.Common
             Size = reader.ReadInt32();
             Offset = reader.ReadUInt32();
             SampleRate = reader.ReadInt32();
-            UnkInt = reader.ReadInt32();
+            StreamValue = reader.ReadInt32();
         }
 
         public void Write(BinaryWriter writer)
@@ -42,7 +42,7 @@ namespace Twinsanity.TwinsanityInterchange.Common
             writer.Write(Size);
             writer.Write(Offset);
             writer.Write(SampleRate);
-            writer.Write(UnkInt);
+            writer.Write(StreamValue);
         }
 
     }

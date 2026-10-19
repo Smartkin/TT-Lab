@@ -122,8 +122,8 @@ public sealed class DuplicationTests : IDisposable
             Flags = (ITwinCamera.CameraFlags)0x8A0,
             FovStart = 10923,
             FovEnd = 16384,
-            MainCamera1 = new CameraPoint { Point = new Vector4(25, 1, 7, 0) },
-            MainCamera2 = new CameraPoint { Point = new Vector4(26, 11, 29, 0) },
+            CameraLookAt = new CameraPoint { Point = new Vector4(25, 1, 7, 0) },
+            CameraPositioning = new CameraPoint { Point = new Vector4(26, 11, 29, 0) },
         });
         Data<CameraData>(camera).Trigger.Position = new Vector3(23, 4, 10);
 
@@ -133,9 +133,9 @@ public sealed class DuplicationTests : IDisposable
         AssertDuplicated(camera, copy);
         // Moving the copy and its points leaves the original's where they are
         Data<CameraData>(copy).Trigger.Position.X = 40;
-        ((CameraPoint)Data<CameraData>(copy).MainCamera2!).Point.Y = 20;
+        ((CameraPoint)Data<CameraData>(copy).CameraPositioning!).Point.Y = 20;
         Assert.Equal(23, Data<CameraData>(camera).Trigger.Position.X);
-        Assert.Equal(11, ((CameraPoint)Data<CameraData>(camera).MainCamera2!).Point.Y);
+        Assert.Equal(11, ((CameraPoint)Data<CameraData>(camera).CameraPositioning!).Point.Y);
     }
 
     [Fact]
@@ -164,7 +164,7 @@ public sealed class DuplicationTests : IDisposable
             Position = new Vector3(1, 2, 3),
             Scale = new Vector3(2, 3, 4),
             Instances = [crate.URI],
-            TriggerMessage1 = 7,
+            OnEnterOnce = 7,
         });
         var start = AddInstance<AiPosition>(6, asset => new AiPositionData(asset) { Coords = new Vector3(1, 0, 1), Radius = 2 });
         var end = AddInstance<AiPosition>(6, asset => new AiPositionData(asset) { Coords = new Vector3(5, 0, 5), Radius = 1 });

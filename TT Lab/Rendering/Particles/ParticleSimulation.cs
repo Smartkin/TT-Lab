@@ -289,7 +289,7 @@ public sealed class ParticleSimulation
 
     private Timing TimingOf(ParticleSystem system)
     {
-        return new Timing(system.TimingOffset + TimingOffset, system.EmitterOverTime, system.EmitterOverTimeRandom, system.EmitterOffTime, system.EmitterOffTimeRandom,
+        return new Timing(system.TimingOffset + TimingOffset, system.OnTime, system.OnTimeRandom, system.OffTime, system.OffTimeRandom,
             system.GenSort == TwinParticleSystem.GenSortType.RadialRotor, system.RandomEmit.Y, system.RandomEmit.Z);
     }
 
@@ -298,11 +298,11 @@ public sealed class ParticleSimulation
         _timing = TimingOf(system);
         // The emitter's cycle is shifted against the frame counter, unless its times are random
         var offset = system.TimingOffset + TimingOffset;
-        _onLeft = system.EmitterOverTime;
+        _onLeft = system.OnTime;
         _nextActiveFrame = _frame;
         _rotorYaw = 0;
         _rotorTilt = 0;
-        if (system.EmitterOverTimeRandom == 0 && system.EmitterOffTimeRandom == 0)
+        if (system.OnTimeRandom == 0 && system.OffTimeRandom == 0)
         {
             if (system.GenSort == TwinParticleSystem.GenSortType.RadialRotor)
             {
@@ -310,7 +310,7 @@ public sealed class ParticleSimulation
                 _rotorTilt = (short)(int)(offset * system.RandomEmit.Z);
             }
 
-            var period = system.EmitterOverTime + system.EmitterOffTime;
+            var period = system.OnTime + system.OffTime;
             if (period > 0)
             {
                 var into = _frame % period - offset;
@@ -358,8 +358,8 @@ public sealed class ParticleSimulation
         var wait = _enabled ? 1 : 50 + _random.Next(8);
         if (_onLeft <= 0)
         {
-            wait += system.EmitterOffTime + (system.EmitterOffTimeRandom != 0 ? 1 + _random.Next(system.EmitterOffTimeRandom) : 0);
-            _onLeft = system.EmitterOverTime + (system.EmitterOverTimeRandom != 0 ? 1 + _random.Next(system.EmitterOverTimeRandom) : 0);
+            wait += system.OffTime + (system.OffTimeRandom != 0 ? 1 + _random.Next(system.OffTimeRandom) : 0);
+            _onLeft = system.OnTime + (system.OnTimeRandom != 0 ? 1 + _random.Next(system.OnTimeRandom) : 0);
         }
 
         _nextActiveFrame = _frame + wait;

@@ -86,7 +86,7 @@ public sealed class PsfGlyphs
         for (var i = 0; i < font.CharacterData.Count; i++)
         {
             var character = font.CharacterData[i];
-            var code = font.SpaceIdentifier + i;
+            var code = font.FirstCharacter + i;
             var width = (int)MathF.Round(character.Size.X);
             var height = (int)MathF.Round(character.Size.Y);
             if (code > Char.MaxValue || width <= 0 || height <= 0)

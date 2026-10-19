@@ -34,13 +34,13 @@ namespace Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout
         /// </summary>
         UInt32 BehaviourListGrowth { get; set; }
         /// <summary>
-        /// The tools' copy of the object's exit point amount
+        /// The tools' copy of the object's <see cref="Code.ITwinObject.ExitPointCount"/>
         /// </summary>
-        Byte ObjectExitPoints { get; set; }
+        Byte ObjectExitPointCount { get; set; }
         /// <summary>
-        /// The tools' copy of the object's react joint amount
+        /// The tools' copy of the object's <see cref="Code.ITwinObject.JointIdCount"/>
         /// </summary>
-        Byte ObjectReactJoints { get; set; }
+        Byte ObjectJointIdCount { get; set; }
         /// <summary>
         /// The instance state flags of the instances the template makes, laid out like an object's
         /// </summary>

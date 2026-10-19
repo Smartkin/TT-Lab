@@ -30,10 +30,10 @@ public class ParticleSystem : IDocumentModel
         GenRate = twinPs.GenRate;
         MaxParticleCount = twinPs.MaxParticleCount;
         TimingOffset = twinPs.TimingOffset;
-        EmitterOverTime = twinPs.EmitterOverTime;
-        EmitterOverTimeRandom = twinPs.EmitterOverTimeRandom;
-        EmitterOffTime = twinPs.EmitterOffTime;
-        EmitterOffTimeRandom = twinPs.EmitterOffTimeRandom;
+        OnTime = twinPs.OnTime;
+        OnTimeRandom = twinPs.OnTimeRandom;
+        OffTime = twinPs.OffTime;
+        OffTimeRandom = twinPs.OffTimeRandom;
         GenSort = (TwinParticleSystem.GenSortType)twinPs.GenSort;
         GenCode = twinPs.GenCode;
         BlendMode = twinPs.BlendMode;
@@ -77,7 +77,7 @@ public class ParticleSystem : IDocumentModel
         TextureEnd = CloneUtils.Clone(twinPs.TextureEnd);
         CollisionRadius = CloneUtils.CloneArray(twinPs.CollisionRadius);
         CollisionNumSpheres = twinPs.CollisionNumSpheres;
-        DrawFlag = twinPs.DrawFlag;
+        DrawList = twinPs.DrawList;
         ScaleFactor = twinPs.ScaleFactor;
         ParticleGhostsNum = twinPs.ParticleGhostsNum;
         GhostSeparation = twinPs.GhostSeparation;
@@ -93,7 +93,7 @@ public class ParticleSystem : IDocumentModel
     /// </summary>
     public int ComputeMaxParticleCount()
     {
-        return TwinParticleSystem.ComputeMaxParticleCount(GenRate, ParticleLifeTime, EmitterOverTime, EmitterOverTimeRandom, EmitterOffTime, ParticleGhostsNum);
+        return TwinParticleSystem.ComputeMaxParticleCount(GenRate, ParticleLifeTime, OnTime, OnTimeRandom, OffTime, ParticleGhostsNum);
     }
 
     public void Write(BinaryWriter writer)
@@ -106,10 +106,10 @@ public class ParticleSystem : IDocumentModel
         MaxParticleCount = (UInt16)Math.Min(ComputeMaxParticleCount(), UInt16.MaxValue);
         twinPs.MaxParticleCount = MaxParticleCount;
         twinPs.TimingOffset = TimingOffset;
-        twinPs.EmitterOverTime = EmitterOverTime;
-        twinPs.EmitterOverTimeRandom = EmitterOverTimeRandom;
-        twinPs.EmitterOffTime = EmitterOffTime;
-        twinPs.EmitterOffTimeRandom = EmitterOffTimeRandom;
+        twinPs.OnTime = OnTime;
+        twinPs.OnTimeRandom = OnTimeRandom;
+        twinPs.OffTime = OffTime;
+        twinPs.OffTimeRandom = OffTimeRandom;
         twinPs.GenSort = (Byte)GenSort;
         twinPs.GenCode = GenCode;
         twinPs.BlendMode = BlendMode;
@@ -153,7 +153,7 @@ public class ParticleSystem : IDocumentModel
         twinPs.TextureEnd = CloneUtils.Clone(TextureEnd);
         twinPs.CollisionRadius = CloneUtils.CloneArray(CollisionRadius);
         twinPs.CollisionNumSpheres = CollisionNumSpheres;
-        twinPs.DrawFlag = DrawFlag;
+        twinPs.DrawList = DrawList;
         twinPs.ScaleFactor = ScaleFactor;
         twinPs.ParticleGhostsNum = ParticleGhostsNum;
         twinPs.GhostSeparation = GhostSeparation;
@@ -185,13 +185,13 @@ public class ParticleSystem : IDocumentModel
 
     [Editable(Caption = "Timing Offset (frames)")] public UInt16 TimingOffset { get; set; }
 
-    [Editable(Caption = "On Time (frames)")] public UInt16 EmitterOverTime { get; set; } = 1;
+    [Editable(Caption = "On Time (frames)")] public UInt16 OnTime { get; set; } = 1;
 
-    [Editable(Caption = "On Time Random (frames)")] public UInt16 EmitterOverTimeRandom { get; set; }
+    [Editable(Caption = "On Time Random (frames)")] public UInt16 OnTimeRandom { get; set; }
 
-    [Editable(Caption = "Off Time (frames)")] public UInt16 EmitterOffTime { get; set; }
+    [Editable(Caption = "Off Time (frames)")] public UInt16 OffTime { get; set; }
 
-    [Editable(Caption = "Off Time Random (frames)")] public UInt16 EmitterOffTimeRandom { get; set; }
+    [Editable(Caption = "Off Time Random (frames)")] public UInt16 OffTimeRandom { get; set; }
 
     [Editable]
     [EditorLinkedField(typeof(EmittersFollowGenerator), nameof(GenSort))]
@@ -322,9 +322,9 @@ public class ParticleSystem : IDocumentModel
     [Editable] public Byte CollisionNumSpheres { get; set; }
 
     // The list the game draws the system from: only list 0 and, for the Distortion mode, list 2 are drawn
-    [Editable(Caption = "Draw List", EditorDescType = typeof(ParticleDrawListEditorDesc), Hint = "The list the game draws the system from. List 0 is drawn every frame, list 1 never, list 2 only with the Distortion blend mode (which always goes in it)")]
+    [Editable(EditorDescType = typeof(ParticleDrawListEditorDesc), Hint = "The list the game draws the system from. List 0 is drawn every frame, list 1 never, list 2 only with the Distortion blend mode (which always goes in it)")]
     [EditorLinkedField(typeof(DrawListRead), nameof(BlendMode))]
-    public Byte DrawFlag { get; set; }
+    public Byte DrawList { get; set; }
 
     [Editable(Caption = "Scale Factor (super scale)")] public Single ScaleFactor { get; set; }
 

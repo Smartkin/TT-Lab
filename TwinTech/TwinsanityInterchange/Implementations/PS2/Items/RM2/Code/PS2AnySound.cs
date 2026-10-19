@@ -14,9 +14,9 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code
         public UInt32 Header { get; set; }
         public UInt16 Pitch { get; set; }
         public UInt16 Param1 { get; set; }
-        public UInt16 Param2 { get; set; }
-        public UInt16 Param3 { get; set; }
-        public UInt16 Param4 { get; set; }
+        public UInt16 UnusedParam2 { get; set; }
+        public UInt16 UnusedParam3 { get; set; }
+        public UInt16 UnusedParam4 { get; set; }
         public Byte[] Sound { get; set; }
 
         public override Int32 GetLength()
@@ -29,9 +29,9 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code
             Header = reader.ReadUInt32();
             Pitch = reader.ReadUInt16();
             Param1 = reader.ReadUInt16();
-            Param2 = reader.ReadUInt16();
-            Param3 = reader.ReadUInt16();
-            Param4 = reader.ReadUInt16();
+            UnusedParam2 = reader.ReadUInt16();
+            UnusedParam3 = reader.ReadUInt16();
+            UnusedParam4 = reader.ReadUInt16();
             var soundSize = reader.ReadUInt32();
             if ((Header & 1) == 0)
             {
@@ -46,9 +46,9 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code
             writer.Write(Header);
             writer.Write(Pitch);
             writer.Write(Param1);
-            writer.Write(Param2);
-            writer.Write(Param3);
-            writer.Write(Param4);
+            writer.Write(UnusedParam2);
+            writer.Write(UnusedParam3);
+            writer.Write(UnusedParam4);
             if ((Header & 1) == 0)
             {
                 writer.Write(Sound.Length / 2);

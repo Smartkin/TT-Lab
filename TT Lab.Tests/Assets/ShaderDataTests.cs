@@ -26,13 +26,13 @@ public class ShaderDataTests
         {
             LeftoverVector = FromBits(0xFFFF00FF, 0xFFFF50FF, 0xFFFFFFFF, 0xD1D2FFFF),
             ShaderColor = FromBits(0x3F800000, 0x7F800001, 0x80000000, 0x42800000),
-            UvScrollSpeed = FromBits(0x00000001, 0x00000101, 0x00000001, 0x00050040)
+            UvScroll = FromBits(0x00000001, 0x00000101, 0x00000001, 0x00050040)
         };
 
         var copy = JsonConvert.DeserializeObject<LabShader>(JsonConvert.SerializeObject(shader))!;
 
         Assert.Equal(Bits(shader.LeftoverVector), Bits(copy.LeftoverVector));
         Assert.Equal(Bits(shader.ShaderColor), Bits(copy.ShaderColor));
-        Assert.Equal(Bits(shader.UvScrollSpeed), Bits(copy.UvScrollSpeed));
+        Assert.Equal(Bits(shader.UvScroll), Bits(copy.UvScroll));
     }
 }

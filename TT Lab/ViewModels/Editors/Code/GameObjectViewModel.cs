@@ -94,8 +94,8 @@ public class GameObjectViewModel : ResourceEditorViewModel
         _name = data.Name;
         _type = data.Type;
         _subType = data.SubType;
-        _cameraReactJointAmount = data.CameraReactJointAmount;
-        _exitPointAmount = data.ExitPointAmount;
+        _cameraReactJointAmount = data.JointIdCount;
+        _exitPointAmount = data.ExitPointCount;
         _instanceStateFlags = new InstanceStateFlagsViewModel(data.InstanceStateFlags);
         _commandPack = new BehaviourCommandPackViewModel(this, data.BehaviourPack);
         DirtyTracker.AddChild(_commandPack);
@@ -154,8 +154,8 @@ public class GameObjectViewModel : ResourceEditorViewModel
         var data = assetManager.GetAssetData<GameObjectData>(EditableResource);
         data.Name = _name;
         data.SubType = _subType;
-        data.CameraReactJointAmount = _cameraReactJointAmount;
-        data.ExitPointAmount = _exitPointAmount;
+        data.JointIdCount = _cameraReactJointAmount;
+        data.ExitPointCount = _exitPointAmount;
         data.InstanceStateFlags = (Enums.InstanceState)_instanceStateFlags.StateFlags;
         data.BehaviourPack = _commandPack.Code.Text;
         
@@ -250,7 +250,7 @@ public class GameObjectViewModel : ResourceEditorViewModel
                                        """;
 
     [MarkDirty]
-    public byte CameraReactJointAmount
+    public byte JointIdCount
     {
         get => _cameraReactJointAmount;
         set
@@ -264,7 +264,7 @@ public class GameObjectViewModel : ResourceEditorViewModel
     }
 
     [MarkDirty]
-    public byte ExitPointAmount
+    public byte ExitPointCount
     {
         get => _exitPointAmount;
         set

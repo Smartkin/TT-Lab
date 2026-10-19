@@ -77,7 +77,7 @@ def _skydome(target):
     meshes = [node for node in tlm.traverse(file.root) if node.get("kind") == "skydome_mesh"]
     check(len(meshes) == 1 and meshes[0]["data"]["Order"] == 0, "the file's sky meshes are %s" % [node.get("name") for node in meshes])
     shader = file.materials[0]["data"]["Shaders"][0]
-    check((shader["ShaderType"], file.materials[0]["data"]["DmaChainIndex"], shader["DepthTest"]) == (10, 0, 1), "the sky's material isn't a sky's: %s" % shader)
+    check((shader["ShaderType"], file.materials[0]["data"]["RenderBucket"], shader["DepthTest"]) == (10, 0, 1), "the sky's material isn't a sky's: %s" % shader)
     return warnings
 
 

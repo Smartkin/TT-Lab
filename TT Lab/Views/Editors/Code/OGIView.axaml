@@ -35,7 +35,7 @@
                         </StackPanel>
                     </Expander>
                     <Expander HorizontalAlignment="Stretch" Header="Joint Indices">
-                        <ListBox MaxHeight="200" ItemsSource="{Binding JointIndices}">
+                        <ListBox MaxHeight="200" ItemsSource="{Binding RigidModelJoints}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <TextBlock Text="{Binding Value}"/>

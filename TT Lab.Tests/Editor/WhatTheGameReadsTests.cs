@@ -57,7 +57,7 @@ public sealed class WhatTheGameReadsTests : IDisposable
         Assert.True(Grayed(document, $"{system}.RampTime"));
         Assert.True(Grayed(document, $"{system}.StarRadialPoints"));
         Assert.True(Grayed(document, $"{system}.Distortion"));
-        Assert.False(Grayed(document, $"{system}.DrawFlag"));
+        Assert.False(Grayed(document, $"{system}.DrawList"));
         Assert.True(Grayed(document, $"{system}.GhostSeparation"));
         Assert.True(Grayed(document, $"{system}.CollisionRadius"));
         // A list follows what it's linked to, its elements don't: they looked for the list's siblings among their own and logged a
@@ -75,10 +75,10 @@ public sealed class WhatTheGameReadsTests : IDisposable
 
         document.PropertyGraph.Find($"{system}.BlendMode")!.SetValue(ParticleBlendModes.Distortion);
         Assert.False(Grayed(document, $"{system}.Distortion"));
-        Assert.True(Grayed(document, $"{system}.DrawFlag"));
+        Assert.True(Grayed(document, $"{system}.DrawList"));
         document.Undo();
         Assert.True(Grayed(document, $"{system}.Distortion"));
-        Assert.False(Grayed(document, $"{system}.DrawFlag"));
+        Assert.False(Grayed(document, $"{system}.DrawList"));
 
         foreach (var hidden in new[] { "UnusedByte", "UnusedFloat1", "UnusedFloat5", "TextureFrameCount", "TextureFrameRate", "MinSize", "MaxRotation", "UnusedGradient1" })
         {
@@ -146,9 +146,9 @@ public sealed class WhatTheGameReadsTests : IDisposable
         Assert.False(Grayed(document, $"{shader}.FixedAlphaValue"));
 
         Assert.True(Grayed(document, $"{shader}.DAlphaTestMode"));
-        Assert.True(Grayed(document, $"{shader}.UvScrollSpeed"));
-        document.PropertyGraph.Find($"{shader}.XScrollSettings")!.SetValue(TwinShader.XScrollFormula.Linear);
-        Assert.False(Grayed(document, $"{shader}.UvScrollSpeed"));
+        Assert.True(Grayed(document, $"{shader}.UvScroll"));
+        document.PropertyGraph.Find($"{shader}.XScrollSettings")!.SetValue(TwinShader.XScrollFormula.Scroll);
+        Assert.False(Grayed(document, $"{shader}.UvScroll"));
         Assert.True(Grayed(document, $"{shader}.AnimationDrivesColor"));
 
         Assert.False(Grayed(document, $"{shader}.DepthTest"));
@@ -173,7 +173,7 @@ public sealed class WhatTheGameReadsTests : IDisposable
     public void SurfacesGrayOutTheirMessageWithoutAMessageBit()
     {
         var surface = _project.Add(new CollisionSurface { Chunk = "default", LayoutID = ChunkLayouts.CollisionSurfaces }, "Ground");
-        var data = new CollisionSurfaceData(surface) { CollisionMask = Enums.SurfaceCollisionFlags.SolidToPlayer, UnreadValue8 = 0 };
+        var data = new CollisionSurfaceData(surface) { CollisionMask = Enums.SurfaceCollisionFlags.SolidToPlayer, DownhillPull = 0 };
         surface.SetData(data);
         var document = Open(surface);
 
@@ -181,18 +181,17 @@ public sealed class WhatTheGameReadsTests : IDisposable
         document.PropertyGraph.Find("Root.AssetData.CollisionMask")!.SetValue(Enums.SurfaceCollisionFlags.SolidToPlayer | Enums.SurfaceCollisionFlags.SendsContactMessageToPlayer);
         Assert.False(Grayed(document, "Root.AssetData.ContactMessage"));
 
-        Assert.True(Grayed(document, "Root.AssetData.UnreadValue9"));
-        document.PropertyGraph.Find("Root.AssetData.UnreadValue8")!.SetValue(35.0f);
-        Assert.False(Grayed(document, "Root.AssetData.UnreadValue9"));
+        Assert.True(Grayed(document, "Root.AssetData.DownhillPullSlope"));
+        document.PropertyGraph.Find("Root.AssetData.DownhillPull")!.SetValue(35.0f);
+        Assert.False(Grayed(document, "Root.AssetData.DownhillPullSlope"));
     }
 
-    // The game uses a link's load wall whenever it has one (the wall's bit, not the keep bit 8), its loading without the player only
-    // with hulls
+    // The game uses a link's load wall whenever it has one (the wall's bit, not its keep), its loading without the player only with hulls
     [AvaloniaFact]
     public void ALinksWallIsAlwaysReadItsLoadingWithoutThePlayerOnlyWithHulls()
     {
         var links = _project.Add(new ChunkLinks { Chunk = "default" }, "Links");
-        var walled = new ChunkLink { IsLoadWallActive = false };
+        var walled = new ChunkLink { Keep = 0 };
         var hulled = new ChunkLink();
         hulled.Hulls.Add(new ChunkLinkHull(TwinCollisionHull.CreateBox(new Vector4(-1, 0, -1, 1), new Vector4(1, 2, 1, 1))));
         links.SetData(new ChunkLinksData(links) { Links = [walled, hulled] });
@@ -216,27 +215,27 @@ public sealed class WhatTheGameReadsTests : IDisposable
         var spline = new CameraSpline { StepLength = 1 };
         for (var i = 0; i < 4; i++)
         {
-            spline.PathPoints.Add(new Vector4(i, 0, 0, BitConverter.UInt32BitsToSingle(CameraGeometry.NeutralKeySample)));
+            spline.Samples.Add(new Vector4(i, 0, 0, BitConverter.UInt32BitsToSingle(CameraGeometry.NeutralKeySample)));
             spline.Tangents.Add(new Vector4(1, 0, 0, 1));
         }
 
         spline.ArcLengths = [1, 2, 3];
         spline.InverseSteps = [0.2f, 0.2f, 0.2f];
-        camera.SetData(new CameraData(camera) { MainCamera1 = new CameraZone(), MainCamera2 = spline });
+        camera.SetData(new CameraData(camera) { CameraLookAt = new CameraZone(), CameraPositioning = spline });
         var document = Open(camera);
 
-        Assert.False(Shown(document, "Root.AssetData.MainCamera1.Offset"));
-        Assert.False(Shown(document, "Root.AssetData.MainCamera1.Follow"));
-        Assert.False(Shown(document, "Root.AssetData.MainCamera1.FollowRate"));
-        Assert.True(Shown(document, "Root.AssetData.MainCamera2.Offset"));
+        Assert.False(Shown(document, "Root.AssetData.CameraLookAt.Offset"));
+        Assert.False(Shown(document, "Root.AssetData.CameraLookAt.Follow"));
+        Assert.False(Shown(document, "Root.AssetData.CameraLookAt.FollowRate"));
+        Assert.True(Shown(document, "Root.AssetData.CameraPositioning.Offset"));
 
-        Assert.True(Grayed(document, "Root.AssetData.MainCamera2.Offset"));
-        document.PropertyGraph.Find("Root.AssetData.MainCamera2.SplineFlags.TakesOffset")!.SetValue(true);
-        Assert.False(Grayed(document, "Root.AssetData.MainCamera2.Offset"));
+        Assert.True(Grayed(document, "Root.AssetData.CameraPositioning.Offset"));
+        document.PropertyGraph.Find("Root.AssetData.CameraPositioning.SplineFlags.TakesOffset")!.SetValue(true);
+        Assert.False(Grayed(document, "Root.AssetData.CameraPositioning.Offset"));
 
-        Assert.True(Grayed(document, "Root.AssetData.MainCamera2.FollowRate"));
-        document.PropertyGraph.Find("Root.AssetData.MainCamera2.Follow")!.SetValue(CameraSubBase.FollowMode.AtRate);
-        Assert.False(Grayed(document, "Root.AssetData.MainCamera2.FollowRate"));
+        Assert.True(Grayed(document, "Root.AssetData.CameraPositioning.FollowRate"));
+        document.PropertyGraph.Find("Root.AssetData.CameraPositioning.Follow")!.SetValue(CameraSubBase.FollowMode.AtRate);
+        Assert.False(Grayed(document, "Root.AssetData.CameraPositioning.FollowRate"));
     }
 
     // A subtype picked in the inspector gets its fields linked as well: they were looked for under a node outside the graph
@@ -247,11 +246,11 @@ public sealed class WhatTheGameReadsTests : IDisposable
         camera.SetData(new CameraData(camera));
         var document = Open(camera);
 
-        document.PropertyGraph.Find("Root.AssetData.MainCamera1")!.SetValue(new CameraLine());
+        document.PropertyGraph.Find("Root.AssetData.CameraLookAt")!.SetValue(new CameraLine());
 
-        Assert.True(Grayed(document, "Root.AssetData.MainCamera1.FollowRate"));
-        document.PropertyGraph.Find("Root.AssetData.MainCamera1.Follow")!.SetValue(CameraSubBase.FollowMode.AtRate);
-        Assert.False(Grayed(document, "Root.AssetData.MainCamera1.FollowRate"));
+        Assert.True(Grayed(document, "Root.AssetData.CameraLookAt.FollowRate"));
+        document.PropertyGraph.Find("Root.AssetData.CameraLookAt.Follow")!.SetValue(CameraSubBase.FollowMode.AtRate);
+        Assert.False(Grayed(document, "Root.AssetData.CameraLookAt.FollowRate"));
     }
 
     // A trigger of kind 0 is a box of its chunk's second reverb, which only takes where the box is; a camera's kind is its priority
@@ -263,15 +262,15 @@ public sealed class WhatTheGameReadsTests : IDisposable
         var document = Open(trigger);
 
         Assert.False(Grayed(document, "Root.AssetData.ObjectActivatorMask"));
-        Assert.True(Grayed(document, "Root.AssetData.TriggerMessage1"));
-        document.PropertyGraph.Find("Root.AssetData.TriggerArgument1Enabled")!.SetValue(true);
-        Assert.False(Grayed(document, "Root.AssetData.TriggerMessage1"));
+        Assert.True(Grayed(document, "Root.AssetData.OnEnterOnce"));
+        document.PropertyGraph.Find("Root.AssetData.OnEnterOnceEnabled")!.SetValue(true);
+        Assert.False(Grayed(document, "Root.AssetData.OnEnterOnce"));
 
         // Neither do the bits of a value of flags
         Assert.All(document.PropertyGraph.Find("Root.AssetData.ObjectActivatorMask")!.Children, bit => Assert.Empty(bit.Metadata!.FieldReactors));
 
         document.PropertyGraph.Find("Root.AssetData.Kind")!.SetValue((Byte)0);
-        foreach (var field in new[] { "ObjectActivatorMask", "Instances", "CheckInterval", "NotPolled", "TriggerArgument1Enabled", "TriggerMessage1" })
+        foreach (var field in new[] { "ObjectActivatorMask", "Instances", "CheckInterval", "NotPolled", "OnEnterOnceEnabled", "OnEnterOnce" })
         {
             Assert.True(Grayed(document, $"Root.AssetData.{field}"), field);
         }
@@ -280,7 +279,7 @@ public sealed class WhatTheGameReadsTests : IDisposable
         Assert.False(Grayed(document, "Root.AssetData.Kind"));
 
         document.Undo();
-        Assert.False(Grayed(document, "Root.AssetData.TriggerMessage1"));
+        Assert.False(Grayed(document, "Root.AssetData.OnEnterOnce"));
         Assert.False(Grayed(document, "Root.AssetData.CheckInterval"));
 
         // New cameras' triggers have priority 0
@@ -297,7 +296,7 @@ public sealed class WhatTheGameReadsTests : IDisposable
     [Fact]
     public void ATriggerBehavioursMessageKeepsToItsBits()
     {
-        var packed = new TwinObjectTriggerBehaviour { MessageID = 1500, TriggerBehaviour = 5 }.Compress();
+        var packed = new TwinObjectTriggerBehaviour { MessageID = 1500, Starter = 5 }.Compress();
 
         Assert.Equal(5U, packed >> 10 & 0x3FFF);
         Assert.Equal(1500U & 0x3FF, packed & 0x3FF);

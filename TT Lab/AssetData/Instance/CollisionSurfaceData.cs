@@ -38,12 +38,12 @@ public class CollisionSurfaceData : AbstractAssetData
             PhysicsParameters[i] = -1;
         }
 
-        PhysicsParameters[SurfacePhysics.Unread5] = 1000000;
+        PhysicsParameters[SurfacePhysics.GroundAcceleration] = 1000000;
         PhysicsParameters[SurfacePhysics.Friction] = 1;
         PhysicsParameters[SurfacePhysics.Restitution] = 1;
         CollisionMask = SurfaceCollisionFlags.SolidToPlayerProbes | SurfaceCollisionFlags.BlocksCamera | SurfaceCollisionFlags.SolidToObjects |
                         SurfaceCollisionFlags.BlocksLineOfSight | SurfaceCollisionFlags.SolidToPlayer | (SurfaceCollisionFlags)0xFF000;
-        UnusedVector = new Vector4(0, 0, 0, 1);
+        Flow = new Vector4(0, 0, 0, 1);
         ContactMessage = new ContactMessage();
         StepSoundId1 = LabURI.Empty;
         StepSoundId2 = LabURI.Empty;
@@ -51,9 +51,9 @@ public class CollisionSurfaceData : AbstractAssetData
         HardImpactSoundId = LabURI.Empty;
         LandSoundId = LabURI.Empty;
         ScrapeSoundId = LabURI.Empty;
-        ImpactParticleSystemId = DefaultParticleSystemFieldViewModel.None;
-        HardImpactParticleSystemId = DefaultParticleSystemFieldViewModel.None;
-        StepParticleSystemId = DefaultParticleSystemFieldViewModel.None;
+        ImpactParticles = DefaultParticleSystemFieldViewModel.None;
+        HardImpactParticles = DefaultParticleSystemFieldViewModel.None;
+        StepParticles = DefaultParticleSystemFieldViewModel.None;
     }
 
     public CollisionSurfaceData(IAsset asset, ITwinSurface collisionSurface) : this(asset)
@@ -84,7 +84,7 @@ public class CollisionSurfaceData : AbstractAssetData
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Impact particles", Hint = "Played on impact (contact kind 0) and when objects touch water. " + ParticleKinds, EditorDescType = typeof(DefaultParticleSystemEditorDesc))]
-    public UInt16 ImpactParticleSystemId { get; set; }
+    public UInt16 ImpactParticles { get; set; }
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Step sound 1", Hint = "Contact kind 1, played by scripts. " + SoundKinds)]
@@ -106,7 +106,7 @@ public class CollisionSurfaceData : AbstractAssetData
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Step particles", Hint = "Played with the step sounds (contact kinds 1 and 2). " + ParticleKinds, EditorDescType = typeof(DefaultParticleSystemEditorDesc))]
-    public UInt16 StepParticleSystemId { get; set; }
+    public UInt16 StepParticles { get; set; }
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Land sound", Hint = "Contact kind 3, played by scripts (on sand it throws sand up too)")]
@@ -132,7 +132,7 @@ public class CollisionSurfaceData : AbstractAssetData
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Hard impact particles", Hint = "Played on a hard impact (contact kind 4). " + ParticleKinds, EditorDescType = typeof(DefaultParticleSystemEditorDesc))]
-    public UInt16 HardImpactParticleSystemId { get; set; }
+    public UInt16 HardImpactParticles { get; set; }
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Scrape sound", Hint = "Contact kind 5: objects scraping along the surface")]
@@ -154,18 +154,18 @@ public class CollisionSurfaceData : AbstractAssetData
     public Single Restitution { get => PhysicsParameters[SurfacePhysics.Restitution]; set => PhysicsParameters[SurfacePhysics.Restitution] = value; }
 
     [JsonIgnore]
-    [Editable(Caption = "Ground acceleration", Hint = "How fast a character standing on the surface gets to the velocity it's steered at, plus the flow, in units a second per second: 1000000 on most surfaces (at once), 5 and 2 on the slippy ones, 120 on liquids and deadly surfaces. " +
-                                                     "A held crouch slide lasts longer the lower it is, while held at 3.5 or less")]
-    public Single UnreadValue5 { get => PhysicsParameters[SurfacePhysics.Unread5]; set => PhysicsParameters[SurfacePhysics.Unread5] = value; }
+    [Editable(Hint = "How fast a character standing on the surface gets to the velocity it's steered at, plus the flow, in units a second per second: 1000000 on most surfaces (at once), 5 and 2 on the slippy ones, 120 on liquids and deadly surfaces. " +
+                     "A held crouch slide lasts longer the lower it is, while held at 3.5 or less")]
+    public Single GroundAcceleration { get => PhysicsParameters[SurfacePhysics.GroundAcceleration]; set => PhysicsParameters[SurfacePhysics.GroundAcceleration] = value; }
 
     [JsonIgnore]
-    [Editable(Caption = "Downhill pull", Hint = "How hard ground of the surface steeper than the downhill pull slope pulls a character down it, in units a second per second, all of it on ground of 30 degrees or more: 35 or 45 on the slippy surfaces, 0 for none")]
-    public Single UnreadValue8 { get => PhysicsParameters[SurfacePhysics.Unread8]; set => PhysicsParameters[SurfacePhysics.Unread8] = value; }
+    [Editable(Hint = "How hard ground of the surface steeper than the downhill pull slope pulls a character down it, in units a second per second, all of it on ground of 30 degrees or more: 35 or 45 on the slippy surfaces, 0 for none")]
+    public Single DownhillPull { get => PhysicsParameters[SurfacePhysics.DownhillPull]; set => PhysicsParameters[SurfacePhysics.DownhillPull] = value; }
 
     [JsonIgnore]
-    [Editable(Caption = "Downhill pull slope", Hint = "The downhill pull works on ground whose normal's Y is below this: 0.98 (11 degrees of slope) or 0.99 (8 degrees) on the slippy surfaces")]
-    [EditorLinkedField(typeof(DownhillSlopeRead), nameof(UnreadValue8))]
-    public Single UnreadValue9 { get => PhysicsParameters[SurfacePhysics.Unread9]; set => PhysicsParameters[SurfacePhysics.Unread9] = value; }
+    [Editable(Hint = "The downhill pull works on ground whose normal's Y is below this: 0.98 (11 degrees of slope) or 0.99 (8 degrees) on the slippy surfaces")]
+    [EditorLinkedField(typeof(DownhillSlopeRead), nameof(DownhillPull))]
+    public Single DownhillPullSlope { get => PhysicsParameters[SurfacePhysics.DownhillPullSlope]; set => PhysicsParameters[SurfacePhysics.DownhillPullSlope] = value; }
 
     /// <summary>
     /// The 10 floats of the game's surface, edited through the properties above
@@ -174,8 +174,8 @@ public class CollisionSurfaceData : AbstractAssetData
     public Single[] PhysicsParameters { get; set; }
 
     [JsonProperty(Required = Required.Always)]
-    [Editable(Caption = "Flow", Hint = "A velocity along the ground (X and Z) the surface carries the characters standing on it along at, added to where they're steered: (0, 0, 0, 1) on every retail surface")]
-    public Vector4 UnusedVector { get; set; }
+    [Editable(Hint = "A velocity along the ground (X and Z) the surface carries the characters standing on it along at, added to where they're steered: (0, 0, 0, 1) on every retail surface")]
+    public Vector4 Flow { get; set; }
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Contact message", Hint = "What touching the surface does: handed to the player standing on it with bit 9 of the mask and to the agents of rigid bodies touching it with bit 8. The deadly surfaces deal 100 hit points of their kind of hit")]
@@ -191,7 +191,7 @@ public class CollisionSurfaceData : AbstractAssetData
 
     private sealed class DownhillSlopeRead : ReadWhen<CollisionSurfaceData>
     {
-        protected override Boolean IsRead(CollisionSurfaceData owner) => owner.UnreadValue8 > 0;
+        protected override Boolean IsRead(CollisionSurfaceData owner) => owner.DownhillPull > 0;
     }
 
     protected override void Dispose(Boolean disposing)
@@ -210,11 +210,11 @@ public class CollisionSurfaceData : AbstractAssetData
         HardImpactSoundId = SoundOf(collisionSurface.HardImpactSoundId);
         LandSoundId = SoundOf(collisionSurface.LandSoundId);
         ScrapeSoundId = SoundOf(collisionSurface.ScrapeSoundId);
-        ImpactParticleSystemId = collisionSurface.ImpactParticleSystemId;
-        HardImpactParticleSystemId = collisionSurface.HardImpactParticleSystemId;
-        StepParticleSystemId = collisionSurface.StepParticleSystemId;
+        ImpactParticles = collisionSurface.ImpactParticles;
+        HardImpactParticles = collisionSurface.HardImpactParticles;
+        StepParticles = collisionSurface.StepParticles;
         PhysicsParameters = CloneUtils.CloneArray(collisionSurface.PhysicsParameters);
-        UnusedVector = CloneUtils.Clone(collisionSurface.UnusedVector);
+        Flow = CloneUtils.Clone(collisionSurface.Flow);
         ContactMessage = new ContactMessage(collisionSurface.ContactMessage);
     }
 
@@ -257,11 +257,11 @@ public class CollisionSurfaceData : AbstractAssetData
         writer.Write((UInt16)SurfaceID);
         writer.Write(IdOf(StepSoundId1));
         writer.Write(IdOf(StepSoundId2));
-        writer.Write(ImpactParticleSystemId);
-        writer.Write(HardImpactParticleSystemId);
+        writer.Write(ImpactParticles);
+        writer.Write(HardImpactParticles);
         writer.Write(IdOf(ImpactSoundId));
         writer.Write(IdOf(HardImpactSoundId));
-        writer.Write(StepParticleSystemId);
+        writer.Write(StepParticles);
         writer.Write(IdOf(LandSoundId));
         writer.Write(IdOf(ScrapeSoundId));
         writer.Write((UInt16)0xFFFF); // The game reads 9 IDs, the tools wrote one more
@@ -270,7 +270,7 @@ public class CollisionSurfaceData : AbstractAssetData
             writer.Write(param);
         }
 
-        UnusedVector.Write(writer);
+        Flow.Write(writer);
         ContactMessage.Write(writer);
 
         writer.Flush();

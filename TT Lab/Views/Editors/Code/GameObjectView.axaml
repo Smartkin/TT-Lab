@@ -39,8 +39,8 @@
                             <controls:LabeledTextBox LayoutOrientation="Horizontal" HorizontalAlignment="Stretch" TextBoxName="Object Name" Text="{Binding Name}"/>
                             <controls:LabeledDropList LayoutOrientation="Horizontal" DropListName="Type" SelectedItem="{Binding Type}" Items="{Binding ObjectTypes}"/>
                             <controls:LabeledTextBox ToolTip.Tip="{Binding SubTypeHintString}" LayoutOrientation="Horizontal" HorizontalAlignment="Stretch" TextBoxName="Sub Type (Read the hint by hovering over)" Text="{Binding SubType}"/>
-                            <controls:LabeledTextBox LayoutOrientation="Horizontal" HorizontalAlignment="Stretch" TextBoxName="Camera Controlled Joints Amount" Text="{Binding CameraReactJointAmount}"/>
-                            <controls:LabeledTextBox LayoutOrientation="Horizontal" HorizontalAlignment="Stretch" TextBoxName="Exit Points Amount (in OGI/Skeleton)" Text="{Binding ExitPointAmount}"/>
+                            <controls:LabeledTextBox LayoutOrientation="Horizontal" HorizontalAlignment="Stretch" TextBoxName="Joint ID count" Text="{Binding JointIdCount}"/>
+                            <controls:LabeledTextBox LayoutOrientation="Horizontal" HorizontalAlignment="Stretch" TextBoxName="Exit point count" Text="{Binding ExitPointCount}"/>
                             <Expander IsExpanded="True" HorizontalAlignment="Stretch" Header="Slots (used for Behaviours)">
                                 <StackPanel Margin="5, 0, 0, 0" Orientation="Vertical">
                                     <Expander HorizontalAlignment="Stretch" Header="OGI/Animation slots">

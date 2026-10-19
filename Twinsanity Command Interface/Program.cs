@@ -63,11 +63,11 @@ class Program
                 psf.Read(fontReader, (int)fontReader.BaseStream.Length);
             }
 
-            Console.WriteLine($"space {psf.SpaceIdentifier} characters {psf.CharacterData.Count} pages {psf.FontPages.Count}");
+            Console.WriteLine($"space {psf.FirstCharacter} characters {psf.CharacterData.Count} pages {psf.FontPages.Count}");
             for (var i = 0; i < psf.CharacterData.Count; i++)
             {
                 var c = psf.CharacterData[i];
-                var code = psf.SpaceIdentifier + i;
+                var code = psf.FirstCharacter + i;
                 Console.WriteLine($"{code} 0x{code:X2} '{(code is >= 0x20 and < 0x7F or >= 0xA0 ? (char)code : '?')}' page {c.FontPageSpecifier} uv {c.PageUv.X},{c.PageUv.Y} size {c.Size.X}x{c.Size.Y}");
             }
 
@@ -625,7 +625,7 @@ class Program
 
         var left = Load(leftPath);
         var right = Load(rightPath);
-        Console.WriteLine($"space {left.SpaceIdentifier} vs {right.SpaceIdentifier}, characters {left.CharacterData.Count} vs {right.CharacterData.Count}, pages {left.FontPages.Count} vs {right.FontPages.Count}");
+        Console.WriteLine($"space {left.FirstCharacter} vs {right.FirstCharacter}, characters {left.CharacterData.Count} vs {right.CharacterData.Count}, pages {left.FontPages.Count} vs {right.FontPages.Count}");
         var differing = 0;
         for (var i = 0; i < Math.Min(left.CharacterData.Count, right.CharacterData.Count); i++)
         {
@@ -876,7 +876,7 @@ class Program
                 var item = section.GetItem(i);
                 var extra = item switch
                 {
-                    PS2AnyMaterial material => $" '{material.Name}' dma {material.DmaChainIndex} flags {material.ActivatedShaders} shaders {material.Shaders.Count} tex {string.Join("/", material.Shaders.Select(shader => shader.TextureId.ToString("X")))}",
+                    PS2AnyMaterial material => $" '{material.Name}' dma {material.RenderBucket} flags {material.ActivatedShaders} shaders {material.Shaders.Count} tex {string.Join("/", material.Shaders.Select(shader => shader.TextureId.ToString("X")))}",
                     PS2AnyTexture texture => $" {1 << texture.ImageWidthPower}x{1 << texture.ImageHeightPower} {texture.TextureFormat}/{texture.DestinationTextureFormat} mips {texture.MipLevels} tbw {texture.TextureBufferWidth} cbp {texture.ClutBufferBasePointer} fun {texture.TexFun} data {texture.TextureData.Length}",
                     PS2AnyRigidModel rigid => $" model {rigid.Model:X} materials {string.Join("/", rigid.Materials.Select(id => id.ToString("X")))}",
                     _ => ""

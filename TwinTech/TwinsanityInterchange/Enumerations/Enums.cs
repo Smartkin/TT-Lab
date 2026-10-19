@@ -17,23 +17,14 @@ namespace Twinsanity.TwinsanityInterchange.Enumerations
             LAYER_8
         }
 
-        public enum ObjectType
-        {
-            PLAYABLE_CHARACTER,
-            PICKUP,
-            CRATE,
-            CREATURE,
-            GENERIC_OBJECT,
-            GRABBABLE,
-            PAY_GATE,
-            GRAPLE,
-            PROJECTILE
-        }
-
+        /// <summary>
+        /// The layout of a LOD's file (LodRead): its distances as they are, which the game squares when it reads them (a count of
+        /// meshes in a word and a word after the distances nothing reads), or already squared (a count in a byte), every retail LOD's
+        /// </summary>
         public enum LodType
         {
-            FULL = 0x1001,
-            COMPRESSED = 0x1002
+            Distances = 0x1001,
+            SquaredDistances = 0x1002
         }
 
         /// <summary>
@@ -63,17 +54,17 @@ namespace Twinsanity.TwinsanityInterchange.Enumerations
             [Description("What stands on it rides along (its instance's flag 14, which dynamic scenery always has): characters standing on its " +
                          "collision hulls move with it while its matrix isn't scaled, rigid bodies landing on it ride its movement (with " +
                          "TracksMovement). Scripts can test it with SoftFlagSet(4)")]
-            PlayableCharacterCanMoveAlong = 1 << 4,
+            CarriesRiders = 1 << 4,
             [Description("The instance keeps its transform of the previous frame (dynamic scenery always does), which what stands on it moves by")]
             TracksMovement = 1 << 5,
             [Description("The instance gets a slot among its chunk's persistent flags, set by scripts (SetPersistentFlag) and the movies it played, " +
                          "and tested by CheckPersistentFlagCondition")]
-            SyncCrossChunkState = 1 << 6,
+            PersistentFlag = 1 << 6,
             [Description("The persistent flag is kept in the chunk's own store, which every instance's flag goes to, instead of the level's")]
-            PersistentFlagInChunkStore = 1 << 7,
+            FlagInChunkStore = 1 << 7,
             [Description("Hits reach it: its agent hears attacks (unless its part is invulnerable), and the scripts' HitInstancesInBoxes and the " +
                          "Humiliskate's and the Rollerbrawl's hits find it. Scripts switch it")]
-            ReceiveOnTriggerSignals = 1 << 8,
+            ReceivesTriggerSignals = 1 << 8,
             [Description("The agent hits back the characters attacking it")]
             CanDamageCharacter = 1 << 9,
             [Description("Stops the characters' body slam; on a crate, crates falling on it land on it instead of slamming it")]
@@ -91,49 +82,49 @@ namespace Twinsanity.TwinsanityInterchange.Enumerations
             [Description("The agent always hits back the characters attacking it, and its script never hears of attacks or contacts")]
             CanAlwaysDamageCharacter = 1 << 16,
             [Description("Projectiles hitting it bounce back")]
-            BulletsWillBounceBack = 1 << 17,
+            BulletsBounceBack = 1 << 17,
             [Description("Placed on the ground when created: a ray cast from 1 above the instance to 7 below it, the instance goes where it hits " +
                          "plus its float property 5")]
-            SnapToGround = 1 << 18,
+            SnapsToGround = 1 << 18,
             [Description("The scripts' own: no engine code reads it, SoftFlagSet(19) tests it. The retail creatures', drones', bats' and penguins' " +
                          "scripts take bits 19 to 31 as options of their instances")]
-            Unknown4 = 1 << 19,
+            SoftFlag19 = 1 << 19,
             [Description("The scripts' own: no engine code reads it, SoftFlagSet(20) tests it. The retail creatures', drones', bats' and penguins' " +
                          "scripts take bits 19 to 31 as options of their instances")]
-            Unknown5 = 1 << 20,
+            SoftFlag20 = 1 << 20,
             [Description("The scripts' own: no engine code reads it, SoftFlagSet(21) tests it. The retail creatures', drones', bats' and penguins' " +
                          "scripts take bits 19 to 31 as options of their instances")]
-            Unknown6 = 1 << 21,
+            SoftFlag21 = 1 << 21,
             [Description("The scripts' own: no engine code reads it, SoftFlagSet(22) tests it. The retail creatures', drones', bats' and penguins' " +
                          "scripts take bits 19 to 31 as options of their instances")]
-            Unknown7 = 1 << 22,
+            SoftFlag22 = 1 << 22,
             [Description("The scripts' own: no engine code reads it, SoftFlagSet(23) tests it. The retail creatures', drones', bats' and penguins' " +
                          "scripts take bits 19 to 31 as options of their instances")]
-            Unknown8 = 1 << 23,
+            SoftFlag23 = 1 << 23,
             [Description("The scripts' own: no engine code reads it, SoftFlagSet(24) tests it. The retail creatures', drones', bats' and penguins' " +
                          "scripts take bits 19 to 31 as options of their instances")]
-            Unknown9 = 1 << 24,
+            SoftFlag24 = 1 << 24,
             [Description("The scripts' own: no engine code reads it, SoftFlagSet(25) tests it. The retail creatures', drones', bats' and penguins' " +
                          "scripts take bits 19 to 31 as options of their instances")]
-            Unknown10 = 1 << 25,
+            SoftFlag25 = 1 << 25,
             [Description("The scripts' own: no engine code reads it, SoftFlagSet(26) tests it. The retail creatures', drones', bats' and penguins' " +
                          "scripts take bits 19 to 31 as options of their instances")]
-            Unknown11 = 1 << 26,
+            SoftFlag26 = 1 << 26,
             [Description("The scripts' own: no engine code reads it, SoftFlagSet(27) tests it. The retail creatures', drones', bats' and penguins' " +
                          "scripts take bits 19 to 31 as options of their instances")]
-            Unknown12 = 1 << 27,
+            SoftFlag27 = 1 << 27,
             [Description("The scripts' own: no engine code reads it, SoftFlagSet(28) tests it. The retail creatures', drones', bats' and penguins' " +
                          "scripts take bits 19 to 31 as options of their instances")]
-            Unknown13 = 1 << 28,
+            SoftFlag28 = 1 << 28,
             [Description("The scripts' own: no engine code reads it, SoftFlagSet(29) tests it. The retail creatures', drones', bats' and penguins' " +
                          "scripts take bits 19 to 31 as options of their instances")]
-            Unknown14 = 1 << 29,
+            SoftFlag29 = 1 << 29,
             [Description("The scripts' own: no engine code reads it, SoftFlagSet(30) tests it. The retail creatures', drones', bats' and penguins' " +
                          "scripts take bits 19 to 31 as options of their instances")]
-            Unknown15 = 1 << 30,
+            SoftFlag30 = 1 << 30,
             [Description("The scripts' own: no engine code reads it, SoftFlagSet(31) tests it. The retail creatures', drones', bats' and penguins' " +
                          "scripts take bits 19 to 31 as options of their instances")]
-            Unknown16 = 1U << 31,
+            SoftFlag31 = 1U << 31,
 #pragma warning restore CS1591
         }
 
@@ -257,15 +248,16 @@ namespace Twinsanity.TwinsanityInterchange.Enumerations
             Airborne = 1 << 1,
             [Description("SetFocusPositionToNearestPoint takes a position with it however far it is (others within 30 units), the scripts' " +
                          "SubPathPointFlag2 conditions test it")]
-            Flag2 = 1 << 2,
-            [Description("Only searches asking for flags or ruling them out read it")]
-            Flag3 = 1 << 3,
+            AlwaysTaken = 1 << 2,
+            [Description("Only the scripts give it a meaning: the searches with flags they ask for and their conditions read it")]
+            ScriptFlag3 = 1 << 3,
             [Description("SetFocusPositionToNearestPoint never takes a position with it, the scripts' SubPathPointFlag4 conditions test it")]
-            Flag4 = 1 << 4,
-            [Description("The scripts' SubPathPointFlag5 conditions test it")]
-            Flag5 = 1 << 5,
-            [Description("The scripts' SubPathPointFlag6 conditions test it")]
-            Flag6 = 1 << 6,
+            NeverTaken = 1 << 4,
+            [Description("The game sets it while an instance is attached to the position (AttachToAiPosition) and clears it when it's let go, the " +
+                         "scripts' SubPathPointFlag5 conditions test it. No retail position has it")]
+            Attached = 1 << 5,
+            [Description("Only the scripts give it a meaning: the searches with flags they ask for and their SubPathPointFlag6 conditions read it")]
+            ScriptFlag6 = 1 << 6,
 #pragma warning restore CS1591
         }
 
@@ -279,9 +271,9 @@ namespace Twinsanity.TwinsanityInterchange.Enumerations
             // The members' descriptions document them, the inspector shows them as the check boxes' tooltips
 #pragma warning disable CS1591
             [Description("Set by the tools together with bit 1 (on a sixth of the retail paths), never read")]
-            Flag0 = 1 << 0,
+            Unused0 = 1 << 0,
             [Description("Set by the tools together with bit 0, never read")]
-            Flag1 = 1 << 1,
+            Unused1 = 1 << 1,
             [Description("Crossing it takes a jump (EdgeNeedsJump), requests with bit 17 rule it out")]
             NeedsJump = 1 << 2,
             [Description("Crossing it takes a long jump (EdgeNeedsLongJump), requests with bit 19 rule it out")]
@@ -290,20 +282,21 @@ namespace Twinsanity.TwinsanityInterchange.Enumerations
             NeedsHighJump = 1 << 4,
             [Description("Crossing it takes flying (EdgeNeedsFlying), requests with bit 20 rule it out; with bit 24 only paths with one of bits 5-8 " +
                          "are taken")]
-            Flag5 = 1 << 5,
+            NeedsFlying = 1 << 5,
             [Description("Requests with bit 21 rule it out")]
-            Flag6 = 1 << 6,
+            ScriptFlag6 = 1 << 6,
             [Description("Requests with bit 22 rule it out")]
-            Flag7 = 1 << 7,
+            ScriptFlag7 = 1 << 7,
             [Description("Requests with bit 23 rule it out, the scripts' PathSegmentFlag0 condition tests it")]
-            Flag8 = 1 << 8,
+            ScriptFlag8 = 1 << 8,
 #pragma warning restore CS1591
         }
 
         /// <summary>
-        /// A collision surface's flags, from the PAL executable. The ray casts test one bit each: the player's probes bit 4, the camera's
+        /// A collision surface's flags (the game's SurfaceFlags). The ray casts test one bit each: the player's probes bit 4, the camera's
         /// bit 5, objects' ground and movement checks (CanMoveForwards, SnapToGround) bit 6, lines of sight (CanSeePlayer,
-        /// ClearLineOfSightToFocus) bit 7. Bits 12-19 are set on every surface by the surface's constructor and never read.
+        /// ClearLineOfSightToFocus) bit 7. Bits 0-3 are the tools' tags, bits 12-19 are set on every surface by the surface's constructor,
+        /// neither is ever read.
         /// </summary>
         [Flags]
         public enum SurfaceCollisionFlags : UInt32
@@ -311,13 +304,13 @@ namespace Twinsanity.TwinsanityInterchange.Enumerations
             // The members' descriptions document them, the inspector shows them as the check boxes' tooltips
 #pragma warning disable CS1591
             [Description("The tools' tag of the slightly slippy surfaces, never read: the friction does the sliding")]
-            SlightlySlippy = 1 << 0,
+            Unused0 = 1 << 0,
             [Description("The tools' tag of the medium slippy surfaces, never read")]
-            MediumSlippy = 1 << 1,
+            Unused1 = 1 << 1,
             [Description("Set on the liquids and the deadly surfaces, never read")]
-            Hazard = 1 << 2,
+            Unused2 = 1 << 2,
             [Description("One of the tools' tags (bits 0-3), never read")]
-            Unknown4 = 1 << 3,
+            Unused3 = 1 << 3,
             [Description("The characters touch it and their ray casts hit it: their collision, ground search and move probes, the Humiliskate's, " +
                          "the Rollerbrawl's and the graples' casts")]
             SolidToPlayerProbes = 1 << 4,
@@ -335,28 +328,28 @@ namespace Twinsanity.TwinsanityInterchange.Enumerations
             Sticky = 1 << 10,
             [Description("Soft: Nina clings to and slides down upright walls of it she jumps into (CharacterAgent::ClingToWall), and the " +
                          "Humiliskate's and the Rollerbrawl's skid trails are laid on it (LaySkidMark). Footprints go by the surface's ID")]
-            LeavesFootprints = 1 << 11,
-            Default12 = 1 << 12,
-            Default13 = 1 << 13,
-            Default14 = 1 << 14,
-            Default15 = 1 << 15,
-            Default16 = 1 << 16,
-            Default17 = 1 << 17,
-            Default18 = 1 << 18,
-            Default19 = 1 << 19,
+            Soft = 1 << 11,
+            Unused12 = 1 << 12,
+            Unused13 = 1 << 13,
+            Unused14 = 1 << 14,
+            Unused15 = 1 << 15,
+            Unused16 = 1 << 16,
+            Unused17 = 1 << 17,
+            Unused18 = 1 << 18,
+            Unused19 = 1 << 19,
             [Description("The player's body collides with it, surfaces without it (water, the camera and AI walls) are passed through")]
             SolidToPlayer = 1 << 20,
-            Unknown22 = 1 << 21,
-            Unknown23 = 1 << 22,
-            Unknown24 = 1 << 23,
-            Unknown25 = 1 << 24,
-            Unknown26 = 1 << 25,
-            Unknown27 = 1 << 26,
-            Unknown28 = 1 << 27,
-            Unknown29 = 1 << 28,
-            Unknown30 = 1 << 29,
-            Unknown31 = 1 << 30,
-            Unknown32 = 1U << 31,
+            Unused21 = 1 << 21,
+            Unused22 = 1 << 22,
+            Unused23 = 1 << 23,
+            Unused24 = 1 << 24,
+            Unused25 = 1 << 25,
+            Unused26 = 1 << 26,
+            Unused27 = 1 << 27,
+            Unused28 = 1 << 28,
+            Unused29 = 1 << 29,
+            Unused30 = 1 << 30,
+            Unused31 = 1U << 31,
 #pragma warning restore CS1591
         }
 

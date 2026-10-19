@@ -38,12 +38,11 @@ public class ChunkLink : IDocumentModel
     public ChunkLinkVisibility Visibility { get; set; }
 
     [JsonProperty(Required = Required.Always)]
-    [Editable(Hint = "One of the link's keep bits (bit 8): with this or Keep Loaded the linked chunk's own links load a level deeper, and a link without a load wall moves instances into the linked chunk where its scenery has room for them. The wall itself is used whenever the link has one")]
-    public Boolean IsLoadWallActive { get; set; }
-
-    [JsonProperty(Required = Required.Always)]
-    [Editable(Hint = "Keeps the linked chunk in memory. With this or an active load wall the linked chunk's own links load a level deeper")]
-    public Boolean KeepLoaded { get; set; }
+    [Editable(Hint = "Nonzero makes a keep link: the linked chunk's objects load with this chunk's, a plain link's linked chunk only shows its scenery. " +
+                     "An instance moves into the chunk of the deepest keep link above 1 holding it, through its load wall or, without a wall, where the linked " +
+                     "chunk's scenery has room for it. The game's tools wrote 1, 2 or 3")]
+    [EditorParam(TextFieldViewModel.TextFieldNumberRange, new[] { 0, 127 })]
+    public Byte Keep { get; set; }
 
     [JsonProperty(Required = Required.Always)]
     [Editable]
@@ -63,7 +62,7 @@ public class ChunkLink : IDocumentModel
     // Links without a wall are stored without one, a link read back got a zero wall that every save then wrote into the file
     public bool ShouldSerializeLoadingWall() => LoadingWall != null && LoadingWall.ToGlm() != mat4.Zero;
 
-    [JsonProperty("ChunkLinksCollisionData", Required = Required.AllowNull)]
+    [JsonProperty(Required = Required.AllowNull)]
     [Editable(Caption = "Loading hulls", Hint = "The linked chunk only loads while the player is inside one of them, a link without any always loads it")]
     [EditorCollectionItemPrefix("Hull")]
     public List<ChunkLinkHull> Hulls { get; set; }
@@ -72,7 +71,7 @@ public class ChunkLink : IDocumentModel
     {
         Path = LabURI.Empty;
         Visibility = ChunkLinkVisibility.ThroughLoadWall;
-        IsLoadWallActive = true;
+        Keep = 2;
         LoadingWall = WallAt(vec3.Zero);
         ObjectMatrix = mat4.Identity.ToTwin();
         ChunkMatrix = mat4.Identity.ToTwin();
@@ -105,12 +104,11 @@ public class ChunkLink : IDocumentModel
         LoadsWithoutPlayer = link.LoadsWithoutPlayer;
         Path = assetManager.GetRelatedAssetsOf<LevelChunk>(package).First(c => c.GetChunkPath().Equals(link.Path.Replace('\\', System.IO.Path.DirectorySeparatorChar), StringComparison.InvariantCultureIgnoreCase)).URI;
         Visibility = link.Visibility;
-        IsLoadWallActive = link.IsLoadWallActive;
-        KeepLoaded = link.KeepLoaded;
+        Keep = link.Keep;
         ObjectMatrix = CloneUtils.DeepClone(link.ObjectMatrix);
         ChunkMatrix = CloneUtils.DeepClone(link.ChunkMatrix);
         LoadingWall = CloneUtils.DeepClone(link.LoadingWall);
-        Hulls = link.ChunkLinksCollisionData.Select(hull => new ChunkLinkHull(hull.Hull)).ToList();
+        Hulls = link.Hulls.Select(hull => new ChunkLinkHull(hull.Hull)).ToList();
     }
 
     public string DocumentName => "Chunk Link";

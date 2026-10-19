@@ -28,8 +28,8 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code
         /// 0x12dc60), 16 also drops the instance properties (GetNodeBasedOnInstanceType 0x12d520)
         /// </summary>
         public Byte SubType { get; set; }
-        public Byte ReactJointAmount { get; set; }
-        public Byte ExitPointAmount { get; set; }
+        public Byte JointIdCount { get; set; }
+        public Byte ExitPointCount { get; set; }
         public String Name { get; set; }
         public List<TwinObjectTriggerBehaviour> TriggerBehaviours { get; set; }
         public List<UInt16> OGISlots { get; set; }
@@ -163,8 +163,8 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code
             var bitfield = reader.ReadUInt32();
             type = (Byte)(bitfield >> 0x14 & 0xFF);
             SubType = (Byte)(bitfield >> 0xC & 0xFF);
-            ReactJointAmount = (Byte)(bitfield >> 0x6 & 0x3F);
-            ExitPointAmount = (Byte)(bitfield & 0x3F);
+            JointIdCount = (Byte)(bitfield >> 0x6 & 0x3F);
+            ExitPointCount = (Byte)(bitfield & 0x3F);
 
             var hasInstProps = (bitfield & 0x20000000) != 0;
             var refRes = (bitfield & 0x40000000) != 0;
@@ -253,7 +253,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code
 
         private void WriteInternal(BinaryWriter writer, bool writeName = true)
         {
-            UInt32 newBitfield = ExitPointAmount;
+            UInt32 newBitfield = ExitPointCount;
             if (ReferencesResources)
             {
                 newBitfield |= 0x40000000;
@@ -265,7 +265,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code
             }
             UInt32 objType = (UInt32)(type << 0x14);
             UInt32 objTypeRelVal = (UInt32)(SubType << 0xC);
-            UInt32 unkOgiArraySize = (UInt32)((ReactJointAmount & 0x3F) << 0x6);
+            UInt32 unkOgiArraySize = (UInt32)((JointIdCount & 0x3F) << 0x6);
             newBitfield |= objType;
             newBitfield |= objTypeRelVal;
             newBitfield |= unkOgiArraySize;

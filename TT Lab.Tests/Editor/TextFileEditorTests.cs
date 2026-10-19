@@ -100,7 +100,7 @@ public sealed class TextFileEditorTests : IDisposable
         }
 
         var font = _project.Add(new Font { GlobalPath = "Startup/Fonts" }, name);
-        font.SetData(new FontData(font) { FontPages = [AddPage($"{name} page 0", 0).URI, AddPage($"{name} page 1", 1).URI], CharacterData = characters, SpaceIdentifier = 32 });
+        font.SetData(new FontData(font) { FontPages = [AddPage($"{name} page 0", 0).URI, AddPage($"{name} page 1", 1).URI], CharacterData = characters, FirstCharacter = 32 });
         return font;
     }
 

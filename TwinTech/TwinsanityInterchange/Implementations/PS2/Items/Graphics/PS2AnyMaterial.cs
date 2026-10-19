@@ -14,7 +14,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.Graphics
     public class PS2AnyMaterial : BaseTwinItem, ITwinMaterial
     {
         public AppliedShaders ActivatedShaders { get; set; }
-        public UInt32 DmaChainIndex { get; set; }
+        public UInt32 RenderBucket { get; set; }
         public String Name { get; set; }
         public List<TwinShader> Shaders { get; set; }
         public PS2AnyMaterial()
@@ -30,7 +30,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.Graphics
         public override void Read(BinaryReader reader, int length)
         {
             ActivatedShaders = (AppliedShaders)reader.ReadUInt64();
-            DmaChainIndex = reader.ReadUInt32();
+            RenderBucket = reader.ReadUInt32();
             Int32 NameLen = reader.ReadInt32();
             Name = GameText.ReadString(reader, NameLen - 1);
             reader.ReadChar();
@@ -47,7 +47,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.Graphics
         public override void Write(BinaryWriter writer)
         {
             writer.Write((UInt64)ActivatedShaders);
-            writer.Write(DmaChainIndex);
+            writer.Write(RenderBucket);
             writer.Write(Name.Length + 1);
             GameText.Write(writer, Name);
             writer.Write('\0');

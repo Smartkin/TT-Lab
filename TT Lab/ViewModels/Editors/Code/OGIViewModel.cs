@@ -124,7 +124,7 @@ public class OGIViewModel : ResourceEditorViewModel
         DirtyTracker.AddBindableCollection(_exitPoints);
 
         _jointIndices = [];
-        foreach (var jointIndex in data.RigidModelJointIndices)
+        foreach (var jointIndex in data.RigidModelJoints)
         {
             _jointIndices.Add(new PrimitiveWrapperViewModel<Byte>(jointIndex));
         }
@@ -164,7 +164,7 @@ public class OGIViewModel : ResourceEditorViewModel
     public BoundingBoxViewModel BoundingBox => _boundingBox;
     public BindableCollection<JointViewModel> Joints => _joints;
     public BindableCollection<ExitPointViewModel> ExitPoints => _exitPoints;
-    public BindableCollection<PrimitiveWrapperViewModel<Byte>> JointIndices => _jointIndices;
+    public BindableCollection<PrimitiveWrapperViewModel<Byte>> RigidModelJoints => _jointIndices;
     public BindableCollection<PrimitiveWrapperViewModel<LabURI>> RigidModels => _rigidModelIds;
     public BindableCollection<Matrix4ViewModel> SkinInverseMatrices => _skinInverseMatrices;
     public BindableCollection<CollisionHullViewModel> CollisionHulls => _collisionHulls;

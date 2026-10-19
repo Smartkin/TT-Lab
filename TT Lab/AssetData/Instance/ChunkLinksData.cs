@@ -78,8 +78,7 @@ public class ChunkLinksData : AbstractAssetData
             writer.Write(link.LoadsWithoutPlayer);
             writer.Write(assetManager.GetAsset<LevelChunk>(link.Path).GetChunkPath().ToLowerInvariant());
             writer.Write((Byte)link.Visibility);
-            writer.Write(link.IsLoadWallActive);
-            writer.Write(link.KeepLoaded);
+            writer.Write(link.Keep);
             link.ObjectMatrix.Write(writer);
             link.ChunkMatrix.Write(writer);
             
@@ -205,7 +204,7 @@ public class ChunkLinksData : AbstractAssetData
         }
 
         var linkedChunk = assetManager.GetAsset<LevelChunk>(link.Path);
-        var linkedSceneryUri = linkedChunk.ChunkResources.FirstOrDefault(uri => assetManager.GetAsset(uri).Section == Constants.SCENERY_SECENERY_ITEM);
+        var linkedSceneryUri = linkedChunk.ChunkResources.FirstOrDefault(uri => assetManager.GetAsset(uri).Section == Constants.SCENERY_SCENERY_ITEM);
         if (linkedSceneryUri == null)
         {
             return null;
@@ -259,7 +258,8 @@ public class ChunkLinksData : AbstractAssetData
         var editableObject = new EditableObject(viewportContext.RenderContext, null, $"{Owner.FullDataPath}{linkIdx}_LOAD_WALL", new vec3(-1.0f, -1.0f, -0.05f), new vec3(2.0f, 2.0f, 0.1f));
         editableObject.Init();
         editableObject.SetLocalTransform(corners.ToTransform(link.LoadingWall));
-        var visual = new LoadWallVisual(viewportContext.RenderContext, editableObject, corners, link.IsLoadWallActive);
+        // The visual adds itself to the object it's drawn with
+        _ = new LoadWallVisual(viewportContext.RenderContext, editableObject, corners);
 
         var wallProperty = linkProperty.Find(nameof(ChunkLink.LoadingWall))!;
         var isRebuildNeeded = CreateRebuildCheck(link, linkIdx);
@@ -272,16 +272,7 @@ public class ChunkLinksData : AbstractAssetData
             // A load wall is its link's, a copy of the wall is a copy of the link
             DuplicatedElement = linkProperty,
             RenderDependencies = [linksProperty],
-            Refresh = () =>
-            {
-                if (isRebuildNeeded())
-                {
-                    return false;
-                }
-
-                visual.IsActive = link.IsLoadWallActive;
-                return true;
-            },
+            Refresh = () => !isRebuildNeeded(),
         };
     }
 

@@ -157,7 +157,7 @@ public sealed class SoundLoopEditorTests : IDisposable
     [AvaloniaFact]
     public void ImportedSoundsKeepTheirLoop()
     {
-        var item = new PS2AnySound { Header = 3, Pitch = 1881, Param1 = 32, Param2 = 16, Param3 = 8192, Param4 = 8192 };
+        var item = new PS2AnySound { Header = 3, Pitch = 1881, Param1 = 32, UnusedParam2 = 16, UnusedParam3 = 8192, UnusedParam4 = 8192 };
         item.SetDataFromPCM(new byte[280 * 2], 28, 280);
 
         var sound = new SoundEffect(_project.Project.GlobalPackagePS2.URI, false, "", 0x10, "Ambience", item);

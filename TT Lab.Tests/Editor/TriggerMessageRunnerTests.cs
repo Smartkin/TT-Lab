@@ -8,7 +8,7 @@ using TT_Lab.ViewModels.Editors.Descs;
 
 namespace TT_Lab.Tests.Editor;
 
-// A trigger message's behaviour starts on one of the instance's two behaviour runners (the game's bit 24, BehaviourCallerIndex), picked
+// A trigger message's behaviour starts on one of the instance's two behaviour runners (the game's bit 24, BehaviourRunner), picked
 // by what it does: the main runner, where the instance's spawn script runs, or the second one, alongside it
 [Collection(ProjectCollection.Name)]
 public sealed class TriggerMessageRunnerTests : IDisposable
@@ -26,7 +26,7 @@ public sealed class TriggerMessageRunnerTests : IDisposable
         drone.SetData(data);
         var document = new DocumentViewModel(drone);
         document.Initialize();
-        var node = document.PropertyGraph.Find("Root.AssetData.TriggerBehaviours[0].BehaviourCallerIndex")!;
+        var node = document.PropertyGraph.Find("Root.AssetData.TriggerBehaviours[0].BehaviourRunner")!;
         var field = Assert.IsType<ChoiceFieldViewModel>(EditorDescRegistry.GetDesc(document, node).Construct());
         field.Activator.Activate();
 
@@ -35,11 +35,11 @@ public sealed class TriggerMessageRunnerTests : IDisposable
         Assert.Equal("Replace Current Behaviour", field.SelectedChoice!.Name);
 
         field.SelectedChoice = ObjectTriggerBehaviourData.FindRunner(1);
-        Assert.Equal(1, data.TriggerBehaviours[0].BehaviourCallerIndex);
+        Assert.Equal(1, data.TriggerBehaviours[0].BehaviourRunner);
         Assert.Equal("Run in parallel", field.SelectedChoice!.Name);
 
         document.Undo();
-        Assert.Equal(0, data.TriggerBehaviours[0].BehaviourCallerIndex);
+        Assert.Equal(0, data.TriggerBehaviours[0].BehaviourRunner);
         Assert.Equal("Replace Current Behaviour", field.SelectedChoice!.Name);
     }
 }

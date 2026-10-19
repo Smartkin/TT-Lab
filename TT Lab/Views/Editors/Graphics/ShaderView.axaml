@@ -58,10 +58,10 @@
                                 <controls:LabeledTextBox Text="{Binding ShaderColor.W, Converter={StaticResource FloatConverter}, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2,2,2,2" TextBoxName="Unk vector 2 W"/>
                             </UniformGrid>
                             <UniformGrid x:Name="UnkVec3Grid" Grid.Row="2" Rows="1">
-                                <controls:LabeledTextBox Text="{Binding UvScrollSpeed.X, Converter={StaticResource FloatConverter}, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2,2,2,2" TextBoxName="Start Scroll Offset X"/>
-                                <controls:LabeledTextBox Text="{Binding UvScrollSpeed.Y, Converter={StaticResource FloatConverter}, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2,2,2,2" TextBoxName="Start Scroll Offset Y"/>
-                                <controls:LabeledTextBox Text="{Binding UvScrollSpeed.Z, Converter={StaticResource FloatConverter}, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2,2,2,2" TextBoxName="Texture Scroll Speed X"/>
-                                <controls:LabeledTextBox Text="{Binding UvScrollSpeed.W, Converter={StaticResource FloatConverter}, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2,2,2,2" TextBoxName="Texture Scroll Speed Y"/>
+                                <controls:LabeledTextBox Text="{Binding UvScroll.X, Converter={StaticResource FloatConverter}, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2,2,2,2" TextBoxName="Start Scroll Offset X"/>
+                                <controls:LabeledTextBox Text="{Binding UvScroll.Y, Converter={StaticResource FloatConverter}, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2,2,2,2" TextBoxName="Start Scroll Offset Y"/>
+                                <controls:LabeledTextBox Text="{Binding UvScroll.Z, Converter={StaticResource FloatConverter}, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2,2,2,2" TextBoxName="Texture Scroll Speed X"/>
+                                <controls:LabeledTextBox Text="{Binding UvScroll.W, Converter={StaticResource FloatConverter}, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2,2,2,2" TextBoxName="Texture Scroll Speed Y"/>
                             </UniformGrid>
                         </Grid>
                     </Grid>
@@ -80,7 +80,7 @@
                         <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding TxtMapping}" x:Name="TextureMappingCheckbox" HorizontalAlignment="Stretch" Margin="0,0,0,0" VerticalAlignment="Stretch" CheckBoxName="Texture mapping"/>
                         <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding Fog}" x:Name="FoggingCheckbox" HorizontalAlignment="Stretch" Margin="0,0,0,0" VerticalAlignment="Stretch" CheckBoxName="Fogging"/>
                         <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding UseCustomAlphaRegSettings}" x:Name="UseCustomAlphaRegSettingsCheckbox" CheckBoxName="Custom alpha reg settings"/>
-                        <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding AlphaCorrectionValue}" x:Name="AlphaCorrectionValueCheckbox" CheckBoxName="Receives shadows (no FBA)"/>
+                        <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding ReceivesShadows}" x:Name="ReceivesShadowsCheckbox" CheckBoxName="Receives shadows (no FBA)"/>
                         <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding UnusedFlag}" x:Name="UnusedFlagCheckbox" CheckBoxName="Unused flag"/>
                         <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding AntiAliasing}" x:Name="AntiAliasingCheckbox" CheckBoxName="Anti-aliasing"/>
                         <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding AnimationDrivesColor}" x:Name="AnimationDrivesColorCheckbox" CheckBoxName="Animation drives color"/>

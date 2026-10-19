@@ -1,7 +1,7 @@
 {
   "ActivatedShaders": 262146,
   "Name": "CRASH_FUR",
-  "DmaChainIndex": 3,
+  "RenderBucket": 3,
   "Shaders": [
     {
       "ForcedShaderName": null,
@@ -35,7 +35,7 @@
       "SpecOfColD": 0,
       "FixedAlphaValue": 0,
       "TextureFilterWhenTextureIsExpanded": 1,
-      "AlphaCorrectionValue": true,
+      "ReceivesShadows": true,
       "ZValueDrawingMask": 0,
       "LodParamK": 65467,
       "LodParamL": 0,
@@ -60,7 +60,7 @@
         0,
         0
       ],
-      "UvScrollSpeed": [
+      "UvScroll": [
         0,
         0,
         0,
@@ -100,7 +100,7 @@
       "SpecOfColD": 0,
       "FixedAlphaValue": 0,
       "TextureFilterWhenTextureIsExpanded": 1,
-      "AlphaCorrectionValue": true,
+      "ReceivesShadows": true,
       "ZValueDrawingMask": 1,
       "LodParamK": 0,
       "LodParamL": 0,
@@ -125,7 +125,7 @@
         0,
         0
       ],
-      "UvScrollSpeed": [
+      "UvScroll": [
         0,
         0,
         1056964608,

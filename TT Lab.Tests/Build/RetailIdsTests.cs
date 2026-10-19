@@ -96,7 +96,7 @@ public sealed class RetailIdsTests : IDisposable
         var material = _assets.AddMaterial("lambert2");
         material.ID = 0x95DE8AC7;
         var chunk = new LevelChunk(_project.Project.Ps2Package.URI, "beach") { AdditionalPath = "levels/earth/hub/beach" };
-        chunk.Overrides.Add(new AssetOverride { Asset = material.URI, Values = { ["AssetData.DmaChainIndex"] = 7 } });
+        chunk.Overrides.Add(new AssetOverride { Asset = material.URI, Values = { ["AssetData.RenderBucket"] = 7 } });
         RetailIds.Record([material], [chunk]);
 
         Assert.Equal(2, material.RetailFingerprints!.Count);
@@ -105,7 +105,7 @@ public sealed class RetailIdsTests : IDisposable
             Assert.Equal(0x95DE8AC7U, Built(material));
         }
 
-        chunk.Overrides[0].Values["AssetData.DmaChainIndex"] = 9;
+        chunk.Overrides[0].Values["AssetData.RenderBucket"] = 9;
         using (new ChunkOverrides(chunk.Overrides).Use())
         {
             Assert.NotEqual(0x95DE8AC7U, Built(material));

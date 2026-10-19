@@ -223,7 +223,7 @@ public class XboxItemFactory : PS2ItemFactory
         var font = new XboxPSF();
         font.FontPages.AddRange(pages);
         font.CharacterData = CloneUtils.CloneList(characterData);
-        font.SpaceIdentifier = spaceIdentifier;
+        font.FirstCharacter = spaceIdentifier;
         return font;
     }
 

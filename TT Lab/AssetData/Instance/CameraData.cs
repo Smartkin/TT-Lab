@@ -49,12 +49,12 @@ public class CameraData : AbstractAssetData
     {
         if (mainCam1T != null)
         {
-            MainCamera1 = (CameraSubBase)Activator.CreateInstance(mainCam1T)!;
+            CameraLookAt = (CameraSubBase)Activator.CreateInstance(mainCam1T)!;
         }
 
         if (mainCam2T != null)
         {
-            MainCamera2 = (CameraSubBase)Activator.CreateInstance(mainCam2T)!;
+            CameraPositioning = (CameraSubBase)Activator.CreateInstance(mainCam2T)!;
         }
     }
 
@@ -176,12 +176,12 @@ public class CameraData : AbstractAssetData
     // The game's first subtype moves the follow camera's target, the second its place (the decomp's FollowCameraTarget::TakeCamera
     // and FollowCameraPositioner::TakeCamera): every boss camera of the game is a second one
     [JsonProperty(Required = Required.AllowNull)]
-    [Editable(Caption = "Camera Look At", IsConstructible = true, Hint = "The point the camera looks at, worked out from where the player is. Without one the camera looks at the player. Drawn in the viewport where its points, lines, boxes and arena can be dragged")]
-    public CameraSubBase? MainCamera1 { get; set; }
+    [Editable(IsConstructible = true, Hint = "The point the camera looks at, worked out from where the player is. Without one the camera looks at the player. Drawn in the viewport where its points, lines, boxes and arena can be dragged")]
+    public CameraSubBase? CameraLookAt { get; set; }
 
     [JsonProperty(Required = Required.AllowNull)]
-    [Editable(Caption = "Camera Positioning", IsConstructible = true, Hint = "Where the camera stands, worked out from where the player is. Without one the camera follows the player from behind, with the pitch, yaw and distance this camera sets. Drawn in the viewport where its points, lines, boxes and arena can be dragged")]
-    public CameraSubBase? MainCamera2 { get; set; }
+    [Editable(IsConstructible = true, Hint = "Where the camera stands, worked out from where the player is. Without one the camera follows the player from behind, with the pitch, yaw and distance this camera sets. Drawn in the viewport where its points, lines, boxes and arena can be dragged")]
+    public CameraSubBase? CameraPositioning { get; set; }
 
     // The trigger reading the camera's JSON made is the camera's, copies of a camera (duplicated, placed from a prefab) too: saving one
     // looked for its references and asked the ownerless trigger for its name
@@ -222,14 +222,14 @@ public class CameraData : AbstractAssetData
         BlendInPitch = camera.BlendInPitch;
         BlendInDistance = camera.BlendInDistance;
         Group = camera.Group;
-        if (camera.MainCamera1 != null)
+        if (camera.CameraLookAt != null)
         {
-            MainCamera1 = (CameraSubBase)CloneUtils.DeepClone(camera.MainCamera1, camera.MainCamera1.GetType());
+            CameraLookAt = (CameraSubBase)CloneUtils.DeepClone(camera.CameraLookAt, camera.CameraLookAt.GetType());
         }
 
-        if (camera.MainCamera2 != null)
+        if (camera.CameraPositioning != null)
         {
-            MainCamera2 = (CameraSubBase)CloneUtils.DeepClone(camera.MainCamera2, camera.MainCamera2.GetType());
+            CameraPositioning = (CameraSubBase)CloneUtils.DeepClone(camera.CameraPositioning, camera.CameraPositioning.GetType());
         }
 
         KeepDerivedValues();
@@ -241,7 +241,7 @@ public class CameraData : AbstractAssetData
     private void KeepDerivedValues()
     {
         _derivedFrom.Clear();
-        foreach (var camera in new[] { MainCamera1, MainCamera2 }.OfType<CameraSubBase>())
+        foreach (var camera in new[] { CameraLookAt, CameraPositioning }.OfType<CameraSubBase>())
         {
             _derivedFrom[camera] = CameraGeometry.Snapshot(camera);
         }
@@ -253,7 +253,7 @@ public class CameraData : AbstractAssetData
     /// </summary>
     internal void UpdateDerivedValues()
     {
-        foreach (var camera in new[] { MainCamera1, MainCamera2 }.OfType<CameraSubBase>())
+        foreach (var camera in new[] { CameraLookAt, CameraPositioning }.OfType<CameraSubBase>())
         {
             var snapshot = CameraGeometry.Snapshot(camera);
             if (_derivedFrom.TryGetValue(camera, out var previous) && CameraGeometry.SameSnapshot(previous, snapshot))
@@ -297,11 +297,11 @@ public class CameraData : AbstractAssetData
         writer.Write(BlendInYaw);
         writer.Write(BlendInPitch);
         writer.Write(BlendInDistance);
-        writer.Write((UInt32)(MainCamera1?.GetCameraType() ?? ITwinCamera.CameraType.Null));
-        writer.Write((UInt32)(MainCamera2?.GetCameraType() ?? ITwinCamera.CameraType.Null));
+        writer.Write((UInt32)(CameraLookAt?.GetCameraType() ?? ITwinCamera.CameraType.None));
+        writer.Write((UInt32)(CameraPositioning?.GetCameraType() ?? ITwinCamera.CameraType.None));
         writer.Write(Group);
-        MainCamera1?.Write(writer);
-        MainCamera2?.Write(writer);
+        CameraLookAt?.Write(writer);
+        CameraPositioning?.Write(writer);
 
         writer.Flush();
         ms.Position = 0;
@@ -329,10 +329,10 @@ public class CameraData : AbstractAssetData
         var cameraPaths = new PolylineVisual(viewportContext.RenderContext, $"{Owner.FullDataPath}_PATHS");
         UpdateCameraPaths(cameraPaths);
         var positionProperty = property.Find($"[data].AssetData.{nameof(Trigger)}.{nameof(Trigger.Position)}");
-        var camera1Property = property.Find($"[data].AssetData.{nameof(MainCamera1)}");
-        var camera2Property = property.Find($"[data].AssetData.{nameof(MainCamera2)}");
-        var dependencies = new[] { camera1Property, camera2Property, positionProperty }.OfType<PropertyNode>().ToList();
-        var shapes = (Camera1: CameraGeometry.Snapshot(MainCamera1), Camera2: CameraGeometry.Snapshot(MainCamera2));
+        var lookAtProperty = property.Find($"[data].AssetData.{nameof(CameraLookAt)}");
+        var positioningProperty = property.Find($"[data].AssetData.{nameof(CameraPositioning)}");
+        var dependencies = new[] { lookAtProperty, positioningProperty, positionProperty }.OfType<PropertyNode>().ToList();
+        var shapes = (Camera1: CameraGeometry.Snapshot(CameraLookAt), Camera2: CameraGeometry.Snapshot(CameraPositioning));
         var objects = new List<ViewportObject>
         {
             new(editableObject, $"CAMERA_{property.Path}", property)
@@ -349,7 +349,7 @@ public class CameraData : AbstractAssetData
                 Refresh = () =>
                 {
                     // The handles are objects of their own, they have to be made again when a camera changes its kind or its points
-                    if (!CameraGeometry.SameLayout(shapes.Camera1, CameraGeometry.Snapshot(MainCamera1)) || !CameraGeometry.SameLayout(shapes.Camera2, CameraGeometry.Snapshot(MainCamera2)))
+                    if (!CameraGeometry.SameLayout(shapes.Camera1, CameraGeometry.Snapshot(CameraLookAt)) || !CameraGeometry.SameLayout(shapes.Camera2, CameraGeometry.Snapshot(CameraPositioning)))
                     {
                         return false;
                     }
@@ -359,14 +359,14 @@ public class CameraData : AbstractAssetData
                 }
             }
         };
-        if (camera1Property != null)
+        if (lookAtProperty != null)
         {
-            objects.AddRange(CameraGeometry.CreateHandles(viewportContext, property, camera1Property, MainCamera1, Owner.FullDataPath + "_CAMERA1", PathGeometry.MainCamera1Color));
+            objects.AddRange(CameraGeometry.CreateHandles(viewportContext, property, lookAtProperty, CameraLookAt, Owner.FullDataPath + "_CAMERA1", PathGeometry.LookAtColor));
         }
 
-        if (camera2Property != null)
+        if (positioningProperty != null)
         {
-            objects.AddRange(CameraGeometry.CreateHandles(viewportContext, property, camera2Property, MainCamera2, Owner.FullDataPath + "_CAMERA2", PathGeometry.MainCamera2Color));
+            objects.AddRange(CameraGeometry.CreateHandles(viewportContext, property, positioningProperty, CameraPositioning, Owner.FullDataPath + "_CAMERA2", PathGeometry.PositioningColor));
         }
 
         return objects;
@@ -465,8 +465,8 @@ public class CameraData : AbstractAssetData
         var strokes = new List<PolylineStroke>();
         var markers = new List<PolylineMarker>();
         var trigger = Trigger.Position.ToGlm();
-        PathGeometry.AddCamera(strokes, markers, MainCamera1, trigger, PathGeometry.MainCamera1Color);
-        PathGeometry.AddCamera(strokes, markers, MainCamera2, trigger, PathGeometry.MainCamera2Color);
+        PathGeometry.AddCamera(strokes, markers, CameraLookAt, trigger, PathGeometry.LookAtColor);
+        PathGeometry.AddCamera(strokes, markers, CameraPositioning, trigger, PathGeometry.PositioningColor);
         visual.SetGeometry(strokes, markers);
     }
 }

@@ -51,7 +51,7 @@ namespace TT_Lab.ViewModels.Editors.Instance.Cameras
             radiusBlend = bossCam.RadiusBlend;
             nearHeightOffset = bossCam.NearHeightOffset;
             farHeightOffset = bossCam.FarHeightOffset;
-            maxTurnRate = bossCam.MaxTurnRate;
+            maxTurnRate = bossCam.TurnLimit;
         }
 
         public override void Save(CameraSubBase? cam)
@@ -87,7 +87,7 @@ namespace TT_Lab.ViewModels.Editors.Instance.Cameras
             bossCam.RadiusBlend = RadiusBlend;
             bossCam.NearHeightOffset = NearHeightOffset;
             bossCam.FarHeightOffset = FarHeightOffset;
-            bossCam.MaxTurnRate = MaxTurnRate;
+            bossCam.TurnLimit = TurnLimit;
             base.Save(cam);
         }
 
@@ -172,7 +172,7 @@ namespace TT_Lab.ViewModels.Editors.Instance.Cameras
         }
 
         [MarkDirty]
-        public Single MaxTurnRate
+        public Single TurnLimit
         {
             get => maxTurnRate;
             set

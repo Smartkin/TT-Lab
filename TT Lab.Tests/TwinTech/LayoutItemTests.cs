@@ -51,7 +51,7 @@ public sealed class LayoutItemTests
     [Fact]
     public void AiPathsHaveTheirPositionsFlagsAndTheToolsChunks()
     {
-        var path = new PS2AnyAIPath { PositionA = 1, PositionB = 2, Flags = Enums.AiPathFlags.NeedsJump | Enums.AiPathFlags.Flag8, ChunkA = 3, ChunkB = 3 };
+        var path = new PS2AnyAIPath { PositionA = 1, PositionB = 2, Flags = Enums.AiPathFlags.NeedsJump | Enums.AiPathFlags.ScriptFlag8, ChunkA = 3, ChunkB = 3 };
 
         var bytes = Write(path.Write);
 

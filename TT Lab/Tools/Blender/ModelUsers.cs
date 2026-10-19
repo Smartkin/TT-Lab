@@ -88,15 +88,15 @@ public static class ModelUsers
             }
         }
 
-        if (data.ExitPointAmount > model.ExitPoints.Count)
+        if (data.ExitPointCount > model.ExitPoints.Count)
         {
-            problems.Add(new Problem($"{name} makes {data.ExitPointAmount} exit points of its first model, which has {model.ExitPoints.Count}: the game binds them by place " +
+            problems.Add(new Problem($"{name} makes {data.ExitPointCount} exit points of its first model, which has {model.ExitPoints.Count}: the game binds them by place " +
                                      "with no check (lower its exit points in TT Lab or add them to the model)", false, [name]));
         }
 
-        if (data.CameraReactJointAmount > model.JointIdCount)
+        if (data.JointIdCount > model.JointIdCount)
         {
-            problems.Add(new Problem($"{name} binds {data.CameraReactJointAmount} joint IDs of its first model, whose joints have {model.JointIdCount}: its animations and " +
+            problems.Add(new Problem($"{name} binds {data.JointIdCount} joint IDs of its first model, whose joints have {model.JointIdCount}: its animations and " +
                                      "scripts find joints past them with no check (lower its joint IDs in TT Lab or give the model's joints IDs)", false, [name]));
         }
     }

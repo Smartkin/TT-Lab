@@ -8,9 +8,9 @@ namespace Twinsanity.TwinsanityInterchange.Interfaces.Items.SM
     public interface ITwinScenery : ITwinItem
     {
         /// <summary>
-        /// Whether the scenery has lighting enabled
+        /// Whether the scenery's lights follow its sky in the file (its first word's bit 17, ChunkFlags::hasLights)
         /// </summary>
-        Boolean HasLighting { get; set; }
+        Boolean HasLights { get; set; }
         /// <summary>
         /// Name of the scenery
         /// </summary>
@@ -20,7 +20,7 @@ namespace Twinsanity.TwinsanityInterchange.Interfaces.Items.SM
         /// (0x2f6ff8 in the PAL one), picked by the top byte of each pixel's depth: 0 violet, 1 black, 2 light blue, 3 green, 4 white,
         /// 5 light orange, 6 none, 7 blue to red. The game's chunks use 0 to 5
         /// </summary>
-        UInt32 FogColor { get; set; }
+        UInt32 Fog { get; set; }
         /// <summary>
         /// Unknown byte parameter
         /// </summary>
