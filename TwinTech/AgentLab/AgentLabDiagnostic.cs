@@ -133,7 +133,7 @@ public sealed class AgentLabDiagnostics
     /// the behaviour's name, its consts (their names, then their values in the order they're worked out), its packets, its states' heads,
     /// each state's bodies and attributes, the starter and the behaviour's attributes. One per statement at most (a const, a command, a
     /// body's condition or value, an execute, an attribute, a packet's or starter's line), and none where what has an error of its own
-    /// gets used (a const whose value has one)
+    /// gets used (a const whose value has one, a const, state or packet named like something there was already)
     /// </summary>
     public IReadOnlyList<AgentLabDiagnostic> Errors { get; }
 

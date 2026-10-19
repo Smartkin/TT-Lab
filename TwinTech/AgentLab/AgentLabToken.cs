@@ -73,7 +73,7 @@ public struct AgentLabToken
         Condition, // "condition"
         Packet, // "packet"
         BehaviourLibrary, // "behaviour_library"
-        Undefined, // "undefined", and a number the lexer can't read (too big, malformed), which the parser reports
+        Undefined, // "undefined", a number the lexer can't read (too big, malformed) and a character no token is made of (@, #, . outside a number): no rule takes them, a parse stops at them
         AddOperator, // "+"
         SubtractOperator, // "-"
         MultiplyOperator, // "*"

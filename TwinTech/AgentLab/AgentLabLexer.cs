@@ -124,7 +124,8 @@ public class AgentLabLexer : IDisposable
         return keywords;
     }
 
-    // Characters that end a word or a number
+    // The characters of the operators, brackets, punctuation and quotes, tokens of their own: a number ends at them (and at whitespace),
+    // a word at any character that isn't a word's
     private static bool IsReserved(char character)
     {
         return character is '/' or '*' or '!' or '[' or ']' or '{' or '}' or '(' or ')' or '+' or '-' or '=' or ';' or ':' or ',' or '>' or '<'

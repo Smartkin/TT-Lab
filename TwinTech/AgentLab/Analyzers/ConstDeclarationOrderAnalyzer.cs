@@ -12,6 +12,15 @@ namespace Twinsanity.AgentLab.Analyzers;
 /// </summary>
 internal class ConstDeclarationOrderAnalyzer : IAnalyzer
 {
+    // The declarations of names taken before them (a built-in name, a command, an earlier const): no value names them, their name stands
+    // for what took it
+    private readonly ICollection<ConstDeclarationNode> _leftOut;
+
+    public ConstDeclarationOrderAnalyzer(ICollection<ConstDeclarationNode> leftOut = null)
+    {
+        _leftOut = leftOut ?? Array.Empty<ConstDeclarationNode>();
+    }
+
     /// <summary>
     /// The declarations whose value names itself, or a const whose value goes back to it
     /// </summary>
@@ -43,14 +52,20 @@ internal class ConstDeclarationOrderAnalyzer : IAnalyzer
         }
 
         var declarations = list.Children.Cast<ConstDeclarationNode>().ToList();
-        // A name stands for its first declaration, the ones after it are errors of their own
+        // A name stands for its first declaration, the ones after it are errors of their own. The values of the declarations left out
+        // aren't worked out, so they wait for nothing
         var byName = new Dictionary<string, int>();
         for (var i = 0; i < declarations.Count; i++)
         {
-            byName.TryAdd(NameOf(declarations[i]), i);
+            if (!_leftOut.Contains(declarations[i]))
+            {
+                byName.TryAdd(NameOf(declarations[i]), i);
+            }
         }
 
-        var dependencies = declarations.Select(declaration => NamesIn(declaration.Assign.Right).Where(byName.ContainsKey).Select(name => byName[name]).Distinct().ToList()).ToList();
+        var dependencies = declarations.Select(declaration => _leftOut.Contains(declaration)
+            ? new List<int>()
+            : NamesIn(declaration.Assign.Right).Where(byName.ContainsKey).Select(name => byName[name]).Distinct().ToList()).ToList();
         var dependents = declarations.Select(_ => new List<int>()).ToList();
         var waitingFor = new int[declarations.Count];
         var ready = new SortedSet<int>();

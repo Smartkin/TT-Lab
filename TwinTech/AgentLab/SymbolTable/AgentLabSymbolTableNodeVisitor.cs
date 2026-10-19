@@ -36,7 +36,16 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
 
     // The const declarations whose name was taken, their values aren't worked out: their name's error is theirs
     private readonly HashSet<ConstDeclarationNode> _constsNotDefined = new();
-    
+    // The names of the consts, states and packets the script declares that were taken before (by a built-in name, a command, ...): what
+    // names one means the script's own, so it gets no error of its own, the declaration's stands for it (one error, not one per use)
+    private readonly HashSet<string> _constNamesNotDefined = new();
+    private readonly HashSet<string> _stateNamesNotDefined = new();
+    private readonly HashSet<string> _packetNamesNotDefined = new();
+    // The script's consts: the built-in consts (a packet's data and settings, an assigner's RefListIndex) have no value, they're only set
+    private readonly HashSet<AgentLabSymbol> _scriptConsts = new();
+    // The value of the control packet's data being checked, the one place the game reads an instance's floats
+    private IAgentLabTreeNode _packetDataValue;
+
     public AgentLabSymbolTableNodeVisitor()
     {
         stateIdGenerator = GetIdGenerator();
@@ -183,6 +192,17 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
 
     private AgentLabSymbol UnknownType => SymbolTable.Lookup(nameof(AgentLabToken.TokenType.Undefined));
 
+    // Types go by their names: every behaviour's table defines the primitives again, and the built-in names' types are the definitions'
+    private static bool IsType(AgentLabSymbol type, string name)
+    {
+        return type?.Name == name;
+    }
+
+    private static bool IsNumber(AgentLabSymbol type)
+    {
+        return IsType(type, nameof(AgentLabToken.TokenType.IntegerType)) || IsType(type, nameof(AgentLabToken.TokenType.FloatType));
+    }
+
     private Object VisitStartFromAttributeNode(IAgentLabTreeNode node)
     {
         var startFromAttribute = (StartFromAttributeNode)node;
@@ -198,7 +218,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
             throw new AgentLabSyntaxException($"Undefined state {name}", token);
         }
 
-        if (symbol.Type?.Name != nameof(AgentLabToken.TokenType.State))
+        if (symbol.Type?.Name != nameof(AgentLabToken.TokenType.State) && !_stateNamesNotDefined.Contains(name))
         {
             throw new AgentLabSyntaxException($"{name} isn't a state", token);
         }
@@ -223,8 +243,19 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var type = Visit(number) as AgentLabSymbol;
         if (!IsUnknown(type) && type.Name != nameof(AgentLabToken.TokenType.IntegerType))
         {
-            throw ErrorAt($"[{attribute}] takes an integer, not {number}", number, number.Token);
+            throw ErrorAt($"[{attribute}] takes an integer, not {NumberText(number)}", number, number.Token);
         }
+    }
+
+    // A number the way a script writes it, whatever the culture: a float keeps its point (20.0, not 20)
+    private static string NumberText(NumberNode number)
+    {
+        return number.Value switch
+        {
+            float value => TaggedValue.FloatLiteral(value) ?? value.ToString("R", CultureInfo.InvariantCulture),
+            IFormattable value => value.ToString(null, CultureInfo.InvariantCulture),
+            var value => value?.ToString()
+        };
     }
 
     private Object VisitAttributeListNode(IAgentLabTreeNode node)
@@ -312,14 +343,12 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     {
         var literal = (TaggedLiteralNode)node;
         var valueType = Visit(literal.Value) as AgentLabSymbol;
-        var integerType = SymbolTable.Lookup(nameof(AgentLabToken.TokenType.IntegerType));
-        var floatType = SymbolTable.Lookup(nameof(AgentLabToken.TokenType.FloatType));
-        if (!IsUnknown(valueType) && valueType != integerType && valueType != floatType)
+        if (!IsUnknown(valueType) && !IsNumber(valueType))
         {
             throw new AgentLabSyntaxException($"{literal.Name}() takes a number", literal.Token);
         }
 
-        if (literal.Name is "Prop" or "Raw" or "Int" && valueType == floatType)
+        if (literal.Name is "Prop" or "Raw" or "Int" && IsType(valueType, nameof(AgentLabToken.TokenType.FloatType)))
         {
             throw new AgentLabSyntaxException($"{literal.Name}() takes an integer", literal.Token);
         }
@@ -516,8 +545,10 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
             // literals are checked against the field's range here, so the editor's check reports them, expressions when compiled
             if (TryLiteral(value, out var literal) && !field.Fits(literal))
             {
-                var range = field.IsBool ? "true or false" : field.IsSigned ? $"{-(1L << (field.Width - 1))} to {(1L << (field.Width - 1)) - 1}" : $"0 to {(field.Width >= 32 ? uint.MaxValue : (1L << field.Width) - 1)}";
-                throw new AgentLabSyntaxException($"Field {fieldName} takes {range}, not {literal}", name);
+                var range = field.IsBool ? "true or false"
+                    : field.IsSigned ? FormattableString.Invariant($"{-(1L << (field.Width - 1))} to {(1L << (field.Width - 1)) - 1}")
+                    : FormattableString.Invariant($"0 to {(field.Width >= 32 ? uint.MaxValue : (1L << field.Width) - 1)}");
+                throw new AgentLabSyntaxException(FormattableString.Invariant($"Field {fieldName} takes {range}, not {literal}"), name);
             }
         }
     }
@@ -827,8 +858,6 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     private Object VisitStateBodyNode(IAgentLabTreeNode node)
     {
         var stateBody = (StateBodyNode)node;
-        var integerType = SymbolTable.Lookup(nameof(AgentLabToken.TokenType.IntegerType));
-        var floatType = SymbolTable.Lookup(nameof(AgentLabToken.TokenType.FloatType));
         foreach (var (value, name) in new[] { (stateBody.Window, "window"), (stateBody.Threshold, "threshold"), (stateBody.Weight, "weight") })
         {
             if (value == null)
@@ -839,7 +868,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
             Check(value, () =>
             {
                 var type = Visit(value) as AgentLabSymbol;
-                if (!IsUnknown(type) && type != integerType && type != floatType)
+                if (!IsUnknown(type) && !IsNumber(type))
                 {
                     throw ErrorAt($"{name} has to be a number", value, stateBody.Token);
                 }
@@ -948,7 +977,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         }
 
         // The compiler takes the packet of the name, a state's or a const's has none
-        if (controlPacketSymbol is not AgentLabControlPacketSymbol)
+        if (controlPacketSymbol is not AgentLabControlPacketSymbol && !_packetNamesNotDefined.Contains(name))
         {
             throw new AgentLabSyntaxException($"{name} isn't a control packet", controlPacketAttribute.Token);
         }
@@ -1006,8 +1035,16 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
             throw new AgentLabSyntaxException($"Undefined control packet data {dataNode.Name}", dataNode.Token);
         }
 
-        Visit(dataNode.Assign);
-        
+        _packetDataValue = dataNode.Assign.Right;
+        try
+        {
+            Visit(dataNode.Assign);
+        }
+        finally
+        {
+            _packetDataValue = null;
+        }
+
         return null;
     }
     
@@ -1034,6 +1071,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         {
             if (SymbolTable.Lookup(controlPacket.Name) != null)
             {
+                _packetNamesNotDefined.Add(controlPacket.Name);
                 throw new AgentLabSyntaxException($"Control packet {controlPacket.Name} redefinition!", controlPacket.Token);
             }
 
@@ -1072,6 +1110,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         {
             if (SymbolTable.Lookup(state.Name) != null)
             {
+                _stateNamesNotDefined.Add(state.Name);
                 throw new AgentLabSyntaxException($"State {state.Name} redefinition!", state.Token);
             }
 
@@ -1126,7 +1165,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
             return UnknownType;
         }
 
-        if (type != SymbolTable.Lookup(nameof(AgentLabToken.TokenType.IntegerType)) && type != SymbolTable.Lookup(nameof(AgentLabToken.TokenType.FloatType)))
+        if (!IsNumber(type))
         {
             throw ErrorAt($"{unaryOp.Token} only goes with numbers, not {type.Name}", unaryOp, unaryOp.Token);
         }
@@ -1144,34 +1183,33 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
             return UnknownType;
         }
 
-        var stringSymbol = SymbolTable.Lookup(nameof(AgentLabToken.TokenType.StringType));
-        var booleanSymbol = SymbolTable.Lookup(nameof(AgentLabToken.TokenType.BooleanType));
-        var floatSymbol = SymbolTable.Lookup(nameof(AgentLabToken.TokenType.FloatType));
-        if ((left == stringSymbol && right != stringSymbol) || (left != stringSymbol && right == stringSymbol))
+        var leftIsString = IsType(left, nameof(AgentLabToken.TokenType.StringType));
+        var rightIsString = IsType(right, nameof(AgentLabToken.TokenType.StringType));
+        if (leftIsString != rightIsString)
         {
             throw ErrorAt($"Binary operation {binOp.Token} of {left.Name} and {right.Name} isn't supported", binOp, binOp.Token);
         }
 
-        if (left == booleanSymbol || right == booleanSymbol)
+        if (IsType(left, nameof(AgentLabToken.TokenType.BooleanType)) || IsType(right, nameof(AgentLabToken.TokenType.BooleanType)))
         {
             throw ErrorAt($"Binary operation {binOp.Token} of booleans isn't supported", binOp, binOp.Token);
         }
 
-        if (left == stringSymbol && right == stringSymbol)
+        if (leftIsString)
         {
             if (binOp.Token.Type != AgentLabToken.TokenType.AddOperator)
             {
                 throw ErrorAt($"Binary operation {binOp.Token} of strings isn't supported", binOp, binOp.Token);
             }
-            
-            return stringSymbol;
+
+            return SymbolTable.Lookup(nameof(AgentLabToken.TokenType.StringType));
         }
-        
-        if (left == floatSymbol || right == floatSymbol)
+
+        if (IsType(left, nameof(AgentLabToken.TokenType.FloatType)) || IsType(right, nameof(AgentLabToken.TokenType.FloatType)))
         {
-            return floatSymbol;
+            return SymbolTable.Lookup(nameof(AgentLabToken.TokenType.FloatType));
         }
-        
+
         return SymbolTable.Lookup(nameof(AgentLabToken.TokenType.IntegerType));
     }
 
@@ -1186,15 +1224,19 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         
         // Unknown until its value is worked out
         var type = SymbolTable.Lookup(constNode.Type.ToString());
-        SymbolTable.Define(new AgentLabConstSymbol(constNode.Name, type, SymbolTable.GenerateConstId()));
-        
+        var symbol = new AgentLabConstSymbol(constNode.Name, type, SymbolTable.GenerateConstId());
+        SymbolTable.Define(symbol);
+        _scriptConsts.Add(symbol);
+
         return null;
     }
 
+    // A packet's data or setting, or an assigner's value, set to the right side: the left names one of the built-in names (an array
+    // isn't one, the array's own check refuses it there)
     private Object VisitAssign(IAgentLabTreeNode node)
     {
         var assign = (AssignNode)node;
-        var leftSymbol = Visit(assign.Left) as AgentLabSymbol;
+        var leftSymbol = assign.Left is ConstNode name and not ArrayNode ? TypeOfName(name, false) : Visit(assign.Left) as AgentLabSymbol;
         var integerSymbol = SymbolTable.Lookup(nameof(AgentLabToken.TokenType.IntegerType));
         var floatSymbol = SymbolTable.Lookup(nameof(AgentLabToken.TokenType.FloatType));
         
@@ -1225,11 +1267,14 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         {
             if (!Check(constDeclNode, () => Visit(constDeclNode)))
             {
-                _constsNotDefined.Add((ConstDeclarationNode)constDeclNode);
+                var declaration = (ConstDeclarationNode)constDeclNode;
+                _constsNotDefined.Add(declaration);
+                _constNamesNotDefined.Add(((ConstNode)declaration.Assign.Left).Name);
             }
         }
 
-        var constDeclarationReorder = new ConstDeclarationOrderAnalyzer();
+        // A name taken before stands for what took it, never for a declaration left out
+        var constDeclarationReorder = new ConstDeclarationOrderAnalyzer(_constsNotDefined);
         constDeclarationReorder.Analyze(consts);
         
         DetermineConstTypes(consts, constDeclarationReorder.Cyclic);
@@ -1349,6 +1394,13 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
             throw new AgentLabSyntaxException($"Undefined array {array.Name}", array.Token);
         }
 
+        // The game reads an instance's floats through a control packet's data alone (its byte, 0x80 and the index), the compiler has no
+        // value of one anywhere else
+        if (node != _packetDataValue)
+        {
+            throw ErrorAt($"{array.Name} can only be the value of a control packet's data", array, array.Token);
+        }
+
         // Const types should be determined by this point
         var indexType = Visit(array.Index) as AgentLabSymbol;
         AssertType(SymbolTable.Lookup(nameof(AgentLabToken.TokenType.IntegerType)), indexType, array.Index, array.Token);
@@ -1358,20 +1410,33 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
 
     private Object VisitConst(IAgentLabTreeNode node)
     {
-        var constNode = (ConstNode)node;
-        var constSymbol = SymbolTable.Lookup(constNode.Name);
-        if (constSymbol == null)
+        return TypeOfName((ConstNode)node, true);
+    }
+
+    // The type of what a name stands for. Values are literals, the script's consts and an enum's values (set to a packet's setting or an
+    // assigner's field): the built-in consts (a packet's data and settings, an assigner's RefListIndex) are only set, and a behaviour's,
+    // library's or type's name has no value (the compiler has none of either). A name the script declared a const of, taken before by
+    // what it stands for, means the const: its declaration's error stands for it
+    private AgentLabSymbol TypeOfName(ConstNode name, bool isValue)
+    {
+        var symbol = SymbolTable.Lookup(name.Name);
+        if (symbol == null)
         {
-            throw new AgentLabSyntaxException($"Undefined const {constNode.Name}!", constNode.Token);
+            throw new AgentLabSyntaxException($"Undefined const {name.Name}!", name.Token);
         }
 
-        // A behaviour's, library's or type's name has no value (the compiler has none of it)
-        if (constSymbol.Type == null)
+        var isScriptConst = _scriptConsts.Contains(symbol);
+        if (isValue && !isScriptConst && _constNamesNotDefined.Contains(name.Name))
         {
-            throw new AgentLabSyntaxException($"{constNode.Name} isn't a value", constNode.Token);
+            return UnknownType;
         }
-        
-        return constSymbol.Type;
+
+        if (symbol.Type == null || (isValue && !isScriptConst && symbol is AgentLabConstSymbol { Type: AgentLabBuiltInSymbol }))
+        {
+            throw new AgentLabSyntaxException($"{name.Name} isn't a value", name.Token);
+        }
+
+        return symbol.Type;
     }
 
     private void AssertType(AgentLabSymbol expectedType, AgentLabSymbol actualType, IAgentLabTreeNode value, AgentLabToken fallback)

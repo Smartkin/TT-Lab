@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.AgentLabObjectDescs.PS2;
@@ -50,6 +51,36 @@ public class AgentLabDiagnosticsTests
         "\n" +
         "   state State_0() {\n" +
         "   }\n" +
+        "}\n";
+
+    // A library's errors, in each of its parts, and its attributes' warnings
+    private const string BrokenLibrary =
+        "[GlobalIndex(1.5)]\n" +
+        "[InstanceType(Nothing)]\n" +
+        "[GlobalIndex(4)]\n" +
+        "[InstanceType(Pickup)]\n" +
+        "[Interrupting]\n" +
+        "library SetShadow {\n" +
+        "   behaviour LIN_0 {\n" +
+        "      NoSuchAction();\n" +
+        "      AddLives(1);\n" +
+        "   }\n" +
+        "   behaviour LIN_0 {\n" +
+        "      AddLives(Delay);\n" +
+        "   }\n" +
+        "   AddLives(1.5);\n" +
+        "}\n";
+
+    private const string ValidLibrary =
+        "[GlobalIndex(3)]\n" +
+        "[InstanceType(Pickup)]\n" +
+        "library LIB {\n" +
+        "   behaviour LIN_0 {\n" +
+        "      AddLives(1);\n" +
+        "   }\n" +
+        "   behaviour LIN_1 {\n" +
+        "   }\n" +
+        "   AddLives(2);\n" +
         "}\n";
 
     private const string Valid =
@@ -142,6 +173,13 @@ public class AgentLabDiagnosticsTests
         Valid.Replace("   state State_1() {\n   }\n", "   state State_1() {\n      else {\n      }\n      completion {\n      }\n   }\n"),
         Valid.Replace("DestroyMe({mode = 2});", "DestroyMe(@);"),
         Valid.Replace("behaviour VALID {", "behaviour SetShadow {"),
+        Valid.Replace("window = 0;", "window = -Delay;"),
+        Valid.Replace("DestroyMe({mode = 2});", "SetShadow({}, InstanceFloat[1], 10.0, 0);"),
+        Valid.Replace("const WAIT = 0.5;", "const Spin = 0.5;\n   const WAIT = Spin;"),
+        Valid.Replace("state State_1() {", "state Spin() {"),
+        Valid.Replace("[Priority(1)]", "[Priority(20.0)]"),
+        BrokenLibrary,
+        ValidLibrary,
     };
 
     // An object's command pack: every command on its own, the first error the one CheckCommands tells
@@ -316,6 +354,152 @@ public class AgentLabDiagnosticsTests
         ], diagnostics.Errors.Select(error => Place(script, error)));
         Assert.All(diagnostics.Errors, error => AssertWhere(script, error));
         Assert.Contains("Const ALPHA's value depends on itself", Check(script).Message);
+    }
+
+    // The cycle search goes without recursion however far down a chain the cycle is: a chain of consts whose end names its middle, the
+    // second half a cycle, the first half naming it
+    [Fact]
+    public void CyclesFarDownAChainAreFound()
+    {
+        const int count = 5000;
+        var consts = new StringBuilder();
+        for (var i = 0; i < count; i++)
+        {
+            consts.Append($"   const C{i} = C{(i + 1 < count ? i + 1 : count / 2)};\n");
+        }
+
+        var script = $"behaviour CHAIN {{\n{consts}   state State_0() {{\n      if Else() > 0.5 {{\n         AddLives(C0);\n      }}\n   }}\n}}\n";
+
+        var diagnostics = Diagnose(script);
+
+        Assert.Equal(Enumerable.Range(count / 2, count / 2).Select(i => $"Const C{i}'s value depends on itself"), diagnostics.Errors.Select(error => error.Message));
+        Assert.Equal(diagnostics.FirstError.ToString(), Check(script).Message);
+        Assert.Equal(diagnostics.FirstError.ToString(), Compile(script).CompilerStatus.Message);
+    }
+
+    // A const, state or packet named like something there is already (a built-in name, a command) has its redefinition's error and no
+    // other: what names it means the script's own (BP5's review: a cycle through a const left out, "Spin isn't a state" at every execute)
+    [Theory]
+    [InlineData("   const Delay = WAIT * 2;\n   const WAIT = Delay;\n", "AddLives(1);", "", "State_0", "Const Delay redefinition", "Delay", 0)]
+    [InlineData("   const AddLives = 1;\n   const W = AddLives;\n", "SetShadow({}, AddLives, W, 0);", "", "State_0", "Const AddLives redefinition", "AddLives", 0)]
+    [InlineData("   const Delay = 5;\n", "AddLives(Delay);\n         SetShadow({}, Delay, -Delay, 0);", "", "State_0", "Const Delay redefinition", "Delay", 0)]
+    [InlineData("", "execute Spin;", "   state Spin() {\n   }\n", "Spin", "State Spin redefinition", "Spin", 2)]
+    [InlineData("   packet MoveSpeed {\n   }\n", "AddLives(1);", "   [ControlPacket(MoveSpeed)]\n   state State_1() {\n   }\n", "State_0", "Control packet MoveSpeed redefinition", "MoveSpeed", 0)]
+    public void NamesTakenBeforeAreOneErrorEach(string declarations, string commands, string states, string startFrom, string error, string name, int occurrence)
+    {
+        var script = $"[StartFrom({startFrom})]\nbehaviour TAKEN {{\n{declarations}   state State_0() {{\n      if Else() > 0.5 {{\n         {commands}\n      }}\n   }}\n{states}}}\n";
+
+        var diagnostics = Diagnose(script);
+
+        Assert.Equal([(error, name, occurrence)], diagnostics.Errors.Select(diagnostic => Place(script, diagnostic)));
+        Assert.Empty(diagnostics.Warnings);
+        Assert.Equal(diagnostics.FirstError.ToString(), Check(script).Message);
+    }
+
+    // The compiler has a value of literals and the script's consts alone: the built-in names are only set (a packet's data and
+    // settings, an assigner's RefListIndex), and the game reads an instance's floats through a control packet's data alone. They were
+    // passed by the check where the build failed on them, or told they weren't numbers
+    [Theory]
+    [InlineData("window = -Delay;\n         AddLives(1);", "Delay isn't a value", "Delay")]
+    [InlineData("window = Delay;\n         AddLives(1);", "Delay isn't a value", "Delay")]
+    [InlineData("SetShadow({}, Delay, 10.0, 0);", "Delay isn't a value", "Delay")]
+    [InlineData("SetShadow({}, 10.0, 10.0, RefListIndex);", "RefListIndex isn't a value", "RefListIndex")]
+    [InlineData("DestroyMe({mode = Translates});", "Translates isn't a value", "Translates")]
+    [InlineData("SetShadow({}, InstanceFloat[1], 10.0, 0);", "InstanceFloat can only be the value of a control packet's data", "InstanceFloat[1]")]
+    [InlineData("SetShadow({}, -InstanceFloat[1], 10.0, 0);", "InstanceFloat can only be the value of a control packet's data", "InstanceFloat[1]")]
+    [InlineData("SetShadow({}, Prop(InstanceFloat[1]), 10.0, 0);", "InstanceFloat can only be the value of a control packet's data", "InstanceFloat[1]")]
+    [InlineData("window = InstanceFloat[3];\n         AddLives(1);", "InstanceFloat can only be the value of a control packet's data", "InstanceFloat[3]")]
+    [InlineData("window = -\"text\";\n         AddLives(1);", "- only goes with numbers, not StringType", "-\"text\"")]
+    public void WhatTheCompilerHasNoValueOfIsAnError(string commands, string error, string text)
+    {
+        var script = $"behaviour VALUES {{\n   state State_0() {{\n      if HeadLookingAtFocus(1) > 0.5 {{\n         {commands}\n      }}\n   }}\n}}\n";
+
+        var diagnostics = Diagnose(script);
+
+        Assert.Equal([(error, text, 0)], diagnostics.Errors.Select(diagnostic => Place(script, diagnostic)));
+        Assert.Equal(diagnostics.FirstError.ToString(), Check(script).Message);
+        Assert.Equal(diagnostics.FirstError.ToString(), Compile(script).CompilerStatus.Message);
+    }
+
+    // An instance's float is a control packet's data value as it's written, the byte 0x80 and its index; through a const, or worked on,
+    // the compiler wrote the data's byte without its float
+    [Theory]
+    [InlineData("const ONE = 1;", "MoveSpeed = InstanceFloat[3];\n         TurnSpeed = InstanceFloat[ONE];", null)]
+    [InlineData("const X = InstanceFloat[3];\n   const Y = X;", "MoveSpeed = 1.0;\n         TurnSpeed = Y;", "InstanceFloat[3]")]
+    [InlineData("const ONE = 1;", "MoveSpeed = 1.0;\n         TurnSpeed = -InstanceFloat[3];", "InstanceFloat[3]")]
+    [InlineData("const ONE = 1;", "MoveSpeed = 1.0;\n         InstanceFloat[3] = 2.0;", "InstanceFloat[3]")]
+    public void InstanceFloatsAreAControlPacketsData(string consts, string data, string? error)
+    {
+        var script = $"behaviour PACKETS {{\n   {consts}\n   packet Packet_0 {{\n      data {{\n         {data}\n      }}\n   }}\n   [ControlPacket(Packet_0)]\n   state State_0() {{\n   }}\n}}\n";
+
+        var diagnostics = Diagnose(script);
+        var compiled = Compile(script);
+
+        if (error == null)
+        {
+            Assert.False(diagnostics.HasErrors);
+            Assert.False(compiled.CompilerStatus.IsError, compiled.CompilerStatus.Message);
+            var packet = compiled.Get<ITwinBehaviourGraph>().ScriptStates[0].ControlPacket;
+            Assert.Equal(((byte)0x83, (byte)0x81), (packet.Bytes[2], packet.Bytes[3]));
+            Assert.Empty(packet.Floats);
+            return;
+        }
+
+        Assert.Equal([("InstanceFloat can only be the value of a control packet's data", error, 0)], diagnostics.Errors.Select(diagnostic => Place(script, diagnostic)));
+        Assert.Equal(diagnostics.FirstError.ToString(), compiled.CompilerStatus.Message);
+    }
+
+    // A number in an error the way the script writes it, whatever the culture (it was 1,5 in German and 20 for 20.0)
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("sv-SE")]
+    public void NumbersInErrorsAreWrittenLikeTheScripts(string culture)
+    {
+        var script = Valid.Replace("[Priority(1)]", "[Priority(20.0)]").Replace("[StartFrom(State_0)]", "[StartFrom(State_0)]\n[GraphPriority(1.5)]")
+            .Replace("DestroyMe({mode = 2});", "DoAnimation({slotCount = -1}, 1, 1, 1, 1, {});");
+        var previous = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+        try
+        {
+            var diagnostics = Diagnose(script);
+
+            Assert.Equal(["Field slotCount takes 0 to 15, not -1", "[Priority] takes an integer, not 20.0", "[GraphPriority] takes an integer, not 1.5"], diagnostics.Errors.Select(error => error.Message));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    // A library's parts are checked on their own like a behaviour's statements, its attributes warned about like a behaviour's
+    [Fact]
+    public void LibrariesAreDiagnosedLikeBehaviours()
+    {
+        var diagnostics = Diagnose(BrokenLibrary);
+
+        Assert.Equal(
+        [
+            ("Behaviour library SetShadow redefinition", "SetShadow", 0),
+            ("[GlobalIndex] takes an integer, not 1.5", "1.5", 0),
+            ("Undefined instance type Nothing", "Nothing", 0),
+            ("Undefined action call NoSuchAction", "NoSuchAction", 0),
+            ("Behaviour LIN_0 redefinition", "LIN_0", 1),
+            ("Delay isn't a value", "Delay", 0),
+            ("Expected IntegerType but got FloatType for parameter lives of AddLives", "1.5", 1)
+        ], diagnostics.Errors.Select(error => Place(BrokenLibrary, error)));
+        Assert.Equal(
+        [
+            ("[GlobalIndex] was given before, only the first one counts", "[GlobalIndex(4)]", 0),
+            ("[InstanceType] was given before, only the first one counts", "[InstanceType(Pickup)]", 0),
+            ("A library takes no [Interrupting], it's left out", "[Interrupting]", 0)
+        ], diagnostics.Warnings.Select(warning => Place(BrokenLibrary, warning)));
+        Assert.All(diagnostics.Errors.Concat(diagnostics.Warnings), diagnostic => AssertWhere(BrokenLibrary, diagnostic));
+        Assert.Equal(diagnostics.FirstError.ToString(), Check(BrokenLibrary).Message);
+
+        var valid = Diagnose(ValidLibrary);
+        Assert.False(valid.HasErrors);
+        Assert.Empty(valid.Warnings);
     }
 
     // The lexer took a character no token is made of into a word with what was around it (X(@) gave the command a const named @): it's a
