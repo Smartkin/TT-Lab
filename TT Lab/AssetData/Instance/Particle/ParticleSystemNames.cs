@@ -7,7 +7,6 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using Splat;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Project;
@@ -140,7 +139,7 @@ public static partial class ParticleSystemNames
         return names;
     }
 
-    private static TT_Lab.Project.Project? OpenedProject() => Locator.Current.GetService<ProjectManager>()?.OpenedProject as TT_Lab.Project.Project;
+    private static TT_Lab.Project.Project? OpenedProject() => ProjectContext.Current as TT_Lab.Project.Project;
 
     [GeneratedRegex(@"_\d+$")]
     private static partial Regex NumberSuffix();

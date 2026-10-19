@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using Newtonsoft.Json;
-using Splat;
 using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Graphics.TlModel;
 using TT_Lab.Assets.Code;
@@ -230,7 +229,7 @@ public sealed class AnimationIds
     private static HashSet<UInt32> ReservedIds(IEnumerable<IAsset> ogis, IReadOnlyDictionary<string, ScannedFile> known, Dictionary<string, ScannedFile> scanned)
     {
         var reserved = new HashSet<UInt32>();
-        var hasProject = Locator.Current.GetService<ProjectManager>()?.OpenedProject != null;
+        var hasProject = ProjectContext.Current != null;
         foreach (var ogi in ogis)
         {
             if (ogi is SerializableAsset { IsLoaded: true, AssetData: OGIData data })

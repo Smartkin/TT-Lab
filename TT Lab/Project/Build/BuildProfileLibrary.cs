@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
-using Splat;
 
 namespace TT_Lab.Project.Build;
 
@@ -25,7 +24,7 @@ public sealed class BuildProfileLibrary
 
     public static BuildProfileLibrary? ForOpenedProject()
     {
-        return Locator.Current.GetService<ProjectManager>()?.OpenedProject is Project project ? new BuildProfileLibrary(project) : null;
+        return ProjectContext.Current is Project project ? new BuildProfileLibrary(project) : null;
     }
 
     public List<BuildProfile> Load()

@@ -56,8 +56,7 @@ namespace TT_Lab.Project
             set
             {
                 _openedProject = value;
-                // The directories found are the last project's, or its own as they were before it got opened again
-                DirectoryCase.Forget();
+                ProjectContext.Set(value, this);
                 _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage());
             }
         }
@@ -376,7 +375,7 @@ namespace TT_Lab.Project
                             return;
                         }
 
-                        Project.Deserialize(prFile);
+                        Project.Deserialize(prFile, this);
                         Log.WriteLine($"Building project tree...");
                         BuildProjectTree();
                         ProjectReadyAt = DateTime.UtcNow;

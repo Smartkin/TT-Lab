@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Text.Json;
@@ -279,7 +280,8 @@ public sealed class TypeKeysTests : IDisposable
     }
 
     // Asset files another program writes into the project (a checkout, a copy) come in by either name of their type, and files naming what
-    // isn't a type of asset stay out: the tree made an instance of whatever type a file named
+    // isn't a type of asset stay out: the tree made an instance of whatever type a file named. A file of a type TT Lab knows but makes no
+    // assets of is a broken asset file and warned about, one of a type it doesn't know isn't TT Lab's
     [AvaloniaFact]
     public void TheTreeTakesInAssetFilesByEitherNameOfTheirType()
     {
@@ -288,8 +290,24 @@ public sealed class TypeKeysTests : IDisposable
         var keyed = WriteObjectFile("Keyed", GameObjectKey);
         var stray = WriteObjectFile("Stray", "System.IO.FileInfo");
         var helper = WriteObjectFile("Helper", "TT_Lab.Util.MiscUtils");
+        var warnings = new ConcurrentQueue<string>();
+        Action<string, Log.LogType> listener = (line, type) =>
+        {
+            if (type == Log.LogType.Warning)
+            {
+                warnings.Enqueue(line);
+            }
+        };
 
-        Locator.Current.GetService<ProjectManager>()!.SyncProjectTree();
+        Log.LineWritten += listener;
+        try
+        {
+            Locator.Current.GetService<ProjectManager>()!.SyncProjectTree();
+        }
+        finally
+        {
+            Log.LineWritten -= listener;
+        }
 
         var folder = _project.GetFolder(Global, "GameObject");
         Assert.IsType<GameObject>(_project.AssetManager.GetAsset(old));
@@ -299,6 +317,9 @@ public sealed class TypeKeysTests : IDisposable
         Assert.DoesNotContain(stray, folder.Children);
         Assert.DoesNotContain(helper, folder.Children);
         Assert.False(_project.AssetManager.DoesAssetExist(stray));
+        var helperFile = Path.Combine(Global.Name, "GameObject", "Helper.json");
+        Assert.Contains(warnings, line => line.EndsWith($"{helperFile} into the project tree: TT_Lab.Util.MiscUtils is no type TT Lab makes assets of"));
+        Assert.DoesNotContain(warnings, line => line.Contains(Path.Combine(Global.Name, "GameObject", "Stray.json")));
     }
 
     // Copied values name their types like asset files, the ones TypeKeys doesn't find (lists, the framework's) with their assembly, and

@@ -8,7 +8,6 @@ using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Threading;
 using System.Threading.Tasks;
-using Splat;
 using System.Text;
 using TT_Lab.AssetData.Global;
 using TT_Lab.AssetData.Instance;
@@ -72,7 +71,7 @@ public sealed class Pcsx2Service : IDisposable
     /// </summary>
     public static string? WhyNotPlayable(LevelChunk chunk)
     {
-        if (Locator.Current.GetService<ProjectManager>()?.OpenedProject is not TT_Lab.Project.Project project)
+        if (ProjectContext.Current is not TT_Lab.Project.Project project)
         {
             return "No project is open";
         }

@@ -9,7 +9,6 @@ using TT_Lab.AssetData.Graphics.Shaders;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Project;
-using Splat;
 using TT_Lab.Tools.Blender;
 using Twinsanity.TwinsanityInterchange.Common;
 using static Twinsanity.TwinsanityInterchange.Enumerations.Enums;
@@ -305,7 +304,7 @@ public sealed class TlmMaterials(TlmFile file, IAsset? owner = null)
             return shader.ShaderType == TwinShader.Type.StandardUnlit ? 16u : 14u;
         }
 
-        var project = Locator.Current.GetService<ProjectManager>()?.OpenedProject as Project.Project;
+        var project = ProjectContext.Current as Project.Project;
         var isGlobal = project != null && (owner.Package == project.GlobalPackagePS2.URI || owner.Package == project.GlobalPackageXbox.URI);
         return isGlobal ? 3u : 2u;
     }

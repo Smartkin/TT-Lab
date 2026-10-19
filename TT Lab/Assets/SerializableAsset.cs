@@ -7,7 +7,6 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using SharpHash.Checksum;
-using Splat;
 using TT_Lab.AssetData;
 using TT_Lab.Attributes;
 using TT_Lab.Project;
@@ -61,8 +60,8 @@ public abstract class SerializableAsset : IAsset
     public bool MarkedForDeletion { get; private set; }
     public String? AdditionalPath { get; set; }
     public String? FolderInPackage { get; set; }
-    public String FullDataPath => $"{Locator.Current.GetService<ProjectManager>()!.OpenedProject!.ProjectPath}/{DataLoadPath}";
-    public String FullPath => $"{Locator.Current.GetService<ProjectManager>()!.OpenedProject!.ProjectPath}/{LoadPath}";
+    public String FullDataPath => $"{ProjectContext.Current!.ProjectPath}/{DataLoadPath}";
+    public String FullPath => $"{ProjectContext.Current!.ProjectPath}/{LoadPath}";
     public UInt32 ID { get; set; }
     public string HashSalt { get; set; } = string.Empty;
     public List<UInt32>? RetailFingerprints { get; set; }
@@ -169,7 +168,7 @@ public abstract class SerializableAsset : IAsset
 
     private static string InProject(string path)
     {
-        return Locator.Current.GetService<ProjectManager>()?.OpenedProject?.ProjectPath is { } projectPath ? DirectoryCase.Resolve(projectPath, path) : path;
+        return ProjectContext.Current?.ProjectPath is { } projectPath ? DirectoryCase.Resolve(projectPath, path) : path;
     }
 
     public void RegenerateLinks()

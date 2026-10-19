@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using Splat;
 using TT_Lab.AssetData;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Attributes;
@@ -79,7 +78,7 @@ public class LevelChunk : SerializableAsset
     {
         get
         {
-            var project = Locator.Current.GetService<ProjectManager>()?.OpenedProject;
+            var project = ProjectContext.Current;
             if (project == null || !Name.Equals("default", StringComparison.InvariantCultureIgnoreCase))
             {
                 return false;

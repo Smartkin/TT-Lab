@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
-using Splat;
 using TT_Lab.AssetData;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Project;
@@ -62,7 +61,7 @@ public class Folder : SerializableAsset
     public override void Delete()
     {
         AssetManager.Get().RemoveAsset(this);
-        var projectPath = Locator.Current.GetService<ProjectManager>()!.OpenedProject!.ProjectPath;
+        var projectPath = ProjectContext.Current!.ProjectPath;
         var directory = Path.Combine(projectPath, GetPath().TrimStart('/'));
         if (Directory.Exists(directory))
         {

@@ -593,7 +593,7 @@ public static partial class AssetRelocation
             row.NotifyOfPropertyChange(nameof(row.Alias));
         }
 
-        Locator.Current.GetService<TT_Lab.Project.ProjectManager>()?.RefreshTreeSearch();
+        TT_Lab.Project.ProjectContext.Manager?.RefreshTreeSearch();
     }
 
     private static void RemapDataFile(IAsset asset, IReadOnlyDictionary<string, string> map)
@@ -712,8 +712,7 @@ public static partial class AssetRelocation
     public static async Task<bool> MoveAsync(IAsset item, Folder target, string? newName = null)
     {
         item = RowItem(item);
-        var projectManager = Locator.Current.GetService<TT_Lab.Project.ProjectManager>();
-        if (projectManager is { WorkableProject: false })
+        if (TT_Lab.Project.ProjectContext.Manager is { WorkableProject: false })
         {
             await Ask("Can't move", "The project is busy, a build or something else is working on it. Try again once it's done.", []);
             return false;

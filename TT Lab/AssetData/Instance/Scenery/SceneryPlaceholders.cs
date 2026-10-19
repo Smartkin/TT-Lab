@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Text.Json.Nodes;
-using Splat;
 using TT_Lab.AssetData.Graphics;
 using TT_Lab.AssetData.Graphics.TlModel;
 using TT_Lab.Assets;
@@ -70,7 +69,7 @@ public static class SceneryPlaceholders
 
     private static String CheckerMaterialIdOf(LabURI package)
     {
-        var project = Locator.Current.GetService<ProjectManager>()?.OpenedProject as Project.Project;
+        var project = ProjectContext.Current as Project.Project;
         return project == null ? CheckerMaterialId : $"{CheckerMaterialId}_{project.GetPlatform(package)}";
     }
 

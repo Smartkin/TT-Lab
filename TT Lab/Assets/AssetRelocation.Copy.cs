@@ -484,7 +484,7 @@ public static partial class AssetRelocation
     // next to its original. The item's copy comes back
     private static IAsset AddCopiesToTree(CopyPlan plan, Dictionary<IAsset, IAsset> copies)
     {
-        var manager = Locator.Current.GetService<ProjectManager>()!;
+        var manager = ProjectContext.Manager!;
         IAsset? top = null;
         foreach (var (packageName, path) in plan.Directories)
         {

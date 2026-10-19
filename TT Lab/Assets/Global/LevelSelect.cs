@@ -113,7 +113,7 @@ public static class LevelSelect
 
     public static void MoveChunk(LevelChunk chunk, string oldAdditionalPath)
     {
-        if (Locator.Current.GetService<ProjectManager>()?.OpenedProject is not TT_Lab.Project.Project project || string.IsNullOrEmpty(chunk.AdditionalPath)
+        if (ProjectContext.Current is not TT_Lab.Project.Project project || string.IsNullOrEmpty(chunk.AdditionalPath)
             || Find(project, project.GetPlatform(chunk.Package)) is not { } file)
         {
             return;
@@ -134,7 +134,7 @@ public static class LevelSelect
 
     public static void AddChunk(LevelChunk chunk)
     {
-        if (Locator.Current.GetService<ProjectManager>()?.OpenedProject is not TT_Lab.Project.Project project || string.IsNullOrEmpty(chunk.AdditionalPath)
+        if (ProjectContext.Current is not TT_Lab.Project.Project project || string.IsNullOrEmpty(chunk.AdditionalPath)
             || Find(project, project.GetPlatform(chunk.Package)) is not { } file)
         {
             return;
@@ -155,7 +155,7 @@ public static class LevelSelect
 
     public static void RemoveChunks(IEnumerable<LevelChunk> chunks)
     {
-        if (Locator.Current.GetService<ProjectManager>()?.OpenedProject is not TT_Lab.Project.Project project)
+        if (ProjectContext.Current is not TT_Lab.Project.Project project)
         {
             return;
         }

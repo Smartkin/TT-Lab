@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
-using Splat;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Code.Behaviour;
@@ -61,7 +60,7 @@ public static class AssetDataFactory
     // version's global one, and the project's package depends on it like on the others
     public static AssetCreationStatus CreatePackageData(IAsset asset)
     {
-        var project = Locator.Current.GetService<ProjectManager>()!.OpenedProject!;
+        var project = ProjectContext.Current!;
         var package = (Package)asset;
         package.Variation = string.Empty;
         package.RegenerateLinks();
@@ -75,7 +74,7 @@ public static class AssetDataFactory
 
     public static AssetCreationStatus CreateFolderData(IAsset parent, IAsset asset)
     {
-        var projectPath = Locator.Current.GetService<ProjectManager>()!.OpenedProject!.ProjectPath;
+        var projectPath = ProjectContext.Current!.ProjectPath;
         var parentFolder = (Folder)parent;
         var folder = (Folder)asset;
         folder.Parent = parentFolder.URI;
@@ -325,7 +324,7 @@ public static class AssetDataFactory
 
     private static LevelChunk? FindChunkAt(string chunkPath, LabURI package)
     {
-        if (Locator.Current.GetService<ProjectManager>()?.OpenedProject is not TT_Lab.Project.Project project)
+        if (ProjectContext.Current is not TT_Lab.Project.Project project)
         {
             return null;
         }

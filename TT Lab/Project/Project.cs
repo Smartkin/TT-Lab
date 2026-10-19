@@ -6,7 +6,6 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Splat;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.AssetResolvers;
 using TT_Lab.Assets;
@@ -246,7 +245,8 @@ public class Project : IProject
 
     private static bool IsWindowsPath(string path) => path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':' || path.StartsWith(@"\\");
 
-    public static void Deserialize(string projectPath)
+    // The manager opening it, else the one that opened the last project; without either the project is only the context's
+    public static void Deserialize(string projectPath, ProjectManager? manager = null)
     {
         var pr = ReadProjectFile(projectPath);
         if (pr.Version != CURRENT_VERSION)
@@ -255,7 +255,14 @@ public class Project : IProject
                                        "Create the project again from the game's files to use it with this version.");
         }
         System.IO.Directory.SetCurrentDirectory(System.IO.Path.GetDirectoryName(projectPath)!);
-        Locator.Current.GetService<ProjectManager>()!.OpenedProject = pr;
+        if ((manager ?? ProjectContext.Manager) is { } opening)
+        {
+            opening.OpenedProject = pr;
+        }
+        else
+        {
+            ProjectContext.Set(pr, null);
+        }
 
         // Let's not kill user's CPUs here
         const int taskLimit = 4;
@@ -794,7 +801,7 @@ public class Project : IProject
     /// </summary>
     public static string GetActionDefinitionsFile(IAsset? asset)
     {
-        var project = Locator.Current.GetService<ProjectManager>()?.OpenedProject as Project;
+        var project = ProjectContext.Current as Project;
         return asset != null && project != null && project.GetPlatform(asset.Package) == GamePlatform.Xbox ? "ActionDefinitionsXbox.lab" : "ActionDefinitionsPs2.lab";
     }
 

@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using Splat;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Instance;
@@ -35,7 +34,7 @@ public static partial class AssetRelocation
     internal static Func<NameRequest, Task<NameAnswer?>> AskName { get; set; } = NameDialogue.Ask;
     internal static Func<IAsset, Task<Folder?>> AskFolder { get; set; } = FolderPickerDialogue.Ask;
 
-    private static TT_Lab.Project.Project? OpenedProject => Locator.Current.GetService<ProjectManager>()?.OpenedProject as TT_Lab.Project.Project;
+    private static TT_Lab.Project.Project? OpenedProject => ProjectContext.Current as TT_Lab.Project.Project;
 
     private static AssetManager Assets => AssetManager.Get();
 

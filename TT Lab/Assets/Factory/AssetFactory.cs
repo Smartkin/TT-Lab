@@ -5,7 +5,6 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
-using Splat;
 using TT_Lab.Project;
 using TT_Lab.Services;
 using TT_Lab.Util;
@@ -126,7 +125,7 @@ public static class AssetFactory
             return (chunkFolder, chunkFolder, folder);
         }
 
-        var projectPath = Locator.Current.GetService<ProjectManager>()?.OpenedProject?.ProjectPath;
+        var projectPath = ProjectContext.Current?.ProjectPath;
         if (asset is Folder || asset is not SerializableAsset serializable || projectPath == null)
         {
             return (folder, null, null);

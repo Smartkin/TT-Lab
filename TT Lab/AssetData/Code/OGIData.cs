@@ -1,5 +1,4 @@
 ﻿using Newtonsoft.Json;
-using Splat;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -371,7 +370,7 @@ public class OGIData : AbstractAssetData
         }
     }
 
-    private bool IsXboxModel() => Locator.Current.GetService<TT_Lab.Project.ProjectManager>()?.OpenedProject is TT_Lab.Project.Project project
+    private bool IsXboxModel() => TT_Lab.Project.ProjectContext.Current is TT_Lab.Project.Project project
                                   && project.GetPlatform(Owner.Package) == TT_Lab.Project.Project.GamePlatform.Xbox;
 
     // The game finds an exit point by its place (BindExitPoints, a character's hand is 0 and its head 1) and never reads its ID: the exit
