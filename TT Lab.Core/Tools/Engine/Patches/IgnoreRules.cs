@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -10,10 +11,13 @@ namespace TT_Lab.Tools.Engine.Patches;
 // lines and # comments, ! negating, a leading / or a slash in the middle anchoring the pattern to the root (else it matches a name at any
 // depth), a trailing / for folders alone, *, ? and [...] within a name, ** across folders, \ escaping, the last matching pattern deciding,
 // and whatever is under an ignored folder ignored whatever a later pattern says (git never looks inside one). TT Lab's own engine.json and
-// .git are always ignored, after the file's patterns. Paths are relative to the folder with '/', compared with their case
+// .git are always ignored, after the file's patterns and in any case (Windows' file systems take .GIT for .git). Paths are relative to the
+// folder with '/', the file's patterns compared with their case
 public sealed class IgnoreRules
 {
     public const string FileName = ".gitignore";
+
+    private static readonly string[] AlwaysIgnored = ["/engine.json", ".git"];
 
     private readonly List<Rule> _rules;
 
@@ -30,14 +34,15 @@ public sealed class IgnoreRules
     public static IgnoreRules Parse(string text)
     {
         var rules = new List<Rule>();
-        foreach (var line in (text.Replace("\r\n", "\n") + "\n/engine.json\n.git\n").Split('\n'))
+        foreach (var line in text.Replace("\r\n", "\n").Split('\n'))
         {
-            if (ParseRule(line) is { } rule)
+            if (ParseRule(line, false) is { } rule)
             {
                 rules.Add(rule);
             }
         }
 
+        rules.AddRange(AlwaysIgnored.Select(line => ParseRule(line, true)!));
         return new IgnoreRules(rules);
     }
 
@@ -76,7 +81,7 @@ public sealed class IgnoreRules
         return ignored;
     }
 
-    private static Rule? ParseRule(string line)
+    private static Rule? ParseRule(string line, bool ignoreCase)
     {
         // Trailing spaces go unless escaped
         var end = line.Length;
@@ -168,7 +173,8 @@ public sealed class IgnoreRules
         }
 
         regex.Append('$');
-        return new Rule(new Regex(regex.ToString(), RegexOptions.CultureInvariant), negated, foldersOnly);
+        return new Rule(new Regex(regex.ToString(), RegexOptions.CultureInvariant | (ignoreCase ? RegexOptions.IgnoreCase : RegexOptions.None)), negated,
+            foldersOnly);
     }
 
     // Where the class starting at the [ ends (its ]), -1 for a [ that starts none; a ] first in the class is one of its characters

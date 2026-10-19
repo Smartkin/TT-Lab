@@ -31,7 +31,8 @@ public sealed class SourcePatchException : Exception
 
 // An engine folder's changes as a git-style unified diff (the decomp design's 5.1): what differs from the pristine tree of its base commit,
 // cumulative, text files alone. Create compares the files either side but the ignored ones (IgnoreRules: the folder's .gitignore, engine.json,
-// .git), reading CRLF as LF (the decomp keeps every file LF) and refusing a file of a NUL in its first 8 KB or that isn't UTF-8, naming it;
+// .git), reading CRLF as LF (the decomp keeps every file LF) and refusing a file of a NUL in its first 8 KB, that isn't UTF-8 or whose name
+// Windows can't have, naming it;
 // Myers' line diff with 3 lines of context, files by path in ordinal order, "diff --git a/p b/p", new and deleted files' modes 100644,
 // "\ No newline at end of file": the same folders always give the same text, and no changes give an empty one. Apply is strict (every hunk's
 // context and removed lines where it says, a deleted file all of it, an added one not there yet) and changes nothing unless every file
@@ -85,7 +86,8 @@ public static class SourcePatch
     }
 
     // The patch onto the folder (a pristine tree of the base commit, or an engine folder made of one), all of it or nothing; the paths it
-    // names are refused when the rules ignore them (TT Lab's engine.json and .git always)
+    // names are refused when they'd lead out of the folder, Windows can't have them or the rules ignore them (TT Lab's engine.json and .git
+    // always)
     public static void Apply(string patch, string root, IgnoreRules? ignore = null)
     {
         ignore ??= IgnoreRules.Default;
@@ -136,12 +138,30 @@ public static class SourcePatch
         return files;
     }
 
-    // Names a unified diff takes as they are: git quotes the others, which TT Lab's patches never have
+    // Paths inside the folder that a unified diff takes as they are (git quotes the others) and every system writes where they say, on every
+    // system alike, so a patch made on Linux applies on Windows: Windows refuses :*?<>| in names (C: names a drive, a ':' a file's stream),
+    // drops the dots and spaces at a name's end (.git. is .git) and takes git~1 for .git's short name, which git refuses in any repository
     private static void CheckPath(string path)
     {
+        var parts = path.Split('/');
+        if (path.StartsWith('/') || parts.Any(part => part is "" or "." or ".."))
+        {
+            throw new SourcePatchException($"{path} isn't a path inside an engine folder", path);
+        }
+
         if (path.Any(character => character < ' ' || character > '~' || character is '"' or '\\'))
         {
             throw new SourcePatchException($"{path} can't be in an engine patch: its name has to be plain ASCII without quotes or backslashes", path);
+        }
+
+        if (path.IndexOfAny([':', '*', '?', '<', '>', '|']) >= 0)
+        {
+            throw new SourcePatchException($"{path} can't be in an engine patch: it has a character Windows refuses in a file's name", path);
+        }
+
+        if (parts.FirstOrDefault(part => part.EndsWith('.') || part.EndsWith(' ') || part.Equals("git~1", StringComparison.OrdinalIgnoreCase)) is { } aliased)
+        {
+            throw new SourcePatchException($"{path} can't be in an engine patch: Windows takes '{aliased}' for another name", path);
         }
     }
 
@@ -435,11 +455,6 @@ public static class SourcePatch
 
         var path = rest[..length];
         CheckPath(path);
-        if (path.StartsWith('/') || path.Split('/').Any(part => part is "" or "." or ".."))
-        {
-            throw new SourcePatchException($"{path} isn't a path inside an engine folder", path);
-        }
-
         return path;
     }
 
@@ -515,10 +530,17 @@ public static class SourcePatch
         return hunk;
     }
 
-    private static string TargetOf(string root, string path)
+    internal static string TargetOf(string root, string path)
     {
         var fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         var target = Path.GetFullPath(Path.Combine(fullRoot, path.Replace('/', Path.DirectorySeparatorChar)));
+        // CheckPath keeps a patch's paths inside, this holds what a system makes of one there (Combine gives a rooted path as it is)
+        var inside = Path.EndsInDirectorySeparator(fullRoot) ? fullRoot : fullRoot + Path.DirectorySeparatorChar;
+        if (!target.StartsWith(inside, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+        {
+            throw new SourcePatchException($"{path} leads out of the engine folder", path);
+        }
+
         // Nothing through a link: the patch's folders are the root's own
         for (var folder = Path.GetDirectoryName(target); folder != null && folder.Length > fullRoot.Length; folder = Path.GetDirectoryName(folder))
         {

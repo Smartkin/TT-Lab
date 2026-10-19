@@ -238,8 +238,41 @@ public sealed class SourcePatchTests : IDisposable
         Assert.Throws<SourcePatchException>(() => SourcePatch.Apply("diff --git a/a.cpp b/a.cpp\nold mode 100644\nnew mode 100755\n", target));
         Assert.Throws<SourcePatchException>(() => SourcePatch.Apply("diff --git a/a.cpp b/a.cpp\n--- a/a.cpp\n+++ b/a.cpp\n@@ -1 +1 @@\n-a\n", target));
         Assert.Throws<SourcePatchException>(() => SourcePatch.Apply("garbage\n", target));
+
+        // What Windows takes for another place or name is refused on every system: a drive (C:/Users/Public/x.bat went there on Windows), a
+        // stream, its other refused characters, the dots and spaces it drops, .git's short name and TT Lab's own in another case
+        foreach (var path in new[] { "C:/Users/Public/x.bat", "C:x", "a.cpp:stream", "x*.cpp", "x?.cpp", "x<y.cpp", "x>y.cpp", "x|y.cpp", "engine.json.",
+                     ".git./config", ".git /config", "src/a.cpp ", "GIT~1/hooks/post-checkout", ".GIT/hooks/post-checkout", "Engine.JSON" })
+        {
+            Assert.Equal(path, Assert.Throws<SourcePatchException>(() => SourcePatch.Apply(Added(path), target)).Path);
+        }
+
+        // And what a system makes of a path that gets past that is held inside: a rooted path, which Combine gives as it is, and one going up
+        Assert.Throws<SourcePatchException>(() => SourcePatch.TargetOf(target, Path.Combine(_root, "escape.cpp")));
+        Assert.Throws<SourcePatchException>(() => SourcePatch.TargetOf(target, "../escape.cpp"));
         Assert.False(File.Exists(Path.Combine(_root, "escape.cpp")));
         Assert.Equal(["a.cpp"], Read(target).Keys);
+    }
+
+    // A patch made where the file system keeps the names Windows can't have (not on Windows) refuses them, so it applies on every system
+    [Fact]
+    public void CreateRefusesNamesWindowsCantHave()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var pristine = Folder("pristine", new Dictionary<string, string> { ["a.cpp"] = "a\n" });
+        var engine = Folder("engine", new Dictionary<string, string> { ["a.cpp"] = "a\n" });
+        foreach (var name in new[] { "src/b:c.cpp", "src/d.cpp.", "git~1/config" })
+        {
+            Write(engine, name, "x\n");
+            Assert.Equal(name, Assert.Throws<SourcePatchException>(() => SourcePatch.Create(pristine, engine, IgnoreRules.Default)).Path);
+            File.Delete(Path.Combine(engine, name));
+        }
+
+        Assert.Equal(string.Empty, SourcePatch.Create(pristine, engine, IgnoreRules.Default));
     }
 
     [Fact]
@@ -438,6 +471,9 @@ public sealed class IgnoreRulesTests
     [InlineData(".vscode/settings.json", false, true)]
     [InlineData("engine.json", false, true)]
     [InlineData("src/engine.json", false, false)]
+    [InlineData("Engine.JSON", false, true)]
+    [InlineData("src/ENGINE.JSON", false, false)]
+    [InlineData(".GIT/config", false, true)]
     [InlineData(".git", false, true)]
     [InlineData(".git/config", false, true)]
     [InlineData("sub/.git/config", false, true)]
@@ -456,6 +492,8 @@ public sealed class IgnoreRulesTests
             "out/**", "\\#hash", "[!a]x.txt", "spaced\\ ", "trailing   ", "!engine.json"));
 
         Assert.True(rules.IsIgnored("src/a.o", false));
+        // The file's patterns keep their case
+        Assert.False(rules.IsIgnored("src/a.O", false));
         Assert.False(rules.IsIgnored("src/keep.o", false));
         // Nothing comes back out of an ignored folder
         Assert.True(rules.IsIgnored("logs/important.txt", false));
@@ -473,8 +511,9 @@ public sealed class IgnoreRulesTests
         Assert.False(rules.IsIgnored("b/x.txt", false));
         Assert.True(rules.IsIgnored("spaced ", false));
         Assert.True(rules.IsIgnored("trailing", false));
-        // TT Lab's own can't be taken back in
+        // TT Lab's own can't be taken back in, and are in any case
         Assert.True(rules.IsIgnored("engine.json", false));
+        Assert.True(rules.IsIgnored("ENGINE.json", false));
         Assert.True(IgnoreRules.Default.IsIgnored(".git/HEAD", false));
         Assert.False(IgnoreRules.Default.IsIgnored("src/a.cpp", false));
     }
