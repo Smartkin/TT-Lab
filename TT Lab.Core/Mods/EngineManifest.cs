@@ -14,7 +14,7 @@ public sealed class EngineManifest
     public const string DefaultRepository = "Smartkin/twinsanity-reversed";
     public const string SourcePatchFile = "engine/source.patch";
     public const string AgentLabFile = "engine/agentlab.json";
-    public const string BinaryPatchFormat = "TTLXPAT1";
+    public const string BinaryPatchFormat = Patching.BinaryPatch.FormatName;
 
     public int Format { get; init; } = CurrentFormat;
 
@@ -41,7 +41,7 @@ public sealed class EngineManifest
     public EngineBase? BasedOn { get; init; }
 
     // engine/<the retail executable>.ttpatch
-    public static string BinaryPatchFileOf(string executable) => $"engine/{executable}.ttpatch";
+    public static string BinaryPatchFileOf(string executable) => $"engine/{executable}{Patching.BinaryPatch.Extension}";
 
     // The files of the engine changes a mod package has
     public IEnumerable<string> Files => AgentLab == null ? [SourcePatch.File, BinaryPatch.File] : [SourcePatch.File, BinaryPatch.File, AgentLab.File];
