@@ -1715,12 +1715,15 @@
 			"ArgumentFields": {
 				"1": [ { "Name": "kind", "Bit": 0, "Width": 4, "Type": "int" }, { "Name": "unused4", "Bit": 4, "Width": 6, "Type": "int", "Unread": true }, { "Name": "space", "Bit": 10, "Width": 4, "Type": "int" }, { "Name": "unused14", "Bit": 14, "Width": 4, "Type": "int", "Unread": true }, { "Name": "turned", "Bit": 18, "Width": 1, "Type": "bool" }, { "Name": "axes", "Bit": 19, "Width": 4, "Type": "int" }, { "Name": "soundGroup", "Bit": 23, "Width": 3, "Type": "int" }, { "Name": "bySpacing", "Bit": 26, "Width": 1, "Type": "bool" }, { "Name": "pitchByThreshold", "Bit": 27, "Width": 1, "Type": "bool" }, { "Name": "unused28", "Bit": 28, "Width": 4, "Type": "int", "Unread": true } ],
 				"2": [ { "Name": "shakesCamera", "Bit": 0, "Width": 1, "Type": "bool" }, { "Name": "unused33", "Bit": 1, "Width": 1, "Type": "bool", "Unread": true }, { "Name": "volumeGiven", "Bit": 2, "Width": 1, "Type": "bool" }, { "Name": "pitchGiven", "Bit": 3, "Width": 1, "Type": "bool" }, { "Name": "randomPitch", "Bit": 4, "Width": 1, "Type": "bool" }, { "Name": "offsetGiven", "Bit": 5, "Width": 1, "Type": "bool" }, { "Name": "contact", "Bit": 6, "Width": 8, "Type": "int" }, { "Name": "soundCount", "Bit": 14, "Width": 4, "Type": "int" }, { "Name": "removalKind", "Bit": 18, "Width": 3, "Type": "int" }, { "Name": "gravityFrame", "Bit": 21, "Width": 1, "Type": "bool" }, { "Name": "decalCount", "Bit": 22, "Width": 4, "Type": "int" }, { "Name": "noSurfaceSound", "Bit": 26, "Width": 1, "Type": "bool" }, { "Name": "unused59", "Bit": 27, "Width": 5, "Type": "int", "Unread": true } ],
-				"4": [ { "Name": "system", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "sounds0", "Bit": 16, "Width": 16, "Type": "int" } ],
+				"4": [ { "Name": "system", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "None": "0xFFFF" } }, { "Name": "sounds0", "Bit": 16, "Width": 16, "Type": "int" } ],
 				"5": [ { "Name": "sounds1", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "sounds2", "Bit": 16, "Width": 16, "Type": "int" } ],
 				"6": [ { "Name": "sounds3", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "sounds4", "Bit": 16, "Width": 16, "Type": "int" } ],
 				"7": [ { "Name": "sounds5", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "sounds6", "Bit": 16, "Width": 16, "Type": "int" } ],
 				"8": [ { "Name": "sounds7", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "extraSound", "Bit": 16, "Width": 16, "Type": "int" } ],
 				"9": [ { "Name": "message", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "exitPoint", "Bit": 16, "Width": 8, "Type": "int" }, { "Name": "unused23", "Bit": 24, "Width": 8, "Type": "int", "Unread": true } ]
+			},
+			"ArgumentReferences": {
+				"3": { "Kind": "surface", "Any": "-1" }
 			},
 			"Unread": [ 0, 13, 17 ],
 			"OldFields": {
@@ -1795,7 +1798,7 @@
 			"Arguments": [ "hex", "hex", "hex", "hex", "hex", "single", "single", "single", "single" ],
 			"ArgumentNames": [ "emission", "placement", "unused3", "unused4", "unused5", "x", "y", "z", "w" ],
 			"ArgumentFields": {
-				"0": [ { "Name": "system", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "emitterValue", "Bit": 16, "Width": 7, "Type": "int" }, { "Name": "fromFrame", "Bit": 23, "Width": 1, "Type": "bool" }, { "Name": "fromExitPoint", "Bit": 24, "Width": 1, "Type": "bool" }, { "Name": "exitPoint", "Bit": 25, "Width": 6, "Type": "int" }, { "Name": "unused31", "Bit": 31, "Width": 1, "Type": "bool", "Unread": true } ],
+				"0": [ { "Name": "system", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "particle" } }, { "Name": "emitterValue", "Bit": 16, "Width": 7, "Type": "int" }, { "Name": "fromFrame", "Bit": 23, "Width": 1, "Type": "bool" }, { "Name": "fromExitPoint", "Bit": 24, "Width": 1, "Type": "bool" }, { "Name": "exitPoint", "Bit": 25, "Width": 6, "Type": "int" }, { "Name": "unused31", "Bit": 31, "Width": 1, "Type": "bool", "Unread": true } ],
 				"1": [ { "Name": "turned", "Bit": 0, "Width": 1, "Type": "bool" }, { "Name": "axes", "Bit": 1, "Width": 4, "Type": "int" }, { "Name": "hasPosition", "Bit": 5, "Width": 1, "Type": "bool" }, { "Name": "designator", "Bit": 6, "Width": 8, "Type": "int" }, { "Name": "surfaceMode", "Bit": 14, "Width": 8, "Type": "int" }, { "Name": "key", "Bit": 22, "Width": 8, "Type": "int" }, { "Name": "unused30", "Bit": 30, "Width": 2, "Type": "int", "Unread": true } ]
 			},
 			"Unread": [ 2, 3, 4 ],
@@ -2106,7 +2109,7 @@
 			"ArgumentNames": [ "target", "radius", "unused3", "unused4", "unused5", "x", "y", "z", "w", "id", "unused11", "unused12", "unused13" ],
 			"ArgumentFields": {
 				"0": [ { "Name": "message", "Bit": 0, "Width": 11, "Type": "int" }, { "Name": "offsetGiven", "Bit": 11, "Width": 1, "Type": "bool" }, { "Name": "space", "Bit": 12, "Width": 4, "Type": "int" }, { "Name": "receiver", "Bit": 16, "Width": 8, "Type": "int" }, { "Name": "designator", "Bit": 24, "Width": 8, "Type": "int" } ],
-				"9": [ { "Name": "id", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "unused16", "Bit": 16, "Width": 16, "Type": "int", "Unread": true } ]
+				"9": [ { "Name": "id", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Any": "0xFFFF" } }, { "Name": "unused16", "Bit": 16, "Width": 16, "Type": "int", "Unread": true } ]
 			},
 			"Unread": [ 2, 3, 4, 10, 11, 12 ],
 			"OldFields": {
@@ -2244,7 +2247,7 @@
 			"ArgumentNames": [ "target", "delta", "id" ],
 			"ArgumentFields": {
 				"0": [ { "Name": "counter", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "designator", "Bit": 16, "Width": 8, "Type": "int" }, { "Name": "agentCounter", "Bit": 24, "Width": 1, "Type": "bool" }, { "Name": "linkedObjects", "Bit": 25, "Width": 1, "Type": "bool" }, { "Name": "unused26", "Bit": 26, "Width": 6, "Type": "int", "Unread": true } ],
-				"2": [ { "Name": "id", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "unused16", "Bit": 16, "Width": 16, "Type": "int", "Unread": true } ]
+				"2": [ { "Name": "id", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Any": "0xFFFF" } }, { "Name": "unused16", "Bit": 16, "Width": 16, "Type": "int", "Unread": true } ]
 			},
 			"OldFields": {
 				"0": [ { "Name": "counter", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "designator", "Bit": 16, "Width": 8, "Type": "int" }, { "Name": "instanceCounter", "Bit": 24, "Width": 1, "Type": "bool" }, { "Name": "everyLinked", "Bit": 25, "Width": 1, "Type": "bool" }, { "Name": "unused", "Bit": 26, "Width": 6, "Type": "int" } ],
@@ -2350,7 +2353,7 @@
 			"Arguments": [ "single", "single", "single", "single", "single", "single", "single", "single", "single", "hex", "hex", "single", "single", "single", "hex", "hex", "single" ],
 			"ArgumentNames": [ "unused1", "offsetX", "offsetY", "offsetZ", "offsetW", "targetX", "targetY", "targetZ", "targetW", "flags", "joints", "power", "damping", "length", "unused15", "unused16", "unused17" ],
 			"ArgumentFields": {
-				"9": [ { "Name": "space", "Bit": 0, "Width": 4, "Type": "int" }, { "Name": "object", "Bit": 4, "Width": 16, "Type": "int" }, { "Name": "offsetGiven", "Bit": 20, "Width": 1, "Type": "bool" }, { "Name": "toFocus", "Bit": 21, "Width": 1, "Type": "bool" }, { "Name": "lengthGiven", "Bit": 22, "Width": 1, "Type": "bool" }, { "Name": "endUncollidable", "Bit": 23, "Width": 1, "Type": "bool" }, { "Name": "unused24", "Bit": 24, "Width": 8, "Type": "int", "Unread": true } ],
+				"9": [ { "Name": "space", "Bit": 0, "Width": 4, "Type": "int" }, { "Name": "object", "Bit": 4, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "None": "0xFFFF" } }, { "Name": "offsetGiven", "Bit": 20, "Width": 1, "Type": "bool" }, { "Name": "toFocus", "Bit": 21, "Width": 1, "Type": "bool" }, { "Name": "lengthGiven", "Bit": 22, "Width": 1, "Type": "bool" }, { "Name": "endUncollidable", "Bit": 23, "Width": 1, "Type": "bool" }, { "Name": "unused24", "Bit": 24, "Width": 8, "Type": "int", "Unread": true } ],
 				"10": [ { "Name": "focusJoint", "Bit": 0, "Width": 8, "Type": "int" }, { "Name": "joint", "Bit": 8, "Width": 8, "Type": "int" }, { "Name": "unused16", "Bit": 16, "Width": 16, "Type": "int", "Unread": true } ]
 			},
 			"Unread": [ 0, 14, 15, 16 ],
@@ -3114,7 +3117,7 @@
 			"Arguments": [ "hex", "hex", "tint" ],
 			"ArgumentNames": [ "counter", "linked", "amount" ],
 			"ArgumentFields": {
-				"0": [ { "Name": "object", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "index", "Bit": 16, "Width": 16, "Type": "int" } ],
+				"0": [ { "Name": "object", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Any": "0xFFFF", "Whole": true } }, { "Name": "index", "Bit": 16, "Width": 16, "Type": "int" } ],
 				"1": [ { "Name": "index", "Bit": 0, "Width": 8, "Type": "int" }, { "Name": "every", "Bit": 8, "Width": 1, "Type": "bool" }, { "Name": "current", "Bit": 9, "Width": 1, "Type": "bool" }, { "Name": "first", "Bit": 10, "Width": 1, "Type": "bool" }, { "Name": "last", "Bit": 11, "Width": 1, "Type": "bool" }, { "Name": "unused12", "Bit": 12, "Width": 20, "Type": "int", "Unread": true } ]
 			},
 			"OldFields": {
@@ -3144,7 +3147,7 @@
 			"Arguments": [ "hex" ],
 			"ArgumentNames": [ "request" ],
 			"ArgumentFields": {
-				"0": [ { "Name": "surface", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "allHulls", "Bit": 16, "Width": 1, "Type": "bool" }, { "Name": "hull", "Bit": 17, "Width": 8, "Type": "int" }, { "Name": "unused25", "Bit": 25, "Width": 7, "Type": "int", "Unread": true } ]
+				"0": [ { "Name": "surface", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "surface" } }, { "Name": "allHulls", "Bit": 16, "Width": 1, "Type": "bool" }, { "Name": "hull", "Bit": 17, "Width": 8, "Type": "int" }, { "Name": "unused25", "Bit": 25, "Width": 7, "Type": "int", "Unread": true } ]
 			},
 			"OldFields": {
 				"0": [ { "Name": "surface", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "flags", "Bit": 16, "Width": 9, "Type": "int" }, { "Name": "unused", "Bit": 25, "Width": 7, "Type": "int" } ]
@@ -3193,7 +3196,7 @@
 			"Arguments": [ "hex", "hex" ],
 			"ArgumentNames": [ "target", "slot" ],
 			"ArgumentFields": {
-				"0": [ { "Name": "designator", "Bit": 0, "Width": 8, "Type": "int" }, { "Name": "unused8", "Bit": 8, "Width": 8, "Type": "int", "Unread": true }, { "Name": "objectId", "Bit": 16, "Width": 16, "Type": "int" } ],
+				"0": [ { "Name": "designator", "Bit": 0, "Width": 8, "Type": "int" }, { "Name": "unused8", "Bit": 8, "Width": 8, "Type": "int", "Unread": true }, { "Name": "objectId", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "None": "0xFF" } } ],
 				"1": [ { "Name": "slot", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "runnerSlot", "Bit": 16, "Width": 1, "Type": "bool" }, { "Name": "everyLinked", "Bit": 17, "Width": 1, "Type": "bool" }, { "Name": "givesSource", "Bit": 18, "Width": 1, "Type": "bool" }, { "Name": "unused19", "Bit": 19, "Width": 13, "Type": "int", "Unread": true } ]
 			},
 			"OldFields": {
@@ -3625,7 +3628,7 @@
 			"Arguments": [ "hex", "hex" ],
 			"ArgumentNames": [ "contents", "count" ],
 			"ArgumentFields": {
-				"0": [ { "Name": "first", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "second", "Bit": 16, "Width": 16, "Type": "int" } ],
+				"0": [ { "Name": "first", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "None": "0xFFFF" } }, { "Name": "second", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "None": "0xFFFF" } } ],
 				"1": [ { "Name": "least", "Bit": 0, "Width": 4, "Type": "int" }, { "Name": "most", "Bit": 4, "Width": 4, "Type": "int" }, { "Name": "unused8", "Bit": 8, "Width": 24, "Type": "int", "Unread": true } ]
 			},
 			"OldFields": {
@@ -3882,12 +3885,15 @@
 			"ArgumentFields": {
 				"1": [ { "Name": "kind", "Bit": 0, "Width": 4, "Type": "int" }, { "Name": "unused4", "Bit": 4, "Width": 6, "Type": "int", "Unread": true }, { "Name": "space", "Bit": 10, "Width": 4, "Type": "int" }, { "Name": "unused14", "Bit": 14, "Width": 4, "Type": "int", "Unread": true }, { "Name": "turned", "Bit": 18, "Width": 1, "Type": "bool" }, { "Name": "axes", "Bit": 19, "Width": 4, "Type": "int" }, { "Name": "soundGroup", "Bit": 23, "Width": 3, "Type": "int" }, { "Name": "bySpacing", "Bit": 26, "Width": 1, "Type": "bool" }, { "Name": "pitchByThreshold", "Bit": 27, "Width": 1, "Type": "bool" }, { "Name": "unused28", "Bit": 28, "Width": 4, "Type": "int", "Unread": true } ],
 				"2": [ { "Name": "shakesCamera", "Bit": 0, "Width": 1, "Type": "bool" }, { "Name": "unused33", "Bit": 1, "Width": 1, "Type": "bool", "Unread": true }, { "Name": "volumeGiven", "Bit": 2, "Width": 1, "Type": "bool" }, { "Name": "pitchGiven", "Bit": 3, "Width": 1, "Type": "bool" }, { "Name": "randomPitch", "Bit": 4, "Width": 1, "Type": "bool" }, { "Name": "offsetGiven", "Bit": 5, "Width": 1, "Type": "bool" }, { "Name": "contact", "Bit": 6, "Width": 8, "Type": "int" }, { "Name": "soundCount", "Bit": 14, "Width": 4, "Type": "int" }, { "Name": "removalKind", "Bit": 18, "Width": 3, "Type": "int" }, { "Name": "gravityFrame", "Bit": 21, "Width": 1, "Type": "bool" }, { "Name": "decalCount", "Bit": 22, "Width": 4, "Type": "int" }, { "Name": "noSurfaceSound", "Bit": 26, "Width": 1, "Type": "bool" }, { "Name": "unused59", "Bit": 27, "Width": 5, "Type": "int", "Unread": true } ],
-				"4": [ { "Name": "system", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "sounds0", "Bit": 16, "Width": 16, "Type": "int" } ],
+				"4": [ { "Name": "system", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "None": "0xFFFF" } }, { "Name": "sounds0", "Bit": 16, "Width": 16, "Type": "int" } ],
 				"5": [ { "Name": "sounds1", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "sounds2", "Bit": 16, "Width": 16, "Type": "int" } ],
 				"6": [ { "Name": "sounds3", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "sounds4", "Bit": 16, "Width": 16, "Type": "int" } ],
 				"7": [ { "Name": "sounds5", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "sounds6", "Bit": 16, "Width": 16, "Type": "int" } ],
 				"8": [ { "Name": "sounds7", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "extraSound", "Bit": 16, "Width": 16, "Type": "int" } ],
 				"9": [ { "Name": "message", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "exitPoint", "Bit": 16, "Width": 8, "Type": "int" }, { "Name": "unused23", "Bit": 24, "Width": 8, "Type": "int", "Unread": true } ]
+			},
+			"ArgumentReferences": {
+				"3": { "Kind": "surface", "Any": "-1" }
 			},
 			"Unread": [ 0, 13, 17 ],
 			"OldFields": {
@@ -3923,7 +3929,7 @@
 			"Arguments": [ "hex", "hex", "hex", "hex", "hex", "single", "single", "single", "single" ],
 			"ArgumentNames": [ "emission", "placement", "unused3", "unused4", "unused5", "x", "y", "z", "w" ],
 			"ArgumentFields": {
-				"0": [ { "Name": "system", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "emitterValue", "Bit": 16, "Width": 7, "Type": "int" }, { "Name": "fromFrame", "Bit": 23, "Width": 1, "Type": "bool" }, { "Name": "fromExitPoint", "Bit": 24, "Width": 1, "Type": "bool" }, { "Name": "exitPoint", "Bit": 25, "Width": 6, "Type": "int" }, { "Name": "unused31", "Bit": 31, "Width": 1, "Type": "bool", "Unread": true } ],
+				"0": [ { "Name": "system", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "particle" } }, { "Name": "emitterValue", "Bit": 16, "Width": 7, "Type": "int" }, { "Name": "fromFrame", "Bit": 23, "Width": 1, "Type": "bool" }, { "Name": "fromExitPoint", "Bit": 24, "Width": 1, "Type": "bool" }, { "Name": "exitPoint", "Bit": 25, "Width": 6, "Type": "int" }, { "Name": "unused31", "Bit": 31, "Width": 1, "Type": "bool", "Unread": true } ],
 				"1": [ { "Name": "turned", "Bit": 0, "Width": 1, "Type": "bool" }, { "Name": "axes", "Bit": 1, "Width": 4, "Type": "int" }, { "Name": "hasPosition", "Bit": 5, "Width": 1, "Type": "bool" }, { "Name": "designator", "Bit": 6, "Width": 8, "Type": "int" }, { "Name": "surfaceMode", "Bit": 14, "Width": 8, "Type": "int" }, { "Name": "key", "Bit": 22, "Width": 8, "Type": "int" }, { "Name": "unused30", "Bit": 30, "Width": 2, "Type": "int", "Unread": true } ]
 			},
 			"Unread": [ 2, 3, 4 ],
@@ -3971,7 +3977,7 @@
 			"Arguments": [ "hex", "single", "single", "single", "single", "hex", "hex", "single", "hex" ],
 			"ArgumentNames": [ "unused1", "x", "y", "z", "w", "object", "shot", "speed", "unused9" ],
 			"ArgumentFields": {
-				"5": [ { "Name": "id", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "message", "Bit": 16, "Width": 16, "Type": "int" } ],
+				"5": [ { "Name": "id", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object" } }, { "Name": "message", "Bit": 16, "Width": 16, "Type": "int" } ],
 				"6": [ { "Name": "exitPoint", "Bit": 0, "Width": 8, "Type": "int" }, { "Name": "unused8", "Bit": 8, "Width": 3, "Type": "int", "Unread": true }, { "Name": "offsetGiven", "Bit": 11, "Width": 1, "Type": "bool" }, { "Name": "unused12", "Bit": 12, "Width": 1, "Type": "bool", "Unread": true }, { "Name": "speedGiven", "Bit": 13, "Width": 1, "Type": "bool" }, { "Name": "atAgentRef1", "Bit": 14, "Width": 1, "Type": "bool" }, { "Name": "noBounce", "Bit": 15, "Width": 1, "Type": "bool" }, { "Name": "unused16", "Bit": 16, "Width": 16, "Type": "int", "Unread": true } ]
 			},
 			"Unread": [ 0, 8 ],
@@ -4053,9 +4059,9 @@
 			"Arguments": [ "hex", "single", "single", "single", "single", "hex", "hex", "hex", "hex", "hex", "int32", "single", "hex" ],
 			"ArgumentNames": [ "unused1", "offsetX", "offsetY", "offsetZ", "offsetW", "listedObjects1", "listedObjects2", "listedObjects3", "target", "choice", "kinds", "radius", "unused13" ],
 			"ArgumentFields": {
-				"5": [ { "Name": "listedObjects0", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "listedObjects1", "Bit": 16, "Width": 16, "Type": "int" } ],
-				"6": [ { "Name": "listedObjects2", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "listedObjects3", "Bit": 16, "Width": 16, "Type": "int" } ],
-				"7": [ { "Name": "listedObjects4", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "listedObjects5", "Bit": 16, "Width": 16, "Type": "int" } ],
+				"5": [ { "Name": "listedObjects0", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Whole": true, "CountedBy": "target.objectCount" } }, { "Name": "listedObjects1", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Whole": true, "CountedBy": "target.objectCount" } } ],
+				"6": [ { "Name": "listedObjects2", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Whole": true, "CountedBy": "target.objectCount" } }, { "Name": "listedObjects3", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Whole": true, "CountedBy": "target.objectCount" } } ],
+				"7": [ { "Name": "listedObjects4", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Whole": true, "CountedBy": "target.objectCount", "Hanging": "choice.hangingCount" } }, { "Name": "listedObjects5", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Whole": true, "CountedBy": "target.objectCount", "Hanging": "choice.hangingCount" } } ],
 				"8": [ { "Name": "space", "Bit": 0, "Width": 4, "Type": "int" }, { "Name": "receiver", "Bit": 4, "Width": 4, "Type": "int" }, { "Name": "designator", "Bit": 8, "Width": 8, "Type": "int" }, { "Name": "objectCount", "Bit": 16, "Width": 3, "Type": "int" }, { "Name": "nearest", "Bit": 19, "Width": 1, "Type": "bool" }, { "Name": "offsetGiven", "Bit": 20, "Width": 1, "Type": "bool" }, { "Name": "unused21", "Bit": 21, "Width": 1, "Type": "bool", "Unread": true }, { "Name": "random", "Bit": 22, "Width": 1, "Type": "bool" }, { "Name": "attachment", "Bit": 23, "Width": 4, "Type": "int" }, { "Name": "busy", "Bit": 27, "Width": 2, "Type": "int" }, { "Name": "marksBusy", "Bit": 29, "Width": 1, "Type": "bool" }, { "Name": "alsoAgentRef2", "Bit": 30, "Width": 1, "Type": "bool" }, { "Name": "unused31", "Bit": 31, "Width": 1, "Type": "bool", "Unread": true } ],
 				"9": [ { "Name": "slot", "Bit": 0, "Width": 2, "Type": "int" }, { "Name": "ignoresSignals", "Bit": 2, "Width": 1, "Type": "bool" }, { "Name": "hangingCount", "Bit": 3, "Width": 2, "Type": "int" }, { "Name": "keepsCurrent", "Bit": 5, "Width": 1, "Type": "bool" }, { "Name": "visibleOnly", "Bit": 6, "Width": 1, "Type": "bool" }, { "Name": "unused7", "Bit": 7, "Width": 25, "Type": "int", "Unread": true } ]
 			},
@@ -4120,9 +4126,9 @@
 			"Arguments": [ "hex", "single", "single", "single", "single", "hex", "hex", "hex", "hex", "hex", "int32", "single", "hex" ],
 			"ArgumentNames": [ "unused1", "offsetX", "offsetY", "offsetZ", "offsetW", "listedObjects1", "listedObjects2", "listedObjects3", "target", "choice", "kinds", "radius", "unused13" ],
 			"ArgumentFields": {
-				"5": [ { "Name": "listedObjects0", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "listedObjects1", "Bit": 16, "Width": 16, "Type": "int" } ],
-				"6": [ { "Name": "listedObjects2", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "listedObjects3", "Bit": 16, "Width": 16, "Type": "int" } ],
-				"7": [ { "Name": "listedObjects4", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "listedObjects5", "Bit": 16, "Width": 16, "Type": "int" } ],
+				"5": [ { "Name": "listedObjects0", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Whole": true, "CountedBy": "target.objectCount" } }, { "Name": "listedObjects1", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Whole": true, "CountedBy": "target.objectCount" } } ],
+				"6": [ { "Name": "listedObjects2", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Whole": true, "CountedBy": "target.objectCount" } }, { "Name": "listedObjects3", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Whole": true, "CountedBy": "target.objectCount" } } ],
+				"7": [ { "Name": "listedObjects4", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Whole": true, "CountedBy": "target.objectCount", "Hanging": "choice.hangingCount" } }, { "Name": "listedObjects5", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Whole": true, "CountedBy": "target.objectCount", "Hanging": "choice.hangingCount" } } ],
 				"8": [ { "Name": "space", "Bit": 0, "Width": 4, "Type": "int" }, { "Name": "receiver", "Bit": 4, "Width": 4, "Type": "int" }, { "Name": "designator", "Bit": 8, "Width": 8, "Type": "int" }, { "Name": "objectCount", "Bit": 16, "Width": 3, "Type": "int" }, { "Name": "nearest", "Bit": 19, "Width": 1, "Type": "bool" }, { "Name": "offsetGiven", "Bit": 20, "Width": 1, "Type": "bool" }, { "Name": "unused21", "Bit": 21, "Width": 1, "Type": "bool", "Unread": true }, { "Name": "random", "Bit": 22, "Width": 1, "Type": "bool" }, { "Name": "attachment", "Bit": 23, "Width": 4, "Type": "int" }, { "Name": "busy", "Bit": 27, "Width": 2, "Type": "int" }, { "Name": "marksBusy", "Bit": 29, "Width": 1, "Type": "bool" }, { "Name": "alsoAgentRef2", "Bit": 30, "Width": 1, "Type": "bool" }, { "Name": "unused31", "Bit": 31, "Width": 1, "Type": "bool", "Unread": true } ],
 				"9": [ { "Name": "slot", "Bit": 0, "Width": 2, "Type": "int" }, { "Name": "ignoresSignals", "Bit": 2, "Width": 1, "Type": "bool" }, { "Name": "hangingCount", "Bit": 3, "Width": 2, "Type": "int" }, { "Name": "keepsCurrent", "Bit": 5, "Width": 1, "Type": "bool" }, { "Name": "visibleOnly", "Bit": 6, "Width": 1, "Type": "bool" }, { "Name": "unused7", "Bit": 7, "Width": 25, "Type": "int", "Unread": true } ]
 			},
@@ -4139,9 +4145,9 @@
 			"Arguments": [ "hex", "single", "single", "single", "single", "hex", "hex", "hex", "hex", "hex", "int32", "single", "hex" ],
 			"ArgumentNames": [ "unused1", "offsetX", "offsetY", "offsetZ", "offsetW", "listedObjects1", "listedObjects2", "listedObjects3", "target", "choice", "kinds", "radius", "unused13" ],
 			"ArgumentFields": {
-				"5": [ { "Name": "listedObjects0", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "listedObjects1", "Bit": 16, "Width": 16, "Type": "int" } ],
-				"6": [ { "Name": "listedObjects2", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "listedObjects3", "Bit": 16, "Width": 16, "Type": "int" } ],
-				"7": [ { "Name": "listedObjects4", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "listedObjects5", "Bit": 16, "Width": 16, "Type": "int" } ],
+				"5": [ { "Name": "listedObjects0", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Whole": true, "CountedBy": "target.objectCount" } }, { "Name": "listedObjects1", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Whole": true, "CountedBy": "target.objectCount" } } ],
+				"6": [ { "Name": "listedObjects2", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Whole": true, "CountedBy": "target.objectCount" } }, { "Name": "listedObjects3", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Whole": true, "CountedBy": "target.objectCount" } } ],
+				"7": [ { "Name": "listedObjects4", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Whole": true, "CountedBy": "target.objectCount", "Hanging": "choice.hangingCount" } }, { "Name": "listedObjects5", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Whole": true, "CountedBy": "target.objectCount", "Hanging": "choice.hangingCount" } } ],
 				"8": [ { "Name": "space", "Bit": 0, "Width": 4, "Type": "int" }, { "Name": "receiver", "Bit": 4, "Width": 4, "Type": "int" }, { "Name": "designator", "Bit": 8, "Width": 8, "Type": "int" }, { "Name": "objectCount", "Bit": 16, "Width": 3, "Type": "int" }, { "Name": "nearest", "Bit": 19, "Width": 1, "Type": "bool" }, { "Name": "offsetGiven", "Bit": 20, "Width": 1, "Type": "bool" }, { "Name": "unused21", "Bit": 21, "Width": 1, "Type": "bool", "Unread": true }, { "Name": "random", "Bit": 22, "Width": 1, "Type": "bool" }, { "Name": "attachment", "Bit": 23, "Width": 4, "Type": "int" }, { "Name": "busy", "Bit": 27, "Width": 2, "Type": "int" }, { "Name": "marksBusy", "Bit": 29, "Width": 1, "Type": "bool" }, { "Name": "alsoAgentRef2", "Bit": 30, "Width": 1, "Type": "bool" }, { "Name": "unused31", "Bit": 31, "Width": 1, "Type": "bool", "Unread": true } ],
 				"9": [ { "Name": "slot", "Bit": 0, "Width": 2, "Type": "int" }, { "Name": "ignoresSignals", "Bit": 2, "Width": 1, "Type": "bool" }, { "Name": "hangingCount", "Bit": 3, "Width": 2, "Type": "int" }, { "Name": "keepsCurrent", "Bit": 5, "Width": 1, "Type": "bool" }, { "Name": "visibleOnly", "Bit": 6, "Width": 1, "Type": "bool" }, { "Name": "unused7", "Bit": 7, "Width": 25, "Type": "int", "Unread": true } ]
 			},
@@ -4284,7 +4290,7 @@
 			"Arguments": [ "int32", "single", "hex", "int32" ],
 			"ArgumentNames": [ "kinds", "strength", "object", "message" ],
 			"ArgumentFields": {
-				"2": [ { "Name": "object", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "unused16", "Bit": 16, "Width": 16, "Type": "int", "Unread": true } ]
+				"2": [ { "Name": "object", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "Any": "0" } }, { "Name": "unused16", "Bit": 16, "Width": 16, "Type": "int", "Unread": true } ]
 			},
 			"OldFields": {
 				"2": [ { "Name": "objectId", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "unused", "Bit": 16, "Width": 16, "Type": "int" } ]
@@ -4340,10 +4346,10 @@
 			"ArgumentNames": [ "bits", "divisor", "kinds", "objects1", "objects2", "objects3", "objects4", "objectCount", "radius", "falloff", "decay", "interval", "lowest", "highest", "speedScale", "attentionWeight" ],
 			"ArgumentFields": {
 				"0": [ { "Name": "kind", "Bit": 0, "Width": 3, "Type": "int" }, { "Name": "noticesPlayer", "Bit": 3, "Width": 1, "Type": "bool" }, { "Name": "unused4", "Bit": 4, "Width": 28, "Type": "int", "Unread": true } ],
-				"3": [ { "Name": "objects0", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "objects1", "Bit": 16, "Width": 16, "Type": "int" } ],
-				"4": [ { "Name": "objects2", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "objects3", "Bit": 16, "Width": 16, "Type": "int" } ],
-				"5": [ { "Name": "objects4", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "objects5", "Bit": 16, "Width": 16, "Type": "int" } ],
-				"6": [ { "Name": "objects6", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "objects7", "Bit": 16, "Width": 16, "Type": "int" } ],
+				"3": [ { "Name": "objects0", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "CountedBy": "objectCount.objectCount" } }, { "Name": "objects1", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "CountedBy": "objectCount.objectCount" } } ],
+				"4": [ { "Name": "objects2", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "CountedBy": "objectCount.objectCount" } }, { "Name": "objects3", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "CountedBy": "objectCount.objectCount" } } ],
+				"5": [ { "Name": "objects4", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "CountedBy": "objectCount.objectCount" } }, { "Name": "objects5", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "CountedBy": "objectCount.objectCount" } } ],
+				"6": [ { "Name": "objects6", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "CountedBy": "objectCount.objectCount" } }, { "Name": "objects7", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "CountedBy": "objectCount.objectCount" } } ],
 				"7": [ { "Name": "objectCount", "Bit": 0, "Width": 8, "Type": "int" }, { "Name": "unused1D", "Bit": 8, "Width": 24, "Type": "int", "Unread": true } ]
 			},
 			"OldFields": {
@@ -4948,12 +4954,12 @@
 			"Arguments": [ "hex", "hex", "hex", "hex", "hex", "hex", "hex" ],
 			"ArgumentNames": [ "ids1", "ids2", "ids3", "ids4", "ids5", "ids6", "ids7" ],
 			"ArgumentFields": {
-				"0": [ { "Name": "ids0", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "ids1", "Bit": 16, "Width": 16, "Type": "int" } ],
-				"1": [ { "Name": "ids2", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "ids3", "Bit": 16, "Width": 16, "Type": "int" } ],
-				"2": [ { "Name": "ids4", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "ids5", "Bit": 16, "Width": 16, "Type": "int" } ],
-				"3": [ { "Name": "ids6", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "ids7", "Bit": 16, "Width": 16, "Type": "int" } ],
-				"4": [ { "Name": "ids8", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "ids9", "Bit": 16, "Width": 16, "Type": "int" } ],
-				"5": [ { "Name": "ids10", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "ids11", "Bit": 16, "Width": 16, "Type": "int" } ],
+				"0": [ { "Name": "ids0", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "CountedBy": "ids7.ids" } }, { "Name": "ids1", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "None": "0xFFFF", "CountedBy": "ids7.ids" } } ],
+				"1": [ { "Name": "ids2", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "None": "0xFFFF", "CountedBy": "ids7.ids" } }, { "Name": "ids3", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "CountedBy": "ids7.ids" } } ],
+				"2": [ { "Name": "ids4", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "CountedBy": "ids7.ids" } }, { "Name": "ids5", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "CountedBy": "ids7.ids" } } ],
+				"3": [ { "Name": "ids6", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "CountedBy": "ids7.ids" } }, { "Name": "ids7", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "CountedBy": "ids7.ids" } } ],
+				"4": [ { "Name": "ids8", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "CountedBy": "ids7.ids" } }, { "Name": "ids9", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "CountedBy": "ids7.ids" } } ],
+				"5": [ { "Name": "ids10", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "CountedBy": "ids7.ids" } }, { "Name": "ids11", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "CountedBy": "ids7.ids" } } ],
 				"6": [ { "Name": "ids", "Bit": 0, "Width": 4, "Type": "int" }, { "Name": "unused4", "Bit": 4, "Width": 28, "Type": "int", "Unread": true } ]
 			},
 			"OldFields": {
@@ -5003,12 +5009,12 @@
 			"Arguments": [ "hex", "hex", "hex", "hex", "hex", "hex", "hex", "hex", "hex", "hex", "hex", "hex", "hex", "hex", "hex", "hex", "hex", "hex", "hex", "hex", "hex", "hex", "hex" ],
 			"ArgumentNames": [ "ids1", "ids2", "ids3", "ids4", "ids5", "ids6", "soundSlots1", "soundSlots2", "soundSlots3", "soundSlots4", "soundSlots5", "soundSlots6", "soundSlots7", "soundSlots8", "soundSlots9", "soundSlots10", "soundSlots11", "soundSlots12", "soundSlots13", "soundSlots14", "soundSlots15", "soundSlots16", "counts" ],
 			"ArgumentFields": {
-				"0": [ { "Name": "ids0", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "ids1", "Bit": 16, "Width": 16, "Type": "int" } ],
-				"1": [ { "Name": "ids2", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "ids3", "Bit": 16, "Width": 16, "Type": "int" } ],
-				"2": [ { "Name": "ids4", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "ids5", "Bit": 16, "Width": 16, "Type": "int" } ],
-				"3": [ { "Name": "ids6", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "ids7", "Bit": 16, "Width": 16, "Type": "int" } ],
-				"4": [ { "Name": "ids8", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "ids9", "Bit": 16, "Width": 16, "Type": "int" } ],
-				"5": [ { "Name": "ids10", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "ids11", "Bit": 16, "Width": 16, "Type": "int" } ],
+				"0": [ { "Name": "ids0", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "None": "0xFFFF", "CountedBy": "counts.ids" } }, { "Name": "ids1", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "None": "0xFFFF", "CountedBy": "counts.ids" } } ],
+				"1": [ { "Name": "ids2", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "None": "0xFFFF", "CountedBy": "counts.ids" } }, { "Name": "ids3", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "None": "0xFFFF", "CountedBy": "counts.ids" } } ],
+				"2": [ { "Name": "ids4", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "None": "0xFFFF", "CountedBy": "counts.ids" } }, { "Name": "ids5", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "None": "0xFFFF", "CountedBy": "counts.ids" } } ],
+				"3": [ { "Name": "ids6", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "None": "0xFFFF", "CountedBy": "counts.ids" } }, { "Name": "ids7", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "None": "0xFFFF", "CountedBy": "counts.ids" } } ],
+				"4": [ { "Name": "ids8", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "CountedBy": "counts.ids" } }, { "Name": "ids9", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "CountedBy": "counts.ids" } } ],
+				"5": [ { "Name": "ids10", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "CountedBy": "counts.ids" } }, { "Name": "ids11", "Bit": 16, "Width": 16, "Type": "int", "Reference": { "Kind": "particle", "CountedBy": "counts.ids" } } ],
 				"6": [ { "Name": "soundSlots0", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "soundSlots1", "Bit": 16, "Width": 16, "Type": "int" } ],
 				"7": [ { "Name": "soundSlots2", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "soundSlots3", "Bit": 16, "Width": 16, "Type": "int" } ],
 				"8": [ { "Name": "soundSlots4", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "soundSlots5", "Bit": 16, "Width": 16, "Type": "int" } ],

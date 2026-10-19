@@ -446,7 +446,8 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
             return new AgentLabParamSymbol(paramDef.Name, SymbolTable.Lookup(paramDef.Type.Type.ToString()))
             {
                 IsUnread = paramDef.Unread,
-                OldFields = oldFields
+                OldFields = oldFields,
+                Reference = paramDef.Reference
             };
         }
 
@@ -480,7 +481,8 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
                     AgentLabToken.TokenType.SignedIntegerType => AgentLabArgumentField.SignedIntType,
                     _ => AgentLabArgumentField.IntType
                 },
-                Unread = field.Unread
+                Unread = field.Unread,
+                Reference = field.Reference
             });
             bit += field.Width;
         }
@@ -630,6 +632,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         }
         
         var parameters = Visit(actionDef.Parameters) as AgentLabSymbol[];
+        CheckReferenceCounts(actionDef);
         var actionSymbol = new AgentLabActionSymbol(actionDef.Name, actionIndex, SymbolTable.Lookup(nameof(AgentLabToken.TokenType.Action)), parameters)
         {
             IsDeleted = actionDef.Deleted,
@@ -640,6 +643,84 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         AddOldNamesOfAction(actionSymbol, actionDef.OldNames as IAgentLabListNode);
         
         return null;
+    }
+
+    // A slot of a list names its count by a parameter of the command, or a field of one: an int the game reads that isn't a slot.
+    // Every compile builds the definitions' symbols, so what refers to nothing costs nothing
+    private static void CheckReferenceCounts(ActionDefinitionNode action)
+    {
+        if (action.Parameters is not ParamDefinitionListNode parameters)
+        {
+            return;
+        }
+
+        foreach (var child in parameters.Children)
+        {
+            if (child is not ParamDefinitionNode parameter)
+            {
+                continue;
+            }
+
+            if (parameter.Fields == null)
+            {
+                CheckReferenceCount(action, parameters, parameter.Reference, parameter.Token, parameter.Name);
+                continue;
+            }
+
+            foreach (var field in parameter.Fields)
+            {
+                if (field.Reference != null)
+                {
+                    CheckReferenceCount(action, parameters, field.Reference, field.Token, $"{field.Name} of {parameter.Name}");
+                }
+            }
+        }
+    }
+
+    private static void CheckReferenceCount(ActionDefinitionNode action, ParamDefinitionListNode parameters, AgentLabReferenceDef reference, AgentLabToken token, string name)
+    {
+        if (reference == null)
+        {
+            return;
+        }
+
+        foreach (var count in new[] { reference.CountedBy, reference.Hanging })
+        {
+            if (count != null && WhyNoCount(parameters, count) is { } problem)
+            {
+                throw new AgentLabSyntaxException($"{name} of {action.Name} is counted by {count}, {problem}", token);
+            }
+        }
+    }
+
+    private static string WhyNoCount(ParamDefinitionListNode parameters, string count)
+    {
+        var dot = count.IndexOf('.');
+        var parameter = parameters.Children.OfType<ParamDefinitionNode>().FirstOrDefault(candidate => candidate.Name == (dot < 0 ? count : count[..dot]));
+        if (parameter == null)
+        {
+            return "which the command doesn't have";
+        }
+
+        if (dot < 0)
+        {
+            if (parameter.Fields != null)
+            {
+                return "which is packed: name its field";
+            }
+
+            return parameter.Unread || parameter.Type.Type != AgentLabToken.TokenType.IntegerType || parameter.Reference != null
+                ? "which isn't an int the game reads"
+                : null;
+        }
+
+        var field = parameter.Fields?.FirstOrDefault(candidate => candidate.Name == count[(dot + 1)..]);
+        if (field == null)
+        {
+            return "which the command doesn't have";
+        }
+
+        return field.Unread || field.Type == AgentLabToken.TokenType.BooleanType || field.Reference != null ? "which isn't an int the game reads" : null;
     }
 
     private Object VisitActionDefinitionListNode(IAgentLabTreeNode node)

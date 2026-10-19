@@ -11,7 +11,8 @@ namespace Twinsanity.AgentLab;
 /// <summary>
 /// Writes the definitions the compiler reads, the text LabActionGenerator.py writes of AgentLabDefs*.json into
 /// ActionDefinitions*.lab and ConditionDefinitions.lab, byte for byte: definitions made while running (a project's engine
-/// changes) go through this, the script stays for AgentLabSync.py's workflow
+/// changes) go through this, the script stays for AgentLabSync.py's workflow. What a field, a whole parameter or a condition's
+/// parameter refers to follows its type (<see cref="AgentLabReferenceDef.ToString"/>)
 /// </summary>
 public static class LabDefinitionsWriter
 {
@@ -86,7 +87,7 @@ public static class LabDefinitionsWriter
                 continue;
             }
 
-            var parameter = string.IsNullOrEmpty(condition.Parameter) ? "" : "int " + condition.Parameter;
+            var parameter = string.IsNullOrEmpty(condition.Parameter) ? "" : "int" + ReferenceOf(condition.ParameterReference) + " " + condition.Parameter;
             text.Append("condition ").Append(condition.Name).Append('(').Append(parameter).Append(')').Append(Tail(condition.OldNames, condition.Description, index));
         }
 
@@ -123,7 +124,7 @@ public static class LabDefinitionsWriter
             string parameter;
             if (command.IsUnread(position))
             {
-                parameter = "~" + kind + " " + name;
+                parameter = "~" + kind + ReferenceOf(command.GetReference(position)) + " " + name;
             }
             else if (command.GetFields(position) is { Count: > 0 } packed)
             {
@@ -132,7 +133,7 @@ public static class LabDefinitionsWriter
             }
             else
             {
-                parameter = kind + " " + name;
+                parameter = kind + ReferenceOf(command.GetReference(position)) + " " + name;
             }
 
             if (command.OldFields != null && command.OldFields.TryGetValue(key, out var oldFields))
@@ -149,7 +150,15 @@ public static class LabDefinitionsWriter
     private static string FieldList(IEnumerable<AgentLabArgumentField> fields, bool marksUnread)
     {
         return string.Join(", ", (fields ?? Enumerable.Empty<AgentLabArgumentField>()).Select(field => (marksUnread && field.Unread ? "~" : "") +
-            (field.IsBool ? "bool " + field.Name : field.Type + " " + field.Name + " : " + field.Width.ToString(CultureInfo.InvariantCulture))));
+            (field.IsBool
+                ? "bool" + ReferenceOf(field.Reference) + " " + field.Name
+                : field.Type + ReferenceOf(field.Reference) + " " + field.Name + " : " + field.Width.ToString(CultureInfo.InvariantCulture))));
+    }
+
+    // What an int refers to, <kind, ...> after it, nothing for none
+    private static string ReferenceOf(AgentLabReferenceDef reference)
+    {
+        return reference?.ToString() ?? "";
     }
 
     private static string Tail(List<string> oldNames, string description, string index)

@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Twinsanity.AgentLab.AbstractSyntaxTree;
 using Twinsanity.AgentLab.AbstractSyntaxTree.Attributes;
 using Twinsanity.AgentLab.AbstractSyntaxTree.ControlPacket;
 using Twinsanity.AgentLab.Syntax;
+using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 
 namespace Twinsanity.AgentLab;
 
@@ -24,11 +26,16 @@ namespace Twinsanity.AgentLab;
 /// *            | (alias COMMA alias_list)
 /// * param_definition_list : param_definition - parser implemented
 /// *                        | (param_definition COLON param_definition_list)
-/// * param_definition : (TILDE | empty) ((BOOL | INT | FLOAT | TFLOAT | TINT | TANGLE) param_name | param_name field_group) - parser implemented
+/// * param_definition : (TILDE | empty) ((BOOL | INT (reference_definition | empty) | FLOAT | TFLOAT | TINT | TANGLE) param_name | param_name field_group) - parser implemented
 /// *                               ((ATTRIBUTE_OPEN field_group ATTRIBUTE_CLOSE) | empty)
 /// *                    (~ what the game never reads, the bracketed group the parameter's old fields)
 /// * field_group : OPEN_BRACKET field_definition (COMMA field_definition)* CLOSE_BRACKET - parser implemented
-/// * field_definition : (TILDE | empty) ((INT | SINT) field_name COLON INTEGER | BOOL field_name) - parser implemented
+/// * field_definition : (TILDE | empty) ((INT (reference_definition | empty) | SINT) field_name COLON INTEGER | BOOL field_name) - parser implemented
+/// * reference_definition : LESS reference_kind (COMMA (NONE ASSIGN reference_value | ANY ASSIGN reference_value | WHOLE - parser implemented
+/// *                               | COUNTED_BY ASSIGN STRING | HANGING ASSIGN STRING))* GREATER
+/// *                    (what an int refers to: object, surface or particle, its special values, whether an object's whole ID is
+/// *                     compared, and a list's count and RequestFocus's hanging count as "parameter" or "parameter.field")
+/// * reference_value : (SUBTRACT_OP | empty) INTEGER - parser implemented
 /// * condition_definition_list : condition_definition - parser implemented
 /// *                            | condition_definition_list
 /// * condition_definition : (TILDE | empty) CONDITION condition_name LPAREN (param_definition | empty) RPAREN - parser implemented
@@ -234,6 +241,11 @@ public class AgentLabParser : IDisposable
             EatToken(AgentLabToken.TokenType.AttributeClose);
         }
 
+        if (unread && parameter.Reference != null)
+        {
+            throw new AgentLabSyntaxException($"The game never reads {parameter.Name}, it can't refer to anything", parameter.Token);
+        }
+
         parameter.Unread = unread;
         parameter.OldFields = oldFields;
         return Close(parameter, start);
@@ -283,9 +295,161 @@ public class AgentLabParser : IDisposable
                 throw Error($"Unsupported parameter type {_currentToken.Type}");
         }
 
+        // A parameter's type is what it refers to too
+        var reference = OptionalReferenceDefinition(type, out var referenceTokens);
         var typeNode = Close(new TypeNode(type), typeStart);
         var identifier = DefinitionName();
-        return new ParamDefinitionNode(identifier, typeNode);
+        if (reference != null)
+        {
+            // a whole word: an int32's or a hex word's values
+            CheckReferenceValues(reference, referenceTokens, identifier.GetValue<string>(), Int32.MinValue, UInt32.MaxValue);
+        }
+
+        return new ParamDefinitionNode(identifier, typeNode) { Reference = reference };
+    }
+
+    // <kind, ...> after an int, null without one: what it refers to. The tokens it was read from (the first and last) give its errors
+    private AgentLabReferenceDef OptionalReferenceDefinition(AgentLabToken type, out (AgentLabToken First, AgentLabToken Last) tokens)
+    {
+        tokens = default;
+        if (_currentToken.Type != AgentLabToken.TokenType.Less)
+        {
+            return null;
+        }
+
+        if (type.Type != AgentLabToken.TokenType.IntegerType)
+        {
+            throw Error($"Only an int refers to an object, a surface or a particle system, not {type.Type}");
+        }
+
+        var first = _currentToken;
+        var reference = ReferenceDefinition();
+        tokens = (first, _lastToken);
+        return reference;
+    }
+
+    private AgentLabReferenceDef ReferenceDefinition()
+    {
+        EatToken(AgentLabToken.TokenType.Less);
+        var kindToken = _currentToken;
+        var kind = DefinitionWord("an object, a surface or a particle system");
+        if (!AgentLabReferenceSpec.TryParseKind(kind, out var referenceKind))
+        {
+            throw new AgentLabSyntaxException($"An int refers to an object, a surface or a particle system, not {kind}", kindToken);
+        }
+
+        var reference = new AgentLabReferenceDef { Kind = kind };
+        var given = new HashSet<string>();
+        while (_currentToken.Type == AgentLabToken.TokenType.Comma)
+        {
+            EatToken(AgentLabToken.TokenType.Comma);
+            var optionToken = _currentToken;
+            var option = DefinitionWord("none, any, whole, countedBy or hanging");
+            if (!given.Add(option))
+            {
+                throw new AgentLabSyntaxException($"The reference's {option} is given twice", optionToken);
+            }
+
+            switch (option)
+            {
+                case "none":
+                    EatToken(AgentLabToken.TokenType.Assign);
+                    reference.None = ReferenceValue();
+                    break;
+                case "any":
+                    EatToken(AgentLabToken.TokenType.Assign);
+                    reference.Any = ReferenceValue();
+                    break;
+                case "whole":
+                    if (referenceKind != AgentLabReferenceKind.Object)
+                    {
+                        throw new AgentLabSyntaxException($"Only an object's ID is compared whole, not a {kind}'s", optionToken);
+                    }
+
+                    reference.Whole = true;
+                    break;
+                case "countedBy":
+                    EatToken(AgentLabToken.TokenType.Assign);
+                    reference.CountedBy = ReferencePath();
+                    break;
+                case "hanging":
+                    EatToken(AgentLabToken.TokenType.Assign);
+                    reference.Hanging = ReferencePath();
+                    break;
+                default:
+                    throw new AgentLabSyntaxException($"A reference takes none, any, whole, countedBy or hanging, not {option}", optionToken);
+            }
+        }
+
+        if (_currentToken.Type != AgentLabToken.TokenType.Greater)
+        {
+            throw Error($"A reference ends with >, not {_currentToken.Type}");
+        }
+
+        var end = _currentToken;
+        EatToken(AgentLabToken.TokenType.Greater);
+        if (reference.Hanging != null && reference.CountedBy == null)
+        {
+            throw new AgentLabSyntaxException("A hanging list's slots are only read while the list's count isn't 0, they need the list's countedBy", end);
+        }
+
+        if (AgentLabReferenceDef.TryParseValue(reference.None, out var none) && AgentLabReferenceDef.TryParseValue(reference.Any, out var any) && none == any)
+        {
+            throw new AgentLabSyntaxException($"A reference's none and any can't be the same value, {reference.None}", end);
+        }
+
+        return reference;
+    }
+
+    // A word of a reference's declaration: its kind or an option's name
+    private string DefinitionWord(string expected)
+    {
+        if (!_currentToken.IsWord)
+        {
+            throw Error($"Expected {expected}, found {_currentToken.Type}");
+        }
+
+        var word = _currentToken.GetValue<string>();
+        Advance();
+        return word;
+    }
+
+    // none's and any's values: an integer, hex or decimal, with a - before it or not, kept as text the way it's written
+    private string ReferenceValue()
+    {
+        var negative = TryEat(AgentLabToken.TokenType.SubtractOperator);
+        var token = _currentToken;
+        EatToken(AgentLabToken.TokenType.Integer);
+        var value = token.GetValue<int>();
+        var text = token.IsHexLiteral ? $"0x{(uint)value:X}" : value.ToString(CultureInfo.InvariantCulture);
+        return negative ? "-" + text : text;
+    }
+
+    // countedBy's and hanging's parameter, or parameter.field, as a string
+    private string ReferencePath()
+    {
+        var token = _currentToken;
+        EatToken(AgentLabToken.TokenType.String);
+        var path = token.GetValue<string>();
+        var parts = path.Split('.');
+        if (parts.Length > 2 || !parts.All(AgentLabLexer.IsIdentifier))
+        {
+            throw new AgentLabSyntaxException($"A count is a parameter or a parameter's field (\"parameter.field\"), not \"{path}\"", token);
+        }
+
+        return path;
+    }
+
+    // What none and any are has to fit what holds them
+    private static void CheckReferenceValues(AgentLabReferenceDef reference, (AgentLabToken First, AgentLabToken Last) tokens, string holder, long least, long most)
+    {
+        foreach (var (option, text) in new[] { ("none", reference.None), ("any", reference.Any) })
+        {
+            if (text != null && (!AgentLabReferenceDef.TryParseValue(text, out var value) || value < least || value > most))
+            {
+                throw new AgentLabSyntaxException($"The {option} of {holder}, {text}, doesn't fit it", tokens.First, tokens.Last);
+            }
+        }
     }
 
     // Parameters and fields are named after what the game does with them, which can be a word scripts have as a keyword (threshold,
@@ -316,6 +480,7 @@ public class AgentLabParser : IDisposable
         }
 
         EatToken(type.Type);
+        var reference = OptionalReferenceDefinition(type, out var referenceTokens);
         var name = DefinitionName();
         var width = type.Type == AgentLabToken.TokenType.BooleanType ? 1 : 0;
         if (_currentToken.Type == AgentLabToken.TokenType.Colon)
@@ -331,7 +496,18 @@ public class AgentLabParser : IDisposable
             throw Error($"Field {name.GetValue<string>()} needs a width of 1 to 32 bits");
         }
 
-        return Close(new FieldDefinitionNode(name, type, width) { Unread = unread }, start);
+        if (reference != null)
+        {
+            if (unread)
+            {
+                throw new AgentLabSyntaxException($"The game never reads {name.GetValue<string>()}, it can't refer to anything", name);
+            }
+
+            // an int field's values
+            CheckReferenceValues(reference, referenceTokens, name.GetValue<string>(), 0, (1L << width) - 1);
+        }
+
+        return Close(new FieldDefinitionNode(name, type, width) { Unread = unread, Reference = reference }, start);
     }
 
     private ActionDefinitionNode ActionDefinition(NodeStart start, bool deleted)
@@ -447,7 +623,13 @@ public class AgentLabParser : IDisposable
         IAgentLabTreeNode parameter = Empty();
         if (_currentToken.Type != AgentLabToken.TokenType.RightParen)
         {
-            parameter = ParamDefinition();
+            var definition = ParamDefinition();
+            if (definition.Reference is { } reference && (reference.CountedBy != null || reference.Hanging != null))
+            {
+                throw new AgentLabSyntaxException($"{definition.Name} is a condition's only parameter, no slot of a list", definition.Token);
+            }
+
+            parameter = definition;
         }
         EatToken(AgentLabToken.TokenType.RightParen);
 

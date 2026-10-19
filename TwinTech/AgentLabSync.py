@@ -2,9 +2,12 @@
 (twinsanity-reversed) says they are: their names, their arguments' names, types and packed fields from the classes' layouts
 (clang's record layouts of include/game/commands.h), what the game never reads (unread: not in the language, written as the
 NTSC tools' 0xCD filler; of a motion block's layouts only what none of them reads, its kind is the script's), the conditions'
-parameters where their checks read them (the others are written as 0) and the classes' descriptions. The Xbox's commands are
-the PS2's where they have the PS2's size; the ones whose layout differs keep every word, named after the PS2 argument a word
-holds whole (XBOX_LAYOUTS). The names the definitions had become old names and the packed fields they had the arguments' old
+parameters where their checks read them (the others are written as 0) and the classes' descriptions. The words, fields and
+parameters the game reads an object's ID, a collision surface's or a particle system's index from get what they refer to
+(REFERENCES and CONDITION_REFERENCES: a field's Reference, a whole word's in ArgumentReferences, a condition's
+ParameterReference). The Xbox's commands are the PS2's where they have the PS2's size, references included; the ones whose
+layout differs keep every word, named after the PS2 argument a word holds whole (XBOX_LAYOUTS), and refer to nothing. The
+names the definitions had become old names and the packed fields they had the arguments' old
 fields, which scripts can't use any more and get an error naming the new ones for. They're the committed definitions' (git's
 HEAD, or the revision given), so running it again on its own output keeps them; after changing how it reads the layouts, give
 TT Lab 1.x's last revision (10854dc3), or what changed of this version's own layouts becomes old fields. Run
@@ -60,9 +63,59 @@ CONDITION_PARAMETERS = {
 SPLIT_CONDITIONS = {128: "FocusToRight", 129: "FocusToLeft", 130: "AgentRef1ToRight", 131: "AgentRef1ToLeft",
                     163: "FocusInstanceCounter0EqualsThreshold", 164: "FocusInstanceCounter1EqualsThreshold",
                     165: "FocusInstanceCounter2EqualsThreshold", 166: "FocusInstanceCounter3EqualsThreshold"}
+# What the words and fields of a class the game reads an object's ID, a collision surface's or a particle system's index from
+# refer to, by the member's path in the class: the kind, the values the game gives a meaning of their own (None: nothing, Any:
+# every one), whether it compares an object's whole ID rather than its low 15 bits (Whole), and for a list's slot the count
+# the game reads the slots below of (CountedBy) and RequestFocus's hanging list (Hanging: its slots are read up to that count
+# too, while the list's count isn't 0), both by the member's path. R0's census of the three discs (2026-10-19,
+# AgentLab_RE/roundtrip_2.0.0/R0_decisions.md) gave the special values only where the decomp's code or the tools' parser gives
+# them a meaning: DoParticle's system has none (the parser's default 0xFFFF nothing checks, no retail script has it), the
+# skate controller's eight trails and the mask's unused and boost trails do (their trails' none)
+REFERENCES = {
+    "AddTrailCommand": {
+        "trail.surface": {"Kind": "surface", "Any": "-1"},
+        "trail.system": {"Kind": "particle", "None": "0xFFFF"},
+    },
+    "SpawnResidentAgentCommand": {"object.id": {"Kind": "object"}},
+    "DoParticleCommand": {"emission.system": {"Kind": "particle"}},
+    "SendUserMessageCommand": {"flags.object": {"Kind": "object", "None": "0xFF"}},
+    "BroadcastUserMessageCommand": {"object.id": {"Kind": "object", "Any": "0xFFFF"}},
+    "ModifyCounterCommand": {"linkedObject.id": {"Kind": "object", "Any": "0xFFFF"}},
+    "AttachSpringCommand": {"flags.object": {"Kind": "object", "None": "0xFFFF"}},
+    "AddToLinkedCounterCommand": {"counter.object": {"Kind": "object", "Any": "0xFFFF", "Whole": True}},
+    "SetSurfaceCommand": {"request.surface": {"Kind": "surface"}},
+    "RunSlotBehaviourOnLinkedCommand": {"target.objectId": {"Kind": "object", "None": "0xFF"}},
+    "CreateCrateContentsCommand": {
+        "contents.first": {"Kind": "object", "None": "0xFFFF"},
+        "contents.second": {"Kind": "object", "None": "0xFFFF"},
+    },
+    "ShootCommand": {"object.id": {"Kind": "object"}},
+    # The seventh object (and a third hanging one) is the target word's low half, which holds the space, receiver and designator
+    "RequestFocusCommand": {
+        f"listedObjects{slot}": dict({"Kind": "object", "Whole": True, "CountedBy": "target.objectCount"},
+                                     **({"Hanging": "choice.hangingCount"} if slot >= 4 else {}))
+        for slot in range(6)
+    },
+    "BecomeStickyCommand": {"object.object": {"Kind": "object", "Any": "0"}},
+    "AddPerceptionCommand": {f"sense.objects{slot}": {"Kind": "object", "CountedBy": "sense.objectCount"} for slot in range(8)},
+    "SetMaskControllerIdsCommand": {
+        f"ids{slot}": dict({"Kind": "particle"}, **({"None": "0xFFFF"} if slot in (1, 2) else {}), CountedBy="count.ids")
+        for slot in range(12)
+    },
+    "SetSkateControllerIdsCommand": {
+        f"ids{slot}": dict({"Kind": "particle"}, **({"None": "0xFFFF"} if slot < 8 else {}), CountedBy="counts.ids")
+        for slot in range(12)
+    },
+}
+# What the conditions' parameters refer to, by the decomp's description of the parameter (CONDITION_PARAMETERS)
+CONDITION_REFERENCES = {
+    "an object ID": {"Kind": "object"},
+}
 # The Xbox commands of another size than the PS2's: each word, the PS2 argument it holds whole or None. The Xbox's tools laid the
 # halfwords and bytes the PS2's pack into one word out in words of their own (with 0xCD filler around them), worked out from
-# the retail scripts of both discs. Words of PS2 arguments keep the PS2's names and fields, the others are paramN
+# the retail scripts of both discs. Words of PS2 arguments keep the PS2's names and fields, the others are paramN. None of their
+# words refers to anything (references decision 8): R0's census found the object of SpawnResidentAgent (8, 112) in word 6's low
+# half and SendUserMessage's (54, 65) in word 1's, their upper halves the filler, typing them is left for later
 XBOX_LAYOUTS = {
     8: [0, 1, 2, 3, 4, 5, None, None, None, None, None, None, None],
     48: [None, None, None, None, None, 1, 2, 3, 4, 5, 6, 7, 8],
@@ -355,7 +408,7 @@ def command_arguments(root, old, layouts):
                 kind = "hex"
             else:
                 kind = "int32" if old_type == "int32" else "hex"
-            arguments.append({"name": name, "type": kind, "unread": unread(path, ctype)})
+            arguments.append({"name": name, "type": kind, "unread": unread(path, ctype), "path": ".".join(path)})
             continue
         fields = [{"Name": p[-1], "Bit": b - start, "Width": w,
                    "Type": "bool" if w == 1 else ("sint" if c in SIGNED else "int")} for b, w, c, p in word]
@@ -363,7 +416,7 @@ def command_arguments(root, old, layouts):
             if unread(path, ctype):
                 field["Unread"] = True
         arguments.append({"name": name_word(word, start), "type": "hex", "fields": fields,
-                          "unread": all(f.get("Unread") for f in fields)})
+                          "unread": all(f.get("Unread") for f in fields), "paths": [".".join(p) for _, _, _, p in word]})
     counts = Counter(a["name"] for a in arguments)
     seen = Counter()
     for a in arguments:
@@ -373,7 +426,38 @@ def command_arguments(root, old, layouts):
     return arguments
 
 
+def add_references(cls, arguments):
+    # The class's REFERENCES on its fields (a field's Reference) and whole words (the ArgumentReferences returned), the counts
+    # named by the definitions' names of their argument and field
+    places = {}
+    for index, argument in enumerate(arguments):
+        if "fields" in argument:
+            for field, path in zip(argument["fields"], argument["paths"]):
+                places[path] = (index, argument["name"] + "." + field["Name"], field)
+        else:
+            places[argument["path"]] = (index, argument["name"], None)
+    references = {}
+    for path, reference in REFERENCES.get(cls, {}).items():
+        if path not in places:
+            raise SystemExit(f"REFERENCES names {cls}'s {path}, which it doesn't have")
+        index, _, field = places[path]
+        if field.get("Unread") if field is not None else arguments[index]["unread"]:
+            raise SystemExit(f"REFERENCES names {cls}'s {path}, which the game never reads")
+        reference = dict(reference)
+        for key in ("CountedBy", "Hanging"):
+            if key in reference:
+                if reference[key] not in places:
+                    raise SystemExit(f"REFERENCES counts {cls}'s {path} by {reference[key]}, which it doesn't have")
+                reference[key] = places[reference[key]][1]
+        if field is None:
+            references[str(index)] = reference
+        else:
+            field["Reference"] = reference
+    return {key: references[key] for key in sorted(references, key=int)}
+
+
 def same_layout(old_fields, new_fields):
+    # A field that only gained or lost a reference is the same field
     return [(f["Name"], f["Bit"], f["Width"]) for f in old_fields] == [(f["Name"], f["Bit"], f["Width"]) for f in new_fields]
 
 
@@ -449,10 +533,13 @@ def sync_commands(records, commands_h, command_map):
             old = command_map.get(str(index), {})
             name = names[index]
             arguments = command_arguments(records[cls], old, layouts)
+            references = add_references(cls, arguments)
             entry = {"Name": name, "Arguments": [a["type"] for a in arguments], "ArgumentNames": [a["name"] for a in arguments]}
             fields = {str(i): a["fields"] for i, a in enumerate(arguments) if "fields" in a}
             if fields:
                 entry["ArgumentFields"] = fields
+            if references:
+                entry["ArgumentReferences"] = references
             unread_words = [i for i, a in enumerate(arguments) if a["unread"]]
             if unread_words:
                 entry["Unread"] = unread_words
@@ -489,6 +576,8 @@ def sync_conditions(conditions_h, old_names):
             parameter = description.removeprefix("its parameter ").strip() if description.startswith("its parameter") else None
             if parameter:
                 entry["Parameter"] = CONDITION_PARAMETERS[parameter]
+                if parameter in CONDITION_REFERENCES:
+                    entry["ParameterReference"] = dict(CONDITION_REFERENCES[parameter])
                 entry["Description"] = f"{entry['Parameter']}: {parameter}"
             elif description:
                 entry["Description"] = description[:1].upper() + description[1:]
@@ -539,8 +628,9 @@ def xbox_commands(ps2_map, ps2_sizes, xbox_sizes, xbox_map):
                 entry["Arguments"].append(ps2["Arguments"][source])
                 entry["ArgumentNames"].append(ps2["ArgumentNames"][source])
                 if str(source) in ps2.get("ArgumentFields", {}):
-                    # Nothing is left out of the Xbox's own layouts
-                    fields[str(word)] = [{k: v for k, v in field.items() if k != "Unread"} for field in ps2["ArgumentFields"][str(source)]]
+                    # Nothing is left out of the Xbox's own layouts, and they refer to nothing
+                    fields[str(word)] = [{k: v for k, v in field.items() if k not in ("Unread", "Reference")}
+                                         for field in ps2["ArgumentFields"][str(source)]]
             if fields:
                 entry["ArgumentFields"] = fields
             if "Description" in ps2:
@@ -564,7 +654,8 @@ def dump(value, depth=0, inline=False):
     if isinstance(value, dict):
         if not value:
             return "{}"
-        if inline:
+        # A dict of plain values inside an entry's (a reference) on one line
+        if inline or (depth >= 3 and not any(isinstance(item, (dict, list)) for item in value.values())):
             return "{ " + ", ".join(json.dumps(key) + ": " + dump(item, depth + 1, True) for key, item in value.items()) + " }"
         pad = "\t" * (depth + 1)
         return "{\n" + ",\n".join(pad + json.dumps(key) + ": " + dump(item, depth + 1) for key, item in value.items()) + "\n" + "\t" * depth + "}"
