@@ -5,7 +5,6 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
-using Avalonia.Media.Imaging;
 using GlmSharp;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -19,8 +18,6 @@ using TT_Lab.Assets.Instance;
 using TT_Lab.Attributes;
 using TT_Lab.ServiceProviders;
 using TT_Lab.Util;
-using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.PropertyGraph;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Path = System.IO.Path;
 using Scenery = TT_Lab.Assets.Instance.Scenery;
@@ -28,9 +25,10 @@ using Scenery = TT_Lab.Assets.Instance.Scenery;
 namespace TT_Lab.Project.Prefabs;
 
 /// <summary>
-/// What of a chunk gets saved as a prefab: an instance of a layout, or an element of a list of a resource the chunk has once
+/// What of a chunk gets saved as a prefab: an instance of a layout, or an element of a list of a resource the chunk has once (the element's
+/// value, its list at the path in the resource's data)
 /// </summary>
-public sealed record PrefabSource(SerializableInstance Asset, PropertyNode? Element, string? ListPath, string DefaultName)
+public sealed record PrefabSource(SerializableInstance Asset, object? Element, string? ListPath, string DefaultName)
 {
     public PrefabKind Kind => Element == null ? PrefabKind.Instance : PrefabKind.Element;
 }
@@ -284,10 +282,10 @@ public sealed class PrefabLibrary
     }
 
     /// <summary>
-    /// Writes the prefab's file into its folder, a prefab saved under the name of another there replaces it. Its picture goes next to it
-    /// as a PNG, a scenery prefab's model file as a .tlm
+    /// Writes the prefab's file into its folder, a prefab saved under the name of another there replaces it. Its picture (a PNG's bytes)
+    /// goes next to it, a scenery prefab's model file as a .tlm
     /// </summary>
-    public void Save(Prefab prefab, Bitmap? preview = null)
+    public void Save(Prefab prefab, byte[]? png = null)
     {
         var directory = DirectoryOf(prefab.Folder);
         Directory.CreateDirectory(directory);
@@ -301,11 +299,9 @@ public sealed class PrefabLibrary
 
         File.WriteAllText(prefab.FilePath, JsonConvert.SerializeObject(prefab, Formatting.Indented));
         var previewPath = PreviewPathOf(prefab.FilePath);
-        if (preview != null)
+        if (png != null)
         {
-            preview.Save(previewPath);
-            // Avalonia encodes without holding on to the bitmap, the caller may have let go of it (see PreviewImage.Scale)
-            GC.KeepAlive(preview);
+            File.WriteAllBytes(previewPath, png);
             prefab.PreviewPath = previewPath;
         }
         else if (File.Exists(previewPath))
@@ -358,58 +354,6 @@ public sealed class PrefabLibrary
     private static string ModelPathOf(string filePath) => Path.ChangeExtension(filePath, ".tlm");
 
     /// <summary>
-    /// What the selection in a chunk's document can be saved as: the resource's node in the document and the element of it the selection
-    /// stands for, if any. The resources a chunk has once (scenery, dynamic scenery, collision, chunk links, particles) can't be prefabs
-    /// themselves, the elements of their lists can. Elements of an instance or of another element are saved with what they belong to
-    /// </summary>
-    public static bool TryGetSource(PropertyNode resource, PropertyNode? element, out PrefabSource source, out string reason)
-    {
-        source = null!;
-        var dataNode = resource.Path.EndsWith("[data]", StringComparison.Ordinal) ? resource : resource.Find("[data]");
-        if (dataNode?.GetValue() is not SerializableInstance asset)
-        {
-            reason = "Only what a chunk holds can be a prefab";
-            return false;
-        }
-
-        if (element == null)
-        {
-            if (asset.LayoutID == null)
-            {
-                reason = $"{Describe(asset.GetType())} exists once in a chunk, its parts can be prefabs";
-                return false;
-            }
-
-            reason = string.Empty;
-            source = new PrefabSource(asset, null, null, asset.Alias);
-            return true;
-        }
-
-        if (asset.LayoutID != null)
-        {
-            reason = $"It's a part of {Describe(asset.GetType()).ToLowerInvariant()} {asset.Alias}, save that instead";
-            return false;
-        }
-
-        if (element.Parent is not { } list || !list.Path.StartsWith($"{dataNode.Path}.", StringComparison.Ordinal) || element.GetValue() is not { } value)
-        {
-            reason = "Only the parts of the chunk's resources can be prefabs";
-            return false;
-        }
-
-        var listPath = list.Path[(dataNode.Path.Length + 1)..];
-        if (listPath.Contains('['))
-        {
-            reason = "It's a part of another part, save that one instead";
-            return false;
-        }
-
-        reason = string.Empty;
-        source = new PrefabSource(asset, element, listPath, (value as IDocumentModel)?.DocumentName ?? Describe(value.GetType()));
-        return true;
-    }
-
-    /// <summary>
     /// The source's data as a prefab, without its links to the chunk's instances
     /// </summary>
     public Prefab Capture(PrefabSource source, string name)
@@ -425,7 +369,7 @@ public sealed class PrefabLibrary
             AssetType = asset.GetType().FullName!
         };
 
-        if (source.Element == null)
+        if (source.Element is not { } value)
         {
             var (dataType, data) = CaptureInstanceData(asset);
             prefab.DataType = dataType;
@@ -434,7 +378,6 @@ public sealed class PrefabLibrary
             return prefab;
         }
 
-        var value = source.Element.GetValue()!;
         var element = JsonConvert.DeserializeObject(JsonConvert.SerializeObject(value), value.GetType(), DataSettings)!;
         StripChunkLinks(element);
         prefab.ElementType = value.GetType().FullName;
@@ -550,10 +493,10 @@ public sealed class PrefabLibrary
     }
 
     /// <summary>
-    /// Whether the prefab can go into the chunk: it has to be of the chunk's version of the game, and an element needs the chunk to have
-    /// the resource it's a part of, which its open document tells
+    /// Whether the prefab can go into the chunk: it has to be of the chunk's version of the game, and an element or scenery meshes need the
+    /// chunk to have the resource they go into, whether it has it the caller tells (TT Lab reads it off the chunk's open document)
     /// </summary>
-    public bool CanPlace(Prefab prefab, LevelChunk chunk, DocumentViewModel? document, out string reason)
+    public bool CanPlace(Prefab prefab, LevelChunk chunk, bool chunkHasResource, out string reason)
     {
         if (prefab.Platform != _project.GetPlatform(chunk.Package).ToString())
         {
@@ -561,7 +504,7 @@ public sealed class PrefabLibrary
             return false;
         }
 
-        if (prefab.Kind is PrefabKind.Element or PrefabKind.Scenery && (document == null || FindResource(document, prefab) == null))
+        if (NeedsResource(prefab) && !chunkHasResource)
         {
             reason = $"The chunk has no {Describe(ResolveType(prefab.AssetType)).ToLowerInvariant()}";
             return false;
@@ -570,6 +513,11 @@ public sealed class PrefabLibrary
         reason = string.Empty;
         return true;
     }
+
+    /// <summary>
+    /// Whether the prefab goes into one of the chunk's resources (its type is the resource's), which the chunk has to have
+    /// </summary>
+    internal static bool NeedsResource(Prefab prefab) => prefab.Kind is PrefabKind.Element or PrefabKind.Scenery;
 
     /// <summary>
     /// A new instance of the chunk's layout the prefab was made from, with the prefab's data. It isn't among the chunk's resources yet
@@ -628,40 +576,11 @@ public sealed class PrefabLibrary
     }
 
     /// <summary>
-    /// Puts the prefab's element at the end of its list in the chunk's document, recorded in the document's history
+    /// The element prefab's value, a new one each time, to be put into its list
     /// </summary>
-    public PropertyNode PlaceElement(Prefab prefab, DocumentViewModel document)
+    internal static object DeserializeElement(Prefab prefab)
     {
-        if (prefab.Kind != PrefabKind.Element || prefab.ListPath == null)
-        {
-            throw new InvalidOperationException($"Prefab {prefab.Name} isn't a part of a resource");
-        }
-
-        var resource = FindResource(document, prefab) ?? throw new InvalidOperationException($"The chunk has no {Describe(ResolveType(prefab.AssetType)).ToLowerInvariant()}");
-        var list = resource.Find(prefab.ListPath) ?? throw new InvalidDataException($"{Describe(ResolveType(prefab.AssetType))} has no {prefab.ListPath}");
-        var value = JsonConvert.DeserializeObject(prefab.Data.ToString(), ResolveType(prefab.ElementType), DataSettings) ?? throw new InvalidDataException($"Prefab {prefab.Name} has no element");
-        if (list.IsFull)
-        {
-            throw new InvalidOperationException($"{prefab.ListPath} has {list.MaxElements}, as many as the game takes");
-        }
-
-        var count = (list.GetValue() as IList)?.Count ?? list.Children.Count;
-        return list.InsertElement(count, value) ?? throw new InvalidOperationException($"{prefab.ListPath} can't take elements");
-    }
-
-    /// <summary>
-    /// The resource's data node in the chunk's document, the chunk's own version of it
-    /// </summary>
-    public static PropertyNode? FindResource(DocumentViewModel document, Prefab prefab)
-    {
-        if (TypeKeys.Resolve(prefab.AssetType) is not { } type)
-        {
-            return null;
-        }
-
-        var resources = document.PropertyGraph.Root.Find(nameof(LevelChunk.ChunkResources));
-        return resources?.Children.Select(resource => resource.Find("[data]"))
-            .FirstOrDefault(data => data?.GetValue()?.GetType() == type);
+        return JsonConvert.DeserializeObject(prefab.Data.ToString(), ResolveType(prefab.ElementType), DataSettings) ?? throw new InvalidDataException($"Prefab {prefab.Name} has no element");
     }
 
     public static string Describe(Prefab prefab)
@@ -691,7 +610,7 @@ public sealed class PrefabLibrary
         return char.ToUpperInvariant(words[0]) + words[1..];
     }
 
-    private static Type ResolveType(string? name)
+    internal static Type ResolveType(string? name)
     {
         return TypeKeys.Resolve(name) ?? throw new InvalidDataException($"Unknown prefab type {name}");
     }

@@ -64,7 +64,7 @@
         <Compile Include="..\TT Lab\Libraries\PS2ImageMaker.cs" />
         <Compile Include="..\TT Lab\Libraries\XboxImageMaker.cs" />
         <Compile Include="..\TT Lab\MeshProcessor\**\*.cs" />
-        <Compile Include="..\TT Lab\Project\**\*.cs" Exclude="..\TT Lab\Project\Messages\**;..\TT Lab\Project\Prefabs\PrefabPictures.cs" />
+        <Compile Include="..\TT Lab\Project\**\*.cs" Exclude="..\TT Lab\Project\Messages\**;..\TT Lab\Project\Prefabs\PrefabPictures.cs;..\TT Lab\Project\Prefabs\PrefabPlacement.cs" />
         <Compile Include="..\TT Lab\ServiceProviders\TwinIdGeneratorServiceProvider.cs" />
         <Compile Include="..\TT Lab\Services\ITwinIdGeneratorService.cs" />
         <Compile Include="..\TT Lab\Services\Implementations\TwinIdGeneratorService.cs" />

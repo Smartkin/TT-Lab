@@ -413,7 +413,7 @@ public partial class PrefabsViewModel : Document, IHandle<ProjectManagerMessage>
         string? cantPlace;
         try
         {
-            cantPlace = chunk == null ? "Open a chunk to place it" : library.CanPlace(prefab, chunk, Document, out var reason) ? null : reason;
+            cantPlace = chunk == null ? "Open a chunk to place it" : PrefabPlacement.CanPlace(library, prefab, chunk, Document, out var reason) ? null : reason;
         }
         catch (Exception e)
         {

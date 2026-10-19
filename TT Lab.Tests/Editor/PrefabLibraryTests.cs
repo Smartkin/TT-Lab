@@ -167,7 +167,7 @@ public sealed class PrefabLibraryTests : IDisposable
         var first = CreateChunk("first");
         var second = CreateChunk("second");
         var prefab = _library.Capture(new PrefabSource(AddCrate(first), null, null, "Crate"), "Crate");
-        Assert.True(_library.CanPlace(prefab, second, null, out _));
+        Assert.True(_library.CanPlace(prefab, second, chunkHasResource: false, out _));
 
         var placed = _library.PlaceInstance(prefab, second);
 
@@ -212,7 +212,7 @@ public sealed class PrefabLibraryTests : IDisposable
         var prefab = _library.Capture(new PrefabSource(AddCrate(chunk), null, null, "Crate"), "Crate");
         prefab.Platform = "Xbox";
 
-        Assert.False(_library.CanPlace(prefab, chunk, null, out var reason));
+        Assert.False(_library.CanPlace(prefab, chunk, chunkHasResource: true, out var reason));
         Assert.Contains("Xbox", reason);
     }
 
@@ -231,23 +231,24 @@ public sealed class PrefabLibraryTests : IDisposable
         var links = document.PropertyGraph.Find("Root.ChunkResources[1]")!;
         var crate = document.PropertyGraph.Find("Root.ChunkResources[7]")!;
 
-        Assert.False(PrefabLibrary.TryGetSource(scenery, null, out _, out var reason));
+        Assert.False(PrefabPlacement.TryGetSource(scenery, null, out _, out var reason));
         Assert.Equal("Scenery exists once in a chunk, its parts can be prefabs", reason);
-        Assert.False(PrefabLibrary.TryGetSource(links, null, out _, out reason));
+        Assert.False(PrefabPlacement.TryGetSource(links, null, out _, out reason));
         Assert.Equal("Chunk links exists once in a chunk, its parts can be prefabs", reason);
 
-        Assert.True(PrefabLibrary.TryGetSource(links, links.Find("[data].AssetData.Links[0]"), out var source, out _));
+        Assert.True(PrefabPlacement.TryGetSource(links, links.Find("[data].AssetData.Links[0]"), out var source, out _));
         Assert.Equal(PrefabKind.Element, source.Kind);
         Assert.Equal("AssetData.Links", source.ListPath);
         Assert.Equal(link.DocumentName, source.DefaultName);
+        Assert.Same(link, source.Element);
 
-        Assert.False(PrefabLibrary.TryGetSource(links, links.Find("[data].AssetData.Links[0].Hulls[0]"), out _, out reason));
+        Assert.False(PrefabPlacement.TryGetSource(links, links.Find("[data].AssetData.Links[0].Hulls[0]"), out _, out reason));
         Assert.Equal("It's a part of another part, save that one instead", reason);
 
-        Assert.True(PrefabLibrary.TryGetSource(crate, null, out source, out _));
+        Assert.True(PrefabPlacement.TryGetSource(crate, null, out source, out _));
         Assert.Equal(PrefabKind.Instance, source.Kind);
         Assert.Equal("Crate", source.DefaultName);
-        Assert.False(PrefabLibrary.TryGetSource(crate, crate.Find("[data].AssetData.TaggedProperties[0]"), out _, out reason));
+        Assert.False(PrefabPlacement.TryGetSource(crate, crate.Find("[data].AssetData.TaggedProperties[0]"), out _, out reason));
         Assert.Equal("It's a part of object instance Crate, save that instead", reason);
     }
 
@@ -262,7 +263,7 @@ public sealed class PrefabLibraryTests : IDisposable
         LinksOf(first).Links.Add(link);
         var document = Open(first);
         var links = document.PropertyGraph.Find("Root.ChunkResources[1]")!;
-        Assert.True(PrefabLibrary.TryGetSource(links, links.Find("[data].AssetData.Links[0]"), out var source, out _));
+        Assert.True(PrefabPlacement.TryGetSource(links, links.Find("[data].AssetData.Links[0]"), out var source, out _));
 
         var prefab = _library.Capture(source, "Link to third");
 
@@ -276,10 +277,10 @@ public sealed class PrefabLibraryTests : IDisposable
 
         var target = Open(second);
         // Whether the chunk has the resource is read off its document
-        Assert.False(_library.CanPlace(prefab, second, null, out _));
-        Assert.True(_library.CanPlace(prefab, second, target, out _));
+        Assert.False(PrefabPlacement.CanPlace(_library, prefab, second, null, out _));
+        Assert.True(PrefabPlacement.CanPlace(_library, prefab, second, target, out _));
 
-        var element = _library.PlaceElement(prefab, target);
+        var element = PrefabPlacement.PlaceElement(prefab, target);
 
         Assert.Equal("Root.ChunkResources[1][data].AssetData.Links[0]", element.Path);
         var placed = Assert.Single(LinksOf(second).Links);
@@ -302,9 +303,61 @@ public sealed class PrefabLibraryTests : IDisposable
             ListPath = "AssetData.ParticleSystems", ElementType = typeof(ChunkLink).FullName!, Data = new JObject()
         };
 
-        Assert.False(_library.CanPlace(prefab, chunk, document, out var reason));
+        Assert.False(PrefabPlacement.CanPlace(_library, prefab, chunk, document, out var reason));
         Assert.Equal("The chunk has no default particles", reason);
-        Assert.Throws<InvalidOperationException>(() => _library.PlaceElement(prefab, document));
+        Assert.Throws<InvalidOperationException>(() => PrefabPlacement.PlaceElement(prefab, document));
+    }
+
+    // Scenery meshes go into the chunk's scenery, which the default chunk doesn't have: the library is told whether the chunk has it, TT Lab
+    // reads that off the chunk's document
+    [AvaloniaFact]
+    public void ASceneryPrefabNeedsTheChunksScenery()
+    {
+        var chunk = CreateChunk("first");
+        var withoutScenery = CreateChunk("second");
+        Assert.Equal(1, withoutScenery.ChunkResources.RemoveAll(uri => _project.AssetManager.GetAsset(uri) is Scenery));
+        var prefab = new Prefab
+        {
+            Name = "Rock", Kind = PrefabKind.Scenery, Platform = "PS2", Package = _package.URI, AssetType = typeof(Scenery).FullName!
+        };
+
+        Assert.False(_library.CanPlace(prefab, chunk, chunkHasResource: false, out var reason));
+        Assert.Equal("The chunk has no scenery", reason);
+        Assert.True(_library.CanPlace(prefab, chunk, chunkHasResource: true, out _));
+        Assert.False(PrefabPlacement.CanPlace(_library, prefab, chunk, null, out reason));
+        Assert.Equal("The chunk has no scenery", reason);
+        Assert.True(PrefabPlacement.CanPlace(_library, prefab, chunk, Open(chunk), out _));
+        Assert.False(PrefabPlacement.CanPlace(_library, prefab, withoutScenery, Open(withoutScenery), out reason));
+        Assert.Equal("The chunk has no scenery", reason);
+    }
+
+    // The library takes an element's value without a document, and whether the chunk has the resource the element goes into from whoever
+    // places it: TT Lab reads that off the chunk's document
+    [Fact]
+    public void AnElementPrefabIsMadeOfItsValueAndGoesWhereTheChunkHasItsResource()
+    {
+        var first = CreateChunk("first");
+        var second = CreateChunk("second");
+        var link = new ChunkLink { Path = second.URI, Visibility = ChunkLinkVisibility.Always, Keep = 1 };
+        link.Hulls.Add(new ChunkLinkHull());
+        var links = (ChunkLinks)_project.AssetManager.GetAsset(first.ChunkResources[1]);
+
+        var prefab = _library.Capture(new PrefabSource(links, link, "AssetData.Links", link.DocumentName), "Link to second");
+
+        Assert.Equal(PrefabKind.Element, prefab.Kind);
+        Assert.Equal(typeof(ChunkLink).FullName, prefab.ElementType);
+        Assert.Equal("AssetData.Links", prefab.ListPath);
+        Assert.Equal(second.URI.ToString(), prefab.Data["Path"]!["_uri"]!.ToString());
+        Assert.False(_library.CanPlace(prefab, second, chunkHasResource: false, out var reason));
+        Assert.Equal("The chunk has no chunk links", reason);
+        Assert.True(_library.CanPlace(prefab, second, chunkHasResource: true, out _));
+        var placed = Assert.IsType<ChunkLink>(PrefabLibrary.DeserializeElement(prefab));
+        Assert.NotSame(link, placed);
+        Assert.NotSame(placed, PrefabLibrary.DeserializeElement(prefab));
+        Assert.Equal(second.URI, placed.Path);
+        Assert.Equal(ChunkLinkVisibility.Always, placed.Visibility);
+        Assert.Equal(1, placed.Keep);
+        Assert.Single(placed.Hulls);
     }
 
     // Several instances saved together keep where they stand to the first, and come back around the cursor the same way
@@ -315,9 +368,10 @@ public sealed class PrefabLibraryTests : IDisposable
         var crate = AddCrate(chunk);
         var spot = AddInstance<Position>(chunk, "Spot 2", asset => new PositionData(asset) { Coords = new Vector3(4, 2, 3) });
         using var picture = new WriteableBitmap(new PixelSize(8, 8), new Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Unpremul);
+        var png = ViewportViewModel.PngOf(picture);
 
         var prefab = _library.CaptureGroup([(crate, new vec3(1, 2, 3)), (spot, new vec3(4, 2, 3))], "Crate and spot");
-        _library.Save(prefab, picture);
+        _library.Save(prefab, png);
 
         Assert.Equal(PrefabKind.Group, prefab.Kind);
         Assert.Equal("Group of 2 instances, PS2", PrefabLibrary.Describe(prefab));
@@ -326,12 +380,12 @@ public sealed class PrefabLibraryTests : IDisposable
         Assert.Equal([3.0f, 0.0f, 0.0f], prefab.Items[1].Offset);
         Assert.Equal(typeof(Position).FullName, prefab.Items[1].AssetType);
         Assert.Empty(prefab.Items[0].Data["Instances"]!);
-        Assert.True(File.Exists(prefab.PreviewPath));
+        Assert.Equal(png, File.ReadAllBytes(prefab.PreviewPath!));
 
         var loaded = Assert.Single(_library.Load(), item => item.Name == "Crate and spot");
         Assert.Equal(prefab.PreviewPath, loaded.PreviewPath);
         var other = CreateChunk("second");
-        Assert.True(_library.CanPlace(loaded, other, null, out _));
+        Assert.True(_library.CanPlace(loaded, other, chunkHasResource: false, out _));
 
         var placed = _library.PlaceGroup(loaded, other);
 

@@ -85,7 +85,7 @@ public partial class ViewportViewModel
             return;
         }
 
-        if (!PrefabLibrary.TryGetSource(selected.Property, selected.DuplicatedElement, out var source, out var reason))
+        if (!PrefabPlacement.TryGetSource(selected.Property, selected.DuplicatedElement, out var source, out var reason))
         {
             CanSavePrefab = false;
             PrefabHint = reason;
@@ -137,7 +137,7 @@ public partial class ViewportViewModel
             }
             else
             {
-                if (!PrefabLibrary.TryGetSource(selected.Property, selected.DuplicatedElement, out var source, out _))
+                if (!PrefabPlacement.TryGetSource(selected.Property, selected.DuplicatedElement, out var source, out _))
                 {
                     return false;
                 }
@@ -147,7 +147,7 @@ public partial class ViewportViewModel
 
             prefab.Folder = folder;
             using var preview = await RenderPrefabPreviewAsync();
-            library.Save(prefab, preview);
+            library.Save(prefab, preview != null ? PngOf(preview) : null);
             Log.WriteLine($"Saved prefab {prefab.Name}", Log.LogType.Info);
             return true;
         }
@@ -215,12 +215,25 @@ public partial class ViewportViewModel
     private static readonly TimeSpan PreviewTimeout = TimeSpan.FromSeconds(3);
 
     /// <summary>
+    /// The picture as the PNG the prefab keeps next to its file
+    /// </summary>
+    internal static byte[] PngOf(Bitmap picture)
+    {
+        using var png = new MemoryStream();
+        picture.Save(png);
+        // Avalonia encodes a snapshot of the pixels without holding on to the bitmap, which the caller may have let go of (see
+        // PreviewImage.Scale)
+        GC.KeepAlive(picture);
+        return png.ToArray();
+    }
+
+    /// <summary>
     /// Whether the prefab can go into the chunk the viewport shows
     /// </summary>
     internal bool CanPlacePrefab(Prefab prefab)
     {
         return IsChunkViewport && _document?.DocumentModel is LevelChunk chunk && PrefabLibrary.ForOpenedProject() is { } library
-               && library.CanPlace(prefab, chunk, _document, out _);
+               && PrefabPlacement.CanPlace(library, prefab, chunk, _document, out _);
     }
 
     /// <summary>
@@ -344,7 +357,7 @@ public partial class ViewportViewModel
             return false;
         }
 
-        if (!library.CanPlace(prefab, chunk, _document, out var reason))
+        if (!PrefabPlacement.CanPlace(library, prefab, chunk, _document, out var reason))
         {
             Log.WriteLine($"Prefab {prefab.Name} can't be placed here: {reason}", Log.LogType.Warning);
             return false;
@@ -374,7 +387,7 @@ public partial class ViewportViewModel
                     InsertPlacements(library.PlaceScenery(prefab, scenery.Data, new System.Numerics.Vector3(at.x, at.y, at.z)), $"Placed {prefab.Name}");
                     break;
                 default:
-                    PlaceElement(library, prefab);
+                    PlaceElement(prefab);
                     break;
             }
         }
@@ -389,14 +402,14 @@ public partial class ViewportViewModel
 
     // The element goes into its list and the resource's objects get made again, the ones standing for it are moved to the cursor
     // and the first of them selected, one step to undo
-    private void PlaceElement(PrefabLibrary library, Prefab prefab)
+    private void PlaceElement(Prefab prefab)
     {
         var placing = _document!.History.BeginGroup($"Placed {prefab.Name}");
         PropertyNode element;
         _isPlacingElement = true;
         try
         {
-            element = library.PlaceElement(prefab, _document);
+            element = PrefabPlacement.PlaceElement(prefab, _document);
         }
         catch
         {
