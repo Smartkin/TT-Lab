@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Hosting;
 using TT_Lab.Project;
 
@@ -36,6 +37,13 @@ public static class AssetDeletion
         if (assetsToDelete.OfType<LevelChunk>().Any(chunk => chunk.IsGlobalDefaultChunk))
         {
             Log.WriteLine($"Can't delete {asset.Alias}, the game can't boot without the default chunk.", Log.LogType.Error);
+            return false;
+        }
+
+        // The game's assets stay while their packages are read-only, a folder of them with them
+        if (assetsToDelete.Select(PackageAccess.WhyNotDeletable).FirstOrDefault(why => why != null) is { } retail)
+        {
+            Log.WriteLine($"Can't delete {asset.Alias}: {retail}.", Log.LogType.Error);
             return false;
         }
 

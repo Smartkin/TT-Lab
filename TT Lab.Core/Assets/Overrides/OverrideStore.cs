@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData;
+using TT_Lab.Hosting;
 using TT_Lab.Project;
 using TT_Lab.Util;
 
@@ -787,6 +788,44 @@ public sealed class OverrideStore
     /// What writes the asset's overrides holds while it does
     /// </summary>
     internal object WriteLockOf(LabURI uri) => _writeLocks.GetOrAdd(uri, _ => new object());
+
+    /// <summary>
+    /// Takes the project's override of the asset away: its file and its data file go, the asset's metadata is read again in place with the
+    /// layers below, its data is let go of so what reads it next reads theirs, and the editors showing it show it again, asking first about
+    /// their unsaved changes to it. False when the project has no override of the asset
+    /// </summary>
+    /// <remarks>
+    /// The data an open editor shows stays with the asset until the editors are asked: the one keeping its unsaved changes saves them
+    /// </remarks>
+    public bool Revert(IAsset asset)
+    {
+        lock (WriteLockOf(asset.URI))
+        {
+            if (!OverrideWriter.DeleteOwn(this, asset))
+            {
+                return false;
+            }
+
+            if (asset is SerializableAsset serializable)
+            {
+                serializable.ReadSaved();
+            }
+        }
+
+        var editors = EditorHost.Current;
+        if (editors == null || !editors.IsShown(asset.URI))
+        {
+            asset.UnloadData();
+        }
+
+        TellLayerChanged([asset]);
+        if (editors != null)
+        {
+            MainThread.Current.Post(() => _ = editors.ShowChangedAssets([asset]));
+        }
+
+        return true;
+    }
 
     private void Tell(string key, string text)
     {

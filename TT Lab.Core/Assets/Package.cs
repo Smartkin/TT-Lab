@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using TT_Lab.AssetData;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Attributes;
 using TT_Lab.Project;
 
@@ -62,11 +63,20 @@ public class Package : SerializableAsset
 
     public override void Serialize(SerializationFlags serializationFlags = SerializationFlags.None)
     {
+        // A game's package keeps whether it's enabled in the project's override of it while it's read-only
+        if (OverrideWriter.Takes(this))
+        {
+            OverrideWriter.Save(this, serializationFlags);
+            return;
+        }
+
         var path = Path.Combine(ProjectContext.Current!.ProjectPath, "assets", SavePath);
         Directory.CreateDirectory(path);
+        var file = Path.Combine(path, $"{Name}.json");
+        using var legacyWrite = LegacyWrites.Watch(this, file);
         
         var json = JsonConvert.SerializeObject(this, Formatting.Indented);
-        using (FileStream fs = new(Path.Combine(path, $"{Name}.json"), FileMode.Create, FileAccess.Write))
+        using (FileStream fs = new(file, FileMode.Create, FileAccess.Write))
         using (BinaryWriter writer = new(fs))
         {
             writer.Write(json.ToCharArray());

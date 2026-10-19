@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Text;
 using SharpHash.Checksum;
 using TT_Lab.AssetData;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Attributes;
 using TT_Lab.Project;
 using TT_Lab.Util;
@@ -219,32 +220,26 @@ public abstract class SerializableAsset : IAsset
             return;
         }
 
+        // The game's assets save into the project's overrides of them while their packages are read-only
+        if (OverrideWriter.Takes(this))
+        {
+            OverrideWriter.Save(this, serializationFlags);
+            FinishSave(serializationFlags);
+            return;
+        }
+
         var path = DirectoryCase.Create(FullPath);
+        // In legacy mode what's written of the game's assets is recorded
+        using var legacyWrite = LegacyWrites.Watch(this, Path.Combine(path, $"{Name}.json"), Path.Combine(path, Data));
         
         // Created or loaded data needs to be saved on disk but then disposed of since we are not going to need it
         // unless user wishes to edit the exact asset
         if (IsLoaded && serializationFlags.HasFlag(SerializationFlags.SaveData))
         {
             AssetData!.Save(Path.Combine(path, Data));
-            if (serializationFlags.HasFlag(SerializationFlags.FixReferences))
-            {
-                References.Clear();
-                ExtractReferences(GetData());
-            }
-
-            if (!serializationFlags.HasFlag(SerializationFlags.PreserveData))
-            {
-                DisposeData();
-            }
-        }
-        
-        if (!serializationFlags.HasFlag(SerializationFlags.SaveData) && serializationFlags.HasFlag(SerializationFlags.FixReferences))
-        {
-            References.Clear();
-            ExtractReferences(GetData());
-            DisposeData();
         }
 
+        FinishSave(serializationFlags);
         if (MarkedForDeletion)
         {
             return;
@@ -262,6 +257,40 @@ public abstract class SerializableAsset : IAsset
         Project.Links.LinkIndex.Saved(this);
     }
 
+    // What a save does once the data is written: the references worked out of the data again when asked, the data let go of unless it's
+    // kept. Without saving the data its references are worked out of it loaded for that
+    private void FinishSave(SerializationFlags serializationFlags)
+    {
+        var fixReferences = serializationFlags.HasFlag(SerializationFlags.FixReferences);
+        if (serializationFlags.HasFlag(SerializationFlags.SaveData))
+        {
+            if (!IsLoaded)
+            {
+                return;
+            }
+
+            if (fixReferences)
+            {
+                References.Clear();
+                ExtractReferences(GetData());
+            }
+
+            if (!serializationFlags.HasFlag(SerializationFlags.PreserveData))
+            {
+                DisposeData();
+            }
+
+            return;
+        }
+
+        if (fixReferences)
+        {
+            References.Clear();
+            ExtractReferences(GetData());
+            DisposeData();
+        }
+    }
+
     public virtual void Deserialize(String json)
     {
         JsonConvert.PopulateObject(json, this);
@@ -275,6 +304,8 @@ public abstract class SerializableAsset : IAsset
     {
         var saved = AssetFiles.ReadMetadata(Path.Combine(FullPath, $"{Name}.json"), ProjectContext.Current?.Overrides, GetType());
         AssetFiles.CopySerialized(saved, this);
+        // What the index read of the metadata in memory, unsaved changes included, is read again
+        Project.Links.LinkIndex.Saved(this);
     }
 
     public virtual void PostDeserialize() { }
@@ -284,6 +315,12 @@ public abstract class SerializableAsset : IAsset
         if (MarkedForDeletion)
         {
             return;
+        }
+
+        // The game's assets stay while their packages are read-only
+        if (PackageAccess.WhyNotDeletable(this) is { } why)
+        {
+            throw new ReadOnlyPackageException(why, Package);
         }
         
         MarkedForDeletion = true;
@@ -296,15 +333,32 @@ public abstract class SerializableAsset : IAsset
             return;
         }
 
+        // Its own files, not the data file of an override of the project's, which goes with the override
+        var project = ProjectContext.Current!;
         var jsonPath = Path.Combine(FullPath, $"{Name}.json");
-        if (File.Exists(jsonPath))
+        var dataPath = Path.Combine(project.ProjectPath, RetailDataLoadPath);
+        using (LegacyWrites.Watch(this, jsonPath, dataPath))
         {
-            File.Delete(jsonPath);
+            if (File.Exists(jsonPath))
+            {
+                File.Delete(jsonPath);
+            }
+
+            if (File.Exists(dataPath))
+            {
+                File.Delete(dataPath);
+            }
         }
 
-        if (File.Exists(FullDataPath))
+        bool hadOverride;
+        lock (project.Overrides.WriteLockOf(URI))
         {
-            File.Delete(FullDataPath);
+            hadOverride = OverrideWriter.DeleteOwn(project.Overrides, this);
+        }
+
+        if (hadOverride)
+        {
+            project.Overrides.TellLayerChanged([this]);
         }
     }
 
