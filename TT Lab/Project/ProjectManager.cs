@@ -1,19 +1,15 @@
-﻿using Caliburn.Micro;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Avalonia.Threading;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using Splat;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
-using TT_Lab.Controls;
-using TT_Lab.Project.Messages;
+using TT_Lab.Hosting;
 using TT_Lab.Project.Migration;
 using TT_Lab.Util;
 
@@ -21,7 +17,7 @@ namespace TT_Lab.Project
 {
     public class ProjectManager
     {
-        private readonly IEventAggregator _eventAggregator;
+        private readonly IProjectHost _host;
 
         private IProject? _openedProject;
         private bool _isCreatingProject;
@@ -34,15 +30,27 @@ namespace TT_Lab.Project
         /// </summary>
         public event Action<IReadOnlyCollection<string>>? AssetFilesChanged;
 
+        // What the UI follows of the manager changed, by its name: OpenedProject, IsCreatingProject, WorkableProject or ProjectOpened (a
+        // project is ready to work on, or closed), on the thread changing it
+        public event Action<string>? StateChanged;
 
-        public ProjectManager(IEventAggregator eventAggregator)
+        // A project got created in the folder, on the creating thread before it's workable
+        public event Action<string>? ProjectCreated;
+
+        // A project created or opened is ready to work on, its tree built, on the thread that made it
+        public event Action<IProject>? ProjectReady;
+
+        // The open project is about to close, before anything of it goes
+        public event Action? ProjectClosing;
+
+        // Without a host nobody is asked anything (HeadlessProjectHost)
+        public ProjectManager(IProjectHost? host = null)
         {
-            _eventAggregator = eventAggregator;
+            _host = host ?? new HeadlessProjectHost();
+            AskToMigrate = _host.AskToMigrateAsync;
+            AskForRetailDiscs = _host.AskForRetailDiscsAsync;
+            TellMigrated = _host.TellMigrated;
         }
-
-        private const int MaxRecentProjects = 10;
-
-        public event System.Action? RecentProjectsChanged;
 
         public IProject? OpenedProject
         {
@@ -51,7 +59,7 @@ namespace TT_Lab.Project
             {
                 _openedProject = value;
                 ProjectContext.Set(value, this);
-                _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage());
+                StateChanged?.Invoke(nameof(OpenedProject));
             }
         }
 
@@ -61,7 +69,7 @@ namespace TT_Lab.Project
             set
             {
                 _isCreatingProject = value;
-                _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage());
+                StateChanged?.Invoke(nameof(IsCreatingProject));
             }
         }
 
@@ -79,16 +87,12 @@ namespace TT_Lab.Project
                 if (value != _workableProject)
                 {
                     _workableProject = value;
-                    _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage());
+                    StateChanged?.Invoke(nameof(WorkableProject));
                 }
             }
         }
 
         public bool ProjectOpened => OpenedProject != null;
-
-        public string ProjectTitle => OpenedProject != null ? $"TT Lab - {OpenedProject.Name}" : "TT Lab";
-
-        public IReadOnlyList<string> RecentProjects => Preferences.GetPreference<List<string>>(UiPreferences.RecentProjects);
 
         public void CreateProject(string name, string path, string? discContentPathPS2, string? discContentPathXbox, bool copyDiscContents)
         {
@@ -188,19 +192,13 @@ namespace TT_Lab.Project
                 Log.WriteLine("Building project tree...");
                 BuildProjectTree();
                 ProjectReadyAt = DateTime.UtcNow;
-
-                Dispatcher.UIThread.Invoke(() =>
-                {
-                    AddRecentlyOpened(OpenedProject.ProjectPath);
-                }, DispatcherPriority.Background);
-                
+                ProjectCreated?.Invoke(OpenedProject.ProjectPath);
                 WorkableProject = true;
                 IsCreatingProject = false;
-                _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage(nameof(ProjectOpened)));
-                _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage(nameof(ProjectTitle)));
+                StateChanged?.Invoke(nameof(ProjectOpened));
                 MiscUtils.CollectReleasedMemory();
                 Log.WriteLine($"Project created in {DateTime.Now - projCreateStart}");
-                TakePrefabPictures();
+                TellReady();
 #if !DEBUG
                 }
                 catch (Exception ex)
@@ -228,7 +226,8 @@ namespace TT_Lab.Project
             Log.WriteLine($"Merged {merged} variants into their assets as chunks' overrides in {DateTime.Now - start}");
         }
 
-        public void OpenProject(string path)
+        // Opens the project of the folder in the background, the open one closed first: false when the folder has no project to open
+        public bool OpenProject(string path)
         {
             if (OpenedProject != null)
             {
@@ -236,94 +235,83 @@ namespace TT_Lab.Project
             }
 
             Log.Clear();
-#if !DEBUG
-            try
-            {
-#endif
             // Check if path even exists to begin with
             if (!Directory.Exists(path))
             {
                 Log.WriteLine($"Can't open the project, {path} doesn't exist anymore", Log.LogType.Warning);
-                RemoveRecentlyOpened(path);
-                return;
+                return false;
             }
+
             // Check for PS2 and XBox project root files
-            if (Directory.GetFiles(path, "*.tson").Length == 0 && Directory.GetFiles(path, "*.xson").Length == 0)
+            var projectFiles = Directory.GetFiles(path, "*.tson");
+            if (projectFiles.Length == 0 && Directory.GetFiles(path, "*.xson").Length == 0)
             {
                 Log.WriteLine($"Can't open the project, there's no TT Lab project in {path}", Log.LogType.Warning);
-                RemoveRecentlyOpened(path);
-                return;
+                return false;
             }
 
-            if (Directory.GetFiles(path, "*.tson").Length != 0)
+            if (projectFiles.Length != 0)
             {
-                var prFile = Directory.GetFiles(path, "*.tson")[0];
                 IsOpeningProject = true;
-                Task.Factory.StartNew(() =>
-                {
-                    try
-                    {
-                        Log.WriteLine($"Opening project {Path.GetFileName(prFile)}...");
-                        var stopwatch = new Stopwatch();
-                        stopwatch.Start();
-                        if (!MigrateIfOlder(prFile))
-                        {
-                            return;
-                        }
-
-                        if (!UnpackRetailAssetsIfMissing(prFile))
-                        {
-                            return;
-                        }
-
-                        Project.Deserialize(prFile, this);
-                        Log.WriteLine($"Building project tree...");
-                        BuildProjectTree();
-                        ProjectReadyAt = DateTime.UtcNow;
-                        WorkableProject = true;
-                        _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage(nameof(ProjectOpened)));
-                        _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage(nameof(ProjectTitle)));
-                        // _ogreWindowManager.AddResourceLocation(OpenedProject!.ProjectPath);
-                        Log.WriteLine($"Project opened in {stopwatch.Elapsed}");
-                        MiscUtils.CollectReleasedMemory();
-                        TakePrefabPictures();
-                    }
-                    // Nothing observes this task, so projects TT Lab can't open have to be reported here even in debug builds
-                    catch (ProjectException ex)
-                    {
-                        ReportOpeningError(ex.Message);
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.WriteLine(ex.ToString(), Log.LogType.Debug);
-                        // The assets are read in parallel, an unreadable file comes wrapped
-                        ReportOpeningError((ex is AggregateException aggregate ? aggregate.Flatten().InnerExceptions[0] : ex).Message);
-                    }
-                    finally
-                    {
-                        IsOpeningProject = false;
-                    }
-                });
+                _ = Task.Run(() => OpenProjectFileAsync(projectFiles[0]));
             }
-#if !DEBUG
+
+            return true;
         }
+
+        // Nothing observes this task, so projects TT Lab can't open have to be reported here even in debug builds
+        private async Task OpenProjectFileAsync(string projectFile)
+        {
+            try
+            {
+                Log.WriteLine($"Opening project {Path.GetFileName(projectFile)}...");
+                var stopwatch = new Stopwatch();
+                stopwatch.Start();
+                if (!await MigrateIfOlderAsync(projectFile))
+                {
+                    return;
+                }
+
+                if (!await UnpackRetailAssetsIfMissingAsync(projectFile))
+                {
+                    return;
+                }
+
+                Project.Deserialize(projectFile, this);
+                Log.WriteLine($"Building project tree...");
+                BuildProjectTree();
+                ProjectReadyAt = DateTime.UtcNow;
+                WorkableProject = true;
+                StateChanged?.Invoke(nameof(ProjectOpened));
+                // _ogreWindowManager.AddResourceLocation(OpenedProject!.ProjectPath);
+                Log.WriteLine($"Project opened in {stopwatch.Elapsed}");
+                MiscUtils.CollectReleasedMemory();
+                TellReady();
+            }
+            catch (ProjectException ex)
+            {
+                ReportOpeningError(ex.Message);
+            }
             catch (Exception ex)
             {
-                RemoveRecentlyOpened(path);
-                throw;
+                Log.WriteLine(ex.ToString(), Log.LogType.Debug);
+                // The assets are read in parallel, an unreadable file comes wrapped
+                ReportOpeningError((ex is AggregateException aggregate ? aggregate.Flatten().InnerExceptions[0] : ex).Message);
             }
-#endif
-            AddRecentlyOpened(path);
+            finally
+            {
+                IsOpeningProject = false;
+            }
         }
 
         /// <summary>
-        /// Asks whether a project an older TT Lab made gets migrated to open it, tests answer it themselves
+        /// Asks whether a project an older TT Lab made gets migrated to open it, the host's question, tests answer it themselves
         /// </summary>
-        internal Func<string, Task<bool>> AskToMigrate { get; set; } = MigrationDialogue.Ask;
+        internal Func<string, Task<bool>> AskToMigrate { get; set; }
 
         // A project of a version TT Lab can bring to its own is migrated once the user agrees, false when they don't. Versions it can't
         // migrate are left to the project's reading, which says why it can't open them
-        private bool MigrateIfOlder(string projectFile)
+        private async Task<bool> MigrateIfOlderAsync(string projectFile)
         {
             var version = ProjectMigration.ReadVersion(projectFile);
             if (version == Project.CURRENT_VERSION || !ProjectMigration.CanMigrate(version))
@@ -334,7 +322,9 @@ namespace TT_Lab.Project
             var name = Path.GetFileNameWithoutExtension(projectFile);
             var question = $"{name} was made with TT Lab {version}. Migrate it to TT Lab {Project.CURRENT_VERSION} to open it?\n\n" +
                            $"Every file the migration changes is kept as it was in a backup in the project's folder. TT Lab {version} can't open the project once it's migrated.";
-            if (!Dispatcher.UIThread.InvokeAsync(() => AskToMigrate(question)).GetAwaiter().GetResult())
+            // The opening goes on in the background whatever thread the host answers on (TT Lab's dialogues answer on the UI thread), here and
+            // when it asks for the game's files
+            if (!await AskToMigrate(question).ConfigureAwait(ConfigureAwaitOptions.ForceYielding))
             {
                 Log.WriteLine($"Didn't open {name}, it's of TT Lab {version} and wasn't migrated", Log.LogType.Warning);
                 return false;
@@ -345,9 +335,10 @@ namespace TT_Lab.Project
         }
 
         /// <summary>
-        /// Asks for the folders of the game's files a project without the game's packages is unpacked from, tests answer it themselves
+        /// Asks for the folders of the game's files a project without the game's packages is unpacked from, the host's question, tests answer
+        /// it themselves
         /// </summary>
-        internal Func<RetailDiscsDialogue.Request, Task<IReadOnlyDictionary<Project.GamePlatform, string>?>> AskForRetailDiscs { get; set; } = RetailDiscsDialogue.Ask;
+        internal Func<RetailDiscsRequest, Task<IReadOnlyDictionary<Project.GamePlatform, string>?>> AskForRetailDiscs { get; set; }
 
         /// <summary>
         /// Where the preferences have each version's game files, tests give their own
@@ -358,7 +349,7 @@ namespace TT_Lab.Project
         // A project shared without the game's assets (its own packages without the game's, which a repository can't have) gets the versions
         // of the game its packages use unpacked from the game's files again, from the preferences' folders when they have them and without
         // asking then. False when it doesn't open without them
-        private bool UnpackRetailAssetsIfMissing(string projectFile)
+        private async Task<bool> UnpackRetailAssetsIfMissingAsync(string projectFile)
         {
             var stored = Project.ReadProjectFile(projectFile);
             var check = RetailAssets.Of(projectFile, stored.Name);
@@ -375,7 +366,7 @@ namespace TT_Lab.Project
             var folders = RetailAssets.FromPreferences(check, PreferredDiscFolder);
             if (!RetailAssets.Suffice(check, folders))
             {
-                var answer = Dispatcher.UIThread.InvokeAsync(() => AskForRetailDiscs(new RetailDiscsDialogue.Request(check, folders))).GetAwaiter().GetResult();
+                var answer = await AskForRetailDiscs(new RetailDiscsRequest(check, folders)).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
                 if (answer == null)
                 {
                     Log.WriteLine($"Didn't open {stored.Name}, it doesn't have the game's packages and they weren't unpacked", Log.LogType.Warning);
@@ -494,10 +485,9 @@ namespace TT_Lab.Project
         }
 
         /// <summary>
-        /// Tells what migrating a project did and left to the user, tests take it themselves
+        /// Tells what migrating a project did and left to the user, the host's notice, tests take it themselves
         /// </summary>
-        internal Action<string> TellMigrated { get; set; } = summary =>
-            Dispatcher.UIThread.Post(() => new MessageDialogue("Project migrated", summary).ShowDialog(UiUtils.GetMainWindow()));
+        internal Action<string> TellMigrated { get; set; }
 
         // The first few of what the migration left to the user, the log has every one
         internal static string MigrationSummary(string name, MigrationResult result)
@@ -518,10 +508,10 @@ namespace TT_Lab.Project
             return summary.ToString();
         }
 
-        private static void ReportOpeningError(string message)
+        private void ReportOpeningError(string message)
         {
             Log.WriteLine($"Error opening project: {message}", Log.LogType.Error);
-            Dispatcher.UIThread.Post(() => new MessageDialogue("Can't open the project", message).ShowDialog(UiUtils.GetMainWindow()));
+            _host.ReportError("Can't open the project", message);
         }
 
         public void BuildPs2Project()
@@ -597,18 +587,18 @@ namespace TT_Lab.Project
             return lines;
         }
 
-        // The prefabs saved without a picture (the ones made of the instances) get theirs in the background
-        private void TakePrefabPictures()
+        // What follows the manager starts on the project once its tree is built: TT Lab takes the pictures its prefabs lack
+        private void TellReady()
         {
-            if (OpenedProject is Project project)
+            if (OpenedProject is { } project)
             {
-                Locator.Current.GetService<Prefabs.PrefabPictures>()?.TakeMissing(project);
+                ProjectReady?.Invoke(project);
             }
         }
 
         public void CloseProject()
         {
-            Locator.Current.GetService<Prefabs.PrefabPictures>()?.Stop();
+            ProjectClosing?.Invoke();
             StopTreeWatcher();
             AssetFileStamps.Clear();
             AssetData.Instance.Particle.ParticleSystemNames.Clear();
@@ -620,9 +610,8 @@ namespace TT_Lab.Project
             ProjectFolders.TellCleared();
             Log.Clear();
             MiscUtils.CollectReleasedMemory();
-            _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage(nameof(WorkableProject)));
-            _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage(nameof(ProjectOpened)));
-            _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage(nameof(ProjectTitle)));
+            StateChanged?.Invoke(nameof(WorkableProject));
+            StateChanged?.Invoke(nameof(ProjectOpened));
         }
 
         internal void BuildProjectTree()
@@ -1032,41 +1021,6 @@ namespace TT_Lab.Project
 
                 ExploreNewFolder(folder, assetDirectory, setFolderAsParent, loadAssets);
             }
-        }
-
-        private void AddRecentlyOpened(string path)
-        {
-            SetRecentProjects(WithRecentlyOpened(RecentProjects, path));
-        }
-
-        private void RemoveRecentlyOpened(string path)
-        {
-            SetRecentProjects(RecentProjects.Where(recent => !IsSamePath(recent, path)).ToList());
-        }
-
-        // Saved right away, the settings are only saved when TT Lab closes otherwise
-        private void SetRecentProjects(List<string> recents)
-        {
-            if (recents.SequenceEqual(RecentProjects))
-            {
-                return;
-            }
-
-            Preferences.SetPreference(UiPreferences.RecentProjects, recents);
-            Preferences.Save();
-            RecentProjectsChanged?.Invoke();
-        }
-
-        internal static List<string> WithRecentlyOpened(IEnumerable<string> recents, string path)
-        {
-            path = Path.TrimEndingDirectorySeparator(path);
-            return recents.Where(recent => !IsSamePath(recent, path)).Prepend(path).Take(MaxRecentProjects).ToList();
-        }
-
-        private static bool IsSamePath(string first, string second)
-        {
-            return string.Equals(Path.TrimEndingDirectorySeparator(first), Path.TrimEndingDirectorySeparator(second),
-                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
         }
     }
 }

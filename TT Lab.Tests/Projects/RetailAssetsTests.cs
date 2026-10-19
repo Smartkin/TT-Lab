@@ -1,7 +1,7 @@
 using System.Text.Json.Nodes;
 using Avalonia.Headless.XUnit;
 using Splat;
-using TT_Lab.Controls;
+using TT_Lab.Hosting;
 using TT_Lab.Project;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels;
@@ -128,7 +128,7 @@ public sealed class RetailAssetsTests : IDisposable
         var before = File.ReadAllBytes(ProjectFile);
         var manager = Locator.Current.GetService<ProjectManager>()!;
         LogPanel.Attach(new LogViewModel(new TestProject.NullEventAggregator(), manager));
-        var asked = new List<RetailDiscsDialogue.Request>();
+        var asked = new List<RetailDiscsRequest>();
         manager.PreferredDiscFolder = _ => AppContext.BaseDirectory;
         manager.AskForRetailDiscs = request =>
         {
@@ -153,6 +153,27 @@ public sealed class RetailAssetsTests : IDisposable
         Assert.Equal(before, File.ReadAllBytes(ProjectFile));
         Assert.False(Directory.Exists(Path.Combine(Assets, "Global PS2_Test")));
         LogPanel.Attach(null);
+    }
+
+    // A program without TT Lab's dialogues has nobody to ask for the game's files (the core's headless host), the project doesn't open
+    [Fact]
+    public async Task WithNobodyToAskForTheGamesFilesTheProjectDoesntOpen()
+    {
+        TakeOutTheGamesPackages();
+        WriteOwnFile("Test", "Crate.data", "\"res://Global PS2_Test/GameObject/CRATE\"");
+        var before = File.ReadAllBytes(ProjectFile);
+        var manager = new ProjectManager { PreferredDiscFolder = _ => AppContext.BaseDirectory };
+
+        Assert.True(manager.OpenProject(_project.Project.ProjectPath));
+        for (var waited = 0; waited < 20000 && manager.IsOpeningProject; waited += 20)
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.False(manager.IsOpeningProject);
+        Assert.Null(manager.OpenedProject);
+        Assert.Equal(before, File.ReadAllBytes(ProjectFile));
+        Assert.False(Directory.Exists(Path.Combine(Assets, "Global PS2_Test")));
     }
 
     // The game's files go into the project's disc folder by their place on the disc, the disc's folder given with a separator at its end

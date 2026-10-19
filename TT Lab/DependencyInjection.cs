@@ -7,8 +7,10 @@ using Caliburn.Micro;
 using Microsoft.Extensions.DependencyInjection;
 using ReactiveUI;
 using Splat;
+using TT_Lab.Hosting;
 using TT_Lab.Project;
 using TT_Lab.Services;
+using TT_Lab.Services.Hosting;
 using TT_Lab.Services.Implementations;
 using TT_Lab.Tools.Pcsx2;
 using TT_Lab.ViewModels;
@@ -70,7 +72,9 @@ public static class DependencyInjection
     {
         services.AddSingleton<IWindowManager, WindowManager>();
         services.AddSingleton<IEventAggregator, EventAggregator>();
+        services.AddSingleton<IProjectHost, AvaloniaProjectHost>();
         services.AddSingleton<ProjectManager>();
+        services.AddSingleton<ProjectManagerBridge>();
         services.AddSingleton<IActiveChunkService, ActiveChunkService>();
         services.AddSingleton<IAudioService, AudioService>();
         services.AddSingleton<Pcsx2Service>(CreatePcsx2Service);

@@ -44,7 +44,7 @@ public sealed class ProjectContextTests : IDisposable
         Assert.NotSame(_project.Project, manager.OpenedProject);
         Assert.Same(manager.OpenedProject, ProjectContext.Current);
 
-        var reading = new ProjectManager(new TestProject.NullEventAggregator());
+        var reading = new ProjectManager();
         TT_Lab.Project.Project.Deserialize(ProjectFile, reading);
 
         Assert.NotNull(reading.OpenedProject);

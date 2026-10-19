@@ -12,7 +12,7 @@ namespace TT_Lab.Project;
 /// (a repository can't have them) doesn't have. Its packages need a version's when they link to its assets or depend on its packages,
 /// TT Lab unpacks them from the game's files again the way creating the project did
 /// </summary>
-internal static class RetailAssets
+public static class RetailAssets
 {
     /// <summary>
     /// A version of the game: whether its packages are missing and whether the project's own packages need them

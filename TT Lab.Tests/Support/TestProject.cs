@@ -27,7 +27,7 @@ public sealed class TestProject : IDisposable
     {
         CoreWiring.Connect();
         Root = Path.Combine(Path.GetTempPath(), "TT Lab Tests", Guid.NewGuid().ToString("N"));
-        _projectManager = new ProjectManager(new NullEventAggregator());
+        _projectManager = new ProjectManager();
         Locator.CurrentMutable.RegisterConstant(_projectManager);
         // The project tree's rows, the Project Tree panel's in TT Lab
         Tree = new ProjectTreeController(new NullEventAggregator());
