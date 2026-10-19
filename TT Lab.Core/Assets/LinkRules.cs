@@ -185,7 +185,8 @@ public sealed record FieldRule
             LinkScope.Project when Kind == typeof(IAsset) => assets.GetAllAssetUris(),
             _ => assets.GetAllAssetUrisOf(Kind),
         };
-        var candidates = found.Where(uri => uri != LabURI.Empty && WhyNot(context, uri, LinkChecks.Takes) == null).ToList();
+        // The project's lists have an asset once per URI it's kept under, a command sequence's pack aliases too
+        var candidates = found.Distinct().Where(uri => uri != LabURI.Empty && WhyNot(context, uri, LinkChecks.Takes) == null).ToList();
         if (IncludesEmpty)
         {
             candidates.Add(LabURI.Empty);

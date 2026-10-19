@@ -366,6 +366,11 @@ public sealed class LinkRulesTests : IDisposable
         Assert.Equal("hub is the Xbox version's, the link takes the PS2 version's", refusal!.Reason);
         Assert.Equal(LinkChecks.Excluded, ps2.WhyNot(HolderContext.None, startup.URI)?.Check);
         Assert.Equal(LinkChecks.Kind, ps2.WhyNot(HolderContext.None, Project.Ps2Package.URI)?.Check);
+
+        // Only the startup's default chunk is left out, a level of its name the build writes like any other
+        var levelNamedDefault = AddChunk("levels/mod/default", "default", Project.Ps2Package);
+        Assert.Null(ps2.WhyNot(HolderContext.None, levelNamedDefault.URI));
+        Assert.Contains(levelNamedDefault.URI, ps2.Candidates(HolderContext.None));
     }
 
     // Objects' behaviour slots link a command sequence's packs by its pack aliases: what replaces the sequence needs a pack of the same key
@@ -392,5 +397,10 @@ public sealed class LinkRulesTests : IDisposable
         Assert.Null(LinkRules.PackAlias(1).WhyNot(HolderContext.None, second.URI));
         Assert.Equal(second.BehaviourGraphLinks[1], LinkRules.PackAliasIn(second, 1));
         Assert.Equal(LabURI.Empty, LinkRules.PackAliasIn(second, 2));
+
+        // A sequence is offered once, the project keeps it under its own URI and each of its aliases
+        Assert.Equal([first.URI, second.URI], LinkRules.PackAlias(1).Candidates(HolderContext.None).Order().ToList());
+        Assert.Equal([first.URI], packTwo.Candidates(HolderContext.None));
+        Assert.Single(FieldRule.Any.Candidates(HolderContext.None), uri => uri == first.URI);
     }
 }

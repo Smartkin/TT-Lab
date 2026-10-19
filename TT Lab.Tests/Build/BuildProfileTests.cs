@@ -155,4 +155,23 @@ public sealed class BuildProfileTests : IDisposable
         reopened.Filter = "nothing";
         Assert.Empty(reopened.ShownChunks);
     }
+
+    // The dialog offers what a profile can leave out (LinkRules.ProfileChunk): every chunk of the version but the startup's default chunk,
+    // a level of its name too, which the build writes like any other
+    [AvaloniaFact]
+    public void TheDialogOffersTheChunksAProfileCanLeaveOut()
+    {
+        var beach = AddChunk("levels/earth/hub/beach", _project.Project.Ps2Package);
+        var levelNamedDefault = AddChunk("levels/mod/default", _project.Project.Ps2Package);
+        var startup = _project.Add(new LevelChunk { AdditionalPath = "startup" }, "default");
+
+        var dialog = new BuildDialogViewModel(_project.Project, new BuildProfileLibrary(_project.Project));
+
+        var shown = dialog.ShownChunks.Select(row => row.Uri).ToList();
+        Assert.Equal(2, shown.Count);
+        Assert.Contains(beach.URI, shown);
+        Assert.Contains(levelNamedDefault.URI, shown);
+        Assert.DoesNotContain(startup.URI, shown);
+        Assert.Equal(LinkRules.ProfileChunk(TT_Lab.Project.Project.GamePlatform.PS2).Candidates(HolderContext.None).Order(), shown.Order());
+    }
 }

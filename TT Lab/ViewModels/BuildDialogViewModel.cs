@@ -59,10 +59,12 @@ public sealed partial class BuildDialogViewModel : ReactiveObject
     public BuildDialogViewModel(Project.Project project, BuildProfileLibrary library)
     {
         _library = library;
-        // The default chunk is the startup's, every build has it
-        _chunks = project.AssetManager.GetAssets().OfType<LevelChunk>()
-            .Where(chunk => chunk.Name != "default")
-            .Select(chunk => new BuildChunkRow(chunk.URI, chunk.GetChunkPath(), project.AssetManager.GetAsset<Package>(chunk.Package).Alias, project.GetPlatform(chunk.Package)))
+        // What a profile can leave out of each version: its chunks but the startup's default chunk, which every build has
+        Project.Project.GamePlatform[] versions = [Project.Project.GamePlatform.PS2, Project.Project.GamePlatform.Xbox];
+        _chunks = versions
+            .SelectMany(platform => LinkRules.ProfileChunk(platform).Candidates(HolderContext.None)
+                .Select(uri => project.AssetManager.GetAsset<LevelChunk>(uri))
+                .Select(chunk => new BuildChunkRow(chunk.URI, chunk.GetChunkPath(), project.AssetManager.GetAsset<Package>(chunk.Package).Alias, platform)))
             .OrderBy(row => row.Package, StringComparer.OrdinalIgnoreCase).ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
         Profiles = new ObservableCollection<BuildProfile>(library.Load());
