@@ -7,6 +7,7 @@ using System.Reactive.Linq;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 using ReactiveUI.Validation.Extensions;
+using TT_Lab.Attributes;
 using TT_Lab.Util;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 
@@ -158,11 +159,10 @@ public partial class TextFieldViewModel(DocumentViewModel document, PropertyNode
         return DefaultStringConverters.TryGetValue(type, out var converter) ? converter : null;
     }
 
-    public const string TextFieldConverter = "TEXT_FIELD_CONVERTER_TYPE_NAME";
-    public const string TextFieldStringLength = "TEXT_FIELD_STRING_LENGTH";
-    public const string TextFieldNumberRange = "TEXT_FIELD_NUMBER_RANGE";
-    // Names: the game keeps them a byte per character (NameRules)
-    public const string TextFieldAsciiOnly = "TEXT_FIELD_ASCII_ONLY";
+    public const string TextFieldConverter = EditorParams.TextFieldConverter;
+    public const string TextFieldStringLength = EditorParams.TextFieldStringLength;
+    public const string TextFieldNumberRange = EditorParams.TextFieldNumberRange;
+    public const string TextFieldAsciiOnly = EditorParams.TextFieldAsciiOnly;
 
     private uint _stringLength = UInt32.MaxValue;
     private bool _asciiOnly;

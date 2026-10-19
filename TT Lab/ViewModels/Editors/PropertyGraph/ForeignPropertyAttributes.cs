@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Reflection;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
-using TT_Lab.ViewModels.Editors.Descs;
 using Twinsanity.TwinsanityInterchange.Common.CameraSubtypes;
 using Twinsanity.TwinsanityInterchange.Common.Lights;
 
@@ -49,7 +48,7 @@ public static class ForeignPropertyAttributes
         [(typeof(CameraSpline), nameof(CameraSpline.Samples))] =
         [
             new EditableAttribute { Hint = "The samples the camera slides along, each a place and whether it's a key: a key has an offset along the curve and a share of the way toward the target, which the camera takes between the keys around where it is, the other samples pass over (their W is a word of the game's holding these). New samples pass over, new ends are keys of no offset and share" },
-            new EditorParamAttribute(DocumentCollectionViewModel.ElementEditor, typeof(SplineSampleEditorDesc)),
+            new EditorParamAttribute(EditorParams.ElementEditor, EditorKeys.SplineSample),
         ],
         [(typeof(CameraSpline), nameof(CameraSpline.SplineFlags))] =
         [
@@ -62,7 +61,7 @@ public static class ForeignPropertyAttributes
         ],
         [(typeof(Light), nameof(Light.Color))] =
         [
-            new EditableAttribute { EditorDescType = typeof(LightColorEditorDesc), Hint = "The light's color. The game's lights have colors whose red, green and blue add up to 1 and their brightness in the intensity: the picker shows the hue at full brightness and keeps that total" },
+            new EditableAttribute { Editor = EditorKeys.LightColor, Hint = "The light's color. The game's lights have colors whose red, green and blue add up to 1 and their brightness in the intensity: the picker shows the hue at full brightness and keeps that total" },
         ],
         [(typeof(Light), nameof(Light.Position))] =
         [
@@ -88,11 +87,11 @@ public static class ForeignPropertyAttributes
         ],
         [(typeof(SpotLight), nameof(SpotLight.ConeAngle))] =
         [
-            new EditableAttribute { Caption = "Cone Angle (degrees)", Hint = "The whole cone the light shines at full strength in, the inner cone cosine is made from it", EditorDescType = typeof(AngleEditorDesc) },
+            new EditableAttribute { Caption = "Cone Angle (degrees)", Hint = "The whole cone the light shines at full strength in, the inner cone cosine is made from it", Editor = EditorKeys.Angle },
         ],
         [(typeof(SpotLight), nameof(SpotLight.FalloffAngle))] =
         [
-            new EditableAttribute { Caption = "Falloff Angle (degrees)", Hint = "How far past the cone the light fades out, the outer cone cosine is made from both angles", EditorDescType = typeof(AngleEditorDesc) },
+            new EditableAttribute { Caption = "Falloff Angle (degrees)", Hint = "How far past the cone the light fades out, the outer cone cosine is made from both angles", Editor = EditorKeys.Angle },
         ],
         // The game lights with the cosines (SpotLightAt 0x1c8f18), comparing them with the dot product of its direction and the way to the
         // light times the falloff, which isn't a unit vector: the cone gets wider a few units away

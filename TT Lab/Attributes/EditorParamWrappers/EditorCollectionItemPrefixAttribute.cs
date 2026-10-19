@@ -1,11 +1,7 @@
-using TT_Lab.ViewModels.Editors;
-
 namespace TT_Lab.Attributes.EditorParamWrappers;
 
+// What the list's elements are captioned with before their index
 public class EditorCollectionItemPrefixAttribute(string caption) : EditorParamWrapperBaseAttribute
 {
-    public override void ApplyTo(DocumentNodeViewModel viewModel)
-    {
-        viewModel.EditorParameters[DocumentCollectionViewModel.ItemCaptionPrefix] = caption;
-    }
+    public string Caption => caption;
 }

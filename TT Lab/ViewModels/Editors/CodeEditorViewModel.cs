@@ -8,6 +8,7 @@ using ReactiveUI.SourceGenerators;
 using ReactiveUI.Validation.Extensions;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
+using TT_Lab.Attributes;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 using Twinsanity.AgentLab;
 
@@ -125,6 +126,6 @@ public partial class CodeEditorViewModel(DocumentViewModel document, PropertyNod
         return status.Message.StartsWith(prefix) ? status.Message[prefix.Length..] : status.Message;
     }
 
-    public const string ValidateAgentLabCode = "CODE_EDITOR_VALIDATE_AGENT_LAB_CODE";
-    public const string AgentLabCommandsOnly = "CODE_EDITOR_AGENT_LAB_COMMANDS_ONLY";
+    public const string ValidateAgentLabCode = EditorParams.ValidateAgentLabCode;
+    public const string AgentLabCommandsOnly = EditorParams.AgentLabCommandsOnly;
 }
