@@ -367,23 +367,24 @@ public sealed class Pcsx2Service : IDisposable
         }
     }
 
-    // The chunks built and the folder made ready to boot: the patched executable, the archive's files, the build's over them, the sound
-    // banks and the level select, which the PAL release's patch reads as the game boots. It's the project's list, where the chunks made in
-    // TT Lab are, and those only play once built
-    private static void PrepareToBoot(TT_Lab.Project.Project project, Pcsx2DevFolder folder, GameRelease release, string startChunk, List<LevelChunk> chunks)
+    // The chunks built and the folder made ready to boot: the patched executable, the archive's files (the last build's archive, the game's
+    // own before the first), the build's over them, the sound banks and the level select, which the PAL release's patch reads as the game
+    // boots. It's the project's list, where the chunks made in TT Lab are, and those only play once built
+    internal static void PrepareToBoot(TT_Lab.Project.Project project, Pcsx2DevFolder folder, GameRelease release, string startChunk, List<LevelChunk> chunks)
     {
+        var archive = project.Ps2ArchiveFolder()!;
         var levelSelect = release.LevelSelectPatch != null ? LevelSelectText(project) : null;
         if (levelSelect != null)
         {
-            chunks.AddRange(ChunksTheDiscLacks(project, levelSelect, Pcsx2DevFolder.ArchiveFiles(project.DiscContentPathPS2!)));
+            chunks.AddRange(ChunksTheDiscLacks(project, levelSelect, Pcsx2DevFolder.ArchiveFiles(archive)));
         }
 
         BuildChunks(project, chunks.Distinct());
         folder.WriteExecutable(release, project.DiscContentPathPS2!, startChunk);
-        var extracted = folder.ExtractArchive(project.DiscContentPathPS2!);
+        var extracted = folder.ExtractArchive(archive);
         if (extracted > 0)
         {
-            Log.WriteLine($"Took {extracted} files out of the disc's archive into {folder.FolderPath}");
+            Log.WriteLine($"Took {extracted} files out of the archive in {archive} into {folder.FolderPath}");
         }
 
         folder.CopyBuiltFiles(project.GetBuildFilesPath(GamePlatform.PS2));
@@ -436,7 +437,8 @@ public sealed class Pcsx2Service : IDisposable
         return text;
     }
 
-    // The level select's chunks whose files aren't in the disc's archive
+    // The level select's chunks whose files aren't in the archive Play takes the game's files from (the last build's or, before the first,
+    // the game's own: Project.Ps2ArchiveFolder)
     internal static IEnumerable<LevelChunk> ChunksTheDiscLacks(TT_Lab.Project.Project project, string levelSelect, IReadOnlySet<string> archive)
     {
         return LevelSelect.Entries(levelSelect)

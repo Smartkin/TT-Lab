@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using TT_Lab.Discs;
 
 namespace TT_Lab.Tools.Pcsx2;
 
@@ -110,32 +111,27 @@ public sealed record GameRelease(
 /// </summary>
 public static class DiscPath
 {
+    /// <summary>
+    /// The entry of the folder the segments name, in the case it has there (<see cref="DiscStaging.PathFor"/>), null when it isn't there
+    /// </summary>
     public static string? Find(string folder, params string[] segments)
     {
-        var current = folder;
-        foreach (var segment in segments)
+        if (segments.Length == 0)
         {
-            if (!Directory.Exists(current))
-            {
-                return null;
-            }
-
-            var exact = Path.Combine(current, segment);
-            if (File.Exists(exact) || Directory.Exists(exact))
-            {
-                current = exact;
-                continue;
-            }
-
-            var found = Directory.EnumerateFileSystemEntries(current).FirstOrDefault(entry => Path.GetFileName(entry).Equals(segment, StringComparison.OrdinalIgnoreCase));
-            if (found == null)
-            {
-                return null;
-            }
-
-            current = found;
+            return Directory.Exists(folder) ? folder : null;
         }
 
-        return current;
+        string path;
+        try
+        {
+            path = DiscStaging.PathFor(folder, string.Join('/', segments));
+        }
+        catch (ArgumentException)
+        {
+            // A name of no file of the folder (rooted, '..'), what a disc's SYSTEM.CNF can name too
+            return null;
+        }
+
+        return File.Exists(path) || Directory.Exists(path) ? path : null;
     }
 }

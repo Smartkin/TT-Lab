@@ -1,4 +1,3 @@
-using System.Text;
 using Avalonia.Headless.XUnit;
 using Splat;
 using TT_Lab.AssetData.Instance;
@@ -14,7 +13,7 @@ using Path = System.IO.Path;
 namespace TT_Lab.Tests.Build;
 
 // A chunk that couldn't be written stopped the build without a word in debug builds: the build's task threw into nothing and the
-// project was never handed back. Failures now name what failed and where, and left out chunks never built come from the disc's archive
+// project was never handed back. Failures now name what failed and where (left out chunks never built: DiscArchiveTests)
 [Collection(ProjectCollection.Name)]
 public sealed class BuildFailureTests : IDisposable
 {
@@ -85,63 +84,5 @@ public sealed class BuildFailureTests : IDisposable
         Assert.Contains($"{position.Data} can't be read", failure.Message);
         Assert.Contains("Required property 'Radius' not found", failure.Message);
         Assert.False(File.Exists(outputs[0]));
-    }
-
-    // The BH's records: the path's length and characters, then where the file is in the BD and how long it is
-    private static void WriteArchive(string discPath, params (string Path, byte[] Bytes)[] files)
-    {
-        var crash6 = Path.Combine(discPath, "Crash6");
-        Directory.CreateDirectory(crash6);
-        using var bh = new BinaryWriter(File.Create(Path.Combine(crash6, "Crash.BH")));
-        using var bd = File.Create(Path.Combine(crash6, "Crash.BD"));
-        bh.Write(0x501);
-        foreach (var (path, bytes) in files)
-        {
-            bh.Write(path.Length);
-            bh.Write(Encoding.ASCII.GetBytes(path));
-            bh.Write((int)bd.Position);
-            bh.Write(bytes.Length);
-            bd.Write(bytes);
-        }
-    }
-
-    [Fact]
-    public void LeftOutChunksNeverBuiltComeFromTheDiscsArchive()
-    {
-        var beach = AddChunk("levels/earth/hub/beach");
-        var cave = AddChunk("levels/earth/hub/cave");
-        var filesPath = Path.Combine(_project.Root, "build", "archives");
-        var disc = Path.Combine(_project.Root, "disc", "ps2");
-        // The game's archive names them its own way
-        WriteArchive(disc, ("Startup\\Default.rm2", [9]), ("Levels\\Earth\\Hub\\beach.rm2", [1, 2, 3]), ("Levels\\Earth\\Hub\\beach.sm2", [4, 5]));
-        var excluded = new HashSet<LabURI> { beach.URI, cave.URI };
-        var leftOut = new TT_Lab.Project.Project.LeftOutChunks(excluded, TT_Lab.Project.Project.GamePlatform.PS2, filesPath, disc);
-        string[] Outputs(string name) => [Path.Combine(filesPath, "Levels", "earth", "hub", $"{name}.rm2"), Path.Combine(filesPath, "Levels", "earth", "hub", $"{name}.sm2")];
-
-        Assert.True(leftOut.Contains(beach));
-        Assert.True(leftOut.Keep(beach, Outputs("beach")));
-        Assert.Equal([1, 2, 3], File.ReadAllBytes(Outputs("beach")[0]));
-        Assert.Equal([4, 5], File.ReadAllBytes(Outputs("beach")[1]));
-
-        // Neither built nor on the disc, it has to be written
-        Assert.False(leftOut.Keep(cave, Outputs("cave")));
-        Assert.False(File.Exists(Outputs("cave")[0]));
-
-        // Built before, its files stay as they are
-        File.WriteAllBytes(Outputs("beach")[0], [7]);
-        Assert.True(leftOut.Keep(beach, Outputs("beach")));
-        Assert.Equal([7], File.ReadAllBytes(Outputs("beach")[0]));
-
-        // The Xbox game takes the disc's files itself
-        var xbox = new TT_Lab.Project.Project.LeftOutChunks(excluded, TT_Lab.Project.Project.GamePlatform.Xbox, filesPath, null);
-        Assert.True(xbox.Keep(cave, Outputs("cave")));
-        Assert.False(File.Exists(Outputs("cave")[0]));
-    }
-
-    [Fact]
-    public void ADiscWithoutAnArchiveHasNoneToTakeFrom()
-    {
-        Assert.Null(DiscArchive.Open(null));
-        Assert.Null(DiscArchive.Open(Path.Combine(_project.Root, "nowhere")));
     }
 }

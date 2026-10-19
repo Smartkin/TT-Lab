@@ -14,7 +14,8 @@ namespace TT_Lab.Tools.Pcsx2;
 /// </summary>
 public sealed class Pcsx2DevFolder(string path)
 {
-    // The disc archive's sizes and times when its files were taken out, they're only taken out again once it changed
+    // The archive's files, sizes and times when its files were taken out, they're only taken out again once it changed or another one is
+    // taken (the last build's in its staging folder, the game's own before the first)
     private const string ArchiveStampName = ".archive";
 
     public string FolderPath { get; } = path;
@@ -34,13 +35,14 @@ public sealed class Pcsx2DevFolder(string path)
     }
 
     /// <summary>
-    /// Every file of the disc's archive (Crash6/Crash.BH and BD), taken out again only when the archive changed
+    /// Every file of the archive in the folder (Crash6/Crash.BH and BD; Play's is <c>Project.Ps2ArchiveFolder</c>, the last build's or the
+    /// game's own), taken out again only when it changed or it's another archive
     /// </summary>
-    public int ExtractArchive(string discContentPath)
+    public int ExtractArchive(string archiveFolder)
     {
-        var header = DiscPath.Find(discContentPath, "Crash6", "Crash.BH") ?? throw new FileNotFoundException($"The disc folder {discContentPath} has no Crash6/Crash.BH");
-        var data = DiscPath.Find(discContentPath, "Crash6", "Crash.BD") ?? throw new FileNotFoundException($"The disc folder {discContentPath} has no Crash6/Crash.BD");
-        var stamp = string.Join(' ', new[] { header, data }.Select(file => $"{new FileInfo(file).Length}:{File.GetLastWriteTimeUtc(file).Ticks}"));
+        var header = DiscPath.Find(archiveFolder, "Crash6", "Crash.BH") ?? throw new FileNotFoundException($"{archiveFolder} has no Crash6/Crash.BH");
+        var data = DiscPath.Find(archiveFolder, "Crash6", "Crash.BD") ?? throw new FileNotFoundException($"{archiveFolder} has no Crash6/Crash.BD");
+        var stamp = string.Join('\n', new[] { header, data }.Select(file => $"{Path.GetFullPath(file)}:{new FileInfo(file).Length}:{File.GetLastWriteTimeUtc(file).Ticks}"));
         var stampPath = Path.Combine(FolderPath, ArchiveStampName);
         if (File.Exists(stampPath) && File.ReadAllText(stampPath) == stamp)
         {
@@ -67,11 +69,11 @@ public sealed class Pcsx2DevFolder(string path)
     }
 
     /// <summary>
-    /// The files the disc's archive has, the way the game asks for them
+    /// The files the archive in the folder has (Crash6/Crash.BH and BD, see <see cref="ExtractArchive"/>), the way the game asks for them
     /// </summary>
-    public static HashSet<string> ArchiveFiles(string discContentPath)
+    public static HashSet<string> ArchiveFiles(string archiveFolder)
     {
-        var header = DiscPath.Find(discContentPath, "Crash6", "Crash.BH") ?? throw new FileNotFoundException($"The disc folder {discContentPath} has no Crash6/Crash.BH");
+        var header = DiscPath.Find(archiveFolder, "Crash6", "Crash.BH") ?? throw new FileNotFoundException($"{archiveFolder} has no Crash6/Crash.BH");
         return PS2BD.ReadRecords(header).Select(record => GamePath(record.Path)).ToHashSet();
     }
 
