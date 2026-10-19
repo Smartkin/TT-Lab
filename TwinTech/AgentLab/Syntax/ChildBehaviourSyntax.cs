@@ -1,21 +1,22 @@
 namespace Twinsanity.AgentLab.Syntax;
 
 /// <summary>
-/// The behaviour a state runs as its child, written in the state's parentheses: a name, or a string for what only the resolver
-/// understands (a URI, an index)
+/// The behaviour a state runs as its child, written in the state's parentheses: a name, a string (a URI, or a name that isn't an
+/// identifier), a number (the graph's ID); none and any are read too, which the check refuses
 /// </summary>
 public sealed class ChildBehaviourSyntax
 {
-    internal ChildBehaviourSyntax(string reference, bool isName, TextSpan span, TextSpan? parenSpan)
+    internal ChildBehaviourSyntax(string reference, bool isName, TextSpan span, TextSpan? parenSpan, AgentLabReferenceForm? form)
     {
         Reference = reference;
         IsName = isName;
         Span = span;
         ParenSpan = parenSpan;
+        Form = form;
     }
 
     /// <summary>
-    /// The name, or the string without its quotes; null when the parentheses are empty
+    /// The name, the string without its quotes or the number; null when the parentheses are empty
     /// </summary>
     public string Reference { get; }
 
@@ -23,6 +24,11 @@ public sealed class ChildBehaviourSyntax
     /// Whether it's written bare (a name, or a number), not as a string
     /// </summary>
     public bool IsName { get; }
+
+    /// <summary>
+    /// How it's written, null when the parentheses are empty
+    /// </summary>
+    public AgentLabReferenceForm? Form { get; }
 
     /// <summary>
     /// The reference, a string's quotes included; an empty span where it would be written when there's none

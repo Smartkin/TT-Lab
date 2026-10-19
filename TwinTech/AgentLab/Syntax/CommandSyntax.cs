@@ -23,7 +23,8 @@ public enum ArgumentKind
     String,
 
     /// <summary>
-    /// A name: a const's, an enum value's
+    /// A name: a const's, an enum value's (where the definitions say something is referred to, read with them, a
+    /// <see cref="Reference"/>)
     /// </summary>
     Const,
 
@@ -40,19 +41,28 @@ public enum ArgumentKind
     /// <summary>
     /// Anything else: an operation, an array's element
     /// </summary>
-    Expression
+    Expression,
+
+    /// <summary>
+    /// A value where the definitions say a command or condition reads an object's ID, a collision surface's ID or a particle system's
+    /// index, read with them (<see cref="AgentLabScript.Parse"/>): a name, a string, an integer (with its sign), none or any, where the
+    /// compiler takes it for a reference
+    /// </summary>
+    Reference
 }
 
 /// <summary>
-/// An argument of a command
+/// An argument of a command, a condition's parameter or a field's value
 /// </summary>
 public sealed class ArgumentSyntax
 {
-    internal ArgumentSyntax(ArgumentKind kind, TextSpan span, string text)
+    internal ArgumentSyntax(ArgumentKind kind, TextSpan span, string text, AgentLabReferenceSite reference, IReadOnlyList<FieldSyntax> fields)
     {
         Kind = kind;
         Span = span;
         Text = text;
+        Reference = reference;
+        Fields = fields;
     }
 
     /// <summary>
@@ -69,6 +79,22 @@ public sealed class ArgumentSyntax
     /// The argument as it's written
     /// </summary>
     public string Text { get; }
+
+    /// <summary>
+    /// What a <see cref="ArgumentKind.Reference"/> refers to, null for any other argument
+    /// </summary>
+    public AgentLabReferenceKind? ReferenceKind => Reference?.Kind;
+
+    /// <summary>
+    /// The reference a <see cref="ArgumentKind.Reference"/> is (its form, what its place refers to and the command or condition it's
+    /// given to), the one <see cref="AgentLabScript.References"/> has; null for any other argument
+    /// </summary>
+    public AgentLabReferenceSite Reference { get; }
+
+    /// <summary>
+    /// The fields <see cref="ArgumentKind.Fields"/> gives in the order they're written, none for any other argument
+    /// </summary>
+    public IReadOnlyList<FieldSyntax> Fields { get; }
 
     /// <summary>
     /// The argument and where it is, for debugging
