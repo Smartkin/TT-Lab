@@ -12,6 +12,7 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Rendering;
+using TT_Lab.Rendering.Providers;
 using EditableObject = TT_Lab.Rendering.Objects.EditableObject;
 using ObjectInstance = TT_Lab.Assets.Instance.ObjectInstance;
 using Scenery = TT_Lab.Assets.Instance.Scenery;
@@ -371,12 +372,12 @@ public sealed class PrefabPictures
             var owner = new Scenery { Package = package, InvariantName = "Prefab picture", Alias = "Prefab picture", Chunk = string.Empty };
             using var stream = new MemoryStream(model);
             var placements = new SceneryData(owner).ReadPlacements(TlmFile.Read(stream), Vector3.Zero);
-            return placements.Select((placement, index) => SceneryData.CreatePlacementVisual(context, placement, $"PREFAB_PICTURE_{index}")).OfType<EditableObject>().ToList();
+            return placements.Select((placement, index) => SceneryDataObjects.CreatePlacementVisual(context, placement, $"PREFAB_PICTURE_{index}")).OfType<EditableObject>().ToList();
         }
 
         public Task<byte[]?> TakeAsync(LabURI model)
         {
-            return stage.TakeAsync(context => ObjectInstanceData.CreateVisual(context, model, "PREFAB_PICTURE"), PreviewImage.Size);
+            return stage.TakeAsync(context => ObjectInstanceDataObjects.CreateVisual(context, model, "PREFAB_PICTURE"), PreviewImage.Size);
         }
 
         public void Dispose() => stage.Dispose();

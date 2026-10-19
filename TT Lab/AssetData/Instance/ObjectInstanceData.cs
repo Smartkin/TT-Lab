@@ -3,29 +3,19 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.CompilerServices;
-using GlmSharp;
 using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Code.Object;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Attributes;
-using TT_Lab.Extensions;
-using TT_Lab.Rendering;
-using TT_Lab.Rendering.Objects;
 using TT_Lab.Util;
-using TT_Lab.ViewModels;
-using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.PropertyGraph;
-using TT_Lab.ViewModels.Interfaces;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 using ObjectInstance = TT_Lab.Assets.Instance.ObjectInstance;
-using OGI = TT_Lab.Rendering.Objects.OGI;
 using Path = TT_Lab.Assets.Instance.Path;
 using Position = TT_Lab.Assets.Instance.Position;
 
@@ -90,9 +80,9 @@ public class ObjectInstanceData : AbstractAssetData
     
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "Instances of the chunk linked to this one when the chunk loads, like the scripts link instances (its attachments): the game links 16 at most and leaves out the rest")]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(ObjectInstance))]
-    [EditorParam(UriLinkViewModel.BrowseScope, UriLinkViewModel.Scope.Chunk)]
-    [EditorParam(DocumentCollectionViewModel.MaxCount, MaxLinkedInstances)]
+    [EditorParam(EditorParams.BrowseType, typeof(ObjectInstance))]
+    [EditorParam(EditorParams.BrowseScope, LinkScope.Chunk)]
+    [EditorParam(EditorParams.MaxCount, MaxLinkedInstances)]
     [OnReferenceDeleted(DeletedReferenceAction.Remove)]
     [OverrideList(ListOverride.ByUri)]
     public List<LabURI> Instances { get; set; }
@@ -102,9 +92,9 @@ public class ObjectInstanceData : AbstractAssetData
     
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "Positions of the chunk that are the instance's keys in this order, which its scripts move it to and focus on (its waypoints, counted in a byte)")]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(Position))]
-    [EditorParam(UriLinkViewModel.BrowseScope, UriLinkViewModel.Scope.Chunk)]
-    [EditorParam(DocumentCollectionViewModel.MaxCount, MaxWaypoints)]
+    [EditorParam(EditorParams.BrowseType, typeof(Position))]
+    [EditorParam(EditorParams.BrowseScope, LinkScope.Chunk)]
+    [EditorParam(EditorParams.MaxCount, MaxWaypoints)]
     [OnReferenceDeleted(DeletedReferenceAction.Remove)]
     public List<LabURI> Positions { get; set; }
     
@@ -113,27 +103,26 @@ public class ObjectInstanceData : AbstractAssetData
     
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "Paths of the chunk its scripts move the instance along, in this order (its waypoints, counted in a byte)")]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(Path))]
-    [EditorParam(UriLinkViewModel.BrowseScope, UriLinkViewModel.Scope.Chunk)]
-    [EditorParam(DocumentCollectionViewModel.MaxCount, MaxWaypoints)]
+    [EditorParam(EditorParams.BrowseType, typeof(Path))]
+    [EditorParam(EditorParams.BrowseScope, LinkScope.Chunk)]
+    [EditorParam(EditorParams.MaxCount, MaxWaypoints)]
     [OnReferenceDeleted(DeletedReferenceAction.Remove)]
     public List<LabURI> Paths { get; set; }
     
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "The object the instance is of: its type, models, behaviours and sounds. Linking another one fills the properties up to what its type keeps, with its " +
                      "template values (all of them and its state for an instance without any), and takes the positions and paths out when its type follows none")]
-    [EditorLinkedField(typeof(ObjectChange), nameof(ObjectId))]
     public LabURI ObjectId { get; set; }
     
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "The behaviour starters' receiver the instance is (its low byte, -1 none): starters' assigners and the scripts' designators below 0xDE reach it by this index")]
-    [EditorParam(TextFieldViewModel.TextFieldNumberRange, new[] { -1, 255 })]
+    [EditorParam(EditorParams.TextFieldNumberRange, new[] { -1, 255 })]
     public Int16 RefListIndex { get; set; }
     
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "The behaviour graph the instance runs whenever its agent starts, made or restarted (the game refers to its starter). Without one its object's first behaviour slot runs")]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(BehaviourGraph))]
-    [EditorParam(UriLinkViewModel.IncludeEmpty, true)]
+    [EditorParam(EditorParams.BrowseType, typeof(BehaviourGraph))]
+    [EditorParam(EditorParams.IncludeEmpty, true)]
     [OnReferenceDeleted(DeletedReferenceAction.Clear)]
     public LabURI SpawnScript { get; set; }
     
@@ -147,17 +136,17 @@ public class ObjectInstanceData : AbstractAssetData
     
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Tagged values", Hint = "Values the scripts read as an int, an angle or a float, or the index of another property. A plain number keeps the value's type, Int(x), Float(x) and Angle(x) change it. " + PropertyRoom)]
-    [EditorParam(DocumentCollectionViewModel.IsCollectionEditable, false)]
+    [EditorParam(EditorParams.IsCollectionEditable, false)]
     public List<TaggedProperty> TaggedProperties { get; set; }
     
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Floats", Hint = PropertyRoom)]
-    [EditorParam(DocumentCollectionViewModel.IsCollectionEditable, false)]
+    [EditorParam(EditorParams.IsCollectionEditable, false)]
     public List<Single> FloatProperties { get; set; }
     
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Integers", Hint = PropertyRoom)]
-    [EditorParam(DocumentCollectionViewModel.IsCollectionEditable, false)]
+    [EditorParam(EditorParams.IsCollectionEditable, false)]
     public List<Int32> IntProperties { get; set; }
 
     protected override void Dispose(Boolean disposing)
@@ -401,127 +390,5 @@ public class ObjectInstanceData : AbstractAssetData
     internal static LabURI ModelOf(GameObjectData objectData)
     {
         return objectData.OGISlots.FirstOrDefault(ogiUri => ogiUri != LabURI.Empty) ?? LabURI.Empty;
-    }
-
-    /// <summary>
-    /// What an instance drawn with the model looks like in a viewport, at the origin: the model, a box without one
-    /// </summary>
-    internal static EditableObject CreateVisual(RenderContext context, LabURI model, string name)
-    {
-        Renderable visual;
-        vec3 size;
-        vec3 offset;
-        if (model == LabURI.Empty)
-        {
-            visual = context.MeshService.GetMesh(LabURI.Box).Model!;
-            visual.Scale(vec3.Ones * 0.5f);
-            size = vec3.Ones;
-            offset = -vec3.Ones * 0.5f;
-        }
-        else
-        {
-            var ogiData = AssetManager.Get().GetAssetData<OGIData>(model);
-            visual = new OGI(context, context.SkeletonManager, context.MeshService, ogiData);
-            (offset, size) = ogiData.GetBounds();
-        }
-
-        var editableObject = new EditableObject(context, visual, name, offset, size);
-        editableObject.Init();
-        return editableObject;
-    }
-
-    public override List<ViewportObject> GetViewportObjects(ViewportContext viewportContext,
-        PropertyNode property)
-    {
-        var model = ModelOf(property);
-        var editableObject = CreateVisual(viewportContext.RenderContext, model, Owner.FullDataPath);
-        editableObject.SetPosition(Position.ToGlm());
-        editableObject.SetRotation(new quat(Rotation.ToRadiansGlm()));
-        var objectProperty = property.Find($"[data].AssetData.{nameof(ObjectId)}");
-        return [new ViewportObject(editableObject, $"INSTANCE_{property.Path}", property)
-        {
-            Position = property.Find($"[data].AssetData.{nameof(Position)}"),
-            Rotation = property.Find($"[data].AssetData.{nameof(Rotation)}"),
-            Category = ViewportObjectCategory.Instances,
-            // The object gives the instance its model, wherever the object changes (through another instance's link, in its own editor).
-            // Another model is easier to make from scratch
-            RenderDependencies = objectProperty == null ? [] : [objectProperty],
-            Refresh = () => ModelOf(property) == model,
-            Draws = uri => uri == model,
-        }];
-    }
-
-    /// <summary>
-    /// The model the instance's object draws it with, in a chunk's document the chunk's version of the object
-    /// </summary>
-    internal LabURI ModelOf(PropertyNode property)
-    {
-        if (property.Find($"[data].AssetData.{nameof(ObjectId)}[data]")?.Target is IAsset objectAsset)
-        {
-            return ModelOf(objectAsset.GetData<GameObjectData>());
-        }
-
-        var assetManager = AssetManager.Get();
-        return ObjectId == LabURI.Empty || !assetManager.DoesAssetExist(ObjectId) ? LabURI.Empty : ModelOf(assetManager.GetAssetData<GameObjectData>(ObjectId));
-    }
-
-    /// <summary>
-    /// What an instance of another object needs: its properties filled up to what the new object's type keeps with the object's template
-    /// values (all of them and its state for an instance without any), a character's first integer a playable character, the positions and
-    /// paths taken out for a type that follows none. Part of the link's step
-    /// </summary>
-    private sealed class ObjectChange : IFieldChange
-    {
-        // The object each instance's node had: a node's Changed also comes when a value above it gets replaced, nothing changes then
-        private static readonly ConditionalWeakTable<PropertyNode, LabURI> Objects = new();
-
-        public void Linked(PropertyNode listeningNode, PropertyNode changedNode)
-        {
-            Objects.AddOrUpdate(listeningNode, changedNode.GetValue<LabURI>() ?? LabURI.Empty);
-        }
-
-        public void DataChanged(PropertyNode listeningNode, PropertyNode changedNode)
-        {
-            var linked = changedNode.GetValue<LabURI>() ?? LabURI.Empty;
-            var previous = Objects.TryGetValue(listeningNode, out var known) ? known : null;
-            Objects.AddOrUpdate(listeningNode, linked);
-            if (previous == linked || listeningNode.Target is not ObjectInstanceData data || data.ObjectId == LabURI.Empty || listeningNode.Parent is not { } owner)
-            {
-                return;
-            }
-
-            // A chunk's document links its own version of an object it shares with other chunks
-            var objectAsset = listeningNode.Find("[data]")?.Target as IAsset ?? AssetManager.Get().GetAsset(data.ObjectId);
-            if (objectAsset?.GetData<GameObjectData>() is not { } gameObject || ObjectTypes.Of(gameObject.Type) is not { } rules)
-            {
-                return;
-            }
-
-            PropertyNode? Node(string name) => owner.Children.FirstOrDefault(child => child.Name == name);
-            var hadNone = data.TaggedProperties.Count == 0 && data.FloatProperties.Count == 0 && data.IntProperties.Count == 0;
-            var template = gameObject.TaggedProperties.Select(value => value.Bits).ToList();
-            var (tagged, floats, ints) = ObjectTypes.Fit(gameObject.Type, data.TaggedProperties.Select(value => value.Bits).ToList(), data.FloatProperties,
-                data.IntProperties, template, gameObject.FloatProperties, gameObject.IntProperties);
-            if (gameObject.Type == ITwinObject.ObjectType.Character && !ObjectTypes.IsPlayableCharacter(ints[ObjectTypes.CharacterKindProperty]))
-            {
-                var kind = gameObject.IntProperties.Count > ObjectTypes.CharacterKindProperty ? gameObject.IntProperties[ObjectTypes.CharacterKindProperty] : -1;
-                ints[ObjectTypes.CharacterKindProperty] = ObjectTypes.IsPlayableCharacter(kind) ? kind : ObjectTypes.CharacterNone;
-            }
-
-            PropertyNodeLists.SetElements(Node(nameof(TaggedProperties)), tagged.Select(bits => new TaggedProperty(bits)).ToList());
-            PropertyNodeLists.SetElements(Node(nameof(FloatProperties)), floats);
-            PropertyNodeLists.SetElements(Node(nameof(IntProperties)), ints);
-            if (hadNone)
-            {
-                var hasTemplate = template.Count > 0 || gameObject.FloatProperties.Count > 0 || gameObject.IntProperties.Count > 0;
-                Node(nameof(StateFlags))?.SetValue(hasTemplate ? gameObject.InstanceStateFlags : rules.State);
-            }
-
-            if (!rules.HasWaypoints)
-            {
-                PropertyNodeLists.SetElements(Node(nameof(Positions)), Array.Empty<LabURI>());
-                PropertyNodeLists.SetElements(Node(nameof(Paths)), Array.Empty<LabURI>());
-            }
-        }
     }
 }

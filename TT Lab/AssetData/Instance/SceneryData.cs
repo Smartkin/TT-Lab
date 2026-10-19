@@ -17,16 +17,7 @@ using TT_Lab.Assets.Graphics;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
 using TT_Lab.Extensions;
-using TT_Lab.Project;
-using TT_Lab.Rendering;
-using TT_Lab.Rendering.Lighting;
-using TT_Lab.Rendering.Objects;
 using TT_Lab.Util;
-using TT_Lab.ViewModels;
-using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.Descs;
-using TT_Lab.ViewModels.Editors.PropertyGraph;
-using TT_Lab.ViewModels.Interfaces;
 using Twinsanity.TwinsanityInterchange.Common.Lights;
 using Twinsanity.TwinsanityInterchange.Common.ScenerySubtypes;
 using Twinsanity.TwinsanityInterchange.Enumerations;
@@ -66,18 +57,8 @@ public class SceneryData : AbstractAssetData
     
     public LabURI Collision { get; set; }
 
-    [Editable(EditorDescType = typeof(FogEditorDesc), Hint = "The fog the game mixes into the distance while the player is in the chunk: the PS2 version from about 25 units on, up to 40% of its color far away and 30% on the sky, over everything but what's blended, the decals and the particles; the Xbox version half as much, all of it from 50 units on. The viewport draws it. Hover a choice for its colors")]
+    [Editable(Editor = EditorKeys.Fog, Hint = "The fog the game mixes into the distance while the player is in the chunk: the PS2 version from about 25 units on, up to 40% of its color far away and 30% on the sky, over everything but what's blended, the decals and the particles; the Xbox version half as much, all of it from 50 units on. The viewport draws it. Hover a choice for its colors")]
     public UInt32 Fog { get; set; }
-
-    /// <summary>
-    /// The game's fog of the chunk, its table the way the chunk's version of the game draws it
-    /// </summary>
-    public GameFog GetFog()
-    {
-        var xbox = Owner != null && ProjectContext.Current is Project.Project project
-                   && project.GetPlatform(Owner.Package) == Project.Project.GamePlatform.Xbox;
-        return GameFog.Of(Fog, xbox);
-    }
     
     public Byte UnusedByte { get; set; }
 
@@ -92,7 +73,7 @@ public class SceneryData : AbstractAssetData
     }
 
     [Editable(Caption = "Tree Depth", Hint = "How many levels below its root the tree the game culls the scenery's meshes with goes, which the build makes from where they are. The game's chunks have 2 to 5, a deeper tree culls in smaller pieces")]
-    [EditorParam(TextFieldViewModel.TextFieldNumberRange, new[] { 1, 8 })]
+    [EditorParam(EditorParams.TextFieldNumberRange, new[] { 1, 8 })]
     public UInt32 TreeDepth { get; set; } = SceneryTree.DefaultDepth;
 
     /// <summary>
@@ -109,23 +90,23 @@ public class SceneryData : AbstractAssetData
     public List<Int32> LightOrder { get; set; } = [];
 
     [Editable(Caption = "Ambient Lights", Hint = "Light every object gets wherever it is, every light's color times its intensity added up")]
-    [EditorParam(DocumentCollectionViewModel.ItemCaptionPrefix, "Ambient")]
-    [EditorParam(DocumentCollectionViewModel.MaxCount, MaxLights)]
+    [EditorParam(EditorParams.ItemCaptionPrefix, "Ambient")]
+    [EditorParam(EditorParams.MaxCount, MaxLights)]
     public List<AmbientLight> AmbientLights { get; set; }
 
     [Editable(Caption = "Directional Lights", Hint = "Light from one direction, the same everywhere. Of the directional, point and spot lights the game lights an object by the 3 strongest where it is")]
-    [EditorParam(DocumentCollectionViewModel.ItemCaptionPrefix, "Directional")]
-    [EditorParam(DocumentCollectionViewModel.MaxCount, MaxLights)]
+    [EditorParam(EditorParams.ItemCaptionPrefix, "Directional")]
+    [EditorParam(EditorParams.MaxCount, MaxLights)]
     public List<DirectionalLight> DirectionalLights { get; set; }
 
     [Editable(Caption = "Point Lights", Hint = "Light from a point, weaker further away")]
-    [EditorParam(DocumentCollectionViewModel.ItemCaptionPrefix, "Point")]
-    [EditorParam(DocumentCollectionViewModel.MaxCount, MaxLights)]
+    [EditorParam(EditorParams.ItemCaptionPrefix, "Point")]
+    [EditorParam(EditorParams.MaxCount, MaxLights)]
     public List<PointLight> PointLights { get; set; }
 
     [Editable(Caption = "Spot Lights", Hint = "Light from a point shining within a cone, weaker further away")]
-    [EditorParam(DocumentCollectionViewModel.ItemCaptionPrefix, "Spot")]
-    [EditorParam(DocumentCollectionViewModel.MaxCount, MaxLights)]
+    [EditorParam(EditorParams.ItemCaptionPrefix, "Spot")]
+    [EditorParam(EditorParams.MaxCount, MaxLights)]
     public List<SpotLight> SpotLights { get; set; }
 
     /// <summary>
@@ -1034,235 +1015,5 @@ public class SceneryData : AbstractAssetData
         }
 
         return base.ResolveChunkResources(factory, section, Constants.SCENERY_SCENERY_ITEM, layoutId);
-    }
-
-    public override List<ViewportObject> GetViewportObjects(ViewportContext viewportContext,
-        PropertyNode property)
-    {
-        var result = new List<ViewportObject>();
-        var renderContext = viewportContext.RenderContext;
-        // The chunk's lights light its objects, its fog goes over them
-        void ApplyLights()
-        {
-            renderContext.Lights = SceneLights.Of(this);
-            renderContext.Fog = GetFog();
-        }
-
-        ApplyLights();
-        var editingObject = new EditableObject(renderContext, null, $"SCENERY_{Owner.FullDataPath}")
-        {
-            IsSelectable = false
-        };
-        PropertyNode?[] lighting = [property.Find($"[data].AssetData.{nameof(AmbientLights)}"), property.Find($"[data].AssetData.{nameof(DirectionalLights)}"),
-            property.Find($"[data].AssetData.{nameof(PointLights)}"), property.Find($"[data].AssetData.{nameof(SpotLights)}"),
-            property.Find($"[data].AssetData.{nameof(Fog)}")];
-        result.Add(new ViewportObject(editingObject, $"SCENERY_{property.Path}", property)
-        {
-            Category = ViewportObjectCategory.Scenery,
-            RenderDependencies = lighting.OfType<PropertyNode>().ToList(),
-            Refresh = () =>
-            {
-                ApplyLights();
-                return true;
-            },
-        });
-        result.AddRange(GetPlacementObjects(viewportContext, property));
-        result.AddRange(GetLightObjects(viewportContext, property));
-        if (GetBoundsObject(viewportContext, property) is { } bounds)
-        {
-            result.Add(bounds);
-        }
-        
-        if (DynamicScenery != LabURI.Empty)
-        {
-            var dynamicSceneryVisual = new Rendering.Objects.DynamicScenery(viewportContext.RenderContext, viewportContext.RenderContext.MeshService, AssetManager.Get().GetAssetData<DynamicSceneryData>(DynamicScenery));
-            var dynamicSceneryEditingObject = new EditableObject(viewportContext.RenderContext, dynamicSceneryVisual,
-                $"DYNAMIC_SCENERY_{Owner.FullDataPath}")
-            {
-                IsSelectable = false
-            };
-            result.Add(new ViewportObject(dynamicSceneryEditingObject, $"DYNAMIC_SCENERY_{property.Path}", property) { Category = ViewportObjectCategory.DynamicScenery });
-            var boundsEditingObject = new EditableObject(viewportContext.RenderContext, new Rendering.Objects.DynamicSceneryBounds(viewportContext.RenderContext, dynamicSceneryVisual),
-                $"DYNAMIC_SCENERY_BOUNDS_{Owner.FullDataPath}")
-            {
-                IsSelectable = false
-            };
-            result.Add(new ViewportObject(boundsEditingObject, $"DYNAMIC_SCENERY_BOUNDS_{property.Path}", property) { Category = ViewportObjectCategory.DynamicSceneryBounds });
-        }
-
-        if (Collision != LabURI.Empty)
-        {
-            var collisionVisual = (Rendering.Objects.Collision)viewportContext.RenderContext.MeshService.GetMesh(Collision).Model!;
-            var collisionEditing =
-                new EditableObject(viewportContext.RenderContext, collisionVisual, $"COLLISION_{Owner.FullDataPath}")
-                {
-                    IsSelectable = false
-                };
-            var collisionData = AssetManager.Get().GetAssetData<CollisionData>(Collision);
-            var shape = property.Find($"[data].AssetData.{nameof(CollisionShape)}");
-            // Shown or hidden by the Collision layer: hidden here as well, the scenery's objects made again with the layer on (a mesh
-            // placed or deleted in the scenery mode) left it hidden while the layer was ticked
-            result.Add(new ViewportObject(collisionEditing, $"COLLISION_{property.Path}", property, collisionData)
-            {
-                Category = ViewportObjectCategory.Collision,
-                RenderDependencies = shape == null ? [] : [shape],
-                // Edited triangles go into the buffer every copy of the collision's mesh draws
-                Refresh = () =>
-                {
-                    renderContext.QueueRenderAction(() => renderContext.MeshFactory.RebuildCollisionMesh(collisionVisual, collisionData));
-                    return true;
-                },
-            });
-        }
-
-        return result;
-    }
-
-    // Every placed mesh on its own, picked and edited in the viewport's scenery mode like an instance, a LOD drawn with the mesh of the camera's
-    // distance like the game draws it
-    private List<ViewportObject> GetPlacementObjects(ViewportContext viewportContext, PropertyNode property)
-    {
-        var result = new List<ViewportObject>();
-        var list = property.Find($"[data].AssetData.{nameof(Placements)}");
-        for (var i = 0; i < Placements.Count; i++)
-        {
-            var placement = Placements[i];
-            var element = list?.Children.ElementAtOrDefault(i);
-            if (CreatePlacementVisual(viewportContext.RenderContext, placement, $"{placement.Description} (placed mesh {i})", true) is not { } editable)
-            {
-                continue;
-            }
-
-            result.Add(new ViewportObject(editable, $"SCENERY_PLACEMENT_{element?.Path ?? i.ToString()}", property)
-            {
-                Transform = element?.FindChild($".{nameof(SceneryPlacement.Matrix)}"),
-                Category = ViewportObjectCategory.Scenery,
-                Mode = ViewportEditMode.Scenery,
-                DuplicatedElement = element,
-                InspectorRoot = element,
-            });
-        }
-
-        return result;
-    }
-
-    /// <summary>
-    /// What a placed mesh or LOD looks like in a viewport where it's placed: its mesh, a LOD's closest level's or, following the distance,
-    /// the level the game draws at the camera's (<see cref="LodVisual"/>), in the box it's culled by. None for a LOD without levels or a mesh
-    /// that can't be drawn
-    /// </summary>
-    internal static EditableObject? CreatePlacementVisual(RenderContext renderContext, SceneryPlacement placement, String name, Boolean followsDistance = false)
-    {
-        var min = new vec3(placement.Box.V1.X, placement.Box.V1.Y, placement.Box.V1.Z);
-        var size = new vec3(placement.Box.V2.X, placement.Box.V2.Y, placement.Box.V2.Z) - min;
-        var model = placement.Model;
-        Renderable? mesh;
-        if (placement.IsLod)
-        {
-            var lod = AssetManager.Get().GetAssetData<LodModelData>(placement.Model);
-            if (lod.Meshes.Count == 0)
-            {
-                return null;
-            }
-
-            model = lod.Meshes[0];
-            mesh = followsDistance ? new LodVisual(renderContext, renderContext.MeshService, lod, min + size * 0.5f) : renderContext.MeshService.GetMesh(model, true).Model;
-        }
-        else
-        {
-            mesh = renderContext.MeshService.GetMesh(model, true).Model;
-        }
-
-        if (mesh == null)
-        {
-            return null;
-        }
-
-        if (mesh is Rendering.Objects.Mesh placedMesh)
-        {
-            placedMesh.IsPlaced = true;
-        }
-
-        // Darkened like a selected instance a mesh disappeared against the dark walls around it
-        var editable = new EditableObject(renderContext, mesh, name, min, size) { SelectedColor = new vec4(1.0f, 0.78f, 0.5f, 1.0f) };
-        editable.SetLocalTransform(placement.Matrix.ToGlm());
-        return editable;
-    }
-
-    // The box the game keeps the chunk's objects in, picked and dragged by the handle on its top
-    private ViewportObject? GetBoundsObject(ViewportContext viewportContext, PropertyNode property)
-    {
-        var bounds = property.Find($"[data].AssetData.{nameof(Bounds)}");
-        var center = bounds?.FindChild($".{nameof(SceneryBounds.Center)}");
-        var halfSize = bounds?.FindChild($".{nameof(SceneryBounds.HalfSize)}");
-        if (bounds == null || center == null || halfSize == null)
-        {
-            return null;
-        }
-
-        var top = new SceneryBoundsTop(halfSize);
-        var handle = new SceneryBoundsHandle(viewportContext.RenderContext, $"{Owner.FullDataPath}_BOUNDS");
-        handle.SetPosition(top.ToPosition(center.GetValue()));
-        handle.SetScale(SceneryBounds.HalfSizeOf(this));
-        _ = new SceneryBoundsVisual(viewportContext.RenderContext, handle);
-        return new ViewportObject(handle, $"SCENERY_BOUNDS_{property.Path}", property)
-        {
-            Position = center,
-            PositionConverter = top,
-            Scale = halfSize,
-            Category = ViewportObjectCategory.SceneryBounds,
-            InspectorFocus = bounds,
-        };
-    }
-
-    // Every light at its place with its icon, a directional or spot light turned the way of its direction
-    private List<ViewportObject> GetLightObjects(ViewportContext viewportContext, PropertyNode property)
-    {
-        var result = new List<ViewportObject>();
-        var renderContext = viewportContext.RenderContext;
-        (string List, IReadOnlyList<Light> Lights)[] kinds = [(nameof(AmbientLights), AmbientLights), (nameof(DirectionalLights), DirectionalLights),
-            (nameof(PointLights), PointLights), (nameof(SpotLights), SpotLights)];
-        foreach (var (list, lights) in kinds)
-        {
-            for (var i = 0; i < lights.Count; i++)
-            {
-                var light = lights[i];
-                var lightNode = property.Find($"[data].AssetData.{list}[{i}]");
-                var positionNode = lightNode?.FindChild($".{nameof(Light.Position)}");
-                if (lightNode == null || positionNode == null)
-                {
-                    continue;
-                }
-
-                var billboard = viewportContext.EditingContext.CreateLightBillboard();
-                var editableObject = new EditableObject(renderContext, billboard, $"{Owner.FullDataPath}_{list}{i}", -vec3.Ones, vec3.Ones * 2.0f);
-                editableObject.SetPosition(new vec3(light.Position.X, light.Position.Y, light.Position.Z));
-                var visual = new SceneryLightVisual(renderContext, editableObject, light);
-                var directionNode = light is DirectionalLight or SpotLight ? lightNode.FindChild(".Direction") : null;
-                var rotation = directionNode == null ? null : new LightDirectionRotation(directionNode);
-                if (rotation != null)
-                {
-                    editableObject.SetRotation(rotation.ToRotation(directionNode!.GetValue()));
-                }
-
-                result.Add(new ViewportObject(editableObject, positionNode.Path, property)
-                {
-                    Position = positionNode,
-                    Rotation = directionNode,
-                    RotationConverter = rotation,
-                    Category = ViewportObjectCategory.Lights,
-                    InspectorFocus = lightNode,
-                    DuplicatedElement = lightNode,
-                    RenderDependencies = [lightNode],
-                    Refresh = () =>
-                    {
-                        visual.Update(light);
-                        return true;
-                    },
-                });
-            }
-        }
-
-        return result;
     }
 }

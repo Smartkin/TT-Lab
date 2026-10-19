@@ -12,6 +12,7 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Extensions;
 using TT_Lab.Project.Prefabs;
+using TT_Lab.Rendering.Providers;
 using TT_Lab.Rendering.Scene;
 using Vector3 = Twinsanity.TwinsanityInterchange.Common.Vector3;
 
@@ -116,7 +117,7 @@ internal sealed class PrefabPreview(Prefab prefab, IReadOnlyList<PrefabPreviewPa
 
         for (var i = 0; i < placements.Count; i++)
         {
-            if (SceneryData.CreatePlacementVisual(context, placements[i], $"PREFAB_PREVIEW_MESH_{i}") is { } visual)
+            if (SceneryDataObjects.CreatePlacementVisual(context, placements[i], $"PREFAB_PREVIEW_MESH_{i}") is { } visual)
             {
                 Add(visual);
             }
@@ -138,7 +139,7 @@ internal sealed class PrefabPreview(Prefab prefab, IReadOnlyList<PrefabPreviewPa
     {
         try
         {
-            var visual = ObjectInstanceData.CreateVisual(context, part.Model!, name);
+            var visual = ObjectInstanceDataObjects.CreateVisual(context, part.Model!, name);
             visual.SetPosition(part.Offset);
             visual.SetRotation(part.Rotation);
             return visual;
