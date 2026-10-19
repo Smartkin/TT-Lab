@@ -11,10 +11,7 @@ using TT_Lab.AssetData;
 using TT_Lab.Attributes;
 using TT_Lab.Project;
 using TT_Lab.Util;
-using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.PropertyGraph;
-using TT_Lab.ViewModels.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 using TT_Lab.ViewModels.Editors.Descs;
@@ -108,6 +105,9 @@ public abstract class SerializableAsset : IAsset
         get => IsInternal || AssetDataScope.Current is not { } scope || !scope.TryGetData(this, out var data) ? _assetData : data;
         set => SetData(value);
     }
+
+    // The asset's own data, never a scope's: what its viewport objects are made of
+    internal AbstractAssetData? LoadedData => _assetData;
 
     public String Chunk { get; set; }
     [Editable(EditorDescType = typeof(LayoutEditorDesc))]
@@ -288,18 +288,6 @@ public abstract class SerializableAsset : IAsset
         {
             File.Delete(FullDataPath);
         }
-    }
-
-    public virtual List<ViewportObject> GetViewportObjects(ViewportContext viewportContext,
-        PropertyNode property)
-    {
-        var result = new List<ViewportObject>();
-        if (_assetData != null)
-        {
-            result.AddRange(_assetData.GetViewportObjects(viewportContext, property));
-        }
-
-        return result;
     }
 
     public abstract AbstractAssetData GetData();

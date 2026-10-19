@@ -12,17 +12,6 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.ViewModels.Interfaces;
 
-public interface IDocumentModel : IDisposable
-{
-    string DocumentName { get; }
-
-    void Save() { }
-
-    void IDisposable.Dispose() { }
-
-    List<ViewportObject> GetViewportObjects(ViewportContext viewportContext, PropertyNode property) => [];
-}
-
 /// <summary>
 /// What the viewport can show or hide separately
 /// </summary>

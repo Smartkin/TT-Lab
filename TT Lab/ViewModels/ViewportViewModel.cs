@@ -24,6 +24,7 @@ using TT_Lab.Rendering;
 using TT_Lab.Rendering.Input;
 using TT_Lab.Rendering.Objects;
 using TT_Lab.Rendering.Objects.Gizmo;
+using TT_Lab.Rendering.Providers;
 using TT_Lab.Rendering.Scene;
 using TT_Lab.ServiceProviders;
 using TT_Lab.Util;
@@ -1110,7 +1111,7 @@ public partial class ViewportViewModel : ReactiveObject
 
         renderContext.QueueRenderAction(() =>
         {
-            var placed = elements.Select(element => (element.Position, Objects: element.Instance.GetViewportObjects(new ViewportContext(renderContext, _editingContext!, _renderer!), element.Element))).ToList();
+            var placed = elements.Select(element => (element.Position, Objects: ViewportObjectProviders.Of(element.Instance, new ViewportContext(renderContext, _editingContext!, _renderer!), element.Element))).ToList();
             foreach (var (_, objects) in placed)
             {
                 AddViewportObjects(objects);
@@ -1154,7 +1155,7 @@ public partial class ViewportViewModel : ReactiveObject
             {
                 Progress = (what, done, total) => ReportLoading(BuildingStage, $"{what} ({done + 1} of {total})", done, total),
             };
-            AddViewportObjects(_document.DocumentModel.GetViewportObjects(viewportContext, _document.PropertyGraph.Root));
+            AddViewportObjects(ViewportObjectProviders.Of(_document.DocumentModel, viewportContext, _document.PropertyGraph.Root));
         }
 
         FitFloorGrid();
@@ -1732,7 +1733,7 @@ public partial class ViewportViewModel : ReactiveObject
                 {
                     try
                     {
-                        viewportObjects = AssetManager.Get().GetAssetData(uri).GetViewportObjects(new ViewportContext(renderContext, _editingContext!, _renderer!), property);
+                        viewportObjects = ViewportObjectProviders.Of(AssetManager.Get().GetAssetData(uri), new ViewportContext(renderContext, _editingContext!, _renderer!), property);
                     }
                     catch (Exception ex) when (attempt < RebuildAttempts && ex is InvalidOperationException or NullReferenceException or ArgumentOutOfRangeException)
                     {
