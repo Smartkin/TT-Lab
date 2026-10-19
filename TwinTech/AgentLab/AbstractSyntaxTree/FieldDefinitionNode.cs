@@ -3,7 +3,7 @@ namespace Twinsanity.AgentLab.AbstractSyntaxTree;
 /// <summary>
 /// One field of a packed parameter in a definition: <c>int name : width</c>, <c>sint name : width</c> or <c>bool name</c>
 /// </summary>
-internal class FieldDefinitionNode : IAgentLabTreeNode
+internal class FieldDefinitionNode : AgentLabTreeNode
 {
     public AgentLabToken Token { get; }
     public string Name { get; }
@@ -13,6 +13,7 @@ internal class FieldDefinitionNode : IAgentLabTreeNode
     /// A field the game never reads: scripts don't have it, it's written as the 0xCD filler's bits
     /// </summary>
     public bool Unread { get; init; }
+    public override AgentLabToken? NameToken => Token;
 
     public FieldDefinitionNode(AgentLabToken name, AgentLabToken type, int width)
     {

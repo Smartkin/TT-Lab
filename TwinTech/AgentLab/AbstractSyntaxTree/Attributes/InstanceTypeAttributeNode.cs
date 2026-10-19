@@ -1,6 +1,6 @@
 namespace Twinsanity.AgentLab.AbstractSyntaxTree.Attributes;
 
-internal class InstanceTypeAttributeNode : IAttributeNode
+internal class InstanceTypeAttributeNode : AgentLabTreeNode, IAttributeNode
 {
     public ConstNode Key { get; }
     

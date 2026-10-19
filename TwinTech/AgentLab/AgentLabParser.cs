@@ -4,12 +4,14 @@ using System.Linq;
 using Twinsanity.AgentLab.AbstractSyntaxTree;
 using Twinsanity.AgentLab.AbstractSyntaxTree.Attributes;
 using Twinsanity.AgentLab.AbstractSyntaxTree.ControlPacket;
+using Twinsanity.AgentLab.Syntax;
 
 namespace Twinsanity.AgentLab;
 
 
 /// <summary>
-/// Parses text form AgentLab files in custom TwinTech format and returns the Abstract Syntax Tree (AST)
+/// Parses text form AgentLab files in custom TwinTech format and returns the Abstract Syntax Tree (AST), every node with the tokens
+/// it covers and its span in the text
 /// The grammar rules may be incorrect (I've never written ones before) or outdated
 /// <code>
 ///******************************* GRAMMAR RULES ************************************
@@ -92,6 +94,9 @@ public class AgentLabParser : IDisposable
 {
     private AgentLabLexer _lexer;
     private AgentLabToken _currentToken;
+    // The last token eaten and how many were, which give the nodes their spans
+    private AgentLabToken _lastToken;
+    private int _eaten;
 
     /// <summary>
     /// Constructs new instance of a parser
@@ -117,7 +122,8 @@ public class AgentLabParser : IDisposable
         }
         else if (_currentToken.Type == AgentLabToken.TokenType.Behaviour)
         {
-            result = Behaviour(new AttributeListNode());
+            var start = Begin();
+            result = Behaviour(Close(new AttributeListNode(), start), start);
         }
         else switch (_currentToken.Type)
         {
@@ -128,14 +134,15 @@ public class AgentLabParser : IDisposable
                 break;
             default:
             {
+                var start = Begin();
                 var attributes = AttributeList();
                 if (attributes.Children.Any(attrib => attrib is PriorityAttributeNode or GraphPriorityAttributeNode or StartFromAttributeNode))
                 {
-                    result = Behaviour(attributes);
+                    result = Behaviour(attributes, start);
                 }
                 else
                 {
-                    result = BehaviourLibrary(attributes);
+                    result = BehaviourLibrary(attributes, start);
                 }
                 break;
             }
@@ -175,6 +182,27 @@ public class AgentLabParser : IDisposable
         return result;
     }
 
+    // Parts of a script parsed on their own (a value, a condition's call, commands, a state's child behaviour), each the grammar's
+    // production over the whole text
+    internal IAgentLabTreeNode ParseFactor() => Whole(Factor());
+
+    internal ConditionNode ParseCondition() => Whole(Condition());
+
+    internal ActionListNode ParseActionList() => Whole(ActionList());
+
+    // Null for no text, a state without a child behaviour
+    internal BehaviourReferenceNode ParseBehaviourReference() => Whole(_currentToken.Type == AgentLabToken.TokenType.Eof ? null : BehaviourReference());
+
+    private T Whole<T>(T node)
+    {
+        if (_currentToken.Type != AgentLabToken.TokenType.Eof)
+        {
+            throw Error($"Unexpected token {_currentToken.Type}");
+        }
+
+        return node;
+    }
+
     private IAgentLabTreeNode ParamDefinitionList()
     {
         if (_currentToken.Type == AgentLabToken.TokenType.RightParen)
@@ -189,11 +217,12 @@ public class AgentLabParser : IDisposable
             paramList.Children.Add(ParamDefinition());
         }
 
-        return paramList;
+        return CloseList(paramList);
     }
 
     private ParamDefinitionNode ParamDefinition()
     {
+        var start = Begin();
         // ~ marks a parameter the game never reads; [{ ... }] after it the fields scripts gave it before
         var unread = TryEat(AgentLabToken.TokenType.Tilde);
         var parameter = PlainOrPackedParamDefinition();
@@ -207,7 +236,7 @@ public class AgentLabParser : IDisposable
 
         parameter.Unread = unread;
         parameter.OldFields = oldFields;
-        return parameter;
+        return Close(parameter, start);
     }
 
     private List<FieldDefinitionNode> FieldDefinitionGroup()
@@ -230,9 +259,14 @@ public class AgentLabParser : IDisposable
         if (IsDefinitionName(_currentToken))
         {
             var groupName = DefinitionName();
-            return new ParamDefinitionNode(groupName, FieldDefinitionGroup());
+            var fieldsStart = Begin();
+            var packed = new ParamDefinitionNode(groupName, FieldDefinitionGroup());
+            // A packed parameter's type is its fields
+            Close(packed.Type, fieldsStart);
+            return packed;
         }
 
+        var typeStart = Begin();
         var type = _currentToken;
         switch (_currentToken.Type)
         {
@@ -249,8 +283,9 @@ public class AgentLabParser : IDisposable
                 throw Error($"Unsupported parameter type {_currentToken.Type}");
         }
 
+        var typeNode = Close(new TypeNode(type), typeStart);
         var identifier = DefinitionName();
-        return new ParamDefinitionNode(identifier, new TypeNode(type));
+        return new ParamDefinitionNode(identifier, typeNode);
     }
 
     // Parameters and fields are named after what the game does with them, which can be a word scripts have as a keyword (threshold,
@@ -266,12 +301,13 @@ public class AgentLabParser : IDisposable
             return token;
         }
 
-        _currentToken = _lexer.GetNextToken();
-        return AgentLabToken.Name(token.GetValue<string>()).WithPosition(token.Line, token.Column);
+        Advance();
+        return AgentLabToken.Name(token.GetValue<string>()).WithPosition(token.Line, token.Column).WithSpan(token.Start, token.Length);
     }
 
     private FieldDefinitionNode FieldDefinition()
     {
+        var start = Begin();
         var unread = TryEat(AgentLabToken.TokenType.Tilde);
         var type = _currentToken;
         if (type.Type is not (AgentLabToken.TokenType.IntegerType or AgentLabToken.TokenType.SignedIntegerType or AgentLabToken.TokenType.BooleanType))
@@ -295,10 +331,10 @@ public class AgentLabParser : IDisposable
             throw Error($"Field {name.GetValue<string>()} needs a width of 1 to 32 bits");
         }
 
-        return new FieldDefinitionNode(name, type, width) { Unread = unread };
+        return Close(new FieldDefinitionNode(name, type, width) { Unread = unread }, start);
     }
 
-    private ActionDefinitionNode ActionDefinition(bool deleted)
+    private ActionDefinitionNode ActionDefinition(NodeStart start, bool deleted)
     {
         EatToken(AgentLabToken.TokenType.Action);
         var token = _currentToken;
@@ -323,7 +359,7 @@ public class AgentLabParser : IDisposable
         
         EatToken(AgentLabToken.TokenType.Semicolon);
         
-        return new ActionDefinitionNode(token, parameters, number, aliases) { Deleted = deleted, Description = description };
+        return Close(new ActionDefinitionNode(token, parameters, number, aliases) { Deleted = deleted, Description = description }, start);
     }
 
     // What a definition's hover hint says: a string after its aliases
@@ -342,27 +378,30 @@ public class AgentLabParser : IDisposable
     // Definitions of actions or of conditions, each with ~ before it when the game has no class for it
     private IAgentLabTreeNode DefinitionList()
     {
+        var start = Begin();
         var deleted = TryEat(AgentLabToken.TokenType.Tilde);
         if (_currentToken.Type == AgentLabToken.TokenType.Condition)
         {
             var conditions = new ConditionDefinitionListNode();
-            conditions.Children.Add(ConditionDefinition(deleted));
+            conditions.Children.Add(ConditionDefinition(start, deleted));
             while (_currentToken.Type is AgentLabToken.TokenType.Condition or AgentLabToken.TokenType.Tilde)
             {
-                conditions.Children.Add(ConditionDefinition(TryEat(AgentLabToken.TokenType.Tilde)));
+                var next = Begin();
+                conditions.Children.Add(ConditionDefinition(next, TryEat(AgentLabToken.TokenType.Tilde)));
             }
 
-            return conditions;
+            return CloseList(conditions);
         }
 
         var actions = new ActionDefinitionListNode();
-        actions.Children.Add(ActionDefinition(deleted));
+        actions.Children.Add(ActionDefinition(start, deleted));
         while (_currentToken.Type is AgentLabToken.TokenType.Action or AgentLabToken.TokenType.Tilde)
         {
-            actions.Children.Add(ActionDefinition(TryEat(AgentLabToken.TokenType.Tilde)));
+            var next = Begin();
+            actions.Children.Add(ActionDefinition(next, TryEat(AgentLabToken.TokenType.Tilde)));
         }
 
-        return actions;
+        return CloseList(actions);
     }
 
     private bool TryEat(AgentLabToken.TokenType tokenType)
@@ -378,6 +417,7 @@ public class AgentLabParser : IDisposable
 
     private AliasListNode AliasList()
     {
+        var start = Begin();
         EatToken(AgentLabToken.TokenType.AttributeOpen);
         var aliasList = new AliasListNode(Alias());
         while (_currentToken.Type == AgentLabToken.TokenType.Comma)
@@ -387,17 +427,18 @@ public class AgentLabParser : IDisposable
         }
         EatToken(AgentLabToken.TokenType.AttributeClose);
 
-        return aliasList;
+        return Close(aliasList, start);
     }
 
     private AliasNode Alias()
     {
+        var start = Begin();
         var token = _currentToken;
         EatToken(AgentLabToken.TokenType.Identifier);
-        return new AliasNode(token);
+        return Close(new AliasNode(token), start);
     }
 
-    private ConditionDefinitionNode ConditionDefinition(bool deleted)
+    private ConditionDefinitionNode ConditionDefinition(NodeStart start, bool deleted)
     {
         EatToken(AgentLabToken.TokenType.Condition);
         var token = _currentToken;
@@ -426,7 +467,7 @@ public class AgentLabParser : IDisposable
         
         EatToken(AgentLabToken.TokenType.Semicolon);
         
-        return new ConditionDefinitionNode(token, parameter, number, aliases) { Deleted = deleted, Description = description };
+        return Close(new ConditionDefinitionNode(token, parameter, number, aliases) { Deleted = deleted, Description = description }, start);
     }
 
     private AttributeListNode AttributeList()
@@ -442,11 +483,13 @@ public class AgentLabParser : IDisposable
             }
         }
 
-        return attribList;
+        return CloseList(attribList);
     }
 
+    // An attribute covers its brackets
     private IAttributeNode Attribute()
     {
+        var start = Begin();
         IAttributeNode node;
         EatToken(AgentLabToken.TokenType.AttributeOpen);
         switch (_currentToken.Type)
@@ -480,11 +523,13 @@ public class AgentLabParser : IDisposable
         }
         EatToken(AgentLabToken.TokenType.AttributeClose);
 
+        Close((AgentLabTreeNode)node, start);
         return node;
     }
 
     private NumberNode Number()
     {
+        var start = Begin();
         var number = new NumberNode(_currentToken);
         switch (_currentToken.Type)
         {
@@ -499,22 +544,23 @@ public class AgentLabParser : IDisposable
                 throw Error($"Unexpected token type: {_currentToken.Type} Expected: {AgentLabToken.TokenType.Integer} or {AgentLabToken.TokenType.FloatingPoint}");
         }
         
-        return number;
+        return Close(number, start);
     }
 
     private IAgentLabTreeNode Factor()
     {
+        var start = Begin();
         var token = _currentToken;
         IAgentLabTreeNode node;
         switch (token.Type)
         {
             case AgentLabToken.TokenType.AddOperator:
                 EatToken(AgentLabToken.TokenType.AddOperator);
-                node = new UnaryOperationNode(token, Factor());
+                node = Close(new UnaryOperationNode(token, Factor()), start);
                 break;
             case AgentLabToken.TokenType.SubtractOperator:
                 EatToken(AgentLabToken.TokenType.SubtractOperator);
-                node = new UnaryOperationNode(token, Factor());
+                node = Close(new UnaryOperationNode(token, Factor()), start);
                 break;
             case AgentLabToken.TokenType.Integer:
             case AgentLabToken.TokenType.FloatingPoint:
@@ -524,6 +570,8 @@ public class AgentLabParser : IDisposable
                 EatToken(AgentLabToken.TokenType.LeftParen);
                 node = Expression();
                 EatToken(AgentLabToken.TokenType.RightParen);
+                // No node stands for the parentheses, the value they hold covers them
+                Close((AgentLabTreeNode)node, start);
                 break;
             case AgentLabToken.TokenType.String:
                 node = String();
@@ -539,11 +587,11 @@ public class AgentLabParser : IDisposable
                     EatToken(AgentLabToken.TokenType.LeftParen);
                     var value = Factor();
                     EatToken(AgentLabToken.TokenType.RightParen);
-                    node = new TaggedLiteralNode(token, value);
+                    node = Close(new TaggedLiteralNode(token, value), start);
                 }
                 else
                 {
-                    node = new ConstNode(token);
+                    node = Close(new ConstNode(token), start);
                 }
                 break;
             default:
@@ -556,9 +604,10 @@ public class AgentLabParser : IDisposable
 
     private StringNode String()
     {
+        var start = Begin();
         var stringNode = new StringNode(_currentToken);
         EatToken(AgentLabToken.TokenType.String);
-        return stringNode;
+        return Close(stringNode, start);
     }
 
     private ControlPacketListNode ControlPacketList(ref ControlPacketListNode controlPackets)
@@ -573,63 +622,86 @@ public class AgentLabParser : IDisposable
 
     private ControlPacketNode ControlPacket()
     {
+        var start = Begin();
         EatToken(AgentLabToken.TokenType.Packet);
         var token = _currentToken;
         EatToken(AgentLabToken.TokenType.Identifier);
+        var openBrace = _currentToken;
         EatToken(AgentLabToken.TokenType.OpenBracket);
         var body = ControlPacketBody(token);
+        var closeBrace = _currentToken;
         EatToken(AgentLabToken.TokenType.CloseBracket);
-        return new ControlPacketNode(token, body);
+        return Close(new ControlPacketNode(token, body) { OpenBrace = openBrace, CloseBrace = closeBrace }, start);
     }
 
     private ControlPacketBodyNode ControlPacketBody(AgentLabToken owner)
     {
+        var start = Begin();
         var settings = new List<ControlPacketSettingNode>();
         var datas = new List<ControlPacketDataNode>();
+        AgentLabToken? settingsKeyword = null;
+        AgentLabToken? settingsOpen = null;
+        AgentLabToken? settingsClose = null;
+        AgentLabToken? dataKeyword = null;
+        AgentLabToken? dataOpen = null;
+        AgentLabToken? dataClose = null;
 
         if (_currentToken.Type == AgentLabToken.TokenType.Settings)
         {
+            settingsKeyword = _currentToken;
             EatToken(AgentLabToken.TokenType.Settings);
+            settingsOpen = _currentToken;
             EatToken(AgentLabToken.TokenType.OpenBracket);
             while (_currentToken.Type == AgentLabToken.TokenType.Identifier)
             {
                 settings.Add(ControlPacketSetting(owner));
             }
+            settingsClose = _currentToken;
             EatToken(AgentLabToken.TokenType.CloseBracket);
         }
 
         if (_currentToken.Type == AgentLabToken.TokenType.Data)
         {
+            dataKeyword = _currentToken;
             EatToken(AgentLabToken.TokenType.Data);
+            dataOpen = _currentToken;
             EatToken(AgentLabToken.TokenType.OpenBracket);
             while (_currentToken.Type == AgentLabToken.TokenType.Identifier)
             {
                 datas.Add(ControlPacketData(owner));
             }
+            dataClose = _currentToken;
             EatToken(AgentLabToken.TokenType.CloseBracket);
         }
         
-        return new ControlPacketBodyNode(settings, datas, owner.GetValue<string>());
+        return Close(new ControlPacketBodyNode(settings, datas, owner.GetValue<string>())
+        {
+            SettingsKeyword = settingsKeyword, SettingsOpenBrace = settingsOpen, SettingsCloseBrace = settingsClose,
+            DataKeyword = dataKeyword, DataOpenBrace = dataOpen, DataCloseBrace = dataClose
+        }, start);
     }
 
     private ControlPacketSettingNode ControlPacketSetting(AgentLabToken owner)
     {
+        var start = Begin();
         var token = _currentToken;
         var assign = Assign();
         EatToken(AgentLabToken.TokenType.Semicolon);
-        return new ControlPacketSettingNode(token, assign, owner.GetValue<string>());
+        return Close(new ControlPacketSettingNode(token, assign, owner.GetValue<string>()), start);
     }
 
     private ControlPacketDataNode ControlPacketData(AgentLabToken owner)
     {
+        var start = Begin();
         var token = _currentToken;
         var assign = Assign();
         EatToken(AgentLabToken.TokenType.Semicolon);
-        return new ControlPacketDataNode(token, assign, owner.GetValue<string>());
+        return Close(new ControlPacketDataNode(token, assign, owner.GetValue<string>()), start);
     }
 
     private BooleanNode Boolean()
     {
+        var start = Begin();
         var token = _currentToken;
         switch (token.Type)
         {
@@ -644,68 +716,53 @@ public class AgentLabParser : IDisposable
                 throw Error($"Expected boolean instead got {token.Type}");
         }
         
-        return new BooleanNode(token);
+        return Close(new BooleanNode(token), start);
     }
 
+    // Left-associative: a * b * c is (a * b) * c, it used to leave b out
     private IAgentLabTreeNode Term()
     {
-        var factor = Factor();
-        IAgentLabTreeNode node = null;
+        var start = Begin();
+        var node = Factor();
 
         while (_currentToken.Type is AgentLabToken.TokenType.MultiplyOperator or AgentLabToken.TokenType.DivideOperator)
         {
             var token = _currentToken;
-            switch (_currentToken.Type)
-            {
-                case AgentLabToken.TokenType.MultiplyOperator:
-                    EatToken(AgentLabToken.TokenType.MultiplyOperator);
-                    break;
-                case AgentLabToken.TokenType.DivideOperator:
-                    EatToken(AgentLabToken.TokenType.DivideOperator);
-                    break;
-            }
-
-            node = new BinaryOperationNode(factor, token, Factor());
+            EatToken(token.Type);
+            node = Close(new BinaryOperationNode(node, token, Factor()), start);
         }
         
-        return node ?? factor;
+        return node;
     }
 
     private IAgentLabTreeNode Expression()
     {
-        var term = Term();
-        IAgentLabTreeNode node = null;
+        var start = Begin();
+        var node = Term();
 
         while (_currentToken.Type is AgentLabToken.TokenType.AddOperator or AgentLabToken.TokenType.SubtractOperator)
         {
             var token = _currentToken;
-            switch (_currentToken.Type)
-            {
-                case AgentLabToken.TokenType.AddOperator:
-                    EatToken(AgentLabToken.TokenType.AddOperator);
-                    break;
-                case AgentLabToken.TokenType.SubtractOperator:
-                    EatToken(AgentLabToken.TokenType.SubtractOperator);
-                    break;
-            }
-            
-            node = new BinaryOperationNode(term, token, Term());
+            EatToken(token.Type);
+            node = Close(new BinaryOperationNode(node, token, Term()), start);
         }
         
-        return node ?? term;
+        return node;
     }
 
     private AssignNode Assign()
     {
+        var start = Begin();
         var left = Const();
         var token = _currentToken;
         EatToken(AgentLabToken.TokenType.Assign);
         var right = Expression();
-        return new AssignNode(left, token, right);
+        return Close(new AssignNode(left, token, right), start);
     }
 
     private ConstNode Const()
     {
+        var start = Begin();
         var identifier = _currentToken;
         ConstNode node;
         EatToken(AgentLabToken.TokenType.Identifier);
@@ -720,16 +777,17 @@ public class AgentLabParser : IDisposable
         {
             node = new ConstNode(identifier);
         }
-        return node;
+        return Close(node, start);
     }
 
     private StarterNode Starter()
     {
+        var start = Begin();
         EatToken(AgentLabToken.TokenType.Starter);
         EatToken(AgentLabToken.TokenType.OpenBracket);
         var body = StarterBody();
         EatToken(AgentLabToken.TokenType.CloseBracket);
-        return new StarterNode(body);
+        return Close(new StarterNode(body), start);
     }
 
     private StarterBodyNode StarterBody()
@@ -740,11 +798,12 @@ public class AgentLabParser : IDisposable
             body.Children.Add(StarterAssignerNode());
         }
 
-        return body;
+        return CloseList(body);
     }
 
     private StarterAssignerNode StarterAssignerNode()
     {
+        var start = Begin();
         EatToken(AgentLabToken.TokenType.Assigner);
         EatToken(AgentLabToken.TokenType.Assign);
         EatToken(AgentLabToken.TokenType.OpenBracket);
@@ -755,32 +814,35 @@ public class AgentLabParser : IDisposable
         }
         EatToken(AgentLabToken.TokenType.CloseBracket);
 
-        return assignerNode;
+        return Close(assignerNode, start);
     }
 
     private StarterAssignNode StarterAssign()
     {
+        var start = Begin();
         var token = _currentToken;
         var assign = Assign();
         EatToken(AgentLabToken.TokenType.Semicolon);
-        return new StarterAssignNode(token, assign);
+        return Close(new StarterAssignNode(token, assign), start);
     }
 
     private ConditionNode Condition()
     {
+        var start = Begin();
         var conditionIdentifier = _currentToken;
         
         EatToken(AgentLabToken.TokenType.Identifier);
+        var leftParen = _currentToken;
         EatToken(AgentLabToken.TokenType.LeftParen);
         IAgentLabTreeNode factor = null;
         if (_currentToken.Type != AgentLabToken.TokenType.RightParen)
         {
             factor = Factor();
         }
+        var rightParen = _currentToken;
         EatToken(AgentLabToken.TokenType.RightParen);
         
-        var conditionNode = new ConditionNode(conditionIdentifier, factor);
-        return conditionNode;
+        return Close(new ConditionNode(conditionIdentifier, factor) { LeftParen = leftParen, RightParen = rightParen }, start);
     }
 
     private StateListNode StateList(ref StateListNode stateList)
@@ -793,34 +855,51 @@ public class AgentLabParser : IDisposable
         return stateList;
     }
 
+    // A state covers its attributes
     private StateNode State()
     {
+        var start = Begin();
         var attributes = AttributeList();
         
+        var stateKeyword = _currentToken;
         EatToken(AgentLabToken.TokenType.State);
         var stateNameToken = _currentToken;
         EatToken(AgentLabToken.TokenType.Identifier);
+        var leftParen = _currentToken;
         EatToken(AgentLabToken.TokenType.LeftParen);
-
-        // The child behaviour by its name, or as a string for what only the resolver understands (a URI, an index)
-        IAgentLabTreeNode behaviourId = null;
-        if (_currentToken.Type == AgentLabToken.TokenType.Identifier)
-        {
-            behaviourId = new BehaviourReferenceNode(_currentToken, true);
-            EatToken(AgentLabToken.TokenType.Identifier);
-        }
-        else if (_currentToken.Type != AgentLabToken.TokenType.RightParen)
-        {
-            behaviourId = new BehaviourReferenceNode(_currentToken, false);
-            EatToken(AgentLabToken.TokenType.String);
-        }
-        
+        var behaviourId = BehaviourReference();
+        var rightParen = _currentToken;
         EatToken(AgentLabToken.TokenType.RightParen);
+        var openBrace = _currentToken;
         EatToken(AgentLabToken.TokenType.OpenBracket);
         var bodies = StateBodyList();
+        var closeBrace = _currentToken;
         EatToken(AgentLabToken.TokenType.CloseBracket);
-        
-        return new StateNode(stateNameToken, behaviourId, bodies, attributes);
+
+        return Close(new StateNode(stateNameToken, behaviourId, bodies, attributes)
+        {
+            StateKeyword = stateKeyword, LeftParen = leftParen, RightParen = rightParen, OpenBrace = openBrace, CloseBrace = closeBrace
+        }, start);
+    }
+
+    // The child behaviour by its name, or as a string for what only the resolver understands (a URI, an index); null for none
+    private BehaviourReferenceNode BehaviourReference()
+    {
+        var start = Begin();
+        var token = _currentToken;
+        if (token.Type == AgentLabToken.TokenType.Identifier)
+        {
+            EatToken(AgentLabToken.TokenType.Identifier);
+            return Close(new BehaviourReferenceNode(token, true), start);
+        }
+
+        if (token.Type == AgentLabToken.TokenType.RightParen)
+        {
+            return null;
+        }
+
+        EatToken(AgentLabToken.TokenType.String);
+        return Close(new BehaviourReferenceNode(token, false), start);
     }
 
     private StateBodyListNode StateBodyList()
@@ -832,7 +911,7 @@ public class AgentLabParser : IDisposable
             bodies.Children.Add(StateBody());
         }
         
-        return bodies;
+        return CloseList(bodies);
     }
 
     private bool IsKeyword(string keyword)
@@ -840,18 +919,22 @@ public class AgentLabParser : IDisposable
         return _currentToken.Type == AgentLabToken.TokenType.Identifier && _currentToken.GetValue<string>() == keyword;
     }
 
-    // else and completion run the fallback and the always passing condition, neither reads its parameter
+    // else and completion run the fallback and the always passing condition, neither reads its parameter. Their keyword stands for it
     private static ConditionNode BuiltInCondition(AgentLabToken at, string name)
     {
-        return new ConditionNode(new AgentLabToken(AgentLabToken.TokenType.Identifier, name).WithPosition(at.Line, at.Column));
+        var condition = new ConditionNode(new AgentLabToken(AgentLabToken.TokenType.Identifier, name).WithPosition(at.Line, at.Column).WithSpan(at.Start, at.Length));
+        condition.Cover(at, at);
+        return condition;
     }
 
     private StateBodyNode StateBody()
     {
+        var start = Begin();
         var token = _currentToken;
         var kind = StateBodyKind.If;
         ConditionNode condition;
         IAgentLabTreeNode threshold = null;
+        AgentLabToken? comparison = null;
         var isNot = false;
         if (IsKeyword("else"))
         {
@@ -869,6 +952,7 @@ public class AgentLabParser : IDisposable
         {
             EatToken(AgentLabToken.TokenType.If);
             condition = Condition();
+            comparison = _currentToken;
             switch (_currentToken.Type)
             {
                 case AgentLabToken.TokenType.Greater:
@@ -889,10 +973,15 @@ public class AgentLabParser : IDisposable
             threshold = Factor();
         }
 
+        var openBrace = _currentToken;
         EatToken(AgentLabToken.TokenType.OpenBracket);
         IAgentLabTreeNode window = null;
         IAgentLabTreeNode weight = null;
         IAgentLabTreeNode restart = null;
+        TextSpan? windowStatement = null;
+        TextSpan? weightStatement = null;
+        TextSpan? thresholdStatement = null;
+        TextSpan? restartStatement = null;
         while (true)
         {
             if (_currentToken.Type == AgentLabToken.TokenType.Interval)
@@ -905,17 +994,21 @@ public class AgentLabParser : IDisposable
                 throw Error("unknown was renamed, write restart");
             }
 
+            TextSpan statement;
             if (IsKeyword("window"))
             {
-                window = BodyValue(ref window, "window");
+                window = BodyValue(window, "window", out statement);
+                windowStatement = statement;
             }
             else if (IsKeyword("weight"))
             {
-                weight = BodyValue(ref weight, "weight");
+                weight = BodyValue(weight, "weight", out statement);
+                weightStatement = statement;
             }
             else if (IsKeyword("threshold") && kind != StateBodyKind.If)
             {
-                threshold = BodyValue(ref threshold, "threshold");
+                threshold = BodyValue(threshold, "threshold", out statement);
+                thresholdStatement = statement;
             }
             else if (IsKeyword("restart"))
             {
@@ -924,10 +1017,12 @@ public class AgentLabParser : IDisposable
                     throw Error("restart is set twice");
                 }
 
+                var restartStart = Begin();
                 EatToken(AgentLabToken.TokenType.Identifier);
                 EatToken(AgentLabToken.TokenType.Assign);
                 restart = Boolean();
                 EatToken(AgentLabToken.TokenType.Semicolon);
+                restartStatement = SpanFrom(restartStart);
             }
             else
             {
@@ -947,37 +1042,46 @@ public class AgentLabParser : IDisposable
             execute = Execute();
         }
 
+        var closeBrace = _currentToken;
         EatToken(AgentLabToken.TokenType.CloseBracket);
 
-        return new StateBodyNode(token, kind, condition, threshold, isNot, window, weight, restart, actions, execute);
+        return Close(new StateBodyNode(token, kind, condition, threshold, isNot, window, weight, restart, actions, execute)
+        {
+            Comparison = comparison, OpenBrace = openBrace, CloseBrace = closeBrace,
+            WindowStatement = windowStatement, ThresholdStatement = thresholdStatement, WeightStatement = weightStatement, RestartStatement = restartStatement
+        }, start);
     }
 
-    private IAgentLabTreeNode BodyValue(ref IAgentLabTreeNode current, string name)
+    // The value of a window, weight or threshold statement, the statement through its ;
+    private IAgentLabTreeNode BodyValue(IAgentLabTreeNode current, string name, out TextSpan statement)
     {
         if (current != null)
         {
             throw Error($"{name} is set twice");
         }
 
+        var start = Begin();
         EatToken(_currentToken.Type);
         EatToken(AgentLabToken.TokenType.Assign);
         var factor = Factor();
         EatToken(AgentLabToken.TokenType.Semicolon);
+        statement = SpanFrom(start);
         return factor;
     }
 
     private NoOpNode Empty()
     {
-        return new NoOpNode();
+        return Close(new NoOpNode(), Begin());
     }
 
     private StateExecuteNode Execute()
     {
+        var start = Begin();
         EatToken(AgentLabToken.TokenType.Execute);
         var token = _currentToken;
         EatToken(AgentLabToken.TokenType.Identifier);
         EatToken(AgentLabToken.TokenType.Semicolon);
-        return new StateExecuteNode(token);
+        return Close(new StateExecuteNode(token), start);
     }
 
     private ActionListNode ActionList()
@@ -990,40 +1094,48 @@ public class AgentLabParser : IDisposable
             actionList.Children.Add(Action());
         }
 
-        return actionList;
+        return CloseList(actionList);
     }
 
+    // A command covers its ;
     private ActionNode Action()
     {
+        var start = Begin();
         var token = _currentToken;
         EatToken(AgentLabToken.TokenType.Identifier);
+        var leftParen = _currentToken;
         EatToken(AgentLabToken.TokenType.LeftParen);
 
-        if (_currentToken.Type == AgentLabToken.TokenType.RightParen)
+        ParamListNode paramList = null;
+        if (_currentToken.Type != AgentLabToken.TokenType.RightParen)
         {
-            EatToken(AgentLabToken.TokenType.RightParen);
-            EatToken(AgentLabToken.TokenType.Semicolon);
-            return new ActionNode(token);
+            paramList = ParamList();
         }
 
-        var paramList = ParamList();
+        var rightParen = _currentToken;
         EatToken(AgentLabToken.TokenType.RightParen);
         EatToken(AgentLabToken.TokenType.Semicolon);
-        return new ActionNode(token, paramList);
+        return Close(new ActionNode(token, paramList) { LeftParen = leftParen, RightParen = rightParen }, start);
     }
 
     private ParamListNode ParamList()
     {
         var @params = new ParamListNode();
-        @params.Children.Add(new ParamNode(Argument()));
+        @params.Children.Add(Param());
         
         while (_currentToken.Type == AgentLabToken.TokenType.Comma)
         {
             EatToken(AgentLabToken.TokenType.Comma);
-            @params.Children.Add(new ParamNode(Argument()));
+            @params.Children.Add(Param());
         }
         
-        return @params;
+        return CloseList(@params);
+    }
+
+    private ParamNode Param()
+    {
+        var start = Begin();
+        return Close(new ParamNode(Argument()), start);
     }
 
     private IAgentLabTreeNode Argument()
@@ -1034,6 +1146,7 @@ public class AgentLabParser : IDisposable
     // {name = value, ...}: the fields of a packed parameter, the ones left out are 0 (the ones the game never reads the filler's bits)
     private FieldGroupNode FieldGroup()
     {
+        var start = Begin();
         var token = _currentToken;
         EatToken(AgentLabToken.TokenType.OpenBracket);
         var fields = new List<(AgentLabToken, IAgentLabTreeNode)>();
@@ -1051,15 +1164,17 @@ public class AgentLabParser : IDisposable
         }
 
         EatToken(AgentLabToken.TokenType.CloseBracket);
-        return new FieldGroupNode(token, fields);
+        return Close(new FieldGroupNode(token, fields), start);
     }
 
     private UseObjectSlotAttributeNode UseObjectSlot()
     {
         EatToken(AgentLabToken.TokenType.UseObjectSlot);
         EatToken(AgentLabToken.TokenType.LeftParen);
-        var node = new ObjectSlotNameNode(_currentToken);
+        var start = Begin();
+        var slot = _currentToken;
         EatToken(AgentLabToken.TokenType.Identifier);
+        var node = Close(new ObjectSlotNameNode(slot), start);
         EatToken(AgentLabToken.TokenType.RightParen);
         return new UseObjectSlotAttributeNode(node);
     }
@@ -1101,7 +1216,8 @@ public class AgentLabParser : IDisposable
         return attribute;
     }
 
-    private BehaviourLibraryNode BehaviourLibrary(AttributeListNode attributes)
+    // A library covers its attributes
+    private BehaviourLibraryNode BehaviourLibrary(AttributeListNode attributes, NodeStart start)
     {
         EatToken(AgentLabToken.TokenType.Library);
         var token = _currentToken;
@@ -1113,7 +1229,7 @@ public class AgentLabParser : IDisposable
         
         var globalIndexAttribute = attributes.Children.FirstOrDefault(attrib => attrib is GlobalIndexAttributeNode);
         var instanceTypeAttribute = attributes.Children.FirstOrDefault(attrib => attrib is InstanceTypeAttributeNode);
-        return new BehaviourLibraryNode(token, behaviours, action, globalIndexAttribute as IAttributeNode, instanceTypeAttribute as IAttributeNode);
+        return Close(new BehaviourLibraryNode(token, behaviours, action, globalIndexAttribute as IAttributeNode, instanceTypeAttribute as IAttributeNode) { Attributes = attributes }, start);
     }
 
     private LinearBehaviourListNode LinearBehaviourList()
@@ -1125,11 +1241,12 @@ public class AgentLabParser : IDisposable
             node.Children.Add(LinearBehaviour());
         }
 
-        return node;
+        return CloseList(node);
     }
 
     private LinearBehaviourNode LinearBehaviour()
     {
+        var start = Begin();
         EatToken(AgentLabToken.TokenType.Behaviour);
         var token = _currentToken;
         EatToken(AgentLabToken.TokenType.Identifier);
@@ -1141,7 +1258,7 @@ public class AgentLabParser : IDisposable
         }
         EatToken(AgentLabToken.TokenType.CloseBracket);
         
-        return new LinearBehaviourNode(token, actionList);
+        return Close(new LinearBehaviourNode(token, actionList), start);
     }
 
     private IAttributeNode StateAttribute()
@@ -1216,9 +1333,11 @@ public class AgentLabParser : IDisposable
     {
         while (_currentToken.Type == AgentLabToken.TokenType.Const)
         {
+            var start = Begin();
             EatToken(AgentLabToken.TokenType.Const);
-            consts.Children.Add(new ConstDeclarationNode(Assign()));
+            var declaration = new ConstDeclarationNode(Assign());
             EatToken(AgentLabToken.TokenType.Semicolon);
+            consts.Children.Add(Close(declaration, start));
         }
 
         return consts;
@@ -1226,6 +1345,7 @@ public class AgentLabParser : IDisposable
 
     private BehaviourBodyNode BehaviourBody()
     {
+        var start = Begin();
         var consts = new ConstDeclarationListNode();
         StarterNode starter = null;
         var states = new StateListNode();
@@ -1256,23 +1376,33 @@ public class AgentLabParser : IDisposable
                     throw Error($"Unexpected token type {_currentToken.Type}");
             }
         }
-        
-        return new BehaviourBodyNode(consts, states, controlPackets, starter);
+
+        // Consts, states and packets can come in any order: each list covers its elements, wherever they are
+        CloseList(consts);
+        CloseList(states);
+        CloseList(controlPackets);
+        return Close(new BehaviourBodyNode(consts, states, controlPackets, starter), start);
     }
 
-    private IAgentLabTreeNode Behaviour(AttributeListNode attributes)
+    // A behaviour covers its attributes
+    private BehaviourNode Behaviour(AttributeListNode attributes, NodeStart start)
     {
         EatToken(AgentLabToken.TokenType.Behaviour);
         var behaviourNameToken = _currentToken;
         EatToken(AgentLabToken.TokenType.Identifier);
+        var openBrace = _currentToken;
         EatToken(AgentLabToken.TokenType.OpenBracket);
         var behaviourBody = BehaviourBody();
+        var closeBrace = _currentToken;
         EatToken(AgentLabToken.TokenType.CloseBracket);
 
         var priorityAttribute = attributes.Children.FirstOrDefault(attrib => attrib is PriorityAttributeNode, null);
         var graphPriorityAttribute = attributes.Children.FirstOrDefault(attrib => attrib is GraphPriorityAttributeNode, null);
         var startFrom = attributes.Children.FirstOrDefault(attrib => attrib is StartFromAttributeNode, null);
-        return new BehaviourNode(behaviourNameToken, behaviourBody, priorityAttribute as PriorityAttributeNode, startFrom as StartFromAttributeNode, graphPriorityAttribute as GraphPriorityAttributeNode);
+        return Close(new BehaviourNode(behaviourNameToken, behaviourBody, priorityAttribute as PriorityAttributeNode, startFrom as StartFromAttributeNode, graphPriorityAttribute as GraphPriorityAttributeNode)
+        {
+            Attributes = attributes, OpenBrace = openBrace, CloseBrace = closeBrace
+        }, start);
     }
     
     private void EatToken(AgentLabToken.TokenType tokenType)
@@ -1282,7 +1412,78 @@ public class AgentLabParser : IDisposable
             throw Error($"Unexpected token {_currentToken.Type} ({_currentToken}), expected {tokenType}");
         }
         
+        Advance();
+    }
+
+    private void Advance()
+    {
+        _lastToken = _currentToken;
+        _eaten++;
         _currentToken = _lexer.GetNextToken();
+    }
+
+    // Where a node starts: the token current then, and how many were eaten before it
+    private readonly struct NodeStart
+    {
+        public NodeStart(AgentLabToken token, int eaten)
+        {
+            Token = token;
+            Eaten = eaten;
+        }
+
+        public AgentLabToken Token { get; }
+        public int Eaten { get; }
+    }
+
+    private NodeStart Begin()
+    {
+        return new NodeStart(_currentToken, _eaten);
+    }
+
+    // The node covers the tokens eaten since its start, a node of none is an empty span where it would have been
+    private T Close<T>(T node, NodeStart start) where T : AgentLabTreeNode
+    {
+        if (_eaten == start.Eaten)
+        {
+            node.Place(start.Token.Start);
+        }
+        else
+        {
+            node.Cover(start.Token, _lastToken);
+        }
+
+        return node;
+    }
+
+    // A list covers its elements, an empty one is where its first element would be
+    private T CloseList<T>(T list) where T : AgentLabTreeNode, IAgentLabListNode
+    {
+        AgentLabTreeNode first = null;
+        AgentLabTreeNode last = null;
+        foreach (var child in list.Children)
+        {
+            if (child is AgentLabTreeNode { CoversTokens: true } element)
+            {
+                first ??= element;
+                last = element;
+            }
+        }
+
+        if (first == null)
+        {
+            list.Place(_currentToken.Start);
+        }
+        else
+        {
+            list.Cover(first.FirstToken, last.LastToken);
+        }
+
+        return list;
+    }
+
+    private TextSpan SpanFrom(NodeStart start)
+    {
+        return TextSpan.FromBounds(start.Token.Start, _lastToken.End);
     }
 
     private AgentLabSyntaxException Error(string message)
@@ -1293,9 +1494,12 @@ public class AgentLabParser : IDisposable
             message = $"Invalid number {_currentToken}";
         }
 
-        return new AgentLabSyntaxException(message, _currentToken.Line, _currentToken.Column);
+        return new AgentLabSyntaxException(message, _currentToken);
     }
 
+    /// <summary>
+    /// Disposes the lexer
+    /// </summary>
     public void Dispose()
     {
         _lexer?.Dispose();

@@ -5,7 +5,7 @@ namespace Twinsanity.AgentLab.AbstractSyntaxTree;
 /// <summary>
 /// An argument given as the fields of a packed parameter: <c>{name = value, ...}</c>
 /// </summary>
-internal class FieldGroupNode : IAgentLabTreeNode
+internal class FieldGroupNode : AgentLabTreeNode
 {
     public AgentLabToken Token { get; }
     public List<(AgentLabToken Name, IAgentLabTreeNode Value)> Fields { get; }

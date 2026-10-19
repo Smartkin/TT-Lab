@@ -14,24 +14,23 @@ internal class NodeVisitor
         {
             return VisitNode(node);
         }
-        catch (Exception e) when (e is not AgentLabSyntaxException && TryGetPosition(node, out var line, out var column))
+        catch (Exception e) when (e is not AgentLabSyntaxException && TryGetPosition(node, out var first, out var last))
         {
-            // Errors get the position of the innermost node that knows where it is in the script
-            throw new AgentLabSyntaxException(e.Message, line, column, e);
+            // Errors get the place of the innermost node that covers tokens of the script: its name where it has one, all of it otherwise
+            throw new AgentLabSyntaxException(e.Message, first, last, e);
         }
     }
 
-    private static bool TryGetPosition(IAgentLabTreeNode node, out int line, out int column)
+    private static bool TryGetPosition(IAgentLabTreeNode node, out AgentLabToken first, out AgentLabToken last)
     {
-        line = 0;
-        column = 0;
-        if (node?.GetType().GetProperty("Token")?.GetValue(node) is not AgentLabToken { Line: > 0 } token)
+        if (node is not AgentLabTreeNode { CoversTokens: true } spanned)
         {
+            first = default;
+            last = default;
             return false;
         }
 
-        line = token.Line;
-        column = token.Column;
+        (first, last) = spanned.ErrorTokens;
         return true;
     }
 

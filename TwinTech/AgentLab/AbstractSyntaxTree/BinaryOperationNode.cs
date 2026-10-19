@@ -2,7 +2,7 @@ using System;
 
 namespace Twinsanity.AgentLab.AbstractSyntaxTree;
 
-internal class BinaryOperationNode : IAgentLabTreeNode
+internal class BinaryOperationNode : AgentLabTreeNode
 {
     public AgentLabToken Token { get; }
     public IAgentLabTreeNode Left { get; }

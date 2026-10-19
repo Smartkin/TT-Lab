@@ -2,7 +2,7 @@ using Twinsanity.AgentLab.AbstractSyntaxTree.ControlPacket;
 
 namespace Twinsanity.AgentLab.AbstractSyntaxTree;
 
-internal class BehaviourBodyNode : IAgentLabTreeNode
+internal class BehaviourBodyNode : AgentLabTreeNode
 {
     public ConstDeclarationListNode Consts { get; }
     public StateListNode States { get; }

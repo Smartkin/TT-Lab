@@ -1,6 +1,6 @@
 namespace Twinsanity.AgentLab.AbstractSyntaxTree.Attributes;
 
-internal class SkipFirstBodyAttributeNode : IAttributeNode
+internal class SkipFirstBodyAttributeNode : AgentLabTreeNode, IAttributeNode
 {
     
 }

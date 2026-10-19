@@ -2,8 +2,9 @@ using System.Collections.Generic;
 
 namespace Twinsanity.AgentLab.AbstractSyntaxTree;
 
-internal class ParamDefinitionNode : IAgentLabTreeNode
+internal class ParamDefinitionNode : AgentLabTreeNode
 {
+    public AgentLabToken Token { get; }
     public string Name { get; }
     public TypeNode Type { get; }
     /// <summary>
@@ -18,15 +19,18 @@ internal class ParamDefinitionNode : IAgentLabTreeNode
     /// The fields scripts gave it before (its old layout), which they get an error naming the new ones for; null without any
     /// </summary>
     public List<FieldDefinitionNode> OldFields { get; set; }
+    public override AgentLabToken? NameToken => Token;
     
     public ParamDefinitionNode(AgentLabToken token, TypeNode type)
     {
+        Token = token;
         Name = token.GetValue<string>();
         Type = type;
     }
 
     public ParamDefinitionNode(AgentLabToken token, List<FieldDefinitionNode> fields)
     {
+        Token = token;
         Name = token.GetValue<string>();
         Type = new TypeNode(new AgentLabToken(AgentLabToken.TokenType.PackedType, "packed"));
         Fields = fields;

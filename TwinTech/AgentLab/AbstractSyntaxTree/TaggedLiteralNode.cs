@@ -3,7 +3,7 @@ namespace Twinsanity.AgentLab.AbstractSyntaxTree;
 /// <summary>
 /// A tagged argument written as a call: Prop(index), Raw(bits), Float(x), Int(x) or Angle(degrees)
 /// </summary>
-internal class TaggedLiteralNode : IAgentLabTreeNode
+internal class TaggedLiteralNode : AgentLabTreeNode
 {
     public AgentLabToken Token { get; }
     public string Name { get; }

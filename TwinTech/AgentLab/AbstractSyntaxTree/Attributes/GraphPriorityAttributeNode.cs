@@ -1,6 +1,6 @@
 namespace Twinsanity.AgentLab.AbstractSyntaxTree.Attributes;
 
-internal class GraphPriorityAttributeNode : IAttributeNode
+internal class GraphPriorityAttributeNode : AgentLabTreeNode, IAttributeNode
 {
     public NumberNode Priority { get; }
 
