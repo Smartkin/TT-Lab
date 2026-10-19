@@ -14,6 +14,7 @@ using TT_Lab.AssetData.Graphics;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Graphics;
+using TT_Lab.Assets.Importing;
 using TT_Lab.Project;
 using TT_Lab.Util;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
@@ -252,23 +253,11 @@ public class TextureViewModel(DocumentViewModel document, PropertyNode data, par
             TextureData data;
             try
             {
-                using var stream = new FileStream(e.File, FileMode.Open, FileAccess.Read);
-                data = TextureData.FromPng((IAsset)Document.DocumentModel, stream);
+                data = TextureImporter.Read((IAsset)Document.DocumentModel, e.File);
             }
-            catch (Exception exception) when (exception is IOException or InvalidDataException)
+            catch (ImportException exception)
             {
-                Log.WriteLine($"Couldn't read the image: {exception.Message}");
-                return;
-            }
-
-            if (data.Width > 256 || data.Height > 256 || !MathExtension.IsPowerOfTwo(data.Width)
-                || !MathExtension.IsPowerOfTwo(data.Height)
-                || data.Width < 8 || data.Height < 8)
-            {
-                Log.WriteLine($@"Image is not compatible. Provided image dimensions: {data.Width:N0}x{data.Height:N0}
-                * Width and height can't exceed 256 pixels
-                * Width and height have to be a power of 2
-                * Width and height can't be less than 8 pixels");
+                Log.WriteLine(exception.Message);
                 return;
             }
 

@@ -109,6 +109,11 @@ public static class BuildSteps
 
     internal static void ImageStaging(IReadOnlyList<BuildStep> steps, ImageRun run) => Each(steps, step => step.ImageStaging(run), "the image");
 
+    // The project's steps told of the image about to be made of the staging folder, right before the image maker: WritePs2Image and
+    // WriteXboxImage, and what makes images of its own (the ModManager's installer)
+    internal static void RunImageStaging(IProject project, GamePlatform platform, string stagingFolder) =>
+        ImageStaging(For(project), new ImageRun(project, platform, stagingFolder));
+
     // The steps' fingerprints of the chunk the build cache keeps with it
     internal static IReadOnlyDictionary<string, string> Fingerprints(IReadOnlyList<BuildStep> steps, LevelChunk chunk, GamePlatform platform)
     {

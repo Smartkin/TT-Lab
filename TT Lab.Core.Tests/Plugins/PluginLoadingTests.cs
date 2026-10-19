@@ -4,8 +4,10 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Importing;
 using TT_Lab.Plugins;
 using TT_Lab.Project;
+using TT_Lab.Project.Build;
 using TT_Lab.Project.Links;
 using TT_Lab.Tests.Support;
 
@@ -112,11 +114,36 @@ public sealed class PluginLoadingTests(LoadedTestPlugin plugin) : IDisposable
         var extensions = ExtensionLedger.Of(core.Info!);
 
         Assert.Contains(extensions, extension => extension.Registry == nameof(LinkExtractors) && (string)extension.Key == "tests.core/notes");
-        Assert.Contains(extensions, extension => extension.Registry == nameof(TypeKeys) && extension.Key == core.CoreAssembly);
+        Assert.Contains(extensions, extension => extension.Registry == nameof(TypeKeys) && ReferenceEquals(extension.Key, core.CoreAssembly));
         Assert.Same(core.Info, ExtensionLedger.OwnerOfKey(nameof(LinkExtractors), "tests.core/notes"));
         Assert.Null(ExtensionLedger.OwnerOfKey(nameof(LinkExtractors), LinkExtractors.Metadata));
         Assert.Equal(1, core.CoreContext!.Settings.Get<int>("loads"));
         Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(core.Folder)!, PluginCatalog.DataFolder, TestPlugins.CoreId, PluginSettings.FileName)));
+    }
+
+    // Its importer and exporter are found by the files' extensions for its asset type, and are its own
+    [Fact]
+    public async Task APluginsImporterAndExporterAreFoundAndItsOwn()
+    {
+        var core = Core;
+        var noteType = CoreType(core, "TestNote");
+
+        var importer = Assert.Single(AssetImporters.For("note.TXT", noteType));
+        Assert.Equal("tests.core/note-text", importer.Id);
+        Assert.Same(core.Info, ExtensionLedger.OwnerOfKey(nameof(AssetImporters), importer.Id));
+        Assert.Same(core.Info, ExtensionLedger.OwnerOfKey(nameof(AssetExporters), "tests.core/note-text"));
+        Assert.Null(ExtensionLedger.OwnerOfKey(nameof(AssetImporters), TextureImporter.ImporterId));
+        Assert.DoesNotContain(importer, AssetImporters.For("note.txt", typeof(TT_Lab.Assets.Graphics.Texture)));
+
+        using var project = new TestProject();
+        var note = project.Add((SerializableAsset)Activator.CreateInstance(noteType)!, "Imported note");
+        var file = Path.Combine(project.Root, "note.txt");
+        await File.WriteAllTextAsync(file, "Behind the crate");
+        await importer.CreateAsync(new ImportCreation(note, file), CancellationToken.None);
+        var exporter = Assert.Single(AssetExporters.For(note));
+        var exported = Path.Combine(project.Root, "exported.txt");
+        await exporter.ExportAsync(note, exported, CancellationToken.None);
+        Assert.Equal("Behind the crate", await File.ReadAllTextAsync(exported));
     }
 
     [Fact]
@@ -162,6 +189,7 @@ public sealed class PluginLoadingTests(LoadedTestPlugin plugin) : IDisposable
         Assert.Equal(PluginState.Failed, entry.State);
         Assert.Equal("its entry point failed: InvalidOperationException: Not today", entry.Reason);
         Assert.Null(LinkExtractors.Of("tests.throwing/throwing"));
+        Assert.Null(AssetImporters.Find("tests.throwing/note-text"));
         Assert.False(TypeKeys.IsRegistered(entry.CoreAssembly!));
         Assert.NotSame(CoreType(entry, "TestNote"), TypeKeys.Resolve(NoteKey));
         Assert.Empty(ExtensionLedger.Of(entry.Info!));
@@ -175,10 +203,14 @@ public sealed class PluginLoadingTests(LoadedTestPlugin plugin) : IDisposable
         TestPlugins.Stage(_root.Path, "tests.unloaded");
         var entry = TestPlugins.Load(_root.Path, "tests.unloaded");
         Assert.NotNull(LinkExtractors.Of("tests.unloaded/notes"));
+        Assert.NotNull(AssetImporters.Find("tests.unloaded/note-text"));
 
         TestPlugins.Unload(entry);
 
         Assert.Null(LinkExtractors.Of("tests.unloaded/notes"));
+        Assert.Null(AssetImporters.Find("tests.unloaded/note-text"));
+        Assert.Null(AssetExporters.Find("tests.unloaded/note-text"));
+        Assert.DoesNotContain(BuildSteps.All, step => step.Id == "tests.unloaded/notes");
         Assert.False(TypeKeys.IsRegistered(entry.CoreAssembly!));
         Assert.Empty(ExtensionLedger.Of(entry.Info!));
         Assert.Null(PluginLoader.Find("tests.unloaded"));

@@ -1,9 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Concurrent;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using TestPlugin.Dependency;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
+using TT_Lab.Assets.Importing;
 using TT_Lab.Plugins;
 using TT_Lab.Project.Build;
 using TT_Lab.Project.Links;
@@ -30,6 +34,8 @@ public sealed class GoodCore : ICorePlugin
         context.Settings.Set("loads", context.Settings.Get<int>("loads") + 1);
         LinkExtractors.Register($"{context.Plugin.Id}/notes", new NothingExtractor());
         BuildSteps.Register(new NotesStep(context.Plugin.Id));
+        AssetImporters.Register(new NoteTextImporter(context.Plugin.Id));
+        AssetExporters.Register(new NoteTextExporter(context.Plugin.Id));
         context.ProjectOpened += _ => ProjectsOpened++;
         context.ProjectClosing += _ => ProjectsClosed++;
     }
@@ -41,6 +47,7 @@ public sealed class ThrowingCore : ICorePlugin
     public void Register(CorePluginContext context)
     {
         LinkExtractors.Register($"{context.Plugin.Id}/throwing", new NothingExtractor());
+        AssetImporters.Register(new NoteTextImporter(context.Plugin.Id));
         throw new InvalidOperationException("Not today");
     }
 }
@@ -138,5 +145,48 @@ public sealed class NotesStep(string pluginId) : BuildStep
         {
             throw new InvalidOperationException($"{call} failed on purpose");
         }
+    }
+}
+
+// A text file as a note, the note's text as one
+public sealed class NoteTextImporter(string pluginId) : AssetImporter
+{
+    public override string Id => $"{pluginId}/note-text";
+
+    public override string Name => "Note text";
+
+    public override IReadOnlyList<string> Extensions { get; } = [".txt"];
+
+    public override Type AssetType => typeof(TestNote);
+
+    public override bool CanCreate => true;
+
+    public override bool CanReplace => true;
+
+    public override async Task CreateAsync(ImportCreation creation, CancellationToken cancellationToken)
+    {
+        creation.Asset.SetData(new TestNoteData(creation.Asset) { Text = await File.ReadAllTextAsync(creation.File, cancellationToken) });
+    }
+
+    public override async Task ReplaceAsync(IAsset asset, string file, CancellationToken cancellationToken)
+    {
+        asset.SetData(new TestNoteData(asset) { Text = await File.ReadAllTextAsync(file, cancellationToken) });
+        asset.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+    }
+}
+
+public sealed class NoteTextExporter(string pluginId) : AssetExporter
+{
+    public override string Id => $"{pluginId}/note-text";
+
+    public override string Name => "Note text";
+
+    public override string Extension => ".txt";
+
+    public override bool AppliesTo(IAsset asset) => asset is TestNote;
+
+    public override Task ExportAsync(IAsset asset, string file, CancellationToken cancellationToken)
+    {
+        return File.WriteAllTextAsync(file, asset.GetData<TestNoteData>().Text, cancellationToken);
     }
 }

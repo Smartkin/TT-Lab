@@ -134,6 +134,11 @@ public sealed class PluginCatalog
     // The installed copy goes at the next start, at once when no copy of it is loaded
     public void Uninstall(string id)
     {
+        if (!ModId.IsValid(id))
+        {
+            throw new ArgumentException($"{id} isn't a plugin's ID", nameof(id));
+        }
+
         var folder = Path.Combine(Root, id);
         PluginPackage.DeleteTree(Path.Combine(Root, PendingFolder, id));
         if (PluginLoader.Find(id) == null && TryDelete(folder))

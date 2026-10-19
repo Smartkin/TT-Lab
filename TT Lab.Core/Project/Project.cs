@@ -1360,7 +1360,7 @@ public class Project : IProject
 
         Log.WriteLine($"Finished packing the archives in {phaseTimer.Elapsed}");
         ct.ThrowIfCancellationRequested();
-        BuildSteps.ImageStaging(BuildSteps.For(this), new ImageRun(this, GamePlatform.PS2, stagingFolder));
+        BuildSteps.RunImageStaging(this, GamePlatform.PS2, stagingFolder);
         phaseTimer.Restart();
         Log.WriteLine("Creating PS2 ISO image...");
         WriteImage(imagePath, image => MakePs2Image(stagingFolder, image), ct);
@@ -1392,7 +1392,7 @@ public class Project : IProject
         Log.WriteLine($"Linked {staged.Linked} files of the disc, copied {staged.Copied}, removed {staged.Removed} and put {replaced} built files in place in {phaseTimer.Elapsed}. The game is in {stagingFolder}");
 
         ct.ThrowIfCancellationRequested();
-        BuildSteps.ImageStaging(BuildSteps.For(this), new ImageRun(this, GamePlatform.Xbox, stagingFolder));
+        BuildSteps.RunImageStaging(this, GamePlatform.Xbox, stagingFolder);
         phaseTimer.Restart();
         Log.WriteLine("Creating Xbox ISO image...");
         var reported = new ProgressTenths();

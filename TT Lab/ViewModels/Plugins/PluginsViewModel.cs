@@ -130,6 +130,9 @@ public sealed partial class PluginRow : ReactiveObject
         "ForeignPropertyAttributes" => "attributes of",
         "EnumMembers" => "enum member",
         "LinkExtractors" => "link extractor",
+        "BuildSteps" => "build step",
+        "AssetImporters" => "importer",
+        "AssetExporters" => "exporter",
         _ => registry,
     };
 }
@@ -251,7 +254,7 @@ public sealed partial class PluginsViewModel : ReactiveObject
             _catalog.Uninstall(row.Id);
             Summary = $"{row.Name} is uninstalled";
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
             Summary = $"{row.Name} couldn't be uninstalled: {exception.Message}";
         }

@@ -50,6 +50,9 @@ public sealed class PluginsWindowTests(LoadedEditorPlugin plugin) : IDisposable
         Assert.Contains("panel Test Panel", row.Adds);
         Assert.Contains("menu item Tools > Hello from the test plugin", row.Adds);
         Assert.Contains("link extractor tests.core/notes", row.Adds);
+        Assert.Contains("build step Notes", row.Adds);
+        Assert.Contains("importer Note text", row.Adds);
+        Assert.Contains("exporter Note text", row.Adds);
         Assert.False(window.NeedsRestart);
     }
 
