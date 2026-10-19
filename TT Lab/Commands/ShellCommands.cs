@@ -50,8 +50,7 @@ internal sealed class ShellCommands : ICommandSet
         Add(ShellMenus.Tools, TwinstudioGroup, 110, "twinpss", shell => shell.LaunchTwinPss(),
             toolTip: "Opens the PSS videos, double click one under the disc folder to open it");
         Add(ShellMenus.Tools, ToolsFolderGroup, 200, "Open tools folder", shell => shell.OpenToolsFolder());
-        Add(ShellMenus.Tools, ToolsFolderGroup, 210, "Install the tools", shell => shell.InstallTools(),
-            toolTip: "Downloads the latest twinstudio release of twinmusic and twinpss for this system into the tools folder, in place of what's there");
+        // 210: Install the tools (InstallToolsCommands)
         Add(ShellMenus.Tools, BlenderGroup, 300, "Install the Blender add-on", shell => shell.InstallBlenderAddon(),
             toolTip: "Installs the add-on TT Lab comes with into Blender (4.5 or newer, the one picked in the Preferences or found) and turns TT Lab 1.0.0's add-on off");
 

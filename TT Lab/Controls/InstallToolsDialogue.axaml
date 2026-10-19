@@ -1,0 +1,46 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:viewModels="clr-namespace:TT_Lab.ViewModels"
+        xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
+        x:DataType="viewModels:InstallToolsViewModel"
+        mc:Ignorable="d" d:DesignWidth="620" d:DesignHeight="420"
+        x:Class="TT_Lab.Controls.InstallToolsDialogue"
+        Title="Install the tools" Width="620" Height="420" MinWidth="480" MinHeight="300" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <controls:GroupBox>
+        <Grid Margin="8" RowDefinitions="Auto,*,Auto,Auto,Auto">
+            <TextBlock Grid.Row="0" Margin="0,0,0,8" TextWrapping="Wrap"
+                       Text="TT Lab downloads each tool ticked, checks it by its size and SHA-256 and unpacks it into its folder. What's missing is ticked, tick an installed tool to install it again."/>
+            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl x:Name="Tools" ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="viewModels:InstallToolRow">
+                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,6">
+                                <CheckBox Grid.Column="0" VerticalAlignment="Top" IsChecked="{Binding IsSelected, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"/>
+                                <StackPanel Grid.Column="1" Margin="4,0">
+                                    <TextBlock Text="{Binding Name}" FontWeight="Bold"/>
+                                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Opacity="0.75"/>
+                                    <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Opacity="0.75" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" HorizontalAlignment="Right">
+                                    <TextBlock Text="{Binding StateText}" HorizontalAlignment="Right"/>
+                                    <TextBlock Text="{Binding Sizes}" HorizontalAlignment="Right" Opacity="0.75"/>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <ProgressBar Grid.Row="2" Margin="0,6,0,0" Height="8" Minimum="0" Maximum="1" Value="{Binding Progress}" IsVisible="{Binding IsInstalling}"/>
+            <TextBlock Grid.Row="3" Margin="0,4,0,0" TextWrapping="Wrap" Text="{Binding Step}" IsVisible="{Binding IsInstalling}"/>
+            <DockPanel Grid.Row="4" Margin="0,6,0,0" LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="5" VerticalAlignment="Bottom">
+                    <Button x:Name="InstallButton" Content="Install" MinWidth="80" Command="{Binding InstallCommand}" IsDefault="True"/>
+                    <Button x:Name="CancelButton" Content="{Binding CancelText}" MinWidth="80" Command="{Binding CancelCommand}" IsCancel="True"/>
+                </StackPanel>
+                <TextBlock x:Name="Summary" Text="{Binding Summary}" TextWrapping="Wrap" Margin="0,0,10,0"/>
+            </DockPanel>
+        </Grid>
+    </controls:GroupBox>
+</Window>
