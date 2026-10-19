@@ -159,14 +159,11 @@ public static class AgentLabFormat
     /// </summary>
     public const int NoChild = -1;
 
-    // An object's ID past its low 15 bits is another object's to the game, the compiler refuses one, and a state's child is a signed
-    // halfword: no name compiles to more (AgentLabReferenceSlot)
-    private const long MostNamedId = 0x7FFF;
-
     /// <summary>
-    /// Whether the decompiler writes a reference's value as the name of what has it, asking for its name: not the spec's none or any,
-    /// which are written as such, nor a value no name compiles back to, which is written as its number: an object's ID past its low 15 bits
-    /// (bit 15 in a masked field), a behaviour's past a state's halfword, a negative value
+    /// Whether the decompiler writes a reference's value as the name of what has it, asking for its name: a value a name compiles back to
+    /// in a place of the spec, the compiler's rule (not the spec's none or any, which are written as such, nor an object's ID past its low
+    /// 15 bits, bit 15 in a masked field, or a behaviour past a state's halfword, which are written as numbers), that isn't negative:
+    /// nothing has a negative value
     /// </summary>
     public static bool IsNamed(AgentLabReferenceSpec spec, long value)
     {
@@ -175,12 +172,7 @@ public static class AgentLabFormat
             throw new ArgumentNullException(nameof(spec));
         }
 
-        if (IsSpecial(value, spec.None) || IsSpecial(value, spec.Any) || value < 0)
-        {
-            return false;
-        }
-
-        return spec.Kind is not (AgentLabReferenceKind.Object or AgentLabReferenceKind.Behaviour) || value <= MostNamedId;
+        return value >= 0 && AgentLabReferenceSlot.NameCompilesTo(spec, value);
     }
 
     /// <summary>
@@ -200,12 +192,12 @@ public static class AgentLabFormat
             throw new ArgumentNullException(nameof(spec));
         }
 
-        if (IsSpecial(value, spec.None))
+        if (AgentLabReferenceSlot.IsSame(value, spec.None))
         {
             return NoneValue;
         }
 
-        if (IsSpecial(value, spec.Any))
+        if (AgentLabReferenceSlot.IsSame(value, spec.Any))
         {
             return AnyValue;
         }
@@ -248,12 +240,6 @@ public static class AgentLabFormat
 
     private const string NoneValue = ReferenceNode.NoneWord;
     private const string AnyValue = ReferenceNode.AnyWord;
-
-    // A special value and a value of the word are the same 32 bits (any = -1 is 0xFFFFFFFF), the way the compiler compares them
-    private static bool IsSpecial(long value, long? special)
-    {
-        return special != null && unchecked((uint)value) == unchecked((uint)special.Value);
-    }
 
     /// <summary>
     /// A float the way scripts write a body's values: a literal lexing as a float that reads back as the same bits

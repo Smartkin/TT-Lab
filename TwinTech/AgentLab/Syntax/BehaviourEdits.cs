@@ -584,7 +584,8 @@ public static partial class BehaviourEdits
 
     /// <summary>
     /// Makes the state run the behaviour as its child: what's in its parentheses replaced by the reference (<see cref="AgentLabFormat.Reference"/>,
-    /// nothing for null), the object slot it ran instead taken off
+    /// nothing for null), the object slot it ran instead taken off. A name or URI: a child written as its number is set by its index
+    /// (<see cref="SetChild(AgentLabScript, string, int)"/>)
     /// </summary>
     /// <exception cref="AgentLabEditException">The reference has both quote characters</exception>
     public static ScriptChange SetChild(AgentLabScript script, string state, string child)
@@ -601,6 +602,34 @@ public static partial class BehaviourEdits
             throw new AgentLabEditException(exception.Message, exception);
         }
 
+        ReplaceChild(editing, owner, reference);
+        return editing.Finish(child == null ? $"Took the child behaviour of {state} away" : $"Made {state} run {child}");
+    }
+
+    /// <summary>
+    /// Makes the state run the behaviour of the index as its child, written as its number the way the decompiler writes a child nothing
+    /// names (<see cref="AgentLabFormat.ChildReference"/>): what's in its parentheses replaced, the object slot it ran instead taken off;
+    /// <see cref="AgentLabFormat.NoChild"/> takes the child away
+    /// </summary>
+    /// <exception cref="AgentLabEditException">The index isn't one a state's child can be, 0 to 32767</exception>
+    public static ScriptChange SetChild(AgentLabScript script, string state, int child)
+    {
+        var editing = new Editing(script);
+        var owner = editing.State(state);
+        if (child < AgentLabFormat.NoChild || child > AgentLabReferenceSlot.ChildBehaviourMost)
+        {
+            throw new AgentLabEditException(FormattableString.Invariant(
+                $"A state's child behaviour is 0 to {AgentLabReferenceSlot.ChildBehaviourMost} ({AgentLabFormat.NoChild} for none), not {child}"));
+        }
+
+        var reference = AgentLabFormat.ChildReference(child, null);
+        ReplaceChild(editing, owner, reference ?? string.Empty);
+        return editing.Finish(reference == null ? $"Took the child behaviour of {state} away" : $"Made {state} run behaviour {reference}");
+    }
+
+    // What's in the state's parentheses replaced by the reference as it's written, the object slot it ran instead taken off
+    private static void ReplaceChild(Editing editing, StateSyntax owner, string reference)
+    {
         var edits = editing.NewEdits();
         foreach (var attribute in owner.Attributes.Where(attribute => attribute.Kind == AttributeKind.UseObjectSlot))
         {
@@ -609,7 +638,6 @@ public static partial class BehaviourEdits
 
         edits.Replace(owner.Child.Span, reference);
         editing.Apply(edits);
-        return editing.Finish(child == null ? $"Took the child behaviour of {state} away" : $"Made {state} run {child}");
     }
 
     /// <summary>

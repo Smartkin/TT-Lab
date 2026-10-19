@@ -187,14 +187,33 @@ public class AgentLabReferenceDecompileTests
     }
 
     // An object's ID with bit 15 in a masked field, or past 15 bits in a whole one: no name compiles to it (the game masks the ID, the compiler
-    // refuses an object past 0x7FFF), so it's the number and nothing is asked
+    // refuses an object past 0x7FFF), so it's the number and nothing is asked: not of a value nothing names, which the names would keep
+    // (retail's 0xFFFF of SpawnResidentAgent), and a name it has isn't written
     [Fact]
     public void AValueNoNameCompilesBackToIsItsNumber()
     {
         var names = Names();
 
+        Assert.Contains(", {id = 65535}, {}, {});", RoundTrip("SpawnResidentAgent(0.0, 0.0, 0.0, 0.0, 0, {id = 65535}, {}, {});", names));
         Assert.Contains(", {id = 32773}, {}, {});", RoundTrip("SpawnResidentAgent(0.0, 0.0, 0.0, 0.0, 0, {id = 32773}, {}, {});", names));
+        Assert.Contains("{listedObjects0 = 32774, listedObjects1 = CRATE_1}", RoundTrip(Focus("listedObjects0 = 32774, listedObjects1 = 12", "objectCount = 2"), names));
         Assert.Contains("{listedObjects0 = 32773, listedObjects1 = CRATE_1}", RoundTrip(Focus("listedObjects0 = 32773, listedObjects1 = 12", "objectCount = 2"), names));
+        Assert.Empty(names.Unresolved);
+    }
+
+    // A state's halfword below -1 is no behaviour's: its number, asked of nobody
+    [Fact]
+    public void ANegativeChildIsItsNumber()
+    {
+        var graph = new PS2BehaviourGraph { Name = "TEST" };
+        graph.SetID(12);
+        graph.ScriptStates = [new PS2BehaviourState { BehaviourIndexOrSlot = -2 }];
+        var bytes = Bytes(graph);
+        var read = new PS2BehaviourGraph();
+        read.Read(new BinaryReader(new MemoryStream(bytes)), bytes.Length);
+        var names = Names();
+
+        Assert.Contains("state State_0(-2) {", AgentLabDecompiler.Decompile(read, new DecompilerGraphResolver(new DefaultStarterResolver(null, null), names)));
         Assert.Empty(names.Unresolved);
     }
 
@@ -219,17 +238,83 @@ public class AgentLabReferenceDecompileTests
         Assert.Equal("CreateCrateContents({second = CRASH}, {});\n", RoundTrip("CreateCrateContents({first = 65535, second = 0}, {});", names));
     }
 
-    // none and any where the game reads nothing or every one; a whole word is always written, so its special value is
+    // none and any where the game reads nothing or every one, asked of nobody; a whole word is always written, so its special value is
     [Fact]
     public void SpecialValuesAreNoneAndAny()
     {
-        var names = Names().Add(Kind.CollisionSurface, -1, "EVERY_SURFACE");
+        var names = Names();
 
         Assert.Contains("{}, {}, any, {system = CRATE_BREAK}, ", RoundTrip(Trail("-1", "{system = 9}"), names));
         Assert.Contains("{}, {}, any, {}, ", RoundTrip(Trail("any"), names));
-        Assert.Empty(names.Unresolved);
-        // a word the lexer reads no decimal of is written in hex
+        // a negative word is no surface's, its number; a word the lexer reads no decimal of is written in hex
+        Assert.Contains("{}, {}, -5, {}, ", RoundTrip(Trail("-5"), names));
         Assert.Contains("{}, {}, 0x80000000, {}, ", RoundTrip(Trail("0x80000000"), names));
+        Assert.Empty(names.Unresolved);
+        // a name of the special value isn't written either
+        Assert.Contains("{}, {}, any, {}, ", RoundTrip(Trail("-1"), Names().Add(Kind.CollisionSurface, -1, "EVERY_SURFACE")));
+    }
+
+    // The values the decompiler asks the names of, and writes by them, are the ones a name compiles back to, the compiler's rule
+    // (AgentLabReferenceSlot), at the edges: an object's 15 bits in a masked and a whole field, the special values, a particle system's and a
+    // surface's 16 bits, a whole word, a condition's parameter and a state's child. A field holding its left-out value is left out, and
+    // negative words are numbers whatever compiles: nothing has a negative value; both asked of nobody
+    [Theory]
+    [InlineData("SendUserMessage({{message = 3}}, {{object = {0}}}, 0, 0);", Kind.Object, 0xFFL, new long[] { 0, 1, 0xFE, 0xFF, 0x100, 0x7FFF, 0x8000, 0x80FF, 0xFFFF })]
+    [InlineData("AddToLinkedCounter({{object = {0}, index = 2}}, {{}}, 1);", Kind.Object, 0xFFFFL, new long[] { 0, 0x7FFF, 0x8000, 0xFFFE, 0xFFFF })]
+    [InlineData("SpawnResidentAgent(0.0, 0.0, 0.0, 0.0, 0, {{id = {0}}}, {{}}, {{}});", Kind.Object, 0L, new long[] { 0, 1, 0x7FFF, 0x8000, 0xFFFF })]
+    [InlineData("BecomeSticky(1, 2.0, {{object = {0}}}, 3);", Kind.Object, 0L, new long[] { 0, 1, 0x7FFF, 0x8000 })]
+    [InlineData("DoParticle({{system = {0}}}, {{}}, 0.0, 0.0, 0.0, 0.0);", Kind.ParticleSystem, 0L, new long[] { 0, 1, 0x7FFF, 0x8000, 0xFFFE, 0xFFFF })]
+    [InlineData("SetSurface({{surface = {0}}});", Kind.CollisionSurface, 0L, new long[] { 0, 1, 0x7FFF, 0x8000, 0xFFFF })]
+    [InlineData("AddTrail({{}}, {{}}, {0}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);",
+        Kind.CollisionSurface, null, new long[] { 0, 0x7FFF, 0x8000, 0x7FFFFFFF, -1, -5, int.MinValue })]
+    [InlineData("behaviour TEST {{\n   state S() {{\n      if FocusActorEquals({0}) > 0.5 {{\n      }}\n   }}\n}}\n", Kind.Object, null, new long[] { 0, 1, 0x7FFE, 0x7FFF })]
+    [InlineData("behaviour TEST {{\n   state S({0}) {{\n   }}\n}}\n", Kind.Behaviour, null, new long[] { 0, 1, 0x7FFE, 0x7FFF })]
+    public void TheValuesWrittenByNameAreTheOnesANameCompilesTo(string place, Kind kind, long? leftOut, long[] values)
+    {
+        var graph = place.StartsWith("behaviour", StringComparison.Ordinal);
+        foreach (var value in values)
+        {
+            var numberScript = string.Format(place, AgentLabFormat.ReferenceNumber(value));
+            var number = Compiled(numberScript, graph, null);
+            Assert.True(number != null, $"{numberScript} doesn't compile");
+            var asked = new TableReferenceNames();
+            Decompiled(numberScript, number!, graph, asked);
+            var text = Decompiled(numberScript, number!, graph, new TableReferenceNames().Add(kind, value, "REF"));
+            var written = text.Contains("REF", StringComparison.Ordinal);
+            var byName = Compiled(string.Format(place, "REF"), graph, new TableReferenceResolver().Add(kind, "REF", value));
+            var nameCompiles = byName != null && byName.SequenceEqual(number!);
+
+            var why = $"{value} (0x{value:X}): asked {asked.Unresolved.Count > 0}, written by name {written}, a name compiles to it {nameCompiles}\n{text}";
+            Assert.True(asked.Unresolved.Count > 0 == written, why);
+            Assert.True(value < 0 || value == leftOut ? !written : written == nameCompiles, why);
+        }
+    }
+
+    // The script's commands or graph decompiled from what it compiles to with the names
+    private static string Decompiled(string script, byte[] bytes, bool graph, TableReferenceNames names)
+    {
+        return graph ? GraphText(bytes, names) : AgentLabDecompiler.Decompile(Pack(script), names);
+    }
+
+    // The bytes of the commands or the graph, null when they don't compile
+    private static byte[]? Compiled(string script, bool graph, IReferenceResolver? references)
+    {
+        if (!graph)
+        {
+            var commands = AgentLabCompiler.CompileCommands(script, Options(references));
+            return commands.CompilerStatus.IsError ? null : Bytes(commands.Get<ITwinBehaviourCommandPack>());
+        }
+
+        var result = AgentLabCompiler.Compile(script, Options(references));
+        return result.CompilerStatus.IsError ? null : Bytes(result.Get<ITwinBehaviourGraph>());
+    }
+
+    // A graph's bytes read like the game's (which numbers its states) and decompiled with the names
+    private static string GraphText(byte[] bytes, TableReferenceNames names)
+    {
+        var read = new PS2BehaviourGraph();
+        read.Read(new BinaryReader(new MemoryStream(bytes)), bytes.Length);
+        return AgentLabDecompiler.Decompile(read, new DecompilerGraphResolver(new DefaultStarterResolver(null, null), names));
     }
 
     // A slot of a list past its count is a leftover the game never reads: a plain number nobody is asked about, left out like any field

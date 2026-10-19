@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using Twinsanity.AgentLab.AbstractSyntaxTree;
 using Twinsanity.AgentLab.Resolvers.Interfaces.Compiler;
 using Twinsanity.AgentLab.SymbolTable;
@@ -19,7 +20,7 @@ internal sealed class AgentLabReferenceSlot
     // A state's child behaviour is a signed halfword whose -1 is no child
     public const long ChildBehaviourMost = Int16.MaxValue;
     // The game finds an object by its ID's low 15 bits, an ID past them is another object's
-    private const long ObjectIdMost = 0x7FFF;
+    public const long ObjectIdMost = 0x7FFF;
 
     private AgentLabReferenceSlot(AgentLabReferenceSpec spec, string place, string reader, long least, long most)
     {
@@ -138,7 +139,7 @@ internal sealed class AgentLabReferenceSlot
         }
 
         var value = lookup.Value;
-        if (Spec.Kind == AgentLabReferenceKind.Object && (value < 0 || value > ObjectIdMost))
+        if (Spec.Kind == AgentLabReferenceKind.Object && !IsObjectId(value))
         {
             throw Error(node, FormattableString.Invariant($"Object {node} has the ID 0x{value:X}, past 0x{ObjectIdMost:X}: the game tells objects apart by their IDs' low 15 bits"));
         }
@@ -155,8 +156,33 @@ internal sealed class AgentLabReferenceSlot
             throw Error(node, FormattableString.Invariant($"{NounOf(Spec.Kind)} {node} has the {ValueWord(Spec.Kind)} {encoded}, which {Reader} reads as {special}"));
         }
 
+        Debug.Assert(NameCompilesTo(Spec, encoded), $"{this} compiled a name to {encoded}, which the decompiler wouldn't ask the name of");
         return encoded;
     }
+
+    /// <summary>
+    /// Whether a name or string looked up to the value compiles to it in a place of the spec that holds the value, the values the
+    /// decompiler asks the names of (<see cref="Syntax.AgentLabFormat.IsNamed"/>): <see cref="Encode"/> refuses the rest, a value the
+    /// place reads as none or any, an object's ID past its low 15 bits (which masking would make another object's) and a behaviour
+    /// past a state's child halfword
+    /// </summary>
+    public static bool NameCompilesTo(AgentLabReferenceSpec spec, long value)
+    {
+        if (IsSame(value, spec.None) || IsSame(value, spec.Any))
+        {
+            return false;
+        }
+
+        return spec.Kind switch
+        {
+            AgentLabReferenceKind.Object => IsObjectId(value),
+            // a behaviour's only place is a state's child
+            AgentLabReferenceKind.Behaviour => value is >= 0 and <= ChildBehaviourMost,
+            _ => true
+        };
+    }
+
+    private static bool IsObjectId(long value) => value is >= 0 and <= ObjectIdMost;
 
     private string NoSpecial(string special)
     {
@@ -173,8 +199,9 @@ internal sealed class AgentLabReferenceSlot
         }
     }
 
-    // The bits written: a special value and a value of the word compare as the same 32 bits (any = -1 is 0xFFFFFFFF)
-    private static bool IsSame(long value, long? special)
+    // The bits written: a special value and a value of the word compare as the same 32 bits (any = -1 is 0xFFFFFFFF), the decompiler's
+    // none and any too (AgentLabFormat.ReferenceValue)
+    public static bool IsSame(long value, long? special)
     {
         return special != null && unchecked((uint)value) == unchecked((uint)special.Value);
     }
