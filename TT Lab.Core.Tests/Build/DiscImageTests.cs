@@ -37,6 +37,8 @@ public sealed class DiscImageTests : IDisposable
 
     private string Image => Path.Combine(_root, "build", "image", "Image.iso");
 
+    private string StagedFile(string path) => Path.Combine(Staging, path);
+
     private string AddToDisc(string path, params byte[] content) => Write(Path.Combine(Disc, path), content);
 
     private string AddBuilt(string path, params byte[] content) => Write(Path.Combine(Built, path), content);
@@ -85,10 +87,11 @@ public sealed class DiscImageTests : IDisposable
         return (File.ReadAllBytes(header), File.ReadAllBytes(data));
     }
 
-    private Dictionary<string, (byte[] Bytes, DateTime Written)> DiscFiles()
+    private Dictionary<string, (byte[] Bytes, DateTime Written)> DiscFiles(string? disc = null)
     {
-        return Directory.EnumerateFiles(Disc, "*", SearchOption.AllDirectories)
-            .ToDictionary(file => Path.GetRelativePath(Disc, file), file => (File.ReadAllBytes(file), File.GetLastWriteTimeUtc(file)));
+        disc ??= Disc;
+        return Directory.EnumerateFiles(disc, "*", SearchOption.AllDirectories)
+            .ToDictionary(file => Path.GetRelativePath(disc, file), file => (File.ReadAllBytes(file), File.GetLastWriteTimeUtc(file)));
     }
 
     private static void AssertSame(Dictionary<string, (byte[] Bytes, DateTime Written)> expected, Dictionary<string, (byte[] Bytes, DateTime Written)> actual)
@@ -184,6 +187,100 @@ public sealed class DiscImageTests : IDisposable
 
         Assert.Equal(made, File.ReadAllText(Image));
         Assert.False(File.Exists(Image + ".part"));
+    }
+
+    // Minutes of packing aren't thrown away when the image can't take the last one's place (a folder there, Windows' image an emulator has open)
+    [Fact]
+    public void AMadeImageThatCantTakeTheLastOnesPlaceIsKept()
+    {
+        AddToDisc("SYSTEM.CNF", 1);
+        AddArchiveToDisc("Crash6", "Crash.BH", "Crash.BD");
+        AddBuilt(Path.Combine("Startup", "Default.rm2"), 2);
+        Directory.CreateDirectory(Image);
+
+        var refused = Assert.Throws<IOException>(() => _project.WritePs2Image(Disc, Built, Staging, Image));
+
+        Assert.Contains(Image + ".part", refused.Message);
+        Assert.Equal(string.Join('\n', FilesIn(Staging)), File.ReadAllText(Image + ".part"));
+    }
+
+    // PCSX2 plays the project's image with it open for reading, sharing no writes (the C runtime's files share no deletion either): Linux puts
+    // the new one in its place and PCSX2 goes on reading its own, Windows can't, which is found out before anything is made
+    [Fact]
+    public void AnImageAnotherProgramHasOpenIsMadeAgainWhereTheSystemLetsIt()
+    {
+        AddToDisc("SYSTEM.CNF", 1);
+        AddArchiveToDisc("Crash6", "Crash.BH", "Crash.BD");
+        AddBuilt(Path.Combine("Startup", "Default.rm2"), 2);
+        _project.WritePs2Image(Disc, Built, Staging, Image);
+        var made = File.ReadAllText(Image);
+        AddToDisc("SLES_525.68", 3);
+
+        using (var playing = new FileStream(Image, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.Throws<IOException>(() => _project.WritePs2Image(Disc, Built, Staging, Image));
+                Assert.Single(_packed);
+                Assert.False(File.Exists(StagedFile("SLES_525.68")));
+            }
+            else
+            {
+                _project.WritePs2Image(Disc, Built, Staging, Image);
+                Assert.Equal(2, _packed.Count);
+                Assert.NotEqual(made, File.ReadAllText(Image));
+                Assert.Equal(made, new StreamReader(playing).ReadToEnd());
+            }
+        }
+
+        _project.WritePs2Image(Disc, Built, Staging, Image);
+        Assert.Equal(string.Join('\n', FilesIn(Staging)), File.ReadAllText(Image));
+    }
+
+    // Build ISO puts the PS2 disc together in build/ps2/disc and the Xbox game in build/xbox/game, their images in build/image named after the
+    // project, and the disc folders stay the game's
+    [Fact]
+    public void BuildIsoPutsTheDiscsTogetherInTheProjectsBuildFolder()
+    {
+        AddToDisc("SYSTEM.CNF", 1);
+        AddArchiveToDisc("Crash6", "Crash.BH", "Crash.BD", ("Startup\\Default.rm2", [2]));
+        var xbox = Path.Combine(_root, "xbox");
+        Write(Path.Combine(xbox, "default.xbe"), [3]);
+        Write(Path.Combine(xbox, "Startup", "Default.rmx"), [4]);
+        _project.DiscContentPathPS2 = Disc;
+        _project.DiscContentPathXbox = xbox;
+        var build = Path.Combine(_project.ProjectPath, "build");
+        Write(Path.Combine(build, "archives", "Startup", "Default.rm2"), [5]);
+        Write(Path.Combine(build, "xbox", "files", "Startup", "Default.rmx"), [6]);
+        var ps2Disc = DiscFiles();
+        var xboxDisc = DiscFiles(xbox);
+        var (header, data) = ArchiveOfTheOldWriter(Path.Combine(build, "archives"));
+
+        _project.CreatePs2ArchivesAndIso();
+        _project.CreateXboxGame();
+
+        AssertSame(ps2Disc, DiscFiles());
+        AssertSame(xboxDisc, DiscFiles(xbox));
+        var ps2Staging = Path.Combine(build, "ps2", "disc");
+        Assert.Equal(ps2Staging, _project.GetPs2StagingPath());
+        Assert.Equal(["Crash6/Crash.BD", "Crash6/Crash.BH", "SYSTEM.CNF"], FilesIn(ps2Staging));
+        Assert.Equal(header, File.ReadAllBytes(Path.Combine(ps2Staging, "Crash6", "Crash.BH")));
+        Assert.Equal(data, File.ReadAllBytes(Path.Combine(ps2Staging, "Crash6", "Crash.BD")));
+        Assert.True(HardLinks.AreSameFile(Path.Combine(Disc, "SYSTEM.CNF"), Path.Combine(ps2Staging, "SYSTEM.CNF")));
+        var (packedFolder, packedImage, _) = Assert.Single(_packed);
+        Assert.Equal(ps2Staging, packedFolder);
+        Assert.Equal(Path.Combine(build, "image", "Image.iso.part"), packedImage);
+        Assert.Equal(string.Join('\n', FilesIn(ps2Staging)), File.ReadAllText(Path.Combine(build, "image", "Image.iso")));
+
+        var game = Path.Combine(build, "xbox", "game");
+        Assert.Equal(game, _project.GetXboxGamePath());
+        Assert.Equal(["Startup/Default.rmx", "default.xbe"], FilesIn(game));
+        Assert.True(HardLinks.AreSameFile(Path.Combine(xbox, "default.xbe"), Path.Combine(game, "default.xbe")));
+        Assert.True(HardLinks.AreSameFile(Path.Combine(build, "xbox", "files", "Startup", "Default.rmx"), Path.Combine(game, "Startup", "Default.rmx")));
+        var image = File.ReadAllBytes(Path.Combine(build, "image", "Image (Xbox).iso"));
+        var entry = XboxImageTests.Find(image, "Startup/Default.rmx");
+        Assert.NotNull(entry);
+        Assert.Equal([6], image.AsSpan((int)(entry.Value.Sector * XboxImageMaker.SectorSize), (int)entry.Value.Size).ToArray());
     }
 
     [Fact]

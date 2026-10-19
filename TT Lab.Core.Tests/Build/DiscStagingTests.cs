@@ -193,6 +193,49 @@ public sealed class DiscStagingTests : IDisposable
         AssertSame(before, DiscFiles());
     }
 
+    // Files copied off a disc can be read-only, every name of them: the staged names go, replaced, written over or no longer on the disc,
+    // and the disc's files keep it
+    [Fact]
+    public void TheDiscsReadOnlyFilesStayReadOnly()
+    {
+        AddToDisc("SLES_525.68", 1, 2);
+        AddToDisc(Path.Combine("Crash6", "Crash.BH"), 3);
+        var video = AddToDisc(Path.Combine("Videos", "Intro.pss"), 4);
+        foreach (var file in Directory.EnumerateFiles(Disc, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, File.GetAttributes(file) | FileAttributes.ReadOnly);
+        }
+
+        try
+        {
+            DiscStaging.Sync(Disc, Staging);
+            Assert.True(DiscStaging.Replace(Staging, "SLES_525.68", MakeFile("built", 5)));
+            DiscStaging.Write(Staging, "Crash6/Crash.BH", stream => stream.Write([6]));
+            File.Move(video, DiscFile(Path.Combine("Videos", "Outro.pss")));
+            Assert.Equal(new SyncResult(1, 0, 1, 0), DiscStaging.Sync(Disc, Staging, ["SLES_525.68", "Crash6/Crash.BH"]));
+
+            Assert.Equal(["Crash6/Crash.BH", "SLES_525.68", "Videos/Outro.pss"], Staged());
+            Assert.Equal([5], File.ReadAllBytes(StagedFile("SLES_525.68")));
+            Assert.Equal([6], File.ReadAllBytes(StagedFile(Path.Combine("Crash6", "Crash.BH"))));
+            var disc = DiscFiles();
+            Assert.Equal([1, 2], disc["SLES_525.68"].Bytes);
+            Assert.Equal([3], disc[Path.Combine("Crash6", "Crash.BH")].Bytes);
+            Assert.Equal([4], disc[Path.Combine("Videos", "Outro.pss")].Bytes);
+            Assert.All(disc, file =>
+            {
+                Assert.True(File.GetAttributes(DiscFile(file.Key)).HasFlag(FileAttributes.ReadOnly), file.Key);
+                Assert.Equal(Written, file.Value.Written);
+            });
+        }
+        finally
+        {
+            foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+            {
+                File.SetAttributes(file, File.GetAttributes(file) & ~FileAttributes.ReadOnly);
+            }
+        }
+    }
+
     [Fact]
     public void TheStagingFolderIsNeitherTheDiscsNorInItNorAroundIt()
     {

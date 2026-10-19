@@ -148,7 +148,7 @@ public static class DiscStaging
         }
         catch
         {
-            Remove(temporary);
+            RemoveLeftover(temporary);
             throw;
         }
     }
@@ -203,7 +203,7 @@ public static class DiscStaging
         }
         catch
         {
-            Remove(temporary);
+            RemoveLeftover(temporary);
             throw;
         }
     }
@@ -219,7 +219,7 @@ public static class DiscStaging
         File.Move(temporary, destination);
     }
 
-    // A linked file of the disc can be read-only, Windows deletes no name of it while it is (the attribute is the file's, every name's)
+    // A linked file of the disc can be read-only (copied off a disc on Windows): its name goes, the attribute stays the disc's file's
     private static void Remove(string path)
     {
         if (Directory.Exists(path))
@@ -228,14 +228,18 @@ public static class DiscStaging
             return;
         }
 
+        HardLinks.Unlink(path);
+    }
+
+    // What a write that stopped left next to the staged entry, which the next sync takes away: the error that stopped it is what's told
+    private static void RemoveLeftover(string path)
+    {
         try
         {
-            File.Delete(path);
+            Remove(path);
         }
-        catch (UnauthorizedAccessException) when (OperatingSystem.IsWindows() && File.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReadOnly))
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            File.SetAttributes(path, File.GetAttributes(path) & ~FileAttributes.ReadOnly);
-            File.Delete(path);
         }
     }
 

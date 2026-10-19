@@ -1279,12 +1279,14 @@ public class Project : IProject
         var header = OnDisc(discFolder, "Crash6/Crash.BH");
         var data = OnDisc(discFolder, "Crash6/Crash.BD");
         var replaced = (replacements ?? new Dictionary<string, string>()).Select(replacement => (Path: OnDisc(discFolder, replacement.Key), File: replacement.Value)).ToList();
-        // Before the archive, which takes its time
+        // Before the archive and the image, which take their time
         var missing = replaced.FirstOrDefault(replacement => !System.IO.File.Exists(replacement.File));
         if (missing.File != null)
         {
             throw new System.IO.FileNotFoundException($"{missing.File} isn't there to be put in place of {missing.Path}", missing.File);
         }
+
+        CheckImageReplaceable(imagePath);
 
         Log.WriteLine("Putting the PS2 disc together...");
         var staged = DiscStaging.Sync(discFolder, stagingFolder, [header, data, ..replaced.Select(replacement => replacement.Path)], ct);
@@ -1313,6 +1315,7 @@ public class Project : IProject
     /// </summary>
     public void WriteXboxImage(string discFolder, string filesFolder, string stagingFolder, string imagePath, CancellationToken ct = default)
     {
+        CheckImageReplaceable(imagePath);
         var phaseTimer = Stopwatch.StartNew();
         Log.WriteLine("Putting the Xbox game together...");
         // The Xbox's file system doesn't tell names apart by case, a built file takes the place of the disc's of its name in any case
@@ -1344,8 +1347,9 @@ public class Project : IProject
     // The path of a file of the disc in the disc's own case, folder by folder as far as the disc has them
     private static string OnDisc(string discFolder, string path) => System.IO.Path.GetRelativePath(discFolder, DiscStaging.PathFor(discFolder, path));
 
-    // The image is written next to where it goes and moved there once it's whole: the last one stays until then, and a PCSX2 playing it
-    // goes on reading its own
+    // The image is written next to where it goes and moved there once it's whole: the last one stays until then. Linux puts it in place of an
+    // image PCSX2 plays, which goes on reading its own; Windows doesn't while a program has it open (PCSX2 shares no deletion), so a made
+    // image that can't take its place is kept for the user to put there
     private static void WriteImage(string imagePath, Action<string> make, CancellationToken ct)
     {
         var image = System.IO.Path.GetFullPath(imagePath);
@@ -1355,9 +1359,8 @@ public class Project : IProject
         {
             make(part);
             ct.ThrowIfCancellationRequested();
-            System.IO.File.Move(part, image, true);
         }
-        finally
+        catch
         {
             try
             {
@@ -1367,6 +1370,37 @@ public class Project : IProject
             {
                 Log.WriteLine($"{part} couldn't be deleted: {ex.Message}", Log.LogType.Warning);
             }
+
+            throw;
+        }
+
+        try
+        {
+            System.IO.File.Move(part, image, true);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            throw new System.IO.IOException($"The image is made, as {part}, but it couldn't take the place of {image} ({ex.Message}): close what has it open and put it there", ex);
+        }
+    }
+
+    // Windows doesn't put a file in place of one another program has open (PCSX2 playing the image): found out before the image takes its time
+    private static void CheckImageReplaceable(string imagePath)
+    {
+        var image = System.IO.Path.GetFullPath(imagePath);
+        if (!OperatingSystem.IsWindows() || !System.IO.File.Exists(image))
+        {
+            return;
+        }
+
+        try
+        {
+            // Opened for writing and closed, nothing written
+            new System.IO.FileStream(image, System.IO.FileMode.Open, System.IO.FileAccess.Write, System.IO.FileShare.ReadWrite | System.IO.FileShare.Delete).Dispose();
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            throw new System.IO.IOException($"{image} can't be made again, nothing can take its place ({ex.Message}): is it open in another program, an emulator playing it?", ex);
         }
     }
 
@@ -1380,10 +1414,9 @@ public class Project : IProject
     {
         lock (Ps2ImagePacking)
         {
-            Ps2ImageMaker.StartPacking(folder, imagePath);
-            // Until the packing's thread started, its progress is the last packing's
-            Thread.Sleep(TimeSpan.FromSeconds(0.5));
-            var progress = Ps2ImageMaker.PollProgress();
+            // Its progress starts over (StartPacking clears what the last packing left): whatever finished is this packing's, however
+            // late its thread starts or quickly it's done
+            var progress = Ps2ImageMaker.StartPacking(folder, imagePath);
             var reported = new ProgressTenths();
             while (!progress.Finished && progress.ProgressS != Ps2ImageMaker.ProgressState.Failed)
             {

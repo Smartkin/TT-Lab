@@ -382,6 +382,34 @@ public sealed class Pcsx2Tests : IDisposable
         Assert.Equal(0, folder.CopySoundBanks(disc));
     }
 
+    // Play takes the game's files from the newest archive there is: the last build's in its staging folder, the game's own in the disc folder
+    // before the first build (builds wrote theirs over the disc folder's). The executable and the sound banks are the disc's
+    [Fact]
+    public void PlayTakesTheFilesOfTheNewestArchive()
+    {
+        var release = GameRelease.Ntsc100;
+        var disc = Path.Combine(_root, "disc");
+        var project = new TT_Lab.Project.Project("Play", _root, disc, null);
+        WriteArchive(disc, ("Startup\\Default.rm2", [1]), ("Levels\\Earth\\Hub\\Beach.rm2", [2]));
+        File.WriteAllBytes(Path.Combine(disc, "Crash6", "Music.mb"), [3]);
+        File.WriteAllBytes(Path.Combine(disc, release.Executable), MakeRetailLikeElf(release));
+        var folder = new Pcsx2DevFolder(Path.Combine(project.ProjectPath, "build", "pcsx2"));
+        var beach = Path.Combine(folder.FolderPath, "LEVELS", "EARTH", "HUB", "BEACH.RM2");
+
+        Pcsx2Service.PrepareToBoot(project, folder, release, "Levels\\Earth\\Hub\\Beach", []);
+
+        Assert.Equal([2], File.ReadAllBytes(beach));
+        Assert.True(File.Exists(folder.ExecutablePath(release)));
+        Assert.Equal([3], File.ReadAllBytes(Path.Combine(folder.FolderPath, "CRASH6", "MUSIC.MB")));
+
+        // Build ISO's archive, of the same sizes as the game's
+        WriteArchive(project.GetPs2StagingPath(), ("Startup\\Default.rm2", [1]), ("Levels\\earth\\hub\\beach.rm2", [4]));
+        Pcsx2Service.PrepareToBoot(project, folder, release, "Levels\\Earth\\Hub\\Beach", []);
+
+        Assert.Equal([4], File.ReadAllBytes(beach));
+        Assert.Equal([3], File.ReadAllBytes(Path.Combine(folder.FolderPath, "CRASH6", "MUSIC.MB")));
+    }
+
     [Fact]
     public void AnNtscDiscsUpperCaseFoldersAreFound()
     {

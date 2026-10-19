@@ -127,6 +127,32 @@ public sealed class HardLinksTests : IDisposable
         Assert.Equal([7], File.ReadAllBytes(link));
     }
 
+    // Files copied off a disc can be read-only, an attribute of the file and every name of it: Windows deletes no name of such a file, and
+    // clearing it to take a staged name away took it off the disc's file for good
+    [Fact]
+    public void TakingANameAwayLeavesTheFileAsItIs()
+    {
+        var disc = Make("SLES_525.68", 1, 2);
+        var link = Path.Combine(_root, "staged");
+        Assert.True(HardLinks.TryLink(disc, link));
+        File.SetAttributes(disc, File.GetAttributes(disc) | FileAttributes.ReadOnly);
+        try
+        {
+            HardLinks.Unlink(link);
+
+            Assert.False(File.Exists(link));
+            Assert.True(File.GetAttributes(disc).HasFlag(FileAttributes.ReadOnly));
+            Assert.Equal([1, 2], File.ReadAllBytes(disc));
+            Assert.Equal(Written, File.GetLastWriteTimeUtc(disc));
+            // Nothing there, nothing to do
+            HardLinks.Unlink(link);
+        }
+        finally
+        {
+            File.SetAttributes(disc, File.GetAttributes(disc) & ~FileAttributes.ReadOnly);
+        }
+    }
+
     [Fact]
     public void FilesOfAnotherNameAreNotTheSame()
     {

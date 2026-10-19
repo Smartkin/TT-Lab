@@ -8,6 +8,9 @@ public static partial class Ps2ImageMaker
     public static Progress StartPacking(string twinsPath, string imagePathName)
     {
         var ptr = start_packing(twinsPath, imagePathName);
+        // The library starts its progress over but not the copy it hands out, which polls give until the packing's thread first reports:
+        // the last packing's, finished. Only polls write the copy, the packing's thread never does
+        Marshal.StructureToPtr(new ProgressC { file_name = "" }, ptr, false);
         var progress = (ProgressC)Marshal.PtrToStructure(ptr, typeof(ProgressC))!;
         var prog = new Progress
         {
