@@ -11,21 +11,21 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.Graphics
     public class PS2AnyLOD : BaseTwinItem, ITwinLOD
     {
         /// <summary>
-        /// LOD type. Prefer using <code>LodType.COMPRESSED</code>
+        /// The file's layout, every retail LOD's is <see cref="LodType.SquaredDistances"/>
         /// </summary>
         public LodType Type { get; set; }
         /// <summary>
-        /// Minimum draw distance of the LOD
+        /// The nearest the LOD is drawn at (squared with <see cref="LodType.SquaredDistances"/>, Lod::nearest)
         /// </summary>
         public Int32 MinDrawDistance { get; set; }
         /// <summary>
-        /// Maximum draw distance of the LOD
+        /// The farthest the LOD is drawn at, -1 no limit (squared like <see cref="MinDrawDistance"/>, Lod::farthest)
         /// </summary>
         public Int32 MaxDrawDistance { get; set; }
         /// <summary>
-        /// Draw distances for each LOD level. Must be 3 levels
+        /// Where each mesh gives way to the next (squared like <see cref="MinDrawDistance"/>, Lod::switchDistances), always 3
         /// </summary>
-        public Int32[] ModelsDrawDistances { get; set; }
+        public Int32[] SwitchDistances { get; set; }
         /// <summary>
         /// Mesh for each of the LOD level
         /// </summary>
@@ -33,13 +33,13 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.Graphics
 
         public PS2AnyLOD()
         {
-            ModelsDrawDistances = new Int32[3];
+            SwitchDistances = new Int32[3];
             Meshes = new List<UInt32>();
         }
 
         public override int GetLength()
         {
-            if (Type == LodType.FULL)
+            if (Type == LodType.Distances)
             {
                 return 28 + Meshes.Count * Constants.SIZE_UINT32;
             }
@@ -49,14 +49,14 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.Graphics
         public override void Read(BinaryReader reader, int length)
         {
             Type = (LodType)reader.ReadInt32();
-            if (Type == LodType.FULL)
+            if (Type == LodType.Distances)
             {
                 var meshAmt = reader.ReadInt32() & 0xFF;
                 MinDrawDistance = reader.ReadInt32();
                 MaxDrawDistance = reader.ReadInt32();
                 for (int i = 0; i < 3; ++i)
                 {
-                    ModelsDrawDistances[i] = reader.ReadInt32();
+                    SwitchDistances[i] = reader.ReadInt32();
                 }
                 reader.ReadInt32(); // Unused by the game
                 for (int i = 0; i < meshAmt; ++i)
@@ -71,7 +71,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.Graphics
                 MaxDrawDistance = reader.ReadInt32();
                 for (int i = 0; i < 3; ++i)
                 {
-                    ModelsDrawDistances[i] = reader.ReadInt32();
+                    SwitchDistances[i] = reader.ReadInt32();
                 }
                 for (int i = 0; i < meshAmt; ++i)
                 {
@@ -83,14 +83,14 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.Graphics
         public override void Write(BinaryWriter writer)
         {
             writer.Write((Int32)Type);
-            if (Type == LodType.FULL)
+            if (Type == LodType.Distances)
             {
                 writer.Write(Meshes.Count);
                 writer.Write(MinDrawDistance);
                 writer.Write(MaxDrawDistance);
                 for (int i = 0; i < 3; ++i)
                 {
-                    writer.Write(ModelsDrawDistances[i]);
+                    writer.Write(SwitchDistances[i]);
                 }
                 writer.Write(0);
                 for (int i = 0; i < Meshes.Count; ++i)
@@ -105,7 +105,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.Graphics
                 writer.Write(MaxDrawDistance);
                 for (int i = 0; i < 3; ++i)
                 {
-                    writer.Write(ModelsDrawDistances[i]);
+                    writer.Write(SwitchDistances[i]);
                 }
                 for (int i = 0; i < Meshes.Count; ++i)
                 {

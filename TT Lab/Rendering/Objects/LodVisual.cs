@@ -26,7 +26,7 @@ public sealed class LodVisual : Renderable
     {
         _nearest = lod.MinDrawDistance;
         _farthest = lod.MaxDrawDistance;
-        _switches = (int[])lod.ModelsDrawDistances.Clone();
+        _switches = (int[])lod.SwitchDistances.Clone();
         _boxCenter = boxCenter;
         foreach (var mesh in lod.Meshes)
         {

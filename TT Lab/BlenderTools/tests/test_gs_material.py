@@ -20,10 +20,10 @@ def shader(**values):
 RETAIL = {
     "ActivatedShaders": 6,
     "Name": "lambert2",
-    "DmaChainIndex": 2,
+    "RenderBucket": 2,
     "Shaders": [
         shader(ShaderType=2, TxtMapping=1, TextureId={"_uri": "res://PS2/Texture/Wood"}, LodParamK=65467, UnusedValue=4,
-               ShaderColor=[0, 0, 0, 0x43000000], UvScrollSpeed=[0x3E800000, 0, 0x3F000000, 0], LeftoverVector=[0x7FC00001, 1, 2, 3]),
+               ShaderColor=[0, 0, 0, 0x43000000], UvScroll=[0x3E800000, 0, 0x3F000000, 0], LeftoverVector=[0x7FC00001, 1, 2, 3]),
         shader(ShaderType=22, TxtMapping=1, ABlending=1, AlphaRegSettingsIndex=1, ZValueDrawingMask=1, ShaderColor=[0x7FC00000, 0xFFFFFFFF, 0, 0],
                TextureId={"_uri": "res://PS2/Texture/Sky"}),
     ],
@@ -111,7 +111,7 @@ class MergeTests(unittest.TestCase):
 
     def test_a_change_in_blender_goes_over_what_tt_lab_changed_meanwhile(self):
         theirs = copy.deepcopy(RETAIL)
-        theirs["DmaChainIndex"] = 3
+        theirs["RenderBucket"] = 3
         theirs["Shaders"][0]["FixedAlphaValue"] = 40
         shown = self.shown()
         shown["shaders"][0]["blending"] = True
@@ -120,7 +120,7 @@ class MergeTests(unittest.TestCase):
         result, base, _ = gs_material.merge_material(RETAIL, theirs, shown)
 
         self.assertTrue(gs_material.is_changed(result, theirs))
-        self.assertEqual(3, result["DmaChainIndex"])
+        self.assertEqual(3, result["RenderBucket"])
         self.assertEqual(40, result["Shaders"][0]["FixedAlphaValue"])
         self.assertEqual(1, result["Shaders"][0]["ABlending"])
         self.assertEqual(50, result["Shaders"][1]["AlphaValueToBeComparedTo"])
@@ -151,7 +151,7 @@ class MergeTests(unittest.TestCase):
 
     def test_vectors_merge_by_component(self):
         theirs = copy.deepcopy(RETAIL)
-        theirs["Shaders"][0]["UvScrollSpeed"][2] = gs_material.bits_of_float(0.75)
+        theirs["Shaders"][0]["UvScroll"][2] = gs_material.bits_of_float(0.75)
         shown = self.shown()
         scroll = list(shown["shaders"][0]["uv_scroll"])
         scroll[3] = 2.0
@@ -159,7 +159,7 @@ class MergeTests(unittest.TestCase):
 
         result, _, _ = gs_material.merge_material(RETAIL, theirs, shown)
 
-        self.assertEqual([0x3E800000, 0, gs_material.bits_of_float(0.75), gs_material.bits_of_float(2.0)], result["Shaders"][0]["UvScrollSpeed"])
+        self.assertEqual([0x3E800000, 0, gs_material.bits_of_float(0.75), gs_material.bits_of_float(2.0)], result["Shaders"][0]["UvScroll"])
 
     def test_shaders_added_or_taken_out_in_blender_make_blenders_list(self):
         theirs = copy.deepcopy(RETAIL)
@@ -253,9 +253,9 @@ class ChangesTests(unittest.TestCase):
 
         data, changed, sources = gs_material.changes(RETAIL, shown)
 
-        self.assertEqual([["DmaChainIndex"], ["Shaders", 0, "UvScrollSpeed", 3], ["Shaders", 1, "AlphaValueToBeComparedTo"]], changed)
+        self.assertEqual([["RenderBucket"], ["Shaders", 0, "UvScroll", 3], ["Shaders", 1, "AlphaValueToBeComparedTo"]], changed)
         self.assertIsNone(sources)
-        self.assertEqual((6, 50), (data["DmaChainIndex"], data["Shaders"][1]["AlphaValueToBeComparedTo"]))
+        self.assertEqual((6, 50), (data["RenderBucket"], data["Shaders"][1]["AlphaValueToBeComparedTo"]))
         # What Blender doesn't show stays as the base has it, NaN bits included
         self.assertEqual([0x7FC00001, 1, 2, 3], data["Shaders"][0]["LeftoverVector"])
 
@@ -395,8 +395,8 @@ class GameDrawingTests(unittest.TestCase):
         self.assertFalse(gs_material.fail_writes_color("ZB_ONLY"))
 
     def test_the_cosine_sway_of_u_moves_v(self):
-        self.assertEqual((None, ("cosine", 0)), gs_material.scroll_sources("LinearPlus_2", "Disabled", False))
-        self.assertEqual((None, ("wrap", 1)), gs_material.scroll_sources("LinearPlus_2", "Linear", False))
+        self.assertEqual((None, ("cosine", 0)), gs_material.scroll_sources("CosineSway", "Disabled", False))
+        self.assertEqual((None, ("wrap", 1)), gs_material.scroll_sources("CosineSway", "Scroll", False))
         self.assertEqual((("animation", 0), ("animation", 1)), gs_material.scroll_sources("FromAnimation", "FromAnimation", True))
         self.assertEqual((None, None), gs_material.scroll_sources("FromAnimation", "FromAnimation", False))
 
@@ -443,10 +443,10 @@ class GameDrawingTests(unittest.TestCase):
     def test_new_materials_are_drawn_like_tt_labs(self):
         rigid = gs_material.new_material("Wood")
         skin = gs_material.new_material("Skin", skin=True, blended=True)
-        self.assertEqual((1, 1, True, 2), (rigid["Shaders"][0]["ShaderType"], rigid["Shaders"][0]["TxtMapping"], rigid["Shaders"][0]["AlphaCorrectionValue"], rigid["DmaChainIndex"]))
-        self.assertEqual((4, False, 1, 1, 14), (skin["Shaders"][0]["ShaderType"], skin["Shaders"][0]["AlphaCorrectionValue"], skin["Shaders"][0]["ABlending"],
-                                                skin["Shaders"][0]["ZValueDrawingMask"], skin["DmaChainIndex"]))
-        self.assertEqual(3, gs_material.new_material("Crate", global_package=True)["DmaChainIndex"])
+        self.assertEqual((1, 1, True, 2), (rigid["Shaders"][0]["ShaderType"], rigid["Shaders"][0]["TxtMapping"], rigid["Shaders"][0]["ReceivesShadows"], rigid["RenderBucket"]))
+        self.assertEqual((4, False, 1, 1, 14), (skin["Shaders"][0]["ShaderType"], skin["Shaders"][0]["ReceivesShadows"], skin["Shaders"][0]["ABlending"],
+                                                skin["Shaders"][0]["ZValueDrawingMask"], skin["RenderBucket"]))
+        self.assertEqual(3, gs_material.new_material("Crate", global_package=True)["RenderBucket"])
 
 
 class PngTests(unittest.TestCase):

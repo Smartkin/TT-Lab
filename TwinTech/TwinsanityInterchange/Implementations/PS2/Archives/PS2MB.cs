@@ -41,8 +41,8 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives
                 Type = type,
                 Offset = Header.GetNewOffset(),
                 SampleRate = sampleRate,
-                Size = type == RecordType.MONO ? data.Length + 0x30 : data.Length,
-                UnkInt = 0
+                Size = type == RecordType.Mono ? data.Length + 0x30 : data.Length,
+                StreamValue = 0
             };
             Header.Records.Add(newHeadRec);
             var newRec = new MBRecord(newHeadRec)
@@ -115,11 +115,16 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives
             }
         }
 
+        /// <summary>
+        /// A music track's kind (the game's MusicTrack::Kind)
+        /// </summary>
         public enum RecordType
         {
-            MONO,
-            STEREO,
-            NULL
+            Mono,
+            /// <summary>Stereo, its sides alternating in blocks</summary>
+            Interleaved,
+            /// <summary>The music bank's entry of a track of the voices' bank</summary>
+            InVoiceBank
         }
     }
 }

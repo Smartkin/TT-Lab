@@ -15,7 +15,7 @@ public class Scenery : SerializableInstance
     protected override String DataExt => ".tlm";
     
     public override bool IsInScenery => true;
-    public override UInt32 Section => Constants.SCENERY_SECENERY_ITEM;
+    public override UInt32 Section => Constants.SCENERY_SCENERY_ITEM;
     public override String IconPath => "Collision.png";
 
     public Scenery()

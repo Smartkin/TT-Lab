@@ -113,7 +113,7 @@ public sealed class ParticleEmitter : Renderable
         var system = _simulation.System;
         var particles = _simulation.Particles;
         if (system == null || particles.Count == 0 || system.TexturePage < 0 || system.TexturePage >= _pages.Length || distance > system.DrawCutOff
-            || !ParticleBlendModes.IsDrawn(system.BlendMode, system.DrawFlag))
+            || !ParticleBlendModes.IsDrawn(system.BlendMode, system.DrawList))
         {
             return;
         }

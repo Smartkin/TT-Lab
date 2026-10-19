@@ -15,8 +15,9 @@ namespace Twinsanity.TwinsanityInterchange.Interfaces
         /// </summary>
         public List<VectorCharacterData> CharacterData { get; set; }
         /// <summary>
-        /// Index of space character in ASCII table (generally should be 32 or 0x20)
+        /// The character of the first glyph (Font::firstCharacter): a character's glyph is its code minus this, a character before it
+        /// or past the glyphs draws the first glyph (GlyphIndex). The space (32) in the game's fonts
         /// </summary>
-        public Int32 SpaceIdentifier { get; set; }
+        public Int32 FirstCharacter { get; set; }
     }
 }

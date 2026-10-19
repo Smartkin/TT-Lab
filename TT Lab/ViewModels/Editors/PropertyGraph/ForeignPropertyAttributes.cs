@@ -46,7 +46,7 @@ public static class ForeignPropertyAttributes
         [
             new EditableAttribute { Hint = "From this flat distance of the target from the line's start on the camera stays at the line's end, closer it goes along by the share of the way between the distances" },
         ],
-        [(typeof(CameraSpline), nameof(CameraSpline.PathPoints))] =
+        [(typeof(CameraSpline), nameof(CameraSpline.Samples))] =
         [
             new EditableAttribute { Hint = "The samples the camera slides along, each a place and whether it's a key: a key has an offset along the curve and a share of the way toward the target, which the camera takes between the keys around where it is, the other samples pass over (their W is a word of the game's holding these). New samples pass over, new ends are keys of no offset and share" },
             new EditorParamAttribute(DocumentCollectionViewModel.ElementEditor, typeof(SplineSampleEditorDesc)),
@@ -119,8 +119,8 @@ public static class ForeignPropertyAttributes
         ],
         [(typeof(SpotLight), nameof(SpotLight.ConeAngleDegrees))] = [new EditorHiddenAttribute()],
         [(typeof(SpotLight), nameof(SpotLight.FalloffAngleDegrees))] = [new EditorHiddenAttribute()],
-        // What camera subtypes never read (the decomp's subtypes: only lines, paths, splines and 1C09 read the offset, zones don't even
-        // have the follow values in their files) and what they read only with a flag
+        // What camera subtypes never read (the decomp's subtypes: only lines, paths, splines and spline arms read the offset, zones don't
+        // even have the follow values in their files, orbit cameras only their follow flags) and what they read only with a flag
         [(typeof(CameraSubBase), nameof(CameraSubBase.Follow))] =
         [
             new EditableAttribute { Hint = "How the camera rig's followers move to the subtype's points: straight there, their own way at their default rate, or at the follow rate. 1 (own way) on every camera of the game's levels but the zones" },
@@ -142,6 +142,8 @@ public static class ForeignPropertyAttributes
         [(typeof(CameraZone), nameof(CameraSubBase.Offset))] = [new EditorHiddenAttribute()],
         [(typeof(CameraZone), nameof(CameraSubBase.Follow))] = [new EditorHiddenAttribute()],
         [(typeof(CameraZone), nameof(CameraSubBase.FollowRate))] = [new EditorHiddenAttribute()],
+        [(typeof(OrbitCamera), nameof(CameraSubBase.Offset))] = [new EditorHiddenAttribute()],
+        [(typeof(OrbitCamera), nameof(CameraSubBase.FollowRate))] = [new EditorHiddenAttribute()],
         [(typeof(BossCamera), nameof(BossCamera.RadiusBlend))] =
         [
             new EditableAttribute { Hint = "With Uses Distance Curves, the radius becomes the target's distance from the axis plus (radius - distance) times this" },

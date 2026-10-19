@@ -68,7 +68,7 @@ def fur_material(animated=False):
     lit.update(TxtMapping=1, TextureId={"_uri": FUR_TEXTURE}, LodParamK=65467, UnusedValue=4, LeftoverVector=[0x7FC00001, 1, 2, 3])
     gloss = gs_material.new_shader(22)
     gloss.update(TxtMapping=1, TextureId={"_uri": GLOSS_TEXTURE}, ABlending=1, AlphaRegSettingsIndex=1, ZValueDrawingMask=1, XScrollSettings=2,
-                 UvScrollSpeed=[0, 0, gs_material.bits_of_float(0.5), 0])
+                 UvScroll=[0, 0, gs_material.bits_of_float(0.5), 0])
     if animated:
         gloss["XScrollSettings"] = 1
         gloss["Animation"] = {
@@ -79,7 +79,7 @@ def fur_material(animated=False):
             "AnimatedTransformations": [{"Count": 1, "Transforms": [{"PureValue": frame * 1024}]} for frame in range(4)],
         }
 
-    return {"ActivatedShaders": 0x40002, "Name": "CRASH_FUR", "DmaChainIndex": 3, "Shaders": [lit, gloss]}
+    return {"ActivatedShaders": 0x40002, "Name": "CRASH_FUR", "RenderBucket": 3, "Shaders": [lit, gloss]}
 
 
 def make_project(root, animated=False):
@@ -152,7 +152,7 @@ def check_import_and_sync(directory):
     check((settings.game_name, settings.render_bucket, len(settings.shaders)) == ("CRASH_FUR", "BUCKET_3", 2), "the material's values aren't the project's")
     lit, gloss = settings.shaders
     check((lit.shader_type, lit.texture_mapping, lit.lod_k, lit.texture) == ("StandardLit", True, -4.3125, FUR_TEXTURE), "the first shader isn't the project's")
-    check((gloss.shader_type, gloss.blending, gloss.blend_preset, gloss.depth_write, gloss.scroll_u) == ("UnlitEnvironmentMap", True, "Add", "NOT_UPDATE", "Linear"),
+    check((gloss.shader_type, gloss.blending, gloss.blend_preset, gloss.depth_write, gloss.scroll_u) == ("UnlitEnvironmentMap", True, "Add", "NOT_UPDATE", "Scroll"),
           "the second shader isn't the project's")
     check(lit.image is not None and lit.image.get(material_settings.TEXTURE_URI_PROPERTY) == FUR_TEXTURE, "the fur texture's picture wasn't loaded")
     # Painted and saved in Blender it would have written TT Lab's texture, which other models draw too
@@ -573,7 +573,7 @@ def check_render(directory):
         for shader in shaders:
             shader["TxtMapping"] = 1
 
-        material_settings.load(material, {"Name": name, "DmaChainIndex": 2, "Shaders": shaders})
+        material_settings.load(material, {"Name": name, "RenderBucket": 2, "Shaders": shaders})
         for item, picture in zip(material_settings.settings_of(material).shaders, ("fur", "gloss")):
             item.image = pictures[picture]
 
@@ -604,7 +604,7 @@ def check_environment_map(directory, scene, results):
     sphere.data.color_attributes["Color"].data.foreach_set("color_srgb", [128 / 255.0, 128 / 255.0, 128 / 255.0, 1.0] * len(sphere.data.vertices))
     material = bpy.data.materials.new("environment")
     sphere.data.materials.append(material)
-    material_settings.load(material, {"Name": "ENV", "DmaChainIndex": 2, "Shaders": [dict(gs_material.new_shader(22), TxtMapping=1)]})
+    material_settings.load(material, {"Name": "ENV", "RenderBucket": 2, "Shaders": [dict(gs_material.new_shader(22), TxtMapping=1)]})
     material_settings.settings_of(material).shaders[0].image = split
     for other in scene.objects:
         other.hide_render = other.type == "MESH" and other != sphere

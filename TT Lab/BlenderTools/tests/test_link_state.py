@@ -11,23 +11,23 @@ link_state = load_addon_module("link_state")
 
 def material():
     lit = gs_material.new_shader(2)
-    lit.update(TxtMapping=1, TextureId={"_uri": "res://PS2/Texture/Wood"}, UvScrollSpeed=[0, 0, 0, 0])
+    lit.update(TxtMapping=1, TextureId={"_uri": "res://PS2/Texture/Wood"}, UvScroll=[0, 0, 0, 0])
     gloss = gs_material.new_shader(22)
     gloss.update(ABlending=1, TextureId={"_uri": "res://PS2/Texture/Sky"})
-    return {"ActivatedShaders": 0, "Name": "WOOD", "DmaChainIndex": 2, "Shaders": [lit, gloss]}
+    return {"ActivatedShaders": 0, "Name": "WOOD", "RenderBucket": 2, "Shaders": [lit, gloss]}
 
 
 class RelinkTests(unittest.TestCase):
     def test_what_each_side_changed_since_is_kept(self):
         base = material()
         theirs = copy.deepcopy(base)
-        theirs["DmaChainIndex"] = 6
+        theirs["RenderBucket"] = 6
         shown = gs_material.shown_material(base)
         shown["shaders"][1]["alpha_reference"] = 70
 
         merged, sent = link_state.relink(base, True, shown, theirs)
 
-        self.assertEqual((6, 70), (merged["DmaChainIndex"], merged["Shaders"][1]["AlphaValueToBeComparedTo"]))
+        self.assertEqual((6, 70), (merged["RenderBucket"], merged["Shaders"][1]["AlphaValueToBeComparedTo"]))
         self.assertEqual([["Shaders", 1, "AlphaValueToBeComparedTo"]], sent["changed"])
 
     def test_nothing_changed_in_blender_takes_tt_labs(self):

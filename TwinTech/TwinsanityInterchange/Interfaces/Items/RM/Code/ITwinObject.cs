@@ -90,13 +90,14 @@ namespace Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code
         /// </summary>
         Byte SubType { get; set; }
         /// <summary>
-        /// The amount of react joints that react to camera's movements
+        /// How many joint IDs the instances' animators bind (the header's reactJoints, bits 6-11): the IDs below the smaller of this and the
+        /// model's own count, which animations, scripts and the code posing joints (head tracking, aiming, ropes) find joints by
         /// </summary>
-        Byte ReactJointAmount { get; set; }
+        Byte JointIdCount { get; set; }
         /// <summary>
-        /// Amount of exit points(Points of interest)
+        /// How many exit points the game makes for the object's instances (the header's bits 0-5), indexed with no check
         /// </summary>
-        Byte ExitPointAmount { get; set; }
+        Byte ExitPointCount { get; set; }
         /// <summary>
         /// Object's name
         /// </summary>

@@ -27,7 +27,7 @@ import sys
 import typing
 
 MAGIC = b"TLM\0"
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
 
 # Type of a view and the typecode of the array holding its values
 TYPECODES = {"f32": "f", "i32": "i", "u32": "I", "i16": "h", "u16": "H", "u8": "B"}

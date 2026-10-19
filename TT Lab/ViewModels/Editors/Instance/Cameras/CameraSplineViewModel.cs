@@ -38,7 +38,7 @@ namespace TT_Lab.ViewModels.Editors.Instance.Cameras
             stepLength = baseCam.StepLength;
             pathPoints = new BindableCollection<Vector4ViewModel>();
             DirtyTracker.AddBindableCollection(pathPoints);
-            foreach (var v in baseCam.PathPoints)
+            foreach (var v in baseCam.Samples)
             {
                 pathPoints.Add(new Vector4ViewModel(v));
             }
@@ -59,10 +59,10 @@ namespace TT_Lab.ViewModels.Editors.Instance.Cameras
             var splineCam = (CameraSpline)cam;
             splineCam.StepLength = StepLength;
             splineCam.SplineFlags = (ITwinCamera.SplineCameraFlags)SplineFlags;
-            splineCam.PathPoints.Clear();
-            foreach (var p in PathPoints)
+            splineCam.Samples.Clear();
+            foreach (var p in Samples)
             {
-                splineCam.PathPoints.Add(new Twinsanity.TwinsanityInterchange.Common.Vector4
+                splineCam.Samples.Add(new Twinsanity.TwinsanityInterchange.Common.Vector4
                 {
                     X = p.X,
                     Y = p.Y,
@@ -118,7 +118,7 @@ namespace TT_Lab.ViewModels.Editors.Instance.Cameras
             }
         }
 
-        public BindableCollection<Vector4ViewModel> PathPoints
+        public BindableCollection<Vector4ViewModel> Samples
         {
             get => pathPoints;
         }

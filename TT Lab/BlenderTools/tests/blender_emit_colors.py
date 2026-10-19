@@ -48,7 +48,7 @@ def _write_json(path, value):
 
 def _material_data(shader_type):
     shader = gs_material.new_shader(shader_type)
-    return {"ActivatedShaders": 0, "Name": "MATERIAL", "DmaChainIndex": 2, "Shaders": [shader]}
+    return {"ActivatedShaders": 0, "Name": "MATERIAL", "RenderBucket": 2, "Shaders": [shader]}
 
 
 def _material_asset(root, package, name, shader_type):

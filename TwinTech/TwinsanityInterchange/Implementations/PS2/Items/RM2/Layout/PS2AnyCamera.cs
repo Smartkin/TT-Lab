@@ -35,11 +35,11 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Layout
         public UInt32 BlendInYaw { get; set; } // 98
         public UInt32 BlendInPitch { get; set; }
         public Single BlendInDistance { get; set; } // 106
-        public ITwinCamera.CameraType TypeIndex1 { get; set; }
-        public ITwinCamera.CameraType TypeIndex2 { get; set; } // 114
+        public ITwinCamera.CameraType CameraLookAtType { get; set; }
+        public ITwinCamera.CameraType CameraPositioningType { get; set; } // 114
         public Byte Group { get; set; } // 115
-        public CameraSubBase MainCamera1 { get; set; }
-        public CameraSubBase MainCamera2 { get; set; }
+        public CameraSubBase CameraLookAt { get; set; }
+        public CameraSubBase CameraPositioning { get; set; }
         public PS2AnyCamera()
         {
             CamTrigger = new TwinTrigger();
@@ -54,17 +54,17 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Layout
             subCamIdToCamera.Add(ITwinCamera.CameraType.CameraLine, typeof(CameraLine));
             subCamIdToCamera.Add(ITwinCamera.CameraType.CameraPath, typeof(CameraPath));
             subCamIdToCamera.Add(ITwinCamera.CameraType.CameraSpline, typeof(CameraSpline));
-            subCamIdToCamera.Add(ITwinCamera.CameraType.CameraSub1C09, typeof(CameraSub1C09));
+            subCamIdToCamera.Add(ITwinCamera.CameraType.SplineArmCamera, typeof(SplineArmCamera));
             subCamIdToCamera.Add(ITwinCamera.CameraType.CameraPoint2, typeof(CameraPoint2));
-            subCamIdToCamera.Add(ITwinCamera.CameraType.CameraSub1C0C, typeof(CameraSub1C0C));
+            subCamIdToCamera.Add(ITwinCamera.CameraType.OrbitCamera, typeof(OrbitCamera));
             subCamIdToCamera.Add(ITwinCamera.CameraType.CameraLine2, typeof(CameraLine2));
             subCamIdToCamera.Add(ITwinCamera.CameraType.CameraZone, typeof(CameraZone));
         }
 
         public override int GetLength()
         {
-            var mainCam1Len = MainCamera1 == null ? 0 : MainCamera1.GetLength();
-            var mainCam2Len = MainCamera2 == null ? 0 : MainCamera2.GetLength();
+            var mainCam1Len = CameraLookAt == null ? 0 : CameraLookAt.GetLength();
+            var mainCam2Len = CameraPositioning == null ? 0 : CameraPositioning.GetLength();
             return CamTrigger.GetLength() + 115 + mainCam1Len + mainCam2Len;
         }
 
@@ -93,18 +93,18 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Layout
             BlendInYaw = reader.ReadUInt32();
             BlendInPitch = reader.ReadUInt32();
             BlendInDistance = reader.ReadSingle();
-            TypeIndex1 = (ITwinCamera.CameraType)reader.ReadUInt32();
-            TypeIndex2 = (ITwinCamera.CameraType)reader.ReadUInt32();
+            CameraLookAtType = (ITwinCamera.CameraType)reader.ReadUInt32();
+            CameraPositioningType = (ITwinCamera.CameraType)reader.ReadUInt32();
             Group = reader.ReadByte();
-            if (TypeIndex1 != ITwinCamera.CameraType.Null && subCamIdToCamera.ContainsKey(TypeIndex1))
+            if (CameraLookAtType != ITwinCamera.CameraType.None && subCamIdToCamera.ContainsKey(CameraLookAtType))
             {
-                MainCamera1 = (CameraSubBase)Activator.CreateInstance(subCamIdToCamera[TypeIndex1]);
-                MainCamera1.Read(reader, length);
+                CameraLookAt = (CameraSubBase)Activator.CreateInstance(subCamIdToCamera[CameraLookAtType]);
+                CameraLookAt.Read(reader, length);
             }
-            if (TypeIndex2 != ITwinCamera.CameraType.Null && subCamIdToCamera.ContainsKey(TypeIndex2))
+            if (CameraPositioningType != ITwinCamera.CameraType.None && subCamIdToCamera.ContainsKey(CameraPositioningType))
             {
-                MainCamera2 = (CameraSubBase)Activator.CreateInstance(subCamIdToCamera[TypeIndex2]);
-                MainCamera2.Read(reader, length);
+                CameraPositioning = (CameraSubBase)Activator.CreateInstance(subCamIdToCamera[CameraPositioningType]);
+                CameraPositioning.Read(reader, length);
             }
         }
 
@@ -133,11 +133,11 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Layout
             writer.Write(BlendInYaw);
             writer.Write(BlendInPitch);
             writer.Write(BlendInDistance);
-            writer.Write((UInt32)TypeIndex1);
-            writer.Write((UInt32)TypeIndex2);
+            writer.Write((UInt32)CameraLookAtType);
+            writer.Write((UInt32)CameraPositioningType);
             writer.Write(Group);
-            MainCamera1?.Write(writer);
-            MainCamera2?.Write(writer);
+            CameraLookAt?.Write(writer);
+            CameraPositioning?.Write(writer);
         }
 
         public override String GetName()

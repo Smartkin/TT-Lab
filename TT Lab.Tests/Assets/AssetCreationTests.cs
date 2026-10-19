@@ -106,7 +106,7 @@ public sealed class AssetCreationTests : IDisposable
 
         var sceneryAsset = resources.OfType<Scenery>().Single();
         var scenery = ((IAsset)sceneryAsset).GetData<SceneryData>();
-        Assert.True(scenery.HasLighting);
+        Assert.True(scenery.HasLights);
         var ambient = Assert.Single(scenery.AmbientLights);
         Assert.Equal((1.0f / 3.0f, 4.5f), (ambient.Color.X, ambient.Intensity));
         var sun = Assert.Single(scenery.DirectionalLights);
@@ -127,7 +127,7 @@ public sealed class AssetCreationTests : IDisposable
         Assert.Equal(Twinsanity.TwinsanityInterchange.Common.TwinShader.Type.StandardUnlit, shader.ShaderType);
         Assert.Equal(64, _project.AssetManager.GetAssetData<TextureData>(shader.TextureId).Bitmap!.PixelSize.Width);
         // Crash's shadow falls on it like on the game's scenery: with the GS's FBA on it had none
-        Assert.True(shader.AlphaCorrectionValue);
+        Assert.True(shader.ReceivesShadows);
 
         var collision = _project.AssetManager.GetAssetData<CollisionData>(scenery.Collision);
         Assert.Equal(4, collision.Vertexes.Count);
@@ -314,7 +314,7 @@ public sealed class AssetCreationTests : IDisposable
 
         var root = Assert.Single(data.Joints);
         Assert.Equal((0xFF, 0xFF), (root.Id, root.ParentIndex));
-        Assert.Equal([(Byte)0], data.RigidModelJointIndices);
+        Assert.Equal([(Byte)0], data.RigidModelJoints);
         Assert.Equal((-0.5f, 0f, -0.5f, 0.5f, 1f, 0.5f),
             (data.BoundingBox[0].X, data.BoundingBox[0].Y, data.BoundingBox[0].Z, data.BoundingBox[1].X, data.BoundingBox[1].Y, data.BoundingBox[1].Z));
         var body = _project.AssetManager.GetAssetData<RigidModelData>(Assert.Single(data.RigidModelIds));

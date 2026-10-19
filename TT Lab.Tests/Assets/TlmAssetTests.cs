@@ -511,18 +511,18 @@ public sealed class TlmAssetTests : IDisposable
         rigidModel.Serialize(SerializationFlags.SaveData);
         var shader = JsonNode.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(new LabShader { ShaderType = TwinShader.Type.StandardUnlit }))!.AsObject();
         shader["Image"] = 0;
-        var settings = new JsonObject { ["ActivatedShaders"] = 0, ["Name"] = "GLASS", ["DmaChainIndex"] = 2, ["Shaders"] = new JsonArray(shader) };
+        var settings = new JsonObject { ["ActivatedShaders"] = 0, ["Name"] = "GLASS", ["RenderBucket"] = 2, ["Shaders"] = new JsonArray(shader) };
         WithSettings(rigidModel.FullDataPath, settings, 0xFF808080, blenderMaterial: "glass-id");
         var material = _assets.Get<Material>(((IAsset)rigidModel).GetData<RigidModelData>().Materials[0]);
         var data = ((IAsset)material).GetData<MaterialData>();
-        data.DmaChainIndex = 6;
+        data.RenderBucket = 6;
         material.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
 
         // Nothing changed in Blender since
         WithSettings(rigidModel.FullDataPath, settings, 0xFF808080, blenderMaterial: "glass-id", changed: []);
         rigidModel.UnloadData();
         Assert.Equal(material.URI, ((IAsset)rigidModel).GetData<RigidModelData>().Materials[0]);
-        Assert.Equal(6u, ((IAsset)material).GetData<MaterialData>().DmaChainIndex);
+        Assert.Equal(6u, ((IAsset)material).GetData<MaterialData>().RenderBucket);
 
         // The blending changed in Blender
         settings["Shaders"]![0]!["ABlending"] = 1;
@@ -530,7 +530,7 @@ public sealed class TlmAssetTests : IDisposable
         rigidModel.UnloadData();
         ((IAsset)rigidModel).GetData<RigidModelData>();
         data = ((IAsset)material).GetData<MaterialData>();
-        Assert.Equal((6u, TwinShader.AlphaBlending.ON), (data.DmaChainIndex, data.Shaders[0].ABlending));
+        Assert.Equal((6u, TwinShader.AlphaBlending.ON), (data.RenderBucket, data.Shaders[0].ABlending));
 
         // A shader added in Blender before the first, the first one moved after it keeping what TT Lab changed in it
         data.Shaders[0].FixedAlphaValue = 99;
@@ -592,7 +592,7 @@ public sealed class TlmAssetTests : IDisposable
         shader["Image"] = 0;
         var rigidModel = _assets.AddRigidModel("Window", _assets.AddMaterial("Frame").URI);
         rigidModel.Serialize(SerializationFlags.SaveData);
-        WithSettings(rigidModel.FullDataPath, new JsonObject { ["ActivatedShaders"] = 0, ["Name"] = "FRAME", ["DmaChainIndex"] = 2, ["Shaders"] = new JsonArray(shader) },
+        WithSettings(rigidModel.FullDataPath, new JsonObject { ["ActivatedShaders"] = 0, ["Name"] = "FRAME", ["RenderBucket"] = 2, ["Shaders"] = new JsonArray(shader) },
             0xFFC02020, blenderMaterial: "frame-id");
 
         var material = ((IAsset)rigidModel).GetData<RigidModelData>().Materials[0];
@@ -711,9 +711,9 @@ public sealed class TlmAssetTests : IDisposable
         var rigid = ShaderOf(((IAsset)rigidModel).GetData<RigidModelData>().Materials[1]);
         var fur = ShaderOf(((IAsset)skin).GetData<SkinData>().SubSkins[0].Material);
 
-        Assert.Equal((TwinShader.Type.StandardUnlit, true), (rigid.ShaderType, rigid.AlphaCorrectionValue));
-        Assert.Equal((TwinShader.Type.LitSkinnedModel, false), (fur.ShaderType, fur.AlphaCorrectionValue));
-        Assert.True(new LabShader().AlphaCorrectionValue);
+        Assert.Equal((TwinShader.Type.StandardUnlit, true), (rigid.ShaderType, rigid.ReceivesShadows));
+        Assert.Equal((TwinShader.Type.LitSkinnedModel, false), (fur.ShaderType, fur.ReceivesShadows));
+        Assert.True(new LabShader().ReceivesShadows);
 
         LabShader ShaderOf(LabURI material) => ((IAsset)_assets.Get<Material>(material)).GetData<MaterialData>().Shaders.Single();
     }
@@ -813,24 +813,24 @@ public sealed class TlmAssetTests : IDisposable
         rigidModel.Serialize(SerializationFlags.SaveData);
         var shader = JsonNode.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(new LabShader { ShaderType = TwinShader.Type.UnlitEnvironmentMap, ABlending = TwinShader.AlphaBlending.ON }))!.AsObject();
         shader["Image"] = 0;
-        var settings = new JsonObject { ["ActivatedShaders"] = 0, ["Name"] = "GLASS", ["DmaChainIndex"] = 16, ["Shaders"] = new JsonArray(shader) };
+        var settings = new JsonObject { ["ActivatedShaders"] = 0, ["Name"] = "GLASS", ["RenderBucket"] = 16, ["Shaders"] = new JsonArray(shader) };
         WithSettings(rigidModel.FullDataPath, settings, 0xFF808080, blenderMaterial: "glass-id");
 
         var material = _assets.Get<Material>(((IAsset)rigidModel).GetData<RigidModelData>().Materials[0]);
 
         Assert.Equal(("glass-id", "Rigid"), (material.Parameters[TlmMaterials.BlenderMaterialParameter]?.ToString(), material.Parameters[TlmMaterials.BlenderMaterialUseParameter]?.ToString()));
         var data = ((IAsset)material).GetData<MaterialData>();
-        Assert.Equal(("GLASS", 16u, TwinShader.Type.UnlitEnvironmentMap, TwinShader.AlphaBlending.ON), (data.Name, data.DmaChainIndex, data.Shaders[0].ShaderType, data.Shaders[0].ABlending));
+        Assert.Equal(("GLASS", 16u, TwinShader.Type.UnlitEnvironmentMap, TwinShader.AlphaBlending.ON), (data.Name, data.RenderBucket, data.Shaders[0].ShaderType, data.Shaders[0].ABlending));
         var texture = data.Shaders[0].TextureId;
         Assert.Equal("scratch-id", _assets.Get(texture).Parameters[TlmMaterials.BlenderImageParameter]?.ToString());
 
-        settings["DmaChainIndex"] = 17;
-        WithSettings(rigidModel.FullDataPath, settings, 0xFF2020C0, blenderMaterial: "glass-id", changed: [new JsonArray("DmaChainIndex")]);
+        settings["RenderBucket"] = 17;
+        WithSettings(rigidModel.FullDataPath, settings, 0xFF2020C0, blenderMaterial: "glass-id", changed: [new JsonArray("RenderBucket")]);
         rigidModel.UnloadData();
 
         Assert.Equal(material.URI, ((IAsset)rigidModel).GetData<RigidModelData>().Materials[0]);
         data = ((IAsset)material).GetData<MaterialData>();
-        Assert.Equal((17u, texture), (data.DmaChainIndex, data.Shaders[0].TextureId));
+        Assert.Equal((17u, texture), (data.RenderBucket, data.Shaders[0].TextureId));
         Assert.Equal(0xFF2020C0, PixelOfTexture(texture));
     }
 
@@ -842,7 +842,7 @@ public sealed class TlmAssetTests : IDisposable
         _project.BuildProjectTree("Global PS2_Test/Material", "Global PS2_Test/Texture");
         var shader = JsonNode.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(new LabShader { TxtMapping = TwinShader.TextureMapping.ON }))!.AsObject();
         shader["Image"] = 0;
-        var settings = new JsonObject { ["ActivatedShaders"] = 0, ["Name"] = "FRAME", ["DmaChainIndex"] = 2, ["Shaders"] = new JsonArray(shader) };
+        var settings = new JsonObject { ["ActivatedShaders"] = 0, ["Name"] = "FRAME", ["RenderBucket"] = 2, ["Shaders"] = new JsonArray(shader) };
         var spin = AddWindow("Spin", 0xFFC02020);
         var dead = AddWindow("Dead", 0xFF2020C0);
 

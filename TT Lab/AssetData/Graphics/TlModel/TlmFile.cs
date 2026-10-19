@@ -13,7 +13,7 @@ namespace TT_Lab.AssetData.Graphics.TlModel;
 /// </summary>
 public sealed class TlmFile
 {
-    public const UInt32 FormatVersion = 1;
+    public const UInt32 FormatVersion = 2;
     private static readonly Byte[] Magic = "TLM\0"u8.ToArray();
     private static readonly Dictionary<Type, string> TypeNames = new()
     {

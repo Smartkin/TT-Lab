@@ -228,10 +228,10 @@ public sealed class ViewportCreateMenuTests : IDisposable
 
         Assert.Equal("Root.ChunkResources[0][data].AssetData.SpotLights[0]", light!.Path);
         var data = ((IAsset)scenery).GetData<SceneryData>();
-        Assert.True(data.HasLighting);
+        Assert.True(data.HasLights);
         Assert.Single(data.SpotLights);
         document.Undo();
-        Assert.False(data.HasLighting);
+        Assert.False(data.HasLights);
         Assert.Empty(data.SpotLights);
     }
 }

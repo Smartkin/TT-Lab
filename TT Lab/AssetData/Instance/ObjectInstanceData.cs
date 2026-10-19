@@ -252,10 +252,10 @@ public class ObjectInstanceData : AbstractAssetData
         }
 
         var (exitPoints, jointIds) = ObjectTypes.CharacterNeeds(kind);
-        if (gameObject.ExitPointAmount < exitPoints || gameObject.CameraReactJointAmount < jointIds)
+        if (gameObject.ExitPointCount < exitPoints || gameObject.JointIdCount < jointIds)
         {
-            throw new InvalidOperationException($"{Owner.Alias} is {ObjectTypes.PlayableCharacters[kind].Name} of an object with {gameObject.ExitPointAmount} exit points and " +
-                                                $"{gameObject.CameraReactJointAmount} joint IDs: the character code reads {exitPoints} exit points and {jointIds} joint IDs with no check");
+            throw new InvalidOperationException($"{Owner.Alias} is {ObjectTypes.PlayableCharacters[kind].Name} of an object with {gameObject.ExitPointCount} exit points and " +
+                                                $"{gameObject.JointIdCount} joint IDs: the character code reads {exitPoints} exit points and {jointIds} joint IDs with no check");
         }
 
         var model = gameObject.OGISlots.Count > 0 ? gameObject.OGISlots[0] : LabURI.Empty;

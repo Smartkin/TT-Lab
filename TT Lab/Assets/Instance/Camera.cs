@@ -20,8 +20,8 @@ namespace TT_Lab.Assets.Instance
             AssetData = new CameraData(this, camera);
             Parameters = new Dictionary<string, object?>
             {
-                ["MainCamera1Type"] = null,
-                ["MainCamera2Type"] = null
+                ["CameraLookAtType"] = null,
+                ["CameraPositioningType"] = null
             };
         }
 
@@ -29,8 +29,8 @@ namespace TT_Lab.Assets.Instance
         {
             Parameters = new Dictionary<string, object?>
             {
-                ["MainCamera1Type"] = null,
-                ["MainCamera2Type"] = null
+                ["CameraLookAtType"] = null,
+                ["CameraPositioningType"] = null
             };
         }
 
@@ -42,13 +42,13 @@ namespace TT_Lab.Assets.Instance
         public override void Deserialize(String json)
         {
             base.Deserialize(json);
-            if (Parameters["MainCamera1Type"] != null)
+            if (Parameters["CameraLookAtType"] != null)
             {
-                Parameters["MainCamera1Type"] = Type.GetType((string)Parameters["MainCamera1Type"]!, false);
+                Parameters["CameraLookAtType"] = Type.GetType((string)Parameters["CameraLookAtType"]!, false);
             }
-            if (Parameters["MainCamera2Type"] != null)
+            if (Parameters["CameraPositioningType"] != null)
             {
-                Parameters["MainCamera2Type"] = Type.GetType((string)Parameters["MainCamera2Type"]!, false);
+                Parameters["CameraPositioningType"] = Type.GetType((string)Parameters["CameraPositioningType"]!, false);
             }
         }
 
@@ -58,8 +58,8 @@ namespace TT_Lab.Assets.Instance
             {
                 var camData = (CameraData)AssetData;
                 // None once the subtype got taken away
-                Parameters["MainCamera1Type"] = camData.MainCamera1?.GetType();
-                Parameters["MainCamera2Type"] = camData.MainCamera2?.GetType();
+                Parameters["CameraLookAtType"] = camData.CameraLookAt?.GetType();
+                Parameters["CameraPositioningType"] = camData.CameraPositioning?.GetType();
             }
             
             base.Serialize(serializationFlags);
@@ -69,7 +69,7 @@ namespace TT_Lab.Assets.Instance
         {
             if (!IsLoaded || AssetData.Disposed)
             {
-                AssetData = new CameraData(this, (Type?)Parameters["MainCamera1Type"], (Type?)Parameters["MainCamera2Type"]);
+                AssetData = new CameraData(this, (Type?)Parameters["CameraLookAtType"], (Type?)Parameters["CameraPositioningType"]);
                 AssetData.Load(DataLoadPath);
             }
             return AssetData;

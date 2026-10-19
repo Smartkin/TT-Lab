@@ -38,7 +38,7 @@ public sealed class GameValueTests
     [Fact]
     public void SoundKeepsAnOddPitchAndTheXboxItsRate()
     {
-        var sound = new PS2AnySound { Header = 3, Pitch = 0xAAB, Param1 = 32, Param2 = 16, Param3 = 8192, Param4 = 8192, Sound = new byte[16] };
+        var sound = new PS2AnySound { Header = 3, Pitch = 0xAAB, Param1 = 32, UnusedParam2 = 16, UnusedParam3 = 8192, UnusedParam4 = 8192, Sound = new byte[16] };
         var bytes = Write(sound.Write);
         Assert.Equal(0xAB, bytes[4]);
         Assert.Equal(0x0A, bytes[5]);
@@ -59,12 +59,12 @@ public sealed class GameValueTests
     [Fact]
     public void ChunkLinkVisibilityIsTheFlagsLowBits()
     {
-        var link = new TwinChunkLink { Path = "levels\\x", Visibility = ChunkLinkVisibility.ThroughLoadWall, KeepLoaded = true, LoadsWithoutPlayer = true };
+        var link = new TwinChunkLink { Path = "levels\\x", Visibility = ChunkLinkVisibility.ThroughLoadWall, Keep = 1, LoadsWithoutPlayer = true };
         var bytes = Write(link.Write);
         var read = new TwinChunkLink();
         read.Read(new BinaryReader(new MemoryStream(bytes)), bytes.Length);
         Assert.Equal(ChunkLinkVisibility.ThroughLoadWall, read.Visibility);
-        Assert.True(read.KeepLoaded);
+        Assert.Equal(1, read.Keep);
         Assert.True(read.LoadsWithoutPlayer);
         Assert.Equal(2u, BitConverter.ToUInt32(bytes, 0));
         Assert.Equal(0x82u, BitConverter.ToUInt32(bytes, 4 + 4 + link.Path.Length));
@@ -116,7 +116,7 @@ public sealed class GameValueTests
         {
             Flags = ITwinCamera.CameraFlags.SetsPitch | ITwinCamera.CameraFlags.ValuesAlongGeometry | ITwinCamera.CameraFlags.AddsExtraYaw,
             Switches = ITwinCamera.CameraSwitches.ResetsController, PitchStart = 3640, PitchEnd = 3640, DistanceStart = 5, Group = 2,
-            TypeIndex1 = ITwinCamera.CameraType.Null, TypeIndex2 = ITwinCamera.CameraType.Null
+            CameraLookAtType = ITwinCamera.CameraType.None, CameraPositioningType = ITwinCamera.CameraType.None
         };
         var bytes = Write(camera.Write);
         var read = new PS2AnyCamera();

@@ -16,12 +16,12 @@ public class CollisionSurfaceTests
         {
             CollisionMask = Enums.SurfaceCollisionFlags.SolidToObjects | Enums.SurfaceCollisionFlags.SolidToPlayer | (Enums.SurfaceCollisionFlags)0xFF000,
             SurfaceId = Enums.SurfaceType.SURF_NORMAL_WOOD, StepSoundId1 = 0x9E, StepSoundId2 = 0x9F, ImpactSoundId = 0x9D, LandSoundId = 0x9D,
-            HardImpactSoundId = 0x12, ScrapeSoundId = 0xB5, ImpactParticleSystemId = 129, HardImpactParticleSystemId = 0xFFFF, StepParticleSystemId = 77,
-            UnusedVector = new Vector4(0, 0, 0, 1), ContactMessage = new TwinContactMessage { Kinds = 0x400, Damage = 100 }
+            HardImpactSoundId = 0x12, ScrapeSoundId = 0xB5, ImpactParticles = 129, HardImpactParticles = 0xFFFF, StepParticles = 77,
+            Flow = new Vector4(0, 0, 0, 1), ContactMessage = new TwinContactMessage { Kinds = 0x400, Damage = 100 }
         };
         surface.PhysicsParameters[SurfacePhysics.ImpactSoundVolume] = 0.8f;
         surface.PhysicsParameters[SurfacePhysics.Friction] = 0.7f;
-        surface.PhysicsParameters[SurfacePhysics.Unread5] = 1000000;
+        surface.PhysicsParameters[SurfacePhysics.GroundAcceleration] = 1000000;
         surface.ContactMessage.Leftover[0] = 0xCD;
 
         var bytes = Write(surface);

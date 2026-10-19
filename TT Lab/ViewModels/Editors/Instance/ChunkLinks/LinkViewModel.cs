@@ -22,8 +22,7 @@ public class LinkViewModel : Conductor<IScreen>.Collection.AllActive, ISaveableV
     private Boolean loadsWithoutPlayer;
     private LabURI path;
     private ChunkLinkVisibility visibility;
-    private Boolean isLoadWallActive;
-    private Boolean keepLoaded;
+    private Byte keep;
     private Matrix4ViewModel objectMatrix;
     private Matrix4ViewModel chunkMatrix;
     private Matrix4ViewModel? loadingWall;
@@ -65,8 +64,7 @@ public class LinkViewModel : Conductor<IScreen>.Collection.AllActive, ISaveableV
         loadsWithoutPlayer = link.LoadsWithoutPlayer;
         path = link.Path;
         visibility = link.Visibility;
-        isLoadWallActive = link.IsLoadWallActive;
-        keepLoaded = link.KeepLoaded;
+        keep = link.Keep;
         objectMatrix = new Matrix4ViewModel(link.ObjectMatrix);
         chunkMatrix = new Matrix4ViewModel(link.ChunkMatrix);
         chunkMatrix.PropertyChanged += ChunkMatrixOnPropertyChanged;
@@ -143,8 +141,7 @@ public class LinkViewModel : Conductor<IScreen>.Collection.AllActive, ISaveableV
         link.LoadsWithoutPlayer = LoadsWithoutPlayer;
         link.Path = Path;
         link.Visibility = Visibility;
-        link.IsLoadWallActive = IsLoadWallActive;
-        link.KeepLoaded = KeepLoaded;
+        link.Keep = Keep;
         link.ObjectMatrix = new Matrix4();
         link.ChunkMatrix = new Matrix4();
         ObjectMatrix.Save(link.ObjectMatrix);
@@ -229,28 +226,15 @@ public class LinkViewModel : Conductor<IScreen>.Collection.AllActive, ISaveableV
         }
     }
 
-    public Boolean IsLoadWallActive
-    {
-        get => isLoadWallActive;
-        set
-        {
-            if (value != isLoadWallActive)
-            {
-                isLoadWallActive = value;
-                NotifyOfPropertyChange();
-            }
-        }
-    }
-
     [MarkDirty]
-    public Boolean KeepLoaded
+    public Byte Keep
     {
-        get => keepLoaded;
+        get => keep;
         set
         {
-            if (value != keepLoaded)
+            if (value != keep)
             {
-                keepLoaded = value;
+                keep = value;
                 NotifyOfPropertyChange();
             }
         }

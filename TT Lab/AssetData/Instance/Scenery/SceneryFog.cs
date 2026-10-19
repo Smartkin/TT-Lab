@@ -6,7 +6,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 namespace TT_Lab.AssetData.Instance.Scenery;
 
 /// <summary>
-/// The fog a scenery's <see cref="SceneryData.FogColor"/> picks, one of the PAL executable's 8 tables of 256 colors (0x2f6ff8, set up by
+/// The fog a scenery's <see cref="SceneryData.Fog"/> picks, one of the PAL executable's 8 tables of 256 colors (0x2f6ff8, set up by
 /// <c>FUN_001aeab8</c>). Every frame the PS2 version draws the screen again over itself through the table once the opaque buckets are drawn
 /// (<c>FUN_001aee28</c>): bits 8 to 15 of each pixel's depth below 65536 pick a color and its alpha mixes it in, nothing nearer than about
 /// 25 units, up to 40% far away and 30% on the sky; the Xbox version mixes in half as much from a ramp of them (<see cref="TT_Lab.Rendering.GameFog"/>, which

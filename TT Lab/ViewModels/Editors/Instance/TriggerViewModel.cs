@@ -74,10 +74,10 @@ public class TriggerViewModel : ViewportEditableInstanceViewModel
         {
             data.Instances.Add(inst.Value);
         }
-        data.TriggerMessage1 = TriggerMessage1;
-        data.TriggerMessage2 = TriggerMessage2;
-        data.TriggerMessage3 = TriggerMessage3;
-        data.TriggerMessage4 = TriggerMessage4;
+        data.OnEnterOnce = OnEnterOnce;
+        data.OnEnter = OnEnter;
+        data.OnStay = OnStay;
+        data.OnExit = OnExit;
     }
 
     private void ConstructFromData(Enums.Layouts layoutId, TriggerData data)
@@ -96,10 +96,10 @@ public class TriggerViewModel : ViewportEditableInstanceViewModel
         DirtyTracker.AddChild(Scale);
         _header = data.Header;
         _checkInterval = data.CheckInterval;
-        _triggerMessage1 = data.TriggerMessage1;
-        _triggerMessage2 = data.TriggerMessage2;
-        _triggerMessage3 = data.TriggerMessage3;
-        _triggerMessage4 = data.TriggerMessage4;
+        _triggerMessage1 = data.OnEnterOnce;
+        _triggerMessage2 = data.OnEnter;
+        _triggerMessage3 = data.OnStay;
+        _triggerMessage4 = data.OnExit;
         _layId = layoutId;
         DeleteInstanceFromListCommand = new DeleteItemFromListCommand(_instances);
     }
@@ -300,21 +300,21 @@ public class TriggerViewModel : ViewportEditableInstanceViewModel
                 _header = value;
                     
                 NotifyOfPropertyChange();
-                NotifyOfPropertyChange(nameof(TriggerArgument1Enabled));
-                NotifyOfPropertyChange(nameof(TriggerArgument2Enabled));
-                NotifyOfPropertyChange(nameof(TriggerArgument3Enabled));
-                NotifyOfPropertyChange(nameof(TriggerArgument4Enabled));
+                NotifyOfPropertyChange(nameof(OnEnterOnceEnabled));
+                NotifyOfPropertyChange(nameof(OnEnterEnabled));
+                NotifyOfPropertyChange(nameof(OnStayEnabled));
+                NotifyOfPropertyChange(nameof(OnExitEnabled));
             }
         }
     }
 
     [MarkDirty]
-    public Boolean TriggerArgument1Enabled
+    public Boolean OnEnterOnceEnabled
     {
         get => (_header >> 0xB & 0x1) != 0;
         set
         {
-            if (value != TriggerArgument1Enabled)
+            if (value != OnEnterOnceEnabled)
             {
                 if (value)
                 {
@@ -333,12 +333,12 @@ public class TriggerViewModel : ViewportEditableInstanceViewModel
     }
 
     [MarkDirty]
-    public Boolean TriggerArgument2Enabled
+    public Boolean OnEnterEnabled
     {
         get => (_header >> 0x8 & 0x1) != 0;
         set
         {
-            if (value != TriggerArgument2Enabled)
+            if (value != OnEnterEnabled)
             {
                 if (value)
                 {
@@ -357,12 +357,12 @@ public class TriggerViewModel : ViewportEditableInstanceViewModel
     }
 
     [MarkDirty]
-    public Boolean TriggerArgument3Enabled
+    public Boolean OnStayEnabled
     {
         get => (_header >> 0x9 & 0x1) != 0;
         set
         {
-            if (value != TriggerArgument3Enabled)
+            if (value != OnStayEnabled)
             {
                 if (value)
                 {
@@ -381,12 +381,12 @@ public class TriggerViewModel : ViewportEditableInstanceViewModel
     }
 
     [MarkDirty]
-    public Boolean TriggerArgument4Enabled
+    public Boolean OnExitEnabled
     {
         get => (_header >> 0xA & 0x1) != 0;
         set
         {
-            if (value != TriggerArgument4Enabled)
+            if (value != OnExitEnabled)
             {
                 if (value)
                 {
@@ -420,7 +420,7 @@ public class TriggerViewModel : ViewportEditableInstanceViewModel
     }
 
     [MarkDirty]
-    public UInt16 TriggerMessage1
+    public UInt16 OnEnterOnce
     {
         get => _triggerMessage1;
         set
@@ -435,7 +435,7 @@ public class TriggerViewModel : ViewportEditableInstanceViewModel
     }
 
     [MarkDirty]
-    public UInt16 TriggerMessage2
+    public UInt16 OnEnter
     {
         get => _triggerMessage2;
         set
@@ -450,7 +450,7 @@ public class TriggerViewModel : ViewportEditableInstanceViewModel
     }
 
     [MarkDirty]
-    public UInt16 TriggerMessage3
+    public UInt16 OnStay
     {
         get => _triggerMessage3;
         set
@@ -465,7 +465,7 @@ public class TriggerViewModel : ViewportEditableInstanceViewModel
     }
 
     [MarkDirty]
-    public UInt16 TriggerMessage4
+    public UInt16 OnExit
     {
         get => _triggerMessage4;
         set

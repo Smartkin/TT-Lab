@@ -31,7 +31,8 @@ public static class DocumentMetadataCache
     [
         typeof(Vector2), typeof(Vector3), typeof(Vector4), typeof(VectorCharacterData), typeof(Matrix4), typeof(TwinCollisionHull), typeof(TwinChunkLinkHull),
         typeof(BossCamera), typeof(CameraLine), typeof(CameraLine2), typeof(CameraPath), typeof(CameraPoint), typeof(CameraPoint2), typeof(CameraSpline),
-        typeof(CameraZone), typeof(AmbientLight), typeof(DirectionalLight), typeof(PointLight), typeof(SpotLight),
+        typeof(CameraZone), typeof(SplineArmCamera), typeof(OrbitCamera), typeof(AmbientLight), typeof(DirectionalLight), typeof(PointLight),
+        typeof(SpotLight),
     ];
 
     private static void RegisterForeignTypes()

@@ -63,23 +63,23 @@
                     <instance:TriggerView DataContext="{Binding Trigger}"/>
                 </TabItem>
                 <TabItem Header="Main Camera 1">
-                    <ContentControl Content="{Binding MainCamera1}"/>
+                    <ContentControl Content="{Binding CameraLookAt}"/>
                     <Interaction.Behaviors>
-                        <DataTrigger Binding="{Binding MainCamera1, Converter={StaticResource IsNullConverter}}" Value="True">
+                        <DataTrigger Binding="{Binding CameraLookAt, Converter={StaticResource IsNullConverter}}" Value="True">
                             <ChangePropertyAction PropertyName="IsVisible" Value="False"></ChangePropertyAction>
                         </DataTrigger>
-                        <DataTrigger Binding="{Binding MainCamera1, Converter={StaticResource IsNullConverter}}" Value="False">
+                        <DataTrigger Binding="{Binding CameraLookAt, Converter={StaticResource IsNullConverter}}" Value="False">
                             <ChangePropertyAction PropertyName="IsVisible" Value="True"></ChangePropertyAction>
                         </DataTrigger>
                     </Interaction.Behaviors>
                 </TabItem>
                 <TabItem Header="Main Camera 2">
-                    <ContentControl Content="{Binding MainCamera2}"/>
+                    <ContentControl Content="{Binding CameraPositioning}"/>
                     <Interaction.Behaviors>
-                        <DataTrigger Binding="{Binding MainCamera2, Converter={StaticResource IsNullConverter}}" Value="True">
+                        <DataTrigger Binding="{Binding CameraPositioning, Converter={StaticResource IsNullConverter}}" Value="True">
                             <ChangePropertyAction PropertyName="IsVisible" Value="False"></ChangePropertyAction>
                         </DataTrigger>
-                        <DataTrigger Binding="{Binding MainCamera2, Converter={StaticResource IsNullConverter}}" Value="False">
+                        <DataTrigger Binding="{Binding CameraPositioning, Converter={StaticResource IsNullConverter}}" Value="False">
                             <ChangePropertyAction PropertyName="IsVisible" Value="True"></ChangePropertyAction>
                         </DataTrigger>
                     </Interaction.Behaviors>

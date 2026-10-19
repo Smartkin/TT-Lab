@@ -20,22 +20,22 @@ public sealed class SceneryFogTests : IDisposable
     public void FogIsPickedFromTheGamesTables()
     {
         var scenery = _project.Add(new Scenery { Chunk = "levels/test" }, "Scenery");
-        var data = new SceneryData(scenery) { FogColor = 3 };
+        var data = new SceneryData(scenery) { Fog = 3 };
         scenery.SetData(data);
         var document = new DocumentViewModel(scenery);
         document.Initialize();
-        var field = Assert.IsType<ChoiceFieldViewModel>(EditorDescRegistry.GetDesc(document, document.PropertyGraph.Find("Root.AssetData.FogColor")!).Construct());
+        var field = Assert.IsType<ChoiceFieldViewModel>(EditorDescRegistry.GetDesc(document, document.PropertyGraph.Find("Root.AssetData.Fog")!).Construct());
         field.Activator.Activate();
 
         Assert.Equal(8, field.Choices.Count);
         Assert.Equal("Green", field.SelectedChoice!.Name);
 
         field.SelectedChoice = SceneryFog.Find(4);
-        Assert.Equal(4u, data.FogColor);
+        Assert.Equal(4u, data.Fog);
         Assert.Equal("White", field.SelectedChoice!.Name);
 
         document.Undo();
-        Assert.Equal(3u, data.FogColor);
+        Assert.Equal(3u, data.Fog);
         Assert.Equal("Green", field.SelectedChoice!.Name);
         // One the game has no table for is still shown
         Assert.Equal("Not a table", SceneryFog.Find(9).Name);

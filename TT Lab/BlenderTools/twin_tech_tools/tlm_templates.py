@@ -206,7 +206,7 @@ def new_skydome(context: bpy.types.Context, name: str = "Skydome") -> bpy.types.
     shader = gs_material.new_shader(10)
     shader["DepthTest"] = 1
     shader["ZValueDrawingMask"] = 1
-    material_settings.load(material, {"ActivatedShaders": 0, "Name": gs_material.ascii_name(name), "DmaChainIndex": 0, "Shaders": [shader]})
+    material_settings.load(material, {"ActivatedShaders": 0, "Name": gs_material.ascii_name(name), "RenderBucket": 0, "Shaders": [shader]})
     dome.data.materials.append(material)
     return root
 

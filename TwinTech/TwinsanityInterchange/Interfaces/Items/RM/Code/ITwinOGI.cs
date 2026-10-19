@@ -13,7 +13,7 @@ namespace Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code
         {
             JOINT_AMOUNT = 0,
             EXIT_POINT_AMOUNT = 1,
-            REACT_JOINT_AMOUNT = 2,
+            JOINT_ID_COUNT = 2,
             RIGID_MODELS_AMOUNT = 5,
             HAS_SKIN = 6,
             HAS_BLEND_SKIN = 7,
@@ -37,9 +37,9 @@ namespace Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code
         /// </summary>
         Vector4[] BoundingBox { get; set; }
         /// <summary>
-        /// Unique index for each joint to build the armature
+        /// The joint each rigid model of <see cref="RigidModelIds"/> is drawn on
         /// </summary>
-        List<Byte> JointIndices { get; set; }
+        List<Byte> RigidModelJoints { get; set; }
         /// <summary>
         /// Rigid models that are linked to the joints
         /// </summary>
@@ -61,8 +61,8 @@ namespace Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code
         /// </summary>
         List<TwinCollisionHull> CollisionHulls { get; set; }
         /// <summary>
-        /// Which joint links to which bounding box <seealso cref="Collisions"/>
+        /// The joint each hull of <see cref="CollisionHulls"/> follows, 0xFF none (the model's space)
         /// </summary>
-        List<Byte> CollisionJointIndices { get; set; }
+        List<Byte> CollisionHullJoints { get; set; }
     }
 }

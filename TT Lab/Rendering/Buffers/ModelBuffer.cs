@@ -115,7 +115,7 @@ public class ModelBuffer(RenderContext context, ModelBufferBuild build, Material
     /// <summary>
     /// The game's render bucket the material's draws go in (RenderBuckets)
     /// </summary>
-    public uint Bucket => _material.DmaChainIndex;
+    public uint Bucket => _material.RenderBucket;
 
     public int ShaderCount => _material.Shaders.Count;
 
@@ -175,7 +175,7 @@ public class ModelBuffer(RenderContext context, ModelBufferBuild build, Material
         var labShader = _material.Shaders[shader];
         if (!_materials.TryGetValue(labShader, out var material))
         {
-            var desc = materialFactory.GetTwinMaterialFromShader(labShader, _material.DmaChainIndex);
+            var desc = materialFactory.GetTwinMaterialFromShader(labShader, _material.RenderBucket);
             material = new TwinMaterial(context, EditorShading ? desc with { EditorShading = true, Fog = TwinMaterialDesc.NoFog } : desc);
             _materials[labShader] = material;
         }

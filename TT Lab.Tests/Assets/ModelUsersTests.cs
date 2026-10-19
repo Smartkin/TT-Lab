@@ -32,8 +32,8 @@ public sealed class ModelUsersTests : IDisposable
         {
             Type = type,
             IntProperties = type == ITwinObject.ObjectType.Character ? [0, 255] : [],
-            ExitPointAmount = exitPoints,
-            CameraReactJointAmount = jointIds,
+            ExitPointCount = exitPoints,
+            JointIdCount = jointIds,
             ModelSlots = [..slots]
         });
         ((IAsset)gameObject).AddReference(_ogi.URI);

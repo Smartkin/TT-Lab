@@ -75,7 +75,7 @@ namespace Twinsanity.TwinsanityInterchange.Common.CameraSubtypes
 
         public virtual ITwinCamera.CameraType GetCameraType()
         {
-            return ITwinCamera.CameraType.Null;
+            return ITwinCamera.CameraType.None;
         }
     }
 }

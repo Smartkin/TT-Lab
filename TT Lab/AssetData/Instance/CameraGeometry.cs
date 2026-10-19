@@ -33,7 +33,7 @@ public static class CameraGeometry
         {
             null => new Shape(null, [], 0),
             CameraPath path => new Shape(typeof(CameraPath), Flatten(path.PathPoints), path.PathPoints.Count),
-            CameraSpline spline => new Shape(typeof(CameraSpline), Flatten(spline.PathPoints), spline.PathPoints.Count),
+            CameraSpline spline => new Shape(typeof(CameraSpline), Flatten(spline.Samples), spline.Samples.Count),
             BossCamera boss => new Shape(typeof(BossCamera), Flatten(Columns(boss.WorldToArena).Concat(Columns(boss.ArenaToWorld))), 1),
             CameraZone zone => new Shape(typeof(CameraZone), Flatten(zone.CameraBox.Concat(zone.TargetBox)), 2),
             CameraLine line => new Shape(typeof(CameraLine), Flatten([line.LineStart, line.LineEnd]), 2),
@@ -93,7 +93,7 @@ public static class CameraGeometry
     private static void UpdateSpline(CameraSpline spline)
     {
         KeepSampleWords(spline);
-        var points = spline.PathPoints.Select(point => new vec3(point.X, point.Y, point.Z)).ToArray();
+        var points = spline.Samples.Select(point => new vec3(point.X, point.Y, point.Z)).ToArray();
         var segments = Math.Max(points.Length - 1, 0);
         var tangents = new List<Vector4>(points.Length);
         for (var i = 0; i < points.Length; i++)
@@ -129,7 +129,7 @@ public static class CameraGeometry
     // New samples (W 0) pass over, the ends have values like on every spline of the game
     private static void KeepSampleWords(CameraSpline spline)
     {
-        var samples = spline.PathPoints;
+        var samples = spline.Samples;
         for (var i = 0; i < samples.Count; i++)
         {
             var isEnd = i == 0 || i == samples.Count - 1;
@@ -167,9 +167,9 @@ public static class CameraGeometry
 
                 break;
             case CameraSpline spline:
-                for (var i = 0; i < spline.PathPoints.Count; i++)
+                for (var i = 0; i < spline.Samples.Count; i++)
                 {
-                    AddPoint(objects, context, property, cameraProperty, $"PathPoints[{i}]", $"{name}_POINT_{i}", color, cameraProperty.Find($"PathPoints[{i}]"));
+                    AddPoint(objects, context, property, cameraProperty, $"Samples[{i}]", $"{name}_POINT_{i}", color, cameraProperty.Find($"Samples[{i}]"));
                 }
 
                 break;

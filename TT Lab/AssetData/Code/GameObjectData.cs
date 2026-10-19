@@ -93,18 +93,18 @@ namespace TT_Lab.AssetData.Code
         public Byte SubType { get; set; }
         
         [JsonProperty(Required = Required.Always)]
-        [Editable(Caption = "Joint IDs", Hint = "How many joint IDs the game binds for the object's instances (the fewer of this and its first model's), which its animations and scripts " +
-                                                "find joints by with no check: one past them is read past the list. Most of the game's objects have their first model's count, some " +
-                                                "fewer when nothing uses the rest")]
+        [Editable(Hint = "How many joint IDs the game binds for the object's instances (the fewer of this and its first model's), which its animations and scripts " +
+                         "find joints by with no check: one past them is read past the list. Most of the game's objects have their first model's count, some " +
+                         "fewer when nothing uses the rest")]
         [EditorParam(TextFieldViewModel.TextFieldNumberRange, new[] { 0, 63 })]
-        public Byte CameraReactJointAmount { get; set; }
+        public Byte JointIdCount { get; set; }
         
         [JsonProperty(Required = Required.Always)]
-        [Editable(Caption = "Exit Points", Hint = "How many exit points the game makes for the object's instances, which its scripts and code find by their places in its first model " +
-                                                  "(a character's hand is 0, its head 1) with no check: one past them is read past the list. Most of the game's objects have their first model's count, " +
-                                                  "some fewer when nothing uses the rest")]
+        [Editable(Hint = "How many exit points the game makes for the object's instances, which its scripts and code find by their places in its first model " +
+                         "(a character's hand is 0, its head 1) with no check: one past them is read past the list. Most of the game's objects have their first model's count, " +
+                         "some fewer when nothing uses the rest")]
         [EditorParam(TextFieldViewModel.TextFieldNumberRange, new[] { 0, 63 })]
-        public Byte ExitPointAmount { get; set; }
+        public Byte ExitPointCount { get; set; }
         
         [JsonProperty(Required = Required.Always)]
         [NoChunkOverrides]
@@ -243,8 +243,8 @@ namespace TT_Lab.AssetData.Code
             ITwinObject gameObject = GetTwinItem<ITwinObject>();
             Type = gameObject.Type;
             SubType = gameObject.SubType;
-            CameraReactJointAmount = gameObject.ReactJointAmount;
-            ExitPointAmount = gameObject.ExitPointAmount;
+            JointIdCount = gameObject.JointIdCount;
+            ExitPointCount = gameObject.ExitPointCount;
             Name = new String(gameObject.Name.ToCharArray());
             TriggerBehaviours = new List<ObjectTriggerBehaviourData>();
             foreach (var e in gameObject.TriggerBehaviours)
@@ -454,8 +454,8 @@ namespace TT_Lab.AssetData.Code
             using var writer = new BinaryWriter(ms);
             writer.Write((Int32)Type);
             writer.Write(SubType);
-            writer.Write(CameraReactJointAmount);
-            writer.Write(ExitPointAmount);
+            writer.Write(JointIdCount);
+            writer.Write(ExitPointCount);
             writer.Write(Name);
 
             writer.Write(TriggerBehaviours.Count);
@@ -463,7 +463,7 @@ namespace TT_Lab.AssetData.Code
             {
                 writer.Write((UInt16)(assetManager.GetAsset(triggerBehaviour.TriggerBehaviour).ExportTwinID - 1));
                 writer.Write(triggerBehaviour.MessageID);
-                writer.Write(triggerBehaviour.BehaviourCallerIndex);
+                writer.Write(triggerBehaviour.BehaviourRunner);
             }
 
             void writeUriList(IList<LabURI> list)
@@ -986,9 +986,9 @@ namespace TT_Lab.AssetData.Code
 
             // The rope moves the model's joints 0 and 1 by their callbacks, which the game makes room for as many joint IDs as the object says
             // (AddJointCallback, no check), every graple of the game has 2
-            if (Type == ITwinObject.ObjectType.Graple && CameraReactJointAmount < 2)
+            if (Type == ITwinObject.ObjectType.Graple && JointIdCount < 2)
             {
-                throw new InvalidOperationException($"{Owner.Alias} is a graple with {CameraReactJointAmount} joint IDs, its rope moves its model's joints 0 and 1, whose " +
+                throw new InvalidOperationException($"{Owner.Alias} is a graple with {JointIdCount} joint IDs, its rope moves its model's joints 0 and 1, whose " +
                                                     "callbacks the game keeps in room for as many joint IDs as the object says with no check");
             }
         }
@@ -1053,12 +1053,12 @@ namespace TT_Lab.AssetData.Code
                 if (type == ITwinObject.ObjectType.Character)
                 {
                     var (exitPoints, jointIds) = ObjectTypes.CharacterCounts(ObjectTypes.CharacterNone);
-                    Node(nameof(ExitPointAmount))?.SetValue(Math.Max(data.ExitPointAmount, exitPoints));
-                    Node(nameof(CameraReactJointAmount))?.SetValue(Math.Max(data.CameraReactJointAmount, jointIds));
+                    Node(nameof(ExitPointCount))?.SetValue(Math.Max(data.ExitPointCount, exitPoints));
+                    Node(nameof(JointIdCount))?.SetValue(Math.Max(data.JointIdCount, jointIds));
                 }
                 else if (type == ITwinObject.ObjectType.Graple)
                 {
-                    Node(nameof(CameraReactJointAmount))?.SetValue(Math.Max(data.CameraReactJointAmount, (Byte)2));
+                    Node(nameof(JointIdCount))?.SetValue(Math.Max(data.JointIdCount, (Byte)2));
                 }
             }
         }

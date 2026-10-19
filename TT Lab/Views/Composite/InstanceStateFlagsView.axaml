@@ -16,11 +16,11 @@
                     <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding CollisionActive}" Margin="0,0,0,0" CheckBoxName="Collision active"/>
                     <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding Visible}" Margin="0,0,0,0" CheckBoxName="Visible"/>
                     <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding ShadowActive}" Margin="0,0,0,0" CheckBoxName="Shadows Active"/>
-                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding PlayableCharacterCanMoveAlong}" Margin="0,0,0,0" CheckBoxName="Playable character can move along"/>
+                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding CarriesRiders}" Margin="0,0,0,0" CheckBoxName="Carries riders"/>
                     <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding TracksMovement}" Margin="0,0,0,0" CheckBoxName="Tracks movement (what stands on it moves along)"/>
-                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding SyncCrossChunkState}" Margin="0,0,0,0" CheckBoxName="Has a persistent flag"/>
-                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding PersistentFlagInChunkStore}" Margin="0,0,0,0" CheckBoxName="Persistent flag in the chunk's own store"/>
-                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding ReceiveOnTriggerSignals}" Margin="0,0,0,0" CheckBoxName="Receive OnTrigger signals"/>
+                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding PersistentFlag}" Margin="0,0,0,0" CheckBoxName="Has a persistent flag"/>
+                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding FlagInChunkStore}" Margin="0,0,0,0" CheckBoxName="Persistent flag in the chunk's own store"/>
+                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding ReceivesTriggerSignals}" Margin="0,0,0,0" CheckBoxName="Receives trigger signals"/>
                     <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding CanDamageCharacter}" Margin="0,0,0,0" CheckBoxName="Can damage character"/>
                     <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding SolidToBodySlam}" Margin="0,0,0,0" CheckBoxName="Solid to body slam"/>
                     <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding SolidToSlide}" Margin="0,0,0,0" CheckBoxName="Solid to slide"/>
@@ -29,21 +29,21 @@
                     <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding SolidToThrownCortex}" Margin="0,0,0,0" CheckBoxName="Solid to thrown Cortex"/>
                     <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding Targettable}" Margin="0,0,0,0" CheckBoxName="Targetable"/>
                     <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding CanAlwaysDamageCharacter}" Margin="0,0,0,0" CheckBoxName="Can always damage character?"/>
-                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding BulletsWillBounceBack}" Margin="0,0,0,0" CheckBoxName="Bullets will bounce back"/>
-                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding SnapToGround}" Margin="0,0,0,0" CheckBoxName="Snap to the ground when created"/>
-                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding Unknown14}" Margin="0,0,0,0" CheckBoxName="Unknown 14"/>
-                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding Unknown15}" Margin="0,0,0,0" CheckBoxName="Unknown 15"/>
-                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding Unknown16}" Margin="0,0,0,0" CheckBoxName="Unknown 16"/>
-                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding Unknown17}" Margin="0,0,0,0" CheckBoxName="Unknown 17"/>
-                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding Unknown18}" Margin="0,0,0,0" CheckBoxName="Unknown 18"/>
-                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding Unknown19}" Margin="0,0,0,0" CheckBoxName="Unknown 19"/>
-                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding Unknown20}" Margin="0,0,0,0" CheckBoxName="Unknown 20"/>
-                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding Unknown21}" Margin="0,0,0,0" CheckBoxName="Unknown 21"/>
-                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding Unknown22}" Margin="0,0,0,0" CheckBoxName="Unknown 22"/>
-                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding Unknown23}" Margin="0,0,0,0" CheckBoxName="Unknown 23"/>
-                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding Unknown24}" Margin="0,0,0,0" CheckBoxName="Unknown 24"/>
-                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding Unknown25}" Margin="0,0,0,0" CheckBoxName="Unknown 25"/>
-                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding Unknown26}" Margin="0,0,0,0" CheckBoxName="Unknown 26"/>
+                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding BulletsBounceBack}" Margin="0,0,0,0" CheckBoxName="Bullets bounce back"/>
+                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding SnapsToGround}" Margin="0,0,0,0" CheckBoxName="Snaps to the ground when created"/>
+                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding SoftFlag19}" Margin="0,0,0,0" CheckBoxName="Soft flag 19"/>
+                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding SoftFlag20}" Margin="0,0,0,0" CheckBoxName="Soft flag 20"/>
+                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding SoftFlag21}" Margin="0,0,0,0" CheckBoxName="Soft flag 21"/>
+                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding SoftFlag22}" Margin="0,0,0,0" CheckBoxName="Soft flag 22"/>
+                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding SoftFlag23}" Margin="0,0,0,0" CheckBoxName="Soft flag 23"/>
+                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding SoftFlag24}" Margin="0,0,0,0" CheckBoxName="Soft flag 24"/>
+                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding SoftFlag25}" Margin="0,0,0,0" CheckBoxName="Soft flag 25"/>
+                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding SoftFlag26}" Margin="0,0,0,0" CheckBoxName="Soft flag 26"/>
+                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding SoftFlag27}" Margin="0,0,0,0" CheckBoxName="Soft flag 27"/>
+                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding SoftFlag28}" Margin="0,0,0,0" CheckBoxName="Soft flag 28"/>
+                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding SoftFlag29}" Margin="0,0,0,0" CheckBoxName="Soft flag 29"/>
+                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding SoftFlag30}" Margin="0,0,0,0" CheckBoxName="Soft flag 30"/>
+                    <controls:LabeledCheckBox LayoutOrientation="Horizontal" Checked="{Binding SoftFlag31}" Margin="0,0,0,0" CheckBoxName="Soft flag 31"/>
                 </UniformGrid>
             </ScrollViewer>
         </Grid>

@@ -75,10 +75,10 @@ public class TriggerData : AbstractAssetData
         DeriveFromHeader();
         CheckInterval = trigger.CheckInterval;
         InstancesGrowth = trigger.InstancesGrowth;
-        TriggerMessage1 = 0;
-        TriggerMessage2 = 0;
-        TriggerMessage3 = 0;
-        TriggerMessage4 = 0;
+        OnEnterOnce = 0;
+        OnEnter = 0;
+        OnStay = 0;
+        OnExit = 0;
     }
 
     [JsonProperty(Required = Required.Always)]
@@ -116,10 +116,10 @@ public class TriggerData : AbstractAssetData
     
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Header (raw)", Hint = "The kind byte, the message bits and the polling bit as one word, edited through the fields below")]
-    [EditorLinkedField(typeof(Trigger1HeaderController), nameof(TriggerArgument1Enabled))]
-    [EditorLinkedField(typeof(Trigger2HeaderController), nameof(TriggerArgument2Enabled))]
-    [EditorLinkedField(typeof(Trigger3HeaderController), nameof(TriggerArgument3Enabled))]
-    [EditorLinkedField(typeof(Trigger4HeaderController), nameof(TriggerArgument4Enabled))]
+    [EditorLinkedField(typeof(Trigger1HeaderController), nameof(OnEnterOnceEnabled))]
+    [EditorLinkedField(typeof(Trigger2HeaderController), nameof(OnEnterEnabled))]
+    [EditorLinkedField(typeof(Trigger3HeaderController), nameof(OnStayEnabled))]
+    [EditorLinkedField(typeof(Trigger4HeaderController), nameof(OnExitEnabled))]
     [EditorLinkedField(typeof(KindHeaderController), nameof(Kind))]
     [EditorLinkedField(typeof(NotPolledHeaderController), nameof(NotPolled))]
     public UInt32 Header { get; set; }
@@ -145,57 +145,57 @@ public class TriggerData : AbstractAssetData
     [EditorHidden]
     public UInt32 InstancesGrowth { get; set; }
     
-    [Editable(Caption = "On Enter Once Enabled", Hint = "Header bit 11: the first message is sent to what enters the box until anything has been inside it")]
+    [Editable(Hint = "Header bit 11: the first message is sent to what enters the box until anything has been inside it")]
     [EditorLinkedField(typeof(HeaderTrigger1Controller), nameof(Header))]
     [EditorLinkedField(typeof(NotASoundBox), nameof(Kind))]
     [EditorHiddenIn("Camera")]
-    public Boolean TriggerArgument1Enabled { get; set; }
+    public Boolean OnEnterOnceEnabled { get; set; }
     
     [JsonProperty(Required = Required.Always)]
-    [Editable(Caption = "On Enter Once")]
-    [EditorLinkedField(typeof(Message1Read), nameof(TriggerArgument1Enabled))]
+    [Editable]
+    [EditorLinkedField(typeof(Message1Read), nameof(OnEnterOnceEnabled))]
     [EditorLinkedField(typeof(Message1Read), nameof(Kind))]
     [EditorHiddenIn("Camera")]
-    public UInt16 TriggerMessage1 { get; set; }
+    public UInt16 OnEnterOnce { get; set; }
     
-    [Editable(Caption = "On Enter Enabled", Hint = "Header bit 8: the second message is sent to what enters the box when the first isn't")]
+    [Editable(Hint = "Header bit 8: the second message is sent to what enters the box when the first isn't")]
     [EditorLinkedField(typeof(HeaderTrigger2Controller), nameof(Header))]
     [EditorLinkedField(typeof(NotASoundBox), nameof(Kind))]
     [EditorHiddenIn("Camera")]
-    public Boolean TriggerArgument2Enabled { get; set; }
+    public Boolean OnEnterEnabled { get; set; }
     
     [JsonProperty(Required = Required.Always)]
-    [Editable(Caption = "On Enter")]
-    [EditorLinkedField(typeof(Message2Read), nameof(TriggerArgument2Enabled))]
+    [Editable]
+    [EditorLinkedField(typeof(Message2Read), nameof(OnEnterEnabled))]
     [EditorLinkedField(typeof(Message2Read), nameof(Kind))]
     [EditorHiddenIn("Camera")]
-    public UInt16 TriggerMessage2 { get; set; }
+    public UInt16 OnEnter { get; set; }
     
-    [Editable(Caption = "On Stay Enabled", Hint = "Header bit 9: the third message is sent to what stays in the box at every check, and to what enters it when neither of the first two is")]
+    [Editable(Hint = "Header bit 9: the third message is sent to what stays in the box at every check, and to what enters it when neither of the first two is")]
     [EditorLinkedField(typeof(HeaderTrigger3Controller), nameof(Header))]
     [EditorLinkedField(typeof(NotASoundBox), nameof(Kind))]
     [EditorHiddenIn("Camera")]
-    public Boolean TriggerArgument3Enabled { get; set; }
+    public Boolean OnStayEnabled { get; set; }
     
     [JsonProperty(Required = Required.Always)]
-    [Editable(Caption = "On Stay")]
-    [EditorLinkedField(typeof(Message3Read), nameof(TriggerArgument3Enabled))]
+    [Editable]
+    [EditorLinkedField(typeof(Message3Read), nameof(OnStayEnabled))]
     [EditorLinkedField(typeof(Message3Read), nameof(Kind))]
     [EditorHiddenIn("Camera")]
-    public UInt16 TriggerMessage3 { get; set; }
+    public UInt16 OnStay { get; set; }
     
-    [Editable(Caption = "On Exit Enabled", Hint = "Header bit 10: the fourth message is sent to what leaves the box")]
+    [Editable(Hint = "Header bit 10: the fourth message is sent to what leaves the box")]
     [EditorLinkedField(typeof(HeaderTrigger4Controller), nameof(Header))]
     [EditorLinkedField(typeof(NotASoundBox), nameof(Kind))]
     [EditorHiddenIn("Camera")]
-    public Boolean TriggerArgument4Enabled { get; set; }
+    public Boolean OnExitEnabled { get; set; }
     
     [JsonProperty(Required = Required.Always)]
-    [Editable(Caption = "On Exit")]
-    [EditorLinkedField(typeof(Message4Read), nameof(TriggerArgument4Enabled))]
+    [Editable]
+    [EditorLinkedField(typeof(Message4Read), nameof(OnExitEnabled))]
     [EditorLinkedField(typeof(Message4Read), nameof(Kind))]
     [EditorHiddenIn("Camera")]
-    public UInt16 TriggerMessage4 { get; set; }
+    public UInt16 OnExit { get; set; }
     
     // The game turns the box by the quaternion's matrix (MatrixFromRotation, x, y, z, then w): the angles of it, and the quaternion kept
     private void SetGameRotation(Vector4 rotation)
@@ -237,10 +237,10 @@ public class TriggerData : AbstractAssetData
     // The fields the editor shows of the header, which aren't stored: the header is what the game has
     private void DeriveFromHeader()
     {
-        TriggerArgument1Enabled = (Header >> 0xB & 0x1) != 0;
-        TriggerArgument2Enabled = (Header >> 0x8 & 0x1) != 0;
-        TriggerArgument3Enabled = (Header >> 0x9 & 0x1) != 0;
-        TriggerArgument4Enabled = (Header >> 0xA & 0x1) != 0;
+        OnEnterOnceEnabled = (Header >> 0xB & 0x1) != 0;
+        OnEnterEnabled = (Header >> 0x8 & 0x1) != 0;
+        OnStayEnabled = (Header >> 0x9 & 0x1) != 0;
+        OnExitEnabled = (Header >> 0xA & 0x1) != 0;
         Kind = (Byte)Header;
         NotPolled = (Header >> 0xC & 0x1) != 0;
     }
@@ -266,10 +266,10 @@ public class TriggerData : AbstractAssetData
         DeriveFromHeader();
         CheckInterval = trigger.Trigger.CheckInterval;
         InstancesGrowth = trigger.Trigger.InstancesGrowth;
-        TriggerMessage1 = trigger.TriggerMessages[0];
-        TriggerMessage2 = trigger.TriggerMessages[1];
-        TriggerMessage3 = trigger.TriggerMessages[2];
-        TriggerMessage4 = trigger.TriggerMessages[3];
+        OnEnterOnce = trigger.TriggerMessages[0];
+        OnEnter = trigger.TriggerMessages[1];
+        OnStay = trigger.TriggerMessages[2];
+        OnExit = trigger.TriggerMessages[3];
     }
 
     public override ITwinItem Export(ITwinItemFactory factory)
@@ -296,10 +296,10 @@ public class TriggerData : AbstractAssetData
             trigger.Instances.Add((UInt16)(indexes?.InstanceReference(Owner.LayoutID ?? 0, instance) ?? instance.ExportTwinID));
         }
         trigger.Write(writer);
-        writer.Write(TriggerMessage1);
-        writer.Write(TriggerMessage2);
-        writer.Write(TriggerMessage3);
-        writer.Write(TriggerMessage4);
+        writer.Write(OnEnterOnce);
+        writer.Write(OnEnter);
+        writer.Write(OnStay);
+        writer.Write(OnExit);
 
         writer.Flush();
         ms.Position = 0;
@@ -378,22 +378,22 @@ public class TriggerData : AbstractAssetData
     // A message is only sent with its bit
     private sealed class Message1Read : NotASoundBox
     {
-        protected override Boolean IsRead(TriggerData owner) => owner.Kind != 0 && owner.TriggerArgument1Enabled;
+        protected override Boolean IsRead(TriggerData owner) => owner.Kind != 0 && owner.OnEnterOnceEnabled;
     }
 
     private sealed class Message2Read : NotASoundBox
     {
-        protected override Boolean IsRead(TriggerData owner) => owner.Kind != 0 && owner.TriggerArgument2Enabled;
+        protected override Boolean IsRead(TriggerData owner) => owner.Kind != 0 && owner.OnEnterEnabled;
     }
 
     private sealed class Message3Read : NotASoundBox
     {
-        protected override Boolean IsRead(TriggerData owner) => owner.Kind != 0 && owner.TriggerArgument3Enabled;
+        protected override Boolean IsRead(TriggerData owner) => owner.Kind != 0 && owner.OnStayEnabled;
     }
 
     private sealed class Message4Read : NotASoundBox
     {
-        protected override Boolean IsRead(TriggerData owner) => owner.Kind != 0 && owner.TriggerArgument4Enabled;
+        protected override Boolean IsRead(TriggerData owner) => owner.Kind != 0 && owner.OnExitEnabled;
     }
 
     private class Trigger1HeaderController : IFieldChange

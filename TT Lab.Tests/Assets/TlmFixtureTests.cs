@@ -294,7 +294,7 @@ public sealed class TlmFixtureTests : IDisposable
         var before = _assets.Export(ogi);
         var skinBefore = _assets.Export(_assets.Get(data.Skin));
         var bodiesBefore = data.RigidModelIds.Select(body => _assets.Export(_assets.Get(body))).ToList();
-        var bodyJoints = data.RigidModelJointIndices.ToList();
+        var bodyJoints = data.RigidModelJoints.ToList();
         var animationsBefore = data.Animations.Select(animation => (animation.ID, animation.Name, TlmAnimations.GetExactBytes(animation))).ToList();
         var joints = data.Joints.Select(TestGeometry.Serialize).ToList();
         var inverseBinds = data.SkinInverseMatrices.Select(TestGeometry.Serialize).ToList();
@@ -313,7 +313,7 @@ public sealed class TlmFixtureTests : IDisposable
         Assert.Equal(exitPoints, read.ExitPoints.Select(TestGeometry.Serialize));
         Assert.Equal(hulls, read.CollisionHulls.Select(TestGeometry.Serialize));
         Assert.Equal(hullJoints, read.CollisionHullJoints);
-        Assert.Equal(bodyJoints, read.RigidModelJointIndices);
+        Assert.Equal(bodyJoints, read.RigidModelJoints);
         Assert.Equal(bodiesBefore, read.RigidModelIds.Select(body => _assets.Export(_assets.Get(body))));
         Assert.Equal(skinBefore, _assets.Export(_assets.Get(read.Skin)));
         Assert.Equal(before, _assets.Export(ogi));
@@ -355,7 +355,7 @@ public sealed class TlmFixtureTests : IDisposable
         Assert.Equal(bodies + added.Count, read.RigidModelIds.Count);
         for (var i = 0; i < added.Count; i++)
         {
-            Assert.Equal(added[i].GetInt("joint"), read.RigidModelJointIndices[bodies + i]);
+            Assert.Equal(added[i].GetInt("joint"), read.RigidModelJoints[bodies + i]);
             var positions = Positions(_assets, read.RigidModelIds[bodies + i]);
             AssertClose(Vector(added[i], "offset"), positions.Aggregate(Vector3.Add) / positions.Count);
         }
@@ -513,7 +513,7 @@ public sealed class TlmFixtureTests : IDisposable
         Assert.All(newShape.Skip(1), offset => AssertClose(Vector3.Zero, offset));
 
         // The bodies are where they were put relative to their joint's rest, whatever pose was on
-        Assert.Equal([1, 2, 1], read.RigidModelJointIndices.Select(joint => (int)joint));
+        Assert.Equal([1, 2, 1], read.RigidModelJoints.Select(joint => (int)joint));
         Assert.Equal(bodyBefore, _assets.Export(_assets.Get(read.RigidModelIds[0])));
         var hat = Positions(_assets, read.RigidModelIds[1]);
         Assert.Equal(8, hat.Count);
@@ -645,7 +645,7 @@ public sealed class TlmFixtureTests : IDisposable
         var data = ((IAsset)_ogi).GetData<OGIData>();
         var expectations = Expectations(BlenderRiggedName);
         var skinBefore = _assets.Get(data.Skin).GetData<SkinData>().SubSkins.Sum(subSkin => subSkin.Vertexes.Count);
-        var jointsBefore = data.RigidModelJointIndices.Select(joint => (int)joint).ToList();
+        var jointsBefore = data.RigidModelJoints.Select(joint => (int)joint).ToList();
 
         var read = new OGIData(_ogi);
         read.ReadTlm(TlmFile.Load(FixturePath(BlenderRiggedName)));
@@ -654,8 +654,8 @@ public sealed class TlmFixtureTests : IDisposable
         var skin = _assets.Get(read.Skin).GetData<SkinData>();
         Assert.Equal(skinBefore + expectations.GetInt("skin_vertexes_added"), skin.SubSkins.Sum(subSkin => subSkin.Vertexes.Count));
         var added = expectations.GetFloats("body_joints_added").Select(joint => (int)joint);
-        Assert.Equal(jointsBefore.Concat(added).Order(), read.RigidModelJointIndices.Select(joint => (int)joint).Order());
-        var baseModel = read.RigidModelIds.Zip(read.RigidModelJointIndices).Single(body => body.Second == 0 && !data.RigidModelIds.Contains(body.First)).First;
+        Assert.Equal(jointsBefore.Concat(added).Order(), read.RigidModelJoints.Select(joint => (int)joint).Order());
+        var baseModel = read.RigidModelIds.Zip(read.RigidModelJoints).Single(body => body.Second == 0 && !data.RigidModelIds.Contains(body.First)).First;
         var positions = Positions(_assets, baseModel);
         AssertClose(Vector(expectations, "base_offset"), positions.Aggregate(Vector3.Add) / positions.Count);
         Assert.NotEmpty(_assets.Export(_ogi));
@@ -735,7 +735,7 @@ public sealed class TlmFixtureTests : IDisposable
         Assert.Equal(LabURI.Empty, read.BlendSkin);
         Assert.Empty(read.Animations);
         var body = Assert.Single(read.RigidModelIds);
-        Assert.Equal((Byte)0, Assert.Single(read.RigidModelJointIndices));
+        Assert.Equal((Byte)0, Assert.Single(read.RigidModelJoints));
         Assert.Empty(read.ExitPoints);
         Assert.Empty(read.CollisionHulls);
         Assert.Equal((-0.5f, 0f, -0.5f, 1f), (read.BoundingBox[0].X, read.BoundingBox[0].Y, read.BoundingBox[0].Z, read.BoundingBox[0].W));
@@ -758,7 +758,7 @@ public sealed class TlmFixtureTests : IDisposable
         var material = _assets.Get<Material>(Assert.Single(meshData.Materials.Distinct()));
         Assert.False(material.IsInternal);
         var materialData = ((IAsset)material).GetData<MaterialData>();
-        Assert.Equal(0u, materialData.DmaChainIndex);
+        Assert.Equal(0u, materialData.RenderBucket);
         var shader = Assert.Single(materialData.Shaders);
         Assert.Equal(TwinShader.Type.UnlitSkydome, shader.ShaderType);
         Assert.Equal(TwinShader.DepthTestMethod.ALWAYS, shader.DepthTest);
@@ -820,7 +820,7 @@ public sealed class TlmFixtureTests : IDisposable
         scenery.SetData(read);
 
         Assert.False(Assert.Single(read.Placements).IsLod);
-        Assert.True(read.HasLighting);
+        Assert.True(read.HasLights);
         // The lights new chunks get, a third grey at 4.5 and 3
         var ambient = Assert.Single(read.AmbientLights);
         Assert.Equal((DefaultLights.ThirdGrey, DefaultLights.AmbientIntensity), (ambient.Color.X, ambient.Intensity));

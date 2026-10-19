@@ -31,7 +31,7 @@ import struct
 import sys
 import typing
 
-PROTOCOL = 1
+PROTOCOL = 2
 # A header past this is no header of TT Lab's
 MOST_HEADER = 16 * 1024 * 1024
 MOST_PAYLOAD = 1024 * 1024 * 1024

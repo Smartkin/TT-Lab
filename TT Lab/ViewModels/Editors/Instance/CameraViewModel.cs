@@ -38,8 +38,8 @@ namespace TT_Lab.ViewModels.Editors.Instance
         private UInt32 blendInYaw;
         private Single blendInDistance;
         private Byte group;
-        private ITwinCamera.CameraType cameraType1 = ITwinCamera.CameraType.Null;
-        private ITwinCamera.CameraType cameraType2 = ITwinCamera.CameraType.Null;
+        private ITwinCamera.CameraType cameraType1 = ITwinCamera.CameraType.None;
+        private ITwinCamera.CameraType cameraType2 = ITwinCamera.CameraType.None;
         private BaseCameraViewModel? mainCamera1;
         private BaseCameraViewModel? mainCamera2;
 
@@ -94,21 +94,21 @@ namespace TT_Lab.ViewModels.Editors.Instance
             data.YawSpeed = YawSpeed;
             data.BlendInYaw = BlendInYaw;
             data.Group = Group;
-            if (MainCamera1 != null)
+            if (CameraLookAt != null)
             {
-                MainCamera1.Save(data.MainCamera1);
+                CameraLookAt.Save(data.CameraLookAt);
             }
             else
             {
-                data.MainCamera1 = null;
+                data.CameraLookAt = null;
             }
-            if (MainCamera2 != null)
+            if (CameraPositioning != null)
             {
-                MainCamera2.Save(data.MainCamera2);
+                CameraPositioning.Save(data.CameraPositioning);
             }
             else
             {
-                data.MainCamera2 = null;
+                data.CameraPositioning = null;
             }
             
             base.Save();
@@ -145,19 +145,19 @@ namespace TT_Lab.ViewModels.Editors.Instance
             blendInYaw = data.BlendInYaw;
             blendInDistance = data.BlendInDistance;
             group = data.Group;
-            CameraType1 = ITwinCamera.CameraType.Null;
-            CameraType2 = ITwinCamera.CameraType.Null;
-            if (data.MainCamera1 != null && subIdToCamVM.ContainsKey(data.MainCamera1.GetCameraType()))
+            CameraType1 = ITwinCamera.CameraType.None;
+            CameraType2 = ITwinCamera.CameraType.None;
+            if (data.CameraLookAt != null && subIdToCamVM.ContainsKey(data.CameraLookAt.GetCameraType()))
             {
-                CameraType1 = data.MainCamera1.GetCameraType();
-                MainCamera1 = (BaseCameraViewModel)Activator.CreateInstance(subIdToCamVM[data.MainCamera1.GetCameraType()], data.MainCamera1)!;
-                DirtyTracker.AddChild(MainCamera1);
+                CameraType1 = data.CameraLookAt.GetCameraType();
+                CameraLookAt = (BaseCameraViewModel)Activator.CreateInstance(subIdToCamVM[data.CameraLookAt.GetCameraType()], data.CameraLookAt)!;
+                DirtyTracker.AddChild(CameraLookAt);
             }
-            if (data.MainCamera2 != null && subIdToCamVM.ContainsKey(data.MainCamera2.GetCameraType()))
+            if (data.CameraPositioning != null && subIdToCamVM.ContainsKey(data.CameraPositioning.GetCameraType()))
             {
-                CameraType2 = data.MainCamera2.GetCameraType();
-                MainCamera2 = (BaseCameraViewModel)Activator.CreateInstance(subIdToCamVM[data.MainCamera2.GetCameraType()], data.MainCamera2)!;
-                DirtyTracker.AddChild(MainCamera2);
+                CameraType2 = data.CameraPositioning.GetCameraType();
+                CameraPositioning = (BaseCameraViewModel)Activator.CreateInstance(subIdToCamVM[data.CameraPositioning.GetCameraType()], data.CameraPositioning)!;
+                DirtyTracker.AddChild(CameraPositioning);
             }
         }
 
@@ -453,13 +453,13 @@ namespace TT_Lab.ViewModels.Editors.Instance
             }
         }
 
-        public BaseCameraViewModel? MainCamera1
+        public BaseCameraViewModel? CameraLookAt
         {
             get => mainCamera1;
             set => mainCamera1 = value;
         }
 
-        public BaseCameraViewModel? MainCamera2
+        public BaseCameraViewModel? CameraPositioning
         {
             get => mainCamera2;
             set => mainCamera2 = value;
@@ -480,7 +480,7 @@ namespace TT_Lab.ViewModels.Editors.Instance
                 cameraType1 = value;
                 if (IsDataLoaded)
                 {
-                    UpdateCameraViewModel(ref mainCamera1, nameof(MainCamera1), cameraType1);
+                    UpdateCameraViewModel(ref mainCamera1, nameof(CameraLookAt), cameraType1);
                 }
 
                 NotifyOfPropertyChange();
@@ -500,7 +500,7 @@ namespace TT_Lab.ViewModels.Editors.Instance
                 cameraType2 = value;
                 if (IsDataLoaded)
                 {
-                    UpdateCameraViewModel(ref mainCamera2, nameof(MainCamera2), cameraType2);
+                    UpdateCameraViewModel(ref mainCamera2, nameof(CameraPositioning), cameraType2);
                 }
 
                 NotifyOfPropertyChange();

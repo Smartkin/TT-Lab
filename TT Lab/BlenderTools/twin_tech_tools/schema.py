@@ -446,7 +446,7 @@ OBJECT_TYPES = [
     TwinType("Body", "Rigid body", [Field("Order", "int", description="Position among the model's rigid bodies")],
              "A mesh following the bone its Child Of constraint targets"),
     TwinType("Scenery", "Scenery", [
-        Field("FogColor", "fog", label="Fog", description="The fog the game mixes into the distance while the player is in the chunk"),
+        Field("Fog", "fog", description="The fog the game mixes into the distance while the player is in the chunk"),
         Field("TreeDepth", "int", minimum=1, maximum=8, default=5,
               description="How many levels below its root the tree the game culls the scenery with goes, TT Lab makes it from where the meshes are"),
         Field("BoundsMin", "vec3", label="Bounds Min", description="Smallest corner of the box the game keeps the chunk's objects in, it has to hold every place "
@@ -472,10 +472,10 @@ OBJECT_TYPES = [
         Field("Node", "string", description="The node of the tree it's culled with, kept while its box still holds the LOD. New LODs go to the deepest "
               "node holding them", advanced=True),
         Field("Matrix", "matrix", description="Transform as the game has it, the object's replaces it once moved", advanced=True),
-        Field("LodType", "enum", enum="LodType", default="COMPRESSED"),
+        Field("LodType", "enum", enum="LodType", default="SquaredDistances"),
         Field("MinDrawDistance", "int"),
         Field("MaxDrawDistance", "int", default=65535),
-        Field("ModelsDrawDistances", "ivec3", description="Distances the level meshes switch at"),
+        Field("SwitchDistances", "ivec3", description="Distances the level meshes switch at"),
         Field("BoundingBox", "box", description="Box the game culls the LOD with, TT Lab works it out when it doesn't hold the LOD", advanced=True),
     ], "Meshes the game switches between by distance, every mesh under the LOD's object is a level"),
     TwinType("LodMesh", "LOD level", [Field("Level", "int", description="Which of the LOD's meshes this is, 0 is the closest")]),

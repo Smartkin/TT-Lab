@@ -18,15 +18,15 @@ namespace Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout
         /// <summary>Kind 2's sound, scripts play it with DoSound</summary>
         UInt16 StepSoundId2 { get; set; }
         /// <summary>Kind 0's particle system: objects landing on the surface and touching water</summary>
-        UInt16 ImpactParticleSystemId { get; set; }
+        UInt16 ImpactParticles { get; set; }
         /// <summary>Kind 4's particle system: objects landing hard on the surface</summary>
-        UInt16 HardImpactParticleSystemId { get; set; }
+        UInt16 HardImpactParticles { get; set; }
         /// <summary>Kind 0's sound: objects landing on the surface and touching water</summary>
         UInt16 ImpactSoundId { get; set; }
         /// <summary>Kind 4's sound: objects landing hard on the surface</summary>
         UInt16 HardImpactSoundId { get; set; }
         /// <summary>Kinds 1 and 2's particle system</summary>
-        UInt16 StepParticleSystemId { get; set; }
+        UInt16 StepParticles { get; set; }
         /// <summary>Kind 3's sound, scripts play it with DoSound (on sand it also throws up sand)</summary>
         UInt16 LandSoundId { get; set; }
         /// <summary>Kind 5's sound: objects scraping along the surface</summary>
@@ -41,7 +41,7 @@ namespace Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout
         /// The flow: a velocity along the ground (X and Z) the surface carries the characters on it along at (AccelerateOnSurface adds it
         /// to where they're steered). (0, 0, 0, 1) on every retail surface
         /// </summary>
-        Vector4 UnusedVector { get; set; }
+        Vector4 Flow { get; set; }
         /// <summary>
         /// What touching the surface does: handed to the player standing on a surface with
         /// <see cref="SurfaceCollisionFlags.SendsContactMessageToPlayer"/> and to the agents of rigid bodies touching one with
@@ -66,7 +66,7 @@ namespace Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout
         /// (AccelerateOnSurface): 1000000 on most surfaces, 5 and 2 on the slippy ones, 120 on liquids and deadly surfaces. A held
         /// crouch slide's time runs 3.5 over it slower
         /// </summary>
-        public const Int32 Unread5 = 5;
+        public const Int32 GroundAcceleration = 5;
         /// <summary>
         /// How hard rigid bodies grip the surface (with their own friction) and how fast a character who left it steers in the air
         /// (10 + 40 times it a second): 1 on most, 0.7 on metal and rock, 0.05 on ice, 0 on the AI walls
@@ -75,12 +75,12 @@ namespace Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout
         /// <summary>What rigid bodies' restitution (their bounce) is multiplied by on the surface: 1 on most, 0.5 on soft grounds, 0.1 on liquids and deadly surfaces</summary>
         public const Int32 Restitution = 7;
         /// <summary>
-        /// How hard ground steeper than <see cref="Unread9"/> pulls a character downhill, in units a second per second, all of it from
+        /// How hard ground steeper than <see cref="DownhillPullSlope"/> pulls a character downhill, in units a second per second, all of it from
         /// 30 degrees on (AccelerateOnSurface): 35 or 45 on the slippy surfaces, 0 elsewhere
         /// </summary>
-        public const Int32 Unread8 = 8;
+        public const Int32 DownhillPull = 8;
         /// <summary>The ground's normal's Y below which the downhill pull works: 0.98 or 0.99 on the slippy surfaces, 0 elsewhere</summary>
-        public const Int32 Unread9 = 9;
+        public const Int32 DownhillPullSlope = 9;
         public const Int32 Count = 10;
     }
 }

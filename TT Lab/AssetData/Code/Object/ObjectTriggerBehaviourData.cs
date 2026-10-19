@@ -30,11 +30,11 @@ public class ObjectTriggerBehaviourData : IDocumentModel
     public UInt16 MessageID { get; set; }
     
     [JsonProperty(Required = Required.Always)]
-    [Editable(Caption = "Behaviour Runner", EditorDescType = typeof(TriggerMessageRunnerEditorDesc), Hint = "Which of the instance's two behaviour runners the behaviour " +
+    [Editable(EditorDescType = typeof(TriggerMessageRunnerEditorDesc), Hint = "Which of the instance's two behaviour runners the behaviour " +
               "starts on, both run every frame. It takes over its runner while its starter's priority is higher than what runs there, or the same with " +
               "another starter, else the message does nothing. Hover a choice for what it does")]
     [EditorParam(TextFieldViewModel.TextFieldNumberRange, new[] { 0, 1 })]
-    public Byte BehaviourCallerIndex { get; set; }
+    public Byte BehaviourRunner { get; set; }
 
     // An object's node has two behaviour runners (the decomp's ObjectNodeBase::runners, OnTriggerMessage starts the message's starter on
     // the one of this bit), the instance's spawn script runs on the first
@@ -59,11 +59,11 @@ public class ObjectTriggerBehaviourData : IDocumentModel
 
     public ObjectTriggerBehaviourData(IAsset owner, TwinObjectTriggerBehaviour triggerBehaviour, Dictionary<string, TwinBehaviourStarter> starterMap)
     {
-        var starter = starterMap.Values.First(s => s.GetID() == triggerBehaviour.TriggerBehaviour);
+        var starter = starterMap.Values.First(s => s.GetID() == triggerBehaviour.Starter);
         TriggerBehaviour = AssetManager.Get().GetUriByTwinId<BehaviourGraph>(owner, (uint)(starter.Assigners[0].Behaviour - 1));
         Debug.Assert(TriggerBehaviour != LabURI.Empty, "Trigger behaviour must not link to an empty behaviour");
         MessageID = triggerBehaviour.MessageID;
-        BehaviourCallerIndex = triggerBehaviour.BehaviourCallerIndex;
+        BehaviourRunner = triggerBehaviour.BehaviourRunner;
     }
 
     public string DocumentName => "Object Trigger Behaviour";

@@ -117,7 +117,7 @@ public class ShaderViewModel : Conductor<IScreen>.Collection.AllActive, IHavePar
         _specOfColD = shader.SpecOfColD;
         _fixedAlphaValue = shader.FixedAlphaValue;
         _texFilterWhenTextureIsExpanded = shader.TextureFilterWhenTextureIsExpanded;
-        _alphaCorrectionValue = shader.AlphaCorrectionValue;
+        _alphaCorrectionValue = shader.ReceivesShadows;
         _zValueDrawMask = shader.ZValueDrawingMask;
         _lodParamK = shader.LodParamK;
         _lodParamL = shader.LodParamL;
@@ -133,7 +133,7 @@ public class ShaderViewModel : Conductor<IScreen>.Collection.AllActive, IHavePar
         dirtyTracker.RemoveChild(_uvScrollSpeed);
         _leftoverVector = new Vector4ViewModel(shader.LeftoverVector);
         _shaderColor = new Vector4ViewModel(shader.ShaderColor);
-        _uvScrollSpeed = new Vector4ViewModel(shader.UvScrollSpeed);
+        _uvScrollSpeed = new Vector4ViewModel(shader.UvScroll);
         dirtyTracker.AddChild(_leftoverVector);
         dirtyTracker.AddChild(_shaderColor);
         dirtyTracker.AddChild(_uvScrollSpeed);
@@ -176,7 +176,7 @@ public class ShaderViewModel : Conductor<IScreen>.Collection.AllActive, IHavePar
         o.SpecOfColD = SpecOfColD;
         o.FixedAlphaValue = FixedAlphaValue;
         o.TextureFilterWhenTextureIsExpanded = TexFilterWhenTextureIsExpanded;
-        o.AlphaCorrectionValue = AlphaCorrectionValue;
+        o.ReceivesShadows = ReceivesShadows;
         o.ZValueDrawingMask = ZValueDrawMask;
         o.LodParamK = LodParamK;
         o.LodParamL = LodParamL;
@@ -201,12 +201,12 @@ public class ShaderViewModel : Conductor<IScreen>.Collection.AllActive, IHavePar
             Z = ShaderColor.Z,
             W = ShaderColor.W,
         };
-        o.UvScrollSpeed = new Vector4
+        o.UvScroll = new Vector4
         {
-            X = UvScrollSpeed.X,
-            Y = UvScrollSpeed.Y,
-            Z = UvScrollSpeed.Z,
-            W = UvScrollSpeed.W,
+            X = UvScroll.X,
+            Y = UvScroll.Y,
+            Z = UvScroll.Z,
+            W = UvScroll.W,
         };
     }
         
@@ -618,7 +618,7 @@ public class ShaderViewModel : Conductor<IScreen>.Collection.AllActive, IHavePar
         }
     }
     [MarkDirty]
-    public Boolean AlphaCorrectionValue
+    public Boolean ReceivesShadows
     {
         get => _alphaCorrectionValue;
         set
@@ -767,7 +767,7 @@ public class ShaderViewModel : Conductor<IScreen>.Collection.AllActive, IHavePar
 
     public Vector4ViewModel ShaderColor => _shaderColor;
 
-    public Vector4ViewModel UvScrollSpeed => _uvScrollSpeed;
+    public Vector4ViewModel UvScroll => _uvScrollSpeed;
 
     public void ResetDirty()
     {

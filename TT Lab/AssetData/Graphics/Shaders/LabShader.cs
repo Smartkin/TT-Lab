@@ -81,7 +81,7 @@ public class LabShader : IDocumentModel
     
     [System.Text.Json.Serialization.JsonConverter(typeof(JsonEnumStringConverter<ShadingMethod>))]
     [Editable]
-    public ShadingMethod ShdMethod { get; set; } = ShadingMethod.GOURAND;
+    public ShadingMethod ShdMethod { get; set; } = ShadingMethod.GOURAUD;
     
     [System.Text.Json.Serialization.JsonConverter(typeof(JsonEnumStringConverter<TextureMapping>))]
     [Editable]
@@ -133,8 +133,8 @@ public class LabShader : IDocumentModel
     
     // The game's "no FBA" bit of its shader settings (bit 56). Shadows only fall where the screen's alpha has its top bit clear, which
     // FBA sets: every retail scenery material has it on, the characters casting shadows off so theirs don't darken them
-    [Editable(Caption = "Receives Shadows", Hint = "On, the GS's FBA is off and what the material draws keeps its alpha: the characters' shadows fall on it, like on every scenery material of the game. Off sets the top bit of its alpha, which keeps shadows off it: the characters that cast shadows have it off, so theirs don't darken them")]
-    public Boolean AlphaCorrectionValue { get; set; } = true;
+    [Editable(Hint = "On, the GS's FBA is off and what the material draws keeps its alpha: the characters' shadows fall on it, like on every scenery material of the game. Off sets the top bit of its alpha, which keeps shadows off it: the characters that cast shadows have it off, so theirs don't darken them")]
+    public Boolean ReceivesShadows { get; set; } = true;
     
     [System.Text.Json.Serialization.JsonConverter(typeof(JsonEnumStringConverter<ZValueDrawMask>))]
     [Editable]
@@ -204,7 +204,7 @@ public class LabShader : IDocumentModel
     [Editable(Caption = "UV scroll", Hint = "X and Y the U and V scroll's phases in turns, Z and W their speeds in turns a second, for the Scroll and Sway settings. The U's cosine sway moves V instead, a mistake of the game's")]
     [EditorLinkedField(typeof(ScrollRead), nameof(XScrollSettings))]
     [EditorLinkedField(typeof(ScrollRead), nameof(YScrollSettings))]
-    public Vector4 UvScrollSpeed { get; set; } = new();
+    public Vector4 UvScroll { get; set; } = new();
     
     [System.Text.Json.Serialization.JsonIgnore]
     [Editable(IsConstructible = true, IsCopiedWhole = true, EditorDescType = typeof(ShaderAnimationEditorDesc), EditorOrientation = Avalonia.Controls.Dock.Top,
@@ -239,7 +239,7 @@ public class LabShader : IDocumentModel
         SpecOfColD = twinShader.SpecOfColD;
         FixedAlphaValue = twinShader.FixedAlphaValue;
         TextureFilterWhenTextureIsExpanded = twinShader.TextureFilterWhenTextureIsExpanded;
-        AlphaCorrectionValue = twinShader.AlphaCorrectionValue;
+        ReceivesShadows = twinShader.ReceivesShadows;
         ZValueDrawingMask = twinShader.ZValueDrawingMask;
         LodParamK = twinShader.LodParamK;
         LodParamL = twinShader.LodParamL;
@@ -252,7 +252,7 @@ public class LabShader : IDocumentModel
         AnimationDrivesColor = twinShader.AnimationDrivesColor;
         LeftoverVector = CloneUtils.Clone(twinShader.LeftoverVector);
         ShaderColor = CloneUtils.Clone(twinShader.ShaderColor);
-        UvScrollSpeed = CloneUtils.Clone(twinShader.UvScrollSpeed);
+        UvScroll = CloneUtils.Clone(twinShader.UvScroll);
         Animation = CloneUtils.DeepClone(twinShader.Animation);
     }
 
@@ -285,7 +285,7 @@ public class LabShader : IDocumentModel
         // result.AppendLine(SpecOfColD.ToString());
         result.AppendLine(FixedAlphaValue.ToString());
         result.AppendLine(TextureFilterWhenTextureIsExpanded.ToString());
-        result.AppendLine(AlphaCorrectionValue.ToString());
+        result.AppendLine(ReceivesShadows.ToString());
         result.AppendLine(ZValueDrawingMask.ToString());
         result.AppendLine(LodParamK.ToString());
         result.AppendLine(LodParamL.ToString());
@@ -298,7 +298,7 @@ public class LabShader : IDocumentModel
         result.AppendLine(AnimationDrivesColor.ToString());
         result.AppendLine(LeftoverVector.ToString());
         result.AppendLine(ShaderColor.ToString());
-        result.AppendLine(UvScrollSpeed.ToString());
+        result.AppendLine(UvScroll.ToString());
 
         return result.ToString();
     }
@@ -356,7 +356,7 @@ public class LabShader : IDocumentModel
         writer.Write((byte)SpecOfColD);
         writer.Write(FixedAlphaValue);
         writer.Write((byte)TextureFilterWhenTextureIsExpanded);
-        writer.Write(AlphaCorrectionValue);
+        writer.Write(ReceivesShadows);
         writer.Write(UnusedFlag);
         writer.Write(AntiAliasing);
         writer.Write((byte)ZValueDrawingMask);
@@ -366,7 +366,7 @@ public class LabShader : IDocumentModel
         writer.Write(LodParamL);
         LeftoverVector.Write(writer);
         ShaderColor.Write(writer);
-        UvScrollSpeed.Write(writer);
+        UvScroll.Write(writer);
         writer.Write(TextureId == LabURI.Empty ? 0U : AssetManager.Get().GetAsset(TextureId).ExportTwinID);
         writer.Write((UInt32)ShaderType);
         Animation?.Write(writer);
@@ -556,7 +556,7 @@ public class LabShader : IDocumentModel
 
     private sealed class ScrollRead : ReadWhen<LabShader>
     {
-        protected override Boolean IsRead(LabShader owner) => owner.XScrollSettings >= XScrollFormula.Linear || owner.YScrollSettings >= YScrollFormula.Linear;
+        protected override Boolean IsRead(LabShader owner) => owner.XScrollSettings >= XScrollFormula.Scroll || owner.YScrollSettings >= YScrollFormula.Scroll;
     }
 
     private sealed class AnimationColorRead : ReadWhen<LabShader>

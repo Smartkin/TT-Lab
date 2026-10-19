@@ -10,7 +10,7 @@ namespace Twinsanity.TwinsanityInterchange.Common.CameraSubtypes
     /// <see cref="Orbit"/>.X the camera stands Orbit.Y from the arena's axis in the target's direction, at its height
     /// plus Orbit.Z, turned back to the world (<see cref="ArenaToWorld"/>). With <see cref="UsesDistanceCurves"/>
     /// the radius and height offset follow the target's distance from the axis instead (FUN_00279810, FUN_0027cef8, FUN_0027cf58),
-    /// and <see cref="MaxTurnRate"/> caps how fast the camera turns around the arena (FUN_00279af8).
+    /// and <see cref="TurnLimit"/> caps how far the camera turns around the arena a frame (BossCamera::LimitTurn).
     /// </summary>
     public class BossCamera : CameraSubBase
     {
@@ -31,9 +31,10 @@ namespace Twinsanity.TwinsanityInterchange.Common.CameraSubtypes
         public Single NearHeightOffset { get; set; }
         public Single FarHeightOffset { get; set; }
         /// <summary>
-        /// The most the camera's direction around the axis turns per second, 0 for no limit
+        /// How far the camera goes around the axis a frame at most, as the length of the arc at its radius (TurnLimit / radius radians
+        /// from where it was), within 5e-05 of 0 for no limit
         /// </summary>
-        public Single MaxTurnRate { get; set; }
+        public Single TurnLimit { get; set; }
         /// <summary>
         /// With the curves: whether the target's distance from the axis counts its height too
         /// </summary>
@@ -61,7 +62,7 @@ namespace Twinsanity.TwinsanityInterchange.Common.CameraSubtypes
             RadiusBlend = reader.ReadSingle();
             NearHeightOffset = reader.ReadSingle();
             FarHeightOffset = reader.ReadSingle();
-            MaxTurnRate = reader.ReadSingle();
+            TurnLimit = reader.ReadSingle();
             DistanceIncludesHeight = reader.ReadByte() != 0;
         }
 
@@ -75,7 +76,7 @@ namespace Twinsanity.TwinsanityInterchange.Common.CameraSubtypes
             writer.Write(RadiusBlend);
             writer.Write(NearHeightOffset);
             writer.Write(FarHeightOffset);
-            writer.Write(MaxTurnRate);
+            writer.Write(TurnLimit);
             writer.Write((Byte)(DistanceIncludesHeight ? 1 : 0));
         }
 

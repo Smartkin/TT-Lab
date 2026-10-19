@@ -27,7 +27,7 @@ public class ChunkLinkHullViewModel : Conductor<IScreen>, ISaveableViewModel<Twi
     public ChunkLinkHullViewModel(TwinChunkLinkHull linkHull)
     {
         dirtyTracker = new DirtyTracker(this);
-        type = linkHull.Type;
+        type = linkHull.Flags;
         hull = new CollisionHullViewModel(linkHull.Hull);
         dirtyTracker.AddChild(hull);
     }
@@ -53,7 +53,7 @@ public class ChunkLinkHullViewModel : Conductor<IScreen>, ISaveableViewModel<Twi
 
     public void Save(TwinChunkLinkHull linkHull)
     {
-        linkHull.Type = Type;
+        linkHull.Flags = Type;
         Hull.Save(linkHull.Hull);
         ResetDirty();
     }

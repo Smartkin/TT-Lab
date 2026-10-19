@@ -14,8 +14,8 @@ public sealed class ParticleFormatTests
         system.GenRate = -3;
         system.MaxParticleCount = 7;
         system.TimingOffset = 4;
-        system.EmitterOverTime = 6;
-        system.EmitterOffTime = 54;
+        system.OnTime = 6;
+        system.OffTime = 54;
         system.GenSort = (byte)TwinParticleSystem.GenSortType.Radial;
         system.BlendMode = 2;
         system.CutOffRadius = 100;

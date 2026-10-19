@@ -12,7 +12,7 @@ namespace TT_Lab.Assets.Instance
         protected override String DataExt => ".tlm";
         
         public override bool IsInScenery => true;
-        public override UInt32 Section => Constants.SCENERY_DYNAMIC_SECENERY_ITEM;
+        public override UInt32 Section => Constants.SCENERY_DYNAMIC_SCENERY_ITEM;
 
         public DynamicScenery()
         {

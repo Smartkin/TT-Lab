@@ -14,7 +14,7 @@ public class SceneryViewModel : InstanceSectionResourceEditorViewModel
     {
         var asset = AssetManager.Get().GetAsset(EditableResource);
         var data = asset.GetData<SceneryData>();
-        data.FogColor = UnkUInt;
+        data.Fog = UnkUInt;
         data.UnusedByte = UnusedByte;
         base.Save();
     }
@@ -23,7 +23,7 @@ public class SceneryViewModel : InstanceSectionResourceEditorViewModel
     {
         var asset = AssetManager.Get().GetAsset(EditableResource);
         var data = asset.GetData<SceneryData>();
-        _unkUInt = data.FogColor;
+        _unkUInt = data.Fog;
         _unusedByte = data.UnusedByte;
         ResetDirty();
     }

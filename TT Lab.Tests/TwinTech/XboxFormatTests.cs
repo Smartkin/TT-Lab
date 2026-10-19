@@ -219,7 +219,7 @@ public class XboxFormatTests
     {
         var page = new XboxAnyTexture();
         page.FromBitmap(Enumerable.Repeat(new Color(), 128 * 256).ToList(), 128, ITwinTexture.TextureFunction.MODULATE, ITwinTexture.TexturePixelFormat.Raw);
-        var font = new XboxPSF { SpaceIdentifier = 32 };
+        var font = new XboxPSF { FirstCharacter = 32 };
         font.FontPages.Add(new XboxPTC { Texture = page, Material = new XboxAnyMaterial { Name = "page", Shaders = [] } });
         font.CharacterData.Add(new VectorCharacterData { PageUv = new Vector2 { X = 0.5f, Y = 254.5f }, Size = new Vector2 { X = 16, Y = 39 } });
 
@@ -257,7 +257,7 @@ public class XboxFormatTests
     {
         var triggerBehaviour = new TwinObjectTriggerBehaviour(0xFE00_0C21);
 
-        Assert.Equal(0x7F, triggerBehaviour.UpperBits);
+        Assert.Equal(0x7F, triggerBehaviour.UnusedBits);
         Assert.Equal(0xFE00_0C21u, triggerBehaviour.Compress());
     }
 
@@ -265,7 +265,7 @@ public class XboxFormatTests
     [Fact]
     public void SceneryKeepsItsLightOrder()
     {
-        var scenery = new PS2AnyScenery { Name = "scenery", HasLighting = true, LightOrder = [0, 2, 0, 0, 1, 0] };
+        var scenery = new PS2AnyScenery { Name = "scenery", HasLights = true, LightOrder = [0, 2, 0, 0, 1, 0] };
         scenery.AmbientLights.Add(new AmbientLight());
         scenery.AmbientLights.Add(new AmbientLight());
         scenery.PointLights.Add(new PointLight());

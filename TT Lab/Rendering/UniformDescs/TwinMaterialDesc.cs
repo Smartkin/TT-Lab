@@ -39,7 +39,7 @@ public struct TwinMaterialDesc()
     /// </summary>
     public bool Lit { get; init; }
     /// <summary>
-    /// How the U and V scrolls move the texture (<see cref="Materials.ShaderScroll"/>), from the phases (the shader's UvScrollSpeed's X and
+    /// How the U and V scrolls move the texture (<see cref="Materials.ShaderScroll"/>), from the phases (the shader's UvScroll's X and
     /// Y) at the speeds (its Z and W)
     /// </summary>
     public TwinShader.XScrollFormula ScrollU { get; init; }

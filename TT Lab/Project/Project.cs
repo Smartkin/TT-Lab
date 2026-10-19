@@ -923,7 +923,7 @@ public class Project : IProject
             WriteSection(rm2, outputs[0]);
             if (!isDefault)
             {
-                ((BaseTwinSection)sm2).ChangeItemPosition(Constants.SCENERY_SECENERY_ITEM, 1);
+                ((BaseTwinSection)sm2).ChangeItemPosition(Constants.SCENERY_SCENERY_ITEM, 1);
                 WriteSection(sm2, outputs[1]);
             }
         }

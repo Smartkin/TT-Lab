@@ -27,13 +27,13 @@ public sealed class CollisionSurfaceDataTests : IDisposable
     public void NamedValuesAreTheGamesFloats()
     {
         var surface = _project.Add(new CollisionSurface { Chunk = "default", LayoutID = ChunkLayouts.CollisionSurfaces }, "Wood");
-        var data = new CollisionSurfaceData(surface) { Friction = 0.7f, ImpactSoundVolume = 0.8f, StepSoundVolume = 0.75f, HardImpactParticleSystemId = 129 };
+        var data = new CollisionSurfaceData(surface) { Friction = 0.7f, ImpactSoundVolume = 0.8f, StepSoundVolume = 0.75f, HardImpactParticles = 129 };
 
         Assert.Equal(0.7f, data.PhysicsParameters[SurfacePhysics.Friction]);
         Assert.Equal(0.8f, data.PhysicsParameters[SurfacePhysics.ImpactSoundVolume]);
         Assert.Equal(0.75f, data.PhysicsParameters[SurfacePhysics.StepSoundVolume]);
         Assert.Equal(-1f, data.LandSoundVolume);
-        Assert.Equal(1000000f, data.UnreadValue5);
+        Assert.Equal(1000000f, data.GroundAcceleration);
         Assert.Equal(1f, data.Restitution);
         Assert.True(data.CollisionMask.HasFlag(Enums.SurfaceCollisionFlags.SolidToPlayer | Enums.SurfaceCollisionFlags.SolidToObjects));
 

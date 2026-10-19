@@ -62,7 +62,7 @@ public class MaterialViewModel : ResourceEditorViewModel
     public void Save(ref MaterialData data)
     {
         data.ActivatedShaders = ActivatedShaders;
-        data.DmaChainIndex = DmaChainIndex;
+        data.RenderBucket = RenderBucket;
         data.Name = Name;
         data.Shaders.Clear();
         foreach (var svm in Shaders)
@@ -76,7 +76,7 @@ public class MaterialViewModel : ResourceEditorViewModel
     public void Copy(ref MaterialData data)
     {
         data.ActivatedShaders = ActivatedShaders;
-        data.DmaChainIndex = DmaChainIndex;
+        data.RenderBucket = RenderBucket;
         data.Name = Name;
         data.Shaders.Clear();
         foreach (var svm in Shaders)
@@ -101,7 +101,7 @@ public class MaterialViewModel : ResourceEditorViewModel
         var asset = AssetManager.Get().GetAsset(EditableResource);
         var matData = asset.GetData<MaterialData>();
         _activatedShaders = matData.ActivatedShaders;
-        _dmaChainIndex = matData.DmaChainIndex;
+        _dmaChainIndex = matData.RenderBucket;
         _name = new String(matData.Name.AsSpan()[..]);
         _shaders.Clear();
         foreach (var shaderViewModel in matData.Shaders.Select(shader => new ShaderViewModel(shader, this)))
@@ -195,7 +195,7 @@ public class MaterialViewModel : ResourceEditorViewModel
     }
         
     [MarkDirty]
-    public UInt32 DmaChainIndex
+    public UInt32 RenderBucket
     {
         get => _dmaChainIndex;
         set

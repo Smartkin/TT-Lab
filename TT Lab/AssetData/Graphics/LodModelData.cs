@@ -19,12 +19,12 @@ namespace TT_Lab.AssetData.Graphics;
 public class LodModelData : AbstractAssetData
 {
     [System.Text.Json.Serialization.JsonConstructor]
-    private LodModelData() : base(null) { Type = LodType.COMPRESSED; }
+    private LodModelData() : base(null) { Type = LodType.SquaredDistances; }
     
     public LodModelData(IAsset asset) : base(asset)
     {
-        Type = LodType.COMPRESSED;
-        ModelsDrawDistances = new Int32[3];
+        Type = LodType.SquaredDistances;
+        SwitchDistances = new Int32[3];
         Meshes = new List<LabURI>();
         MinDrawDistance = 0;
         MaxDrawDistance = UInt16.MaxValue;
@@ -43,7 +43,7 @@ public class LodModelData : AbstractAssetData
     [JsonProperty(Required = Required.Always)]
     public Int32 MaxDrawDistance { get; set; }
     [JsonProperty(Required = Required.Always)]
-    public Int32[] ModelsDrawDistances { get; set; }
+    public Int32[] SwitchDistances { get; set; }
     [JsonProperty(Required = Required.Always)]
     [System.Text.Json.Serialization.JsonIgnore]
     public List<LabURI> Meshes { get; set; }
@@ -53,7 +53,7 @@ public class LodModelData : AbstractAssetData
         var result = new StringBuilder();
         result.AppendLine(MinDrawDistance.ToString());
         result.AppendLine(MaxDrawDistance.ToString());
-        foreach (var modelsDrawDistance in ModelsDrawDistances)
+        foreach (var modelsDrawDistance in SwitchDistances)
         {
             result.AppendLine(modelsDrawDistance.ToString());
         }
@@ -72,7 +72,7 @@ public class LodModelData : AbstractAssetData
         writer.Write((Int32)Type);
         writer.Write(MinDrawDistance);
         writer.Write(MaxDrawDistance);
-        foreach (var distance in ModelsDrawDistances)
+        foreach (var distance in SwitchDistances)
         {
             writer.Write(distance);
         }
@@ -97,7 +97,7 @@ public class LodModelData : AbstractAssetData
         Type = lod.Type;
         MinDrawDistance = lod.MinDrawDistance;
         MaxDrawDistance = lod.MaxDrawDistance;
-        ModelsDrawDistances = CloneUtils.CloneArray(lod.ModelsDrawDistances);
+        SwitchDistances = CloneUtils.CloneArray(lod.SwitchDistances);
         Meshes = new List<LabURI>();
         foreach (var mesh in lod.Meshes)
         {
@@ -113,11 +113,11 @@ public class LodModelData : AbstractAssetData
         writer.Write((Int32)Type);
         switch (Type)
         {
-            case LodType.FULL:
+            case LodType.Distances:
                 writer.Write(Meshes.Count & 0xFF);
                 writer.Write(MinDrawDistance);
                 writer.Write(MaxDrawDistance);
-                foreach (var dist in ModelsDrawDistances)
+                foreach (var dist in SwitchDistances)
                 {
                     writer.Write(dist);
                 }
@@ -127,11 +127,11 @@ public class LodModelData : AbstractAssetData
                     writer.Write(assetManager.GetAsset(mesh).ExportTwinID);
                 }
                 break;
-            case LodType.COMPRESSED:
+            case LodType.SquaredDistances:
                 writer.Write((Byte)Meshes.Count);
                 writer.Write(MinDrawDistance);
                 writer.Write(MaxDrawDistance);
-                foreach (var dist in ModelsDrawDistances)
+                foreach (var dist in SwitchDistances)
                 {
                     writer.Write(dist);
                 }

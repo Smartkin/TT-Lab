@@ -106,7 +106,7 @@ public class MaterialTableTests
 
         Assert.True(MaterialTable.SharesEntry(still, Material()));
         Assert.True(MaterialTable.SharesEntry(Material() with { DeformSpeed = float.NaN }, Material() with { DeformSpeed = float.NaN }));
-        var scrolling = Material() with { ScrollU = TwinShader.XScrollFormula.Linear, ScrollSpeeds = new vec2(0.5f, 0.0f) };
+        var scrolling = Material() with { ScrollU = TwinShader.XScrollFormula.Scroll, ScrollSpeeds = new vec2(0.5f, 0.0f) };
         Assert.False(MaterialTable.SharesEntry(scrolling, scrolling with { ScrollSpeeds = new vec2(0.25f, 0.0f) }));
     }
 
@@ -115,8 +115,8 @@ public class MaterialTableTests
     {
         var material = Material() with
         {
-            ScrollU = TwinShader.XScrollFormula.Linear,
-            ScrollV = TwinShader.YScrollFormula.LinearPlus_1,
+            ScrollU = TwinShader.XScrollFormula.Scroll,
+            ScrollV = TwinShader.YScrollFormula.SineSway,
             ScrollPhases = new vec2(0.1f, 0.2f),
             ScrollSpeeds = new vec2(0.75f, 0.5f),
         };

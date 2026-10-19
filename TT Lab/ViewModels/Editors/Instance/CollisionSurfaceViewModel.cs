@@ -20,10 +20,10 @@ namespace TT_Lab.ViewModels.Editors.Instance
         private LabURI impactSoundId = LabURI.Empty;
         private LabURI landSoundId = LabURI.Empty;
         private LabURI scrapeSoundId = LabURI.Empty;
-        private UInt16 impactParticleSystemId;
-        private UInt16 hardImpactParticleSystemId;
+        private UInt16 impactParticles;
+        private UInt16 hardImpactParticles;
         private LabURI hardImpactSoundId = LabURI.Empty;
-        private UInt16 stepParticleSystemId;
+        private UInt16 stepParticles;
         private UInt16 unkId5;
         private BindableCollection<PrimitiveWrapperViewModel<Single>> physicsParameters = new();
         private Vector4ViewModel unusedVector = new();
@@ -46,21 +46,21 @@ namespace TT_Lab.ViewModels.Editors.Instance
             data.ImpactSoundId = ImpactSoundId;
             data.LandSoundId = LandSoundId;
             data.ScrapeSoundId = ScrapeSoundId;
-            data.ImpactParticleSystemId = ImpactParticleSystemId;
-            data.HardImpactParticleSystemId = HardImpactParticleSystemId;
+            data.ImpactParticles = ImpactParticles;
+            data.HardImpactParticles = HardImpactParticles;
             data.HardImpactSoundId = HardImpactSoundId;
-            data.StepParticleSystemId = StepParticleSystemId;
+            data.StepParticles = StepParticles;
             data.PhysicsParameters = new Single[SurfacePhysics.Count];
             for (var i = 0; i < SurfacePhysics.Count; i++)
             {
                 data.PhysicsParameters[i] = PhysicsParameters[i].Value;
             }
-            data.UnusedVector = new Twinsanity.TwinsanityInterchange.Common.Vector4
+            data.Flow = new Twinsanity.TwinsanityInterchange.Common.Vector4
             {
-                X = UnusedVector.X,
-                Y = UnusedVector.Y,
-                Z = UnusedVector.Z,
-                W = UnusedVector.W
+                X = Flow.X,
+                Y = Flow.Y,
+                Z = Flow.Z,
+                W = Flow.W
             };
             
             base.Save();
@@ -81,12 +81,12 @@ namespace TT_Lab.ViewModels.Editors.Instance
             impactSoundId = surfData.ImpactSoundId;
             landSoundId = surfData.LandSoundId;
             scrapeSoundId = surfData.ScrapeSoundId;
-            impactParticleSystemId = surfData.ImpactParticleSystemId;
-            hardImpactParticleSystemId = surfData.HardImpactParticleSystemId;
+            impactParticles = surfData.ImpactParticles;
+            hardImpactParticles = surfData.HardImpactParticles;
             hardImpactSoundId = surfData.HardImpactSoundId;
-            stepParticleSystemId = surfData.StepParticleSystemId;
+            stepParticles = surfData.StepParticles;
             DirtyTracker.RemoveChild(unusedVector);
-            unusedVector = new Vector4ViewModel(surfData.UnusedVector);
+            unusedVector = new Vector4ViewModel(surfData.Flow);
             DirtyTracker.AddChild(unusedVector);
             layId = MiscUtils.ConvertEnum<Layouts>(asset.LayoutID!.Value);
         }
@@ -207,28 +207,28 @@ namespace TT_Lab.ViewModels.Editors.Instance
         }
 
         [MarkDirty]
-        public UInt16 ImpactParticleSystemId
+        public UInt16 ImpactParticles
         {
-            get => impactParticleSystemId;
+            get => impactParticles;
             set
             {
-                if (impactParticleSystemId != value)
+                if (impactParticles != value)
                 {
-                    impactParticleSystemId = value;
+                    impactParticles = value;
                     NotifyOfPropertyChange();
                 }
             }
         }
 
         [MarkDirty]
-        public UInt16 HardImpactParticleSystemId
+        public UInt16 HardImpactParticles
         {
-            get => hardImpactParticleSystemId;
+            get => hardImpactParticles;
             set
             {
-                if (hardImpactParticleSystemId != value)
+                if (hardImpactParticles != value)
                 {
-                    hardImpactParticleSystemId = value;
+                    hardImpactParticles = value;
                     NotifyOfPropertyChange();
                 }
             }
@@ -249,14 +249,14 @@ namespace TT_Lab.ViewModels.Editors.Instance
         }
 
         [MarkDirty]
-        public UInt16 StepParticleSystemId
+        public UInt16 StepParticles
         {
-            get => stepParticleSystemId;
+            get => stepParticles;
             set
             {
-                if (stepParticleSystemId != value)
+                if (stepParticles != value)
                 {
-                    stepParticleSystemId = value;
+                    stepParticles = value;
                     NotifyOfPropertyChange();
                 }
             }
@@ -281,7 +281,7 @@ namespace TT_Lab.ViewModels.Editors.Instance
             get => physicsParameters;
         }
 
-        public Vector4ViewModel UnusedVector
+        public Vector4ViewModel Flow
         {
             get => unusedVector;
         }

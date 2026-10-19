@@ -301,7 +301,7 @@ public static class AssetDataFactory
         chunk.AdditionalPath = chunkPath;
         chunk.RegenerateLinks();
 
-        AddChunkResource(chunk, new Scenery { InvariantName = "Scenery 0", ID = Constants.SCENERY_SECENERY_ITEM },
+        AddChunkResource(chunk, new Scenery { InvariantName = "Scenery 0", ID = Constants.SCENERY_SCENERY_ITEM },
             scenery => CreateDefaultSceneryData(scenery, floorSurface));
         AddChunkResource(chunk, new ChunkLinks { InvariantName = "Chunk Links", ID = Constants.SCENERY_LINK_ITEM },
             chunkLinks => new ChunkLinksData(chunkLinks));

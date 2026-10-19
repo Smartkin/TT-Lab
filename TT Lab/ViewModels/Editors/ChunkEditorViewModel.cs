@@ -684,7 +684,7 @@ public class ChunkEditorViewModel :
                 scene.AddChild(_skydomeRender);
             }
 
-            var scenery = _chunkTree.First(avm => avm.Asset.Section == Constants.SCENERY_SECENERY_ITEM).Asset.GetData<SceneryData>();
+            var scenery = _chunkTree.First(avm => avm.Asset.Section == Constants.SCENERY_SCENERY_ITEM).Asset.GetData<SceneryData>();
             if (scenery.DynamicScenery != LabURI.Empty)
             {
                 _dynamicSceneryRender = new DynamicScenery(_renderContext, _renderContext.MeshService, assetManager.GetAssetData<DynamicSceneryData>(scenery.DynamicScenery));

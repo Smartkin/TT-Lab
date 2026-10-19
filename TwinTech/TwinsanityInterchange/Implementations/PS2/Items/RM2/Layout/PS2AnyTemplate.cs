@@ -17,8 +17,8 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Layout
         public List<UInt16> BehaviourStarters { get; set; }
         public UInt32 BehaviourListCapacity { get; set; }
         public UInt32 BehaviourListGrowth { get; set; }
-        public Byte ObjectExitPoints { get; set; }
-        public Byte ObjectReactJoints { get; set; }
+        public Byte ObjectExitPointCount { get; set; }
+        public Byte ObjectJointIdCount { get; set; }
         public Enums.InstanceState InstanceStateFlags { get; set; }
         public List<UInt32> TaggedProperties { get; set; }
         public List<Single> FloatProperties { get; set; }
@@ -53,8 +53,8 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Layout
             {
                 BehaviourStarters.Add(reader.ReadUInt16());
             }
-            ObjectExitPoints = reader.ReadByte();
-            ObjectReactJoints = reader.ReadByte();
+            ObjectExitPointCount = reader.ReadByte();
+            ObjectJointIdCount = reader.ReadByte();
             // The properties' header packs their amounts, which the lists give again
             reader.ReadUInt32();
             InstanceStateFlags = (Enums.InstanceState)reader.ReadUInt32();
@@ -92,8 +92,8 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Layout
             {
                 writer.Write(s);
             }
-            writer.Write(ObjectExitPoints);
-            writer.Write(ObjectReactJoints);
+            writer.Write(ObjectExitPointCount);
+            writer.Write(ObjectJointIdCount);
             writer.Write(PropertiesHeader(TaggedProperties.Count, FloatProperties.Count, IntProperties.Count));
             writer.Write((UInt32)InstanceStateFlags);
             writer.Write(TaggedProperties.Count);

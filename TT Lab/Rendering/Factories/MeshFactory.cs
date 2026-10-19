@@ -162,7 +162,7 @@ public class MeshFactory
         }
         
         var material = new MaterialData(null);
-        material.DmaChainIndex = RenderBuckets.EditorVisuals;
+        material.RenderBucket = RenderBuckets.EditorVisuals;
         material.Shaders[0].TxtMapping = TwinShader.TextureMapping.OFF;
         material.Shaders[0].ShaderType = TwinShader.Type.ColorOnly;
         material.Shaders[0].ABlending = TwinShader.AlphaBlending.ON;
@@ -224,7 +224,7 @@ public class MeshFactory
         }
         
         var material = new MaterialData(null);
-        material.DmaChainIndex = RenderBuckets.EditorVisuals;
+        material.RenderBucket = RenderBuckets.EditorVisuals;
         material.Shaders[0].TxtMapping = TwinShader.TextureMapping.OFF;
         material.Shaders[0].ShaderType = TwinShader.Type.ColorOnly;
         material.Shaders[0].ABlending = TwinShader.AlphaBlending.ON;
@@ -264,7 +264,7 @@ public class MeshFactory
         }
 
         var material = new MaterialData(null);
-        material.DmaChainIndex = RenderBuckets.EditorVisuals;
+        material.RenderBucket = RenderBuckets.EditorVisuals;
         material.Shaders[0].TxtMapping = TwinShader.TextureMapping.OFF;
         material.Shaders[0].ShaderType = TwinShader.Type.ColorOnly;
         material.Shaders[0].ABlending = TwinShader.AlphaBlending.ON;

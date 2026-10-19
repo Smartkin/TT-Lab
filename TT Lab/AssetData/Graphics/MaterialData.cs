@@ -97,9 +97,9 @@ public class MaterialData : AbstractAssetData
     /// <see cref="RenderBuckets"/>. Buckets only order the draws, the look is the shaders' in any of them
     /// </summary>
     [JsonProperty(Required = Required.Always)]
-    [Editable(Caption = "Render bucket", Hint = "Which of the game's 28 render buckets the material's draws go into, drawn in bucket order: 0 skydomes (right after the screen's clear), 2 opaque scenery and objects, 3 opaque global objects, 6-19 alpha-blended (later ones draw over earlier ones), 22 particles, 24 the UI, 26 fonts. A bucket doesn't change how the material looks, only when it's drawn", EditorDescType = typeof(RenderBucketEditorDesc))]
+    [Editable(Hint = "Which of the game's 28 render buckets the material's draws go into, drawn in bucket order: 0 skydomes (right after the screen's clear), 2 opaque scenery and objects, 3 opaque global objects, 6-19 alpha-blended (later ones draw over earlier ones), 22 particles, 24 the UI, 26 fonts. A bucket doesn't change how the material looks, only when it's drawn", EditorDescType = typeof(RenderBucketEditorDesc))]
     [EditorParam(DocumentModelViewModel.EditorExplicitOrder, -1)]
-    public UInt32 DmaChainIndex { get; set; }
+    public UInt32 RenderBucket { get; set; }
     
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Shaders", Hint = "The game keeps a material's shaders in 4 slots, the count comes right after them (ReadMaterialShader)")]
@@ -143,7 +143,7 @@ public class MaterialData : AbstractAssetData
     {
         var result = new StringBuilder();
         result.AppendLine(ActivatedShaders.ToString());
-        result.AppendLine(DmaChainIndex.ToString());
+        result.AppendLine(RenderBucket.ToString());
         foreach (var shader in Shaders)
         {
             result.AppendLine(shader.GetStringified(textureHash));
@@ -158,7 +158,7 @@ public class MaterialData : AbstractAssetData
     {
         var material = GetTwinItem<ITwinMaterial>();
         ActivatedShaders = material.ActivatedShaders;
-        DmaChainIndex = material.DmaChainIndex;
+        RenderBucket = material.RenderBucket;
         Name = new string(material.Name.ToCharArray());
         Shaders = [];
         foreach (var shader in material.Shaders)
@@ -173,7 +173,7 @@ public class MaterialData : AbstractAssetData
         using var ms = new MemoryStream();
         using var writer = new BinaryWriter(ms);
         writer.Write((UInt64)DeriveActivatedShaders());
-        writer.Write(DmaChainIndex);
+        writer.Write(RenderBucket);
         writer.Write(Name.Length + 1);
         GameText.Write(writer, Name + '\0');
         writer.Write(Shaders.Count);

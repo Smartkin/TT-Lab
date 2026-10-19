@@ -2243,7 +2243,7 @@ def _export_ogi(file: tlm.TlmFile, root: bpy.types.Object, tree: typing.Dict[str
 
         body["mesh"] = tlm_mesh.to_parts(file, mesh, False)
 
-    # The game finds a hull's joint by its place in the hulls (CollisionJointIndices)
+    # The game finds a hull's joint by its place in the hulls (CollisionHullJoints)
     for blender_object in in_file_order(child for child in descendants if role_of(child) == "hull" and child.type == "MESH"):
         hull = tlm.add_child(hulls, tlm.node("hull", blender_object.name, _write_data(blender_object) or None))
         hull["joint"], placement, frame, aim = _attached_placement(root, blender_object, armature, joint_of_bone, rests, NO_JOINT, joint_of_stored)

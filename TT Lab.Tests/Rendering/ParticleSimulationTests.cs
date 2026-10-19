@@ -24,7 +24,7 @@ public sealed class ParticleSimulationTests
     {
         GenRate = genRate,
         ParticleLifeTime = lifeTime,
-        EmitterOverTime = 1,
+        OnTime = 1,
         ColorGradients = Enumerable.Range(0, ParticleCurves.MaxKeys).Select(_ => new Vector4()).ToArray(),
         AlphaGradient = Curve((0, 128), (1, 0)),
         SizeWidth = Curve((0, 10000), (1, 10000)),
@@ -46,7 +46,7 @@ public sealed class ParticleSimulationTests
     public void EditingTheTimingLinesTheCycleUpAgain()
     {
         var system = System(genRate: 1, lifeTime: 100);
-        system.EmitterOffTime = 9;
+        system.OffTime = 9;
         var simulation = new ParticleSimulation { System = system };
         Run(simulation, 40);
         var made = simulation.Particles.Count;
@@ -136,8 +136,8 @@ public sealed class ParticleSimulationTests
     public void EmittersWithAnOffTimeTakeBreaks()
     {
         var system = System(genRate: 10, lifeTime: 10.0f);
-        system.EmitterOverTime = 6;
-        system.EmitterOffTime = 54;
+        system.OnTime = 6;
+        system.OffTime = 54;
         var simulation = new ParticleSimulation { System = system };
 
         Run(simulation, 60);

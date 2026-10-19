@@ -5,7 +5,7 @@ namespace TT_Lab.ViewModels.Editors.Descs;
 /// <summary>
 /// A scenery's fog picked from the game's tables
 /// </summary>
-public record FogColorEditorDesc : EditorDesc
+public record FogEditorDesc : EditorDesc
 {
     protected override DocumentNodeViewModel ConstructInternal() => new ChoiceFieldViewModel(Document, Node, SceneryFog.Tables, SceneryFog.Find);
 }

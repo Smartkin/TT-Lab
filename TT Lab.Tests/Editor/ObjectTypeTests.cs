@@ -38,8 +38,8 @@ public sealed class ObjectTypeTests : IDisposable
         {
             Type = values.Type,
             SubType = values.SubType,
-            ExitPointAmount = values.ExitPointAmount,
-            CameraReactJointAmount = values.CameraReactJointAmount,
+            ExitPointCount = values.ExitPointCount,
+            JointIdCount = values.JointIdCount,
             InstanceStateFlags = values.InstanceStateFlags,
             TaggedProperties = values.TaggedProperties,
             FloatProperties = values.FloatProperties,
@@ -63,7 +63,7 @@ public sealed class ObjectTypeTests : IDisposable
         Assert.Equal(ITwinObject.ObjectType.Crate, field.SelectedValue);
         Assert.True(field.CanWrite);
         Assert.Contains("Changing it gives the object what the new type needs", field.Hint);
-        Assert.Contains("Nina's claw", EnumCaptions.HintOf(typeof(ITwinObject.ObjectType), nameof(ITwinObject.ObjectType.Grabbable)));
+        Assert.Contains("Nina's claw", EnumMembers.HintOf(typeof(ITwinObject.ObjectType), nameof(ITwinObject.ObjectType.Grabbable)));
     }
 
     // Only pickups read the sub type: 16 and 17 make a custom pickup, any other object with them gets its collision pinned and a pickup's
@@ -121,8 +121,8 @@ public sealed class ObjectTypeTests : IDisposable
         Assert.Equal(2.0f, data.FloatProperties[0]);
         Assert.Equal(ObjectTypes.CrashFloats[1], data.FloatProperties[1]);
         Assert.Equal([ObjectTypes.CharacterNone, 200, 2], data.IntProperties);
-        Assert.Equal((Byte)11, data.ExitPointAmount);
-        Assert.Equal((Byte)29, data.CameraReactJointAmount);
+        Assert.Equal((Byte)11, data.ExitPointCount);
+        Assert.Equal((Byte)29, data.JointIdCount);
         // It had values, its state stays; every instance reads its first model slot
         Assert.Equal((Enums.InstanceState)0x7D36, data.InstanceStateFlags);
         Assert.Single(data.ModelSlots);
@@ -133,8 +133,8 @@ public sealed class ObjectTypeTests : IDisposable
         Assert.Equal([2.0f], data.FloatProperties);
         Assert.Equal([0, 200], data.IntProperties);
         Assert.Empty(data.TaggedProperties);
-        Assert.Equal((Byte)0, data.ExitPointAmount);
-        Assert.Equal((Byte)0, data.CameraReactJointAmount);
+        Assert.Equal((Byte)0, data.ExitPointCount);
+        Assert.Equal((Byte)0, data.JointIdCount);
         Assert.Empty(data.ModelSlots);
         document.Redo();
         Assert.Equal([ObjectTypes.CharacterNone, 200, 2], data.IntProperties);
@@ -151,8 +151,8 @@ public sealed class ObjectTypeTests : IDisposable
             TaggedProperties = [..ObjectTypes.CrashTaggedValues.Select(bits => new TaggedProperty(bits))],
             FloatProperties = [..ObjectTypes.CrashFloats],
             IntProperties = [..ObjectTypes.CrashIntegers],
-            ExitPointAmount = 11,
-            CameraReactJointAmount = 29,
+            ExitPointCount = 11,
+            JointIdCount = 29,
         }, "Crash", 0x0);
         SetType(characterDocument, ITwinObject.ObjectType.Pickup);
         Assert.Empty(character.TaggedProperties);
@@ -166,7 +166,7 @@ public sealed class ObjectTypeTests : IDisposable
         Assert.Equal(ObjectTypes.Of(ITwinObject.ObjectType.Crate)!.State, bare.InstanceStateFlags);
         // A graple's rope moves joints 0 and 1
         SetType(bareDocument, ITwinObject.ObjectType.Graple);
-        Assert.Equal((Byte)2, bare.CameraReactJointAmount);
+        Assert.Equal((Byte)2, bare.JointIdCount);
         Assert.Equal(18, bare.FloatProperties.Count);
     }
 

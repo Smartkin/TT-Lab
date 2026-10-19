@@ -137,7 +137,7 @@ ENUM_LABELS: typing.Dict[str, typing.Dict[str, typing.Tuple[str, str]]] = {
         "GREATER": ("Nearer", "Draws what's nearer than what's drawn there"),
     },
     "ShadingMethod": {
-        "FLAT": ("Flat", "A triangle gets the color of its last vertex"), "GOURAND": ("Gouraud", "The vertexes' colors go across the triangle"),
+        "FLAT": ("Flat", "A triangle gets the color of its last vertex"), "GOURAUD": ("Gouraud", "The vertexes' colors go across the triangle"),
     },
     "TextureCoordinatesSpecification": {
         "UV": ("UV", "Texel coordinates without perspective"), "STQ": ("STQ", "Perspective corrected coordinates, the game's materials"),
@@ -164,9 +164,9 @@ ENUM_LABELS: typing.Dict[str, typing.Dict[str, typing.Tuple[str, str]]] = {
 _SCROLL_LABELS = {
     "Disabled": ("None", "Doesn't move"),
     "FromAnimation": ("From Animation", "The animation's track sets the offset"),
-    "Linear": ("Scroll", "Moves by the speed (turns a second), wrapped into one turn"),
-    "LinearPlus_1": ("Sine Sway", "Sways by the sine of the phase moved by the speed"),
-    "LinearPlus_2": ("Cosine Sway", "Sways by the cosine of the phase moved by the speed. The game moves V with U's"),
+    "Scroll": ("Scroll", "Moves by the speed (turns a second), wrapped into one turn"),
+    "SineSway": ("Sine Sway", "Sways by the sine of the phase moved by the speed"),
+    "CosineSway": ("Cosine Sway", "Sways by the cosine of the phase moved by the speed. The game moves V with U's"),
 }
 ENUM_LABELS["XScrollFormula"] = _SCROLL_LABELS
 ENUM_LABELS["YScrollFormula"] = _SCROLL_LABELS
@@ -367,7 +367,7 @@ def uri_of(value: typing.Any) -> str:
 
 MATERIAL_FIELDS = [
     Field("Name", "game_name", "text", "Game Name", "The material's name in the game's files (ASCII)"),
-    Field("DmaChainIndex", "render_bucket", "bucket", "Render Bucket",
+    Field("RenderBucket", "render_bucket", "bucket", "Render Bucket",
           "Which of the game's 28 render buckets the material's draws go into, drawn in bucket order: 0 skydomes, 2 opaque scenery and "
           "objects, 3 opaque global objects, 6-19 alpha-blended (later ones draw over earlier ones), 22 particles, 24 the UI, 26 fonts. "
           "A bucket only changes when the material is drawn"),
@@ -400,7 +400,7 @@ SHADER_FIELDS = [
     Field("DAlphaTestMode", "destination_alpha_mode", "enum", "Mode", "Which top bit of the frame's alpha passes", enum="DestinationAlphaTestMode"),
     Field("DepthTest", "depth_test", "enum", "Depth Test", "What the pass draws over, by depth. Skies always draw with Always", enum="DepthTestMethod"),
     Field("ZValueDrawingMask", "depth_write", "enum", "Depth", "Whether the pass writes its depth", enum="ZValueDrawMask"),
-    Field("AlphaCorrectionValue", "receives_shadows", "bool", "Receives Shadows",
+    Field("ReceivesShadows", "receives_shadows", "bool", "Receives Shadows",
           "On, the GS's FBA is off and what the material draws keeps its alpha: the characters' shadows fall on it, like on every scenery "
           "material of the game. Off sets the top bit of its alpha, which keeps shadows off it: the characters that cast shadows have it off, "
           "so theirs don't darken them"),
@@ -413,7 +413,7 @@ SHADER_FIELDS = [
           "before K is added. Only its two low bits reach the GS, 0 in the game's textured materials", minimum=0, maximum=0xFFFF),
     Field("XScrollSettings", "scroll_u", "enum", "U Scroll", "How the texture moves along U", enum="XScrollFormula"),
     Field("YScrollSettings", "scroll_v", "enum", "V Scroll", "How the texture moves along V", enum="YScrollFormula"),
-    Field("UvScrollSpeed", "uv_scroll", "bits", "Scroll Phases and Speeds", "The U and V scroll's phases in turns, then their speeds in turns "
+    Field("UvScroll", "uv_scroll", "bits", "Scroll Phases and Speeds", "The U and V scroll's phases in turns, then their speeds in turns "
           "a second, for the Scroll and Sway settings", size=4),
     Field("AnimationDrivesColor", "animation_drives_color", "bool", "Animation Drives Color", "With an animation, its color tracks set the "
           "shader color every frame (RGB times 256, alpha times 127). Only the red byte reaches the VU1 program"),
@@ -433,10 +433,10 @@ DEFAULT_SHADER: typing.Dict[str, typing.Any] = {
     "AlphaRegSettingsIndex": 0, "ATest": 0, "ATestMethod": 0, "AlphaValueToBeComparedTo": 0, "ProcessMethodWhenAlphaTestFailed": 0,
     "DAlphaTest": 0, "DAlphaTestMode": 0, "DepthTest": 2, "ShdMethod": 1, "TxtMapping": 0, "MethodOfSpecifyingTextureCoordinates": 1, "Fog": 0,
     "ContextNum": 0, "UseCustomAlphaRegSettings": False, "SpecOfColA": 0, "SpecOfColB": 0, "SpecOfAlphaC": 0, "SpecOfColD": 0,
-    "FixedAlphaValue": 0, "TextureFilterWhenTextureIsExpanded": 1, "AlphaCorrectionValue": True, "ZValueDrawingMask": 0, "LodParamK": 0,
+    "FixedAlphaValue": 0, "TextureFilterWhenTextureIsExpanded": 1, "ReceivesShadows": True, "ZValueDrawingMask": 0, "LodParamK": 0,
     "LodParamL": 0, "TextureId": {"_uri": EMPTY_URI}, "UnusedValue": 0, "XScrollSettings": 0, "YScrollSettings": 0, "UnusedFlag": False,
     "AntiAliasing": False, "AnimationDrivesColor": False, "LeftoverVector": [0, 0, 0, 0], "ShaderColor": [0, 0, 0, 0],
-    "UvScrollSpeed": [0, 0, 0, 0], "Animation": None,
+    "UvScroll": [0, 0, 0, 0], "Animation": None,
 }
 
 
@@ -451,13 +451,13 @@ def new_material(name: str, skin: bool = False, textured: bool = True, blended: 
     like the characters casting them, blended ones without writing their depth like most of the game's."""
     shader = new_shader(SKIN_TYPE if skin else 1)
     shader["TxtMapping"] = 1 if textured else 0
-    shader["AlphaCorrectionValue"] = not skin
+    shader["ReceivesShadows"] = not skin
     if blended:
         shader["ABlending"] = 1
         shader["ZValueDrawingMask"] = 1
 
     bucket = (16 if not skin else 14) if blended else (3 if global_package else 2)
-    return {"ActivatedShaders": 0, "Name": ascii_name(name), "DmaChainIndex": bucket, "Shaders": [shader]}
+    return {"ActivatedShaders": 0, "Name": ascii_name(name), "RenderBucket": bucket, "Shaders": [shader]}
 
 
 # Animations
@@ -901,11 +901,11 @@ def fail_writes_color(fail: str) -> bool:
 def scroll_sources(u_mode: str, v_mode: str, animated: bool) -> typing.Tuple[typing.Optional[typing.Tuple[str, int]], typing.Optional[typing.Tuple[str, int]]]:
     """What moves the texture along U and along V (UpdateShader), each a formula and the axis whose phase and speed it takes: the
     U's cosine sway moves V (retail's mistake, the V's own setting goes over it), the animated ones only with an animation."""
-    formulas = {"Linear": "wrap", "LinearPlus_1": "sine", "LinearPlus_2": "cosine"}
+    formulas = {"Scroll": "wrap", "SineSway": "sine", "CosineSway": "cosine"}
     u = v = None
-    if u_mode in ("Linear", "LinearPlus_1"):
+    if u_mode in ("Scroll", "SineSway"):
         u = (formulas[u_mode], 0)
-    elif u_mode == "LinearPlus_2":
+    elif u_mode == "CosineSway":
         v = ("cosine", 0)
 
     if v_mode in formulas:
@@ -999,7 +999,7 @@ def read_when(shader: typing.Dict[str, typing.Any], prop: str) -> bool:
         return shader_type != SKY_TYPE
 
     if prop == "uv_scroll":
-        return shader.get("scroll_u") in ("Linear", "LinearPlus_1", "LinearPlus_2") or shader.get("scroll_v") in ("Linear", "LinearPlus_1", "LinearPlus_2")
+        return shader.get("scroll_u") in ("Scroll", "SineSway", "CosineSway") or shader.get("scroll_v") in ("Scroll", "SineSway", "CosineSway")
 
     if prop == "animation_drives_color":
         return bool(shader.get("has_animation"))

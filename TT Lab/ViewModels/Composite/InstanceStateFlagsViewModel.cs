@@ -36,35 +36,35 @@ public class InstanceStateFlagsViewModel : Screen, IDirtyMarker
                 NotifyOfPropertyChange(nameof(IsDeactivated));
                 NotifyOfPropertyChange(nameof(CollisionActive));
                 NotifyOfPropertyChange(nameof(Visible));
-                NotifyOfPropertyChange(nameof(ReceiveOnTriggerSignals));
+                NotifyOfPropertyChange(nameof(ReceivesTriggerSignals));
                 NotifyOfPropertyChange(nameof(CanDamageCharacter));
                 NotifyOfPropertyChange(nameof(CanAlwaysDamageCharacter));
                 NotifyOfPropertyChange(nameof(ShadowActive));
-                NotifyOfPropertyChange(nameof(PlayableCharacterCanMoveAlong));
+                NotifyOfPropertyChange(nameof(CarriesRiders));
                 NotifyOfPropertyChange(nameof(TracksMovement));
-                NotifyOfPropertyChange(nameof(SyncCrossChunkState));
-                NotifyOfPropertyChange(nameof(PersistentFlagInChunkStore));
+                NotifyOfPropertyChange(nameof(PersistentFlag));
+                NotifyOfPropertyChange(nameof(FlagInChunkStore));
                 NotifyOfPropertyChange(nameof(SolidToBodySlam));
                 NotifyOfPropertyChange(nameof(SolidToSlide));
                 NotifyOfPropertyChange(nameof(SolidToSpin));
                 NotifyOfPropertyChange(nameof(SolidToTwinSlam));
                 NotifyOfPropertyChange(nameof(SolidToThrownCortex));
                 NotifyOfPropertyChange(nameof(Targettable));
-                NotifyOfPropertyChange(nameof(BulletsWillBounceBack));
-                NotifyOfPropertyChange(nameof(SnapToGround));
-                NotifyOfPropertyChange(nameof(Unknown14));
-                NotifyOfPropertyChange(nameof(Unknown15));
-                NotifyOfPropertyChange(nameof(Unknown16));
-                NotifyOfPropertyChange(nameof(Unknown17));
-                NotifyOfPropertyChange(nameof(Unknown18));
-                NotifyOfPropertyChange(nameof(Unknown19));
-                NotifyOfPropertyChange(nameof(Unknown20));
-                NotifyOfPropertyChange(nameof(Unknown21));
-                NotifyOfPropertyChange(nameof(Unknown22));
-                NotifyOfPropertyChange(nameof(Unknown23));
-                NotifyOfPropertyChange(nameof(Unknown24));
-                NotifyOfPropertyChange(nameof(Unknown25));
-                NotifyOfPropertyChange(nameof(Unknown26));
+                NotifyOfPropertyChange(nameof(BulletsBounceBack));
+                NotifyOfPropertyChange(nameof(SnapsToGround));
+                NotifyOfPropertyChange(nameof(SoftFlag19));
+                NotifyOfPropertyChange(nameof(SoftFlag20));
+                NotifyOfPropertyChange(nameof(SoftFlag21));
+                NotifyOfPropertyChange(nameof(SoftFlag22));
+                NotifyOfPropertyChange(nameof(SoftFlag23));
+                NotifyOfPropertyChange(nameof(SoftFlag24));
+                NotifyOfPropertyChange(nameof(SoftFlag25));
+                NotifyOfPropertyChange(nameof(SoftFlag26));
+                NotifyOfPropertyChange(nameof(SoftFlag27));
+                NotifyOfPropertyChange(nameof(SoftFlag28));
+                NotifyOfPropertyChange(nameof(SoftFlag29));
+                NotifyOfPropertyChange(nameof(SoftFlag30));
+                NotifyOfPropertyChange(nameof(SoftFlag31));
             }
         }
     }
@@ -102,12 +102,12 @@ public class InstanceStateFlagsViewModel : Screen, IDirtyMarker
         }
     }
     [MarkDirty]
-    public Boolean ReceiveOnTriggerSignals
+    public Boolean ReceivesTriggerSignals
     {
-        get => _stateFlags.HasFlag(Enums.InstanceState.ReceiveOnTriggerSignals);
+        get => _stateFlags.HasFlag(Enums.InstanceState.ReceivesTriggerSignals);
         set
         {
-            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.ReceiveOnTriggerSignals, value);
+            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.ReceivesTriggerSignals, value);
                 
             NotifyOfPropertyChange(nameof(StateFlags));
         }
@@ -146,12 +146,12 @@ public class InstanceStateFlagsViewModel : Screen, IDirtyMarker
         }
     }
     [MarkDirty]
-    public Boolean PlayableCharacterCanMoveAlong
+    public Boolean CarriesRiders
     {
-        get => _stateFlags.HasFlag(Enums.InstanceState.PlayableCharacterCanMoveAlong);
+        get => _stateFlags.HasFlag(Enums.InstanceState.CarriesRiders);
         set
         {
-            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.PlayableCharacterCanMoveAlong, value);
+            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.CarriesRiders, value);
                 
             NotifyOfPropertyChange(nameof(StateFlags));
         }
@@ -168,23 +168,23 @@ public class InstanceStateFlagsViewModel : Screen, IDirtyMarker
         }
     }
     [MarkDirty]
-    public Boolean SyncCrossChunkState
+    public Boolean PersistentFlag
     {
-        get => _stateFlags.HasFlag(Enums.InstanceState.SyncCrossChunkState);
+        get => _stateFlags.HasFlag(Enums.InstanceState.PersistentFlag);
         set
         {
-            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.SyncCrossChunkState, value);
+            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.PersistentFlag, value);
                 
             NotifyOfPropertyChange(nameof(StateFlags));
         }
     }
     [MarkDirty]
-    public Boolean PersistentFlagInChunkStore
+    public Boolean FlagInChunkStore
     {
-        get => _stateFlags.HasFlag(Enums.InstanceState.PersistentFlagInChunkStore);
+        get => _stateFlags.HasFlag(Enums.InstanceState.FlagInChunkStore);
         set
         {
-            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.PersistentFlagInChunkStore, value);
+            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.FlagInChunkStore, value);
                 
             NotifyOfPropertyChange(nameof(StateFlags));
         }
@@ -256,166 +256,166 @@ public class InstanceStateFlagsViewModel : Screen, IDirtyMarker
         }
     }
     [MarkDirty]
-    public Boolean BulletsWillBounceBack
+    public Boolean BulletsBounceBack
     {
-        get => _stateFlags.HasFlag(Enums.InstanceState.BulletsWillBounceBack);
+        get => _stateFlags.HasFlag(Enums.InstanceState.BulletsBounceBack);
         set
         {
-            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.BulletsWillBounceBack, value);
+            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.BulletsBounceBack, value);
                 
             NotifyOfPropertyChange(nameof(StateFlags));
         }
     }
     [MarkDirty]
-    public Boolean SnapToGround
+    public Boolean SnapsToGround
     {
-        get => _stateFlags.HasFlag(Enums.InstanceState.SnapToGround);
+        get => _stateFlags.HasFlag(Enums.InstanceState.SnapsToGround);
         set
         {
-            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.SnapToGround, value);
+            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.SnapsToGround, value);
                 
             NotifyOfPropertyChange(nameof(StateFlags));
         }
     }
     [MarkDirty]
-    public Boolean Unknown14
+    public Boolean SoftFlag19
     {
-        get => _stateFlags.HasFlag(Enums.InstanceState.Unknown4);
+        get => _stateFlags.HasFlag(Enums.InstanceState.SoftFlag19);
         set
         {
-            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.Unknown4, value);
+            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.SoftFlag19, value);
                 
             NotifyOfPropertyChange(nameof(StateFlags));
         }
     }
     [MarkDirty]
-    public Boolean Unknown15
+    public Boolean SoftFlag20
     {
-        get => _stateFlags.HasFlag(Enums.InstanceState.Unknown5);
+        get => _stateFlags.HasFlag(Enums.InstanceState.SoftFlag20);
         set
         {
-            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.Unknown5, value);
+            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.SoftFlag20, value);
                 
             NotifyOfPropertyChange(nameof(StateFlags));
         }
     }
     [MarkDirty]
-    public Boolean Unknown16
+    public Boolean SoftFlag21
     {
-        get => _stateFlags.HasFlag(Enums.InstanceState.Unknown6);
+        get => _stateFlags.HasFlag(Enums.InstanceState.SoftFlag21);
         set
         {
-            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.Unknown6, value);
+            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.SoftFlag21, value);
                 
             NotifyOfPropertyChange(nameof(StateFlags));
         }
     }
     [MarkDirty]
-    public Boolean Unknown17
+    public Boolean SoftFlag22
     {
-        get => _stateFlags.HasFlag(Enums.InstanceState.Unknown7);
+        get => _stateFlags.HasFlag(Enums.InstanceState.SoftFlag22);
         set
         {
-            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.Unknown7, value);
+            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.SoftFlag22, value);
                 
             NotifyOfPropertyChange(nameof(StateFlags));
         }
     }
     [MarkDirty]
-    public Boolean Unknown18
+    public Boolean SoftFlag23
     {
-        get => _stateFlags.HasFlag(Enums.InstanceState.Unknown8);
+        get => _stateFlags.HasFlag(Enums.InstanceState.SoftFlag23);
         set
         {
-            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.Unknown8, value);
+            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.SoftFlag23, value);
                 
             NotifyOfPropertyChange(nameof(StateFlags));
         }
     }
     [MarkDirty]
-    public Boolean Unknown19
+    public Boolean SoftFlag24
     {
-        get => _stateFlags.HasFlag(Enums.InstanceState.Unknown9);
+        get => _stateFlags.HasFlag(Enums.InstanceState.SoftFlag24);
         set
         {
-            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.Unknown9, value);
+            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.SoftFlag24, value);
                 
             NotifyOfPropertyChange(nameof(StateFlags));
         }
     }
     [MarkDirty]
-    public Boolean Unknown20
+    public Boolean SoftFlag25
     {
-        get => _stateFlags.HasFlag(Enums.InstanceState.Unknown10);
+        get => _stateFlags.HasFlag(Enums.InstanceState.SoftFlag25);
         set
         {
-            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.Unknown10, value);
+            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.SoftFlag25, value);
                 
             NotifyOfPropertyChange(nameof(StateFlags));
         }
     }
     [MarkDirty]
-    public Boolean Unknown21
+    public Boolean SoftFlag26
     {
-        get => _stateFlags.HasFlag(Enums.InstanceState.Unknown11);
+        get => _stateFlags.HasFlag(Enums.InstanceState.SoftFlag26);
         set
         {
-            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.Unknown11, value);
+            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.SoftFlag26, value);
                 
             NotifyOfPropertyChange(nameof(StateFlags));
         }
     }
     [MarkDirty]
-    public Boolean Unknown22
+    public Boolean SoftFlag27
     {
-        get => _stateFlags.HasFlag(Enums.InstanceState.Unknown12);
+        get => _stateFlags.HasFlag(Enums.InstanceState.SoftFlag27);
         set
         {
-            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.Unknown12, value);
+            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.SoftFlag27, value);
                 
             NotifyOfPropertyChange(nameof(StateFlags));
         }
     }
     [MarkDirty]
-    public Boolean Unknown23
+    public Boolean SoftFlag28
     {
-        get => _stateFlags.HasFlag(Enums.InstanceState.Unknown13);
+        get => _stateFlags.HasFlag(Enums.InstanceState.SoftFlag28);
         set
         {
-            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.Unknown13, value);
+            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.SoftFlag28, value);
                 
             NotifyOfPropertyChange(nameof(StateFlags));
         }
     }
     [MarkDirty]
-    public Boolean Unknown24
+    public Boolean SoftFlag29
     {
-        get => _stateFlags.HasFlag(Enums.InstanceState.Unknown14);
+        get => _stateFlags.HasFlag(Enums.InstanceState.SoftFlag29);
         set
         {
-            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.Unknown14, value);
+            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.SoftFlag29, value);
                 
             NotifyOfPropertyChange(nameof(StateFlags));
         }
     }
     [MarkDirty]
-    public Boolean Unknown25
+    public Boolean SoftFlag30
     {
-        get => _stateFlags.HasFlag(Enums.InstanceState.Unknown15);
+        get => _stateFlags.HasFlag(Enums.InstanceState.SoftFlag30);
         set
         {
-            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.Unknown15, value);
+            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.SoftFlag30, value);
                 
             NotifyOfPropertyChange(nameof(StateFlags));
         }
     }
     [MarkDirty]
-    public Boolean Unknown26
+    public Boolean SoftFlag31
     {
-        get => _stateFlags.HasFlag(Enums.InstanceState.Unknown16);
+        get => _stateFlags.HasFlag(Enums.InstanceState.SoftFlag31);
         set
         {
-            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.Unknown16, value);
+            _stateFlags = _stateFlags.ChangeFlag(Enums.InstanceState.SoftFlag31, value);
                 
             NotifyOfPropertyChange(nameof(StateFlags));
         }

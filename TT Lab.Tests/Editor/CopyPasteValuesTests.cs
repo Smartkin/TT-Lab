@@ -254,22 +254,22 @@ public sealed class CopyPasteValuesTests : IDisposable
     [AvaloniaFact]
     public async Task AValueOfAnotherKindOverwritesWhatsThereWhenAsked()
     {
-        var boss = AddCamera("Boss", data => data.MainCamera1 = new BossCamera { Orbit = new Vector4(35, 65, 2, 0) });
-        var line = AddCamera("Line", data => data.MainCamera1 = new CameraLine2());
-        await Copy(Open(boss), "Root.AssetData.MainCamera1");
+        var boss = AddCamera("Boss", data => data.CameraLookAt = new BossCamera { Orbit = new Vector4(35, 65, 2, 0) });
+        var line = AddCamera("Line", data => data.CameraLookAt = new CameraLine2());
+        await Copy(Open(boss), "Root.AssetData.CameraLookAt");
         var document = Open(line);
 
-        Assert.False(await Paste(document, "Root.AssetData.MainCamera1"));
+        Assert.False(await Paste(document, "Root.AssetData.CameraLookAt"));
         Assert.Contains("CameraLine2 becomes BossCamera", _asked[^1]);
-        Assert.IsType<CameraLine2>(Data<CameraData>(line).MainCamera1);
+        Assert.IsType<CameraLine2>(Data<CameraData>(line).CameraLookAt);
 
         _answers.Enqueue(0);
-        Assert.True(await Paste(document, "Root.AssetData.MainCamera1"));
-        var pasted = Assert.IsType<BossCamera>(Data<CameraData>(line).MainCamera1);
+        Assert.True(await Paste(document, "Root.AssetData.CameraLookAt"));
+        var pasted = Assert.IsType<BossCamera>(Data<CameraData>(line).CameraLookAt);
         Assert.Equal(65.0f, pasted.Orbit.Y);
-        Assert.NotSame(Data<CameraData>(boss).MainCamera1, pasted);
+        Assert.NotSame(Data<CameraData>(boss).CameraLookAt, pasted);
         document.Undo();
-        Assert.IsType<CameraLine2>(Data<CameraData>(line).MainCamera1);
+        Assert.IsType<CameraLine2>(Data<CameraData>(line).CameraLookAt);
     }
 
     // The rules of what's pasted onto apply unless the paste changes what they go by: an object of another type pasted whole brings the

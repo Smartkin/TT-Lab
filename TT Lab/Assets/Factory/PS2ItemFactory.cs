@@ -332,8 +332,7 @@ namespace TT_Lab.Assets.Factory
                 chunkLink.LoadsWithoutPlayer = reader.ReadBoolean();
                 chunkLink.Path = reader.ReadString();
                 chunkLink.Visibility = (ChunkLinkVisibility)reader.ReadByte();
-                chunkLink.IsLoadWallActive = reader.ReadBoolean();
-                chunkLink.KeepLoaded = reader.ReadBoolean();
+                chunkLink.Keep = reader.ReadByte();
                 chunkLink.ObjectMatrix.Read(reader, Constants.SIZE_MATRIX4);
                 chunkLink.ChunkMatrix.Read(reader, Constants.SIZE_MATRIX4);
                 if (reader.ReadBoolean())
@@ -346,7 +345,7 @@ namespace TT_Lab.Assets.Factory
                 {
                     var builder = new TwinChunkLinkHull();
                     builder.Read(reader, (Int32)stream.Length);
-                    chunkLink.ChunkLinksCollisionData.Add(builder);
+                    chunkLink.Hulls.Add(builder);
                 }
                 link.LinksList.Add(chunkLink);
             }
@@ -446,19 +445,19 @@ namespace TT_Lab.Assets.Factory
             using var reader = new BinaryReader(stream);
             gameObject.Type = (ITwinObject.ObjectType)reader.ReadInt32();
             gameObject.SubType = reader.ReadByte();
-            gameObject.ReactJointAmount = reader.ReadByte();
-            gameObject.ExitPointAmount = reader.ReadByte();
+            gameObject.JointIdCount = reader.ReadByte();
+            gameObject.ExitPointCount = reader.ReadByte();
             gameObject.Name = reader.ReadString();
 
             var triggerBehaviours = reader.ReadInt32();
             for (Int32 i = 0; i < triggerBehaviours; i++)
             {
                 var triggerBehaviour = new TwinObjectTriggerBehaviour();
-                triggerBehaviour.TriggerBehaviour = reader.ReadUInt16();
+                triggerBehaviour.Starter = reader.ReadUInt16();
                 triggerBehaviour.MessageID = reader.ReadUInt16();
-                triggerBehaviour.BehaviourCallerIndex = reader.ReadByte();
+                triggerBehaviour.BehaviourRunner = reader.ReadByte();
                 // Both versions of the game set every bit above the caller index
-                triggerBehaviour.UpperBits = 0x7F;
+                triggerBehaviour.UnusedBits = 0x7F;
                 gameObject.TriggerBehaviours.Add(triggerBehaviour);
             }
 
@@ -506,7 +505,7 @@ namespace TT_Lab.Assets.Factory
             var jointIndices = reader.ReadInt32();
             for (Int32 i = 0; i < jointIndices; i++)
             {
-                ogi.JointIndices.Add(reader.ReadByte());
+                ogi.RigidModelJoints.Add(reader.ReadByte());
             }
 
             var joints = reader.ReadInt32();
@@ -550,7 +549,7 @@ namespace TT_Lab.Assets.Factory
             var jointToBuilders = reader.ReadInt32();
             for (Int32 i = 0; i < jointToBuilders; i++)
             {
-                ogi.CollisionJointIndices.Add(reader.ReadByte());
+                ogi.CollisionHullJoints.Add(reader.ReadByte());
             }
 
             ogi.SkinID = reader.ReadUInt32();
@@ -605,11 +604,11 @@ namespace TT_Lab.Assets.Factory
             var scenery = Create<PS2AnyScenery>();
             using var reader = new BinaryReader(stream);
             scenery.Name = reader.ReadString();
-            scenery.FogColor = reader.ReadUInt32();
+            scenery.Fog = reader.ReadUInt32();
             scenery.UnusedByte = reader.ReadByte();
             scenery.SkydomeID = reader.ReadUInt32();
-            scenery.HasLighting = reader.ReadBoolean();
-            if (scenery.HasLighting)
+            scenery.HasLights = reader.ReadBoolean();
+            if (scenery.HasLights)
             {
                 var ambientLights = reader.ReadInt32();
                 for (var i = 0; i < ambientLights; ++i)
@@ -773,7 +772,7 @@ namespace TT_Lab.Assets.Factory
             }
 
             font.CharacterData = CloneUtils.CloneList(characterData);
-            font.SpaceIdentifier = spaceIdentifier;
+            font.FirstCharacter = spaceIdentifier;
 
             return font;
         }
@@ -912,15 +911,15 @@ namespace TT_Lab.Assets.Factory
             FillGraphicsSection(graphics, sm2);
 
             var unk1 = new BaseTwinItem();
-            unk1.SetID(Constants.SCENERY_UNK_1_ITEM);
+            unk1.SetID(Constants.SCENERY_UNUSED_1_ITEM);
             unk1.SetRoot(sm2);
             unk1.SetParent(sm2);
             var unk2 = new BaseTwinItem();
-            unk2.SetID(Constants.SCENERY_UNK_2_ITEM);
+            unk2.SetID(Constants.SCENERY_UNUSED_2_ITEM);
             unk2.SetRoot(sm2);
             unk2.SetParent(sm2);
             var unk3 = new BaseTwinItem();
-            unk3.SetID(Constants.SCENERY_UNK_3_ITEM);
+            unk3.SetID(Constants.SCENERY_UNUSED_3_ITEM);
             unk3.SetRoot(sm2);
             unk3.SetParent(sm2);
 

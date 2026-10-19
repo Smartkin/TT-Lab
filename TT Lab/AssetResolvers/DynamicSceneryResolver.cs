@@ -12,7 +12,7 @@ public class DynamicSceneryResolver(MeshResolver meshResolver) : AssetResolver<I
 {
     public override void CreateAssetsFromChunk(ITwinSection chunk, Package package)
     {
-        CreateAssetFromId(chunk, chunk, package, Constants.SCENERY_DYNAMIC_SECENERY_ITEM);
+        CreateAssetFromId(chunk, chunk, package, Constants.SCENERY_DYNAMIC_SCENERY_ITEM);
     }
 
     protected override IAsset CreateAsset(ITwinSection chunk, Package package, ITwinDynamicScenery item, bool needVariant, string variant)

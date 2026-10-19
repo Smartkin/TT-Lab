@@ -9,7 +9,7 @@ this document.
 | Offset | Size | Content |
 |---|---|---|
 | 0 | 4 | `TLM\0` |
-| 4 | 4 | Format version, `u32`, currently 1 |
+| 4 | 4 | Format version, `u32`, currently 2 (TT Lab 2.0.0 renamed keys, version 1 is TT Lab 1.x's) |
 | 8 | 4 | Length of the JSON in bytes, a multiple of 4 |
 | 12 | J | UTF-8 JSON, padded with spaces |
 | 12 + J | 4 | Length of the binary data in bytes |
@@ -50,11 +50,11 @@ TT Lab has what it sent there. A model written through a linked TT Lab (LINK.md)
 Blender shows them already; only a material the link didn't make yet comes with what follows.
 
 A material Blender changed or made has `data`: the material as TT Lab keeps it in its data file (Newtonsoft's JSON of `MaterialData`:
-`Name`, `DmaChainIndex`, `Shaders` with every `LabShader` field, enums as numbers, the vectors as their floats' bits), with a shader's
+`Name`, `RenderBucket`, `Shaders` with every `LabShader` field, enums as numbers, the vectors as their floats' bits), with a shader's
 picture of the file as `"Image": <index>` into the entry's `images`:
 
-- `changed`: the paths of the values Blender changed since it last had the material TT Lab had (`["DmaChainIndex"]`,
-  `["Shaders", 0, "ABlending"]`, a vector's component `["Shaders", 0, "UvScrollSpeed", 2]`, a shader's picture as its `TextureId`, its
+- `changed`: the paths of the values Blender changed since it last had the material TT Lab had (`["RenderBucket"]`,
+  `["Shaders", 0, "ABlending"]`, a vector's component `["Shaders", 0, "UvScroll", 2]`, a shader's picture as its `TextureId`, its
   animation whole as `Animation`). TT Lab sets those over what its material has by then, the values it changed meanwhile stay. Without
   `changed` (a material made in Blender TT Lab never had) all of `data` is the material's.
 - `shader_sources`: when Blender's shaders aren't the ones it had in their order, where each one came from among TT Lab's material's
@@ -69,7 +69,7 @@ file copied and exported over another model makes that model's own), changed in 
 
 ```json
 { "name": "Hat", "blender_id": "<uuid>",
-  "data": { "Name": "HAT", "DmaChainIndex": 2, "Shaders": [ { "ShaderType": 1, "TxtMapping": 1, "Image": 0, ... } ] },
+  "data": { "Name": "HAT", "RenderBucket": 2, "Shaders": [ { "ShaderType": 1, "TxtMapping": 1, "Image": 0, ... } ] },
   "images": [ { "png": <u8 view>, "name": "Hat", "blender_id": "<uuid>" } ] }
 ```
 
@@ -228,11 +228,11 @@ Dynamic scenery models keep their hulls the same way, as `hull` children without
 ### Scenery
 
 ```
-scenery              data: FogColor, TreeDepth, BoundsMin, BoundsMax, UnusedByte, LightOrder, TreeNodes
+scenery              data: Fog, TreeDepth, BoundsMin, BoundsMax, UnusedByte, LightOrder, TreeNodes
 ├─ scenery_meshes    "Meshes"
 │  └─ scenery_mesh   data: Order, Node, Matrix, BoundingBox, transform, mesh
 ├─ scenery_lods      "LODs"
-│  └─ scenery_lod    data: Order, Node, Matrix, BoundingBox, LodType, MinDrawDistance, MaxDrawDistance, ModelsDrawDistances, transform
+│  └─ scenery_lod    data: Order, Node, Matrix, BoundingBox, LodType, MinDrawDistance, MaxDrawDistance, SwitchDistances, transform
 │     └─ lod_mesh    data: Level, mesh
 ├─ lights
 │  └─ ambient_light, directional_light, point_light, spot_light   data, transform
@@ -277,7 +277,8 @@ scenery              data: FogColor, TreeDepth, BoundsMin, BoundsMax, UnusedByte
   ```
 
   `translation` and `rotation` are every frame's translation and Euler angles (X, then Y, then Z), exactly the game's values. `exact` is
-  the movement as the game stores it, kept while the keys are its values.
+  the movement as the game stores it, with its seventh channel, whether the instance is shown (above a half), kept while the keys are
+  its values; a movement made from the keys always shows it.
 
 `Skydome` files have a `skydome` root with a `skydome_mesh` (`data: Order`, `mesh`) for every mesh. `Collision` files have a `collision`
 root, `DynamicScenery` files a `dynamic_scenery` root.

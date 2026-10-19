@@ -54,10 +54,10 @@ public sealed class RenderBucketFieldTests : IDisposable
     public void BucketDropdownListsTheGamesBucketsAndSetsTheValue()
     {
         var material = new TestAssets(_project).AddMaterial("Bucketed");
-        ((MaterialData)material.GetData()).DmaChainIndex = 2;
+        ((MaterialData)material.GetData()).RenderBucket = 2;
         var document = new DocumentViewModel(material);
         document.Initialize();
-        var found = FindNode(document.Root, "DmaChainIndex");
+        var found = FindNode(document.Root, "RenderBucket");
         Assert.True(found != null, "nodes: " + string.Join(", ", Describe(document.Root)));
         var field = (RenderBucketFieldViewModel)found;
         field.Activator.Activate();
@@ -67,7 +67,7 @@ public sealed class RenderBucketFieldTests : IDisposable
 
         field.SelectedBucket = RenderBuckets.Find(24);
 
-        Assert.Equal(24u, document.PropertyGraph.Find("Root.AssetData.DmaChainIndex")!.GetValue<uint>());
+        Assert.Equal(24u, document.PropertyGraph.Find("Root.AssetData.RenderBucket")!.GetValue<uint>());
         Assert.Equal("UI", RenderBuckets.Find(24).Name);
         Assert.Equal("Not a bucket", RenderBuckets.Find(40).Name);
     }

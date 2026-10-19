@@ -33,7 +33,7 @@ public class SceneryResolver : AssetResolver<ITwinScenery>
     
     public override void CreateAssetsFromChunk(ITwinSection chunk, Package package)
     {
-        CreateAssetFromId(chunk, chunk, package, Constants.SCENERY_SECENERY_ITEM);
+        CreateAssetFromId(chunk, chunk, package, Constants.SCENERY_SCENERY_ITEM);
 
         _createdInChunk = ResolverManager.ChunkPath;
     }

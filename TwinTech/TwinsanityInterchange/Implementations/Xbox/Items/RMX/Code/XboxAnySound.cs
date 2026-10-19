@@ -25,9 +25,9 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.Xbox.Items.RMX.Code
             }
         }
         public UInt16 Param1 { get; set; }
-        public UInt16 Param2 { get; set; }
-        public UInt16 Param3 { get; set; }
-        public UInt16 Param4 { get; set; }
+        public UInt16 UnusedParam2 { get; set; }
+        public UInt16 UnusedParam3 { get; set; }
+        public UInt16 UnusedParam4 { get; set; }
         public Byte[] Sound { get; set; }
 
         static readonly byte[] headerStatic1 = new byte[] { 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00 };

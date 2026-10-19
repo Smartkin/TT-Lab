@@ -14,8 +14,8 @@ A running TT Lab listens on a free port of the loopback (127.0.0.1) and writes a
 `link-<pid>.json`, readable by its user only:
 
 ```json
-{ "protocol": 1, "port": 51234, "token": "<64 hex digits>", "pid": 1234, "executable": "/opt/TT Lab/TT Lab", "version": "2.0.0",
-  "addon_version": "1.0.0", "project": { "uuid": "<UUID>", "path": "/projects/Mod", "name": "Mod" } }
+{ "protocol": 2, "port": 51234, "token": "<64 hex digits>", "pid": 1234, "executable": "/opt/TT Lab/TT Lab", "version": "2.0.0",
+  "addon_version": "2.0.0", "project": { "uuid": "<UUID>", "path": "/projects/Mod", "name": "Mod" } }
 ```
 
 `project` is `null` while no project is open. TT Lab writes the file again when the project changes and deletes it when it quits; the

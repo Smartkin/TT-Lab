@@ -398,7 +398,7 @@ def check_other_projects_models(fake, paths, directory):
     confirmed = picture[material_settings.PNG_CONFIRMED_PROPERTY]
     material_settings.settings_of(fur).render_bucket = "BUCKET_8"
     theirs = gs_material.new_material("CRASH_FUR", skin=True, textured=True)
-    theirs["DmaChainIndex"] = 6
+    theirs["RenderBucket"] = 6
     theirs["Shaders"][0]["TextureId"] = {"_uri": picture_uri}
     fake.answer_link(paths["Target"], [{"uri": fur_uri, "name": "Crash Fur", "data": theirs}], [{"uri": picture_uri, "name": "Fur", "hash": "a" * 64}])
     keeper_settings, keeper_pixels = settings_snapshot(fur), list(picture.pixels)
@@ -445,7 +445,7 @@ def check_other_projects_models(fake, paths, directory):
     # What TT Lab tells of its project's Crash Fur and Fur isn't of the other model's; the model's own still take it (the rename last, all
     # taken once it's taken)
     other = gs_material.new_material("CRASH_FUR", skin=True, textured=True)
-    other["DmaChainIndex"] = 10
+    other["RenderBucket"] = 10
     copy_uri = copy[tlm_blender.URI_PROPERTY]
     for push in ({"type": "material_changed", "uri": fur_uri, "data": other}, {"type": "picture_changed", "uri": picture_uri, "hash": "b" * 64},
                  {"type": "renamed", "uri": fur_uri, "new_uri": fur_uri + " 2", "name": "Crash Fur 2"}, {"type": "deleted", "uri": picture_uri},
@@ -1336,7 +1336,7 @@ def check_take_gives_tt_labs_materials(fake, paths, directory):
     check(tick_until(linked(root)), "the model didn't link")
     fur_uri = fur_of(root)[tlm_blender.URI_PROPERTY]
     theirs = gs_material.new_material("CRASH_FUR", skin=True, textured=False)
-    theirs["DmaChainIndex"] = 6
+    theirs["RenderBucket"] = 6
     fake.answer_link(paths["Crash"], [{"uri": fur_uri, "name": "Crash Fur", "data": theirs}], [])
     fake.conflict_next_writes(1)
     bpy.ops.wm.save_mainfile()

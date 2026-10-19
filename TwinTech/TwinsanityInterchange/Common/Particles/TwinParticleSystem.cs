@@ -102,19 +102,19 @@ namespace Twinsanity.TwinsanityInterchange.Common.Particles
         /// <summary>
         /// 0x18, frames the emitter is on for
         /// </summary>
-        public UInt16 EmitterOverTime;
+        public UInt16 OnTime;
         /// <summary>
         /// 0x1a, 1 to this many frames added to the on time when it isn't 0
         /// </summary>
-        public UInt16 EmitterOverTimeRandom;
+        public UInt16 OnTimeRandom;
         /// <summary>
         /// 0x1c, frames the emitter is off for between on times, 0 keeps it on
         /// </summary>
-        public UInt16 EmitterOffTime;
+        public UInt16 OffTime;
         /// <summary>
         /// 0x1e, 1 to this many frames added to the off time when it isn't 0
         /// </summary>
-        public UInt16 EmitterOffTimeRandom;
+        public UInt16 OffTimeRandom;
         /// <summary>
         /// 0x20, the generator (<see cref="GenSortType"/>)
         /// </summary>
@@ -302,7 +302,7 @@ namespace Twinsanity.TwinsanityInterchange.Common.Particles
         /// <summary>
         /// 0x315, the render list: 0 before the fog, 1 after it, 2 before everything ("super early")
         /// </summary>
-        public Byte DrawFlag;
+        public Byte DrawList;
         private Int32 padAmount;
         /// <summary>
         /// 0x334, "super scale", handed to the culling program with <see cref="BoundingExtents"/>
@@ -435,10 +435,10 @@ namespace Twinsanity.TwinsanityInterchange.Common.Particles
             GenRate = reader.ReadInt16();
             MaxParticleCount = reader.ReadUInt16();
             TimingOffset = reader.ReadUInt16();
-            EmitterOverTime = reader.ReadUInt16();
-            EmitterOverTimeRandom = reader.ReadUInt16();
-            EmitterOffTime = reader.ReadUInt16();
-            EmitterOffTimeRandom = reader.ReadUInt16();
+            OnTime = reader.ReadUInt16();
+            OnTimeRandom = reader.ReadUInt16();
+            OffTime = reader.ReadUInt16();
+            OffTimeRandom = reader.ReadUInt16();
             GenSort = reader.ReadByte();
             GenCode = reader.ReadByte();
             BlendMode = reader.ReadByte();
@@ -586,11 +586,11 @@ namespace Twinsanity.TwinsanityInterchange.Common.Particles
             }
             if (Version >= 0x11)
             {
-                DrawFlag = reader.ReadByte();
+                DrawList = reader.ReadByte();
             }
             if (BlendMode == 0x7)
             {
-                DrawFlag = 2;
+                DrawList = 2;
             }
             if (Version == 0x20)
             {
@@ -690,10 +690,10 @@ namespace Twinsanity.TwinsanityInterchange.Common.Particles
             writer.Write(GenRate);
             writer.Write(MaxParticleCount);
             writer.Write(TimingOffset);
-            writer.Write(EmitterOverTime);
-            writer.Write(EmitterOverTimeRandom);
-            writer.Write(EmitterOffTime);
-            writer.Write(EmitterOffTimeRandom);
+            writer.Write(OnTime);
+            writer.Write(OnTimeRandom);
+            writer.Write(OffTime);
+            writer.Write(OffTimeRandom);
             writer.Write(GenSort);
             writer.Write(GenCode);
             writer.Write(BlendMode);
@@ -802,7 +802,7 @@ namespace Twinsanity.TwinsanityInterchange.Common.Particles
             }
             if (Version >= 0x11)
             {
-                writer.Write(DrawFlag);
+                writer.Write(DrawList);
             }
             if (Version == 0x20)
             {

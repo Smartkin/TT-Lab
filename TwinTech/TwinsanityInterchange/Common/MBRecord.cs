@@ -27,7 +27,7 @@ namespace Twinsanity.TwinsanityInterchange.Common
         {
             return RecordHeader.Type switch
             {
-                PS2MB.RecordType.MONO or PS2MB.RecordType.STEREO => RecordHeader.Size,
+                PS2MB.RecordType.Mono or PS2MB.RecordType.Interleaved => RecordHeader.Size,
                 _ => 0,
             };
         }
@@ -41,7 +41,7 @@ namespace Twinsanity.TwinsanityInterchange.Common
         {
             switch (RecordHeader.Type)
             {
-                case PS2MB.RecordType.MONO:
+                case PS2MB.RecordType.Mono:
                     var msvp = GameText.ReadChars(reader, 4);
                     if (!String.Equals(new String(msvp), new String(MSVp), StringComparison.Ordinal))
                     {
@@ -74,7 +74,7 @@ namespace Twinsanity.TwinsanityInterchange.Common
         {
             switch (RecordHeader.Type)
             {
-                case PS2MB.RecordType.MONO:
+                case PS2MB.RecordType.Mono:
                     writer.Write(MSVp, 0, 4);
                     writer.Write(Key);
                     writer.Write(0);

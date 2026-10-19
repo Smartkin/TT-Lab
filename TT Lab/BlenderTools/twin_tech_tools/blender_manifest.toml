@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "twin_tech_tools"
-version = "1.0.0"
+version = "2.0.0"
 name = "Twin Tech Tools"
 tagline = "Edit TT Lab's Crash Twinsanity models in Blender"
 maintainer = "Smyshliaev \"Smartkin\" Vladislav <klon2223@gmail.com>"

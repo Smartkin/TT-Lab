@@ -4,7 +4,7 @@ using GlmSharp;
 namespace TT_Lab.Rendering;
 
 /// <summary>
-/// The fog the game mixes into a chunk's picture: one of the executable's 8 tables of 256 colors (the scenery's <c>FogColor</c>, see
+/// The fog the game mixes into a chunk's picture: one of the executable's 8 tables of 256 colors (the scenery's <c>Fog</c>, see
 /// <c>SceneryFog</c>, the same in every PS2 release), whose alpha says how much of the color goes in.
 /// <para>
 /// The PS2 version draws the frame over itself through the table once the buckets 0 to 3 are drawn (the decomp's <c>FilterColours</c>,

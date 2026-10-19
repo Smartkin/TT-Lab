@@ -9,13 +9,14 @@ namespace Twinsanity.TwinsanityInterchange.Common.DynamicScenery
     {
         UInt16 flags;
         /// <summary>
-        /// The low byte of the settings' flags, 22 on every retail model, never read
+        /// The low byte of the settings' flags: how many channels are animated (the high nibble) and static (the low one), which every
+        /// retail model has (22, 37, 52, 67 or 82) and nothing reads (JointTrackFlags)
         /// </summary>
         public UInt16 LeftoverByte { get; set; }
         /// <summary>
-        /// Bits 8-11 of the settings' flags: how many channels the transformations have, 7 (three translations, four rotation
-        /// values) on every retail model. The animation code turns it into a mask it shifts along with the channel choices and
-        /// never tests (DoDynamicSceneryAnimation 0x1fe640)
+        /// Bits 8-11 of the settings' flags: how many channels the transformations have, 7 (the position's x, y and z, the turns
+        /// about x, y and z, and whether the instance is shown) on every retail model. The animation code turns it into a mask it
+        /// shifts along with the channel choices and never tests (DoDynamicSceneryAnimation 0x1fe640)
         /// </summary>
         public UInt16 ChannelCount { get; set; }
 
@@ -26,7 +27,11 @@ namespace Twinsanity.TwinsanityInterchange.Common.DynamicScenery
         public TransformType RotateX { get; set; }
         public TransformType RotateY { get; set; }
         public TransformType RotateZ { get; set; }
-        public TransformType RotateW { get; set; }
+        /// <summary>
+        /// The seventh channel's choice: whether the instance is shown, which the game shows once the value goes above a half and
+        /// hides once it goes below (ShownAbove, DoDynamicSceneryAnimation 0x1fe640). A static 1 on every retail model
+        /// </summary>
+        public TransformType Shown { get; set; }
 
         public UInt16 StaticTransformationIndex { get; set; }
         public UInt16 AnimationTransformationIndex { get; set; }
@@ -56,7 +61,7 @@ namespace Twinsanity.TwinsanityInterchange.Common.DynamicScenery
                 RotateX = (TransformType)((transformationChoice & 0x8) >> 0x3);
                 RotateY = (TransformType)((transformationChoice & 0x10) >> 0x4);
                 RotateZ = (TransformType)((transformationChoice & 0x20) >> 0x5);
-                RotateW = (TransformType)((transformationChoice & 0x40) >> 0x6);
+                Shown = (TransformType)((transformationChoice & 0x40) >> 0x6);
             }
             StaticTransformationIndex = reader.ReadUInt16();
             AnimationTransformationIndex = reader.ReadUInt16();
@@ -74,7 +79,7 @@ namespace Twinsanity.TwinsanityInterchange.Common.DynamicScenery
             newTransformationChoice |= (UInt16)((UInt16)RotateX << 0x3);
             newTransformationChoice |= (UInt16)((UInt16)RotateY << 0x4);
             newTransformationChoice |= (UInt16)((UInt16)RotateZ << 0x5);
-            newTransformationChoice |= (UInt16)((UInt16)RotateW << 0x6);
+            newTransformationChoice |= (UInt16)((UInt16)Shown << 0x6);
             transformationChoice = newTransformationChoice;
             writer.Write(transformationChoice);
 

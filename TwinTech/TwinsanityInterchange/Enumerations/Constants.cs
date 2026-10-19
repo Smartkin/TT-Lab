@@ -19,11 +19,11 @@ namespace Twinsanity.TwinsanityInterchange.Enumerations
         public const Int32 LEVEL_COLLISION_ITEM = 9;
         //Scenery root level constants
         public const Int32 SCENERY_GRAPHICS_SECTION = 6;
-        public const Int32 SCENERY_SECENERY_ITEM = 0;
-        public const Int32 SCENERY_UNK_1_ITEM = 1; // Unused by the game
-        public const Int32 SCENERY_UNK_2_ITEM = 2; // Unused by the game
-        public const Int32 SCENERY_UNK_3_ITEM = 3; // Unused by the game
-        public const Int32 SCENERY_DYNAMIC_SECENERY_ITEM = 4;
+        public const Int32 SCENERY_SCENERY_ITEM = 0;
+        public const Int32 SCENERY_UNUSED_1_ITEM = 1; // Unused by the game
+        public const Int32 SCENERY_UNUSED_2_ITEM = 2; // Unused by the game
+        public const Int32 SCENERY_UNUSED_3_ITEM = 3; // Unused by the game
+        public const Int32 SCENERY_DYNAMIC_SCENERY_ITEM = 4;
         public const Int32 SCENERY_LINK_ITEM = 5;
         //Graphics section level constants
         public const Int32 GRAPHICS_TEXTURES_SECTION = 0;

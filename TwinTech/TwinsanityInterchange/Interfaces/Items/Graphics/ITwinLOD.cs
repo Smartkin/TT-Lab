@@ -9,7 +9,7 @@ namespace Twinsanity.TwinsanityInterchange.Interfaces.Items
         LodType Type { get; set; }
         Int32 MinDrawDistance { get; set; }
         Int32 MaxDrawDistance { get; set; }
-        Int32[] ModelsDrawDistances { get; set; }
+        Int32[] SwitchDistances { get; set; }
         List<UInt32> Meshes { get; set; }
     }
 }
