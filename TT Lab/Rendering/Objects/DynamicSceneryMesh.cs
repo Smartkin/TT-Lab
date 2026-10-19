@@ -21,7 +21,8 @@ public class DynamicSceneryMesh : Renderable
     private const float ShownAbove = 0.5f;
     private bool _isShown = true;
 
-    public DynamicSceneryMesh(RenderContext context, Mesh mesh, TwinDynamicSceneryAnimation animation, float fps = 50.0f) : base(context)
+    // The game plays dynamic scenery at 25 frames a second (the decomp's ModelFramesPerSecond)
+    public DynamicSceneryMesh(RenderContext context, Mesh mesh, TwinDynamicSceneryAnimation animation, float fps = 25.0f) : base(context)
     {
         _mesh = mesh;
         _animation = animation;
