@@ -1,0 +1,15 @@
+namespace TT_Lab.Plugins;
+
+// The plugin API this TT Lab offers: a plugin's core part loads while the API it was built against is from OldestCore to Version, its editor
+// part from OldestEditor to Version. A changed or removed public member of the core or TwinTech moves Version up and both oldest ones to it,
+// one of TT Lab's alone moves Version and OldestEditor
+public static class PluginApi
+{
+    public const int Version = 1;
+    public const int OldestCore = 1;
+    public const int OldestEditor = 1;
+
+    public static bool LoadsCore(int pluginApi) => pluginApi is >= OldestCore and <= Version;
+
+    public static bool LoadsEditor(int pluginApi) => pluginApi is >= OldestEditor and <= Version;
+}
