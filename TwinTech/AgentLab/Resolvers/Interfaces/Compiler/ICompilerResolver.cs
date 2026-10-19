@@ -1,14 +1,18 @@
 namespace Twinsanity.AgentLab.Resolvers.Interfaces.Compiler;
 
+/// <summary>
+/// What a compile resolves: the IDs of the behaviours a script declares, and what its references compile to
+/// </summary>
 public interface ICompilerResolver : IResolver
 {
+    /// <summary>
+    /// The IDs of the graph and the linear behaviours the script declares
+    /// </summary>
     IGraphResolver GetGraphResolver();
-    IStateGraphResolver GetStateGraphResolver();
-    IGlobalObjectIdResolver GetObjectIdResolver();
 
     /// <summary>
-    /// What the script's references to objects, collision surfaces and particle systems compile to: numbers only, names and URIs
-    /// refused, unless the resolver gives its own
+    /// What the script's references written as names and strings compile to (states' child behaviours, the objects, collision surfaces
+    /// and particle systems of commands and conditions): <see cref="NumbersOnlyReferences"/> for a resolver without a project
     /// </summary>
-    IReferenceResolver GetReferenceResolver() => NumbersOnlyReferences.Instance;
+    IReferenceResolver GetReferenceResolver();
 }

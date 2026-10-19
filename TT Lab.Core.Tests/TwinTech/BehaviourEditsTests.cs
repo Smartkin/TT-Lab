@@ -829,7 +829,7 @@ public class BehaviourEditsTests
         return new AgentLabCompiler.CompilerOptions
         {
             Command = new PS2CommandDesc(), CommandPack = new PS2CommandPackDesc(), State = new PS2StateDesc(), StateBody = new PS2StateBodyDesc(), Graph = new PS2GraphDesc(),
-            ActionDefinitionsFile = Definitions, Resolver = new DefaultCompilerResolver(graphResolver, new DefaultGlobalObjectIdResolver())
+            ActionDefinitionsFile = Definitions, Resolver = new DefaultCompilerResolver(graphResolver)
         };
     }
 }

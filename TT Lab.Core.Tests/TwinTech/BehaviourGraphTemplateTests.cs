@@ -18,7 +18,7 @@ public class BehaviourGraphTemplateTests
         var options = new AgentLabCompiler.CompilerOptions
         {
             Command = new PS2CommandDesc(), CommandPack = new PS2CommandPackDesc(), State = new PS2StateDesc(), StateBody = new PS2StateBodyDesc(), Graph = new PS2GraphDesc(),
-            ActionDefinitionsFile = "ActionDefinitionsPs2.lab", Resolver = new DefaultCompilerResolver(graphResolver, new DefaultGlobalObjectIdResolver())
+            ActionDefinitionsFile = "ActionDefinitionsPs2.lab", Resolver = new DefaultCompilerResolver(graphResolver)
         };
 
         var status = AgentLabCompiler.Check(BehaviourGraphData.Template, "ActionDefinitionsPs2.lab");

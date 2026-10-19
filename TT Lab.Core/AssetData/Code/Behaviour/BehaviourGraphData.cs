@@ -182,12 +182,12 @@ public class BehaviourGraphData : AbstractAssetData
     }
 
     /// <summary>
-    /// The objects and graphs the graph's code refers to
+    /// The objects and graphs the graph's code refers to: the graphs its states run (scripts name no objects yet)
     /// </summary>
     public (IReadOnlyList<LabURI> Objects, IReadOnlyList<LabURI> Graphs) GetReferences(ITwinItemFactory factory)
     {
-        var resolver = GetCompiledBehaviour(factory).CompilerOptions.Resolver;
-        return (((LabGlobalObjectIdResolver)resolver.GetObjectIdResolver()).ResolvedObjects, ((LabStateGraphResolver)resolver.GetStateGraphResolver()).ResolvedGraphs);
+        var resolver = (LabCompilerResolver)GetCompiledBehaviour(factory).CompilerOptions.Resolver;
+        return ([], resolver.ResolvedGraphs);
     }
 
     // The game only has a graph's starter in the chunks with objects referencing it, so the objects put it there

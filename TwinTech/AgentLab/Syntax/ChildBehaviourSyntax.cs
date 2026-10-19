@@ -20,7 +20,7 @@ public sealed class ChildBehaviourSyntax
     public string Reference { get; }
 
     /// <summary>
-    /// Whether it's written as a name, not as a string
+    /// Whether it's written bare (a name, or a number), not as a string
     /// </summary>
     public bool IsName { get; }
 

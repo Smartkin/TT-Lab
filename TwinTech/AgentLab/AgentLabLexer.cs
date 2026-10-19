@@ -121,6 +121,10 @@ public class AgentLabLexer : IDisposable
         Add("InstanceType");
         Add("settings");
         Add("data");
+        // A reference's special values: written bare they're the value the game reads as nothing or as every one, so a name spelled
+        // like one is written quoted
+        Add("none");
+        Add("any");
         return keywords;
     }
 

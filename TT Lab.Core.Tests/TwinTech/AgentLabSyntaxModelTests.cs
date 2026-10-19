@@ -487,7 +487,7 @@ public class AgentLabSyntaxModelTests
     [InlineData(FragmentKind.Commands, "A();\nstate", 5, 5, 2, 1)]
     [InlineData(FragmentKind.Commands, "", 0, 0, 1, 1)]
     [InlineData(FragmentKind.BehaviourReference, ")", 0, 1, 1, 1)]
-    [InlineData(FragmentKind.BehaviourReference, "5", 0, 1, 1, 1)]
+    [InlineData(FragmentKind.BehaviourReference, "-5", 0, 1, 1, 1)]
     public void FragmentsThatDontParseHaveTheirError(FragmentKind kind, string text, int offset, int length, int line, int column)
     {
         var fragment = AgentLabFragment.Parse(kind, text);
@@ -572,20 +572,20 @@ public class AgentLabSyntaxModelTests
     }
 
     // The made-up graph's children by name and URI, strings of digits are indexes like the default resolver's
-    private sealed class ChildResolver(ICompilerResolver resolver) : ICompilerResolver, IStateGraphResolver
+    private sealed class ChildResolver(ICompilerResolver resolver) : ICompilerResolver, IReferenceResolver
     {
         public IGraphResolver GetGraphResolver() => resolver.GetGraphResolver();
 
-        public IStateGraphResolver GetStateGraphResolver() => this;
+        public IReferenceResolver GetReferenceResolver() => this;
 
-        public IGlobalObjectIdResolver GetObjectIdResolver() => resolver.GetObjectIdResolver();
-
-        public short ResolveGraphReference(string graphRef) => graphRef switch
+        public AgentLabReferenceLookup Lookup(AgentLabReferenceKind kind, string text, bool isName) => text switch
         {
-            "COM_CHILD" => 7,
-            "res://Global PS2/BehaviourGraph/COM_OTHER" => 9,
-            _ => short.Parse(graphRef)
+            "COM_CHILD" => AgentLabReferenceLookup.Found(7),
+            "res://Global PS2/BehaviourGraph/COM_OTHER" => AgentLabReferenceLookup.Found(9),
+            _ => resolver.GetReferenceResolver().Lookup(kind, text, isName)
         };
+
+        public string? CheckNumber(AgentLabReferenceKind kind, long value) => null;
     }
 
     // The graph and starter a script compiles to
@@ -596,7 +596,7 @@ public class AgentLabSyntaxModelTests
         var result = AgentLabCompiler.Compile(script, new AgentLabCompiler.CompilerOptions
         {
             Command = new PS2CommandDesc(), CommandPack = new PS2CommandPackDesc(), State = new PS2StateDesc(), StateBody = new PS2StateBodyDesc(), Graph = new PS2GraphDesc(),
-            ActionDefinitionsFile = "ActionDefinitionsPs2.lab", Resolver = new ChildResolver(new DefaultCompilerResolver(graphResolver, new DefaultGlobalObjectIdResolver()))
+            ActionDefinitionsFile = "ActionDefinitionsPs2.lab", Resolver = new ChildResolver(new DefaultCompilerResolver(graphResolver))
         });
         Assert.False(result.CompilerStatus.IsError, result.CompilerStatus.Message);
         var graph = result.Get<ITwinBehaviourGraph>();

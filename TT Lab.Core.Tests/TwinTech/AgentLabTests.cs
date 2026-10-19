@@ -199,7 +199,7 @@ public class AgentLabTests
         return new AgentLabCompiler.CompilerOptions
         {
             Command = new PS2CommandDesc(), CommandPack = new PS2CommandPackDesc(), State = new PS2StateDesc(), StateBody = new PS2StateBodyDesc(), Graph = new PS2GraphDesc(),
-            ActionDefinitionsFile = ActionDefinitions, Resolver = new DefaultCompilerResolver(graphResolver, new DefaultGlobalObjectIdResolver())
+            ActionDefinitionsFile = ActionDefinitions, Resolver = new DefaultCompilerResolver(graphResolver)
         };
     }
 
@@ -739,31 +739,21 @@ public class AgentLabTests
         Assert.True(starterBytes.SequenceEqual(Bytes(compiledStarter)), "The starter changed:\n" + script);
     }
 
-    // Knows the states' behaviours by name, strings of digits are indexes like the default resolver takes
-    private sealed class NamedStateResolver(AgentLabCompiler.CompilerOptions options, Dictionary<string, short> graphs) : ICompilerResolver, IStateGraphResolver
-    {
-        public IGraphResolver GetGraphResolver() => options.Resolver.GetGraphResolver();
-
-        public IStateGraphResolver GetStateGraphResolver() => this;
-
-        public IGlobalObjectIdResolver GetObjectIdResolver() => options.Resolver.GetObjectIdResolver();
-
-        public short ResolveGraphReference(string graphRef) => graphs.TryGetValue(graphRef, out var id) ? id : short.Parse(graphRef);
-    }
-
-    // A state names the behaviour it runs, a string is for what only the resolver understands (a URI, an index)
+    // A state names the behaviour it runs: a name, a string (a URI, or a name that isn't an identifier) or its number
     [Fact]
     public void StatesNameTheirChildBehaviour()
     {
         var options = Ps2Options();
-        options.Resolver = new NamedStateResolver(options, new Dictionary<string, short> { ["COM_CHILD"] = 7 });
-        var result = AgentLabCompiler.Compile("behaviour A {\n   state S(COM_CHILD) {\n   }\n   state T(\"12\") {\n   }\n}\n", options);
+        var behaviours = new TableReferenceResolver()
+            .Add(AgentLabReferenceKind.Behaviour, "COM_CHILD", 7)
+            .Add(AgentLabReferenceKind.Behaviour, "COM_OTHER", 9, "res://Global PS2/BehaviourGraph/COM_OTHER");
+        options.Resolver = new DefaultCompilerResolver(options.Resolver.GetGraphResolver(), behaviours);
+        var result = AgentLabCompiler.Compile("behaviour A {\n   state S(COM_CHILD) {\n   }\n   state T(12) {\n   }\n   state U(\"res://Global PS2/BehaviourGraph/COM_OTHER\") {\n   }\n}\n", options);
         Assert.False(result.CompilerStatus.IsError, result.CompilerStatus.Message);
         var graph = result.Get<ITwinBehaviourGraph>();
-        Assert.Equal(7, graph.ScriptStates[0].BehaviourIndexOrSlot);
-        Assert.Equal(12, graph.ScriptStates[1].BehaviourIndexOrSlot);
+        Assert.Equal([7, 12, 9], graph.ScriptStates.Select(state => (int)state.BehaviourIndexOrSlot));
 
-        var states = new DefaultStateResolversList(new DefaultStateResolver("COM_CHILD"), new DefaultStateResolver("res://Global PS2/BehaviourGraph/COM_OTHER"));
+        var states = new DefaultStateResolversList(new DefaultStateResolver("COM_CHILD"), new DefaultStateResolver("res://Global PS2/BehaviourGraph/COM_OTHER"), new DefaultStateResolver(null));
         var script = AgentLabDecompiler.Decompile(graph, new DecompilerGraphResolver(new DefaultStarterResolver(null, null), states));
         // States only get their index written, both are State_0 here
         Assert.True(script.Contains("state State_0(COM_CHILD) {"), script);
@@ -781,8 +771,9 @@ public class AgentLabTests
     {
         const string script = "behaviour A {\n   state S(COM_KNOWN) {\n   }\n   state T(COM_OTHER) {\n   }\n}\n";
         Assert.False(AgentLabCompiler.Check(script, ActionDefinitions).IsError);
-        Assert.False(AgentLabCompiler.Check(script, ActionDefinitions, _ => true).IsError);
-        var status = AgentLabCompiler.Check(script, ActionDefinitions, reference => reference == "COM_KNOWN");
+        var both = new TableReferenceResolver().Add(AgentLabReferenceKind.Behaviour, "COM_KNOWN", 1).Add(AgentLabReferenceKind.Behaviour, "COM_OTHER", 3);
+        Assert.False(AgentLabCompiler.Check(script, ActionDefinitions, both).IsError);
+        var status = AgentLabCompiler.Check(script, ActionDefinitions, new TableReferenceResolver().Add(AgentLabReferenceKind.Behaviour, "COM_KNOWN", 1));
         Assert.True(status.IsError);
         Assert.Equal(4, status.Line);
         Assert.Contains("COM_OTHER", status.Message);
@@ -795,6 +786,10 @@ public class AgentLabTests
         Assert.True(AgentLabLexer.IsReservedKeyword("state"));
         Assert.True(AgentLabLexer.IsReservedKeyword("Priority"));
         Assert.True(AgentLabLexer.IsReservedKeyword("action"));
+        // a reference's special values, written bare where something refers
+        Assert.True(AgentLabLexer.IsReservedKeyword("none"));
+        Assert.True(AgentLabLexer.IsReservedKeyword("any"));
+        Assert.False(AgentLabLexer.IsReservedKeyword("None"));
         Assert.False(AgentLabLexer.IsReservedKeyword("COM_NINA_LIFE_CRATE_BREAK"));
         Assert.True(AgentLabLexer.IsIdentifier("_a1"));
         Assert.False(AgentLabLexer.IsIdentifier("1a"));
