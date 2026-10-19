@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using Twinsanity.AgentLab.AbstractSyntaxTree;
 using Twinsanity.AgentLab.Syntax;
@@ -751,13 +750,15 @@ public static class AgentLabCompletion
     }
 
     /// <summary>
-    /// The reference at an offset of the script, where the offset is in it or right after it: the behaviour a state names in its
-    /// parentheses (<c>state S(COM_X)</c>), or with definitions what a command's argument, a packed argument's field or a condition's
-    /// parameter refers to (an object, a collision surface, a particle system); written as a name, a string in either quotes, an integer
-    /// with its sign, none or any, in parentheses or not. Null anywhere else: in comments, in a string that isn't closed on its line, for
-    /// what the compiler doesn't take for a reference (an expression, a float, a keyword) and in what it doesn't bind (a command or
-    /// condition of an old name, one the game doesn't have). The text is scanned like completion scans it, so the script doesn't have to
-    /// compile
+    /// The reference at an offset of the script, where the offset is in what it's written as (its <see cref="AgentLabReference.Span"/>:
+    /// the parentheses it's written in and a number's sign included) or right after it: the behaviour a state names in its parentheses
+    /// (<c>state S(COM_X)</c>), or with definitions what a command's argument, a packed argument's field or a condition's parameter refers
+    /// to (an object, a collision surface, a particle system); written as a name, a string in either quotes, an integer with its sign, none
+    /// or any, in parentheses or not, each read the way the lexer and the binder read it (a word spelled like a keyword the lexer reads as
+    /// an identifier, <c>threshold</c>, is a name). Null anywhere else: in comments, in a string that isn't closed on its line, for what the
+    /// compiler doesn't take for a reference (an expression, a float, a word the lexer reads as a keyword: <c>true</c>, <c>if</c>) and in
+    /// what it doesn't bind (a command or condition of an old name, one the game doesn't have). The text is scanned like completion scans
+    /// it, so the script doesn't have to compile
     /// </summary>
     /// <param name="script">AgentLab code</param>
     /// <param name="offset">Offset in the script</param>
@@ -773,51 +774,27 @@ public static class AgentLabCompletion
 
         offset = Math.Clamp(offset, 0, script.Length);
         var tokens = Scan(script, script.Length, out _);
-        var at = ReferenceTokenAt(tokens, offset);
-        if (at < 0 || !TryReadReference(tokens[at], out var form, out var text, out var number))
-        {
-            return null;
-        }
-
-        var token = tokens[at];
         var definitions = actionDefinitionsFile == null ? null : GetDefinitions(actionDefinitionsFile);
-        var statement = GetContext(tokens.GetRange(0, at)).Statement;
-        var valueStart = ValueStart(statement, form == AgentLabReferenceForm.Number, out var groups, out var sign);
-        var place = FindPlace(statement, valueStart, definitions);
-        // A child is the token alone
-        if (place == null || (place.IsChild && valueStart < statement.Count))
+        AgentLabReference endingThere = null;
+        foreach (var at in ValueTokensAround(tokens, offset))
         {
-            return null;
+            if (ReferenceAt(tokens, at, definitions) is not { } reference)
+            {
+                continue;
+            }
+
+            if (reference.Span.Contains(offset))
+            {
+                return reference;
+            }
+
+            if (reference.Span.End == offset)
+            {
+                endingThere ??= reference;
+            }
         }
 
-        // After it the parentheses it's written in, then what ends a value there, or nothing yet
-        var next = at + 1;
-        var closed = 0;
-        while (closed < groups && next < tokens.Count && tokens[next].Text == ")")
-        {
-            closed++;
-            next++;
-        }
-
-        if (next < tokens.Count && (closed < groups || Array.IndexOf(place.Ends, tokens[next].Text) < 0))
-        {
-            return null;
-        }
-
-        var negative = sign >= 0;
-        long? value = form switch
-        {
-            AgentLabReferenceForm.Number => negative ? -number : number,
-            AgentLabReferenceForm.None => place.Spec.None,
-            AgentLabReferenceForm.Any => place.Spec.Any,
-            _ => null
-        };
-        var first = valueStart < statement.Count ? statement[valueStart].Start : token.Start;
-        var last = closed > 0 ? tokens[next - 1].End : token.End;
-        var start = negative ? statement[sign].Start : form == AgentLabReferenceForm.String ? token.Start + 1 : token.Start;
-        var end = form == AgentLabReferenceForm.String ? token.End - 1 : token.End;
-        return new AgentLabReference(place.Slot, form, negative ? "-" + text : text, start, end, TextSpan.FromBounds(first, last), value, place.Owner,
-            place.Parameter, place.Field);
+        return endingThere;
     }
 
     /// <summary>
@@ -1266,14 +1243,14 @@ public static class AgentLabCompletion
         return definitions.SpecialItems.GetOrAdd(place.Slot.Place, _ =>
         {
             var items = new List<AgentLabCompletionItem>();
-            if (spec.None is { } none)
+            if (spec.None != null)
             {
-                items.Add(Keyword(ReferenceNode.NoneWord, $"none = {Format(none)}, which {place.Slot.Reader} reads as nothing"));
+                items.Add(Keyword(ReferenceNode.NoneWord, $"none = {spec.NoneText}, which {place.Slot.Reader} reads as nothing"));
             }
 
-            if (spec.Any is { } any)
+            if (spec.Any != null)
             {
-                items.Add(Keyword(ReferenceNode.AnyWord, $"any = {Format(any)}, which {place.Slot.Reader} reads as every one"));
+                items.Add(Keyword(ReferenceNode.AnyWord, $"any = {spec.AnyText}, which {place.Slot.Reader} reads as every one"));
             }
 
             return items;
@@ -1450,113 +1427,142 @@ public static class AgentLabCompletion
     // A parenthesis right after a name opens its call
     private static bool IsCall(List<Token> statement, int open) => open > 0 && statement[open - 1].Kind == TokenKind.Identifier;
 
-    // The token of a word, number or string holding the character at the offset, else the one ending there (a caret right after it); -1
-    // for none
-    private static int ReferenceTokenAt(List<Token> tokens, int offset)
+    // The words, numbers and strings a reference at the offset can be written with: the first one at or after the offset past the
+    // parentheses and sign a value is written after, and the last one before it past the parentheses it's closed in
+    private static IEnumerable<int> ValueTokensAround(List<Token> tokens, int offset)
     {
-        var ending = -1;
-        for (var i = 0; i < tokens.Count && tokens[i].Start <= offset; i++)
+        var next = 0;
+        while (next < tokens.Count && tokens[next].End <= offset)
         {
-            if (tokens[i].Kind == TokenKind.Symbol)
-            {
-                continue;
-            }
-
-            if (offset < tokens[i].End)
-            {
-                return i;
-            }
-
-            if (offset == tokens[i].End)
-            {
-                ending = i;
-            }
+            next++;
         }
 
-        return ending;
-    }
-
-    // What a token is as a reference: none, any, a name (a word that lexes as an identifier no keyword is spelled like), an integer the way
-    // the lexer reads it (its text the way the compiler gives it) or a string closed on its line (its text without the quotes)
-    private static bool TryReadReference(Token token, out AgentLabReferenceForm form, out string text, out long number)
-    {
-        form = AgentLabReferenceForm.Name;
-        text = token.Text;
-        number = 0;
-        switch (token.Kind)
+        var after = next;
+        while (after < tokens.Count && tokens[after].Text is "(" or "-")
         {
-            case TokenKind.Identifier when text == ReferenceNode.NoneWord:
-                form = AgentLabReferenceForm.None;
-                return true;
-            case TokenKind.Identifier when text == ReferenceNode.AnyWord:
-                form = AgentLabReferenceForm.Any;
-                return true;
-            case TokenKind.Identifier:
-                return AgentLabLexer.IsIdentifier(text) && !AgentLabLexer.IsReservedKeyword(text);
-            case TokenKind.Number:
-                form = AgentLabReferenceForm.Number;
-                return TryReadInteger(token.Text, out number, out text);
-            case TokenKind.String when token.IsClosedString:
-                form = AgentLabReferenceForm.String;
-                text = token.Text[1..^1];
-                return true;
-            default:
-                return false;
+            after++;
+        }
+
+        if (after < tokens.Count && tokens[after].Kind != TokenKind.Symbol)
+        {
+            yield return after;
+        }
+
+        var before = next < tokens.Count && tokens[next].Start < offset ? next : next - 1;
+        while (before >= 0 && tokens[before].Text == ")")
+        {
+            before--;
+        }
+
+        if (before >= 0 && before != after && tokens[before].Kind != TokenKind.Symbol)
+        {
+            yield return before;
         }
     }
 
-    // An integer of the lexer's (decimal of an int, hex of 32 bits at most) and its text the way a reference node has it: decimal, or hex as
-    // 0x and capitals
-    private static bool TryReadInteger(string written, out long value, out string text)
+    // The reference the word, number or string at the index is, null where it's none: in a place the binder binds, written alone there,
+    // made of what the lexer reads the token as the way the binder makes it (ReferenceNode: none and any, a number's text and value)
+    private static AgentLabReference ReferenceAt(List<Token> tokens, int at, Definitions definitions)
     {
-        value = 0;
-        text = null;
-        if (written.Length > 2 && written.StartsWith("0x", StringComparison.Ordinal))
+        var token = tokens[at];
+        if (!TryLex(token, out var lexed))
         {
-            if (!int.TryParse(written.AsSpan(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var bits))
-            {
-                return false;
-            }
-
-            value = unchecked((uint)bits);
-            text = "0x" + unchecked((uint)bits).ToString("X", CultureInfo.InvariantCulture);
-            return true;
+            return null;
         }
 
-        if (!int.TryParse(written, NumberStyles.None, CultureInfo.InvariantCulture, out var number))
+        var statement = GetContext(tokens.GetRange(0, at)).Statement;
+        var valueStart = ValueStart(statement, lexed.Type == AgentLabToken.TokenType.Integer, out var groups, out var sign);
+        var place = FindPlace(statement, valueStart, definitions);
+        // A child is the token alone
+        if (place == null || (place.IsChild && valueStart < statement.Count))
+        {
+            return null;
+        }
+
+        // After it the parentheses it's written in, then what ends a value there, or nothing yet
+        var next = at + 1;
+        var closed = 0;
+        while (closed < groups && next < tokens.Count && tokens[next].Text == ")")
+        {
+            closed++;
+            next++;
+        }
+
+        if (next < tokens.Count && (closed < groups || Array.IndexOf(place.Ends, tokens[next].Text) < 0))
+        {
+            return null;
+        }
+
+        var negative = sign >= 0;
+        var node = lexed.Type switch
+        {
+            AgentLabToken.TokenType.Integer => ReferenceNode.OfNumber(lexed, negative, place.Spec),
+            AgentLabToken.TokenType.String => ReferenceNode.OfString(lexed, place.Spec),
+            _ => ReferenceNode.OfWord(lexed, place.Spec)
+        };
+        long? value = node.Form switch
+        {
+            AgentLabReferenceForm.Number => node.Number,
+            AgentLabReferenceForm.None => place.Spec.None,
+            AgentLabReferenceForm.Any => place.Spec.Any,
+            _ => null
+        };
+        var quoted = token.Kind == TokenKind.String;
+        var first = valueStart < statement.Count ? statement[valueStart].Start : token.Start;
+        var last = closed > 0 ? tokens[next - 1].End : token.End;
+        var start = negative ? statement[sign].Start : quoted ? token.Start + 1 : token.Start;
+        var end = quoted ? token.End - 1 : token.End;
+        return new AgentLabReference(place.Slot, node.Form, node.Text, start, end, TextSpan.FromBounds(first, last), value, place.Owner, place.Parameter,
+            place.Field);
+    }
+
+    // The token the lexer reads all of a scanned token as, when it's what the binder takes for a reference: a word the lexer reads as an
+    // identifier (none, any and words spelled like keywords that aren't one among them), an integer, or a string closed on its line. The
+    // word string is the lexer's token of strings, which the parser reads as the string of its letters
+    private static bool TryLex(Token token, out AgentLabToken lexed)
+    {
+        lexed = default;
+        if (token.Kind == TokenKind.Symbol || (token.Kind == TokenKind.String && !token.IsClosedString))
         {
             return false;
         }
 
-        value = number;
-        text = number.ToString(CultureInfo.InvariantCulture);
-        return true;
+        using var lexer = new AgentLabLexer(token.Text);
+        lexed = lexer.GetNextToken();
+        return lexed.Length == token.Text.Length && lexed.Type switch
+        {
+            AgentLabToken.TokenType.Identifier or AgentLabToken.TokenType.String => true,
+            AgentLabToken.TokenType.Integer => lexed.Value is int,
+            _ => false
+        };
     }
 
-    // What the hint says a reference is: what it names and its name (a URI as it is), or none or any
+    // What the hint says a reference is: what it names (the compiler's word for it) and its name (a URI as it is), or none or any
     private static string TitleOf(AgentLabReference reference)
     {
-        return reference.Form is AgentLabReferenceForm.None or AgentLabReferenceForm.Any || reference.IsUri
-            ? reference.Reference
-            : $"{KindWord(reference.Kind)} {reference.Reference}";
+        if (reference.Form is AgentLabReferenceForm.None or AgentLabReferenceForm.Any || reference.IsUri)
+        {
+            return reference.Reference;
+        }
+
+        var noun = AgentLabReferenceSlot.NounOf(reference.Kind);
+        return $"{char.ToLowerInvariant(noun[0])}{noun[1..]} {reference.Reference}";
     }
 
-    // What the place takes, in the compiler's words: what it refers to and the values the game reads otherwise there
+    // What the place takes, in the compiler's words (AgentLabReferenceSlot's): what can be written there, the values the game reads
+    // otherwise there as the definitions write them, and the list it's a slot of
     private static string DescriptionOf(AgentLabReference reference)
     {
         var slot = reference.Slot;
         var spec = reference.Spec;
         switch (reference.Form)
         {
-            case AgentLabReferenceForm.None when spec.None is { } none:
-                return $"{slot.PlaceStarting} takes none as {Format(none)}, which {slot.Reader} reads as nothing";
-            case AgentLabReferenceForm.Any when spec.Any is { } any:
-                return $"{slot.PlaceStarting} takes any as {Format(any)}, which {slot.Reader} reads as every one";
+            case AgentLabReferenceForm.None when spec.None != null:
+                return $"{slot.PlaceStarting} takes none as {spec.NoneText}, which {slot.Reader} reads as nothing";
+            case AgentLabReferenceForm.Any when spec.Any != null:
+                return $"{slot.PlaceStarting} takes any as {spec.AnyText}, which {slot.Reader} reads as every one";
             case AgentLabReferenceForm.None or AgentLabReferenceForm.Any:
-                var special = reference.Form == AgentLabReferenceForm.None ? ReferenceNode.NoneWord : ReferenceNode.AnyWord;
-                return reference.Kind == AgentLabReferenceKind.Behaviour
-                    ? $"{slot.PlaceStarting} takes no {special}, a state without one has empty parentheses"
-                    : $"{slot.PlaceStarting} takes no {special}, it takes {slot.Takes}";
+                return slot.NoSpecial(reference.Form == AgentLabReferenceForm.None ? ReferenceNode.NoneWord : ReferenceNode.AnyWord);
         }
 
         if (reference.Kind == AgentLabReferenceKind.Behaviour)
@@ -1564,15 +1570,15 @@ public static class AgentLabCompletion
             return "Behaviour the state runs as its child while it lasts";
         }
 
-        var lines = new List<string> { $"{slot.PlaceStarting} refers to {ArticleNounOf(reference.Kind)}" };
-        if (spec.None is { } noneValue)
+        var lines = new List<string> { $"{slot.PlaceStarting} takes {slot.Takes}" };
+        if (spec.None != null)
         {
-            lines.Add($"none is {Format(noneValue)}, which {slot.Reader} reads as nothing");
+            lines.Add($"none is {spec.NoneText}, which {slot.Reader} reads as nothing");
         }
 
-        if (spec.Any is { } anyValue)
+        if (spec.Any != null)
         {
-            lines.Add($"any is {Format(anyValue)}, which {slot.Reader} reads as every one");
+            lines.Add($"any is {spec.AnyText}, which {slot.Reader} reads as every one");
         }
 
         if (spec.IsCounted)
@@ -1586,34 +1592,6 @@ public static class AgentLabCompletion
         }
 
         return string.Join("\n", lines);
-    }
-
-    private static string KindWord(AgentLabReferenceKind kind)
-    {
-        return kind switch
-        {
-            AgentLabReferenceKind.Object => "object",
-            AgentLabReferenceKind.CollisionSurface => "collision surface",
-            AgentLabReferenceKind.ParticleSystem => "particle system",
-            _ => "behaviour"
-        };
-    }
-
-    private static string ArticleNounOf(AgentLabReferenceKind kind)
-    {
-        return kind switch
-        {
-            AgentLabReferenceKind.Object => "an object",
-            AgentLabReferenceKind.CollisionSurface => "a collision surface",
-            AgentLabReferenceKind.ParticleSystem => "a particle system",
-            _ => "a behaviour"
-        };
-    }
-
-    // A special value the way the definitions write numbers that aren't theirs: decimal up to 9, hex past it
-    private static string Format(long value)
-    {
-        return value < 10 ? value.ToString(CultureInfo.InvariantCulture) : "0x" + value.ToString("X", CultureInfo.InvariantCulture);
     }
 
     private static Context GetContext(List<Token> tokens)

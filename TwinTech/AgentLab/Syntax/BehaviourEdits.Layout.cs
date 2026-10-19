@@ -722,7 +722,8 @@ public static partial class BehaviourEdits
             }
 
             var text = TextEdit.Apply(Script.Text, edits);
-            var script = AgentLabScript.Parse(text);
+            // With the script's definitions, so the change's script has its references bound like the script had
+            var script = AgentLabScript.Parse(text, Script.ActionDefinitionsFile);
             if (script.Error != null)
             {
                 throw new AgentLabEditException($"The script wouldn't read after the edit, {script.Error}");

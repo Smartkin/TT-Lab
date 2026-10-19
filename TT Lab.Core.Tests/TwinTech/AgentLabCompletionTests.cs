@@ -638,7 +638,8 @@ public class AgentLabCompletionTests
     {
         var name = Hover("<body>", "SendUserMessage({}, {object = CRA|TE}, 0, 0);")!;
         Assert.Equal("object CRATE", name.Title);
-        Assert.Equal("Field object of flags of SendUserMessage refers to an object\nnone is 0xFF, which SendUserMessage reads as nothing", name.Description);
+        Assert.Equal("Field object of flags of SendUserMessage takes an object's name, a string, a number or none\nnone is 0xFF, which SendUserMessage reads as nothing",
+            name.Description);
         Assert.Equal(("CRATE", false), (name.Reference!.Reference, name.IsBehaviourReference));
 
         var none = Hover("<body>", "SendUserMessage({}, {object = no|ne}, 0, 0);")!;
@@ -648,7 +649,7 @@ public class AgentLabCompletionTests
         Assert.Equal("The child behaviour of state State_2 takes no any, a state without one has empty parentheses",
             Hover("<behaviour>", "state State_2(an|y) {\n   }")!.Description);
         Assert.Equal("collision surface 0x10", Hover("<body>", "SetSurface({surface = 0x1|0});")!.Title);
-        Assert.Equal("Parameter surface of AddTrail refers to a collision surface\nany is -1, which AddTrail reads as every one",
+        Assert.Equal("Parameter surface of AddTrail takes a collision surface's name, a string, a number or any\nany is -1, which AddTrail reads as every one",
             Hover("<body>", "AddTrail({}, {}, SURF|_ICE, {}, {}, {}, {}, {}, {}, 0);")!.Description);
         Assert.Equal("res://PS2/GameObject/CRATE", Hover("<state>", "if FocusActorEquals(\"res://PS2/Game|Object/CRATE\") > 0.5 {\n      }")!.Title);
         Assert.Equal("particle system my sparks", Hover("<body>", "DoParticle({system = 'my spa|rks'}, {}, 0, 0, 0, 0);")!.Title);
@@ -661,6 +662,127 @@ public class AgentLabCompletionTests
         Assert.Equal(("behaviour 12", true, AgentLabReferenceForm.Number), (child.Title, child.IsBehaviourReference, child.Reference!.Form));
         // a field's name is still the field's
         Assert.StartsWith("int<object, none = 0xFF> object : 16", Hover("<body>", "SendUserMessage({}, {obj|ect = CRATE}, 0, 0);")!.Title);
+    }
+
+    // The reference at every offset of a script is the one Find finds there: in what it's written as (its parentheses, sign and quotes,
+    // whitespace between them) or right after it, a word spelled like a keyword the lexer reads as an identifier a name; nothing anywhere
+    // else (R4 review)
+    [Fact]
+    public void TheReferenceAtAnOffsetIsTheOneFindFindsThere()
+    {
+        var script = "behaviour REFS {\n" +
+                     "   state S(threshold) {\n" +
+                     "      if FocusActorEquals( (GlobalObjectId) ) > 0.5 {\n" +
+                     "         SendUserMessage({message = 3}, {object = eof, byIndex = true}, 0, 0);\n" +
+                     "         AddTrail({}, {}, ( - 1 ), {system = ((SPARKS))}, {}, {}, {}, {}, {}, " + string.Join(", ", Enumerable.Repeat("0", 17)) + ");\n" +
+                     "         SetSurface({surface = 'ice'});\n" +
+                     "         SetSurface({surface = \"res://Global PS2/CollisionSurface/SURF_ICE\"});\n" +
+                     "         SendUserMessage({}, {object = none}, 0, 0);\n" +
+                     "         BroadcastUserMessage({}, 1.0, 0, 0, 0, 0, {id = any});\n" +
+                     "         SendUserMessage({}, {object = 0x1f}, 0, 0);\n" +
+                     "         SendUserMessage({}, {object = EOF}, 0, 0);\n" +
+                     "         SendUserMessage({}, {object = string}, 0, 0);\n" +
+                     "      }\n" +
+                     "   }\n" +
+                     "   state T('my graph') {\n" +
+                     "   }\n" +
+                     "   state U(12) {\n" +
+                     "   }\n" +
+                     "}\n";
+        var sites = AgentLabReferences.Find(script, ActionDefinitions);
+        Assert.Equal(["Behaviour Name threshold", "Object Name GlobalObjectId", "Object Name eof", "CollisionSurface Number -1", "ParticleSystem Name SPARKS",
+            "CollisionSurface String ice", "CollisionSurface String res://Global PS2/CollisionSurface/SURF_ICE", "Object None none", "Object Any any",
+            "Object Number 0x1F", "Object Name EOF", "Object String string", "Behaviour String my graph", "Behaviour Number 12"],
+            sites.Select(site => $"{site.Kind} {site.Form} {site.Text}"));
+
+        for (var offset = 0; offset <= script.Length; offset++)
+        {
+            var site = sites.FirstOrDefault(site => site.Span.Contains(offset)) ?? sites.FirstOrDefault(site => site.Span.End == offset);
+            var reference = AgentLabCompletion.GetReference(script, offset, ActionDefinitions);
+            var around = script[Math.Max(0, offset - 12)..offset] + "|" + script[offset..Math.Min(script.Length, offset + 12)];
+            Assert.True(site == null ? reference == null : reference != null &&
+                (site.Kind, site.Form, site.Text, site.Span, site.Owner, site.Parameter, site.Field) ==
+                (reference.Kind, reference.Form, reference.Reference, reference.Span, reference.Owner, reference.Parameter, reference.Field),
+                $"At {around}: {site} and {reference}");
+        }
+    }
+
+    // A reference written in parentheses or with its sign is found on them too, like its span has them: Start, where the sign is, finds it
+    [Fact]
+    public void AReferencesParenthesesAndSignAreItsOwn()
+    {
+        var (script, _) = At("<body>", "AddTrail({}, {}, (-1), {system = (SPARKS)}, {}, {}, {}, {}, {}, 0, 0, 0);|");
+        var signed = script.IndexOf("(-1)", StringComparison.Ordinal);
+        for (var offset = signed; offset <= signed + 4; offset++)
+        {
+            var reference = AgentLabCompletion.GetReference(script, offset, ActionDefinitions)!;
+            Assert.Equal(("-1", "(-1)", "-1"), (reference.Reference, script.Substring(reference.Span.Start, reference.Span.Length), script[reference.Start..reference.End]));
+        }
+
+        var system = script.IndexOf("(SPARKS)", StringComparison.Ordinal);
+        Assert.Equal(["SPARKS", "SPARKS", "SPARKS", "SPARKS"],
+            new[] { system, system + 1, system + 7, system + 8 }.Select(offset => AgentLabCompletion.GetReference(script, offset, ActionDefinitions)?.Reference));
+        // past them, and a call's parenthesis, are none of its
+        Assert.Null(AgentLabCompletion.GetReference(script, signed - 1, ActionDefinitions));
+        Assert.Null(AgentLabCompletion.GetReference(script, signed + 5, ActionDefinitions));
+        Assert.Null(AgentLabCompletion.GetReference(script, script.IndexOf("AddTrail(", StringComparison.Ordinal) + 8, ActionDefinitions));
+        // a child's parentheses are its state's
+        var (child, childAt) = At("<behaviour>", "state State_2|(COM_A) {\n   }");
+        Assert.Null(AgentLabCompletion.GetReference(child, childAt, ActionDefinitions));
+        Assert.Equal("COM_A", AgentLabCompletion.GetReference(child, childAt + 1, ActionDefinitions)!.Reference);
+        Assert.Equal("COM_A", AgentLabCompletion.GetReference(child, childAt + 6, ActionDefinitions)!.Reference);
+        Assert.Null(AgentLabCompletion.GetReference(child, childAt + 7, ActionDefinitions));
+    }
+
+    // The parser and the binder take a word spelled like a keyword the lexer reads as an identifier for a name, what it reads as a keyword
+    // or a token type isn't one (R4 review)
+    [Fact]
+    public void KeywordsTheLexerReadsAsIdentifiersAreNames()
+    {
+        var (script, offset) = At("<behaviour>", "state State_2(thres|hold) {\n   }");
+        var child = AgentLabCompletion.GetReference(script, offset, ActionDefinitions)!;
+        Assert.Equal((AgentLabReferenceKind.Behaviour, AgentLabReferenceForm.Name, "threshold"), (child.Kind, child.Form, child.Reference));
+        Assert.Equal("threshold", AgentLabCompletion.GetBehaviourReference(script, offset)!.Reference);
+        var hover = AgentLabCompletion.GetHover(script, offset, ActionDefinitions)!;
+        Assert.Equal(("behaviour threshold", true), (hover.Title, hover.IsBehaviourReference));
+
+        foreach (var word in new[] { "threshold", "GlobalObjectId", "eof", "EOF", "Eof" })
+        {
+            var name = Reference("<body>", $"SendUserMessage({{}}, {{object = {word}|}}, 0, 0);")!;
+            Assert.Equal((AgentLabReferenceForm.Name, word, true), (name.Form, name.Reference, name.IsName));
+        }
+
+        foreach (var word in new[] { "if", "State", "true", "int", "data", "interval" })
+        {
+            Assert.Null(Reference("<body>", $"SendUserMessage({{}}, {{object = {word}|}}, 0, 0);"));
+        }
+
+        // the word string is the lexer's token of strings, the string of its letters to the parser
+        var (text, textAt) = At("<body>", "SendUserMessage({}, {object = str|ing}, 0, 0);");
+        var quoted = AgentLabCompletion.GetReference(text, textAt, ActionDefinitions)!;
+        Assert.Equal((AgentLabReferenceForm.String, "string", true, "string"), (quoted.Form, quoted.Reference, quoted.IsName, text[quoted.Start..quoted.End]));
+    }
+
+    // none and any are shown as the definitions write them, in the signature, the suggestions and the hover alike (R4 review)
+    [Fact]
+    public void NoneAndAnyAreShownAsTheDefinitionsWriteThem()
+    {
+        var actions = AgentLabDefinitionFiles.ReadText(ActionDefinitions);
+        Assert.Contains("int<object, none = 0xFF> object : 16", actions);
+        var definitions = AgentLabDefinitionFiles.Register(actions.Replace("int<object, none = 0xFF> object : 16", "int<object, none = 255> object : 16"),
+            AgentLabDefinitionFiles.ReadText("ConditionDefinitions.lab"));
+        var (script, offset) = At("<body>", "SendUserMessage({}, {object = |none}, 0, 0);");
+
+        Assert.StartsWith("flags {int<object, none = 255> object, ", AgentLabCompletion.GetSignature(script, offset, definitions)!.Parameters[1]);
+        var none = AgentLabCompletion.GetCompletions(script, offset, definitions, false, _ => []).Items.Single(item => item.Text == "none");
+        Assert.Equal("none = 255, which SendUserMessage reads as nothing", none.Description);
+        Assert.Equal("Field object of flags of SendUserMessage takes none as 255, which SendUserMessage reads as nothing",
+            AgentLabCompletion.GetHover(script, offset, definitions)!.Description);
+        var (name, nameAt) = At("<body>", "SendUserMessage({}, {object = CRA|TE}, 0, 0);");
+        Assert.EndsWith("\nnone is 255, which SendUserMessage reads as nothing", AgentLabCompletion.GetHover(name, nameAt, definitions)!.Description);
+        // the embedded definitions write it in hex
+        Assert.Equal("none = 0xFF, which SendUserMessage reads as nothing",
+            AgentLabCompletion.GetCompletions(script, offset, ActionDefinitions, false, _ => []).Items.Single(item => item.Text == "none").Description);
     }
 
     [Fact]

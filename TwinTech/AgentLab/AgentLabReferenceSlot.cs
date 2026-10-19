@@ -158,7 +158,8 @@ internal sealed class AgentLabReferenceSlot
         return encoded;
     }
 
-    private string NoSpecial(string special)
+    // The error of none or any written where the place has none, which hover says too
+    public string NoSpecial(string special)
     {
         return Spec.Kind == AgentLabReferenceKind.Behaviour
             ? $"{PlaceStarting} takes no {special}, a state without one has empty parentheses"
@@ -195,7 +196,7 @@ internal sealed class AgentLabReferenceSlot
         };
     }
 
-    private static string NounOf(AgentLabReferenceKind kind)
+    public static string NounOf(AgentLabReferenceKind kind)
     {
         return kind switch
         {

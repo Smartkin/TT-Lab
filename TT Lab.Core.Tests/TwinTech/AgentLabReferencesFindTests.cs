@@ -47,6 +47,21 @@ public class AgentLabReferencesFindTests
         Assert.Null(none);
     }
 
+    // The error of a list of commands that doesn't parse is the check of commands' (R4 review): read as a script, a behaviour parses
+    [Theory]
+    [InlineData("behaviour TEST {\n   state S(COM_A) {\n   }\n}\n")]
+    [InlineData("SetSurface({surface = 'ice'});\nBecomeSticky(")]
+    [InlineData("SetSurface({surface = 'ice'})")]
+    [InlineData("SetSurface({surface = @});")]
+    public void CommandListsThatDontParseHaveTheChecksError(string script)
+    {
+        Assert.Empty(AgentLabReferences.Find(script, Definitions, true, out var error));
+
+        var expected = AgentLabCompiler.DiagnoseCommands(script, Definitions).SyntaxError!;
+        Assert.Equal((expected.Message, expected.Offset, expected.Length), (error!.Message, error.Offset, error.Length));
+        Assert.Equal(script.StartsWith("behaviour", StringComparison.Ordinal), AgentLabScript.Parse(script, Definitions).Error == null);
+    }
+
     // A script that doesn't parse has no references and the error its parse stopped at, the script model's
     [Theory]
     [InlineData("behaviour TEST {\n   state S(COM_A) {\n      if FocusActorEquals(CRATE) > 0.5 {\n")]

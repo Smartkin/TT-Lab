@@ -648,6 +648,43 @@ public class AgentLabSyntaxModelTests
         AssertModel(script);
     }
 
+    // What an edit makes of a script read with definitions is read with them too, its references bound like the script's (R4 review)
+    [Fact]
+    public void AnEditReadsItsResultWithTheScriptsDefinitions()
+    {
+        const string text = "behaviour TEST {\n   state S(COM_A) {\n      if FocusActorEquals(CRATE) > 0.5 {\n         SendUserMessage({}, {object = X}, 0, 0);\n" +
+                            "      }\n   }\n   state T() {\n   }\n}\n";
+        var script = AgentLabScript.Parse(text, Definitions);
+        Assert.Equal(3, script.References.Count);
+
+        var edited = BehaviourEdits.SetInterrupting(script, "T", true).NewScript;
+
+        Assert.Equal(Definitions, edited.ActionDefinitionsFile);
+        Assert.Equal(AgentLabScript.Parse(edited.Text, Definitions).References.Select(site => site.ToString()), edited.References.Select(site => site.ToString()));
+        Assert.Equal(3, edited.References.Count);
+        var body = edited.Behaviour!.States[0].Bodies[0];
+        Assert.Equal((ArgumentKind.Reference, ArgumentKind.Reference), (body.Condition!.Parameter!.Kind, body.Commands[0].Arguments[1].Fields[0].Value.Kind));
+        AssertModel(edited);
+        // read without them, it stays without them
+        var unbound = BehaviourEdits.SetInterrupting(AgentLabScript.Parse(text), "T", true).NewScript;
+        Assert.Equal(((string?)null, 1, ArgumentKind.Const), (unbound.ActionDefinitionsFile, unbound.References.Count, unbound.Behaviour!.States[0].Bodies[0].Condition!.Parameter!.Kind));
+    }
+
+    // A script that doesn't parse keeps the definitions it was read with, so its text read again with them once it's fixed is bound
+    [Fact]
+    public void AScriptThatDoesntParseKeepsItsDefinitions()
+    {
+        var broken = AgentLabScript.Parse("behaviour T {\n   state S(", Definitions);
+
+        Assert.NotNull(broken.Error);
+        Assert.Equal(Definitions, broken.ActionDefinitionsFile);
+        Assert.Empty(broken.References);
+        Assert.Null(AgentLabScript.Parse("behaviour T {\n   state S(", "NoSuchDefinitions.lab").ActionDefinitionsFile);
+        var repaired = AgentLabScript.Parse("behaviour T {\n   state S() {\n      else {\n         SetSurface({surface = SURF_ICE});\n      }\n   }\n}\n",
+            broken.ActionDefinitionsFile);
+        Assert.Equal(ArgumentKind.Reference, repaired.Behaviour!.States[0].Bodies[0].Commands[0].Arguments[0].Fields[0].Value.Kind);
+    }
+
     private static (PS2BehaviourGraph Graph, string Script) MakeUpGraph()
     {
         var graph = new PS2BehaviourGraph { Name = "TEST", StartState = 1, Priority = 3 };

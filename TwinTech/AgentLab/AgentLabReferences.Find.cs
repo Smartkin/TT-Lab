@@ -35,7 +35,9 @@ public static partial class AgentLabReferences
     /// <param name="script">AgentLab code</param>
     /// <param name="actionDefinitionsFile">Name of the AgentLab file that contains action definitions, null for the child behaviours alone</param>
     /// <param name="commandsOnly">Whether the script can only be a list of commands, like an object's command pack</param>
-    /// <param name="error">The error the script's parse stopped at (the one <see cref="AgentLabScript.Error"/> has), null when it parsed</param>
+    /// <param name="error">The error the script's parse stopped at, null when it parsed: the one <see cref="AgentLabScript.Error"/> has, or
+    /// for a list of commands (<paramref name="commandsOnly"/>, which refuses anything else) the one
+    /// <see cref="AgentLabCompiler.DiagnoseCommands"/> gives as its <see cref="AgentLabDiagnostics.SyntaxError"/></param>
     public static IReadOnlyList<AgentLabReferenceSite> Find(string script, string actionDefinitionsFile, bool commandsOnly, out AgentLabSyntaxError error)
     {
         script ??= string.Empty;

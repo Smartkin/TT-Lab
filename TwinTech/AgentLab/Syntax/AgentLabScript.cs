@@ -60,7 +60,8 @@ public sealed class AgentLabScript
 
         IReadOnlyList<CommentSyntax> comments = Array.Empty<CommentSyntax>();
         IReadOnlyList<AgentLabReferenceSite> references = Array.Empty<AgentLabReferenceSite>();
-        string boundWith = null;
+        // Kept whether the script parses or not, so its text read again with them once it's fixed is bound
+        var definitions = AgentLabDefinitionTables.TryOf(actionDefinitionsFile);
         BehaviourSyntax behaviour = null;
         try
         {
@@ -71,11 +72,9 @@ public sealed class AgentLabScript
             Dictionary<ReferenceNode, AgentLabReferenceSite> sites = null;
             if (failure == null && tree != null)
             {
-                var definitions = AgentLabDefinitionTables.TryOf(actionDefinitionsFile);
                 if (definitions != null)
                 {
                     AgentLabReferenceBinder.Bind(tree, definitions);
-                    boundWith = actionDefinitionsFile;
                 }
 
                 var found = AgentLabReferences.SitesOf(tree, definitions);
@@ -102,7 +101,8 @@ public sealed class AgentLabScript
             references = Array.Empty<AgentLabReferenceSite>();
         }
 
-        return new AgentLabScript(text, lineStarts, failure == null ? null : ErrorOf(failure, text, lineStarts), behaviour, comments, references, boundWith);
+        return new AgentLabScript(text, lineStarts, failure == null ? null : ErrorOf(failure, text, lineStarts), behaviour, comments, references,
+            definitions == null ? null : actionDefinitionsFile);
     }
 
     /// <summary>
@@ -135,7 +135,9 @@ public sealed class AgentLabScript
     public IReadOnlyList<AgentLabReferenceSite> References { get; }
 
     /// <summary>
-    /// The definitions the script was read with, null for none (none given, or ones that don't read)
+    /// The definitions the script was read with, null for none (none given, or ones that don't read). A script that doesn't parse has
+    /// them too, so its text read again with them once it's fixed is bound, and so is what an edit (<see cref="BehaviourEdits"/>) makes
+    /// of a script read with them
     /// </summary>
     public string ActionDefinitionsFile { get; }
 
