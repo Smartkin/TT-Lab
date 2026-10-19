@@ -35,8 +35,8 @@ internal sealed class CreationWriter(AssetManager assetManager, MemoryGate gate)
     private readonly ConcurrentDictionary<IAsset, Byte> _written = new(ReferenceEqualityComparer.Instance);
     private readonly ConcurrentDictionary<IAsset, InternalAsset> _internals = new(ReferenceEqualityComparer.Instance);
     private readonly ConcurrentBag<String> _keptFiles = [];
-    // The disc's IDs of the parts of the model files written so far, by what each is made of
-    private readonly Dictionary<String, List<UInt32>> _recordedParts = new();
+    // The disc's IDs of the parts of the model files the version being written has, one recorder per version
+    private PartRecorder _parts = new();
 
     public Boolean IsWritten(IAsset asset) => _written.ContainsKey(asset);
 
@@ -89,6 +89,16 @@ internal sealed class CreationWriter(AssetManager assetManager, MemoryGate gate)
     }
 
     /// <summary>
+    /// Once a version's assets are written: the parts in their model files that had no ID get the ones the version recorded of what
+    /// they're made of (<see cref="PartRecorder.FinishVersion"/>), and the next version's parts are recorded anew
+    /// </summary>
+    public void FinishVersion()
+    {
+        _parts.FinishVersion();
+        _parts = new PartRecorder();
+    }
+
+    /// <summary>
     /// Internal assets are never part of a project, the files kept for them go with them
     /// </summary>
     public void RemoveInternalAssets()
@@ -134,7 +144,7 @@ internal sealed class CreationWriter(AssetManager assetManager, MemoryGate gate)
             using (assetManager.HookLookups(found => Use(asset, found, used, usedSet)))
             {
                 // Its model file's parts are the disc's items now, reading the file makes them again without their IDs
-                RetailIds.RecordParts(asset, _recordedParts);
+                _parts.Record(asset);
 #if !DEBUG
                 try
                 {

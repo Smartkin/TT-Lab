@@ -355,6 +355,15 @@ public class Project : IProject
     // The game's packages have the same names in every project, the project's own package is named after the project
     public void CreateBasePackages()
     {
+        CreateProjectPackage();
+        CreateRetailPackages();
+    }
+
+    /// <summary>
+    /// The project's own package, named after the project, depending on the game's packages
+    /// </summary>
+    public void CreateProjectPackage()
+    {
         if (RetailPackages.WhyNotPackageName(Name) is { } why)
         {
             throw new ProjectException($"A project can't be named {Name}: {why}");
@@ -363,6 +372,18 @@ public class Project : IProject
         BasePackage = new Package(Name);
         BasePackage.RegenerateLinks();
         AssetManager.AddAsset(BasePackage);
+        foreach (var (platform, global) in new[] { (GamePlatform.PS2, true), (GamePlatform.Xbox, true), (GamePlatform.PS2, false), (GamePlatform.Xbox, false) })
+        {
+            BasePackage.AddDependency(RetailPackages.UriOf(platform, global));
+        }
+    }
+
+    /// <summary>
+    /// The game's packages, a version's own on its global one. Unpacking a version turns its packages on, the Xbox version's are off until
+    /// then, and a version unpacked without its disc has them off: they stay out of builds and of what new packages depend on
+    /// </summary>
+    public void CreateRetailPackages()
+    {
         GlobalPackagePS2 = new Package(RetailPackages.GlobalPs2);
         GlobalPackagePS2.RegenerateLinks();
         GlobalPackageXbox = new Package(RetailPackages.GlobalXbox)
@@ -383,19 +404,15 @@ public class Project : IProject
         AssetManager.AddAsset(GlobalPackageXbox);
         AssetManager.AddAsset(Ps2Package);
         AssetManager.AddAsset(XboxPackage);
-        BasePackage.AddDependency(GlobalPackagePS2.URI);
-        BasePackage.AddDependency(GlobalPackageXbox.URI);
-        BasePackage.AddDependency(Ps2Package.URI);
-        BasePackage.AddDependency(XboxPackage.URI);
     }
 
     public void UnpackAssetsPS2(MemoryGate gate)
     {
+        // A version's packages are on when it's unpacked and off without its disc, whatever they were: each version's files are made of its
+        // disc alone
+        GlobalPackagePS2.Enabled = Ps2Package.Enabled = !string.IsNullOrEmpty(DiscContentPathPS2);
         if (string.IsNullOrEmpty(DiscContentPathPS2))
         {
-            // Like the Xbox version's packages without its disc: empty, they stay out of builds and of what new packages depend on
-            GlobalPackagePS2.Enabled = false;
-            Ps2Package.Enabled = false;
             Log.WriteLine("No PS2 assets provided, skipped...");
             return;
         }
@@ -409,26 +426,28 @@ public class Project : IProject
 
     public void UnpackAssetsXbox(MemoryGate gate)
     {
+        GlobalPackageXbox.Enabled = XboxPackage.Enabled = !string.IsNullOrEmpty(DiscContentPathXbox);
         if (string.IsNullOrEmpty(DiscContentPathXbox))
         {
             Log.WriteLine("No XBox assets provided, skipped...");
             return;
         }
 
-        GlobalPackageXbox.Enabled = true;
-        XboxPackage.Enabled = true;
         UnpackAssets(GamePlatform.Xbox, GetXboxDiscFiles(DiscContentPathXbox), GlobalPackageXbox, XboxPackage, gate);
     }
 
     /// <summary>
-    /// The Xbox version keeps its files loose on the disc, the folders the PS2 version packs into its archive hold the game's data
+    /// The Xbox version keeps its files loose on the disc, the folders the PS2 version packs into its archive hold the game's data, read in the
+    /// archive's order: the startup's files first. The chunk an item is first found in has its asset, the other contents later chunks have
+    /// of it are its variants, and the default chunk shares items with levels: sorted all together the levels came first, and an Xbox project
+    /// had the default chunk's graphs and objects in the Xbox package where a PS2 project has them in the global one
     /// </summary>
     internal static List<DiscFile> GetXboxDiscFiles(string discPath)
     {
         return XboxDataFolders.Select(folder => System.IO.Path.Combine(discPath, folder))
             .Where(System.IO.Directory.Exists)
-            .SelectMany(folder => System.IO.Directory.EnumerateFiles(folder, "*", System.IO.SearchOption.AllDirectories))
-            .OrderBy(file => file, StringComparer.OrdinalIgnoreCase)
+            .SelectMany(folder => System.IO.Directory.EnumerateFiles(folder, "*", System.IO.SearchOption.AllDirectories)
+                .Order(StringComparer.OrdinalIgnoreCase).ThenBy(file => file, StringComparer.Ordinal))
             .Select(file => new DiscFile(System.IO.Path.GetRelativePath(discPath, file).Replace(System.IO.Path.DirectorySeparatorChar, '\\'),
                 () => System.IO.File.ReadAllBytes(file)))
             .ToList();

@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -132,47 +133,32 @@ namespace TT_Lab.Project
                 return;
             }
 
-            OpenedProject = new Project(name, path, discContentPathPS2, discContentPathXbox);
-            OpenedProject.CreateProjectStructure();
+            var created = new Project(name, path, discContentPathPS2, discContentPathXbox);
+            OpenedProject = created;
+            created.CreateProjectStructure();
             Task.Factory.StartNew(() =>
             {
 #if !DEBUG
                 try
                 {
 #endif
-                if (copyDiscContents)
+                using (RetailWrites.AllowAll())
                 {
-                    Log.WriteLine("Copying disc contents to project...");
-                    OpenedProject.CopyDiscContents();
-                }
-                // Unpack assets
-                Directory.SetCurrentDirectory("assets");
-                Log.WriteLine("Creating base packages...");
-                OpenedProject.CreateBasePackages();
-                // Reading chunks and importing and writing assets all run in parallel, the gate keeps them within the memory budget. Each
-                // version of the game is done before the next one's disc gets read. The items read from a disc take a good part of the
-                // budget until their assets are written, more work starts until it's mostly used
-                using (var gate = new MemoryGate((long)(Preferences.GetPreference<Double>(Preferences.BuildMemoryBudget) * 1024 * 1024), 0.8))
-                {
-                    var writer = new CreationWriter(OpenedProject.AssetManager, gate);
-                    Log.WriteLine("Unpacking PS2 assets...");
-                    OpenedProject.UnpackAssetsPS2(gate);
-                    writer.ImportAndWrite();
-                    writer.RemoveInternalAssets();
-                    MergeVariants();
-                    Log.WriteLine("Unpacking XBox assets...");
-                    OpenedProject.UnpackAssetsXbox(gate);
-                    writer.ImportAndWrite();
-                    writer.RemoveInternalAssets();
-                    MergeVariants();
-                    RecordRetailIds(OpenedProject.AssetManager.GetAssets());
+                    if (copyDiscContents)
+                    {
+                        Log.WriteLine("Copying disc contents to project...");
+                        created.CopyDiscContents();
+                    }
 
-                    Log.WriteLine("Serializing assets...");
-                    OpenedProject.Serialize(writer.IsWritten); // Call to serialize the asset list and chunk list
+                    // Unpack assets
+                    Directory.SetCurrentDirectory("assets");
+                    Log.WriteLine("Creating base packages...");
+                    created.CreateBasePackages();
+                    Unpack(created, [Project.GamePlatform.PS2, Project.GamePlatform.Xbox], RetailPackages.Names.ToHashSet(), _ => false, true, null, CancellationToken.None);
                 }
 
                 Log.WriteLine("Post processing assets...");
-                var assetsToPostProcess = OpenedProject.AssetManager.GetAssets();
+                var assetsToPostProcess = created.AssetManager.GetAssets();
                 foreach (var asset in assetsToPostProcess)
                 {
                     asset.PostDeserialize();
@@ -180,19 +166,18 @@ namespace TT_Lab.Project
 
                 Log.WriteLine("Making prefabs of the chunks' object instances...");
                 var prefabsStart = DateTime.Now;
-                var project = (Project)OpenedProject;
-                var library = new Prefabs.PrefabLibrary(project);
-                var (prefabs, _) = Prefabs.InstancePrefabs.Make(project, library);
+                var library = new Prefabs.PrefabLibrary(created);
+                var (prefabs, _) = Prefabs.InstancePrefabs.Make(created, library);
                 Log.WriteLine($"Made {prefabs} prefabs of the different object instances in {DateTime.Now - prefabsStart}");
                 Log.WriteLine("Making prefabs of the sceneries' meshes and LODs...");
                 prefabsStart = DateTime.Now;
-                var (sceneryPrefabs, _) = Prefabs.SceneryPrefabs.Make(project, library);
+                var (sceneryPrefabs, _) = Prefabs.SceneryPrefabs.Make(created, library);
                 Log.WriteLine($"Made {sceneryPrefabs} prefabs of the different scenery meshes and LODs in {DateTime.Now - prefabsStart}");
 
                 Log.WriteLine("Building project tree...");
                 BuildProjectTree();
                 ProjectReadyAt = DateTime.UtcNow;
-                ProjectCreated?.Invoke(OpenedProject.ProjectPath);
+                ProjectCreated?.Invoke(created.ProjectPath);
                 WorkableProject = true;
                 IsCreatingProject = false;
                 StateChanged?.Invoke(nameof(ProjectOpened));
@@ -210,19 +195,67 @@ namespace TT_Lab.Project
             });
         }
 
+        // The game's files of the versions unpacked into the project's packages a version at a time, by creating a project and every other
+        // unpack alike so the same disc gives the same files: the version's chunks and files read and resolved, the assets imported and
+        // written as they come, the parts in their model files given the disc's IDs, the variants merged into the chunks' overrides. A
+        // version without its disc has its packages empty and off. Then what the disc's graphics are made of is recorded, what isn't written
+        // yet is written but for what's kept as it is (another version's packages), and the packages unpacked get their manifests
+        private static void Unpack(Project project, IReadOnlyCollection<Project.GamePlatform> versions, IReadOnlySet<string> packages, Func<IAsset, bool> isKept,
+            bool writeProjectFile, IProgress<string>? progress, CancellationToken cancel)
+        {
+            // Reading chunks and importing and writing assets all run in parallel, the gate keeps them within the memory budget. Each version
+            // of the game is done before the next one's disc gets read. The items read from a disc take a good part of the budget until
+            // their assets are written, more work starts until it's mostly used
+            using var gate = new MemoryGate((long)(Preferences.GetPreference<Double>(Preferences.BuildMemoryBudget) * 1024 * 1024), 0.8);
+            var writer = new CreationWriter(project.AssetManager, gate);
+            foreach (var platform in new[] { Project.GamePlatform.PS2, Project.GamePlatform.Xbox }.Where(versions.Contains))
+            {
+                cancel.ThrowIfCancellationRequested();
+                Step(progress, platform == Project.GamePlatform.PS2 ? "Unpacking PS2 assets..." : "Unpacking XBox assets...");
+                if (platform == Project.GamePlatform.PS2)
+                {
+                    project.UnpackAssetsPS2(gate);
+                }
+                else
+                {
+                    project.UnpackAssetsXbox(gate);
+                }
+
+                writer.ImportAndWrite();
+                writer.FinishVersion();
+                writer.RemoveInternalAssets();
+                MergeVariants(project);
+            }
+
+            cancel.ThrowIfCancellationRequested();
+            var unpacked = project.AssetManager.GetAllAssetsOf<Package>().Where(package => packages.Contains(package.Name)).Select(package => package.URI).ToHashSet();
+            RecordRetailIds(project, project.AssetManager.GetAssets().Where(asset => unpacked.Contains(asset.Package)));
+            Step(progress, "Serializing assets...");
+            project.Serialize(asset => isKept(asset) || writer.IsWritten(asset), writeProjectFile, packages);
+            Step(progress, "Recording what the game's packages were unpacked as...");
+            RetailManifest.Write(project, packages);
+        }
+
+        private static void Step(IProgress<string>? progress, string step)
+        {
+            Log.WriteLine(step);
+            progress?.Report(step);
+        }
+
         // The disc's textures, materials and skies are built with the game's IDs while they're as the disc has them
-        private void RecordRetailIds(IEnumerable<IAsset> assets)
+        private static void RecordRetailIds(Project project, IEnumerable<IAsset> assets)
         {
             var start = DateTime.Now;
-            RetailIds.Record(assets.ToList(), OpenedProject!.AssetManager.GetAllAssetsOf<LevelChunk>());
+            RetailIds.Record(assets.ToList(), project.AssetManager.GetAllAssetsOf<LevelChunk>());
             Log.WriteLine($"Recorded what the disc's graphics are made of in {DateTime.Now - start}");
         }
 
-        // The variants of assets that only differ in values become the chunks' overrides of the first chunk's asset
-        private void MergeVariants()
+        // The variants of assets that only differ in values become the chunks' overrides of the first chunk's asset. Only the files of the
+        // packages the unpack has get rewritten: unpacking the game's packages alone leaves a project's own as they are
+        private static void MergeVariants(Project project)
         {
             var start = DateTime.Now;
-            var merged = new VariantMerger(OpenedProject!.AssetManager, Path.Combine(OpenedProject.ProjectPath, "assets")).Merge();
+            var merged = new VariantMerger(project.AssetManager, Path.Combine(project.ProjectPath, "assets")).Merge();
             Log.WriteLine($"Merged {merged} variants into their assets as chunks' overrides in {DateTime.Now - start}");
         }
 
@@ -382,112 +415,116 @@ namespace TT_Lab.Project
                 folders = answer.ToDictionary(pair => pair.Key, pair => pair.Value);
             }
 
-            UnpackRetailAssets(stored, check, folders);
+            var missing = check.Versions.Where(version => version.Missing).Select(version => version.Platform).ToList();
+            Log.WriteLine($"{stored.Name} doesn't have the game's packages, unpacking {string.Join(" and ", folders.Keys.Select(RetailAssets.Describe))} assets from "
+                          + string.Join(" and ", folders.Values));
+            var unpacked = UnpackRetail(new RetailUnpack { Destination = stored.ProjectPath, Versions = missing, DiscFolders = folders, CopyDisc = true });
+            // The project's own packages and its file stay as they are, but for where the game's files are now
+            foreach (var (platform, folder) in unpacked.DiscFolders)
+            {
+                if (platform == Project.GamePlatform.Xbox)
+                {
+                    stored.DiscContentPathXbox = folder;
+                }
+                else
+                {
+                    stored.DiscContentPathPS2 = folder;
+                }
+            }
+
+            stored.WriteProjectFile();
             return true;
         }
 
-        // The game's packages of the versions the project lacks, unpacked the way creating a project unpacks them: the game's files copied into
-        // the project's disc folder, the assets of the versions given read from them, the packages of a version not given made empty. The
-        // project's own packages and its file stay as they are, but for where the game's files are now
-        private void UnpackRetailAssets(Project stored, RetailAssets.Check check, IReadOnlyDictionary<Project.GamePlatform, string> folders)
+        /// <summary>
+        /// Unpacks the game's packages of the versions into the destination's assets folder the way creating a project does, without the
+        /// project's own package: the versions of a folder of the game's files read from it (copied into the destination's disc folder first
+        /// when asked), the others made empty and off. The packages' folders are made anew and get their manifests. A failure takes out what
+        /// was made of them. The project open before is the opened one again after, nothing else of it is touched meanwhile
+        /// </summary>
+        /// <param name="progress">The steps of the unpack as the log tells them</param>
+        /// <param name="cancel">Stops the unpack between its steps, what was made of the packages goes</param>
+        public RetailUnpacked UnpackRetail(RetailUnpack request, IProgress<string>? progress = null, CancellationToken cancel = default)
         {
             var start = DateTime.Now;
-            var ps2 = folders.GetValueOrDefault(Project.GamePlatform.PS2);
-            var xbox = folders.GetValueOrDefault(Project.GamePlatform.Xbox);
-            var missing = check.Versions.Where(version => version.Missing).Select(version => version.Platform).ToHashSet();
-            var made = missing.SelectMany(platform => new[] { RetailAssets.GlobalPackageName(platform), RetailAssets.PackageName(platform) }).ToHashSet();
-            Log.WriteLine($"{stored.Name} doesn't have the game's packages, unpacking {string.Join(" and ", folders.Keys.Select(RetailAssets.Describe))} assets from "
-                          + string.Join(" and ", folders.Values));
-            var project = new Project(stored.Name, stored.Path, ps2, xbox) { Location = stored.Location };
+            var destination = Path.TrimEndingDirectorySeparator(Path.GetFullPath(request.Destination));
+            var versions = new[] { Project.GamePlatform.PS2, Project.GamePlatform.Xbox }.Where(request.Versions.Contains).ToList();
+            var made = versions.SelectMany(platform => new[] { RetailPackages.NameOf(platform, true), RetailPackages.NameOf(platform, false) }).ToHashSet();
+            var discs = request.DiscFolders.Where(pair => versions.Contains(pair.Key) && !string.IsNullOrEmpty(pair.Value)).ToDictionary(pair => pair.Key, pair => pair.Value);
+            var project = new Project(Path.GetFileName(destination), Path.GetDirectoryName(destination) ?? destination, null, null) { Location = destination };
+            var previousProject = OpenedProject;
+            var previousDirectory = Directory.GetCurrentDirectory();
             IsCreatingProject = true;
             OpenedProject = project;
             try
             {
-                project.CreateProjectStructure();
-                if (folders.Count > 0)
+                using (RetailWrites.AllowAll())
                 {
-                    Log.WriteLine("Copying disc contents to project...");
-                    project.CopyDiscContents();
-                }
+                    project.CreateProjectStructure();
+                    foreach (var package in made.Select(name => Path.Combine(destination, "assets", name)).Where(Directory.Exists))
+                    {
+                        Directory.Delete(package, true);
+                    }
 
-                Directory.SetCurrentDirectory("assets");
-                project.CreateBasePackages();
-                // The project's own package and the versions it has are kept as they are
-                var kept = new HashSet<IAsset> { project.BasePackage };
-                if (!missing.Contains(Project.GamePlatform.PS2))
-                {
-                    kept.UnionWith([project.GlobalPackagePS2, project.Ps2Package]);
+                    CopyDiscs(project, discs, request.CopyDisc, progress);
+                    Directory.SetCurrentDirectory(Path.Combine(destination, "assets"));
+                    project.CreateRetailPackages();
+                    Unpack(project, versions, made, asset => asset is Package package && !made.Contains(package.Name), false, progress, cancel);
                 }
-
-                if (!missing.Contains(Project.GamePlatform.Xbox))
-                {
-                    kept.UnionWith([project.GlobalPackageXbox, project.XboxPackage]);
-                }
-
-                using var gate = new MemoryGate((long)(Preferences.GetPreference<Double>(Preferences.BuildMemoryBudget) * 1024 * 1024), 0.8);
-                var writer = new CreationWriter(project.AssetManager, gate);
-                if (ps2 != null)
-                {
-                    Log.WriteLine("Unpacking PS2 assets...");
-                    project.UnpackAssetsPS2(gate);
-                    writer.ImportAndWrite();
-                    writer.RemoveInternalAssets();
-                    MergeVariants();
-                }
-                else
-                {
-                    // A version not given is made empty, its packages off like a project made without its disc
-                    project.GlobalPackagePS2.Enabled = false;
-                    project.Ps2Package.Enabled = false;
-                }
-
-                if (xbox != null)
-                {
-                    Log.WriteLine("Unpacking XBox assets...");
-                    project.UnpackAssetsXbox(gate);
-                    writer.ImportAndWrite();
-                    writer.RemoveInternalAssets();
-                    MergeVariants();
-                }
-
-                var madePackages = project.AssetManager.GetAllAssetsOf<Package>().Where(package => made.Contains(package.Name)).Select(package => package.URI).ToHashSet();
-                RecordRetailIds(project.AssetManager.GetAssets().Where(asset => madePackages.Contains(asset.Package)));
-                Log.WriteLine("Serializing assets...");
-                project.Serialize(asset => kept.Contains(asset) || writer.IsWritten(asset), writeProjectFile: false, tidiedPackages: made);
             }
             catch (Exception)
             {
-                // What was made of the game's packages goes, the next opening unpacks them again
-                foreach (var name in made)
+                // What was made of the game's packages goes, a project's next opening unpacks them again
+                foreach (var package in made.Select(name => Path.Combine(destination, "assets", name)).Where(Directory.Exists))
                 {
-                    var directory = Path.Combine(project.ProjectPath, "assets", name);
-                    if (Directory.Exists(directory))
-                    {
-                        Directory.Delete(directory, true);
-                    }
+                    Directory.Delete(package, true);
                 }
 
                 throw;
             }
             finally
             {
-                OpenedProject = null;
+                OpenedProject = previousProject;
                 IsCreatingProject = false;
+                if (Directory.Exists(previousDirectory))
+                {
+                    Directory.SetCurrentDirectory(previousDirectory);
+                }
             }
 
-            if (ps2 != null)
-            {
-                stored.DiscContentPathPS2 = project.DiscContentPathPS2;
-            }
-
-            if (xbox != null)
-            {
-                stored.DiscContentPathXbox = project.DiscContentPathXbox;
-            }
-
-            stored.WriteProjectFile();
             MiscUtils.CollectReleasedMemory();
             Log.WriteLine($"Unpacked the game's assets in {DateTime.Now - start}");
+            var unpacked = new Dictionary<Project.GamePlatform, string>();
+            foreach (var platform in discs.Keys)
+            {
+                unpacked[platform] = (platform == Project.GamePlatform.Xbox ? project.DiscContentPathXbox : project.DiscContentPathPS2)!;
+            }
+
+            return new RetailUnpacked(made.Order(StringComparer.Ordinal).ToList(), unpacked);
+        }
+
+        // Each version's game files, copied into the destination's disc folder when asked but where they're there already: copying a folder
+        // over itself empties its files
+        private static void CopyDiscs(Project project, IReadOnlyDictionary<Project.GamePlatform, string> discs, bool copy, IProgress<string>? progress)
+        {
+            var copied = discs.Where(pair => copy && !IsSameFolder(pair.Value, Path.Combine(project.ProjectPath, "disc", pair.Key == Project.GamePlatform.Xbox ? "xbox" : "ps2")))
+                .ToDictionary(pair => pair.Key, pair => pair.Value);
+            project.DiscContentPathPS2 = copied.GetValueOrDefault(Project.GamePlatform.PS2);
+            project.DiscContentPathXbox = copied.GetValueOrDefault(Project.GamePlatform.Xbox);
+            if (copied.Count > 0)
+            {
+                Step(progress, "Copying disc contents to project...");
+                project.CopyDiscContents();
+            }
+
+            project.DiscContentPathPS2 ??= discs.GetValueOrDefault(Project.GamePlatform.PS2);
+            project.DiscContentPathXbox ??= discs.GetValueOrDefault(Project.GamePlatform.Xbox);
+        }
+
+        private static bool IsSameFolder(string first, string second)
+        {
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            return string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(first)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(second)), comparison);
         }
 
         /// <summary>

@@ -18,12 +18,18 @@ public sealed class RetailAssetsTests : IDisposable
 {
     private readonly TestProject _project = new();
     private readonly List<string> _temporary = [];
+    private readonly List<FakeDisc> _discs = [];
 
     public void Dispose()
     {
         foreach (var directory in _temporary.Where(Directory.Exists))
         {
             Directory.Delete(directory, true);
+        }
+
+        foreach (var disc in _discs)
+        {
+            disc.Dispose();
         }
 
         _project.Dispose();
@@ -50,13 +56,11 @@ public sealed class RetailAssetsTests : IDisposable
         File.WriteAllText(Path.Combine(directory, name), text);
     }
 
-    private string FakeDisc(GamePlatform platform)
+    private string Disc(GamePlatform platform)
     {
-        var directory = Path.Combine(Path.GetTempPath(), "TT Lab Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
-        File.WriteAllText(Path.Combine(directory, platform == GamePlatform.Xbox ? "default.xbe" : "SYSTEM.CNF"), "");
-        _temporary.Add(directory);
-        return directory;
+        var disc = new FakeDisc(platform);
+        _discs.Add(disc);
+        return disc.Folder;
     }
 
     private static RetailAssets.Version VersionOf(RetailAssets.Check check, GamePlatform platform) => check.Versions.Single(version => version.Platform == platform);
@@ -85,7 +89,7 @@ public sealed class RetailAssetsTests : IDisposable
     private async Task<Host> OpenWithTheGamesFilesAtHand()
     {
         var host = new Host();
-        var disc = FakeDisc(GamePlatform.PS2);
+        var disc = Disc(GamePlatform.PS2);
         var manager = new ProjectManager(host) { PreferredDiscFolder = platform => platform == GamePlatform.PS2 ? disc : null };
 
         Assert.True(manager.OpenProject(_project.Project.ProjectPath));
@@ -166,8 +170,8 @@ public sealed class RetailAssetsTests : IDisposable
         TakeOutTheGamesPackages();
         WriteOwnFile("Test", "Crate.data", "\"res://PS2/GameObject/CRATE\"");
         var check = RetailAssets.Of(ProjectFile, "Test");
-        var ps2 = FakeDisc(GamePlatform.PS2);
-        var xbox = FakeDisc(GamePlatform.Xbox);
+        var ps2 = Disc(GamePlatform.PS2);
+        var xbox = Disc(GamePlatform.Xbox);
 
         Assert.True(RetailAssets.IsDisc(GamePlatform.PS2, ps2));
         Assert.False(RetailAssets.IsDisc(GamePlatform.PS2, xbox));
@@ -299,10 +303,10 @@ public sealed class RetailAssetsTests : IDisposable
     [Fact]
     public void TheGamesFilesAreCopiedIntoTheProjectsDiscFolder()
     {
-        var disc = FakeDisc(GamePlatform.PS2);
+        var disc = Disc(GamePlatform.PS2);
         Directory.CreateDirectory(Path.Combine(disc, "Crash6"));
         File.WriteAllText(Path.Combine(disc, "Crash6", "Crash.BH"), "header");
-        var xbox = FakeDisc(GamePlatform.Xbox);
+        var xbox = Disc(GamePlatform.Xbox);
         Directory.CreateDirectory(Path.Combine(xbox, "Startup"));
         File.WriteAllText(Path.Combine(xbox, "Startup", "Default.rmx"), "chunk");
         var project = _project.Project;
