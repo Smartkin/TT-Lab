@@ -15,7 +15,6 @@ using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Descs;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 using TT_Lab.ViewModels.Interfaces;
-using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Assets;
 
@@ -254,9 +253,4 @@ public class LevelChunk : SerializableAsset
     }
 
     public override uint Section { get; }
-
-    protected override ResourceTreeElementViewModel CreateResourceTreeElement(ResourceTreeElementViewModel? parent = null)
-    {
-        return new ChunkElementViewModel(URI, parent);
-    }
 }

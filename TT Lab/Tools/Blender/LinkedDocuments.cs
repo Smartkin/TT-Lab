@@ -10,6 +10,7 @@ using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Composite;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
+using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Tools.Blender;
 

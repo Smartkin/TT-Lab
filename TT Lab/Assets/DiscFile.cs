@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using TT_Lab.AssetData;
-using TT_Lab.ViewModels.ResourceTree;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.Assets;
@@ -106,10 +105,5 @@ public class DiscFile : SerializableAsset
 
     public override void ResolveChunkResources(Factory.ITwinItemFactory factory, ITwinSection section)
     {
-    }
-
-    protected override ResourceTreeElementViewModel CreateResourceTreeElement(ResourceTreeElementViewModel? parent = null)
-    {
-        return new DiscFileElementViewModel(URI, parent);
     }
 }

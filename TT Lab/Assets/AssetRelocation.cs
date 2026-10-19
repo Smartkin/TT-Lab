@@ -11,6 +11,7 @@ using TT_Lab.Project;
 using TT_Lab.Project.Build;
 using TT_Lab.Project.Prefabs;
 using TT_Lab.Util;
+using TT_Lab.ViewModels.ResourceTree;
 
 using Path = System.IO.Path;
 

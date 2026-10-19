@@ -15,7 +15,6 @@ using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 using TT_Lab.ViewModels.Interfaces;
-using TT_Lab.ViewModels.ResourceTree;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 using TT_Lab.ViewModels.Editors.Descs;
@@ -38,8 +37,7 @@ public abstract class SerializableAsset : IAsset
     // names (DirectoryCase)
     protected virtual String LoadPath => InProject(Path.Combine("assets", Package.GetPackageName(), URI.GetFilePathInPackage().Replace('/', Path.DirectorySeparatorChar)));
     protected String DataLoadPath => Path.Combine(LoadPath, Data);
-    protected ResourceTreeElementViewModel? ViewModel;
-    
+
     public abstract UInt32 Section { get; }
 
     public Type Type { get; set; }
@@ -508,38 +506,6 @@ public abstract class SerializableAsset : IAsset
     public virtual void FixDeletedReferences(DeletedReferenceFixer fixer)
     {
         fixer.FixObject(GetData());
-    }
-
-    // Only the row the tree has, none gets made for it
-    internal void RemoveFromTree()
-    {
-        if (ViewModel?.Parent is not { } parent)
-        {
-            return;
-        }
-
-        parent.RemoveChild(ViewModel);
-        parent.ClearChildren();
-        parent.LoadChildrenBack();
-        parent.NotifyOfPropertyChange(nameof(parent.Children));
-    }
-
-    public ResourceTreeElementViewModel GetResourceTreeElement(ResourceTreeElementViewModel? parent = null)
-    {
-        if (ViewModel != null)
-        {
-            return ViewModel;
-        }
-            
-        ViewModel = CreateResourceTreeElement(parent);
-        ViewModel.Init();
-
-        return ViewModel;
-    }
-
-    protected virtual ResourceTreeElementViewModel CreateResourceTreeElement(ResourceTreeElementViewModel? parent = null)
-    {
-        return new ResourceTreeElementViewModel(URI, parent);
     }
 
     private void ExtractReferences(object? data)
