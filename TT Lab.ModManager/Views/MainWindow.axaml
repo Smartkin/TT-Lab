@@ -1,0 +1,146 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:TT_Lab.ModManager.ViewModels"
+        x:Class="TT_Lab.ModManager.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="{Binding Title}"
+        Width="1280" Height="780" MinWidth="820" MinHeight="520"
+        WindowStartupLocation="CenterScreen">
+    <DockPanel>
+        <!-- The disc bar: the game's disc, its release and check, the image to write, whether the mods can be installed -->
+        <Border DockPanel.Dock="Top" Padding="12,10" BorderThickness="0,0,0,1" BorderBrush="#40808080">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Game disc" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <ComboBox Grid.Row="0" Grid.Column="1" x:Name="Platform" ItemsSource="{Binding Disc.Platforms}" SelectedItem="{Binding Disc.Platform}"
+                          MinWidth="80" Margin="0,0,8,0" ToolTip.Tip="The version of the game: each has its disc and image" />
+                <TextBox Grid.Row="0" Grid.Column="2" x:Name="Input" Text="{Binding Disc.Input}" IsReadOnly="True"
+                         Watermark="The game's disc image, or the folder of its files" />
+                <Button Grid.Row="0" Grid.Column="3" Content="Image..." Command="{Binding Disc.PickImage}" Margin="8,0,0,0" />
+                <Button Grid.Row="0" Grid.Column="4" Content="Folder..." Command="{Binding Disc.PickFolder}" Margin="6,0,0,0" />
+
+                <DockPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Margin="0,6,0,0">
+                    <ProgressBar DockPanel.Dock="Right" Width="180" Minimum="0" Maximum="1" Value="{Binding Disc.Progress}" IsVisible="{Binding Disc.IsChecking}"
+                                 Margin="8,0,0,0" />
+                    <TextBlock x:Name="DiscStatus" Text="{Binding Disc.Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Image to write" VerticalAlignment="Center" Margin="0,8,8,0" />
+                <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" x:Name="Output" Text="{Binding Disc.Output, UpdateSourceTrigger=LostFocus}" Margin="0,8,0,0"
+                         Watermark="Where the modded game's image goes" />
+                <Button Grid.Row="2" Grid.Column="3" Grid.ColumnSpan="2" Content="Save as..." Command="{Binding Disc.PickOutput}" Margin="8,8,0,0"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+
+                <DockPanel Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="5" Margin="0,10,0,0">
+                    <Button DockPanel.Dock="Right" Content="Settings..." Command="{Binding OpenSettings}" />
+                    <TextBlock x:Name="PlanStatus" Text="{Binding PlanStatus}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+            </Grid>
+        </Border>
+
+        <!-- Every problem of the plan, and its warnings -->
+        <ItemsControl DockPanel.Dock="Top" x:Name="PlanMessages" ItemsSource="{Binding PlanMessages}" Margin="12,6,12,0">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                    <TextBlock Classes="Problem" Text="{Binding}" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Grid ColumnDefinitions="5*,4,3*,4,4*" Margin="12,10,12,12">
+            <!-- The library -->
+            <DockPanel Grid.Column="0">
+                <TextBlock DockPanel.Dock="Top" Classes="Heading" Text="Library" />
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="0,0,0,6">
+                    <Button Content="Add mods..." Command="{Binding Library.AddMods}" />
+                    <Button Content="Open library folder" Command="{Binding Library.OpenFolder}" ToolTip.Tip="{Binding Library.Folder}" />
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Bottom" Text="{Binding Library.Notice}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                <ListBox x:Name="Library" ItemsSource="{Binding Library.Entries}" SelectedItem="{Binding Selected}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ModEntryViewModel">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Hint}">
+                                <CheckBox Grid.Column="0" IsChecked="{Binding IsEnabled}" IsEnabled="{Binding IsValid}" VerticalAlignment="Top" />
+                                <StackPanel Grid.Column="1" Margin="4,4,8,4">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Authors}" FontSize="11" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+                                    <ItemsControl ItemsSource="{Binding Badges}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <Border Classes="Badge">
+                                                    <TextBlock Text="{Binding}" FontSize="11" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                                <ComboBox Grid.Column="2" ItemsSource="{Binding VersionChoices}" SelectedItem="{Binding PinnedVersion}" IsVisible="{Binding IsValid}"
+                                          VerticalAlignment="Center" MinWidth="120" ToolTip.Tip="The version installed: the newest every mod depending on it takes, or one pinned" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="Transparent" />
+
+            <!-- The load order -->
+            <DockPanel Grid.Column="2">
+                <TextBlock DockPanel.Dock="Top" Classes="Heading" Text="Load order" />
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="0,0,0,6">
+                    <Button Content="Up" Command="{Binding LoadOrder.MoveUp}" ToolTip.Tip="Earlier: later mods' changes win" />
+                    <Button Content="Down" Command="{Binding LoadOrder.MoveDown}" ToolTip.Tip="Later: its changes win over the ones before it" />
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Bottom" Text="{Binding LoadOrder.Reasons}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                <ListBox x:Name="LoadOrderList" ItemsSource="{Binding LoadOrder.Items}" SelectedItem="{Binding LoadOrder.Selected}" DragDrop.AllowDrop="True">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LoadOrderItem">
+                            <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+
+            <GridSplitter Grid.Column="3" ResizeDirection="Columns" Background="Transparent" />
+
+            <TabControl Grid.Column="4" x:Name="Tabs">
+                <TabItem Header="Details">
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                        <ContentControl Content="{Binding Details}">
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate x:DataType="vm:DetailsViewModel">
+                                    <StackPanel Spacing="6" Margin="0,6,0,0">
+                                        <Image Source="{Binding Preview}" MaxHeight="240" HorizontalAlignment="Left" Stretch="Uniform" IsVisible="{Binding Preview, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        <TextBlock Text="{Binding Title}" Classes="Heading" TextWrapping="Wrap" />
+                                        <TextBlock Classes="Problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        <TextBlock Text="{Binding Description}" TextWrapping="Wrap" IsVisible="{Binding Description, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        <ItemsControl ItemsSource="{Binding Lines}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="x:String">
+                                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,1" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Log">
+                    <ListBox x:Name="LogList" ItemsSource="{Binding Log.Lines}" FontFamily="monospace" FontSize="11">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </TabItem>
+            </TabControl>
+        </Grid>
+    </DockPanel>
+</Window>

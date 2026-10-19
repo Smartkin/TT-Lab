@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using TT_Lab.Discs;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
@@ -69,11 +68,5 @@ public static class Compatibility
         }
 
         return null;
-    }
-
-    // The mods' releases' names of the version, what an install needs of a disc: every one each mod needs
-    public static IReadOnlyList<string> ReleasesNeeded(IEnumerable<ModManifest> mods, GamePlatform platform)
-    {
-        return mods.Select(mod => ReleaseFor(mod, platform)?.Name).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
     }
 }

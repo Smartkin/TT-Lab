@@ -14,6 +14,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TT Lab.Core", "TT Lab.Core\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TT Lab.Core.Tests", "TT Lab.Core.Tests\TT Lab.Core.Tests.csproj", "{737DAB57-C420-4A59-B23A-9275A710FA96}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TT Lab.ModManager", "TT Lab.ModManager\TT Lab.ModManager.csproj", "{76A0EF70-0FB3-4FF7-9EC8-EC1759D84A74}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TT Lab.ModManager.Tests", "TT Lab.ModManager.Tests\TT Lab.ModManager.Tests.csproj", "{493DB04D-9AFE-4E45-9279-1B1D05528829}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -70,6 +74,22 @@ Global
 		{737DAB57-C420-4A59-B23A-9275A710FA96}.Release|Any CPU.Build.0 = Release|Any CPU
 		{737DAB57-C420-4A59-B23A-9275A710FA96}.Release|x64.ActiveCfg = Release|Any CPU
 		{737DAB57-C420-4A59-B23A-9275A710FA96}.Release|x64.Build.0 = Release|Any CPU
+		{76A0EF70-0FB3-4FF7-9EC8-EC1759D84A74}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{76A0EF70-0FB3-4FF7-9EC8-EC1759D84A74}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{76A0EF70-0FB3-4FF7-9EC8-EC1759D84A74}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{76A0EF70-0FB3-4FF7-9EC8-EC1759D84A74}.Debug|x64.Build.0 = Debug|Any CPU
+		{76A0EF70-0FB3-4FF7-9EC8-EC1759D84A74}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{76A0EF70-0FB3-4FF7-9EC8-EC1759D84A74}.Release|Any CPU.Build.0 = Release|Any CPU
+		{76A0EF70-0FB3-4FF7-9EC8-EC1759D84A74}.Release|x64.ActiveCfg = Release|Any CPU
+		{76A0EF70-0FB3-4FF7-9EC8-EC1759D84A74}.Release|x64.Build.0 = Release|Any CPU
+		{493DB04D-9AFE-4E45-9279-1B1D05528829}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{493DB04D-9AFE-4E45-9279-1B1D05528829}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{493DB04D-9AFE-4E45-9279-1B1D05528829}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{493DB04D-9AFE-4E45-9279-1B1D05528829}.Debug|x64.Build.0 = Debug|Any CPU
+		{493DB04D-9AFE-4E45-9279-1B1D05528829}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{493DB04D-9AFE-4E45-9279-1B1D05528829}.Release|Any CPU.Build.0 = Release|Any CPU
+		{493DB04D-9AFE-4E45-9279-1B1D05528829}.Release|x64.ActiveCfg = Release|Any CPU
+		{493DB04D-9AFE-4E45-9279-1B1D05528829}.Release|x64.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

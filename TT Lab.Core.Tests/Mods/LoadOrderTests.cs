@@ -40,6 +40,18 @@ public sealed class LoadOrderTests
         Assert.Equal(["c.three depends on a.one, it goes below it"], move.Reasons);
     }
 
+    // m.one moved past e.six and y.five, which depend on each other and not on it: no reasons
+    [Fact]
+    public void AMovePastModsUnrelatedToItTellsNothing()
+    {
+        IReadOnlyList<ModManifest> mods = [Mod("y.five", dependencies: ["e.six"]), Mod("m.one"), Mod("e.six")];
+
+        var move = LoadOrder.Move(mods, ["y.five", "m.one", "e.six"], "m.one", 2);
+
+        Assert.Equal(["e.six", "y.five", "m.one"], move.Order);
+        Assert.Empty(move.Reasons);
+    }
+
     [Fact]
     public void AMoveOfIndependentModsIsTakenAsItIs()
     {

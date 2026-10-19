@@ -93,13 +93,14 @@ public static class LoadOrder
         var landed = placed.IndexOf(id);
         var names = mods.ToDictionary(mod => mod.Id, mod => mod.Name, StringComparer.Ordinal);
         var moved = mods.First(mod => mod.Id == id);
-        if (landed > dropped)
+        var below = DependencyClosure(moved, mods).Where(dependency => order.IndexOf(dependency) > dropped).ToList();
+        if (landed > dropped && below.Count > 0)
         {
-            var above = DependencyClosure(moved, mods).Where(dependency => order.IndexOf(dependency) > dropped).ToList();
-            reasons.Add($"{moved.Name} depends on {Join(above.Select(dependency => names[dependency]))}, it goes below {(above.Count > 1 ? "them" : "it")}");
+            reasons.Add($"{moved.Name} depends on {Join(below.Select(dependency => names[dependency]))}, it goes below {(below.Count > 1 ? "them" : "it")}");
         }
 
-        var pushed = placed.Where(other => other != id && placed.IndexOf(other) > placed.IndexOf(id) && order.IndexOf(other) < dropped).ToList();
+        // The mods depending on it the player had above it: they go below it whatever else waits
+        var pushed = DependentsOf(id, mods).Where(other => order.IndexOf(other) < dropped).ToList();
         if (pushed.Count > 0)
         {
             reasons.Add($"{Join(pushed.Select(other => names[other]))} {(pushed.Count > 1 ? "depend" : "depends")} on {moved.Name}, " +

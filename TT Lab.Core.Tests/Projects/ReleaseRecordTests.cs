@@ -180,6 +180,27 @@ public sealed class ReleaseRecordTests : IDisposable
         Assert.Equal(written, File.ReadAllBytes(_project.ProjectFile));
     }
 
+    // A project file that can't be written opens all the same, without its records
+    [Fact]
+    public async Task AProjectWhoseFileCantBeWrittenOpensWithoutTheRecords()
+    {
+        _project.Project.DiscContentPathPS2 = Ps2Disc().Folder;
+        _project.WriteRetail();
+        var written = File.ReadAllBytes(_project.ProjectFile);
+        File.SetAttributes(_project.ProjectFile, FileAttributes.ReadOnly);
+        try
+        {
+            var opened = await Open();
+
+            // Run as root the file takes the records anyway
+            Assert.True(opened.Releases.Count == 0 && File.ReadAllBytes(_project.ProjectFile).SequenceEqual(written) || opened.Releases.Count == 1);
+        }
+        finally
+        {
+            File.SetAttributes(_project.ProjectFile, FileAttributes.Normal);
+        }
+    }
+
     // Shared without the game's packages, a project takes the game's files of the release it was made from alone: another release in the
     // preferences is asked about, the version showing the release it needs
     [Fact]

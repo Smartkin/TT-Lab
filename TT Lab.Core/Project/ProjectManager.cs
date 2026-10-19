@@ -537,7 +537,17 @@ namespace TT_Lab.Project
                 stored.RecordRelease(release);
             }
 
-            stored.WriteProjectFile();
+            // A project file that can't be written (read only) opens all the same, without its records
+            try
+            {
+                stored.WriteProjectFile();
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                Log.WriteLine($"The releases {stored.Name} is made of couldn't be recorded in its file: {exception.Message}", Log.LogType.Warning);
+                return;
+            }
+
             Log.WriteLine($"Recorded the release{(found.Count > 1 ? "s" : "")} {stored.Name} is made of: {string.Join(" and ", found.Values.Select(release => release.Name))}");
         }
 

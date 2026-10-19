@@ -97,8 +97,6 @@ public sealed class ModLibrary
 
     public LibraryMod? Newest(string id) => VersionsOf(id).FirstOrDefault();
 
-    public bool Has(string id) => _versions.ContainsKey(id);
-
     private static LibraryMod ReadFile(FileInfo file)
     {
         try

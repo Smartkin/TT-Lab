@@ -73,8 +73,6 @@ public sealed class InstallPlan
 
     public DiscIdentity? Disc { get; }
 
-    public GamePlatform? Platform => Disc?.Release.Platform;
-
     public IReadOnlyList<PlanProblem> Problems { get; }
 
     public IReadOnlyList<PlanProblem> Warnings { get; }
