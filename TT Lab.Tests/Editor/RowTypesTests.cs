@@ -137,4 +137,17 @@ public sealed class RowTypesTests : IDisposable
         _project.AssetManager.AddAsset(rowless);
         Assert.Same(folderRow, rowless.GetResourceTreeElement(folderRow).Parent);
     }
+
+    // A plugin's kind of asset
+    private interface IPluginAsset : IAsset
+    {
+    }
+
+    // Rows go by an asset's class and its base classes, a row registered for an interface would never be made
+    [Fact]
+    public void ARowRegisteredForAnInterfaceIsRefused()
+    {
+        Assert.Throws<ArgumentException>(() => ResourceTreeRows.Register<IPluginAsset>((asset, parent) => new ResourceTreeElementViewModel(asset.URI, parent)));
+        Assert.Throws<ArgumentException>(() => ResourceTreeRows.Register<IAsset>((asset, parent) => new ResourceTreeElementViewModel(asset.URI, parent)));
+    }
 }

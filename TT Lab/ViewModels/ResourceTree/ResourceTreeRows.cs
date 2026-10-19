@@ -38,9 +38,15 @@ public static class ResourceTreeRows
         RegisterInstance<Trigger>();
     }
 
-    // The row assets of the type and of the types derived from it get, unless one of those has its own. The rows made already stay
+    // The row assets of the class and of the classes derived from it get, unless one of those has its own. The rows made already stay.
+    // An interface is refused in every build: rows go by an asset's class and its base classes, its row would never be made
     public static void Register<TAsset>(Func<TAsset, ResourceTreeElementViewModel?, ResourceTreeElementViewModel> make) where TAsset : IAsset
     {
+        if (typeof(TAsset).IsInterface)
+        {
+            throw new ArgumentException($"{typeof(TAsset).Name} is an interface: an asset's row goes by its class and its base classes, register a class");
+        }
+
         Debug.Assert(!Makers.ContainsKey(typeof(TAsset)), $"{typeof(TAsset).Name}'s row is registered twice, the last one is made");
         Makers[typeof(TAsset)] = (asset, parent) => make((TAsset)asset, parent);
     }
