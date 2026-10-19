@@ -23,6 +23,11 @@ public static class EnumMembers
         (typeof(Enums.AiPathFlags), nameof(Enums.AiPathFlags.Unused1)),
     ];
 
+    private static readonly object RegistrationLock = new();
+    // What's registered of members of enums TT Lab can't give attributes (another assembly's), over their descriptions and the marks above,
+    // replaced whole by Register: editors are made on any thread
+    private static volatile Dictionary<(Type Type, string Member), (string? Hint, bool? IsNeverRead)> _registered = new();
+
     static EnumMembers()
     {
         // The tools' tags, set on every surface, and never set past the player's bit 20: none of them read (the decomp's SurfaceFlags)
@@ -39,14 +44,47 @@ public static class EnumMembers
     }
 
     /// <summary>
-    /// What the game does with an enum member, its <see cref="DescriptionAttribute"/>
+    /// What a member of an enum that can't carry attributes (a type of another assembly) means: its hint in place of its
+    /// <see cref="DescriptionAttribute"/>, and whether the game never reads it in place of TT Lab's mark. What isn't given stays as it was,
+    /// the editors made after it show it
     /// </summary>
-    public static string? HintOf(Type type, string member) => type.GetField(member)?.GetCustomAttribute<DescriptionAttribute>()?.Description;
+    public static void Register(Type type, string member, string? hint = null, bool? neverRead = null)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        if (!type.IsEnum || !Enum.GetNames(type).Contains(member))
+        {
+            throw new ArgumentException($"{type.Name} has no member {member}", nameof(member));
+        }
+
+        if (hint == null && neverRead == null)
+        {
+            throw new ArgumentException($"Nothing to register of {type.Name}.{member}: give its hint or whether it's never read", nameof(hint));
+        }
+
+        lock (RegistrationLock)
+        {
+            var registered = new Dictionary<(Type Type, string Member), (string? Hint, bool? IsNeverRead)>(_registered);
+            registered.TryGetValue((type, member), out var before);
+            registered[(type, member)] = (hint ?? before.Hint, neverRead ?? before.IsNeverRead);
+            _registered = registered;
+        }
+
+        DocumentMetadataCache.Clear();
+    }
+
+    /// <summary>
+    /// What the game does with an enum member: its registered hint, else its <see cref="DescriptionAttribute"/>
+    /// </summary>
+    public static string? HintOf(Type type, string member) =>
+        _registered.TryGetValue((type, member), out var registered) && registered.Hint != null
+            ? registered.Hint
+            : type.GetField(member)?.GetCustomAttribute<DescriptionAttribute>()?.Description;
 
     /// <summary>
     /// Whether the game never reads the flag, its check box is left out
     /// </summary>
-    public static bool IsNeverRead(Type type, string member) => NeverRead.Contains((type, member));
+    public static bool IsNeverRead(Type type, string member) =>
+        _registered.TryGetValue((type, member), out var registered) && registered.IsNeverRead is { } mark ? mark : NeverRead.Contains((type, member));
 
     /// <summary>
     /// What the game does with an enum value, for its choice's tooltip

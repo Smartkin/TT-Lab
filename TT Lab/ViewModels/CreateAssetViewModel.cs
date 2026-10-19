@@ -53,6 +53,20 @@ public class CreateAssetViewModel : Screen, INotifyDataErrorInfo
         CreatableAssets.Add(AssetCreationPreviewModelFactory.CreatePreview<T>(displayName, createCallback));
     }
 
+    // What the registry has of the folder's kind, made in the folder the dialogue is given
+    public void RegisterAssetToCreate(AssetCreationEntry entry)
+    {
+        var preview = (IAsset)Activator.CreateInstance(entry.AssetType)!;
+        if (entry.CreatorAsync is { } createAsync)
+        {
+            CreatableAssets.Add(new AssetCreationPreviewModel(preview, entry.DisplayName, asset => createAsync(new AssetCreationContext(asset, _selectedFolder.GetAsset<Folder>()))));
+            return;
+        }
+
+        var create = entry.Creator!;
+        CreatableAssets.Add(new AssetCreationPreviewModel(preview, entry.DisplayName, asset => create(new AssetCreationContext(asset, _selectedFolder.GetAsset<Folder>()))));
+    }
+
     public void AssignFolder(FolderElementViewModel folder)
     {
         _selectedFolder = folder;

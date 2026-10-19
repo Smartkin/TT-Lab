@@ -87,7 +87,7 @@ public partial class FolderPickerDialogue : Window
             {
                 Folder = shown,
                 Name = shown.Alias,
-                Icon = UiUtils.GetLabIcon(System.IO.Path.GetFileNameWithoutExtension(shown.IconPath)),
+                Icon = AssetIcons.Of(shown),
                 Problem = destinations.WhyNot(shown),
                 IsExpanded = expanded.Contains(shown) || shown.Parent == LabURI.Empty
             };

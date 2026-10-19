@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Threading.Tasks;
 using Avalonia;
 using GlmSharp;
 using TT_Lab.Assets;
 using TT_Lab.Controls;
 using TT_Lab.Rendering.Objects;
+using TT_Lab.Util;
 
 namespace TT_Lab.Rendering;
 
@@ -130,9 +130,7 @@ public sealed class PreviewStage : IDisposable
                 return null;
             }
 
-            using var png = new MemoryStream();
-            picture.Save(png);
-            return png.ToArray();
+            return PreviewImage.Png(picture);
         }
         finally
         {

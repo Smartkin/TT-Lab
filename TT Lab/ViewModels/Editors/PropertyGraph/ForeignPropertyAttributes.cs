@@ -169,14 +169,38 @@ public static class ForeignPropertyAttributes
     // property is declared by the class overriding it, its attributes are its base class's
     public static IReadOnlyList<Attribute> Of(PropertyInfo property)
     {
+        var current = _current;
         for (var type = property.ReflectedType ?? property.DeclaringType; type != null; type = type.BaseType)
         {
-            if (Attributes.TryGetValue((type, property.Name), out var attributes))
+            if (current.TryGetValue((type, property.Name), out var attributes))
             {
                 return attributes;
             }
         }
 
         return [];
+    }
+
+    private static readonly object RegistrationLock = new();
+    // TT Lab's attributes and the ones registered over them, replaced whole by Register: documents build their metadata on the task pool
+    private static volatile Dictionary<(Type Type, string Property), Attribute[]> _current = Attributes;
+
+    // The editor attributes of a property of a type that can't carry them (a type of another assembly), in place of any it had: what a
+    // plugin's foreign types are shown with. The metadata made after it has them
+    public static void Register(Type type, string property, params Attribute[] attributes)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(attributes);
+        if (!Array.Exists(type.GetProperties(), info => info.Name == property))
+        {
+            throw new ArgumentException($"{type.Name} has no property {property}", nameof(property));
+        }
+
+        lock (RegistrationLock)
+        {
+            _current = new Dictionary<(Type Type, string Property), Attribute[]>(_current) { [(type, property)] = (Attribute[])attributes.Clone() };
+        }
+
+        DocumentMetadataCache.Clear();
     }
 }

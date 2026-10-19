@@ -69,15 +69,23 @@ public static class PreviewImage
         }
     }
 
+    /// <summary>
+    /// The picture as a PNG
+    /// </summary>
+    public static byte[] Png(Bitmap picture)
+    {
+        using var stream = new MemoryStream();
+        picture.Save(stream);
+        // Avalonia encodes a snapshot of a writeable bitmap's pixels without holding on to the bitmap (WriteableBitmapImpl.Save): one nothing
+        // referenced any more got finalized in the middle of it, its pixels freed, and Release builds crashed in Skia
+        GC.KeepAlive(picture);
+        return stream.ToArray();
+    }
+
     // Skia can't scale a writeable bitmap in place, decoding the PNG of it at the size does
     private static Bitmap Scale(WriteableBitmap bitmap, int size)
     {
-        using var stream = new MemoryStream();
-        bitmap.Save(stream);
-        // Avalonia encodes a snapshot of the bitmap's pixels without holding on to the bitmap (WriteableBitmapImpl.Save): one nothing
-        // referenced any more got finalized in the middle of it, its pixels freed, and Release builds crashed in Skia
-        GC.KeepAlive(bitmap);
-        stream.Position = 0;
+        using var stream = new MemoryStream(Png(bitmap));
         return Bitmap.DecodeToWidth(stream, size);
     }
 }

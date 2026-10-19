@@ -147,7 +147,7 @@ public partial class ViewportViewModel
 
             prefab.Folder = folder;
             using var preview = await RenderPrefabPreviewAsync();
-            library.Save(prefab, preview != null ? PngOf(preview) : null);
+            library.Save(prefab, preview != null ? PreviewImage.Png(preview) : null);
             Log.WriteLine($"Saved prefab {prefab.Name}", Log.LogType.Info);
             return true;
         }
@@ -213,19 +213,6 @@ public partial class ViewportViewModel
     }
 
     private static readonly TimeSpan PreviewTimeout = TimeSpan.FromSeconds(3);
-
-    /// <summary>
-    /// The picture as the PNG the prefab keeps next to its file
-    /// </summary>
-    internal static byte[] PngOf(Bitmap picture)
-    {
-        using var png = new MemoryStream();
-        picture.Save(png);
-        // Avalonia encodes a snapshot of the pixels without holding on to the bitmap, which the caller may have let go of (see
-        // PreviewImage.Scale)
-        GC.KeepAlive(picture);
-        return png.ToArray();
-    }
 
     /// <summary>
     /// Whether the prefab can go into the chunk the viewport shows

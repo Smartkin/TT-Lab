@@ -15,6 +15,7 @@ using TT_Lab.Project;
 using TT_Lab.Util;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 using TT_Lab.ViewModels.Interfaces;
+using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.ViewModels.Editors;
 
@@ -88,8 +89,9 @@ public sealed partial class ChunkResourcesTreeViewModel(DocumentViewModel docume
 {
     private static readonly StringComparer NameOrder = StringComparer.OrdinalIgnoreCase;
 
-    // Kinds every level chunk shows a folder of, empty or not, so a first one can be made
-    private static readonly Type[] LevelKinds = [typeof(ObjectInstance), typeof(Position), typeof(Trigger), typeof(Camera), typeof(AiPosition), typeof(AiPath), typeof(Path)];
+    // Kinds every level chunk shows a folder of, empty or not, so a first one can be made: the instances its scene makes
+    private static List<Type> LevelKinds() =>
+        AssetCreationEntries.ViewportEntries.Where(entry => entry.Place == AssetCreationPlace.ChunkInstances).Select(entry => entry.AssetType).ToList();
 
     [Reactive]
     private ChunkResourceRow? _selectedRow;
@@ -182,7 +184,7 @@ public sealed partial class ChunkResourcesTreeViewModel(DocumentViewModel docume
         var kinds = listed.Select(entry => entry.Asset?.GetType()).Distinct().ToList();
         if (Chunk is { } chunk && !IsGlobalPackage(chunk.Package))
         {
-            kinds.AddRange(LevelKinds.Where(kind => !kinds.Contains(kind)));
+            kinds.AddRange(LevelKinds().Where(kind => !kinds.Contains(kind)).ToList());
         }
 
         var folders = new List<ChunkResourceRow>();
@@ -252,7 +254,7 @@ public sealed partial class ChunkResourcesTreeViewModel(DocumentViewModel docume
                     Hint = "The chunk lists this asset, but it isn't in the project",
                 }
                 : new ChunkResourceRow(ChunkResourceRowKind.Resource, entry.Asset.GetType(), entry.Asset.LayoutID, entry.Asset.Alias,
-                    UiUtils.GetLabIcon(System.IO.Path.GetFileNameWithoutExtension(entry.Asset.IconPath)), folder)
+                    AssetIcons.Of(entry.Asset), folder)
                 {
                     Uri = entry.Uri,
                 };
@@ -525,23 +527,26 @@ public sealed partial class ChunkResourcesTreeViewModel(DocumentViewModel docume
         {
             entries.Add(new ViewportMenuEntry("Add a particle emitter", () => Create(row), canCreate));
         }
-        else if (kind == typeof(AiPath))
+        else if (AssetCreationEntries.ViewportEntryOf(kind) is { } made)
         {
-            var positions = Viewport?.SelectedAiPositions() ?? [];
-            entries.Add(positions.Count == 2
-                ? new ViewportMenuEntry($"Create AI Path from {positions[0].Alias} to {positions[1].Alias}", () => Create(row), canCreate)
-                : new ViewportMenuEntry("Create AI Path (select two AI positions in the scene first)", IsEnabled: false));
-        }
-        else if (kind == typeof(ObjectInstance))
-        {
-            var gameObject = ViewportViewModel.DefaultObjectFor(chunk);
-            entries.Add(gameObject == null
-                ? new ViewportMenuEntry("Create Object Instance (the chunk has no objects)", IsEnabled: false)
-                : new ViewportMenuEntry($"Create Object Instance of {gameObject.Alias}{where}", () => Create(row), canCreate));
-        }
-        else if (ViewportViewModel.CreatableTypes.Contains(kind))
-        {
-            entries.Add(new ViewportMenuEntry($"Create {KindName(kind)}{where}", () => Create(row), canCreate));
+            if (kind == typeof(AiPath))
+            {
+                var positions = Viewport?.SelectedAiPositions() ?? [];
+                entries.Add(positions.Count == 2
+                    ? new ViewportMenuEntry($"Create AI Path from {positions[0].Alias} to {positions[1].Alias}", () => Create(row), canCreate)
+                    : new ViewportMenuEntry("Create AI Path (select two AI positions in the scene first)", IsEnabled: false));
+            }
+            else if (kind == typeof(ObjectInstance))
+            {
+                var gameObject = ViewportViewModel.DefaultObjectFor(chunk);
+                entries.Add(gameObject == null
+                    ? new ViewportMenuEntry("Create Object Instance (the chunk has no objects)", IsEnabled: false)
+                    : new ViewportMenuEntry($"Create Object Instance of {gameObject.Alias}{where}", () => Create(row), canCreate));
+            }
+            else
+            {
+                entries.Add(new ViewportMenuEntry($"Create {made.DisplayName}{where}", () => Create(row), canCreate));
+            }
         }
 
         if (entries.Count > 0 && !canCreate)

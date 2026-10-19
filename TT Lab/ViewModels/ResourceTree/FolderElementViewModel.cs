@@ -7,12 +7,8 @@ using Avalonia.Data;
 using Caliburn.Micro;
 using Splat;
 using TT_Lab.AssetData;
-using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.Assets;
-using TT_Lab.Assets.Code;
-using TT_Lab.Assets.Factory;
-using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Models;
 using TT_Lab.Project;
@@ -20,7 +16,6 @@ using TT_Lab.Util;
 using TT_Lab.ViewModels.Interfaces;
 using TT_Lab.Views;
 using Twinsanity.Libraries;
-using Path = TT_Lab.Assets.Instance.Path;
 
 namespace TT_Lab.ViewModels.ResourceTree;
 
@@ -171,97 +166,12 @@ public class FolderElementViewModel : ResourceTreeElementViewModel
         Locator.Current.GetService<ILabManager>()!.OpenEditor(AssetManager.Get().GetAsset<Package>(Asset.Package));
     }
 
-    private void DefaultCreatableAssets(CreateAssetViewModel createAssetViewModel)
-    {
-        createAssetViewModel.RegisterAssetToCreate<Folder>("Folder", asset => AssetDataFactory.CreateFolderData(Asset, asset));
-    }
-
-    private bool CanHoldChunks => ((Folder)Asset).GetPathInLevels() != null;
-
-    // The packages are the project's assets folder's, a package's own assets folder is a folder like the others
-    private bool IsProjectAssetsFolder => Asset is Folder { Alias: "assets" } folder && folder.Parent == LabURI.Empty;
-
+    // What the folder's kind of folder makes (AssetCreationEntries)
     internal void ListAssetsToCreate(CreateAssetViewModel createAssetViewModel)
     {
-        if (IsProjectAssetsFolder)
+        foreach (var entry in AssetCreationEntries.For((Folder)Asset))
         {
-            createAssetViewModel.RegisterAssetToCreate<Package>("Package", AssetDataFactory.CreatePackageData);
-            return;
-        }
-
-        DefaultCreatableAssets(createAssetViewModel);
-        ListCreatableAssets(createAssetViewModel);
-    }
-
-    private void ListNormalFolderCreatableAssets(CreateAssetViewModel createAssetViewModel)
-    {
-        // The levels folder and the folders under it are the game's Levels folder, which only has chunks
-        if (CanHoldChunks)
-        {
-            createAssetViewModel.RegisterAssetToCreate<LevelChunk>("Chunk", asset => AssetDataFactory.CreateChunkData(Asset, asset));
-            return;
-        }
-
-        createAssetViewModel.RegisterAssetToCreate<GameObject>("Game Object", AssetDataFactory.CreateGameObjectData);
-        createAssetViewModel.RegisterAssetToCreate<OGI>("Game Model", AssetDataFactory.CreateOgiData);
-        createAssetViewModel.RegisterAssetToCreate<BehaviourGraph>("Behaviour", AssetDataFactory.CreateBehaviourData);
-        createAssetViewModel.RegisterAssetToCreate<SoundEffect>("Sound Effect", CreateSoundEffectData);
-        createAssetViewModel.RegisterAssetToCreate<Skydome>("Skydome", AssetDataFactory.CreateSkydomeData);
-    }
-
-    private static async Task<AssetCreationStatus> CreateSoundEffectData(IAsset asset)
-    {
-        var file = await UiUtils.GetFileFromDialogueAsync("Choose a wave file...", "Sound files", ["*.wav"]);
-        if (string.IsNullOrEmpty(file))
-        {
-            Log.WriteLine("No sound file provided.");
-            return AssetCreationStatus.Failed;
-        }
-
-        return AssetDataFactory.CreateSoundEffectData(asset, file);
-    }
-
-    private void ListInstanceCreatableAssets(CreateAssetViewModel createAssetViewModel)
-    {
-        var mark = ((Folder)Asset).Mark;
-        if (mark.HasFlag(FolderMark.DefaultOnly))
-        {
-            createAssetViewModel.RegisterAssetToCreate<CollisionSurface>("Collision Surface", AssetDataFactory.CreateCollisionSurfaceData);
-            createAssetViewModel.RegisterAssetToCreate<InstanceTemplate>("Instance Template", AssetDataFactory.CreateInstanceTemplateData);
-            return;
-        }
-        
-        createAssetViewModel.RegisterAssetToCreate<AiPath>("AI Path", AssetDataFactory.CreateAiPathData);
-        createAssetViewModel.RegisterAssetToCreate<AiPosition>("AI Position", AssetDataFactory.CreateAiPositionData);
-        createAssetViewModel.RegisterAssetToCreate<Camera>("Camera", AssetDataFactory.CreateCameraData);
-        createAssetViewModel.RegisterAssetToCreate<ObjectInstance>("Object Instance", AssetDataFactory.CreateObjectInstanceData);
-        createAssetViewModel.RegisterAssetToCreate<Path>("Path", AssetDataFactory.CreatePathData);
-        createAssetViewModel.RegisterAssetToCreate<Position>("Position", AssetDataFactory.CreatePositionData);
-        createAssetViewModel.RegisterAssetToCreate<Trigger>("Trigger", AssetDataFactory.CreateTriggerData);
-    }
-
-    protected virtual void ListCreatableAssets(CreateAssetViewModel createAssetViewModel)
-    {
-        var mark = ((Folder)Asset).Mark;
-        if (mark.HasFlag(FolderMark.ChunksOnly))
-        {
-            if (CanHoldChunks)
-            {
-                createAssetViewModel.RegisterAssetToCreate<LevelChunk>("Chunk", asset => AssetDataFactory.CreateChunkData(Asset, asset));
-            }
-
-            return;
-        }
-
-        if (mark.HasFlag(FolderMark.InChunk))
-        {
-            ListInstanceCreatableAssets(createAssetViewModel);
-            return;
-        }
-        
-        if (mark.HasFlag(FolderMark.Normal))
-        {
-            ListNormalFolderCreatableAssets(createAssetViewModel);
+            createAssetViewModel.RegisterAssetToCreate(entry);
         }
     }
 
