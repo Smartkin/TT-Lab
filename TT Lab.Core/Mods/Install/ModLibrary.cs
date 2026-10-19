@@ -26,17 +26,21 @@ public sealed record LibraryMod(string Path, ModManifest? Manifest, string? Prob
 // refused as a copy of the first by name, which is the one used
 public sealed class ModLibrary
 {
+    // The files as read, before copies were refused: what reading the folder again reuses of a file that didn't change. Reused as refused,
+    // a version's other file stayed a copy once the file it copied was gone, and the mod had no version left
+    private readonly IReadOnlyList<LibraryMod> _read;
     private readonly Dictionary<string, List<LibraryMod>> _versions;
 
-    private ModLibrary(string folder, IReadOnlyList<LibraryMod> mods)
+    private ModLibrary(string folder, IReadOnlyList<LibraryMod> read, IReadOnlyList<LibraryMod> mods)
     {
         Folder = folder;
+        _read = read;
         Mods = mods;
         _versions = mods.Where(mod => mod.IsValid).GroupBy(mod => mod.Id, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.OrderByDescending(mod => mod.Version).ToList(), StringComparer.Ordinal);
     }
 
-    public static ModLibrary Empty { get; } = new(string.Empty, []);
+    public static ModLibrary Empty { get; } = new(string.Empty, [], []);
 
     public string Folder { get; }
 
@@ -49,7 +53,7 @@ public sealed class ModLibrary
     // The mods of the folder, a file the previous reading of it read unchanged taken from it. A folder that isn't there has none
     public static ModLibrary Read(string folder, ModLibrary? previous = null)
     {
-        var known = previous?.Folder == folder ? previous.Mods.ToDictionary(mod => mod.Path, StringComparer.Ordinal) : new Dictionary<string, LibraryMod>();
+        var known = previous?.Folder == folder ? previous._read.ToDictionary(mod => mod.Path, StringComparer.Ordinal) : new Dictionary<string, LibraryMod>();
         var mods = new List<LibraryMod>();
         if (Directory.Exists(folder))
         {
@@ -68,26 +72,22 @@ public sealed class ModLibrary
     // A library of the mods as they are (what reading gives, or made-up ones): sorted by file name, copies of a mod's version refused
     public static ModLibrary Of(IEnumerable<LibraryMod> mods, string folder = "")
     {
-        var sorted = mods.OrderBy(mod => mod.FileName, StringComparer.OrdinalIgnoreCase).ThenBy(mod => mod.Path, StringComparer.Ordinal).ToList();
+        var read = mods.OrderBy(mod => mod.FileName, StringComparer.OrdinalIgnoreCase).ThenBy(mod => mod.Path, StringComparer.Ordinal).ToList();
+        var sorted = new List<LibraryMod>(read.Count);
         var seen = new Dictionary<(string, SemVer), LibraryMod>();
-        for (var i = 0; i < sorted.Count; i++)
+        foreach (var mod in read)
         {
-            var mod = sorted[i];
-            if (!mod.IsValid)
+            if (mod.IsValid && !seen.TryAdd((mod.Id, mod.Version), mod))
             {
-                continue;
+                sorted.Add(mod with { Problem = $"{mod.FileName} is {mod.Manifest!.Name} {mod.Version} like {seen[(mod.Id, mod.Version)].FileName}, which is the one used" });
             }
-
-            if (seen.TryGetValue((mod.Id, mod.Version), out var first))
+            else
             {
-                sorted[i] = mod with { Problem = $"{mod.FileName} is {mod.Manifest!.Name} {mod.Version} like {first.FileName}, which is the one used" };
-                continue;
+                sorted.Add(mod);
             }
-
-            seen[(mod.Id, mod.Version)] = mod;
         }
 
-        return new ModLibrary(folder, sorted);
+        return new ModLibrary(folder, read, sorted);
     }
 
     // The valid versions of the mod, the newest first

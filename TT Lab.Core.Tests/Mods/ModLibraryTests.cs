@@ -73,4 +73,32 @@ public sealed class ModLibraryTests : IDisposable
         // A reading of another folder takes nothing of it
         Assert.NotSame(first.Mods[0], ModLibrary.Read(_folder, ModLibrary.Empty).Mods[0]);
     }
+
+    // Add mods... numbers a second file of a name: the file refused as a copy is the version's once the file it copied is gone, without being
+    // read again, and a copy again once that's back
+    [Fact]
+    public void ACopyIsUsedOnceTheFileItCopiedIsGone()
+    {
+        Write("beach.ttmod", TestMods.Manifest());
+        var used = Write("beach (2).ttmod", TestMods.Manifest());
+        var first = ModLibrary.Read(_folder);
+        var copy = first.Mods.Single(mod => mod.FileName == "beach.ttmod");
+        Assert.False(copy.IsValid);
+        Assert.Equal("beach (2).ttmod", first.Newest(TestMods.Id)!.FileName);
+
+        File.Delete(used);
+        var second = ModLibrary.Read(_folder, first);
+
+        var left = Assert.Single(second.VersionsOf(TestMods.Id));
+        Assert.Equal("beach.ttmod", left.FileName);
+        Assert.True(left.IsValid);
+        Assert.Same(copy.Manifest, left.Manifest);
+
+        Write("beach (2).ttmod", TestMods.Manifest());
+        var third = ModLibrary.Read(_folder, second);
+
+        Assert.Equal("beach (2).ttmod", Assert.Single(third.VersionsOf(TestMods.Id)).FileName);
+        Assert.Same(left.Manifest, third.Mods.Single(mod => mod.FileName == "beach.ttmod").Manifest);
+        Assert.Contains("like beach (2).ttmod, which is the one used", third.Mods.Single(mod => mod.FileName == "beach.ttmod").Problem);
+    }
 }

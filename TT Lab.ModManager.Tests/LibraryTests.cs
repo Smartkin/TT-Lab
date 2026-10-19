@@ -140,6 +140,24 @@ public sealed class LibraryTests : IDisposable
         Assert.Contains("The library has no b.two", Entry(main, "a.one").Hint);
     }
 
+    // Another file of the version (Add mods... numbers one of the name) is the mod's once the file used is gone: it stays on
+    [AvaloniaFact]
+    public void AModStaysOnWhileAnotherFileHasItsVersion()
+    {
+        _environment.Write(TestEnvironment.Mod("a.one"), "a.one.ttmod");
+        var used = _environment.Write(TestEnvironment.Mod("a.one"), "a.one (2).ttmod");
+        var main = Main();
+        Entry(main, "a.one").IsEnabled = true;
+
+        File.Delete(used);
+        main.Refresh();
+
+        Assert.Equal(["a.one"], main.Model.Enabled);
+        Assert.Equal(["a.one"], ModManagerSettings.List(ModManagerSettings.EnabledMods));
+        Assert.Equal("a.one.ttmod", main.Model.Library.Newest("a.one")!.FileName);
+        Assert.Equal(["a.one"], main.Library.Entries.Select(entry => entry.Name));
+    }
+
     [AvaloniaFact]
     public void AModOfAnotherReleaseIsFlagged()
     {
