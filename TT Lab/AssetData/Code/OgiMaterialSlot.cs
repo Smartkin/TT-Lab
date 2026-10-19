@@ -5,7 +5,6 @@ using TT_Lab.AssetData.Graphics;
 using TT_Lab.Assets;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
-using TT_Lab.ViewModels.Editors;
 using Material = TT_Lab.Assets.Graphics.Material;
 
 namespace TT_Lab.AssetData.Code;
@@ -46,7 +45,7 @@ public sealed class OgiMaterialSlot
 
     // Documents reaching the model through other links (a chunk's, through its objects) don't build the materials' values under it
     [Editable(MaxLinkGraphDepth = 2, Hint = "The material the parts below draw with. Another one picked draws every one of them with it, the model's file keeps it once it's saved")]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(Material))]
+    [EditorParam(EditorParams.BrowseType, typeof(Material))]
     public LabURI Material
     {
         get => _material;

@@ -3,8 +3,6 @@ using Newtonsoft.Json;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Attributes;
-using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.Descs;
 
 namespace TT_Lab.AssetData.Code;
 
@@ -19,12 +17,12 @@ public class ModelSlot
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "OGI")]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(OGI))]
-    [EditorParam(UriLinkViewModel.IncludeEmpty, true)]
+    [EditorParam(EditorParams.BrowseType, typeof(OGI))]
+    [EditorParam(EditorParams.IncludeEmpty, true)]
     [OnReferenceDeleted(DeletedReferenceAction.Clear)]
     public LabURI Ogi { get; set; } = LabURI.Empty;
 
     [JsonProperty(Required = Required.Always)]
-    [Editable(Caption = "Animation", EditorDescType = typeof(OgiAnimationEditorDesc))]
+    [Editable(Caption = "Animation", Editor = EditorKeys.OgiAnimation)]
     public UInt16 Animation { get; set; } = NoAnimation;
 }
