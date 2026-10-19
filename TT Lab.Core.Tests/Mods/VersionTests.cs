@@ -207,6 +207,33 @@ public sealed class VersionTests
         Assert.False(ModId.IsValid(id));
     }
 
+    // Windows opens the device for a folder named con.beach: the mod opened everywhere and couldn't be extracted there
+    [Theory]
+    [InlineData("con.beach")]
+    [InlineData("nul.beach")]
+    [InlineData("aux.x")]
+    [InlineData("prn.x")]
+    [InlineData("com1.x")]
+    [InlineData("lpt9.x")]
+    [InlineData("com0.x")]
+    [InlineData("smartkin.con")]
+    public void DeviceNamesArentIdParts(string id)
+    {
+        Assert.Contains("the name of a device on Windows", ModId.WhyNot(id));
+        Assert.False(ModId.IsValid(id));
+    }
+
+    [Theory]
+    [InlineData("cons.beach")]
+    [InlineData("com10.x")]
+    [InlineData("com.x")]
+    [InlineData("a.lpt")]
+    [InlineData("con-x.beach")]
+    public void NamesLikeDevicesAreIdParts(string id)
+    {
+        Assert.Null(ModId.WhyNot(id));
+    }
+
     [Theory]
     [InlineData("Smartkin", "Beach Remix", "smartkin.beach-remix")]
     [InlineData(null, null, "author.mod")]
@@ -215,6 +242,8 @@ public sealed class VersionTests
     [InlineData("a_b", "x--y", "a_b.x-y")]
     [InlineData("Me", "A very long project name that goes on and on", "me.a-very-long-project-name-that-go")]
     [InlineData("Me", "A very long project name that i x", "me.a-very-long-project-name-that-i")]
+    [InlineData("Con", "Nul", "con-author.nul-mod")]
+    [InlineData("COM1", "Beach", "com1-author.beach")]
     public void SuggestedIdsAreIds(string? author, string? name, string expected)
     {
         var suggested = ModId.Suggest(author, name);

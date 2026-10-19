@@ -179,6 +179,30 @@ public sealed class ModPackageTests : IDisposable
         Assert.Throws<ModPackageException>(() => new ModPackageWriter(new MemoryStream(), TestMods.Changed(json => json["Version"] = "one")));
     }
 
+    // The package's file under a name of another case is in on Windows but not where opening it looks: Finish took it for the package's file
+    // and finished a package Open refuses
+    [Fact]
+    public void TheWriterChecksTheFilesTheManifestNeedsByTheirExactNames()
+    {
+        var manifest = TestMods.Manifest();
+        var files = TestMods.Files(manifest);
+        var packageFile = ModPackageLayout.PackageFileOf(TestMods.Id);
+        var renamed = $"assets/{TestMods.Id}/{TestMods.Id.ToUpperInvariant()}.json";
+        files[renamed] = files[packageFile];
+        files.Remove(packageFile);
+        using var stream = new MemoryStream();
+        using var writer = new ModPackageWriter(stream, manifest, leaveOpen: true);
+        foreach (var (entry, content) in files)
+        {
+            writer.Add(entry, content);
+        }
+
+        Assert.Contains($"The package has no {packageFile}", Assert.Throws<ModPackageException>(writer.Finish).Problems);
+        // What the writer refuses Open refuses too
+        using var raw = TestMods.RawZip(TestMods.Entries(manifest, files));
+        Assert.Contains($"The package has no {packageFile}", Assert.Throws<ModPackageException>(() => ModPackage.Open(raw)).Problems);
+    }
+
     // Their bounds went past an int: the writer and Open threw a FormatException instead of taking the range
     [Theory]
     [InlineData("^2147483647.0.0")]
