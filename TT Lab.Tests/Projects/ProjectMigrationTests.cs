@@ -95,8 +95,8 @@ public sealed class ProjectMigrationTests : IDisposable
         WriteVersion(OlderVersion);
         var before = File.ReadAllBytes(ProjectFile);
         var projectManager = Locator.Current.GetService<ProjectManager>()!;
-        // Opening clears the log panel
-        Log.SetViewModel(new LogViewModel(new TestProject.NullEventAggregator(), projectManager));
+        // Opened with a log panel like the app's, opening clears it
+        LogPanel.Attach(new LogViewModel(new TestProject.NullEventAggregator(), projectManager));
         var asked = new List<string>();
         projectManager.AskToMigrate = question =>
         {
@@ -126,7 +126,7 @@ public sealed class ProjectMigrationTests : IDisposable
 
         Assert.Equal(TT_Lab.Project.Project.CURRENT_VERSION, projectManager.OpenedProject!.Version);
         Assert.Single(Directory.GetFiles(_project.Project.ProjectPath, "migration_backup_*"));
-        Log.SetViewModel(null);
+        LogPanel.Attach(null);
     }
 
     private static byte[] Read(ZipArchive archive, string name)

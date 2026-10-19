@@ -60,7 +60,7 @@ public class ShellViewModel : Screen, ILabManager
         _eventAggregator.SubscribeOnUIThread(this);
 
         // The log panel can now be closed so logging can't depend on its view having been shown
-        Log.SetViewModel(logViewModel);
+        LogPanel.Attach(logViewModel);
         if (Log.SessionLogPath != null)
         {
             Log.WriteLine($"Session log is saved to {Log.SessionLogPath}");

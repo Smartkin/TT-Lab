@@ -169,8 +169,8 @@ public sealed class StartupFolderTests : IDisposable
         _project.Project.Serialize();
         PutIntoOneFolder(folderName);
         var projectManager = Locator.Current.GetService<ProjectManager>()!;
-        // Opening clears the log panel
-        Log.SetViewModel(new LogViewModel(new TestProject.NullEventAggregator(), projectManager));
+        // Opened with a log panel like the app's, opening clears it
+        LogPanel.Attach(new LogViewModel(new TestProject.NullEventAggregator(), projectManager));
         try
         {
             projectManager.OpenProject(_project.Project.ProjectPath);
@@ -203,9 +203,9 @@ public sealed class StartupFolderTests : IDisposable
         }
         finally
         {
-            // Opening posted the panel's clearing, which reads the panel when it runs
+            // What opening posted for the panel runs while it's still this test's
             Dispatcher.UIThread.RunJobs();
-            Log.SetViewModel(null);
+            LogPanel.Attach(null);
         }
     }
 }

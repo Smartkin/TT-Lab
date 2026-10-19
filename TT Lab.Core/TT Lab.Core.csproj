@@ -1,0 +1,117 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <!-- Staging mode of the core split: compiles the files that move to TT Lab.Core from where they are in TT Lab, with only the core's
+         packages, and its errors are what's left to untangle. Not in TT Lab.sln. The flip moves exactly these files here.
+         The meter in Meter/ counts them (dotnet run of its project), not this project's build: csc only binds method bodies and
+         initializers once no declaration has an error, so the build reports the declarations' errors alone until they're all gone -->
+    <PropertyGroup>
+        <TargetFramework>net8.0</TargetFramework>
+        <AssemblyName>TT Lab.Core</AssemblyName>
+        <RootNamespace>TT_Lab</RootNamespace>
+        <Version>2.0.0</Version>
+        <Nullable>enable</Nullable>
+        <!-- PS2ImageMaker's LibraryImport -->
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <!-- A global System.IO would make Path ambiguous with Assets.Instance.Path -->
+        <ImplicitUsings>disable</ImplicitUsings>
+        <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
+        <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+        <EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems>
+        <EnableDefaultNoneItems>false</EnableDefaultNoneItems>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+        <DebugType>embedded</DebugType>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="geometry3Sharp" Version="1.0.324" />
+        <PackageReference Include="GlmSharpStd" Version="0.9.8" />
+        <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+        <PackageReference Include="SharpHash" Version="1.2.0" />
+        <!-- The versions TT Lab gets through Avalonia.Skia: bump them together with Avalonia -->
+        <PackageReference Include="SkiaSharp" Version="2.88.9" />
+        <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="2.88.9" />
+        <!-- TT Lab got it through ReactiveUI -->
+        <PackageReference Include="System.Reactive" Version="6.1.0" />
+        <!-- TT Lab gets it through Microsoft.Extensions.Hosting, pinned so every host has the same version -->
+        <PackageReference Include="System.Text.Json" Version="10.0.3" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\TwinTech\TwinTech.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="TT Lab" />
+        <InternalsVisibleTo Include="TT Lab.Tests" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Compile Include="..\TT Lab\AssetData\**\*.cs" />
+        <Compile Include="..\TT Lab\AssetResolvers\**\*.cs" />
+        <Compile Include="..\TT Lab\Assets\**\*.cs" />
+        <Compile Include="..\TT Lab\Attributes\EditableAttribute.cs" />
+        <Compile Include="..\TT Lab\Attributes\EditorParamAttribute.cs" />
+        <Compile Include="..\TT Lab\Attributes\EditorParamWrappers\*.cs" />
+        <Compile Include="..\TT Lab\Attributes\NoChunkOverridesAttribute.cs" />
+        <Compile Include="..\TT Lab\Attributes\OnReferenceDeletedAttribute.cs" />
+        <Compile Include="..\TT Lab\Attributes\ReferencesAssetsAttribute.cs" />
+        <Compile Include="..\TT Lab\Attributes\SupportsViewportAttribute.cs" />
+        <Compile Include="..\TT Lab\Extensions\GlmExtensions.cs" />
+        <Compile Include="..\TT Lab\Extensions\StringExtensions.cs" />
+        <Compile Include="..\TT Lab\Extensions\TwinsanityCommonExtensions.cs" />
+        <Compile Include="..\TT Lab\Hosting\**\*.cs" />
+        <Compile Include="..\TT Lab\Libraries\PS2ImageMaker.cs" />
+        <Compile Include="..\TT Lab\Libraries\XboxImageMaker.cs" />
+        <Compile Include="..\TT Lab\MeshProcessor\**\*.cs" />
+        <Compile Include="..\TT Lab\Project\**\*.cs" Exclude="..\TT Lab\Project\Messages\**;..\TT Lab\Project\Prefabs\PrefabPictures.cs" />
+        <Compile Include="..\TT Lab\ServiceProviders\TwinIdGeneratorServiceProvider.cs" />
+        <Compile Include="..\TT Lab\Services\ITwinIdGeneratorService.cs" />
+        <Compile Include="..\TT Lab\Services\Implementations\TwinIdGeneratorService.cs" />
+        <Compile Include="..\TT Lab\Tools\ExternalTools.cs" />
+        <Compile Include="..\TT Lab\Tools\Pcsx2\*.cs" />
+        <Compile Include="..\TT Lab\Tools\Blender\BlenderAssets.cs" />
+        <Compile Include="..\TT Lab\Tools\Blender\ModelUsers.cs" />
+        <Compile Include="..\TT Lab\Tools\Blender\TakenExports.cs" />
+        <Compile Include="..\TT Lab\Util\BoundingBox.cs" />
+        <Compile Include="..\TT Lab\Util\CloneUtils.cs" />
+        <Compile Include="..\TT Lab\Util\CommandLineArguments.cs" />
+        <Compile Include="..\TT Lab\Util\DirectoryCase.cs" />
+        <Compile Include="..\TT Lab\Util\FuzzyMatch.cs" />
+        <Compile Include="..\TT Lab\Util\ManifestResourceLoader.cs" />
+        <Compile Include="..\TT Lab\Util\MiscUtils.cs" />
+        <Compile Include="..\TT Lab\Util\NameRules.cs" />
+        <Compile Include="..\TT Lab\Util\NamedChoice.cs" />
+        <Compile Include="..\TT Lab\Util\NaturalStringComparer.cs" />
+        <Compile Include="..\TT Lab\Log.cs" />
+        <Compile Include="..\TT Lab\Preferences.cs" />
+    </ItemGroup>
+
+    <!-- Files the split adds: each counts once it exists, a source file that isn't there would be an error of its own -->
+    <ItemGroup>
+        <Compile Include="..\TT Lab\Attributes\EditorKeys.cs" Condition="Exists('..\TT Lab\Attributes\EditorKeys.cs')" />
+        <Compile Include="..\TT Lab\Attributes\EditorParams.cs" Condition="Exists('..\TT Lab\Attributes\EditorParams.cs')" />
+        <Compile Include="..\TT Lab\Attributes\EditorOrientation.cs" Condition="Exists('..\TT Lab\Attributes\EditorOrientation.cs')" />
+        <Compile Include="..\TT Lab\Attributes\LinkScope.cs" Condition="Exists('..\TT Lab\Attributes\LinkScope.cs')" />
+        <Compile Include="..\TT Lab\Attributes\ReadRule.cs" Condition="Exists('..\TT Lab\Attributes\ReadRule.cs')" />
+        <Compile Include="..\TT Lab\Util\EmbeddedFiles.cs" Condition="Exists('..\TT Lab\Util\EmbeddedFiles.cs')" />
+        <Compile Include="..\TT Lab\Util\SplineMath.cs" Condition="Exists('..\TT Lab\Util\SplineMath.cs')" />
+    </ItemGroup>
+
+    <!-- The native PS2ImageMaker libraries come with the flip, through NativeLibs.targets: a library's copy only reaches its own bin -->
+    <ItemGroup>
+        <EmbeddedResource Include="..\TT Lab\Media\boat_guy.png" LogicalName="Media/boat_guy.png" />
+        <EmbeddedResource Include="..\TT Lab\Tools\Pcsx2\LevelSelectPal.pnach" LogicalName="TT_Lab.Tools.Pcsx2.LevelSelectPal.pnach" />
+    </ItemGroup>
+
+    <!-- The meter's run (CoreMeter): Compile writes the compiler's arguments into CoreMeterArguments without compiling, which the meter
+         compiles with Roslyn, method bodies included -->
+    <PropertyGroup Condition="'$(CoreMeter)' == 'true'">
+        <ProvideCommandLineArgs>true</ProvideCommandLineArgs>
+        <SkipCompilerExecution>true</SkipCompilerExecution>
+        <!-- An output that's never there: CoreCompile, which hands out the arguments, is skipped while its outputs are up to date -->
+        <NonExistentFile>__NonExistentSubDir__\__NonExistentFile__</NonExistentFile>
+    </PropertyGroup>
+    <Target Name="WriteCompilerArguments" AfterTargets="CoreCompile" Condition="'$(CoreMeter)' == 'true'">
+        <WriteLinesToFile File="$(CoreMeterArguments)" Lines="@(CscCommandLineArgs)" Overwrite="true" />
+    </Target>
+</Project>

@@ -29,7 +29,7 @@ public partial class LogView : ReactiveUserControl<LogViewModel>
     private void LogText_OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
         var logBox = (TextEditor)sender!;
-        Log.SetViewModel(ViewModel!);
+        LogPanel.Attach(ViewModel!);
         
         var registryOptions = new RegistryOptions(ThemeName.DarkPlus);
         var textMateInstallation = logBox.InstallTextMate(registryOptions);
