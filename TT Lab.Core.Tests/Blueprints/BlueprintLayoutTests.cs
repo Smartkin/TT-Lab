@@ -148,6 +148,20 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
         Assert.Empty(BlueprintAutoLayout.Layout(BlueprintGraphShape.Empty).States);
     }
 
+    // The columns below are only for what MSAGL can't lay out, which none of these is: loops, repeated jumps, a start in a cycle or jumping
+    // nowhere, parts unconnected to it
+    [Fact]
+    public void MsaglLaysOutEveryShape()
+    {
+        var random = new Random(13);
+        for (var i = 0; i < 300; i++)
+        {
+            var shape = BlueprintShapes.Random(random);
+            var positions = BlueprintAutoLayout.Layered(shape.States, shape.Links, shape.StartState!);
+            Assert.Equal(shape.States.Count, positions.Count);
+        }
+    }
+
     // What lays out when MSAGL can't: columns by the jumps from the start, the unreached after them
     [Fact]
     public void TheColumnsFallBackGoByJumpsFromTheStart()
@@ -512,6 +526,7 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
                                              // A comment is no layout's
                                              { "Format": 1, "Zoom": 2, "States": { "A": { "X": 1, "Y": 2, "Collapsed": true } },
                                                "Groups": [ { "Id": "g", "Title": "2026-10-20", "X": 0, "Y": 0, "Width": 5, "Height": 5, "Color": "red" } ] }
+                                             // Nor is one after it
                                              """);
 
         Assert.Equal(new BlueprintPoint(1, 2), read.PositionOf("A"));
@@ -528,11 +543,11 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
         var rules = ListRules.For(typeof(BlueprintLayout));
         var below = new BlueprintLayout
         {
-            States = new Dictionary<string, BlueprintPoint> { ["A"] = new(0, 0), ["B"] = new(420, 0) },
+            States = new Dictionary<string, BlueprintPoint> { ["A"] = new(0, 0), ["B"] = new(420, 0), ["Gone"] = new(0, 300) },
             Groups = [new BlueprintGroup("g1", "Old", 0, 0, 10, 10)],
             Comments = [new BlueprintComment("c1", "Note", 0, 0, 100)]
         };
-        var current = below.WithState("B", new BlueprintPoint(420, 60)).WithState("C", new BlueprintPoint(840, 0)) with
+        var current = below.WithState("B", new BlueprintPoint(420, 60)).WithState("C", new BlueprintPoint(840, 0)).WithoutState("Gone") with
         {
             Groups = [new BlueprintGroup("g1", "Renamed", 0, 0, 10, 10), new BlueprintGroup("g2", "New", 5, 5, 20, 20)],
             Comments = []
@@ -546,6 +561,7 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
 
         var delta = LayerDiff.Of(BlueprintLayoutFile.ToJson(below), BlueprintLayoutFile.ToJson(current), rules);
         Assert.Equal(["States.B.Y", "States.C"], delta.Set.Keys);
+        Assert.Equal(["States.Gone"], delta.Unset);
         Assert.Equal(["c1"], delta.Lists["Comments"].Remove);
         Assert.Equal("g2", (string?)delta.Lists["Groups"].Add.Single()["Id"]);
         Assert.Equal(["g1"], delta.Lists["Groups"].Change.Keys);

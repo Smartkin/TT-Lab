@@ -75,8 +75,9 @@ public static class BlueprintAutoLayout
     // Columns by how many jumps a state is from the start, the states it never reaches in one after them, each column in the script's order
     internal static Dictionary<string, BlueprintPoint> Columns(IReadOnlyList<BlueprintStateShape> states, IReadOnlyList<BlueprintLink> links, string start)
     {
+        var names = states.Select(state => state.Name).ToHashSet(StringComparer.Ordinal);
         var next = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        foreach (var link in links)
+        foreach (var link in links.Where(link => names.Contains(link.From) && names.Contains(link.To)))
         {
             if (!next.TryGetValue(link.From, out var targets))
             {

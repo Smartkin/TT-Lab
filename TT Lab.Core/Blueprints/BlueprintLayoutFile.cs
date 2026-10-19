@@ -138,12 +138,9 @@ public static class BlueprintLayoutFile
         reader.DateParseHandling = DateParseHandling.None;
         reader.FloatParseHandling = FloatParseHandling.Double;
         var json = JObject.Load(reader, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
+        // Read to the end: Newtonsoft refuses anything after the object but comments
         while (reader.Read())
         {
-            if (reader.TokenType != JsonToken.Comment)
-            {
-                throw new InvalidDataException($"A blueprint layout has more after its object, at line {reader.LineNumber}");
-            }
         }
 
         return FromJson(json);
@@ -212,7 +209,7 @@ public static class BlueprintLayoutFile
     {
         if (element is not JObject owner || owner[key] is not JValue { Type: JTokenType.Integer, Value: long value } || value is < int.MinValue or > int.MaxValue)
         {
-            throw new InvalidDataException($"The {where} of a blueprint layout has no {key} that's a whole number");
+            throw new InvalidDataException($"The {where} of a blueprint layout has no {key} that's a 32-bit whole number");
         }
 
         return (int)value;
