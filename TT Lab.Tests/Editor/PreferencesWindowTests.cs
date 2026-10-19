@@ -20,6 +20,9 @@ public sealed class PreferencesWindowTests : IDisposable
     private readonly List<string> _wasCollapsed = Preferences.GetPreference<List<string>>(UiPreferences.CollapsedPreferenceSections);
     private readonly bool _wasEnabled = Preferences.GetPreference<bool>(UiPreferences.DiscordRichPresence);
     private readonly string _wasArguments = Preferences.GetPreference<string>(Preferences.Pcsx2Arguments);
+    private readonly string[] _wasEngine = [.. EngineKeys.Select(Preferences.GetPreference<string>)];
+
+    private static readonly string[] EngineKeys = [Preferences.EngineToolchainPath, Preferences.EnginePythonPath, Preferences.DecompClonePath];
 
     public PreferencesWindowTests()
     {
@@ -32,6 +35,10 @@ public sealed class PreferencesWindowTests : IDisposable
         Preferences.SetPreference(UiPreferences.CollapsedPreferenceSections, _wasCollapsed);
         Preferences.SetPreference(UiPreferences.DiscordRichPresence, _wasEnabled);
         Preferences.SetPreference(Preferences.Pcsx2Arguments, _wasArguments);
+        for (var i = 0; i < EngineKeys.Length; i++)
+        {
+            Preferences.SetPreference(EngineKeys[i], _wasEngine[i]);
+        }
     }
 
     private static void Pump()
@@ -62,7 +69,7 @@ public sealed class PreferencesWindowTests : IDisposable
     {
         var view = Show(Presence());
         var sections = Sections(view);
-        Assert.Equal(["General", "Direct Game Launch", "Blender", "Discord Rich Presence"], sections.Select(Title));
+        Assert.Equal(["General", "Direct Game Launch", "Engine", "Blender", "Discord Rich Presence"], sections.Select(Title));
         Assert.All(sections, section => Assert.True(section.IsExpanded));
 
         sections[1].IsExpanded = false;
@@ -72,7 +79,7 @@ public sealed class PreferencesWindowTests : IDisposable
         Assert.Equal(["Direct Game Launch"], Preferences.GetPreference<List<string>>(UiPreferences.CollapsedPreferenceSections));
 
         var again = Show(Presence());
-        Assert.Equal([true, false, true, true], Sections(again).Select(section => section.IsExpanded));
+        Assert.Equal([true, false, true, true, true], Sections(again).Select(section => section.IsExpanded));
     }
 
     [AvaloniaFact]
@@ -106,6 +113,54 @@ public sealed class PreferencesWindowTests : IDisposable
         enabled.Checked = false;
         presence.Tick();
         Assert.Equal(Color.FromRgb(0x55, 0x55, 0x55), Dot());
+    }
+
+    // The user's own toolchain, Python and decomp clone are kept in the preferences, what the engine's tools take in place of what Install the
+    // tools installs
+    [AvaloniaFact]
+    public void TheEngineSectionKeepsYourOwnToolsInThePreferences()
+    {
+        foreach (var key in EngineKeys)
+        {
+            Preferences.SetPreference(key, "");
+        }
+
+        var view = Show(Presence());
+        var viewModel = (PreferencesViewModel)view.DataContext!;
+        var section = Sections(view).Single(expander => Title(expander) == "Engine");
+        var toolchain = view.FindControl<TextBox>("EngineToolchainPath")!;
+        Assert.Contains(toolchain, section.GetVisualDescendants().OfType<TextBox>());
+        Assert.NotNull(view.FindControl<Button>("InstallTheTools"));
+
+        viewModel.EngineToolchainPath = "/home/me/ps2dev";
+        viewModel.EnginePythonPath = "/home/me/decomp/.venv/bin/python";
+        viewModel.DecompClonePath = "/home/me/decomp";
+        Pump();
+
+        Assert.Equal("/home/me/ps2dev", Preferences.GetPreference<string>(Preferences.EngineToolchainPath));
+        Assert.Equal("/home/me/decomp/.venv/bin/python", Preferences.GetPreference<string>(Preferences.EnginePythonPath));
+        Assert.Equal("/home/me/decomp", Preferences.GetPreference<string>(Preferences.DecompClonePath));
+        Assert.Equal("/home/me/ps2dev", toolchain.Text);
+        Assert.Equal("/home/me/decomp", view.FindControl<TextBox>("DecompClonePath")!.Text);
+        // The engine's tools take them
+        var options = TT_Lab.Tools.Engine.EngineTools.Options;
+        Assert.Equal("/home/me/ps2dev", options.OwnToolchain);
+        Assert.Equal("/home/me/decomp/.venv/bin/python", options.OwnPython);
+        if (Environment.GetEnvironmentVariable(TT_Lab.Tools.Engine.EngineTools.DecompCloneVariable) is not { Length: > 0 })
+        {
+            Assert.Equal("/home/me/decomp", options.DecompClone);
+            Assert.Empty(viewModel.DecompCloneNote);
+        }
+
+        viewModel.ForgetEngineToolchain();
+        viewModel.ForgetEnginePython();
+        viewModel.ForgetDecompClone();
+        Pump();
+
+        Assert.All(EngineKeys, key => Assert.Equal("", Preferences.GetPreference<string>(key)));
+        Assert.True(string.IsNullOrEmpty(toolchain.Text));
+        Assert.Null(TT_Lab.Tools.Engine.EngineTools.Options.OwnToolchain);
+        Assert.StartsWith("None: the commit TT Lab pins", viewModel.FoundDecompClone);
     }
 
     [AvaloniaFact]

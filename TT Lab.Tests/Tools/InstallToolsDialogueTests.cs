@@ -83,6 +83,11 @@ public sealed class InstallToolsDialogueTests : IDisposable
         Assert.Equal(1, _http.RequestsOf("https://example.test/toolchain.tar.gz"));
         Assert.Equal(1, _http.RequestsOf("https://example.test/uv.tar.gz"));
         Assert.False(viewModel.IsInstalling);
+        // What installed is unticked: Install again installs nothing again
+        Assert.All(viewModel.Rows, row => Assert.False(row.IsSelected));
+        await viewModel.InstallCommand.Execute();
+        Assert.Equal("Tick what to install.", viewModel.Summary);
+        Assert.Equal(1, _http.RequestsOf("https://example.test/toolchain.tar.gz"));
 
         // An installed tool ticked is installed again
         viewModel.Rows[1].IsSelected = true;
@@ -123,6 +128,58 @@ public sealed class InstallToolsDialogueTests : IDisposable
         dialogue.Close();
     }
 
+    // A failed install stays ticked and Install tries it again alone; what installed with it isn't installed again
+    [AvaloniaFact]
+    public async Task OnlyWhatDidntInstallStaysTicked()
+    {
+        var failing = Tool("toolchain");
+        var working = Tool("uv");
+        _http.FailNext("https://example.test/toolchain.tar.gz", 3);
+        var viewModel = new InstallToolsViewModel([failing, working], Context);
+        Assert.All(viewModel.Rows, row => Assert.True(row.IsSelected));
+
+        await viewModel.InstallCommand.Execute();
+
+        Assert.Equal([true, false], viewModel.Rows.Select(row => row.IsSelected));
+        Assert.Equal(["Not installed", "Installed"], viewModel.Rows.Select(row => row.StateText));
+        await viewModel.InstallCommand.Execute();
+        Assert.All(viewModel.Rows, row => Assert.False(row.IsSelected));
+        Assert.Equal(["Installed", "Installed"], viewModel.Rows.Select(row => row.StateText));
+        Assert.Equal(1, _http.RequestsOf("https://example.test/uv.tar.gz"));
+        Assert.Equal(4, _http.RequestsOf("https://example.test/toolchain.tar.gz"));
+    }
+
+    // A tool writing into something of the user's own is offered unticked, and a state can say more than its word
+    [AvaloniaFact]
+    public void ToolsAskedFirstStartUntickedAndLabelsShow()
+    {
+        var viewModel = new InstallToolsViewModel([new StatusTool("dlls", new ToolStatus(ToolState.Missing, "Into your own toolchain") { AskFirst = true }),
+            new StatusTool("uv", new ToolStatus(ToolState.Overridden, "Your own Python runs them") { Label = "Not needed" })], Context);
+
+        Assert.False(viewModel.Rows[0].IsSelected);
+        Assert.True(viewModel.Rows[0].IsEnabled);
+        Assert.Equal("Not installed", viewModel.Rows[0].StateText);
+        Assert.Equal("Not needed", viewModel.Rows[1].StateText);
+        Assert.False(viewModel.Rows[1].IsEnabled);
+    }
+
+    // The engine's components as Install the tools lists them, through the fake engine
+    [AvaloniaFact]
+    public async Task TheEnginesToolsInstallThroughTheDialogue()
+    {
+        using var engine = new FakeEngine();
+        var viewModel = new InstallToolsViewModel(engine.Components, (progress, reinstall) => engine.Context(progress, reinstall));
+        Assert.Equal(["Engine sources", "PS2 toolchain", "uv", "Python", "The decomp's Python packages"], viewModel.Rows.Select(row => row.Name));
+        Assert.All(viewModel.Rows, row => Assert.True(row.IsSelected));
+
+        await viewModel.InstallCommand.Execute();
+
+        Assert.True(viewModel.Report!.Succeeded, viewModel.Summary);
+        Assert.All(viewModel.Rows, row => Assert.Equal("Installed", row.StateText));
+        Assert.All(viewModel.Rows, row => Assert.False(row.IsSelected));
+        Assert.True((await TT_Lab.Tools.Engine.EngineTools.ResolveAsync()).IsReady);
+    }
+
     [AvaloniaFact]
     public void TheMenuOpensTheDialogue()
     {
@@ -130,6 +187,20 @@ public sealed class InstallToolsDialogueTests : IDisposable
 
         Assert.Equal("Install the tools...", command.Header);
         Assert.Equal(TT_Lab.Commands.ShellMenus.Tools, command.Menu);
+    }
+
+    // A tool of a given status, never installed
+    private sealed class StatusTool(string id, ToolStatus status) : ToolComponent
+    {
+        public override string Id => id;
+        public override string Name => id;
+        public override string Description => id;
+        public override string Pin => "v1";
+        public override ToolRoot Root => ToolRoot.User;
+
+        public override ToolStatus Status(ToolInstallContext context) => status;
+
+        public override Task<ToolOutcome> InstallAsync(ToolInstallContext context, CancellationToken cancellationToken) => throw new InvalidOperationException("Never installed");
     }
 
     // A tool the user points TT Lab at

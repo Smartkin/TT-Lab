@@ -66,6 +66,40 @@
                 </Expander>
             </Border>
             <Border BorderBrush="DimGray" BorderThickness="1">
+                <Expander x:Name="EngineSection" ContentTransition="{x:Null}" IsExpanded="{Binding IsEngineExpanded}" HorizontalAlignment="Stretch">
+                    <Expander.Header>
+                        <TextBlock Text="Engine" Padding="5"/>
+                    </Expander.Header>
+                    <StackPanel>
+                        <TextBlock Margin="5" TextWrapping="Wrap" Opacity="0.8"
+                                   Text="A PAL 1.01 project's engine sources change the game's code. TT Lab builds them with ps2dev's toolchain and the decomp's Python tools, which Tools > Install the tools downloads: pick your own here to build with them instead."/>
+                        <Grid Margin="5" ColumnDefinitions="Auto,2*,30,30">
+                            <Label VerticalAlignment="Center" Grid.Column="0" Content="PS2 toolchain"/>
+                            <TextBox x:Name="EngineToolchainPath" Grid.Column="1" Margin="5, 0, 0, 0" HorizontalAlignment="Stretch" Watermark="{Binding FoundEngineToolchain}" Height="30" TextWrapping="NoWrap" VerticalAlignment="Center" Text="{Binding EngineToolchainPath}" IsReadOnly="True"/>
+                            <Button Command="{Binding ChooseEngineToolchainCommand}" Grid.Column="2" Content="..." ToolTip.Tip="Pick your own ps2dev folder, the one holding ee and ps2sdk (what PS2DEV names)"/>
+                            <Button Command="{Binding ForgetEngineToolchain}" Grid.Column="3" Content="×" ToolTip.Tip="Build with the toolchain Tools > Install the tools installs"/>
+                        </Grid>
+                        <Grid Margin="5" ColumnDefinitions="Auto,2*,30,30">
+                            <Label VerticalAlignment="Center" Grid.Column="0" Content="Python"/>
+                            <TextBox x:Name="EnginePythonPath" Grid.Column="1" Margin="5, 0, 0, 0" HorizontalAlignment="Stretch" Watermark="{Binding FoundEnginePython}" Height="30" TextWrapping="NoWrap" VerticalAlignment="Center" Text="{Binding EnginePythonPath}" IsReadOnly="True"/>
+                            <Button Command="{Binding ChooseEnginePython}" Grid.Column="2" Content="..." ToolTip.Tip="Pick a Python 3.10 or newer that has the decomp's packages (splat, spimdisasm, rabbitizer, ninja), a decomp clone's .venv: TT Lab never installs into it"/>
+                            <Button Command="{Binding ForgetEnginePython}" Grid.Column="3" Content="×" ToolTip.Tip="Run the decomp's tools with the Python and packages Tools > Install the tools installs"/>
+                        </Grid>
+                        <Grid Margin="5" ColumnDefinitions="Auto,2*,30,30">
+                            <Label VerticalAlignment="Center" Grid.Column="0" Content="Decomp clone"/>
+                            <TextBox x:Name="DecompClonePath" Grid.Column="1" Margin="5, 0, 0, 0" HorizontalAlignment="Stretch" Watermark="{Binding FoundDecompClone}" Height="30" TextWrapping="NoWrap" VerticalAlignment="Center" Text="{Binding DecompClonePath}" IsReadOnly="True"/>
+                            <Button Command="{Binding ChooseDecompCloneCommand}" Grid.Column="2" Content="..." ToolTip.Tip="Pick a clone of the decomp: engine sources come out of it (git archive of the commit TT Lab pins, which it has to have), not from GitHub"/>
+                            <Button Command="{Binding ForgetDecompClone}" Grid.Column="3" Content="×" ToolTip.Tip="Take the engine's sources from GitHub"/>
+                        </Grid>
+                        <TextBlock Margin="5,0" TextWrapping="Wrap" Opacity="0.8" Text="{Binding DecompCloneNote}" IsVisible="{Binding DecompCloneNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        <StackPanel Margin="5" Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="InstallTheTools" Command="{Binding InstallTheTools}" Content="Install the tools..."
+                                    ToolTip.Tip="Tools > Install the tools: the toolchain, uv, Python and the decomp's packages and sources, each checked by its hash"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Expander>
+            </Border>
+            <Border BorderBrush="DimGray" BorderThickness="1">
                 <Expander x:Name="BlenderSection" ContentTransition="{x:Null}" IsExpanded="{Binding IsBlenderExpanded}" HorizontalAlignment="Stretch">
                     <Expander.Header>
                         <TextBlock Text="Blender" Padding="5"/>

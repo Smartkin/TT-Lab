@@ -389,12 +389,15 @@ public sealed class ToolInstallTests : IDisposable
         Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(ExecutableRoot, ToolInstallContext.DownloadsFolder)));
     }
 
+    // twinstudio's next to the executable, then the engine's in the user's tools root, shared by every TT Lab installed
     [Fact]
-    public void TheToolsAreTwinstudiosUntilTheEngineAddsItsOwn()
+    public void TheToolsAreTwinstudiosThenTheEngines()
     {
         Assert.Equal(["twinmusic", "twinpss"], ToolComponents.All.Take(2).Select(component => component.Id));
         Assert.Same(TwinstudioComponent.Video, ToolComponents.Find("twinpss"));
-        Assert.All(ToolComponents.All, component => Assert.Equal(ToolRoot.Executable, component.Root));
+        Assert.All(ToolComponents.All.Take(2), component => Assert.Equal(ToolRoot.Executable, component.Root));
+        Assert.Equal(TT_Lab.Tools.Engine.Components.EngineComponents.All.Select(component => component.Id), ToolComponents.All.Skip(2).Select(component => component.Id));
+        Assert.All(ToolComponents.All.Skip(2), component => Assert.Equal(ToolRoot.User, component.Root));
     }
 
     private static async Task Until(Func<bool> condition)

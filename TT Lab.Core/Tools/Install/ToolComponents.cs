@@ -4,12 +4,12 @@ using System.Linq;
 
 namespace TT_Lab.Tools.Install;
 
-// What Tools > Install the tools offers, in its order: twinstudio's tools, and the engine's components, which register theirs in this static
-// constructor; a component registered again under its ID takes the earlier one's place
+// What Tools > Install the tools offers, in its order: twinstudio's tools, then the engine's components (Tools/Engine/Components); a component
+// registered again under its ID takes the earlier one's place
 public static class ToolComponents
 {
     private static readonly object Gate = new();
-    private static readonly List<ToolComponent> Registered = [.. TwinstudioComponent.All];
+    private static readonly List<ToolComponent> Registered = [.. TwinstudioComponent.All, .. Engine.Components.EngineComponents.All];
 
     public static IReadOnlyList<ToolComponent> All
     {

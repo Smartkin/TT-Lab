@@ -3,6 +3,11 @@ name: Build
 # Run by hand only, every push and pull request used up the Actions budget
 on:
   workflow_dispatch:
+    inputs:
+      online-tests:
+        description: Also install the engine's pinned tools (about 300 MB a runner) and check g++ and the decomp's packages run
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -52,9 +57,16 @@ jobs:
         working-directory: TT Lab/BlenderTools
         run: python scripts/package_addon.py
 
+      # The scripts' own tests: fetch_tools.py's tree hash is TT Lab.Core's, and the engine's pins have their shape
+      - name: Test scripts
+        run: python -m unittest discover -s scripts/tests -v
+
       # Every test project of the solution (TT Lab.Tests, TT Lab.Core.Tests), a results file each: one file name for all of them kept the last
-      # project's results alone
+      # project's results alone. The online tests install the engine's real pins when asked (EngineToolsOnlineTests), the only check of the
+      # Windows toolchain and its DLLs from here
       - name: Test
+        env:
+          TT_LAB_ONLINE_TESTS: ${{ inputs.online-tests && '1' || '' }}
         run: dotnet test "TT Lab.sln" -c Release --logger "trx;LogFilePrefix=results" --logger "console;verbosity=normal" --results-directory TestResults
 
       - name: Upload test results
@@ -75,6 +87,11 @@ jobs:
       # folder under tools, taken from the latest twinstudio release for the runner's OS
       - name: Fetch twinstudio tools
         run: python scripts/fetch_tools.py --os ${{ runner.os }} --out publish/tools
+
+      # The decomp's sources at the commit TT Lab pins (TT Lab.Core/Tools/Engine/engine-pins.json), checked by their tree hash, next to TT Lab
+      # in tools/decomp/<commit>: what Add Engine Sources copies. It fails while the pinned commit isn't on GitHub
+      - name: Fetch the decomp
+        run: python scripts/fetch_tools.py --decomp --out publish/tools
 
       - name: Upload build
         uses: actions/upload-artifact@v7

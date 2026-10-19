@@ -22,8 +22,15 @@ public enum ToolRoot
     Executable
 }
 
-// A tool's state and a line about it (its version, whose it is when it's the user's own, why it can't be installed here)
-public sealed record ToolStatus(ToolState State, string? Detail = null);
+// A tool's state and a line about it (its version, whose it is when it's the user's own, why it can't be installed here). Label is what the
+// dialogue says of the state in place of its own word (an engine tool the user's own Python makes unneeded), AskFirst a missing tool offered
+// unticked because installing it writes into something of the user's own (MSYS2's DLLs into their toolchain)
+public sealed record ToolStatus(ToolState State, string? Detail = null)
+{
+    public string? Label { get; init; }
+
+    public bool AskFirst { get; init; }
+}
 
 // What Tools > Install the tools installs, one row of its dialogue each: a name, what it's for, its pin (a version, a commit, "latest"), the
 // sizes to download and on disk, the components it needs installed first, the root it goes into. ToolsInstaller installs it with that

@@ -1,0 +1,55 @@
+{
+  "Format": 1,
+  "Decomp": {
+    "Repository": "Smartkin/twinsanity-reversed",
+    "Commit": "497a36c8e11fd4d62fddb2c12714a9f2d908e7d8",
+    "TreeSha256": "25b3c6eb0fdac4d3fe0f54907e99776da0a865dca315d490547d705a109764d9",
+    "ContractVersion": 1,
+    "Files": 404,
+    "Bytes": 8231579
+  },
+  "KnownCommits": [],
+  "Toolchain": {
+    "Version": "v2.0.0",
+    "DiskBytes": 750000000,
+    "Assets": {
+      "Linux": {
+        "Name": "ps2dev-ubuntu-latest.tar.gz",
+        "Url": "https://github.com/ps2dev/ps2dev/releases/download/v2.0.0/ps2dev-ubuntu-latest.tar.gz",
+        "Size": 266096645,
+        "Sha256": "c8e5dedccf62084d476894e88cd0451b57f1ed288e741eb3c1263010aaffc028"
+      },
+      "Windows": {
+        "Name": "ps2dev-windows-latest.tar.gz",
+        "Url": "https://github.com/ps2dev/ps2dev/releases/download/v2.0.0/ps2dev-windows-latest.tar.gz",
+        "Size": 272189050,
+        "Sha256": "bab98ee210c62aa3bd98d9bdda2af3f92a628e6e3d63e4b52f243ae56e3eb4ce"
+      }
+    }
+  },
+  "Uv": {
+    "Version": "0.13.1",
+    "Assets": {
+      "Linux": {
+        "Name": "uv-x86_64-unknown-linux-gnu.tar.gz",
+        "Url": "https://github.com/astral-sh/uv/releases/download/0.13.1/uv-x86_64-unknown-linux-gnu.tar.gz",
+        "Size": 16738706,
+        "Sha256": "eadd9d27c134ab5ac1ffd4473b97a741407f3ea238288f03121fc4deddf90220"
+      },
+      "Windows": {
+        "Name": "uv-x86_64-pc-windows-msvc.zip",
+        "Url": "https://github.com/astral-sh/uv/releases/download/0.13.1/uv-x86_64-pc-windows-msvc.zip",
+        "Size": 15308685,
+        "Sha256": "3b2661a463a5baea7f5076ea2b25ab71d77f36a6c0d809e5350651792f80a672"
+      }
+    }
+  },
+  "Python": {
+    "Version": "3.14.6"
+  },
+  "Requirements": {
+    "Lock": "decomp-requirements.lock",
+    "Sha256": "dbb07da4ca32dbc42d2f794ee957d87ec585f4d460090d98caa67e0baae0b31d",
+    "RequirementsSha256": "c3f2ca897414973cd0579ecb9acb9b1623888ff41d992d5a8464b2de6921e44b"
+  }
+}

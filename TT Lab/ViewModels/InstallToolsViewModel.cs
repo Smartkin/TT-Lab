@@ -13,7 +13,7 @@ using TT_Lab.Tools.Install;
 namespace TT_Lab.ViewModels;
 
 // A tool of Install the tools: whether it's ticked, its state, its sizes and what's said of it (its version, whose it is, why it can't be had).
-// What's missing or outdated starts ticked, the user's own can't be
+// What's missing or outdated starts ticked but what writes into something of the user's own (ToolStatus.AskFirst), the user's own can't be
 public sealed partial class InstallToolRow : ReactiveObject
 {
     [Reactive]
@@ -49,7 +49,7 @@ public sealed partial class InstallToolRow : ReactiveObject
         var status = Component.Status(context);
         State = status.State;
         Detail = status.Detail;
-        StateText = status.State switch
+        StateText = status.Label ?? status.State switch
         {
             ToolState.Installed => "Installed",
             ToolState.Overridden => "Your own",
@@ -59,7 +59,7 @@ public sealed partial class InstallToolRow : ReactiveObject
         IsEnabled = status.State != ToolState.Overridden;
         if (tickWhatsNeeded)
         {
-            IsSelected = status.State is ToolState.Missing or ToolState.Outdated;
+            IsSelected = status.State is ToolState.Missing or ToolState.Outdated && !status.AskFirst;
         }
         else if (!IsEnabled)
         {
@@ -71,7 +71,8 @@ public sealed partial class InstallToolRow : ReactiveObject
 }
 
 // Tools > Install the tools: every component Tools.Install has, ticked or not, installed one at a time with the progress and the current
-// step shown, cancelled with Cancel; the log gets every component's outcome like before
+// step shown, cancelled with Cancel; the log gets every component's outcome like before. What got installed or was up to date is unticked
+// afterwards, so Install again (after a failure) only tries what didn't, never installing a 270 MB toolchain again
 public sealed partial class InstallToolsViewModel : ReactiveObject
 {
     private readonly Func<IProgress<ToolInstallProgress>?, IReadOnlySet<string>, ToolInstallContext> _contextOf;
@@ -149,6 +150,11 @@ public sealed partial class InstallToolsViewModel : ReactiveObject
             foreach (var row in Rows)
             {
                 row.Refresh(context, false);
+            }
+
+            foreach (var result in Report.Results.Where(result => result.Outcome is ToolOutcome.Installed or ToolOutcome.UpToDate))
+            {
+                Rows.First(row => row.Component == result.Component).IsSelected = false;
             }
 
             Summary = Describe(Report);
