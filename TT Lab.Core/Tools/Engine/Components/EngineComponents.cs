@@ -59,8 +59,16 @@ public static class EngineComponents
         return options() with { UserRoot = context.UserRoot, ExecutableRoot = context.ExecutableRoot };
     }
 
+    // A tool missing while another pin of it is installed next to where it goes is outdated
+    internal static ToolStatus OrOutdated(this ToolStatus status, PinnedArchiveComponent archive, ToolInstallContext context, string uses)
+    {
+        return status.State == ToolState.Missing && archive.Asset != null && OtherPinInstalled(archive.FolderIn(context), archive.Id) is { } other
+            ? new ToolStatus(ToolState.Outdated, $"{other} is installed, this TT Lab {uses} {archive.Pin}")
+            : status;
+    }
+
     // Another pin of the component installed next to the one this TT Lab wants (the folders of a tool's pins share their parent)
-    internal static string? OtherPinInstalled(string folder, string component)
+    private static string? OtherPinInstalled(string folder, string component)
     {
         var parent = Path.GetDirectoryName(folder);
         if (parent == null || !Directory.Exists(parent))

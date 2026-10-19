@@ -464,7 +464,8 @@ public static class EngineTools
                 File.Move(partial, archive, true);
                 return;
             }
-            catch (Exception exception) when (exception is HttpRequestException or IOException && attempt < DownloadTries && !cancellationToken.IsCancellationRequested)
+            catch (Exception exception) when (exception is HttpRequestException or IOException or TaskCanceledException && attempt < DownloadTries &&
+                                              !cancellationToken.IsCancellationRequested)
             {
                 Log.WriteLine($"Downloading the decomp's {commit} failed ({exception.Message}), trying again", Log.LogType.Warning);
                 ToolDownloads.Delete(partial);

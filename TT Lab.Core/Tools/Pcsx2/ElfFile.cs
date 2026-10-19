@@ -29,6 +29,8 @@ public sealed class ElfFile
     private const UInt32 SymbolTableSection = 2;
     private const UInt32 StringTableSection = 3;
     private const int SymbolSize = 16;
+    // What an entry of a symbol table can be said to be: ELF32's are 16 bytes
+    private const int MostSymbolSize = 256;
 
     private readonly byte[] _bytes;
     private readonly Dictionary<string, ElfSymbol> _symbols = new(StringComparer.Ordinal);
@@ -176,7 +178,7 @@ public sealed class ElfFile
 
             var strings = sections[table.Link];
             if ((UInt64)table.Offset + table.Size > (UInt64)elf.Length || (UInt64)strings.Offset + strings.Size > (UInt64)elf.Length ||
-                table.EntrySize != 0 && table.EntrySize < SymbolSize)
+                table.EntrySize != 0 && table.EntrySize is < SymbolSize or > MostSymbolSize)
             {
                 throw new InvalidDataException("Its symbol table isn't in the file");
             }

@@ -41,13 +41,7 @@ public sealed class UvComponent : ToolComponent
         }
 
         var archive = Archive.Of(options);
-        var status = archive.Status(context);
-        if (status.State == ToolState.Missing && archive.Asset != null && EngineComponents.OtherPinInstalled(archive.FolderIn(context), Id) is { } other)
-        {
-            return new ToolStatus(ToolState.Outdated, $"{other} is installed, this TT Lab uses {archive.Pin}");
-        }
-
-        return status;
+        return archive.Status(context).OrOutdated(archive, context, "uses");
     }
 
     public override Task<ToolOutcome> InstallAsync(ToolInstallContext context, CancellationToken cancellationToken)

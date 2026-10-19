@@ -165,6 +165,15 @@ public sealed class SourcePatchTests : IDisposable
         Assert.Equal("src/a.cpp", latin.Path);
         Assert.Contains("UTF-8", latin.Message);
 
+        // A file that didn't change has whatever name it has
+        File.WriteAllText(Path.Combine(pristine, "notes é.txt"), "x\n");
+        File.WriteAllText(Path.Combine(engine, "notes é.txt"), "x\n");
+        File.WriteAllText(Path.Combine(engine, "src", "a.cpp"), "int a;\n");
+        Assert.Equal(string.Empty, SourcePatch.Create(pristine, engine, IgnoreRules.Default));
+        File.WriteAllText(Path.Combine(engine, "notes é.txt"), "y\n");
+        Assert.Equal("notes é.txt", Assert.Throws<SourcePatchException>(() => SourcePatch.Create(pristine, engine, IgnoreRules.Default)).Path);
+        File.WriteAllText(Path.Combine(engine, "notes é.txt"), "x\n");
+
         // A binary file that didn't change isn't read
         File.WriteAllBytes(Path.Combine(pristine, "logo.png"), [0x89, 0, 1]);
         File.WriteAllBytes(Path.Combine(engine, "logo.png"), [0x89, 0, 1]);

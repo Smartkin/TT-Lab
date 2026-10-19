@@ -301,6 +301,13 @@ public sealed class DevelopmentBuildTests : IDisposable
         BinaryPrimitives.WriteUInt32LittleEndian(elf.AsSpan(0x34 + 16), 0x7fffffff);
         Assert.Throws<InvalidDataException>(() => ElfFile.Parse(elf));
 
+        // A symbol table's entries of a size no ELF has (.symtab is the third section of TestElf's)
+        var hugeEntries = TestElf.Development();
+        var symbolTable = (int)BinaryPrimitives.ReadUInt32LittleEndian(hugeEntries.AsSpan(0x20)) + 2 * 0x28;
+        Assert.Equal(2u, BinaryPrimitives.ReadUInt32LittleEndian(hugeEntries.AsSpan(symbolTable + 4)));
+        BinaryPrimitives.WriteUInt32LittleEndian(hugeEntries.AsSpan(symbolTable + 36), 0x80000000);
+        Assert.Throws<InvalidDataException>(() => ElfFile.Parse(hugeEntries));
+
         Assert.Throws<InvalidDataException>(() => ElfFile.Parse(new byte[0x20]));
         var bigEndian = TestElf.Development();
         bigEndian[5] = 2;
