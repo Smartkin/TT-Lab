@@ -179,6 +179,20 @@ public sealed class ModPackageTests : IDisposable
         Assert.Throws<ModPackageException>(() => new ModPackageWriter(new MemoryStream(), TestMods.Changed(json => json["Version"] = "one")));
     }
 
+    // Their bounds went past an int: the writer and Open threw a FormatException instead of taking the range
+    [Theory]
+    [InlineData("^2147483647.0.0")]
+    [InlineData("~1.2147483647.0")]
+    [InlineData("^0.0.2147483647")]
+    public void ADependencyOnTheLargestVersionsIsOne(string range)
+    {
+        var manifest = TestMods.Changed(json => json["Dependencies"]![0]!["Range"] = range);
+
+        Assert.Empty(manifest.Validate());
+        using var package = ModPackage.Open(TestMods.Package(manifest));
+        Assert.Equal(range, package.Manifest.Dependencies.Single().Range);
+    }
+
     private sealed class UnseekableStream : MemoryStream
     {
         public override bool CanSeek => false;

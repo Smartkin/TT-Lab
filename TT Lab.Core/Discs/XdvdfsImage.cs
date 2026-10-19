@@ -138,8 +138,8 @@ public sealed class XdvdfsImage : DiscSource
             throw new InvalidDataException($"{name} is cut short");
         }
 
-        // An empty directory's table
-        if (BinaryPrimitives.ReadUInt16LittleEndian(table) == NoEntry && BinaryPrimitives.ReadUInt16LittleEndian(table.AsSpan(2)) == NoEntry)
+        // An empty directory's table; one too short for its marks has an entry past its end
+        if (table.Length >= 4 && BinaryPrimitives.ReadUInt16LittleEndian(table) == NoEntry && BinaryPrimitives.ReadUInt16LittleEndian(table.AsSpan(2)) == NoEntry)
         {
             return;
         }

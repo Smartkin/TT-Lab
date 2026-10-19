@@ -117,6 +117,16 @@ public sealed class VersionTests
     [InlineData(">=1.0.0-beta.2", "1.0.0", true)]
     [InlineData(">=1.0.0-beta.2", "1.1.0-alpha", false)]
     [InlineData("1.0.0+build", "1.0.0", true)]
+    [InlineData("^2147483647.0.0", "2147483647.2147483647.2147483647", true)]
+    [InlineData("^2147483647.0.0", "2147483646.9.9", false)]
+    [InlineData("^2147483647.0.0", "2147483647.1.0-beta", false)]
+    [InlineData("^0.2147483647.0", "0.2147483647.5", true)]
+    [InlineData("^0.2147483647.0", "1.0.0-alpha", false)]
+    [InlineData("^0.0.2147483647", "0.0.2147483647", true)]
+    [InlineData("^0.0.2147483647", "0.1.0", false)]
+    [InlineData("~1.2147483647.0", "1.2147483647.9", true)]
+    [InlineData("~1.2147483647.0", "2.0.0-0", false)]
+    [InlineData("~2147483647.2147483647.0", "2147483647.2147483647.2147483647", true)]
     public void RangesTakeTheVersionsTheirComparatorsDo(string range, string version, bool takes)
     {
         Assert.Equal(takes, VersionRange.Parse(range).Contains(SemVer.Parse(version)));
@@ -138,6 +148,24 @@ public sealed class VersionTests
         Assert.NotNull(VersionRange.WhyNot(text));
         Assert.False(VersionRange.TryParse(text, out _));
         Assert.Throws<FormatException>(() => VersionRange.Parse(text));
+    }
+
+    // The next version of the largest numbers went past an int, and reading the range threw
+    [Fact]
+    public void EveryComparatorOfTheLargestNumbersIsARange()
+    {
+        string[] versions = ["2147483647.2147483647.2147483647", "2147483647.0.0", "0.2147483647.0", "0.0.2147483647", "0.2147483647.2147483647", "1.2147483647.0-beta"];
+        foreach (var comparator in new[] { "", "=", ">=", ">", "<=", "<", "^", "~" })
+        {
+            foreach (var version in versions)
+            {
+                Assert.Null(VersionRange.WhyNot(comparator + version));
+                Assert.True(VersionRange.TryParse(comparator + version, out var range));
+                Assert.Equal(comparator is "" or "=" or ">=" or "<=" or "^" or "~", range.Contains(SemVer.Parse(version)));
+            }
+        }
+
+        Assert.Equal("^2147483647.0.0", VersionRange.Caret(SemVer.Parse("2147483647.0.0")).ToString());
     }
 
     [Fact]

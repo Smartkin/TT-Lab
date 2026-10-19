@@ -182,7 +182,25 @@ public sealed class DiscReaderTests : IDisposable
         { "a name of characters past ASCII", (image, xdvdfs) => image[xdvdfs.Child + 14] = 0xE9, "past ASCII" },
         { "a file past the image", (image, xdvdfs) => BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(xdvdfs.File + 4), 0x00FFFFFF), "cut short" },
         { "a folder looping back", (image, xdvdfs) => BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(xdvdfs.Folder + 4), (uint)(xdvdfs.Root / 2048)), "leads back" },
-        { "a child past the table", (image, xdvdfs) => BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(xdvdfs.Child), 0xFFF0), "past its end" }
+        { "a child past the table", (image, xdvdfs) => BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(xdvdfs.Child), 0xFFF0), "past its end" },
+        // Tables too short for the empty one's marks read past their end
+        { "a root of a byte", (image, xdvdfs) => BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(xdvdfs.Descriptor + 24), 1), "past its end" },
+        {
+            "a root of 2 bytes of the empty one's mark", (image, xdvdfs) =>
+            {
+                BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(xdvdfs.Root), 0xFFFF);
+                BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(xdvdfs.Descriptor + 24), 2);
+            },
+            "past its end"
+        },
+        {
+            "a folder of 3 bytes of the empty one's mark", (image, xdvdfs) =>
+            {
+                BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan((int)BinaryPrimitives.ReadUInt32LittleEndian(image.AsSpan(xdvdfs.Folder + 4)) * 2048), 0xFFFF);
+                BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(xdvdfs.Folder + 8), 3);
+            },
+            "past its end"
+        }
     };
 
     [Theory]

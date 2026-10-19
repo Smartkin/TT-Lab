@@ -7,7 +7,8 @@ namespace TT_Lab.Mods;
 // The versions a dependency takes, npm's way: comparators separated by spaces, all of which a version has to satisfy. A comparator is a whole
 // version, alone or after '=' (that version), '>=', '>', '<=', '<', '^' (up to the next major, the next minor below 1.0.0, the next patch
 // below 0.1.0) or '~' (up to the next minor). A pre-release only satisfies a range with a comparator of a pre-release of its own
-// MAJOR.MINOR.PATCH, so ^1.0.0 takes no 2.0.0-beta and >=1.0.0-beta.2 takes 1.0.0-rc.1 but no 1.1.0-alpha
+// MAJOR.MINOR.PATCH, so ^1.0.0 takes no 2.0.0-beta and >=1.0.0-beta.2 takes 1.0.0-rc.1 but no 1.1.0-alpha. Versions' numbers fit an int, so
+// ~1.2147483647.0 goes up to 2.0.0 and ^2147483647.0.0 takes every version from it
 public sealed class VersionRange
 {
     private readonly (Operation Operation, SemVer Version)[] _comparators;
@@ -110,11 +111,11 @@ public sealed class VersionRange
                     break;
                 case "^":
                     comparators.Add((Operation.GreaterOrEqual, version));
-                    comparators.Add((Operation.Less, CaretBound(version)));
+                    AddBelow(comparators, CaretBound(version));
                     break;
                 default:
                     comparators.Add((Operation.GreaterOrEqual, version));
-                    comparators.Add((Operation.Less, LowestPrerelease(version.Major, version.Minor + 1, 0)));
+                    AddBelow(comparators, LowestPrerelease(version.Major, version.Minor + 1L, 0));
                     break;
             }
         }
@@ -124,18 +125,42 @@ public sealed class VersionRange
         return true;
     }
 
-    private static SemVer CaretBound(SemVer version)
+    private static void AddBelow(List<(Operation, SemVer)> comparators, SemVer? bound)
+    {
+        if (bound != null)
+        {
+            comparators.Add((Operation.Less, bound));
+        }
+    }
+
+    private static SemVer? CaretBound(SemVer version)
     {
         if (version.Major > 0)
         {
-            return LowestPrerelease(version.Major + 1, 0, 0);
+            return LowestPrerelease(version.Major + 1L, 0, 0);
         }
 
-        return version.Minor > 0 ? LowestPrerelease(0, version.Minor + 1, 0) : LowestPrerelease(0, 0, version.Patch + 1);
+        return version.Minor > 0 ? LowestPrerelease(0, version.Minor + 1L, 0) : LowestPrerelease(0, 0, version.Patch + 1L);
     }
 
-    // The lowest version of MAJOR.MINOR.PATCH (its first pre-release), so a bound below it leaves out its pre-releases too
-    private static SemVer LowestPrerelease(int major, int minor, int patch) => SemVer.Parse($"{major}.{minor}.{patch}-0");
+    // The lowest version of MAJOR.MINOR.PATCH (its first pre-release), so a bound below it leaves out its pre-releases too. A number past an
+    // int, which no version has, carries into the one before it (below 0.0.2147483648-0 is below 0.1.0-0), and a major past it is no bound
+    private static SemVer? LowestPrerelease(long major, long minor, long patch)
+    {
+        if (patch > int.MaxValue)
+        {
+            patch = 0;
+            minor++;
+        }
+
+        if (minor > int.MaxValue)
+        {
+            minor = 0;
+            major++;
+        }
+
+        return major > int.MaxValue ? null : SemVer.Parse($"{major}.{minor}.{patch}-0");
+    }
 
     private static bool Satisfies(SemVer version, Operation operation, SemVer bound)
     {
