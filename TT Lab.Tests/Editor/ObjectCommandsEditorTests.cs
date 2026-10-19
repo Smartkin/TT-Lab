@@ -47,7 +47,7 @@ public sealed class ObjectCommandsEditorTests : IDisposable
 
     [AvaloniaTheory]
     [InlineData("")]
-    [InlineData("SetSurface(0x01FF0008);\n")]
+    [InlineData("SetSurface({surface = 8, allHulls = true, hull = 255});\n")]
     public void CommandsOrNoneAreValid(string commands)
     {
         var status = Check(OpenObject(commands));

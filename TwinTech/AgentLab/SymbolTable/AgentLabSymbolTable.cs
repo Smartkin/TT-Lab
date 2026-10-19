@@ -93,7 +93,8 @@ public class AgentLabSymbolTable
     public const string FieldGroupTypeName = "FieldGroup";
 
     /// <summary>
-    /// Whether a value of one type can be given for a parameter of another: ints for floats, numbers and tagged literals for tagged parameters
+    /// Whether a value of one type can be given for a parameter of another: ints for floats, numbers and tagged literals for tagged
+    /// parameters, the fields of a packed one
     /// </summary>
     public static bool IsAssignable(string parameterType, string valueType)
     {
@@ -106,9 +107,8 @@ public class AgentLabSymbolTable
         {
             case nameof(AgentLabToken.TokenType.FloatType):
                 return valueType == nameof(AgentLabToken.TokenType.IntegerType);
-            // a packed parameter takes its fields, or the whole dword as an int (scripts written before the fields were known)
             case nameof(AgentLabToken.TokenType.PackedType):
-                return valueType is nameof(AgentLabToken.TokenType.IntegerType) or FieldGroupTypeName;
+                return valueType == FieldGroupTypeName;
             case nameof(AgentLabToken.TokenType.TaggedFloatType):
             case nameof(AgentLabToken.TokenType.TaggedIntType):
             case nameof(AgentLabToken.TokenType.TaggedAngleType):
@@ -155,8 +155,7 @@ public class AgentLabSymbolTable
         // InstanceType consts
         Define(CreateBuiltInEnumSymbol("InstanceType", Enum.GetNames<ITwinBehaviourCommandsSequence.InstanceType>()));
         
-        // Starter consts, GlobalObjectId is the old name of RefListIndex when it still resolved an object
-        Define(CreateBuiltInConstSymbol("GlobalObjectId", AgentLabToken.TokenType.StringType));
+        // Starter consts
         Define(CreateBuiltInConstSymbol("RefListIndex", AgentLabToken.TokenType.IntegerType));
         Define(CreateBuiltInEnumSymbol("AssignType", Enum.GetNames<TwinBehaviourAssigner.AssignTypeID>()));
         Define(CreateBuiltInEnumSymbol("AssignLocality", Enum.GetNames<TwinBehaviourAssigner.AssignLocalityID>()));

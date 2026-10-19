@@ -265,7 +265,7 @@ public static class AgentLabCompletion
     private static readonly string[] BehaviourAttributes = { "StartFrom", "Priority", "GraphPriority" };
     private static readonly string[] LibraryAttributes = { "GlobalIndex", "InstanceType" };
     private static readonly string[] StateAttributes = { "Interrupting", "SkipFirstBody", "UseObjectSlot", "ControlPacket" };
-    private static readonly HashSet<string> StarterNames = new() { "AssignType", "AssignLocality", "AssignStatus", "AssignPreference", "RefListIndex", "GlobalObjectId" };
+    private static readonly HashSet<string> StarterNames = new() { "AssignType", "AssignLocality", "AssignStatus", "AssignPreference", "RefListIndex" };
     private static readonly HashSet<string> AttributeEnums = new() { "ObjectBehaviourSlot", "InstanceType" };
 
     private enum BlockKind
@@ -329,13 +329,43 @@ public static class AgentLabCompletion
         public AgentLabCompletionKind Kind { get; init; }
         public List<string> Parameters { get; init; }
         /// <summary>
-        /// The field names of each packed parameter, null for plain ones
+        /// The field names of each packed parameter (the fields the game reads), null for plain ones
         /// </summary>
         public List<List<string>> Fields { get; init; } = new();
         /// <summary>
         /// Each packed parameter's fields as their declaration (int name : 4), null for plain ones
         /// </summary>
         public List<Dictionary<string, string>> FieldDescriptions { get; init; } = new();
+        public string Description { get; init; }
+        public bool IsDeleted { get; init; }
+        /// <summary>
+        /// The command's or condition's own name when this is one of its old names
+        /// </summary>
+        public string NewName { get; init; }
+
+        // What the hover hint says about it after the signature
+        public string Notes(string kindNote)
+        {
+            var notes = new List<string>();
+            var kind = Kind == AgentLabCompletionKind.Action ? "command" : "condition";
+            if (NewName != null)
+            {
+                notes.Add($"The old name of {NewName}, scripts write that now");
+            }
+
+            if (IsDeleted)
+            {
+                notes.Add($"The game has no such {kind}");
+            }
+
+            if (!string.IsNullOrEmpty(Description))
+            {
+                notes.Add(Description);
+            }
+
+            notes.Add(kindNote);
+            return string.Join("\n", notes);
+        }
 
         public string Signature => $"{(Kind == AgentLabCompletionKind.Action ? "action" : "condition")} {Name}({string.Join(", ", Parameters)})";
     }
@@ -389,9 +419,7 @@ public static class AgentLabCompletion
         ["UseObjectSlot"] = "[UseObjectSlot(Slot)] the child behaviour is the one the object has in that event slot",
         ["ControlPacket"] = "[ControlPacket(Name)] the state moves the object the way the packet says while it lasts",
         ["GlobalIndex"] = "[GlobalIndex(n)] index of the library in the game's global storage",
-        ["InstanceType"] = "[InstanceType(Type)] the kind of instance the library's behaviours run on",
-        ["NonBlocking"] = "[NonBlocking] the old name of [Interrupting]",
-        ["Unknown"] = "[Unknown(n)] state bits the game never reads, dropped"
+        ["InstanceType"] = "[InstanceType(Type)] the kind of instance the library's behaviours run on"
     };
 
     private static readonly AgentLabCompletionItem[] Literals =
@@ -461,12 +489,12 @@ public static class AgentLabCompletion
 
         if (definitions.Actions.TryGetValue(word, out var action))
         {
-            return new AgentLabHover(action.Signature, action.Fields.Any(fields => fields != null) ? "Parameters in braces are fields packed into one value, written as {name = value, ...}" : "Action");
+            return new AgentLabHover(action.Signature, action.Notes(action.Fields.Any(fields => fields != null) ? "Parameters in braces are fields packed into one value, written as {name = value, ...}" : "Action"));
         }
 
         if (definitions.Conditions.TryGetValue(word, out var condition))
         {
-            return new AgentLabHover(condition.Signature, "Condition, compared with the body's threshold");
+            return new AgentLabHover(condition.Signature, condition.Notes("Condition, compared with the body's threshold"));
         }
 
         if (statement.Count > 0 && statement[0].Text == "[" && AttributeDescriptions.TryGetValue(word, out var attribute))
@@ -855,7 +883,7 @@ public static class AgentLabCompletion
             case BlockKind.StateBody when statement.Count == 1 && first == "execute":
                 items.AddRange(GetStates(script));
                 break;
-            case BlockKind.StateBody when first is "restart" or "unknown" && statement.Count == 2 && statement[1].Text == "=":
+            case BlockKind.StateBody when first == "restart" && statement.Count == 2 && statement[1].Text == "=":
                 items.AddRange(GetBooleans());
                 break;
             case BlockKind.Packet when statement.Count == 0:
@@ -1145,17 +1173,23 @@ public static class AgentLabCompletion
             var definitions = new Definitions();
             foreach (var action in table.GetSymbols<AgentLabActionSymbol>())
             {
+                // Scripts only have the parameters the game reads
+                var parameters = action.Parameters.GetSymbols<AgentLabParamSymbol>().Where(parameter => !parameter.IsUnread).ToList();
                 definitions.Actions[action.Name] = new Callable
                 {
                     Name = action.Name,
                     Kind = AgentLabCompletionKind.Action,
-                    Parameters = action.Parameters.GetSymbols<AgentLabParamSymbol>().Select(ParameterText).ToList(),
-                    Fields = action.Parameters.GetSymbols<AgentLabParamSymbol>().Select(parameter => parameter.Fields?.Select(field => field.Name).ToList()).ToList(),
-                    FieldDescriptions = action.Parameters.GetSymbols<AgentLabParamSymbol>().Select(parameter => parameter.Fields?.ToDictionary(field => field.Name, field => field.ToString())).ToList()
+                    Parameters = parameters.Select(ParameterText).ToList(),
+                    Fields = parameters.Select(parameter => parameter.Fields == null ? null : parameter.ReadFields.Select(field => field.Name).ToList()).ToList(),
+                    FieldDescriptions = parameters.Select(parameter => parameter.Fields == null ? null : parameter.ReadFields.ToDictionary(field => field.Name, field => field.ToString())).ToList(),
+                    Description = action.Description,
+                    IsDeleted = action.IsDeleted,
+                    NewName = action.NewName
                 };
             }
 
-            definitions.ActionItems = definitions.Actions.Values.OrderBy(action => action.Name, StringComparer.OrdinalIgnoreCase)
+            // Old names and what the game has no class for are known for their errors and hover hints, never suggested
+            definitions.ActionItems = definitions.Actions.Values.Where(action => action.NewName == null && !action.IsDeleted).OrderBy(action => action.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(action => new AgentLabCompletionItem(action.Name, AgentLabCompletionKind.Action, action.Signature)).ToList();
 
             foreach (var condition in table.GetSymbols<AgentLabConditionSymbol>())
@@ -1167,13 +1201,16 @@ public static class AgentLabCompletion
                     Parameters = condition.ParameterType switch
                     {
                         null => new List<string>(),
-                        AgentLabParamSymbol parameter => new List<string> { $"{GetTypeName(parameter.Type)} {parameter.Name}" },
+                        AgentLabParamSymbol parameter => new List<string> { ParameterText(parameter) },
                         var type => new List<string> { $"{GetTypeName(type)} param" }
-                    }
+                    },
+                    Description = condition.Description,
+                    IsDeleted = condition.IsDeleted,
+                    NewName = condition.NewName
                 };
             }
 
-            definitions.ConditionItems = definitions.Conditions.Values.OrderBy(condition => condition.Name, StringComparer.OrdinalIgnoreCase)
+            definitions.ConditionItems = definitions.Conditions.Values.Where(condition => condition.NewName == null && !condition.IsDeleted).OrderBy(condition => condition.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(condition => new AgentLabCompletionItem(condition.Name, AgentLabCompletionKind.Condition, condition.Signature)).ToList();
 
             foreach (var enumSymbol in table.GetSymbols<AgentLabEnumSymbol>())
@@ -1190,7 +1227,7 @@ public static class AgentLabCompletion
         });
     }
 
-    // A parameter as the signature shows it, packed ones with their fields
+    // A parameter as the signature shows it, packed ones with the fields the game reads
     private static string ParameterText(AgentLabParamSymbol parameter)
     {
         if (parameter.Fields == null)
@@ -1198,7 +1235,7 @@ public static class AgentLabCompletion
             return $"{GetTypeName(parameter.Type)} {parameter.Name}";
         }
 
-        return $"{parameter.Name} {{{string.Join(", ", parameter.Fields.Select(field => field.Name))}}}";
+        return $"{parameter.Name} {{{string.Join(", ", parameter.ReadFields.Select(field => field.Name))}}}";
     }
 
     private static string GetTypeName(AgentLabSymbol type)

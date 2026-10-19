@@ -4,8 +4,8 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 
 namespace Twinsanity.AgentLab;
 
-// The names [UseObjectSlot(...)] takes: the slots' own, and the ones slots went by before what starts them was known, which old scripts
-// still compile with (completion offers the slots' own only)
+// The names [UseObjectSlot(...)] takes are the slots' own. The ones slots went by before what starts them was known get an error naming
+// the slot's own
 internal static class ObjectSlotNames
 {
     public static readonly Dictionary<string, ITwinBehaviourState.ObjectBehaviourSlots> OldNames = new()
@@ -30,8 +30,7 @@ internal static class ObjectSlotNames
         "touched by a playable character the other one threw",
     };
 
-    public static ITwinBehaviourState.ObjectBehaviourSlots Parse(string name) =>
-        OldNames.TryGetValue(name, out var slot) ? slot : Enum.Parse<ITwinBehaviourState.ObjectBehaviourSlots>(name);
+    public static ITwinBehaviourState.ObjectBehaviourSlots Parse(string name) => Enum.Parse<ITwinBehaviourState.ObjectBehaviourSlots>(name);
 
     // What the slot of the name is, none for a name of no slot
     public static string Describe(string name)
@@ -46,6 +45,6 @@ internal static class ObjectSlotNames
         var what = index < AgentEvents.Length
             ? AgentEvents[index]
             : "the type's own event (the playable characters', crates' and the graple's) or one only scripts start, see the object's Behaviour Slots";
-        return isOld ? $"The old name of {slot}, object slot {index}: {what}" : $"Object slot {index}: {what}";
+        return isOld ? $"The old name of {slot}, which scripts write now, object slot {index}: {what}" : $"Object slot {index}: {what}";
     }
 }

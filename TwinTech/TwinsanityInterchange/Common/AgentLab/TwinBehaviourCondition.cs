@@ -24,7 +24,8 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
         /// </summary>
         public UInt16 ConditionIndex;
         /// <summary>
-        /// 15-bit parameter of the condition, only some conditions read it (a message number, an actor type, a counter index)
+        /// 15-bit parameter of the condition, only some conditions read it (a message number, an actor type, a counter index), the
+        /// others' scripts don't have it and it's written as 0
         /// </summary>
         public UInt16 Parameter;
         /// <summary>
@@ -46,6 +47,10 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
         /// </summary>
         public Single Weight;
 
+        /// <summary>
+        /// What a condition that never reads its parameter has there (the NTSC version's tools wrote 0)
+        /// </summary>
+        public const UInt16 UnreadParameterFiller = 0;
         /// <summary>
         /// Index of the fallback condition, its body runs when no other body of the state passes
         /// </summary>
@@ -80,12 +85,17 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
         /// <summary>
         /// Whether the condition is the fallback the way the game's scripts use it, which decompiles to an else block
         /// </summary>
-        public Boolean IsPlainElse => ConditionIndex == ElseConditionIndex && Parameter == 0 && !NotGate;
+        public Boolean IsPlainElse => ConditionIndex == ElseConditionIndex && (Parameter == 0 || !ReadsParameter) && !NotGate;
 
         /// <summary>
         /// Whether the condition is the always passing one the game's scripts give the completion bodies
         /// </summary>
-        public Boolean IsPlainNext => ConditionIndex == NextConditionIndex && Parameter == 0 && !NotGate;
+        public Boolean IsPlainNext => ConditionIndex == NextConditionIndex && (Parameter == 0 || !ReadsParameter) && !NotGate;
+
+        /// <summary>
+        /// Whether the condition's check reads its parameter, scripts only have the parameter then
+        /// </summary>
+        public Boolean ReadsParameter => PS2BehaviourGraph.GetAgentLabDefs().GetCondition(ConditionIndex) is not { Parameter: null };
 
         /// <summary>
         /// Writes the head of the body's block, either "if Condition(parameter) > threshold {" or "else {"
@@ -99,7 +109,8 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
                 return;
             }
             {
-                StringUtils.WriteTabulated(writer, $"if {MapIndex(ConditionIndex, PS2BehaviourGraph.GetAgentLabDefs())}({Parameter})", tabs);
+                var defs = PS2BehaviourGraph.GetAgentLabDefs();
+                StringUtils.WriteTabulated(writer, $"if {MapIndex(ConditionIndex, defs)}({(ReadsParameter ? Parameter.ToString() : "")})", tabs);
                 writer.Write(NotGate ? " < " : " > ");
                 writer.Write(TaggedValue.FloatLiteral(Threshold) ?? Threshold.ToString("R", CultureInfo.InvariantCulture));
                 writer.WriteLine(" {");
@@ -175,7 +186,7 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
             else
             {
                 AgentLabDefs defs = PS2BehaviourGraph.GetAgentLabDefs();
-                ConditionIndex = UInt16.Parse((defs.ConditionMap.FirstOrDefault(x => x.Value == condName).Key));
+                ConditionIndex = UInt16.Parse(defs.Conditions.FirstOrDefault(x => x.Value.Name == condName).Key);
             }
             while (!line.EndsWith("}"))
             {
@@ -205,15 +216,7 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
 
         private string MapIndex(UInt32 index, AgentLabDefs defs)
         {
-            string str_index = index.ToString();
-            if (defs.ConditionMap.ContainsKey(str_index))
-            {
-                return defs.ConditionMap[str_index];
-            }
-            else
-            {
-                return $"Unknown_{str_index}";
-            }
+            return defs.GetCondition(index)?.Name ?? $"Unknown_{index}";
         }
     }
 }

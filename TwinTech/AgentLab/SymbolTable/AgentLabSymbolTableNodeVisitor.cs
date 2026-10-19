@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Twinsanity.AgentLab.AbstractSyntaxTree;
 using Twinsanity.AgentLab.AbstractSyntaxTree.Attributes;
 using Twinsanity.AgentLab.AbstractSyntaxTree.ControlPacket;
@@ -15,6 +17,10 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     private Func<int, int> conditionIdGenerator;
     
     public AgentLabSymbolTable SymbolTable { get; private set; }
+
+    // The names TT Lab 1.x gave what it had no name of, AUnknown_N commands and Unknown_N conditions (with _DELETED or _NOT_FOUND
+    // after the ones it knew the game had no class for)
+    private static readonly Regex IndexName = new(@"^(A?)Unknown_(\d+)(?:_[A-Z_]+)?$");
 
     /// <summary>
     /// Tells whether a state's behaviour reference (a name or a string) exists, null skips the check
@@ -217,31 +223,41 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         }
         
         var conditionSymbol = new AgentLabConditionSymbol(condDef.Name, conditionIndex, SymbolTable.Lookup(nameof(AgentLabToken.TokenType.Condition)),
-            SymbolTable.Lookup(nameof(AgentLabToken.TokenType.FloatType)), Visit(condDef.Parameter) as AgentLabSymbol);
+            SymbolTable.Lookup(nameof(AgentLabToken.TokenType.FloatType)), Visit(condDef.Parameter) as AgentLabSymbol)
+        {
+            IsDeleted = condDef.Deleted,
+            Description = condDef.Description
+        };
         SymbolTable.Define(conditionSymbol);
 
-        AddAliasesToCondition(conditionSymbol, condDef.Aliases as IAgentLabListNode);
+        AddOldNamesOfCondition(conditionSymbol, condDef.OldNames as IAgentLabListNode);
         
         return null;
     }
 
-    private void AddAliasesToCondition(AgentLabConditionSymbol condition, IAgentLabListNode aliases)
+    // The names a condition went by before are known so scripts using them get an error naming its own
+    private void AddOldNamesOfCondition(AgentLabConditionSymbol condition, IAgentLabListNode oldNames)
     {
-        if (aliases == null)
+        if (oldNames == null)
         {
             return;
         }
         
-        foreach (var aliasNode in aliases.Children)
+        foreach (var oldNameNode in oldNames.Children)
         {
-            var alias = (string)Visit(aliasNode);
-            if (SymbolTable.Lookup(alias) != null)
+            var oldName = (string)Visit(oldNameNode);
+            if (SymbolTable.Lookup(oldName) != null)
             {
                 // TODO: Raise redefinition error instead of throwing an exception
-                throw new Exception($"Alias already defined {alias}");
+                throw new Exception($"Old name already defined {oldName}");
             }
             
-            SymbolTable.Define(new AgentLabConditionSymbol(alias, condition.Id, SymbolTable.Lookup(nameof(AgentLabToken.TokenType.Condition)), SymbolTable.Lookup(nameof(AgentLabToken.TokenType.FloatType)), condition.ParameterType));
+            SymbolTable.Define(new AgentLabConditionSymbol(oldName, condition.Id, SymbolTable.Lookup(nameof(AgentLabToken.TokenType.Condition)), SymbolTable.Lookup(nameof(AgentLabToken.TokenType.FloatType)), condition.ParameterType)
+            {
+                IsDeleted = condition.IsDeleted,
+                Description = condition.Description,
+                NewName = condition.IsDeleted ? null : condition.Name
+            });
         }
     }
 
@@ -260,32 +276,47 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     private Object VisitParamDefinitionNode(IAgentLabTreeNode node)
     {
         var paramDef = (ParamDefinitionNode)node;
+        var oldFields = paramDef.OldFields == null ? null : FieldLayout(paramDef.Name, paramDef.OldFields);
         if (paramDef.Fields == null)
         {
-            return new AgentLabParamSymbol(paramDef.Name, SymbolTable.Lookup(paramDef.Type.Type.ToString()));
+            return new AgentLabParamSymbol(paramDef.Name, SymbolTable.Lookup(paramDef.Type.Type.ToString()))
+            {
+                IsUnread = paramDef.Unread,
+                OldFields = oldFields
+            };
         }
 
-        // the fields follow each other from bit 0 and have to fill the dword, so every value of the game's scripts has a form
+        return new AgentLabParamSymbol(paramDef.Name, SymbolTable.Lookup(nameof(AgentLabToken.TokenType.PackedType)), FieldLayout(paramDef.Name, paramDef.Fields))
+        {
+            IsUnread = paramDef.Unread,
+            OldFields = oldFields
+        };
+    }
+
+    // The fields follow each other from bit 0 and have to fill the dword, so every value of the game's scripts has a form
+    private static List<AgentLabFieldDefinition> FieldLayout(string parameter, List<FieldDefinitionNode> definitions)
+    {
         var fields = new List<AgentLabFieldDefinition>();
         var bit = 0;
-        foreach (var field in paramDef.Fields)
+        foreach (var field in definitions)
         {
             if (fields.Any(other => other.Name == field.Name))
             {
-                throw new AgentLabSyntaxException($"Field {field.Name} of {paramDef.Name} is defined twice", field.Token.Line, field.Token.Column);
+                throw new AgentLabSyntaxException($"Field {field.Name} of {parameter} is defined twice", field.Token.Line, field.Token.Column);
             }
 
-            fields.Add(new AgentLabFieldDefinition(field.Name, bit, field.Width, field.Type == AgentLabToken.TokenType.BooleanType, field.Type == AgentLabToken.TokenType.SignedIntegerType));
+            fields.Add(new AgentLabFieldDefinition(field.Name, bit, field.Width, field.Type == AgentLabToken.TokenType.BooleanType,
+                field.Type == AgentLabToken.TokenType.SignedIntegerType, field.Unread));
             bit += field.Width;
         }
 
         if (bit != 32)
         {
-            var token = paramDef.Fields[^1].Token;
-            throw new AgentLabSyntaxException($"The fields of {paramDef.Name} take {bit} bits, they have to take 32", token.Line, token.Column);
+            var token = definitions[^1].Token;
+            throw new AgentLabSyntaxException($"The fields of {parameter} take {bit} bits, they have to take 32", token.Line, token.Column);
         }
 
-        return new AgentLabParamSymbol(paramDef.Name, SymbolTable.Lookup(nameof(AgentLabToken.TokenType.PackedType)), fields);
+        return fields;
     }
 
     private Object VisitFieldGroupNode(IAgentLabTreeNode node)
@@ -299,12 +330,13 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         return SymbolTable.Lookup(AgentLabSymbolTable.FieldGroupTypeName);
     }
 
-    // The names and types of a {name = value, ...} argument against the parameter's fields
+    // The names and types of a {name = value, ...} argument against the parameter's fields the game reads
     private void CheckFieldGroup(FieldGroupNode group, AgentLabParamSymbol parameter, string actionName)
     {
         if (parameter.Fields == null)
         {
-            throw new AgentLabSyntaxException($"Parameter {parameter.Name} of {actionName} is a value, not fields", group.Token.Line, group.Token.Column);
+            var now = parameter.OldFields != null ? " now" : "";
+            throw new AgentLabSyntaxException($"Parameter {parameter.Name} of {actionName} is a value{now}, not fields", group.Token.Line, group.Token.Column);
         }
 
         var seen = new HashSet<string>();
@@ -314,7 +346,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
             var field = parameter.FindField(fieldName);
             if (field == null)
             {
-                throw new AgentLabSyntaxException($"Parameter {parameter.Name} of {actionName} has no field {fieldName}, it has {string.Join(", ", parameter.Fields.Select(f => f.Name))}", name.Line, name.Column);
+                throw new AgentLabSyntaxException(parameter.WhyNoField(fieldName, actionName), name.Line, name.Column);
             }
 
             if (!seen.Add(fieldName))
@@ -364,27 +396,30 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         return paramDefinitions.Children.Select(param => (AgentLabSymbol)Visit(param)).ToArray();
     }
     
-    private void AddAliasesToAction(AgentLabActionSymbol action, IAgentLabListNode aliases)
+    // The names a command went by before are known so scripts using them get an error naming its own
+    private void AddOldNamesOfAction(AgentLabActionSymbol action, IAgentLabListNode oldNames)
     {
-        if (aliases == null)
+        if (oldNames == null)
         {
             return;
         }
         
-        foreach (var aliasNode in aliases.Children)
+        foreach (var oldNameNode in oldNames.Children)
         {
-            var alias = (string)Visit(aliasNode);
-            if (SymbolTable.Lookup(alias) != null)
+            var oldName = (string)Visit(oldNameNode);
+            if (SymbolTable.Lookup(oldName) != null)
             {
                 // TODO: Raise redefinition error instead of throwing an exception
-                throw new Exception($"Alias already defined {alias} for this or another action");
+                throw new Exception($"Old name already defined {oldName} for this or another action");
             }
             
-            var actionCopy = new AgentLabActionSymbol(alias, action.Id, SymbolTable.Lookup(nameof(AgentLabToken.TokenType.Action)))
+            SymbolTable.Define(new AgentLabActionSymbol(oldName, action.Id, SymbolTable.Lookup(nameof(AgentLabToken.TokenType.Action)))
             {
-                Parameters = action.Parameters
-            };
-            SymbolTable.Define(actionCopy);
+                Parameters = action.Parameters,
+                IsDeleted = action.IsDeleted,
+                Description = action.Description,
+                NewName = action.IsDeleted ? null : action.Name
+            });
         }
     }
 
@@ -412,10 +447,14 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         }
         
         var parameters = Visit(actionDef.Parameters) as AgentLabSymbol[];
-        var actionSymbol = new AgentLabActionSymbol(actionDef.Name, actionIndex, SymbolTable.Lookup(nameof(AgentLabToken.TokenType.Action)), parameters);
+        var actionSymbol = new AgentLabActionSymbol(actionDef.Name, actionIndex, SymbolTable.Lookup(nameof(AgentLabToken.TokenType.Action)), parameters)
+        {
+            IsDeleted = actionDef.Deleted,
+            Description = actionDef.Description
+        };
         SymbolTable.Define(actionSymbol);
 
-        AddAliasesToAction(actionSymbol, actionDef.Aliases as IAgentLabListNode);
+        AddOldNamesOfAction(actionSymbol, actionDef.OldNames as IAgentLabListNode);
         
         return null;
     }
@@ -452,15 +491,91 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var symbol = SymbolTable.Lookup(condition.Name);
         if (symbol == null)
         {
-            // TODO: Raise undefined condition error instead of throwing an exception
-            throw new Exception($"Undefined condition call {condition.Name}");
+            throw new AgentLabSyntaxException(UnknownNameError(condition.Name, false) ?? $"Undefined condition call {condition.Name}", condition.Token.Line, condition.Token.Column);
         }
         
         AssertType(SymbolTable.Lookup(nameof(AgentLabToken.TokenType.Condition)), symbol.Type);
 
+        var conditionSymbol = (AgentLabConditionSymbol)symbol;
+        if (conditionSymbol.NewName != null)
+        {
+            throw new AgentLabSyntaxException($"{condition.Name} was renamed to {conditionSymbol.NewName}", condition.Token.Line, condition.Token.Column);
+        }
+
+        if (conditionSymbol.IsDeleted)
+        {
+            throw new AgentLabSyntaxException($"The game has no condition {condition.Name}", condition.Token.Line, condition.Token.Column);
+        }
+
+        if (condition.Number == null && conditionSymbol.Parameter != null)
+        {
+            throw new AgentLabSyntaxException($"{condition.Name} takes its parameter {conditionSymbol.Parameter.Name}", condition.Token.Line, condition.Token.Column);
+        }
+
+        if (condition.Number != null && conditionSymbol.Parameter == null)
+        {
+            var at = TokenOf(condition.Number, condition.Token);
+            throw new AgentLabSyntaxException($"{condition.Name} takes no parameter, the game never reads one", at.Line, at.Column);
+        }
+
         Visit(condition.Number);
 
         return null;
+    }
+
+    // An error saying what a name TT Lab 1.x made up for an index is now, null for any other name
+    private string UnknownNameError(string name, bool isAction)
+    {
+        var kind = isAction ? "command" : "condition";
+        var match = IndexName.Match(name);
+        if (match.Success && (match.Groups[1].Length == 1) == isAction)
+        {
+            var index = int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+            var current = isAction
+                ? Root.GetSymbols<AgentLabActionSymbol>().FirstOrDefault(symbol => symbol.Id == index && symbol.NewName == null && !symbol.IsDeleted)?.Name
+                : Root.GetSymbols<AgentLabConditionSymbol>().FirstOrDefault(symbol => symbol.Id == index && symbol.NewName == null && !symbol.IsDeleted)?.Name;
+            return current == null ? $"The game has no {kind} {index}" : $"{name} is {current} now{(isAction ? ", check its arguments" : "")}";
+        }
+
+        const string deletedMark = "_DELETED";
+        if (name.EndsWith(deletedMark) && Root.Lookup(name[..^deletedMark.Length]) is { } deleted
+            && (isAction ? deleted is AgentLabActionSymbol { IsDeleted: true } : deleted is AgentLabConditionSymbol { IsDeleted: true }))
+        {
+            return $"The game has no {kind} {deleted.Name}";
+        }
+
+        return null;
+    }
+
+    // The definitions' table, the behaviours' tables are under it
+    private AgentLabSymbolTable Root
+    {
+        get
+        {
+            var table = SymbolTable;
+            while (table.Parent != null)
+            {
+                table = table.Parent;
+            }
+
+            return table;
+        }
+    }
+
+    // Where a value starts in the script, for its error
+    private static AgentLabToken TokenOf(IAgentLabTreeNode node, AgentLabToken fallback)
+    {
+        return node switch
+        {
+            NumberNode number => number.Token,
+            TaggedLiteralNode tagged => tagged.Token,
+            FieldGroupNode group => group.Token,
+            BooleanNode boolean => boolean.Token,
+            UnaryOperationNode unary => unary.Token,
+            BinaryOperationNode binary => TokenOf(binary.Left, fallback),
+            StringNode text => text.Token,
+            _ => fallback
+        };
     }
 
     private Object VisitActionNode(IAgentLabTreeNode node)
@@ -469,47 +584,95 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var symbol = SymbolTable.Lookup(action.Name);
         if (symbol == null)
         {
-            // TODO: Raise undefined action error instead of throwing an exception
-            throw new Exception($"Undefined action call {action.Name}");
+            throw new AgentLabSyntaxException(UnknownNameError(action.Name, true) ?? $"Undefined action call {action.Name}", action.Token.Line, action.Token.Column);
         }
         
         AssertType(SymbolTable.Lookup(nameof(AgentLabToken.TokenType.Action)), symbol.Type);
 
         var actionSymbol = (AgentLabActionSymbol)symbol;
-        var expectedSymbols = actionSymbol.Parameters?.GetSymbols<AgentLabParamSymbol>().ToList();
-        var expectedArguments = expectedSymbols?.Count ?? 0;
-        var argumentsProvided = action.Parameters == null ? 0 : action.Parameters.Children.Count;
-        if (expectedArguments != argumentsProvided)
+        if (actionSymbol.NewName != null)
         {
-            // TODO: Raise insufficient arguments error instead of throwing an exception
-            throw new Exception($"Expected {expectedArguments} parameters for {action.Name} but got {argumentsProvided}");
+            throw new AgentLabSyntaxException($"{action.Name} was renamed to {actionSymbol.NewName}, check its arguments", action.Token.Line, action.Token.Column);
+        }
+
+        if (actionSymbol.IsDeleted)
+        {
+            throw new AgentLabSyntaxException($"The game has no command {action.Name}", action.Token.Line, action.Token.Column);
+        }
+
+        // Scripts don't have the parameters the game never reads
+        var parameters = actionSymbol.Parameters?.GetSymbols<AgentLabParamSymbol>().ToList() ?? new List<AgentLabParamSymbol>();
+        var expectedSymbols = parameters.Where(parameter => !parameter.IsUnread).ToList();
+        var argumentsProvided = action.Parameters == null ? 0 : action.Parameters.Children.Count;
+        if (argumentsProvided != expectedSymbols.Count)
+        {
+            var message = $"Expected {expectedSymbols.Count} parameters for {action.Name} but got {argumentsProvided}";
+            if (argumentsProvided == parameters.Count)
+            {
+                message += $", the ones the game never reads aren't written any more ({string.Join(", ", parameters.Where(parameter => parameter.IsUnread).Select(parameter => parameter.Name))})";
+            }
+
+            throw new AgentLabSyntaxException(message, action.Token.Line, action.Token.Column);
         }
 
         var parameterTypes = Visit(action.Parameters) as List<AgentLabSymbol>;
-        if (parameterTypes?.Count == 0)
-        {
-            return null;
-        }
-        
         for (var i = 0; i < argumentsProvided; i++)
         {
-            var providedType = parameterTypes![i];
-            var expectedArgument = expectedSymbols![i];
-            if (((ParamNode)action.Parameters!.Children[i]).Value is FieldGroupNode group)
+            var value = ((ParamNode)action.Parameters!.Children[i]).Value;
+            var expectedArgument = expectedSymbols[i];
+            if (value is FieldGroupNode group)
             {
                 CheckFieldGroup(group, expectedArgument, action.Name);
                 continue;
             }
 
-            if (!AgentLabSymbolTable.IsAssignable(expectedArgument.Type.Name, providedType.Name))
+            var at = TokenOf(value, action.Token);
+            if (expectedArgument.Fields != null)
             {
-                var paramNode = (ParamNode)action.Parameters!.Children[i];
-                var at = paramNode.Value is NumberNode number ? number.Token : paramNode.Value is TaggedLiteralNode tagged ? tagged.Token : action.Token;
-                throw new AgentLabSyntaxException($"Expected {expectedArgument.Type.Name} but got {providedType.Name} for parameter {expectedArgument.Name} of {action.Name}", at.Line, at.Column);
+                // A whole dword for a packed parameter is how scripts were written before its fields were known
+                var meaning = TryLiteral(value, out var literal) ? $", {LiteralText(value, literal)} is {expectedArgument.AsFields(unchecked((uint)literal))}" : "";
+                throw new AgentLabSyntaxException($"Parameter {expectedArgument.Name} of {action.Name} takes its fields, {{name = value, ...}}{meaning}", at.Line, at.Column);
+            }
+
+            // Older scripts had a property reference's bits printed as the float they make, a denormal no value of a tagged parameter is
+            if (IsTagged(expectedArgument) && TryFloatLiteral(value, out var tiny) && float.IsSubnormal(tiny))
+            {
+                throw new AgentLabSyntaxException($"{tiny.ToString("R", CultureInfo.InvariantCulture)} is the bits of an instance property written as a float, write Prop(n) (or Raw(0x...) for the bits as they are)", at.Line, at.Column);
+            }
+
+            if (!AgentLabSymbolTable.IsAssignable(expectedArgument.Type.Name, parameterTypes![i].Name))
+            {
+                throw new AgentLabSyntaxException($"Expected {expectedArgument.Type.Name} but got {parameterTypes[i].Name} for parameter {expectedArgument.Name} of {action.Name}", at.Line, at.Column);
             }
         }
 
         return null;
+    }
+
+    private static bool IsTagged(AgentLabParamSymbol parameter)
+    {
+        return parameter.Type?.Name is nameof(AgentLabToken.TokenType.TaggedFloatType) or nameof(AgentLabToken.TokenType.TaggedIntType) or nameof(AgentLabToken.TokenType.TaggedAngleType);
+    }
+
+    private static string LiteralText(IAgentLabTreeNode node, long value)
+    {
+        return node is NumberNode { Token.IsHexLiteral: true } ? $"0x{unchecked((uint)value):X}" : value.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private static bool TryFloatLiteral(IAgentLabTreeNode node, out float value)
+    {
+        switch (node)
+        {
+            case NumberNode { Value: float f }:
+                value = f;
+                return true;
+            case UnaryOperationNode { Token.Type: AgentLabToken.TokenType.SubtractOperator } negative when TryFloatLiteral(negative.Expression, out var inner):
+                value = -inner;
+                return true;
+            default:
+                value = 0;
+                return false;
+        }
     }
 
     private Object VisitActionListNode(IAgentLabTreeNode node)
@@ -651,11 +814,14 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     {
         var objectSlotName = (ObjectSlotNameNode)node;
         var slotsEnumTable = ((AgentLabEnumSymbol)SymbolTable.Lookup("ObjectBehaviourSlot")).Enums;
-        var slotNameId = slotsEnumTable.Lookup(objectSlotName.SlotName);
-        if (slotNameId == null && !ObjectSlotNames.OldNames.ContainsKey(objectSlotName.SlotName))
+        if (ObjectSlotNames.OldNames.TryGetValue(objectSlotName.SlotName, out var slot))
         {
-            // TODO: Raise undefined identifier error instead of throwing an exception
-            throw new Exception($"Undefined object slot name {objectSlotName.SlotName}");
+            throw new AgentLabSyntaxException($"Object slot {objectSlotName.SlotName} was renamed to {slot}", objectSlotName.Token.Line, objectSlotName.Token.Column);
+        }
+
+        if (slotsEnumTable.Lookup(objectSlotName.SlotName) == null)
+        {
+            throw new AgentLabSyntaxException($"Undefined object slot name {objectSlotName.SlotName}", objectSlotName.Token.Line, objectSlotName.Token.Column);
         }
         
         return null;
@@ -935,6 +1101,11 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     private Object VisitStarterAssignNode(IAgentLabTreeNode node)
     {
         var assign = (StarterAssignNode)node;
+        if (assign.Token.Type == AgentLabToken.TokenType.Identifier && assign.Token.GetValue<string>() == "GlobalObjectId")
+        {
+            throw new AgentLabSyntaxException("GlobalObjectId was renamed, write RefListIndex = the RefListIndex of the instance the assigner is", assign.Token.Line, assign.Token.Column);
+        }
+
         Visit(assign.Assign);
         
         return null;

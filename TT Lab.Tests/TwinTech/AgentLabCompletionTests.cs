@@ -28,7 +28,7 @@ public class AgentLabCompletionTests
         "   <attribute>\n" +
         "   state State_0() {\n" +
         "      <state>\n" +
-        "      if Else(0) > 0.5 {\n" +
+        "      if Else() > 0.5 {\n" +
         "         window = 0;\n" +
         "         <body>\n" +
         "      }\n" +
@@ -78,18 +78,19 @@ public class AgentLabCompletionTests
     {
         var doAnimation = Complete("<body>", "|").Single(item => item.Text == "DoAnimation");
 
-        Assert.Equal("action DoAnimation(flags {slotCount, layer, unused, blendTimeGiven, speedGiven, speedIsDuration, speedRandomGiven, startPositionGiven, unused2}, tfloat blendTime, tfloat speed, tfloat speedRandom, float startPosition, animSlots {slot1, slot2, slot3, slot4})", doAnimation.Description);
+        Assert.Equal("action DoAnimation(flags {slotCount, joint, loops, blendTimeGiven, speedGiven, speedIsDuration, speedRandomGiven, startsPartWay, continues, backward, queuedAlways, shadowGiven, shadowSlot}, tfloat blendTime, tfloat speed, tfloat speedRandom, float startPosition, slots {slots0, slots1, slots2, slots3})", doAnimation.Description);
     }
 
     // Inside the braces of a packed argument the parameter's fields are suggested, the ones already given left out
     [Fact]
     public void FieldsAreSuggestedInsidePackedArguments()
     {
-        Assert.Equal(["slotCount", "layer", "unused", "blendTimeGiven", "speedGiven", "speedIsDuration", "speedRandomGiven", "startPositionGiven", "unused2"], Texts(Complete("<body>", "DoAnimation({|")));
+        Assert.Equal(["slotCount", "joint", "loops", "blendTimeGiven", "speedGiven", "speedIsDuration", "speedRandomGiven", "startsPartWay", "continues", "backward", "queuedAlways", "shadowGiven", "shadowSlot"],
+            Texts(Complete("<body>", "DoAnimation({|")));
         Assert.DoesNotContain("slotCount", Texts(Complete("<body>", "DoAnimation({slotCount = 1, |")));
-        Assert.Contains("layer", Texts(Complete("<body>", "DoAnimation({slotCount = 1, |")));
+        Assert.Contains("joint", Texts(Complete("<body>", "DoAnimation({slotCount = 1, |")));
         Assert.All(Complete("<body>", "DoAnimation({|"), item => Assert.Equal(AgentLabCompletionKind.Field, item.Kind));
-        Assert.Equal(["slot1", "slot2", "slot3", "slot4"], Texts(Complete("<body>", "DoAnimation({slotCount = 1}, 1, 1, 1, 1, {|")));
+        Assert.Equal(["slots0", "slots1", "slots2", "slots3"], Texts(Complete("<body>", "DoAnimation({slotCount = 1}, 1, 1, 1, 1, {|")));
     }
 
     // Inside a call the literal helpers of tagged arguments are offered next to the constants
@@ -114,10 +115,10 @@ public class AgentLabCompletionTests
     public void HoverDescribesWhatIsUnderThePointer()
     {
         Assert.StartsWith("action DoAnimation(", Hover("<body>", "DoAni|mation(1, 2, 3, 4, 5, 6);")!.Title);
-        Assert.StartsWith("condition Else(", Hover("<state>", "if El|se(0) > 0.5 { }")!.Title);
+        Assert.StartsWith("condition Else(", Hover("<state>", "if El|se() > 0.5 { }")!.Title);
         Assert.Equal("int slotCount : 4", Hover("<body>", "DoAnimation({slotCo|unt = 1}, 2, 3, 4, 5, 6);")!.Title);
         Assert.Contains("parameter 1 of DoAnimation", Hover("<body>", "DoAnimation({slotCo|unt = 1}, 2, 3, 4, 5, 6);")!.Description);
-        Assert.Equal("bool slot1", Hover("<body>", "DoAnimation({slotCount = 1}, 2, 3, 4, 5, {slot1| = 8});")!.Title.Replace("int slot1 : 8", "bool slot1"));
+        Assert.Equal("int slots0 : 8", Hover("<body>", "DoAnimation({slotCount = 1}, 2, 3, 4, 5, {slots0| = 8});")!.Title);
         Assert.Contains("Prop(n)", Hover("<body>", "DoAnimation({slotCount = 1}, Pr|op(3), 3, 4, 5, 6);")!.Description);
         Assert.Contains("switches", Hover("<body>", "exec|ute State_1;")!.Description.ToLower().Replace("jumps", "switches"));
         Assert.Contains("state the behaviour starts", Hover("<attribute>", "[StartFr|om(State_0)]")!.Description);
@@ -152,7 +153,10 @@ public class AgentLabCompletionTests
     {
         var items = Complete("<state>", "if |");
 
-        Assert.Contains(items, item => item is { Text: "Else", Kind: AgentLabCompletionKind.Condition, Description: "condition Else(int param)" });
+        Assert.Contains(items, item => item is { Text: "Else", Kind: AgentLabCompletionKind.Condition, Description: "condition Else()" });
+        Assert.Contains(items, item => item is { Text: "HeadLookingAtFocus", Description: "condition HeadLookingAtFocus(int headExitPoint)" });
+        // Old names and what the game has no class for aren't offered
+        Assert.DoesNotContain(items, item => item.Text is "TouchingTerrain" or "HitUnloadedZone");
         Assert.DoesNotContain(items, item => item.Kind == AgentLabCompletionKind.Action);
     }
 
@@ -191,7 +195,7 @@ public class AgentLabCompletionTests
     public void ObjectSlotNamesSayWhatStartsTheSlot()
     {
         Assert.StartsWith("Object slot 3: walked into by a playable character", Hover("<attribute>", "[UseObjectSlot(OnTou|ch)]")!.Description);
-        Assert.StartsWith("The old name of Slot_9, object slot 9: nothing", Hover("<attribute>", "[UseObjectSlot(OnPhysics|Collision)]")!.Description);
+        Assert.StartsWith("The old name of Slot_9, which scripts write now, object slot 9: nothing", Hover("<attribute>", "[UseObjectSlot(OnPhysics|Collision)]")!.Description);
         Assert.StartsWith("Object slot 12: the type's own event", Hover("<attribute>", "[UseObjectSlot(Slot_|12)]")!.Description);
 
         var slots = Texts(Complete("<attribute>", "[UseObjectSlot(|"));
@@ -267,7 +271,8 @@ public class AgentLabCompletionTests
     {
         var names = Texts(Complete("<assigner>", "|"));
         Assert.Contains("AssignType", names);
-        Assert.Contains("GlobalObjectId", names);
+        Assert.Contains("RefListIndex", names);
+        Assert.DoesNotContain("GlobalObjectId", names);
 
         Assert.Contains("ME", Texts(Complete("<assigner>", "AssignType = |")));
     }
@@ -326,12 +331,37 @@ public class AgentLabCompletionTests
     [Fact]
     public void ConditionsHaveSignatures()
     {
-        var (script, offset) = At("<state>", "if Else(|");
+        var (script, offset) = At("<state>", "if HeadLookingAtFocus(|");
 
         var signature = AgentLabCompletion.GetSignature(script, offset, ActionDefinitions);
 
-        Assert.Equal(("Else", AgentLabCompletionKind.Condition, 0), (signature!.Name, signature.Kind, signature.CurrentParameter));
-        Assert.Equal(["int param"], signature.Parameters);
+        Assert.Equal(("HeadLookingAtFocus", AgentLabCompletionKind.Condition, 0), (signature!.Name, signature.Kind, signature.CurrentParameter));
+        Assert.Equal(["int headExitPoint"], signature.Parameters);
+        // A condition that never reads its parameter has none
+        var (elseScript, elseOffset) = At("<state>", "if Else(|");
+        Assert.Empty(AgentLabCompletion.GetSignature(elseScript, elseOffset, ActionDefinitions)!.Parameters);
+    }
+
+    // Signatures leave out what the game never reads, like scripts do
+    [Fact]
+    public void SignaturesHaveTheParametersTheGameReads()
+    {
+        var (script, offset) = At("<body>", "DoSound({}, {}, {}, {}, {}, 1, |");
+
+        var signature = AgentLabCompletion.GetSignature(script, offset, ActionDefinitions)!;
+
+        Assert.Equal(13, signature.Parameters.Count);
+        Assert.Equal("float pitch", signature.Parameters[signature.CurrentParameter]);
+        Assert.DoesNotContain(signature.Parameters, parameter => parameter.Contains("unused"));
+    }
+
+    // Hovering a command says what it does as the decompilation has it, an old name what it's called now
+    [Fact]
+    public void HoverSaysWhatCommandsDo()
+    {
+        Assert.Contains("The surface of the instance's hulls", Hover("<body>", "SetSurf|ace({surface = 1});")!.Description);
+        Assert.Contains("The old name of AttachFocusObject3", Hover("<body>", "AttachLinked|Object({}, 0, 0, 0, 0, 0, 0, 0);")!.Description);
+        Assert.Contains("The game has no such command", Hover("<body>", "MakeIn|ert();")!.Description);
     }
 
     [Fact]

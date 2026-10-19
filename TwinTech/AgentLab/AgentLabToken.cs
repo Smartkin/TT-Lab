@@ -23,18 +23,18 @@ public struct AgentLabToken
         Comma, // ','
         Not, // '!'
         Equality, // "=="
-        GreaterEqual, // ">="
-        LessEqual, // "<="
+        GreaterEqual, // ">=", refused: the game only compares greater than
+        LessEqual, // "<=", refused
         Greater, // ">"
         Less, // "<"
-        Interval, // "interval"
-        Unknown, // "unknown"
+        Interval, // "interval", refused: the old name of window
+        Unknown, // "unknown", refused: the old name of restart and of state bits the game never reads
         Assign, // '='
         Identifier, // (any identifier including reserved keywords)
         Priority, // "Priority"
         GraphPriority, // "GraphPriority"
         StartFrom, // "StartFrom"
-        NonBlocking, // "NonBlocking", the old name of Interrupting
+        NonBlocking, // "NonBlocking", refused: the old name of Interrupting
         Interrupting, // "Interrupting"
         SkipFirstBody, // "SkipFirstBody"
         UseObjectSlot, // "UseObjectSlot"
@@ -78,6 +78,7 @@ public struct AgentLabToken
         SubtractOperator, // "-"
         MultiplyOperator, // "*"
         DivideOperator, // "/"
+        Tilde, // '~', in definitions: what the game never reads (scripts don't have it) or a command or condition it has no class for
     }
 
     public AgentLabToken(TokenType tokenType, object value)
@@ -90,6 +91,23 @@ public struct AgentLabToken
         Type = tokenType;
         _value = value;
     }
+
+    private AgentLabToken(string name)
+    {
+        Type = TokenType.Identifier;
+        _value = name;
+    }
+
+    /// <summary>
+    /// An identifier whatever it spells: names of parameters and fields can be words that are keywords elsewhere
+    /// </summary>
+    internal static AgentLabToken Name(string name) => new(name);
+
+    /// <summary>
+    /// Whether the token is a word, an identifier or a keyword spelled like one (but the types), which can be a parameter's or field's name
+    /// </summary>
+    internal bool IsWord => Type == TokenType.Identifier || (Type is not (TokenType.BooleanType or TokenType.IntegerType or TokenType.SignedIntegerType
+        or TokenType.FloatType or TokenType.TaggedFloatType or TokenType.TaggedIntType or TokenType.TaggedAngleType) && _value is string word && AgentLabLexer.IsIdentifier(word));
     
     public TokenType Type { get; }
 

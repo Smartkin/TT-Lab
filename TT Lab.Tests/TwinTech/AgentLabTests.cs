@@ -1,5 +1,6 @@
 using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.AgentLabObjectDescs.PS2;
+using Twinsanity.AgentLab.AgentLabObjectDescs.Xbox;
 using Twinsanity.AgentLab.Resolvers.Compiler;
 using Twinsanity.AgentLab.Resolvers.Decompiler;
 using Twinsanity.AgentLab.Resolvers.Interfaces.Compiler;
@@ -17,13 +18,13 @@ public class AgentLabTests
 {
     private const string ActionDefinitions = "ActionDefinitionsPs2.lab";
 
-    private static string Behaviour(string actions = "         DestroyMe(0x00000002);\n         execute State_1;\n") =>
+    private static string Behaviour(string actions = "         DestroyMe({mode = 2});\n         execute State_1;\n") =>
         "[StartFrom(State_0)]\n" +
         "[Priority(1)]\n" +
         "behaviour TEST_BEHAVIOUR {\n" +
         "   [Interrupting]\n" +
         "   state State_0() {\n" +
-        "      if Else(0) > 0.5 {\n" +
+        "      if Else() > 0.5 {\n" +
         "         window = 0;\n" +
         "         restart = false;\n" +
         actions +
@@ -101,10 +102,10 @@ public class AgentLabTests
     }
 
     [Theory]
-    [InlineData("         DestroyMe(0x00000002)\n         execute State_1;\n", 10, 10, "expected Semicolon")]
+    [InlineData("         DestroyMe({mode = 2})\n         execute State_1;\n", 10, 10, "expected Semicolon")]
     [InlineData("         NoSuchAction();\n         execute State_1;\n", 9, 10, "Undefined action call NoSuchAction")]
-    [InlineData("         DestroyMe(0x00000002, 5);\n         execute State_1;\n", 9, 10, "Expected 1 parameters for DestroyMe but got 2")]
-    [InlineData("         DestroyMe(0x00000002);\n         execute Missing;\n", 10, 18, "Undefined state Missing")]
+    [InlineData("         DestroyMe({mode = 2}, 5);\n         execute State_1;\n", 9, 10, "Expected 1 parameters for DestroyMe but got 2")]
+    [InlineData("         DestroyMe({mode = 2});\n         execute Missing;\n", 10, 18, "Undefined state Missing")]
     public void ErrorsPointAtTheirPlaceInTheScript(string actions, int line, int column, string message)
     {
         var status = AgentLabCompiler.Check(Behaviour(actions), ActionDefinitions);
@@ -118,7 +119,7 @@ public class AgentLabTests
     [Fact]
     public void UndefinedConditionIsAnError()
     {
-        var status = AgentLabCompiler.Check(Behaviour().Replace("if Else(0)", "if NoSuchCondition(0)"), ActionDefinitions);
+        var status = AgentLabCompiler.Check(Behaviour().Replace("if Else()", "if NoSuchCondition(0)"), ActionDefinitions);
 
         Assert.True(status.IsError);
         Assert.Equal((6, 10), (status.Line, status.Column));
@@ -141,7 +142,7 @@ public class AgentLabTests
     [InlineData("")]
     [InlineData("  \n\n")]
     [InlineData("// Nothing yet\n")]
-    [InlineData("SetSurface(0x01FF0008);\nSetShadow(0x00000000, 0x41F00004, 0x41200004, 0x41200004);\n")]
+    [InlineData("SetSurface({surface = 8, allHulls = true, hull = 255});\nSetShadow({}, 30.0, 10.0, 0x41200004);\n")]
     public void CommandListsPassTheCheck(string script)
     {
         var status = AgentLabCompiler.CheckCommands(script, ActionDefinitions);
@@ -152,7 +153,7 @@ public class AgentLabTests
     [Fact]
     public void OnlyCommandsCanBeInACommandList()
     {
-        var status = AgentLabCompiler.CheckCommands("SetSurface(0x01FF0008);\n" + Behaviour(), ActionDefinitions);
+        var status = AgentLabCompiler.CheckCommands("SetSurface({surface = 8});\n" + Behaviour(), ActionDefinitions);
 
         Assert.True(status.IsError);
         Assert.Contains("Only commands can be written here", status.Message);
@@ -167,7 +168,7 @@ public class AgentLabTests
         var options = new AgentLabCompiler.CompilerOptions { Command = new PS2CommandDesc(), CommandPack = new PS2CommandPackDesc(), ActionDefinitionsFile = ActionDefinitions };
 
         var empty = AgentLabCompiler.CompileCommands("// Nothing yet\n", options);
-        var pack = AgentLabCompiler.CompileCommands("SetSurface(0x01FF0008);\nSetShadow(0x00000000, 0x41F00004, 0x41200004, 0x41200004);\n", options);
+        var pack = AgentLabCompiler.CompileCommands("SetSurface({surface = 8, allHulls = true, hull = 255});\nSetShadow({}, 30.0, 10.0, 0x41200004);\n", options);
 
         Assert.Empty(empty.Get<ITwinBehaviourCommandPack>().Commands);
         Assert.Equal(2, pack.Get<ITwinBehaviourCommandPack>().Commands.Count);
@@ -201,37 +202,211 @@ public class AgentLabTests
         };
     }
 
-    // A packed argument's fields go to their bits, the ones left out are 0, and a whole value is still taken for the dword
+    private static AgentLabCompiler.CompilerOptions XboxOptions() => new()
+    {
+        Command = new XboxCommandDesc(), CommandPack = new XboxCommandPackDesc(), ActionDefinitionsFile = "ActionDefinitionsXbox.lab"
+    };
+
+    // A packed argument's fields go to their bits, the ones left out are 0 and the ones the game never reads the filler's bits
     [Fact]
     public void PackedArgumentsCompileToTheirBits()
     {
-        var result = AgentLabCompiler.CompileCommands("DoAnimation({slotCount = 2, layer = 3, speedGiven = true}, 1, 1, 1, 1, {slot1 = 8, slot4 = 255});\nDoAnimation(0x4032, 1, 1, 1, 1, 7);\nDoSound({slotCount = 1}, {slotA = -1, slotB = 5}, {}, {}, {}, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0);", Ps2Options());
+        var result = AgentLabCompiler.CompileCommands("DoAnimation({slotCount = 2, joint = 3, speedGiven = true}, 1, 1, 1, 1, {slots0 = 8, slots3 = 255});\nDoSound({slotCount = 1}, {soundSlots0 = 0xFFFF, soundSlots1 = 5}, {}, {}, {}, 1, 1, 0, 0, 0, 0, 0, 0);", Ps2Options());
 
         Assert.False(result.CompilerStatus.IsError, result.CompilerStatus.Message);
         var commands = result.Get<ITwinBehaviourCommandPack>().Commands;
-        Assert.Equal(2u | 3u << 4 | 1u << 14, commands[0].Arguments[0]);
+        // DoAnimation's bits 26 to 31 are never read
+        Assert.Equal(2u | 3u << 4 | 1u << 14 | 0xCDCDCDCDu & 0xFC000000u, commands[0].Arguments[0]);
         Assert.Equal(8u | 255u << 24, commands[0].Arguments[5]);
-        Assert.Equal(0x4032u, commands[1].Arguments[0]);
-        Assert.Equal(0x0005FFFFu, commands[2].Arguments[1]);
-        Assert.Equal(0u, commands[2].Arguments[2]);
+        Assert.Equal(0x0005FFFFu, commands[1].Arguments[1]);
+        Assert.Equal(0u, commands[1].Arguments[2]);
         var script = AgentLabDecompiler.Decompile(result.Get<ITwinBehaviourCommandPack>());
-        Assert.Contains("DoAnimation({slotCount = 2, layer = 3, speedGiven = true}, 1.0, 1.0, 1.0, 1.0, {slot1 = 8, slot4 = 255});", script);
-        Assert.Contains("DoSound({slotCount = 1}, {slotA = -1, slotB = 5}, {}, {}, {}, ", script);
+        Assert.Contains("DoAnimation({slotCount = 2, joint = 3, speedGiven = true}, 1.0, 1.0, 1.0, 1.0, {slots0 = 8, slots3 = 255});", script);
+        Assert.Contains("DoSound({slotCount = 1}, {soundSlots0 = 65535, soundSlots1 = 5}, {}, {}, {}, 1.0, 1.0, 0.0, ", script);
         Assert.False(AgentLabCompiler.CheckCommands(script, ActionDefinitions).IsError);
     }
 
-    // Older scripts had the state's bits the game never reads, they're dropped
+    // Scripts don't have the words the game never reads, the filler goes there
     [Fact]
-    public void LegacyUnknownAttributeIsDropped()
+    public void UnreadValuesAreTheFiller()
     {
-        var result = AgentLabCompiler.Compile(Behaviour().Replace("   [Interrupting]\n", "   [Unknown(0x40)]\n   [Interrupting]\n"), Ps2Options());
+        var result = AgentLabCompiler.CompileCommands("DoSound({slotCount = 1}, {}, {}, {}, {}, 1, 0.5, 0, 0, 7, 0, 0, 0);", Ps2Options());
 
         Assert.False(result.CompilerStatus.IsError, result.CompilerStatus.Message);
-        var bytes = Bytes(result.Get<ITwinBehaviourGraph>());
-        var read = new PS2BehaviourGraph();
-        read.Read(new BinaryReader(new MemoryStream(bytes)), bytes.Length);
-        Assert.Equal(0, read.ScriptStates[0].Bitfield & 0x3E0);
-        Assert.True(read.ScriptStates[0].Interrupting);
+        var arguments = result.Get<ITwinBehaviourCommandPack>().Commands[0].Arguments;
+        Assert.Equal(15, arguments.Count);
+        Assert.Equal(AgentLabDefs.Filler, arguments[6]);
+        Assert.Equal(AgentLabDefs.Filler, arguments[10]);
+        Assert.Equal(BitConverter.SingleToUInt32Bits(0.5f), arguments[7]);
+        Assert.Equal(BitConverter.SingleToUInt32Bits(7.0f), arguments[11]);
+    }
+
+    [Theory]
+    [InlineData("DoSound({slotCount = 1}, {}, {}, {}, {}, 1, 0.5, 1, 0, 0, 7, 1, 0, 0, 0);", "Expected 13 parameters for DoSound but got 15, the ones the game never reads aren't written any more (unused7, unused11)")]
+    [InlineData("DoSound({slotCount = 1}, {}, {}, {}, {}, 1, 0.5, 1, 0, 0, 1, 0, 0, 0);", "Expected 13 parameters for DoSound but got 14")]
+    [InlineData("DoAnimation({}, 1, 1, 1, 1);", "Expected 6 parameters for DoAnimation but got 5")]
+    public void UnreadValuesAreNotWritten(string command, string message)
+    {
+        var status = AgentLabCompiler.CheckCommands(command, ActionDefinitions);
+
+        Assert.True(status.IsError);
+        Assert.Contains(message, status.Message);
+    }
+
+    // The fields the game never reads aren't the scripts' to give
+    [Fact]
+    public void UnreadFieldsAreErrors()
+    {
+        var status = AgentLabCompiler.CheckCommands("DoAnimation({slotCount = 1, unused26 = 0}, 1, 1, 1, 1, {});", ActionDefinitions);
+
+        Assert.True(status.IsError);
+        Assert.Equal((1, 29), (status.Line, status.Column));
+        Assert.Contains("The game never reads field unused26 of flags of DoAnimation, leave it out", status.Message);
+    }
+
+    // The fields arguments had before get an error naming the field of their bits now
+    [Theory]
+    [InlineData("DoAnimation({slotCount = 2, layer = 3}, 1, 1, 1, 1, {});", "Field layer of flags of DoAnimation was renamed to joint")]
+    [InlineData("DoAnimation({}, 1, 1, 1, 1, {slot1 = 8});", "Field slot1 of slots of DoAnimation was renamed to slots0")]
+    [InlineData("DoAnimation({unused2 = 1}, 1, 1, 1, 1, {});", "Field unused2 is of an old layout of flags of DoAnimation, its fields are now slotCount, joint, loops")]
+    [InlineData("DoSound({slotCount = 1}, {slotA = -1}, {}, {}, {}, 1, 0.5, 0, 0, 0, 0, 0, 0);", "Field slotA of soundSlots1 of DoSound was renamed to soundSlots0")]
+    [InlineData("SetMagnet(1, 1, {mode = 1}, 0);", "Parameter magnetWay of SetMagnet is a value now, not fields")]
+    public void OldFieldLayoutsAreErrors(string command, string message)
+    {
+        var status = AgentLabCompiler.CheckCommands(command, ActionDefinitions);
+
+        Assert.True(status.IsError);
+        Assert.Contains(message, status.Message);
+    }
+
+    // A packed parameter took its whole dword before its fields were known, the error says what that dword is
+    [Theory]
+    [InlineData("DoAnimation(0x4032, 1, 1, 1, 1, {});", "Parameter flags of DoAnimation takes its fields, {name = value, ...}, 0x4032 is {slotCount = 2, joint = 3, speedGiven = true}")]
+    [InlineData("SetSurface(8);", "Parameter request of SetSurface takes its fields, {name = value, ...}, 8 is {surface = 8}")]
+    public void WholeValuesOfPackedParametersAreErrors(string command, string message)
+    {
+        var status = AgentLabCompiler.CheckCommands(command, ActionDefinitions);
+
+        Assert.True(status.IsError);
+        Assert.Contains(message, status.Message);
+    }
+
+    // A condition takes its parameter where the game reads it, the others are written with 0
+    [Fact]
+    public void ConditionsTakeTheirParameterWhereTheGameReadsIt()
+    {
+        var actions = "      }\n      if IsCollidable() > 0.5 {\n      }\n      if Random() > 0.5 {\n      }\n      if HeadLookingAtFocus(2) > 0.5 {\n         execute State_1;\n";
+        var result = AgentLabCompiler.Compile(Behaviour(actions), Ps2Options("TEST_BEHAVIOUR", 12));
+
+        Assert.False(result.CompilerStatus.IsError, result.CompilerStatus.Message);
+        var bodies = result.Get<ITwinBehaviourGraph>().ScriptStates[0].Bodies;
+        Assert.Equal([0, 0, 0, 2], bodies.Select(body => (int)body.Condition.Parameter));
+
+        var missing = AgentLabCompiler.Check(Behaviour("      }\n      if HeadLookingAtFocus() > 0.5 {\n"), ActionDefinitions);
+        Assert.True(missing.IsError);
+        Assert.Contains("HeadLookingAtFocus takes its parameter headExitPoint", missing.Message);
+        var unread = AgentLabCompiler.Check(Behaviour("      }\n      if Random(5) > 0.5 {\n"), ActionDefinitions);
+        Assert.True(unread.IsError);
+        Assert.Equal((10, 17), (unread.Line, unread.Column));
+        Assert.Contains("Random takes no parameter, the game never reads one", unread.Message);
+    }
+
+    // What the game has no class for, and the names TT Lab 1.x gave the indexes, are errors saying what they are
+    [Theory]
+    [InlineData("         MakeInert();\n", "The game has no command MakeInert")]
+    [InlineData("         MakeInert_DELETED();\n", "The game has no command MakeInert")]
+    [InlineData("         AUnknown_700();\n", "The game has no command 700")]
+    [InlineData("         AUnknown_5();\n", "AUnknown_5 is NextKey now, check its arguments")]
+    [InlineData("         AttachLinkedObject({}, 0, 0, 0, 0, 0, 0, 0);\n", "AttachLinkedObject was renamed to AttachFocusObject3, check its arguments")]
+    [InlineData("      }\n      if HitUnloadedZone() > 0.5 {\n", "The game has no condition HitUnloadedZone")]
+    [InlineData("      }\n      if Unknown_98_DELETED() > 0.5 {\n", "The game has no condition 98")]
+    [InlineData("      }\n      if Unknown_94() > 0.5 {\n", "Unknown_94 is HeadYawBelowLimit now")]
+    [InlineData("      }\n      if TouchingTerrain(1) > 0.5 {\n", "TouchingTerrain was renamed to TouchingAnything")]
+    public void OldAndDeletedNamesAreErrors(string actions, string message)
+    {
+        var status = AgentLabCompiler.Check(Behaviour(actions), ActionDefinitions);
+
+        Assert.True(status.IsError);
+        Assert.Contains(message, status.Message);
+        Assert.True(status.Line > 0);
+    }
+
+    // The spellings the language had before 2.0.0 get an error naming the one it has
+    [Theory]
+    [InlineData("   [Interrupting]\n", "   [NonBlocking]\n", 4, 5, "[NonBlocking] was renamed, write [Interrupting]")]
+    [InlineData("   [Interrupting]\n", "   [Unknown(0x40)]\n   [Interrupting]\n", 4, 5, "[Unknown(n)] held state bits the game never reads, remove it")]
+    [InlineData("if Else() > 0.5", "if Else() >= 0.5", 6, 17, "Write >, the game only compares greater than")]
+    [InlineData("if Else() > 0.5", "if Else() <= 0.5", 6, 17, "Write <, the game only compares less than")]
+    [InlineData("window = 0;", "interval = 0;", 7, 10, "interval was renamed, write window")]
+    [InlineData("restart = false;", "unknown = false;", 8, 10, "unknown was renamed, write restart")]
+    public void OldSpellingsAreErrors(string spelling, string oldSpelling, int line, int column, string message)
+    {
+        var status = AgentLabCompiler.Check(Behaviour().Replace(spelling, oldSpelling), ActionDefinitions);
+
+        Assert.True(status.IsError);
+        Assert.Equal((line, column), (status.Line, status.Column));
+        Assert.Contains(message, status.Message);
+    }
+
+    [Fact]
+    public void GlobalObjectIdIsAnError()
+    {
+        const string script = "behaviour B {\n   starter {\n      assigner = {\n         AssignType = GLOBAL_AGENT;\n         GlobalObjectId = \"res://x\";\n      }\n   }\n   state S() {\n   }\n}\n";
+
+        var status = AgentLabCompiler.Check(script, ActionDefinitions);
+
+        Assert.True(status.IsError);
+        Assert.Equal((5, 10), (status.Line, status.Column));
+        Assert.Contains("GlobalObjectId was renamed, write RefListIndex", status.Message);
+    }
+
+    // Older scripts had property references printed as the denormal float their bits make, 4.06E-44 is Prop(3) of a tfloat
+    [Fact]
+    public void PropertyReferencesPrintedAsFloatsAreErrors()
+    {
+        var status = AgentLabCompiler.CheckCommands("DoAnimation({}, 4.06E-44, 1.5000005, 1, 0, {});", ActionDefinitions);
+
+        Assert.True(status.IsError);
+        Assert.Equal((1, 17), (status.Line, status.Column));
+        Assert.Contains("write Prop(n)", status.Message);
+    }
+
+    // The words the game never reads are dropped from the game's scripts, whatever its files left there
+    [Fact]
+    public void UnreadLeftoversDontComeBack()
+    {
+        var pack = new PS2BehaviourCommandPack();
+        pack.Commands.Add(new PS2BehaviourCommand { CommandIndex = 11, Arguments = [0xFFFFFFF1u, 0u, 0u, 0u, 0u, 0x3F800004u, 0x12345678u, 0x3F800000u, 0u, 0u, 0x9ABCDEF0u, 0u, 0u, 0u, 0u] });
+
+        var script = AgentLabDecompiler.Decompile(pack);
+        var again = AgentLabCompiler.CompileCommands(script, Ps2Options());
+
+        Assert.False(again.CompilerStatus.IsError, again.CompilerStatus.Message + "\n" + script);
+        Assert.DoesNotContain("0x12345678", script);
+        Assert.DoesNotContain("unused", script);
+        var arguments = again.Get<ITwinBehaviourCommandPack>().Commands[0].Arguments;
+        // flags' read fields stay, its unread bits (4-7, 13, 24-31) and the unread words are the filler
+        Assert.Equal(0xFFFFFFF1u & ~0xFF0020F0u | AgentLabDefs.Filler & 0xFF0020F0u, arguments[0]);
+        Assert.Equal(AgentLabDefs.Filler, arguments[6]);
+        Assert.Equal(AgentLabDefs.Filler, arguments[10]);
+        Assert.Equal(0x3F800000u, arguments[7]);
+    }
+
+    // The Xbox's commands of the PS2's layout are the PS2's, those of its own layout keep every word
+    [Fact]
+    public void XboxCommandsFollowTheirLayout()
+    {
+        var result = AgentLabCompiler.CompileCommands("UnlinkFromTarget(0xCDCDCDDF, 0xCDCDCDC0);\nDoSound({slotCount = 1}, {}, {}, {}, {}, 1, 0.5, 0, 0, 0, 0, 0, 0);", XboxOptions());
+
+        Assert.False(result.CompilerStatus.IsError, result.CompilerStatus.Message);
+        var commands = result.Get<ITwinBehaviourCommandPack>().Commands;
+        Assert.Equal([0xCDCDCDDFu, 0xCDCDCDC0u], commands[0].Arguments);
+        Assert.Equal(15, commands[1].Arguments.Count);
+        Assert.Equal(AgentLabDefs.Filler, commands[1].Arguments[6]);
+        var script = AgentLabDecompiler.Decompile(result.Get<ITwinBehaviourCommandPack>());
+        Assert.Contains("UnlinkFromTarget(0xCDCDCDDF, 0xCDCDCDC0);", script);
+        Assert.True(AgentLabCompiler.CheckCommands("UnlinkFromTarget({designatorOrIndex = 1});", "ActionDefinitionsXbox.lab").IsError);
+        Assert.False(AgentLabCompiler.CheckCommands("UnlinkFromTarget({designatorOrIndex = 1});", ActionDefinitions).IsError);
     }
 
     private static byte[] Bytes(ITwinItem item)
@@ -251,28 +426,18 @@ public class AgentLabTests
         return stream.ToArray();
     }
 
-    // The names the values had before their meaning was known, and the comparisons that were written as >= and <=
-    [Fact]
-    public void OldSyntaxStillCompiles()
-    {
-        var script = Behaviour().Replace("[Interrupting]", "[NonBlocking]").Replace("if Else(0) > 0.5", "if Else(0) >= 0.5").Replace("window = 0;", "interval = 0;").Replace("restart = false;", "unknown = false;");
-
-        var result = AgentLabCompiler.Compile(script, Ps2Options());
-
-        Assert.False(result.CompilerStatus.IsError, result.CompilerStatus.Message);
-        var state = result.Get<ITwinBehaviourGraph>().ScriptStates[0];
-        Assert.True(state.Interrupting);
-        Assert.False(state.Bodies[0].RestartsState);
-        Assert.Equal(0.5f, state.Bodies[0].Condition.Threshold);
-    }
-
     // Slots 9 and 10 were OnPhysicsCollision and OnUnknownCollision until what starts them was known (the decomp's AgentBehaviourSlot):
-    // nothing starts 9, a character thrown at the object starts 10. Old scripts' names still compile, scripts get written with the new ones
+    // nothing starts 9, a character thrown at the object starts 10. The old names get an error naming the new ones
     [Fact]
-    public void TheObjectSlotsOldNamesStillCompile()
+    public void TheObjectSlotsOldNamesAreErrors()
     {
-        var script = Behaviour().Replace("   [Interrupting]\n", "   [Interrupting]\n   [UseObjectSlot(OnPhysicsCollision)]\n")
-            .Replace("   state State_1() {\n", "   [UseObjectSlot(OnUnknownCollision)]\n   state State_1() {\n");
+        var old = AgentLabCompiler.Check(Behaviour().Replace("   [Interrupting]\n", "   [Interrupting]\n   [UseObjectSlot(OnUnknownCollision)]\n"), ActionDefinitions);
+        Assert.True(old.IsError);
+        Assert.Equal((5, 19), (old.Line, old.Column));
+        Assert.Contains("Object slot OnUnknownCollision was renamed to OnGettingThrownAttacked", old.Message);
+
+        var script = Behaviour().Replace("   [Interrupting]\n", "   [Interrupting]\n   [UseObjectSlot(Slot_9)]\n")
+            .Replace("   state State_1() {\n", "   [UseObjectSlot(OnGettingThrownAttacked)]\n   state State_1() {\n");
 
         var result = AgentLabCompiler.Compile(script, Ps2Options());
 
@@ -298,7 +463,7 @@ public class AgentLabTests
     public void ElseAndCompletionBlocksCompileToTheGamesConditions()
     {
         var script = "[StartFrom(State_0)]\nbehaviour B {\n   state State_0() {\n      completion {\n         restart = true;\n         execute State_0;\n      }\n" +
-                     "      if IsCollidable(0) < 0.25 {\n         window = 0.2;\n         weight = 8;\n         execute State_1;\n      }\n      else {\n         threshold = 1;\n         execute State_1;\n      }\n   }\n   state State_1() {\n   }\n}\n";
+                     "      if IsCollidable() < 0.25 {\n         window = 0.2;\n         weight = 8;\n         execute State_1;\n      }\n      else {\n         threshold = 1;\n         execute State_1;\n      }\n   }\n   state State_1() {\n   }\n}\n";
 
         var result = AgentLabCompiler.Compile(script, Ps2Options());
 
@@ -327,18 +492,19 @@ public class AgentLabTests
         Assert.Contains("first body", status.Message);
     }
 
-    // DoAnimation is (int, tfloat, tfloat, tfloat, float, int): tagged values are a literal of their type or Prop(index) of the instance's properties
+    // DoAnimation is (flags, tfloat, tfloat, tfloat, float, slots): tagged values are a literal of their type or Prop(index) of the instance's properties
     [Fact]
     public void ArgumentsAreEncodedByTheParametersType()
     {
         var options = Ps2Options();
 
-        var pack = AgentLabCompiler.CompileCommands("DoAnimation(1, 1.5, Prop(3), Raw(0x12345678), 2, 0x7);\nDoAnimation(-1, 2, Int(-3), Angle(90), 0x3F800000, 1);\n", options);
+        var pack = AgentLabCompiler.CompileCommands("DoAnimation({slotCount = 1}, 1.5, Prop(3), Raw(0x12345678), 2, {slots0 = 7});\nDoAnimation({}, 2, Int(-3), Angle(90), 0x3F800000, {});\n", options);
 
         Assert.False(pack.CompilerStatus.IsError, pack.CompilerStatus.Message);
         var commands = pack.Get<ITwinBehaviourCommandPack>().Commands;
-        Assert.Equal([1u, 0x3FC00004u, 0x1Du, 0x12345678u, 0x40000000u, 7u], commands[0].Arguments);
-        Assert.Equal([0xFFFFFFFFu, 0x40000004u, unchecked((uint)(-3 << 3)), TaggedValue.FromAngle(90.0f), 0x3F800000u, 1u], commands[1].Arguments);
+        // flags' bits 26 to 31 are never read
+        Assert.Equal([1u | 0xCC000000u, 0x3FC00004u, 0x1Du, 0x12345678u, 0x40000000u, 7u], commands[0].Arguments);
+        Assert.Equal([0xCC000000u, 0x40000004u, unchecked((uint)(-3 << 3)), TaggedValue.FromAngle(90.0f), 0x3F800000u, 0u], commands[1].Arguments);
         Assert.Equal(TaggedValue.TypeAngle, TaggedValue.TypeOf(commands[1].Arguments[3]));
     }
 
@@ -347,8 +513,10 @@ public class AgentLabTests
     public void AwkwardArgumentBitsRoundTrip()
     {
         var pack = new PS2BehaviourCommandPack();
-        // DoSound is (int, int, int, int, int, tfloat, float, float, float, int, ...): -0.0 and NaN floats, a denormal tagged float, int.MinValue
-        pack.Commands.Add(new PS2BehaviourCommand { CommandIndex = 11, Arguments = [1u, 0u, 0u, 0u, 0u, 0x00000014u, 0x80000000u, 0x7FC00000u, 0x3E4CCCCDu, 0x80000000u, 0u, 0x0046A190u, 0u, 0x00000010u, 0x7F800000u] });
+        // DoSound is (flags, 4 slot pairs, tfloat, unread, float, float, float, unread, float...): -0.0 and NaN floats, denormals; the unread bits are the filler
+        pack.Commands.Add(new PS2BehaviourCommand { CommandIndex = 11, Arguments = [1u | AgentLabDefs.Filler & 0xFF0020F0u, 0u, 0u, 0u, 0u, 0x00000014u, AgentLabDefs.Filler, 0x7FC00000u, 0x3E4CCCCDu, 0x80000000u, AgentLabDefs.Filler, 0x0046A190u, 0u, 0x00000010u, 0x7F800000u] });
+        // AddLives is (int32): int.MinValue
+        pack.Commands.Add(new PS2BehaviourCommand { CommandIndex = 92, Arguments = [0x80000000u] });
         var bytes = PackBytes(pack);
 
         var script = AgentLabDecompiler.Decompile(pack);
@@ -360,25 +528,15 @@ public class AgentLabTests
         Assert.Equal(bytes, PackBytes(again.Get<ITwinBehaviourCommandPack>()));
     }
 
-    // Property references used to print as the denormal float their bits make, 0x1D is Prop(3) of a tfloat
-    [Fact]
-    public void OldScriptsKeepTheirPropertyReferences()
-    {
-        var pack = AgentLabCompiler.CompileCommands("DoAnimation(1, 4.06E-44, 1.5000005, 1, 0, 0);", Ps2Options());
-
-        Assert.False(pack.CompilerStatus.IsError, pack.CompilerStatus.Message);
-        Assert.Equal([1u, 0x1Du, 0x3FC00004u, 0x3F800004u, 0u, 0u], pack.Get<ITwinBehaviourCommandPack>().Commands[0].Arguments);
-    }
-
     [Theory]
-    [InlineData("DoAnimation(1.5, 1, 1, 1, 1, 1);", "Expected PackedType but got FloatType for parameter flags")]
-    [InlineData("DoAnimation(1, Prop(1.5), 1, 1, 1, 1);", "Prop() takes an integer")]
-    [InlineData("DoAnimation(1, 1, 1, 1, 1, Prop(1));", "Expected PackedType but got TaggedLiteral")]
-    [InlineData("DoAnimation({slotCount = 16}, 1, 1, 1, 1, 1);", "Field slotCount takes 0 to 15, not 16")]
-    [InlineData("DoAnimation({loop = true}, 1, 1, 1, 1, 1);", "has no field loop")]
-    [InlineData("DoAnimation({slotCount = 1, slotCount = 2}, 1, 1, 1, 1, 1);", "Field slotCount is given twice")]
-    [InlineData("DoAnimation({speedGiven = 1.5}, 1, 1, 1, 1, 1);", "Field speedGiven takes a bool")]
-    [InlineData("DoAnimation(1, {slotCount = 1}, 1, 1, 1, 1);", "Parameter blendTime of DoAnimation is a value, not fields")]
+    [InlineData("DoAnimation(1.5, 1, 1, 1, 1, {});", "Parameter flags of DoAnimation takes its fields, {name = value, ...}")]
+    [InlineData("DoAnimation({}, Prop(1.5), 1, 1, 1, {});", "Prop() takes an integer")]
+    [InlineData("DoAnimation({}, 1, 1, 1, 1, Prop(1));", "Parameter slots of DoAnimation takes its fields")]
+    [InlineData("DoAnimation({slotCount = 16}, 1, 1, 1, 1, {});", "Field slotCount takes 0 to 15, not 16")]
+    [InlineData("DoAnimation({loop = true}, 1, 1, 1, 1, {});", "Parameter flags of DoAnimation has no field loop, it has slotCount, joint, loops")]
+    [InlineData("DoAnimation({slotCount = 1, slotCount = 2}, 1, 1, 1, 1, {});", "Field slotCount is given twice")]
+    [InlineData("DoAnimation({speedGiven = 1.5}, 1, 1, 1, 1, {});", "Field speedGiven takes a bool")]
+    [InlineData("DoAnimation({}, {slotCount = 1}, 1, 1, 1, {});", "Parameter blendTime of DoAnimation is a value, not fields")]
     public void ArgumentTypeMismatchesAreErrors(string command, string message)
     {
         var status = AgentLabCompiler.CheckCommands(command, ActionDefinitions);
@@ -396,13 +554,15 @@ public class AgentLabTests
         graph.SetID(12);
         var completion = new PS2BehaviourStateBody { Condition = new TwinBehaviourCondition { ConditionIndex = 0, Threshold = 0.5f, Weight = 2.0f }, RestartsState = true, HasStateJump = true, JumpToState = 0 };
         var collidable = new PS2BehaviourStateBody { Condition = new TwinBehaviourCondition { ConditionIndex = 1, Threshold = 0.5f, Weight = 2.0f } };
-        collidable.Commands.Add(new PS2BehaviourCommand { CommandIndex = 9, Arguments = [1u, 0x3FC00004u, 0x1Du, 0x12345678u, 0x40000000u, 7u] });
-        collidable.Commands.Add(new PS2BehaviourCommand { CommandIndex = 4, Arguments = [0x00000003u] });
+        // The bits the game never reads hold the filler: DoAnimation's flags' 26 to 31, SetKey's key's 24 and 29 to 31
+        collidable.Commands.Add(new PS2BehaviourCommand { CommandIndex = 9, Arguments = [1u | AgentLabDefs.Filler & 0xFC000000u, 0x3FC00004u, 0x1Du, 0x12345678u, 0x40000000u, 7u] });
+        collidable.Commands.Add(new PS2BehaviourCommand { CommandIndex = 4, Arguments = [3u | AgentLabDefs.Filler & 0xE1000000u] });
         collidable.Commands.Add(new PS2BehaviourCommand { CommandIndex = 5, Arguments = [] });
         var fallback = new PS2BehaviourStateBody { Condition = new TwinBehaviourCondition { ConditionIndex = 2, Threshold = 0.5f, Weight = 2.0f, TimeWindow = 0.2f }, HasStateJump = true, JumpToState = 1 };
         var state0 = new PS2BehaviourState { HasCompletionBody = true, Interrupting = true, Bodies = [completion, collidable, fallback] };
-        var random = new PS2BehaviourStateBody { Condition = new TwinBehaviourCondition { ConditionIndex = 3, Parameter = 5, Threshold = 0.25f, Weight = 1e30f, NotGate = true }, HasStateJump = true, JumpToState = 0 };
-        var state1 = new PS2BehaviourState { UsesObjectSlot = true, BehaviourIndexOrSlot = 3, Bodies = [random] };
+        var random = new PS2BehaviourStateBody { Condition = new TwinBehaviourCondition { ConditionIndex = 3, Threshold = 0.25f, Weight = 1e30f, NotGate = true }, HasStateJump = true, JumpToState = 0 };
+        var looking = new PS2BehaviourStateBody { Condition = new TwinBehaviourCondition { ConditionIndex = 40, Parameter = 2, Threshold = 0.5f, Weight = 2.0f } };
+        var state1 = new PS2BehaviourState { UsesObjectSlot = true, BehaviourIndexOrSlot = 3, Bodies = [random, looking] };
         graph.ScriptStates = [state0, state1];
         var starter = new TwinBehaviourStarter { Priority = 1 };
         starter.SetID(11);
@@ -419,11 +579,13 @@ public class AgentLabTests
         Assert.False(result.CompilerStatus.IsError, result.CompilerStatus.Message + "\n" + script);
         Assert.Contains("completion {", script);
         Assert.Contains("restart = true;", script);
-        Assert.Contains("if IsCollidable(0) > 0.5 {", script);
-        Assert.Contains("DoAnimation({slotCount = 1}, 1.5, Prop(3), Raw(0x12345678), 2.0, {slot1 = 7});", script);
+        Assert.Contains("if IsCollidable() > 0.5 {", script);
+        Assert.Contains("DoAnimation({slotCount = 1}, 1.5, Prop(3), Raw(0x12345678), 2.0, {slots0 = 7});", script);
+        Assert.Contains("SetKey({index = 3});", script);
         Assert.Contains("else {", script);
         Assert.Contains("window = 0.2;", script);
-        Assert.Contains("if Random(5) < 0.25 {", script);
+        Assert.Contains("if Random() < 0.25 {", script);
+        Assert.Contains("if HeadLookingAtFocus(2) > 0.5 {", script);
         Assert.Contains("weight = 1E+30;", script);
         Assert.Contains("[UseObjectSlot(OnTouch)]", script);
         Assert.Contains("RefListIndex = 19;", script);

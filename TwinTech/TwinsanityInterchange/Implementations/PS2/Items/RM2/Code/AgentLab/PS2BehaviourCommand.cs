@@ -117,13 +117,22 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
         {
             AgentLabDefs defs = Defs;
             StringUtils.WriteTabulated(writer, $"{MapCommand(CommandIndex, defs)}(", tabs);
+            // Scripts don't have the arguments the game never reads, whatever the game's files left there
+            defs.CommandMap.TryGetValue(CommandIndex.ToString(), out var def);
+            var written = 0;
             for (Int32 i = 0; i < Arguments.Count; ++i)
             {
-                writer.Write($"{ToStringArgument(Arguments[i], i, CommandIndex, defs)}");
-                if (i < Arguments.Count - 1)
+                if (def != null && def.IsUnread(i))
+                {
+                    continue;
+                }
+
+                if (written++ > 0)
                 {
                     writer.Write(", ");
                 }
+
+                writer.Write($"{ToStringArgument(Arguments[i], i, CommandIndex, defs)}");
             }
             writer.WriteLine(");");
         }
