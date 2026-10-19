@@ -22,7 +22,9 @@ public abstract class SerializableAsset : IAsset
     private UInt32 _id;
     private AbstractAssetData? _assetData;
     
-    public virtual String SavePath => $"{Package.GetPackageName()}/{SavePathInPackage}";
+    public virtual String SavePath => $"{Package.GetPackageName()}/{PathInPackage}";
+    // What the project added to the game's chunks mirrors where the game's assets are, under the name of the package it extends
+    private String PathInPackage => Extends == null ? SavePathInPackage : $"{Extends.GetPackageName()}/{SavePathInPackage}";
     protected virtual String SavePathInPackage => !string.IsNullOrEmpty(FolderInPackage) ? FolderInPackage
         : string.IsNullOrEmpty(AdditionalPath) ? $"{Type.Name}" : $"{AdditionalPath}/{Type.Name}";
     protected virtual String DataExt => ".data";
@@ -56,6 +58,7 @@ public abstract class SerializableAsset : IAsset
     public bool MarkedForDeletion { get; private set; }
     public String? AdditionalPath { get; set; }
     public String? FolderInPackage { get; set; }
+    public LabURI? Extends { get; set; }
     public String FullDataPath => $"{ProjectContext.Current!.ProjectPath}/{DataLoadPath}";
     public String FullPath => $"{ProjectContext.Current!.ProjectPath}/{LoadPath}";
     public UInt32 ID { get; set; }
@@ -162,7 +165,7 @@ public abstract class SerializableAsset : IAsset
 
     public virtual void RegenerateUri()
     {
-        URI = new LabURI($"{Package}/{SavePathInPackage.Replace('\\', '/')}/{Name}");
+        URI = new LabURI($"{Package}/{PathInPackage.Replace('\\', '/')}/{Name}");
     }
 
     private static string InProject(string path)

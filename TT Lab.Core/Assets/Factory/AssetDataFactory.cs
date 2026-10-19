@@ -277,7 +277,7 @@ public static class AssetDataFactory
             return AssetCreationStatus.Failed;
         }
 
-        var collisionSurfaces = AssetManager.Get().GetRelatedAssetsOf<CollisionSurface>(asset.Package);
+        var collisionSurfaces = AssetManager.Get().GetRelatedAssetsOf<CollisionSurface>(asset.HomePackage());
         if (collisionSurfaces.Count == 0)
         {
             Log.WriteLine("No collision surfaces were found. Chunk wasn't created.", Log.LogType.Error);
@@ -328,7 +328,7 @@ public static class AssetDataFactory
         var platform = project.GetPlatform(package);
         return AssetManager.Get().GetAssets().OfType<LevelChunk>()
             .FirstOrDefault(chunk => string.Equals(chunk.AdditionalPath?.Replace('\\', '/'), chunkPath.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase)
-                                     && project.GetPlatform(chunk.Package) == platform);
+                                     && project.VersionOf(chunk) == platform);
     }
 
     private static LabURI FindCrashObject(LabURI package)

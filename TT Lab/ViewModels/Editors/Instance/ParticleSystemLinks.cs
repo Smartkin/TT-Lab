@@ -162,7 +162,7 @@ internal sealed class ParticleSystemLinks
         var described = string.Join(", ", renames.Select(rename => $"{rename.Key} to {rename.Value}"));
         Log.WriteLine($"Renaming the emitters of the default chunk's particle systems {described} in every chunk...");
         var watch = Stopwatch.StartNew();
-        var chunks = ParticleSystemNames.ParticleAssets(project, project.GetPlatform(defaults.Package)).Where(asset => asset is not DefaultParticles).ToList();
+        var chunks = ParticleSystemNames.ParticleAssets(project, project.VersionOf(defaults)).Where(asset => asset is not DefaultParticles).ToList();
         var emitters = 0;
         var changed = 0;
         // Chunks with a system of their own of a new name, whose renamed emitters play that one in the default chunk's place

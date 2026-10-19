@@ -35,7 +35,7 @@ public static class SceneryPrefabs
         var assetManager = project.AssetManager;
         var chunks = assetManager.GetAllAssetsOf<LevelChunk>().Where(chunk => chunk.AdditionalPath != null)
             .OrderBy(chunk => chunk.AdditionalPath, StringComparer.Ordinal).ToList();
-        var platforms = chunks.Select(chunk => project.GetPlatform(chunk.Package)).Distinct().ToList();
+        var platforms = chunks.Select(chunk => project.VersionOf(chunk)).Distinct().ToList();
         var existing = library.Load();
         var known = existing.Where(prefab => prefab.Kind == PrefabKind.Scenery).Select(prefab => prefab.Data[PrefabLibrary.SceneryContentKey]?.ToString())
             .OfType<string>().ToHashSet(StringComparer.Ordinal);
@@ -46,7 +46,7 @@ public static class SceneryPrefabs
         foreach (var platform in platforms)
         {
             var versionFolder = platforms.Count > 1 ? platform.ToString() : string.Empty;
-            foreach (var chunk in chunks.Where(chunk => project.GetPlatform(chunk.Package) == platform))
+            foreach (var chunk in chunks.Where(chunk => project.VersionOf(chunk) == platform))
             {
                 var scenery = chunk.ChunkResources.Where(assetManager.DoesAssetExist).Select(assetManager.GetAsset).OfType<Scenery>().FirstOrDefault();
                 if (scenery == null || !File.Exists(scenery.FullDataPath))

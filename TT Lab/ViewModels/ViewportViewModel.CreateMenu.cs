@@ -132,7 +132,7 @@ public partial class ViewportViewModel
     /// </summary>
     internal static GameObject? DefaultObjectFor(LevelChunk chunk)
     {
-        var objects = AssetManager.Get().GetRelatedAssetsOf<GameObject>(chunk.Package);
+        var objects = AssetManager.Get().GetRelatedAssetsOf<GameObject>(chunk.HomePackage());
         var project = Locator.Current.GetService<ProjectManager>()?.OpenedProject as Project.Project;
         bool IsGlobal(GameObject gameObject) => project != null && (gameObject.Package == project.GlobalPackagePS2.URI || gameObject.Package == project.GlobalPackageXbox.URI);
         return objects.FirstOrDefault(gameObject => gameObject.InvariantName.Equals(WumpaName, StringComparison.OrdinalIgnoreCase))
@@ -331,7 +331,7 @@ public partial class ViewportViewModel
     /// </summary>
     internal bool CanPlaceObject(GameObject gameObject)
     {
-        return _document?.DocumentModel is LevelChunk chunk && AssetManager.Get().IsRelated(chunk.Package, gameObject.Package);
+        return _document?.DocumentModel is LevelChunk chunk && AssetManager.Get().IsRelated(chunk.HomePackage(), gameObject.HomePackage());
     }
 
     /// <summary>
@@ -435,7 +435,7 @@ public partial class ViewportViewModel
         // A chunk the link's path takes: not this one, nor the startup's default chunk
         var pathRule = FieldRule.For(typeof(ChunkLink), typeof(ChunkLink).GetProperty(nameof(ChunkLink.Path))!);
         var context = HolderContext.Of(chunk);
-        var target = assetManager.GetRelatedAssetsOf<LevelChunk>(chunk.Package)
+        var target = assetManager.GetRelatedAssetsOf<LevelChunk>(chunk.HomePackage())
             .Where(other => pathRule.WhyNot(context, other.URI, LinkChecks.Takes) == null)
             .OrderBy(other => other.Package == chunk.Package ? 0 : 1).ThenBy(other => other.URI.ToString(), StringComparer.Ordinal)
             .FirstOrDefault();

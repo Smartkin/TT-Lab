@@ -148,7 +148,7 @@ public class CollisionData : AbstractAssetData
         Vertexes.Clear();
         Triangles.Clear();
         var assetManager = AssetManager.Get();
-        var surfaces = assetManager.GetRelatedAssetsOf<CollisionSurface>(Owner.Package);
+        var surfaces = assetManager.GetRelatedAssetsOf<CollisionSurface>(Owner.HomePackage());
         var parts = new List<CollisionPart>();
         var unused = new List<(Int32 Index, System.Numerics.Vector3 Position)>();
         foreach (var node in nodes)
@@ -293,7 +293,7 @@ public class CollisionData : AbstractAssetData
             Groups.Add(new CollisionGroup(group));
         }
         var assetManager = AssetManager.Get();
-        var surfaces = assetManager.GetRelatedAssetsOf<CollisionSurface>(Owner.Package);
+        var surfaces = assetManager.GetRelatedAssetsOf<CollisionSurface>(Owner.HomePackage());
         foreach (var triangle in collision.Triangles)
         {
             Triangles.Add(new CollisionTriangle(triangle, surfaces));

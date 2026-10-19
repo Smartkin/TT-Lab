@@ -266,7 +266,7 @@ public static partial class AssetRelocation
     {
         var project = OpenedProject!;
         var platform = project.GetPlatform(package);
-        return Assets.GetAllAssetsOf<LevelChunk>().FirstOrDefault(chunk => !except.Contains(chunk) && project.GetPlatform(chunk.Package) == platform
+        return Assets.GetAllAssetsOf<LevelChunk>().FirstOrDefault(chunk => !except.Contains(chunk) && project.VersionOf(chunk) == platform
                                                                           && string.Equals(NormalizePath(chunk.AdditionalPath), path, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -367,7 +367,7 @@ public static partial class AssetRelocation
         }
 
         var version = project.GetPlatform(plan.Package);
-        var rebound = plan.Moved.Keys.Where(asset => AssetVersions.IsVersionBound(asset) && project.GetPlatform(asset.Package) != version).ToList();
+        var rebound = plan.Moved.Keys.Where(asset => AssetVersions.IsVersionBound(asset) && project.VersionOf(asset) != version).ToList();
         if (rebound.Count == 0)
         {
             return;
@@ -377,7 +377,7 @@ public static partial class AssetRelocation
         var graphs = rebound.OfType<BehaviourGraph>().Any();
         foreach (var linker in plan.Linking.All)
         {
-            if (project.GetPlatform(linker.Package) == version || !(AssetLinks.MetadataLinks(linker).Any(uris.Contains) || graphs && plan.Linking.Scripts.Contains(linker)))
+            if (project.VersionOf(linker) == version || !(AssetLinks.MetadataLinks(linker).Any(uris.Contains) || graphs && plan.Linking.Scripts.Contains(linker)))
             {
                 continue;
             }

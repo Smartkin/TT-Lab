@@ -263,7 +263,7 @@ internal static class SceneryDataFog
     {
         var owner = data.GetOwner();
         var xbox = owner != null && ProjectContext.Current is Project.Project project
-                   && project.GetPlatform(owner.Package) == Project.Project.GamePlatform.Xbox;
+                   && project.VersionOf(owner) == Project.Project.GamePlatform.Xbox;
         return GameFog.Of(data.Fog, xbox);
     }
 }

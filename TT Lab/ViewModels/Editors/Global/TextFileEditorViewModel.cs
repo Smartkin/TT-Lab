@@ -66,7 +66,7 @@ public partial class TextFileEditorViewModel(DocumentViewModel document, Propert
         var fonts = new List<TextFileFont> { new("Plain text", null) };
         if ((Property.Target as AbstractAssetData)?.GetOwner() is { } owner)
         {
-            fonts.AddRange(AssetManager.Get().GetRelatedAssetsOf<Font>(owner.Package).OrderBy(font => font.Alias).Select(font => new TextFileFont(font.Alias, font)));
+            fonts.AddRange(AssetManager.Get().GetRelatedAssetsOf<Font>(owner.HomePackage()).OrderBy(font => font.Alias).Select(font => new TextFileFont(font.Alias, font)));
         }
 
         return fonts;

@@ -517,7 +517,7 @@ public partial class ViewportViewModel
             return;
         }
 
-        var surfaces = AssetManager.Get().GetRelatedAssetsOf<CollisionSurface>(chunk.Package)
+        var surfaces = AssetManager.Get().GetRelatedAssetsOf<CollisionSurface>(chunk.HomePackage())
             .OrderBy(surface => surface.ID).ThenBy(surface => surface.Alias, StringComparer.OrdinalIgnoreCase)
             .Select(surface =>
             {

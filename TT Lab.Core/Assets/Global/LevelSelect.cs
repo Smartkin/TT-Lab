@@ -113,7 +113,7 @@ public static class LevelSelect
     public static void MoveChunk(LevelChunk chunk, string oldAdditionalPath)
     {
         if (ProjectContext.Current is not TT_Lab.Project.Project project || string.IsNullOrEmpty(chunk.AdditionalPath)
-            || Find(project, project.GetPlatform(chunk.Package)) is not { } file)
+            || Find(project, project.VersionOf(chunk)) is not { } file)
         {
             return;
         }
@@ -134,7 +134,7 @@ public static class LevelSelect
     public static void AddChunk(LevelChunk chunk)
     {
         if (ProjectContext.Current is not TT_Lab.Project.Project project || string.IsNullOrEmpty(chunk.AdditionalPath)
-            || Find(project, project.GetPlatform(chunk.Package)) is not { } file)
+            || Find(project, project.VersionOf(chunk)) is not { } file)
         {
             return;
         }
@@ -161,7 +161,7 @@ public static class LevelSelect
 
         foreach (var chunk in chunks.Where(chunk => !string.IsNullOrEmpty(chunk.AdditionalPath)))
         {
-            if (Find(project, project.GetPlatform(chunk.Package)) is { } file
+            if (Find(project, project.VersionOf(chunk)) is { } file
                 && Update(file, text => WithoutLevel(text, GameExecutable.ChunkPath(chunk.AdditionalPath!))))
             {
                 Log.WriteLine($"Took {chunk.Alias} out of {file.Alias}");

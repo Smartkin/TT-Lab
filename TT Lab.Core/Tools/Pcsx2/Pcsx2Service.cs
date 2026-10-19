@@ -82,7 +82,7 @@ public sealed class Pcsx2Service : IDisposable
             return "No project is open";
         }
 
-        if (project.GetPlatform(chunk.Package) != GamePlatform.PS2)
+        if (project.VersionOf(chunk) != GamePlatform.PS2)
         {
             return "Only the PS2 version's chunks play in PCSX2";
         }
@@ -403,7 +403,7 @@ public sealed class Pcsx2Service : IDisposable
         var factories = new Dictionary<GamePlatform, ITwinItemFactory>();
         foreach (var chunk in chunks)
         {
-            var platform = project.GetPlatform(chunk.Package);
+            var platform = project.VersionOf(chunk);
             if (!factories.TryGetValue(platform, out var factory))
             {
                 factories[platform] = factory = project.CreateFactory(platform);
@@ -480,7 +480,7 @@ public sealed class Pcsx2Service : IDisposable
     private static LevelChunk? FindChunk(TT_Lab.Project.Project project, string gamePath)
     {
         return AssetManager.Get().GetAllAssetsOf<LevelChunk>().FirstOrDefault(chunk => chunk.AdditionalPath != null
-            && project.GetPlatform(chunk.Package) == GamePlatform.PS2
+            && project.VersionOf(chunk) == GamePlatform.PS2
             && string.Equals(GameExecutable.ChunkPath(chunk.AdditionalPath), gamePath, StringComparison.OrdinalIgnoreCase));
     }
 

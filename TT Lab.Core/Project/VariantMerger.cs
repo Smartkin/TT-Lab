@@ -63,7 +63,7 @@ internal sealed class VariantMerger(AssetManager assetManager, string assetsPath
 
             var ordered = candidates.OrderByDescending(candidate => string.IsNullOrEmpty(candidate.AdditionalPath)).ThenBy(candidate => candidate.URI.ToString(), StringComparer.Ordinal).ToList();
             if ((ordered.FirstOrDefault(candidate => candidate.Package == variant.Package) ??
-                 ordered.FirstOrDefault(candidate => assetManager.IsRelated(variant.Package, candidate.Package))) is not { } @base)
+                 ordered.FirstOrDefault(candidate => assetManager.IsRelated(variant.HomePackage(), candidate.HomePackage()))) is not { } @base)
             {
                 continue;
             }

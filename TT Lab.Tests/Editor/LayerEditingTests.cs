@@ -402,6 +402,31 @@ public sealed class LayerEditingTests : IDisposable
         Assert.True(coords.IsOverridden);
     }
 
+    // A game's asset's links are kept in the project's override of it: the sign of a missing dependency names the project's package, never
+    // the game's read-only one
+    [AvaloniaFact]
+    public void AGamesAssetsLinkToAPackageTheProjectDoesntDependOnAsksForTheProjectsPackage()
+    {
+        var mod = new Package("Mod");
+        mod.RegenerateLinks();
+        mod.AddDependency(_project.Project.Ps2Package.URI);
+        _project.AssetManager.AddAsset(mod);
+        var shell = _project.Add(new GameObject(), "Shell", 0x40, mod);
+        shell.SetData(new GameObjectData(shell) { Name = "SHELL" });
+        var crab = AddCrab();
+        var instance = AddInstanceOf(crab);
+        _project.WriteRetail();
+        var document = Open(instance);
+        var link = Assert.IsType<UriLinkViewModel>(Show(document, "Root.AssetData.ObjectId"));
+        Assert.False(link.IsMissingDependency);
+
+        document.PropertyGraph.Find("Root.AssetData.ObjectId")!.SetValue(shell.URI);
+
+        Assert.True(link.IsMissingDependency);
+        Assert.True(link.CanAddDependency);
+        Assert.StartsWith("Makes Test depend on Mod", link.AddDependencyHint);
+    }
+
     // In legacy mode the game's files are written in place: only the assets the project has overrides of show what's the project's own
     [AvaloniaFact]
     public void LegacyModeShowsWhatsTheProjectsOwnOfTheAssetsItOverrides()
