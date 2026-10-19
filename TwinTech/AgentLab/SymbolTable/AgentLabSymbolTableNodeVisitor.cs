@@ -27,6 +27,15 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     /// Tells whether a state's behaviour reference (a name or a string) exists, null skips the check
     /// </summary>
     public Func<string, bool> BehaviourExists { get; set; }
+
+    /// <summary>
+    /// Set while a script's tree is diagnosed: every statement's error goes here and the check goes on past it, the warnings too.
+    /// Without it the first error is thrown and warnings are left out
+    /// </summary>
+    public List<AgentLabDiagnostic> Diagnostics { get; set; }
+
+    // The const declarations whose name was taken, their values aren't worked out: their name's error is theirs
+    private readonly HashSet<ConstDeclarationNode> _constsNotDefined = new();
     
     public AgentLabSymbolTableNodeVisitor()
     {
@@ -113,37 +122,109 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         return () => id++;
     }
 
+    // A statement checked on its own: while diagnosing, its error is recorded and the check goes on past it, otherwise it's thrown.
+    // Visit gives an error of no place the place of the node it was visiting, an error of a check done here gets the node's
+    private bool Check(IAgentLabTreeNode node, Action check)
+    {
+        if (Diagnostics == null)
+        {
+            check();
+            return true;
+        }
+
+        try
+        {
+            check();
+            return true;
+        }
+        catch (Exception e)
+        {
+            if (e is not AgentLabSyntaxException && node is AgentLabTreeNode { CoversTokens: true } spanned)
+            {
+                e = new AgentLabSyntaxException(e.Message, spanned.ErrorTokens.First, spanned.ErrorTokens.Last, e);
+            }
+
+            Diagnostics.Add(AgentLabDiagnostic.Of(e));
+            return false;
+        }
+    }
+
+    private void VisitChecked(IAgentLabTreeNode node)
+    {
+        if (node != null)
+        {
+            Check(node, () => Visit(node));
+        }
+    }
+
+    // Only a diagnosis gives warnings, they don't stop a script from compiling
+    private void Warn(string message, IAgentLabTreeNode node)
+    {
+        if (Diagnostics != null && node is AgentLabTreeNode { CoversTokens: true } spanned)
+        {
+            Diagnostics.Add(AgentLabDiagnostic.Warning(message, spanned.FirstToken, spanned.LastToken));
+        }
+    }
+
+    // An error about all of a node (a value, a call) where it covers tokens of the script, else at the token given
+    private static AgentLabSyntaxException ErrorAt(string message, IAgentLabTreeNode node, AgentLabToken fallback)
+    {
+        return node is AgentLabTreeNode { CoversTokens: true } spanned
+            ? new AgentLabSyntaxException(message, spanned.FirstToken, spanned.LastToken)
+            : new AgentLabSyntaxException(message, fallback);
+    }
+
+    // The type of a value whose error is already told (a const whose value has one): what's done with it gets no error of its own,
+    // which would be the same error again. Only diagnosing gets there, a check stops at the first error
+    private static bool IsUnknown(AgentLabSymbol type)
+    {
+        return type == null || type.Name == nameof(AgentLabToken.TokenType.Undefined);
+    }
+
+    private AgentLabSymbol UnknownType => SymbolTable.Lookup(nameof(AgentLabToken.TokenType.Undefined));
+
     private Object VisitStartFromAttributeNode(IAgentLabTreeNode node)
     {
         var startFromAttribute = (StartFromAttributeNode)node;
-        var stateSymbol = SymbolTable.Lookup(startFromAttribute.StateName);
-        if (stateSymbol == null)
+        CheckIsState(startFromAttribute.StateName, startFromAttribute.Token);
+        return null;
+    }
+
+    private void CheckIsState(string name, AgentLabToken token)
+    {
+        var symbol = SymbolTable.Lookup(name);
+        if (symbol == null)
         {
-            // TODO: Raise undefined error instead of throwing an exception
-            throw new Exception($"Undefined state {startFromAttribute.StateName}");
+            throw new AgentLabSyntaxException($"Undefined state {name}", token);
         }
 
-        AssertType(SymbolTable.Lookup(nameof(AgentLabToken.TokenType.State)), stateSymbol.Type);
-        
-        return null;
+        if (symbol.Type?.Name != nameof(AgentLabToken.TokenType.State))
+        {
+            throw new AgentLabSyntaxException($"{name} isn't a state", token);
+        }
     }
 
     private Object VisitPriorityAttributeNode(IAgentLabTreeNode node)
     {
         var priority = (PriorityAttributeNode)node;
-        var type = Visit(priority.Priority) as AgentLabSymbol;
-        AssertType(SymbolTable.Lookup(nameof(AgentLabToken.TokenType.IntegerType)), type);
-        
+        CheckInteger("Priority", priority.Priority);
         return null;
     }
 
     private Object VisitGraphPriorityAttributeNode(IAgentLabTreeNode node)
     {
         var priority = (GraphPriorityAttributeNode)node;
-        var type = Visit(priority.Priority) as AgentLabSymbol;
-        AssertType(SymbolTable.Lookup(nameof(AgentLabToken.TokenType.IntegerType)), type);
-        
+        CheckInteger("GraphPriority", priority.Priority);
         return null;
+    }
+
+    private void CheckInteger(string attribute, NumberNode number)
+    {
+        var type = Visit(number) as AgentLabSymbol;
+        if (!IsUnknown(type) && type.Name != nameof(AgentLabToken.TokenType.IntegerType))
+        {
+            throw ErrorAt($"[{attribute}] takes an integer, not {number}", number, number.Token);
+        }
     }
 
     private Object VisitAttributeListNode(IAgentLabTreeNode node)
@@ -151,26 +232,79 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var attributes = (AttributeListNode)node;
         foreach (var attribute in attributes.Children)
         {
-            Visit(attribute);
+            VisitChecked(attribute);
         }
         return null;
+    }
+
+    // A state has a control packet, an object slot, and its child behaviour when it runs no slot: the compiler takes the last
+    // [ControlPacket] and [UseObjectSlot] given, the rest are left out
+    private void WarnAboutStateAttributes(StateNode state)
+    {
+        var attributes = state.Attributes.Children;
+        for (var i = 0; i < attributes.Count; i++)
+        {
+            var attribute = attributes[i];
+            if (attribute is not (InterruptingAttributeNode or SkipFirstBodyAttributeNode or UseObjectSlotAttributeNode or ControlPacketAttributeNode))
+            {
+                Warn($"A state takes no {AttributeName(attribute)}, it's left out", attribute);
+            }
+            else if (attributes.Skip(i + 1).Any(later => later.GetType() == attribute.GetType()))
+            {
+                Warn($"{AttributeName(attribute)} is given again later, only the last one counts", attribute);
+            }
+        }
+
+        if (state.BehaviourId is BehaviourReferenceNode reference && attributes.Any(attribute => attribute is UseObjectSlotAttributeNode))
+        {
+            Warn($"The state runs the object's behaviour slot of its [UseObjectSlot], its child behaviour {reference.Reference} is left out", reference);
+        }
+    }
+
+    // A behaviour and a library take the first of each of their attributes, the rest are left out
+    private void WarnAboutAttributes(AttributeListNode attributes, string owner, params Type[] kinds)
+    {
+        if (attributes == null)
+        {
+            return;
+        }
+
+        var given = new HashSet<Type>();
+        foreach (var attribute in attributes.Children)
+        {
+            if (!kinds.Contains(attribute.GetType()))
+            {
+                Warn($"A {owner} takes no {AttributeName(attribute)}, it's left out", attribute);
+            }
+            else if (!given.Add(attribute.GetType()))
+            {
+                Warn($"{AttributeName(attribute)} was given before, only the first one counts", attribute);
+            }
+        }
+    }
+
+    private static string AttributeName(IAgentLabTreeNode attribute)
+    {
+        const string suffix = "AttributeNode";
+        var name = attribute.GetType().Name;
+        return $"[{(name.EndsWith(suffix) ? name[..^suffix.Length] : name)}]";
     }
 
     private Object VisitStateBodyListNode(IAgentLabTreeNode node)
     {
         var stateBodyList = (StateBodyListNode)node;
-        
+
         for (var i = 0; i < stateBodyList.Children.Count; i++)
         {
             var body = (StateBodyNode)stateBodyList.Children[i];
             if (body.Kind == StateBodyKind.Completion && i != 0)
             {
-                throw new AgentLabSyntaxException("The completion block has to be the first body of its state", body.Token.Line, body.Token.Column);
+                Check(body, () => throw new AgentLabSyntaxException("The completion block has to be the first body of its state", body.Token));
             }
 
             Visit(body);
         }
-        
+
         return null;
     }
 
@@ -180,14 +314,14 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var valueType = Visit(literal.Value) as AgentLabSymbol;
         var integerType = SymbolTable.Lookup(nameof(AgentLabToken.TokenType.IntegerType));
         var floatType = SymbolTable.Lookup(nameof(AgentLabToken.TokenType.FloatType));
-        if (valueType != integerType && valueType != floatType)
+        if (!IsUnknown(valueType) && valueType != integerType && valueType != floatType)
         {
-            throw new AgentLabSyntaxException($"{literal.Name}() takes a number", literal.Token.Line, literal.Token.Column);
+            throw new AgentLabSyntaxException($"{literal.Name}() takes a number", literal.Token);
         }
 
-        if (literal.Name is "Prop" or "Raw" or "Int" && valueType != integerType)
+        if (literal.Name is "Prop" or "Raw" or "Int" && valueType == floatType)
         {
-            throw new AgentLabSyntaxException($"{literal.Name}() takes an integer", literal.Token.Line, literal.Token.Column);
+            throw new AgentLabSyntaxException($"{literal.Name}() takes an integer", literal.Token);
         }
 
         return SymbolTable.Lookup(AgentLabSymbolTable.TaggedLiteralTypeName);
@@ -214,7 +348,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         {
             var numberNode = (NumberNode)condDef.Index;
             var numType = Visit(condDef.Index) as AgentLabSymbol;
-            AssertType(SymbolTable.Lookup(nameof(AgentLabToken.TokenType.IntegerType)), numType);
+            AssertType(SymbolTable.Lookup(nameof(AgentLabToken.TokenType.IntegerType)), numType, condDef.Index, condDef.Token);
             
             conditionIndex = conditionIdGenerator((int)numberNode.Value);
         }
@@ -348,7 +482,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         if (parameter.Fields == null)
         {
             var now = parameter.OldFields != null ? " now" : "";
-            throw new AgentLabSyntaxException($"Parameter {parameter.Name} of {actionName} is a value{now}, not fields", group.Token.Line, group.Token.Column);
+            throw ErrorAt($"Parameter {parameter.Name} of {actionName} is a value{now}, not fields", group, group.Token);
         }
 
         var seen = new HashSet<string>();
@@ -358,26 +492,32 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
             var field = parameter.FindField(fieldName);
             if (field == null)
             {
-                throw new AgentLabSyntaxException(parameter.WhyNoField(fieldName, actionName), name.Line, name.Column);
+                throw new AgentLabSyntaxException(parameter.WhyNoField(fieldName, actionName), name);
             }
 
             if (!seen.Add(fieldName))
             {
-                throw new AgentLabSyntaxException($"Field {fieldName} is given twice", name.Line, name.Column);
+                throw new AgentLabSyntaxException($"Field {fieldName} is given twice", name);
             }
 
-            var valueType = (Visit(value) as AgentLabSymbol)?.Name;
+            var type = Visit(value) as AgentLabSymbol;
+            if (IsUnknown(type))
+            {
+                continue;
+            }
+
+            var valueType = type.Name;
             var ok = field.IsBool ? valueType is nameof(AgentLabToken.TokenType.BooleanType) or nameof(AgentLabToken.TokenType.IntegerType) : valueType == nameof(AgentLabToken.TokenType.IntegerType);
             if (!ok)
             {
-                throw new AgentLabSyntaxException($"Field {fieldName} takes {(field.IsBool ? "a bool" : "an integer")}, not {valueType}", name.Line, name.Column);
+                throw new AgentLabSyntaxException($"Field {fieldName} takes {(field.IsBool ? "a bool" : "an integer")}, not {valueType}", name);
             }
 
             // literals are checked against the field's range here, so the editor's check reports them, expressions when compiled
             if (TryLiteral(value, out var literal) && !field.Fits(literal))
             {
                 var range = field.IsBool ? "true or false" : field.IsSigned ? $"{-(1L << (field.Width - 1))} to {(1L << (field.Width - 1)) - 1}" : $"0 to {(field.Width >= 32 ? uint.MaxValue : (1L << field.Width) - 1)}";
-                throw new AgentLabSyntaxException($"Field {fieldName} takes {range}, not {literal}", name.Line, name.Column);
+                throw new AgentLabSyntaxException($"Field {fieldName} takes {range}, not {literal}", name);
             }
         }
     }
@@ -449,7 +589,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         {
             var numberNode = (NumberNode)actionDef.Index;
             var numType = Visit(actionDef.Index) as AgentLabSymbol;
-            AssertType(SymbolTable.Lookup(nameof(AgentLabToken.TokenType.IntegerType)), numType);
+            AssertType(SymbolTable.Lookup(nameof(AgentLabToken.TokenType.IntegerType)), numType, actionDef.Index, actionDef.Token);
             
             actionIndex = actionIdGenerator((int)numberNode.Value);
         }
@@ -503,31 +643,32 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var symbol = SymbolTable.Lookup(condition.Name);
         if (symbol == null)
         {
-            throw new AgentLabSyntaxException(UnknownNameError(condition.Name, false) ?? $"Undefined condition call {condition.Name}", condition.Token.Line, condition.Token.Column);
+            throw new AgentLabSyntaxException(UnknownNameError(condition.Name, false) ?? $"Undefined condition call {condition.Name}", condition.Token);
         }
-        
-        AssertType(SymbolTable.Lookup(nameof(AgentLabToken.TokenType.Condition)), symbol.Type);
 
-        var conditionSymbol = (AgentLabConditionSymbol)symbol;
+        if (symbol is not AgentLabConditionSymbol conditionSymbol)
+        {
+            throw new AgentLabSyntaxException($"{condition.Name} isn't a condition", condition.Token);
+        }
+
         if (conditionSymbol.NewName != null)
         {
-            throw new AgentLabSyntaxException($"{condition.Name} was renamed to {conditionSymbol.NewName}", condition.Token.Line, condition.Token.Column);
+            throw new AgentLabSyntaxException($"{condition.Name} was renamed to {conditionSymbol.NewName}", condition.Token);
         }
 
         if (conditionSymbol.IsDeleted)
         {
-            throw new AgentLabSyntaxException($"The game has no condition {condition.Name}", condition.Token.Line, condition.Token.Column);
+            throw new AgentLabSyntaxException($"The game has no condition {condition.Name}", condition.Token);
         }
 
         if (condition.Number == null && conditionSymbol.Parameter != null)
         {
-            throw new AgentLabSyntaxException($"{condition.Name} takes its parameter {conditionSymbol.Parameter.Name}", condition.Token.Line, condition.Token.Column);
+            throw new AgentLabSyntaxException($"{condition.Name} takes its parameter {conditionSymbol.Parameter.Name}", condition.Token);
         }
 
         if (condition.Number != null && conditionSymbol.Parameter == null)
         {
-            var at = TokenOf(condition.Number, condition.Token);
-            throw new AgentLabSyntaxException($"{condition.Name} takes no parameter, the game never reads one", at.Line, at.Column);
+            throw ErrorAt($"{condition.Name} takes no parameter, the game never reads one", condition.Number, condition.Token);
         }
 
         Visit(condition.Number);
@@ -574,42 +715,28 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         }
     }
 
-    // Where a value starts in the script, for its error
-    private static AgentLabToken TokenOf(IAgentLabTreeNode node, AgentLabToken fallback)
-    {
-        return node switch
-        {
-            NumberNode number => number.Token,
-            TaggedLiteralNode tagged => tagged.Token,
-            FieldGroupNode group => group.Token,
-            BooleanNode boolean => boolean.Token,
-            UnaryOperationNode unary => unary.Token,
-            BinaryOperationNode binary => TokenOf(binary.Left, fallback),
-            StringNode text => text.Token,
-            _ => fallback
-        };
-    }
-
     private Object VisitActionNode(IAgentLabTreeNode node)
     {
         var action = (ActionNode)node;
         var symbol = SymbolTable.Lookup(action.Name);
         if (symbol == null)
         {
-            throw new AgentLabSyntaxException(UnknownNameError(action.Name, true) ?? $"Undefined action call {action.Name}", action.Token.Line, action.Token.Column);
+            throw new AgentLabSyntaxException(UnknownNameError(action.Name, true) ?? $"Undefined action call {action.Name}", action.Token);
         }
-        
-        AssertType(SymbolTable.Lookup(nameof(AgentLabToken.TokenType.Action)), symbol.Type);
 
-        var actionSymbol = (AgentLabActionSymbol)symbol;
+        if (symbol is not AgentLabActionSymbol actionSymbol)
+        {
+            throw new AgentLabSyntaxException($"{action.Name} isn't a command", action.Token);
+        }
+
         if (actionSymbol.NewName != null)
         {
-            throw new AgentLabSyntaxException($"{action.Name} was renamed to {actionSymbol.NewName}, check its arguments", action.Token.Line, action.Token.Column);
+            throw new AgentLabSyntaxException($"{action.Name} was renamed to {actionSymbol.NewName}, check its arguments", action.Token);
         }
 
         if (actionSymbol.IsDeleted)
         {
-            throw new AgentLabSyntaxException($"The game has no command {action.Name}", action.Token.Line, action.Token.Column);
+            throw new AgentLabSyntaxException($"The game has no command {action.Name}", action.Token);
         }
 
         // Scripts don't have the parameters the game never reads
@@ -624,7 +751,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
                 message += $", the ones the game never reads aren't written any more ({string.Join(", ", parameters.Where(parameter => parameter.IsUnread).Select(parameter => parameter.Name))})";
             }
 
-            throw new AgentLabSyntaxException(message, action.Token.Line, action.Token.Column);
+            throw new AgentLabSyntaxException(message, action.Token);
         }
 
         var parameterTypes = Visit(action.Parameters) as List<AgentLabSymbol>;
@@ -638,23 +765,22 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
                 continue;
             }
 
-            var at = TokenOf(value, action.Token);
             if (expectedArgument.Fields != null)
             {
                 // A whole dword for a packed parameter is how scripts were written before its fields were known
                 var meaning = TryLiteral(value, out var literal) ? $", {LiteralText(value, literal)} is {expectedArgument.AsFields(unchecked((uint)literal))}" : "";
-                throw new AgentLabSyntaxException($"Parameter {expectedArgument.Name} of {action.Name} takes its fields, {{name = value, ...}}{meaning}", at.Line, at.Column);
+                throw ErrorAt($"Parameter {expectedArgument.Name} of {action.Name} takes its fields, {{name = value, ...}}{meaning}", value, action.Token);
             }
 
             // Older scripts had a property reference's bits printed as the float they make, a denormal no value of a tagged parameter is
             if (IsTagged(expectedArgument) && TryFloatLiteral(value, out var tiny) && float.IsSubnormal(tiny))
             {
-                throw new AgentLabSyntaxException($"{tiny.ToString("R", CultureInfo.InvariantCulture)} is the bits of an instance property written as a float, write Prop(n) (or Raw(0x...) for the bits as they are)", at.Line, at.Column);
+                throw ErrorAt($"{tiny.ToString("R", CultureInfo.InvariantCulture)} is the bits of an instance property written as a float, write Prop(n) (or Raw(0x...) for the bits as they are)", value, action.Token);
             }
 
-            if (!AgentLabSymbolTable.IsAssignable(expectedArgument.Type.Name, parameterTypes![i].Name))
+            if (!IsUnknown(parameterTypes![i]) && !AgentLabSymbolTable.IsAssignable(expectedArgument.Type.Name, parameterTypes[i].Name))
             {
-                throw new AgentLabSyntaxException($"Expected {expectedArgument.Type.Name} but got {parameterTypes[i].Name} for parameter {expectedArgument.Name} of {action.Name}", at.Line, at.Column);
+                throw ErrorAt($"Expected {expectedArgument.Type.Name} but got {parameterTypes[i].Name} for parameter {expectedArgument.Name} of {action.Name}", value, action.Token);
             }
         }
 
@@ -692,9 +818,9 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var actionList = (ActionListNode)node;
         foreach (var action in actionList.Children)
         {
-            Visit(action);
+            VisitChecked(action);
         }
-        
+
         return null;
     }
 
@@ -710,17 +836,20 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
                 continue;
             }
 
-            var type = Visit(value) as AgentLabSymbol;
-            if (type != integerType && type != floatType)
+            Check(value, () =>
             {
-                throw new AgentLabSyntaxException($"{name} has to be a number", stateBody.Token.Line, stateBody.Token.Column);
-            }
+                var type = Visit(value) as AgentLabSymbol;
+                if (!IsUnknown(type) && type != integerType && type != floatType)
+                {
+                    throw ErrorAt($"{name} has to be a number", value, stateBody.Token);
+                }
+            });
         }
 
-        Visit(stateBody.Restart);
-        Visit(stateBody.Condition);
+        VisitChecked(stateBody.Restart);
+        VisitChecked(stateBody.Condition);
         Visit(stateBody.ActionList);
-        Visit(stateBody.StateExecute);
+        VisitChecked(stateBody.StateExecute);
 
         return null;
     }
@@ -732,8 +861,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var symbol = instanceTypesEnumTable.Lookup(instanceTypeAttrib.Key.Name);
         if (symbol == null)
         {
-            // TODO: Raise undefined error instead of throwing an exception
-            throw new Exception($"Undefined instance type {instanceTypeAttrib.Key.Name}!");
+            throw new AgentLabSyntaxException($"Undefined instance type {instanceTypeAttrib.Key.Name}", instanceTypeAttrib.Key.Token);
         }
 
         return null;
@@ -742,13 +870,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     private Object VisitGlobalIndexAttributeNode(IAgentLabTreeNode node)
     {
         var globalIndexAttrib = (GlobalIndexAttributeNode)node;
-        var numberType = Visit(globalIndexAttrib.Index) as AgentLabSymbol;
-        if (numberType != SymbolTable.Lookup(nameof(AgentLabToken.TokenType.IntegerType)))
-        {
-            // TODO: Raise type error instead of throwing an exception
-            throw new Exception($"Expected integer got {numberType}");
-        }
-
+        CheckInteger("GlobalIndex", globalIndexAttrib.Index);
         return null;
     }
 
@@ -766,19 +888,22 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     private Object VisitBehaviourLibraryNode(IAgentLabTreeNode node)
     {
         var behaviourLibrary = (BehaviourLibraryNode)node;
-        if (SymbolTable.Lookup(behaviourLibrary.Name) != null)
+        Check(behaviourLibrary, () =>
         {
-            // TODO: Raise redefinition error instead of throwing an exception
-            throw new Exception($"Behaviour library {behaviourLibrary.Name} redefinition!");
-        }
+            if (SymbolTable.Lookup(behaviourLibrary.Name) != null)
+            {
+                throw new AgentLabSyntaxException($"Behaviour library {behaviourLibrary.Name} redefinition!", behaviourLibrary.Token);
+            }
+        });
 
         var librarySymbol = new AgentLabBehaviourLibrarySymbol(behaviourLibrary.Name, SymbolTable);
         var oldSymbolTable = SymbolTable;
         SymbolTable = librarySymbol.BehaviourLibrarySymbolTable;
-        Visit(behaviourLibrary.GlobalIndex);
-        Visit(behaviourLibrary.InstanceType);
+        VisitChecked(behaviourLibrary.GlobalIndex);
+        VisitChecked(behaviourLibrary.InstanceType);
         Visit(behaviourLibrary.LinearBehaviours);
-        Visit(behaviourLibrary.CreationAction);
+        VisitChecked(behaviourLibrary.CreationAction);
+        WarnAboutAttributes(behaviourLibrary.Attributes, "library", typeof(GlobalIndexAttributeNode), typeof(InstanceTypeAttributeNode));
         SymbolTable = oldSymbolTable;
         
         return null;
@@ -787,13 +912,16 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     private Object VisitLinearBehaviourNode(IAgentLabTreeNode node)
     {
         var linearBehaviour = (LinearBehaviourNode)node;
-        if (SymbolTable.Lookup(linearBehaviour.Name) != null)
+        Check(linearBehaviour, () =>
         {
-            // TODO: Raise redefinition error instead of throwing an exception
-            throw new Exception($"Behaviour {linearBehaviour.Name} redefinition!");
-        }
-        
-        SymbolTable.Define(new AgentLabLinearBehaviourSymbol(linearBehaviour.Name));
+            if (SymbolTable.Lookup(linearBehaviour.Name) != null)
+            {
+                throw new AgentLabSyntaxException($"Behaviour {linearBehaviour.Name} redefinition!", linearBehaviour.Token);
+            }
+
+            SymbolTable.Define(new AgentLabLinearBehaviourSymbol(linearBehaviour.Name));
+        });
+
         Visit(linearBehaviour.Actions);
         
         return null;
@@ -812,11 +940,17 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     private Object VisitControlPacketAttribute(IAgentLabTreeNode node)
     {
         var controlPacketAttribute = (ControlPacketAttributeNode)node;
-        var controlPacketSymbol = SymbolTable.Lookup(controlPacketAttribute.Token.GetValue<string>());
+        var name = controlPacketAttribute.Token.GetValue<string>();
+        var controlPacketSymbol = SymbolTable.Lookup(name);
         if (controlPacketSymbol == null)
         {
-            // TODO: Raise undefined identifier error instead of throwing an exception
-            throw new Exception($"Undefined ControlPacket {controlPacketAttribute.Token}");
+            throw new AgentLabSyntaxException($"Undefined ControlPacket {name}", controlPacketAttribute.Token);
+        }
+
+        // The compiler takes the packet of the name, a state's or a const's has none
+        if (controlPacketSymbol is not AgentLabControlPacketSymbol)
+        {
+            throw new AgentLabSyntaxException($"{name} isn't a control packet", controlPacketAttribute.Token);
         }
         
         return null;
@@ -828,12 +962,12 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var slotsEnumTable = ((AgentLabEnumSymbol)SymbolTable.Lookup("ObjectBehaviourSlot")).Enums;
         if (ObjectSlotNames.OldNames.TryGetValue(objectSlotName.SlotName, out var slot))
         {
-            throw new AgentLabSyntaxException($"Object slot {objectSlotName.SlotName} was renamed to {slot}", objectSlotName.Token.Line, objectSlotName.Token.Column);
+            throw new AgentLabSyntaxException($"Object slot {objectSlotName.SlotName} was renamed to {slot}", objectSlotName.Token);
         }
 
         if (slotsEnumTable.Lookup(objectSlotName.SlotName) == null)
         {
-            throw new AgentLabSyntaxException($"Undefined object slot name {objectSlotName.SlotName}", objectSlotName.Token.Line, objectSlotName.Token.Column);
+            throw new AgentLabSyntaxException($"Undefined object slot name {objectSlotName.SlotName}", objectSlotName.Token);
         }
         
         return null;
@@ -856,7 +990,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var settingNode = (ControlPacketSettingNode)node;
         if (SymbolTable.Lookup(settingNode.Name) == null)
         {
-            throw new Exception($"Undefined control packet setting {settingNode.Name}");
+            throw new AgentLabSyntaxException($"Undefined control packet setting {settingNode.Name}", settingNode.Token);
         }
 
         Visit(settingNode.Assign);
@@ -869,8 +1003,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var dataNode = (ControlPacketDataNode)node;
         if (SymbolTable.Lookup(dataNode.Name) == null)
         {
-            // TODO: Raise undefined data member error instead of throwing an exception
-            throw new Exception($"Undefined control packet data {dataNode.Name}");
+            throw new AgentLabSyntaxException($"Undefined control packet data {dataNode.Name}", dataNode.Token);
         }
 
         Visit(dataNode.Assign);
@@ -883,12 +1016,12 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var packetBody = (ControlPacketBodyNode)node;
         foreach (var dataNode in packetBody.DataNodes)
         {
-            Visit(dataNode);
+            VisitChecked(dataNode);
         }
 
         foreach (var settingNode in packetBody.SettingsNodes)
         {
-            Visit(settingNode);
+            VisitChecked(settingNode);
         }
         
         return null;
@@ -897,18 +1030,19 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     private Object VisitControlPacket(IAgentLabTreeNode node)
     {
         var controlPacket = (ControlPacketNode)node;
+        Check(controlPacket, () =>
+        {
+            if (SymbolTable.Lookup(controlPacket.Name) != null)
+            {
+                throw new AgentLabSyntaxException($"Control packet {controlPacket.Name} redefinition!", controlPacket.Token);
+            }
 
-        if (SymbolTable.Lookup(controlPacket.Name) != null)
-        {
-            // TODO: Raise redefinition error instead of throwing an exception
-            throw new Exception($"Control packet {controlPacket.Token} redefinition!");
-        }
-        
-        var symbol = new AgentLabControlPacketSymbol(controlPacket.Name)
-        {
-            Type = SymbolTable.Lookup(nameof(AgentLabToken.TokenType.ControlPacket))
-        };
-        SymbolTable.Define(symbol);
+            SymbolTable.Define(new AgentLabControlPacketSymbol(controlPacket.Name)
+            {
+                Type = SymbolTable.Lookup(nameof(AgentLabToken.TokenType.ControlPacket))
+            });
+        });
+
         Visit(controlPacket.Body);
         return null;
     }
@@ -926,41 +1060,36 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     private Object VisitStateExecute(IAgentLabTreeNode node)
     {
         var executeNode = (StateExecuteNode)node;
-        var stateSymbol = SymbolTable.Lookup(executeNode.StateName);
-        if (stateSymbol == null)
-        {
-            // TODO: Raise undefined identifier error instead of throwing an exception
-            throw new Exception($"Undefined state {executeNode.StateName}");
-        }
-
-        AssertType(SymbolTable.Lookup(nameof(AgentLabToken.TokenType.State)), stateSymbol.Type);
-        
+        CheckIsState(executeNode.StateName, executeNode.Token);
         return null;
     }
 
+    // A state's head (its name and child behaviour) is checked on its own, its attributes and bodies once every state is known
     private Object VisitState(IAgentLabTreeNode node)
     {
         var state = (StateNode)node;
+        Check(state, () =>
+        {
+            if (SymbolTable.Lookup(state.Name) != null)
+            {
+                throw new AgentLabSyntaxException($"State {state.Name} redefinition!", state.Token);
+            }
 
-        if (SymbolTable.Lookup(state.Name) != null)
-        {
-            // TODO: Raise redefinition error instead of throwing an exception
-            throw new Exception($"State {state.Name} redefinition!");
-        }
-
-        var symbol = new AgentLabStateSymbol(state.Name, stateIdGenerator())
-        {
-            Type = SymbolTable.Lookup(nameof(AgentLabToken.TokenType.State))
-        };
-        SymbolTable.Define(symbol);
-        if (state.BehaviourId is BehaviourReferenceNode reference && BehaviourExists != null && !state.Attributes.Children.Any(attribute => attribute is UseObjectSlotAttributeNode)
-            && !BehaviourExists(reference.Reference))
-        {
-            throw new AgentLabSyntaxException($"Behaviour {reference.Reference} isn't in this package or the packages it depends on", reference.Token.Line, reference.Token.Column);
-        }
+            var symbol = new AgentLabStateSymbol(state.Name, stateIdGenerator())
+            {
+                Type = SymbolTable.Lookup(nameof(AgentLabToken.TokenType.State))
+            };
+            SymbolTable.Define(symbol);
+            if (state.BehaviourId is BehaviourReferenceNode reference && BehaviourExists != null && !state.Attributes.Children.Any(attribute => attribute is UseObjectSlotAttributeNode)
+                && !BehaviourExists(reference.Reference))
+            {
+                throw new AgentLabSyntaxException($"Behaviour {reference.Reference} isn't in this package or the packages it depends on", reference.Token);
+            }
+        });
 
         DeferredVisit(state.Bodies);
         DeferredVisit(state.Attributes);
+        WarnAboutStateAttributes(state);
         return null;
     }
 
@@ -992,10 +1121,14 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     {
         var unaryOp = (UnaryOperationNode)node;
         var type = Visit(unaryOp.Expression) as AgentLabSymbol;
+        if (IsUnknown(type))
+        {
+            return UnknownType;
+        }
+
         if (type != SymbolTable.Lookup(nameof(AgentLabToken.TokenType.IntegerType)) && type != SymbolTable.Lookup(nameof(AgentLabToken.TokenType.FloatType)))
         {
-            // TODO: Raise type error instead of throwing an exception
-            throw new Exception($"Unary operation for {type} are not supported");
+            throw ErrorAt($"{unaryOp.Token} only goes with numbers, not {type.Name}", unaryOp, unaryOp.Token);
         }
         
         return type;
@@ -1006,27 +1139,29 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var binOp = (BinaryOperationNode)node;
         var left = Visit(binOp.Left) as AgentLabSymbol;
         var right = Visit(binOp.Right) as AgentLabSymbol;
+        if (IsUnknown(left) || IsUnknown(right))
+        {
+            return UnknownType;
+        }
+
         var stringSymbol = SymbolTable.Lookup(nameof(AgentLabToken.TokenType.StringType));
         var booleanSymbol = SymbolTable.Lookup(nameof(AgentLabToken.TokenType.BooleanType));
         var floatSymbol = SymbolTable.Lookup(nameof(AgentLabToken.TokenType.FloatType));
         if ((left == stringSymbol && right != stringSymbol) || (left != stringSymbol && right == stringSymbol))
         {
-            // TODO: Raise type error instead of throwing an exception
-            throw new Exception($"Binary operation {left} and {right} are not supported");
+            throw ErrorAt($"Binary operation {binOp.Token} of {left.Name} and {right.Name} isn't supported", binOp, binOp.Token);
         }
 
         if (left == booleanSymbol || right == booleanSymbol)
         {
-            // TODO: Raise type error instead of throwing an exception
-            throw new Exception("No binary operation for booleans are supported");
+            throw ErrorAt($"Binary operation {binOp.Token} of booleans isn't supported", binOp, binOp.Token);
         }
 
         if (left == stringSymbol && right == stringSymbol)
         {
             if (binOp.Token.Type != AgentLabToken.TokenType.AddOperator)
             {
-                // TODO: Raise type error instead of throwing an exception
-                throw new Exception($"Binary operation {binOp.Token.Type} for {left} and {right} are not supported");
+                throw ErrorAt($"Binary operation {binOp.Token} of strings isn't supported", binOp, binOp.Token);
             }
             
             return stringSymbol;
@@ -1046,10 +1181,10 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var constNode = (ConstNode)constDecl.Assign.Left;
         if (SymbolTable.Lookup(constNode.Name) != null)
         {
-            // TODO: Raise redefinition error instead of throwing an exception
-            throw new Exception($"Const {constNode.Name} redefinition!");
+            throw new AgentLabSyntaxException($"Const {constNode.Name} redefinition!", constNode.Token);
         }
         
+        // Unknown until its value is worked out
         var type = SymbolTable.Lookup(constNode.Type.ToString());
         SymbolTable.Define(new AgentLabConstSymbol(constNode.Name, type, SymbolTable.GenerateConstId()));
         
@@ -1077,36 +1212,52 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
             return null;
         }
         
-        AssertType(leftSymbol, rightSymbol);
+        AssertType(leftSymbol, rightSymbol, assign.Right, assign.Token);
         
         return null;
     }
 
+    // Every const on its own: its name, then its value once the consts its value names are known
     private Object VisitConstList(IAgentLabTreeNode node)
     {
         var consts = (ConstDeclarationListNode)node;
         foreach (var constDeclNode in consts.Children)
         {
-            Visit(constDeclNode);
+            if (!Check(constDeclNode, () => Visit(constDeclNode)))
+            {
+                _constsNotDefined.Add((ConstDeclarationNode)constDeclNode);
+            }
         }
 
-        var constDeclarationReorder = new ConstDeclarationOrderAnalyzer(SymbolTable);
+        var constDeclarationReorder = new ConstDeclarationOrderAnalyzer();
         constDeclarationReorder.Analyze(consts);
         
-        DetermineConstTypes(consts);
+        DetermineConstTypes(consts, constDeclarationReorder.Cyclic);
         
         return null;
     }
 
-    private void DetermineConstTypes(ConstDeclarationListNode consts)
+    private void DetermineConstTypes(ConstDeclarationListNode consts, ICollection<ConstDeclarationNode> cyclic)
     {
         foreach (var constDeclNode in consts.Children.Cast<ConstDeclarationNode>())
         {
+            if (_constsNotDefined.Contains(constDeclNode))
+            {
+                continue;
+            }
+
             var assign = constDeclNode.Assign;
             var constNode = (ConstNode)assign.Left;
-            var symbol = SymbolTable.Lookup(constNode.Name);
-            var type = Visit(assign.Right) as AgentLabSymbol;
-            symbol.Type = type;
+            Check(constDeclNode, () =>
+            {
+                if (cyclic.Contains(constDeclNode))
+                {
+                    throw new AgentLabSyntaxException($"Const {constNode.Name}'s value depends on itself", constNode.Token);
+                }
+
+                var type = Visit(assign.Right) as AgentLabSymbol;
+                SymbolTable.Lookup(constNode.Name).Type = type ?? UnknownType;
+            });
         }
     }
     
@@ -1115,7 +1266,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var assign = (StarterAssignNode)node;
         if (assign.Token.Type == AgentLabToken.TokenType.Identifier && assign.Token.GetValue<string>() == "GlobalObjectId")
         {
-            throw new AgentLabSyntaxException("GlobalObjectId was renamed, write RefListIndex = the RefListIndex of the instance the assigner is", assign.Token.Line, assign.Token.Column);
+            throw new AgentLabSyntaxException("GlobalObjectId was renamed, write RefListIndex = the RefListIndex of the instance the assigner is", assign.Token);
         }
 
         Visit(assign.Assign);
@@ -1128,7 +1279,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var starterAssigner = (StarterAssignerNode)node;
         foreach (var assign in starterAssigner.Children)
         {
-            Visit(assign);
+            VisitChecked(assign);
         }
         
         return null;
@@ -1167,20 +1318,24 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     private Object VisitBehaviour(IAgentLabTreeNode node)
     {
         var behaviour = (BehaviourNode)node;
-        if (SymbolTable.Lookup(behaviour.Name) != null)
-        {
-            // TODO: Raise redefinition error instead of throwing an exception
-            throw new Exception($"Behaviour {behaviour.Name} redefinition!");
-        }
-        
         var behaviourSymbol = new AgentLabBehaviourSymbol(behaviour.Name, SymbolTable);
-        SymbolTable.Define(behaviourSymbol);
+        Check(behaviour, () =>
+        {
+            if (SymbolTable.Lookup(behaviour.Name) != null)
+            {
+                throw new AgentLabSyntaxException($"Behaviour {behaviour.Name} redefinition!", behaviour.Token);
+            }
+
+            SymbolTable.Define(behaviourSymbol);
+        });
+
         var oldSymbolTable = SymbolTable;
         SymbolTable = behaviourSymbol.BehaviourSymbolTable;
         Visit(behaviour.Body);
-        Visit(behaviour.Priority);
-        Visit(behaviour.GraphPriority);
-        Visit(behaviour.StartFrom);
+        VisitChecked(behaviour.Priority);
+        VisitChecked(behaviour.GraphPriority);
+        VisitChecked(behaviour.StartFrom);
+        WarnAboutAttributes(behaviour.Attributes, "behaviour", typeof(PriorityAttributeNode), typeof(GraphPriorityAttributeNode), typeof(StartFromAttributeNode));
         SymbolTable = oldSymbolTable;
         return null;
     }
@@ -1191,13 +1346,12 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var arraySymbol = SymbolTable.Lookup(array.Name) as AgentLabArraySymbol;
         if (arraySymbol == null)
         {
-            // TODO: Raise undefined error instead of throwing an exception
-            throw new Exception($"Undefined array {array.Name}");
+            throw new AgentLabSyntaxException($"Undefined array {array.Name}", array.Token);
         }
 
         // Const types should be determined by this point
         var indexType = Visit(array.Index) as AgentLabSymbol;
-        AssertType(SymbolTable.Lookup(nameof(AgentLabToken.TokenType.IntegerType)), indexType);
+        AssertType(SymbolTable.Lookup(nameof(AgentLabToken.TokenType.IntegerType)), indexType, array.Index, array.Token);
         
         return arraySymbol.StorageType;
     }
@@ -1208,19 +1362,23 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var constSymbol = SymbolTable.Lookup(constNode.Name);
         if (constSymbol == null)
         {
-            // TODO: Raise undefined error instead of throwing an exception
-            throw new Exception($"Undefined const {constNode.Name}!");
+            throw new AgentLabSyntaxException($"Undefined const {constNode.Name}!", constNode.Token);
+        }
+
+        // A behaviour's, library's or type's name has no value (the compiler has none of it)
+        if (constSymbol.Type == null)
+        {
+            throw new AgentLabSyntaxException($"{constNode.Name} isn't a value", constNode.Token);
         }
         
         return constSymbol.Type;
     }
 
-    private void AssertType(AgentLabSymbol expectedType, AgentLabSymbol actualType)
+    private void AssertType(AgentLabSymbol expectedType, AgentLabSymbol actualType, IAgentLabTreeNode value, AgentLabToken fallback)
     {
-        if (expectedType.Name != actualType.Name)
+        if (!IsUnknown(actualType) && expectedType.Name != actualType.Name)
         {
-            // TODO: Raise type error instead of throwing an exception
-            throw new Exception($"Expected {expectedType.Name} but got {actualType.Name}");
+            throw ErrorAt($"Expected {expectedType.Name} but got {actualType.Name}", value, fallback);
         }
     }
 }

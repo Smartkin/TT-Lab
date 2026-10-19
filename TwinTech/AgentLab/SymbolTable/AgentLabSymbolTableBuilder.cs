@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using Twinsanity.AgentLab.AbstractSyntaxTree;
 
@@ -90,11 +91,41 @@ public class AgentLabSymbolTableBuilder
         return this;
     }
 
+    /// <summary>
+    /// Builds the symbols of the script's tree, throwing its first error
+    /// </summary>
     public AgentLabSymbolTableBuilder BuildFromAst(IAgentLabTreeNode tree)
     {
         _visitor.Visit(tree);
 
         return this;
+    }
+
+    /// <summary>
+    /// Builds the symbols of the script's tree like <see cref="BuildFromAst"/>, but checks every statement on its own (a const, a
+    /// command, a body's condition or value, an execute, an attribute, a packet's or starter's line) and goes on past its error, which
+    /// it gives with the warnings found: the first error is the one <see cref="BuildFromAst"/> throws
+    /// </summary>
+    /// <returns>Every error and warning of the script, in the order they're found</returns>
+    public IReadOnlyList<AgentLabDiagnostic> DiagnoseFromAst(IAgentLabTreeNode tree)
+    {
+        var found = new List<AgentLabDiagnostic>();
+        _visitor.Diagnostics = found;
+        try
+        {
+            _visitor.Visit(tree);
+        }
+        catch (Exception e)
+        {
+            // What no statement's check caught still says what's wrong
+            found.Add(AgentLabDiagnostic.Of(e));
+        }
+        finally
+        {
+            _visitor.Diagnostics = null;
+        }
+
+        return found;
     }
 
     public override String ToString()
