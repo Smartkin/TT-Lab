@@ -308,6 +308,29 @@ public sealed class PrefabLibraryTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => PrefabPlacement.PlaceElement(prefab, document));
     }
 
+    // Scenery meshes go into the chunk's scenery, which the default chunk doesn't have: the library is told whether the chunk has it, TT Lab
+    // reads that off the chunk's document
+    [AvaloniaFact]
+    public void ASceneryPrefabNeedsTheChunksScenery()
+    {
+        var chunk = CreateChunk("first");
+        var withoutScenery = CreateChunk("second");
+        Assert.Equal(1, withoutScenery.ChunkResources.RemoveAll(uri => _project.AssetManager.GetAsset(uri) is Scenery));
+        var prefab = new Prefab
+        {
+            Name = "Rock", Kind = PrefabKind.Scenery, Platform = "PS2", Package = _package.URI, AssetType = typeof(Scenery).FullName!
+        };
+
+        Assert.False(_library.CanPlace(prefab, chunk, chunkHasResource: false, out var reason));
+        Assert.Equal("The chunk has no scenery", reason);
+        Assert.True(_library.CanPlace(prefab, chunk, chunkHasResource: true, out _));
+        Assert.False(PrefabPlacement.CanPlace(_library, prefab, chunk, null, out reason));
+        Assert.Equal("The chunk has no scenery", reason);
+        Assert.True(PrefabPlacement.CanPlace(_library, prefab, chunk, Open(chunk), out _));
+        Assert.False(PrefabPlacement.CanPlace(_library, prefab, withoutScenery, Open(withoutScenery), out reason));
+        Assert.Equal("The chunk has no scenery", reason);
+    }
+
     // The library takes an element's value without a document, and whether the chunk has the resource the element goes into from whoever
     // places it: TT Lab reads that off the chunk's document
     [Fact]
