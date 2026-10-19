@@ -52,6 +52,18 @@ namespace TT_Lab.Assets.Factory
         /// The chunks the chunk being built links to, dropped ones included, for the build cache
         /// </summary>
         public List<LabURI> LinkedChunks { get; }
+        /// <summary>
+        /// The version of the game the factory makes items of
+        /// </summary>
+        public Project.Project.GamePlatform Platform { get; }
+        /// <summary>
+        /// The chunk being built, its sections and what puts items into them (<see cref="ChunkSlots"/>), none outside a chunk's build
+        /// </summary>
+        public ChunkBuild? Chunk { get; set; }
+        /// <summary>
+        /// The build the factory's chunks are of and the steps it runs, shared by the factories of its chunks, none outside a build
+        /// </summary>
+        public Project.Build.BuildRun? Run { get; set; }
 
         /// <summary>
         /// A factory of the same build for a chunk, chunks build in parallel with a factory each

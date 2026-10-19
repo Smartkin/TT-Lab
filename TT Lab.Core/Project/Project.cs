@@ -784,13 +784,15 @@ public class Project : IProject
         var platform = GetPlatform(chunk.Package);
         var factory = itemFactory ?? CreateFactory(platform);
         factory.GlobalPackage = GetGlobalPackage(platform);
-        var cache = BuildCache.Load(ProjectPath, AssetManager);
-        cache.AnimationIds = factory.AnimationIds;
+        var archivesPath = GetBuildFilesPath(platform);
+        var run = StartRun(factory, platform, archivesPath, chunk);
+        var cache = LoadCache(factory, run);
         ForgetAnimationsNoChunkHas(cache, factory.AnimationIds);
 
-        var archivesPath = GetBuildFilesPath(platform);
+        var succeeded = false;
         try
         {
+            BuildSteps.Starting(run);
             if (chunk.Name == "default")
             {
                 BuildChunk(factory, cache, chunk, System.IO.Path.Combine(archivesPath, "Startup"), true, platform);
@@ -799,12 +801,32 @@ public class Project : IProject
             {
                 BuildChunk(factory, cache, chunk, System.IO.Path.Combine([archivesPath, "Levels", ..LevelFoldersOf(chunk.AdditionalPath!)]), false, platform);
             }
+
+            succeeded = true;
         }
         finally
         {
             cache.Save();
             factory.AnimationIds.Save();
+            BuildSteps.Finished(run, succeeded);
         }
+    }
+
+    // A build of the version's files with the steps the project's build runs (BuildSteps), which its factory's chunks go by
+    private BuildRun StartRun(ITwinItemFactory factory, GamePlatform platform, string filesPath, LevelChunk? chunk = null, CancellationToken ct = default)
+    {
+        var run = new BuildRun(this, platform, filesPath, BuildSteps.For(this), chunk, ct);
+        factory.Run = run;
+        return run;
+    }
+
+    // The cache the build's chunks are kept by: the IDs the factory gives animations and the steps' fingerprints of the chunks
+    private BuildCache LoadCache(ITwinItemFactory factory, BuildRun run)
+    {
+        var cache = BuildCache.Load(ProjectPath, AssetManager);
+        cache.AnimationIds = factory.AnimationIds;
+        BuildSteps.Track(cache, run.Steps, run.Platform, AssetManager);
+        return cache;
     }
 
     // The folders of the game's Levels folder a chunk is in: the first folder of its path is the levels folder and the last one is the chunk's
@@ -918,6 +940,7 @@ public class Project : IProject
         var factory = buildFactory.ForChunk();
         factory.ChunkPath = chunk.AdditionalPath!;
         factory.IsDefaultResolution = isDefault;
+        var steps = factory.Run?.Steps ?? [];
         var accessedAssets = new System.Collections.Concurrent.ConcurrentDictionary<IAsset, byte>();
         accessedAssets.TryAdd(chunk, 0);
         using (AssetManager.RecordAccessedAssets(accessedAssets))
@@ -931,6 +954,7 @@ public class Project : IProject
             using var layoutIndexes = new LayoutIndexes(chunk.Alias, chunk.ChunkResources.Select(AssetManager.GetAsset)).Use();
             var rm2 = isDefault ? factory.GenerateDefault() : factory.GenerateRM();
             var sm2 = factory.GenerateSM();
+            factory.Chunk = new ChunkBuild(chunk, isDefault, factory.Platform, rm2, isDefault ? null : sm2, factory);
             // Each file has its graphics, the disc has a texture of an ID in both
             var retailIds = (Rm2: new RetailIds(), Sm2: new RetailIds());
             foreach (var asset in chunk.ChunkResources.Select(AssetManager.GetAsset))
@@ -946,6 +970,9 @@ public class Project : IProject
                 }
             }
 
+            ChunkSlots.Apply(factory.Chunk);
+            // Still recording: what the steps read is in the chunk's entry of the cache like what its resources read
+            BuildSteps.ChunkResolved(steps, factory.Chunk);
             ((BaseTwinSection)rm2).ChangeItemPosition(Constants.LEVEL_COLLISION_ITEM, 2);
             ((BaseTwinSection)rm2).ChangeItemPosition(Constants.LEVEL_PARTICLES_ITEM, 2);
             // Written before the scope ends, the items can still use the data they were made from
@@ -957,7 +984,8 @@ public class Project : IProject
             }
         }
 
-        cache.Record($"chunk:{chunk.URI}", accessedAssets.Keys, outputs, factory.LinkedChunks, factory.Resolution.Animations);
+        cache.Record($"chunk:{chunk.URI}", accessedAssets.Keys, outputs, factory.LinkedChunks, factory.Resolution.Animations,
+            BuildSteps.Fingerprints(steps, chunk, factory.Platform));
         Log.WriteLine($"Finished writing {chunk.Alias}");
     }
 
@@ -1072,10 +1100,30 @@ public class Project : IProject
 
         var factory = CreateFactory(platform);
         factory.ExcludedChunks = excludedChunks;
+        var filesPath = GetBuildFilesPath(platform);
+        var run = StartRun(factory, platform, filesPath, null, ct);
+        var succeeded = false;
+        try
+        {
+            BuildSteps.Starting(run);
+            PackFiles(platform, globalPackage, factory, run, excludedChunks, ct);
+            BuildSteps.FilesWritten(run);
+            succeeded = true;
+            return true;
+        }
+        finally
+        {
+            BuildSteps.Finished(run, succeeded);
+        }
+    }
+
+    private void PackFiles(GamePlatform platform, Package globalPackage, ITwinItemFactory factory, BuildRun run, IReadOnlySet<LabURI> excludedChunks,
+        CancellationToken ct)
+    {
         using var memoryGate = new MemoryGate((long)(Preferences.GetPreference<Double>(Preferences.BuildMemoryBudget) * 1024 * 1024));
 
         Log.WriteLine("Creating build directories...");
-        var filesPath = GetBuildFilesPath(platform);
+        var filesPath = run.FilesFolder;
         System.IO.Directory.CreateDirectory(filesPath);
         System.IO.Directory.CreateDirectory(System.IO.Path.Combine(ProjectPath, "build", "image"));
 
@@ -1091,9 +1139,8 @@ public class Project : IProject
         var phaseTimer = Stopwatch.StartNew();
         var chunksFolder = GetLevelsFolders(platform);
 
-        var cache = BuildCache.Load(ProjectPath, AssetManager);
+        var cache = LoadCache(factory, run);
         cache.ExcludedChunks = excludedChunks;
-        cache.AnimationIds = factory.AnimationIds;
         ForgetAnimationsNoChunkHas(cache, factory.AnimationIds);
         var levelsPath = System.IO.Path.Combine(filesPath, "Levels");
         var jobs = new List<(LevelChunk Chunk, string[] Outputs)>();
@@ -1149,7 +1196,6 @@ public class Project : IProject
 
         Log.WriteLine($"Finished writing Startup in {phaseTimer.Elapsed}");
         Log.WriteLine("Finished writing main archive files!");
-        return true;
     }
 
     /// <summary>
@@ -1161,23 +1207,27 @@ public class Project : IProject
     {
         var globalPackage = GetGlobalPackage(platform);
         factory.GlobalPackage = globalPackage;
-        var cache = BuildCache.Load(ProjectPath, AssetManager);
-        cache.AnimationIds = factory.AnimationIds;
-        ForgetAnimationsNoChunkHas(cache, factory.AnimationIds);
         var filesPath = GetBuildFilesPath(platform);
+        var run = StartRun(factory, platform, filesPath);
+        var cache = LoadCache(factory, run);
+        ForgetAnimationsNoChunkHas(cache, factory.AnimationIds);
         UInt32 total = 0;
         UInt32 written = 0;
+        var succeeded = false;
         try
         {
+            BuildSteps.Starting(run);
             WriteGlobalFolder(factory, cache, globalPackage, "Language", filesPath, ref total, ref written);
             var startupPath = System.IO.Path.Combine(filesPath, "Startup");
             BuildChunk(factory, cache, DefaultChunkOf(platform), startupPath, true, platform);
             WriteStartupFiles(factory, cache, globalPackage, startupPath, ref total, ref written);
+            succeeded = true;
         }
         finally
         {
             cache.Save();
             factory.AnimationIds.Save();
+            BuildSteps.Finished(run, succeeded);
         }
     }
 
@@ -1310,6 +1360,7 @@ public class Project : IProject
 
         Log.WriteLine($"Finished packing the archives in {phaseTimer.Elapsed}");
         ct.ThrowIfCancellationRequested();
+        BuildSteps.ImageStaging(BuildSteps.For(this), new ImageRun(this, GamePlatform.PS2, stagingFolder));
         phaseTimer.Restart();
         Log.WriteLine("Creating PS2 ISO image...");
         WriteImage(imagePath, image => MakePs2Image(stagingFolder, image), ct);
@@ -1340,6 +1391,8 @@ public class Project : IProject
 
         Log.WriteLine($"Linked {staged.Linked} files of the disc, copied {staged.Copied}, removed {staged.Removed} and put {replaced} built files in place in {phaseTimer.Elapsed}. The game is in {stagingFolder}");
 
+        ct.ThrowIfCancellationRequested();
+        BuildSteps.ImageStaging(BuildSteps.For(this), new ImageRun(this, GamePlatform.Xbox, stagingFolder));
         phaseTimer.Restart();
         Log.WriteLine("Creating Xbox ISO image...");
         var reported = new ProgressTenths();

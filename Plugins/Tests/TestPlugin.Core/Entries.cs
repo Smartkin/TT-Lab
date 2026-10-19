@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using TestPlugin.Dependency;
+using TT_Lab.Assets;
+using TT_Lab.Assets.Factory;
 using TT_Lab.Plugins;
+using TT_Lab.Project.Build;
 using TT_Lab.Project.Links;
 
 namespace TestPlugin.Core;
@@ -25,6 +29,7 @@ public sealed class GoodCore : ICorePlugin
         DependencySays = DependencyInfo.Describe();
         context.Settings.Set("loads", context.Settings.Get<int>("loads") + 1);
         LinkExtractors.Register($"{context.Plugin.Id}/notes", new NothingExtractor());
+        BuildSteps.Register(new NotesStep(context.Plugin.Id));
         context.ProjectOpened += _ => ProjectsOpened++;
         context.ProjectClosing += _ => ProjectsClosed++;
     }
@@ -85,4 +90,53 @@ internal sealed class NothingExtractor : ILinkExtractor
     }
 
     public IEnumerable<LinkLocation> Locate(LinkHolder holder) => [];
+}
+
+// A build step: what it was told, in order, with what it was handed, a hook to fail in, a fingerprint of a chunk and a file to write into the
+// image's tree when the tests set them
+public sealed class NotesStep(string pluginId) : BuildStep
+{
+    public static ConcurrentQueue<string> Calls { get; } = new();
+
+    // The run, chunk or image of every call
+    public static ConcurrentQueue<object> Contexts { get; } = new();
+
+    public static string? FailIn { get; set; }
+
+    public static ConcurrentDictionary<string, string> ChunkFingerprints { get; } = new();
+
+    public static string? WritesInImage { get; set; }
+
+    public override string Id => $"{pluginId}/notes";
+
+    public override string Name => "Notes";
+
+    public override void Starting(BuildRun run) => Called($"Starting {run.Platform}", run);
+
+    public override void ChunkResolved(ChunkBuild chunk) => Called($"ChunkResolved {chunk.Chunk.Alias}", chunk);
+
+    public override string? ChunkFingerprint(LevelChunk chunk, TT_Lab.Project.Project.GamePlatform platform) => ChunkFingerprints.GetValueOrDefault(chunk.Alias);
+
+    public override void FilesWritten(BuildRun run) => Called("FilesWritten", run);
+
+    public override void ImageStaging(ImageRun run)
+    {
+        Called($"ImageStaging {run.Platform}", run);
+        if (WritesInImage != null)
+        {
+            run.WriteFile(WritesInImage, stream => stream.Write("note"u8));
+        }
+    }
+
+    public override void Finished(BuildRun run, bool succeeded) => Called($"Finished {succeeded}", run);
+
+    private static void Called(string call, object context)
+    {
+        Calls.Enqueue(call);
+        Contexts.Enqueue(context);
+        if (FailIn != null && call.StartsWith(FailIn))
+        {
+            throw new InvalidOperationException($"{call} failed on purpose");
+        }
+    }
 }

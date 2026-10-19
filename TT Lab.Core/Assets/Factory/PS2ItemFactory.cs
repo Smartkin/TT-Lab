@@ -160,10 +160,17 @@ namespace TT_Lab.Assets.Factory
         public ConcurrentDictionary<string, byte> Warned { get; protected init; } = new();
         public IReadOnlySet<LabURI> ExcludedChunks { get; set; } = new HashSet<LabURI>();
         public List<LabURI> LinkedChunks { get; } = new();
+        public virtual Project.Project.GamePlatform Platform => Project.Project.GamePlatform.PS2;
+        public ChunkBuild? Chunk { get; set; }
+        public Project.Build.BuildRun? Run { get; set; }
 
         public virtual ITwinItemFactory ForChunk()
         {
-            return new PS2ItemFactory { GlobalPackage = GlobalPackage, CompiledBehaviours = CompiledBehaviours, AnimationIds = AnimationIds, Warned = Warned, ExcludedChunks = ExcludedChunks };
+            return new PS2ItemFactory
+            {
+                GlobalPackage = GlobalPackage, CompiledBehaviours = CompiledBehaviours, AnimationIds = AnimationIds, Warned = Warned, ExcludedChunks = ExcludedChunks,
+                Run = Run
+            };
         }
 
         public virtual ITwinBlendSkin GenerateBlendSkin(Int32 blendsAmount, List<BlendPartExport> parts)

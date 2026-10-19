@@ -4,15 +4,30 @@ using Newtonsoft.Json;
 using TT_Lab.AssetData;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
+using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Implementations.Base;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TestPlugin.Core;
 
-// An asset type of a plugin: a note of text kept as JSON data
+// An asset type of a plugin: a note of text kept as JSON data, which a chunk having it writes into the scenery's item the game never reads (a
+// default chunk, which has no scenery file, into an item of its own)
 public sealed class TestNote : SerializableAsset
 {
+    public const UInt32 DefaultChunkItem = 0x7F;
+
     public override UInt32 Section => 0;
+
+    public override void ResolveChunkResources(ITwinItemFactory factory, ITwinSection section)
+    {
+        if (factory.Chunk is not { } chunk)
+        {
+            return;
+        }
+
+        var slot = chunk.IsDefault ? new ChunkSlot(ChunkFile.Resources, [], DefaultChunkItem) : ChunkSlot.SceneryUnused(Constants.SCENERY_UNUSED_3_ITEM);
+        ChunkSlots.Put(chunk, this, slot, GetData().Export(factory));
+    }
 
     public override AbstractAssetData GetData()
     {

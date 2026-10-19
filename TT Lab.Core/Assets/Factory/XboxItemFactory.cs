@@ -111,9 +111,15 @@ public class XboxItemFactory : PS2ItemFactory
 
     protected override String ActionDefinitionsFile => "ActionDefinitionsXbox.lab";
 
+    public override Project.Project.GamePlatform Platform => Project.Project.GamePlatform.Xbox;
+
     public override ITwinItemFactory ForChunk()
     {
-        return new XboxItemFactory { GlobalPackage = GlobalPackage, CompiledBehaviours = CompiledBehaviours, AnimationIds = AnimationIds, Warned = Warned, ExcludedChunks = ExcludedChunks };
+        return new XboxItemFactory
+        {
+            GlobalPackage = GlobalPackage, CompiledBehaviours = CompiledBehaviours, AnimationIds = AnimationIds, Warned = Warned, ExcludedChunks = ExcludedChunks,
+            Run = Run
+        };
     }
 
     protected override T Create<T>()
