@@ -152,7 +152,8 @@ public static class RetailAssets
         return false;
     }
 
-    // The text that can have links: JSON, scripts, a model file's JSON. Pictures and sounds have none
+    // The text that can have links: JSON, scripts, a model file's JSON. Pictures and sounds have none. An override of a game's asset names
+    // the asset it overrides and links to what its values do, a data file in place of the asset's is read like the asset's would be
     private static string? ReadLinks(string file)
     {
         var extension = Path.GetExtension(file).ToLowerInvariant();
@@ -160,7 +161,7 @@ public static class RetailAssets
         {
             return extension switch
             {
-                ".json" or ".data" or ".lab" => File.ReadAllText(file),
+                ".json" or ".data" or ".lab" or Assets.Overrides.OverrideFile.Extension => File.ReadAllText(file),
                 ".tlm" => string.Join('\n', AssetLinks.UrisInModelFile(file)),
                 _ => null
             };

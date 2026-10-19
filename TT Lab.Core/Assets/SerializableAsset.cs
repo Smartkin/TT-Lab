@@ -31,7 +31,9 @@ public abstract class SerializableAsset : IAsset
     // The folders of the URI can be named in another case on the disk, a project made on Windows has one startup folder for both of its
     // names (DirectoryCase)
     protected virtual String LoadPath => InProject(Path.Combine("assets", Package.GetPackageName(), URI.GetFilePathInPackage().Replace('/', Path.DirectorySeparatorChar)));
-    protected String DataLoadPath => Path.Combine(LoadPath, Data);
+    // A data file of an override of the game's asset takes the place of the asset's own (OverrideStore), the metadata stays where it is
+    protected String DataLoadPath => ProjectContext.Current?.Overrides.ReplacementLoadPath(this) ?? RetailDataLoadPath;
+    internal String RetailDataLoadPath => Path.Combine(LoadPath, Data);
 
     public abstract UInt32 Section { get; }
 
@@ -184,6 +186,12 @@ public abstract class SerializableAsset : IAsset
         {
             hashResult = HashOf(AssetData.GetStringified() + HashSalt);
         }
+        // Data with values of an override of the game's asset is what loading it makes of its file, not the file
+        else if (ProjectContext.Current?.Overrides.DataValuesOf(this) is { Count: > 0 })
+        {
+            hashResult = HashOf(GetData().GetStringified() + HashSalt);
+            DisposeData();
+        }
         else
         {
             using var fs = new FileStream(FullDataPath, FileMode.Open, FileAccess.Read);
@@ -256,6 +264,16 @@ public abstract class SerializableAsset : IAsset
     public virtual void Deserialize(String json)
     {
         JsonConvert.PopulateObject(json, this);
+    }
+
+    /// <summary>
+    /// Reads the asset's metadata file into it again the way opening the project does, its layers' values merged in: every member the file
+    /// keeps is replaced, a dictionary's keys and a list's elements included, and what the file leaves out gets a new asset's value
+    /// </summary>
+    public void ReadSaved()
+    {
+        var saved = AssetFiles.ReadMetadata(Path.Combine(FullPath, $"{Name}.json"), ProjectContext.Current?.Overrides, GetType());
+        AssetFiles.CopySerialized(saved, this);
     }
 
     public virtual void PostDeserialize() { }

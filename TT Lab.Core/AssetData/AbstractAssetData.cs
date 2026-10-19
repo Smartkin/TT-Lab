@@ -1,8 +1,13 @@
 ﻿using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
+using System.Reflection;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Project;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 
@@ -41,13 +46,21 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
     public void Load(String dataPath, JsonSerializerSettings? settings = null)
     {
         // Resolved up front and the working directory is left alone, assets load and save in parallel
-        var projectPath = ProjectContext.Current!.ProjectPath;
-        var fullPath = System.IO.Path.Combine(projectPath, dataPath);
+        var project = ProjectContext.Current!;
+        var fullPath = System.IO.Path.Combine(project.ProjectPath, dataPath);
         // A model file the add-on wrote that loading takes and writes again: the Blender that wrote it knows it by what it wrote
         var exported = Tools.Blender.TakenExports.Before(fullPath, Owner);
         try
         {
-            LoadInternal(fullPath, settings);
+            if (LayersWithValues(project.Overrides, fullPath) is { } layers)
+            {
+                ReadLayered(fullPath, project.Overrides, layers, settings);
+            }
+            else
+            {
+                LoadInternal(fullPath, settings);
+            }
+
             Tools.Blender.TakenExports.After(fullPath, exported);
             // After what loading wrote itself (materials made in Blender added to the project), the project's watcher doesn't take it for
             // another program's change
@@ -57,6 +70,67 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
         {
             // Newtonsoft only says where in the file, which of thousands of files it was is what finds it
             throw new JsonSerializationException($"{dataPath} can't be read: {ex.Message}", ex);
+        }
+    }
+
+    // The layers with values of the owner's data, when it's the owner's data file that's read and the data is kept as JSON the default way:
+    // the overrides of the game's assets (OverrideStore). Other files (a copy's, a kept one) are read as they are
+    private IReadOnlyList<LayerOverride>? LayersWithValues(OverrideStore store, string fullPath)
+    {
+        if (Owner is not { IsInternal: false } owner || store.DataValuesOf(owner) is not { Count: > 0 } layers || !AssetOverrides.CanOverrideData(GetType()) ||
+            !AssetFileStamps.PathComparer.Equals(System.IO.Path.GetFullPath(fullPath), System.IO.Path.GetFullPath(owner.FullDataPath)))
+        {
+            return null;
+        }
+
+        return layers;
+    }
+
+    /// <summary>
+    /// Reads the data file's JSON with the layers' values put in before the data is filled with it, so what's done once it's read
+    /// (<see cref="OnRead"/>) sees them. A value the data can't take fails it naming its override's file
+    /// (<see cref="OverrideValuesException"/>)
+    /// </summary>
+    internal void ReadLayered(String fullPath, OverrideStore store, IReadOnlyList<LayerOverride> layers, JsonSerializerSettings? settings)
+    {
+        settings ??= new JsonSerializerSettings();
+        settings.ObjectCreationHandling = ObjectCreationHandling.Replace;
+        try
+        {
+            Fill(this, store.WithDataValues(AssetFiles.ReadJson(fullPath), Owner, GetType(), layers), settings);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // Data of its class filled with the file and one layer more at a time tells whose values it can't take
+            if (AnotherOfItsClass() == null)
+            {
+                throw;
+            }
+
+            throw AssetFiles.FaultOf(layers, exception,
+                count => Fill(AnotherOfItsClass()!, store.WithDataValues(AssetFiles.ReadJson(fullPath), Owner, GetType(), layers.Take(count).ToList()), settings));
+        }
+
+        OnRead();
+        DisposedValue = false;
+    }
+
+    private static void Fill(AbstractAssetData data, JToken json, JsonSerializerSettings settings)
+    {
+        using var reader = json.CreateReader();
+        JsonSerializer.Create(settings).Populate(reader, data);
+    }
+
+    // Data of the same class and owner, none when it can't be made like its asset makes it
+    private AbstractAssetData? AnotherOfItsClass()
+    {
+        try
+        {
+            return (AbstractAssetData?)Activator.CreateInstance(GetType(), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, [Owner], null);
+        }
+        catch (Exception exception) when (exception is MissingMethodException or AmbiguousMatchException or TargetInvocationException)
+        {
+            return null;
         }
     }
 

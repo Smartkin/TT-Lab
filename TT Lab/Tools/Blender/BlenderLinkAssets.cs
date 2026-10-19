@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -42,8 +41,6 @@ public sealed class BlenderLinkAssets(BlenderLinkSession session)
     /// </summary>
     public const string BlenderPngParameter = "BlenderPng";
     public const string BlenderPictureParameter = "BlenderPicture";
-
-    private static readonly ConcurrentDictionary<Type, Type?> DataTypes = new();
 
     // The models it linked, what its models draw (what TT Lab changes of them goes to it) by the names it knows them by
     private readonly HashSet<LabURI> _models = [];
@@ -1008,19 +1005,8 @@ public sealed class BlenderLinkAssets(BlenderLinkSession session)
         }
     }
 
-    // The data class of the asset's type is named after it (OGI's OGIData)
-    // The asset's data class, found by its name without loading the data
-    internal static Type DataTypeOf(IAsset asset)
-    {
-        if (asset.IsLoaded)
-        {
-            return asset.GetData<AbstractAssetData>().GetType();
-        }
-
-        return DataTypes.GetOrAdd(asset.GetType(), type => typeof(AbstractAssetData).Assembly.GetTypes()
-                   .FirstOrDefault(data => data.Name == $"{type.Name}Data" && !data.IsAbstract && data.IsAssignableTo(typeof(AbstractAssetData))))
-               ?? asset.GetData<AbstractAssetData>().GetType();
-    }
+    // The asset's data class, found by its name without loading the data (AssetFiles.DataTypeOf), else by loading it
+    internal static Type DataTypeOf(IAsset asset) => AssetFiles.DataTypeOf(asset) ?? asset.GetData<AbstractAssetData>().GetType();
 
     private static JsonArray ProblemsJson(IEnumerable<ModelUsers.Problem> problems)
     {

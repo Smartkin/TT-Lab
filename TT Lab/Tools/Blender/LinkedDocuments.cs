@@ -251,10 +251,10 @@ public static class LinkedDocuments
     // scenes drawing it and the documents showing it take like data replaced whole
     private static void ReadSaved(IAsset asset, DocumentViewModel closed)
     {
-        var json = System.IO.Path.Combine(asset.FullPath, $"{asset.Name}.json");
-        if (System.IO.File.Exists(json))
+        // Like opening the project reads it, a game's asset with its overrides' values, every member replaced
+        if (asset is SerializableAsset serializable && System.IO.File.Exists(System.IO.Path.Combine(asset.FullPath, $"{asset.Name}.json")))
         {
-            asset.Deserialize(System.IO.File.ReadAllText(json));
+            serializable.ReadSaved();
         }
 
         asset.UnloadData();

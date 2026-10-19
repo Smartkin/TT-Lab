@@ -17,10 +17,11 @@ namespace TT_Lab.AssetData.Instance.Particle;
 // Emitters play the system they name, their chunk's own or the default chunk's, so a system's name is its own in its chunk: a level's
 // system of a default system's name is played there in that one's place, the level's own version of it (retail levels have such copies).
 // The loaded particle assets are checked as they are, the default chunk's of a version nobody has loaded by the names in its file, read
-// off the UI thread when the first name gets checked and again when the file changes
+// off the UI thread when the first name gets checked and again when the file, or an override of it, changes
 public static partial class ParticleSystemNames
 {
-    private sealed record FileNames(DateTime Written, string[] Names);
+    // When the data file and its overrides' files were written
+    private sealed record FileNames(string Written, string[] Names);
 
     private static readonly ConcurrentDictionary<string, FileNames> Files = new();
     private static Task? _reading;
@@ -119,6 +120,7 @@ public static partial class ParticleSystemNames
         return ReadNames(asset);
     }
 
+    // A game's particles overridden in the project have the names their override gives (OverrideStore)
     private static string[] ReadNames(SerializableAsset asset)
     {
         var path = asset.FullDataPath;
@@ -128,14 +130,27 @@ public static partial class ParticleSystemNames
             return [];
         }
 
-        if (Files.TryGetValue(path, out var known) && known.Written == file.LastWriteTimeUtc)
+        var store = ProjectContext.Current?.Overrides;
+        var layers = store?.FilesOf(asset) ?? [];
+        var written = string.Join('|', layers.Prepend(path).Select(layer => File.GetLastWriteTimeUtc(layer).Ticks));
+        if (Files.TryGetValue(path, out var known) && known.Written == written)
         {
             return known.Names;
         }
 
-        using var reader = new JsonTextReader(File.OpenText(path));
-        var names = JObject.Load(reader)[nameof(ParticleData.ParticleSystems)]?.Select(system => (string?)system[nameof(ParticleSystem.Name)] ?? string.Empty).ToArray() ?? [];
-        Files[path] = new FileNames(file.LastWriteTimeUtc, names);
+        JToken? data;
+        if (store?.DataValuesOf(asset) is { Count: > 0 })
+        {
+            data = store.EffectiveDataDocument(asset, asset is DefaultParticles ? typeof(DefaultParticleData) : typeof(ParticleData));
+        }
+        else
+        {
+            using var reader = new JsonTextReader(File.OpenText(path));
+            data = JObject.Load(reader);
+        }
+
+        var names = data?[nameof(ParticleData.ParticleSystems)]?.Select(system => (string?)system[nameof(ParticleSystem.Name)] ?? string.Empty).ToArray() ?? [];
+        Files[path] = new FileNames(written, names);
         return names;
     }
 
