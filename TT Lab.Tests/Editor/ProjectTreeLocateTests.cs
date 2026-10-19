@@ -351,7 +351,7 @@ public sealed class ProjectTreeLocateTests : IDisposable
         finally
         {
             // The shell gives the log its panel
-            Log.SetViewModel(null);
+            LogPanel.Attach(null);
         }
     }
 

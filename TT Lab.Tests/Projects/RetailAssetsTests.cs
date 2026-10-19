@@ -127,7 +127,7 @@ public sealed class RetailAssetsTests : IDisposable
         WriteOwnFile("Test", "Crate.data", "\"res://Global PS2_Test/GameObject/CRATE\"");
         var before = File.ReadAllBytes(ProjectFile);
         var manager = Locator.Current.GetService<ProjectManager>()!;
-        Log.SetViewModel(new LogViewModel(new TestProject.NullEventAggregator(), manager));
+        LogPanel.Attach(new LogViewModel(new TestProject.NullEventAggregator(), manager));
         var asked = new List<RetailDiscsDialogue.Request>();
         manager.PreferredDiscFolder = _ => AppContext.BaseDirectory;
         manager.AskForRetailDiscs = request =>
@@ -152,7 +152,7 @@ public sealed class RetailAssetsTests : IDisposable
         Assert.Null(manager.OpenedProject);
         Assert.Equal(before, File.ReadAllBytes(ProjectFile));
         Assert.False(Directory.Exists(Path.Combine(Assets, "Global PS2_Test")));
-        Log.SetViewModel(null);
+        LogPanel.Attach(null);
     }
 
     // The game's files go into the project's disc folder by their place on the disc, the disc's folder given with a separator at its end

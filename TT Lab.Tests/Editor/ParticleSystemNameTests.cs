@@ -204,7 +204,7 @@ public sealed class ParticleSystemNameTests : IDisposable
     public async Task ALevelsOwnSystemOfTheNewNameIsPlayedByItsRenamedEmitters()
     {
         var panel = new TT_Lab.ViewModels.LogViewModel(new TestProject.NullEventAggregator(), new TT_Lab.Project.ProjectManager(new TestProject.NullEventAggregator()));
-        Log.SetViewModel(panel);
+        TT_Lab.ViewModels.LogPanel.Attach(panel);
         try
         {
             var defaults = AddDefaults("FIRE");
@@ -225,7 +225,7 @@ public sealed class ParticleSystemNameTests : IDisposable
         }
         finally
         {
-            Log.SetViewModel(null);
+            TT_Lab.ViewModels.LogPanel.Attach(null);
         }
     }
 

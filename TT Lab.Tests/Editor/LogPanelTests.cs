@@ -14,10 +14,10 @@ public sealed class LogPanelTests : IDisposable
 
     public LogPanelTests()
     {
-        Log.SetViewModel(_panel);
+        LogPanel.Attach(_panel);
     }
 
-    public void Dispose() => Log.SetViewModel(null);
+    public void Dispose() => LogPanel.Attach(null);
 
     private static async Task WaitUntil(Func<bool> condition)
     {
@@ -59,5 +59,18 @@ public sealed class LogPanelTests : IDisposable
         await WaitUntil(() => _panel.Text.Text.Contains("after clearing"));
 
         Assert.DoesNotContain("before clearing", _panel.Text.Text);
+    }
+
+    // The log tells every line, Debug and Trace ones only go to the session log
+    [AvaloniaFact]
+    public async Task DebugAndTraceLinesStayOutOfThePanel()
+    {
+        Log.WriteLine("a debug line", Log.LogType.Debug);
+        Log.WriteLine("a trace line", Log.LogType.Trace);
+        Log.WriteLine("an info line");
+        await WaitUntil(() => _panel.Text.Text.Contains("an info line"));
+
+        Assert.DoesNotContain("a debug line", _panel.Text.Text);
+        Assert.DoesNotContain("a trace line", _panel.Text.Text);
     }
 }
