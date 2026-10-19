@@ -276,7 +276,7 @@ public sealed class TypeKeysTests : IDisposable
         Assert.Equal((0, 1), InstancePrefabs.Make(_project.Project, library));
         Assert.Equal(LabURI.Empty, Assert.Single(PrefabPreview.PartsOf(prefab)).Model);
         Assert.Equal(LabURI.Empty, Assert.Single(PrefabPictures.Looks([prefab])).Model);
-        Assert.True(library.CanPlace(link, chunk, document, out var reason), reason);
+        Assert.True(PrefabPlacement.CanPlace(library, link, chunk, document, out var reason), reason);
     }
 
     // Asset files another program writes into the project (a checkout, a copy) come in by either name of their type, and files naming what
