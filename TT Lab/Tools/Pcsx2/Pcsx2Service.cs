@@ -14,9 +14,9 @@ using TT_Lab.AssetData.Instance;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Global;
+using TT_Lab.Hosting;
 using TT_Lab.Project;
 using TT_Lab.Util;
-using TT_Lab.ViewModels.Editors;
 using ChunkLinks = TT_Lab.Assets.Instance.ChunkLinks;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
@@ -51,8 +51,14 @@ public sealed class Pcsx2Service : IDisposable
     public Pcsx2Service(ProjectManager projectManager)
     {
         _projectManager = projectManager;
-        DocumentViewModel.Saved += OnDocumentSaved;
     }
+
+    // Asks for a file when PCSX2 or a disc image isn't found (the title, the filter's name and its patterns), none when nothing is
+    // picked. The host gives it its dialogue, without one Play gives up
+    public Func<string, string, IReadOnlyList<string>, Task<string?>>? PickFile { get; set; }
+
+    // The service is let go of: the host takes OnSaved off its documents' saving (TT Lab's DI subscribes it)
+    public event Action? Disposed;
 
     public bool IsRunning => _session?.IsRunning == true;
 
@@ -284,7 +290,7 @@ public sealed class Pcsx2Service : IDisposable
     // The game keeps running when TT Lab closes, only saving stops reloading it
     public void Dispose()
     {
-        DocumentViewModel.Saved -= OnDocumentSaved;
+        Disposed?.Invoke();
     }
 
     public void Stop()
@@ -302,24 +308,37 @@ public sealed class Pcsx2Service : IDisposable
         _playing.OnNext(null);
     }
 
-    private void OnDocumentSaved(DocumentViewModel document)
+    // The host's documents were saved: once saving stops for a second the game reloads what changed of the chunks it plays, when the
+    // preferences say so
+    public void OnSaved()
     {
         if (!IsRunning || !Preferences.GetPreference<bool>(Preferences.Pcsx2ReloadOnSave))
         {
             return;
         }
 
-        // Saving everything saves the documents one after another, they make one reload
+        // Saving everything saves the documents one after another, they make one reload. It's posted to the context the save ran in:
+        // Avalonia's posts at the priority of the input or job that saved (Normal for a key or a menu), MainThread.Post at Default. A thread
+        // without a context hands it to the main thread
         _saveSettle?.Cancel();
         var settle = new CancellationTokenSource();
         _saveSettle = settle;
+        var saving = SynchronizationContext.Current;
         Task.Delay(SaveSettleTime, settle.Token).ContinueWith(task =>
         {
-            if (!task.IsCanceled)
+            if (task.IsCanceled)
             {
-                _ = ReloadAsync();
+                return;
             }
-        }, TaskScheduler.FromCurrentSynchronizationContext());
+
+            if (saving != null)
+            {
+                saving.Post(_ => _ = ReloadAsync(), null);
+                return;
+            }
+
+            MainThread.Current.Post(() => _ = ReloadAsync());
+        }, TaskScheduler.Default);
     }
 
     private async Task<bool> RunWithProjectBusyAsync(string errorMessage, Action work)
@@ -465,7 +484,7 @@ public sealed class Pcsx2Service : IDisposable
 
     private static Pcsx2DevFolder DevFolder(TT_Lab.Project.Project project) => new(Path.Combine(project.ProjectPath, "build", "pcsx2"));
 
-    private static async Task<Pcsx2Install?> FindInstallAsync(IReadOnlyList<string> arguments)
+    private async Task<Pcsx2Install?> FindInstallAsync(IReadOnlyList<string> arguments)
     {
         var install = Pcsx2Install.Find(Preferences.GetPreference<string>(Preferences.Pcsx2Path), arguments);
         if (install != null)
@@ -474,7 +493,7 @@ public sealed class Pcsx2Service : IDisposable
         }
 
         Log.WriteLine("PCSX2 wasn't found, pick its executable (Preferences > Direct Game Launch keeps it)", Log.LogType.Warning);
-        var picked = await UiUtils.GetFileFromDialogueAsync("Pick PCSX2's executable", "PCSX2", OperatingSystem.IsWindows() ? ["*.exe"] : ["*"]);
+        var picked = await PickAsync("Pick PCSX2's executable", "PCSX2", OperatingSystem.IsWindows() ? ["*.exe"] : ["*"]);
         if (string.IsNullOrEmpty(picked))
         {
             return null;
@@ -487,7 +506,7 @@ public sealed class Pcsx2Service : IDisposable
 
     // The disc PCSX2 boots with: the game streams its videos from it (sceCdSearchFile, past the loader the executable's patched in), a
     // disc of another release plays just as well. The one picked, else the project's own
-    private static async Task<string?> FindDiscImageAsync(TT_Lab.Project.Project project)
+    private async Task<string?> FindDiscImageAsync(TT_Lab.Project.Project project)
     {
         var configured = Preferences.GetPreference<string>(Preferences.Pcsx2DiscImage);
         if (File.Exists(configured))
@@ -502,7 +521,7 @@ public sealed class Pcsx2Service : IDisposable
         }
 
         Log.WriteLine("Pick a disc image of the game for PCSX2 to boot, the project has none built yet (Preferences > Direct Game Launch keeps it)", Log.LogType.Warning);
-        var picked = await UiUtils.GetFileFromDialogueAsync("Pick a disc image of Crash Twinsanity (PS2)", "Disc images", ["*.iso", "*.bin", "*.chd", "*.cso"]);
+        var picked = await PickAsync("Pick a disc image of Crash Twinsanity (PS2)", "Disc images", ["*.iso", "*.bin", "*.chd", "*.cso"]);
         if (string.IsNullOrEmpty(picked))
         {
             return null;
@@ -511,5 +530,10 @@ public sealed class Pcsx2Service : IDisposable
         Preferences.SetPreference(Preferences.Pcsx2DiscImage, picked);
         Preferences.Save();
         return picked;
+    }
+
+    private Task<string?> PickAsync(string title, string filterName, IReadOnlyList<string> patterns)
+    {
+        return PickFile?.Invoke(title, filterName, patterns) ?? Task.FromResult<string?>(null);
     }
 }
