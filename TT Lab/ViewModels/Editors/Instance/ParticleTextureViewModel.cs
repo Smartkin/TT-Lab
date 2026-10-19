@@ -13,6 +13,7 @@ using TT_Lab.AssetData.Graphics;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.AssetData.Instance.Particle;
 using TT_Lab.Assets;
+using TT_Lab.Util;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 using Twinsanity.TwinsanityInterchange.Common;
 
@@ -132,7 +133,7 @@ public sealed partial class ParticleTextureViewModel(DocumentViewModel document,
     {
         try
         {
-            return AssetManager.Get().GetAssetData<TextureData>(uri).Bitmap;
+            return TextureBitmaps.Of(AssetManager.Get().GetAssetData<TextureData>(uri));
         }
         catch (Exception ex)
         {

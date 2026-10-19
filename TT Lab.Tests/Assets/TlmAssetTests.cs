@@ -689,7 +689,7 @@ public sealed class TlmAssetTests : IDisposable
 
         var texture = _assets.Get<Texture>(((IAsset)_assets.Get<Material>(data.Materials[1])).GetData<MaterialData>().Shaders.Single().TextureId);
         var textureData = ((IAsset)texture).GetData<TextureData>();
-        Assert.Equal((256, 256), (textureData.Bitmap!.PixelSize.Width, textureData.Bitmap.PixelSize.Height));
+        Assert.Equal((256, 256), (textureData.Width, textureData.Height));
         Assert.Equal(0xFF20C040, textureData.GetPixels()[0]);
         Assert.Equal((ITwinTexture.TexturePixelFormat.PSMCT32, false), (texture.PixelFormat, texture.GenerateMipmaps));
     }

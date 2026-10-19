@@ -5,7 +5,6 @@ using System.Linq;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
-using Avalonia;
 using Avalonia.Media.Imaging;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
@@ -218,7 +217,7 @@ public partial class FontEditorViewModel : DocumentDataViewModel<List<VectorChar
             {
                 var page = assetManager.GetAssetData<PTCData>(uris[i]);
                 var texture = assetManager.GetAssetData<TextureData>(page.TextureID);
-                pages.Add(new FontPage(i, $"Page {i + 1}: {assetManager.GetAsset(uris[i]).Alias}", page.TextureID, texture.Bitmap));
+                pages.Add(new FontPage(i, $"Page {i + 1}: {assetManager.GetAsset(uris[i]).Alias}", page.TextureID, TextureBitmaps.Of(texture)));
             }
             catch (Exception ex)
             {
@@ -335,10 +334,9 @@ public partial class FontEditorViewModel : DocumentDataViewModel<List<VectorChar
             return false;
         }
 
-        var size = data.Bitmap!.PixelSize;
-        if (size.Width is < 8 or > 256 || size.Height is < 8 or > 256 || !MathExtension.IsPowerOfTwo(size.Width) || !MathExtension.IsPowerOfTwo(size.Height))
+        if (data.Width is < 8 or > 256 || data.Height is < 8 or > 256 || !MathExtension.IsPowerOfTwo(data.Width) || !MathExtension.IsPowerOfTwo(data.Height))
         {
-            Log.WriteLine($"A font page has to be 8 to 256 pixels wide and tall, a power of two each way, not {size.Width}x{size.Height}", Log.LogType.Error);
+            Log.WriteLine($"A font page has to be 8 to 256 pixels wide and tall, a power of two each way, not {data.Width}x{data.Height}", Log.LogType.Error);
             return false;
         }
 

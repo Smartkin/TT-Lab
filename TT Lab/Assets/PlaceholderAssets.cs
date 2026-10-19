@@ -40,7 +40,7 @@ public static class PlaceholderAssets
         {
             using var png = ManifestResourceLoader.Open(MiscUtils.BoatGuyPath);
             var data = TextureData.FromPng(asset, png).ResizedForTheGame();
-            ((Texture)asset).UseGameLayout(data.Bitmap!.PixelSize.Width, data.Bitmap.PixelSize.Height);
+            ((Texture)asset).UseGameLayout(data.Width, data.Height);
             asset.SetData(data);
             return AssetCreationStatus.Success;
         },

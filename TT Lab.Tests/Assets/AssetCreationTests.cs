@@ -125,7 +125,7 @@ public sealed class AssetCreationTests : IDisposable
         Assert.False(material.IsInternal);
         var shader = Assert.Single(((IAsset)material).GetData<MaterialData>().Shaders);
         Assert.Equal(Twinsanity.TwinsanityInterchange.Common.TwinShader.Type.StandardUnlit, shader.ShaderType);
-        Assert.Equal(64, _project.AssetManager.GetAssetData<TextureData>(shader.TextureId).Bitmap!.PixelSize.Width);
+        Assert.Equal(64, _project.AssetManager.GetAssetData<TextureData>(shader.TextureId).Width);
         // Crash's shadow falls on it like on the game's scenery: with the GS's FBA on it had none
         Assert.True(shader.ReceivesShadows);
 

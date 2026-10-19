@@ -127,7 +127,7 @@ public sealed class AssetDeletionTests : IDisposable
         var (pixels, width, height) = TextureData.DecodePng(png);
         var data = ((IAsset)placeholder).GetData<TextureData>();
         Assert.Equal((128, 128), (width, height));
-        Assert.Equal((width, height), (data.Bitmap!.PixelSize.Width, data.Bitmap.PixelSize.Height));
+        Assert.Equal((width, height), (data.Width, data.Height));
         Assert.Equal(pixels, data.GetPixels());
         var palette = PS2AnyTexture.HasPaletteLayout(width, height);
         Assert.Equal((palette ? ITwinTexture.TexturePixelFormat.PSMT8 : ITwinTexture.TexturePixelFormat.PSMCT32, palette), (placeholder.PixelFormat, placeholder.GenerateMipmaps));

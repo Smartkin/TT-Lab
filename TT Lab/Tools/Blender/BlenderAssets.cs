@@ -161,7 +161,7 @@ public static class BlenderAssets
                 string.Empty, TwinIdGeneratorServiceProvider.GetGenerator<Texture>(), asset =>
                 {
                     var data = GameTexture(asset, name, png);
-                    ((Texture)asset).UseGameLayout(data.Bitmap!.PixelSize.Width, data.Bitmap.PixelSize.Height);
+                    ((Texture)asset).UseGameLayout(data.Width, data.Height);
                     asset.SetData(data);
                     if (blenderId != null)
                     {
@@ -191,8 +191,7 @@ public static class BlenderAssets
         {
             var current = ((IAsset)texture).GetData<TextureData>();
             var made = GameTexture(texture, name, png);
-            var size = made.Bitmap!.PixelSize;
-            var sameSize = current.Bitmap != null && current.Bitmap.PixelSize == size;
+            var sameSize = current.HasPixels && current.Width == made.Width && current.Height == made.Height;
             if (sameSize && made.GetPixels().AsSpan().SequenceEqual(current.GetPixels()))
             {
                 made.Dispose();
@@ -201,7 +200,7 @@ public static class BlenderAssets
 
             if (!sameSize)
             {
-                texture.UseGameLayout(size.Width, size.Height);
+                texture.UseGameLayout(made.Width, made.Height);
             }
 
             texture.SetData(made);
@@ -457,8 +456,7 @@ public static class BlenderAssets
         var resized = data.ResizedForTheGame();
         if (resized != data)
         {
-            var size = data.Bitmap!.PixelSize;
-            Log.WriteLine($"Resized the {size.Width}x{size.Height} picture {name} from Blender to {resized.Bitmap!.PixelSize.Width}x{resized.Bitmap.PixelSize.Height}, " +
+            Log.WriteLine($"Resized the {data.Width}x{data.Height} picture {name} from Blender to {resized.Width}x{resized.Height}, " +
                           $"the biggest the game takes is {TextureData.MaxGameSize}x{TextureData.MaxGameSize}");
             data.Dispose();
         }

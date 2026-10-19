@@ -95,7 +95,7 @@ public class TextureDataTests
 
         var resized = big.ResizedForTheGame();
 
-        Assert.Equal((256, 128), (resized.Bitmap!.PixelSize.Width, resized.Bitmap.PixelSize.Height));
+        Assert.Equal((256, 128), (resized.Width, resized.Height));
         var resizedPixels = resized.GetPixels();
         Assert.Equal(0xFFFF0000, resizedPixels[0]);
         Assert.Equal(0x800000FFu, resizedPixels[255]);

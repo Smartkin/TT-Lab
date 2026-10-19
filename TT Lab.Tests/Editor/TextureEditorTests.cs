@@ -6,6 +6,7 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Tests.Support;
+using TT_Lab.Util;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Descs;
 using TT_Lab.ViewModels.Editors.Graphics;
@@ -58,9 +59,9 @@ public sealed class TextureEditorTests : IDisposable
         editor.ReplaceWith(WritePng(texture, 32, 0xFF204060));
 
         var data = ((IAsset)texture).GetData<TextureData>();
-        Assert.Equal(32, data.Bitmap!.PixelSize.Width);
+        Assert.Equal(32, data.Width);
         Assert.Same(data, editor.CurrentValue);
-        Assert.Same(data.Bitmap, editor.Texture);
+        Assert.Same(TextureBitmaps.Of(data), editor.Texture);
         Assert.Same(data, node.GetValue());
         Assert.True(document.IsDirty);
         // The data can't be taken back by undo, the history starts over
@@ -102,7 +103,7 @@ public sealed class TextureEditorTests : IDisposable
         Assert.StartsWith("Mip 2 of", editor.LevelText);
 
         editor.ShowsOriginal = true;
-        Assert.Same(((IAsset)texture).GetData<TextureData>().Bitmap, editor.Texture);
+        Assert.Same(TextureBitmaps.Of(((IAsset)texture).GetData<TextureData>()), editor.Texture);
         Assert.False(editor.CanPickLevel);
         editor.ShowsOriginal = false;
 

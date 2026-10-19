@@ -231,8 +231,8 @@ public sealed class BlenderLinkAssets(BlenderLinkSession session)
         var document = place.Document;
         var current = DataOf<TextureData>(texture);
         var made = BlenderAssets.GameTexture(texture, texture.Alias, png);
-        var size = made.Bitmap!.PixelSize;
-        if (current.Bitmap != null && current.Bitmap.PixelSize == size && made.GetPixels().AsSpan().SequenceEqual(current.GetPixels()))
+        var (width, height) = (made.Width, made.Height);
+        if (current.HasPixels && current.Width == width && current.Height == height && made.GetPixels().AsSpan().SequenceEqual(current.GetPixels()))
         {
             // The same picture at the game's size: Blender's PNG is the texture's from now on, saved with what it saves
             made.Dispose();
@@ -245,10 +245,10 @@ public sealed class BlenderLinkAssets(BlenderLinkSession session)
         using (LinkedDocuments.Step(document, texture.Alias, session))
         {
             // A picture of another size gets the layout the game's tools gave pictures of its size, in the same step (undone with it)
-            if (current.Bitmap == null || current.Bitmap.PixelSize != size)
+            if (!current.HasPixels || current.Width != width || current.Height != height)
             {
                 var layout = new Texture();
-                layout.UseGameLayout(size.Width, size.Height);
+                layout.UseGameLayout(width, height);
                 place.Value(nameof(Texture.PixelFormat)).SetValue(layout.PixelFormat);
                 place.Value(nameof(Texture.TextureFunction)).SetValue(layout.TextureFunction);
                 place.Value(nameof(Texture.GenerateMipmaps)).SetValue(layout.GenerateMipmaps);

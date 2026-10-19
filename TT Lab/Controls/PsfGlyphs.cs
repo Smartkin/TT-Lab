@@ -2,14 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using TT_Lab.AssetData.Global;
 using TT_Lab.AssetData.Graphics;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Global;
+using TT_Lab.Util;
 
 namespace TT_Lab.Controls;
 
@@ -79,7 +78,7 @@ public sealed class PsfGlyphs
         var pages = font.FontPages.Select(page =>
         {
             var texture = assetManager.GetAssetData<TextureData>(assetManager.GetAssetData<PTCData>(page).TextureID);
-            return (Pixels: texture.GetPixels(), texture.Bitmap!.PixelSize);
+            return (Pixels: texture.GetPixels(), PixelSize: new PixelSize(texture.Width, texture.Height));
         }).ToList();
 
         var glyphs = new PsfGlyphs { LineHeight = font.CharacterData.Select(character => (double)character.Size.Y).DefaultIfEmpty(0).Max() };
@@ -136,14 +135,6 @@ public sealed class PsfGlyphs
             return null;
         }
 
-        var handle = GCHandle.Alloc(glyph, GCHandleType.Pinned);
-        try
-        {
-            return new Bitmap(PixelFormat.Bgra8888, AlphaFormat.Unpremul, handle.AddrOfPinnedObject(), new PixelSize(width, height), new Vector(96, 96), width * 4);
-        }
-        finally
-        {
-            handle.Free();
-        }
+        return TextureBitmaps.Create(glyph, width, height);
     }
 }
