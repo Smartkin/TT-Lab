@@ -213,7 +213,8 @@ public static class ValuesPaste
     // A link field takes links to its kind of asset
     private static string? WhyNotLinks(CopiedValues copied, PropertyNode link)
     {
-        if (link.Metadata?.EditorParams.TryGetValue(UriLinkViewModel.BrowseType, out var browse) != true || browse is not Type browseType || browseType == typeof(IAsset))
+        var rule = FieldRule.Of(link.Metadata?.EditorParams);
+        if (rule.Kind == typeof(IAsset))
         {
             return null;
         }
@@ -227,10 +228,9 @@ public static class ValuesPaste
                 continue;
             }
 
-            var asset = assets.GetAsset(uri);
-            if (!browseType.IsInstanceOfType(asset))
+            if (rule.WhyNot(HolderContext.None, uri, LinkChecks.Kind) != null)
             {
-                return $"The copied link is to a {Friendly(asset.GetType())}, this links {Friendly(browseType)} assets";
+                return $"The copied link is to a {Friendly(assets.GetAsset(uri).GetType())}, this links {Friendly(rule.Kind)} assets";
             }
         }
 
@@ -422,7 +422,7 @@ public static class ValuesPaste
                 return;
             }
 
-            if (WhyNotLink(uri, node.Metadata, node) is { } why)
+            if (WhyNotLink(uri, node.Metadata, UriLinkViewModel.ContextOf(node), NodeLinkChecks) is { } why)
             {
                 Limits.Add($"{name} {why}, it keeps its link");
                 return;
@@ -560,7 +560,7 @@ public static class ValuesPaste
                     return null;
                 }
 
-                if (WhyNotLink(uri, metadata, null, owner?.Package) is { } why)
+                if (WhyNotLink(uri, metadata, owner == null ? HolderContext.None : HolderContext.Of(owner), BuiltLinkChecks) is { } why)
                 {
                     Limits.Add($"{name} {why}, it links nothing");
                     return LabURI.Empty;
@@ -742,40 +742,26 @@ public static class ValuesPaste
         }
 
         // A link field's rules: an asset the project has, not one the field never takes (its own chunk, one of a kind it leaves out), of its
-        // own version for game objects, their instances and behaviours
-        private static string? WhyNotLink(LabURI uri, PropertyMetadata? metadata, PropertyNode? node, LabURI? package = null)
+        // own version for game objects, their instances and behaviours. A link pasted over a node's goes by where the node is, one in a value
+        // made outside the graph (an item added to a list, a value of another kind) by the asset it goes into, without its own chunk
+        private const LinkChecks NodeLinkChecks = LinkChecks.Exists | LinkChecks.Version | LinkChecks.OwnerChunk | LinkChecks.Excluded;
+        private const LinkChecks BuiltLinkChecks = LinkChecks.Exists | LinkChecks.Version | LinkChecks.Excluded;
+
+        private static string? WhyNotLink(LabURI uri, PropertyMetadata? metadata, HolderContext context, LinkChecks checks)
         {
             if (uri == LabURI.Empty)
             {
                 return null;
             }
 
-            var assets = AssetManager.Get();
-            if (!assets.DoesAssetExist(uri))
+            return FieldRule.Of(metadata?.EditorParams).WhyNot(context, uri, checks) switch
             {
-                return "links an asset this project doesn't have";
-            }
-
-            var keeping = node != null ? UriLinkViewModel.PackageKeeping(node)?.URI : package;
-            if (AssetVersions.WhyNotUsableBy(keeping, assets.GetAsset(uri)) is { } otherVersion)
-            {
-                return $"can't link it ({otherVersion})";
-            }
-
-            var parameters = metadata?.EditorParams;
-            if (node != null && parameters?.TryGetValue(UriLinkViewModel.BrowseExcludeOwnerChunk, out var excludesOwner) == true && excludesOwner is true
-                && UriLinkViewModel.OwnerChunkOf(node) == uri)
-            {
-                return "can't link its own chunk";
-            }
-
-            if (parameters?.TryGetValue(UriLinkViewModel.BrowseExcludeWhen, out var condition) == true && condition is string property
-                && UriLinkViewModel.IsExcludedFromBrowsing(uri, property))
-            {
-                return $"can't link {assets.GetAsset(uri).Alias}";
-            }
-
-            return null;
+                null => null,
+                { Check: LinkChecks.Exists } => "links an asset this project doesn't have",
+                { Check: LinkChecks.Version } refusal => $"can't link it ({refusal.Reason})",
+                { Check: LinkChecks.OwnerChunk } => "can't link its own chunk",
+                _ => $"can't link {AssetManager.Get().GetAsset(uri).Alias}"
+            };
         }
     }
 }

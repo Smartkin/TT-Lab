@@ -432,8 +432,11 @@ public partial class ViewportViewModel
     {
         var chunk = (LevelChunk)_document!.DocumentModel;
         var assetManager = AssetManager.Get();
+        // A chunk the link's path takes: not this one, nor the startup's default chunk
+        var pathRule = FieldRule.For(typeof(ChunkLink), typeof(ChunkLink).GetProperty(nameof(ChunkLink.Path))!);
+        var context = HolderContext.Of(chunk);
         var target = assetManager.GetRelatedAssetsOf<LevelChunk>(chunk.Package)
-            .Where(other => other.URI != chunk.URI && other.Name != "default")
+            .Where(other => pathRule.WhyNot(context, other.URI, LinkChecks.Takes) == null)
             .OrderBy(other => other.Package == chunk.Package ? 0 : 1).ThenBy(other => other.URI.ToString(), StringComparer.Ordinal)
             .FirstOrDefault();
         var position = NewResourcePosition();
