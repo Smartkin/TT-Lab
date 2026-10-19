@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- The core part of the tests' plugin: TT Lab.Tests and TT Lab.Core.Tests stage its plugin/ layout (StageTestPlugins), never reference
+         its assembly, so its dependency only loads from the plugin's own folder -->
+    <PropertyGroup>
+        <TargetFramework>net8.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <IsPackable>false</IsPackable>
+        <Version>1.0.0</Version>
+        <!-- The SDK took TT Lab.Core (a name with a space) for a transitive reference of its own as well, which it copied -->
+        <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+        <!-- TwinTech is x64 -->
+        <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3270</MSBuildWarningsAsMessages>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- TT Lab's assemblies are TT Lab's: not copied, and kept from flowing to the test projects -->
+        <ProjectReference Include="..\..\..\TT Lab.Core\TT Lab.Core.csproj" Private="false" PrivateAssets="all" />
+        <ProjectReference Include="..\..\..\TwinTech\TwinTech.csproj" Private="false" PrivateAssets="all" />
+        <ProjectReference Include="..\TestPlugin.Dependency\TestPlugin.Dependency.csproj" PrivateAssets="all" />
+    </ItemGroup>
+
+    <!-- bin/.../plugin/: plugin.json and core/ (the assembly and its own dependencies) -->
+    <Target Name="LayOutTestPlugin" AfterTargets="Build">
+        <ItemGroup>
+            <_TestPluginCoreFile Include="$(TargetPath)" />
+            <_TestPluginCoreFile Include="@(ReferenceCopyLocalPaths)" Condition="'%(Extension)' == '.dll'" />
+        </ItemGroup>
+        <Copy SourceFiles="plugin.json" DestinationFolder="$(OutDir)plugin" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="@(_TestPluginCoreFile)" DestinationFolder="$(OutDir)plugin/core" SkipUnchangedFiles="true" />
+    </Target>
+
+</Project>

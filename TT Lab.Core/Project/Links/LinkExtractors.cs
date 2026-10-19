@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using TT_Lab.Plugins;
 
 namespace TT_Lab.Project.Links;
 
@@ -24,6 +25,8 @@ public static class LinkExtractors
 
     static LinkExtractors()
     {
+        ExtensionLedger.AddRegistry(nameof(LinkExtractors), key => Remove((string)key));
+        using var ttLab = ExtensionLedger.AsTtLab();
         Register(Metadata, new MetadataLinkExtractor());
         Register(Data, new JsonDataLinkExtractor());
         Register(Model, new ModelFileLinkExtractor());
@@ -34,16 +37,30 @@ public static class LinkExtractors
 
     public static IReadOnlyList<KeyValuePair<string, ILinkExtractor>> All => _registered;
 
+    // A plugin can't take a kind TT Lab or another plugin has (ExtensionLedger)
     public static void Register(string kind, ILinkExtractor extractor)
     {
         ArgumentException.ThrowIfNullOrEmpty(kind);
         ArgumentNullException.ThrowIfNull(extractor);
+        if (!ExtensionLedger.Claim(nameof(LinkExtractors), kind, ExtensionLedger.OwnerOf(extractor), $"the extractor of {kind} links"))
+        {
+            return;
+        }
+
         lock (Registering)
         {
             var registered = _registered;
             var index = registered.FindIndex(entry => entry.Key == kind);
             var entry = new KeyValuePair<string, ILinkExtractor>(kind, extractor);
             _registered = index < 0 ? registered.Add(entry) : registered.SetItem(index, entry);
+        }
+    }
+
+    private static void Remove(string kind)
+    {
+        lock (Registering)
+        {
+            _registered = _registered.RemoveAll(entry => entry.Key == kind);
         }
     }
 

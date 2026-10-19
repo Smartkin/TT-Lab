@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using TT_Lab.Plugins;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.Assets;
@@ -15,50 +16,111 @@ namespace TT_Lab.Assets;
 /// </summary>
 public static class TypeKeys
 {
+    private const string Registry = nameof(TypeKeys);
+
     private static readonly object RegisterLock = new();
-    private static readonly HashSet<Assembly> Registered = [];
+    // In the order they were registered: what an assembly registered first keeps its names, also once one registered before it is revoked
+    private static readonly List<Assembly> Registered = [];
+    private static readonly Assembly[] Builtin = [typeof(TypeKeys).Assembly, typeof(ITwinItem).Assembly];
     // The types' keys and aliases. Replaced whole and never changed after: assets are read in parallel while a plugin may register its
     // assembly
     private static volatile Dictionary<string, Type> _names = new(StringComparer.Ordinal);
 
     static TypeKeys()
     {
-        Register(typeof(TypeKeys).Assembly);
-        Register(typeof(ITwinItem).Assembly);
+        ExtensionLedger.AddRegistry(Registry, key => Revoke((Assembly)key));
+        foreach (var assembly in Builtin)
+        {
+            Register(assembly);
+        }
     }
 
     // A name a type of an assembly registered before has, its key or an alias, stays that type's: a plugin can't take the place of TT
-    // Lab's types, nor of the names they had before they got renamed. Within an assembly a type's key comes before another type's alias
+    // Lab's types, nor of the names they had before they got renamed. Within an assembly a type's key comes before another type's alias.
+    // Names in TT Lab's namespaces (TT_Lab., Twinsanity.) are TT Lab's alone, another assembly's are left out: a plugin's type taking a name
+    // TT Lab hasn't used yet would take the files of the type a later TT Lab gives it
     public static void Register(Assembly assembly)
     {
+        var owner = Builtin.Contains(assembly) ? null : ExtensionLedger.OwnerOf(assembly);
         lock (RegisterLock)
         {
-            if (!Registered.Add(assembly))
+            if (Registered.Contains(assembly) || !ExtensionLedger.Claim(Registry, assembly, owner, assembly.GetName().Name))
             {
                 return;
             }
 
+            Registered.Add(assembly);
             var names = new Dictionary<string, Type>(_names, StringComparer.Ordinal);
-            var types = KeyedTypesOf(assembly).ToList();
-            foreach (var type in types)
-            {
-                AddName(names, KeyOf(type), type);
-            }
-
-            foreach (var type in types.Where(type => type.IsDefined(typeof(TypeKeyAliasAttribute), false)))
-            {
-                foreach (var alias in type.GetCustomAttributes<TypeKeyAliasAttribute>(false))
-                {
-                    AddName(names, alias.Key, type);
-                }
-            }
-
+            AddNames(names, assembly, true);
             _names = names;
         }
     }
 
-    private static void AddName(Dictionary<string, Type> names, string name, Type type)
+    // Takes an assembly's names back (a plugin whose entry point failed), the names its types had taken from others' given back to them
+    internal static void Revoke(Assembly assembly)
     {
+        lock (RegisterLock)
+        {
+            if (!Registered.Remove(assembly))
+            {
+                return;
+            }
+
+            var names = new Dictionary<string, Type>(StringComparer.Ordinal);
+            foreach (var registered in Registered)
+            {
+                AddNames(names, registered, false);
+            }
+
+            _names = names;
+        }
+
+        ExtensionLedger.Release(Registry, assembly);
+    }
+
+    internal static bool IsRegistered(Assembly assembly)
+    {
+        lock (RegisterLock)
+        {
+            return Registered.Contains(assembly);
+        }
+    }
+
+    private static void AddNames(Dictionary<string, Type> names, Assembly assembly, bool warn)
+    {
+        var builtin = Builtin.Contains(assembly);
+        var types = KeyedTypesOf(assembly).ToList();
+        foreach (var type in types)
+        {
+            AddName(names, KeyOf(type), type, builtin, warn);
+        }
+
+        foreach (var type in types.Where(type => type.IsDefined(typeof(TypeKeyAliasAttribute), false)))
+        {
+            foreach (var alias in type.GetCustomAttributes<TypeKeyAliasAttribute>(false))
+            {
+                AddName(names, alias.Key, type, builtin, warn);
+            }
+        }
+
+        if (!builtin && warn)
+        {
+            WarnAboutSharedFolders(names, types);
+        }
+    }
+
+    private static void AddName(Dictionary<string, Type> names, string name, Type type, bool builtin, bool warn)
+    {
+        if (!builtin && PluginChecks.IsReserved(name))
+        {
+            if (warn)
+            {
+                Log.WriteLine($"{Describe(type)} is named {name}, in TT Lab's namespaces, which TT Lab keeps to itself: files naming it aren't read as it", Log.LogType.Warning);
+            }
+
+            return;
+        }
+
         if (!names.TryGetValue(name, out var taken))
         {
             names.Add(name, type);
@@ -66,7 +128,7 @@ public static class TypeKeys
         }
 
         // An alias given twice, or that's the type's own key, names nothing new
-        if (taken == type)
+        if (taken == type || !warn)
         {
             return;
         }
@@ -74,6 +136,21 @@ public static class TypeKeys
         var role = KeyOf(type) == name ? "key" : "alias";
         var takenRole = KeyOf(taken) == name ? "the key" : "an alias";
         Log.WriteLine($"{Describe(type)} has the {role} {name}, which is {takenRole} of {Describe(taken)}, files naming it get that one", Log.LogType.Warning);
+    }
+
+    // Assets are kept in folders named after their type's name (their section's), an asset type of another assembly of a name TT Lab's
+    // types have shares their folders
+    private static void WarnAboutSharedFolders(Dictionary<string, Type> names, List<Type> types)
+    {
+        foreach (var type in types.Where(type => typeof(IAsset).IsAssignableFrom(type) && !type.IsAbstract))
+        {
+            var ttLabs = names.Values.FirstOrDefault(other => other != type && other.Assembly == typeof(TypeKeys).Assembly && other.Name == type.Name &&
+                                                              typeof(IAsset).IsAssignableFrom(other));
+            if (ttLabs != null)
+            {
+                Log.WriteLine($"{Describe(type)} has the name of TT Lab's asset type {KeyOf(ttLabs)}, their assets would share folders", Log.LogType.Warning);
+            }
+        }
     }
 
     private static string Describe(Type type) => $"{KeyOf(type)} of {type.Assembly.GetName().Name}";
