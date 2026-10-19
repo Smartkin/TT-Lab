@@ -58,7 +58,7 @@ public sealed class DiscordPresence : IDisposable
         _clock = clock;
     }
 
-    internal static bool IsEnabled => Preferences.GetPreference<bool>(Preferences.DiscordRichPresence);
+    internal static bool IsEnabled => Preferences.GetPreference<bool>(UiPreferences.DiscordRichPresence);
 
     public void Start()
     {
@@ -178,7 +178,7 @@ public sealed class DiscordPresence : IDisposable
 
     private void OnPreferenceChanged(object? sender, Preferences.PreferenceChangedArgs args)
     {
-        if (args.PreferenceName == Preferences.DiscordRichPresence)
+        if (args.PreferenceName == UiPreferences.DiscordRichPresence)
         {
             _toUiThread(() =>
             {

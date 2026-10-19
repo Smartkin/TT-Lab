@@ -24,7 +24,7 @@ public sealed class BlenderEditingTests : IDisposable
 {
     private readonly TestProject _project = new();
     private readonly string _state = Path.Combine(Path.GetTempPath(), "TT Lab Tests", "Editing " + Guid.NewGuid().ToString("N"));
-    private readonly string _blenderPreference = Preferences.GetPreference<string>(Preferences.BlenderPath);
+    private readonly string _blenderPreference = Preferences.GetPreference<string>(UiPreferences.BlenderPath);
     private readonly string _blendFiles = BlendFiles.Folder;
     private readonly string _installed = BlenderAddonInstaller.Folder;
     private readonly Func<ProcessStartInfo, bool> _start = BlenderEditing.Start;
@@ -45,7 +45,7 @@ public sealed class BlenderEditingTests : IDisposable
         BlenderAddonInstaller.Folder = _state;
         var blender = Path.Combine(_state, "blender");
         File.WriteAllText(blender, string.Empty);
-        Preferences.SetPreference(Preferences.BlenderPath, blender);
+        Preferences.SetPreference(UiPreferences.BlenderPath, blender);
         // The add-on next to TT Lab counts as installed, tests run no Blender
         if (BlenderAddonInstaller.BundledZip() is { } zip)
         {
@@ -67,7 +67,7 @@ public sealed class BlenderEditingTests : IDisposable
         BlenderEditing.AskWhereToSave = _askWhereToSave;
         BlenderEditing.AskNewOrExisting = _askNewOrExisting;
         BlenderEditing.AskForBlendFile = _askForBlendFile;
-        Preferences.SetPreference(Preferences.BlenderPath, _blenderPreference);
+        Preferences.SetPreference(UiPreferences.BlenderPath, _blenderPreference);
         BlendFiles.Folder = _blendFiles;
         BlenderAddonInstaller.Folder = _installed;
         _project.Dispose();

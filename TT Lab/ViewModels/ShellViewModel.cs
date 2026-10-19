@@ -223,7 +223,7 @@ public class ShellViewModel : Screen, ILabManager
 
     public async Task OpenProject()
     {
-        var proj = await UiUtils.GetFileFromDialogueAsync("Choose TT Lab Project...", "TT Lab Project Files", ["*.tson", "*.xson"], Preferences.GetPreference<string>(Preferences.ProjectsPath));
+        var proj = await UiUtils.GetFileFromDialogueAsync("Choose TT Lab Project...", "TT Lab Project Files", ["*.tson", "*.xson"], Preferences.GetPreference<string>(UiPreferences.ProjectsPath));
         if (proj != string.Empty)
         {
             await OpenProjectAt(System.IO.Path.GetDirectoryName(proj)!);

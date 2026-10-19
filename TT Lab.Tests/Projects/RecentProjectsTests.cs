@@ -34,16 +34,16 @@ public sealed class RecentProjectsTests
     [Fact]
     public void TheListIsReadBackFromTheSettingsFile()
     {
-        var previous = Preferences.GetPreference<List<string>>(Preferences.RecentProjects);
+        var previous = Preferences.GetPreference<List<string>>(UiPreferences.RecentProjects);
         try
         {
-            Preferences.SetPreference(Preferences.RecentProjects, new JArray(Project(1), Project(2)));
+            Preferences.SetPreference(UiPreferences.RecentProjects, new JArray(Project(1), Project(2)));
 
-            Assert.Equal([Project(1), Project(2)], Preferences.GetPreference<List<string>>(Preferences.RecentProjects));
+            Assert.Equal([Project(1), Project(2)], Preferences.GetPreference<List<string>>(UiPreferences.RecentProjects));
         }
         finally
         {
-            Preferences.SetPreference(Preferences.RecentProjects, previous);
+            Preferences.SetPreference(UiPreferences.RecentProjects, previous);
         }
     }
 }

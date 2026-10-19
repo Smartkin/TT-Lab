@@ -78,7 +78,7 @@ public class PreferencesViewModel : Screen
         set => SetExpanded(BlenderSection, value);
     }
 
-    private static bool IsExpanded(string section) => !Preferences.GetPreference<List<string>>(Preferences.CollapsedPreferenceSections).Contains(section);
+    private static bool IsExpanded(string section) => !Preferences.GetPreference<List<string>>(UiPreferences.CollapsedPreferenceSections).Contains(section);
 
     private void SetExpanded(string section, bool expanded, [CallerMemberName] string? property = null)
     {
@@ -87,13 +87,13 @@ public class PreferencesViewModel : Screen
             return;
         }
 
-        var collapsed = Preferences.GetPreference<List<string>>(Preferences.CollapsedPreferenceSections).Where(name => name != section).ToList();
+        var collapsed = Preferences.GetPreference<List<string>>(UiPreferences.CollapsedPreferenceSections).Where(name => name != section).ToList();
         if (!expanded)
         {
             collapsed.Add(section);
         }
 
-        Preferences.SetPreference(Preferences.CollapsedPreferenceSections, collapsed);
+        Preferences.SetPreference(UiPreferences.CollapsedPreferenceSections, collapsed);
         NotifyOfPropertyChange(property);
     }
     
@@ -105,10 +105,10 @@ public class PreferencesViewModel : Screen
 
     public bool AreEasterEggsEnabled
     {
-        get => Preferences.GetPreference<bool>(Preferences.SillinessEnabled);
+        get => Preferences.GetPreference<bool>(UiPreferences.SillinessEnabled);
         set
         {
-            Preferences.SetPreference(Preferences.SillinessEnabled, value);
+            Preferences.SetPreference(UiPreferences.SillinessEnabled, value);
             NotifyOfPropertyChange();
         }
     }
@@ -135,10 +135,10 @@ public class PreferencesViewModel : Screen
 
     public string ProjectsPath
     {
-        get => Preferences.GetPreference<string>(Preferences.ProjectsPath);
+        get => Preferences.GetPreference<string>(UiPreferences.ProjectsPath);
         set
         {
-            Preferences.SetPreference(Preferences.ProjectsPath, value);
+            Preferences.SetPreference(UiPreferences.ProjectsPath, value);
             NotifyOfPropertyChange();
         }
     }
@@ -186,10 +186,10 @@ public class PreferencesViewModel : Screen
 
     public bool DiscordEnabled
     {
-        get => Preferences.GetPreference<bool>(Preferences.DiscordRichPresence);
+        get => Preferences.GetPreference<bool>(UiPreferences.DiscordRichPresence);
         set
         {
-            Preferences.SetPreference(Preferences.DiscordRichPresence, value);
+            Preferences.SetPreference(UiPreferences.DiscordRichPresence, value);
             NotifyOfPropertyChange();
         }
     }
@@ -235,10 +235,10 @@ public class PreferencesViewModel : Screen
     // Blender: what Edit in Blender opens models in (Tools/Blender), none picked finds it on its own
     public string BlenderPath
     {
-        get => Preferences.GetPreference<string>(Preferences.BlenderPath);
+        get => Preferences.GetPreference<string>(UiPreferences.BlenderPath);
         set
         {
-            Preferences.SetPreference(Preferences.BlenderPath, value);
+            Preferences.SetPreference(UiPreferences.BlenderPath, value);
             NotifyOfPropertyChange();
             NotifyOfPropertyChange(nameof(FoundBlender));
         }

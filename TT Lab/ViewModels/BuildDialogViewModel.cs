@@ -81,7 +81,7 @@ public sealed partial class BuildDialogViewModel : ReactiveObject
 
         this.WhenAnyValue(x => x.SelectedProfile).Subscribe(LoadProfile);
         this.WhenAnyValue(x => x.IsPs2, x => x.Filter).Subscribe(_ => UpdateShownChunks());
-        var lastUsed = Preferences.GetPreference<string>(Preferences.LastBuildProfile);
+        var lastUsed = Preferences.GetPreference<string>(UiPreferences.LastBuildProfile);
         SelectedProfile = Profiles.FirstOrDefault(profile => profile.Name == lastUsed) ?? Profiles[0];
     }
 
@@ -220,7 +220,7 @@ public sealed partial class BuildDialogViewModel : ReactiveObject
             return;
         }
 
-        Preferences.SetPreference(Preferences.LastBuildProfile, profile.Name);
+        Preferences.SetPreference(UiPreferences.LastBuildProfile, profile.Name);
         Result = profile;
         CloseRequested?.Invoke();
     }

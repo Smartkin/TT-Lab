@@ -188,7 +188,7 @@ namespace TT_Lab.Project
 
         public string ProjectTitle => OpenedProject != null ? $"TT Lab - {OpenedProject.Name}" : "TT Lab";
 
-        public IReadOnlyList<string> RecentProjects => Preferences.GetPreference<List<string>>(Preferences.RecentProjects);
+        public IReadOnlyList<string> RecentProjects => Preferences.GetPreference<List<string>>(UiPreferences.RecentProjects);
 
         public void CreateProject(string name, string path, string? discContentPathPS2, string? discContentPathXbox, bool copyDiscContents)
         {
@@ -1171,7 +1171,7 @@ namespace TT_Lab.Project
                 return;
             }
 
-            Preferences.SetPreference(Preferences.RecentProjects, recents);
+            Preferences.SetPreference(UiPreferences.RecentProjects, recents);
             Preferences.Save();
             RecentProjectsChanged?.Invoke();
         }

@@ -214,7 +214,7 @@ public partial class ViewportViewModel : ReactiveObject
         RotationSnap = new SnapStep(15.0f, 1.0f, 5.0f, 10.0f, 15.0f, 22.5f, 30.0f, 45.0f, 90.0f);
         ScaleSnap = new SnapStep(0.1f, 0.01f, 0.05f, 0.1f, 0.25f, 0.5f, 1.0f);
         LoadSnappingPreferences();
-        CullsLods = Preferences.GetPreference<bool>(Preferences.ViewportLodCulling);
+        CullsLods = Preferences.GetPreference<bool>(UiPreferences.ViewportLodCulling);
         // Snapping and the LODs' culling are set up the same in all viewports, changing them in one changes them everywhere
         Preferences.PreferenceChanged += OnPreferenceChanged;
         Disposable.Create(() => Preferences.PreferenceChanged -= OnPreferenceChanged).DisposeWith(_closeDisposables);
@@ -295,7 +295,7 @@ public partial class ViewportViewModel : ReactiveObject
         _isOgiViewer = document.DocumentModel is TT_Lab.Assets.Code.OGI;
         if (_isOgiViewer)
         {
-            ShowsSkeletons = Preferences.GetPreference<bool>(Preferences.OgiViewerSkeleton);
+            ShowsSkeletons = Preferences.GetPreference<bool>(UiPreferences.OgiViewerSkeleton);
         }
         FollowGameLaunch(document);
         FollowBlenderEditing();
@@ -365,7 +365,7 @@ public partial class ViewportViewModel : ReactiveObject
 
             if (_isOgiViewer)
             {
-                Preferences.SetPreference(Preferences.OgiViewerSkeleton, value);
+                Preferences.SetPreference(UiPreferences.OgiViewerSkeleton, value);
             }
         }
     }
@@ -385,7 +385,7 @@ public partial class ViewportViewModel : ReactiveObject
                 _renderContext.CullsLods = value;
             }
 
-            Preferences.SetPreference(Preferences.ViewportLodCulling, value);
+            Preferences.SetPreference(UiPreferences.ViewportLodCulling, value);
         }
     }
 
@@ -1823,36 +1823,36 @@ public partial class ViewportViewModel : ReactiveObject
 
     private void LoadSnappingPreferences()
     {
-        IsSnapping = Preferences.GetPreference<bool>(Preferences.ViewportSnapping);
-        IsGridShown = Preferences.GetPreference<bool>(Preferences.ViewportGridShown);
-        TranslationSnap.Value = Preferences.GetPreference<float>(Preferences.ViewportTranslationSnap);
-        RotationSnap.Value = Preferences.GetPreference<float>(Preferences.ViewportRotationSnap);
-        ScaleSnap.Value = Preferences.GetPreference<float>(Preferences.ViewportScaleSnap);
+        IsSnapping = Preferences.GetPreference<bool>(UiPreferences.ViewportSnapping);
+        IsGridShown = Preferences.GetPreference<bool>(UiPreferences.ViewportGridShown);
+        TranslationSnap.Value = Preferences.GetPreference<float>(UiPreferences.ViewportTranslationSnap);
+        RotationSnap.Value = Preferences.GetPreference<float>(UiPreferences.ViewportRotationSnap);
+        ScaleSnap.Value = Preferences.GetPreference<float>(UiPreferences.ViewportScaleSnap);
     }
 
     private void SaveSnappingPreferences()
     {
-        Preferences.SetPreference(Preferences.ViewportSnapping, IsSnapping);
-        Preferences.SetPreference(Preferences.ViewportGridShown, IsGridShown);
-        Preferences.SetPreference(Preferences.ViewportTranslationSnap, (double)TranslationSnap.Value);
-        Preferences.SetPreference(Preferences.ViewportRotationSnap, (double)RotationSnap.Value);
-        Preferences.SetPreference(Preferences.ViewportScaleSnap, (double)ScaleSnap.Value);
+        Preferences.SetPreference(UiPreferences.ViewportSnapping, IsSnapping);
+        Preferences.SetPreference(UiPreferences.ViewportGridShown, IsGridShown);
+        Preferences.SetPreference(UiPreferences.ViewportTranslationSnap, (double)TranslationSnap.Value);
+        Preferences.SetPreference(UiPreferences.ViewportRotationSnap, (double)RotationSnap.Value);
+        Preferences.SetPreference(UiPreferences.ViewportScaleSnap, (double)ScaleSnap.Value);
     }
 
     private void OnPreferenceChanged(object? sender, Preferences.PreferenceChangedArgs e)
     {
-        if (e.PreferenceName == Preferences.ViewportLodCulling)
+        if (e.PreferenceName == UiPreferences.ViewportLodCulling)
         {
-            CullsLods = Preferences.GetPreference<bool>(Preferences.ViewportLodCulling);
+            CullsLods = Preferences.GetPreference<bool>(UiPreferences.ViewportLodCulling);
         }
         else if (e.PreferenceName.StartsWith("Viewport", StringComparison.Ordinal))
         {
             LoadSnappingPreferences();
         }
 
-        if (e.PreferenceName == Preferences.OgiViewerSkeleton && _isOgiViewer)
+        if (e.PreferenceName == UiPreferences.OgiViewerSkeleton && _isOgiViewer)
         {
-            ShowsSkeletons = Preferences.GetPreference<bool>(Preferences.OgiViewerSkeleton);
+            ShowsSkeletons = Preferences.GetPreference<bool>(UiPreferences.OgiViewerSkeleton);
         }
     }
 

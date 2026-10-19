@@ -240,7 +240,7 @@ public static class BlenderEditing
     // Found, with the add-on TT Lab comes with
     private static async Task<BlenderInstall?> ReadyBlender()
     {
-        var blender = BlenderInstall.Find(Preferences.GetPreference<string>(Preferences.BlenderPath));
+        var blender = BlenderInstall.Find(Preferences.GetPreference<string>(UiPreferences.BlenderPath));
         if (blender == null)
         {
             Log.WriteLine("No Blender found: pick its executable in the Preferences' Blender section", Log.LogType.Warning);

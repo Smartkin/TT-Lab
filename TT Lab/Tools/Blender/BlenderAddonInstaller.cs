@@ -124,7 +124,7 @@ public static class BlenderAddonInstaller
     /// <returns>What went wrong, none when it's installed</returns>
     public static async Task<string?> InstallIntoPreferredBlender()
     {
-        var blender = BlenderInstall.Find(Preferences.GetPreference<string>(Preferences.BlenderPath));
+        var blender = BlenderInstall.Find(Preferences.GetPreference<string>(UiPreferences.BlenderPath));
         var zip = BundledZip();
         var problem = blender == null ? "No Blender found: pick its executable in the Preferences' Blender section"
             : zip == null ? "TT Lab has no add-on next to it (BlenderTools/dist)"

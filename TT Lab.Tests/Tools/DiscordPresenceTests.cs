@@ -15,9 +15,9 @@ namespace TT_Lab.Tests.Tools;
 public sealed class DiscordPresenceTests : IDisposable
 {
     private static readonly DateTime Opened = new(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc);
-    private readonly bool _wasEnabled = Preferences.GetPreference<bool>(Preferences.DiscordRichPresence);
+    private readonly bool _wasEnabled = Preferences.GetPreference<bool>(UiPreferences.DiscordRichPresence);
 
-    public void Dispose() => Preferences.SetPreference(Preferences.DiscordRichPresence, _wasEnabled);
+    public void Dispose() => Preferences.SetPreference(UiPreferences.DiscordRichPresence, _wasEnabled);
 
     // Only the type of the asset matters
     private static IAsset Of<T>() where T : IAsset => (IAsset)RuntimeHelpers.GetUninitializedObject(typeof(T));
@@ -143,12 +143,12 @@ public sealed class DiscordPresenceTests : IDisposable
         }, action => action(), () => now);
         presence.ConnectionChanged += () => connections.Add(presence.Connection);
 
-        Preferences.SetPreference(Preferences.DiscordRichPresence, false);
+        Preferences.SetPreference(UiPreferences.DiscordRichPresence, false);
         presence.Tick();
         Assert.Empty(clients);
         Assert.Equal(PresenceConnection.Off, presence.Connection);
 
-        Preferences.SetPreference(Preferences.DiscordRichPresence, true);
+        Preferences.SetPreference(UiPreferences.DiscordRichPresence, true);
         presence.Tick();
         var first = Assert.Single(clients);
         Assert.True(first.Connected);
@@ -185,7 +185,7 @@ public sealed class DiscordPresenceTests : IDisposable
         clients[1].RaiseReady();
         Assert.Equal("Changing materials...", Assert.Single(clients[1].Shown).State);
 
-        Preferences.SetPreference(Preferences.DiscordRichPresence, false);
+        Preferences.SetPreference(UiPreferences.DiscordRichPresence, false);
         presence.Tick();
         Assert.Equal(PresenceConnection.Off, presence.Connection);
         Assert.True(SpinWait.SpinUntil(() => clients[1].Disposed, TimeSpan.FromSeconds(5)));
