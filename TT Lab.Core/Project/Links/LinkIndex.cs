@@ -38,6 +38,8 @@ internal sealed record LinkIndexOptions
     public TimeSpan PersistDelay { get; init; } = TimeSpan.FromSeconds(10);
     // The first build's threads, below the normal priority
     public int Threads { get; init; } = 2;
+    // How many holders the first build goes through between telling how far it is
+    public int ProgressStep { get; init; } = 256;
     public bool Persist { get; init; } = true;
     // Run on the worker before the first build, tests hold the build with it
     public Action<CancellationToken>? BeforeBuild { get; init; }
@@ -91,7 +93,8 @@ public sealed class LinkIndex
     private sealed record PackageChanged(string Package, string[]? Dependencies) : Item;
     private sealed record RescanFiles : Item;
 
-    private sealed record Request(Func<object?> Work, TaskCompletionSource<object?> Done) : Item;
+    // A query looks at the prefabs' and profiles' folders first: nothing tells the index of what another program changes there
+    private sealed record Request(Func<object?> Work, TaskCompletionSource<object?> Done, bool LooksAtFiles) : Item;
 
     private LinkIndex(IProject project, ProjectManager? manager, LinkIndexOptions options)
     {
@@ -111,7 +114,7 @@ public sealed class LinkIndex
     public LinkIndexProgress Progress => new(Volatile.Read(ref _done), Volatile.Read(ref _total), _ready.Task.IsCompletedSuccessfully);
 
     /// <summary>
-    /// The first build went on, on the index's thread
+    /// The first build went on: raised on the index's own thread alone, one call at a time and in order
     /// </summary>
     public event Action<LinkIndexProgress>? ProgressChanged;
 
@@ -172,7 +175,8 @@ public sealed class LinkIndex
 
     #region What changes
 
-    // The asset got saved, or what it has in memory was read from its files again: its holder is read again, its names found again
+    // The asset got saved: its holder is read again, its names found again. What reads an asset's metadata from its files again in place (an
+    // editor discarding its changes) doesn't call it yet: the metadata the index read while it had unsaved changes stays until it's saved
     internal static void Saved(IAsset asset)
     {
         if (Current is not { } index || !index.IsCurrentProject)
@@ -509,7 +513,7 @@ public sealed class LinkIndex
             }
         }
 
-        if (rescan || requests.Count > 0)
+        if (rescan || requests.Exists(request => request.LooksAtFiles))
         {
             RescanFileHolders(rechecks);
         }
@@ -806,6 +810,7 @@ public sealed class LinkIndex
 
         var results = new Extraction?[holders.Count];
         var read = 0;
+        var reported = 0;
         ForEach(holders.Count, i =>
         {
             var holder = holders[i];
@@ -819,8 +824,11 @@ public sealed class LinkIndex
                 Interlocked.Increment(ref read);
             }
 
-            if (Interlocked.Increment(ref _done) % 256 == 0)
+            // Told by the index's own thread alone, the helpers' would come at once and out of order
+            var done = Interlocked.Increment(ref _done);
+            if (Thread.CurrentThread == _thread && done - reported >= _options.ProgressStep)
             {
+                reported = done;
                 ReportProgress();
             }
         });
@@ -928,9 +936,10 @@ public sealed class LinkIndex
                     LinkIndexFile.Write(LinkIndexFile.PathOf(_projectPath), _coreFingerprint, _extractorsFingerprint, holders);
                 }
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            // Nothing may escape a thread of its own, it would end TT Lab
+            catch (Exception exception)
             {
-                Log.WriteLine($"The project's link index couldn't be kept, it's made again at the next opening: {exception.Message}", Log.LogType.Debug);
+                Log.WriteLine($"The project's link index couldn't be kept: {exception.Message}", Log.LogType.Debug);
             }
             finally
             {
@@ -949,7 +958,7 @@ public sealed class LinkIndex
     #region Queries
 
     // Runs on the worker once what changed before is taken and the file holders are looked at again, after the first build
-    private async Task<T> RunAsync<T>(Func<T> work, CancellationToken cancel)
+    private async Task<T> RunAsync<T>(Func<T> work, CancellationToken cancel, bool looksAtFiles = true)
     {
         if (IsStopped)
         {
@@ -958,7 +967,7 @@ public sealed class LinkIndex
 
         var done = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var registration = cancel.Register(() => done.TrySetCanceled(cancel));
-        if (!Enqueue(new Request(() => work(), done)))
+        if (!Enqueue(new Request(() => work(), done, looksAtFiles)))
         {
             throw new OperationCanceledException("The project's link index stopped");
         }
@@ -1068,6 +1077,16 @@ public sealed class LinkIndex
             var ids = Verify(targets, out var holders);
             return LinksTo(holders, ids);
         }, cancel);
+    }
+
+    // Every holder the index has once what's queued is taken, with what its links and names find, without looking at the prefabs' and
+    // profiles' folders or reading holders again the way queries do: what the index keeps between queries, and writes into its file
+    internal Task<IReadOnlyDictionary<string, string[]>> KnownLinksAsync(CancellationToken cancel = default)
+    {
+        return RunAsync<IReadOnlyDictionary<string, string[]>>(() => _model.Holders.ToDictionary(holder => _model.Text(holder.Key),
+            holder => holder.Links.Select(link => _model.Text(link.Target))
+                .Concat(holder.Names.Where(name => name.Target >= 0).Select(name => _model.Text(name.Target))).Distinct().ToArray(),
+            StringComparer.Ordinal), cancel, looksAtFiles: false);
     }
 
     // Writes the index's file once what changed before is taken, without waiting for the index to be quiet

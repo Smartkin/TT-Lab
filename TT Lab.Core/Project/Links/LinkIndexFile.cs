@@ -36,7 +36,8 @@ internal static class LinkIndexFile
 
         try
         {
-            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            // Another TT Lab with the project open may put its file in this one's place meanwhile
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
             using var gzip = new GZipStream(file, CompressionMode.Decompress);
             using var reader = new JsonTextReader(new StreamReader(gzip)) { DateParseHandling = DateParseHandling.None };
             Expect(reader, JsonToken.StartObject);
@@ -119,12 +120,14 @@ internal static class LinkIndexFile
                 Names: holder.Names.Select(name => (Id(name.Name), Kind(name.Kind))).ToList()))
             .ToList();
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        // A file half written isn't the index, the one before it stays until this one is whole. Another TT Lab with the project open writes
-        // its own
-        var temporary = $"{path}.{Environment.ProcessId}.tmp";
+        // A file half written isn't the index, the one before it stays until this one is whole. The temporary file has one name, like the
+        // build cache's, so the next write replaces what a TT Lab closing while it wrote left there; another TT Lab with the project open
+        // writing it now keeps this one from writing
+        var temporary = path + ".tmp";
+        var file = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None);
         try
         {
-            using (var file = new FileStream(temporary, FileMode.Create, FileAccess.Write))
+            using (file)
             using (var gzip = new GZipStream(file, CompressionLevel.Fastest))
             using (var writer = new JsonTextWriter(new StreamWriter(gzip)))
             {
@@ -164,12 +167,17 @@ internal static class LinkIndexFile
 
             File.Move(temporary, path, true);
         }
-        finally
+        catch
         {
-            if (File.Exists(temporary))
+            try
             {
                 File.Delete(temporary);
             }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+            }
+
+            throw;
         }
     }
 

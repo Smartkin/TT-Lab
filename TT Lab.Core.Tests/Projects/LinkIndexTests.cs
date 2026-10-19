@@ -125,8 +125,9 @@ public sealed class LinkIndexTests : IDisposable
         return value;
     }
 
-    // A chunk's resources, item versions, sky and own values (the asset they're of and the links in them) and the parameters that are
-    // URIs, read from the asset in memory. Never its references, Empty or TT Lab's built-in meshes
+    // A chunk's resources, item versions, sky and own values (the asset they're of and the links in them, keys too) and the parameters
+    // that are URIs, read from the asset in memory. Never its references, Empty or TT Lab's built-in meshes. Moving finds the same in a
+    // chunk (and its references), but no parameters
     [Fact]
     public async Task AnAssetsMetadataLinksAreIndexed()
     {
@@ -135,13 +136,18 @@ public sealed class LinkIndexTests : IDisposable
         var sky = Add(new Skydome(), "Sky");
         var material = Add(new Material(), "Hat");
         var texture = Add(new Texture(), "Hat Picture");
+        var keyed = Add(new Texture(), "Keyed Picture");
         var referenced = Add(new GameObject(), "Referenced");
         var owner = Add(new OGI(), "Owner");
         var chunk = _project.Add(new LevelChunk { AdditionalPath = "levels/test" }, "test", package: Ps2);
         chunk.ChunkResources.Add(instance.URI);
         chunk.ItemVersions.Add(item.URI);
         chunk.Skydome = sky.URI;
-        chunk.Overrides.Add(new AssetOverride { Asset = material.URI, Values = { ["AssetData.Shaders[0].Texture"] = JToken.FromObject(texture.URI) } });
+        chunk.Overrides.Add(new AssetOverride
+        {
+            Asset = material.URI,
+            Values = { ["AssetData.Shaders[0].Texture"] = JToken.FromObject(texture.URI), ["AssetData.Pictures"] = new JObject { [keyed.URI.ToString()] = 1 } }
+        });
         chunk.References.Add(referenced.URI);
         chunk.Serialize();
         material.Parameters["BlenderOwner"] = owner.URI.ToString();
@@ -155,10 +161,13 @@ public sealed class LinkIndexTests : IDisposable
         Assert.Equal([chunk.URI.ToString()], (await LinksTo(sky.URI)).Select(link => link.Holder));
         Assert.Equal([chunk.URI.ToString()], (await LinksTo(material.URI)).Select(link => link.Holder));
         Assert.Equal([chunk.URI.ToString()], (await LinksTo(texture.URI)).Select(link => link.Holder));
+        Assert.Equal([chunk.URI.ToString()], (await LinksTo(keyed.URI)).Select(link => link.Holder));
         Assert.Equal([material.URI.ToString()], (await LinksTo(owner.URI)).Select(link => link.Holder));
         Assert.Empty(await LinksTo(referenced.URI));
         Assert.Empty(await LinksTo(LabURI.Empty));
         Assert.DoesNotContain(empty.URI.ToString(), (await _index!.LinksInto(Ps2.URI)).Select(link => link.Holder));
+        Assert.Equal(new IAsset[] { instance, item, sky, material, texture, keyed, referenced }.Select(asset => asset.URI).Order(), AssetLinks.MetadataLinks(chunk).Order());
+        Assert.DoesNotContain(owner.URI, AssetLinks.MetadataLinks(material));
 
         var usages = await UsagesOf(texture.URI);
         var usage = Assert.Single(usages);
@@ -329,6 +338,79 @@ public sealed class LinkIndexTests : IDisposable
         Assert.Empty(await LinksTo(crate.URI));
     }
 
+    // The libraries tell the index what they save, move, rename and delete, which it takes without a query: a query looks at the prefabs'
+    // and profiles' folders anyway (another program may have changed them), the index keeps and writes into its file what it has between
+    // queries
+    [Fact]
+    public async Task PrefabAndProfileChangesTellTheIndex()
+    {
+        var crate = Add(new GameObject(), "Wumpa");
+        var box = Add(new GameObject(), "Box");
+        var chunk = Add(new LevelChunk { AdditionalPath = "levels/test" }, "test");
+        var prefabs = new PrefabLibrary(_project.Project);
+        var profiles = new BuildProfileLibrary(_project.Project);
+        var index = await ReadyIndex();
+        async Task<IReadOnlyDictionary<string, string[]>> Known() => await index.KnownLinksAsync().WaitAsync(TimeSpan.FromSeconds(30));
+        async Task<List<string>> KnownFiles() => (await Known()).Keys.Where(LinkHolder.IsFileKey).Order().ToList();
+        Prefab PrefabOf(GameObject linked, string name, string folder) => new()
+        {
+            Name = name,
+            Kind = PrefabKind.Instance,
+            Platform = "PS2",
+            AssetType = typeof(ObjectInstance).FullName!,
+            Folder = folder,
+            Data = JObject.Parse($$"""{"ObjectId":{{Link(linked.URI)}}}"""),
+        };
+
+        Assert.Empty(await KnownFiles());
+        var prefab = PrefabOf(crate, "Wumpa", "Things");
+        prefabs.Save(prefab);
+        Assert.Equal([crate.URI.ToString()], (await Known())["file:prefabs/Things/Wumpa.json"]);
+
+        prefab.Data = JObject.Parse($$"""{"ObjectId":{{Link(box.URI)}}}""");
+        prefabs.Save(prefab);
+        Assert.Equal([box.URI.ToString()], (await Known())["file:prefabs/Things/Wumpa.json"]);
+
+        prefabs.Move(prefab, "Elsewhere");
+        Assert.Equal(["file:prefabs/Elsewhere/Wumpa.json"], await KnownFiles());
+        var folder = prefabs.RenameFolder("Elsewhere", "Stuff");
+        Assert.Equal(["file:prefabs/Stuff/Wumpa.json"], await KnownFiles());
+        prefabs.DeleteFolder(folder);
+        Assert.Empty(await KnownFiles());
+
+        var other = PrefabOf(crate, "Other", string.Empty);
+        prefabs.Save(other);
+        Assert.Equal(["file:prefabs/Other.json"], await KnownFiles());
+        prefabs.Delete(other);
+        Assert.Empty(await KnownFiles());
+
+        var profile = new BuildProfile { Name = "Small", ExcludedChunks = [chunk.URI.ToString()] };
+        profiles.Save(profile);
+        Assert.Equal([chunk.URI.ToString()], (await Known())["file:profiles/Small.json"]);
+        profiles.Delete(profile);
+        Assert.Empty(await KnownFiles());
+    }
+
+    // The index reads files without keeping others from writing them meanwhile (on Windows a file open for reading alone can't be written
+    // or replaced, and saves failed): what another program has open for writing is read too
+    [Fact]
+    public async Task FilesOthersHaveOpenForWritingAreRead()
+    {
+        var material = Add(new Material(), "Hat");
+        var model = Add(new OGI(), "Crash");
+        File.WriteAllBytes(model.FullDataPath, ModelFile($$"""{"materials":[{"uri":{{Quoted(material)}}}]}"""));
+        var crate = Add(new GameObject(), "Crate");
+        WriteData(crate, $$"""{"Model":{{Link(model.URI)}}}""");
+        using var data = new FileStream(crate.FullDataPath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+        using var modelFile = new FileStream(model.FullDataPath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+        await ReadyIndex();
+
+        Assert.Equal([crate.URI.ToString()], (await LinksTo(model.URI)).Select(link => link.Holder));
+        Assert.Equal([model.URI.ToString()], (await LinksTo(material.URI)).Select(link => link.Holder));
+        Assert.Single(await UsagesOf(model.URI));
+        Assert.Single(await UsagesOf(material.URI));
+    }
+
     // The index kept in the build cache is read again where its holders' files changed: the rest is taken as it was
     [Fact]
     public async Task AReopenedIndexReadsOnlyTheHoldersThatChanged()
@@ -341,11 +423,16 @@ public sealed class LinkIndexTests : IDisposable
             WriteData(crate, $$"""{"ModelSlots":[{"Model":{{Link(model.URI)}}}]}""");
         }
 
+        // What a TT Lab closing while it wrote the file left is written over
+        var path = LinkIndexFile.PathOf(_project.Project.ProjectPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path + ".tmp", "left over");
         var index = await ReadyIndex();
         var holders = index.Progress.Total;
         Assert.Equal(holders, index.Extracted);
         await index.SaveAsync();
-        Assert.True(File.Exists(LinkIndexFile.PathOf(_project.Project.ProjectPath)));
+        Assert.True(File.Exists(path));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(path)!, "*.tmp"));
         index.Stop();
 
         WriteData(crates[2], $$"""{"ModelSlots":[{"Model":{{Link(model.URI)}}}],"Picture":{{Link(picture.URI)}}}""");
@@ -362,7 +449,6 @@ public sealed class LinkIndexTests : IDisposable
         index = await ReadyIndex();
         Assert.Equal(0, index.Extracted);
         Assert.Equal(crates.Skip(1).Select(crate => crate.URI.ToString()).Order(), (await LinksTo(model.URI)).Select(link => link.Holder).Order());
-        var path = LinkIndexFile.PathOf(_project.Project.ProjectPath);
         Assert.Null(LinkIndexFile.Read(path, "other code", LinkExtractors.Fingerprint()));
 
         // A file that doesn't read is made again
@@ -478,21 +564,26 @@ public sealed class LinkIndexTests : IDisposable
         Assert.Equal(LabURI.Empty, _index.OwnerChunkOf("file:prefabs/A.json"));
     }
 
-    // Queries made before the index is built wait for it, which tells how far it is
+    // Queries made before the index is built wait for it, which tells how far it is from its own thread, in order: the build's helper
+    // threads told it too, at once and out of order
     [Fact]
     public async Task AQueryWaitsUntilTheIndexIsBuilt()
     {
         var model = Add(new OGI(), "Crash");
-        var crate = Add(new GameObject(), "Crate");
-        WriteData(crate, $$"""{"Model":{{Link(model.URI)}}}""");
+        var crates = Enumerable.Range(0, 40).Select(i => Add(new GameObject(), $"Crate {i}")).ToList();
+        foreach (var crate in crates)
+        {
+            WriteData(crate, $$"""{"Model":{{Link(model.URI)}}}""");
+        }
+
         using var gate = new ManualResetEventSlim();
-        var progress = new List<LinkIndexProgress>();
-        var index = StartIndex(Fast with { BeforeBuild = cancel => gate.Wait(cancel) });
+        var progress = new List<(LinkIndexProgress Progress, int Thread)>();
+        var index = StartIndex(Fast with { BeforeBuild = cancel => gate.Wait(cancel), ProgressStep = 1 });
         index.ProgressChanged += reported =>
         {
             lock (progress)
             {
-                progress.Add(reported);
+                progress.Add((reported, Environment.CurrentManagedThreadId));
             }
         };
 
@@ -502,12 +593,14 @@ public sealed class LinkIndexTests : IDisposable
         Assert.False(index.Progress.IsReady);
         gate.Set();
 
-        Assert.Equal([crate.URI.ToString()], (await query.WaitAsync(TimeSpan.FromSeconds(30))).Select(link => link.Holder));
+        Assert.Equal(crates.Select(crate => crate.URI.ToString()).Order(), (await query.WaitAsync(TimeSpan.FromSeconds(30))).Select(link => link.Holder).Order());
         Assert.True(index.Progress.IsReady);
         Assert.Equal(index.Progress.Total, index.Progress.Done);
         lock (progress)
         {
-            Assert.True(progress.Last().IsReady);
+            Assert.True(progress.Last().Progress.IsReady);
+            Assert.Single(progress.Select(reported => reported.Thread).Distinct());
+            Assert.All(progress.Zip(progress.Skip(1)), pair => Assert.True(pair.First.Progress.Done <= pair.Second.Progress.Done));
         }
     }
 

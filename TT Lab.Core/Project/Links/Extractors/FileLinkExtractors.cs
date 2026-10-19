@@ -21,7 +21,7 @@ internal sealed class JsonDataLinkExtractor : ILinkExtractor
         sink.File(path);
         if (File.Exists(path))
         {
-            foreach (var uri in AssetLinks.UrisIn(AssetLinks.ReadText(path).Text))
+            foreach (var uri in AssetLinks.UrisIn(FileLinks.ReadText(path)))
             {
                 sink.Link(uri);
             }
@@ -31,7 +31,7 @@ internal sealed class JsonDataLinkExtractor : ILinkExtractor
     public IEnumerable<LinkLocation> Locate(LinkHolder holder)
     {
         var path = holder.DataFile!;
-        return File.Exists(path) ? FileLinks.InJson(LinkExtractors.Data, holder.RelativePathOf(path), AssetLinks.ReadText(path).Text) : [];
+        return File.Exists(path) ? FileLinks.InJson(LinkExtractors.Data, holder.RelativePathOf(path), FileLinks.ReadText(path)) : [];
     }
 }
 
@@ -46,7 +46,7 @@ internal sealed class ModelFileLinkExtractor : ILinkExtractor
         sink.File(path);
         if (File.Exists(path))
         {
-            foreach (var uri in AssetLinks.UrisInModelFile(path))
+            foreach (var uri in AssetLinks.UrisInModelFile(path, AssetLinks.SharedReading))
             {
                 sink.Link(uri);
             }
@@ -56,7 +56,7 @@ internal sealed class ModelFileLinkExtractor : ILinkExtractor
     public IEnumerable<LinkLocation> Locate(LinkHolder holder)
     {
         var path = holder.DataFile!;
-        return File.Exists(path) && AssetLinks.ReadModelJson(path) is { } json ? FileLinks.InJson(LinkExtractors.Model, holder.RelativePathOf(path), json) : [];
+        return File.Exists(path) && AssetLinks.ReadModelJson(path, AssetLinks.SharedReading) is { } json ? FileLinks.InJson(LinkExtractors.Model, holder.RelativePathOf(path), json) : [];
     }
 }
 
@@ -77,7 +77,7 @@ internal sealed class ScriptLinkExtractor : ILinkExtractor
             return;
         }
 
-        foreach (var reference in BehaviourScriptLinks.Find(AssetLinks.ReadText(path).Text))
+        foreach (var reference in BehaviourScriptLinks.Find(FileLinks.ReadText(path)))
         {
             if (IsName(reference))
             {
@@ -102,7 +102,7 @@ internal sealed class ScriptLinkExtractor : ILinkExtractor
         }
 
         var file = holder.RelativePathOf(path);
-        return BehaviourScriptLinks.Find(AssetLinks.ReadText(path).Text)
+        return BehaviourScriptLinks.Find(FileLinks.ReadText(path))
             .Where(reference => IsName(reference) || BehaviourReferences.IsUri(reference.Text))
             .Select(reference => new LinkLocation(LinkExtractors.Script, file, null, TextSpan.FromBounds(reference.Start, reference.End), reference.Text, IsName(reference)))
             .ToList();
@@ -156,7 +156,7 @@ internal sealed class PrefabLinkExtractor : ILinkExtractor
         sink.File(model);
         if (File.Exists(path))
         {
-            foreach (var spot in JsonLinkSpots.Find(AssetLinks.ReadText(path).Text).Where(spot => IsLinking(spot.Path)))
+            foreach (var spot in JsonLinkSpots.Find(FileLinks.ReadText(path)).Where(spot => IsLinking(spot.Path)))
             {
                 sink.Link(spot.Value);
             }
@@ -164,7 +164,7 @@ internal sealed class PrefabLinkExtractor : ILinkExtractor
 
         if (File.Exists(model))
         {
-            foreach (var uri in AssetLinks.UrisInModelFile(model))
+            foreach (var uri in AssetLinks.UrisInModelFile(model, AssetLinks.SharedReading))
             {
                 sink.Link(uri);
             }
@@ -178,10 +178,10 @@ internal sealed class PrefabLinkExtractor : ILinkExtractor
         var locations = new List<LinkLocation>();
         if (File.Exists(path))
         {
-            locations.AddRange(FileLinks.InJson(LinkExtractors.Prefab, holder.File, AssetLinks.ReadText(path).Text).Where(location => IsLinking(location.Path)));
+            locations.AddRange(FileLinks.InJson(LinkExtractors.Prefab, holder.File, FileLinks.ReadText(path)).Where(location => IsLinking(location.Path)));
         }
 
-        if (File.Exists(model) && AssetLinks.ReadModelJson(model) is { } json)
+        if (File.Exists(model) && AssetLinks.ReadModelJson(model, AssetLinks.SharedReading) is { } json)
         {
             locations.AddRange(FileLinks.InJson(LinkExtractors.Prefab, holder.RelativePathOf(model), json));
         }
@@ -224,7 +224,7 @@ internal sealed class ProfileLinkExtractor : ILinkExtractor
             return;
         }
 
-        foreach (var spot in JsonLinkSpots.Find(AssetLinks.ReadText(path).Text).Where(spot => IsExcludedChunk(spot.Path)))
+        foreach (var spot in JsonLinkSpots.Find(FileLinks.ReadText(path)).Where(spot => IsExcludedChunk(spot.Path)))
         {
             sink.Link(spot.Value);
         }
@@ -234,7 +234,7 @@ internal sealed class ProfileLinkExtractor : ILinkExtractor
     {
         var path = holder.PrimaryFile;
         return File.Exists(path)
-            ? FileLinks.InJson(LinkExtractors.Profile, holder.File, AssetLinks.ReadText(path).Text).Where(location => IsExcludedChunk(location.Path)).ToList()
+            ? FileLinks.InJson(LinkExtractors.Profile, holder.File, FileLinks.ReadText(path)).Where(location => IsExcludedChunk(location.Path)).ToList()
             : [];
     }
 
@@ -243,6 +243,9 @@ internal sealed class ProfileLinkExtractor : ILinkExtractor
 
 internal static class FileLinks
 {
+    // Read in the background: TT Lab's saves and other programs' writes go on meanwhile, the file's stamp tells what changed under the read
+    public static string ReadText(string path) => AssetLinks.ReadText(path, AssetLinks.SharedReading).Text;
+
     public static List<LinkLocation> InJson(string kind, string? file, string json)
     {
         return JsonLinkSpots.Find(json).Select(spot => new LinkLocation(kind, file, spot.Path, TextSpan.FromBounds(spot.Start, spot.End), spot.Value)).ToList();
