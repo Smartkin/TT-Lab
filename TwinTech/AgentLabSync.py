@@ -6,11 +6,11 @@ parameters where their checks read them (the others are written as 0) and the cl
 parameters the game reads an object's ID, a collision surface's or a particle system's index from get what they refer to
 (REFERENCES and CONDITION_REFERENCES: a field's Reference, a whole word's in ArgumentReferences, a condition's
 ParameterReference). The Xbox's commands are the PS2's where they have the PS2's size, references included; the ones whose
-layout differs keep every word, named after the PS2 argument a word holds whole (XBOX_LAYOUTS), and refer to nothing. The
-names the definitions had become old names and the packed fields they had the arguments' old
-fields, which scripts can't use any more and get an error naming the new ones for. They're the committed definitions' (git's
-HEAD, or the revision given), so running it again on its own output keeps them; after changing how it reads the layouts, give
-TT Lab 1.x's last revision (10854dc3), or what changed of this version's own layouts becomes old fields. Run
+layout differs keep every word, named after the PS2 argument a word holds whole, and a word holding PS2 fields has them with
+what they refer to (XBOX_LAYOUTS). The names the definitions had become old names and the packed fields they had the
+arguments' old fields, which scripts can't use any more and get an error naming the new ones for. They're the committed
+definitions' (git's HEAD, or the revision given), so running it again on its own output keeps them; after changing how it reads
+the layouts, give TT Lab 1.x's last revision (10854dc3), or what changed of this version's own layouts becomes old fields. Run
 LabActionGenerator.py afterwards for the .lab files.
 
     python AgentLabSync.py /path/to/twinsanity-reversed [--baseline <git revision>]
@@ -111,17 +111,20 @@ REFERENCES = {
 CONDITION_REFERENCES = {
     "an object ID": {"Kind": "object"},
 }
-# The Xbox commands of another size than the PS2's: each word, the PS2 argument it holds whole or None. The Xbox's tools laid the
-# halfwords and bytes the PS2's pack into one word out in words of their own (with 0xCD filler around them), worked out from
-# the retail scripts of both discs. Words of PS2 arguments keep the PS2's names and fields, the others are paramN. None of their
-# words refers to anything (references decision 8): R0's census found the object of SpawnResidentAgent (8, 112) in word 6's low
-# half and SendUserMessage's (54, 65) in word 1's, their upper halves the filler, typing them is left for later
+# The Xbox commands of another size than the PS2's: each word, the PS2 argument it holds whole, (a PS2 argument, {its field: the
+# bit it starts at in the word}) for one holding some of a PS2 argument's fields, or None. The Xbox's tools laid the halfwords and
+# bytes the PS2's pack into one word out in words of their own (with 0xCD filler around them), worked out from the retail scripts
+# of both discs. Words of PS2 arguments keep the PS2's names, fields and what they refer to, the others are paramN; a word holding
+# PS2 fields has them at their bits with what they refer to, the rest of its bits fields named after the bit they start at like the
+# decomp's unused members, which the decompiler writes in hex so every byte comes back (nothing is left out of these layouts, and
+# no list's slot goes in them: its count names the PS2's words). R0's census found the object of SpawnResidentAgent (8, 112) in
+# word 6's low half and SendUserMessage's (54, 65) in word 1's, their upper halves the filler in every retail command
 XBOX_LAYOUTS = {
-    8: [0, 1, 2, 3, 4, 5, None, None, None, None, None, None, None],
+    8: [0, 1, 2, 3, 4, 5, (6, {"id": 0}), None, None, None, None, None, None],
     48: [None, None, None, None, None, 1, 2, 3, 4, 5, 6, 7, 8],
-    54: [0, None, None, 2, 3],
-    65: [0, None, None, 2, 3],
-    112: [0, 1, 2, 3, 4, 5, None, None, None, None, None, None, None],
+    54: [0, (1, {"object": 0}), None, 2, 3],
+    65: [0, (1, {"object": 0}), None, 2, 3],
+    112: [0, 1, 2, 3, 4, 5, (6, {"id": 0}), None, None, None, None, None, None],
     163: [None, None],
     172: [None, None],
     184: [None, None],
@@ -329,6 +332,25 @@ def kind_layouts(union, own, path, out, layouts):
     out.extend(sorted(taken + [leaf for leaf in own_leaves if not bits(leaf) & covered]))
 
 
+def gaps(used):
+    # The runs of a word's bits no member covers (used's clear bits): the bit each starts at and its width, which the PS2's
+    # words and the Xbox's own layouts name their own way
+    start = 0
+    while start < 32:
+        if used >> start & 1:
+            start += 1
+            continue
+        end = start
+        while end < 32 and not used >> end & 1:
+            end += 1
+        yield start, end - start
+        start = end
+
+
+def field_type(width, ctype):
+    return "bool" if width == 1 else ("sint" if ctype in SIGNED else "int")
+
+
 def words(root, layouts):
     out = []
     for member in root.children:
@@ -350,16 +372,8 @@ def words(root, layouts):
         used = 0
         for bit, width, _, _ in word:
             used |= ((1 << width) - 1) << (bit - start)
-        gap = 0
-        while gap < 32:
-            if not used >> gap & 1:
-                end = gap
-                while end < 32 and not used >> end & 1:
-                    end += 1
-                word.append((start + gap, end - gap, "u32", [f"unused{(start - BASE_BITS) // 8 + gap // 8:X}"]))
-                gap = end
-            else:
-                gap += 1
+        for gap, width in gaps(used):
+            word.append((start + gap, width, "u32", [f"unused{(start - BASE_BITS) // 8 + gap // 8:X}"]))
         word.sort()
     return grouped
 
@@ -410,8 +424,7 @@ def command_arguments(root, old, layouts):
                 kind = "int32" if old_type == "int32" else "hex"
             arguments.append({"name": name, "type": kind, "unread": unread(path, ctype), "path": ".".join(path)})
             continue
-        fields = [{"Name": p[-1], "Bit": b - start, "Width": w,
-                   "Type": "bool" if w == 1 else ("sint" if c in SIGNED else "int")} for b, w, c, p in word]
+        fields = [{"Name": p[-1], "Bit": b - start, "Width": w, "Type": field_type(w, c)} for b, w, c, p in word]
         for field, (_, _, ctype, path) in zip(fields, word):
             if unread(path, ctype):
                 field["Unread"] = True
@@ -595,6 +608,43 @@ def sync_conditions(conditions_h, old_names):
     return conditions
 
 
+def xbox_reference(ps2, reference, where):
+    # What a PS2 word or field refers to where an Xbox layout has it, but a list's slot: its count names the PS2's words
+    if reference.get("CountedBy") or reference.get("Hanging"):
+        raise SystemExit(f"XBOX_LAYOUTS lays out {ps2['Name']}'s {where}, a slot of a list counted by the PS2's words")
+    return dict(reference)
+
+
+def xbox_field(ps2, field, where):
+    # A PS2 field in an Xbox layout, which leaves nothing out
+    copy = {k: v for k, v in field.items() if k != "Unread"}
+    if "Reference" in copy:
+        copy["Reference"] = xbox_reference(ps2, copy["Reference"], where)
+    return copy
+
+
+def xbox_word_fields(ps2, source, bits):
+    # A word of an Xbox layout holding fields of a PS2 argument: them at their bits in it, and the rest of the word fields named
+    # after the bit they start at, like the decomp's unused members
+    argument = ps2["ArgumentNames"][source]
+    own = {field["Name"]: field for field in ps2.get("ArgumentFields", {}).get(str(source), [])}
+    fields = []
+    used = 0
+    for name, bit in bits.items():
+        if name not in own:
+            raise SystemExit(f"XBOX_LAYOUTS puts {ps2['Name']}'s {argument}.{name} in a word, {argument} has no such field")
+        field = xbox_field(ps2, own[name], f"{argument}.{name}")
+        field["Bit"] = bit
+        mask = ((1 << field["Width"]) - 1) << bit
+        if bit + field["Width"] > 32 or used & mask:
+            raise SystemExit(f"XBOX_LAYOUTS puts {ps2['Name']}'s {argument}.{name} at bit {bit}, where it doesn't fit")
+        used |= mask
+        fields.append(field)
+    for start, width in gaps(used):
+        fields.append({"Name": f"unused{start}", "Bit": start, "Width": width, "Type": field_type(width, "u32")})
+    return sorted(fields, key=lambda field: field["Bit"])
+
+
 def xbox_commands(ps2_map, ps2_sizes, xbox_sizes, xbox_map):
     commands = {}
     for index in range(len(xbox_sizes)):
@@ -620,19 +670,26 @@ def xbox_commands(ps2_map, ps2_sizes, xbox_sizes, xbox_map):
                 raise SystemExit(f"Xbox command {index} ({ps2['Name']}) has {count} words, XBOX_LAYOUTS doesn't say what they are")
             entry = {"Name": ps2["Name"], "Arguments": [], "ArgumentNames": []}
             fields = {}
+            references = {}
             for word, source in enumerate(layout):
-                if source is None:
+                if source is None or isinstance(source, tuple):
                     entry["Arguments"].append("hex")
                     entry["ArgumentNames"].append(f"param{word + 1}")
+                    if source is not None:
+                        fields[str(word)] = xbox_word_fields(ps2, *source)
                     continue
+                name = ps2["ArgumentNames"][source]
                 entry["Arguments"].append(ps2["Arguments"][source])
-                entry["ArgumentNames"].append(ps2["ArgumentNames"][source])
+                entry["ArgumentNames"].append(name)
                 if str(source) in ps2.get("ArgumentFields", {}):
-                    # Nothing is left out of the Xbox's own layouts, and they refer to nothing
-                    fields[str(word)] = [{k: v for k, v in field.items() if k not in ("Unread", "Reference")}
+                    fields[str(word)] = [xbox_field(ps2, field, f"{name}.{field['Name']}")
                                          for field in ps2["ArgumentFields"][str(source)]]
+                if str(source) in ps2.get("ArgumentReferences", {}):
+                    references[str(word)] = xbox_reference(ps2, ps2["ArgumentReferences"][str(source)], name)
             if fields:
                 entry["ArgumentFields"] = fields
+            if references:
+                entry["ArgumentReferences"] = references
             if "Description" in ps2:
                 entry["Description"] = ps2["Description"]
         if previous:

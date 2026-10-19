@@ -1778,6 +1778,9 @@
 			"Name": "SpawnResidentAgent",
 			"Arguments": [ "hex", "single", "single", "single", "single", "tint", "hex", "hex", "hex", "hex", "hex", "hex", "hex" ],
 			"ArgumentNames": [ "unused1", "offsetX", "offsetY", "offsetZ", "offsetW", "subtype", "param7", "param8", "param9", "param10", "param11", "param12", "param13" ],
+			"ArgumentFields": {
+				"6": [ { "Name": "id", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object" } }, { "Name": "unused16", "Bit": 16, "Width": 16, "Type": "int" } ]
+			},
 			"Description": "An instance made for the agent"
 		},
 		"9": {
@@ -2099,7 +2102,8 @@
 			"Arguments": [ "hex", "hex", "hex", "tint", "tint" ],
 			"ArgumentNames": [ "target", "param2", "param3", "fieldBits", "fieldWidth" ],
 			"ArgumentFields": {
-				"0": [ { "Name": "message", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "recipient", "Bit": 16, "Width": 8, "Type": "int" }, { "Name": "unused24", "Bit": 24, "Width": 8, "Type": "int" } ]
+				"0": [ { "Name": "message", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "recipient", "Bit": 16, "Width": 8, "Type": "int" }, { "Name": "unused24", "Bit": 24, "Width": 8, "Type": "int" } ],
+				"1": [ { "Name": "object", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "None": "0xFF" } }, { "Name": "unused16", "Bit": 16, "Width": 16, "Type": "int" } ]
 			},
 			"Description": "A user message sent to linked objects or to a designator's instance"
 		},
@@ -2209,7 +2213,8 @@
 			"Arguments": [ "hex", "hex", "hex", "tint", "tint" ],
 			"ArgumentNames": [ "target", "param2", "param3", "fieldBits", "fieldWidth" ],
 			"ArgumentFields": {
-				"0": [ { "Name": "message", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "recipient", "Bit": 16, "Width": 8, "Type": "int" }, { "Name": "unused24", "Bit": 24, "Width": 8, "Type": "int" } ]
+				"0": [ { "Name": "message", "Bit": 0, "Width": 16, "Type": "int" }, { "Name": "recipient", "Bit": 16, "Width": 8, "Type": "int" }, { "Name": "unused24", "Bit": 24, "Width": 8, "Type": "int" } ],
+				"1": [ { "Name": "object", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "None": "0xFF" } }, { "Name": "unused16", "Bit": 16, "Width": 16, "Type": "int" } ]
 			},
 			"Description": "A user message sent to linked objects or to a designator's instance",
 			"OldNames": [ "MessageLinkedObject" ]
@@ -2685,6 +2690,9 @@
 			"Name": "SpawnResidentAgent2",
 			"Arguments": [ "hex", "single", "single", "single", "single", "tint", "hex", "hex", "hex", "hex", "hex", "hex", "hex" ],
 			"ArgumentNames": [ "unused1", "offsetX", "offsetY", "offsetZ", "offsetW", "subtype", "param7", "param8", "param9", "param10", "param11", "param12", "param13" ],
+			"ArgumentFields": {
+				"6": [ { "Name": "id", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object" } }, { "Name": "unused16", "Bit": 16, "Width": 16, "Type": "int" } ]
+			},
 			"Description": "An instance made for the agent",
 			"OldNames": [ "SpawnCachedResidentAgent" ]
 		},
