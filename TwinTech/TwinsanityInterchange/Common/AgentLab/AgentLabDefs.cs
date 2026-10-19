@@ -334,49 +334,12 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
 
         /// <summary>
         /// The reference as the definitions declare it after an int, <c>&lt;object, none = 0xFF, whole&gt;</c> (the kind, then
-        /// none, any, whole, countedBy and hanging when they're given, the numbers as they're written), empty for one of nothing:
-        /// what LabActionGenerator.py writes
+        /// none, any, whole, countedBy and hanging when they're given, the numbers as they're written, the counts quoted like the
+        /// descriptions), empty for one of nothing: what LabActionGenerator.py and <see cref="LabDefinitionsWriter"/> write
         /// </summary>
         public override String ToString()
         {
-            if (IsEmpty)
-            {
-                return "";
-            }
-
-            var parts = new List<String> { Kind ?? "" };
-            if (!String.IsNullOrEmpty(None))
-            {
-                parts.Add("none = " + None);
-            }
-
-            if (!String.IsNullOrEmpty(Any))
-            {
-                parts.Add("any = " + Any);
-            }
-
-            if (Whole)
-            {
-                parts.Add("whole");
-            }
-
-            if (!String.IsNullOrEmpty(CountedBy))
-            {
-                parts.Add("countedBy = " + Quoted(CountedBy));
-            }
-
-            if (!String.IsNullOrEmpty(Hanging))
-            {
-                parts.Add("hanging = " + Quoted(Hanging));
-            }
-
-            return "<" + String.Join(", ", parts) + ">";
-        }
-
-        // Strings have no escapes: the quote the text doesn't have, a text with both has its ' made "
-        private static String Quoted(String text)
-        {
-            return text.Contains('"') ? "'" + text.Replace('\'', '"') + "'" : "\"" + text + "\"";
+            return LabDefinitionsWriter.Reference(this);
         }
     }
     /// <summary>

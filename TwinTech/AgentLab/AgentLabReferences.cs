@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using Twinsanity.AgentLab.Syntax;
@@ -70,6 +69,10 @@ public sealed class AgentLabReferenceSpec
     private const string ParticleKindName = "particle";
     private const string BehaviourKindName = "behaviour";
 
+    // None and Any as the definitions wrote them, null for a spec made of numbers
+    private readonly string _noneText;
+    private readonly string _anyText;
+
     /// <summary>
     /// What refers to a kind of thing, with its special values and its list's counts
     /// </summary>
@@ -83,6 +86,11 @@ public sealed class AgentLabReferenceSpec
     /// <exception cref="ArgumentException"><paramref name="none"/> and <paramref name="any"/> are the same value, or a
     /// hanging list without a list's count</exception>
     public AgentLabReferenceSpec(AgentLabReferenceKind kind, long? none = null, long? any = null, bool whole = false, string countedBy = null, string hanging = null)
+        : this(kind, none, any, whole, countedBy, hanging, null, null)
+    {
+    }
+
+    private AgentLabReferenceSpec(AgentLabReferenceKind kind, long? none, long? any, bool whole, string countedBy, string hanging, string noneText, string anyText)
     {
         if (none != null && none == any)
         {
@@ -100,6 +108,8 @@ public sealed class AgentLabReferenceSpec
         Whole = whole;
         CountedBy = countedBy;
         Hanging = hanging;
+        _noneText = noneText;
+        _anyText = anyText;
     }
 
     /// <summary>
@@ -173,7 +183,8 @@ public sealed class AgentLabReferenceSpec
 
         try
         {
-            return new AgentLabReferenceSpec(kind, none, any, definition.Whole, NullIfEmpty(definition.CountedBy), NullIfEmpty(definition.Hanging));
+            return new AgentLabReferenceSpec(kind, none, any, definition.Whole, NullIfEmpty(definition.CountedBy), NullIfEmpty(definition.Hanging),
+                NullIfEmpty(definition.None), NullIfEmpty(definition.Any));
         }
         catch (ArgumentException exception)
         {
@@ -219,37 +230,21 @@ public sealed class AgentLabReferenceSpec
     }
 
     /// <summary>
-    /// The reference as the definitions declare it after an int, <c>&lt;object, none = 0xFF, whole&gt;</c>: numbers past 9 in hex
+    /// The reference as the definitions declare it after an int, <c>&lt;object, none = 0xFF, whole&gt;</c>: its definition's
+    /// <see cref="AgentLabReferenceDef.ToString"/>, the numbers as the definitions wrote them, or for a spec made of numbers decimal
+    /// up to 9 and hex past it
     /// </summary>
     public override string ToString()
     {
-        var parts = new List<string> { KindName(Kind) };
-        if (None != null)
+        return new AgentLabReferenceDef
         {
-            parts.Add("none = " + Format(None.Value));
-        }
-
-        if (Any != null)
-        {
-            parts.Add("any = " + Format(Any.Value));
-        }
-
-        if (Whole)
-        {
-            parts.Add("whole");
-        }
-
-        if (CountedBy != null)
-        {
-            parts.Add($"countedBy = \"{CountedBy}\"");
-        }
-
-        if (Hanging != null)
-        {
-            parts.Add($"hanging = \"{Hanging}\"");
-        }
-
-        return "<" + string.Join(", ", parts) + ">";
+            Kind = KindName(Kind),
+            None = _noneText ?? Format(None),
+            Any = _anyText ?? Format(Any),
+            Whole = Whole,
+            CountedBy = CountedBy,
+            Hanging = Hanging
+        }.ToString();
     }
 
     private static long? ValueOf(string text, string option)
@@ -271,7 +266,15 @@ public sealed class AgentLabReferenceSpec
 
     private static string Describe(string kind) => string.IsNullOrEmpty(kind) ? "no kind" : kind;
 
-    private static string Format(long value) => value < 10 ? value.ToString(CultureInfo.InvariantCulture) : $"0x{value:X}";
+    private static string Format(long? value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+
+        return value < 10 ? value.Value.ToString(CultureInfo.InvariantCulture) : "0x" + value.Value.ToString("X", CultureInfo.InvariantCulture);
+    }
 }
 
 /// <summary>

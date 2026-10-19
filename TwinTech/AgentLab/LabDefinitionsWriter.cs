@@ -87,7 +87,7 @@ public static class LabDefinitionsWriter
                 continue;
             }
 
-            var parameter = string.IsNullOrEmpty(condition.Parameter) ? "" : "int" + ReferenceOf(condition.ParameterReference) + " " + condition.Parameter;
+            var parameter = string.IsNullOrEmpty(condition.Parameter) ? "" : "int" + Reference(condition.ParameterReference) + " " + condition.Parameter;
             text.Append("condition ").Append(condition.Name).Append('(').Append(parameter).Append(')').Append(Tail(condition.OldNames, condition.Description, index));
         }
 
@@ -124,7 +124,7 @@ public static class LabDefinitionsWriter
             string parameter;
             if (command.IsUnread(position))
             {
-                parameter = "~" + kind + ReferenceOf(command.GetReference(position)) + " " + name;
+                parameter = "~" + kind + Reference(command.GetReference(position)) + " " + name;
             }
             else if (command.GetFields(position) is { Count: > 0 } packed)
             {
@@ -133,7 +133,7 @@ public static class LabDefinitionsWriter
             }
             else
             {
-                parameter = kind + ReferenceOf(command.GetReference(position)) + " " + name;
+                parameter = kind + Reference(command.GetReference(position)) + " " + name;
             }
 
             if (command.OldFields != null && command.OldFields.TryGetValue(key, out var oldFields))
@@ -151,14 +151,46 @@ public static class LabDefinitionsWriter
     {
         return string.Join(", ", (fields ?? Enumerable.Empty<AgentLabArgumentField>()).Select(field => (marksUnread && field.Unread ? "~" : "") +
             (field.IsBool
-                ? "bool" + ReferenceOf(field.Reference) + " " + field.Name
-                : field.Type + ReferenceOf(field.Reference) + " " + field.Name + " : " + field.Width.ToString(CultureInfo.InvariantCulture))));
+                ? "bool" + Reference(field.Reference) + " " + field.Name
+                : field.Type + Reference(field.Reference) + " " + field.Name + " : " + field.Width.ToString(CultureInfo.InvariantCulture))));
     }
 
-    // What an int refers to, <kind, ...> after it, nothing for none
-    private static string ReferenceOf(AgentLabReferenceDef reference)
+    // What an int refers to, <kind, ...> after it (the numbers as they're written), nothing for none or a reference of nothing: the
+    // script's reference(), which AgentLabReferenceDef.ToString is
+    internal static string Reference(AgentLabReferenceDef reference)
     {
-        return reference?.ToString() ?? "";
+        if (reference == null || reference.IsEmpty)
+        {
+            return "";
+        }
+
+        var parts = new List<string> { reference.Kind ?? "" };
+        if (!string.IsNullOrEmpty(reference.None))
+        {
+            parts.Add("none = " + reference.None);
+        }
+
+        if (!string.IsNullOrEmpty(reference.Any))
+        {
+            parts.Add("any = " + reference.Any);
+        }
+
+        if (reference.Whole)
+        {
+            parts.Add("whole");
+        }
+
+        if (!string.IsNullOrEmpty(reference.CountedBy))
+        {
+            parts.Add("countedBy = " + Quoted(reference.CountedBy));
+        }
+
+        if (!string.IsNullOrEmpty(reference.Hanging))
+        {
+            parts.Add("hanging = " + Quoted(reference.Hanging));
+        }
+
+        return "<" + string.Join(", ", parts) + ">";
     }
 
     private static string Tail(List<string> oldNames, string description, string index)

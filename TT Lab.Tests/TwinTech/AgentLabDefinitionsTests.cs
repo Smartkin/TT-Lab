@@ -304,6 +304,7 @@ public class AgentLabDefinitionsTests
         Assert.Equal("<surface, any = -1>", Member<AgentLabReferenceDef>(ParsedParameter(definitions, "A", "surface"), "Reference")!.ToString());
         var all = Member<AgentLabReferenceDef>(ParsedParameter(definitions, "A", "all"), "Reference")!.ToSpec();
         Assert.Equal(((long?)-0x10, (long?)0xFFFFFFFF), (all.None, all.Any));
+        Assert.Equal("<object, none = -0x10, any = 0xFFFFFFFF>", all.ToString());
         Assert.Null(Member<AgentLabReferenceDef>(ParsedParameter(definitions, "A", "g"), "Reference"));
         Assert.Null(Member<AgentLabReferenceDef>(ParsedParameter(definitions, "A", "f"), "Reference"));
         var spec = id.ToSpec();
@@ -332,6 +333,7 @@ public class AgentLabDefinitionsTests
     [InlineData("action A(f { int<object, countedBy = \"f.on\"> id : 16, bool on, int rest : 15 }) : 0;", "id of f of A is counted by f.on, which isn't an int the game reads", 1, 46)]
     [InlineData("action A(f { int<object, countedBy = \"f.id\"> id : 16, int rest : 16 }) : 0;", "id of f of A is counted by f.id, which isn't an int the game reads", 1, 46)]
     [InlineData("action A(f { int<object, hanging = \"f.count\"> id : 16, int count : 16 }) : 0;", "A hanging list's slots are only read while the list's count isn't 0, they need the list's countedBy", 1, 45)]
+    [InlineData("action A(f { int<object, countedBy = \"f.count\", hanging = \"f.nope\"> id : 16, int count : 16 }) : 0;", "id of f of A is counted by f.nope, which the command doesn't have", 1, 69)]
     [InlineData("condition C(int<object, countedBy = \"c\"> c) : 0;", "c is a condition's only parameter, no slot of a list", 1, 42)]
     public void ReferencesTheGameCantHaveAreRefused(string definitions, string message, int line, int column)
     {
@@ -381,6 +383,12 @@ public class AgentLabDefinitionsTests
         Assert.Equal((AgentLabReferenceKind.Object, 0x7FFFu, "<object>"), (condition.Kind, condition.Mask, condition.ToString()));
         Assert.Equal("<object, none = 0xFF, any = 0, whole, countedBy = \"a.b\", hanging = \"c\">",
             new AgentLabReferenceSpec(AgentLabReferenceKind.Object, 0xFF, 0, true, "a.b", "c").ToString());
+
+        // A spec read from the definitions is written as they declare it: its numbers as they're written, its counts quoted like
+        // the descriptions
+        var written = new AgentLabReferenceDef { Kind = "object", Any = "255", CountedBy = "say \"x\"", Hanging = "it's" };
+        Assert.Equal("<object, any = 255, countedBy = 'say \"x\"', hanging = \"it's\">", written.ToSpec().ToString());
+        Assert.Equal(written.ToString(), written.ToSpec().ToString());
     }
 
     [Fact]
@@ -431,6 +439,26 @@ public class AgentLabDefinitionsTests
         var message = commands["54"];
         Assert.True(message.ReadsReference(1, message.GetFields(1)[0], [0, 0, 0, 0]));
         Assert.True(commands["1"].ReadsReference(3, null, new uint[29]));
+
+        // A list counted by a whole parameter, its slots a packed word's fields and then a whole word
+        static AgentLabArgumentField Slot(string name, int bit) =>
+            new() { Name = name, Bit = bit, Width = 16, Type = "int", Reference = new AgentLabReferenceDef { Kind = "object", CountedBy = "count" } };
+        var counted = new AgentLabCommandDef
+        {
+            Name = "Counted", Arguments = ["int32", "hex", "int32"], ArgumentNames = ["count", "pair", "last"],
+            ArgumentFields = new() { ["1"] = [Slot("a", 0), Slot("b", 16)] },
+            ArgumentReferences = new() { ["2"] = new AgentLabReferenceDef { Kind = "object", CountedBy = "count" } }
+        };
+        bool[] CountedSlots(uint count) =>
+        [
+            counted.ReadsReference(1, counted.GetFields(1)[0], [count, 0, 0]),
+            counted.ReadsReference(1, counted.GetFields(1)[1], [count, 0, 0]),
+            counted.ReadsReference(2, null, [count, 0, 0])
+        ];
+        Assert.Equal([false, false, false], CountedSlots(0));
+        Assert.Equal([true, true, false], CountedSlots(2));
+        Assert.Equal([true, true, true], CountedSlots(0x10000));
+
         var broken = new AgentLabCommandDef
         {
             Name = "Broken", Arguments = ["hex"], ArgumentNames = ["list"],
