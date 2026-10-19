@@ -27,7 +27,7 @@ from twin_tech_tools import gs_material, link_sync, material_settings, material_
 from fake_tt_lab import FakeTTLab, _png  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
-PACKAGE = "Global PS2_Test"
+PACKAGE = "Global PS2"
 UUID = "11111111-2222-3333-4444-555555555555"
 
 

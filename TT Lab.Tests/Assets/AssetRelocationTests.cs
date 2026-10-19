@@ -755,6 +755,8 @@ public sealed class AssetRelocationTests : IDisposable
         Assert.Equal("beach (2)", copy.Alias);
         Assert.Equal("levels/earth/beach (2)", copy.AdditionalPath);
         Assert.True(copyFolder.Mark.HasFlag(FolderMark.IsChunk));
+        // Its URI's, like every chunk's
+        Assert.Equal(SerializableAsset.HashOf(copy.URI), copy.ID);
         Assert.NotEqual(beach.ID, copy.ID);
         Assert.Equal(beach.ChunkResources.Count, copy.ChunkResources.Count);
         Assert.All(copy.ChunkResources, resource => Assert.StartsWith($"res://{Ps2.Name}/levels/earth/beach (2)/", resource.ToString()));
@@ -783,6 +785,7 @@ public sealed class AssetRelocationTests : IDisposable
 
         var copy = _project.AssetManager.GetAsset<Package>(copyFolder.Package);
         Assert.Equal("Mod (2)", copy.Name);
+        Assert.Equal(SerializableAsset.HashOf(copy.URI), copy.ID);
         Assert.True(copyFolder.Mark.HasFlag(FolderMark.IsPackage));
         Assert.Equal(mod.Dependencies, copy.Dependencies);
         Assert.Contains(copy.URI, _project.Project.BasePackage.Dependencies);

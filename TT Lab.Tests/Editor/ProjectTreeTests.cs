@@ -51,7 +51,7 @@ public sealed class ProjectTreeTests : IDisposable
         AddObject("mango");
         Directory.CreateDirectory(Path.Combine(_project.Project.ProjectPath, "prefabs"));
         Directory.CreateDirectory(Path.Combine(_project.Project.ProjectPath, "profiles"));
-        _project.BuildProjectTree("Global PS2_Test/GameObject/beta", "Global PS2_Test/GameObject/Alpha");
+        _project.BuildProjectTree("Global PS2/GameObject/beta", "Global PS2/GameObject/Alpha");
 
         var objects = Assert.Single(PackageElement(_project.Project.GlobalPackagePS2).GetInternalChildren()!, element => element.Alias == "GameObject");
         Assert.Equal(["Alpha", "beta", "Apple", "mango", "zebra"], Names(objects));
@@ -137,7 +137,7 @@ public sealed class ProjectTreeTests : IDisposable
     public void NewRowsGoInTheOrderOfTheirNames()
     {
         AddObject("mango");
-        _project.BuildProjectTree("Global PS2_Test/GameObject/beta");
+        _project.BuildProjectTree("Global PS2/GameObject/beta");
         var objects = Assert.Single(PackageElement(_project.Project.GlobalPackagePS2).GetInternalChildren()!, element => element.Alias == "GameObject");
 
         var apple = AddObject("Apple");

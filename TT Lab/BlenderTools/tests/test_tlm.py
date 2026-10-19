@@ -448,20 +448,20 @@ class ProjectTests(unittest.TestCase):
         with open(os.path.join(self.root, "Test.tson"), "w") as file:
             file.write("{}")
 
-        package = os.path.join(self.root, "assets", "Global PS2_Test")
+        package = os.path.join(self.root, "assets", "Global PS2")
         os.makedirs(os.path.join(package, "Material"))
         os.makedirs(os.path.join(package, "Texture"))
         os.makedirs(os.path.join(package, "OGI"))
         self._write(os.path.join(package, "Texture", "Wood.json"), {"Type": "TT_Lab.Assets.Graphics.Texture, TT Lab", "Alias": "Wood",
-                                                                   "URI": {"_uri": "res://Global PS2_Test/Texture/Wood"}})
+                                                                   "URI": {"_uri": "res://Global PS2/Texture/Wood"}})
         with open(os.path.join(package, "Texture", "Wood.png"), "wb") as file:
             file.write(b"\x89PNG")
 
         self._write(os.path.join(package, "Material", "Varnish.json"), {"Type": "TT_Lab.Assets.Graphics.Material, TT Lab", "Alias": "Varnish",
-                                                                      "URI": {"_uri": "res://Global PS2_Test/Material/Varnish"},
-                                                                      "Package": {"_uri": "res://Global PS2_Test"}})
+                                                                      "URI": {"_uri": "res://Global PS2/Material/Varnish"},
+                                                                      "Package": {"_uri": "res://Global PS2"}})
         self._write(os.path.join(package, "Material", "Varnish.data"), {"Name": "varnish", "Shaders": [
-            {"TextureId": {"_uri": "res://EMPTY"}}, {"TextureId": {"_uri": "res://Global PS2_Test/Texture/Wood"}}]})
+            {"TextureId": {"_uri": "res://EMPTY"}}, {"TextureId": {"_uri": "res://Global PS2/Texture/Wood"}}]})
         self.model = os.path.join(package, "OGI", "Crash.tlm")
 
     def tearDown(self):
@@ -474,7 +474,7 @@ class ProjectTests(unittest.TestCase):
 
     def test_models_find_their_project(self):
         self.assertEqual(project.find_root(self.model), self.root)
-        self.assertEqual(project.package_of(self.root, self.model), "res://Global PS2_Test")
+        self.assertEqual(project.package_of(self.root, self.model), "res://Global PS2")
 
     def test_files_outside_of_projects_have_none(self):
         self.assertIsNone(project.find_root(os.path.join(tempfile.gettempdir(), "nowhere", "model.tlm")))
@@ -487,10 +487,10 @@ class ProjectTests(unittest.TestCase):
         for path in (self.model, prefab, unknown):
             shutil.copy(FIXTURE, path)
 
-        self._write(os.path.splitext(self.model)[0] + ".json", {"URI": {"_uri": "res://Global PS2_Test/OGI/Crash"}, "Alias": "Crash Bandicoot"})
-        self._write(os.path.splitext(prefab)[0] + ".json", {"URI": {"_uri": "res://Global PS2_Test/OGI/Crash"}})
+        self._write(os.path.splitext(self.model)[0] + ".json", {"URI": {"_uri": "res://Global PS2/OGI/Crash"}, "Alias": "Crash Bandicoot"})
+        self._write(os.path.splitext(prefab)[0] + ".json", {"URI": {"_uri": "res://Global PS2/OGI/Crash"}})
 
-        self.assertEqual(project.model_asset_of(self.model), {"uri": "res://Global PS2_Test/OGI/Crash", "name": "Crash Bandicoot"})
+        self.assertEqual(project.model_asset_of(self.model), {"uri": "res://Global PS2/OGI/Crash", "name": "Crash Bandicoot"})
         self.assertIsNone(project.model_asset_of(unknown))
         self.assertIsNone(project.model_asset_of(prefab))
         self.assertIsNone(project.model_asset_of(FIXTURE))
@@ -498,51 +498,54 @@ class ProjectTests(unittest.TestCase):
     def test_materials_are_drawn_with_their_texture(self):
         opened = project.Project(self.root)
 
-        material = opened.materials["res://Global PS2_Test/Material/Varnish"]
+        material = opened.materials["res://Global PS2/Material/Varnish"]
 
         self.assertEqual(material.name, "Varnish")
-        self.assertEqual(material.package, "res://Global PS2_Test")
-        self.assertEqual(opened.texture_of(material).png_path, os.path.join(self.root, "assets", "Global PS2_Test", "Texture", "Wood.png"))
+        self.assertEqual(material.package, "res://Global PS2")
+        self.assertEqual(opened.texture_of(material).png_path, os.path.join(self.root, "assets", "Global PS2", "Texture", "Wood.png"))
 
     # TT Lab 2.0.0 names an asset's type by its full name, the setup's assets have it with its assembly the way TT Lab wrote it before
     def test_assets_are_found_by_their_type_with_or_without_its_assembly(self):
-        package = os.path.join(self.root, "assets", "Global PS2_Test")
+        package = os.path.join(self.root, "assets", "Global PS2")
         self._write(os.path.join(package, "Texture", "Oak.json"), {"Type": "TT_Lab.Assets.Graphics.Texture", "Alias": "Oak",
-                                                                  "URI": {"_uri": "res://Global PS2_Test/Texture/Oak"}})
+                                                                  "URI": {"_uri": "res://Global PS2/Texture/Oak"}})
         self._write(os.path.join(package, "Material", "Stain.json"), {"Type": "TT_Lab.Assets.Graphics.Material", "Alias": "Stain",
-                                                                    "URI": {"_uri": "res://Global PS2_Test/Material/Stain"}})
+                                                                    "URI": {"_uri": "res://Global PS2/Material/Stain"}})
         # A type whose name starts like a material's isn't one
         self._write(os.path.join(package, "Material", "Preset.json"), {"Type": "TT_Lab.Assets.Graphics.MaterialPreset", "Alias": "Preset",
-                                                                     "URI": {"_uri": "res://Global PS2_Test/Material/Preset"}})
+                                                                     "URI": {"_uri": "res://Global PS2/Material/Preset"}})
 
         opened = project.Project(self.root)
 
-        self.assertEqual(sorted(opened.materials), ["res://Global PS2_Test/Material/Stain", "res://Global PS2_Test/Material/Varnish"])
-        self.assertEqual(sorted(opened.textures), ["res://Global PS2_Test/Texture/Oak", "res://Global PS2_Test/Texture/Wood"])
-        self.assertEqual(opened.materials["res://Global PS2_Test/Material/Stain"].name, "Stain")
+        self.assertEqual(sorted(opened.materials), ["res://Global PS2/Material/Stain", "res://Global PS2/Material/Varnish"])
+        self.assertEqual(sorted(opened.textures), ["res://Global PS2/Texture/Oak", "res://Global PS2/Texture/Wood"])
+        self.assertEqual(opened.materials["res://Global PS2/Material/Stain"].name, "Stain")
         self.assertEqual(project.type_key_of("TT_Lab.Assets.Graphics.Texture, TT Lab, Version=1.1.0.0, Culture=neutral, PublicKeyToken=null"),
                          "TT_Lab.Assets.Graphics.Texture")
         self.assertEqual(project.type_key_of("TT_Lab.Assets.Graphics.Texture"), "TT_Lab.Assets.Graphics.Texture")
         self.assertEqual(project.type_key_of(None), "")
 
     def test_materials_say_which_chunk_they_are_of(self):
-        package_material = project.ProjectMaterial("res://PS2_Test/Material/lambert1_10", "lambert1_10", "res://PS2_Test", "")
-        scenery_material = project.ProjectMaterial("res://PS2_Test/levels/school/rooftop/roof01/Material/lambert1_10", "lambert1_10",
-                                                   "res://PS2_Test", "")
+        package_material = project.ProjectMaterial("res://PS2/Material/lambert1_10", "lambert1_10", "res://PS2", "")
+        scenery_material = project.ProjectMaterial("res://PS2/levels/school/rooftop/roof01/Material/lambert1_10", "lambert1_10",
+                                                   "res://PS2", "")
 
         self.assertEqual(package_material.label, "lambert1_10")
         self.assertEqual(scenery_material.label, "lambert1_10 (levels/school/rooftop/roof01)")
 
     def test_packages_are_of_a_version_of_the_game(self):
-        self.assertEqual(project.platform_of("res://Global XBOX_Test"), "XBOX")
-        self.assertEqual(project.platform_of("res://PS2_Test"), "PS2")
+        self.assertEqual(project.platform_of("res://Global XBOX"), "XBOX")
+        self.assertEqual(project.platform_of("res://PS2"), "PS2")
         self.assertIsNone(project.platform_of("res://Test"))
+        # The project's own packages are named as typed, TT Lab before 2.0.0 named the game's after the project
+        self.assertIsNone(project.platform_of("res://Xbox mod"))
+        self.assertIsNone(project.platform_of("res://Global PS2_Test"))
 
     # Like TT Lab's Project.GetPlatform: the version of the package a package was made on, its first dependency
     def test_packages_are_of_the_version_they_were_made_on(self):
         assets = os.path.join(self.root, "assets")
-        for name, dependencies in (("XBOX_Test", []), ("Xbox mod", ["res://XBOX_Test", "res://Global PS2_Test"]), ("Mod of the mod", ["res://Xbox mod"]),
-                                   ("PS2 mod", ["res://Global PS2_Test", "res://XBOX_Test"]), ("Loop", ["res://Loop"])):
+        for name, dependencies in (("XBOX", []), ("Xbox mod", ["res://XBOX", "res://Global PS2"]), ("Mod of the mod", ["res://Xbox mod"]),
+                                   ("PS2 mod", ["res://Global PS2", "res://XBOX"]), ("Loop", ["res://Loop"])):
             os.makedirs(os.path.join(assets, name), exist_ok=True)
             self._write(os.path.join(assets, name, name + ".json"), {"Dependencies": [{"_uri": uri} for uri in dependencies], "URI": {"_uri": "res://" + name}})
 
@@ -551,7 +554,8 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(opened.version_of("res://Xbox mod"), "XBOX")
         self.assertEqual(opened.version_of("res://Mod of the mod"), "XBOX")
         self.assertEqual(opened.version_of("res://PS2 mod"), "PS2")
-        self.assertEqual(opened.version_of("res://Global PS2_Test"), "PS2")
+        self.assertEqual(opened.version_of("res://Global PS2"), "PS2")
+        self.assertEqual(opened.version_of("res://Global XBOX"), "XBOX")
         # What TT Lab can't tell is the PS2 version's, files outside of projects too
         self.assertEqual(opened.version_of("res://Loop"), "PS2")
         self.assertEqual(opened.version_of("res://Gone"), "PS2")
@@ -559,20 +563,49 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(project.version_of_file(self.model), "PS2")
         self.assertEqual(project.version_of_file(os.path.join(tempfile.gettempdir(), "nowhere", "model.tlm")), "PS2")
 
-    # The Twin Tech Material panel's picker offers the materials of these, which TT Lab doesn't ask to add a dependency for
-    def test_packages_use_the_packages_they_depend_on_and_theirs(self):
+    # The game's packages have the same names in every project, whatever the project is called: TT Lab before 2.0.0 named them after it
+    def test_the_games_packages_are_named_the_same_in_every_project(self):
+        with open(os.path.join(self.root, "Test.tson"), "w") as file:
+            json.dump({"Name": "Test"}, file)
+
         assets = os.path.join(self.root, "assets")
-        for name, dependencies in (("PS2_Test", ["res://Global PS2_Test"]), ("Mod", ["res://PS2_Test", "res://Extras"]), ("Extras", ["res://Mod"]),
-                                   ("XBOX_Test", [])):
+        for name, dependencies in (("XBOX_Test", ["res://PS2"]), ("On the Xbox", ["res://XBOX"])):
             os.makedirs(os.path.join(assets, name), exist_ok=True)
             self._write(os.path.join(assets, name, name + ".json"), {"Dependencies": [{"_uri": uri} for uri in dependencies], "URI": {"_uri": "res://" + name}})
 
         opened = project.Project(self.root)
 
-        self.assertEqual(opened.packages_used_by("res://Mod"), ["res://Mod", "res://PS2_Test", "res://Extras", "res://Global PS2_Test"])
-        self.assertEqual(opened.packages_used_by("res://XBOX_Test"), ["res://XBOX_Test"])
+        self.assertEqual([opened.version_of(uri) for uri in ("res://Global PS2", "res://PS2", "res://Global XBOX", "res://XBOX")], ["PS2", "PS2", "XBOX", "XBOX"])
+        # A package of the project named the way TT Lab named the game's before is the version of the package it was made on
+        self.assertEqual(opened.version_of("res://XBOX_Test"), "PS2")
+        self.assertEqual(opened.version_of("res://On the Xbox"), "XBOX")
+        self.assertEqual(sorted(project.RETAIL_PACKAGES), ["res://Global PS2", "res://Global XBOX", "res://PS2", "res://XBOX"])
+
+    def test_the_global_packages_files_are_told_apart(self):
+        for name in ("Global XBOX", "PS2", "Global PS2_Test"):
+            os.makedirs(os.path.join(self.root, "assets", name, "OGI"), exist_ok=True)
+
+        self.assertTrue(project.is_global_package_file(self.model))
+        self.assertTrue(project.is_global_package_file(os.path.join(self.root, "assets", "Global XBOX", "OGI", "Model.tlm")))
+        self.assertFalse(project.is_global_package_file(os.path.join(self.root, "assets", "PS2", "OGI", "Model.tlm")))
+        # A package of the project whose name starts like a global one's
+        self.assertFalse(project.is_global_package_file(os.path.join(self.root, "assets", "Global PS2_Test", "OGI", "Model.tlm")))
+        self.assertFalse(project.is_global_package_file(os.path.join(tempfile.gettempdir(), "nowhere", "model.tlm")))
+
+    # The Twin Tech Material panel's picker offers the materials of these, which TT Lab doesn't ask to add a dependency for
+    def test_packages_use_the_packages_they_depend_on_and_theirs(self):
+        assets = os.path.join(self.root, "assets")
+        for name, dependencies in (("PS2", ["res://Global PS2"]), ("Mod", ["res://PS2", "res://Extras"]), ("Extras", ["res://Mod"]),
+                                   ("XBOX", [])):
+            os.makedirs(os.path.join(assets, name), exist_ok=True)
+            self._write(os.path.join(assets, name, name + ".json"), {"Dependencies": [{"_uri": uri} for uri in dependencies], "URI": {"_uri": "res://" + name}})
+
+        opened = project.Project(self.root)
+
+        self.assertEqual(opened.packages_used_by("res://Mod"), ["res://Mod", "res://PS2", "res://Extras", "res://Global PS2"])
+        self.assertEqual(opened.packages_used_by("res://XBOX"), ["res://XBOX"])
         # A package without its file, like the global packages of a project made up in a test
-        self.assertEqual(opened.packages_used_by("res://Global PS2_Test"), ["res://Global PS2_Test"])
+        self.assertEqual(opened.packages_used_by("res://Global PS2"), ["res://Global PS2"])
 
 
 if __name__ == "__main__":

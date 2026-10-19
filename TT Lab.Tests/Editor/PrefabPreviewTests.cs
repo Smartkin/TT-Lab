@@ -74,7 +74,7 @@ public sealed class PrefabPreviewTests : IDisposable
         [
             new() { AssetType = objectInstance, LayoutID = 0, Offset = [0, 0, 0], Data = InstanceData(crab.URI, new Vector3(0, 0, 0)) },
             new() { AssetType = objectInstance, LayoutID = 0, Offset = [2, 0, 1], Data = InstanceData(sound.URI, new Vector3(0, 0, 0)) },
-            new() { AssetType = objectInstance, LayoutID = 0, Offset = [0, 3, 0], Data = InstanceData(new LabURI("res://Global PS2_Test/GameObject/Gone"), new Vector3(0, 0, 0)) },
+            new() { AssetType = objectInstance, LayoutID = 0, Offset = [0, 3, 0], Data = InstanceData(new LabURI("res://Global PS2/GameObject/Gone"), new Vector3(0, 0, 0)) },
             new() { AssetType = typeof(Trigger).FullName!, LayoutID = 0, Offset = [-1, 0, -4], Data = new JObject() },
         ];
 

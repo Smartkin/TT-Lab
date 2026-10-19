@@ -53,9 +53,16 @@ public class LevelChunk : SerializableAsset
         SkipExport = false;
     }
 
-    public LevelChunk(LabURI package, String name) : base((uint)Guid.NewGuid().GetHashCode(), name, package, false, "")
+    public LevelChunk(LabURI package, String name) : base(0, name, package, false, "")
     {
         SkipExport = false;
+    }
+
+    // The game has no ID of a chunk: its URI's hash is the same whenever the game's files are unpacked, a random one never was
+    public override void RegenerateUri()
+    {
+        base.RegenerateUri();
+        ID = HashOf(URI);
     }
 
     public string GetChunkPath() => SavePathInPackage;

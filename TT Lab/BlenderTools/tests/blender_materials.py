@@ -23,7 +23,7 @@ import twin_tech_tools  # noqa: E402
 from twin_tech_tools import gs_material, material_settings, material_ui, materials, png, tlm, tlm_blender  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
-PACKAGE = "Global PS2_Test"
+PACKAGE = "Global PS2"
 FUR = "res://%s/Material/Crash Fur" % PACKAGE
 FUR_TEXTURE = "res://%s/Texture/Fur" % PACKAGE
 GLOSS_TEXTURE = "res://%s/Texture/Gloss" % PACKAGE

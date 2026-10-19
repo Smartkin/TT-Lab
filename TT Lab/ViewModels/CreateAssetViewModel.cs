@@ -35,6 +35,7 @@ public class CreateAssetViewModel : Screen, INotifyDataErrorInfo
     const String ASSET_NAME_TOO_LONG_ERROR = "Asset name must be less than 64 characters long";
     const String ASSET_NAME_ALREADY_EXISTS = "Asset with the same name already exists";
     const String ASSET_NAME_NOT_ASCII_ERROR = "Asset name " + NameRules.AsciiOnly;
+    const String PACKAGE_NAME_RESERVED_ERROR = "Package name can't be Global PS2, PS2, Global XBOX or XBOX, the game's packages have those names";
 
     public CreateAssetViewModel(IDataValidatorService dataValidatorService, IActiveChunkService activeChunkService)
     {
@@ -143,6 +144,17 @@ public class CreateAssetViewModel : Screen, INotifyDataErrorInfo
         {
             _dataValidatorService.RemoveError(nameof(AssetName), ASSET_NAME_NOT_ASCII_ERROR);
         }
+
+        // Refused whatever folders the project has: a project shared without the game's packages gets them unpacked again
+        if (IsPackage && RetailPackages.WhyNotPackageName(name) != null)
+        {
+            _dataValidatorService.AddError(nameof(AssetName), PACKAGE_NAME_RESERVED_ERROR);
+            isValid = false;
+        }
+        else
+        {
+            _dataValidatorService.RemoveError(nameof(AssetName), PACKAGE_NAME_RESERVED_ERROR);
+        }
         
         var assetManager = AssetManager.Get();
         var assetFileNames = _selectedFolder.GetAsset<Folder>().Children.Select(child => assetManager.GetAsset(child).InvariantName);
@@ -191,8 +203,15 @@ public class CreateAssetViewModel : Screen, INotifyDataErrorInfo
         {
             _selectedCreationModel = value;
             _assetName = $"New {_selectedCreationModel.DisplayName}";
+            // The errors the last name had go with it
+            if (_selectedFolder != null)
+            {
+                _dataValidatorService.ValidateProperty(_assetName, nameof(AssetName));
+            }
+
             NotifyOfPropertyChange();
             NotifyOfPropertyChange(nameof(AssetName));
+            NotifyOfPropertyChange(nameof(CanCreate));
             NotifyOfPropertyChange(nameof(IsInstance));
             NotifyOfPropertyChange(nameof(LayoutRowHeight));
         }
@@ -222,6 +241,8 @@ public class CreateAssetViewModel : Screen, INotifyDataErrorInfo
     public bool HasErrors => _dataValidatorService.HasErrors;
 
     public Boolean IsInstance => SelectedCreationModel == null ? false : SelectedCreationModel.IsInstance;
+
+    private bool IsPackage => SelectedCreationModel != null && SelectedCreationModel.AssetType.IsAssignableTo(typeof(Package));
     
     public GridLength LayoutRowHeight => IsInstance ? new GridLength(2, GridUnitType.Star) : new GridLength(0);
 

@@ -13,7 +13,7 @@ public class Font : GlobalAsset
 
     public Font() { }
 
-    public Font(LabURI package, Boolean needVariant, String variant, String name, ITwinPSF psf) : base((UInt32)Guid.NewGuid().GetHashCode(), name, package, needVariant, variant)
+    public Font(LabURI package, Boolean needVariant, String variant, String name, ITwinPSF psf) : base(0, name, package, needVariant, variant)
     {
         AssetData = new FontData(this, psf);
     }

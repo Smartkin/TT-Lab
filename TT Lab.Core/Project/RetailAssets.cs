@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using TT_Lab.Assets;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
@@ -19,7 +21,7 @@ public static class RetailAssets
     /// </summary>
     public sealed record Version(GamePlatform Platform, bool Missing, bool Required);
 
-    /// <param name="ProjectName">The project's name, which the game's packages' names end with</param>
+    /// <param name="ProjectName">The project's name, its own package's</param>
     /// <param name="Versions">The PS2 and Xbox versions</param>
     /// <param name="Problem">Why the project can't get them back, null when it can</param>
     public sealed record Check(string ProjectName, IReadOnlyList<Version> Versions, string? Problem)
@@ -27,11 +29,29 @@ public static class RetailAssets
         public bool IsMissingAny => Versions.Any(version => version.Missing);
     }
 
-    public static string GlobalPackageName(GamePlatform platform, string project) => platform == GamePlatform.Xbox ? $"Global XBOX_{project}" : $"Global PS2_{project}";
+    public static string GlobalPackageName(GamePlatform platform) => RetailPackages.NameOf(platform, true);
 
-    public static string PackageName(GamePlatform platform, string project) => platform == GamePlatform.Xbox ? $"XBOX_{project}" : $"PS2_{project}";
+    public static string PackageName(GamePlatform platform) => RetailPackages.NameOf(platform, false);
 
     private static bool HasPackage(string assets, string name) => File.Exists(Path.Combine(assets, name, $"{name}.json"));
+
+    // TT Lab 1.x and the first builds of 2.0.0 named the game's packages after the project (Global PS2_<project>): those projects are made
+    // again, unpacking the game's packages into one would give it a second copy of them. A package made in the project has its whole name as
+    // its invariant name
+    private static bool IsNamedAfterTheProject(string assets, string retail, string projectName)
+    {
+        var name = $"{retail}_{projectName}";
+        var file = Path.Combine(assets, name, $"{name}.json");
+        try
+        {
+            return File.Exists(file) && JsonNode.Parse(File.ReadAllText(file)) is JsonObject package && package["InvariantName"] is JsonValue invariant
+                   && invariant.TryGetValue<string>(out var invariantName) && invariantName == retail;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>
     /// What the project in the folder of the project file lacks of the game's packages and what its own packages need
@@ -40,18 +60,24 @@ public static class RetailAssets
     {
         var assets = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(projectFile))!, "assets");
         var platforms = new[] { GamePlatform.PS2, GamePlatform.Xbox };
-        var missing = platforms.ToDictionary(platform => platform, platform => (Global: !HasPackage(assets, GlobalPackageName(platform, projectName)),
-            Package: !HasPackage(assets, PackageName(platform, projectName))));
+        var missing = platforms.ToDictionary(platform => platform, platform => (Global: !HasPackage(assets, GlobalPackageName(platform)),
+            Package: !HasPackage(assets, PackageName(platform))));
         if (!missing.Values.Any(pair => pair.Global || pair.Package))
         {
             return new Check(projectName, platforms.Select(platform => new Version(platform, false, false)).ToList(), null);
+        }
+
+        if (RetailPackages.Names.FirstOrDefault(name => IsNamedAfterTheProject(assets, name, projectName)) is { } named)
+        {
+            return new Check(projectName, [], $"The project has the game's package {named} named after it, {named}_{projectName}, as TT Lab 1.x and the first builds of " +
+                                              "2.0.0 named them. Create the project again from the game's files to use it with this version.");
         }
 
         foreach (var (platform, (global, package)) in missing)
         {
             if (global != package)
             {
-                var (present, absent) = global ? (PackageName(platform, projectName), GlobalPackageName(platform, projectName)) : (GlobalPackageName(platform, projectName), PackageName(platform, projectName));
+                var (present, absent) = global ? (PackageName(platform), GlobalPackageName(platform)) : (GlobalPackageName(platform), PackageName(platform));
                 return new Check(projectName, [], $"The project has the package {present} but not {absent}. Put {absent}'s folder back into the project's assets folder, or take " +
                                                   $"{present}'s out to have TT Lab unpack the {Describe(platform)} version's packages again.");
             }
@@ -73,7 +99,7 @@ public static class RetailAssets
     private static HashSet<GamePlatform> RequiredVersions(string assets, string projectName)
     {
         var prefixes = new[] { GamePlatform.PS2, GamePlatform.Xbox }
-            .SelectMany(platform => new[] { GlobalPackageName(platform, projectName), PackageName(platform, projectName) }.Select(name => (Platform: platform, Uri: $"res://{name}")))
+            .SelectMany(platform => new[] { RetailPackages.UriOf(platform, true), RetailPackages.UriOf(platform, false) }.Select(uri => (Platform: platform, Uri: uri.ToString())))
             .ToList();
         var retail = prefixes.Select(prefix => prefix.Uri[AssetLinks.UriPrefix.Length..]).ToHashSet(StringComparer.Ordinal);
         var ownPackageFile = Path.Combine(assets, projectName, $"{projectName}.json");

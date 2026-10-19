@@ -37,7 +37,7 @@ public sealed class RetailAssetsTests : IDisposable
     private void TakeOutTheGamesPackages(params string[] packages)
     {
         _project.Project.Serialize();
-        foreach (var package in packages.Length > 0 ? packages : ["Global PS2_Test", "PS2_Test", "Global XBOX_Test", "XBOX_Test"])
+        foreach (var package in packages.Length > 0 ? packages : RetailPackages.Names)
         {
             Directory.Delete(Path.Combine(Assets, package), true);
         }
@@ -61,6 +61,64 @@ public sealed class RetailAssetsTests : IDisposable
 
     private static RetailAssets.Version VersionOf(RetailAssets.Check check, GamePlatform platform) => check.Versions.Single(version => version.Platform == platform);
 
+    // The game's packages under the names TT Lab 1.x and the first builds of 2.0.0 gave them, after the project
+    private void NameTheGamesPackagesAfterTheProject()
+    {
+        _project.Project.Serialize();
+        foreach (var name in RetailPackages.Names)
+        {
+            var named = Path.Combine(Assets, $"{name}_Test");
+            Directory.Move(Path.Combine(Assets, name), named);
+            File.Move(Path.Combine(named, $"{name}.json"), Path.Combine(named, $"{name}_Test.json"));
+        }
+    }
+
+    private void WriteVersion(string version)
+    {
+        var file = JsonNode.Parse(File.ReadAllText(ProjectFile))!;
+        file["Version"] = version;
+        File.WriteAllText(ProjectFile, file.ToJsonString());
+    }
+
+    // Opened with the game's files in the preferences, which a project of this TT Lab without the game's packages gets them unpacked from
+    // without asking
+    private async Task<Host> OpenWithTheGamesFilesAtHand()
+    {
+        var host = new Host();
+        var disc = FakeDisc(GamePlatform.PS2);
+        var manager = new ProjectManager(host) { PreferredDiscFolder = platform => platform == GamePlatform.PS2 ? disc : null };
+
+        Assert.True(manager.OpenProject(_project.Project.ProjectPath));
+        for (var waited = 0; waited < 20000 && manager.IsOpeningProject; waited += 20)
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.False(manager.IsOpeningProject);
+        Assert.Null(manager.OpenedProject);
+        return host;
+    }
+
+    private sealed class Host : IProjectHost
+    {
+        public List<string> Errors { get; } = [];
+        public List<RetailDiscsRequest> Asked { get; } = [];
+
+        public Task<bool> AskToMigrateAsync(string question) => Task.FromResult(false);
+
+        public void TellMigrated(string summary)
+        {
+        }
+
+        public Task<IReadOnlyDictionary<GamePlatform, string>?> AskForRetailDiscsAsync(RetailDiscsRequest request)
+        {
+            Asked.Add(request);
+            return Task.FromResult<IReadOnlyDictionary<GamePlatform, string>?>(null);
+        }
+
+        public void ReportError(string title, string message) => Errors.Add(message);
+    }
+
     [Fact]
     public void TheVersionsTheProjectsPackagesLinkToAreNeeded()
     {
@@ -72,14 +130,14 @@ public sealed class RetailAssetsTests : IDisposable
         Assert.All(check.Versions, version => Assert.True(version.Missing));
         Assert.All(check.Versions, version => Assert.False(version.Required));
 
-        WriteOwnFile("Test", "Crate.data", "{\"ObjectId\":{\"_uri\":\"res://Global PS2_Test/GameObject/CRATE\"}}");
+        WriteOwnFile("Test", "Crate.data", "{\"ObjectId\":{\"_uri\":\"res://Global PS2/GameObject/CRATE\"}}");
         check = RetailAssets.Of(ProjectFile, "Test");
         Assert.True(VersionOf(check, GamePlatform.PS2).Required);
         Assert.False(VersionOf(check, GamePlatform.Xbox).Required);
 
         // A package of the project depending on a version's package needs it, a package whose name only starts like one doesn't count
         Directory.CreateDirectory(Path.Combine(Assets, "Mod"));
-        File.WriteAllText(Path.Combine(Assets, "Mod", "Mod.json"), "{\"Dependencies\":[{\"_uri\":\"res://XBOX_Test\"}],\"Other\":\"res://XBOX_Testing/x\"}");
+        File.WriteAllText(Path.Combine(Assets, "Mod", "Mod.json"), "{\"Dependencies\":[{\"_uri\":\"res://XBOX\"}],\"Other\":\"res://XBOX_Test/x\"}");
         Assert.All(RetailAssets.Of(ProjectFile, "Test").Versions, version => Assert.True(version.Required));
     }
 
@@ -89,15 +147,15 @@ public sealed class RetailAssetsTests : IDisposable
         _project.Project.Serialize();
         Assert.False(RetailAssets.Of(ProjectFile, "Test").IsMissingAny);
 
-        TakeOutTheGamesPackages("PS2_Test");
-        Assert.Contains("Global PS2_Test", RetailAssets.Of(ProjectFile, "Test").Problem);
+        TakeOutTheGamesPackages(RetailPackages.Ps2);
+        Assert.Contains("but not PS2", RetailAssets.Of(ProjectFile, "Test").Problem);
     }
 
     [Fact]
     public void ThePreferencesFoldersDoWhenTheyHaveWhatsNeeded()
     {
         TakeOutTheGamesPackages();
-        WriteOwnFile("Test", "Crate.data", "\"res://PS2_Test/GameObject/CRATE\"");
+        WriteOwnFile("Test", "Crate.data", "\"res://PS2/GameObject/CRATE\"");
         var check = RetailAssets.Of(ProjectFile, "Test");
         var ps2 = FakeDisc(GamePlatform.PS2);
         var xbox = FakeDisc(GamePlatform.Xbox);
@@ -124,7 +182,7 @@ public sealed class RetailAssetsTests : IDisposable
     public async Task OpeningAProjectWithoutTheGamesPackagesAsksForTheGamesFiles()
     {
         TakeOutTheGamesPackages();
-        WriteOwnFile("Test", "Crate.data", "\"res://Global PS2_Test/GameObject/CRATE\"");
+        WriteOwnFile("Test", "Crate.data", "\"res://Global PS2/GameObject/CRATE\"");
         var before = File.ReadAllBytes(ProjectFile);
         var manager = Locator.Current.GetService<ProjectManager>()!;
         LogPanel.Attach(new LogViewModel(new TestProject.NullEventAggregator(), manager));
@@ -151,7 +209,7 @@ public sealed class RetailAssetsTests : IDisposable
         // Cancelled, it isn't opened and nothing is written
         Assert.Null(manager.OpenedProject);
         Assert.Equal(before, File.ReadAllBytes(ProjectFile));
-        Assert.False(Directory.Exists(Path.Combine(Assets, "Global PS2_Test")));
+        Assert.False(Directory.Exists(Path.Combine(Assets, RetailPackages.GlobalPs2)));
         LogPanel.Attach(null);
     }
 
@@ -160,7 +218,7 @@ public sealed class RetailAssetsTests : IDisposable
     public async Task WithNobodyToAskForTheGamesFilesTheProjectDoesntOpen()
     {
         TakeOutTheGamesPackages();
-        WriteOwnFile("Test", "Crate.data", "\"res://Global PS2_Test/GameObject/CRATE\"");
+        WriteOwnFile("Test", "Crate.data", "\"res://Global PS2/GameObject/CRATE\"");
         var before = File.ReadAllBytes(ProjectFile);
         var manager = new ProjectManager { PreferredDiscFolder = _ => AppContext.BaseDirectory };
 
@@ -173,7 +231,58 @@ public sealed class RetailAssetsTests : IDisposable
         Assert.False(manager.IsOpeningProject);
         Assert.Null(manager.OpenedProject);
         Assert.Equal(before, File.ReadAllBytes(ProjectFile));
-        Assert.False(Directory.Exists(Path.Combine(Assets, "Global PS2_Test")));
+        Assert.False(Directory.Exists(Path.Combine(Assets, RetailPackages.GlobalPs2)));
+    }
+
+    // A project of TT Lab 1.x isn't opened, and nothing is unpacked into it first: its game's packages were named after it, missing or not
+    // they aren't the ones 2.0.0 has. Shared without them, it had them unpacked into it before its reading refused it
+    [Fact]
+    public async Task AProjectOfTtLabOneWithoutTheGamesPackagesIsntGivenThem()
+    {
+        TakeOutTheGamesPackages();
+        WriteOwnFile("Test", "Crate.data", "\"res://Global PS2_Test/GameObject/CRATE\"");
+        WriteVersion("1.1.0");
+        var before = File.ReadAllBytes(ProjectFile);
+
+        var host = await OpenWithTheGamesFilesAtHand();
+
+        Assert.Contains("1.1.0", Assert.Single(host.Errors));
+        Assert.Empty(host.Asked);
+        // The game's files weren't copied into it
+        Assert.False(Directory.Exists(Path.Combine(_project.Project.ProjectPath, "disc", "ps2")));
+        Assert.All(RetailPackages.Names, name => Assert.False(Directory.Exists(Path.Combine(Assets, name))));
+        Assert.Equal(before, File.ReadAllBytes(ProjectFile));
+    }
+
+    // The first builds of 2.0.0 named them after the project as well: such a project is made again, not given a second copy of them
+    [Fact]
+    public async Task AProjectWhoseGamesPackagesAreNamedAfterItIsntGivenThemAgain()
+    {
+        NameTheGamesPackagesAfterTheProject();
+
+        var check = RetailAssets.Of(ProjectFile, "Test");
+        Assert.Contains("Global PS2_Test", check.Problem);
+        Assert.Contains("Create the project again", check.Problem);
+        var host = await OpenWithTheGamesFilesAtHand();
+
+        Assert.Equal(check.Problem, Assert.Single(host.Errors));
+        // The game's files weren't copied into it
+        Assert.False(Directory.Exists(Path.Combine(_project.Project.ProjectPath, "disc", "ps2")));
+        Assert.All(RetailPackages.Names, name => Assert.False(Directory.Exists(Path.Combine(Assets, name))));
+    }
+
+    // A package of the project named like that is the project's own: it's named so as typed
+    [Fact]
+    public void APackageOfTheProjectNamedLikeTheGamesUsedToBeIsTheProjects()
+    {
+        TakeOutTheGamesPackages();
+        Directory.CreateDirectory(Path.Combine(Assets, "PS2_Test"));
+        File.WriteAllText(Path.Combine(Assets, "PS2_Test", "PS2_Test.json"), "{\"InvariantName\":\"PS2_Test\",\"URI\":{\"_uri\":\"res://PS2_Test\"}}");
+
+        var check = RetailAssets.Of(ProjectFile, "Test");
+
+        Assert.Null(check.Problem);
+        Assert.All(check.Versions, version => Assert.True(version.Missing));
     }
 
     // The game's files go into the project's disc folder by their place on the disc, the disc's folder given with a separator at its end

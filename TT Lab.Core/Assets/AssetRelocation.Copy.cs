@@ -136,9 +136,9 @@ public static partial class AssetRelocation
         return string.Join('/', a.Take(common));
     }
 
-    private static string? WhyNotPackageName(string name)
+    internal static string? WhyNotPackageName(string name)
     {
-        if (WhyNotName(name) is { } why)
+        if ((WhyNotName(name) ?? RetailPackages.WhyNotPackageName(name)) is { } why)
         {
             return why;
         }
@@ -304,7 +304,8 @@ public static partial class AssetRelocation
     }
 
     // The lowest IDs free among the assets of a kind (a sound's languages are one), behaviour graphs' odd ones because their starter has the
-    // ID before theirs, random ones for chunks and packages like new ones get
+    // ID before theirs, random ones for chunks and packages. Chunks, packages and the global files get their URI's hash in place of it once
+    // their URI is made (RegenerateUri)
     private sealed class IdAllocator
     {
         private readonly Dictionary<Type, HashSet<UInt32>> _taken = new();

@@ -23,7 +23,7 @@ public class SaveIcon : GlobalAsset
     {
     }
 
-    public SaveIcon(LabURI package, Boolean needVariant, String variant, String name, Byte[] data) : base((UInt32)Guid.NewGuid().GetHashCode(), name, package, needVariant, variant)
+    public SaveIcon(LabURI package, Boolean needVariant, String variant, String name, Byte[] data) : base(0, name, package, needVariant, variant)
     {
         AssetData = new SaveIconData(this, data);
     }

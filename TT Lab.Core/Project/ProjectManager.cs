@@ -352,6 +352,12 @@ namespace TT_Lab.Project
         private async Task<bool> UnpackRetailAssetsIfMissingAsync(string projectFile)
         {
             var stored = Project.ReadProjectFile(projectFile);
+            // The reading of a project TT Lab doesn't open says why, 1.x named the game's packages after the project and they'd look missing
+            if (stored.Version != Project.CURRENT_VERSION)
+            {
+                return true;
+            }
+
             var check = RetailAssets.Of(projectFile, stored.Name);
             if (check.Problem != null)
             {
@@ -389,7 +395,7 @@ namespace TT_Lab.Project
             var ps2 = folders.GetValueOrDefault(Project.GamePlatform.PS2);
             var xbox = folders.GetValueOrDefault(Project.GamePlatform.Xbox);
             var missing = check.Versions.Where(version => version.Missing).Select(version => version.Platform).ToHashSet();
-            var made = missing.SelectMany(platform => new[] { RetailAssets.GlobalPackageName(platform, stored.Name), RetailAssets.PackageName(platform, stored.Name) }).ToHashSet();
+            var made = missing.SelectMany(platform => new[] { RetailAssets.GlobalPackageName(platform), RetailAssets.PackageName(platform) }).ToHashSet();
             Log.WriteLine($"{stored.Name} doesn't have the game's packages, unpacking {string.Join(" and ", folders.Keys.Select(RetailAssets.Describe))} assets from "
                           + string.Join(" and ", folders.Values));
             var project = new Project(stored.Name, stored.Path, ps2, xbox) { Location = stored.Location };

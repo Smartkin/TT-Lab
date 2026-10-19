@@ -34,7 +34,7 @@ public class Package : SerializableAsset
         SkipExport = false;
     }
 
-    public Package(String name, String? variant = null) : base((uint)Guid.NewGuid().GetHashCode(), name, (LabURI)$"res://{name}", !string.IsNullOrEmpty(variant), variant ?? string.Empty)
+    public Package(String name, String? variant = null) : base(0, name, (LabURI)$"res://{name}", !string.IsNullOrEmpty(variant), variant ?? string.Empty)
     {
         Enabled = true;
         SkipExport = false;
@@ -77,9 +77,11 @@ public class Package : SerializableAsset
         return new DummyData(this);
     }
 
+    // The game has no ID of a package: its URI's hash is the same whenever the game's files are unpacked, a random one never was
     public override void RegenerateUri()
     {
         URI = new LabURI($"res://{Name}");
+        ID = HashOf(URI);
     }
 
     public override void Import()

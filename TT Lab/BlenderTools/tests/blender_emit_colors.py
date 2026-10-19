@@ -20,8 +20,8 @@ import twin_tech_tools  # noqa: E402
 from twin_tech_tools import gs_material, material_settings, material_ui, materials, project as projects, tlm, tlm_blender, tlm_templates  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
-SHINY = "res://PS2_Test/Material/Shiny"
-MATTE = "res://PS2_Test/Material/Matte"
+SHINY = "res://PS2/Material/Shiny"
+MATTE = "res://PS2/Material/Matte"
 GREY = [0x7F / 255.0, 0x7F / 255.0, 0x7F / 255.0, 1.0]
 
 
@@ -64,14 +64,14 @@ def make_project(root):
     """A project of the PS2 version's packages, the Xbox version's and a mod made on the Xbox one, with a lit and an unlit material and
     the fixture model, whose material is lit."""
     _write_json(os.path.join(root, "Test.tson"), {"Name": "Test"})
-    for package, dependencies in (("Global PS2_Test", []), ("PS2_Test", []), ("XBOX_Test", []), ("Xbox mod", ["res://XBOX_Test"])):
+    for package, dependencies in (("Global PS2", []), ("PS2", []), ("XBOX", []), ("Xbox mod", ["res://XBOX"])):
         _write_json(os.path.join(root, "assets", package, package + ".json"), {"Dependencies": [{"_uri": uri} for uri in dependencies],
                                                                                "URI": {"_uri": "res://" + package}})
 
-    _material_asset(root, "PS2_Test", "Shiny", 2)
-    _material_asset(root, "PS2_Test", "Matte", 1)
-    _material_asset(root, "Global PS2_Test", "Crash Fur", 2)
-    model = os.path.join(root, "assets", "Global PS2_Test", "OGI", "Crash.tlm")
+    _material_asset(root, "PS2", "Shiny", 2)
+    _material_asset(root, "PS2", "Matte", 1)
+    _material_asset(root, "Global PS2", "Crash Fur", 2)
+    model = os.path.join(root, "assets", "Global PS2", "OGI", "Crash.tlm")
     os.makedirs(os.path.dirname(model), exist_ok=True)
     shutil.copy(os.path.join(FIXTURES, "ogi.tlm"), model)
     return model
@@ -153,7 +153,7 @@ def check_made_in_blender(directory):
     skin.modifiers.new("Armature", "ARMATURE").object = armature
     for collection in root.users_collection:
         collection.objects.link(skin)
-    ps2_path = os.path.join(directory, "assets", "PS2_Test", "OGI", "Box.tlm")
+    ps2_path = os.path.join(directory, "assets", "PS2", "OGI", "Box.tlm")
     xbox_path = os.path.join(directory, "assets", "Xbox mod", "OGI", "Box.tlm")
     os.makedirs(os.path.dirname(ps2_path), exist_ok=True)
     material = bpy.data.materials.new("Shiny Box")

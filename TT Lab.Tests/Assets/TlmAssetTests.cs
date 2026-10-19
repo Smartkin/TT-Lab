@@ -444,7 +444,7 @@ public sealed class TlmAssetTests : IDisposable
     [AvaloniaFact]
     public void MaterialsMadeInBlenderBecomeTheProjects()
     {
-        _project.BuildProjectTree("Global PS2_Test/Material", "Global PS2_Test/Texture");
+        _project.BuildProjectTree("Global PS2/Material", "Global PS2/Texture");
         var rigidModel = _assets.AddRigidModel("Chair", _assets.AddMaterial("Varnish").URI, _assets.AddMaterial("Paint").URI);
         rigidModel.Serialize(SerializationFlags.SaveData);
         var png = TextureData.CreateSolidColor(_assets.AddTexture("Scratch", 0), 8, 0xFF20C040).GetPngBytes();
@@ -477,7 +477,7 @@ public sealed class TlmAssetTests : IDisposable
     [AvaloniaFact]
     public void BlenderMaterialsAreFoundByTheirIdWithinTheirModel()
     {
-        _project.BuildProjectTree("Global PS2_Test/Material", "Global PS2_Test/Texture");
+        _project.BuildProjectTree("Global PS2/Material", "Global PS2/Texture");
         var spin = AddChair("Spin");
         var dead = AddChair("Dead");
         WithBlenderMaterial(spin.FullDataPath, Picture(0xFFC02020));
@@ -506,7 +506,7 @@ public sealed class TlmAssetTests : IDisposable
     [AvaloniaFact]
     public void WhatBlenderChangedGoesOverWhatTTLabChanged()
     {
-        _project.BuildProjectTree("Global PS2_Test/Material", "Global PS2_Test/Texture");
+        _project.BuildProjectTree("Global PS2/Material", "Global PS2/Texture");
         var rigidModel = _assets.AddRigidModel("Window", _assets.AddMaterial("Frame").URI);
         rigidModel.Serialize(SerializationFlags.SaveData);
         var shader = JsonNode.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(new LabShader { ShaderType = TwinShader.Type.StandardUnlit }))!.AsObject();
@@ -550,7 +550,7 @@ public sealed class TlmAssetTests : IDisposable
     [AvaloniaFact]
     public async Task UnusedBlenderMaterialsAreDeletedOnceNothingElseUsesThem()
     {
-        _project.BuildProjectTree("Global PS2_Test/Material", "Global PS2_Test/Texture");
+        _project.BuildProjectTree("Global PS2/Material", "Global PS2/Texture");
         var chair = AddChair("Chair");
         WithBlenderMaterial(chair.FullDataPath, Picture(0xFFC02020), exported: true);
         var wood = BlenderMaterialOf(chair);
@@ -587,7 +587,7 @@ public sealed class TlmAssetTests : IDisposable
     [AvaloniaFact]
     public void TheFileWrittenAgainNamesWhatWasMadeOfBlenders()
     {
-        _project.BuildProjectTree("Global PS2_Test/Material", "Global PS2_Test/Texture");
+        _project.BuildProjectTree("Global PS2/Material", "Global PS2/Texture");
         var shader = JsonNode.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(new LabShader { TxtMapping = TwinShader.TextureMapping.ON }))!.AsObject();
         shader["Image"] = 0;
         var rigidModel = _assets.AddRigidModel("Window", _assets.AddMaterial("Frame").URI);
@@ -612,7 +612,7 @@ public sealed class TlmAssetTests : IDisposable
     [AvaloniaFact]
     public void BlenderAssetsAreNamedLikeTheProjectsOthers()
     {
-        _project.BuildProjectTree("Global PS2_Test/Material", "Global PS2_Test/Texture");
+        _project.BuildProjectTree("Global PS2/Material", "Global PS2/Texture");
         _assets.AddTexture("crash", 0xFF808080);
 
         Assert.Equal("Crash 2", BlenderAssets.UniqueName<Texture>(_project.Project.GlobalPackagePS2.URI, "Crash.png.png", true));
@@ -627,7 +627,7 @@ public sealed class TlmAssetTests : IDisposable
     [AvaloniaFact]
     public void ADryReadTakesNothingTheFileBrings()
     {
-        _project.BuildProjectTree("Global PS2_Test/Material", "Global PS2_Test/Texture");
+        _project.BuildProjectTree("Global PS2/Material", "Global PS2/Texture");
         var chair = AddChair("Chair");
         WithBlenderMaterial(chair.FullDataPath, Picture(0xFFC02020), exported: true);
         var bytes = File.ReadAllBytes(chair.FullDataPath);
@@ -680,7 +680,7 @@ public sealed class TlmAssetTests : IDisposable
     [AvaloniaFact]
     public void ImagesMadeInBlenderGetTheGamesSizes()
     {
-        _project.BuildProjectTree("Global PS2_Test/Material", "Global PS2_Test/Texture");
+        _project.BuildProjectTree("Global PS2/Material", "Global PS2/Texture");
         var rigidModel = _assets.AddRigidModel("Chair", _assets.AddMaterial("Varnish").URI, _assets.AddMaterial("Paint").URI);
         rigidModel.Serialize(SerializationFlags.SaveData);
         WithBlenderMaterial(rigidModel.FullDataPath, TextureData.CreateSolidColor(_assets.AddTexture("Scratch", 0), 1024, 0xFF20C040).GetPngBytes());
@@ -699,7 +699,7 @@ public sealed class TlmAssetTests : IDisposable
     [AvaloniaFact]
     public void MaterialsMadeInBlenderTakeShadowsLikeTheGamesOfTheirKind()
     {
-        _project.BuildProjectTree("Global PS2_Test/Material", "Global PS2_Test/Texture");
+        _project.BuildProjectTree("Global PS2/Material", "Global PS2/Texture");
         var rigidModel = _assets.AddRigidModel("Chair", _assets.AddMaterial("Varnish").URI, _assets.AddMaterial("Paint").URI);
         rigidModel.Serialize(SerializationFlags.SaveData);
         var skin = _assets.AddSkin(_assets.AddMaterial("Fur").URI);
@@ -723,7 +723,7 @@ public sealed class TlmAssetTests : IDisposable
     [AvaloniaFact]
     public void SkinsAreDrawnWithTheSkinnedShaderOnly()
     {
-        _project.BuildProjectTree("Global PS2_Test/Material", "Global PS2_Test/Texture");
+        _project.BuildProjectTree("Global PS2/Material", "Global PS2/Texture");
         var data = ((IAsset)_assets.AddOgi()).GetData<OGIData>();
         var file = data.WriteTlm();
         // The fur the mask and the skin share
@@ -762,7 +762,7 @@ public sealed class TlmAssetTests : IDisposable
     [AvaloniaFact]
     public void ProjectMaterialsTakeTheSettingsChangedInBlender()
     {
-        _project.BuildProjectTree("Global PS2_Test/Material", "Global PS2_Test/Texture");
+        _project.BuildProjectTree("Global PS2/Material", "Global PS2/Texture");
         var varnish = _assets.AddMaterial("Varnish");
         varnish.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
         var rigidModel = _assets.AddRigidModel("Chair", varnish.URI);
@@ -808,7 +808,7 @@ public sealed class TlmAssetTests : IDisposable
     [AvaloniaFact]
     public void MaterialsMadeInBlenderComeWithTheirSettings()
     {
-        _project.BuildProjectTree("Global PS2_Test/Material", "Global PS2_Test/Texture");
+        _project.BuildProjectTree("Global PS2/Material", "Global PS2/Texture");
         var rigidModel = _assets.AddRigidModel("Window", _assets.AddMaterial("Frame").URI);
         rigidModel.Serialize(SerializationFlags.SaveData);
         var shader = JsonNode.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(new LabShader { ShaderType = TwinShader.Type.UnlitEnvironmentMap, ABlending = TwinShader.AlphaBlending.ON }))!.AsObject();
@@ -839,7 +839,7 @@ public sealed class TlmAssetTests : IDisposable
     [AvaloniaFact]
     public void BlenderPicturesAreFoundByTheirIdWithinTheirModel()
     {
-        _project.BuildProjectTree("Global PS2_Test/Material", "Global PS2_Test/Texture");
+        _project.BuildProjectTree("Global PS2/Material", "Global PS2/Texture");
         var shader = JsonNode.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(new LabShader { TxtMapping = TwinShader.TextureMapping.ON }))!.AsObject();
         shader["Image"] = 0;
         var settings = new JsonObject { ["ActivatedShaders"] = 0, ["Name"] = "FRAME", ["RenderBucket"] = 2, ["Shaders"] = new JsonArray(shader) };
@@ -875,7 +875,7 @@ public sealed class TlmAssetTests : IDisposable
     [AvaloniaFact]
     public void CutOutsMadeInBlenderPassFromTheirCutOff()
     {
-        _project.BuildProjectTree("Global PS2_Test/Material", "Global PS2_Test/Texture");
+        _project.BuildProjectTree("Global PS2/Material", "Global PS2/Texture");
         var rigidModel = _assets.AddRigidModel("Fence", _assets.AddMaterial("Wire").URI);
         rigidModel.Serialize(SerializationFlags.SaveData);
         var file = TlmFile.Load(rigidModel.FullDataPath);
