@@ -150,7 +150,17 @@ public sealed class OverrideStore
     /// </summary>
     public event Action<IReadOnlyCollection<IAsset>>? LayerChanged;
 
-    internal void TellLayerChanged(IReadOnlyCollection<IAsset> assets) => LayerChanged?.Invoke(assets);
+    /// <summary>
+    /// Any project's <see cref="LayerChanged"/>, on the thread changing them: what shows the open project's assets follows it whichever
+    /// project that is (TT Lab's editors, connected once per process)
+    /// </summary>
+    public static event Action<OverrideStore, IReadOnlyCollection<IAsset>>? AnyLayerChanged;
+
+    internal void TellLayerChanged(IReadOnlyCollection<IAsset> assets)
+    {
+        LayerChanged?.Invoke(assets);
+        AnyLayerChanged?.Invoke(this, assets);
+    }
 
     // The project's own package's folder, a package named after the project
     private IReadOnlyList<OverrideLayer> MakeLayers()
