@@ -348,7 +348,7 @@ public sealed class PrefabPictures
     }
 
     private static bool NeedsPicture(Prefab prefab) => prefab.PreviewPath == null && prefab.FilePath != null && prefab.Kind == PrefabKind.Instance
-                                                       && prefab.AssetType == typeof(ObjectInstance).FullName;
+                                                       && TypeKeys.Resolve(prefab.AssetType) == typeof(ObjectInstance);
 
     // Pictures taken on a hidden viewport, drawn the way a chunk's viewport draws an instance of the object
     private sealed class StageTaker(PreviewStage stage) : IPrefabPictureTaker

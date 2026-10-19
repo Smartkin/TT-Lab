@@ -8,14 +8,18 @@ using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
+using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Project;
 using TT_Lab.Project.Prefabs;
+using TT_Lab.ServiceProviders;
 using TT_Lab.Tests.Support;
+using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 using Twinsanity.TwinsanityInterchange.Common.CameraSubtypes;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 using Path = System.IO.Path;
+using PrefabPreview = TT_Lab.Rendering.Objects.PrefabPreview;
 
 namespace TT_Lab.Tests.Assets;
 
@@ -88,7 +92,7 @@ public sealed class TypeKeysTests : IDisposable
     }
 
     [Fact]
-    public void TypesNamedWithTheirAssemblyRead()
+    public async Task TypesNamedWithTheirAssemblyRead()
     {
         var crab = AddObject("Crab", 0x10);
         var crate = AddObject("Crate", 0x11);
@@ -96,8 +100,7 @@ public sealed class TypeKeysTests : IDisposable
         NameType(FileOf("Crab"), OldGameObjectName);
         NameType(FileOf("Crate"), "TT_Lab.Assets.Code.GameObject, TT Lab.Core");
 
-        var opening = Task.Run(() => TT_Lab.Project.Project.Deserialize(ProjectFile));
-        Assert.True(opening.Wait(TimeSpan.FromSeconds(60)), "Opening the project never ended");
+        await Task.Run(() => TT_Lab.Project.Project.Deserialize(ProjectFile)).WaitAsync(TimeSpan.FromSeconds(60));
 
         var opened = Locator.Current.GetService<ProjectManager>()!.OpenedProject!;
         Assert.Equal("CRAB", ((IAsset)opened.AssetManager.GetAsset<GameObject>(crab.URI)).GetData<GameObjectData>().Name);
@@ -157,29 +160,63 @@ public sealed class TypeKeysTests : IDisposable
         var keys = TypeKeys.KeyedTypesOf(typeof(TypeKeys).Assembly).Select(TypeKeys.KeyOf).ToHashSet();
 
         Assert.Contains(GameObjectKey, keys);
-        Assert.Empty(TypeKeys.KeyedTypesOf(typeof(ITwinObject).Assembly).Select(TypeKeys.KeyOf).Where(keys.Contains));
+        Assert.DoesNotContain(TypeKeys.KeyedTypesOf(typeof(ITwinObject).Assembly).Select(TypeKeys.KeyOf), keys.Contains);
+    }
+
+    // A plugin's assembly of types of these keys, each with its aliases. What an assembly registers stays registered for the whole test run,
+    // so the tests name their types apart
+    private static (Assembly Plugin, Type[] Types) DefinePlugin(params (string Key, string[] Aliases)[] types)
+    {
+        var name = new AssemblyName($"TypeKeysPlugin{Guid.NewGuid():N}");
+        var plugin = AssemblyBuilder.DefineDynamicAssembly(name, AssemblyBuilderAccess.Run);
+        var module = plugin.DefineDynamicModule(name.Name!);
+        var made = types.Select(type =>
+        {
+            var builder = module.DefineType(type.Key, TypeAttributes.Public | TypeAttributes.Class);
+            foreach (var alias in type.Aliases)
+            {
+                builder.SetCustomAttribute(new CustomAttributeBuilder(typeof(TypeKeyAliasAttribute).GetConstructor([typeof(string)])!, [alias]));
+            }
+
+            return builder.CreateType();
+        }).ToArray();
+        return (plugin, made);
     }
 
     // Like a plugin's: its types are found by their keys and the ones they had before they got renamed, never in place of TT Lab's
     [Fact]
     public void RegisteredAssembliesAddTheirTypesAndAliases()
     {
-        var name = new AssemblyName($"TypeKeysPlugin{Guid.NewGuid():N}");
-        var plugin = AssemblyBuilder.DefineDynamicAssembly(name, AssemblyBuilderAccess.Run);
-        var module = plugin.DefineDynamicModule(name.Name!);
-        var renamed = module.DefineType("Plugin.Assets.Renamed", TypeAttributes.Public | TypeAttributes.Class);
-        renamed.SetCustomAttribute(new CustomAttributeBuilder(typeof(TypeKeyAliasAttribute).GetConstructor([typeof(string)])!, ["Plugin.Assets.Old"]));
-        var type = renamed.CreateType()!;
-        module.DefineType(GameObjectKey, TypeAttributes.Public | TypeAttributes.Class).CreateType();
+        var (plugin, types) = DefinePlugin(("Plugin.Assets.Renamed", ["Plugin.Assets.Old"]), (GameObjectKey, []));
         Assert.Null(TypeKeys.Resolve("Plugin.Assets.Renamed"));
 
         TypeKeys.Register(plugin);
         TypeKeys.Register(plugin);
 
-        Assert.Same(type, TypeKeys.Resolve("Plugin.Assets.Renamed"));
-        Assert.Same(type, TypeKeys.Resolve("Plugin.Assets.Old"));
-        Assert.Same(type, TypeKeys.Resolve("Plugin.Assets.Old, Plugin, Version=0.9.0.0"));
+        Assert.Same(types[0], TypeKeys.Resolve("Plugin.Assets.Renamed"));
+        Assert.Same(types[0], TypeKeys.Resolve("Plugin.Assets.Old"));
+        Assert.Same(types[0], TypeKeys.Resolve("Plugin.Assets.Old, Plugin, Version=0.9.0.0"));
         Assert.Same(typeof(GameObject), TypeKeys.Resolve(GameObjectKey));
+    }
+
+    // A name a type of an assembly registered before has stays that type's, an alias as much as a key: a type renamed with its old name as
+    // an alias keeps its files when a plugin has a type of the old name. In one assembly a type's key comes before another type's alias
+    [Fact]
+    public void NamesStayWithTheTypesOfTheAssemblyRegisteredFirst()
+    {
+        var (first, earlier) = DefinePlugin(("Earlier.Assets.New", ["Earlier.Assets.Old"]), ("Earlier.Assets.Keyed", []),
+            ("Earlier.Assets.Shadowing", ["Earlier.Assets.Keyed"]));
+        TypeKeys.Register(first);
+        var (second, later) = DefinePlugin(("Earlier.Assets.Old", []), ("Later.Assets.Other", ["Earlier.Assets.New", GameObjectKey]));
+
+        TypeKeys.Register(second);
+
+        Assert.Same(earlier[0], TypeKeys.Resolve("Earlier.Assets.Old"));
+        Assert.Same(earlier[0], TypeKeys.Resolve("Earlier.Assets.New"));
+        Assert.Same(typeof(GameObject), TypeKeys.Resolve(GameObjectKey));
+        Assert.Same(later[1], TypeKeys.Resolve("Later.Assets.Other"));
+        Assert.Same(earlier[1], TypeKeys.Resolve("Earlier.Assets.Keyed"));
+        Assert.Same(earlier[2], TypeKeys.Resolve("Earlier.Assets.Shadowing"));
     }
 
     [Fact]
@@ -203,6 +240,42 @@ public sealed class TypeKeysTests : IDisposable
         Assert.Equal("Object instance of the main layout, PS2", PrefabLibrary.Describe(instance));
         instance.AssetType = "System.IO.FileInfo";
         Assert.Throws<InvalidDataException>(() => PrefabLibrary.Describe(instance));
+    }
+
+    // Every look at a prefab's type goes through TypeKeys, so a prefab naming its type by an alias or with its assembly is of that type: it
+    // goes into its resource, it's drawn and pictured as an instance of its object (a box, the object has no model) and not as a marker, and
+    // From the chunks knows its configuration
+    [AvaloniaFact]
+    public void APrefabIsOfItsTypeWhicheverWayItNamesIt()
+    {
+        _project.BuildProjectTree(Path.Combine(Global.Name, "levels"), Path.Combine(Global.Name, "Graphics"));
+        AddObject("Crash", 0x0);
+        var surface = new CollisionSurface { Chunk = "default" };
+        surface.Parameters.Add(CollisionSurface.EditorColorParameter, CollisionSurface.DefaultColors[0]);
+        _project.Add(surface, "Surface", 0x0);
+        var folder = _project.GetFolder(Global, "levels");
+        var chunk = (LevelChunk)AssetFactory.CreateAsset(typeof(LevelChunk), folder, "beach", string.Empty,
+            TwinIdGeneratorServiceProvider.GetGenerator<LevelChunk>(), asset => AssetDataFactory.CreateChunkData(folder, asset))!;
+        var library = new PrefabLibrary(_project.Project);
+        Assert.Equal((1, 0), InstancePrefabs.Make(_project.Project, library));
+        var file = Assert.Single(library.Load(InstancePrefabs.GlobalFolder)).FilePath!;
+        var json = JObject.Parse(File.ReadAllText(file));
+        json[nameof(Prefab.AssetType)] = typeof(ObjectInstance).AssemblyQualifiedName;
+        File.WriteAllText(file, json.ToString());
+        var link = new Prefab
+        {
+            Name = "Link", Kind = PrefabKind.Element, Platform = "PS2", Package = Global.URI, AssetType = typeof(ChunkLinks).AssemblyQualifiedName!,
+            ListPath = "AssetData.Links", ElementType = typeof(ChunkLink).FullName, Data = new JObject()
+        };
+        var document = new DocumentViewModel(chunk);
+        document.Initialize();
+
+        var prefab = Assert.Single(library.Load(InstancePrefabs.GlobalFolder));
+
+        Assert.Equal((0, 1), InstancePrefabs.Make(_project.Project, library));
+        Assert.Equal(LabURI.Empty, Assert.Single(PrefabPreview.PartsOf(prefab)).Model);
+        Assert.Equal(LabURI.Empty, Assert.Single(PrefabPictures.Looks([prefab])).Model);
+        Assert.True(library.CanPlace(link, chunk, document, out var reason), reason);
     }
 
     // Asset files another program writes into the project (a checkout, a copy) come in by either name of their type, and files naming what

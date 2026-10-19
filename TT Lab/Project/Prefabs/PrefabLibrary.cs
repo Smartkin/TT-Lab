@@ -656,9 +656,14 @@ public sealed class PrefabLibrary
     /// </summary>
     public static PropertyNode? FindResource(DocumentViewModel document, Prefab prefab)
     {
+        if (TypeKeys.Resolve(prefab.AssetType) is not { } type)
+        {
+            return null;
+        }
+
         var resources = document.PropertyGraph.Root.Find(nameof(LevelChunk.ChunkResources));
         return resources?.Children.Select(resource => resource.Find("[data]"))
-            .FirstOrDefault(data => data?.GetValue()?.GetType().FullName == prefab.AssetType);
+            .FirstOrDefault(data => data?.GetValue()?.GetType() == type);
     }
 
     public static string Describe(Prefab prefab)

@@ -1071,12 +1071,23 @@ namespace TT_Lab.Project
             {
                 using var reader = new JsonTextReader(new StreamReader(fileInfo.FullName));
                 if (JsonSerializer.Create().Deserialize(reader) is not JObject deserialized || deserialized["Type"] is not JValue { Value: string typeKey }
-                    || TypeKeys.ResolveAsset(typeKey) is not { } assetType || deserialized["URI"]?.ToObject<LabURI>() is not { } assetUri)
+                    || deserialized["URI"]?.ToObject<LabURI>() is not { } assetUri)
                 {
                     return null;
                 }
 
-                return (assetType, assetUri);
+                if (TypeKeys.ResolveAsset(typeKey) is { } assetType)
+                {
+                    return (assetType, assetUri);
+                }
+
+                // The file of a type TT Lab knows but makes no assets of (an abstract one, a helper) is a broken asset file
+                if (TypeKeys.Resolve(typeKey) != null)
+                {
+                    Log.WriteLine($"Couldn't load {fileInfo.FullName} into the project tree: {typeKey} is no type TT Lab makes assets of", Log.LogType.Warning);
+                }
+
+                return null;
             }
             catch (Exception ex) when (ex is JsonException or IOException)
             {

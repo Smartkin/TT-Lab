@@ -15,12 +15,11 @@ namespace TT_Lab.Assets;
 /// </summary>
 public static class TypeKeys
 {
-    private sealed record Keys(Dictionary<string, Type> Types, Dictionary<string, Type> Aliases);
-
     private static readonly object RegisterLock = new();
     private static readonly HashSet<Assembly> Registered = [];
-    // Replaced whole and never changed after: assets are read in parallel while a plugin may register its assembly
-    private static volatile Keys _keys = new(new Dictionary<string, Type>(StringComparer.Ordinal), new Dictionary<string, Type>(StringComparer.Ordinal));
+    // The types' keys and aliases. Replaced whole and never changed after: assets are read in parallel while a plugin may register its
+    // assembly
+    private static volatile Dictionary<string, Type> _names = new(StringComparer.Ordinal);
 
     static TypeKeys()
     {
@@ -28,7 +27,8 @@ public static class TypeKeys
         Register(typeof(ITwinItem).Assembly);
     }
 
-    // A key or alias a type of an assembly registered before has stays that type's: a plugin can't take the place of TT Lab's types
+    // A name a type of an assembly registered before has, its key or an alias, stays that type's: a plugin can't take the place of TT
+    // Lab's types, nor of the names they had before they got renamed. Within an assembly a type's key comes before another type's alias
     public static void Register(Assembly assembly)
     {
         lock (RegisterLock)
@@ -38,42 +38,53 @@ public static class TypeKeys
                 return;
             }
 
-            var keys = _keys;
-            var types = new Dictionary<string, Type>(keys.Types, StringComparer.Ordinal);
-            var aliases = new Dictionary<string, Type>(keys.Aliases, StringComparer.Ordinal);
-            foreach (var type in KeyedTypesOf(assembly))
+            var names = new Dictionary<string, Type>(_names, StringComparer.Ordinal);
+            var types = KeyedTypesOf(assembly).ToList();
+            foreach (var type in types)
             {
-                var key = KeyOf(type);
-                if (!types.TryAdd(key, type))
-                {
-                    Log.WriteLine($"{key} of {assembly.GetName().Name} has the key of a type of {types[key].Assembly.GetName().Name}, files naming it get that one", Log.LogType.Warning);
-                }
+                AddName(names, KeyOf(type), type);
+            }
 
-                if (!type.IsDefined(typeof(TypeKeyAliasAttribute), false))
-                {
-                    continue;
-                }
-
+            foreach (var type in types.Where(type => type.IsDefined(typeof(TypeKeyAliasAttribute), false)))
+            {
                 foreach (var alias in type.GetCustomAttributes<TypeKeyAliasAttribute>(false))
                 {
-                    if (!aliases.TryAdd(alias.Key, type))
-                    {
-                        Log.WriteLine($"{key} of {assembly.GetName().Name} has the alias {alias.Key} of {aliases[alias.Key].FullName}, files naming it get that one", Log.LogType.Warning);
-                    }
+                    AddName(names, alias.Key, type);
                 }
             }
 
-            _keys = new Keys(types, aliases);
+            _names = names;
         }
     }
+
+    private static void AddName(Dictionary<string, Type> names, string name, Type type)
+    {
+        if (!names.TryGetValue(name, out var taken))
+        {
+            names.Add(name, type);
+            return;
+        }
+
+        // An alias given twice, or that's the type's own key, names nothing new
+        if (taken == type)
+        {
+            return;
+        }
+
+        var role = KeyOf(type) == name ? "key" : "alias";
+        var takenRole = KeyOf(taken) == name ? "the key" : "an alias";
+        Log.WriteLine($"{Describe(type)} has the {role} {name}, which is {takenRole} of {Describe(taken)}, files naming it get that one", Log.LogType.Warning);
+    }
+
+    private static string Describe(Type type) => $"{KeyOf(type)} of {type.Assembly.GetName().Name}";
 
     public static string KeyOf(Type type)
     {
         return type.FullName ?? throw new ArgumentException($"{type} has no full name to be written as", nameof(type));
     }
 
-    // A type's key, then an alias of a renamed type, then an assembly-qualified name whatever its assembly: files written before the keys
-    // name types as "X, TT Lab, Version=1.1.0.0, ...", and the types go to TT Lab.Core
+    // A type's key or an alias of a renamed type, then the type's part of an assembly-qualified name whatever its assembly: files written
+    // before the keys name types as "X, TT Lab, Version=1.1.0.0, ...", and the types go to TT Lab.Core
     public static Type? Resolve(string? key)
     {
         if (string.IsNullOrEmpty(key))
@@ -81,19 +92,14 @@ public static class TypeKeys
             return null;
         }
 
-        var keys = _keys;
-        return Find(keys, key) ?? (WithoutAssembly(key) is { } name ? Find(keys, name) : null);
+        var names = _names;
+        return names.GetValueOrDefault(key) ?? (WithoutAssembly(key) is { } name ? names.GetValueOrDefault(name) : null);
     }
 
     // What an asset file can name: a type TT Lab makes assets of
     internal static Type? ResolveAsset(string? key)
     {
         return Resolve(key) is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false } type && typeof(IAsset).IsAssignableFrom(type) ? type : null;
-    }
-
-    private static Type? Find(Keys keys, string name)
-    {
-        return keys.Types.GetValueOrDefault(name) ?? keys.Aliases.GetValueOrDefault(name);
     }
 
     // The type's part of an assembly-qualified name, before the first comma outside of the brackets of generic arguments
