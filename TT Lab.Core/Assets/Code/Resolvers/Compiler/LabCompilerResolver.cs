@@ -1,23 +1,24 @@
+using System.Collections.Generic;
 using Twinsanity.AgentLab.Resolvers.Interfaces.Compiler;
 
 namespace TT_Lab.Assets.Code.Resolvers.Compiler;
 
+/// <summary>
+/// A compile of a project's script: the graph's own ID, and references looked up in the project (behaviours only for now)
+/// </summary>
 public class LabCompilerResolver : ICompilerResolver
 {
-    private IGraphResolver _graphResolver;
-    private IGlobalObjectIdResolver _globalObjectIdResolver = new LabGlobalObjectIdResolver();
-    private IStateGraphResolver _stateGraphResolver = new LabStateGraphResolver();
+    private readonly IGraphResolver _graphResolver;
+    private readonly LabStateGraphResolver _references;
 
-    public LabCompilerResolver(IGlobalObjectIdResolver globalObjectIdResolver, IGraphResolver graphResolver)
+    public LabCompilerResolver(IGraphResolver graphResolver, IAsset? requester = null)
     {
-        _globalObjectIdResolver = globalObjectIdResolver;
         _graphResolver = graphResolver;
+        _references = new LabStateGraphResolver(requester);
     }
 
-    public LabCompilerResolver(int graphId = -1, IAsset? requester = null)
+    public LabCompilerResolver(int graphId = -1, IAsset? requester = null) : this(new LabGraphResolver(graphId), requester)
     {
-        _graphResolver = new LabGraphResolver(graphId);
-        _stateGraphResolver = new LabStateGraphResolver(requester);
     }
 
     public IGraphResolver GetGraphResolver()
@@ -25,13 +26,13 @@ public class LabCompilerResolver : ICompilerResolver
         return _graphResolver;
     }
 
-    public IStateGraphResolver GetStateGraphResolver()
+    public IReferenceResolver GetReferenceResolver()
     {
-        return _stateGraphResolver;
+        return _references;
     }
 
-    public IGlobalObjectIdResolver GetObjectIdResolver()
-    {
-        return _globalObjectIdResolver;
-    }
+    /// <summary>
+    /// The graphs the script's states named as their children, every time one was looked up
+    /// </summary>
+    public IReadOnlyList<LabURI> ResolvedGraphs => _references.ResolvedGraphs;
 }

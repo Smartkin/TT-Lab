@@ -417,7 +417,7 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
     }
     /// <summary>
     /// The script form of a packed argument: <c>{name = value, ...}</c> with the fields the game reads that aren't 0 in the order
-    /// they're declared
+    /// they're declared, and a reference's at 0 when the compiler gives it another value left out (its none or any)
     /// </summary>
     public static class PackedArgument
     {
@@ -427,7 +427,7 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
             foreach (var field in fields)
             {
                 var fieldValue = field.Get(value);
-                if (field.Unread || fieldValue == 0)
+                if (field.Unread || (fieldValue == 0 && LeftOut(field) == 0))
                 {
                     continue;
                 }
@@ -448,6 +448,13 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
             }
 
             return "{" + String.Join(", ", parts) + "}";
+        }
+
+        // What the compiler gives the field when a script leaves it out, the spec's like AgentLabParamSymbol.LeftOutBits takes it: a
+        // reference's none, else its any, else 0
+        private static Int64 LeftOut(AgentLabArgumentField field)
+        {
+            return field.Reference is { IsEmpty: false } reference ? reference.ToSpec().LeftOut : 0;
         }
     }
 }

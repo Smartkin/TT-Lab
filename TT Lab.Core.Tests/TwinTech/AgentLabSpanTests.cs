@@ -148,7 +148,7 @@ public class AgentLabSpanTests
         var state = Nodes(tree).Single(node => node.GetType().Name == "StateNode" && Prop<string>(node, "Name") == "State_0");
         Assert.Equal(["state", "State_0", "(", ")", "{"], new[] { "StateKeyword", "Token", "LeftParen", "RightParen", "OpenBrace" }.Select(name => Text(Script, Prop<AgentLabToken>(state, name))));
         Assert.Equal(Script.IndexOf("}\n\n   [UseObjectSlot"), Prop<AgentLabToken>(state, "CloseBrace").Start);
-        Assert.Equal(["COM_CHILD", "\"res://a//b\""], Texts(Script, tree, "BehaviourReferenceNode"));
+        Assert.Equal(["COM_CHILD", "\"res://a//b\""], Texts(Script, tree, "ReferenceNode"));
     }
 
     [Fact]
@@ -367,7 +367,7 @@ public class AgentLabSpanTests
     [InlineData("behaviour A {", 13, 0, 1, 14)]
     [InlineData("SetShadow({}, 99999999999, 10.0, 0);", 14, 11, 1, 15)]
     [InlineData("behaviour A {\n   state S() {\n      if Else() >= 0.5 {\n", 45, 2, 3, 17)]
-    [InlineData("behaviour A {\n   state S(5) { }\n}", 25, 1, 2, 12)]
+    [InlineData("behaviour A {\n   state S(-5) { }\n}", 25, 1, 2, 12)]
     [InlineData("behaviour A {\n   [UseObjectSlot(5)]\n   state S() { }\n}", 32, 1, 2, 19)]
     public void SyntaxErrorsKnowTheirSpan(string text, int offset, int length, int line, int column)
     {
@@ -443,8 +443,9 @@ public class AgentLabSpanTests
     [InlineData("ParseFactor", " (1 + 2) ", "BinaryOperationNode", "(1 + 2)")]
     [InlineData("ParseCondition", "HeadLookingAtFocus(2)", "ConditionNode", "HeadLookingAtFocus(2)")]
     [InlineData("ParseActionList", "A();\n// b\nB({x = 1});", "ActionListNode", "A();\n// b\nB({x = 1});")]
-    [InlineData("ParseBehaviourReference", "COM_X", "BehaviourReferenceNode", "COM_X")]
-    [InlineData("ParseBehaviourReference", "'res://a'", "BehaviourReferenceNode", "'res://a'")]
+    [InlineData("ParseBehaviourReference", "COM_X", "ReferenceNode", "COM_X")]
+    [InlineData("ParseBehaviourReference", "'res://a'", "ReferenceNode", "'res://a'")]
+    [InlineData("ParseBehaviourReference", "12", "ReferenceNode", "12")]
     [InlineData("ParseBehaviourReference", "  ", null, null)]
     public void FragmentsAreReadByTheGrammar(string entry, string text, string? kind, string? span)
     {
@@ -463,7 +464,7 @@ public class AgentLabSpanTests
     [InlineData("ParseCondition", "Random() > 0.5", 9)]
     [InlineData("ParseActionList", "A(); state", 5)]
     [InlineData("ParseBehaviourReference", ")", 0)]
-    [InlineData("ParseBehaviourReference", "5", 0)]
+    [InlineData("ParseBehaviourReference", "-5", 0)]
     public void FragmentsAreWholeProductions(string entry, string text, int offset)
     {
         var error = Assert.Throws<AgentLabSyntaxException>(() => Fragment(entry, text));

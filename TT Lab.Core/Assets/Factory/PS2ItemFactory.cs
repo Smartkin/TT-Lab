@@ -112,7 +112,7 @@ namespace TT_Lab.Assets.Factory
                 CommandPack = NewCommandPackDesc(),
                 Command = NewCommandDesc(),
                 ActionDefinitionsFile = ActionDefinitionsFile,
-                Resolver = new LabCompilerResolver(new DefaultGlobalObjectIdResolver(), new DefaultGraphResolver())
+                Resolver = new LabCompilerResolver(new DefaultGraphResolver())
             };
             var compilerResult = AgentLabCompiler.Compile(script, compilerOptions);
             return compilerResult.Get<ITwinBehaviourCommandsSequence>();
@@ -145,7 +145,8 @@ namespace TT_Lab.Assets.Factory
             {
                 Command = NewCommandDesc(),
                 CommandPack = NewCommandPackDesc(),
-                ActionDefinitionsFile = ActionDefinitionsFile
+                ActionDefinitionsFile = ActionDefinitionsFile,
+                Resolver = new LabCompilerResolver(new DefaultGraphResolver())
             };
             return AgentLabCompiler.CompileCommands(script, compilerOptions).Get<ITwinBehaviourCommandPack>();
         }

@@ -3,6 +3,7 @@ using Avalonia.Headless.XUnit;
 using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
+using TT_Lab.Assets.Code.Resolvers.Compiler;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Tests.Support;
 using Twinsanity.AgentLab;
@@ -86,7 +87,17 @@ public sealed class BehaviourReferenceTests : IDisposable
         Assert.Contains("COM_LEVEL", outOfReach.CompilerStatus.Message);
 
         // The editor's check tells as well
-        Assert.True(AgentLabCompiler.Check(Script("COM_LEVEL"), "ActionDefinitionsPs2.lab", reference => BehaviourReferences.Find(_global, reference) != null).IsError);
-        Assert.False(AgentLabCompiler.Check(Script("COM_LEVEL"), "ActionDefinitionsPs2.lab", reference => BehaviourReferences.Find(_level, reference) != null).IsError);
+        Assert.True(AgentLabCompiler.Check(Script("COM_LEVEL"), "ActionDefinitionsPs2.lab", new LabStateGraphResolver(_global)).IsError);
+        Assert.False(AgentLabCompiler.Check(Script("COM_LEVEL"), "ActionDefinitionsPs2.lab", new LabStateGraphResolver(_level)).IsError);
+        // a child by its number takes it as it is, the build compiles it and records no graph
+        var byNumber = Compile(_global, Script("17"));
+        Assert.False(byNumber.CompilerStatus.IsError, byNumber.CompilerStatus.Message);
+        Assert.Equal(17, byNumber.Get<ITwinBehaviourGraph>().ScriptStates[0].BehaviourIndexOrSlot);
+        Assert.Empty(((LabCompilerResolver)byNumber.CompilerOptions.Resolver).ResolvedGraphs);
+        Assert.Equal([_level.URI], ((LabCompilerResolver)Compile(_level, Script("COM_LEVEL")).CompilerOptions.Resolver).ResolvedGraphs);
+        // objects aren't looked up by name until TT Lab's resolvers do (R6): the check and the build refuse a name alike
+        const string pack = "SendUserMessage({}, {object = CRATE}, 0, 0);";
+        Assert.Contains("write CRATE's number", AgentLabCompiler.CheckCommands(pack, "ActionDefinitionsPs2.lab", new LabStateGraphResolver(_level)).Message);
+        Assert.False(AgentLabCompiler.CheckCommands(pack.Replace("CRATE", "12"), "ActionDefinitionsPs2.lab", new LabStateGraphResolver(_level)).IsError);
     }
 }

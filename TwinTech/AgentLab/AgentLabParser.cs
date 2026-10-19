@@ -57,8 +57,9 @@ namespace Twinsanity.AgentLab;
 /// * state_declaration_list : state_declaration - parser implemented
 /// *                         | state_declaration_list
 /// * state_declaration : ((interrupting_attribute | skip_first_body_attribute | use_object_slot_attribute | control_packet_attribute) - parser implemented
-/// *                         STATE state_name LPAREN (behaviour_name | empty) RPAREN OPEN_BRACKET (state_body_list | empty) CLOSE_BRACKET)
+/// *                         STATE state_name LPAREN (behaviour_reference | empty) RPAREN OPEN_BRACKET (state_body_list | empty) CLOSE_BRACKET)
 /// *                     | empty
+/// * behaviour_reference : IDENTIFIER | STRING | INTEGER - parser implemented (a name, a URI or name as a string, a number; none and any too, which a child doesn't take)
 /// * state_body_list : state_body | state_body_list - parser implemented
 /// * state_body : (IF condition (GREATER | LESS) factor | ELSE | COMPLETION) OPEN_BRACKET body_value_list (action_list | empty) (state_execute | empty) CLOSE_BRACKET - parser implemented
 /// * body_value_list : ((WINDOW | WEIGHT | THRESHOLD) ASSIGN factor SEMICOLON | RESTART ASSIGN bool SEMICOLON)* - parser implemented
@@ -91,6 +92,7 @@ namespace Twinsanity.AgentLab;
 /// *          | SUBTRACT_OP factor
 /// *          | number
 /// *          | const
+/// *          (values nest no deeper than MostNesting: parentheses, signs, tagged literals and array indexes, operations' levels)
 /// * number : INTEGER | FLOAT - parser implemented
 /// * bool : TRUE | FALSE - parser implemented
 /// * empty : - parser implemented
@@ -198,7 +200,7 @@ public class AgentLabParser : IDisposable
     internal ActionListNode ParseActionList() => Whole(ActionList());
 
     // Null for no text, a state without a child behaviour
-    internal BehaviourReferenceNode ParseBehaviourReference() => Whole(_currentToken.Type == AgentLabToken.TokenType.Eof ? null : BehaviourReference());
+    internal ReferenceNode ParseBehaviourReference() => Whole(_currentToken.Type == AgentLabToken.TokenType.Eof ? null : BehaviourReference());
 
     private T Whole<T>(T node)
     {
@@ -737,43 +739,50 @@ public class AgentLabParser : IDisposable
         switch (token.Type)
         {
             case AgentLabToken.TokenType.AddOperator:
-                EatToken(AgentLabToken.TokenType.AddOperator);
-                node = Close(new UnaryOperationNode(token, Factor()), start);
-                break;
             case AgentLabToken.TokenType.SubtractOperator:
-                EatToken(AgentLabToken.TokenType.SubtractOperator);
+                EnterNesting();
+                EatToken(token.Type);
                 node = Close(new UnaryOperationNode(token, Factor()), start);
+                LeaveNesting(_height + 1, token);
                 break;
             case AgentLabToken.TokenType.Integer:
             case AgentLabToken.TokenType.FloatingPoint:
                 node = Number();
+                _height = 1;
                 break;
             case AgentLabToken.TokenType.LeftParen:
+                EnterNesting();
                 EatToken(AgentLabToken.TokenType.LeftParen);
                 node = Expression();
                 EatToken(AgentLabToken.TokenType.RightParen);
                 // No node stands for the parentheses, the value they hold covers them
                 Close((AgentLabTreeNode)node, start);
+                LeaveNesting(_height, token);
                 break;
             case AgentLabToken.TokenType.String:
                 node = String();
+                _height = 1;
                 break;
             case AgentLabToken.TokenType.False:
             case AgentLabToken.TokenType.True:
                 node = Boolean();
+                _height = 1;
                 break;
             case AgentLabToken.TokenType.Identifier when TaggedLiteralNode.Names.Contains(token.GetValue<string>()):
                 EatToken(AgentLabToken.TokenType.Identifier);
                 if (_currentToken.Type == AgentLabToken.TokenType.LeftParen)
                 {
+                    EnterNesting();
                     EatToken(AgentLabToken.TokenType.LeftParen);
                     var value = Factor();
                     EatToken(AgentLabToken.TokenType.RightParen);
                     node = Close(new TaggedLiteralNode(token, value), start);
+                    LeaveNesting(_height + 1, token);
                 }
                 else
                 {
                     node = Close(new ConstNode(token), start);
+                    _height = 1;
                 }
                 break;
             default:
@@ -782,6 +791,38 @@ public class AgentLabParser : IDisposable
         }
 
         return node;
+    }
+
+    // Values nest: parentheses, signs, tagged literals and array indexes take the parser a level deeper, and an operation makes the tree
+    // a level higher, which the checks and the compiler walk a level at a time. Past a nesting no script has the parse stops with an
+    // error, deep enough nesting ran the stack out and ended the program
+    internal const int MostNesting = 256;
+    private int _nesting;
+    // The height of the value read last, its levels of nodes
+    private int _height;
+
+    private void EnterNesting()
+    {
+        if (++_nesting > MostNesting)
+        {
+            throw Error($"Values can't be nested more than {MostNesting} deep");
+        }
+    }
+
+    private void LeaveNesting(int height, AgentLabToken at)
+    {
+        _nesting--;
+        Heighten(height, at);
+    }
+
+    private void Heighten(int height, AgentLabToken at)
+    {
+        if (height > MostNesting)
+        {
+            throw new AgentLabSyntaxException($"Values can't be nested more than {MostNesting} deep", at);
+        }
+
+        _height = height;
     }
 
     private StringNode String()
@@ -906,14 +947,18 @@ public class AgentLabParser : IDisposable
     {
         var start = Begin();
         var node = Factor();
+        var height = _height;
 
         while (_currentToken.Type is AgentLabToken.TokenType.MultiplyOperator or AgentLabToken.TokenType.DivideOperator)
         {
             var token = _currentToken;
             EatToken(token.Type);
             node = Close(new BinaryOperationNode(node, token, Factor()), start);
+            Heighten(Math.Max(height, _height) + 1, token);
+            height = _height;
         }
-        
+
+        _height = height;
         return node;
     }
 
@@ -921,14 +966,18 @@ public class AgentLabParser : IDisposable
     {
         var start = Begin();
         var node = Term();
+        var height = _height;
 
         while (_currentToken.Type is AgentLabToken.TokenType.AddOperator or AgentLabToken.TokenType.SubtractOperator)
         {
             var token = _currentToken;
             EatToken(token.Type);
             node = Close(new BinaryOperationNode(node, token, Term()), start);
+            Heighten(Math.Max(height, _height) + 1, token);
+            height = _height;
         }
-        
+
+        _height = height;
         return node;
     }
 
@@ -950,14 +999,18 @@ public class AgentLabParser : IDisposable
         EatToken(AgentLabToken.TokenType.Identifier);
         if (_currentToken.Type == AgentLabToken.TokenType.AttributeOpen)
         {
+            var open = _currentToken;
+            EnterNesting();
             EatToken(AgentLabToken.TokenType.AttributeOpen);
             var index = Factor();
             node = new ArrayNode(identifier, index);
             EatToken(AgentLabToken.TokenType.AttributeClose);
+            LeaveNesting(_height + 1, open);
         }
         else
         {
             node = new ConstNode(identifier);
+            _height = 1;
         }
         return Close(node, start);
     }
@@ -1064,24 +1117,28 @@ public class AgentLabParser : IDisposable
         }, start);
     }
 
-    // The child behaviour by its name, or as a string for what only the resolver understands (a URI, an index); null for none
-    private BehaviourReferenceNode BehaviourReference()
+    // The child behaviour by its name, a string (a URI, or a name that isn't an identifier) or its number; null for none. none and any
+    // are read as what they are, which a child behaviour doesn't take: the check says so
+    private ReferenceNode BehaviourReference()
     {
         var start = Begin();
         var token = _currentToken;
-        if (token.Type == AgentLabToken.TokenType.Identifier)
+        switch (token.Type)
         {
-            EatToken(AgentLabToken.TokenType.Identifier);
-            return Close(new BehaviourReferenceNode(token, true), start);
+            case AgentLabToken.TokenType.Identifier:
+                EatToken(AgentLabToken.TokenType.Identifier);
+                return Close(ReferenceNode.OfWord(token, ReferenceNode.ChildBehaviour), start);
+            case AgentLabToken.TokenType.String:
+                EatToken(AgentLabToken.TokenType.String);
+                return Close(ReferenceNode.OfString(token, ReferenceNode.ChildBehaviour), start);
+            case AgentLabToken.TokenType.Integer:
+                EatToken(AgentLabToken.TokenType.Integer);
+                return Close(ReferenceNode.OfNumber(token, false, ReferenceNode.ChildBehaviour), start);
+            case AgentLabToken.TokenType.RightParen:
+                return null;
+            default:
+                throw Error($"A state's child behaviour is a behaviour's name, a string or a number, not {_currentToken.Type}");
         }
-
-        if (token.Type == AgentLabToken.TokenType.RightParen)
-        {
-            return null;
-        }
-
-        EatToken(AgentLabToken.TokenType.String);
-        return Close(new BehaviourReferenceNode(token, false), start);
     }
 
     private StateBodyListNode StateBodyList()

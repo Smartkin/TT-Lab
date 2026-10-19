@@ -76,7 +76,7 @@ public sealed class AgentLabScript
 
     /// <summary>
     /// Where and why the script stopped parsing, null when it parsed: the error the compiler's checks give
-    /// (<see cref="AgentLabCompiler.Diagnose(string, string, Func{string, bool})"/>'s <see cref="AgentLabDiagnostics.SyntaxError"/>)
+    /// (<see cref="AgentLabCompiler.Diagnose(string, string, Resolvers.Interfaces.Compiler.IReferenceResolver)"/>'s <see cref="AgentLabDiagnostics.SyntaxError"/>)
     /// </summary>
     public AgentLabSyntaxError Error { get; }
 

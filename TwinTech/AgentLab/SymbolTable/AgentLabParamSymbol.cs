@@ -24,9 +24,24 @@ internal class AgentLabParamSymbol : AgentLabSymbol
     /// </summary>
     public AgentLabReferenceDef Reference { get; init; }
 
+    private AgentLabReferenceSpec _referenceSpec;
+
+    /// <summary>
+    /// What the compiler makes of <see cref="Reference"/>, null without one
+    /// </summary>
+    public AgentLabReferenceSpec ReferenceSpec => Reference == null ? null : _referenceSpec ??= Reference.ToSpec();
+
     public AgentLabParamSymbol(string name, AgentLabSymbol type = null, IReadOnlyList<AgentLabArgumentField> fields = null) : base(name, type)
     {
         Fields = fields;
+    }
+
+    /// <summary>
+    /// What the compiler makes of a field's reference, null for a field that refers to nothing
+    /// </summary>
+    public static AgentLabReferenceSpec SpecOf(AgentLabArgumentField field)
+    {
+        return field.Reference?.ToSpec();
     }
 
     /// <summary>
@@ -50,6 +65,26 @@ internal class AgentLabParamSymbol : AgentLabSymbol
                     {
                         bits |= AgentLabCompilerFiller.Word & field.Mask;
                     }
+                }
+            }
+
+            return bits;
+        }
+    }
+
+    /// <summary>
+    /// The bits the fields that refer to something have when a field group leaves them out: their none, else their any, else 0
+    /// </summary>
+    public uint LeftOutBits
+    {
+        get
+        {
+            var bits = 0u;
+            foreach (var field in ReadFields)
+            {
+                if (field.Reference != null)
+                {
+                    bits = field.Set(bits, SpecOf(field).LeftOut);
                 }
             }
 

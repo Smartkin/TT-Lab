@@ -4,6 +4,8 @@ using System.Linq;
 using Twinsanity.AgentLab.AbstractSyntaxTree;
 using Twinsanity.AgentLab.AbstractSyntaxTree.Attributes;
 using Twinsanity.AgentLab.AbstractSyntaxTree.ControlPacket;
+using Twinsanity.AgentLab.Resolvers;
+using Twinsanity.AgentLab.Resolvers.Interfaces.Compiler;
 using Twinsanity.AgentLab.SymbolTable;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
@@ -17,12 +19,15 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
     private readonly AgentLabCompiler.CompilerOptions _options;
     private readonly AgentLabMemory _memory = new();
     private readonly Dictionary<string, Type> _enumTypes = new();
+    // What the references the check left unresolved compile to
+    private readonly IReferenceResolver _references;
     
     public AgentLabCompilerNodeVisitor(AgentLabCompiler.CompilerResult result, AgentLabCompiler.CompilerOptions options, AgentLabSymbolTable symbolTable)
     {
         _result = result;
         _options = options;
         _symbolTable = symbolTable;
+        _references = AgentLabCompiler.ReferencesOf(options);
         
         _enumTypes.Add(nameof(TwinBehaviourAssigner.AssignLocality), typeof(TwinBehaviourAssigner.AssignLocalityID));
         _enumTypes.Add(nameof(TwinBehaviourAssigner.AssignPreference), typeof(TwinBehaviourAssigner.AssignPreferenceID));
@@ -36,6 +41,7 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
         
         Visitors.Add(typeof(IAgentLabListNode), VisitListNode);
         Visitors.Add(typeof(UnaryOperationNode), VisitUnaryOperationNode);
+        Visitors.Add(typeof(BinaryOperationNode), VisitBinaryOperationNode);
         Visitors.Add(typeof(ConstDeclarationNode), VisitConstDeclarationNode);
         Visitors.Add(typeof(ConstNode), VisitConstNode);
         Visitors.Add(typeof(NumberNode), VisitNumberNode);
@@ -134,29 +140,21 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
     private Object VisitUnaryOperationNode(IAgentLabTreeNode node)
     {
         var unOp = (UnaryOperationNode)node;
-        var result = Visit(unOp.Expression);
-        return unOp.Token.Type switch
-        {
-            AgentLabToken.TokenType.SubtractOperator => result switch
-            {
-                float fValue => -fValue,
-                int iValue => -iValue,
-                _ => null
-            },
-            AgentLabToken.TokenType.AddOperator => result switch
-            {
-                float fValue => fValue,
-                int iValue => iValue,
-                _ => null
-            },
-            _ => null
-        };
+        return AgentLabValues.Sign(unOp.Token, Visit(unOp.Expression)) ?? throw new AgentLabSyntaxException($"{unOp.Token} only goes with numbers", unOp.FirstToken, unOp.LastToken);
+    }
+
+    // An operation is worked out like the check works it out, its value compiled where it's given (it used to have no value: the build
+    // failed on it, or a control packet's data got its byte and no float)
+    private Object VisitBinaryOperationNode(IAgentLabTreeNode node)
+    {
+        var operation = (BinaryOperationNode)node;
+        return AgentLabValues.Apply(operation, Visit(operation.Left), Visit(operation.Right));
     }
 
     private Object VisitParamNode(IAgentLabTreeNode node)
     {
         var paramNode = (ParamNode)node;
-        return EncodeArgument(paramNode.Value, null);
+        return EncodeArgument(paramNode.Value, null, null);
     }
 
     private Object VisitParamListNode(IAgentLabTreeNode node)
@@ -164,6 +162,19 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
         var paramsNode = (ParamListNode)node;
 
         return paramsNode.Children.Select(paramNode => (uint)Visit(paramNode)).ToList();
+    }
+
+    // What a reference compiles to: the value the check worked out, else worked out here the same way
+    private long EncodeReference(ReferenceNode reference, AgentLabReferenceSlot slot)
+    {
+        if (reference.Value is { } value)
+        {
+            return value;
+        }
+
+        reference.Value = slot.Encode(reference, _references, null)
+                          ?? throw new AgentLabSyntaxException($"{reference} can't be looked up", reference.FirstToken, reference.LastToken);
+        return reference.Value.Value;
     }
 
     private static float ToFloat(object value) => value switch
@@ -185,11 +196,18 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
     /// <summary>
     /// The bits an argument's value takes in the command, going by the parameter's type. Hex literals are the bits themselves
     /// </summary>
-    private uint EncodeArgument(IAgentLabTreeNode valueNode, AgentLabParamSymbol parameter)
+    private uint EncodeArgument(IAgentLabTreeNode valueNode, AgentLabParamSymbol parameter, string actionName)
     {
         if (valueNode is FieldGroupNode group)
         {
-            return PackFields(group, parameter);
+            return PackFields(group, parameter, actionName);
+        }
+
+        if (parameter?.Reference != null)
+        {
+            return valueNode is ReferenceNode reference
+                ? unchecked((uint)EncodeReference(reference, AgentLabReferenceSlot.OfWord(parameter, actionName)))
+                : throw ReferenceExpected(valueNode, AgentLabReferenceSlot.OfWord(parameter, actionName));
         }
 
         var parameterType = parameter?.Type?.Name;
@@ -243,19 +261,27 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
         };
     }
 
-    // The dword a {name = value, ...} argument stands for: every field at its bits, the ones left out 0, the filler's bits where the game never reads them
-    private uint PackFields(FieldGroupNode group, AgentLabParamSymbol parameter)
+    // The dword a {name = value, ...} argument stands for: every field at its bits, the ones left out 0 (a reference's its none, else its
+    // any), the filler's bits where the game never reads them
+    private uint PackFields(FieldGroupNode group, AgentLabParamSymbol parameter, string actionName)
     {
         if (parameter?.Fields == null)
         {
             throw new AgentLabSyntaxException("The parameter takes no fields", group.Token.Line, group.Token.Column);
         }
 
-        var dword = parameter.FillerBits;
+        var dword = parameter.FillerBits | parameter.LeftOutBits;
         foreach (var (name, valueNode) in group.Fields)
         {
             var fieldName = name.GetValue<string>();
             var field = parameter.FindField(fieldName) ?? throw new AgentLabSyntaxException(parameter.WhyNoField(fieldName, "the command"), name.Line, name.Column);
+            if (field.Reference != null)
+            {
+                var slot = AgentLabReferenceSlot.OfField(field, parameter.Name, actionName);
+                dword = field.Set(dword, valueNode is ReferenceNode reference ? EncodeReference(reference, slot) : throw ReferenceExpected(valueNode, slot));
+                continue;
+            }
+
             var value = Visit(valueNode) switch
             {
                 bool b => b ? 1L : 0L,
@@ -296,14 +322,14 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
 
             if (next < given.Count)
             {
-                arguments.Add(EncodeArgument(((ParamNode)given[next++]).Value, parameter));
+                arguments.Add(EncodeArgument(((ParamNode)given[next++]).Value, parameter, actionNode.Name));
             }
         }
 
         // Commands of no definition take what they're given
         while (next < given.Count)
         {
-            arguments.Add(EncodeArgument(((ParamNode)given[next++]).Value, null));
+            arguments.Add(EncodeArgument(((ParamNode)given[next++]).Value, null, actionNode.Name));
         }
 
         action.Arguments = arguments;
@@ -344,9 +370,33 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
         var condition = new TwinBehaviourCondition();
         var conditionSymbol = _symbolTable.Lookup<AgentLabConditionSymbol>(conditionNode.Name);
         condition.ConditionIndex = (ushort)conditionSymbol.Id;
-        condition.Parameter = conditionNode.Number == null ? AgentLabCompilerFiller.ConditionParameter : (ushort)(int)Visit(conditionNode.Number);
+        condition.Parameter = conditionNode.Number switch
+        {
+            null => AgentLabCompilerFiller.ConditionParameter,
+            // An object's ID the condition compares masked: its low 15 bits, the parameter's
+            ReferenceNode reference => (ushort)(EncodeReference(reference, AgentLabReferenceSlot.OfCondition(conditionSymbol.Parameter, conditionNode.Name)) & AgentLabReferenceSlot.ConditionParameterMost),
+            var value => ConditionParameter(Visit(value), conditionSymbol.Parameter, conditionNode)
+        };
         
         return condition;
+    }
+
+    // The game reads a condition's parameter as an integer of 15 bits
+    private static ushort ConditionParameter(object value, AgentLabParamSymbol parameter, ConditionNode condition)
+    {
+        if (value is not int integer || integer < 0 || integer > AgentLabReferenceSlot.ConditionParameterMost)
+        {
+            var name = parameter?.Name ?? "parameter";
+            throw new AgentLabSyntaxException(FormattableString.Invariant($"Parameter {name} of {condition.Name} takes an integer of 0 to {AgentLabReferenceSlot.ConditionParameterMost}, not {value}"),
+                condition.Number.FirstToken, condition.Number.LastToken);
+        }
+
+        return (ushort)integer;
+    }
+
+    private static AgentLabSyntaxException ReferenceExpected(IAgentLabTreeNode value, AgentLabReferenceSlot slot)
+    {
+        return new AgentLabSyntaxException($"{slot.PlaceStarting} takes {slot.Takes}", value.FirstToken, value.LastToken);
     }
 
     private Object VisitStateBodyListNode(IAgentLabTreeNode node)
@@ -405,16 +455,9 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
             }
         }
         
-        if (stateNode.BehaviourId is BehaviourReferenceNode reference && !state.UsesObjectSlot)
+        if (stateNode.BehaviourId is ReferenceNode reference && !state.UsesObjectSlot)
         {
-            try
-            {
-                state.BehaviourIndexOrSlot = _options.Resolver.GetStateGraphResolver().ResolveGraphReference(reference.Reference);
-            }
-            catch (Exception e) when (e is not AgentLabSyntaxException)
-            {
-                throw new AgentLabSyntaxException($"Behaviour {reference.Reference} couldn't be resolved: {e.Message}", reference.Token.Line, reference.Token.Column, e);
-            }
+            state.BehaviourIndexOrSlot = (short)EncodeReference(reference, AgentLabReferenceSlot.OfChild(stateNode.Name));
         }
 
         state.Bodies = (List<ITwinBehaviourStateBody>)Visit(stateNode.Bodies) ?? new List<ITwinBehaviourStateBody>();
@@ -486,8 +529,10 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
             case int iDataValue:
                 controlPacket.Floats.Add(BitConverter.SingleToUInt32Bits(iDataValue));
                 break;
+            default:
+                // The data's byte names a float slot, which has to be there
+                throw new AgentLabSyntaxException($"{dataNode.Name} takes a number, not {dataValue}", dataValueNode.FirstToken, dataValueNode.LastToken);
         }
-        
         
         return null;
     }

@@ -175,8 +175,8 @@ public class AgentLabDiagnosticsTests
         Valid.Replace("behaviour VALID {", "behaviour SetShadow {"),
         Valid.Replace("window = 0;", "window = -Delay;"),
         Valid.Replace("DestroyMe({mode = 2});", "SetShadow({}, InstanceFloat[1], 10.0, 0);"),
-        Valid.Replace("const WAIT = 0.5;", "const Spin = 0.5;\n   const WAIT = Spin;"),
-        Valid.Replace("state State_1() {", "state Spin() {"),
+        Valid.Replace("const WAIT = 0.5;", "const SpinData = 0.5;\n   const WAIT = SpinData;"),
+        Valid.Replace("state State_1() {", "state SpinData() {"),
         Valid.Replace("[Priority(1)]", "[Priority(20.0)]"),
         BrokenLibrary,
         ValidLibrary,
@@ -383,7 +383,7 @@ public class AgentLabDiagnosticsTests
     [InlineData("   const Delay = WAIT * 2;\n   const WAIT = Delay;\n", "AddLives(1);", "", "State_0", "Const Delay redefinition", "Delay", 0)]
     [InlineData("   const AddLives = 1;\n   const W = AddLives;\n", "SetShadow({}, AddLives, W, 0);", "", "State_0", "Const AddLives redefinition", "AddLives", 0)]
     [InlineData("   const Delay = 5;\n", "AddLives(Delay);\n         SetShadow({}, Delay, -Delay, 0);", "", "State_0", "Const Delay redefinition", "Delay", 0)]
-    [InlineData("", "execute Spin;", "   state Spin() {\n   }\n", "Spin", "State Spin redefinition", "Spin", 2)]
+    [InlineData("", "execute SpinData;", "   state SpinData() {\n   }\n", "SpinData", "State SpinData redefinition", "SpinData", 2)]
     [InlineData("   packet MoveSpeed {\n   }\n", "AddLives(1);", "   [ControlPacket(MoveSpeed)]\n   state State_1() {\n   }\n", "State_0", "Control packet MoveSpeed redefinition", "MoveSpeed", 0)]
     public void NamesTakenBeforeAreOneErrorEach(string declarations, string commands, string states, string startFrom, string error, string name, int occurrence)
     {
@@ -622,7 +622,7 @@ public class AgentLabDiagnosticsTests
         return new AgentLabCompiler.CompilerOptions
         {
             Command = new PS2CommandDesc(), CommandPack = new PS2CommandPackDesc(), State = new PS2StateDesc(), StateBody = new PS2StateBodyDesc(), Graph = new PS2GraphDesc(),
-            ActionDefinitionsFile = Definitions, Resolver = new DefaultCompilerResolver(new DefaultGraphResolver(), new DefaultGlobalObjectIdResolver())
+            ActionDefinitionsFile = Definitions, Resolver = new DefaultCompilerResolver(new DefaultGraphResolver())
         };
     }
 }

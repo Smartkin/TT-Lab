@@ -8,9 +8,11 @@ using ReactiveUI.SourceGenerators;
 using ReactiveUI.Validation.Extensions;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
+using TT_Lab.Assets.Code.Resolvers.Compiler;
 using TT_Lab.Attributes;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 using Twinsanity.AgentLab;
+using Twinsanity.AgentLab.Resolvers.Interfaces.Compiler;
 
 namespace TT_Lab.ViewModels.Editors;
 
@@ -81,13 +83,13 @@ public partial class CodeEditorViewModel(DocumentViewModel document, PropertyNod
             return;
         }
 
-        // Checking reads the action definitions every time so it's only done once the typing stops
+        // Checking reads the action definitions every time so it's only done once the typing stops. The references are looked up like the
+        // build looks them up, a resolver per check
         var actionDefinitions = ActionDefinitionsFile;
         var asset = Asset;
-        Func<string, bool>? behaviourExists = asset == null ? null : reference => BehaviourReferences.Find(asset, reference) != null;
         Func<string, string, AgentLabCompiler.CompilerStatus> check = IsAgentLabCommandList
-            ? AgentLabCompiler.CheckCommands
-            : (code, definitions) => AgentLabCompiler.Check(code, definitions, behaviourExists);
+            ? (code, definitions) => AgentLabCompiler.CheckCommands(code, definitions, References(asset))
+            : (code, definitions) => AgentLabCompiler.Check(code, definitions, References(asset));
         this.WhenAnyValue(x => x.Code)
             .Where(code => code != null)
             .Throttle(CheckDelay, RxSchedulers.TaskpoolScheduler)
@@ -97,6 +99,8 @@ public partial class CodeEditorViewModel(DocumentViewModel document, PropertyNod
             .Subscribe(status => CodeStatus = status)
             .DisposeWith(disposables);
     }
+
+    private static IReferenceResolver? References(IAsset? asset) => asset == null ? null : new LabStateGraphResolver(asset);
 
     // The document's history and other editors of the value change it from outside the editor
     protected override void OnCurrentValueChanged()

@@ -96,18 +96,19 @@ internal sealed class SyntaxModelBuilder
         return new ArgumentSyntax(KindOf(node), node.Span, TextOf(node.Span));
     }
 
-    // A reference of none (empty parentheses, an empty fragment) is where it would be written: at the token after it
-    public static ChildBehaviourSyntax Child(BehaviourReferenceNode node, int noneAt, TextSpan? parenSpan)
+    // A reference of none (empty parentheses, an empty fragment) is where it would be written: at the token after it. A number is written
+    // bare like a name, its text as written
+    public static ChildBehaviourSyntax Child(ReferenceNode node, int noneAt, TextSpan? parenSpan)
     {
         return node == null
             ? new ChildBehaviourSyntax(null, false, new TextSpan(noneAt, 0), parenSpan)
-            : new ChildBehaviourSyntax(node.Reference, node.IsName, node.Span, parenSpan);
+            : new ChildBehaviourSyntax(node.Text, node.Form != AgentLabReferenceForm.String, node.Span, parenSpan);
     }
 
     private StateSyntax State(StateNode node, int index)
     {
         var parens = TextSpan.FromBounds(node.LeftParen.Start, node.RightParen.End);
-        var child = Child(node.BehaviourId as BehaviourReferenceNode, node.RightParen.Start, parens);
+        var child = Child(node.BehaviourId as ReferenceNode, node.RightParen.Start, parens);
         var bodies = new BodySyntax[node.Bodies?.Children.Count ?? 0];
         for (var i = 0; i < bodies.Length; i++)
         {

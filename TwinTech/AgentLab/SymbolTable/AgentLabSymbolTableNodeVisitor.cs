@@ -7,6 +7,7 @@ using Twinsanity.AgentLab.AbstractSyntaxTree;
 using Twinsanity.AgentLab.AbstractSyntaxTree.Attributes;
 using Twinsanity.AgentLab.AbstractSyntaxTree.ControlPacket;
 using Twinsanity.AgentLab.Analyzers;
+using Twinsanity.AgentLab.Resolvers.Interfaces.Compiler;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 
 namespace Twinsanity.AgentLab.SymbolTable;
@@ -24,9 +25,10 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     private static readonly Regex IndexName = new(@"^(A?)Unknown_(\d+)(?:_[A-Z_]+)?$");
 
     /// <summary>
-    /// Tells whether a state's behaviour reference (a name or a string) exists, null skips the check
+    /// Looks the references written as names and strings up (a state's child behaviour, the objects, collision surfaces and particle
+    /// systems of commands and conditions) and tells what's wrong with numbers; null leaves names and strings unchecked
     /// </summary>
-    public Func<string, bool> BehaviourExists { get; set; }
+    public IReferenceResolver References { get; set; }
 
     /// <summary>
     /// Set while a script's tree is diagnosed: every statement's error goes here and the check goes on past it, the warnings too.
@@ -45,6 +47,10 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     private readonly HashSet<AgentLabSymbol> _scriptConsts = new();
     // The value of the control packet's data being checked, the one place the game reads an instance's floats
     private IAgentLabTreeNode _packetDataValue;
+    // The values of the script's consts worked out, and of its operations, which the compiler works out the same way: what's checked
+    // against a field's or parameter's range is the value it compiles to, an expression's too
+    private readonly Dictionary<string, object> _constValues = new();
+    private readonly Dictionary<IAgentLabTreeNode, object> _operationValues = new(ReferenceEqualityComparer.Instance);
 
     public AgentLabSymbolTableNodeVisitor()
     {
@@ -107,6 +113,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         Visitors.Add(typeof(ConditionDefinitionListNode), VisitConditionDefinitionListNode);
         Visitors.Add(typeof(ConditionDefinitionNode), VisitConditionDefinitionNode);
         Visitors.Add(typeof(AliasNode), VisitAlias);
+        Visitors.Add(typeof(ReferenceNode), VisitReferenceNode);
     }
 
     private Func<int, int> GetEditableIdGenerator()
@@ -286,9 +293,9 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
             }
         }
 
-        if (state.BehaviourId is BehaviourReferenceNode reference && attributes.Any(attribute => attribute is UseObjectSlotAttributeNode))
+        if (state.BehaviourId is ReferenceNode reference && attributes.Any(attribute => attribute is UseObjectSlotAttributeNode))
         {
-            Warn($"The state runs the object's behaviour slot of its [UseObjectSlot], its child behaviour {reference.Reference} is left out", reference);
+            Warn($"The state runs the object's behaviour slot of its [UseObjectSlot], its child behaviour {reference} is left out", reference);
         }
     }
 
@@ -508,7 +515,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     }
 
     // The names and types of a {name = value, ...} argument against the parameter's fields the game reads
-    private void CheckFieldGroup(FieldGroupNode group, AgentLabParamSymbol parameter, string actionName)
+    private void CheckFieldGroup(FieldGroupNode group, AgentLabParamSymbol parameter, string actionName, Func<AgentLabArgumentField, bool> readsReference)
     {
         if (parameter.Fields == null)
         {
@@ -531,6 +538,12 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
                 throw new AgentLabSyntaxException($"Field {fieldName} is given twice", name);
             }
 
+            if (field.Reference != null)
+            {
+                CheckReference(value, AgentLabReferenceSlot.OfField(field, parameter.Name, actionName), name, readsReference(field));
+                continue;
+            }
+
             var type = Visit(value) as AgentLabSymbol;
             if (IsUnknown(type))
             {
@@ -544,14 +557,100 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
                 throw new AgentLabSyntaxException($"Field {fieldName} takes {(field.IsBool ? "a bool" : "an integer")}, not {valueType}", name);
             }
 
-            // literals are checked against the field's range here, so the editor's check reports them, expressions when compiled
-            if (TryLiteral(value, out var literal) && !field.Fits(literal))
+            // what the value compiles to is checked against the field's range, a const's and an operation's too, as the compiler checks it
+            if (TryIntegerValue(value, out var integer) && !field.Fits(integer))
             {
                 var range = field.IsBool ? "true or false"
                     : field.IsSigned ? FormattableString.Invariant($"{-(1L << (field.Width - 1))} to {(1L << (field.Width - 1)) - 1}")
                     : FormattableString.Invariant($"0 to {(field.Width >= 32 ? uint.MaxValue : (1L << field.Width) - 1)}");
-                throw new AgentLabSyntaxException(FormattableString.Invariant($"Field {fieldName} takes {range}, not {literal}"), name);
+                throw new AgentLabSyntaxException(FormattableString.Invariant($"Field {fieldName} takes {range}, not {integer}"), name);
             }
+        }
+    }
+
+    // A value where a parameter, field or condition's parameter refers to an object, a collision surface or a particle system, or a
+    // state's child behaviour: its form, its range and, with a resolver, what it names. The value worked out is kept for the compiler.
+    // A slot of a list past the list's count holds a leftover the game never reads, a number there is asked nothing about
+    private void CheckReference(IAgentLabTreeNode value, AgentLabReferenceSlot slot, AgentLabToken fallback, bool isRead = true)
+    {
+        if (value is not ReferenceNode reference)
+        {
+            throw ErrorAt($"{slot.PlaceStarting} takes {slot.Takes}", value, fallback);
+        }
+
+        if (reference.Form == AgentLabReferenceForm.Name)
+        {
+            // A const declared with a name something had already has its declaration's error, none of its own here
+            if (_constNamesNotDefined.Contains(reference.Text))
+            {
+                return;
+            }
+
+            if (SymbolTable.Lookup(reference.Text) is { } symbol && _scriptConsts.Contains(symbol))
+            {
+                throw ErrorAt($"{slot.PlaceStarting} takes {slot.Takes}, not the const {reference.Text}", reference, fallback);
+            }
+        }
+
+        reference.Value = slot.Encode(reference, References, Diagnostics == null ? null : warning => Warn(warning, reference), isRead);
+    }
+
+    private object VisitReferenceNode(IAgentLabTreeNode node)
+    {
+        return SymbolTable.Lookup(AgentLabSymbolTable.ReferenceTypeName);
+    }
+
+    // The value of a script's literal, its const or an operation on them, the way the compiler works it out; false for what has no value
+    // here (a built-in name, an instance's float, a tagged literal) or one whose error is told elsewhere
+    private bool TryValue(IAgentLabTreeNode node, out object value)
+    {
+        switch (node)
+        {
+            case NumberNode number:
+                value = number.Value;
+                return value is int or float;
+            case BooleanNode boolean:
+                value = boolean.Value;
+                return true;
+            case StringNode text:
+                value = text.Value;
+                return true;
+            case ArrayNode:
+                value = null;
+                return false;
+            case ConstNode name:
+                return _constValues.TryGetValue(name.Name, out value);
+            case UnaryOperationNode unary when TryValue(unary.Expression, out var operand):
+                value = AgentLabValues.Sign(unary.Token, operand);
+                return value != null;
+            case BinaryOperationNode binary:
+                if (!_operationValues.TryGetValue(binary, out value))
+                {
+                    value = TryValue(binary.Left, out var left) && TryValue(binary.Right, out var right) ? AgentLabValues.Apply(binary, left, right) : null;
+                    _operationValues[binary] = value;
+                }
+
+                return value != null;
+            default:
+                value = null;
+                return false;
+        }
+    }
+
+    private bool TryIntegerValue(IAgentLabTreeNode node, out long value)
+    {
+        TryValue(node, out var worked);
+        switch (worked)
+        {
+            case int integer:
+                value = integer;
+                return true;
+            case bool boolean:
+                value = boolean ? 1 : 0;
+                return true;
+            default:
+                value = 0;
+                return false;
         }
     }
 
@@ -783,7 +882,29 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
             throw ErrorAt($"{condition.Name} takes no parameter, the game never reads one", condition.Number, condition.Token);
         }
 
-        Visit(condition.Number);
+        if (condition.Number == null)
+        {
+            return null;
+        }
+
+        var parameter = conditionSymbol.Parameter;
+        if (parameter.Reference != null)
+        {
+            CheckReference(condition.Number, AgentLabReferenceSlot.OfCondition(parameter, condition.Name), condition.Token);
+            return null;
+        }
+
+        // The game reads the parameter as an integer of 15 bits, the high bits of the condition's word
+        var type = Visit(condition.Number) as AgentLabSymbol;
+        if (!IsUnknown(type) && !AgentLabSymbolTable.IsAssignable(parameter.Type.Name, type.Name))
+        {
+            throw ErrorAt($"Expected {parameter.Type.Name} but got {type.Name} for parameter {parameter.Name} of {condition.Name}", condition.Number, condition.Token);
+        }
+
+        if (TryIntegerValue(condition.Number, out var value) && (value < 0 || value > AgentLabReferenceSlot.ConditionParameterMost))
+        {
+            throw ErrorAt(FormattableString.Invariant($"Parameter {parameter.Name} of {condition.Name} takes 0 to {AgentLabReferenceSlot.ConditionParameterMost}, not {value}"), condition.Number, condition.Token);
+        }
 
         return null;
     }
@@ -866,14 +987,23 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
             throw new AgentLabSyntaxException(message, action.Token);
         }
 
-        var parameterTypes = Visit(action.Parameters) as List<AgentLabSymbol>;
+        // Every value's type first, but where something is referred to: a reference is checked as one, whatever it's written as
+        var parameterTypes = new List<AgentLabSymbol>();
+        for (var i = 0; i < argumentsProvided; i++)
+        {
+            parameterTypes.Add(TypeOfArgument(((ParamNode)action.Parameters!.Children[i]).Value, expectedSymbols[i]));
+        }
+
+        bool Reads(AgentLabParamSymbol parameter, AgentLabArgumentField field) =>
+            actionSymbol.ReadsReference(parameter, field, count => CountOf(count, action, expectedSymbols));
+
         for (var i = 0; i < argumentsProvided; i++)
         {
             var value = ((ParamNode)action.Parameters!.Children[i]).Value;
             var expectedArgument = expectedSymbols[i];
             if (value is FieldGroupNode group)
             {
-                CheckFieldGroup(group, expectedArgument, action.Name);
+                CheckFieldGroup(group, expectedArgument, action.Name, field => Reads(expectedArgument, field));
                 continue;
             }
 
@@ -882,6 +1012,12 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
                 // A whole dword for a packed parameter is how scripts were written before its fields were known
                 var meaning = TryLiteral(value, out var literal) ? $", {LiteralText(value, literal)} is {expectedArgument.AsFields(unchecked((uint)literal))}" : "";
                 throw ErrorAt($"Parameter {expectedArgument.Name} of {action.Name} takes its fields, {{name = value, ...}}{meaning}", value, action.Token);
+            }
+
+            if (expectedArgument.Reference != null)
+            {
+                CheckReference(value, AgentLabReferenceSlot.OfWord(expectedArgument, action.Name), action.Token, Reads(expectedArgument, null));
+                continue;
             }
 
             // Older scripts had a property reference's bits printed as the float they make, a denormal no value of a tagged parameter is
@@ -897,6 +1033,57 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         }
 
         return null;
+    }
+
+    private AgentLabSymbol TypeOfArgument(IAgentLabTreeNode value, AgentLabParamSymbol parameter)
+    {
+        if (value is FieldGroupNode group && parameter.Fields != null)
+        {
+            foreach (var (name, fieldValue) in group.Fields)
+            {
+                if (parameter.FindField(name.GetValue<string>())?.Reference == null)
+                {
+                    Visit(fieldValue);
+                }
+            }
+
+            return SymbolTable.Lookup(AgentLabSymbolTable.FieldGroupTypeName);
+        }
+
+        return parameter.Reference != null && value is not FieldGroupNode ? null : Visit(value) as AgentLabSymbol;
+    }
+
+    // The value a script gives a count of the command's references (a parameter, or parameter.field of a packed one), null when it can't be
+    // told; a field left out is 0, like any plain field. A whole word is its 32 bits, the way the game reads them
+    private long? CountOf(string path, ActionNode action, List<AgentLabParamSymbol> parameters)
+    {
+        var dot = path.IndexOf('.');
+        var index = parameters.FindIndex(parameter => parameter.Name == (dot < 0 ? path : path[..dot]));
+        if (index < 0 || action.Parameters?.Children[index] is not ParamNode given)
+        {
+            return null;
+        }
+
+        if (dot < 0)
+        {
+            return given.Value is not FieldGroupNode && TryIntegerValue(given.Value, out var word) ? unchecked((uint)word) : null;
+        }
+
+        if (given.Value is not FieldGroupNode group)
+        {
+            return null;
+        }
+
+        var name = path[(dot + 1)..];
+        foreach (var (fieldName, value) in group.Fields)
+        {
+            if (fieldName.GetValue<string>() == name)
+            {
+                return TryIntegerValue(value, out var count) ? count : null;
+            }
+        }
+
+        return 0;
     }
 
     private static bool IsTagged(AgentLabParamSymbol parameter)
@@ -1095,12 +1282,22 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         return null;
     }
     
+    // Tumble, Spin and Twist were the data's names here, which the compiler had no data of
+    private static readonly Dictionary<string, string> OldPacketDataNames = new()
+    {
+        ["Tumble"] = nameof(TwinBehaviourControlPacket.ControlPacketData.TumbleData),
+        ["Spin"] = nameof(TwinBehaviourControlPacket.ControlPacketData.SpinData),
+        ["Twist"] = nameof(TwinBehaviourControlPacket.ControlPacketData.TwistData)
+    };
+
     private Object VisitControlPacketSettingNode(IAgentLabTreeNode node)
     {
         var settingNode = (ControlPacketSettingNode)node;
-        if (SymbolTable.Lookup(settingNode.Name) == null)
+        // An array's element on the left gets the array's own error
+        if (settingNode.Assign.Left is not ArrayNode && !AgentLabSymbolTable.PacketSettingNames.Contains(settingNode.Name))
         {
-            throw new AgentLabSyntaxException($"Undefined control packet setting {settingNode.Name}", settingNode.Token);
+            var dataOfTheName = AgentLabSymbolTable.PacketDataNames.Contains(settingNode.Name) ? $", {settingNode.Name} is a control packet's data" : "";
+            throw new AgentLabSyntaxException($"Undefined control packet setting {settingNode.Name}{dataOfTheName}", settingNode.Token);
         }
 
         Visit(settingNode.Assign);
@@ -1111,9 +1308,11 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     private Object VisitControlPacketDataNode(IAgentLabTreeNode node)
     {
         var dataNode = (ControlPacketDataNode)node;
-        if (SymbolTable.Lookup(dataNode.Name) == null)
+        if (dataNode.Assign.Left is not ArrayNode && !AgentLabSymbolTable.PacketDataNames.Contains(dataNode.Name))
         {
-            throw new AgentLabSyntaxException($"Undefined control packet data {dataNode.Name}", dataNode.Token);
+            var instead = OldPacketDataNames.TryGetValue(dataNode.Name, out var name) ? $", the data is {name}"
+                : AgentLabSymbolTable.PacketSettingNames.Contains(dataNode.Name) ? $", {dataNode.Name} is a control packet's setting" : "";
+            throw new AgentLabSyntaxException($"Undefined control packet data {dataNode.Name}{instead}", dataNode.Token);
         }
 
         _packetDataValue = dataNode.Assign.Right;
@@ -1200,10 +1399,18 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
                 Type = SymbolTable.Lookup(nameof(AgentLabToken.TokenType.State))
             };
             SymbolTable.Define(symbol);
-            if (state.BehaviourId is BehaviourReferenceNode reference && BehaviourExists != null && !state.Attributes.Children.Any(attribute => attribute is UseObjectSlotAttributeNode)
-                && !BehaviourExists(reference.Reference))
+            if (state.BehaviourId is ReferenceNode child)
             {
-                throw new AgentLabSyntaxException($"Behaviour {reference.Reference} isn't in this package or the packages it depends on", reference.Token);
+                // A state running one of the object's slots leaves its child out, nothing looks it up
+                var slot = AgentLabReferenceSlot.OfChild(state.Name);
+                if (state.Attributes.Children.Any(attribute => attribute is UseObjectSlotAttributeNode))
+                {
+                    child.Value = slot.Encode(child, null, null);
+                }
+                else
+                {
+                    CheckReference(child, slot, child.Token);
+                }
             }
         });
 
@@ -1286,6 +1493,13 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
             return SymbolTable.Lookup(nameof(AgentLabToken.TokenType.StringType));
         }
 
+        if (!IsNumber(left) || !IsNumber(right))
+        {
+            throw ErrorAt($"Binary operation {binOp.Token} of {left.Name} and {right.Name} isn't supported", binOp, binOp.Token);
+        }
+
+        // What the compiler can't work out (a division of integers by zero, an integer past 32 bits) is an error here too
+        TryValue(binOp, out _);
         if (IsType(left, nameof(AgentLabToken.TokenType.FloatType)) || IsType(right, nameof(AgentLabToken.TokenType.FloatType)))
         {
             return SymbolTable.Lookup(nameof(AgentLabToken.TokenType.FloatType));
@@ -1298,6 +1512,13 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     {
         var constDecl = (ConstDeclarationNode)node;
         var constNode = (ConstNode)constDecl.Assign.Left;
+        // Written where something is referred to, none and any are the values the game reads as nothing and as every one, never a const
+        if (constNode.Name is ReferenceNode.NoneWord or ReferenceNode.AnyWord)
+        {
+            var meaning = constNode.Name == ReferenceNode.NoneWord ? "nothing" : "every one";
+            throw new AgentLabSyntaxException($"A const can't be named {constNode.Name}: where something is referred to, {constNode.Name} is the value the game reads as {meaning}", constNode.Token);
+        }
+
         if (SymbolTable.Lookup(constNode.Name) != null)
         {
             throw new AgentLabSyntaxException($"Const {constNode.Name} redefinition!", constNode.Token);
@@ -1383,6 +1604,10 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
 
                 var type = Visit(assign.Right) as AgentLabSymbol;
                 SymbolTable.Lookup(constNode.Name).Type = type ?? UnknownType;
+                if (!IsUnknown(type) && TryValue(assign.Right, out var value))
+                {
+                    _constValues[constNode.Name] = value;
+                }
             });
         }
     }
@@ -1503,6 +1728,12 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var symbol = SymbolTable.Lookup(name.Name);
         if (symbol == null)
         {
+            // A const of a name no const can have has its declaration's error
+            if (isValue && _constNamesNotDefined.Contains(name.Name))
+            {
+                return UnknownType;
+            }
+
             throw new AgentLabSyntaxException($"Undefined const {name.Name}!", name.Token);
         }
 

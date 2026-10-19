@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Twinsanity.AgentLab.AbstractSyntaxTree;
 using Twinsanity.AgentLab.AgentLabObjectDescs;
-using Twinsanity.AgentLab.Resolvers.Interfaces;
+using Twinsanity.AgentLab.Resolvers;
 using Twinsanity.AgentLab.Resolvers.Interfaces.Compiler;
 using Twinsanity.AgentLab.SymbolTable;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
@@ -85,7 +85,8 @@ public static class AgentLabCompiler
     public class CompilerOptions
     {
         /// <summary>
-        /// How resource references should get resolved
+        /// How resource references should get resolved: the graph's own ID, and what references written as names and strings compile
+        /// to (numbers only without one)
         /// </summary>
         public ICompilerResolver Resolver { get; set; }
         /// <summary>
@@ -132,8 +133,8 @@ public static class AgentLabCompiler
             // Lexical analysis
             var tree = Parse(script, false);
             var symbolTable = new AgentLabSymbolTableBuilder();
-            // Semantical analysis
-            symbolTable.BuildBuiltInTypes().BuildActions(options.ActionDefinitionsFile).BuildConditions().BuildFromAst(tree);
+            // Semantical analysis, the references looked up there for the compiler
+            symbolTable.BuildBuiltInTypes().BuildActions(options.ActionDefinitionsFile).BuildConditions().CheckReferences(ReferencesOf(options)).BuildFromAst(tree);
             var visitor = new AgentLabCompilerNodeVisitor(result, options, symbolTable.GetSymbolTable());
             visitor.Visit(tree);
         }
@@ -164,7 +165,7 @@ public static class AgentLabCompiler
             }
 
             var symbolTable = new AgentLabSymbolTableBuilder();
-            symbolTable.BuildBuiltInTypes().BuildActions(options.ActionDefinitionsFile).BuildConditions().BuildFromAst(tree);
+            symbolTable.BuildBuiltInTypes().BuildActions(options.ActionDefinitionsFile).BuildConditions().CheckReferences(ReferencesOf(options)).BuildFromAst(tree);
             new AgentLabCompilerNodeVisitor(result, options, symbolTable.GetSymbolTable()).Visit(tree);
         }
         catch (Exception ex)
@@ -180,8 +181,10 @@ public static class AgentLabCompiler
     /// </summary>
     /// <param name="script">AgentLab code</param>
     /// <param name="actionDefinitionsFile">Name of the AgentLab file that contains action definitions</param>
+    /// <param name="references">Looks up the references the commands write as names and strings and checks their numbers, null leaves
+    /// names and strings unchecked</param>
     /// <returns>Status with the first found error, <see cref="DiagnoseCommands"/>'s first error</returns>
-    public static CompilerStatus CheckCommands(string script, string actionDefinitionsFile)
+    public static CompilerStatus CheckCommands(string script, string actionDefinitionsFile, IReferenceResolver references = null)
     {
         var status = new CompilerStatus();
         try
@@ -189,7 +192,7 @@ public static class AgentLabCompiler
             var tree = Parse(script, true);
             if (tree != null)
             {
-                new AgentLabSymbolTableBuilder().BuildBuiltInTypes().BuildActions(actionDefinitionsFile).BuildConditions().BuildFromAst(tree);
+                new AgentLabSymbolTableBuilder().BuildBuiltInTypes().BuildActions(actionDefinitionsFile).BuildConditions().CheckReferences(references).BuildFromAst(tree);
             }
         }
         catch (Exception ex)
@@ -201,19 +204,22 @@ public static class AgentLabCompiler
     }
 
     /// <summary>
-    /// Checks the script for syntax and semantic errors without compiling it, so resource references don't need to be resolved
+    /// Checks the script for syntax and semantic errors without compiling it: the references written as names and strings are only looked
+    /// up when a resolver is given, and then a compile with that resolver fails on the error a check gives first
     /// </summary>
     /// <param name="script">AgentLab code</param>
     /// <param name="actionDefinitionsFile">Name of the AgentLab file that contains action definitions</param>
-    /// <param name="behaviourExists">Tells whether the behaviour a state refers to (by name or string) exists, null leaves the references unchecked</param>
-    /// <returns>Status with the first found error, <see cref="Diagnose(string, string, Func{string, bool})"/>'s first error</returns>
-    public static CompilerStatus Check(string script, string actionDefinitionsFile, Func<string, bool> behaviourExists = null)
+    /// <param name="references">Looks up the references the script writes as names and strings (states' child behaviours, the objects,
+    /// collision surfaces and particle systems of commands and conditions) and checks their numbers, null leaves names and strings
+    /// unchecked</param>
+    /// <returns>Status with the first found error, <see cref="Diagnose(string, string, IReferenceResolver)"/>'s first error</returns>
+    public static CompilerStatus Check(string script, string actionDefinitionsFile, IReferenceResolver references = null)
     {
         var status = new CompilerStatus();
         try
         {
             var tree = Parse(script, false);
-            new AgentLabSymbolTableBuilder().BuildBuiltInTypes().BuildActions(actionDefinitionsFile).BuildConditions().CheckBehaviours(behaviourExists).BuildFromAst(tree);
+            new AgentLabSymbolTableBuilder().BuildBuiltInTypes().BuildActions(actionDefinitionsFile).BuildConditions().CheckReferences(references).BuildFromAst(tree);
         }
         catch (Exception ex)
         {
@@ -225,15 +231,17 @@ public static class AgentLabCompiler
 
     /// <summary>
     /// Checks the script like <see cref="Check"/>, telling every error and warning it has with its place in the script instead of the first
-    /// error: the syntax error its parse stops at, or the errors and warnings of what it says, one per statement at most
+    /// error: the syntax error its parse stops at, or the errors and warnings of what it says, one per statement at most. A reference that
+    /// compiles but may not be what's meant (a URI outside the script's scope, a number nothing has) is a warning
     /// </summary>
     /// <param name="script">AgentLab code</param>
     /// <param name="actionDefinitionsFile">Name of the AgentLab file that contains action definitions</param>
-    /// <param name="behaviourExists">Tells whether the behaviour a state refers to (by name or string) exists, null leaves the references unchecked</param>
+    /// <param name="references">Looks up the references the script writes as names and strings and checks their numbers, null leaves
+    /// names and strings unchecked</param>
     /// <returns>Everything wrong with the script, the first error the one <see cref="Check"/> gives</returns>
-    public static AgentLabDiagnostics Diagnose(string script, string actionDefinitionsFile, Func<string, bool> behaviourExists = null)
+    public static AgentLabDiagnostics Diagnose(string script, string actionDefinitionsFile, IReferenceResolver references = null)
     {
-        return Diagnose(script, false, actionDefinitionsFile, behaviourExists);
+        return Diagnose(script, false, actionDefinitionsFile, references);
     }
 
     /// <summary>
@@ -242,13 +250,21 @@ public static class AgentLabCompiler
     /// </summary>
     /// <param name="script">AgentLab code</param>
     /// <param name="actionDefinitionsFile">Name of the AgentLab file that contains action definitions</param>
+    /// <param name="references">Looks up the references the commands write as names and strings and checks their numbers, null leaves
+    /// names and strings unchecked</param>
     /// <returns>Everything wrong with the commands, the first error the one <see cref="CheckCommands"/> gives</returns>
-    public static AgentLabDiagnostics DiagnoseCommands(string script, string actionDefinitionsFile)
+    public static AgentLabDiagnostics DiagnoseCommands(string script, string actionDefinitionsFile, IReferenceResolver references = null)
     {
-        return Diagnose(script, true, actionDefinitionsFile, null);
+        return Diagnose(script, true, actionDefinitionsFile, references);
     }
 
-    private static AgentLabDiagnostics Diagnose(string script, bool commandsOnly, string actionDefinitionsFile, Func<string, bool> behaviourExists)
+    // What a compile looks the references up with: its resolver's, numbers only without one
+    internal static IReferenceResolver ReferencesOf(CompilerOptions options)
+    {
+        return options.Resolver?.GetReferenceResolver() ?? NumbersOnlyReferences.Instance;
+    }
+
+    private static AgentLabDiagnostics Diagnose(string script, bool commandsOnly, string actionDefinitionsFile, IReferenceResolver references)
     {
         IAgentLabTreeNode tree;
         try
@@ -268,7 +284,7 @@ public static class AgentLabCompiler
         var builder = new AgentLabSymbolTableBuilder();
         try
         {
-            builder.BuildBuiltInTypes().BuildActions(actionDefinitionsFile).BuildConditions().CheckBehaviours(behaviourExists);
+            builder.BuildBuiltInTypes().BuildActions(actionDefinitionsFile).BuildConditions().CheckReferences(references);
         }
         catch (Exception ex)
         {

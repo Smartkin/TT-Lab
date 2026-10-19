@@ -91,10 +91,29 @@ public class AgentLabSymbolTable
     /// The type of a {name = value, ...} argument, the fields of a packed parameter
     /// </summary>
     public const string FieldGroupTypeName = "FieldGroup";
+    /// <summary>
+    /// The type of a reference (a name, a string, a number, none or any) where a parameter or field refers to an object, a collision
+    /// surface or a particle system, which only goes there
+    /// </summary>
+    public const string ReferenceTypeName = "Reference";
+
+    // What a control packet's settings and data take: the compiler sets the packet's properties of these names and its data of the
+    // ControlPacketData of these names
+    internal static readonly HashSet<string> PacketSettingNames = new()
+    {
+        nameof(TwinBehaviourControlPacket.Space), nameof(TwinBehaviourControlPacket.Motion), nameof(TwinBehaviourControlPacket.AccelerationFunction),
+        nameof(TwinBehaviourControlPacket.Axes), nameof(TwinBehaviourControlPacket.ContinuousRotate), nameof(TwinBehaviourControlPacket.Translates),
+        nameof(TwinBehaviourControlPacket.Rotates), nameof(TwinBehaviourControlPacket.TranslationContinues), nameof(TwinBehaviourControlPacket.TracksDestination),
+        nameof(TwinBehaviourControlPacket.InterpolatesAngles), nameof(TwinBehaviourControlPacket.YawFaces), nameof(TwinBehaviourControlPacket.PitchFaces),
+        nameof(TwinBehaviourControlPacket.OrientsPredicts), nameof(TwinBehaviourControlPacket.KeyIsLocal), nameof(TwinBehaviourControlPacket.UsesInterpolator),
+        nameof(TwinBehaviourControlPacket.UsesPhysics), nameof(TwinBehaviourControlPacket.UsesRotator),
+        nameof(TwinBehaviourControlPacket.ContinuouslyRotatesInWorldSpace), nameof(TwinBehaviourControlPacket.Stalls)
+    };
+    internal static readonly HashSet<string> PacketDataNames = new(Enum.GetNames<TwinBehaviourControlPacket.ControlPacketData>());
 
     /// <summary>
     /// Whether a value of one type can be given for a parameter of another: ints for floats, numbers and tagged literals for tagged
-    /// parameters, the fields of a packed one
+    /// parameters, the fields of a packed one; a reference only for what refers to something (a reference's own type)
     /// </summary>
     public static bool IsAssignable(string parameterType, string valueType)
     {
@@ -136,6 +155,7 @@ public class AgentLabSymbolTable
         Define(CreateBuiltInSymbol(AgentLabToken.TokenType.SignedIntegerType));
         Define(CreateBuiltInSymbol(AgentLabToken.TokenType.PackedType));
         Define(new AgentLabBuiltInSymbol(FieldGroupTypeName));
+        Define(new AgentLabBuiltInSymbol(ReferenceTypeName));
         Define(CreateBuiltInSymbol(AgentLabToken.TokenType.EnumType));
         Define(CreateBuiltInSymbol(AgentLabToken.TokenType.StringType));
         Define(CreateBuiltInSymbol(AgentLabToken.TokenType.ControlPacket));
@@ -162,30 +182,12 @@ public class AgentLabSymbolTable
         Define(CreateBuiltInEnumSymbol("AssignStatus", Enum.GetNames<TwinBehaviourAssigner.AssignStatusID>()));
         Define(CreateBuiltInEnumSymbol("AssignPreference", Enum.GetNames<TwinBehaviourAssigner.AssignPreferenceID>()));
         
-        // ControlPacket data consts
-        Define(CreateBuiltInConstSymbol("Selector", AgentLabToken.TokenType.IntegerType));
-        Define(CreateBuiltInConstSymbol("KeyIndex", AgentLabToken.TokenType.IntegerType));
-        Define(CreateBuiltInConstSymbol("SyncUnit", AgentLabToken.TokenType.IntegerType));
-        Define(CreateBuiltInConstSymbol("JointIndex", AgentLabToken.TokenType.IntegerType));
-        Define(CreateBuiltInConstSymbol("MoveSpeed", AgentLabToken.TokenType.FloatType));
-        Define(CreateBuiltInConstSymbol("TurnSpeed", AgentLabToken.TokenType.FloatType));
-        Define(CreateBuiltInConstSymbol("RawPosX", AgentLabToken.TokenType.FloatType));
-        Define(CreateBuiltInConstSymbol("RawPosY", AgentLabToken.TokenType.FloatType));
-        Define(CreateBuiltInConstSymbol("RawPosZ", AgentLabToken.TokenType.FloatType));
-        Define(CreateBuiltInConstSymbol("Pitch", AgentLabToken.TokenType.FloatType));
-        Define(CreateBuiltInConstSymbol("Yaw", AgentLabToken.TokenType.FloatType));
-        Define(CreateBuiltInConstSymbol("Roll", AgentLabToken.TokenType.FloatType));
-        Define(CreateBuiltInConstSymbol("Delay", AgentLabToken.TokenType.FloatType));
-        Define(CreateBuiltInConstSymbol("Duration", AgentLabToken.TokenType.FloatType));
-        Define(CreateBuiltInConstSymbol("Tumble", AgentLabToken.TokenType.FloatType));
-        Define(CreateBuiltInConstSymbol("Spin", AgentLabToken.TokenType.FloatType));
-        Define(CreateBuiltInConstSymbol("Twist", AgentLabToken.TokenType.FloatType));
-        Define(CreateBuiltInConstSymbol("RandRange", AgentLabToken.TokenType.FloatType));
-        Define(CreateBuiltInConstSymbol("Power", AgentLabToken.TokenType.FloatType));
-        Define(CreateBuiltInConstSymbol("Damping", AgentLabToken.TokenType.FloatType));
-        Define(CreateBuiltInConstSymbol("AcDist", AgentLabToken.TokenType.FloatType));
-        Define(CreateBuiltInConstSymbol("DecDist", AgentLabToken.TokenType.FloatType));
-        Define(CreateBuiltInConstSymbol("Bounce", AgentLabToken.TokenType.FloatType));
+        // ControlPacket data consts, named like the data the compiler writes and the decompiler names (TumbleData, SpinData and
+        // TwistData were Tumble, Spin and Twist here, which the compiler had no data of)
+        foreach (var data in Enum.GetValues<TwinBehaviourControlPacket.ControlPacketData>())
+        {
+            Define(CreateBuiltInConstSymbol(data.ToString(), TwinBehaviourControlPacket.IsIntegerPacket(data) ? AgentLabToken.TokenType.IntegerType : AgentLabToken.TokenType.FloatType));
+        }
         
         // ControlPacket setting consts
         Define(CreateBuiltInEnumSymbol("Space", Enum.GetNames<TwinBehaviourControlPacket.SpaceType>()));

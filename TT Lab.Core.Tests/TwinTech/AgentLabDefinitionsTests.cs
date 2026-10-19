@@ -534,14 +534,18 @@ public class AgentLabDefinitionsTests
         Assert.Null(numbers.CheckNumber(AgentLabReferenceKind.ParticleSystem, 9999));
         Assert.Null(numbers.NameOf(AgentLabReferenceKind.Object, 1));
         var graphs = new CompilerGraphs();
-        Assert.Same(numbers, ((ICompilerResolver)new DefaultCompilerResolver(graphs, new DefaultGlobalObjectIdResolver())).GetReferenceResolver());
-        Assert.Same(numbers, ((ICompilerResolver)new DefaultCompilerResolver(graphs)).GetReferenceResolver());
+        // without references of its own the default resolver takes numbers, and a child behaviour's index written as a string of digits,
+        // which is how the decompiler writes a child it has no name of
+        var defaults = ((ICompilerResolver)new DefaultCompilerResolver(graphs)).GetReferenceResolver();
+        Assert.Equal("CRATE_1 can't be resolved without a project", defaults.Lookup(AgentLabReferenceKind.Object, "CRATE_1", true).Error);
+        Assert.Equal(12, defaults.Lookup(AgentLabReferenceKind.Behaviour, "12", true).Value);
+        Assert.False(defaults.Lookup(AgentLabReferenceKind.Object, "12", true).IsFound);
+        Assert.False(defaults.Lookup(AgentLabReferenceKind.Behaviour, "res://12", false).IsFound);
+        Assert.Null(defaults.CheckNumber(AgentLabReferenceKind.ParticleSystem, 9999));
         var table = new TableReferenceResolver();
         var resolver = new DefaultCompilerResolver(graphs, table);
         Assert.Same(table, resolver.GetReferenceResolver());
         Assert.Same(graphs, resolver.GetGraphResolver());
-        Assert.NotNull(resolver.GetObjectIdResolver());
-        Assert.Same(numbers, ((ICompilerResolver)new OldResolver(resolver)).GetReferenceResolver());
         Assert.Same(numbers, ((DecompilerGraphResolver)new DecompilerGraphs(null!, null!)).GetReferenceNames());
     }
 
@@ -592,15 +596,5 @@ public class AgentLabDefinitionsTests
         Assert.Equal((true, 5L, (string?)null, "out of scope"), (found.IsFound, found.Value, found.Error, found.Warning));
         var missing = AgentLabReferenceLookup.NotFound("names nothing");
         Assert.Equal((false, 0L, "names nothing", (string?)null), (missing.IsFound, missing.Value, missing.Error, missing.Warning));
-    }
-
-    // A compiler resolver of before the references, which gets the numbers only references of its interface
-    private sealed class OldResolver(ICompilerResolver resolver) : ICompilerResolver
-    {
-        public CompilerGraphResolver GetGraphResolver() => resolver.GetGraphResolver();
-
-        public IStateGraphResolver GetStateGraphResolver() => resolver.GetStateGraphResolver();
-
-        public IGlobalObjectIdResolver GetObjectIdResolver() => resolver.GetObjectIdResolver();
     }
 }

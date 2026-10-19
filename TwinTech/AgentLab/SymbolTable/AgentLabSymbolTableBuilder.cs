@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using Twinsanity.AgentLab.AbstractSyntaxTree;
+using Twinsanity.AgentLab.Resolvers.Interfaces.Compiler;
 
 namespace Twinsanity.AgentLab.SymbolTable;
 
@@ -83,19 +84,22 @@ public class AgentLabSymbolTableBuilder
     }
 
     /// <summary>
-    /// Makes the states' behaviour references get checked against what exists
+    /// Makes the references the script writes as names and strings (states' child behaviours, the objects, collision surfaces and particle
+    /// systems of commands and conditions) get looked up, and its numbers checked, by the resolver; null leaves them unchecked
     /// </summary>
-    public AgentLabSymbolTableBuilder CheckBehaviours(Func<string, bool> behaviourExists)
+    public AgentLabSymbolTableBuilder CheckReferences(IReferenceResolver references)
     {
-        _visitor.BehaviourExists = behaviourExists;
+        _visitor.References = references;
         return this;
     }
 
     /// <summary>
-    /// Builds the symbols of the script's tree, throwing its first error
+    /// Builds the symbols of the script's tree, throwing its first error. The values the definitions built before say refer to something
+    /// are made references first (<see cref="AgentLabReferenceBinder"/>)
     /// </summary>
     public AgentLabSymbolTableBuilder BuildFromAst(IAgentLabTreeNode tree)
     {
+        AgentLabReferenceBinder.Bind(tree, _visitor.SymbolTable);
         _visitor.Visit(tree);
 
         return this;
@@ -113,6 +117,7 @@ public class AgentLabSymbolTableBuilder
         _visitor.Diagnostics = found;
         try
         {
+            AgentLabReferenceBinder.Bind(tree, _visitor.SymbolTable);
             _visitor.Visit(tree);
         }
         catch (Exception e)
