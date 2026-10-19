@@ -16,21 +16,15 @@ using TT_Lab.Tools.Pcsx2;
 using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Interfaces;
+using TT_Lab.ViewModels.Panels;
 
 namespace TT_Lab;
 
 public static class DependencyInjection
 {
+    // Besides the shell's panels (DockPanels), which are singletons as well
     private static readonly HashSet<Type> SingletonViewModels =
     [
-        typeof(LogViewModel),
-        typeof(ProjectTreeViewModel),
-        typeof(ChunkResourcesViewModel),
-        typeof(ChunkInspectorViewModel),
-        typeof(HistoryViewModel),
-        typeof(PrefabsViewModel),
-        typeof(ScenesEditorsViewModel),
-        typeof(ResourcesEditorsViewModel),
         typeof(EditorsViewModel)
     ];
 
@@ -38,6 +32,7 @@ public static class DependencyInjection
     {
         Locator.CurrentMutable.RegisterViewsForViewModels(Assembly.GetCallingAssembly());
         
+        var singletons = new HashSet<Type>();
         var assemblies = new [] { Assembly.GetCallingAssembly() };
         foreach (var assembly in assemblies)
         {
@@ -55,14 +50,21 @@ public static class DependencyInjection
                         return;
                     }
 
-                    if (SingletonViewModels.Contains(viewModelType))
+                    if (SingletonViewModels.Contains(viewModelType) || DockPanels.IsPanel(viewModelType))
                     {
                         services.AddSingleton(viewModelType);
+                        singletons.Add(viewModelType);
                         return;
                     }
                         
                     services.AddTransient(viewModelType, viewModelType);
                 });
+        }
+
+        // Panels of other assemblies, which the search above doesn't go over
+        foreach (var panel in DockPanels.All.Where(panel => !singletons.Contains(panel.PanelType)))
+        {
+            services.AddSingleton(panel.PanelType);
         }
         
         return services;

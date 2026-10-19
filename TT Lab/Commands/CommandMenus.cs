@@ -1,0 +1,209 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using TT_Lab.ViewModels;
+
+namespace TT_Lab.Commands;
+
+// A registry's entries by their IDs, in the order they were registered: the same ID again takes the first one's place. Read while others
+// may be registering, so the list is replaced whole
+internal sealed class CommandList<T>(Func<T, string> idOf) where T : class
+{
+    private readonly object _lock = new();
+    private volatile T[] _entries = [];
+
+    public event Action? Changed;
+
+    public IReadOnlyList<T> Entries => _entries;
+
+    public void Add(T entry)
+    {
+        lock (_lock)
+        {
+            var entries = _entries.ToList();
+            var index = entries.FindIndex(registered => idOf(registered) == idOf(entry));
+            Debug.Assert(index < 0, $"{idOf(entry)} is registered twice, the last one is kept");
+            if (index >= 0)
+            {
+                entries[index] = entry;
+            }
+            else
+            {
+                entries.Add(entry);
+            }
+
+            _entries = entries.ToArray();
+        }
+
+        Changed?.Invoke();
+    }
+
+    public bool Remove(string id)
+    {
+        lock (_lock)
+        {
+            var entries = _entries.Where(entry => idOf(entry) != id).ToArray();
+            if (entries.Length == _entries.Length)
+            {
+                return false;
+            }
+
+            _entries = entries;
+        }
+
+        Changed?.Invoke();
+        return true;
+    }
+}
+
+// What the registries' menus have in common: their order, their entries running commands and their unavailable entries
+internal static class CommandMenus
+{
+    // In their menu's order: grouped, the groups by the lowest Order of their entries (the one of entries without a group last), an entry by
+    // its Order, then by where it is in the list (the order it was registered in)
+    public static List<List<T>> Arrange<T>(IReadOnlyList<T> entries, Func<T, string?> groupOf, Func<T, int> orderOf)
+    {
+        return entries.Select((entry, index) => (Entry: entry, Group: groupOf(entry), Order: orderOf(entry), Index: index))
+            .GroupBy(entry => entry.Group)
+            .OrderBy(group => group.Key == null ? 1 : 0)
+            .ThenBy(group => group.Min(entry => entry.Order))
+            .ThenBy(group => group.Min(entry => entry.Index))
+            .Select(group => group.OrderBy(entry => entry.Order).ThenBy(entry => entry.Index).Select(entry => entry.Entry).ToList())
+            .ToList();
+    }
+
+    // A menu entry running a command, grayed out with the reason under its header while it can't run (an empty reason grays it out with
+    // nothing more to say: its header or its menu says why)
+    public static MenuItem Item(string header, string? whyDisabled, string? toolTip, bool? isChecked, Func<Task> run, Func<string?>? whyNotNow = null)
+    {
+        var item = new MenuItem
+        {
+            Header = string.IsNullOrEmpty(whyDisabled) ? header : Unavailable(header, whyDisabled),
+            IsEnabled = whyDisabled == null,
+            Command = new RunCommand(run, whyNotNow, header),
+        };
+        if (toolTip != null)
+        {
+            ToolTip.SetTip(item, toolTip);
+        }
+
+        if (isChecked is { } check)
+        {
+            item.ToggleType = MenuItemToggleType.CheckBox;
+            item.IsChecked = check;
+        }
+
+        return item;
+    }
+
+    // The scene's and Chunk Resources' entries as menu items
+    public static List<Control> ItemsOf(IEnumerable<ViewportMenuEntry> entries)
+    {
+        var items = new List<Control>();
+        foreach (var entry in entries)
+        {
+            if (entry.IsSeparator)
+            {
+                items.Add(new Separator());
+                continue;
+            }
+
+            var action = entry.Action;
+            var item = new MenuItem
+            {
+                Header = string.IsNullOrEmpty(entry.Reason) ? entry.Header : Unavailable(entry.Header, entry.Reason),
+                IsEnabled = entry.IsEnabled && action != null,
+                Command = action == null ? null : new RunCommand(() =>
+                {
+                    action();
+                    return Task.CompletedTask;
+                }, null, entry.Header),
+            };
+            if (entry.ToolTip != null)
+            {
+                ToolTip.SetTip(item, entry.ToolTip);
+            }
+
+            if (entry.IsChecked is { } check)
+            {
+                item.ToggleType = MenuItemToggleType.CheckBox;
+                item.IsChecked = check;
+            }
+
+            items.Add(item);
+        }
+
+        return items;
+    }
+
+    // The header of an entry that can't be used now, with the reason in small italics under it
+    public static StackPanel Unavailable(string header, string reason)
+    {
+        return new StackPanel
+        {
+            Orientation = Orientation.Vertical,
+            Children =
+            {
+                new TextBlock { Text = header },
+                new TextBlock { Text = reason, FontStyle = FontStyle.Italic, FontSize = 11, TextWrapping = TextWrapping.Wrap, MaxWidth = 320 },
+            },
+        };
+    }
+
+    // Runs a command's work from a menu, what it throws logged with what failed: a menu has no one to hand it to
+    public static async void Start(Func<Task> run, string what)
+    {
+        try
+        {
+            await run();
+        }
+        catch (Exception exception)
+        {
+            Log.WriteLine($"{what} failed: {exception.Message}", Log.LogType.Error);
+            Log.WriteLine(exception.ToString(), Log.LogType.Debug);
+        }
+    }
+
+    // What a registry's function gives, or what it gives when it throws: a plugin's bug costs its own entry, not the menu
+    public static TResult Evaluate<TResult>(Func<TResult> function, TResult whenItFails, string what)
+    {
+        try
+        {
+            return function();
+        }
+        catch (Exception exception)
+        {
+            Log.WriteLine($"{what} failed: {exception.Message}", Log.LogType.Warning);
+            return whenItFails;
+        }
+    }
+}
+
+// A menu entry's command. It can always execute: an entry's enabled state is worked out as its menu opens, and its hot key goes on to Execute,
+// which asks whether the command can run now and leaves it when it can't. A command that could not execute while a menu was closed would
+// keep its hot key off until the menu was opened again (Avalonia asks only while it's open)
+internal sealed class RunCommand(Func<Task> run, Func<string?>? whyNotNow, string what) : System.Windows.Input.ICommand
+{
+    public event EventHandler? CanExecuteChanged
+    {
+        add { }
+        remove { }
+    }
+
+    public bool CanExecute(object? parameter) => true;
+
+    public void Execute(object? parameter)
+    {
+        if (whyNotNow != null && CommandMenus.Evaluate(whyNotNow, string.Empty, $"Asking whether {what} can run") != null)
+        {
+            return;
+        }
+
+        CommandMenus.Start(run, what);
+    }
+}

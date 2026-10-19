@@ -16,6 +16,7 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Commands;
 using TT_Lab.Project;
 using TT_Lab.Project.Prefabs;
 using TT_Lab.ServiceProviders;
@@ -28,6 +29,14 @@ namespace TT_Lab.ViewModels;
 public sealed record ViewportMenuEntry(string Header, Action? Action = null, bool IsEnabled = true, bool IsSeparator = false)
 {
     public static readonly ViewportMenuEntry Separator = new(string.Empty, IsSeparator: true);
+
+    // Why it's grayed out, shown under its header like the property menu's unavailable entries
+    public string? Reason { get; init; }
+
+    public string? ToolTip { get; init; }
+
+    // Its check mark, none for an entry without one
+    public bool? IsChecked { get; init; }
 }
 
 // The menu a right click on the scene opens: instances to make at the cursor, put where the click hit the collision
@@ -51,37 +60,17 @@ public partial class ViewportViewModel
         return CreateMenuEntries(chunk, _editingContext.IsCursorPlaced);
     }
 
-    // What the menu offers once the click placed the cursor, or didn't
+    // What the menu offers once the click placed the cursor, or didn't: in the instances' mode what the scene makes of the creation entries
+    // (CreationMenu), then the registered commands of the mode (ViewportCommands, the scene's own are ViewportViewModel.Commands.cs')
     internal IReadOnlyList<ViewportMenuEntry> CreateMenuEntries(LevelChunk chunk, bool canCreate)
     {
-        if (IsSceneryMode)
+        var entries = new List<ViewportMenuEntry>();
+        if (!IsSceneryMode)
         {
-            var sceneryEntries = GetSceneryMenu(canCreate).ToList();
-            if (!canCreate)
-            {
-                sceneryEntries.Insert(0, new ViewportMenuEntry("Click the collision to place the cursor first", IsEnabled: false));
-            }
-
-            return sceneryEntries;
+            entries.AddRange(CreationMenu(chunk, canCreate));
         }
 
-        var hasLinks = FindResourceData(typeof(ChunkLinks)) != null;
-        var hasParticles = FindResourceData(typeof(Particles)) != null;
-        var hasScenery = FindResourceData(typeof(Scenery)) != null;
-        ViewportMenuEntry Light(LightType type, string header) =>
-            new(hasScenery ? header : $"{header} (the chunk has no scenery)", () => CreateLight(type), canCreate && hasScenery);
-        var entries = new List<ViewportMenuEntry>(CreationMenu(chunk, canCreate))
-        {
-            new(hasLinks ? "Chunk link" : "Chunk link (the chunk has no links resource)", () => CreateChunkLink(), canCreate && hasLinks),
-            new(hasParticles ? "Particle emitter" : "Particle emitter (the chunk has no particles resource)", () => CreateParticleEmitter(), canCreate && hasParticles),
-            ViewportMenuEntry.Separator,
-            Light(LightType.Point, "Point light"),
-            Light(LightType.Spot, "Spot light"),
-            Light(LightType.Directional, "Directional light"),
-            Light(LightType.Ambient, "Ambient light"),
-            ViewportMenuEntry.Separator,
-            new("Select every instance (Ctrl+A)", SelectAll),
-        };
+        entries.AddRange(ViewportCommands.EntriesFor(new ViewportMenuContext(this, _document!, chunk, canCreate, MenuMode)));
         if (!canCreate)
         {
             entries.Insert(0, new ViewportMenuEntry("Click the collision to place the cursor first", IsEnabled: false));
@@ -89,6 +78,9 @@ public partial class ViewportViewModel
 
         return entries;
     }
+
+    private ViewportMenuModes MenuMode =>
+        IsEditingTriangles ? ViewportMenuModes.SceneryCollision : IsSceneryMode ? ViewportMenuModes.SceneryMeshes : ViewportMenuModes.Instances;
 
     /// <summary>
     /// The menu's entries making the chunk's instances and own resources, in the scene's order of what it makes

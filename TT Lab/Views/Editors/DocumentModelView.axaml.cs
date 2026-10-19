@@ -13,6 +13,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using ReactiveUI;
 using TT_Lab.Assets;
+using TT_Lab.Commands;
 using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views.Editors;
@@ -32,12 +33,16 @@ public partial class DocumentModelView : DocumentBaseView<DocumentModelViewModel
     // A chevron under the Blender button's other ways of editing
     private const string BlenderMenuIcon = "M2,6.5 L5,9.5 L8,6.5";
     internal const string BlenderMenuHint = "More of Blender: use an existing blend file, whose model replaces this one";
+    // Three dots
+    private const string MoreIcon = "M2.5,8 A1,1 0 1 1 4.5,8 A1,1 0 1 1 2.5,8 Z M7,8 A1,1 0 1 1 9,8 A1,1 0 1 1 7,8 Z M11.5,8 A1,1 0 1 1 13.5,8 A1,1 0 1 1 11.5,8 Z";
+    internal const string MoreHint = "More: what else can be done with the asset";
 
     // Only an asset's top has them, a document has a model view for every struct of a list
     private StackPanel? _assetValues;
     private Button? _pasteAssetValues;
     private Button? _editInBlender;
     private Button? _blenderMenu;
+    private Button? _more;
 
     public DocumentModelView()
     {
@@ -121,11 +126,14 @@ public partial class DocumentModelView : DocumentBaseView<DocumentModelViewModel
             _blenderMenu.Margin = new Thickness(0);
             ToolTip.SetTip(_blenderMenu, BlenderMenuHint);
             _blenderMenu.Flyout = BlenderMenu();
+            _more = IconButton(MoreIcon);
+            ToolTip.SetTip(_more, MoreHint);
+            _more.Click += (_, _) => ShowMore();
             _assetValues = new StackPanel
             {
                 Orientation = Avalonia.Layout.Orientation.Horizontal,
                 Margin = new Thickness(6, 0),
-                Children = { copy, _pasteAssetValues, replaceLinks, _editInBlender, _blenderMenu }
+                Children = { copy, _pasteAssetValues, replaceLinks, _editInBlender, _blenderMenu, _more }
             };
             DockPanel.SetDock(_assetValues, Avalonia.Controls.Dock.Right);
             // Before the caption, which takes what's left: after it a long alias pushed the buttons out of the inspector
@@ -135,6 +143,8 @@ public partial class DocumentModelView : DocumentBaseView<DocumentModelViewModel
         var paste = _pasteAssetValues!;
         // The view shows the next inspected asset as well, a model or not
         _editInBlender!.IsVisible = _blenderMenu!.IsVisible = ViewModel?.Property.Target is IAsset shown && Tools.Blender.BlenderEditing.CanEdit(shown);
+        // The asset commands of the header, none of TT Lab's own
+        _more!.IsVisible = MoreContext() is { } more && AssetCommands.AnyFor(more);
         var bindings = new CompositeDisposable();
         this.WhenAnyValue(view => view.ViewModel!.CanPasteValues).Subscribe(canPaste => paste.IsEnabled = canPaste).DisposeWith(bindings);
         this.WhenAnyValue(view => view.ViewModel!.PasteValuesHint).Subscribe(hint => ToolTip.SetTip(paste, hint)).DisposeWith(bindings);
@@ -174,6 +184,28 @@ public partial class DocumentModelView : DocumentBaseView<DocumentModelViewModel
             }
         };
         return new MenuFlyout { Items = { edit, useExisting } };
+    }
+
+    private AssetCommandContext? MoreContext() =>
+        ViewModel is { Property.Target: IAsset asset } viewModel ? new AssetCommandContext(asset, AssetCommandPlaces.AssetHeader, viewModel.Document) : null;
+
+    private void ShowMore()
+    {
+        if (_more == null || MoreContext() is not { } context)
+        {
+            return;
+        }
+
+        var flyout = new MenuFlyout();
+        foreach (var item in AssetCommands.ControlsFor(context))
+        {
+            flyout.Items.Add(item);
+        }
+
+        if (flyout.Items.Count > 0)
+        {
+            flyout.ShowAt(_more);
+        }
     }
 
     private static Button IconButton(string icon)

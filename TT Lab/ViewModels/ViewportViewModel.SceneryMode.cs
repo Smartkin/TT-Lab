@@ -1006,38 +1006,6 @@ public partial class ViewportViewModel
 
     #endregion
 
-    #region Menu
-
-    private static readonly PlaceholderShape[] Shapes = Enum.GetValues<PlaceholderShape>();
-
-    private IReadOnlyList<ViewportMenuEntry> GetSceneryMenu(bool canCreate)
-    {
-        var hasScenery = FindScenery() != null;
-        var hasCollision = CurrentCollisionGeometry() != null;
-        var entries = new List<ViewportMenuEntry>();
-        if (IsEditingTriangles)
-        {
-            entries.AddRange(Shapes.Select(shape => new ViewportMenuEntry($"{shape} of collision", () => AddCollisionPrimitive(shape), canCreate && hasCollision)));
-            entries.Add(ViewportMenuEntry.Separator);
-            entries.Add(new ViewportMenuEntry("Triangle lying at the cursor", AddFlatTriangle, canCreate && hasCollision));
-            entries.Add(new ViewportMenuEntry(IsDrawingTriangle ? "Stop drawing triangles (Esc)" : "Draw triangles by clicking three points", () => SetTriangleDrawing(!IsDrawingTriangle), hasCollision));
-            entries.Add(ViewportMenuEntry.Separator);
-            entries.Add(new ViewportMenuEntry("Select every triangle (Ctrl+A)", SelectAllTriangles, hasCollision));
-            return entries;
-        }
-
-        var selected = SelectedPlacements().Count;
-        entries.AddRange(Shapes.Select(shape => new ViewportMenuEntry($"{shape} placeholder", () => AddPlaceholder(shape), canCreate && hasScenery)));
-        entries.Add(ViewportMenuEntry.Separator);
-        entries.Add(new ViewportMenuEntry(selected > 1 ? $"Copies of the {selected} selected meshes here" : "A copy of the selected mesh here", PlaceCopiesOfSelection, canCreate && selected > 0));
-        entries.Add(new ViewportMenuEntry(selected > 1 ? $"Collision of the {selected} selected meshes" : "Collision of the selected mesh", GenerateCollisionFromSelection, selected > 0 && hasCollision));
-        entries.Add(ViewportMenuEntry.Separator);
-        entries.Add(new ViewportMenuEntry("Select every mesh (Ctrl+A)", SelectAllPlacements, hasScenery));
-        return entries;
-    }
-
-    #endregion
-
     private static NVector3 ToSystem(vec3 vector) => new(vector.x, vector.y, vector.z);
 
     // glm's columns are System.Numerics' rows

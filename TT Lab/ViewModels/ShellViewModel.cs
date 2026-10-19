@@ -37,9 +37,6 @@ public class ShellViewModel : Screen, ILabManager
     private readonly ProjectManager _projectManager;
     private readonly ProjectTreeViewModel _projectTree;
     private readonly ChunkResourcesViewModel _chunkResources;
-    private readonly ChunkInspectorViewModel _chunkInspector;
-    private readonly HistoryViewModel _history;
-    private readonly PrefabsViewModel _prefabs;
     private readonly Dictionary<String, List<String>> _managerPropsToShellProps = new();
 
     public ShellViewModel(IWindowManager windowManager, LogViewModel logViewModel, EditorsViewModel editors,
@@ -47,9 +44,6 @@ public class ShellViewModel : Screen, ILabManager
         IEventAggregator eventAggregator, ProjectManager projectManager)
     {
         _chunkResources = chunkResources;
-        _chunkInspector = chunkInspector;
-        _history = history;
-        _prefabs = prefabs;
         Logger = logViewModel;
         DockFactory = dockFactory;
         _windowManager = windowManager;
@@ -332,28 +326,12 @@ public class ShellViewModel : Screen, ILabManager
 #endif
     }
 
-    public void ShowProjectTree() => DockFactory.ShowPanel(_projectTree);
-
     // Locate in Project Tree (Alt+Shift+L): the tree comes to the front, or back when it was closed, with the editor's asset picked
     public void LocateInProjectTree()
     {
         DockFactory.ShowPanel(_projectTree);
         _projectTree.Locate();
     }
-
-    public void ShowScenes() => DockFactory.ShowPanel(EditorsViewModel.ScenesEditorsViewModel);
-
-    public void ShowResources() => DockFactory.ShowPanel(EditorsViewModel.ResourcesEditorsViewModel);
-
-    public void ShowLog() => DockFactory.ShowPanel(Logger);
-
-    public void ShowChunkResources() => DockFactory.ShowPanel(_chunkResources);
-
-    public void ShowChunkInspector() => DockFactory.ShowPanel(_chunkInspector);
-
-    public void ShowHistory() => DockFactory.ShowPanel(_history);
-
-    public void ShowPrefabs() => DockFactory.ShowPanel(_prefabs);
 
     // Open Asset (Ctrl+Shift+O): any asset of the project found by a fuzzy search of its name
     public async Task OpenAsset()
@@ -407,8 +385,8 @@ public class ShellViewModel : Screen, ILabManager
 
         try
         {
-            var json = await File.ReadAllTextAsync(path);
-            DockFactory.ValidateLayout(json);
+            // Refused before the floating windows close, what TT Lab has no panel of left out once
+            var json = DockFactory.ValidateLayout(await File.ReadAllTextAsync(path));
             ApplyLayout(() => DockFactory.DeserializeLayout(json));
             Log.WriteLine($"Loaded layout from {path}");
         }
@@ -558,6 +536,9 @@ public class ShellViewModel : Screen, ILabManager
     public bool HasRecents => RecentProjects.Count > 0;
 
     public Boolean ProjectOpened => _projectManager.ProjectOpened;
+
+    // The manager whose project the menus' commands work on
+    internal ProjectManager Manager => _projectManager;
 
     public Boolean IsCreatingProject => _projectManager.IsCreatingProject;
 }

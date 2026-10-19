@@ -7,8 +7,4 @@ public class SceneryElementViewModel : ResourceTreeElementViewModel
     public SceneryElementViewModel(LabURI asset, ResourceTreeElementViewModel? parent = null) : base(asset, parent)
     {
     }
-
-    protected override void CreateContextMenu()
-    {
-    }
 }

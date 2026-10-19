@@ -85,6 +85,21 @@ internal static class MenuLines
         }
 
         var text = new StringBuilder(entry.Header);
+        if (entry.Reason != null)
+        {
+            text.Append(" | ").Append(entry.Reason);
+        }
+
+        if (entry.ToolTip != null)
+        {
+            text.Append(" tip=\"").Append(entry.ToolTip).Append('"');
+        }
+
+        if (entry.IsChecked is { } isChecked)
+        {
+            text.Append(isChecked ? " checked" : " unchecked");
+        }
+
         if (!entry.IsEnabled || entry.Action == null)
         {
             text.Append(" disabled");

@@ -13,6 +13,7 @@ using ReactiveUI;
 using ReactiveUI.Avalonia;
 using Splat;
 using TextMateSharp.Grammars;
+using TT_Lab.Commands;
 using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Interfaces;
 
@@ -24,17 +25,30 @@ public partial class ShellView : BurnBridgeWindow<ShellViewModel>
     {
     }
 
+    private readonly ShellMenuRenderer _menus;
+
+    internal ShellMenuRenderer Menus => _menus;
+
     // The dock's theme binds to its layout once the window's XAML gets styled, which logged binding errors while there was no view model yet
     public ShellView(ILabManager? viewModel)
     {
         DataContext = viewModel;
         InitializeComponent();
 
-        HotKeyManager.SetHotKey(OpenProjectItem, new KeyGesture(Key.O, KeyModifiers.Control));
-        HotKeyManager.SetHotKey(SaveProjectItem, new KeyGesture(Key.S, KeyModifiers.Control | KeyModifiers.Shift));
-        HotKeyManager.SetHotKey(OpenAssetItem, new KeyGesture(Key.O, KeyModifiers.Control | KeyModifiers.Shift));
-        HotKeyManager.SetHotKey(ReopenClosedEditorItem, new KeyGesture(Key.T, KeyModifiers.Control | KeyModifiers.Shift));
-        HotKeyManager.SetHotKey(LocateInProjectTreeItem, new KeyGesture(Key.L, KeyModifiers.Alt | KeyModifiers.Shift));
+        _menus = new ShellMenuRenderer(MainMenu, new MenuNames(this), () => new CommandContext(ViewModel, this));
+    }
+
+    // While it shows, the menus follow the commands registered and taken out
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        _menus.Follow();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _menus.Dispose();
+        base.OnClosed(e);
     }
 
     // Closing again once the unsaved changes got saved or discarded goes through
@@ -107,7 +121,8 @@ public partial class ShellView : BurnBridgeWindow<ShellViewModel>
         preferencesWindow.ShowDialog(this);
     }
 
-    private void CreateProject_OnClick(object? sender, RoutedEventArgs e)
+    // Project > Create Project... (ShellCommands)
+    internal void ShowProjectCreation()
     {
         var openProjectWindow = new ProjectCreationView
         {

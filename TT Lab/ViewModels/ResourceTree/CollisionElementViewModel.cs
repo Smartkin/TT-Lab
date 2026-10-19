@@ -7,8 +7,4 @@ public class CollisionElementViewModel : ResourceTreeElementViewModel
     public CollisionElementViewModel(LabURI asset, ResourceTreeElementViewModel? parent = null) : base(asset, parent)
     {
     }
-
-    protected override void CreateContextMenu()
-    {
-    }
 }

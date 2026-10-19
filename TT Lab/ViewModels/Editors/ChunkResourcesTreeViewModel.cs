@@ -11,6 +11,7 @@ using ReactiveUI.SourceGenerators;
 using Splat;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Commands;
 using TT_Lab.Project;
 using TT_Lab.Util;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
@@ -511,6 +512,7 @@ public sealed partial class ChunkResourcesTreeViewModel(DocumentViewModel docume
                     entries.Add(new ViewportMenuEntry("Open in its own editor", () => OpenEditor(row)));
                 }
 
+                AddAssetCommands(entries, row);
                 break;
             case ChunkResourceRowKind.Missing:
                 entries.Add(new ViewportMenuEntry("Take out of the chunk", () => Delete(row)));
@@ -518,6 +520,28 @@ public sealed partial class ChunkResourcesTreeViewModel(DocumentViewModel docume
         }
 
         return entries;
+    }
+
+    // The asset commands offered for the resource (AssetCommands), after the panel's own entries
+    private void AddAssetCommands(List<ViewportMenuEntry> entries, ChunkResourceRow row)
+    {
+        if (row.Uri is not { } uri || !AssetManager.Get().DoesAssetExist(uri))
+        {
+            return;
+        }
+
+        var commands = AssetCommands.EntriesFor(new AssetCommandContext(AssetManager.Get().GetAsset(uri), AssetCommandPlaces.ChunkResources, Document));
+        if (commands.Count == 0)
+        {
+            return;
+        }
+
+        if (entries.Count > 0)
+        {
+            entries.Add(ViewportMenuEntry.Separator);
+        }
+
+        entries.AddRange(commands);
     }
 
     private void AddCreateEntries(List<ViewportMenuEntry> entries, ChunkResourceRow row)
