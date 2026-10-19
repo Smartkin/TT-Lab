@@ -147,7 +147,7 @@ public sealed class RetailIdsTests : IDisposable
         var skin = (SerializableAsset)_project.AssetManager.GetAsset(data.Skin);
         var blendSkin = (SerializableAsset)_project.AssetManager.GetAsset(data.BlendSkin);
         (rigid.ID, model.ID, skin.ID, blendSkin.ID) = (0x5E1, 0x30D, 0x5C1, 0xB1E);
-        RetailIds.RecordParts(ogi, []);
+        new PartRecorder().Record(ogi);
         foreach (var part in new[] { rigid, model, skin, blendSkin })
         {
             part.ID = 0;
@@ -192,24 +192,24 @@ public sealed class RetailIdsTests : IDisposable
         }
     }
 
-    // Creation reads a rigid model two OGIs share from the file it kept it in for the second, which makes its model anew without an ID:
-    // it's what the same was in a model file written before
+    // A part made anew without an ID while creation writes its owner is what the same was in the version's other model files
     [Fact]
     public void APartMadeAgainWithoutItsIdIsWhatTheSameWasBefore()
     {
-        var known = new Dictionary<string, List<uint>>();
+        var parts = new PartRecorder();
         var first = _assets.AddMesh("Rock");
         var firstData = ((IAsset)first).GetData<MeshData>();
         var model = (SerializableAsset)_project.AssetManager.GetAsset(firstData.Model);
         model.ID = 0x4D1;
-        RetailIds.RecordParts(first, known);
+        parts.Record(first);
 
         var geometry = ((IAsset)model).GetData<ModelData>();
         var again = _project.Add(new Model(), "Rock Model Again");
         again.SetData(new ModelData(again) { Vertexes = geometry.Vertexes, Faces = geometry.Faces, Layouts = geometry.Layouts });
         var second = _project.Add(new Mesh(), "Rock Again");
         second.SetData(new MeshData(second) { Model = again.URI, Materials = [..firstData.Materials] });
-        RetailIds.RecordParts(second, known);
+        parts.Record(second);
+        parts.FinishVersion();
 
         Assert.Equal([0x4D1U], second.RetailPartIds![$"Model:{again.Fingerprint():X8}"]);
     }

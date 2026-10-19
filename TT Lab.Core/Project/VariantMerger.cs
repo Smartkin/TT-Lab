@@ -44,8 +44,10 @@ internal sealed class VariantMerger(AssetManager assetManager, string assetsPath
         var chunksUsing = GetChunksUsing(chunks.Values.Distinct(), variants.Select(variant => variant.URI).ToHashSet());
         var changedChunks = new HashSet<LevelChunk>();
         var keptTextures = new List<(IAsset Variant, IAsset Base)>();
-        // What variants refer to has to be merged before them, an object's sound slots hold the chunk's variants of its sounds
-        foreach (var variant in variants.OrderBy(MergeOrder))
+        // What variants refer to has to be merged before them, an object's sound slots hold the chunk's variants of its sounds. Then by their
+        // URIs, the order the project's assets are kept in changes with the order parallel writes ran in, and what a variant's values link
+        // to depends on what's merged before it
+        foreach (var variant in variants.OrderBy(MergeOrder).ThenBy(variant => variant.URI.ToString(), StringComparer.Ordinal))
         {
             // Levels' own versions of the startup chunk's objects are in the level's package, their asset in the global one. The
             // shared asset is the base, not a chunk folder's own copy of the ID (a scenery's texture): the variant is the chunk's
@@ -92,9 +94,12 @@ internal sealed class VariantMerger(AssetManager assetManager, string assetsPath
             return 0;
         }
 
+        // A stable sort, the same overrides come out the same
         foreach (var chunk in changedChunks)
         {
-            chunk.Overrides.Sort((first, second) => string.CompareOrdinal(first.Asset.ToString(), second.Asset.ToString()));
+            var sorted = chunk.Overrides.OrderBy(entry => entry.Asset.ToString(), StringComparer.Ordinal).ToList();
+            chunk.Overrides.Clear();
+            chunk.Overrides.AddRange(sorted);
         }
 
         RedirectReferences(changedChunks);
