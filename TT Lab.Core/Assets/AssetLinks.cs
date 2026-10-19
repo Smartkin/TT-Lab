@@ -66,7 +66,7 @@ internal static class AssetLinks
     }
 
     // The strings starting with the URI prefix: where their opening quote is, past their closing one, and their text
-    private static IEnumerable<(int Start, int End, string Value)> UriStrings(string json)
+    internal static IEnumerable<(int Start, int End, string Value)> UriStrings(string json)
     {
         var position = 0;
         while (position < json.Length)
@@ -136,6 +136,7 @@ internal static class AssetLinks
     {
         File.WriteAllText(path, text, new UTF8Encoding(bom));
         AssetFileStamps.Record(path);
+        Project.Links.LinkIndex.Written(path);
     }
 
     /// <summary>
@@ -150,6 +151,7 @@ internal static class AssetLinks
             if (destination != null)
             {
                 File.Copy(path, destination);
+                Project.Links.LinkIndex.Written(destination);
             }
 
             return false;
@@ -258,7 +260,7 @@ internal static class AssetLinks
         }
     }
 
-    private static string? ReadModelJson(string path)
+    internal static string? ReadModelJson(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read);
         return ReadModelJson(stream);
@@ -296,6 +298,7 @@ internal static class AssetLinks
             if (destination != null)
             {
                 File.Copy(path, destination);
+                Project.Links.LinkIndex.Written(destination);
             }
 
             return false;
@@ -319,6 +322,7 @@ internal static class AssetLinks
         }
 
         AssetFileStamps.Record(destination ?? path);
+        Project.Links.LinkIndex.Written(destination ?? path);
         return true;
     }
 

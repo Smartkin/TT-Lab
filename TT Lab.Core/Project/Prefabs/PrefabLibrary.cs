@@ -188,6 +188,7 @@ public sealed class PrefabLibrary
         }
 
         Directory.Move(DirectoryOf(folder), DirectoryOf(renamed));
+        Links.LinkIndex.FilesChanged();
         return renamed;
     }
 
@@ -199,6 +200,7 @@ public sealed class PrefabLibrary
         if (folder.Length > 0 && Directory.Exists(DirectoryOf(folder)))
         {
             Directory.Delete(DirectoryOf(folder), true);
+            Links.LinkIndex.FilesChanged();
         }
     }
 
@@ -232,6 +234,7 @@ public sealed class PrefabLibrary
 
         prefab.FilePath = target;
         prefab.Folder = folder;
+        Links.LinkIndex.FilesChanged();
     }
 
     public bool FolderExists(string folder) => Directory.Exists(DirectoryOf(folder));
@@ -308,6 +311,8 @@ public sealed class PrefabLibrary
         {
             prefab.PreviewPath = previewPath;
         }
+
+        Links.LinkIndex.FilesChanged();
     }
 
     /// <summary>
@@ -347,6 +352,7 @@ public sealed class PrefabLibrary
         prefab.FilePath = null;
         prefab.PreviewPath = null;
         prefab.ModelPath = null;
+        Links.LinkIndex.FilesChanged();
     }
 
     private static string PreviewPathOf(string filePath) => Path.ChangeExtension(filePath, ".png");

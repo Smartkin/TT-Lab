@@ -251,6 +251,7 @@ public abstract class SerializableAsset : IAsset
         }
 
         IsUnsaved = false;
+        Project.Links.LinkIndex.Saved(this);
     }
 
     public virtual void Deserialize(String json)
