@@ -240,14 +240,13 @@ public abstract partial class DocumentNodeViewModel
             return;
         }
 
-        var (detached, _) = layers.BaselineObjects(asset);
         using (Document.History.BeginGroup($"Reverted {asset.Alias} to retail"))
         {
-            // A value set can set others after it (an object's type fits its lists to it), which go back again. What has no editor's node
-            // stays the project's
+            // A value set can set others after it (an object's type fits its lists to it), which go back again: of the game's asset made
+            // anew, what's put in of the last one is the document's now. What has no editor's node stays the project's
             for (var pass = 0; pass < 3 && !layers.OwnValues(asset).IsEmpty; pass++)
             {
-                Revert(Property, detached);
+                Revert(Property, layers.BaselineObjects(asset).Asset);
             }
         }
     }

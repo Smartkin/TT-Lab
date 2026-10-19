@@ -591,10 +591,15 @@ public class AssetManager
         return candidates.Where(asset => !HasNoVariation(asset.Variation, newAssets) || !variants.Contains(asset.InvariantName));
     }
 
-    // The package and every package it depends on
-    private HashSet<LabURI> PackagesInScopeOf(LabURI package)
+    // The package and every package it depends on. Assets being created during a project's creation don't have their package yet
+    private HashSet<LabURI> PackagesInScopeOf(LabURI? package)
     {
         var packages = new HashSet<LabURI>();
+        if (package == null)
+        {
+            return packages;
+        }
+
         var pending = new Stack<LabURI>();
         pending.Push(package);
         while (pending.Count > 0)
