@@ -94,6 +94,7 @@ public class ObjectInstanceData : AbstractAssetData
     [EditorParam(UriLinkViewModel.BrowseScope, UriLinkViewModel.Scope.Chunk)]
     [EditorParam(DocumentCollectionViewModel.MaxCount, MaxLinkedInstances)]
     [OnReferenceDeleted(DeletedReferenceAction.Remove)]
+    [OverrideList(ListOverride.ByUri)]
     public List<LabURI> Instances { get; set; }
     
     [JsonProperty(Required = Required.Always)]

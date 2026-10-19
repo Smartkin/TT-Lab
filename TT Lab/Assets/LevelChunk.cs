@@ -31,15 +31,18 @@ public class LevelChunk : SerializableAsset
     [JsonProperty(Required = Required.Always, ObjectCreationHandling = ObjectCreationHandling.Replace)]
     [Editable(Caption = "Resources", EditorDescType = typeof(ChunkResourcesEditorDesc), EditorOrientation = Avalonia.Controls.Dock.Top)]
     [OnReferenceDeleted(DeletedReferenceAction.Remove)]
+    [OverrideList(ListOverride.ByUri)]
     public List<LabURI> ChunkResources { get; set; } = [];
 
     // The chunk's versions of the objects and sounds that differ between chunks, the build puts them in whatever references them
     [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
     [OnReferenceDeleted(DeletedReferenceAction.Remove)]
+    [OverrideList(ListOverride.ByUri)]
     public List<LabURI> ItemVersions { get; set; } = [];
 
     // The chunk's own values of assets it shares with other chunks, applied when it gets built
     [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+    [OverrideList(ListOverride.ByKey, Key = nameof(AssetOverride.Asset), Ordered = false)]
     public List<AssetOverride> Overrides { get; set; } = [];
 
     [JsonProperty(Required = Required.Always)]

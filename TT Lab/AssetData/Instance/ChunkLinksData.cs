@@ -36,6 +36,7 @@ public class ChunkLinksData : AbstractAssetData
     [Editable]
     [EditorCollectionItemPrefix("Chunk Link")]
     [OnReferenceDeleted(DeletedReferenceAction.Remove)]
+    [OverrideList(ListOverride.ByKey, Key = nameof(ChunkLink.Path))]
     public List<ChunkLink> Links { get; set; } = new();
 
     protected override void Dispose(Boolean disposing)

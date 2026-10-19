@@ -110,6 +110,7 @@ public class TriggerData : AbstractAssetData
     [EditorParam(UriLinkViewModel.BrowseScope, UriLinkViewModel.Scope.Chunk)]
     [EditorParam(DocumentCollectionViewModel.MaxCount, MaxInstances)]
     [OnReferenceDeleted(DeletedReferenceAction.Remove)]
+    [OverrideList(ListOverride.ByUri)]
     [EditorLinkedField(typeof(NotASoundBox), nameof(Kind))]
     public List<LabURI> Instances { get; set; }
     
