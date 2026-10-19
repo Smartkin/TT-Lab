@@ -1,14 +1,25 @@
+using System;
 using System.Globalization;
 using System.Linq;
 using System.Text;
 
 namespace TT_Lab.Mods;
 
-// A mod's ID, author.name: lowercase ASCII letters, digits, '-' and '_', one dot, 1 to 32 characters on either side. The export names the
-// mod's packages after it (<id> and <id>.<package>), and one dot keeps two mods' packages apart. Plugins are named the same way
+// A mod's ID, author.name: lowercase ASCII letters, digits, '-' and '_', one dot, 1 to 32 characters on either side, neither of them a name
+// Windows keeps for a device. The export names the mod's packages after it (<id> and <id>.<package>), and one dot keeps two mods' packages
+// apart. Plugins are named the same way
 public static class ModId
 {
     public const int MostPartLength = 32;
+
+    // Windows opens the device for a file or folder of one of these names, whatever follows a dot (con.beach is con): a mod of one
+    // opened everywhere and couldn't be extracted on Windows
+    private static readonly string[] DeviceNames =
+    [
+        "con", "prn", "aux", "nul",
+        "com0", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
+        "lpt0", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9"
+    ];
 
     public static bool IsValid(string? id) => WhyNot(id) == null;
 
@@ -36,13 +47,20 @@ public static class ModId
             {
                 return $"{id} isn't an ID: it can only have lowercase letters, digits, '-' and '_' besides its dot";
             }
+
+            if (IsDeviceName(part))
+            {
+                return $"{id} isn't an ID: {part} is the name of a device on Windows, which no folder can have";
+            }
         }
 
         return null;
     }
 
+    private static bool IsDeviceName(string part) => Array.IndexOf(DeviceNames, part) >= 0;
+
     // An ID of the author's name and the mod's (a project's): accents taken off, lowercase, '-' for whatever else, runs of them one, none at
-    // either end; a part left with nothing is "author" or "mod"
+    // either end; a part left with nothing is "author" or "mod", a device's name gets it after a '-' (con-author)
     public static string Suggest(string? author, string? name)
     {
         return $"{Part(author, "author")}.{Part(name, "mod")}";
@@ -72,7 +90,12 @@ public static class ModId
             suggested = suggested[..MostPartLength].TrimEnd('-');
         }
 
-        return suggested.Length == 0 ? fallback : suggested;
+        if (suggested.Length == 0)
+        {
+            return fallback;
+        }
+
+        return IsDeviceName(suggested) ? $"{suggested}-{fallback}" : suggested;
     }
 
     private static bool IsIdCharacter(char character) => character is >= 'a' and <= 'z' or >= '0' and <= '9' or '-' or '_';

@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net8.0</TargetFramework>
+        <AssemblyName>TT Lab ModManager</AssemblyName>
+        <RootNamespace>TT_Lab.ModManager</RootNamespace>
+        <Version>2.0.0</Version>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <ApplicationIcon>..\TT Lab\Images\tt_lab_logo_v6_2k.ico</ApplicationIcon>
+        <ApplicationManifest>app.manifest</ApplicationManifest>
+        <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+        <!-- Installing builds the game's chunks in parallel like TT Lab does: server GC with dynamic adaptation (DATAS) -->
+        <ServerGarbageCollection>true</ServerGarbageCollection>
+        <GarbageCollectionAdaptationMode>1</GarbageCollectionAdaptationMode>
+        <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
+        <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+    </PropertyGroup>
+
+    <!-- Players run it without TT Lab or .NET installed: published for a runtime it's one executable with the runtime in it, the native
+         libraries next to it (NativeLibs.targets, Avalonia's and SkiaSharp's) -->
+    <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+        <PublishSingleFile>true</PublishSingleFile>
+        <SelfContained>true</SelfContained>
+        <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    </PropertyGroup>
+    <!-- Stack traces in the logs keep their line numbers without a symbols file next to the executable -->
+    <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+        <DebugType>embedded</DebugType>
+    </PropertyGroup>
+
+    <!-- The core's native PS2ImageMaker libraries, copied into the build's runtimes folders and next to a published executable -->
+    <Import Project="..\NativeLibs.targets" />
+
+    <ItemGroup>
+        <PackageReference Include="Avalonia" Version="11.3.12" />
+        <PackageReference Include="Avalonia.Desktop" Version="11.3.12" />
+        <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.12" />
+        <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.12" />
+        <!-- Kept out of Release builds -->
+        <PackageReference Include="Avalonia.Diagnostics" Version="11.3.12">
+            <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
+            <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
+        </PackageReference>
+        <PackageReference Include="ReactiveUI.Avalonia" Version="11.3.8" />
+    </ItemGroup>
+
+    <!-- The core alone, never TT Lab's editor (ModManagerBoundaryTests) -->
+    <ItemGroup>
+        <ProjectReference Include="..\TT Lab.Core\TT Lab.Core.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="TT Lab.ModManager.Tests" />
+    </ItemGroup>
+
+    <!-- Avalonia's D-Bus connection let go of once the lifetime is over, TT Lab's workaround compiled from its source: an assembly of TT Lab
+         would bring the editor along -->
+    <ItemGroup>
+        <Compile Include="..\TT Lab\Util\DBusShutdown.cs" Link="Util\DBusShutdown.cs" />
+    </ItemGroup>
+</Project>

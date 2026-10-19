@@ -35,6 +35,12 @@ public sealed class RetailUnpack
     /// project's own disc folder), nor for an unpack of its own
     /// </summary>
     public bool CopyDisc { get; init; }
+
+    /// <summary>
+    /// The releases the versions' game files have to be (a project's, <see cref="Project.Releases"/>): game files of another release, or
+    /// other files of the same release, are refused naming both before anything is written. A version without one takes any
+    /// </summary>
+    public IReadOnlyCollection<Mods.ReleaseRecord> Releases { get; init; } = [];
 }
 
 /// <summary>
@@ -42,4 +48,6 @@ public sealed class RetailUnpack
 /// </summary>
 /// <param name="Packages">The names of the packages made, each with its <see cref="RetailManifest"/></param>
 /// <param name="DiscFolders">Where each unpacked version's game files are, the destination's disc folder when they were copied there</param>
-public sealed record RetailUnpacked(IReadOnlyList<string> Packages, IReadOnlyDictionary<GamePlatform, string> DiscFolders);
+/// <param name="Releases">The release of each version unpacked from game files of a release TT Lab knows, read before they were copied</param>
+public sealed record RetailUnpacked(IReadOnlyList<string> Packages, IReadOnlyDictionary<GamePlatform, string> DiscFolders,
+    IReadOnlyDictionary<GamePlatform, Mods.ReleaseRecord> Releases);

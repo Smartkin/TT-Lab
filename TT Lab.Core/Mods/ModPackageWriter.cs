@@ -2,13 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
-using System.Linq;
 
 namespace TT_Lab.Mods;
 
 // Writes a mod package: manifest.json first, then the files added, each where the manifest's layout has a place for it (ModPackageLayout),
 // PNGs stored as they are (they're compressed already), every entry dated when the mod was exported, so the same mod is the same bytes.
-// Finish checks every file the manifest needs is in; a package written without it isn't one TT Lab opens
+// Finish checks the entries the way opening the package does (ModPackageLayout.Check: every file the manifest needs, named exactly); a
+// package written without them isn't one TT Lab opens
 public sealed class ModPackageWriter : IDisposable
 {
     private static readonly DateTimeOffset EarliestZipTime = new(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
@@ -17,7 +17,9 @@ public sealed class ModPackageWriter : IDisposable
     private readonly ModManifest _manifest;
     private readonly ZipArchive _zip;
     private readonly DateTimeOffset _time;
+    // Names differing only in their case are one file on Windows: the second is refused as it's added
     private readonly HashSet<string> _entries = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<string> _written = [];
     private bool _finished;
 
     public ModPackageWriter(Stream output, ModManifest manifest, bool leaveOpen = false)
@@ -59,13 +61,14 @@ public sealed class ModPackageWriter : IDisposable
         source.CopyTo(stream);
     }
 
-    // Writes the zip's directory once the manifest's files are all in
+    // Writes the zip's directory once the manifest's files are all in. A file the manifest needs added under a name of another case
+    // (assets/a.b/A.B.json) is in on Windows but not where opening the package looks for it: it's missing
     public void Finish()
     {
-        var missing = ModPackageLayout.RequiredEntries(_manifest).Where(entry => !_entries.Contains(entry)).ToList();
-        if (missing.Count > 0)
+        var problems = ModPackageLayout.Check(_manifest, _written);
+        if (problems.Count > 0)
         {
-            throw new ModPackageException("The mod", missing.Select(entry => $"The package has no {entry}").ToList());
+            throw new ModPackageException("The mod", problems);
         }
 
         _finished = true;
@@ -108,6 +111,7 @@ public sealed class ModPackageWriter : IDisposable
     private ZipArchiveEntry Create(string entry)
     {
         _entries.Add(entry);
+        _written.Add(entry);
         var compression = entry.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? CompressionLevel.NoCompression : CompressionLevel.Optimal;
         var zipEntry = _zip.CreateEntry(entry, compression);
         zipEntry.LastWriteTime = _time;

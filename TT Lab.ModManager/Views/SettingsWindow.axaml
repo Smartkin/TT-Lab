@@ -1,0 +1,36 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:TT_Lab.ModManager.ViewModels"
+        x:Class="TT_Lab.ModManager.Views.SettingsWindow"
+        x:DataType="vm:SettingsViewModel"
+        Title="ModManager settings"
+        Width="680" SizeToContent="Height" CanResize="False" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="14" Spacing="10">
+        <TextBlock Text="Library folder: the mods to install, every .ttmod in it" />
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Browse..." Command="{Binding BrowseLibrary}" Margin="6,0,0,0" />
+            <TextBox x:Name="LibraryFolder" Text="{Binding LibraryFolder}" />
+        </DockPanel>
+
+        <TextBlock Text="Data folder: the game's files unpacked for each release and the mods extracted, a few gigabytes" />
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Browse..." Command="{Binding BrowseData}" Margin="6,0,0,0" />
+            <TextBox x:Name="DataFolder" Text="{Binding DataFolder}" Watermark="{Binding DataFolderShown}" />
+        </DockPanel>
+
+        <TextBlock Text="PCSX2: its executable, or its Flatpak's ID, found on its own when empty" />
+        <TextBox x:Name="Pcsx2Path" Text="{Binding Pcsx2Path}" />
+
+        <TextBlock Text="PCSX2's arguments besides the ModManager's own" />
+        <TextBox x:Name="Pcsx2Arguments" Text="{Binding Pcsx2Arguments}" />
+
+        <TextBlock Text="Memory an install's build keeps within (MB)" />
+        <TextBox x:Name="MemoryBudget" Text="{Binding MemoryBudget}" HorizontalAlignment="Left" MinWidth="120" />
+
+        <TextBlock Classes="Problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button x:Name="Ok" Content="OK" IsDefault="True" IsEnabled="{Binding CanApply}" MinWidth="90" HorizontalContentAlignment="Center" Click="OnOk" />
+            <Button Content="Cancel" IsCancel="True" MinWidth="90" HorizontalContentAlignment="Center" Click="OnCancel" />
+        </StackPanel>
+    </StackPanel>
+</Window>

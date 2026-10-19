@@ -93,9 +93,29 @@ jobs:
       - name: Fetch the decomp
         run: python scripts/fetch_tools.py --decomp --out publish/tools
 
+      # The ModManager, which players run without TT Lab or .NET: one self-contained executable (TT Lab.ModManager.csproj), the native
+      # libraries next to it
+      - name: Publish ModManager
+        run: dotnet publish "TT Lab.ModManager/TT Lab.ModManager.csproj" -c Release -r ${{ matrix.runtime }} -o publish-modmanager
+
+      # The published executable loads its native libraries and writes a PS2 ISO and an Xbox image it reads back, without a display. Piped:
+      # the Windows executable is a GUI one, its output only reaches a pipe
+      - name: ModManager self-test
+        run: |
+          executable="publish-modmanager/TT Lab ModManager"
+          if [ "${{ runner.os }}" = "Windows" ]; then executable="$executable.exe"; fi
+          "./$executable" --self-test | cat
+
       - name: Upload build
         uses: actions/upload-artifact@v7
         with:
           name: TT-Lab-${{ matrix.runtime }}
           path: publish
+          if-no-files-found: error
+
+      - name: Upload ModManager
+        uses: actions/upload-artifact@v7
+        with:
+          name: TT-Lab-ModManager-${{ matrix.runtime }}
+          path: publish-modmanager
           if-no-files-found: error
