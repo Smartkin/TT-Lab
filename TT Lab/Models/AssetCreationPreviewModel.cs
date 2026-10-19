@@ -26,7 +26,7 @@ public class AssetCreationPreviewModel
         DataCreatorAsync = dataCreator;
     }
     
-    public Bitmap IconPath => UiUtils.GetLabIcon(System.IO.Path.GetFileNameWithoutExtension(_asset.IconPath));
+    public Bitmap IconPath => AssetIcons.Of(_asset);
     public string DisplayName { get; }
     public Func<IAsset, AssetCreationStatus>? DataCreator { get; }
     public Func<IAsset, Task<AssetCreationStatus>>? DataCreatorAsync { get; }

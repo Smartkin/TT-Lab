@@ -16,6 +16,7 @@ using TT_Lab.Project;
 using TT_Lab.Project.Prefabs;
 using TT_Lab.ServiceProviders;
 using TT_Lab.Tests.Support;
+using TT_Lab.Util;
 using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Editors;
 using Twinsanity.TwinsanityInterchange.Common;
@@ -368,7 +369,7 @@ public sealed class PrefabLibraryTests : IDisposable
         var crate = AddCrate(chunk);
         var spot = AddInstance<Position>(chunk, "Spot 2", asset => new PositionData(asset) { Coords = new Vector3(4, 2, 3) });
         using var picture = new WriteableBitmap(new PixelSize(8, 8), new Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Unpremul);
-        var png = ViewportViewModel.PngOf(picture);
+        var png = PreviewImage.Png(picture);
 
         var prefab = _library.CaptureGroup([(crate, new vec3(1, 2, 3)), (spot, new vec3(4, 2, 3))], "Crate and spot");
         _library.Save(prefab, png);

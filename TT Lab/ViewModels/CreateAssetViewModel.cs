@@ -43,14 +43,19 @@ public class CreateAssetViewModel : Screen, INotifyDataErrorInfo
         _dataValidatorService.RegisterProperty<string>(nameof(AssetName), IsAssetNameValid);
     }
 
-    public void RegisterAssetToCreate<T>(string displayName, Func<IAsset, AssetCreationStatus>? createCallback = null) where T : IAsset, new()
+    // What the registry has of the folder's kind, made in the folder the dialogue is given: the dialogue's only list, so what it offers is what
+    // AssetCreationEntries.For the folder has
+    public void RegisterAssetToCreate(AssetCreationEntry entry)
     {
-        CreatableAssets.Add(AssetCreationPreviewModelFactory.CreatePreview<T>(displayName, createCallback));
-    }
-    
-    public void RegisterAssetToCreate<T>(string displayName, Func<IAsset, Task<AssetCreationStatus>> createCallback) where T : IAsset, new()
-    {
-        CreatableAssets.Add(AssetCreationPreviewModelFactory.CreatePreview<T>(displayName, createCallback));
+        var preview = (IAsset)Activator.CreateInstance(entry.AssetType)!;
+        if (entry.CreatorAsync is { } createAsync)
+        {
+            CreatableAssets.Add(new AssetCreationPreviewModel(preview, entry.DisplayName, asset => createAsync(new AssetCreationContext(asset, _selectedFolder.GetAsset<Folder>()))));
+            return;
+        }
+
+        var create = entry.Creator!;
+        CreatableAssets.Add(new AssetCreationPreviewModel(preview, entry.DisplayName, asset => create(new AssetCreationContext(asset, _selectedFolder.GetAsset<Folder>()))));
     }
 
     public void AssignFolder(FolderElementViewModel folder)

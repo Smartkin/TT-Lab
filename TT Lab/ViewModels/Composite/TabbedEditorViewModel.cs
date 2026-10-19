@@ -18,6 +18,7 @@ using TT_Lab.Assets.Instance;
 using TT_Lab.ServiceProviders;
 using TT_Lab.Util;
 using TT_Lab.ViewModels.Editors;
+using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.ViewModels.Composite;
 
@@ -276,13 +277,16 @@ public abstract partial class TabbedEditorViewModel : Document
         _creationTask.Dispose();
     }
 
-    // Instances made for the chunk (placed, copied, from prefabs) that it doesn't list once it's closed, their placing undone or the
-    // chunk closed without saving, never got files: they'd stay in the project tree without anything to open
+    // Instances made for the chunk (placed, copied, from prefabs) and the chunk's own resources its scene made (AssetCreationPlace.Chunk)
+    // that it doesn't list once it's closed, their placing undone or the chunk closed without saving, never got files: they'd stay in the
+    // project tree without anything to open
     private static void ForgetUnplacedInstances(LevelChunk chunk)
     {
         var listed = chunk.ChunkResources.ToHashSet();
+        var ownKinds = AssetCreationEntries.In(AssetCreationPlace.Chunk).Select(entry => entry.AssetType).ToHashSet();
         var unplaced = AssetManager.Get().GetAssets()
-            .OfType<SerializableInstance>()
+            .OfType<SerializableAsset>()
+            .Where(asset => asset is SerializableInstance || ownKinds.Contains(asset.GetType()))
             .Where(asset => asset.IsUnsaved && asset.Package == chunk.Package && asset.Chunk == chunk.AdditionalPath && !listed.Contains(asset.URI))
             .ToList();
         foreach (var asset in unplaced)
@@ -312,5 +316,5 @@ public abstract partial class TabbedEditorViewModel : Document
 
     public string AssetName => _asset.Name;
 
-    public Bitmap IconPath => UiUtils.GetLabIcon(System.IO.Path.GetFileNameWithoutExtension(_asset.IconPath));
+    public Bitmap IconPath => AssetIcons.Of(_asset);
 }

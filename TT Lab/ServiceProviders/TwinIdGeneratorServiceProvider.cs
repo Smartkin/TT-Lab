@@ -68,9 +68,12 @@ public static class TwinIdGeneratorServiceProvider
         return new TwinIdGeneratorServiceInstance(type, layout, chunk, package);
     }
 
+    // A type without a generator of its own (a plugin's) takes the lowest ID free among its assets
     public static ITwinIdGeneratorService GetGenerator(Type type)
     {
         Debug.Assert(type.IsAssignableTo(typeof(IAsset)), $"{type} does not implement IAsset");
-        return _idGeneratorServices[type];
+        return _idGeneratorServices.TryGetValue(type, out var generator)
+            ? generator
+            : (ITwinIdGeneratorService)Activator.CreateInstance(typeof(TwinIdGeneratorService<>).MakeGenericType(type))!;
     }
 }

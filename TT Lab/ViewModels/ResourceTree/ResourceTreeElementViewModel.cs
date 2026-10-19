@@ -451,7 +451,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
 
     public Boolean IsNotRenaming => !_isRenaming;
 
-    public Bitmap IconPath => UiUtils.GetLabIcon(System.IO.Path.GetFileNameWithoutExtension(Asset.IconPath));
+    public Bitmap IconPath => AssetIcons.Of(Asset);
 
     public Boolean IsSelected
     {

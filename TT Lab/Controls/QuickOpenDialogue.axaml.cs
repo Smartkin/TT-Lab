@@ -118,7 +118,7 @@ public partial class QuickOpenDialogue : Window
             Asset = match.Entry.Asset,
             Name = match.Entry.Name,
             Where = match.Entry.Where,
-            Icon = UiUtils.GetLabIcon(System.IO.Path.GetFileNameWithoutExtension(match.Entry.Asset.IconPath)),
+            Icon = AssetIcons.Of(match.Entry.Asset),
         }).ToList();
         Results.ItemsSource = _shown;
         Results.SelectedIndex = _shown.Count > 0 ? 0 : -1;

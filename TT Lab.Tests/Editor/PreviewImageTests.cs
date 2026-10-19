@@ -106,6 +106,38 @@ public sealed class PreviewImageTests
         }
     }
 
+    // A prefab's picture is kept as the PNG of it, encoded the same way: a bitmap nothing else references stays until it's encoded
+    [AvaloniaFact]
+    public void PicturesBecomePngsWhileTheCollectorRuns()
+    {
+        using var stop = new CancellationTokenSource();
+        var collector = Task.Run(() =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                GC.Collect(0);
+                GC.WaitForPendingFinalizers();
+            }
+        });
+
+        try
+        {
+            for (var i = 0; i < 60; i++)
+            {
+                var png = PreviewImage.Png(Frame(240, 120));
+                using var decoded = new Bitmap(new MemoryStream(png));
+                Assert.Equal(new PixelSize(240, 120), decoded.PixelSize);
+                Assert.Equal(0xFFFF0000, PixelAt(decoded, 10, 60));
+                Assert.Equal(0xFF0000FF, PixelAt(decoded, 230, 60));
+            }
+        }
+        finally
+        {
+            stop.Cancel();
+            collector.Wait();
+        }
+    }
+
     [AvaloniaFact]
     public void TheSquareAroundThePointIsCutOutAndScaled()
     {

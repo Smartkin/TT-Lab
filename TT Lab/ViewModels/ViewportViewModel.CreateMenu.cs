@@ -18,6 +18,8 @@ using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Project;
 using TT_Lab.Project.Prefabs;
+using TT_Lab.ServiceProviders;
+using TT_Lab.ViewModels.ResourceTree;
 using Twinsanity.TwinsanityInterchange.Common.Lights;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 
@@ -58,27 +60,13 @@ public partial class ViewportViewModel
             return sceneryEntries;
         }
 
-        var defaultObject = DefaultObjectFor(chunk);
-        var aiPositions = SelectedAiPositions();
-        var aiPaths = SelectedAiPaths();
         var hasLinks = FindResourceData(typeof(ChunkLinks)) != null;
         var hasParticles = FindResourceData(typeof(Particles)) != null;
         var hasScenery = FindResourceData(typeof(Scenery)) != null;
         ViewportMenuEntry Light(LightType type, string header) =>
             new(hasScenery ? header : $"{header} (the chunk has no scenery)", () => CreateLight(type), canCreate && hasScenery);
-        ViewportMenuEntry Create(Type type, string header) => new(header, () => CreateResource(type, DefaultLayoutFor(type, chunk)), canCreate);
-        var entries = new List<ViewportMenuEntry>
+        var entries = new List<ViewportMenuEntry>(CreationMenu(chunk, canCreate))
         {
-            new(defaultObject == null ? "Object instance (the chunk has no objects)" : $"Object instance",
-                () => CreateResource(typeof(ObjectInstance), DefaultLayoutFor(typeof(ObjectInstance), chunk)), canCreate && defaultObject != null),
-            Create(typeof(Position), "Position"),
-            Create(typeof(Trigger), "Trigger"),
-            Create(typeof(Camera), "Camera"),
-            Create(typeof(AiPosition), "AI position"),
-            new(aiPositions.Count == 2 ? $"AI path from {aiPositions[0].Alias} to {aiPositions[1].Alias}" : "AI path (select two AI positions first, Shift+click)",
-                () => CreateAiPath(aiPositions[0], aiPositions[1]), aiPositions.Count == 2),
-            new(aiPaths.Count > 1 ? $"Reverse the {aiPaths.Count} selected AI paths" : "Reverse the selected AI path", () => ReverseAiPaths(aiPaths), aiPaths.Count > 0),
-            Create(typeof(Path), "Path"),
             new(hasLinks ? "Chunk link" : "Chunk link (the chunk has no links resource)", () => CreateChunkLink(), canCreate && hasLinks),
             new(hasParticles ? "Particle emitter" : "Particle emitter (the chunk has no particles resource)", () => CreateParticleEmitter(), canCreate && hasParticles),
             ViewportMenuEntry.Separator,
@@ -95,6 +83,46 @@ public partial class ViewportViewModel
         }
 
         return entries;
+    }
+
+    /// <summary>
+    /// The menu's entries making the chunk's instances and own resources, in the scene's order of what it makes
+    /// (<see cref="AssetCreationEntries.SceneMenuEntries"/>): an object instance is of the chunk's default object, an AI path joins the two AI
+    /// positions selected and is followed by reversing the AI paths selected
+    /// </summary>
+    internal IReadOnlyList<ViewportMenuEntry> CreationMenu(LevelChunk chunk, bool canCreate)
+    {
+        var entries = new List<ViewportMenuEntry>();
+        foreach (var entry in AssetCreationEntries.SceneMenuEntries)
+        {
+            var type = entry.AssetType;
+            if (type == typeof(ObjectInstance))
+            {
+                var defaultObject = DefaultObjectFor(chunk);
+                entries.Add(new ViewportMenuEntry(defaultObject == null ? "Object instance (the chunk has no objects)" : "Object instance",
+                    () => CreateResource(type, DefaultLayoutFor(type, chunk)), canCreate && defaultObject != null));
+            }
+            else if (type == typeof(AiPath))
+            {
+                var aiPositions = SelectedAiPositions();
+                var aiPaths = SelectedAiPaths();
+                entries.Add(new ViewportMenuEntry(aiPositions.Count == 2 ? $"AI path from {aiPositions[0].Alias} to {aiPositions[1].Alias}" : "AI path (select two AI positions first, Shift+click)",
+                    () => CreateAiPath(aiPositions[0], aiPositions[1]), aiPositions.Count == 2));
+                entries.Add(new ViewportMenuEntry(aiPaths.Count > 1 ? $"Reverse the {aiPaths.Count} selected AI paths" : "Reverse the selected AI path", () => ReverseAiPaths(aiPaths), aiPaths.Count > 0));
+            }
+            else
+            {
+                entries.Add(new ViewportMenuEntry(SentenceCase(entry.DisplayName), () => CreateResource(type, DefaultLayoutFor(type, chunk)), canCreate));
+            }
+        }
+
+        return entries;
+    }
+
+    // The menu is in sentence case, the dialogue's names in title case: "AI Position" is "AI position" here
+    private static string SentenceCase(string name)
+    {
+        return string.Join(' ', name.Split(' ').Select((word, index) => index == 0 || word == word.ToUpperInvariant() ? word : word.ToLowerInvariant()));
     }
 
     // A right click while flying the camera is a look around, not a click for the menu
@@ -171,14 +199,10 @@ public partial class ViewportViewModel
     }
 
     /// <summary>
-    /// Types of instances a new one of can be made in a chunk's layout, AI paths join two selected AI positions
-    /// </summary>
-    internal static readonly IReadOnlyList<Type> CreatableTypes =
-        [typeof(ObjectInstance), typeof(Position), typeof(Trigger), typeof(Camera), typeof(AiPosition), typeof(AiPath), typeof(Path), typeof(InstanceTemplate), typeof(CollisionSurface)];
-
-    /// <summary>
-    /// A new instance of the type in the chunk's layout, at the cursor when it has a place, selected and one step to undo. None when it
-    /// can't be made: an object instance without any object, an AI path without two AI positions selected
+    /// A new instance of the type in the chunk's layout, or a new resource of the chunk without one (a chunk's own kind, see
+    /// <see cref="AssetCreationPlace.Chunk"/>), made by the creator of what the scene makes of it (<see cref="AssetCreationEntries.ViewportEntryOf"/>),
+    /// at the cursor when it has a place, selected and one step to undo. None when it can't be made: an object instance without any object, an
+    /// AI path without two AI positions selected, a type the scene doesn't make, what its creator refuses
     /// </summary>
     internal IAsset? CreateResource(Type type, int layout)
     {
@@ -189,7 +213,7 @@ public partial class ViewportViewModel
 
         var position = NewResourcePosition();
         var displayName = PrefabLibrary.Describe(type);
-        IAsset instance;
+        IAsset? instance;
         vec3? placeAt = position;
         if (type == typeof(ObjectInstance))
         {
@@ -228,16 +252,30 @@ public partial class ViewportViewModel
             });
             placeAt = null;
         }
-        else if (CreatableTypes.Contains(type))
+        else if (AssetCreationEntries.ViewportEntryOf(type) is { Creator: { } creator } entry)
         {
-            instance = CreateInstance(type, NewName(displayName), (Enums.Layouts)layout, CreatorOf(type));
-            if (type == typeof(InstanceTemplate) || type == typeof(CollisionSurface))
+            // What only the default chunk has (its collision surfaces and templates) has no place in the world
+            if (entry.Place == AssetCreationPlace.DefaultOnly)
             {
                 placeAt = null;
             }
+
+            var folder = chunk.GetChunkFolder();
+            var at = placeAt;
+            AssetCreationStatus Create(IAsset asset) => creator(new AssetCreationContext(asset, folder) { Chunk = chunk, At = at });
+            instance = entry.Place == AssetCreationPlace.Chunk
+                ? CreateChunkResource(type, NewName(displayName), Create)
+                : CreateInstance(type, NewName(displayName), (Enums.Layouts)layout, Create);
         }
         else
         {
+            return null;
+        }
+
+        // A registered entry's creator can refuse it (TT Lab's never do): nothing goes into the chunk, and the history gets no step
+        if (instance == null)
+        {
+            Log.WriteLine($"No {displayName} was made in {chunk.Alias}: its creator refused it", Log.LogType.Warning);
             return null;
         }
 
@@ -245,11 +283,32 @@ public partial class ViewportViewModel
         return instance;
     }
 
+    // A new resource of the chunk that isn't a layout's instance (a plugin's kind), not among the chunk's resources yet and only written
+    // when the chunk gets saved, like an instance. Its files go by the chunk's path into a folder of its type, like the chunk's scenery's: in
+    // the chunk's own folder they'd be listed next to the chunk, which its folder's row takes for its first child. None when the creator
+    // refuses it
+    private IAsset? CreateChunkResource(Type type, string name, Func<IAsset, AssetCreationStatus> createData)
+    {
+        var chunk = (LevelChunk)_document!.DocumentModel;
+        return AssetFactory.CreateAsset(type, chunk.GetChunkFolder(), name, "", TwinIdGeneratorServiceProvider.GetGenerator(type), asset =>
+        {
+            if (asset is SerializableAsset resource)
+            {
+                resource.Chunk = chunk.AdditionalPath!;
+            }
+
+            asset.AdditionalPath = chunk.AdditionalPath;
+            asset.FolderInPackage = null;
+            asset.RegenerateLinks();
+            return createData(asset);
+        }, unsaved: true);
+    }
+
     /// <summary>
     /// A new instance of the object in the chunk's layout at the cursor, with what the object's type needs (its template values, those of
     /// its type without any), selected and one step to undo
     /// </summary>
-    internal IAsset CreateObjectInstance(GameObject gameObject, int layout)
+    internal IAsset? CreateObjectInstance(GameObject gameObject, int layout)
     {
         var displayName = $"{gameObject.Alias} instance";
         var instance = CreateInstance(typeof(ObjectInstance), NewName(displayName), (Enums.Layouts)layout, asset =>
@@ -260,6 +319,11 @@ public partial class ViewportViewModel
             data.TakeValuesOf((GameObjectData)gameObject.GetData());
             return status;
         });
+        if (instance == null)
+        {
+            return null;
+        }
+
         PlaceInstances([(instance, NewResourcePosition())], $"Placed {displayName}");
         return instance;
     }
@@ -314,41 +378,6 @@ public partial class ViewportViewModel
 
     private static string NewName(string displayName) => $"New {displayName} {(uint)Guid.NewGuid().GetHashCode():X8}";
 
-    private static Func<IAsset, AssetCreationStatus> CreatorOf(Type type)
-    {
-        if (type == typeof(Position))
-        {
-            return AssetDataFactory.CreatePositionData;
-        }
-
-        if (type == typeof(Trigger))
-        {
-            return AssetDataFactory.CreateTriggerData;
-        }
-
-        if (type == typeof(Camera))
-        {
-            return AssetDataFactory.CreateCameraData;
-        }
-
-        if (type == typeof(AiPosition))
-        {
-            return AssetDataFactory.CreateAiPositionData;
-        }
-
-        if (type == typeof(InstanceTemplate))
-        {
-            return AssetDataFactory.CreateInstanceTemplateData;
-        }
-
-        if (type == typeof(CollisionSurface))
-        {
-            return AssetDataFactory.CreateCollisionSurfaceData;
-        }
-
-        throw new ArgumentException($"{type.Name} instances aren't made from nothing", nameof(type));
-    }
-
     // The AI positions selected, in the order they got selected: an AI path joins two of them
     internal List<AiPosition> SelectedAiPositions()
     {
@@ -388,11 +417,12 @@ public partial class ViewportViewModel
     internal IAsset CreateAiPath(AiPosition from, AiPosition to)
     {
         var name = $"AI path {from.Alias} to {to.Alias} {(uint)Guid.NewGuid().GetHashCode():X8}";
+        // Its creator never refuses it
         var path = CreateInstance(typeof(AiPath), name, (Enums.Layouts)(from.LayoutID ?? 0), asset =>
         {
             asset.SetData(new AiPathData(asset) { PathBegin = from.URI, PathEnd = to.URI });
             return AssetCreationStatus.Success;
-        });
+        })!;
         PlaceInstances([(path, null)], $"Placed AI path {from.Alias} to {to.Alias}");
         return path;
     }
