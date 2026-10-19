@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using Twinsanity.AgentLab;
+using Twinsanity.AgentLab.AgentLabObjectDescs.Xbox;
 using Twinsanity.AgentLab.Resolvers;
 using Twinsanity.AgentLab.Resolvers.Compiler;
 using Twinsanity.AgentLab.Resolvers.Decompiler;
@@ -11,6 +12,7 @@ using Twinsanity.AgentLab.Syntax;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab;
 using Twinsanity.TwinsanityInterchange.Implementations.Xbox.Items.RMX.Code.AgentLab;
+using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 using CompilerGraphs = Twinsanity.AgentLab.Resolvers.Compiler.DefaultGraphResolver;
 using CompilerGraphResolver = Twinsanity.AgentLab.Resolvers.Interfaces.Compiler.IGraphResolver;
 using DecompilerGraphResolver = Twinsanity.AgentLab.Resolvers.Interfaces.Decompiler.IGraphResolver;
@@ -85,7 +87,8 @@ public class AgentLabDefinitionsTests
 
     // Every place a command or condition reads an object's ID, a collision surface's or a particle system's index: the references
     // design's section 1 with R0's answers (DoParticle's system has no none, the mask's unused and boost trails and the skate's
-    // eight trails have their trails' none, the lists are counted). The Xbox's own layouts of 8, 112, 54 and 65 refer to nothing
+    // eight trails have their trails' none, the lists are counted). The Xbox's own layouts of 8, 112, 54 and 65 have the object
+    // in the word and bits the PS2's have it in (R0's D4), so they're the Xbox's sites too
     private static List<(int Command, int Argument, string? Field, string Reference)> Ps2Sites()
     {
         var sites = new List<(int, int, string?, string)>();
@@ -230,11 +233,64 @@ public class AgentLabDefinitionsTests
         var expected = Ps2Sites().OrderBy(site => site).ToList();
 
         Assert.Equal(expected, SitesOf(ps2));
-        Assert.Equal(expected.Where(site => site.Command is not (8 or 112 or 54 or 65)), SitesOf(xbox));
+        Assert.Equal(expected, SitesOf(xbox));
+        // The Xbox's own layouts keep every word and its name: the object's word is the object's halfword and the filler above it
+        // (kept like every bit of those layouts, written in hex like their other unused fields), the words around it as they were
+        var objects = new[]
+        {
+            (8, 6, "int<object> id : 16"), (112, 6, "int<object> id : 16"),
+            (54, 1, "int<object, none = 0xFF> object : 16"), (65, 1, "int<object, none = 0xFF> object : 16")
+        };
+        foreach (var (command, argument, declared) in objects)
+        {
+            var own = xbox.CommandMap[command.ToString()];
+            var names = command is 8 or 112
+                ? new[] { "unused1", "offsetX", "offsetY", "offsetZ", "offsetW", "subtype", "param7", "param8", "param9", "param10", "param11", "param12", "param13" }
+                : new[] { "target", "param2", "param3", "fieldBits", "fieldWidth" };
+            Assert.Equal(names, own.ArgumentNames);
+            Assert.Equal([declared, "int unused16 : 16"], own.GetFields(argument).Select(candidate => candidate.ToString()));
+            Assert.DoesNotContain(own.GetFields(argument), candidate => candidate.Unread);
+            Assert.Equal(command is 8 or 112 ? new[] { "6" } : new[] { "0", "1" }, own.ArgumentFields.Keys.Order());
+            Assert.Null(own.ArgumentReferences);
+            Assert.Null(own.Unread);
+        }
+
         Assert.Equal(["46 <object>", "79 <object>", "80 <object>"],
             ps2.Conditions.Where(entry => entry.Value.ParameterReference != null).Select(entry => $"{entry.Key} {entry.Value.ParameterReference}").Order());
         Assert.All(ps2.Conditions.Where(entry => entry.Value.ParameterReference != null), entry => Assert.Equal("objectId", entry.Value.Parameter));
         Assert.Null(xbox.Conditions);
+    }
+
+    // The Xbox's own layouts of 8, 112, 54 and 65 write the object's word as the object and the filler above it, which compile back
+    // to the word; the whole number written before the object was known is refused, the error saying what it is (Q22)
+    [Fact]
+    public void TheXboxsOwnLayoutsWriteTheObjectsWordAsItsFields()
+    {
+        uint[] spawn = [0xCDCDCDCD, 0, 0x40000000, 0, 0x3F800000, 0, 0xCDCD015C, 0xFFFF00FF, 0x000142FF, 0xCDCDCDC0, 0xCDCDCDCD, 0xCDCDCDCD, 0xCDCDCDCD];
+        uint[] message = [0xCDFB0039, 0xCDCD0264, 0xCDCD00E0, 0, 0];
+        var pack = new XboxBehaviourCommandPack();
+        foreach (var (index, words) in new[] { (8, spawn), (112, spawn), (54, message), (65, message) })
+        {
+            pack.Commands.Add(new XboxBehaviourCommand { CommandIndex = (ushort)index, Arguments = [.. words] });
+        }
+
+        var script = AgentLabDecompiler.Decompile(pack);
+        var options = new AgentLabCompiler.CompilerOptions { Command = new XboxCommandDesc(), CommandPack = new XboxCommandPackDesc(), ActionDefinitionsFile = XboxActions };
+        var result = AgentLabCompiler.CompileCommands(script, options);
+
+        Assert.Contains("SpawnResidentAgent(0xCDCDCDCD, 0.0, 2.0, 0.0, 1.0, 0, {id = 348, unused16 = 0xCDCD}, 0xFFFF00FF, 0x000142FF, 0xCDCDCDC0, 0xCDCDCDCD, 0xCDCDCDCD, 0xCDCDCDCD);", script);
+        Assert.Contains("SpawnResidentAgent2(0xCDCDCDCD, 0.0, 2.0, 0.0, 1.0, 0, {id = 348, unused16 = 0xCDCD}, ", script);
+        Assert.Contains("SendUserMessage({message = 57, recipient = 251, unused24 = 0xCD}, {object = 612, unused16 = 0xCDCD}, 0xCDCD00E0, 0, 0);", script);
+        Assert.Contains("SendUserMessage2({message = 57, recipient = 251, unused24 = 0xCD}, {object = 612, unused16 = 0xCDCD}, ", script);
+        Assert.False(result.CompilerStatus.IsError, result.CompilerStatus.Message);
+        Assert.Equal(pack.Commands.Select(command => command.Arguments), result.Get<ITwinBehaviourCommandPack>().Commands.Select(command => command.Arguments));
+
+        var spawnWhole = AgentLabCompiler.CheckCommands("SpawnResidentAgent(0xCDCDCDCD, 0.0, 2.0, 0.0, 1.0, 0, 0xCDCD015C, 0xFFFF00FF, 0x000142FF, 0xCDCDCDC0, 0xCDCDCDCD, 0xCDCDCDCD, 0xCDCDCDCD);", XboxActions);
+        Assert.True(spawnWhole.IsError);
+        Assert.Contains("Parameter param7 of SpawnResidentAgent takes its fields, {name = value, ...}, 0xCDCD015C is {id = 348, unused16 = 0xCDCD}", spawnWhole.Message);
+        var messageWhole = AgentLabCompiler.CheckCommands("SendUserMessage2({message = 57}, 0xCDCD0264, 0xCDCD00E0, 0, 0);", XboxActions);
+        Assert.True(messageWhole.IsError);
+        Assert.Contains("Parameter param2 of SendUserMessage2 takes its fields, {name = value, ...}, 0xCDCD0264 is {object = 612, unused16 = 0xCDCD}", messageWhole.Message);
     }
 
     [Fact]
