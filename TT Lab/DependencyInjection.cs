@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading.Tasks;
 using Caliburn.Micro;
 using Microsoft.Extensions.DependencyInjection;
 using ReactiveUI;
@@ -11,6 +12,7 @@ using TT_Lab.Services;
 using TT_Lab.Services.Implementations;
 using TT_Lab.Tools.Pcsx2;
 using TT_Lab.ViewModels;
+using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Interfaces;
 
 namespace TT_Lab;
@@ -80,15 +82,19 @@ public static class DependencyInjection
         return services;
     }
 
-    // Play asks for PCSX2 or a disc image with TT Lab's dialogue, saving a document reloads the game
+    // Play asks for PCSX2 or a disc image with TT Lab's dialogue, saving a document reloads the game until the service is disposed
     private static Pcsx2Service CreatePcsx2Service(IServiceProvider provider)
     {
-        var service = new Pcsx2Service(provider.GetRequiredService<ProjectManager>())
-        {
-            // The dialogue's optional starting folder rules out its method group
-            PickFile = async (title, filterName, patterns) => await Util.UiUtils.GetFileFromDialogueAsync(title, filterName, patterns)
-        };
-        ViewModels.Editors.DocumentViewModel.Saved += _ => service.OnSaved();
+        var service = new Pcsx2Service(provider.GetRequiredService<ProjectManager>()) { PickFile = PickFileAsync };
+        Action<DocumentViewModel> reload = _ => service.OnSaved();
+        DocumentViewModel.Saved += reload;
+        service.Disposed += () => DocumentViewModel.Saved -= reload;
         return service;
+    }
+
+    // The dialogue's optional starting folder rules out its method group as Play's PickFile
+    internal static async Task<string?> PickFileAsync(string title, string filterName, IReadOnlyList<string> patterns)
+    {
+        return await Util.UiUtils.GetFileFromDialogueAsync(title, filterName, patterns);
     }
 }

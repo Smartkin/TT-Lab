@@ -1,4 +1,6 @@
+using System.Reflection;
 using Avalonia.Headless.XUnit;
+using Microsoft.Extensions.DependencyInjection;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
@@ -8,13 +10,15 @@ using TT_Lab.Hosting;
 using TT_Lab.ServiceProviders;
 using TT_Lab.Services.Hosting;
 using TT_Lab.Tests.Support;
+using TT_Lab.Tools.Pcsx2;
+using TT_Lab.ViewModels.Editors;
 using Path = System.IO.Path;
 
 namespace TT_Lab.Tests;
 
 // The core reaches TT Lab through what CoreWiring connects once per process, the app, the tests' application and their projects
 // connecting it: the UI thread, the open editors (EditorsViewModel, found through the service locator) and the dialogues moving and
-// duplicating ask with
+// duplicating ask with; Play through what TT Lab's services make it with
 [Collection(ProjectCollection.Name)]
 public sealed class CoreWiringTests : IDisposable
 {
@@ -58,6 +62,28 @@ public sealed class CoreWiringTests : IDisposable
             EditorHost.Current = host;
             AssetRelocation.Ask = ask;
         }
+    }
+
+    // TT Lab's services give Play its file dialogue, and saving a document reloads the game until the service is disposed: the service
+    // resolved without its factory gave up without asking and saving reloaded nothing, which nothing else notices
+    [Fact]
+    public void PlayAsksWithTtLabsDialogueAndHearsItsSavesUntilDisposed()
+    {
+        var provider = new ServiceCollection().AddLabServices().BuildServiceProvider();
+        Delegate reload;
+        try
+        {
+            var service = provider.GetRequiredService<Pcsx2Service>();
+
+            Assert.Equal(new Func<string, string, IReadOnlyList<string>, Task<string?>>(DependencyInjection.PickFileAsync), service.PickFile);
+            reload = Assert.Single(SavedHandlers(), handler => Holds(handler, service));
+        }
+        finally
+        {
+            provider.Dispose();
+        }
+
+        Assert.DoesNotContain(reload, SavedHandlers());
     }
 
     // Deleting an asset closes the editors showing it first, and an editor of it closed before can't be opened again
@@ -123,5 +149,19 @@ public sealed class CoreWiringTests : IDisposable
     {
         return (GameObject)AssetFactory.CreateAsset(typeof(GameObject), folder, name, string.Empty, TwinIdGeneratorServiceProvider.GetGenerator<GameObject>(),
             AssetDataFactory.CreateGameObjectData)!;
+    }
+
+    // What saving a document calls: only DocumentViewModel sees its event's handlers, the field behind it has them
+    private static Delegate[] SavedHandlers()
+    {
+        var saved = typeof(DocumentViewModel).GetField(nameof(DocumentViewModel.Saved), BindingFlags.Static | BindingFlags.NonPublic)!;
+        return ((Delegate?)saved.GetValue(null))?.GetInvocationList() ?? [];
+    }
+
+    // The factory's handler holds the service it calls
+    private static bool Holds(Delegate handler, object service)
+    {
+        return handler.Target is { } target && target.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            .Any(field => field.GetValue(target) == service);
     }
 }

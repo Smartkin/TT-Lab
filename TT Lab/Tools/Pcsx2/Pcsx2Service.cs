@@ -42,7 +42,6 @@ public sealed class Pcsx2Service : IDisposable
     private readonly HashSet<string> _changedSinceBoot = [];
     private CancellationTokenSource? _pendingReload;
     private CancellationTokenSource? _saveSettle;
-    private bool _disposed;
     private readonly BehaviorSubject<LabURI?> _playing = new(null);
 
     // How Play started PCSX2, booting the game again starts it the same way
@@ -57,6 +56,9 @@ public sealed class Pcsx2Service : IDisposable
     // Asks for a file when PCSX2 or a disc image isn't found (the title, the filter's name and its patterns), none when nothing is
     // picked. The host gives it its dialogue, without one Play gives up
     public Func<string, string, IReadOnlyList<string>, Task<string?>>? PickFile { get; set; }
+
+    // The service is let go of: the host takes OnSaved off its documents' saving (TT Lab's DI subscribes it)
+    public event Action? Disposed;
 
     public bool IsRunning => _session?.IsRunning == true;
 
@@ -288,7 +290,7 @@ public sealed class Pcsx2Service : IDisposable
     // The game keeps running when TT Lab closes, only saving stops reloading it
     public void Dispose()
     {
-        _disposed = true;
+        Disposed?.Invoke();
     }
 
     public void Stop()
@@ -310,7 +312,7 @@ public sealed class Pcsx2Service : IDisposable
     // preferences say so
     public void OnSaved()
     {
-        if (_disposed || !IsRunning || !Preferences.GetPreference<bool>(Preferences.Pcsx2ReloadOnSave))
+        if (!IsRunning || !Preferences.GetPreference<bool>(Preferences.Pcsx2ReloadOnSave))
         {
             return;
         }
