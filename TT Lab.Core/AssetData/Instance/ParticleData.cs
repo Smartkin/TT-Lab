@@ -65,7 +65,7 @@ public class ParticleData : AbstractAssetData
             yield break;
         }
 
-        foreach (var defaults in AssetManager.Get().GetRelatedAssetsOf<DefaultParticles>(Owner.Package))
+        foreach (var defaults in AssetManager.Get().GetRelatedAssetsOf<DefaultParticles>(Owner.HomePackage()))
         {
             foreach (var system in ((IAsset)defaults).GetData<DefaultParticleData>().ParticleSystems)
             {
@@ -84,7 +84,7 @@ public class ParticleData : AbstractAssetData
             return defaultData.TextureIDs;
         }
 
-        var defaults = AssetManager.Get().GetRelatedAssetsOf<DefaultParticles>(Owner.Package).FirstOrDefault();
+        var defaults = AssetManager.Get().GetRelatedAssetsOf<DefaultParticles>(Owner.HomePackage()).FirstOrDefault();
         return defaults == null ? [] : ((IAsset)defaults).GetData<DefaultParticleData>().TextureIDs;
     }
 
@@ -96,7 +96,7 @@ public class ParticleData : AbstractAssetData
         var defaults = this as DefaultParticleData;
         if (defaults == null)
         {
-            var asset = AssetManager.Get().GetRelatedAssetsOf<DefaultParticles>(Owner.Package).FirstOrDefault();
+            var asset = AssetManager.Get().GetRelatedAssetsOf<DefaultParticles>(Owner.HomePackage()).FirstOrDefault();
             defaults = asset == null ? null : ((IAsset)asset).GetData<DefaultParticleData>();
         }
 
@@ -119,7 +119,7 @@ public class ParticleData : AbstractAssetData
 
     private int DefaultSystemCount()
     {
-        return AssetManager.Get().GetRelatedAssetsOf<DefaultParticles>(Owner.Package).Select(defaults => ((IAsset)defaults).GetData<DefaultParticleData>().ParticleSystems.Count)
+        return AssetManager.Get().GetRelatedAssetsOf<DefaultParticles>(Owner.HomePackage()).Select(defaults => ((IAsset)defaults).GetData<DefaultParticleData>().ParticleSystems.Count)
             .FirstOrDefault();
     }
 

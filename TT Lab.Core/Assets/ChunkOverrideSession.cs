@@ -47,8 +47,10 @@ public sealed class ChunkOverrideSession(LevelChunk chunk)
             return false;
         }
 
+        // The chunk's own are of its path and its home package: another package's at its path is shared
         var assetPath = Normalize(asset.AdditionalPath);
-        return Normalize(asset.Chunk) != chunkPath && assetPath != chunkPath && !assetPath.StartsWith($"{chunkPath}/");
+        var isAtChunk = Normalize(asset.Chunk) == chunkPath || assetPath == chunkPath || assetPath.StartsWith($"{chunkPath}/");
+        return !isAtChunk || asset.HomePackage() != chunk.HomePackage();
     }
 
     private static string Normalize(string? path) => path?.Replace('\\', '/') ?? string.Empty;

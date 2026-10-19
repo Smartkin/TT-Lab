@@ -140,7 +140,7 @@ public class TextureViewModel(DocumentViewModel document, PropertyNode data, par
         var building = ++_building;
         var pixels = texture.GetPixels();
         var width = texture.Width;
-        var xbox = (Locator.Current.GetService<ProjectManager>()?.OpenedProject as TT_Lab.Project.Project)?.GetPlatform(owner.Package) == GamePlatform.Xbox;
+        var xbox = (Locator.Current.GetService<ProjectManager>()?.OpenedProject as TT_Lab.Project.Project)?.VersionOf(owner) == GamePlatform.Xbox;
         BuildText = "Making what the game gets...";
         Task.Run(() => Levels.Of(pixels, width, owner, xbox)).ContinueWith(made => Dispatcher.UIThread.Post(() =>
         {

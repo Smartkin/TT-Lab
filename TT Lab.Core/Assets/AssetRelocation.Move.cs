@@ -5,7 +5,9 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using TT_Lab.Assets.Code;
+using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.Assets.Global;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Hosting;
 using TT_Lab.Project;
 
@@ -264,7 +266,7 @@ public static partial class AssetRelocation
     {
         var project = OpenedProject!;
         var platform = project.GetPlatform(package);
-        return Assets.GetAllAssetsOf<LevelChunk>().FirstOrDefault(chunk => !except.Contains(chunk) && project.GetPlatform(chunk.Package) == platform
+        return Assets.GetAllAssetsOf<LevelChunk>().FirstOrDefault(chunk => !except.Contains(chunk) && project.VersionOf(chunk) == platform
                                                                           && string.Equals(NormalizePath(chunk.AdditionalPath), path, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -365,7 +367,7 @@ public static partial class AssetRelocation
         }
 
         var version = project.GetPlatform(plan.Package);
-        var rebound = plan.Moved.Keys.Where(asset => AssetVersions.IsVersionBound(asset) && project.GetPlatform(asset.Package) != version).ToList();
+        var rebound = plan.Moved.Keys.Where(asset => AssetVersions.IsVersionBound(asset) && project.VersionOf(asset) != version).ToList();
         if (rebound.Count == 0)
         {
             return;
@@ -375,7 +377,7 @@ public static partial class AssetRelocation
         var graphs = rebound.OfType<BehaviourGraph>().Any();
         foreach (var linker in plan.Linking.All)
         {
-            if (project.GetPlatform(linker.Package) == version || !(AssetLinks.MetadataLinks(linker).Any(uris.Contains) || graphs && plan.Linking.Scripts.Contains(linker)))
+            if (project.VersionOf(linker) == version || !(AssetLinks.MetadataLinks(linker).Any(uris.Contains) || graphs && plan.Linking.Scripts.Contains(linker)))
             {
                 continue;
             }
@@ -385,11 +387,13 @@ public static partial class AssetRelocation
         }
     }
 
-    // What links to what moves keeps its links once its package depends on the target's. Root packages depend on nothing
+    // What links to what moves keeps its links once the package keeping them depends on the target's: the project's own keeps what its
+    // overrides of the game's assets link to. Root packages depend on nothing
     private static void AddDependencies(MovePlan plan)
     {
         var target = Assets.GetAsset<Package>(plan.Package);
-        foreach (var group in plan.Linking.All.GroupBy(asset => asset.Package))
+        var project = OpenedProject;
+        foreach (var group in plan.Linking.All.GroupBy(asset => PackageAccess.KeepingPackage(asset, project)))
         {
             if (Assets.IsOwnOrDependency(group.Key, plan.Package))
             {
@@ -440,7 +444,7 @@ public static partial class AssetRelocation
                 MoveFiles(plan, unit, journal);
             }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ReadOnlyPackageException)
         {
             journal.Undo();
             throw new IOException($"The files of {plan.Item.Alias} couldn't be moved, they're where they were: {exception.Message}", exception);
@@ -588,14 +592,21 @@ public static partial class AssetRelocation
             return;
         }
 
-        var path = asset.FullDataPath;
-        if (!File.Exists(path))
-        {
-            return;
-        }
-
         try
         {
+            // The game's asset keeps its links to what the project made in the project's override of it and the data file next to it
+            if (OverrideWriter.Takes(asset))
+            {
+                RemapOverride(asset, map);
+                return;
+            }
+
+            var path = asset.FullDataPath;
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
             if (IsModelFile(asset))
             {
                 AssetLinks.RemapModelFile(path, map);
@@ -605,9 +616,58 @@ public static partial class AssetRelocation
                 AssetLinks.RemapJsonFile(path, map);
             }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ReadOnlyPackageException)
         {
             Log.WriteLine($"Couldn't give {asset.Alias}'s data file the new links: {exception.Message}", Log.LogType.Error);
+        }
+    }
+
+    // The project's override of the game's asset as text, what its values link to, and the data file of the override: the game's files are
+    // read-only and have no links to what the project made. The store reads it again and what shows the asset follows
+    private static void RemapOverride(IAsset asset, IReadOnlyDictionary<string, string> map)
+    {
+        var store = OpenedProject!.Overrides;
+        bool changed;
+        lock (store.WriteLockOf(asset.URI))
+        {
+            if (store.ProjectOverrideOf(asset) is not { } own)
+            {
+                WarnOfLinksInTheGamesFile(asset, map);
+                return;
+            }
+
+            changed = AssetLinks.RemapJsonFile(own.FilePath, map);
+            if (own.ReplacementPath is { } replacement && File.Exists(replacement))
+            {
+                changed |= IsModelFile(asset) ? AssetLinks.RemapModelFile(replacement, map) : HasJsonData(asset) && AssetLinks.RemapJsonFile(replacement, map);
+            }
+
+            if (changed)
+            {
+                store.Refresh([own.FilePath]);
+            }
+        }
+
+        if (changed)
+        {
+            store.TellLayerChanged([asset]);
+        }
+    }
+
+    // The game's file links to what moves only when legacy mode changed it in place, read-only it keeps the old links
+    private static void WarnOfLinksInTheGamesFile(IAsset asset, IReadOnlyDictionary<string, string> map)
+    {
+        var path = asset.FullDataPath;
+        if (!File.Exists(path))
+        {
+            return;
+        }
+
+        var links = IsModelFile(asset) ? AssetLinks.UrisInModelFile(path) : HasJsonData(asset) ? AssetLinks.UrisIn(AssetLinks.ReadText(path).Text).ToList() : [];
+        if (links.Any(map.ContainsKey))
+        {
+            Log.WriteLine($"{asset.Alias}'s file in the game's package {asset.Package.GetPackageName()} links to what moved and keeps the old links, it's read-only " +
+                          "(changed in legacy mode, which switching it off turns into an override)", Log.LogType.Warning);
         }
     }
 
@@ -658,9 +718,18 @@ public static partial class AssetRelocation
 
             try
             {
-                AssetLinks.WriteText(path, BehaviourScriptLinks.Replace(script.Text, replacements), script.Bom);
+                var text = BehaviourScriptLinks.Replace(script.Text, replacements);
+                // A game's script the project has no data file of yet: its text goes into the project's override of it
+                if (!WriteGuard.CanWrite(path) && OverrideWriter.Takes(requester))
+                {
+                    ((IAsset)requester).GetData<BehaviourGraphData>().Graph = text;
+                    requester.Serialize(SerializationFlags.SaveData);
+                    continue;
+                }
+
+                AssetLinks.WriteText(path, text, script.Bom);
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ReadOnlyPackageException)
             {
                 Log.WriteLine($"Couldn't give {requester.Alias}'s script the new links: {exception.Message}", Log.LogType.Error);
             }

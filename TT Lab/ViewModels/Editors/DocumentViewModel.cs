@@ -130,6 +130,12 @@ public partial class DocumentViewModel : ReactiveObject
                 }
                 else
                 {
+                    // What a game's asset has of its own against the layers below is worked out again
+                    if (PropertyGraph.Layers is { } layers && layers.IsLayered(asset))
+                    {
+                        layers.Invalidate(asset);
+                    }
+
                     TellChanged(asset);
                 }
             }
@@ -188,11 +194,55 @@ public partial class DocumentViewModel : ReactiveObject
                 OpenChunkDocuments.Add(new WeakReference<DocumentViewModel>(this));
             }
         }
+
+        lock (OpenDocuments)
+        {
+            OpenDocuments.Add(new WeakReference<DocumentViewModel>(this));
+        }
     }
 
     // Chunks' documents, whose views of the assets they share take what other editors change in them. Weak, documents tests make are
     // never closed
     private static readonly List<WeakReference<DocumentViewModel>> OpenChunkDocuments = [];
+
+    // Every document, whose editors show what the project's overrides have of the game's assets
+    private static readonly List<WeakReference<DocumentViewModel>> OpenDocuments = [];
+
+    [ThreadStatic]
+    private static bool _isSaving;
+
+    /// <summary>
+    /// Whether a document is saving what it changed on this thread: what its saves write of the project's overrides its editors already show
+    /// </summary>
+    internal static bool IsSaving => _isSaving;
+
+    /// <summary>
+    /// The project's overrides of the assets changed (reverted, given other links, written by a move, saved): the documents work out again
+    /// what the assets have of their own, and what shows them follows like it does an edit of another editor unless a document's save
+    /// wrote them (<paramref name="tellChanged"/> false): it showed them already, and the Blender link heard of its save
+    /// </summary>
+    internal static void TellLayersChanged(IReadOnlyCollection<IAsset> assets, bool tellChanged = true)
+    {
+        List<DocumentViewModel> documents;
+        lock (OpenDocuments)
+        {
+            OpenDocuments.RemoveAll(reference => !reference.TryGetTarget(out _));
+            documents = OpenDocuments.Select(reference => reference.TryGetTarget(out var document) ? document : null).OfType<DocumentViewModel>().ToList();
+        }
+
+        foreach (var asset in assets)
+        {
+            foreach (var document in documents)
+            {
+                document.PropertyGraph.Layers?.Invalidate(asset);
+            }
+
+            if (tellChanged)
+            {
+                TellChanged(asset);
+            }
+        }
+    }
 
     // Views whose assets other editors changed, followed once those changes are done
     private readonly HashSet<SerializableAsset> _viewsToFollow = new(ReferenceEqualityComparer.Instance);
@@ -305,6 +355,11 @@ public partial class DocumentViewModel : ReactiveObject
         lock (OpenChunkDocuments)
         {
             OpenChunkDocuments.RemoveAll(reference => !reference.TryGetTarget(out var document) || document == this);
+        }
+
+        lock (OpenDocuments)
+        {
+            OpenDocuments.RemoveAll(reference => !reference.TryGetTarget(out var document) || document == this);
         }
 
         _viewsToFollow.Clear();
@@ -683,16 +738,35 @@ public partial class DocumentViewModel : ReactiveObject
 
     public void Save()
     {
-        // What the chunk's views of shared assets differ in becomes the chunk's overrides, which get saved with the chunk
-        foreach (var view in _changedAssets.OfType<SerializableAsset>().Where(asset => asset.OverriddenAsset != null))
+        var wasSaving = _isSaving;
+        _isSaving = true;
+        try
         {
-            PropertyGraph.Overrides?.Save(view);
+            // What the chunk's views of shared assets differ in becomes the chunk's overrides, which get saved with the chunk
+            foreach (var view in _changedAssets.OfType<SerializableAsset>().Where(asset => asset.OverriddenAsset != null))
+            {
+                PropertyGraph.Overrides?.Save(view);
+            }
+
+            DocumentModel.Save();
+            foreach (var asset in _changedAssets.Where(asset => asset != DocumentModel && !asset.MarkedForDeletion && asset is not SerializableAsset { OverriddenAsset: not null }))
+            {
+                asset.Save();
+            }
+        }
+        finally
+        {
+            _isSaving = wasSaving;
         }
 
-        DocumentModel.Save();
-        foreach (var asset in _changedAssets.Where(asset => asset != DocumentModel && !asset.MarkedForDeletion && asset is not SerializableAsset { OverriddenAsset: not null }))
+        // What's saved of the game's assets is their overrides now, what they have of their own is worked out again
+        if (PropertyGraph.Layers is { } layers)
         {
-            asset.Save();
+            var saved = DocumentModel is IAsset own ? _changedAssets.Append(own) : _changedAssets;
+            foreach (var asset in saved.Where(layers.IsLayered).Distinct())
+            {
+                layers.Invalidate(asset);
+            }
         }
 
         _changedAssets.Clear();

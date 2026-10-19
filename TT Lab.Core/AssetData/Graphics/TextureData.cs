@@ -7,6 +7,7 @@ using SkiaSharp;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Graphics;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Attributes;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items;
@@ -225,7 +226,11 @@ public class TextureData : AbstractAssetData
     {
         if (HasPixels && !Disposed)
         {
-            File.WriteAllBytes(dataPath, EncodePng(GetPixels(), Width, Height));
+            var png = EncodePng(GetPixels(), Width, Height);
+            using (WriteGuard.Check(dataPath))
+            {
+                File.WriteAllBytes(dataPath, png);
+            }
         }
     }
 

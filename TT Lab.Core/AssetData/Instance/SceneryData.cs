@@ -14,6 +14,7 @@ using TT_Lab.AssetData.Instance.Scenery;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Graphics;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
 using TT_Lab.Extensions;
@@ -847,7 +848,7 @@ public class SceneryData : AbstractAssetData
     {
         var writeAgain = ReadTlm(TlmFile.Load(dataPath));
         DisposedValue = false;
-        if (writeAgain && !AssetDataScope.IsReadingDry)
+        if (writeAgain && !AssetDataScope.IsReadingDry && WriteGuard.CanWriteBack(Owner, dataPath))
         {
             // Materials made in Blender are referred to from now on, a file of 1.0.0's tree has this TT Lab's list
             SaveInternal(dataPath, settings);

@@ -9,6 +9,7 @@ using TT_Lab.AssetData.Graphics.TlModel;
 using TT_Lab.AssetData.Graphics.SubModels;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Attributes;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces;
@@ -139,7 +140,7 @@ public class BlendSkinData : AbstractAssetData
         }
 
         DisposedValue = false;
-        if (materials.Finish() && !AssetDataScope.IsReadingDry)
+        if (materials.Finish() && !AssetDataScope.IsReadingDry && WriteGuard.CanWriteBack(Owner, dataPath))
         {
             SaveInternal(dataPath, settings);
         }

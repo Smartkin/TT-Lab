@@ -10,6 +10,7 @@ using TT_Lab.AssetData.Graphics.SubModels;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Graphics;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Attributes;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces;
@@ -102,7 +103,7 @@ public class RigidModelData : AbstractAssetData
         var parts = TlmMeshes.ReadMesh(file, file.Root?[TlmNodes.MeshKey] as JsonObject, false, file.Root?.GetTransform());
         SetFromParts(Owner, parts.Select(p => (p.Part, materials.GetRequired(p.Material))).ToList(), Owner.Name);
         DisposedValue = false;
-        if (materials.Finish() && !AssetDataScope.IsReadingDry)
+        if (materials.Finish() && !AssetDataScope.IsReadingDry && WriteGuard.CanWriteBack(Owner, dataPath))
         {
             SaveInternal(dataPath, settings);
         }

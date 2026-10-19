@@ -1,6 +1,8 @@
 using TT_Lab.Assets;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Controls;
 using TT_Lab.Hosting;
+using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Services.Hosting;
 
@@ -23,6 +25,13 @@ public static class CoreWiring
 
             MainThread.Current = AvaloniaMainThread.Instance;
             EditorHost.Current = new EditorsHost();
+            // What the core changes of the project's overrides (reverting, a move's links) the editors showing the assets follow, what a
+            // document's save wrote only gets worked out again
+            OverrideStore.AnyLayerChanged += (_, assets) =>
+            {
+                var saved = DocumentViewModel.IsSaving;
+                MainThread.Current.Post(() => EditorsHost.TellLayersChanged(assets, !saved));
+            };
             AssetRelocation.Ask = ChoiceDialogue.Ask;
             AssetRelocation.AskName = NameDialogue.Ask;
             AssetRelocation.AskFolder = FolderPickerDialogue.Ask;

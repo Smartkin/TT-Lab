@@ -7,6 +7,7 @@ using System.Reflection;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Attributes;
 using TT_Lab.Project;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
@@ -239,7 +240,7 @@ public sealed record FieldRule
 
     private LinkRefusal? WhyNotOfVersion(HolderContext context, IAsset asset)
     {
-        if (AssetVersions.WhyNotUsableBy(context.KeepingPackage?.URI, asset) is { } why)
+        if (AssetVersions.WhyNotUsableBy(context.VersionPackage ?? context.KeepingPackage?.URI, asset) is { } why)
         {
             return new LinkRefusal(LinkChecks.Version, why);
         }
@@ -249,7 +250,7 @@ public sealed record FieldRule
             return null;
         }
 
-        var own = project.GetPlatform(asset.Package);
+        var own = project.VersionOf(asset);
         return own == version
             ? null
             : new LinkRefusal(LinkChecks.Version, $"{asset.Alias} is the {AssetVersions.Describe(own)} version's, the link takes the {AssetVersions.Describe(version)} version's");
@@ -259,10 +260,13 @@ public sealed record FieldRule
     {
         switch (Scope)
         {
-            case LinkScope.Chunk when asset is not SerializableInstance instance || instance.Package != context.ChunkPackage || instance.Chunk != context.ChunkPath:
+            case LinkScope.Chunk when asset is not SerializableInstance instance || instance.HomePackage() != context.ChunkPackage || instance.Chunk != context.ChunkPath:
                 return new LinkRefusal(LinkChecks.Scope, context.ChunkPath is { } path
                     ? $"{asset.Alias} isn't in {path}, the chunk the link is in"
                     : $"{asset.Alias} isn't in the chunk the link is in");
+            // A game's chunk lists what it has: what the project took out of it is still of its path and package
+            case LinkScope.Chunk when context.OwnerChunkAsset is { } chunk && PackageAccess.IsLayered(chunk) && !chunk.ChunkResources.Contains(candidate):
+                return new LinkRefusal(LinkChecks.Scope, $"{asset.Alias} isn't one of {chunk.Alias}'s resources");
             case LinkScope.Document when context.DocumentAssets is { } document && !document.Contains(candidate):
                 return new LinkRefusal(LinkChecks.Scope, $"{asset.Alias} isn't one of the document's assets");
             default:
@@ -303,10 +307,12 @@ public sealed class HolderContext
     private readonly SerializableInstance? _instance;
     private LabURI? _ownerChunk;
 
-    private HolderContext(IAsset? holder, Package? keepingPackage, LevelChunk? chunk, SerializableInstance? instance, IReadOnlyCollection<LabURI>? documentAssets)
+    private HolderContext(IAsset? holder, Package? keepingPackage, LabURI? versionPackage, LevelChunk? chunk, SerializableInstance? instance,
+        IReadOnlyCollection<LabURI>? documentAssets)
     {
         Holder = holder;
         KeepingPackage = keepingPackage;
+        VersionPackage = versionPackage;
         _chunk = chunk;
         _instance = instance;
         DocumentAssets = documentAssets;
@@ -315,7 +321,7 @@ public sealed class HolderContext
     /// <summary>
     /// A link kept nowhere in particular: no package or chunk rules it
     /// </summary>
-    public static HolderContext None { get; } = new(null, null, null, null, null);
+    public static HolderContext None { get; } = new(null, null, null, null, null, null);
 
     /// <summary>
     /// The asset the link's value is in, a chunk's view of an asset it shares included
@@ -328,9 +334,15 @@ public sealed class HolderContext
     public Package? KeepingPackage { get; }
 
     /// <summary>
-    /// The package of the chunk the holder belongs to: the chunk itself, or the instance's chunk
+    /// The package whose version of the game the holder is of: its home package, a chunk's view's chunk's. The package keeping a game's
+    /// asset's value is the project's own, which is the PS2 version's whatever the asset is
     /// </summary>
-    public LabURI? ChunkPackage => _chunk != null ? _chunk.Package : _instance?.Package;
+    public LabURI? VersionPackage { get; }
+
+    /// <summary>
+    /// The home package of the chunk the holder belongs to: the chunk itself, or the instance's chunk
+    /// </summary>
+    public LabURI? ChunkPackage => _chunk != null ? _chunk.HomePackage() : _instance?.HomePackage();
 
     /// <summary>
     /// That chunk's path
@@ -342,12 +354,14 @@ public sealed class HolderContext
     /// </summary>
     public LabURI OwnerChunk => _ownerChunk ??= _chunk?.URI ?? (_instance != null ? LevelChunk.Owning(_instance)?.URI : null) ?? LabURI.Empty;
 
+    internal LevelChunk? OwnerChunkAsset => _chunk ?? (OwnerChunk != LabURI.Empty && AssetManager.Get().DoesAssetExist(OwnerChunk) ? AssetManager.Get().GetAsset(OwnerChunk) as LevelChunk : null);
+
     /// <summary>
     /// The assets of the document the link is edited in, which a link of the document's scope takes. None outside an editor
     /// </summary>
     public IReadOnlyCollection<LabURI>? DocumentAssets { get; }
 
-    public HolderContext WithDocumentAssets(IReadOnlyCollection<LabURI>? documentAssets) => new(Holder, KeepingPackage, _chunk, _instance, documentAssets);
+    public HolderContext WithDocumentAssets(IReadOnlyCollection<LabURI>? documentAssets) => new(Holder, KeepingPackage, VersionPackage, _chunk, _instance, documentAssets);
 
     /// <summary>
     /// A link the holder keeps
@@ -387,7 +401,8 @@ public sealed class HolderContext
             }
         }
 
-        return new HolderContext(holder, holder == null ? null : LinkRules.PackageKeeping(holder, overrides), chunk, instance, null);
+        var version = holder is SerializableAsset { OverriddenAsset: not null } && overrides != null ? overrides.Chunk.HomePackage() : holder?.HomePackage();
+        return new HolderContext(holder, holder == null ? null : LinkRules.PackageKeeping(holder, overrides), version, chunk, instance, null);
     }
 }
 
@@ -462,12 +477,14 @@ public static class LinkRules
 
     /// <summary>
     /// The package a link's value is kept in: its asset's, or for a chunk's view of an asset it shares the chunk's, which keeps the value
-    /// as its own. None when the project doesn't have it
+    /// as its own; the project's own for a game's asset or chunk saved into the project's override of it
+    /// (<see cref="PackageAccess.KeepingPackage"/>), never a read-only package. None when the project doesn't have it
     /// </summary>
     /// <param name="overrides">The views of the chunk's document the holder can be one of</param>
     public static Package? PackageKeeping(IAsset holder, ChunkOverrideSession? overrides = null)
     {
-        var package = holder is SerializableAsset { OverriddenAsset: not null } && overrides != null ? overrides.Chunk.Package : holder.Package;
+        var keeper = holder is SerializableAsset { OverriddenAsset: not null } && overrides != null ? overrides.Chunk : holder;
+        var package = PackageAccess.KeepingPackage(keeper, ProjectContext.Current);
         var assets = AssetManager.Get();
         return package != null && assets.DoesAssetExist(package) && assets.GetAsset(package) is Package found ? found : null;
     }

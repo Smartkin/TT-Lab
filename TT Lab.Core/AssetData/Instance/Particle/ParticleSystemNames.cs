@@ -75,7 +75,7 @@ public static partial class ParticleSystemNames
         var taken = owner is SerializableAsset particles ? NamesOf(particles, system).ToHashSet() : [];
         if (avoidsDefaults && owner is not DefaultParticles && OpenedProject() is { } project)
         {
-            foreach (var defaults in ParticleAssets(project, project.GetPlatform(owner.Package)).OfType<DefaultParticles>())
+            foreach (var defaults in ParticleAssets(project, project.VersionOf(owner)).OfType<DefaultParticles>())
             {
                 taken.UnionWith(NamesOf(defaults, system));
             }
@@ -107,7 +107,7 @@ public static partial class ParticleSystemNames
     {
         var assetManager = project.AssetManager;
         return assetManager.GetAllAssetsOf<Particles>().Concat<SerializableAsset>(assetManager.GetAllAssetsOf<DefaultParticles>()).Distinct()
-            .Where(asset => platform == null || project.GetPlatform(asset.Package) == platform);
+            .Where(asset => platform == null || project.VersionOf(asset) == platform);
     }
 
     private static IEnumerable<string> NamesOf(SerializableAsset asset, ParticleSystem except)

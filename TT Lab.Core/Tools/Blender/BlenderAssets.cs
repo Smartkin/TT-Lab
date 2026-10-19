@@ -51,7 +51,7 @@ public static class BlenderAssets
         var candidates = assetManager.GetAllAssetsOf<Material>().Where(material => !material.IsInternal && Is(material, TlmMaterials.BlenderMaterialParameter, blenderId)).ToList();
         if (IsShared(blenderId))
         {
-            return candidates.FirstOrDefault(material => assetManager.IsRelated(owner.Package, material.Package));
+            return candidates.FirstOrDefault(material => assetManager.IsRelated(owner.HomePackage(), material.HomePackage()));
         }
 
         var owned = candidates.FirstOrDefault(material => IsOwnedBy(material, owner) && UseOf(material) == use);
@@ -60,7 +60,7 @@ public static class BlenderAssets
             return owned;
         }
 
-        var earlier = candidates.FirstOrDefault(material => !IsMadeInBlender(material) && assetManager.IsRelated(owner.Package, material.Package) && UseOf(material) == use);
+        var earlier = candidates.FirstOrDefault(material => !IsMadeInBlender(material) && assetManager.IsRelated(owner.HomePackage(), material.HomePackage()) && UseOf(material) == use);
         if (earlier != null && adopt)
         {
             Adopt(earlier, owner);
@@ -83,7 +83,7 @@ public static class BlenderAssets
             return owned;
         }
 
-        var earlier = candidates.FirstOrDefault(texture => !IsMadeInBlender(texture) && assetManager.IsRelated(owner.Package, texture.Package));
+        var earlier = candidates.FirstOrDefault(texture => !IsMadeInBlender(texture) && assetManager.IsRelated(owner.HomePackage(), texture.HomePackage()));
         if (earlier != null)
         {
             Adopt(earlier, owner);

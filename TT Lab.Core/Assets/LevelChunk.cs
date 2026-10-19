@@ -68,15 +68,24 @@ public class LevelChunk : SerializableAsset
 
     public string GetChunkPath() => SavePathInPackage;
 
-    // The chunk an instance belongs to (a layout's instance, the scenery, its links and particles), by its package and path
+    /// <summary>
+    /// Whether the asset is one of the chunk's: of its path and its home package (<see cref="HomePackages.HomePackage"/>), what the project
+    /// added to one of the game's chunks included, the other version's chunk at the same path not
+    /// </summary>
+    public bool Owns(IAsset asset)
+    {
+        return asset is SerializableAsset { Chunk: { } path } && path == AdditionalPath && asset.HomePackage() == this.HomePackage();
+    }
+
+    // The chunk an instance belongs to (a layout's instance, the scenery, its links and particles), by its home package and path
     internal static LevelChunk? Owning(IAsset asset)
     {
-        if (asset is not Instance.SerializableInstance { Chunk: { } path } instance)
+        if (asset is not Instance.SerializableInstance { Chunk: not null } instance)
         {
             return null;
         }
 
-        return AssetManager.Get().GetAllAssetsOf<LevelChunk>().FirstOrDefault(chunk => chunk.Package == instance.Package && chunk.AdditionalPath == path);
+        return AssetManager.Get().GetAllAssetsOf<LevelChunk>().FirstOrDefault(chunk => chunk.Owns(instance));
     }
 
     public bool IsGlobalDefaultChunk
@@ -201,6 +210,7 @@ public class LevelChunk : SerializableAsset
 
         // By its URI like every asset: the chunk's path has the separators of the system the project was made on, a Windows path is the
         // name of one folder on Linux, and its folder can be named in another case (the default chunk's in a project made on Windows)
+        WriteGuard.CheckReadOnly(FullPath);
         var path = DirectoryCase.Create(FullPath);
         var file = Path.Combine(path, $"{Name}.json");
         using var legacyWrite = LegacyWrites.Watch(this, file);

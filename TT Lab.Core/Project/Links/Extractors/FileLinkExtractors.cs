@@ -117,7 +117,7 @@ internal sealed class ScriptLinkExtractor : ILinkExtractor
             return null;
         }
 
-        var scope = cache.GetOrAdd((nameof(BehaviourGraph), requester.Package, requester.Variation, requester.Chunk), () =>
+        var scope = cache.GetOrAdd((nameof(BehaviourGraph), AssetManager.Get().ScopeKeyOf(requester)), () =>
             AssetManager.Get().GetAssetsInScopeOf<BehaviourGraph>(requester).GroupBy(graph => graph.InvariantName, StringComparer.Ordinal)
                 .ToDictionary(graphs => graphs.Key, graphs => graphs.ToList(), StringComparer.Ordinal));
         if (!scope.TryGetValue(name, out var graphs))

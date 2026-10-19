@@ -150,7 +150,17 @@ public sealed class OverrideStore
     /// </summary>
     public event Action<IReadOnlyCollection<IAsset>>? LayerChanged;
 
-    internal void TellLayerChanged(IReadOnlyCollection<IAsset> assets) => LayerChanged?.Invoke(assets);
+    /// <summary>
+    /// Any project's <see cref="LayerChanged"/>, on the thread changing them: what shows the open project's assets follows it whichever
+    /// project that is (TT Lab's editors, connected once per process)
+    /// </summary>
+    public static event Action<OverrideStore, IReadOnlyCollection<IAsset>>? AnyLayerChanged;
+
+    internal void TellLayerChanged(IReadOnlyCollection<IAsset> assets)
+    {
+        LayerChanged?.Invoke(assets);
+        AnyLayerChanged?.Invoke(this, assets);
+    }
 
     // The project's own package's folder, a package named after the project
     private IReadOnlyList<OverrideLayer> MakeLayers()
@@ -265,36 +275,43 @@ public sealed class OverrideStore
     }
 
     // What no override changes is left out of what's applied and told: what makes the asset an asset of its package, which the package's
-    // document doesn't have (OverrideDocuments.IsValue: an asset of another URI, references the project's assets keep themselves), and links
-    // to no asset (LabURI asserts its prefix, which ends a Debug build). An override file is anyone's text, mods' layers too
+    // document doesn't have (OverrideDocuments.IsValue: an asset of another URI, references the project's assets keep themselves), and values
+    // that aren't what the asset's types read as links where they have them (ListRules.HasBadLink: LabURI makes one of a plain string and
+    // asserts its prefix, which ends a Debug build). An override file is anyone's text, mods' layers too
     private OverrideDelta Applicable(string file, OverrideFile @override)
     {
         var assetType = TypeKeys.ResolveAsset(@override.Type);
+        var rules = assetType == null ? ListRules.None : ListRules.For(assetType, AssetFiles.DataTypeOf(assetType));
         var leftOut = new List<string>();
-        var applicable = Applicable(@override.Delta, path => FirstMember(path) is not { } member || OverrideDocuments.IsValue(assetType, member), leftOut, null);
+        var applicable = Applicable(@override.Delta, path => FirstMember(path) is not { } member || OverrideDocuments.IsValue(assetType, member), rules, leftOut, null);
         if (leftOut.Count > 0)
         {
-            Tell($"left out|{file}", $"{file} changes what no override of {@override.Asset} changes, which is left out: {string.Join(", ", leftOut)}");
+            Tell($"left out|{file}", $"{file} changes what no override of {@override.Asset} changes, or has what isn't a link to an asset where it has links, " +
+                                     $"which is left out: {string.Join(", ", leftOut)}");
         }
 
         return applicable;
     }
 
-    // The scope names the element of a keyed list the delta's paths start at
-    private static OverrideDelta Applicable(OverrideDelta delta, Func<string, bool> isValue, List<string> leftOut, string? scope)
+    // The scope names the element of a keyed list the delta's paths start at, the rules are of what the paths start at
+    private static OverrideDelta Applicable(OverrideDelta delta, Func<string, bool> isValue, ListRules rules, List<string> leftOut, string? scope)
     {
         string Named(string path) => scope == null ? path : $"{path} of {scope}";
 
         var applicable = new OverrideDelta();
         foreach (var (path, value) in delta.Set)
         {
-            if (isValue(path) && !HasBadLink(value))
+            if (!isValue(path))
             {
-                applicable.Set[path] = value;
+                leftOut.Add(Named(path));
+            }
+            else if (ListRules.HasBadLink(value, rules.TypeAt(path)))
+            {
+                leftOut.Add(Named(path));
             }
             else
             {
-                leftOut.Add(Named(path));
+                applicable.Set[path] = value;
             }
         }
 
@@ -320,9 +337,10 @@ public sealed class OverrideStore
 
             var kept = new ListDelta();
             kept.Remove.UnionWith(list.Remove);
+            var elementType = ListRules.ElementTypeOf(rules.TypeAt(path));
             foreach (var element in list.Add)
             {
-                if (HasBadLink(element))
+                if (ListRules.HasBadLink(element, elementType))
                 {
                     leftOut.Add($"an element added to {Named(path)}");
                 }
@@ -332,9 +350,10 @@ public sealed class OverrideStore
                 }
             }
 
+            var elementRules = list.Change.Count > 0 ? rules.Within(null, path, null) : ListRules.None;
             foreach (var (key, change) in list.Change)
             {
-                if (Applicable(change, _ => true, leftOut, $"{key} in {Named(path)}") is { IsEmpty: false } applicableChange)
+                if (Applicable(change, _ => true, elementRules, leftOut, $"{key} in {Named(path)}") is { IsEmpty: false } applicableChange)
                 {
                     kept.Change[key] = applicableChange;
                 }
@@ -360,13 +379,6 @@ public sealed class OverrideStore
         {
             return null;
         }
-    }
-
-    // A link (what has a "_uri") to no asset of the project's
-    private static bool HasBadLink(JToken value)
-    {
-        return (value is JContainer container ? container.DescendantsAndSelf() : [value]).OfType<JObject>().Any(link =>
-            link.TryGetValue("_uri", out var uri) && !(uri is JValue { Type: JTokenType.String, Value: string text } && text.StartsWith(AssetLinks.UriPrefix, StringComparison.Ordinal)));
     }
 
     // Of a layer's files of one asset the one where the asset's override goes, else the first by its path. The others are told and left out,
@@ -483,7 +495,12 @@ public sealed class OverrideStore
     /// <summary>
     /// Whether the project's own layer overrides the asset
     /// </summary>
-    public bool HasProjectOverride(IAsset asset) => LayersOf(asset).Any(@override => @override.Layer.IsWritable);
+    public bool HasProjectOverride(IAsset asset) => ProjectOverrideOf(asset) != null;
+
+    /// <summary>
+    /// The project's own layer's override of the asset, none when it has none
+    /// </summary>
+    public LayerOverride? ProjectOverrideOf(IAsset asset) => LayersOf(asset).LastOrDefault(@override => @override.Layer.IsWritable);
 
     /// <summary>
     /// The data file that takes the place of the asset's: the replacement of the topmost layer with one, none when no layer has one

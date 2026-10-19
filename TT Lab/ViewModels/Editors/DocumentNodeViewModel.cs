@@ -74,9 +74,14 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
 
     public string Title => Caption;
 
+    // What a layer has of its own here is said after the editor's own hint
     public string? Hint
     {
-        get => Property.Presentation?.Hint ?? _hint;
+        get
+        {
+            var hint = Property.Presentation?.Hint ?? _hint;
+            return OverrideHint is not { } overrideHint ? hint : hint == null ? overrideHint : $"{hint}\n\n{overrideHint}";
+        }
         set => this.RaiseAndSetIfChanged(ref _hint, value);
     }
 
@@ -231,16 +236,28 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
         return Property.Children.FirstOrDefault(child => child.Path.EndsWith("[data]"))?.Target is SerializableAsset { OverriddenAsset: not null } view ? view : null;
     }
 
-    // Links show that the chunk has values of its own in what they link to, which could go unnoticed otherwise
+    // Links show that the chunk has values of its own in what they link to, which could go unnoticed otherwise. A game's asset's values the
+    // project's override has are its own too
     protected void UpdateIsOverridden()
     {
-        if (Document.PropertyGraph.Overrides is not { } overrides)
+        var isChunksOwn = false;
+        if (Document.PropertyGraph.Overrides is { } overrides)
+        {
+            var hasOwnValue = GetOverrideTarget() is { } target && ChunkOverrideSession.HasValueAt(overrides.GetOwnValues(target.View).Keys, target.Path);
+            isChunksOwn = hasOwnValue || (GetLinkedView() is { } view && overrides.HasOwnValues(view));
+        }
+
+        var isProjectsOwn = Document.PropertyGraph.Layers is { } layers && GetLayerTarget() is { } layer && layers.IsLayered(layer.Asset) && layers.Marks(layer.Asset, layer.Path);
+        if (isChunksOwn == _isChunksOwn && isProjectsOwn == _isProjectsOwn && IsOverridden == (isChunksOwn || isProjectsOwn))
         {
             return;
         }
 
-        var hasOwnValue = GetOverrideTarget() is { } target && ChunkOverrideSession.HasValueAt(overrides.GetOwnValues(target.View).Keys, target.Path);
-        IsOverridden = hasOwnValue || (GetLinkedView() is { } view && overrides.HasOwnValues(view));
+        _isChunksOwn = isChunksOwn;
+        _isProjectsOwn = isProjectsOwn;
+        IsOverridden = isChunksOwn || isProjectsOwn;
+        this.RaisePropertyChanged(nameof(OverrideHint));
+        this.RaisePropertyChanged(nameof(Hint));
     }
 
     private void OverridesOnViewChanged(SerializableAsset view)
@@ -329,6 +346,14 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
         {
             overrides.ViewChanged += OverridesOnViewChanged;
             Disposable.Create(() => overrides.ViewChanged -= OverridesOnViewChanged).DisposeWith(disposables);
+            UpdateIsOverridden();
+        }
+
+        // An asset of the game's in legacy mode is the project's own once the project has an override of it
+        if (Document.PropertyGraph.Layers is { } layers && GetLayerTarget() != null)
+        {
+            layers.Changed += LayersOnChanged;
+            Disposable.Create(() => layers.Changed -= LayersOnChanged).DisposeWith(disposables);
             UpdateIsOverridden();
         }
 

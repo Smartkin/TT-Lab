@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Hosting;
 using TT_Lab.Project;
 
@@ -367,7 +368,7 @@ public static partial class AssetRelocation
                 CopyFiles(copy, map, scripted.Contains(copy.Original), journal);
             }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException or ProjectException)
         {
             journal.Undo();
             throw new IOException($"{plan.Set.Item.Alias} couldn't be copied, nothing was made: {exception.Message}", exception);
@@ -424,10 +425,12 @@ public static partial class AssetRelocation
         return package;
     }
 
-    // The copy's data file with the copies' links and its asset from the original's file under its own name and place
+    // The copy's data file with the copies' links and its asset from the original's file under its own name and place. A game's asset is
+    // copied as its layers make it, its overrides' values in it and its data the file one has in place of its own (FullDataPath)
     private static void CopyFiles(AssetCopy copy, IReadOnlyDictionary<string, string> map, bool isScripted, FileJournal journal)
     {
         var original = copy.Original;
+        var store = OpenedProject!.Overrides;
         var directory = AbsoluteDirectory(copy.Package.GetPackageName(), copy.Directory);
         journal.CreateDirectory(directory);
         var data = original.FullDataPath;
@@ -440,17 +443,25 @@ public static partial class AssetRelocation
             {
                 AssetLinks.RemapModelFile(data, map, copyData);
             }
+            else if (HasJsonData(original) && store.DataValuesOf(original).Count > 0)
+            {
+                var effective = store.EffectiveDataDocument(original)!.ToString(Newtonsoft.Json.Formatting.Indented);
+                AssetLinks.WriteText(copyData, AssetLinks.Remap(effective, map, AssetLinks.QuoteNewtonsoft) ?? effective, false);
+            }
             else if (HasJsonData(original))
             {
                 AssetLinks.RemapJsonFile(data, map, copyData);
             }
             else
             {
-                File.Copy(data, copyData);
+                using (WriteGuard.Check(copyData))
+                {
+                    File.Copy(data, copyData);
+                }
             }
         }
 
-        var (json, _) = AssetLinks.ReadText(Path.Combine(original.FullPath, $"{original.Name}.json"));
+        var json = AssetFiles.EffectiveMetadataText(Path.Combine(original.FullPath, $"{original.Name}.json"), store, original.GetType());
         var asset = (IAsset)Activator.CreateInstance(original.GetType())!;
         asset.Deserialize(AssetLinks.Remap(json, map, AssetLinks.QuoteNewtonsoft) ?? json);
         asset.InvariantName = copy.InvariantName;

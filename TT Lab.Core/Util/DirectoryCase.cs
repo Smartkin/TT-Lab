@@ -82,6 +82,8 @@ internal static class DirectoryCase
             return path;
         }
 
+        // Nothing is made in a read-only package
+        Assets.Overrides.WriteGuard.CheckReadOnly(path);
         lock (Making)
         {
             path = Resolve(directory);

@@ -42,6 +42,18 @@ public static class AssetFiles
     }
 
     /// <summary>
+    /// The metadata file's text with its layers' values merged in, the file's own text when it has none: what a copy of a game's asset is
+    /// made of
+    /// </summary>
+    internal static string EffectiveMetadataText(string path, OverrideStore? store, Type type)
+    {
+        var json = File.ReadAllText(path);
+        var uri = JsonConvert.DeserializeObject<Header>(json)?.URI;
+        var layers = store is { IsEmpty: false } && uri != null ? store.LayersOf(uri, type) : [];
+        return layers.Count == 0 ? json : Merged(json, type, store!, layers);
+    }
+
+    /// <summary>
     /// The asset of the metadata file with the layers given put in, the ones below the project's for its baseline
     /// (<see cref="OverrideStore.Baseline"/>)
     /// </summary>
@@ -153,9 +165,17 @@ public static class AssetFiles
             return data.GetType();
         }
 
-        return DataTypes.GetOrAdd(asset.GetType(), assetType =>
+        return DataTypeOf(asset.GetType());
+    }
+
+    /// <summary>
+    /// The data class named after the asset type or a type it derives from, none when no class is
+    /// </summary>
+    internal static Type? DataTypeOf(Type assetType)
+    {
+        return DataTypes.GetOrAdd(assetType, static key =>
         {
-            for (var type = assetType; type != null && type != typeof(SerializableAsset); type = type.BaseType)
+            for (var type = key; type != null && type != typeof(SerializableAsset); type = type.BaseType)
             {
                 if (DataClasses.Value.TryGetValue($"{type.Name}Data", out var named) ||
                     type.Name.EndsWith('s') && DataClasses.Value.TryGetValue($"{type.Name[..^1]}Data", out named))

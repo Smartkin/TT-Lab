@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -30,6 +31,8 @@ public static class LegacyWrites
     // By the project's folder, what got recorded on the way
     private static readonly Dictionary<string, Recorded> Projects = new(AssetFileStamps.PathComparer);
     private static readonly Timer Writer = new(_ => Flush());
+    // The files the watches on the flow look at, what writes them within a watch (a model's file written by its asset's save) is part of it
+    private static readonly AsyncLocal<ImmutableHashSet<string>?> Watching = new();
 
     static LegacyWrites()
     {
@@ -143,13 +146,21 @@ public static class LegacyWrites
             }
         }
 
-        return new Watched(project, asset.URI, files, files.Select(Fingerprint).ToArray());
+        var previous = Watching.Value;
+        Watching.Value = (previous ?? ImmutableHashSet.Create<string>(AssetFileStamps.PathComparer)).Union(files.Select(Path.GetFullPath));
+        return new Watched(project, asset.URI, files, files.Select(Fingerprint).ToArray(), previous);
     }
 
-    private sealed class Watched(IProject project, LabURI asset, string[] files, string?[] before) : IDisposable
+    /// <summary>
+    /// Whether a watch on the flow looks at the file already
+    /// </summary>
+    internal static bool IsWatched(string path) => Watching.Value?.Contains(Path.GetFullPath(path)) == true;
+
+    private sealed class Watched(IProject project, LabURI asset, string[] files, string?[] before, ImmutableHashSet<string>? watching) : IDisposable
     {
         public void Dispose()
         {
+            Watching.Value = watching;
             if (files.Select(Fingerprint).Where((after, i) => after != before[i]).Any())
             {
                 Record(project, asset);

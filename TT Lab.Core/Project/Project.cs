@@ -82,7 +82,7 @@ public class Project : IProject
     {
         LastModified = DateTime.Now;
         UUID = Guid.NewGuid();
-        AssetManager = new() { VersionOf = package => GetPlatform(package) };
+        AssetManager = MakeAssetManager();
         Overrides = new OverrideStore(this);
     }
 
@@ -170,7 +170,8 @@ public class Project : IProject
         System.IO.Directory.SetCurrentDirectory(path);
         System.IO.Directory.SetCurrentDirectory("assets");
         var dirInfo = new System.IO.DirectoryInfo($"{path}/assets");
-        foreach (var packageDirectory in dirInfo.GetDirectories().Where(directory => tidiedPackages?.Contains(directory.Name) ?? true))
+        // A read-only package's folders stay as they are
+        foreach (var packageDirectory in dirInfo.GetDirectories().Where(directory => (tidiedPackages?.Contains(directory.Name) ?? true) && WriteGuard.CanWrite(directory.FullName)))
         {
             DeleteEmptyFolders(packageDirectory);
         }
@@ -308,7 +309,7 @@ public class Project : IProject
         }
         Log.WriteLine("Finished opening assets...");
         Dictionary<LabURI, IAsset> assets = new();
-        pr.AssetManager = new() { VersionOf = package => pr.GetPlatform(package) };
+        pr.AssetManager = pr.MakeAssetManager();
         foreach (var assetsList in completedTasks)
         {
             foreach (var asset in assetsList.Result)
@@ -781,7 +782,7 @@ public class Project : IProject
     public void PackChunk(LabURI chunkUri, ITwinItemFactory? itemFactory = null)
     {
         var chunk = AssetManager.GetAsset<LevelChunk>(chunkUri);
-        var platform = GetPlatform(chunk.Package);
+        var platform = VersionOf(chunk);
         var factory = itemFactory ?? CreateFactory(platform);
         factory.GlobalPackage = GetGlobalPackage(platform);
         var cache = BuildCache.Load(ProjectPath, AssetManager);
@@ -815,6 +816,23 @@ public class Project : IProject
         return chunkPath.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries).Skip(1).SkipLast(1).ToArray();
     }
 
+    // The project's asset manager goes by its versions, its own package's variation of what it makes and the scope of what's kept in its
+    // package: what it added to the game's chunks and its overrides of the game's assets, not while the game's packages are unpacked
+    private AssetManager MakeAssetManager() => new()
+    {
+        VersionOf = GetPlatform,
+        NewAssetVariation = () => BasePackage?.ID.ToString(),
+        ExtendedScopeOf = asset => BasePackage != null && !RetailWrites.AreAllowed && (asset.Extends != null || PackageAccess.SavesIntoOverride(asset, this))
+            ? BasePackage.URI
+            : null,
+    };
+
+    /// <summary>
+    /// The version of the game an asset is of: its home package's (<see cref="HomePackages.HomePackage"/>), the game's package an asset the
+    /// project added to one of the game's chunks extends
+    /// </summary>
+    internal GamePlatform VersionOf(IAsset asset) => GetPlatform(asset.HomePackage());
+
     // A package is the version of the game's packages it was made on: the one its first dependency is (of the packages TT Lab makes, the
     // version's own), that one's and so on down to the game's packages, every other one is the PS2 version's. The dependencies after the
     // first are what it uses of other packages, which can be the other version's (AssetVersions): it was the Xbox version's only while it
@@ -844,7 +862,7 @@ public class Project : IProject
     public static string GetActionDefinitionsFile(IAsset? asset)
     {
         var project = ProjectContext.Current as Project;
-        return asset != null && project != null && project.GetPlatform(asset.Package) == GamePlatform.Xbox ? "ActionDefinitionsXbox.lab" : "ActionDefinitionsPs2.lab";
+        return asset != null && project != null && project.VersionOf(asset) == GamePlatform.Xbox ? "ActionDefinitionsXbox.lab" : "ActionDefinitionsPs2.lab";
     }
 
     private Package GetGlobalPackage(GamePlatform platform) => platform == GamePlatform.Xbox ? GlobalPackageXbox : GlobalPackagePS2;

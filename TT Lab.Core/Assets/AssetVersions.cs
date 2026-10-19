@@ -39,7 +39,7 @@ public static class AssetVersions
         }
 
         var user = project.GetPlatform(package);
-        var own = project.GetPlatform(used.Package);
+        var own = project.VersionOf(used);
         return user == own
             ? null
             : $"{used.Alias} is the {Describe(own)} version's: game objects, their instances and behaviours can't be used by the {Describe(user)} version, some behaviour commands differ";

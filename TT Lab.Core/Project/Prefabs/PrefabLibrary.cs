@@ -369,7 +369,7 @@ public sealed class PrefabLibrary
         {
             Name = name,
             Kind = source.Kind,
-            Platform = _project.GetPlatform(asset.Package).ToString(),
+            Platform = _project.VersionOf(asset).ToString(),
             Package = asset.Package,
             MadeFrom = source.DefaultName,
             AssetType = asset.GetType().FullName!
@@ -422,7 +422,7 @@ public sealed class PrefabLibrary
         {
             Name = name,
             Kind = PrefabKind.Group,
-            Platform = _project.GetPlatform(first.Package).ToString(),
+            Platform = _project.VersionOf(first).ToString(),
             Package = first.Package,
             MadeFrom = $"{members.Count} instances",
             AssetType = first.GetType().FullName!,
@@ -466,7 +466,7 @@ public sealed class PrefabLibrary
         {
             Name = name,
             Kind = PrefabKind.Scenery,
-            Platform = _project.GetPlatform(scenery.Package).ToString(),
+            Platform = _project.VersionOf(scenery).ToString(),
             Package = scenery.Package,
             MadeFrom = scenery.Chunk,
             AssetType = typeof(Scenery).FullName!,
@@ -504,7 +504,7 @@ public sealed class PrefabLibrary
     /// </summary>
     public bool CanPlace(Prefab prefab, LevelChunk chunk, bool chunkHasResource, out string reason)
     {
-        if (prefab.Platform != _project.GetPlatform(chunk.Package).ToString())
+        if (prefab.Platform != _project.VersionOf(chunk).ToString())
         {
             reason = $"Made from the {prefab.Platform} version of the game";
             return false;

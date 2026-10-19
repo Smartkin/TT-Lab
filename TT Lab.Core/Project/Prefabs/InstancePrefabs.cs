@@ -35,7 +35,7 @@ public static class InstancePrefabs
         var assetManager = project.AssetManager;
         var chunks = assetManager.GetAllAssetsOf<LevelChunk>().Where(chunk => chunk.AdditionalPath != null)
             .OrderBy(chunk => chunk.AdditionalPath, StringComparer.Ordinal).ToList();
-        var platforms = chunks.Select(chunk => project.GetPlatform(chunk.Package)).Distinct().ToList();
+        var platforms = chunks.Select(chunk => project.VersionOf(chunk)).Distinct().ToList();
         var objectNames = new Dictionary<LabURI, string>();
         var existing = library.Load();
         var known = existing.Where(IsObjectInstance).Select(prefab => (prefab.Platform, ConfigurationOf(prefab.Data))).ToHashSet();
@@ -47,7 +47,7 @@ public static class InstancePrefabs
             var configurations = new HashSet<string>(StringComparer.Ordinal);
             // A new prefab doesn't take the place of one the folder has
             var namesTaken = PrefabLibrary.NamesByFolder(existing);
-            foreach (var chunk in chunks.Where(chunk => project.GetPlatform(chunk.Package) == platform))
+            foreach (var chunk in chunks.Where(chunk => project.VersionOf(chunk) == platform))
             {
                 foreach (var instance in chunk.ChunkResources.Where(assetManager.DoesAssetExist).Select(assetManager.GetAsset).OfType<ObjectInstance>())
                 {

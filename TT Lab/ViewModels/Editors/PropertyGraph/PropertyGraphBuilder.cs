@@ -7,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using TT_Lab.AssetData;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Overrides;
 
 namespace TT_Lab.ViewModels.Editors.PropertyGraph;
 
@@ -16,8 +17,14 @@ public static class PropertyGraphBuilder
     /// <param name="overrides">The views of a chunk's document made again over the same data, with what it edited in them</param>
     public static PropertyGraph Build(IDocumentModel document, Action<IAsset>? assetRead = null, ChunkOverrideSession? overrides = null)
     {
-        // A chunk's document edits the assets it shares with other chunks through its views of them
-        var graphTracker = new PropertyGraphTracker { Overrides = document is LevelChunk chunk ? overrides ?? new ChunkOverrideSession(chunk) : null, AssetRead = assetRead };
+        // A chunk's document edits the assets it shares with other chunks through its views of them, every document the game's assets
+        // through the project's overrides of them
+        var graphTracker = new PropertyGraphTracker
+        {
+            Overrides = document is LevelChunk chunk ? overrides ?? new ChunkOverrideSession(chunk) : null,
+            Layers = new LayerSession(),
+            AssetRead = assetRead
+        };
         var rootNode = BuildNode(document, null, "Root", graphTracker);
         return new PropertyGraph(rootNode, graphTracker);
     }
@@ -319,6 +326,11 @@ public static class PropertyGraphBuilder
 public class PropertyGraphTracker
 {
     public ChunkOverrideSession? Overrides { get; init; }
+
+    /// <summary>
+    /// What the document's editors show of the game's assets' layers, every document has one
+    /// </summary>
+    public LayerSession? Layers { get; init; }
 
     public Action<IAsset>? AssetRead { get; init; }
 

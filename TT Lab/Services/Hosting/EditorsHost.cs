@@ -66,6 +66,9 @@ internal sealed class EditorsHost : IEditorHost
 
     public IReadOnlySet<string> LinksKeptByHistory(IReadOnlySet<string> links) => UndoHistory.LinksKept(links);
 
+    // The project's overrides of the assets changed outside the editors, which show what they have of their own again
+    internal static void TellLayersChanged(IReadOnlyCollection<IAsset> assets, bool tellChanged) => DocumentViewModel.TellLayersChanged(assets, tellChanged);
+
     // The asset's own tab's, once it's loaded
     private static DocumentViewModel? DocumentOf(LabURI asset)
     {

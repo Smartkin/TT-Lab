@@ -100,6 +100,14 @@ public interface IAsset : IDocumentModel
     /// </summary>
     [JsonProperty(Required = Required.Always)]
     LabURI Package { get; set; }
+
+    /// <summary>
+    /// The game's package an asset the project added to one of the game's chunks extends, none for every other asset: the asset is of
+    /// that package's version and chunks (<see cref="HomePackages.HomePackage"/>), its files are in the project's package under that
+    /// package's name, where the project's overrides of the game's assets are
+    /// </summary>
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    LabURI? Extends { get; set; }
         
     /// <summary>
     /// All the assets that are referenced by this one

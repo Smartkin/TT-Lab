@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using TT_Lab.AssetData;
 using TT_Lab.Assets.Factory;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Project;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 
@@ -59,9 +60,10 @@ public class Folder : SerializableAsset
 
     public override void Delete()
     {
-        AssetManager.Get().RemoveAsset(this);
         var projectPath = ProjectContext.Current!.ProjectPath;
         var directory = Path.Combine(projectPath, GetPath().TrimStart('/'));
+        WriteGuard.CheckReadOnly(directory);
+        AssetManager.Get().RemoveAsset(this);
         if (Directory.Exists(directory))
         {
             Directory.Delete(directory, true);

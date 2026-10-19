@@ -23,8 +23,9 @@ public class InstanceElementGenericViewModel<T> : InstanceElementViewModel where
             Chunk = Asset.Chunk,
             LayoutID = Asset.LayoutID,
             Variation = Asset.Chunk + Locator.Current.GetService<ProjectManager>()!.OpenedProject!.BasePackage.ID,
-            ID = TwinIdGeneratorServiceProvider.GetGeneratorForChunk<T>(Asset.Chunk, Asset.Package, MiscUtils.ConvertEnum<Enums.Layouts>(Asset.LayoutID!)).GenerateTwinId(),
-            Package = Asset.Package
+            ID = TwinIdGeneratorServiceProvider.GetGeneratorForChunk<T>(Asset.Chunk, Asset.HomePackage(), MiscUtils.ConvertEnum<Enums.Layouts>(Asset.LayoutID!)).GenerateTwinId(),
+            Package = Asset.Package,
+            Extends = Asset.Extends
         };
         newInstance.InvariantName = Asset.InvariantName + newInstance.ID;
         newInstance.Alias = Asset.Name;

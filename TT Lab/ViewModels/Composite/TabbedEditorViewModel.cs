@@ -289,7 +289,7 @@ public abstract partial class TabbedEditorViewModel : Document
         var unplaced = AssetManager.Get().GetAssets()
             .OfType<SerializableAsset>()
             .Where(asset => asset is SerializableInstance || ownKinds.Contains(asset.GetType()))
-            .Where(asset => asset.IsUnsaved && asset.Package == chunk.Package && asset.Chunk == chunk.AdditionalPath && !listed.Contains(asset.URI))
+            .Where(asset => asset.IsUnsaved && chunk.Owns(asset) && !listed.Contains(asset.URI))
             .ToList();
         foreach (var asset in unplaced)
         {

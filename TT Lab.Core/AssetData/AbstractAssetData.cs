@@ -173,7 +173,11 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
         
         var assetsPath = System.IO.Path.Combine(ProjectContext.Current!.ProjectPath, "assets");
         var fullPath = System.IO.Path.Combine(assetsPath, dataPath);
-        SaveInternal(fullPath, settings);
+        using (WriteGuard.Check(fullPath))
+        {
+            SaveInternal(fullPath, settings);
+        }
+
         AssetFileStamps.Record(fullPath);
         Project.Links.LinkIndex.Written(fullPath);
     }
@@ -204,7 +208,11 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
 
     public void SaveTo(String dataPath, JsonSerializerSettings? settings = null)
     {
-        SaveInternal(dataPath, settings);
+        using (WriteGuard.Check(dataPath))
+        {
+            SaveInternal(dataPath, settings);
+        }
+
         AssetFileStamps.Record(dataPath);
         Project.Links.LinkIndex.Written(dataPath);
     }

@@ -25,6 +25,11 @@ public class PropertyGraph
     /// Views of the assets a chunk's document shares with other chunks, other documents don't have any
     /// </summary>
     public TT_Lab.Assets.ChunkOverrideSession? Overrides => Tracker.Overrides;
+
+    /// <summary>
+    /// What the document's editors show of the game's assets' layers (<see cref="TT_Lab.Assets.Overrides.LayerSession"/>)
+    /// </summary>
+    public TT_Lab.Assets.Overrides.LayerSession? Layers => Tracker.Layers;
     
     /// <summary>
     /// Goes up whenever nodes come, go or move, the nodes' paths are worked out again after

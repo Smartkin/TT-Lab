@@ -1,5 +1,6 @@
 using Avalonia.Headless.XUnit;
 using TT_Lab.AssetData.Instance;
+using TT_Lab.AssetData.Instance.Particle;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Assets.Overrides;
@@ -7,13 +8,15 @@ using TT_Lab.Project;
 using TT_Lab.Tests.Support;
 using TT_Lab.Util;
 using TT_Lab.ViewModels.Editors;
+using TT_Lab.ViewModels.Editors.Instance;
 using Twinsanity.TwinsanityInterchange.Common;
 using Path = System.IO.Path;
 
 namespace TT_Lab.Tests.Editor;
 
 // A game's chunk's document saved while the game's packages are read-only: the chunk leaves its resources to the document, which saves
-// the ones it changed into the project's overrides of them, and the game's files stay as they were
+// the ones it changed into the project's overrides of them, and the game's files stay as they were. So do the other chunks' particles a
+// renamed default system's emitters get renamed in
 [Collection(ProjectCollection.Name)]
 public sealed class ReadOnlyChunkSavingTests : IDisposable
 {
@@ -61,5 +64,31 @@ public sealed class ReadOnlyChunkSavingTests : IDisposable
         Assert.False(File.Exists(OverrideStore.PathOf(layer, chunk.URI)));
         Assert.Equal(["AssetData.Coords.X", "AssetData.Coords.Y", "AssetData.Coords.Z"], OverrideFile.Read(OverrideStore.PathOf(layer, moved.URI)).Delta.Set.Keys);
         Assert.False(document.IsDirty);
+    }
+
+    // Renaming a system of the default chunk renames the emitters of the other chunks playing it, a game's chunk's in the project's override
+    // of its particles
+    [AvaloniaFact]
+    public async Task TheGamesChunksRenamedEmittersGoIntoTheirOverrides()
+    {
+        var defaults = _project.Add(new DefaultParticles { Chunk = "startup/default" }, "Global Particles", package: _project.Project.GlobalPackagePS2);
+        var defaultsData = new DefaultParticleData(defaults);
+        defaultsData.ParticleSystems.Add(new ParticleSystem { Name = "FIRE" });
+        defaults.SetData(defaultsData);
+        var cave = _project.Add(new Particles { Chunk = "levels/cave" }, "Cave Particles", package: _project.Project.Ps2Package);
+        var caveData = new ParticleData(cave);
+        caveData.ParticleInstances.Add(new ParticleSystemInstance { Name = "FIRE" });
+        cave.SetData(caveData);
+        _project.WriteRetail();
+        var retail = RetailFiles();
+        Assert.False(cave.IsLoaded);
+
+        Assert.Equal(1, await ParticleSystemLinks.RenameInOtherChunksAsync(defaults, new Dictionary<string, string> { ["FIRE"] = "BLAZE" }));
+
+        Assert.Equal(retail, RetailFiles());
+        var layer = _project.Project.Overrides.Layers.Single(each => each.IsWritable);
+        var written = OverrideFile.Read(OverrideStore.PathOf(layer, cave.URI));
+        Assert.Equal("BLAZE", (string)written.Delta.Set["AssetData.ParticleInstances[0].Name"]!);
+        Assert.Equal(["BLAZE"], ((IAsset)cave).GetData<ParticleData>().ParticleInstances.Select(emitter => emitter.Name));
     }
 }

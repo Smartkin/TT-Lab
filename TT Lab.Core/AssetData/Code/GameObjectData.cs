@@ -264,7 +264,7 @@ namespace TT_Lab.AssetData.Code
                 // Objects that list nothing still use the sequences of the objects they're copies of
                 if (!found && e is > 500 and < 616)
                 {
-                    var link = assetManager.GetRelatedAssetsOf<BehaviourCommandsSequence>(Owner.Package)
+                    var link = assetManager.GetRelatedAssetsOf<BehaviourCommandsSequence>(Owner.HomePackage())
                         .Select(sequence => sequence.BehaviourGraphLinks.GetValueOrDefault(e))
                         .FirstOrDefault(uri => uri != null);
                     if (link != null)
@@ -279,7 +279,7 @@ namespace TT_Lab.AssetData.Code
                     var id = e;
                     if (id % 2 == 0)
                     {
-                        var allGraphs = assetManager.GetRelatedAssetsOf<BehaviourGraph>(Owner.Package);
+                        var allGraphs = assetManager.GetRelatedAssetsOf<BehaviourGraph>(Owner.HomePackage());
                         foreach (var graph in allGraphs)
                         {
                             if (graph.MapStarterIdToSelf(id) == -1)
@@ -349,7 +349,7 @@ namespace TT_Lab.AssetData.Code
                     }
                     else
                     {
-                        var allCms = assetManager.GetRelatedAssetsOf<BehaviourCommandsSequence>(Owner.Package);
+                        var allCms = assetManager.GetRelatedAssetsOf<BehaviourCommandsSequence>(Owner.HomePackage());
                         foreach (var cm in allCms)
                         {
                             if (cm.BehaviourGraphLinks.ContainsKey(e))

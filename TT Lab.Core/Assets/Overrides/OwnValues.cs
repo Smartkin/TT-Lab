@@ -111,9 +111,19 @@ public static class OwnValues
     /// </summary>
     public static JToken? BaselineValueAt(JObject below, JObject current, string indexPath, ListRules rules)
     {
+        return BaselinePathAt(below, current, indexPath, rules) is { } path ? JsonPaths.Find(below, path)?.DeepClone() : null;
+    }
+
+    /// <summary>
+    /// Where the value at the path of the current document is in the layer below's, its keyed lists' elements at their indexes there: none
+    /// where it has none
+    /// </summary>
+    public static string? BaselinePathAt(JObject below, JObject current, string indexPath, ListRules rules)
+    {
         JToken? belowToken = below;
         JToken? currentToken = current;
         var path = string.Empty;
+        var belowPath = string.Empty;
         foreach (var segment in AssetOverrides.Segments(indexPath))
         {
             if (JsonPaths.IsIndex(segment, out var index) && belowToken is JArray belowList && currentToken is JArray currentList &&
@@ -126,11 +136,13 @@ public static class OwnValues
 
                 belowToken = belowList[alignment.BelowIndexes[index]];
                 currentToken = currentList[index];
+                belowPath = JsonPaths.Index(belowPath, alignment.BelowIndexes[index]);
             }
             else
             {
                 belowToken = JsonPaths.Child(belowToken, segment);
                 currentToken = JsonPaths.Child(currentToken, segment);
+                belowPath = JsonPaths.Append(belowPath, segment);
             }
 
             if (belowToken == null)
@@ -141,7 +153,7 @@ public static class OwnValues
             path = JsonPaths.Append(path, segment);
         }
 
-        return belowToken.DeepClone();
+        return belowPath;
     }
 }
 
