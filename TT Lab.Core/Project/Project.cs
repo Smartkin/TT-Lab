@@ -63,6 +63,12 @@ public class Project : IProject
 
     public string Version { get; private set; } = CURRENT_VERSION;
 
+    // A project's file without it was written before the game's packages were read-only, when TT Lab wrote them in place
+    public bool LegacyMode { get; set; } = true;
+
+    // Until what's added to and taken out of the game's chunks goes into overrides, new projects write the game's packages in place
+    internal const bool NewProjectsAreLegacy = true;
+
     // Where the project is when that isn't where it was made (copied, moved, cloned under another name): its file only says where it was made
     [JsonIgnore]
     internal string? Location { get; set; }
@@ -85,6 +91,7 @@ public class Project : IProject
         Path = path;
         DiscContentPathPS2 = discContentPathPS2;
         DiscContentPathXbox = discContentPathXbox;
+        LegacyMode = NewProjectsAreLegacy;
     }
 
     public void CreateProjectStructure()

@@ -1,4 +1,5 @@
 using TT_Lab.Assets;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Project;
 
 namespace TT_Lab.Tests.Support;
@@ -22,20 +23,28 @@ public sealed partial class TestProject : IDisposable
     private readonly string _previousDirectory = Directory.GetCurrentDirectory();
     private readonly ProjectManager _projectManager;
 
-    public TestProject()
+    /// <param name="legacy">Whether the game's packages are written in place (legacy mode), what tests written before they were read-only
+    /// expect, rather than read-only</param>
+    public TestProject(bool legacy = true)
     {
         Connecting();
         Root = Path.Combine(Path.GetTempPath(), "TT Lab Tests", Guid.NewGuid().ToString("N"));
         _projectManager = new ProjectManager();
         Opening(_projectManager);
-        Project = new TT_Lab.Project.Project("Test", Root, string.Empty, string.Empty);
+        Project = new TT_Lab.Project.Project("Test", Root, string.Empty, string.Empty) { LegacyMode = legacy };
         _projectManager.OpenedProject = Project;
         Project.CreateProjectStructure();
         Project.CreateBasePackages();
     }
 
     public string Root { get; }
-    public TT_Lab.Project.Project Project { get; }
+
+    /// <summary>
+    /// The open project, the one read again once it's reopened (<see cref="Reopen"/>)
+    /// </summary>
+    public TT_Lab.Project.Project Project { get; private set; }
+
+    public string ProjectFile => Path.Combine(Project.ProjectPath, $"{Project.Name}.tson");
     public AssetManager AssetManager => Project.AssetManager;
     public string AssetsPath => Path.Combine(Project.ProjectPath, "assets");
 
@@ -66,6 +75,33 @@ public sealed partial class TestProject : IDisposable
     }
 
     /// <summary>
+    /// Writes the project the way unpacking the game does: every asset in place, the game's packages' whatever the mode, nothing recorded
+    /// as legacy mode's writes. The data is let go of, what reads it next reads the files
+    /// </summary>
+    public void WriteRetail()
+    {
+        using (RetailWrites.AllowAll())
+        {
+            Project.Serialize();
+        }
+    }
+
+    /// <summary>
+    /// Writes the project's file and reads the project again the way opening it does (its overrides before its assets), the open project
+    /// from then on. Off the UI thread: opening waits for tasks started on the thread's scheduler (<see cref="ReopenAsync"/> from a test on
+    /// it)
+    /// </summary>
+    public TT_Lab.Project.Project Reopen()
+    {
+        Project.WriteProjectFile();
+        TT_Lab.Project.Project.Deserialize(ProjectFile, _projectManager);
+        Project = (TT_Lab.Project.Project)_projectManager.OpenedProject!;
+        return Project;
+    }
+
+    public Task<TT_Lab.Project.Project> ReopenAsync() => Task.Run(Reopen);
+
+    /// <summary>
     /// Saves the project and builds its tree the way opening it does, every directory under a package becomes a folder
     /// </summary>
     public void BuildProjectTree(params string[] directories)
@@ -92,6 +128,8 @@ public sealed partial class TestProject : IDisposable
 
     public void Dispose()
     {
+        // What legacy mode recorded is written before the project goes, never into a later test's
+        LegacyWrites.Flush();
         Directory.SetCurrentDirectory(_previousDirectory);
         _projectManager.StopTreeWatcher();
         Closing();

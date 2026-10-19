@@ -1,0 +1,272 @@
+using System;
+using System.IO;
+using System.Linq;
+using TT_Lab.AssetData;
+using TT_Lab.Project;
+using TT_Lab.Project.Links;
+using TT_Lab.Util;
+
+namespace TT_Lab.Assets.Overrides;
+
+/// <summary>
+/// Saves the game's assets into the project's overrides of them rather than their own files (<see cref="Takes"/>): what the asset and the
+/// data it saves differ in from the layers below (<see cref="OverrideStore.Baseline"/>), data that isn't JSON as a replacement next to the
+/// override while its bytes aren't the ones below
+/// </summary>
+/// <remarks>
+/// An override that changes nothing goes, with the folders that leaves empty, and one the file has already isn't written again. What's
+/// written or deleted is recorded (<see cref="AssetFileStamps"/>), read into the store and told (<see cref="OverrideStore.LayerChanged"/>)
+/// </remarks>
+public static class OverrideWriter
+{
+    /// <summary>
+    /// Whether the asset's saves go into the project's override of it: an asset of the game's packages while they're read-only, or one the
+    /// project overrides in legacy mode. Never while the game's packages are unpacked
+    /// </summary>
+    public static bool Takes(IAsset asset)
+    {
+        return !RetailWrites.AreAllowed && PackageAccess.IsLayered(asset) && ProjectContext.Current is { } project &&
+               (!project.LegacyMode || project.Overrides.HasProjectOverride(asset));
+    }
+
+    /// <summary>
+    /// Writes the project's override of the asset: its metadata's values and, when its data is loaded and saved
+    /// (<see cref="SerializationFlags.SaveData"/>), its data's against the layers below. Data that isn't saved keeps the values and the data
+    /// file the override has. Refused for an asset whose files the game's package doesn't have: there's nothing to override
+    /// </summary>
+    public static void Save(SerializableAsset asset, SerializationFlags flags)
+    {
+        if (asset.MarkedForDeletion)
+        {
+            return;
+        }
+
+        var project = ProjectContext.Current ?? throw new InvalidOperationException($"{asset.Alias} can't be saved without a project");
+        CheckHasFiles(asset);
+        var store = project.Overrides;
+        bool changed;
+        lock (store.WriteLockOf(asset.URI))
+        {
+            changed = Write(project, store, asset, flags);
+        }
+
+        if (changed)
+        {
+            store.TellLayerChanged([asset]);
+        }
+
+        LinkIndex.Saved(asset);
+    }
+
+    /// <summary>
+    /// Refuses, naming it, an asset the writer has nothing to override of: one whose metadata file the game's package doesn't have (made
+    /// in it, never written, or missing)
+    /// </summary>
+    internal static void CheckHasFiles(SerializableAsset asset)
+    {
+        if (!File.Exists(Path.Combine(asset.FullPath, $"{asset.Name}.json")))
+        {
+            throw new ReadOnlyPackageException($"{asset.Alias} isn't in the files of the game's package {asset.Package.GetPackageName()}, which is read-only: " +
+                                               "new assets go into your own packages, and the game's files come back by unpacking the game's packages again", asset.Package);
+        }
+    }
+
+    // Whether the override or its data file changed
+    private static bool Write(IProject project, OverrideStore store, SerializableAsset asset, SerializationFlags flags)
+    {
+        var layer = store.Layers.Last(each => each.IsWritable);
+        var layers = store.LayersOf(asset.URI, asset.GetType());
+        var own = layers.LastOrDefault(over => over.Layer.IsWritable);
+        var data = asset.IsLoaded && flags.HasFlag(SerializationFlags.SaveData) ? asset.AssetData : null;
+        var jsonData = data != null && AssetOverrides.CanOverrideData(data.GetType()) ? data : null;
+        // The data below: a lower layer's data file in place of the asset's own, else its own
+        var belowData = layers.LastOrDefault(over => !over.Layer.IsWritable && over.ReplacementPath != null)?.ReplacementPath ??
+                        Path.Combine(project.ProjectPath, asset.RetailDataLoadPath);
+        if (data != null && !File.Exists(belowData))
+        {
+            throw new ReadOnlyPackageException($"{asset.Alias}'s data file {belowData} isn't in the files of the game's package {asset.Package.GetPackageName()}: " +
+                                               "unpack the game's packages again", asset.Package);
+        }
+
+        var delta = LayerDiff.Of(store.Baseline(asset, jsonData != null), OverrideDocuments.Package(asset, jsonData), ListRules.For(asset, jsonData));
+        if (jsonData == null && own != null)
+        {
+            Keep(own.Data, delta);
+        }
+
+        var path = own?.FilePath ?? OverrideStore.PathOf(layer, asset.URI);
+        path = Path.Combine(DirectoryCase.Resolve(Path.GetDirectoryName(path)!), Path.GetFileName(path));
+        // Data that isn't saved keeps the override's data file as it names it, there or not
+        var replacement = own?.ReplacementPath != null ? own.Override.Data : null;
+        string? writtenReplacement = null;
+        string? droppedReplacement = null;
+        if (jsonData != null)
+        {
+            // The values have all of the data against the layers below, a data file of the override would be read in their place
+            droppedReplacement = own?.ReplacementPath;
+            replacement = null;
+        }
+        else if (data != null)
+        {
+            (replacement, writtenReplacement) = SaveReplacement(asset, data, belowData, path, own?.ReplacementPath, replacement);
+        }
+
+        var file = new OverrideFile { Asset = asset.URI, Type = TypeKeys.KeyOf(asset.GetType()), Delta = delta, Data = replacement };
+        var overrideChanged = false;
+        if (file.IsEmpty)
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+                AssetFileStamps.Forget(path);
+                overrideChanged = true;
+            }
+        }
+        else if (!File.Exists(path) || File.ReadAllText(path) != file.ToText())
+        {
+            DirectoryCase.Create(Path.GetDirectoryName(path)!);
+            file.Write(path);
+            AssetFileStamps.Record(path);
+            overrideChanged = true;
+        }
+
+        if (droppedReplacement != null && File.Exists(droppedReplacement))
+        {
+            Delete(droppedReplacement);
+        }
+        else
+        {
+            droppedReplacement = null;
+        }
+
+        if (writtenReplacement != null)
+        {
+            AssetFileStamps.Record(writtenReplacement);
+            LinkIndex.Written(writtenReplacement);
+        }
+
+        if (overrideChanged)
+        {
+            store.Refresh([path]);
+        }
+
+        DeleteEmptyFolders(Path.GetDirectoryName(path)!, layer.Root);
+        return overrideChanged || writtenReplacement != null || droppedReplacement != null;
+    }
+
+    // The data's values the project's override has, kept while the data isn't saved
+    private static void Keep(OverrideDelta data, OverrideDelta delta)
+    {
+        foreach (var (path, value) in data.Set)
+        {
+            delta.Set[path] = value.DeepClone();
+        }
+
+        delta.Unset.UnionWith(data.Unset);
+        foreach (var (path, list) in data.Lists)
+        {
+            delta.Lists[path] = list;
+        }
+    }
+
+    // Data that isn't JSON, written next to the override in place of the data below it unless it's the bytes below (its own data file's or
+    // a lower layer's replacement): a replacement there already is kept whatever its bytes (an identical replacement is what Blender
+    // edits), and kept as it is when the data is its bytes
+    private static (OverrideReplacement? Replacement, string? Written) SaveReplacement(SerializableAsset asset, AbstractAssetData data, string below,
+        string overridePath, string? replacementPath, OverrideReplacement? kept)
+    {
+        var existing = replacementPath != null && File.Exists(replacementPath) ? replacementPath : null;
+        var target = replacementPath ?? Path.Combine(Path.GetDirectoryName(overridePath)!, asset.Data);
+        target = Path.Combine(DirectoryCase.Create(Path.GetDirectoryName(target)!), Path.GetFileName(target));
+        var temporary = $"{target}.tmp";
+        try
+        {
+            data.SaveTo(temporary);
+        }
+        catch
+        {
+            Delete(temporary);
+            throw;
+        }
+
+        AssetFileStamps.Forget(temporary);
+        // Data that wrote nothing (a texture without its pixels) leaves the override's data file as it is
+        if (!File.Exists(temporary))
+        {
+            return (kept, null);
+        }
+
+        var bytes = FileListing.Sha256OfFile(temporary);
+        var belowBytes = FileListing.Sha256OfFile(below);
+        if (existing != null && FileListing.Sha256OfFile(existing) == bytes)
+        {
+            File.Delete(temporary);
+            return (new OverrideReplacement(Path.GetFileName(existing), belowBytes), null);
+        }
+
+        if (existing == null && bytes == belowBytes)
+        {
+            File.Delete(temporary);
+            return (null, null);
+        }
+
+        File.Move(temporary, target, true);
+        return (new OverrideReplacement(Path.GetFileName(target), belowBytes), target);
+    }
+
+    /// <summary>
+    /// Deletes the project's override of the asset and its data file, with the folders that leaves empty, and reads the store's index again:
+    /// whether it had one
+    /// </summary>
+    internal static bool DeleteOwn(OverrideStore store, IAsset asset)
+    {
+        var own = store.LayersOf(asset.URI, asset.GetType()).Where(over => over.Layer.IsWritable).ToList();
+        if (own.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (var over in own)
+        {
+            Delete(over.FilePath);
+            if (over.ReplacementPath != null)
+            {
+                Delete(over.ReplacementPath);
+            }
+        }
+
+        store.Refresh(own.Select(over => over.FilePath));
+        foreach (var over in own)
+        {
+            DeleteEmptyFolders(Path.GetDirectoryName(over.FilePath)!, over.Layer.Root);
+        }
+
+        return true;
+    }
+
+    private static void Delete(string path)
+    {
+        if (File.Exists(path))
+        {
+            File.Delete(path);
+        }
+
+        AssetFileStamps.Forget(path);
+    }
+
+    // The folders from the one given up that are empty, never the layer's own folder or what's outside it
+    private static void DeleteEmptyFolders(string folder, string root)
+    {
+        var top = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar;
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        for (var directory = new DirectoryInfo(Path.GetFullPath(folder)); directory != null; directory = directory.Parent)
+        {
+            if (!directory.FullName.StartsWith(top, comparison) || !directory.Exists || directory.EnumerateFileSystemInfos().Any())
+            {
+                return;
+            }
+
+            directory.Delete();
+        }
+    }
+}

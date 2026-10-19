@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData;
+using TT_Lab.Hosting;
 using TT_Lab.Project;
 using TT_Lab.Util;
 
@@ -787,6 +788,59 @@ public sealed class OverrideStore
     /// What writes the asset's overrides holds while it does
     /// </summary>
     internal object WriteLockOf(LabURI uri) => _writeLocks.GetOrAdd(uri, _ => new object());
+
+    /// <summary>
+    /// Takes the project's override of the asset away: the editors showing the asset close first, asking about their unsaved changes like
+    /// for deleting and moving it, then the override's file and its data file go, the asset's metadata is read again in place with the
+    /// layers below, its data is let go of so what reads it next reads theirs, and the editors that drew it without showing it (a scene
+    /// drawing a texture) draw it again. False when the project has no override of the asset or closing its editors was cancelled, which
+    /// leaves everything as it was
+    /// </summary>
+    /// <remarks>
+    /// The editors close before anything is read again: one keeping its unsaved changes lost what they changed of the metadata read again
+    /// under it, and went on editing lists the asset no longer had (a chunk's resources). An editor opened meanwhile keeps the data until
+    /// the editors showing the asset again let go of it
+    /// </remarks>
+    public async Task<bool> RevertAsync(IAsset asset)
+    {
+        if (!HasProjectOverride(asset))
+        {
+            return false;
+        }
+
+        var editors = EditorHost.Current;
+        if (editors != null && !await editors.CloseEditorsReferencing(new HashSet<LabURI> { asset.URI }))
+        {
+            Log.WriteLine($"Reverting {asset.Alias} was cancelled.");
+            return false;
+        }
+
+        lock (WriteLockOf(asset.URI))
+        {
+            if (!OverrideWriter.DeleteOwn(this, asset))
+            {
+                return false;
+            }
+
+            if (asset is SerializableAsset serializable)
+            {
+                serializable.ReadSaved();
+            }
+        }
+
+        if (editors?.IsShown(asset.URI) != true)
+        {
+            asset.UnloadData();
+        }
+
+        TellLayerChanged([asset]);
+        if (editors != null)
+        {
+            MainThread.Current.Post(() => _ = editors.ShowChangedAssets([asset]));
+        }
+
+        return true;
+    }
 
     private void Tell(string key, string text)
     {

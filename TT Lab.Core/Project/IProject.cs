@@ -84,6 +84,13 @@ namespace TT_Lab.Project
         string Version { get; }
 
         /// <summary>
+        /// Whether the game's packages are written in place, what TT Lab writes of them recorded (<see cref="Assets.Overrides.LegacyWrites"/>),
+        /// rather than read-only with the project's own package overriding them (<see cref="Assets.Overrides.PackageAccess"/>)
+        /// </summary>
+        [JsonProperty]
+        bool LegacyMode { get; set; }
+
+        /// <summary>
         /// Project's root file path
         /// </summary>
         string ProjectPath { get; }

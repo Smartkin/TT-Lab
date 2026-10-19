@@ -6,6 +6,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData;
 using TT_Lab.Assets.Graphics;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
 using TT_Lab.Project;
@@ -152,6 +153,13 @@ public class LevelChunk : SerializableAsset
     {
         var assetManager = AssetManager.Get();
         var allCurrentAssets = ChunkResources.Select(assetManager.GetAsset).ToList();
+        // A new resource the writer takes (in a game's package) has no files of the game's to override and is refused, before the chunk is
+        // written: its override listed the resource, which never got files and wasn't in the project opened again
+        foreach (var asset in allCurrentAssets.OfType<SerializableAsset>().Where(asset => asset.IsUnsaved && OverrideWriter.Takes(asset)))
+        {
+            OverrideWriter.CheckHasFiles(asset);
+        }
+
         var chunkFolder = GetChunkFolder();
         foreach (var asset in chunkFolder.Children.Select(assetManager.GetAsset))
         {
@@ -170,18 +178,35 @@ public class LevelChunk : SerializableAsset
             {
                 assetManager.AddAsset(asset);
             }
+
+            // The game's resources saved into overrides are saved by the document that changed them (its changed assets): the layers below
+            // aren't read again for every instance of the chunk. A new one is saved here, it was checked above
+            if (OverrideWriter.Takes(asset) && asset is not SerializableAsset { IsUnsaved: true })
+            {
+                continue;
+            }
+
             asset.Save();
         }
     }
 
     public override void Serialize(SerializationFlags serializationFlags = SerializationFlags.None)
     {
+        // A game's chunk saves into the project's override of it while its package is read-only
+        if (OverrideWriter.Takes(this))
+        {
+            OverrideWriter.Save(this, serializationFlags);
+            return;
+        }
+
         // By its URI like every asset: the chunk's path has the separators of the system the project was made on, a Windows path is the
         // name of one folder on Linux, and its folder can be named in another case (the default chunk's in a project made on Windows)
         var path = DirectoryCase.Create(FullPath);
+        var file = Path.Combine(path, $"{Name}.json");
+        using var legacyWrite = LegacyWrites.Watch(this, file);
 
         var json = JsonConvert.SerializeObject(this, Formatting.Indented);
-        using (FileStream fs = new(Path.Combine(path, $"{Name}.json"), FileMode.Create, FileAccess.Write))
+        using (FileStream fs = new(file, FileMode.Create, FileAccess.Write))
         using (BinaryWriter writer = new(fs))
         {
             writer.Write(json.ToCharArray());
