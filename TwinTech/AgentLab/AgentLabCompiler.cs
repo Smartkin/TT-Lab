@@ -122,7 +122,6 @@ public static class AgentLabCompiler
     /// <inheritdoc cref="AgentLabCompiler"/>
     /// </summary>
     /// <param name="script">AgentLab code</param>
-    /// <param name="resolver">Object reference resolvers to game IDs depending on the script type that is being compiled</param>
     /// <param name="options">Compiler settings</param>
     /// <returns>AgentLab object in bytecode</returns>
     public static CompilerResult Compile(string script, CompilerOptions options)
@@ -130,10 +129,8 @@ public static class AgentLabCompiler
         var result = new CompilerResult() { CompilerOptions = options };
         try
         {
-            var lexer = new AgentLabLexer(script);
-            var parser = new AgentLabParser(lexer);
             // Lexical analysis
-            var tree = parser.Parse();
+            var tree = Parse(script, false);
             var symbolTable = new AgentLabSymbolTableBuilder();
             // Semantical analysis
             symbolTable.BuildBuiltInTypes().BuildActions(options.ActionDefinitionsFile).BuildConditions().BuildFromAst(tree);
@@ -159,7 +156,7 @@ public static class AgentLabCompiler
         var result = new CompilerResult() { CompilerOptions = options };
         try
         {
-            var tree = new AgentLabParser(new AgentLabLexer(script)).ParseCommands();
+            var tree = Parse(script, true);
             if (tree == null)
             {
                 result.Add(options.CommandPack.Construct());
@@ -183,13 +180,13 @@ public static class AgentLabCompiler
     /// </summary>
     /// <param name="script">AgentLab code</param>
     /// <param name="actionDefinitionsFile">Name of the AgentLab file that contains action definitions</param>
-    /// <returns>Status with the first found error</returns>
+    /// <returns>Status with the first found error, <see cref="DiagnoseCommands"/>'s first error</returns>
     public static CompilerStatus CheckCommands(string script, string actionDefinitionsFile)
     {
         var status = new CompilerStatus();
         try
         {
-            var tree = new AgentLabParser(new AgentLabLexer(script)).ParseCommands();
+            var tree = Parse(script, true);
             if (tree != null)
             {
                 new AgentLabSymbolTableBuilder().BuildBuiltInTypes().BuildActions(actionDefinitionsFile).BuildConditions().BuildFromAst(tree);
@@ -209,14 +206,13 @@ public static class AgentLabCompiler
     /// <param name="script">AgentLab code</param>
     /// <param name="actionDefinitionsFile">Name of the AgentLab file that contains action definitions</param>
     /// <param name="behaviourExists">Tells whether the behaviour a state refers to (by name or string) exists, null leaves the references unchecked</param>
-    /// <returns>Status with the first found error</returns>
+    /// <returns>Status with the first found error, <see cref="Diagnose(string, string, Func{string, bool})"/>'s first error</returns>
     public static CompilerStatus Check(string script, string actionDefinitionsFile, Func<string, bool> behaviourExists = null)
     {
         var status = new CompilerStatus();
         try
         {
-            var parser = new AgentLabParser(new AgentLabLexer(script));
-            var tree = parser.Parse();
+            var tree = Parse(script, false);
             new AgentLabSymbolTableBuilder().BuildBuiltInTypes().BuildActions(actionDefinitionsFile).BuildConditions().CheckBehaviours(behaviourExists).BuildFromAst(tree);
         }
         catch (Exception ex)
@@ -225,5 +221,75 @@ public static class AgentLabCompiler
         }
 
         return status;
+    }
+
+    /// <summary>
+    /// Checks the script like <see cref="Check"/>, telling every error and warning it has with its place in the script instead of the first
+    /// error: the syntax error its parse stops at, or the errors and warnings of what it says, one per statement at most
+    /// </summary>
+    /// <param name="script">AgentLab code</param>
+    /// <param name="actionDefinitionsFile">Name of the AgentLab file that contains action definitions</param>
+    /// <param name="behaviourExists">Tells whether the behaviour a state refers to (by name or string) exists, null leaves the references unchecked</param>
+    /// <returns>Everything wrong with the script, the first error the one <see cref="Check"/> gives</returns>
+    public static AgentLabDiagnostics Diagnose(string script, string actionDefinitionsFile, Func<string, bool> behaviourExists = null)
+    {
+        return Diagnose(script, false, actionDefinitionsFile, behaviourExists);
+    }
+
+    /// <summary>
+    /// Checks a list of commands, like an object's command pack, like <see cref="CheckCommands"/>, telling every error and warning it has
+    /// with its place in the script instead of the first error. No commands at all are a valid list
+    /// </summary>
+    /// <param name="script">AgentLab code</param>
+    /// <param name="actionDefinitionsFile">Name of the AgentLab file that contains action definitions</param>
+    /// <returns>Everything wrong with the commands, the first error the one <see cref="CheckCommands"/> gives</returns>
+    public static AgentLabDiagnostics DiagnoseCommands(string script, string actionDefinitionsFile)
+    {
+        return Diagnose(script, true, actionDefinitionsFile, null);
+    }
+
+    private static AgentLabDiagnostics Diagnose(string script, bool commandsOnly, string actionDefinitionsFile, Func<string, bool> behaviourExists)
+    {
+        IAgentLabTreeNode tree;
+        try
+        {
+            tree = Parse(script, commandsOnly);
+        }
+        catch (Exception ex)
+        {
+            return new AgentLabDiagnostics(AgentLabDiagnostic.Of(ex), null);
+        }
+
+        if (tree == null)
+        {
+            return new AgentLabDiagnostics(null, null);
+        }
+
+        var builder = new AgentLabSymbolTableBuilder();
+        try
+        {
+            builder.BuildBuiltInTypes().BuildActions(actionDefinitionsFile).BuildConditions().CheckBehaviours(behaviourExists);
+        }
+        catch (Exception ex)
+        {
+            // Nothing of the script can be checked without its definitions
+            return new AgentLabDiagnostics(null, new[] { AgentLabDiagnostic.Of(ex) });
+        }
+
+        return new AgentLabDiagnostics(null, builder.DiagnoseFromAst(tree));
+    }
+
+    // The script's tree: a behaviour, a library, definitions or commands, or for commandsOnly only commands, null for none
+    private static IAgentLabTreeNode Parse(string script, bool commandsOnly)
+    {
+        var parser = new AgentLabParser(new AgentLabLexer(script));
+        try
+        {
+            return commandsOnly ? parser.ParseCommands() : parser.Parse();
+        }
+        catch (AgentLabSyntaxException ex) when (AgentLabLexer.IsUnknownCharacterAt(script, ex.Offset))
+        {
+            throw AgentLabLexer.UnknownCharacterError(script, ex);
+        }
     }
 }

@@ -124,11 +124,56 @@ public class AgentLabLexer : IDisposable
         return keywords;
     }
 
-    // Characters that end a word or a number
+    // The characters of the operators, brackets, punctuation and quotes, tokens of their own: a number ends at them (and at whitespace),
+    // a word at any character that isn't a word's
     private static bool IsReserved(char character)
     {
         return character is '/' or '*' or '!' or '[' or ']' or '{' or '}' or '(' or ')' or '+' or '-' or '=' or ';' or ':' or ',' or '>' or '<'
             or '"' or '\'' or '~';
+    }
+
+    // What a word is made of, the characters of an identifier
+    private static bool IsWordCharacter(char character)
+    {
+        return char.IsLetterOrDigit(character) || character == '_';
+    }
+
+    /// <summary>
+    /// Whether the token at <paramref name="offset"/> of the text is a character no token is made of (<c>@</c>, <c>#</c>, <c>.</c> outside
+    /// a number, ...): the lexer gives it as an <see cref="AgentLabToken.TokenType.Undefined"/> token of its own, which no rule takes,
+    /// so a parse stops at it
+    /// </summary>
+    public static bool IsUnknownCharacterAt(string text, int offset)
+    {
+        if (text == null || offset < 0 || offset >= text.Length)
+        {
+            return false;
+        }
+
+        var character = text[offset];
+        return !char.IsWhiteSpace(character) && !IsReserved(character) && !IsWordCharacter(character);
+    }
+
+    // The error a parse stopped at a character no token is made of with, naming the character: no rule takes one, so wherever the
+    // parse stops at it it's the character that's wrong, the parser only says which token it expected there
+    internal static AgentLabSyntaxException UnknownCharacterError(string text, AgentLabSyntaxException parseError)
+    {
+        var character = text.Substring(parseError.Offset, parseError.Length);
+        var token = new AgentLabToken(AgentLabToken.TokenType.Undefined, character).WithPosition(parseError.Line, parseError.Column).WithSpan(parseError.Offset, parseError.Length);
+        return new AgentLabSyntaxException($"Unknown character {Describe(character)}", token, parseError);
+    }
+
+    // A character as it's written, or its code point when it shows as nothing (a control or format character, a lone surrogate)
+    private static string Describe(string character)
+    {
+        var category = CharUnicodeInfo.GetUnicodeCategory(character, 0);
+        if (category is not (UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.Surrogate or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned))
+        {
+            return $"'{character}'";
+        }
+
+        var codePoint = character.Length == 2 && char.IsSurrogatePair(character[0], character[1]) ? char.ConvertToUtf32(character[0], character[1]) : character[0];
+        return $"U+{codePoint:X4}";
     }
 
     /// <summary>
@@ -323,7 +368,19 @@ public class AgentLabLexer : IDisposable
         }
 
         var start = _position;
-        SkipWord();
+        if (!IsWordCharacter(character))
+        {
+            // A character no token is made of is one of its own the parser stops at, it used to go into a word with what was around it
+            // (X(@) gave the command a const named @). A character past the BMP is its two halves
+            _position += char.IsHighSurrogate(character) && char.IsLowSurrogate(CharAt(_position + 1)) ? 2 : 1;
+            return new AgentLabToken(AgentLabToken.TokenType.Undefined, _text.Substring(start, _position - start));
+        }
+
+        while (_position < _text.Length && IsWordCharacter(_text[_position]))
+        {
+            _position++;
+        }
+
         var word = _text.Substring(start, _position - start);
         return Keywords.TryGetValue(word, out var keyword) ? keyword : new AgentLabToken(AgentLabToken.TokenType.Identifier, word);
     }
