@@ -163,7 +163,7 @@ public class AgentLabSpanTests
         Assert.All(bodies, body => Assert.Equal(("{", "}"), (Text(Script, Prop<AgentLabToken>(body, "OpenBrace")), Text(Script, Prop<AgentLabToken>(body, "CloseBrace")))));
         Assert.Equal(Script.IndexOf("{\n         window"), Prop<AgentLabToken>(bodies[1], "OpenBrace").Start);
 
-        string Statement(IAgentLabTreeNode body, string name) => Prop<TextSpan?>(body, name) is { } span ? Text(Script, span) : null;
+        string? Statement(IAgentLabTreeNode body, string name) => Prop<TextSpan?>(body, name) is { } span ? Text(Script, span) : null;
         Assert.Equal(["restart = true;", null, null, null], new[] { "RestartStatement", "WindowStatement", "WeightStatement", "ThresholdStatement" }.Select(name => Statement(bodies[0], name)));
         Assert.Equal([null, "window = 0x1F;", "weight = 8;", null], new[] { "RestartStatement", "WindowStatement", "WeightStatement", "ThresholdStatement" }.Select(name => Statement(bodies[1], name)));
         Assert.Equal([null, null, null, "threshold = 1;"], new[] { "RestartStatement", "WindowStatement", "WeightStatement", "ThresholdStatement" }.Select(name => Statement(bodies[2], name)));
@@ -446,9 +446,9 @@ public class AgentLabSpanTests
     [InlineData("ParseBehaviourReference", "COM_X", "BehaviourReferenceNode", "COM_X")]
     [InlineData("ParseBehaviourReference", "'res://a'", "BehaviourReferenceNode", "'res://a'")]
     [InlineData("ParseBehaviourReference", "  ", null, null)]
-    public void FragmentsAreReadByTheGrammar(string entry, string text, string kind, string span)
+    public void FragmentsAreReadByTheGrammar(string entry, string text, string? kind, string? span)
     {
-        var node = (IAgentLabTreeNode)Fragment(entry, text);
+        var node = (IAgentLabTreeNode?)Fragment(entry, text);
 
         Assert.Equal(kind, node?.GetType().Name);
         if (node != null)
@@ -471,7 +471,7 @@ public class AgentLabSpanTests
         Assert.Equal(offset, error.Offset);
     }
 
-    private static object Fragment(string entry, string text)
+    private static object? Fragment(string entry, string text)
     {
         var parser = new AgentLabParser(new AgentLabLexer(text));
         try
