@@ -1,9 +1,9 @@
-using System.Reflection;
 using Caliburn.Micro;
 using Splat;
 using TT_Lab.Assets;
 using TT_Lab.Project;
 using TT_Lab.Services.Hosting;
+using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Tests.Support;
 
@@ -29,6 +29,9 @@ public sealed class TestProject : IDisposable
         Root = Path.Combine(Path.GetTempPath(), "TT Lab Tests", Guid.NewGuid().ToString("N"));
         _projectManager = new ProjectManager(new NullEventAggregator());
         Locator.CurrentMutable.RegisterConstant(_projectManager);
+        // The project tree's rows, the Project Tree panel's in TT Lab
+        Tree = new ProjectTreeController(new NullEventAggregator());
+        Locator.CurrentMutable.RegisterConstant(Tree);
         Project = new TT_Lab.Project.Project("Test", Root, string.Empty, string.Empty);
         _projectManager.OpenedProject = Project;
         Project.CreateProjectStructure();
@@ -37,6 +40,7 @@ public sealed class TestProject : IDisposable
 
     public string Root { get; }
     public TT_Lab.Project.Project Project { get; }
+    public ProjectTreeController Tree { get; }
     public AssetManager AssetManager => Project.AssetManager;
     public string AssetsPath => Path.Combine(Project.ProjectPath, "assets");
 
@@ -66,7 +70,7 @@ public sealed class TestProject : IDisposable
             Directory.CreateDirectory(Path.Combine(AssetsPath, directory));
         }
 
-        typeof(ProjectManager).GetMethod("BuildProjectTree", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(_projectManager, []);
+        _projectManager.BuildProjectTree();
     }
 
     public Folder GetFolder(Package package, params string[] path)
@@ -84,7 +88,9 @@ public sealed class TestProject : IDisposable
     {
         Directory.SetCurrentDirectory(_previousDirectory);
         _projectManager.StopTreeWatcher();
+        Tree.Dispose();
         Locator.CurrentMutable.UnregisterAll<ProjectManager>();
+        Locator.CurrentMutable.UnregisterAll<ProjectTreeController>();
         ProjectContext.Reset();
         try
         {

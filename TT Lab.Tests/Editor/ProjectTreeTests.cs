@@ -30,7 +30,7 @@ public sealed class ProjectTreeTests : IDisposable
 
     private ResourceTreeElementViewModel PackageElement(Package package)
     {
-        var assets = Assert.Single(Manager.FullProjectTree, element => element.Alias == "assets");
+        var assets = Assert.Single(_project.Tree.FullProjectTree, element => element.Alias == "assets");
         return Assert.Single(assets.GetInternalChildren()!, element => element.Alias == package.Name);
     }
 
@@ -58,8 +58,8 @@ public sealed class ProjectTreeTests : IDisposable
         // What builds write, the prefabs (the Prefabs panel's) and the build profiles aren't assets, the tree doesn't show them
         Directory.CreateDirectory(Path.Combine(_project.Project.ProjectPath, "build", "archives"));
         Manager.SyncProjectTree();
-        Assert.DoesNotContain(Manager.FullProjectTree, element => element.Alias is "prefabs" or "profiles" or "build");
-        Assert.Contains(Manager.FullProjectTree, element => element.Alias == "assets");
+        Assert.DoesNotContain(_project.Tree.FullProjectTree, element => element.Alias is "prefabs" or "profiles" or "build");
+        Assert.Contains(_project.Tree.FullProjectTree, element => element.Alias == "assets");
     }
 
     // A project kept in a repository has .git and the repository's other folders next to its own: the tree only shows the project's
@@ -77,15 +77,60 @@ public sealed class ProjectTreeTests : IDisposable
         File.WriteAllText(Path.Combine(root, "stray.json"), JsonConvert.SerializeObject(stray, Formatting.Indented));
         _project.BuildProjectTree();
 
-        Assert.Equal(["assets", "disc"], Manager.FullProjectTree.Select(element => element.Alias));
+        Assert.Equal(["assets", "disc"], _project.Tree.FullProjectTree.Select(element => element.Alias));
 
         // Folders made next to them later stay out of it too
         Directory.CreateDirectory(Path.Combine(root, "notes"));
         Directory.CreateDirectory(Path.Combine(root, ".git", "refs"));
         Manager.SyncProjectTree();
 
-        Assert.Equal(["assets", "disc"], Manager.FullProjectTree.Select(element => element.Alias));
+        Assert.Equal(["assets", "disc"], _project.Tree.FullProjectTree.Select(element => element.Alias));
         Assert.False(_project.AssetManager.DoesAssetExist(stray.URI));
+    }
+
+    // The top folders come and go with their directories, in the order of their names, and the tree shows it
+    [Fact]
+    public void TheTopFoldersFollowTheFileSystem()
+    {
+        _project.BuildProjectTree();
+        var disc = Path.Combine(_project.Project.ProjectPath, "disc");
+
+        Directory.Delete(disc, true);
+        Manager.SyncProjectTree();
+
+        Assert.Equal(["assets"], _project.Tree.FullProjectTree.Select(element => element.Alias));
+        Assert.Equal(["assets"], _project.Tree.ProjectTree.Select(element => element.Alias));
+        Directory.CreateDirectory(disc);
+        Manager.SyncProjectTree();
+        Assert.Equal(["assets", "disc"], _project.Tree.FullProjectTree.Select(element => element.Alias));
+        Assert.Equal(["assets", "disc"], _project.Tree.ProjectTree.Select(element => element.Alias));
+    }
+
+    // The tree's rows hold the project's assets, a closed project's go with it
+    [Fact]
+    public void ClosingTheProjectEmptiesTheTree()
+    {
+        AddObject("kept");
+        _project.BuildProjectTree();
+        Assert.NotEmpty(_project.Tree.FullProjectTree);
+
+        Manager.CloseProject();
+
+        Assert.Empty(_project.Tree.FullProjectTree);
+        Assert.Empty(_project.Tree.ProjectTree);
+    }
+
+    // The folders are the core's and the rows TT Lab's: a program without the tree has the same folders
+    [Fact]
+    public void TheFoldersDontNeedTheTree()
+    {
+        var kept = AddObject("kept");
+        _project.Tree.Dispose();
+
+        _project.BuildProjectTree();
+
+        Assert.Empty(_project.Tree.FullProjectTree);
+        Assert.Contains(kept.URI, _project.GetFolder(_project.Project.GlobalPackagePS2, "GameObject").Children);
     }
 
     [Fact]
@@ -213,7 +258,7 @@ public sealed class ProjectTreeTests : IDisposable
         AddObject("kept");
         var doomed = AddObject("doomed");
         _project.BuildProjectTree();
-        var window = new Window { Content = new ProjectTreeView { ViewModel = new ProjectTreeViewModel(Manager, new TestProject.NullEventAggregator(), new ScenesEditorsViewModel(), new ResourcesEditorsViewModel()) }, Width = 400, Height = 900 };
+        var window = new Window { Content = new ProjectTreeView { ViewModel = new ProjectTreeViewModel(_project.Tree, new TestProject.NullEventAggregator(), new ScenesEditorsViewModel(), new ResourcesEditorsViewModel()) }, Width = 400, Height = 900 };
         window.Show();
         Expand(window, "assets", _project.Project.GlobalPackagePS2.Name, "GameObject");
         Assert.Contains("doomed", ShownNames(window));

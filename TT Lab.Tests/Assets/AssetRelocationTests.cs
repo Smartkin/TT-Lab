@@ -74,7 +74,7 @@ public sealed class AssetRelocationTests : IDisposable
 
     private Package Ps2 => _project.Project.Ps2Package;
 
-    private static Folder ProjectAssetsFolder => (Folder)Assert.Single(Manager.FullProjectTree, element => element.Alias == "assets").Asset;
+    private static Folder ProjectAssetsFolder => (Folder)Assert.Single(Locator.Current.GetService<ProjectTreeController>()!.FullProjectTree, element => element.Alias == "assets").Asset;
 
     private static string JsonPath(IAsset asset) => Path.Combine(asset.FullPath, $"{asset.Name}.json");
 
@@ -125,6 +125,17 @@ public sealed class AssetRelocationTests : IDisposable
     private static T Data<T>(IAsset asset) where T : AbstractAssetData => asset.GetData<T>();
 
     private static List<string> Rows(Folder folder) => folder.GetResourceTreeElement().GetInternalChildren()!.Select(row => row.Alias).ToList();
+
+    // What the searched tree shows of the global package: the matches, as paths under the folders holding them
+    private List<string> ShownInGlobal()
+    {
+        var assets = Assert.Single(_project.Tree.ProjectTree, row => row.Alias == "assets");
+        var package = Assert.Single(assets.Children!, row => row.Alias == Global.Name);
+        return Under(package, string.Empty).ToList();
+
+        static IEnumerable<string> Under(ResourceTreeElementViewModel row, string path) =>
+            row.Children!.SelectMany(child => child.Asset is Folder ? Under(child, $"{path}{child.Alias}/") : [$"{path}{child.Alias}"]);
+    }
 
     private void AddCrashAndASurface()
     {
@@ -779,6 +790,35 @@ public sealed class AssetRelocationTests : IDisposable
         var graphCopy = Assert.Single(_project.AssetManager.GetAllAssetsOf<BehaviourGraph>(), asset => asset.Package == copy.URI);
         Assert.Equal([graphCopy.URI], Data<GameObjectData>(Assert.Single(objects)).BehaviourSlots);
         Assert.Equal(["BehaviourGraph", "GameObject"], Rows(copyFolder));
+    }
+
+    // While the tree is searched, what gets copied or moved shows by what the search matches, like the rest: the rows put into their
+    // folders go in unfiltered, and the folders' Changed and Moved events have the tree's controller filter the rows again
+    [Fact]
+    public async Task ASearchShowsWhatItMatchesOfWhatsCopiedAndMoved()
+    {
+        _project.BuildProjectTree(Path.Combine(Global.Name, "Characters"), Path.Combine(Global.Name, "Crates"));
+        var characters = _project.GetFolder(Global, "Characters");
+        var reimu = AddObject(characters, "Reimu", AddGraph(characters, "COM_REIMU").URI);
+        AddObject(characters, "Marisa");
+        _project.Tree.SearchAsset = "Reimu";
+        Assert.Equal(["Characters/COM_REIMU", "Characters/Reimu"], ShownInGlobal());
+
+        // A copy named otherwise isn't a match
+        _naming = _ => new AssetRelocation.NameAnswer("Youmu", false);
+        Assert.IsType<GameObject>(await AssetRelocation.DuplicateAsync(reimu));
+        Assert.Contains("Youmu", Rows(characters));
+        Assert.Equal(["Characters/COM_REIMU", "Characters/Reimu"], ShownInGlobal());
+
+        // A folder's copies show the ones it matches
+        _naming = request => new AssetRelocation.NameAnswer(request.Suggested, false);
+        _answers["Duplicate"] = 1;
+        Assert.IsType<Folder>(await AssetRelocation.DuplicateAsync(characters));
+        Assert.Equal(["Characters/COM_REIMU", "Characters/Reimu", "Characters (2)/COM_REIMU (2)", "Characters (2)/Reimu (2)"], ShownInGlobal());
+
+        // What moves into a folder that showed nothing shows there
+        Assert.True(await AssetRelocation.MoveAsync(reimu, _project.GetFolder(Global, "Crates")), Said);
+        Assert.Equal(["Characters/COM_REIMU", "Characters (2)/COM_REIMU (2)", "Characters (2)/Reimu (2)", "Crates/Reimu"], ShownInGlobal());
     }
 
     [AvaloniaFact]

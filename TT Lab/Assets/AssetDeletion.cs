@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using TT_Lab.Hosting;
-using TT_Lab.ViewModels.ResourceTree;
+using TT_Lab.Project;
 
 namespace TT_Lab.Assets;
 
@@ -25,7 +25,7 @@ public static class AssetDeletion
             folder.Children.Remove(asset.URI);
         }
 
-        ResourceTreeRows.RemoveFromTree(asset);
+        ProjectFolders.TellForgotten(asset);
         assetManager.RemoveAsset(asset);
     }
 

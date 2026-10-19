@@ -9,7 +9,6 @@ using Caliburn.Micro;
 using Dock.Model.ReactiveUI.Controls;
 using ReactiveUI;
 using TT_Lab.Assets;
-using TT_Lab.Project;
 using TT_Lab.Project.Messages;
 using TT_Lab.ViewModels.ResourceTree;
 
@@ -21,7 +20,7 @@ public class ProjectTreeViewModel : Document, IHandle<ProjectManagerMessage>
                                       + "of what holds it when the tree doesn't list it (the chunk's for what's in a chunk's folder)";
     private const string NothingToLocateHint = "No editor is open: locating shows the asset of the editor last worked in";
 
-    private readonly ProjectManager _projectManager;
+    private readonly ProjectTreeController _tree;
     private readonly ScenesEditorsViewModel _scenes;
     private readonly ResourcesEditorsViewModel _resources;
     private ResourceTreeElementViewModel? _selectedRow;
@@ -31,9 +30,9 @@ public class ProjectTreeViewModel : Document, IHandle<ProjectManagerMessage>
     private bool _isShowingNewTree;
     private bool _canLocate;
 
-    public ProjectTreeViewModel(ProjectManager projectManager, IEventAggregator eventAggregator, ScenesEditorsViewModel scenes, ResourcesEditorsViewModel resources)
+    public ProjectTreeViewModel(ProjectTreeController tree, IEventAggregator eventAggregator, ScenesEditorsViewModel scenes, ResourcesEditorsViewModel resources)
     {
-        _projectManager = projectManager;
+        _tree = tree;
         _scenes = scenes;
         _resources = resources;
         Id = "ProjectTree";
@@ -51,11 +50,11 @@ public class ProjectTreeViewModel : Document, IHandle<ProjectManagerMessage>
     /// </summary>
     public event Action<ResourceTreeElementViewModel>? RevealRequested;
 
-    public BindableCollection<ResourceTreeElementViewModel> ProjectTree => _projectManager.ProjectTree;
+    public BindableCollection<ResourceTreeElementViewModel> ProjectTree => _tree.ProjectTree;
 
     public string SearchAsset
     {
-        get => _projectManager.SearchAsset;
+        get => _tree.SearchAsset;
         set
         {
             var wasSearching = IsSearching;
@@ -63,7 +62,7 @@ public class ProjectTreeViewModel : Document, IHandle<ProjectManagerMessage>
             if (!wasSearching && searches)
             {
                 // A search shows what it finds in closed folders, the ones open before it come back once it's cleared
-                _openBeforeSearch = Rows(_projectManager.FullProjectTree).Where(row => row.IsExpanded).ToHashSet();
+                _openBeforeSearch = Rows(_tree.FullProjectTree).Where(row => row.IsExpanded).ToHashSet();
                 foreach (var row in _openBeforeSearch)
                 {
                     row.RestoreExpanded(false);
@@ -72,13 +71,13 @@ public class ProjectTreeViewModel : Document, IHandle<ProjectManagerMessage>
 
             var picked = _selectedRow;
             var tree = ProjectTree;
-            _projectManager.SearchAsset = value;
+            _tree.SearchAsset = value;
             if (wasSearching && !searches)
             {
                 RestoreOpenFolders(picked);
             }
 
-            // Searching gives the tree new rows to show right away, the manager's message comes later
+            // Searching gives the tree new rows to show right away, the controller's message comes later
             if (!ReferenceEquals(tree, ProjectTree))
             {
                 ShowTree();
@@ -86,7 +85,7 @@ public class ProjectTreeViewModel : Document, IHandle<ProjectManagerMessage>
         }
     }
 
-    private bool IsSearching => !string.IsNullOrEmpty(_projectManager.SearchAsset);
+    private bool IsSearching => !string.IsNullOrEmpty(_tree.SearchAsset);
 
     /// <summary>
     /// The row picked in the tree, the one located
@@ -156,7 +155,7 @@ public class ProjectTreeViewModel : Document, IHandle<ProjectManagerMessage>
 
     internal void Locate(IAsset asset)
     {
-        var path = RowPathFor(asset, _projectManager.FullProjectTree);
+        var path = RowPathFor(asset, _tree.FullProjectTree);
         if (path == null)
         {
             Log.WriteLine($"{asset.Alias} can't be located: neither it nor anything holding it has a row in the Project Tree", Log.LogType.Warning);
@@ -326,12 +325,12 @@ public class ProjectTreeViewModel : Document, IHandle<ProjectManagerMessage>
     {
         var open = _openBeforeSearch ?? [];
         _openBeforeSearch = null;
-        foreach (var row in Rows(_projectManager.FullProjectTree))
+        foreach (var row in Rows(_tree.FullProjectTree))
         {
             row.RestoreExpanded(open.Contains(row));
         }
 
-        if (picked == null || PathTo(_projectManager.FullProjectTree.ToList(), row => row.GetInternalChildren(), row => row == picked) is not { } path)
+        if (picked == null || PathTo(_tree.FullProjectTree.ToList(), row => row.GetInternalChildren(), row => row == picked) is not { } path)
         {
             return;
         }
@@ -342,7 +341,7 @@ public class ProjectTreeViewModel : Document, IHandle<ProjectManagerMessage>
         }
     }
 
-    // The view takes the manager's new list of rows: a search's, or the same rows again after the file system changed. The pick stays
+    // The view takes the controller's new list of rows: a search's, or the same rows again after the file system changed. The pick stays
     // while the tree still shows it
     private void ShowTree()
     {
@@ -365,10 +364,10 @@ public class ProjectTreeViewModel : Document, IHandle<ProjectManagerMessage>
     {
         switch (message.PropertyName)
         {
-            case nameof(ProjectManager.ProjectTree):
+            case nameof(ProjectTreeController.ProjectTree):
                 ShowTree();
                 break;
-            case nameof(ProjectManager.SearchAsset):
+            case nameof(ProjectTreeController.SearchAsset):
                 this.RaisePropertyChanged(nameof(SearchAsset));
                 break;
         }

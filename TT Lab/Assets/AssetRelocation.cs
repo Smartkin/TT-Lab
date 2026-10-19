@@ -11,7 +11,6 @@ using TT_Lab.Project;
 using TT_Lab.Project.Build;
 using TT_Lab.Project.Prefabs;
 using TT_Lab.Util;
-using TT_Lab.ViewModels.ResourceTree;
 
 using Path = System.IO.Path;
 
@@ -710,7 +709,7 @@ public static partial class AssetRelocation
 
     private static LabURI PackLink(LabURI package, UInt32 key, UInt32 id) => new($"{package}/{nameof(BehaviourGraph)}/{key}/{id}");
 
-    // Folders of the package down to the directory, made when they're missing, with their rows
+    // Folders of the package down to the directory, made when they're missing
     private static Folder EnsureFolder(LabURI package, string path)
     {
         var folder = Assets.GetAsset<Package>(package).GetPackageFolder();
@@ -728,8 +727,7 @@ public static partial class AssetRelocation
                 Directory.CreateDirectory(Path.Combine(AbsoluteDirectory(folder), name));
                 Assets.AddAsset(existing);
                 folder.AddChild(existing);
-                var row = folder.GetResourceTreeElement();
-                row.AddNewChild(existing.GetResourceTreeElement(row));
+                ProjectFolders.TellAdded(folder, existing);
             }
 
             folder = existing;
