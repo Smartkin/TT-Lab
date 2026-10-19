@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
 using TT_Lab.Assets;
 using TT_Lab.Project;
 
@@ -47,7 +48,7 @@ public static class TakenExports
         }
 
         var length = (int)Math.Min(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(8, 4)), (uint)(bytes.Length - 12));
-        return bytes.AsSpan(12, length).IndexOf(ExportedBy) >= 0 ? BlenderLinkAssets.Sha256(bytes) : null;
+        return bytes.AsSpan(12, length).IndexOf(ExportedBy) >= 0 ? Sha256(bytes) : null;
     }
 
     /// <summary>
@@ -60,7 +61,7 @@ public static class TakenExports
             return;
         }
 
-        var taken = BlenderLinkAssets.FileRevision(path);
+        var taken = FileRevision(path);
         if (taken == written)
         {
             return;
@@ -82,4 +83,14 @@ public static class TakenExports
             return Files.TryGetValue(AssetFileStamps.Normalize(path), out var taken) && taken.Written == written && taken.Taken == file;
         }
     }
+
+    /// <summary>
+    /// A file's revision (LINK.md): the SHA-256 of its bytes, empty while there's no file
+    /// </summary>
+    internal static string FileRevision(string path) => File.Exists(path) ? Sha256(File.ReadAllBytes(path)) : string.Empty;
+
+    /// <summary>
+    /// The SHA-256 the link names revisions and pictures by, in lower case hex
+    /// </summary>
+    internal static string Sha256(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 }

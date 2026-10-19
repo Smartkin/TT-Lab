@@ -205,8 +205,20 @@ public class FolderElementViewModel : ResourceTreeElementViewModel
         createAssetViewModel.RegisterAssetToCreate<GameObject>("Game Object", AssetDataFactory.CreateGameObjectData);
         createAssetViewModel.RegisterAssetToCreate<OGI>("Game Model", AssetDataFactory.CreateOgiData);
         createAssetViewModel.RegisterAssetToCreate<BehaviourGraph>("Behaviour", AssetDataFactory.CreateBehaviourData);
-        createAssetViewModel.RegisterAssetToCreate<SoundEffect>("Sound Effect", AssetDataFactory.CreateSoundEffectData);
+        createAssetViewModel.RegisterAssetToCreate<SoundEffect>("Sound Effect", CreateSoundEffectData);
         createAssetViewModel.RegisterAssetToCreate<Skydome>("Skydome", AssetDataFactory.CreateSkydomeData);
+    }
+
+    private static async Task<AssetCreationStatus> CreateSoundEffectData(IAsset asset)
+    {
+        var file = await UiUtils.GetFileFromDialogueAsync("Choose a wave file...", "Sound files", ["*.wav"]);
+        if (string.IsNullOrEmpty(file))
+        {
+            Log.WriteLine("No sound file provided.");
+            return AssetCreationStatus.Failed;
+        }
+
+        return AssetDataFactory.CreateSoundEffectData(asset, file);
     }
 
     private void ListInstanceCreatableAssets(CreateAssetViewModel createAssetViewModel)

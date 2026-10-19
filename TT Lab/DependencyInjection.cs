@@ -71,12 +71,24 @@ public static class DependencyInjection
         services.AddSingleton<ProjectManager>();
         services.AddSingleton<IActiveChunkService, ActiveChunkService>();
         services.AddSingleton<IAudioService, AudioService>();
-        services.AddSingleton<Pcsx2Service>();
+        services.AddSingleton<Pcsx2Service>(CreatePcsx2Service);
         services.AddSingleton<Tools.Discord.DiscordPresence>();
         services.AddSingleton<Tools.Blender.BlenderLinkServer>();
         services.AddSingleton<Project.Prefabs.PrefabPictures>();
         services.AddTransient<IDataValidatorService, DataValidatorService>();
         
         return services;
+    }
+
+    // Play asks for PCSX2 or a disc image with TT Lab's dialogue, saving a document reloads the game
+    private static Pcsx2Service CreatePcsx2Service(IServiceProvider provider)
+    {
+        var service = new Pcsx2Service(provider.GetRequiredService<ProjectManager>())
+        {
+            // The dialogue's optional starting folder rules out its method group
+            PickFile = async (title, filterName, patterns) => await Util.UiUtils.GetFileFromDialogueAsync(title, filterName, patterns)
+        };
+        ViewModels.Editors.DocumentViewModel.Saved += _ => service.OnSaved();
+        return service;
     }
 }

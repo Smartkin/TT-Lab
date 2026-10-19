@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
-using System.Threading.Tasks;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Code.Behaviour;
@@ -19,7 +18,6 @@ using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Project;
-using TT_Lab.Util;
 using Twinsanity.Libraries;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Enumerations;
@@ -83,16 +81,10 @@ public static class AssetDataFactory
         return AssetCreationStatus.Success;
     }
     
-    public static async Task<AssetCreationStatus> CreateSoundEffectData(IAsset asset)
+    // A sound effect of a wave file: the host asks which one (TT Lab's Create Asset)
+    public static AssetCreationStatus CreateSoundEffectData(IAsset asset, string wavePath)
     {
-        var file = await UiUtils.GetFileFromDialogueAsync("Choose a wave file...", "Sound files", ["*.wav"]);
-        if (string.IsNullOrEmpty(file))
-        {
-            Log.WriteLine("No sound file provided.");
-            return AssetCreationStatus.Failed;
-        }
-        
-        await using FileStream fs = new(file, FileMode.Open, FileAccess.Read);
+        using FileStream fs = new(wavePath, FileMode.Open, FileAccess.Read);
         using BinaryReader reader = new(fs);
         Byte[] pcm = Array.Empty<byte>();
         short channels = 0;
@@ -120,7 +112,7 @@ public static class AssetDataFactory
         fs.Close();
         reader.Close();
 
-        var newSoundData = new SoundEffectData(asset, file);
+        var newSoundData = new SoundEffectData(asset, wavePath);
         asset.SetData(newSoundData);
         
         return AssetCreationStatus.Success;

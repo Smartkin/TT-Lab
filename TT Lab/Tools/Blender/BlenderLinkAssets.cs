@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reactive.Disposables;
-using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Avalonia;
@@ -1032,9 +1031,9 @@ public sealed class BlenderLinkAssets(BlenderLinkSession session)
         }).ToArray());
     }
 
-    internal static string FileRevision(string path) => File.Exists(path) ? Sha256(File.ReadAllBytes(path)) : string.Empty;
+    internal static string FileRevision(string path) => TakenExports.FileRevision(path);
 
-    internal static string Sha256(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+    internal static string Sha256(byte[] bytes) => TakenExports.Sha256(bytes);
 
     private static T AssetOf<T>(LinkProtocol.Frame frame, string key = "uri") where T : class, IAsset
     {
