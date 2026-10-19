@@ -8,6 +8,7 @@ using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Rendering.Providers;
 using TT_Lab.Tests.Support;
+using TT_Lab.Util;
 using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 using TT_Lab.ViewModels.Interfaces;
@@ -100,18 +101,24 @@ public sealed class ViewportCoverageTests
         Assert.Empty(hidden);
     }
 
+    // Every provider class TT Lab has is registered: one the registry can't make or take (no constructor without parameters, a provider of an
+    // interface, a second one of a model) is only logged, the static constructor throwing would leave every scene without objects
     [Fact]
     public void TtLabsProvidersAreFoundInItsAssemblyOnce()
     {
-        var assets = ViewportObjectProviders.ProviderFor(typeof(SerializableAsset));
-        var chunks = ViewportObjectProviders.ProviderFor(typeof(LevelChunk));
+        var assembly = typeof(ViewportObjectProviders).Assembly;
+        var registered = ViewportObjectProviders.Registered.ToList();
 
-        ViewportObjectProviders.RegisterFrom(typeof(ViewportObjectProviders).Assembly);
+        ViewportObjectProviders.RegisterFrom(assembly);
 
-        Assert.IsType<SerializableAssetObjects>(assets);
-        Assert.IsType<LevelChunkObjects>(chunks);
-        Assert.Same(assets, ViewportObjectProviders.ProviderFor(typeof(SerializableAsset)));
-        Assert.Same(chunks, ViewportObjectProviders.ProviderFor(typeof(LevelChunk)));
+        var found = RegistryEntries<IViewportObjectProvider>.TypesIn(assembly);
+        Assert.Contains(typeof(SerializableAssetObjects), found);
+        Assert.Contains(typeof(LevelChunkObjects), found);
+        Assert.All(found, type => Assert.Contains(registered, provider => provider.GetType() == type));
+        Assert.IsType<SerializableAssetObjects>(ViewportObjectProviders.ProviderFor(typeof(SerializableAsset)));
+        Assert.IsType<LevelChunkObjects>(ViewportObjectProviders.ProviderFor(typeof(LevelChunk)));
+        // Searched again, the assembly's providers are the ones it had
+        Assert.All(registered, provider => Assert.Same(provider, ViewportObjectProviders.ProviderFor(provider.ModelType)));
     }
 
     [Fact]

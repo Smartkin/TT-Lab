@@ -2,9 +2,9 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 using System.Reflection;
 using TT_Lab.AssetData;
+using TT_Lab.Util;
 using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 using TT_Lab.ViewModels.Interfaces;
@@ -36,7 +36,7 @@ public abstract class ViewportObjectProvider<TModel> : IViewportObjectProvider w
 public static class ViewportObjectProviders
 {
     private static readonly ConcurrentDictionary<Type, IViewportObjectProvider> Providers = new();
-    private static readonly HashSet<Assembly> Searched = [];
+    private static readonly RegistryEntries<IViewportObjectProvider> Entries = new();
     private static readonly object Registering = new();
 
     static ViewportObjectProviders()
@@ -44,33 +44,38 @@ public static class ViewportObjectProviders
         RegisterFrom(typeof(ViewportObjectProviders).Assembly);
     }
 
+    internal static ICollection<IViewportObjectProvider> Registered => Providers.Values;
+
     public static void Register(IViewportObjectProvider provider)
     {
-        CheckModelType(provider);
+        ArgumentNullException.ThrowIfNull(provider);
+        if (WhyRefused(provider) is { } refusal)
+        {
+            throw new ArgumentException($"{refusal}, register a class");
+        }
+
         lock (Registering)
         {
             Add(provider);
         }
     }
 
-    // Every provider class of the assembly, made with its parameterless constructor, or none of them when one can't be. An assembly is
-    // searched once
+    // Every provider class of the assembly, made with its constructor without parameters; one that can't be made or registered is logged and
+    // the rest registered (RegistryEntries). An assembly is searched once
     public static void RegisterFrom(Assembly assembly)
     {
         lock (Registering)
         {
-            if (Searched.Contains(assembly))
+            foreach (var provider in Entries.Search(assembly))
             {
-                return;
-            }
+                if (WhyRefused(provider) is { } refusal)
+                {
+                    Log.WriteLine($"{provider.GetType().FullName} isn't registered: {refusal}", Log.LogType.Error);
+                    continue;
+                }
 
-            var providers = TypesOf(assembly)
-                .Where(type => type is { IsClass: true, IsAbstract: false, ContainsGenericParameters: false } && typeof(IViewportObjectProvider).IsAssignableFrom(type))
-                .Select(Make)
-                .ToList();
-            providers.ForEach(CheckModelType);
-            providers.ForEach(Add);
-            Searched.Add(assembly);
+                Add(provider);
+            }
         }
     }
 
@@ -94,42 +99,15 @@ public static class ViewportObjectProviders
         return Providers.GetValueOrDefault(type);
     }
 
-    // Refused in every build: providers go by a model's class and its base classes, one of an interface would never be asked
-    private static void CheckModelType(IViewportObjectProvider provider)
+    // Providers go by a model's class and its base classes, one of an interface would never be asked
+    private static string? WhyRefused(IViewportObjectProvider provider)
     {
-        if (provider.ModelType.IsInterface)
-        {
-            throw new ArgumentException($"{provider.ModelType.Name} is an interface: a model's objects go by its class and its base classes, register a class");
-        }
+        return provider.ModelType.IsInterface ? $"{provider.ModelType.Name} is an interface: a model's objects go by its class and its base classes" : null;
     }
 
     private static void Add(IViewportObjectProvider provider)
     {
         Debug.Assert(!Providers.ContainsKey(provider.ModelType), $"{provider.ModelType.Name}'s viewport objects have two providers, the last one is used");
         Providers[provider.ModelType] = provider;
-    }
-
-    private static IViewportObjectProvider Make(Type type)
-    {
-        if (type.GetConstructor(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, Type.EmptyTypes) == null)
-        {
-            throw new InvalidOperationException($"{type.FullName} has no parameterless constructor, a provider found in its assembly needs one");
-        }
-
-        return (IViewportObjectProvider)Activator.CreateInstance(type, nonPublic: true)!;
-    }
-
-    private static IEnumerable<Type> TypesOf(Assembly assembly)
-    {
-        try
-        {
-            return assembly.GetTypes();
-        }
-        catch (ReflectionTypeLoadException ex)
-        {
-            Log.WriteLine($"{assembly.GetName().Name} has types that don't load, no viewport objects are provided by them: {ex.LoaderExceptions.FirstOrDefault()?.Message}",
-                Log.LogType.Warning);
-            return ex.Types.OfType<Type>();
-        }
     }
 }
