@@ -127,12 +127,12 @@ public static class ForeignPropertyAttributes
         [(typeof(CameraSubBase), nameof(CameraSubBase.FollowRate))] =
         [
             new EditableAttribute { Hint = "With At Rate, the share of the way a second the followers move to the subtype's points" },
-            new EditorLinkedFieldAttribute(typeof(FollowRateRead), nameof(CameraSubBase.Follow)),
+            new ReadWhenAttribute(typeof(FollowRateRead), nameof(CameraSubBase.Follow)),
         ],
         [(typeof(CameraSpline), nameof(CameraSubBase.Offset))] =
         [
             new EditableAttribute { Hint = "With Takes Offset, how far along the spline the camera leads (positive) or trails the target's nearest point, in units" },
-            new EditorLinkedFieldAttribute(typeof(SplineOffsetRead), nameof(CameraSpline.SplineFlags)),
+            new ReadWhenAttribute(typeof(SplineOffsetRead), nameof(CameraSpline.SplineFlags)),
         ],
         [(typeof(CameraPoint), nameof(CameraSubBase.Offset))] = [new EditorHiddenAttribute()],
         [(typeof(CameraPoint2), nameof(CameraSubBase.Offset))] = [new EditorHiddenAttribute()],
@@ -146,22 +146,22 @@ public static class ForeignPropertyAttributes
         [(typeof(BossCamera), nameof(BossCamera.RadiusBlend))] =
         [
             new EditableAttribute { Hint = "With Uses Distance Curves, the radius becomes the target's distance from the axis plus (radius - distance) times this" },
-            new EditorLinkedFieldAttribute(typeof(BossCurvesRead), nameof(BossCamera.UsesDistanceCurves)),
+            new ReadWhenAttribute(typeof(BossCurvesRead), nameof(BossCamera.UsesDistanceCurves)),
         ],
         [(typeof(BossCamera), nameof(BossCamera.NearHeightOffset))] =
         [
             new EditableAttribute { Hint = "With Uses Distance Curves, the height above the target at the arena's axis, fading to the far one at the radius" },
-            new EditorLinkedFieldAttribute(typeof(BossCurvesRead), nameof(BossCamera.UsesDistanceCurves)),
+            new ReadWhenAttribute(typeof(BossCurvesRead), nameof(BossCamera.UsesDistanceCurves)),
         ],
         [(typeof(BossCamera), nameof(BossCamera.FarHeightOffset))] =
         [
             new EditableAttribute { Hint = "With Uses Distance Curves, the height above the target at the radius" },
-            new EditorLinkedFieldAttribute(typeof(BossCurvesRead), nameof(BossCamera.UsesDistanceCurves)),
+            new ReadWhenAttribute(typeof(BossCurvesRead), nameof(BossCamera.UsesDistanceCurves)),
         ],
         [(typeof(BossCamera), nameof(BossCamera.DistanceIncludesHeight))] =
         [
             new EditableAttribute { Hint = "With Uses Distance Curves, whether the target's distance from the axis counts its height too" },
-            new EditorLinkedFieldAttribute(typeof(BossCurvesRead), nameof(BossCamera.UsesDistanceCurves)),
+            new ReadWhenAttribute(typeof(BossCurvesRead), nameof(BossCamera.UsesDistanceCurves)),
         ],
     };
 

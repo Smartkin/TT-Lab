@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using TT_Lab.Util;
-using TT_Lab.ViewModels.Editors.PropertyGraph;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 
@@ -188,35 +187,6 @@ public static class ObjectTypes
         }
 
         return (fitTagged, fitFloats, fitInts);
-    }
-
-    /// <summary>
-    /// The list's node made to hold the values: its elements past them taken out, the others set and the missing ones put in, so the
-    /// history puts it back
-    /// </summary>
-    public static void SetElements<T>(PropertyNode? list, IReadOnlyList<T> values) where T : notnull
-    {
-        if (list == null)
-        {
-            return;
-        }
-
-        while (list.Children.Count > values.Count)
-        {
-            list.RemoveElement(list.Children[^1]);
-        }
-
-        for (var index = 0; index < values.Count; index++)
-        {
-            if (index < list.Children.Count)
-            {
-                list.Children[index].SetValue(values[index]);
-            }
-            else
-            {
-                list.InsertElement(index, values[index]);
-            }
-        }
     }
 
     private static List<T> FillUp<T>(IReadOnlyList<T> values, int count, IReadOnlyList<T>? source, IReadOnlyList<T> defaults, T fallback)
