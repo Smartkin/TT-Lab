@@ -508,9 +508,9 @@ public class ObjectInstanceData : AbstractAssetData
                 ints[ObjectTypes.CharacterKindProperty] = ObjectTypes.IsPlayableCharacter(kind) ? kind : ObjectTypes.CharacterNone;
             }
 
-            ObjectTypes.SetElements(Node(nameof(TaggedProperties)), tagged.Select(bits => new TaggedProperty(bits)).ToList());
-            ObjectTypes.SetElements(Node(nameof(FloatProperties)), floats);
-            ObjectTypes.SetElements(Node(nameof(IntProperties)), ints);
+            PropertyNodeLists.SetElements(Node(nameof(TaggedProperties)), tagged.Select(bits => new TaggedProperty(bits)).ToList());
+            PropertyNodeLists.SetElements(Node(nameof(FloatProperties)), floats);
+            PropertyNodeLists.SetElements(Node(nameof(IntProperties)), ints);
             if (hadNone)
             {
                 var hasTemplate = template.Count > 0 || gameObject.FloatProperties.Count > 0 || gameObject.IntProperties.Count > 0;
@@ -519,8 +519,8 @@ public class ObjectInstanceData : AbstractAssetData
 
             if (!rules.HasWaypoints)
             {
-                ObjectTypes.SetElements(Node(nameof(Positions)), Array.Empty<LabURI>());
-                ObjectTypes.SetElements(Node(nameof(Paths)), Array.Empty<LabURI>());
+                PropertyNodeLists.SetElements(Node(nameof(Positions)), Array.Empty<LabURI>());
+                PropertyNodeLists.SetElements(Node(nameof(Paths)), Array.Empty<LabURI>());
             }
         }
     }

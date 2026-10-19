@@ -98,8 +98,12 @@ public class EditorMetadataSnapshotTests
     private static bool IsEditorAttributed(MemberInfo member)
     {
         return member.IsDefined(typeof(EditableAttribute), true) || member.IsDefined(typeof(EditorParamAttribute), true)
-               || member.IsDefined(typeof(EditorParamWrapperBaseAttribute), true) || member.IsDefined(typeof(EditorLinkedFieldAttribute), true);
+               || member.IsDefined(typeof(EditorParamWrapperBaseAttribute), true) || member.IsDefined(typeof(EditorLinkedFieldAttribute), true)
+               || member.IsDefined(typeof(ReadWhenAttribute), true);
     }
+
+    // A read rule ([ReadWhen]) by its own name, the one it had as a field change of its own
+    private static string ReactorName(IFieldChange reactor) => reactor is ReadRuleChange change ? change.Rule.GetType().Name : reactor.GetType().Name;
 
     private static string Describe(EditorMetadata metadata)
     {
@@ -169,7 +173,7 @@ public class EditorMetadataSnapshotTests
         if (metadata.FieldReactors.Count > 0)
         {
             text.Append(" reactors={").AppendJoin(", ", metadata.FieldReactors.OrderBy(pair => pair.Key, StringComparer.Ordinal)
-                .Select(pair => $"{pair.Key}:[{string.Join(",", pair.Value.Select(reactor => reactor.GetType().Name).Order(StringComparer.Ordinal))}]")).Append('}');
+                .Select(pair => $"{pair.Key}:[{string.Join(",", pair.Value.Select(ReactorName).Order(StringComparer.Ordinal))}]")).Append('}');
         }
 
         return text.ToString();

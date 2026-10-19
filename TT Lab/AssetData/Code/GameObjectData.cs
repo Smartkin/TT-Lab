@@ -1035,9 +1035,9 @@ namespace TT_Lab.AssetData.Code
                     ints[ObjectTypes.CharacterKindProperty] = ObjectTypes.CharacterNone;
                 }
 
-                ObjectTypes.SetElements(Node(nameof(TaggedProperties)), tagged.Select(bits => new TaggedProperty(bits)).ToList());
-                ObjectTypes.SetElements(Node(nameof(FloatProperties)), floats);
-                ObjectTypes.SetElements(Node(nameof(IntProperties)), ints);
+                PropertyNodeLists.SetElements(Node(nameof(TaggedProperties)), tagged.Select(bits => new TaggedProperty(bits)).ToList());
+                PropertyNodeLists.SetElements(Node(nameof(FloatProperties)), floats);
+                PropertyNodeLists.SetElements(Node(nameof(IntProperties)), ints);
                 if (hadNone)
                 {
                     Node(nameof(InstanceStateFlags))?.SetValue(rules.State);

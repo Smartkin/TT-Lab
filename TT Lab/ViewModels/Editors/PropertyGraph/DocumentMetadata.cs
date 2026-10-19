@@ -67,7 +67,7 @@ public record DocumentMetadata : EditorMetadata
                         Editable = foreignList.OfType<EditableAttribute>().FirstOrDefault(),
                         EditorParams = foreignList.OfType<EditorParamAttribute>().ToDictionary(x => x.Param, x => x.Value),
                         EditorParamWrappers = foreignList.OfType<EditorParamWrapperBaseAttribute>().ToArray(),
-                        FieldReactors = []
+                        FieldReactors = ReactorsOf(property, foreignList)
                     });
                     continue;
                 }
@@ -94,6 +94,7 @@ public record DocumentMetadata : EditorMetadata
                 var metadata = DocumentMetadataCache.Get(property.PropertyType, true);
                 var foreign = ForeignPropertyAttributes.Of(property);
                 var foreignEditable = foreign.OfType<EditableAttribute>().FirstOrDefault();
+                var foreignReactors = ReactorsOf(property, foreign);
                 editableProps.Add(new PropertyMetadata
                 {
                     PropertyInfo = property,
@@ -102,7 +103,7 @@ public record DocumentMetadata : EditorMetadata
                     Editable = foreignEditable ?? metadata.Editable,
                     EditorParams = metadata.EditorParams,
                     EditorParamWrappers = [..metadata.EditorParamWrappers, ..foreign.OfType<EditorParamWrapperBaseAttribute>()],
-                    FieldReactors = foreign.Count == 0 ? metadata.FieldReactors : Merge(metadata.FieldReactors, GetFieldReactors(foreign.OfType<EditorLinkedFieldAttribute>()))
+                    FieldReactors = foreignReactors.Count == 0 ? metadata.FieldReactors : Merge(metadata.FieldReactors, foreignReactors)
                 });
             }
             else
@@ -122,7 +123,7 @@ public record DocumentMetadata : EditorMetadata
                     Editable = editableAttribute,
                     EditorParams = property.GetCustomAttributes<EditorParamAttribute>().ToDictionary(x => x.Param, x => x.Value),
                     EditorParamWrappers = property.GetCustomAttributes<EditorParamWrapperBaseAttribute>().ToArray(),
-                    FieldReactors = GetFieldReactors(property)
+                    FieldReactors = ReactorsOf(property, property.GetCustomAttributes())
                 });
             }
             
@@ -152,6 +153,19 @@ public record DocumentMetadata : EditorMetadata
         return depth;
     }
 
+    // The fields the property follows and what their changes do: its [EditorLinkedField]s, its read rules ([ReadWhen], a ReadRuleChange
+    // each) and what the linked field sets link it to. A foreign type's property has ForeignPropertyAttributes' attributes
+    private static Dictionary<string, List<IFieldChange>> ReactorsOf(PropertyInfo property, IEnumerable<Attribute> attributes)
+    {
+        var reactors = GetFieldReactors(attributes);
+        foreach (var link in LinkedFields.Of(property))
+        {
+            AddReactor(reactors, link.LinkedField, link.Change);
+        }
+
+        return reactors;
+    }
+
     private static Dictionary<string, List<IFieldChange>> GetFieldReactors(MemberInfo provider)
     {
         return GetFieldReactors(provider.GetCustomAttributes<EditorLinkedFieldAttribute>());
@@ -174,20 +188,34 @@ public record DocumentMetadata : EditorMetadata
         return result;
     }
 
-    private static Dictionary<string, List<IFieldChange>> GetFieldReactors(IEnumerable<EditorLinkedFieldAttribute> links)
+    private static Dictionary<string, List<IFieldChange>> GetFieldReactors(IEnumerable<Attribute> attributes)
     {
         var result = new Dictionary<string, List<IFieldChange>>();
-        foreach (var link in links)
+        foreach (var attribute in attributes)
         {
-            if (!result.TryGetValue(link.LinkedField, out var linkList))
+            switch (attribute)
             {
-                result[link.LinkedField] = [];
-                linkList = result[link.LinkedField];
+                case EditorLinkedFieldAttribute link:
+                    AddReactor(result, link.LinkedField, (IFieldChange)GetTypeFactory(link.ActionChange)());
+                    break;
+                case ReadWhenAttribute read:
+                    AddReactor(result, read.LinkedField, new ReadRuleChange((IReadRule)GetTypeFactory(read.Rule)()));
+                    break;
             }
-            
-            linkList.Add((IFieldChange)GetTypeFactory(link.ActionChange)());
         }
+
         return result;
+    }
+
+    private static void AddReactor(Dictionary<string, List<IFieldChange>> reactors, string linkedField, IFieldChange reactor)
+    {
+        if (!reactors.TryGetValue(linkedField, out var list))
+        {
+            list = [];
+            reactors[linkedField] = list;
+        }
+
+        list.Add(reactor);
     }
 
     public class TypeFactoryNode
