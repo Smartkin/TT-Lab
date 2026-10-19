@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using AvaloniaEdit;
 using TT_Lab.Assets;
 using Twinsanity.AgentLab;
+using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.AgentLab;
 
@@ -17,14 +18,19 @@ public sealed class AgentLabNavigation : IDisposable
     private readonly Func<string, IAsset?> _resolve;
     private readonly Action<IAsset> _open;
 
-    public AgentLabNavigation(TextEditor editor, Func<string, IAsset?> resolve, Action<IAsset> open)
+    public AgentLabNavigation(TextEditor editor, Func<string, IAsset?> resolve, Action<IAsset> open, AgentLabTextContext? context = null)
     {
         _editor = editor;
         _resolve = resolve;
         _open = open;
+        Context = context;
         _editor.TextArea.TextView.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
         _editor.TextArea.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
     }
+
+    // The script the editor's text is a part of, null when it's the whole script: what's named at a place is the script's, and only a
+    // declaration in the editor's text can be gone to
+    public AgentLabTextContext? Context { get; set; }
 
     public void Dispose()
     {
@@ -39,15 +45,22 @@ public sealed class AgentLabNavigation : IDisposable
     public bool GoToDefinition(int offset)
     {
         var text = _editor.Document.Text;
-        if (AgentLabCompletion.GetDeclaration(text, offset) is { } declaration)
+        var (script, at) = Context?.InScript(text, offset) ?? (text, offset);
+        if (AgentLabCompletion.GetDeclaration(script, at) is { } declaration)
         {
-            _editor.Select(declaration.Start, declaration.End - declaration.Start);
-            var location = _editor.Document.GetLocation(declaration.Start);
+            var span = TextSpan.FromBounds(declaration.Start, declaration.End);
+            if ((Context == null ? span : Context.ToEditor(span, text.Length)) is not { } inEditor)
+            {
+                return false;
+            }
+
+            _editor.Select(inEditor.Start, inEditor.Length);
+            var location = _editor.Document.GetLocation(inEditor.Start);
             _editor.ScrollTo(location.Line, location.Column);
             return true;
         }
 
-        var reference = AgentLabCompletion.GetBehaviourReference(text, offset);
+        var reference = AgentLabCompletion.GetBehaviourReference(script, at);
         if (reference == null)
         {
             return false;

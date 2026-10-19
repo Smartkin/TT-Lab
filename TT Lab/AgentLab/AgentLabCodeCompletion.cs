@@ -33,13 +33,16 @@ public sealed class AgentLabCodeCompletion : IDisposable
     private OverloadInsightWindow? _signatureWindow;
     // The library hands out the same item objects every time, so their rows are made once
     private readonly Dictionary<AgentLabCompletionItem, AgentLabCompletionData> _rows = new(ReferenceEqualityComparer.Instance);
+    private static readonly char[] LineEnds = ['\n', '\r'];
 
-    public AgentLabCodeCompletion(TextEditor editor, string actionDefinitionsFile, bool commandsOnly = false, Func<IEnumerable<AgentLabCompletionItem>>? behaviours = null)
+    public AgentLabCodeCompletion(TextEditor editor, string actionDefinitionsFile, bool commandsOnly = false, Func<IEnumerable<AgentLabCompletionItem>>? behaviours = null,
+        AgentLabTextContext? context = null)
     {
         _editor = editor;
         _actionDefinitionsFile = actionDefinitionsFile;
         _commandsOnly = commandsOnly;
         _behaviours = behaviours;
+        Context = context;
         _editor.TextArea.TextEntering += OnTextEntering;
         _editor.TextArea.TextEntered += OnTextEntered;
         _editor.TextArea.Caret.PositionChanged += OnCaretMoved;
@@ -48,6 +51,10 @@ public sealed class AgentLabCodeCompletion : IDisposable
 
     internal CompletionWindow? CompletionWindow => _completionWindow;
     internal OverloadInsightWindow? SignatureWindow => _signatureWindow;
+
+    // The script the editor's text is a part of, null when it's the whole script: what's suggested and the parameters shown are the
+    // script's at the caret's place in it
+    public AgentLabTextContext? Context { get; set; }
 
     public void Dispose()
     {
@@ -133,18 +140,27 @@ public sealed class AgentLabCodeCompletion : IDisposable
     // The parameter hint follows the caret: it opens once the caret is inside a call, wherever it got there from
     private void OnCaretMoved(object? sender, EventArgs e) => UpdateSignature(true);
 
+    // The script and the caret's place in it
+    private (string Script, int Offset) AtCaret()
+    {
+        var text = _editor.Document.Text;
+        var caret = _editor.CaretOffset;
+        return Context?.InScript(text, caret) ?? (text, caret);
+    }
+
     private bool IsStartOfWord()
     {
-        var offset = _editor.CaretOffset;
-        return offset < 2 || !IsIdentifierChar(_editor.Document.GetCharAt(offset - 2));
+        var (script, offset) = AtCaret();
+        return offset < 2 || !IsIdentifierChar(script[offset - 2]);
     }
 
     // Right after the words and symbols that are followed by one of a known set of values
     private bool IsAfterValueStart()
     {
-        var offset = _editor.CaretOffset;
-        var lineStart = _editor.Document.GetLineByOffset(offset).Offset;
-        var before = _editor.Document.GetText(lineStart, offset - lineStart).TrimEnd();
+        var (script, offset) = AtCaret();
+        // Lines start after a \n or a \r, like the editor's
+        var lineStart = offset == 0 ? 0 : script.LastIndexOfAny(LineEnds, offset - 1) + 1;
+        var before = script[lineStart..offset].TrimEnd();
         if (before.EndsWith('='))
         {
             return !before.EndsWith("==") && !before.EndsWith(">=") && !before.EndsWith("<=");
@@ -164,15 +180,19 @@ public sealed class AgentLabCodeCompletion : IDisposable
     {
         var document = _editor.Document;
         var caret = _editor.CaretOffset;
-        var result = AgentLabCompletion.GetCompletions(document.Text, caret, _actionDefinitionsFile, _commandsOnly, _behaviours);
-        if (result.Items.Count == 0 || !shouldShow(result.Items))
+        var (script, offset) = AtCaret();
+        var result = AgentLabCompletion.GetCompletions(script, offset, _actionDefinitionsFile, _commandsOnly, _behaviours);
+        var items = Context == null ? result.Items : result.Items.Where(Context.Offers).ToList();
+        if (items.Count == 0 || !shouldShow(items))
         {
             return;
         }
 
+        // The word completed can't start before the editor's text
+        var start = Context == null ? result.StartOffset : Math.Clamp(Context.ToEditor(result.StartOffset), 0, caret);
         var window = new CompletionWindow(_editor.TextArea)
         {
-            StartOffset = result.StartOffset,
+            StartOffset = start,
             CloseWhenCaretAtBeginning = closeWhenWordIsDeleted,
             MinWidth = 280
         };
@@ -206,7 +226,7 @@ public sealed class AgentLabCodeCompletion : IDisposable
 
         // The list box only counts its items when they change while it's shown, and the arrow keys never go past that count.
         // Filling the list before showing it left the count at zero until something got typed
-        foreach (var item in result.Items)
+        foreach (var item in items)
         {
             if (!_rows.TryGetValue(item, out var row))
             {
@@ -216,7 +236,7 @@ public sealed class AgentLabCodeCompletion : IDisposable
             window.CompletionList.CompletionData.Add(row);
         }
 
-        window.CompletionList.SelectItem(document.GetText(result.StartOffset, caret - result.StartOffset));
+        window.CompletionList.SelectItem(document.GetText(start, caret - start));
     }
 
     private void OnSuggestionReleased(object? sender, PointerReleasedEventArgs e)
@@ -238,7 +258,8 @@ public sealed class AgentLabCodeCompletion : IDisposable
 
     private void UpdateSignature(bool open)
     {
-        var signature = AgentLabCompletion.GetSignature(_editor.Document.Text, _editor.CaretOffset, _actionDefinitionsFile);
+        var (script, offset) = AtCaret();
+        var signature = AgentLabCompletion.GetSignature(script, offset, _actionDefinitionsFile);
         if (signature == null)
         {
             _signatureWindow?.Close();
