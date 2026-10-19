@@ -9,8 +9,8 @@ using Avalonia.Media.Imaging;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 using TT_Lab.AssetData.Global;
-using TT_Lab.AssetData.Graphics;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Importing;
 using TT_Lab.Util;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 
@@ -25,9 +25,9 @@ public sealed record PsmPart(int Index, string Name, LabURI Texture, PsmPartPlac
 }
 
 /// <summary>
-/// A PSM's picture, its parts put together the way the game shows them (<see cref="PsmLayout"/>). A picture of tiles gets replaced whole
-/// or a tile at a time, Icons.psm's icons one at a time. Replacing puts the pixels into the parts' texture assets and saves them, which
-/// no history can undo, like a font's pages
+/// A PSM's picture, its parts put together the way the game shows them (the core's <see cref="PsmParts"/>, which the PSM's importer and
+/// exporter go through too). A picture of tiles gets replaced whole or a tile at a time, Icons.psm's icons one at a time. Replacing puts the
+/// pixels into the parts' texture assets and saves them, which no history can undo, like a font's pages
 /// </summary>
 public partial class PsmEditorViewModel : DocumentDataViewModel<List<LabURI>>
 {
@@ -46,7 +46,7 @@ public partial class PsmEditorViewModel : DocumentDataViewModel<List<LabURI>>
     [Reactive]
     private int _selectedIndex = -1;
 
-    private UInt32[] _picturePixels = [];
+    private PsmParts _psmParts = PsmParts.Read(string.Empty, []);
 
     public PsmEditorViewModel(DocumentViewModel document, PropertyNode node) : base(document, node)
     {
@@ -108,38 +108,10 @@ public partial class PsmEditorViewModel : DocumentDataViewModel<List<LabURI>>
 
     private void Reload()
     {
-        var assetManager = AssetManager.Get();
-        var uris = CurrentValue ?? [];
-        var names = new List<string>();
-        var textures = new List<LabURI>();
-        var pixels = new List<UInt32[]?>();
-        var sizes = new List<(int Width, int Height)>();
-        for (var i = 0; i < uris.Count; i++)
-        {
-            try
-            {
-                var part = assetManager.GetAssetData<PTCData>(uris[i]);
-                var texture = assetManager.GetAssetData<TextureData>(part.TextureID);
-                var size = texture.HasPixels ? (texture.Width, texture.Height) : (0, 0);
-                names.Add(part.MaterialID != LabURI.Empty && assetManager.DoesAssetExist(part.MaterialID) ? assetManager.GetAssetData<MaterialData>(part.MaterialID).Name : string.Empty);
-                textures.Add(part.TextureID);
-                pixels.Add(texture.HasPixels ? texture.GetPixels() : null);
-                sizes.Add(size);
-            }
-            catch (Exception exception)
-            {
-                Log.WriteLine($"Couldn't read part {i + 1} of the PSM: {exception.Message}", Log.LogType.Warning);
-                names.Add(string.Empty);
-                textures.Add(LabURI.Empty);
-                pixels.Add(null);
-                sizes.Add((0, 0));
-            }
-        }
-
-        Layout = PsmLayout.Of(PsmName, sizes);
-        Parts = Layout.Parts.Select(place => new PsmPart(place.Index, string.IsNullOrEmpty(names[place.Index]) ? $"Part {place.Index + 1}" : names[place.Index], textures[place.Index], place)).ToList();
-        _picturePixels = Layout.Compose(pixels);
-        Picture = ToBitmap(_picturePixels, Layout.Width, Layout.Height);
+        _psmParts = PsmParts.Read(PsmName, CurrentValue ?? []);
+        Layout = _psmParts.Layout;
+        Parts = _psmParts.Parts.Select(part => new PsmPart(part.Index, part.Name, part.Texture, part.Place)).ToList();
+        Picture = ToBitmap(_psmParts.Pixels, Layout.Width, Layout.Height);
         Summary = Describe();
         if (SelectedIndex >= Parts.Count)
         {
@@ -194,18 +166,7 @@ public partial class PsmEditorViewModel : DocumentDataViewModel<List<LabURI>>
             return false;
         }
 
-        if (!TryDecode(png, Layout.Width, Layout.Height, "picture", out var pixels))
-        {
-            return false;
-        }
-
-        for (var i = 0; i < Parts.Count; i++)
-        {
-            SetPart(Parts[i], Layout.Cut(pixels, i));
-        }
-
-        Reload();
-        return true;
+        return Replace(() => _psmParts.ReplacePicture(png));
     }
 
     /// <summary>
@@ -213,70 +174,32 @@ public partial class PsmEditorViewModel : DocumentDataViewModel<List<LabURI>>
     /// </summary>
     public bool ReplacePart(Stream png)
     {
-        if (SelectedPart is not { } part)
-        {
-            return false;
-        }
-
-        if (!TryDecode(png, part.Place.Width, part.Place.Height, "part", out var pixels))
-        {
-            return false;
-        }
-
-        SetPart(part, PsmLayout.Flip(pixels, part.Place.Width, part.Place.Height));
-        Reload();
-        return true;
+        return SelectedPart is { } part && Replace(() => _psmParts.ReplacePart(part.Index, png));
     }
 
     /// <summary>
     /// The picture shown as a PNG, what <see cref="ReplacePicture"/> takes back
     /// </summary>
-    public byte[] GetPicturePng() => TextureData.EncodePng(_picturePixels, Layout.Width, Layout.Height);
+    public byte[] GetPicturePng() => _psmParts.PicturePng();
 
     /// <summary>
     /// The picked part the right way up as a PNG, what <see cref="ReplacePart"/> takes back
     /// </summary>
-    public byte[]? GetPartPng()
-    {
-        if (SelectedPart is not { } part)
-        {
-            return null;
-        }
+    public byte[]? GetPartPng() => SelectedPart is { } part ? _psmParts.PartPng(part.Index) : null;
 
-        return TextureData.EncodePng(PsmLayout.Flip(Layout.Cut(_picturePixels, part.Index), part.Place.Width, part.Place.Height), part.Place.Width, part.Place.Height);
-    }
-
-    private static bool TryDecode(Stream png, int width, int height, string what, out UInt32[] pixels)
+    private bool Replace(Action replace)
     {
-        pixels = [];
         try
         {
-            var (decoded, decodedWidth, decodedHeight) = TextureData.DecodePng(png);
-            if (decodedWidth != width || decodedHeight != height)
-            {
-                decoded = TextureData.Resample(decoded, decodedWidth, decodedHeight, width, height);
-                Log.WriteLine($"The {decodedWidth}x{decodedHeight} image was resized to the {what}'s {width}x{height}");
-            }
-
-            pixels = decoded;
-            return true;
+            replace();
         }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or ArgumentException or InvalidOperationException)
+        catch (ImportException exception)
         {
-            Log.WriteLine($"Couldn't read the image: {exception.Message}", Log.LogType.Error);
+            Log.WriteLine(exception.Message, Log.LogType.Error);
             return false;
         }
-    }
 
-    private static void SetPart(PsmPart part, UInt32[] pixels)
-    {
-        if (part.Texture == LabURI.Empty)
-        {
-            return;
-        }
-
-        var texture = AssetManager.Get().GetAsset(part.Texture);
-        texture.SetData(TextureData.FromPixels(texture, pixels, part.Place.Width, part.Place.Height));
-        texture.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+        Reload();
+        return true;
     }
 }

@@ -1,0 +1,20 @@
+{
+  "Format": 1,
+  "Id": "tests.core",
+  "Name": "Test plugin",
+  "Version": "1.0.0",
+  "PluginApi": 1,
+  "Authors": [
+    "TT Lab's tests"
+  ],
+  "Description": "The plugin TT Lab's tests load",
+  "Website": null,
+  "Core": {
+    "Assembly": "core/TestPlugin.Core.dll",
+    "Entry": "TestPlugin.Core.GoodCore"
+  },
+  "Editor": {
+    "Assembly": "editor/TestPlugin.Editor.dll",
+    "Entry": "TestPlugin.Editor.TestEditor"
+  }
+}

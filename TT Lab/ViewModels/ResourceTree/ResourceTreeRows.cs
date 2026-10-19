@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Plugins;
 using Path = TT_Lab.Assets.Instance.Path;
 
 namespace TT_Lab.ViewModels.ResourceTree;
@@ -18,6 +19,8 @@ public static class ResourceTreeRows
 
     static ResourceTreeRows()
     {
+        ExtensionLedger.AddRegistry(nameof(ResourceTreeRows), key => Makers.TryRemove((Type)key, out _));
+        using var ttLab = ExtensionLedger.AsTtLab();
         Register<Folder>((folder, parent) => new FolderElementViewModel(folder.URI, parent));
         Register<DiscFile>((file, parent) => new DiscFileElementViewModel(file.URI, parent));
         Register<Package>((package, parent) => new PackageElementViewModel(package.URI, parent));
@@ -47,8 +50,15 @@ public static class ResourceTreeRows
             throw new ArgumentException($"{typeof(TAsset).Name} is an interface: an asset's row goes by its class and its base classes, register a class");
         }
 
-        Debug.Assert(!Makers.ContainsKey(typeof(TAsset)), $"{typeof(TAsset).Name}'s row is registered twice, the last one is made");
-        Makers[typeof(TAsset)] = (asset, parent) => make((TAsset)asset, parent);
+        // A plugin's row (its type's or its function's) is its own, it can't take the place of one TT Lab or another plugin has. One that
+        // throws is logged once, its assets get the plain row
+        var owner = ExtensionLedger.OwnerOf(typeof(TAsset), make);
+        Debug.Assert(owner != null || !Makers.ContainsKey(typeof(TAsset)), $"{typeof(TAsset).Name}'s row is registered twice, the last one is made");
+        if (ExtensionLedger.Claim(nameof(ResourceTreeRows), typeof(TAsset), owner, typeof(TAsset).Name))
+        {
+            Makers[typeof(TAsset)] = (asset, parent) => PluginCallbacks.Call(owner, $"the tree row of {typeof(TAsset).Name}", () => make((TAsset)asset, parent),
+                () => new ResourceTreeElementViewModel(asset.URI, parent));
+        }
     }
 
     private static void RegisterInstance<TInstance>() where TInstance : SerializableInstance, new()

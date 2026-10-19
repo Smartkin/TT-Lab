@@ -6,6 +6,7 @@ using System.Reflection;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.Assets;
 using TT_Lab.Attributes;
+using TT_Lab.Plugins;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 using Twinsanity.TwinsanityInterchange.Common;
 
@@ -15,33 +16,49 @@ using EDITOR_DESC_FACTORY = Func<DocumentViewModel, PropertyNode, EditorDesc>;
 
 public static class EditorDescRegistry
 {
-    private static readonly Dictionary<Type, EDITOR_DESC_FACTORY> DescFactories = new();
+    private const string KeysRegistry = "EditorKeys";
+    private const string TypesRegistry = "EditorDescs";
+
+    private static readonly ConcurrentDictionary<Type, EDITOR_DESC_FACTORY> DescFactories = new();
     // The editors data names by key ([Editable(Editor = ...)], EditorParams.ElementEditor), TT Lab's EditorKeys and what plugins add
     private static readonly ConcurrentDictionary<string, Type> Editors = new();
     private static readonly ConcurrentDictionary<string, bool> UnknownKeys = new();
 
     static EditorDescRegistry()
     {
+        ExtensionLedger.AddRegistry(KeysRegistry, key =>
+        {
+            Editors.TryRemove((string)key, out _);
+            DocumentMetadataCache.Clear();
+        });
+        ExtensionLedger.AddRegistry(TypesRegistry, key => DescFactories.TryRemove((Type)key, out _));
+        using var ttLab = ExtensionLedger.AsTtLab();
         RegisterDefaultDescs();
         RegisterDefaultEditors();
     }
 
     public static void Register<T>(EDITOR_DESC_FACTORY factory) => Register(typeof(T), factory);
-    
+
+    // The desc of a property type's values. A plugin's (its type's or its factory's) can't take the place of TT Lab's or another plugin's
     public static void Register(Type propertyType, EDITOR_DESC_FACTORY factory)
     {
-        DescFactories[propertyType] = factory;
+        if (ExtensionLedger.Claim(TypesRegistry, propertyType, ExtensionLedger.OwnerOf(propertyType, factory), propertyType.Name))
+        {
+            DescFactories[propertyType] = factory;
+        }
     }
 
     // The last desc registered for a key is its editor. Metadata keeps the descs of the keys it was made with, so it's made again after a
-    // key is registered (a plugin's, once documents were opened)
+    // key is registered (a plugin's, once documents were opened). A plugin's keys start with its ID and a '/' (smartkin.notes/color), it
+    // can't take TT Lab's or another plugin's
     public static void RegisterEditor(string key, Type descType)
     {
         AddEditor(key, descType);
         DocumentMetadataCache.Clear();
     }
 
-    // None for a key nothing registered, which is warned about once: its values get the editors of their types
+    // None for a key nothing registered: its values get the editors of their types. Warned about once, but for a plugin's key (one with a
+    // '/'), whose editor part may well not be loaded (a core part a mod carries), told at Debug
     public static Type? TypeOf(string? key)
     {
         if (string.IsNullOrEmpty(key))
@@ -56,7 +73,7 @@ public static class EditorDescRegistry
 
         if (UnknownKeys.TryAdd(key, true))
         {
-            Log.WriteLine($"No editor is registered for the key {key}, its values get the editors of their types", Log.LogType.Warning);
+            Log.WriteLine($"No editor is registered for the key {key}, its values get the editors of their types", key.Contains('/') ? Log.LogType.Debug : Log.LogType.Warning);
         }
 
         return null;
@@ -74,7 +91,10 @@ public static class EditorDescRegistry
             throw new ArgumentException($"The editor of the key {key}, {descType.Name}, isn't an editor desc made without arguments", nameof(descType));
         }
 
-        Editors[key] = descType;
+        if (ExtensionLedger.Claim(KeysRegistry, key, ExtensionLedger.OwnerOf(descType), key, idKey: true))
+        {
+            Editors[key] = descType;
+        }
     }
 
     public static EditorDesc GetDesc(DocumentViewModel document, PropertyNode node)

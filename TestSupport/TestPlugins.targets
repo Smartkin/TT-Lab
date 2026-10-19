@@ -1,0 +1,14 @@
+<Project>
+    <!-- Every test plugin project referenced with OutputItemType="TestPluginProject" has its bin/.../plugin/ layout copied into the tests'
+         TestPlugins/<project>/ (TestSupport/TestPlugins), out of the tests' own dependencies: a plugin's assemblies only load from its folder -->
+    <Target Name="StageTestPlugins" AfterTargets="Build" Condition="'@(TestPluginProject)' != ''">
+        <ItemGroup>
+            <_StagedTestPluginFile Include="%(TestPluginProject.RootDir)%(TestPluginProject.Directory)plugin/**/*">
+                <Plugin>%(TestPluginProject.Filename)</Plugin>
+            </_StagedTestPluginFile>
+        </ItemGroup>
+        <!-- What an earlier build staged and the plugin no longer has would load as the plugin's own -->
+        <RemoveDir Directories="$(OutDir)TestPlugins" />
+        <Copy SourceFiles="@(_StagedTestPluginFile)" DestinationFiles="@(_StagedTestPluginFile->'$(OutDir)TestPlugins/%(Plugin)/%(RecursiveDir)%(Filename)%(Extension)')" />
+    </Target>
+</Project>

@@ -13,7 +13,9 @@ namespace TT_Lab.Project;
 // Remembers which assets every build output was made from, so outputs whose assets didn't change are reused by the next build.
 // An asset's fingerprint is its metadata plus its data file's contents and its overrides' files (a game's asset's values and data the
 // project's package has, OverrideStore). Assets whose data is loaded when the build starts can have unsaved changes so they always count as
-// changed. The tool's own fingerprint covers TT Lab's code and definition files, so updating TT Lab invalidates every output
+// changed. The tool's own fingerprint covers TT Lab's code and definition files and the plugins the project needs (their IDs, versions and
+// core parts' module version IDs), so updating TT Lab or one of them invalidates every output. Values an output depends on besides assets are
+// recorded by their keys (a build step's step:<id> <chunk>, TrackValues) and compared with what they are now
 public sealed class BuildCache
 {
     private const int CacheVersion = 1;
@@ -26,6 +28,7 @@ public sealed class BuildCache
     private readonly Manifest _manifest;
     private readonly HashSet<LabURI> _volatileAssets;
     private readonly Dictionary<LabURI, string> _fingerprints = new();
+    private readonly Dictionary<string, Func<string, string?>> _values = new(StringComparer.Ordinal);
     // Chunks build in parallel and record what they read when they're done
     private readonly object _lock = new();
 
@@ -59,7 +62,7 @@ public sealed class BuildCache
         _manifest = manifest;
         _volatileAssets = assetManager.GetAssets().Where(asset => asset.IsLoaded && !asset.IsInternal).Select(asset => asset.URI).ToHashSet();
 
-        var toolFingerprint = ComputeToolFingerprint();
+        var toolFingerprint = ComputeToolFingerprint(assetManager);
         if (_manifest.Version == CacheVersion && _manifest.ToolFingerprint == toolFingerprint)
         {
             return;
@@ -111,6 +114,18 @@ public sealed class BuildCache
     /// </summary>
     public bool IsReset { get; }
 
+    // Values recorded under the prefix (Record's values) are up to date while current gives them for what follows the prefix, null when it
+    // gives none
+    public void TrackValues(string prefix, Func<string, string?> current)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(prefix);
+        ArgumentNullException.ThrowIfNull(current);
+        lock (_lock)
+        {
+            _values[prefix] = current;
+        }
+    }
+
     public bool IsUpToDate(string key, IReadOnlyCollection<string> outputs)
     {
         lock (_lock)
@@ -156,6 +171,16 @@ public sealed class BuildCache
                 continue;
             }
 
+            if (TrackedValue(uri) is { } current)
+            {
+                if (current() != fingerprint)
+                {
+                    return false;
+                }
+
+                continue;
+            }
+
             // What was built from loaded data may have had changes that weren't saved then or were saved since, a chunk built while
             // its scene was open looked up to date for as long as the scene stayed open
             var labUri = new LabURI(uri);
@@ -169,16 +194,16 @@ public sealed class BuildCache
     }
 
     public void Record(string key, IEnumerable<IAsset> dependencies, IReadOnlyCollection<string> outputs, IEnumerable<LabURI>? linkedChunks = null,
-        IReadOnlyDictionary<string, UInt32>? animations = null)
+        IReadOnlyDictionary<string, UInt32>? animations = null, IReadOnlyDictionary<string, string>? values = null)
     {
         lock (_lock)
         {
-            RecordLocked(key, dependencies, outputs, linkedChunks ?? [], animations ?? new Dictionary<string, UInt32>());
+            RecordLocked(key, dependencies, outputs, linkedChunks ?? [], animations ?? new Dictionary<string, UInt32>(), values ?? new Dictionary<string, string>());
         }
     }
 
     private void RecordLocked(string key, IEnumerable<IAsset> dependencies, IReadOnlyCollection<string> outputs, IEnumerable<LabURI> linkedChunks,
-        IReadOnlyDictionary<string, UInt32> animations)
+        IReadOnlyDictionary<string, UInt32> animations, IReadOnlyDictionary<string, string> values)
     {
         var entry = new Entry();
         foreach (var dependency in dependencies.Select(GetFingerprintedAsset).Distinct())
@@ -196,6 +221,11 @@ public sealed class BuildCache
             entry.Dependencies[animation] = id.ToString("X");
         }
 
+        foreach (var (value, fingerprint) in values)
+        {
+            entry.Dependencies[value] = fingerprint;
+        }
+
         foreach (var output in outputs)
         {
             entry.Outputs[GetRelativePath(output)] = GetFileHash(output);
@@ -205,6 +235,20 @@ public sealed class BuildCache
     }
 
     private string LinkState(LabURI chunk) => ExcludedChunks.Contains(chunk) ? LinkDropped : LinkKept;
+
+    // The value now of a key recorded under a tracked prefix, none for a key of no tracked prefix
+    private Func<string?>? TrackedValue(string key)
+    {
+        foreach (var (prefix, current) in _values)
+        {
+            if (key.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                return () => current(key[prefix.Length..]);
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// The keys of the animations every output the cache knows has (<see cref="Assets.Factory.AnimationIds.KeyOf"/>)
@@ -298,9 +342,10 @@ public sealed class BuildCache
 
     // Deterministic builds derive an assembly's module version ID from its contents, the definition files embedded in it included.
     // The assemblies' files can't be hashed, a single file build has none
-    private static string ComputeToolFingerprint()
+    private static string ComputeToolFingerprint(AssetManager assetManager)
     {
+        var plugins = Plugins.PluginNeeds.Fingerprint(Plugins.PluginNeeds.Of(assetManager));
         return string.Join("-", new[] { typeof(BuildCache), typeof(Twinsanity.AgentLab.AgentLabCompiler) }
-            .Select(type => type.Assembly.ManifestModule.ModuleVersionId.ToString("N")));
+            .Select(type => type.Assembly.ManifestModule.ModuleVersionId.ToString("N"))) + (plugins.Length == 0 ? string.Empty : $"+{plugins}");
     }
 }

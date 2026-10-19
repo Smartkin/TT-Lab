@@ -58,4 +58,42 @@ public sealed class AssetIconsTests : IDisposable
         // Icons go by classes, one for an interface would never be asked for
         Assert.Throws<ArgumentException>(() => AssetIcons.Register<IAsset>(_ => gadgetIcon));
     }
+
+    private sealed class Broken : GameObject
+    {
+    }
+
+    // A plugin's icon that throws costs its own icon, not the rows showing it: logged once, its assets get their IconPath's
+    [AvaloniaFact]
+    public void APluginsIconThatThrowsGivesTheIconPathsIcon()
+    {
+        var plugin = new TT_Lab.Plugins.PluginInfo("tests.brokenicon", "Broken icon", "1.0.0", 1, string.Empty, TT_Lab.Plugins.PluginSource.Installed);
+        using (TT_Lab.Plugins.ExtensionLedger.EnterScope(plugin))
+        {
+            AssetIcons.Register<Broken>(_ => throw new InvalidOperationException("No icon today"));
+        }
+
+        var errors = new List<string>();
+        Action<string, Log.LogType> listener = (line, type) =>
+        {
+            if (type == Log.LogType.Error && line.Contains("tests.brokenicon"))
+            {
+                errors.Add(line);
+            }
+        };
+        Log.LineWritten += listener;
+        try
+        {
+            var gameObjectIcon = UiUtils.GetLabIcon(Path.GetFileNameWithoutExtension(new GameObject().IconPath));
+            Assert.Same(gameObjectIcon, AssetIcons.Of(new Broken()));
+            Assert.Same(gameObjectIcon, AssetIcons.Of(new Broken()));
+        }
+        finally
+        {
+            Log.LineWritten -= listener;
+            TT_Lab.Plugins.ExtensionLedger.Revoke(plugin);
+        }
+
+        Assert.EndsWith("Broken icon (tests.brokenicon 1.0.0): the icon of Broken failed: No icon today", Assert.Single(errors));
+    }
 }

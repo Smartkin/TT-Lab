@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using TT_Lab.Attributes;
+using TT_Lab.Plugins;
 using TT_Lab.Util;
 
 namespace TT_Lab.ViewModels.Editors.PropertyGraph;
@@ -46,6 +47,8 @@ public static class LinkedFields
 
     static LinkedFields()
     {
+        ExtensionLedger.AddRegistry(nameof(LinkedFields), key => Remove((Type)key));
+        using var ttLab = ExtensionLedger.AsTtLab();
         foreach (var set in Entries.Search(typeof(LinkedFields).Assembly))
         {
             Add(set);
@@ -93,14 +96,30 @@ public static class LinkedFields
         return [];
     }
 
+    private static void Remove(Type setType)
+    {
+        lock (RegistrationLock)
+        {
+            _sets = _sets.Where(set => set.GetType() != setType).ToArray();
+        }
+
+        DocumentMetadataCache.Clear();
+    }
+
     // Every set an assembly has, by name so the sets of an owner always link in the same order
     internal static IReadOnlyList<Type> SetTypesIn(Assembly assembly)
     {
         return RegistryEntries<ILinkedFieldSet>.TypesIn(assembly);
     }
 
+    // A plugin's set is its own (by its type)
     private static void Add(ILinkedFieldSet set)
     {
+        if (!ExtensionLedger.Claim(nameof(LinkedFields), set.GetType(), ExtensionLedger.OwnerOf(set), $"{set.GetType().Name} of {set.OwnerType.Name}"))
+        {
+            return;
+        }
+
         lock (RegistrationLock)
         {
             var sets = _sets.ToList();

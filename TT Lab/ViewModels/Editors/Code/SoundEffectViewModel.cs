@@ -16,6 +16,7 @@ using Splat;
 using TT_Lab.AssetData.Code;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
+using TT_Lab.Assets.Importing;
 using TT_Lab.Attributes;
 using TT_Lab.Services;
 using TT_Lab.Util;
@@ -113,7 +114,7 @@ public partial class SoundEffectViewModel : DocumentDataViewModel<SoundEffectDat
     // A loop can only end on a whole block: the samples of a last block that isn't full never get into it
     private int MaxLoopEnd => Math.Max(Block, DisplaySamples.Length / Block * Block);
 
-    private static int Snap(int sample) => (int)Math.Round(sample / (double)Block) * Block;
+    private static int Snap(int sample) => SoundWave.Snap(sample);
 
     private void BuildDisplaySamples()
     {
@@ -340,54 +341,32 @@ public partial class SoundEffectViewModel : DocumentDataViewModel<SoundEffectDat
         {
             return;
         }
-        
-        await using FileStream fs = new(file, FileMode.Open, FileAccess.Read);
-        using BinaryReader reader = new(fs);
-        var pcm = Array.Empty<byte>();
-        short channels = 0;
-        uint frequency = 0;
-        Riff.LoadRiff(reader, ref pcm, ref channels, ref frequency, out var loopStart, out var loopEnd);
 
-        if (channels > 2)
+        SoundWave wave;
+        try
         {
-            Log.WriteLine("Buddy, what kind of audio are you trying to use here? Either mono or stereo. Sound wasn't replaced.", Log.LogType.Error);
-            return;
+            wave = SoundEffectImporter.Read((IAsset)Document.DocumentModel, file);
         }
-        
-        if (channels == 2 && frequency > 22050)
+        catch (ImportException exception)
         {
-            Log.WriteLine("Stereo sounds can not be over 22050 Hz. Sound wasn't replaced", Log.LogType.Error);
+            Log.WriteLine($"{exception.Message} Sound wasn't replaced.", Log.LogType.Error);
             return;
         }
 
-        if (frequency > 48000)
-        {
-            Log.WriteLine("Sounds over 48000 Hz are not supported. Sound wasn't replaced.", Log.LogType.Error);
-            return;
-        }
-        
-        fs.Flush();
-        fs.Close();
-        reader.Close();
-        
         var looped = HasLoop;
-        SetValueCommand.Execute(new SoundEffectData((IAsset)Document.DocumentModel));
-        CurrentValue!.Load(file);
+        SetValueCommand.Execute(wave.Data);
         if (Document.DocumentModel is SoundEffect soundEffect)
         {
-            soundEffect.Pitch = CurrentValue.GetPitch();
+            soundEffect.Pitch = wave.Pitch;
         }
 
         BuildDisplaySamples();
         InitAudioPlayer(CurrentValue!);
         // The wav's own loop (its sampler chunk), else a sound that looped loops the whole new one
-        if (loopStart >= 0 && loopEnd > loopStart)
+        var (loopStart, loopEnd) = wave.LoopFor(looped);
+        if (loopStart >= 0)
         {
-            SetLoop(Snap(loopStart), Snap(loopEnd), "Took the wav's loop");
-        }
-        else if (looped)
-        {
-            SetLoop(0, MaxLoopEnd, "Looped the whole sound");
+            SetLoop(loopStart, loopEnd, wave.HasLoop ? "Took the wav's loop" : "Looped the whole sound");
         }
         else
         {

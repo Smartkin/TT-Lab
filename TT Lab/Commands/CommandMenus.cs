@@ -6,28 +6,47 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using TT_Lab.Plugins;
 using TT_Lab.ViewModels;
 
 namespace TT_Lab.Commands;
 
 // A registry's entries by their IDs, in the order they were registered: the same ID again takes the first one's place. Read while others
-// may be registering, so the list is replaced whole
-internal sealed class CommandList<T>(Func<T, string> idOf) where T : class
+// may be registering, so the list is replaced whole. Every entry is claimed in the extension ledger under the registry's name: a plugin can't
+// take an ID TT Lab or another plugin has, and what a plugin registered is taken back with it (Revoke)
+internal sealed class CommandList<T> where T : class
 {
     private readonly object _lock = new();
+    private readonly string _registry;
+    private readonly Func<T, string> _idOf;
+    private readonly Func<T, string> _displayOf;
     private volatile T[] _entries = [];
+
+    public CommandList(string registry, Func<T, string> idOf, Func<T, string> displayOf)
+    {
+        _registry = registry;
+        _idOf = idOf;
+        _displayOf = displayOf;
+        ExtensionLedger.AddRegistry(registry, id => Remove((string)id));
+    }
 
     public event Action? Changed;
 
     public IReadOnlyList<T> Entries => _entries;
 
-    public void Add(T entry)
+    // False when the ledger refused it to the owner. An ID made of another (a panel's Window menu entry) needn't start with the plugin's ID
+    public bool Add(T entry, PluginInfo? owner, bool idKey = true)
     {
+        if (!ExtensionLedger.Claim(_registry, _idOf(entry), owner, _displayOf(entry), idKey))
+        {
+            return false;
+        }
+
         lock (_lock)
         {
             var entries = _entries.ToList();
-            var index = entries.FindIndex(registered => idOf(registered) == idOf(entry));
-            Debug.Assert(index < 0, $"{idOf(entry)} is registered twice, the last one is kept");
+            var index = entries.FindIndex(registered => _idOf(registered) == _idOf(entry));
+            Debug.Assert(index < 0 || owner != null, $"{_idOf(entry)} is registered twice, the last one is kept");
             if (index >= 0)
             {
                 entries[index] = entry;
@@ -41,13 +60,14 @@ internal sealed class CommandList<T>(Func<T, string> idOf) where T : class
         }
 
         Changed?.Invoke();
+        return true;
     }
 
     public bool Remove(string id)
     {
         lock (_lock)
         {
-            var entries = _entries.Where(entry => idOf(entry) != id).ToArray();
+            var entries = _entries.Where(entry => _idOf(entry) != id).ToArray();
             if (entries.Length == _entries.Length)
             {
                 return false;
@@ -56,6 +76,7 @@ internal sealed class CommandList<T>(Func<T, string> idOf) where T : class
             _entries = entries;
         }
 
+        ExtensionLedger.Release(_registry, id);
         Changed?.Invoke();
         return true;
     }

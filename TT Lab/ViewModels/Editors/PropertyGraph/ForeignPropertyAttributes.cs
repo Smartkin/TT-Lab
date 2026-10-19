@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
+using TT_Lab.Plugins;
 using Twinsanity.TwinsanityInterchange.Common.CameraSubtypes;
 using Twinsanity.TwinsanityInterchange.Common.Lights;
 
@@ -185,8 +186,18 @@ public static class ForeignPropertyAttributes
     // TT Lab's attributes and the ones registered over them, replaced whole by Register: documents build their metadata on the task pool
     private static volatile Dictionary<(Type Type, string Property), Attribute[]> _current = Attributes;
 
+    static ForeignPropertyAttributes()
+    {
+        ExtensionLedger.AddRegistry(nameof(ForeignPropertyAttributes), key => Remove(((Type, string))key));
+        foreach (var key in Attributes.Keys)
+        {
+            ExtensionLedger.Claim(nameof(ForeignPropertyAttributes), key, null, $"{key.Type.Name}.{key.Property}");
+        }
+    }
+
     // The editor attributes of a property of a type that can't carry them (a type of another assembly), in place of any it had: what a
-    // plugin's foreign types are shown with. The metadata made after it has them
+    // plugin's foreign types are shown with. The metadata made after it has them. A plugin's (its type's or its attributes', else the plugin
+    // whose entry point runs) can't take the place of TT Lab's or another plugin's
     public static void Register(Type type, string property, params Attribute[] attributes)
     {
         ArgumentNullException.ThrowIfNull(type);
@@ -196,9 +207,36 @@ public static class ForeignPropertyAttributes
             throw new ArgumentException($"{type.Name} has no property {property}", nameof(property));
         }
 
+        var owner = ExtensionLedger.OwnerOf([type, ..attributes]);
+        if (!ExtensionLedger.Claim(nameof(ForeignPropertyAttributes), (type, property), owner, $"{type.Name}.{property}"))
+        {
+            return;
+        }
+
         lock (RegistrationLock)
         {
             _current = new Dictionary<(Type Type, string Property), Attribute[]>(_current) { [(type, property)] = (Attribute[])attributes.Clone() };
+        }
+
+        DocumentMetadataCache.Clear();
+    }
+
+    // A plugin's taken back: TT Lab's own of the property (a plugin can't register over them) stay
+    private static void Remove((Type Type, string Property) key)
+    {
+        lock (RegistrationLock)
+        {
+            var current = new Dictionary<(Type Type, string Property), Attribute[]>(_current);
+            if (Attributes.TryGetValue(key, out var ttLabs))
+            {
+                current[key] = ttLabs;
+            }
+            else
+            {
+                current.Remove(key);
+            }
+
+            _current = current;
         }
 
         DocumentMetadataCache.Clear();

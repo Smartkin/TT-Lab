@@ -1,0 +1,34 @@
+using System;
+using System.Collections.Concurrent;
+
+namespace TT_Lab.Plugins;
+
+// What a registry does with a plugin's function it calls (an icon, a row, a scene's objects): what it throws is logged once per plugin and
+// extension, and the registry goes on without its result. TT Lab's own are called as they are
+internal static class PluginCallbacks
+{
+    private static readonly ConcurrentDictionary<(string Plugin, string Extension), byte> Told = new();
+
+    public static T Call<T>(PluginInfo? owner, string extension, Func<T> call, Func<T> fallback)
+    {
+        if (owner == null)
+        {
+            return call();
+        }
+
+        try
+        {
+            return call();
+        }
+        catch (Exception exception)
+        {
+            if (Told.TryAdd((owner.Id, extension), 0))
+            {
+                Log.WriteLine($"{owner}: {extension} failed: {exception.Message}", Log.LogType.Error);
+                Log.WriteLine(exception.ToString(), Log.LogType.Debug);
+            }
+
+            return fallback();
+        }
+    }
+}

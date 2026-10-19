@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- A private dependency of the test plugin's core part, shipped in its core/ folder: a plugin's own assemblies come from its folders -->
+    <PropertyGroup>
+        <TargetFramework>net8.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <AssemblyVersion>1.0.0.0</AssemblyVersion>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+
+</Project>

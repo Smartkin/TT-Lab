@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Reflection;
 using TT_Lab.AssetData;
+using TT_Lab.Plugins;
 using TT_Lab.Util;
 using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
@@ -42,6 +43,8 @@ public static class ViewportObjectProviders
 
     static ViewportObjectProviders()
     {
+        ExtensionLedger.AddRegistry(nameof(ViewportObjectProviders), key => Providers.TryRemove((Type)key, out _));
+        using var ttLab = ExtensionLedger.AsTtLab();
         RegisterFrom(typeof(ViewportObjectProviders).Assembly);
     }
 
@@ -80,13 +83,15 @@ public static class ViewportObjectProviders
         }
     }
 
+    // A plugin's provider that throws is logged once, the model shows nothing
     public static List<ViewportObject> Of(IDocumentModel model, ViewportContext viewportContext, PropertyNode property)
     {
         for (var type = model.GetType(); type != null; type = type.BaseType)
         {
             if (Providers.TryGetValue(type, out var provider))
             {
-                return provider.GetViewportObjects(model, viewportContext, property);
+                return PluginCallbacks.Call(ExtensionLedger.OwnerOfKey(nameof(ViewportObjectProviders), type), $"the viewport objects of {type.Name}",
+                    () => provider.GetViewportObjects(model, viewportContext, property), () => []);
             }
         }
 
@@ -105,9 +110,14 @@ public static class ViewportObjectProviders
         return provider.ModelType.IsInterface ? $"{provider.ModelType.Name} is an interface: a model's objects go by its class and its base classes" : null;
     }
 
+    // A plugin's provider is its own, it can't take the place of one TT Lab or another plugin has for a type
     private static void Add(IViewportObjectProvider provider)
     {
-        Debug.Assert(!Providers.ContainsKey(provider.ModelType), $"{provider.ModelType.Name}'s viewport objects have two providers, the last one is used");
-        Providers[provider.ModelType] = provider;
+        var owner = ExtensionLedger.OwnerOf(provider);
+        Debug.Assert(owner != null || !Providers.ContainsKey(provider.ModelType), $"{provider.ModelType.Name}'s viewport objects have two providers, the last one is used");
+        if (ExtensionLedger.Claim(nameof(ViewportObjectProviders), provider.ModelType, owner, provider.ModelType.Name))
+        {
+            Providers[provider.ModelType] = provider;
+        }
     }
 }

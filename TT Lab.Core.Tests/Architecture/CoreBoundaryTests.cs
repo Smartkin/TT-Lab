@@ -1,21 +1,17 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using TT_Lab.Plugins;
 using TT_Lab.Project;
 
 namespace TT_Lab.Tests.Architecture;
 
 // TT Lab.Core is what TT Lab shares with programs without its UI (the ModManager): it references no UI framework, nor anything that does,
 // and never TT Lab itself. It embeds only what its own code reads, boat guy, the level select's patch and the engine's pins with the decomp's
-// requirements lock; the shaders, icons and pictures are TT Lab's
+// requirements lock; the shaders, icons and pictures are TT Lab's. What's forbidden is the core's own list (CoreBoundary), which plugins'
+// core parts are held to as well
 public sealed class CoreBoundaryTests
 {
-    private static readonly string[] ForbiddenAssemblyPrefixes =
-    [
-        "Avalonia", "ReactiveUI", "Caliburn", "Splat", "Dock", "AvaloniaEdit", "TextMateSharp", "Silk.NET", "Veldrid", "SoundFlow", "DiscordRPC",
-        "ProDataGrid", "Xaml.Behaviors", "Classic.Avalonia", "Microsoft.Extensions.Hosting"
-    ];
-
     private static Assembly Core => typeof(ProjectManager).Assembly;
 
     [Fact]
@@ -51,11 +47,7 @@ public sealed class CoreBoundaryTests
             "TT_Lab.Tools.Pcsx2.LevelSelectPal.pnach"], Core.GetManifestResourceNames().Order(StringComparer.Ordinal));
     }
 
-    private static bool IsForbidden(string name)
-    {
-        return name.Equals("TT Lab", StringComparison.OrdinalIgnoreCase) ||
-               ForbiddenAssemblyPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
-    }
+    private static bool IsForbidden(string name) => CoreBoundary.IsForbidden(name);
 
     // The names of what the core references and what those reference in turn. The runtime's own assemblies are named and not followed, they
     // reference nothing but the runtime's, and neither is what isn't there to load (another system's)

@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using TT_Lab.Plugins;
 
 namespace TT_Lab.Commands;
 
@@ -43,7 +44,8 @@ public static class ShellMenus
     public const string Tools = "ToolsSubMenu";
     public const string Window = "WindowSubMenu";
 
-    private static readonly CommandList<MenuCommand> Commands = new(command => command.Id);
+    private static readonly CommandList<MenuCommand> Commands = new(nameof(ShellMenus), command => command.Id,
+        command => $"{command.Menu.Replace("SubMenu", string.Empty)} > {command.Header}");
 
     // Shown shells follow what's added and taken out
     internal static event Action? Changed
@@ -52,8 +54,11 @@ public static class ShellMenus
         remove => Commands.Changed -= value;
     }
 
-    // Registered again, the last one is kept in the first one's place
-    public static void Add(MenuCommand command)
+    // Registered again, the last one is kept in the first one's place. A plugin's command is its own (its functions' plugin, else the one
+    // whose entry point runs), it can't take an ID TT Lab or another plugin has
+    public static void Add(MenuCommand command) => Add(command, ExtensionLedger.OwnerOf(command?.Run, command?.WhyDisabled, command?.HeaderOf, command?.IsChecked));
+
+    internal static void Add(MenuCommand command, PluginInfo? owner, bool idKey = true)
     {
         ArgumentNullException.ThrowIfNull(command);
         ArgumentException.ThrowIfNullOrWhiteSpace(command.Id, nameof(command));
@@ -61,7 +66,7 @@ public static class ShellMenus
         ArgumentException.ThrowIfNullOrWhiteSpace(command.Header, nameof(command));
         ArgumentNullException.ThrowIfNull(command.Run, nameof(command));
         CommandSets.Ensure();
-        Commands.Add(command);
+        Commands.Add(command, owner, idKey);
     }
 
     public static IReadOnlyList<MenuCommand> All

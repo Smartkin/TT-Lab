@@ -15,6 +15,7 @@ using ReactiveUI.Builder;
 using Splat;
 using Splat.Microsoft.Extensions.DependencyInjection;
 using TT_Lab.Controls;
+using TT_Lab.Plugins;
 using TT_Lab.Services.Hosting;
 using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Interfaces;
@@ -53,15 +54,18 @@ public partial class App : Application
                 services.AddSingleton<IDockSerializer>(provider => new Dock.Serializer.DockSerializer(provider));
                 services.AddSingleton<DockFactory>();
 
+                // Before TT Lab's own: their panels are the container's singletons, their views and services go into it
+                PluginHost.Start(services);
                 services
                     .AddLabServices()
-                    .RegisterAllViewsAndViewModels();
+                    .RegisterAllViewsAndViewModels(typeof(App).Assembly);
             });
         
         _host = hostBuilder.Build();
         _host.Services.UseMicrosoftDependencyResolver();
         // TT Lab follows the project manager through the bridge, which has to be there before anything opens a project
         Services.GetRequiredService<ProjectManagerBridge>();
+        PluginHost.FollowProjects(Services.GetRequiredService<TT_Lab.Project.ProjectManager>());
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {

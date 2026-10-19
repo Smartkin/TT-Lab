@@ -1,0 +1,10 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:editor="clr-namespace:TestPlugin.Editor"
+             x:DataType="editor:TestPanelViewModel"
+             x:Class="TestPlugin.Editor.TestPanelView">
+    <StackPanel>
+        <TextBlock x:Name="Greeting" Text="{Binding Greeting}"/>
+        <Image x:Name="Icon" Source="avares://TestPlugin.Editor/Assets/note.png" Width="4" Height="4"/>
+    </StackPanel>
+</UserControl>

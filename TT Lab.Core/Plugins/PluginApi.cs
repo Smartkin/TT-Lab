@@ -13,3 +13,25 @@ public static class PluginApi
 
     public static bool LoadsEditor(int pluginApi) => pluginApi is >= OldestEditor and <= Version;
 }
+
+// The API a TT Lab loads plugins of: PluginApi's, which tests stand other ranges in for (an old core part, an old editor part)
+internal readonly record struct PluginApiRange(int Version, int OldestCore, int OldestEditor)
+{
+    public static PluginApiRange Current => new(PluginApi.Version, PluginApi.OldestCore, PluginApi.OldestEditor);
+
+    public bool LoadsCore(int pluginApi) => pluginApi >= OldestCore && pluginApi <= Version;
+
+    public bool LoadsEditor(int pluginApi) => pluginApi >= OldestEditor && pluginApi <= Version;
+
+    // Why a part built against the API isn't loaded, none when it is
+    public string? WhyNotCore(int pluginApi) => pluginApi > Version ? Newer(pluginApi)
+        : pluginApi < OldestCore ? $"its core part was built for plugin API {pluginApi}, older than this TT Lab loads ({OldestCore} to {Version}): update the plugin" : null;
+
+    public string? WhyNotEditor(int pluginApi, bool hasCore) => pluginApi > Version ? Newer(pluginApi)
+        : pluginApi < OldestEditor
+            ? $"its editor part was built for plugin API {pluginApi}, older than this TT Lab loads ({OldestEditor} to {Version}): update the plugin" +
+              (hasCore ? ", its core part is loaded" : string.Empty)
+            : null;
+
+    private string Newer(int pluginApi) => $"it was built for plugin API {pluginApi} and this TT Lab has {Version}: update TT Lab";
+}
