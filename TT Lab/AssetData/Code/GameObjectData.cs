@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.AssetData.Code.Object;
 using TT_Lab.AssetData.Instance;
@@ -13,9 +12,6 @@ using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Attributes;
 using TT_Lab.Util;
-using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.Descs;
-using TT_Lab.ViewModels.Editors.PropertyGraph;
 using Twinsanity.AgentLab;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Enumerations;
@@ -74,11 +70,10 @@ namespace TT_Lab.AssetData.Code
                          "its sub type, a model slot, its template properties filled up to the class's share (and the type's state when it had none), and a character " +
                          "the exit points and joint IDs the character code reads, as the playable character none (its first integer). Its instances get fitted when " +
                          "they're linked to it again, building refuses what the game can't take")]
-        [EditorLinkedField(typeof(TypeChange), nameof(Type))]
         public ITwinObject.ObjectType Type { get; set; }
         
         [JsonProperty(Required = Required.Always)]
-        [Editable(Caption = "Sub type", EditorDescType = typeof(ObjectSubTypeEditorDesc),
+        [Editable(Caption = "Sub type", Editor = EditorKeys.ObjectSubType,
             Hint = "Only pickups read it: 16 and 17 make a custom pickup, which a pickup code model drives instead of behaviours, 16 without its instance's properties. " +
                    "Any other object with them gets its collision pinned where it's made and a pickup's timer written into its node (over a projectile's state), " +
                    "so they're only offered for pickups. The tools gave the projectiles 18 (a projectile code model's kind) and every other object 1, nothing reads those")]
@@ -88,14 +83,14 @@ namespace TT_Lab.AssetData.Code
         [Editable(Hint = "How many joint IDs the game binds for the object's instances (the fewer of this and its first model's), which its animations and scripts " +
                          "find joints by with no check: one past them is read past the list. Most of the game's objects have their first model's count, some " +
                          "fewer when nothing uses the rest")]
-        [EditorParam(TextFieldViewModel.TextFieldNumberRange, new[] { 0, 63 })]
+        [EditorParam(EditorParams.TextFieldNumberRange, new[] { 0, 63 })]
         public Byte JointIdCount { get; set; }
         
         [JsonProperty(Required = Required.Always)]
         [Editable(Hint = "How many exit points the game makes for the object's instances, which its scripts and code find by their places in its first model " +
                          "(a character's hand is 0, its head 1) with no check: one past them is read past the list. Most of the game's objects have their first model's count, " +
                          "some fewer when nothing uses the rest")]
-        [EditorParam(TextFieldViewModel.TextFieldNumberRange, new[] { 0, 63 })]
+        [EditorParam(EditorParams.TextFieldNumberRange, new[] { 0, 63 })]
         public Byte ExitPointCount { get; set; }
         
         [JsonProperty(Required = Required.Always)]
@@ -103,9 +98,9 @@ namespace TT_Lab.AssetData.Code
         public String Name { get; set; }
         
         [JsonProperty(Required = Required.Always)]
-        [Editable(Caption = "Trigger Messages", EditorOrientation = Avalonia.Controls.Dock.Top)]
-        [EditorParam(DocumentCollectionViewModel.ItemCaptionPrefix, "Message")]
-        [EditorParam(DocumentCollectionViewModel.MaxCount, MaxSlots)]
+        [Editable(Caption = "Trigger Messages", Orientation = EditorOrientation.Top)]
+        [EditorParam(EditorParams.ItemCaptionPrefix, "Message")]
+        [EditorParam(EditorParams.MaxCount, MaxSlots)]
         [OnReferenceDeleted(DeletedReferenceAction.Remove)]
         public List<ObjectTriggerBehaviourData> TriggerBehaviours { get; set; }
         
@@ -113,42 +108,40 @@ namespace TT_Lab.AssetData.Code
         /// Models the object can show, each with the animation it plays on it
         /// </summary>
         [JsonProperty(Required = Required.Always)]
-        [Editable(Caption = "Model Slots", EditorOrientation = Avalonia.Controls.Dock.Top)]
-        [EditorParam(DocumentCollectionViewModel.ItemCaptionPrefix, "Model Slot")]
-        [EditorParam(DocumentCollectionViewModel.MaxCount, MaxSlots)]
+        [Editable(Caption = "Model Slots", Orientation = EditorOrientation.Top)]
+        [EditorParam(EditorParams.ItemCaptionPrefix, "Model Slot")]
+        [EditorParam(EditorParams.MaxCount, MaxSlots)]
         public List<ModelSlot> ModelSlots { get; set; }
 
         public IReadOnlyList<LabURI> OGISlots => ModelSlots.Select(slot => slot.Ogi).ToList();
         
         [JsonProperty(Required = Required.Always)]
-        [Editable(Caption = "Behaviour Slots", EditorOrientation = Avalonia.Controls.Dock.Top,
+        [Editable(Caption = "Behaviour Slots", Orientation = EditorOrientation.Top,
             Hint = "The behaviours the game starts on the object's instances, by slot. A slot with a caption is one the game starts itself for the object's type, hover " +
                    "it for when; slot 9 and the slots without one only run when a script starts them (RunScriptSlot, RunSlotBehaviourOnLinked, a state's UseObjectSlot), " +
                    "so the object's scripts decide what they're for")]
-        [EditorParam(DocumentCollectionViewModel.ItemCaptionPrefix, "Behaviour Slot")]
-        [EditorParam(DocumentCollectionViewModel.MaxCount, MaxSlots)]
-        [EditorParam(UriLinkViewModel.BrowseType, typeof(BehaviourGraph))]
-        [EditorParam(UriLinkViewModel.IncludeEmpty, true)]
-        [EditorLinkedField(typeof(SlotCaptions), nameof(Type))]
-        [EditorLinkedField(typeof(SlotCaptions), nameof(BehaviourSlots))]
+        [EditorParam(EditorParams.ItemCaptionPrefix, "Behaviour Slot")]
+        [EditorParam(EditorParams.MaxCount, MaxSlots)]
+        [EditorParam(EditorParams.BrowseType, typeof(BehaviourGraph))]
+        [EditorParam(EditorParams.IncludeEmpty, true)]
         [OnReferenceDeleted(DeletedReferenceAction.Clear)]
         public List<LabURI> BehaviourSlots { get; set; }
         
         [JsonProperty(Required = Required.Always)]
-        [Editable(Caption = "Object Slots", EditorOrientation = Avalonia.Controls.Dock.Top)]
-        [EditorParam(DocumentCollectionViewModel.ItemCaptionPrefix, "Object Slot")]
-        [EditorParam(DocumentCollectionViewModel.MaxCount, MaxSlots)]
-        [EditorParam(UriLinkViewModel.BrowseType, typeof(GameObject))]
-        [EditorParam(UriLinkViewModel.IncludeEmpty, true)]
+        [Editable(Caption = "Object Slots", Orientation = EditorOrientation.Top)]
+        [EditorParam(EditorParams.ItemCaptionPrefix, "Object Slot")]
+        [EditorParam(EditorParams.MaxCount, MaxSlots)]
+        [EditorParam(EditorParams.BrowseType, typeof(GameObject))]
+        [EditorParam(EditorParams.IncludeEmpty, true)]
         [OnReferenceDeleted(DeletedReferenceAction.Clear)]
         public List<LabURI> ObjectSlots { get; set; }
         
         [JsonProperty(Required = Required.Always)]
-        [Editable(Caption = "Sound Slots", EditorOrientation = Avalonia.Controls.Dock.Top)]
-        [EditorParam(DocumentCollectionViewModel.ItemCaptionPrefix, "Sound Slot")]
-        [EditorParam(DocumentCollectionViewModel.MaxCount, MaxSlots)]
-        [EditorParam(UriLinkViewModel.BrowseType, typeof(SoundEffect))]
-        [EditorParam(UriLinkViewModel.IncludeEmpty, true)]
+        [Editable(Caption = "Sound Slots", Orientation = EditorOrientation.Top)]
+        [EditorParam(EditorParams.ItemCaptionPrefix, "Sound Slot")]
+        [EditorParam(EditorParams.MaxCount, MaxSlots)]
+        [EditorParam(EditorParams.BrowseType, typeof(SoundEffect))]
+        [EditorParam(EditorParams.IncludeEmpty, true)]
         [OnReferenceDeleted(DeletedReferenceAction.Clear)]
         public List<LabURI> SoundSlots { get; set; }
         
@@ -158,28 +151,28 @@ namespace TT_Lab.AssetData.Code
         public Enums.InstanceState InstanceStateFlags { get; set; }
         
         [JsonProperty(Required = Required.Always)]
-        [Editable(Caption = "Template Instance Tagged Values", Hint = "The tagged values instances the scripts spawn of the object get, the chunks' instances have their own. " + "Values the scripts read as an int, an angle or a float, or the index of another property. A plain number keeps the value's type, Int(x), Float(x) and Angle(x) change it. " + TemplateRoom, EditorOrientation = Avalonia.Controls.Dock.Top)]
-        [EditorParam(DocumentCollectionViewModel.ItemCaptionPrefix, "Tagged")]
-        [EditorParam(DocumentCollectionViewModel.IsCollectionEditable, false)]
+        [Editable(Caption = "Template Instance Tagged Values", Hint = "The tagged values instances the scripts spawn of the object get, the chunks' instances have their own. " + "Values the scripts read as an int, an angle or a float, or the index of another property. A plain number keeps the value's type, Int(x), Float(x) and Angle(x) change it. " + TemplateRoom, Orientation = EditorOrientation.Top)]
+        [EditorParam(EditorParams.ItemCaptionPrefix, "Tagged")]
+        [EditorParam(EditorParams.IsCollectionEditable, false)]
         public List<TaggedProperty> TaggedProperties { get; set; }
         
         [JsonProperty(Required = Required.Always)]
-        [Editable(Caption = "Template Instance Floats", Hint = "The floats instances the scripts spawn of the object get, the chunks' instances have their own. " + TemplateRoom, EditorOrientation = Avalonia.Controls.Dock.Top)]
-        [EditorParam(DocumentCollectionViewModel.ItemCaptionPrefix, "Float")]
-        [EditorParam(DocumentCollectionViewModel.IsCollectionEditable, false)]
+        [Editable(Caption = "Template Instance Floats", Hint = "The floats instances the scripts spawn of the object get, the chunks' instances have their own. " + TemplateRoom, Orientation = EditorOrientation.Top)]
+        [EditorParam(EditorParams.ItemCaptionPrefix, "Float")]
+        [EditorParam(EditorParams.IsCollectionEditable, false)]
         public List<Single> FloatProperties { get; set; }
         
         [JsonProperty(Required = Required.Always)]
-        [Editable(Caption = "Template Instance Integers", Hint = "The integers instances the scripts spawn of the object get, the chunks' instances have their own. " + TemplateRoom, EditorOrientation = Avalonia.Controls.Dock.Top)]
-        [EditorParam(DocumentCollectionViewModel.ItemCaptionPrefix, "Integer")]
-        [EditorParam(DocumentCollectionViewModel.IsCollectionEditable, false)]
+        [Editable(Caption = "Template Instance Integers", Hint = "The integers instances the scripts spawn of the object get, the chunks' instances have their own. " + TemplateRoom, Orientation = EditorOrientation.Top)]
+        [EditorParam(EditorParams.ItemCaptionPrefix, "Integer")]
+        [EditorParam(EditorParams.IsCollectionEditable, false)]
         public List<Int32> IntProperties { get; set; }
         
         [JsonProperty(Required = Required.Always)]
-        [Editable(Caption = "Object's AgentLab Commands", EditorOrientation = Avalonia.Controls.Dock.Top, EditorDescType = typeof(CodeEditorDesc))]
-        [EditorParam(DocumentModelViewModel.EditorExplicitOrder, Int32.MaxValue)]
-        [EditorParam(CodeEditorViewModel.ValidateAgentLabCode, true)]
-        [EditorParam(CodeEditorViewModel.AgentLabCommandsOnly, true)]
+        [Editable(Caption = "Object's AgentLab Commands", Orientation = EditorOrientation.Top, Editor = EditorKeys.Code)]
+        [EditorParam(EditorParams.ExplicitOrder, Int32.MaxValue)]
+        [EditorParam(EditorParams.ValidateAgentLabCode, true)]
+        [EditorParam(EditorParams.AgentLabCommandsOnly, true)]
         public string BehaviourPack { get; set; }
         
         [OnReferenceDeleted(DeletedReferenceAction.Remove)]
@@ -984,100 +977,6 @@ namespace TT_Lab.AssetData.Code
                 throw new InvalidOperationException($"{Owner.Alias} is a graple with {JointIdCount} joint IDs, its rope moves its model's joints 0 and 1, whose " +
                                                     "callbacks the game keeps in room for as many joint IDs as the object says with no check");
             }
-        }
-
-        /// <summary>
-        /// What an object of the type needs: its sub type the type's own when the old type's or one it can't have, the template values filled
-        /// up to the class's share (the type's state with them when it had none), a model slot, a character's exit points and joint IDs, a
-        /// graple's two joint IDs. Part of the type's step, undone with it
-        /// </summary>
-        private sealed class TypeChange : IFieldChange
-        {
-            // The type each object's node had: a node's Changed also comes when a value above it gets replaced, nothing changes then
-            private static readonly ConditionalWeakTable<PropertyNode, StrongBox<ITwinObject.ObjectType>> Types = new();
-
-            public void Linked(PropertyNode listeningNode, PropertyNode changedNode)
-            {
-                Types.AddOrUpdate(listeningNode, new StrongBox<ITwinObject.ObjectType>(changedNode.GetValue<ITwinObject.ObjectType>()));
-            }
-
-            public void DataChanged(PropertyNode listeningNode, PropertyNode changedNode)
-            {
-                var type = changedNode.GetValue<ITwinObject.ObjectType>();
-                ITwinObject.ObjectType? previous = Types.TryGetValue(listeningNode, out var known) ? known.Value : null;
-                Types.AddOrUpdate(listeningNode, new StrongBox<ITwinObject.ObjectType>(type));
-                if (previous == type || listeningNode.Target is not GameObjectData data || listeningNode.Parent is not { } owner)
-                {
-                    return;
-                }
-
-                PropertyNode? Node(string name) => owner.Children.FirstOrDefault(child => child.Name == name);
-                if (!ObjectTypes.AllowsSubType(type, data.SubType) || previous is { } old && data.SubType == ObjectTypes.DefaultSubTypeOf(old))
-                {
-                    Node(nameof(SubType))?.SetValue(ObjectTypes.DefaultSubTypeOf(type));
-                }
-
-                if (data.ModelSlots.Count == 0)
-                {
-                    Node(nameof(ModelSlots))?.InsertElement(0, new ModelSlot());
-                }
-
-                if (ObjectTypes.Of(type) is not { } rules)
-                {
-                    return;
-                }
-
-                var hadNone = data.TaggedProperties.Count == 0 && data.FloatProperties.Count == 0 && data.IntProperties.Count == 0;
-                var (tagged, floats, ints) = ObjectTypes.Fit(type, data.TaggedProperties.Select(value => value.Bits).ToList(), data.FloatProperties, data.IntProperties);
-                // Another object made a character would be the playable character its integer happens to be, standing in for Crash's
-                if (type == ITwinObject.ObjectType.Character)
-                {
-                    ints[ObjectTypes.CharacterKindProperty] = ObjectTypes.CharacterNone;
-                }
-
-                PropertyNodeLists.SetElements(Node(nameof(TaggedProperties)), tagged.Select(bits => new TaggedProperty(bits)).ToList());
-                PropertyNodeLists.SetElements(Node(nameof(FloatProperties)), floats);
-                PropertyNodeLists.SetElements(Node(nameof(IntProperties)), ints);
-                if (hadNone)
-                {
-                    Node(nameof(InstanceStateFlags))?.SetValue(rules.State);
-                }
-
-                if (type == ITwinObject.ObjectType.Character)
-                {
-                    var (exitPoints, jointIds) = ObjectTypes.CharacterCounts(ObjectTypes.CharacterNone);
-                    Node(nameof(ExitPointCount))?.SetValue(Math.Max(data.ExitPointCount, exitPoints));
-                    Node(nameof(JointIdCount))?.SetValue(Math.Max(data.JointIdCount, jointIds));
-                }
-                else if (type == ITwinObject.ObjectType.Graple)
-                {
-                    Node(nameof(JointIdCount))?.SetValue(Math.Max(data.JointIdCount, (Byte)2));
-                }
-            }
-        }
-
-        /// <summary>
-        /// Every slot captioned by what the game starts it with for the object's type (<see cref="BehaviourSlotEvents"/>), the ones only
-        /// scripts start keep the list's caption. Follows the type and the list, a slot put in or taken out moves the ones after it
-        /// </summary>
-        private sealed class SlotCaptions : IFieldChange
-        {
-            public void DataChanged(PropertyNode listeningNode, PropertyNode changedNode)
-            {
-                if (listeningNode.Target is not GameObjectData data)
-                {
-                    return;
-                }
-
-                foreach (var slot in listeningNode.Children)
-                {
-                    slot.Presentation = BehaviourSlotEvents.Of(data.Type, slot.Index ?? 0) is { } slotEvent
-                        ? new NodePresentation(false, $"{DocumentCollectionViewModel.CaptionOf(listeningNode, slot)} · {slotEvent.Name}", slotEvent.Hint)
-                        : null;
-                }
-            }
-
-            public void Linked(PropertyNode listeningNode, PropertyNode changedNode) => DataChanged(listeningNode, changedNode);
         }
     }
 

@@ -7,32 +7,30 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Attributes;
 using TT_Lab.Util;
-using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.Descs;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 
 namespace TT_Lab.AssetData.Code.Object;
 
 [ReferencesAssets]
-[EditorParam(DocumentModelViewModel.EditorExplicitOrder, 0)]
+[EditorParam(EditorParams.ExplicitOrder, 0)]
 public class ObjectTriggerBehaviourData : IDocumentModel
 {
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "What behaviour will run when the set MessageID is obtained")]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(BehaviourGraph))]
+    [EditorParam(EditorParams.BrowseType, typeof(BehaviourGraph))]
     public LabURI TriggerBehaviour { get; set; }
     
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Trigger Message ID", Hint = "The trigger message that runs the behaviour, the game keeps 10 bits of it (0 to 1023)")]
-    [EditorParam(TextFieldViewModel.TextFieldNumberRange, new[] { 0, 1023 })]
+    [EditorParam(EditorParams.TextFieldNumberRange, new[] { 0, 1023 })]
     public UInt16 MessageID { get; set; }
     
     [JsonProperty(Required = Required.Always)]
-    [Editable(EditorDescType = typeof(TriggerMessageRunnerEditorDesc), Hint = "Which of the instance's two behaviour runners the behaviour " +
+    [Editable(Editor = EditorKeys.TriggerMessageRunner, Hint = "Which of the instance's two behaviour runners the behaviour " +
               "starts on, both run every frame. It takes over its runner while its starter's priority is higher than what runs there, or the same with " +
               "another starter, else the message does nothing. Hover a choice for what it does")]
-    [EditorParam(TextFieldViewModel.TextFieldNumberRange, new[] { 0, 1 })]
+    [EditorParam(EditorParams.TextFieldNumberRange, new[] { 0, 1 })]
     public Byte BehaviourRunner { get; set; }
 
     // An object's node has two behaviour runners (the decomp's ObjectNodeBase::runners, OnTriggerMessage starts the message's starter on

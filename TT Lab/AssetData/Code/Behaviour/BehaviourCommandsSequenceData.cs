@@ -4,8 +4,6 @@ using System.IO;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Attributes;
-using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.Descs;
 using Twinsanity.AgentLab;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
@@ -39,8 +37,8 @@ namespace TT_Lab.AssetData.Code.Behaviour
             SetTwinItem(codeModel);
         }
 
-        [Editable(Caption = "Behaviour Commands Sequence Editor", EditorOrientation = Avalonia.Controls.Dock.Top, EditorDescType = typeof(CodeEditorDesc))]
-        [EditorParam(CodeEditorViewModel.ValidateAgentLabCode, true)]
+        [Editable(Caption = "Behaviour Commands Sequence Editor", Orientation = EditorOrientation.Top, Editor = EditorKeys.Code)]
+        [EditorParam(EditorParams.ValidateAgentLabCode, true)]
         public String Code { get; set; }
 
         protected override void SaveInternal(string dataPath, JsonSerializerSettings? settings = null)

@@ -68,6 +68,7 @@ public sealed class ViewportCoverageTests
         { typeof(ChunkLinksData), typeof(ChunkLinksDataObjects) },
         { typeof(PathData), typeof(PathDataObjects) },
         { typeof(PositionData), typeof(PositionDataObjects) },
+        { typeof(OGIData), typeof(OGIDataObjects) },
     };
 
     // The object's property is the node its provider was given

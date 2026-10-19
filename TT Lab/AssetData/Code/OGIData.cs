@@ -14,13 +14,7 @@ using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Attributes;
 using TT_Lab.Extensions;
-using TT_Lab.Rendering.Objects;
 using TT_Lab.Util;
-using TT_Lab.ViewModels;
-using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.Descs;
-using TT_Lab.ViewModels.Editors.PropertyGraph;
-using TT_Lab.ViewModels.Interfaces;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces;
@@ -837,7 +831,7 @@ public class OGIData : AbstractAssetData
     }
 
     [JsonProperty(Required = Required.Always)]
-    [Editable(Caption = "Animations", EditorDescType = typeof(OgiAnimationsEditorDesc), EditorOrientation = Avalonia.Controls.Dock.Top)]
+    [Editable(Caption = "Animations", Editor = EditorKeys.OgiAnimations, Orientation = EditorOrientation.Top)]
     public List<AnimationData> Animations { get; set; }
 
     public Vector4[] BoundingBox { get; set; }
@@ -874,9 +868,9 @@ public class OGIData : AbstractAssetData
     // The materials the meshes draw with, made of the models' parts once the inspector shows them: another one picked for a slot goes into
     // every part of it, which the file is written from
     [Editable(Caption = "Materials", Hint = "The materials the model's meshes draw with, a slot for each with the parts drawing with it. Another material picked for a slot draws every one of them with that one")]
-    [EditorParam(DocumentCollectionViewModel.IsCollectionEditable, false)]
-    [EditorParam(DocumentCollectionViewModel.ItemCaptionPrefix, "Slot")]
-    [EditorParam(DocumentCollectionViewModel.ItemCaptionField, nameof(OgiMaterialSlot.Material))]
+    [EditorParam(EditorParams.IsCollectionEditable, false)]
+    [EditorParam(EditorParams.ItemCaptionPrefix, "Slot")]
+    [EditorParam(EditorParams.ItemCaptionField, nameof(OgiMaterialSlot.Material))]
     [JsonIgnore]
     public OgiMaterialSlot[] MaterialSlots => _materialSlots ??= OgiMaterialSlot.Of(this);
 
@@ -1003,26 +997,6 @@ public class OGIData : AbstractAssetData
         }
 
         return base.ResolveChunkResources(factory, section, id, layoutId);
-    }
-
-    public override List<ViewportObject> GetViewportObjects(ViewportContext viewportContext, PropertyNode property)
-    {
-        var context = viewportContext.RenderContext;
-        var ogiRender = new OGI(context, context.SkeletonManager, context.MeshService, this);
-        var (offset, size) = GetBounds();
-        var materials = property.Find($"{nameof(SerializableAsset.AssetData)}.{nameof(MaterialSlots)}");
-        var viewportObject = new ViewportObject(new EditableObject(context, ogiRender, "OGIRender", offset, size), property.Name, property, ogiRender)
-        {
-            RenderDependencies = materials == null ? [] : [materials],
-            // The meshes are made again with the materials their parts have now, the ones made before are kept by the models' URIs
-            Refresh = () =>
-            {
-                var models = RigidModelIds.Append(Skin).Append(BlendSkin).Where(model => model != LabURI.Empty).ToList();
-                context.QueueRenderAction(() => context.MeshService.Forget(models));
-                return false;
-            }
-        };
-        return [viewportObject];
     }
 
     /// <summary>
