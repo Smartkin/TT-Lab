@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Attributes;
 using TT_Lab.Project;
 
@@ -66,7 +67,7 @@ internal static class AssetLinks
     }
 
     // The strings starting with the URI prefix: where their opening quote is, past their closing one, and their text
-    private static IEnumerable<(int Start, int End, string Value)> UriStrings(string json)
+    internal static IEnumerable<(int Start, int End, string Value)> UriStrings(string json)
     {
         var position = 0;
         while (position < json.Length)
@@ -123,19 +124,30 @@ internal static class AssetLinks
     }
 
     /// <summary>
+    /// How what only looks at files in the background (the link index) opens them: others may write, replace or delete them meanwhile. On
+    /// Windows a file open for reading alone can't be written or replaced, TT Lab's saves and Blender's exports over it failed. What changed
+    /// under such a read is read again by the file's length and write time
+    /// </summary>
+    public const FileShare SharedReading = FileShare.ReadWrite | FileShare.Delete;
+
+    /// <summary>
     /// A text file's text and whether it starts with a byte order mark, which writing it back keeps
     /// </summary>
-    public static (string Text, bool Bom) ReadText(string path)
+    public static (string Text, bool Bom) ReadText(string path, FileShare share = FileShare.Read)
     {
-        var bytes = File.ReadAllBytes(path);
-        var bom = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
-        return (Encoding.UTF8.GetString(bytes, bom ? 3 : 0, bytes.Length - (bom ? 3 : 0)), bom);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, share, 1, FileOptions.SequentialScan);
+        // A file written meanwhile may be shorter by now than it was when it was opened
+        var bytes = new Byte[stream.Length];
+        var length = stream.ReadAtLeast(bytes, bytes.Length, false);
+        var bom = length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
+        return (Encoding.UTF8.GetString(bytes, bom ? 3 : 0, length - (bom ? 3 : 0)), bom);
     }
 
     public static void WriteText(string path, string text, bool bom)
     {
         File.WriteAllText(path, text, new UTF8Encoding(bom));
         AssetFileStamps.Record(path);
+        Project.Links.LinkIndex.Written(path);
     }
 
     /// <summary>
@@ -150,6 +162,7 @@ internal static class AssetLinks
             if (destination != null)
             {
                 File.Copy(path, destination);
+                Project.Links.LinkIndex.Written(destination);
             }
 
             return false;
@@ -162,9 +175,9 @@ internal static class AssetLinks
     /// <summary>
     /// The URIs a TT Lab model file's JSON has, read without its binary data
     /// </summary>
-    public static List<string> UrisInModelFile(string path)
+    public static List<string> UrisInModelFile(string path, FileShare share = FileShare.Read)
     {
-        return ReadModelJson(path) is { } json ? UrisIn(json).ToList() : [];
+        return ReadModelJson(path, share) is { } json ? UrisIn(json).ToList() : [];
     }
 
     /// <summary>
@@ -258,23 +271,29 @@ internal static class AssetLinks
         }
     }
 
-    private static string? ReadModelJson(string path)
+    internal static string? ReadModelJson(string path, FileShare share = FileShare.Read)
     {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, share);
         return ReadModelJson(stream);
     }
 
     private static string? ReadModelJson(Stream stream)
     {
         var header = new Byte[TlmHeaderSize];
-        if (stream.Read(header, 0, TlmHeaderSize) != TlmHeaderSize || !header.AsSpan(0, 4).SequenceEqual(TlmMagic))
+        if (stream.ReadAtLeast(header, TlmHeaderSize, false) != TlmHeaderSize || !header.AsSpan(0, 4).SequenceEqual(TlmMagic))
         {
             return null;
         }
 
+        // A length past the file's end is no model file's (one written meanwhile, a broken one), nothing is made that big for it
         var length = BitConverter.ToInt32(header, 8);
+        if (length < 0 || length > stream.Length - stream.Position)
+        {
+            return null;
+        }
+
         var json = new Byte[length];
-        return stream.Read(json, 0, length) == length ? Encoding.UTF8.GetString(json) : null;
+        return stream.ReadAtLeast(json, length, false) == length ? Encoding.UTF8.GetString(json) : null;
     }
 
     /// <summary>
@@ -296,6 +315,7 @@ internal static class AssetLinks
             if (destination != null)
             {
                 File.Copy(path, destination);
+                Project.Links.LinkIndex.Written(destination);
             }
 
             return false;
@@ -319,6 +339,7 @@ internal static class AssetLinks
         }
 
         AssetFileStamps.Record(destination ?? path);
+        Project.Links.LinkIndex.Written(destination ?? path);
         return true;
     }
 
@@ -340,18 +361,9 @@ internal static class AssetLinks
         switch (asset)
         {
             case LevelChunk chunk:
-                foreach (var uri in chunk.ChunkResources.Concat(chunk.ItemVersions).Append(chunk.Skydome))
+                foreach (var (_, uri) in ChunkLinks(chunk))
                 {
-                    yield return uri;
-                }
-
-                foreach (var @override in chunk.Overrides)
-                {
-                    yield return @override.Asset;
-                    foreach (var uri in @override.Values.Values.SelectMany(UrisIn))
-                    {
-                        yield return new LabURI(uri);
-                    }
+                    yield return new LabURI(uri);
                 }
 
                 break;
@@ -372,9 +384,81 @@ internal static class AssetLinks
         }
     }
 
-    private static IEnumerable<string> UrisIn(JToken token)
+    /// <summary>
+    /// The links a chunk keeps in itself with their JSON paths in its metadata: its resources, item versions, sky and own values (the assets
+    /// they're of and the URIs in their values). What moving (<see cref="MetadataLinks"/>) and the link index find in a chunk
+    /// </summary>
+    internal static List<(string Path, string Uri)> ChunkLinks(LevelChunk chunk)
     {
-        return StringsIn(token).Select(value => (string)value!).Where(text => text.StartsWith(UriPrefix, StringComparison.Ordinal));
+        var links = new List<(string Path, string Uri)>();
+        AddLinks(links, nameof(LevelChunk.ChunkResources), chunk.ChunkResources.ToArray());
+        AddLinks(links, nameof(LevelChunk.ItemVersions), chunk.ItemVersions.ToArray());
+        AddLink(links, nameof(LevelChunk.Skydome), chunk.Skydome);
+        var overrides = chunk.Overrides.ToArray();
+        for (var i = 0; i < overrides.Length; i++)
+        {
+            var path = JsonPaths.Index(nameof(LevelChunk.Overrides), i);
+            AddLink(links, JsonPaths.Property(path, nameof(AssetOverride.Asset)), overrides[i]?.Asset);
+            foreach (var (key, value) in overrides[i]?.Values.ToArray() ?? [])
+            {
+                AddLinks(links, JsonPaths.Property(JsonPaths.Property(path, nameof(AssetOverride.Values)), key), value);
+            }
+        }
+
+        return links;
+    }
+
+    private static void AddLinks(List<(string Path, string Uri)> links, string property, LabURI?[] uris)
+    {
+        for (var i = 0; i < uris.Length; i++)
+        {
+            AddLink(links, JsonPaths.Index(property, i), uris[i]);
+        }
+    }
+
+    private static void AddLink(List<(string Path, string Uri)> links, string path, LabURI? uri)
+    {
+        if (uri?.ToString() is { } text)
+        {
+            links.Add((path, text));
+        }
+    }
+
+    /// <summary>
+    /// The strings of a JSON value that are URIs with their paths, property names too, a link object's ({"_uri": ...}) at the object's
+    /// </summary>
+    internal static void AddLinks(List<(string Path, string Uri)> links, string path, JToken? token)
+    {
+        switch (token)
+        {
+            case JValue { Type: JTokenType.String, Value: string text } when text.StartsWith(UriPrefix, StringComparison.Ordinal):
+                links.Add((path, text));
+                break;
+            case JObject link when link.Count == 1 && link["_uri"] is JValue { Type: JTokenType.String, Value: string uri }:
+                links.Add((path, uri));
+                break;
+            case JObject value:
+                foreach (var property in value.Properties().ToArray())
+                {
+                    var propertyPath = JsonPaths.Property(path, property.Name);
+                    if (property.Name.StartsWith(UriPrefix, StringComparison.Ordinal))
+                    {
+                        links.Add((propertyPath, property.Name));
+                    }
+
+                    AddLinks(links, propertyPath, property.Value);
+                }
+
+                break;
+            case JArray array:
+                var items = array.ToArray();
+                for (var i = 0; i < items.Length; i++)
+                {
+                    AddLinks(links, JsonPaths.Index(path, i), items[i]);
+                }
+
+                break;
+        }
     }
 
     /// <summary>

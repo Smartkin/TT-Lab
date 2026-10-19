@@ -175,6 +175,7 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
         var fullPath = System.IO.Path.Combine(assetsPath, dataPath);
         SaveInternal(fullPath, settings);
         AssetFileStamps.Record(fullPath);
+        Project.Links.LinkIndex.Written(fullPath);
     }
 
     public virtual string GetStringified()
@@ -205,6 +206,7 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
     {
         SaveInternal(dataPath, settings);
         AssetFileStamps.Record(dataPath);
+        Project.Links.LinkIndex.Written(dataPath);
     }
 
     protected virtual void SaveInternal(String dataPath, JsonSerializerSettings? settings = null)

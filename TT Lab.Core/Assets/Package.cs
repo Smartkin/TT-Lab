@@ -66,10 +66,14 @@ public class Package : SerializableAsset
         Directory.CreateDirectory(path);
         
         var json = JsonConvert.SerializeObject(this, Formatting.Indented);
-        using FileStream fs = new(Path.Combine(path, $"{Name}.json"), FileMode.Create, FileAccess.Write);
-        using BinaryWriter writer = new(fs);
-        writer.Write(json.ToCharArray());
-        writer.Flush();
+        using (FileStream fs = new(Path.Combine(path, $"{Name}.json"), FileMode.Create, FileAccess.Write))
+        using (BinaryWriter writer = new(fs))
+        {
+            writer.Write(json.ToCharArray());
+            writer.Flush();
+        }
+
+        Project.Links.LinkIndex.Saved(this);
     }
 
     public override AbstractAssetData GetData()

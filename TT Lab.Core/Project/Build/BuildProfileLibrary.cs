@@ -71,6 +71,7 @@ public sealed class BuildProfileLibrary
 
         profile.FilePath = path;
         File.WriteAllText(path, JsonConvert.SerializeObject(profile, Formatting.Indented));
+        Links.LinkIndex.FilesChanged();
     }
 
     public void Delete(BuildProfile profile)
@@ -78,6 +79,7 @@ public sealed class BuildProfileLibrary
         if (profile.FilePath != null && File.Exists(profile.FilePath))
         {
             File.Delete(profile.FilePath);
+            Links.LinkIndex.FilesChanged();
         }
 
         profile.FilePath = null;

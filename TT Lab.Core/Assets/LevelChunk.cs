@@ -181,10 +181,14 @@ public class LevelChunk : SerializableAsset
         var path = DirectoryCase.Create(FullPath);
 
         var json = JsonConvert.SerializeObject(this, Formatting.Indented);
-        using FileStream fs = new(Path.Combine(path, $"{Name}.json"), FileMode.Create, FileAccess.Write);
-        using BinaryWriter writer = new(fs);
-        writer.Write(json.ToCharArray());
-        writer.Flush();
+        using (FileStream fs = new(Path.Combine(path, $"{Name}.json"), FileMode.Create, FileAccess.Write))
+        using (BinaryWriter writer = new(fs))
+        {
+            writer.Write(json.ToCharArray());
+            writer.Flush();
+        }
+
+        Project.Links.LinkIndex.Saved(this);
     }
 
     public Folder GetChunkFolder()

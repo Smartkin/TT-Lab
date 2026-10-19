@@ -636,6 +636,16 @@ namespace TT_Lab.Project
             if (OpenedProject is { } project)
             {
                 ProjectReady?.Invoke(project);
+                // Once what follows the project started on it, at a lower priority than the user's work: which assets link to which. The
+                // project works without it
+                try
+                {
+                    Links.LinkIndex.Start(this, project);
+                }
+                catch (Exception ex)
+                {
+                    Log.WriteLine($"The project's link index couldn't start: {ex.Message}", Log.LogType.Warning);
+                }
             }
         }
 
@@ -726,6 +736,8 @@ namespace TT_Lab.Project
                 changed = true;
             }
 
+            // The assets the sync read in and took out are indexed right away
+            Links.LinkIndex.Synced();
             if (!changed)
             {
                 return;

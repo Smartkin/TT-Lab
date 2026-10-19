@@ -82,6 +82,17 @@ public class AssetManager
         return assets;
     }
 
+    /// <summary>
+    /// An asset, or another URI an asset is known by (a command sequence's pack aliases), got added, on the thread adding it: the project's
+    /// link index follows what the project gets and loses
+    /// </summary>
+    internal event Action<LabURI, IAsset>? Added;
+
+    /// <summary>
+    /// An asset, or another URI it's known by, got taken out, on the thread taking it out
+    /// </summary>
+    internal event Action<LabURI, IAsset>? Removed;
+
     public AssetManager() { }
 
     public AssetManager(Dictionary<LabURI, IAsset> assets)
@@ -94,6 +105,7 @@ public class AssetManager
         foreach (var ass in assets)
         {
             _assets.Add(ass.Key, ass.Value);
+            Added?.Invoke(ass.Key, ass.Value);
         }
     }
 
@@ -119,6 +131,7 @@ public class AssetManager
         }
 
         _assets.Add(uri, asset);
+        Added?.Invoke(uri, asset);
     }
 
     /// <summary>
@@ -140,6 +153,7 @@ public class AssetManager
         }
 
         _assets.Add(uri, asset);
+        Added?.Invoke(uri, asset);
     }
     
     // Internal assets the data loaded by a build makes belong to its scope, the chunks building in parallel make their own
@@ -246,6 +260,7 @@ public class AssetManager
         }
 
         _assets.Remove(asset.URI);
+        Removed?.Invoke(asset.URI, asset);
     }
 
     /// <summary>
@@ -253,7 +268,10 @@ public class AssetManager
     /// </summary>
     internal void RemoveUri(LabURI uri)
     {
-        _assets.Remove(uri);
+        if (_assets.TryGetValue(uri, out var asset) && _assets.Remove(uri))
+        {
+            Removed?.Invoke(uri, asset);
+        }
     }
 
     /// <summary>
