@@ -70,7 +70,8 @@ public class AgentLabLexer : IDisposable
     }
 
     /// <summary>
-    /// Whether the word is a keyword or a token type's name, which the lexer never gives back as an identifier
+    /// Whether the word is a keyword or a token type's name, so a name spelled like one is written quoted. The lexer gives such a
+    /// word back as that type, eof aside: no word ends the script, so eof is an identifier, quoted all the same
     /// </summary>
     public static bool IsReservedKeyword(string word)
     {
@@ -139,9 +140,10 @@ public class AgentLabLexer : IDisposable
         var start = _position;
         var line = _line;
         var column = start - _lineStart + 1;
-        var token = start < _text.Length ? ReadToken() : new AgentLabToken(AgentLabToken.TokenType.Eof, null);
+        var isEnd = start == _text.Length;
+        var token = isEnd ? new AgentLabToken(AgentLabToken.TokenType.Eof, null) : ReadToken();
         token = token.WithPosition(line, column).WithSpan(start, _position - start);
-        Record(token);
+        Record(token, isEnd);
         return token;
     }
 
@@ -169,7 +171,7 @@ public class AgentLabLexer : IDisposable
 
     // A token's trailing trivia is what follows it on its line, through the end of the line, the next token's leading trivia
     // the rest before it (Roslyn's rule), so the end of the text carries what's after the last line with a token
-    private void Record(AgentLabToken token)
+    private void Record(AgentLabToken token, bool isEnd)
     {
         if (_tokens == null || _gaveEnd)
         {
@@ -193,7 +195,7 @@ public class AgentLabLexer : IDisposable
 
         _triviaBounds.Add(_trivia.Count);
         _tokens.Add(token);
-        _gaveEnd = token.Type == AgentLabToken.TokenType.Eof;
+        _gaveEnd = isEnd;
     }
 
     private char CharAt(int position)

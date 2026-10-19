@@ -83,7 +83,10 @@ public struct AgentLabToken
 
     public AgentLabToken(TokenType tokenType, object value)
     {
-        if (value != null && tokenType == TokenType.Identifier && Enum.TryParse(value.ToString(), true, out TokenType actualTokenType))
+        // A word takes the type it names (that makes the keywords), but no word ends the script: the parser would leave out what
+        // comes after it
+        if (value != null && tokenType == TokenType.Identifier && Enum.TryParse(value.ToString(), true, out TokenType actualTokenType)
+            && actualTokenType != TokenType.Eof)
         {
             tokenType = actualTokenType;
         }

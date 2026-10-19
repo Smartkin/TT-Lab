@@ -53,6 +53,11 @@ public class AgentLabTriviaTests
         "99999999999",
         "a//b\n//c\n//\n// \n",
         "x/y*z==w>=v<=u!t~s",
+        "state EOF { }",
+        "SetShadow({}, 1.0, 10.0, 0); EOF Bar();",
+        "eof x",
+        "Foo({Eof = 1}); Bar();",
+        "a eOf\neof // eof\n",
     };
 
     [Theory]
@@ -213,6 +218,40 @@ public class AgentLabTriviaTests
         Assert.DoesNotContain("Invalid number", status.Message);
     }
 
+    // An identifier spelling a token type's name takes the type, but eof's, which would end the script in the middle of it
+    [Fact]
+    public void AWordSpelledLikeTheEndIsAnIdentifier()
+    {
+        const string text = "state EOF { } eof Eof";
+        var list = AgentLabLexer.Tokenize(text);
+
+        Assert.Equal([TokenType.State, TokenType.Identifier, TokenType.OpenBracket, TokenType.CloseBracket, TokenType.Identifier, TokenType.Identifier, TokenType.Eof],
+            list.Tokens.Select(token => token.Type));
+        Assert.Equal(["EOF", "eof", "Eof"], list.Tokens.Where(token => token.Type == TokenType.Identifier).Select(token => token.ToString()));
+        Assert.Equal(text.Length, list.Tokens[^1].Start);
+        Assert.True(AgentLabLexer.IsReservedKeyword("eof"));
+    }
+
+    // The parser stopped at the word and left out what came after it
+    [Fact]
+    public void WhatFollowsAWordSpelledLikeTheEndIsRead()
+    {
+        var garbage = AgentLabCompiler.CheckCommands("SetShadow({}, 1.0, 10.0, 0); EOF garbage((((", "ActionDefinitionsPs2.lab");
+        var command = AgentLabCompiler.CheckCommands("SetShadow({}, 1.0, 10.0, 0); Eof();", "ActionDefinitionsPs2.lab");
+        var behaviour = AgentLabCompiler.Check(Script + "eof", "ActionDefinitionsPs2.lab");
+        const string fields = "Foo({Eof = 1}); Bar();";
+        var lexer = new AgentLabLexer(fields, true);
+        new AgentLabParser(lexer).ParseCommands();
+
+        Assert.True(garbage.IsError);
+        Assert.Equal((1, 34), (garbage.Line, garbage.Column));
+        Assert.True(command.IsError);
+        Assert.Contains("Eof", command.Message);
+        Assert.True(behaviour.IsError);
+        Assert.False(AgentLabCompiler.Check(Script, "ActionDefinitionsPs2.lab").IsError);
+        Assert.Equal(fields, Rebuild(lexer.ToTokenList()));
+    }
+
     // A parser can read the lexer's tokens while it collects the trivia, which then has the whole script
     [Fact]
     public void TheParsersLexerCanCollectTheTrivia()
@@ -241,7 +280,7 @@ public class AgentLabTriviaTests
     public void AnyTextComesBack()
     {
         string[] pieces = ["a", "_b1", "state", "7", "0x1F", "1.5", "e", "E", "+", "-", ".", "x", "\"", "'", "/", "//", "*", "=", ">", "<", "!", "~", "[", "]", "{", "}", "(",
-            ")", ";", ":", ",", " ", "\t", "\n", "\r", "\r\n", "\u00A0", "\u2028", "\u00E9"];
+            ")", ";", ":", ",", " ", "\t", "\n", "\r", "\r\n", "\u00A0", "\u2028", "\u00E9", "eof", "EOF"];
         var random = new Random(1234);
         for (var i = 0; i < 3000; i++)
         {
@@ -310,7 +349,8 @@ public class AgentLabTriviaTests
         }
 
         Assert.Equal(text.Length, position);
-        Assert.Equal(TokenType.Eof, list.Tokens[^1].Type);
+        Assert.Equal((TokenType.Eof, text.Length), (list.Tokens[^1].Type, list.Tokens[^1].Start));
+        Assert.DoesNotContain(list.Tokens.Take(list.Tokens.Count - 1), token => token.Type == TokenType.Eof);
         Assert.Empty(list.TrailingTrivia(list.Tokens.Count - 1).ToArray());
     }
 
