@@ -10,7 +10,7 @@ namespace TT_Lab.Tests.Editor;
 [Collection(ProjectCollection.Name)]
 public sealed class LogPanelTests : IDisposable
 {
-    private readonly LogViewModel _panel = new(new TestProject.NullEventAggregator(), new ProjectManager(new TestProject.NullEventAggregator()));
+    private readonly LogViewModel _panel = new(new TestProject.NullEventAggregator(), new ProjectManager());
 
     public LogPanelTests()
     {

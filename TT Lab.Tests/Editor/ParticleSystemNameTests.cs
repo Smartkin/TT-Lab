@@ -203,7 +203,7 @@ public sealed class ParticleSystemNameTests : IDisposable
     [AvaloniaFact]
     public async Task ALevelsOwnSystemOfTheNewNameIsPlayedByItsRenamedEmitters()
     {
-        var panel = new TT_Lab.ViewModels.LogViewModel(new TestProject.NullEventAggregator(), new TT_Lab.Project.ProjectManager(new TestProject.NullEventAggregator()));
+        var panel = new TT_Lab.ViewModels.LogViewModel(new TestProject.NullEventAggregator(), new TT_Lab.Project.ProjectManager());
         TT_Lab.ViewModels.LogPanel.Attach(panel);
         try
         {

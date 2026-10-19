@@ -11,11 +11,11 @@ using Avalonia.Input;
 using Dock.Model.Controls;
 using ReactiveUI;
 using TT_Lab.Assets;
-using TT_Lab.Command;
 using TT_Lab.Project;
 using TT_Lab.Project.Messages;
 using TT_Lab.Util;
 using TT_Lab.ViewModels.Interfaces;
+using RecentProjectList = TT_Lab.ViewModels.RecentProjects;
 
 namespace TT_Lab.ViewModels;
 
@@ -66,14 +66,13 @@ public class ShellViewModel : Screen, ILabManager
             Log.WriteLine($"Session log is saved to {Log.SessionLogPath}");
         }
 
-        _managerPropsToShellProps.Add(nameof(ProjectManager.ProjectTitle), [nameof(WindowTitle)]);
+        _managerPropsToShellProps.Add(ProjectManagerBridge.ProjectTitle, [nameof(WindowTitle)]);
         _managerPropsToShellProps.Add(nameof(ProjectManager.ProjectOpened), [nameof(ProjectOpened), nameof(TreeOptionsVisibility)]);
         _managerPropsToShellProps.Add(nameof(ProjectManager.IsCreatingProject), [nameof(IsCreatingProject)]);
 
         EditorsViewModel.RecentlyClosedChanged += UpdateRecentlyClosedEditors;
 
         Preferences.Load();
-        _projectManager.RecentProjectsChanged += UpdateRecentProjects;
         UpdateRecentProjects();
         Layout = LoadAutoSavedLayout() ?? DockFactory.CreateLayout();
     }
@@ -267,7 +266,10 @@ public class ShellViewModel : Screen, ILabManager
             }
 
             EditorsViewModel.ClearRecentlyClosed();
-            new OpenProjectCommand(folder).Execute();
+            if (!Open(folder))
+            {
+                return;
+            }
         }
 
         if (file == null)
@@ -300,7 +302,34 @@ public class ShellViewModel : Screen, ILabManager
         }
 
         EditorsViewModel.ClearRecentlyClosed();
-        new OpenProjectCommand(path).Execute();
+        Open(path);
+    }
+
+    // The project reads in the background, its folder goes to the top of the recent projects. A folder without a project leaves them,
+    // false then
+    private bool Open(string path)
+    {
+#if !DEBUG
+        try
+        {
+#endif
+        if (_projectManager.OpenProject(path))
+        {
+            RecentProjectList.Add(path);
+            return true;
+        }
+
+        RecentProjectList.Remove(path);
+        return false;
+#if !DEBUG
+        }
+        catch (Exception ex)
+        {
+            RecentProjectList.Remove(path);
+            Log.WriteLine($"Failed to open project: {ex.Message}");
+            return false;
+        }
+#endif
     }
 
     public void ShowProjectTree() => DockFactory.ShowPanel(_projectTree);
@@ -423,8 +452,18 @@ public class ShellViewModel : Screen, ILabManager
             cancellationToken);
     }
 
+    // The menu follows the recent projects while the window shows, which activates the shell: the list is static, and a shell it kept
+    // listening to would live as long as the process, a test's never shown with all its panels
+    protected override async Task OnActivatedAsync(CancellationToken cancellationToken)
+    {
+        RecentProjectList.Changed += UpdateRecentProjects;
+        UpdateRecentProjects();
+        await base.OnActivatedAsync(cancellationToken);
+    }
+
     protected override async Task OnDeactivateAsync(Boolean close, CancellationToken cancellationToken)
     {
+        RecentProjectList.Changed -= UpdateRecentProjects;
         if (close)
         {
             Preferences.Save();
@@ -479,7 +518,7 @@ public class ShellViewModel : Screen, ILabManager
     private void UpdateRecentProjects()
     {
         RecentProjects.Clear();
-        foreach (var path in _projectManager.RecentProjects)
+        foreach (var path in RecentProjectList.Paths)
         {
             RecentProjects.Add(new RecentProjectEntry(System.IO.Path.GetFileName(path), path, ReactiveCommand.CreateFromTask(() => OpenProjectAt(path))));
         }
@@ -508,7 +547,7 @@ public class ShellViewModel : Screen, ILabManager
 
     public Boolean TreeOptionsVisibility => ProjectOpened;
 
-    public String WindowTitle => _projectManager.ProjectTitle;
+    public String WindowTitle => _projectManager.OpenedProject is { } project ? $"TT Lab - {project.Name}" : "TT Lab";
 
     public LogViewModel Logger { get; }
 

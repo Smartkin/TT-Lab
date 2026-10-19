@@ -131,7 +131,7 @@ public sealed class DockLayoutTests : IDisposable
     private DockFactory CreateShellFactory()
     {
         var aggregator = new TestProject.NullEventAggregator();
-        var projectManager = new ProjectManager(aggregator);
+        var projectManager = new ProjectManager();
         var scenes = new ScenesEditorsViewModel();
         var resources = new ResourcesEditorsViewModel();
         var log = new LogViewModel(aggregator, projectManager);

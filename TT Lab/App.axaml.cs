@@ -60,6 +60,8 @@ public partial class App : Application
         
         _host = hostBuilder.Build();
         _host.Services.UseMicrosoftDependencyResolver();
+        // TT Lab follows the project manager through the bridge, which has to be there before anything opens a project
+        Services.GetRequiredService<ProjectManagerBridge>();
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {

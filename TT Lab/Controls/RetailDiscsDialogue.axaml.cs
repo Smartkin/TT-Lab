@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
+using TT_Lab.Hosting;
 using TT_Lab.Project;
 using TT_Lab.Util;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
@@ -17,11 +18,7 @@ namespace TT_Lab.Controls;
 /// </summary>
 public partial class RetailDiscsDialogue : Window
 {
-    /// <param name="Check">What the project lacks and needs</param>
-    /// <param name="Found">The folders the preferences have the game's files in</param>
-    internal sealed record Request(RetailAssets.Check Check, IReadOnlyDictionary<GamePlatform, string> Found);
-
-    private readonly Request? _request;
+    private readonly RetailDiscsRequest? _request;
     private readonly Dictionary<GamePlatform, (TextBox Folder, TextBlock Status)> _rows = new();
     private Button? _unpack;
     private IReadOnlyDictionary<GamePlatform, string>? _answer;
@@ -31,7 +28,7 @@ public partial class RetailDiscsDialogue : Window
         InitializeComponent();
     }
 
-    internal RetailDiscsDialogue(Request request) : this()
+    internal RetailDiscsDialogue(RetailDiscsRequest request) : this()
     {
         _request = request;
         var missing = request.Check.Versions.Where(version => version.Missing).ToList();
@@ -51,7 +48,7 @@ public partial class RetailDiscsDialogue : Window
         Check();
     }
 
-    internal static async Task<IReadOnlyDictionary<GamePlatform, string>?> Ask(Request request)
+    internal static async Task<IReadOnlyDictionary<GamePlatform, string>?> Ask(RetailDiscsRequest request)
     {
         var dialogue = new RetailDiscsDialogue(request);
         await dialogue.ShowDialog(UiUtils.GetMainWindow());

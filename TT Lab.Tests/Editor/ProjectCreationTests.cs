@@ -32,7 +32,7 @@ public sealed class ProjectCreationTests : IDisposable
         return path;
     }
 
-    private static ProjectCreationViewModel Create() => new(null!, new ProjectManager(new TestProject.NullEventAggregator()), new DataValidatorService());
+    private static ProjectCreationViewModel Create() => new(null!, new ProjectManager(), new DataValidatorService());
 
     private static bool HasErrors(ProjectCreationViewModel viewModel, string property) => viewModel.GetErrors(property).Cast<object>().Any();
 
