@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using TT_Lab.AssetData.Graphics.SubModels;
@@ -13,7 +12,6 @@ using Twinsanity.AgentLab.AgentLabObjectDescs;
 using Twinsanity.AgentLab.AgentLabObjectDescs.PS2;
 using Twinsanity.AgentLab.Resolvers.Compiler;
 using Twinsanity.TwinsanityInterchange.Common;
-using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Common.Lights;
 using Twinsanity.TwinsanityInterchange.Common.ScenerySubtypes;
 using Twinsanity.TwinsanityInterchange.Enumerations;
@@ -38,7 +36,6 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.SM;
-using static Twinsanity.TwinsanityInterchange.Common.AgentLab.TwinBehaviourAssigner;
 
 namespace TT_Lab.Assets.Factory
 {

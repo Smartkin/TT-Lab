@@ -23,11 +23,6 @@ public class Collision : SerializableInstance
         AssetData = new CollisionData(this, collisionData);
     }
 
-    public override Type GetEditorType()
-    {
-        throw new NotImplementedException();
-    }
-
     public override AbstractAssetData GetData()
     {
         if (!IsLoaded || AssetData.Disposed)

@@ -2,7 +2,6 @@
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Graphics;
 using TT_Lab.Attributes;
-using TT_Lab.ViewModels.Editors.Graphics;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 
@@ -22,11 +21,6 @@ public class Skin : SerializableAsset
     {
         AssetData = new SkinData(this, skin);
         Raw = false;
-    }
-
-    public override Type GetEditorType()
-    {
-        return typeof(SkinModelViewModel);
     }
 
     public override AbstractAssetData GetData()

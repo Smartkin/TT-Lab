@@ -2,21 +2,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using GlmSharp;
 using TT_Lab.Assets;
 using TT_Lab.AssetData.Graphics.TlModel;
 using TT_Lab.Assets.Factory;
-using TT_Lab.Attributes;
-using TT_Lab.Extensions;
-using TT_Lab.Rendering.Objects;
 using TT_Lab.Util;
-using TT_Lab.ViewModels;
-using TT_Lab.ViewModels.Editors.Descs;
-using TT_Lab.ViewModels.Editors.PropertyGraph;
-using TT_Lab.ViewModels.Interfaces;
 using Twinsanity.TwinsanityInterchange.Common.Animation;
-using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 using DefaultHashes = Twinsanity.TwinsanityInterchange.Enumerations.DefaultHashes;
 

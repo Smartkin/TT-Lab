@@ -27,9 +27,4 @@ public class UiSoundLibrary : GlobalAsset
             
         return AssetData;
     }
-
-    public override Type GetEditorType()
-    {
-        throw new NotImplementedException();
-    }
 }

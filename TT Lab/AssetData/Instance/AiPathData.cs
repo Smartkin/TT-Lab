@@ -6,7 +6,6 @@ using System.IO;
 using System.Linq;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
-using TT_Lab.Assets.Instance;
 using TT_Lab.Attributes;
 using TT_Lab.Rendering.Objects;
 using AiPosition = TT_Lab.Assets.Instance.AiPosition;

@@ -4,8 +4,6 @@ using TT_Lab.AssetData;
 using TT_Lab.AssetData.Graphics;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
-using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.Graphics;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.Graphics;
@@ -71,11 +69,6 @@ public class Texture : SerializableAsset
         PixelFormat = palette ? ITwinTexture.TexturePixelFormat.PSMT8 : ITwinTexture.TexturePixelFormat.PSMCT32;
         TextureFunction = ITwinTexture.TextureFunction.MODULATE;
         GenerateMipmaps = palette;
-    }
-
-    public override Type GetEditorType()
-    {
-        return typeof(TextureViewModel);
     }
 
     protected override string BuildSettings()

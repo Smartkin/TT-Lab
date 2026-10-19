@@ -99,11 +99,6 @@ public class DiscFile : SerializableAsset
         AssetManager.Get().RemoveAsset(this);
     }
 
-    public override Type GetEditorType()
-    {
-        throw new NotSupportedException("Disc files are opened with the twinstudio tools");
-    }
-
     public override AbstractAssetData GetData()
     {
         return new DummyData(this);

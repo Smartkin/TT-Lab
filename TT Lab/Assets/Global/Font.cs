@@ -38,9 +38,4 @@ public class Font : GlobalAsset
             assetManager.GetAsset<PTC>(page).PreResolveResources();
         }
     }
-
-    public override Type GetEditorType()
-    {
-        throw new NotImplementedException();
-    }
 }

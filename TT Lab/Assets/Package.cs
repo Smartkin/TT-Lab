@@ -2,7 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Caliburn.Micro;
 using Splat;
 using TT_Lab.AssetData;
 using TT_Lab.Attributes;
@@ -90,11 +89,6 @@ public class Package : SerializableAsset
     }
 
     public override uint Section { get; }
-
-    public override Type GetEditorType()
-    {
-        throw new NotImplementedException();
-    }
 
     protected override ResourceTreeElementViewModel CreateResourceTreeElement(ResourceTreeElementViewModel? parent = null)
     {

@@ -2,7 +2,6 @@
 using System;
 using System.Collections.Generic;
 using TT_Lab.AssetData;
-using TT_Lab.Rendering.Objects;
 using TT_Lab.Util;
 using TT_Lab.ViewModels.Interfaces;
 using TT_Lab.ViewModels.ResourceTree;
@@ -217,12 +216,6 @@ public interface IAsset : IDocumentModel
     /// Whether the asset's editor should display a viewport
     /// </summary>
     Boolean SupportsViewport { get; }
-
-    /// <summary>
-    /// 
-    /// </summary>
-    /// <returns>Asset's editor type</returns>
-    Type GetEditorType();
 
     /// <summary>
     /// Loads in asset's data if it's not loaded

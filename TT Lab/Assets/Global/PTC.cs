@@ -37,9 +37,4 @@ public class PTC : GlobalAsset
         AssetManager.Get().GetAsset<Texture>(data.TextureID).PreResolveResources();
         AssetManager.Get().GetAsset<Material>(data.MaterialID).PreResolveResources();
     }
-
-    public override Type GetEditorType()
-    {
-        throw new NotImplementedException();
-    }
 }

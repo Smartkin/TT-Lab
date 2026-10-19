@@ -38,9 +38,4 @@ public class PSM : GlobalAsset
             assetManager.GetAsset<PTC>(ptc).PreResolveResources();
         }
     }
-
-    public override Type GetEditorType()
-    {
-        throw new NotImplementedException();
-    }
 }

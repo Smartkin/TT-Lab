@@ -21,11 +21,6 @@ namespace TT_Lab.Assets.Instance
         {
         }
 
-        public override Type GetEditorType()
-        {
-            throw new NotImplementedException();
-        }
-
         public override AbstractAssetData GetData()
         {
             if (!IsLoaded || AssetData.Disposed)

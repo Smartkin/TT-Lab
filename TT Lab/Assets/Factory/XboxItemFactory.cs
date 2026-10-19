@@ -36,7 +36,6 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
-using Twinsanity.TwinsanityInterchange.Interfaces.Items.SubItems;
 
 namespace TT_Lab.Assets.Factory;
 

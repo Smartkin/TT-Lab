@@ -42,9 +42,4 @@ public class SaveIcon : GlobalAsset
     {
         File.WriteAllBytes(Path.Combine(directory, ExportFileName), ((SaveIconData)GetData()).ToIco());
     }
-
-    public override Type GetEditorType()
-    {
-        throw new NotImplementedException();
-    }
 }

@@ -6,15 +6,11 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
-using System.Threading.Tasks;
-using Caliburn.Micro;
 using SharpHash.Checksum;
 using Splat;
 using TT_Lab.AssetData;
 using TT_Lab.Attributes;
 using TT_Lab.Project;
-using TT_Lab.Rendering;
-using TT_Lab.Rendering.Objects;
 using TT_Lab.Util;
 using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Editors;
@@ -309,7 +305,6 @@ public abstract class SerializableAsset : IAsset
         return result;
     }
 
-    public abstract Type GetEditorType();
     public abstract AbstractAssetData GetData();
 
     public virtual void SetData(AbstractAssetData data)

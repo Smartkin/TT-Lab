@@ -1,9 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Runtime.CompilerServices;
-using Avalonia.Controls;
-using Avalonia.Layout;
-using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Attributes;
 

@@ -6,22 +6,16 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Avalonia.Controls;
-using Avalonia.Data;
 using Avalonia.Threading;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Splat;
-using TT_Lab.AssetData;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
-using TT_Lab.Command;
 using TT_Lab.Controls;
 using TT_Lab.Project.Messages;
 using TT_Lab.Project.Migration;
-using TT_Lab.Rendering;
 using TT_Lab.Util;
-using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Project
@@ -33,7 +27,6 @@ namespace TT_Lab.Project
 
         private IProject? _openedProject;
         private bool _isCreatingProject;
-        private readonly CommandManager _commandManager = new();
         private BindableCollection<ResourceTreeElementViewModel> _projectTree = new();
         private readonly BindableCollection<ResourceTreeElementViewModel> _internalTree = new();
         private bool _workableProject = false;
@@ -731,21 +724,6 @@ namespace TT_Lab.Project
             _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage(nameof(ProjectOpened)));
             _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage(nameof(ProjectTitle)));
             _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage(nameof(ProjectTree)));
-        }
-
-        public void ExecuteCommand(ICommand command)
-        {
-            _commandManager.Execute(command);
-        }
-
-        public void Undo()
-        {
-            _commandManager.Undo();
-        }
-
-        public void Redo()
-        {
-            _commandManager.Redo();
         }
 
         private void BuildProjectTree()

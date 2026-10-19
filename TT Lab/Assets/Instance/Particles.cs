@@ -1,7 +1,6 @@
 ﻿using System;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Instance;
-using TT_Lab.ViewModels.Editors.Instance;
 using TT_Lab.ViewModels.ResourceTree;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM;
@@ -20,11 +19,6 @@ public class Particles : SerializableInstance
     public Particles(LabURI package, UInt32 id, String name, String chunk, ITwinParticle particleData) : base(package, id, name, chunk, null)
     {
         AssetData = new ParticleData(this, particleData);
-    }
-
-    public override Type GetEditorType()
-    {
-        throw new NotSupportedException();
     }
 
     public override AbstractAssetData GetData()

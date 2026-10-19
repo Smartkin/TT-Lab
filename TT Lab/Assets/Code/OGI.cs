@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Code;
 using TT_Lab.Attributes;
-using TT_Lab.ViewModels.Editors.Code;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 
@@ -26,11 +25,6 @@ public class OGI : SerializableAsset
     public void SetAnimationsToData(List<AnimationData> animations)
     {
         ((OGIData)GetData()).SetAnimations(animations);
-    }
-
-    public override Type GetEditorType()
-    {
-        return typeof(OGIViewModel);
     }
 
     public override AbstractAssetData GetData()
