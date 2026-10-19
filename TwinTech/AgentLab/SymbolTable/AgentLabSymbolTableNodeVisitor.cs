@@ -7,6 +7,7 @@ using Twinsanity.AgentLab.AbstractSyntaxTree;
 using Twinsanity.AgentLab.AbstractSyntaxTree.Attributes;
 using Twinsanity.AgentLab.AbstractSyntaxTree.ControlPacket;
 using Twinsanity.AgentLab.Analyzers;
+using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 
 namespace Twinsanity.AgentLab.SymbolTable;
 
@@ -294,9 +295,9 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     }
 
     // The fields follow each other from bit 0 and have to fill the dword, so every value of the game's scripts has a form
-    private static List<AgentLabFieldDefinition> FieldLayout(string parameter, List<FieldDefinitionNode> definitions)
+    private static List<AgentLabArgumentField> FieldLayout(string parameter, List<FieldDefinitionNode> definitions)
     {
-        var fields = new List<AgentLabFieldDefinition>();
+        var fields = new List<AgentLabArgumentField>();
         var bit = 0;
         foreach (var field in definitions)
         {
@@ -305,8 +306,19 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
                 throw new AgentLabSyntaxException($"Field {field.Name} of {parameter} is defined twice", field.Token.Line, field.Token.Column);
             }
 
-            fields.Add(new AgentLabFieldDefinition(field.Name, bit, field.Width, field.Type == AgentLabToken.TokenType.BooleanType,
-                field.Type == AgentLabToken.TokenType.SignedIntegerType, field.Unread));
+            fields.Add(new AgentLabArgumentField
+            {
+                Name = field.Name,
+                Bit = bit,
+                Width = field.Width,
+                Type = field.Type switch
+                {
+                    AgentLabToken.TokenType.BooleanType => AgentLabArgumentField.BoolType,
+                    AgentLabToken.TokenType.SignedIntegerType => AgentLabArgumentField.SignedIntType,
+                    _ => AgentLabArgumentField.IntType
+                },
+                Unread = field.Unread
+            });
             bit += field.Width;
         }
 

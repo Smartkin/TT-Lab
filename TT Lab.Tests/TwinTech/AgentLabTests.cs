@@ -8,6 +8,7 @@ using CompilerGraphResolver = Twinsanity.AgentLab.Resolvers.Compiler.DefaultGrap
 using DecompilerGraphResolver = Twinsanity.AgentLab.Resolvers.Decompiler.DefaultGraphResolver;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab;
+using Twinsanity.TwinsanityInterchange.Implementations.Xbox.Items.RMX.Code.AgentLab;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 using TokenType = Twinsanity.AgentLab.AgentLabToken.TokenType;
@@ -279,13 +280,15 @@ public class AgentLabTests
         Assert.Contains(message, status.Message);
     }
 
-    // A packed parameter took its whole dword before its fields were known, the error says what that dword is
+    // A packed parameter took its whole dword before its fields were known, the error says what that dword is the way the decompiler
+    // writes it (the tools' bytes the Xbox's own layouts keep in hex)
     [Theory]
-    [InlineData("DoAnimation(0x4032, 1, 1, 1, 1, {});", "Parameter flags of DoAnimation takes its fields, {name = value, ...}, 0x4032 is {slotCount = 2, joint = 3, speedGiven = true}")]
-    [InlineData("SetSurface(8);", "Parameter request of SetSurface takes its fields, {name = value, ...}, 8 is {surface = 8}")]
-    public void WholeValuesOfPackedParametersAreErrors(string command, string message)
+    [InlineData("DoAnimation(0x4032, 1, 1, 1, 1, {});", ActionDefinitions, "Parameter flags of DoAnimation takes its fields, {name = value, ...}, 0x4032 is {slotCount = 2, joint = 3, speedGiven = true}")]
+    [InlineData("SetSurface(8);", ActionDefinitions, "Parameter request of SetSurface takes its fields, {name = value, ...}, 8 is {surface = 8}")]
+    [InlineData("SendUserMessage(0xCDFB010B, 0, 0, 0, 0);", "ActionDefinitionsXbox.lab", "0xCDFB010B is {message = 267, recipient = 251, unused24 = 0xCD}")]
+    public void WholeValuesOfPackedParametersAreErrors(string command, string definitions, string message)
     {
-        var status = AgentLabCompiler.CheckCommands(command, ActionDefinitions);
+        var status = AgentLabCompiler.CheckCommands(command, definitions);
 
         Assert.True(status.IsError);
         Assert.Contains(message, status.Message);
@@ -408,6 +411,144 @@ public class AgentLabTests
         Assert.True(AgentLabCompiler.CheckCommands("UnlinkFromTarget({designatorOrIndex = 1});", "ActionDefinitionsXbox.lab").IsError);
         Assert.False(AgentLabCompiler.CheckCommands("UnlinkFromTarget({designatorOrIndex = 1});", ActionDefinitions).IsError);
     }
+
+    // Every command of both versions keeps what the game reads of made-up words and gets the filler for the rest: the decompiler
+    // leaves out what AgentLabDefs*.json marks unread and the compiler fills what the generated .lab marks with ~, so the JSON
+    // changed without running LabActionGenerator.py fails here
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EveryCommandKeepsWhatTheGameReads(bool xbox)
+    {
+        var defs = xbox ? XboxBehaviourGraph.GetAgentLabDefs() : PS2BehaviourGraph.GetAgentLabDefs();
+        var pack = xbox ? new XboxBehaviourCommandPack() : new PS2BehaviourCommandPack();
+        var random = new Random(0x2000);
+        for (var index = 0; index < defs.CommandSizes.Count; index++)
+        {
+            var size = Convert.ToInt32(defs.CommandSizes[index], 16);
+            if (size == 0 || !defs.CommandMap.TryGetValue(index.ToString(), out var def) || def.Deleted)
+            {
+                continue;
+            }
+
+            // every bit set, none, and made-up ones
+            foreach (var fill in new uint?[] { uint.MaxValue, 0u, null, null })
+            {
+                var arguments = Enumerable.Range(0, (size - 0xC) / 4).Select(_ => fill ?? (uint)random.NextInt64(1L << 32)).ToList();
+                pack.Commands.Add(xbox ? new XboxBehaviourCommand { CommandIndex = (ushort)index, Arguments = arguments } : new PS2BehaviourCommand { CommandIndex = (ushort)index, Arguments = arguments });
+            }
+        }
+
+        var script = AgentLabDecompiler.Decompile(pack);
+        var result = AgentLabCompiler.CompileCommands(script, xbox ? XboxOptions() : Ps2Options());
+
+        Assert.False(result.CompilerStatus.IsError, $"{result.CompilerStatus.Message}\n{LineOf(script, result.CompilerStatus.Line)}");
+        var compiled = result.Get<ITwinBehaviourCommandPack>().Commands;
+        Assert.Equal(pack.Commands.Count, compiled.Count);
+        for (var i = 0; i < compiled.Count; i++)
+        {
+            var command = pack.Commands[i];
+            var def = defs.CommandMap[command.CommandIndex.ToString()];
+            var expected = command.Arguments.Select((word, argument) => WhatTheGameReads(def, argument, word)).ToList();
+            Assert.True(compiled[i].CommandIndex == command.CommandIndex && expected.SequenceEqual(compiled[i].Arguments),
+                $"{def.Name} ({command.CommandIndex}) came back as {string.Join(", ", compiled[i].Arguments.Select(word => $"0x{word:X8}"))}, not {string.Join(", ", expected.Select(word => $"0x{word:X8}"))}\n{LineOf(script, i + 1)}");
+        }
+    }
+
+    // Every condition keeps a parameter its check reads and gets 0 for one it doesn't (both versions have the PS2 definitions')
+    [Fact]
+    public void EveryConditionKeepsWhatTheGameReads()
+    {
+        var defs = PS2BehaviourGraph.GetAgentLabDefs();
+        var random = new Random(0x2001);
+        var conditions = defs.Conditions.Where(entry => !entry.Value.Deleted).Select(entry => new TwinBehaviourCondition
+        {
+            // inverted, the fallback and the completion's conditions are written like the others
+            ConditionIndex = ushort.Parse(entry.Key), Parameter = (ushort)random.Next(1, 0x8000), Threshold = 0.5f, Weight = 2.0f, NotGate = true
+        }).ToList();
+        var graph = new PS2BehaviourGraph { Name = "TEST", StartState = 0, Priority = 1 };
+        graph.SetID(12);
+        // a state has 31 bodies at most
+        graph.ScriptStates = conditions.Chunk(30).Select(part => (ITwinBehaviourState)new PS2BehaviourState
+        {
+            Bodies = part.Select(condition => (ITwinBehaviourStateBody)new PS2BehaviourStateBody { Condition = condition }).ToList()
+        }).ToList();
+        var states = new DefaultStateResolversList(graph.ScriptStates.Select(_ => new DefaultStateResolver(null)).ToArray());
+        // read from its bytes like the game's, which numbers the states
+        var bytes = Bytes(graph);
+        var read = new PS2BehaviourGraph();
+        read.Read(new BinaryReader(new MemoryStream(bytes)), bytes.Length);
+
+        var script = AgentLabDecompiler.Decompile(read, new DecompilerGraphResolver(new DefaultStarterResolver(null, null), states));
+        var result = AgentLabCompiler.Compile(script, Ps2Options("TEST", 12));
+
+        Assert.False(result.CompilerStatus.IsError, $"{result.CompilerStatus.Message}\n{LineOf(script, result.CompilerStatus.Line)}");
+        var compiled = result.Get<ITwinBehaviourGraph>().ScriptStates.SelectMany(state => state.Bodies).Select(body => body.Condition).ToList();
+        Assert.Equal(conditions.Count, compiled.Count);
+        for (var i = 0; i < compiled.Count; i++)
+        {
+            var def = defs.GetCondition(conditions[i].ConditionIndex);
+            var expected = def.Parameter != null ? conditions[i].Parameter : TwinBehaviourCondition.UnreadParameterFiller;
+            Assert.True(compiled[i].ConditionIndex == conditions[i].ConditionIndex && compiled[i].Parameter == expected,
+                $"{def.Name} ({conditions[i].ConditionIndex}) came back as {compiled[i].ConditionIndex} with {compiled[i].Parameter}, not {expected}");
+        }
+    }
+
+    // A motion block's kind is the script's (its motion bits) and picks the layout its first 15 words are read by (FollowMotionBlock),
+    // so every command carrying one keeps what any kind reads
+    [Theory]
+    [InlineData("SetWobble", 0)]
+    [InlineData("SetContactSpringy", 0)]
+    [InlineData("SetContactSpringy2", 0)]
+    [InlineData("LaunchAgentRef2", 5)]
+    [InlineData("AttachMotionBlock", 1)]
+    [InlineData("SetMotion", 0)]
+    public void MotionBlocksKeepWhatEveryKindReads(string name, int block)
+    {
+        foreach (var defs in new[] { PS2BehaviourGraph.GetAgentLabDefs(), XboxBehaviourGraph.GetAgentLabDefs() })
+        {
+            var def = defs.CommandMap.Values.Single(command => command.Name == name);
+            for (var word = block; word < block + 15; word++)
+            {
+                Assert.False(def.IsUnread(word) || def.GetFields(word)?.Any(field => field.Unread) == true, $"{name} leaves out word {word}");
+            }
+        }
+    }
+
+    // Every retail AttachMotionBlock is a cycles block (named so), whose duration a fading block ends after; a body's centre of mass
+    // in SetWobble's words and the cycles' duration in SetMotion's compile where the game reads them
+    [Fact]
+    public void MotionBlockWordsOfEveryKindCompile()
+    {
+        var result = AgentLabCompiler.CompileCommands(
+            "AttachMotionBlock(7, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0.5, 2.0, 0xFF, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, {}, 0, 0, {fades = true}, {}, 0, 0, 0, 0, {});\n" +
+            "SetWobble(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x3F800000, 1.5, 2.5, 0, 0, 0, 0, 0, 0, 0, 0, {}, 0, 0, {kind = 2}, {hasCenterOfMass = true}, 0, 0, 0, 0, {});\n" +
+            "SetMotion(0x3F800000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, {}, 0, 0, {fades = true}, {}, 0, 0, 0, 0, {});", Ps2Options());
+
+        Assert.False(result.CompilerStatus.IsError, result.CompilerStatus.Message);
+        var commands = result.Get<ITwinBehaviourCommandPack>().Commands;
+        Assert.Equal([0x40000000u, 0xFFu, 0u, 0u], commands[0].Arguments.Skip(12).Take(4));
+        Assert.Equal([0x3F800000u, 0x3FC00000u, 0x40200000u], commands[1].Arguments.Skip(12).Take(3));
+        Assert.Equal((0x3F800000u, 0x40400000u), (commands[2].Arguments[0], commands[2].Arguments[11]));
+        // what the NTSC tools left there (the retail blocks are cycles) is written as the filler it is
+        commands[1].Arguments[12] = 0xCDCDCDFF;
+        commands[1].Arguments[13] = AgentLabDefs.Filler;
+        Assert.Contains("0.0, 0xCDCDCDFF, 0xCDCDCDCD, 2.5, 0.0,", AgentLabDecompiler.Decompile(result.Get<ITwinBehaviourCommandPack>()));
+    }
+
+    // What the game reads of an argument, the filler where it reads nothing
+    private static uint WhatTheGameReads(AgentLabCommandDef def, int argument, uint word)
+    {
+        if (def.IsUnread(argument))
+        {
+            return AgentLabDefs.Filler;
+        }
+
+        var unread = def.GetFields(argument)?.Where(field => field.Unread).Aggregate(0u, (mask, field) => mask | field.Mask) ?? 0u;
+        return word & ~unread | AgentLabDefs.Filler & unread;
+    }
+
+    private static string LineOf(string script, int line) => line > 0 ? script.Split('\n').ElementAtOrDefault(line - 1) ?? "" : "";
 
     private static byte[] Bytes(ITwinItem item)
     {

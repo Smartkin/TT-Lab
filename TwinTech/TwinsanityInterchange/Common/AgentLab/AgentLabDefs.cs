@@ -155,6 +155,14 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
         {
             return (dword & ~Mask) | (((UInt32)value << Bit) & Mask);
         }
+
+        /// <summary>
+        /// The field as the definitions declare it: <c>bool name</c>, <c>int name : width</c> or <c>sint name : width</c>
+        /// </summary>
+        public override String ToString()
+        {
+            return IsBool ? $"bool {Name}" : $"{(IsSigned ? SignedIntType : IntType)} {Name} : {Width}";
+        }
     }
     /// <summary>
     /// The script form of a packed argument: <c>{name = value, ...}</c> with the fields the game reads that aren't 0 in the order

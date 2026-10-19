@@ -1,11 +1,13 @@
 """Makes AgentLabDefsPS2.json's and AgentLabDefsXbox.json's commands and the conditions what the decompilation
 (twinsanity-reversed) says they are: their names, their arguments' names, types and packed fields from the classes' layouts
 (clang's record layouts of include/game/commands.h), what the game never reads (unread: not in the language, written as the
-NTSC tools' 0xCD filler), the conditions' parameters where their checks read them (the others are written as 0) and the classes'
-descriptions. The Xbox's commands are the PS2's where they have the PS2's size; the ones whose layout differs keep every word,
-named after the PS2 argument a word holds whole (XBOX_LAYOUTS). The names the definitions had become old names and the packed
-fields they had the arguments' old fields, which scripts can't use any more and get an error naming the new ones for. They're
-the committed definitions' (git's HEAD, or the revision given), so running it again on its own output keeps them. Run
+NTSC tools' 0xCD filler; of a motion block's layouts only what none of them reads, its kind is the script's), the conditions'
+parameters where their checks read them (the others are written as 0) and the classes' descriptions. The Xbox's commands are
+the PS2's where they have the PS2's size; the ones whose layout differs keep every word, named after the PS2 argument a word
+holds whole (XBOX_LAYOUTS). The names the definitions had become old names and the packed fields they had the arguments' old
+fields, which scripts can't use any more and get an error naming the new ones for. They're the committed definitions' (git's
+HEAD, or the revision given), so running it again on its own output keeps them; after changing how it reads the layouts, give
+TT Lab 1.x's last revision (10854dc3), or what changed of this version's own layouts becomes old fields. Run
 LabActionGenerator.py afterwards for the .lab files.
 
     python AgentLabSync.py /path/to/twinsanity-reversed [--baseline <git revision>]
@@ -29,9 +31,11 @@ VECTOR = ["X", "Y", "Z", "W"]
 BASE_BITS = 96
 # The paths of the unions of bits met (a word of theirs takes their name)
 UNIONS = set()
-# The motion block's layouts (its union's members after the generic values: cycles, a body, cover) by the command that uses it
+# The motion block's layouts (its union's members after the generic values: cycles, a body, cover): the one naming a command's
+# words, its retail scripts' kind (SetMotion's cover, which none uses), and the order the others name what that one doesn't read in
 MOTION_LAYOUTS = {"SetWobbleCommand": 1, "SetContactSpringyCommand": 2, "LaunchAgentRef2Command": 2,
-                  "AttachMotionBlockCommand": 2, "SetMotionCommand": 3}
+                  "AttachMotionBlockCommand": 1, "SetMotionCommand": 3}
+MOTION_FILL_ORDER = [2, 1, 3]
 # The parameters of the conditions that read theirs: the decomp's description to its name
 CONDITION_PARAMETERS = {
     "the head's exit point slot": "headExitPoint",
@@ -220,9 +224,10 @@ def leaves(member, path, out, layouts):
         for c in member.children:
             if c.name:
                 leaves(c, path + [c.name], out, layouts)
+            elif c.type.startswith("union") and "MotionBlock" in t:
+                kind_layouts(c, layouts["motion"], path, out, layouts)
             elif c.type.startswith("union"):
-                # Layouts another value picks between: the command's own
-                choice = c.children[layouts.get("motion", 0)] if "MotionBlock" in t else c.children[0]
+                choice = c.children[0]
                 if choice.name:
                     leaves(choice, path + [choice.name], out, layouts)
                 else:
@@ -233,6 +238,42 @@ def leaves(member, path, out, layouts):
                     leaves(g, path + [g.name], out, layouts)
         return
     out.append((member.bit, SIZES.get(t.split()[-1], 32), t.split()[-1], path))
+
+
+def kind_layouts(union, own, path, out, layouts):
+    # The block's kind (its motion bits, script data) picks the layout the game reads, so only what no layout reads is unread:
+    # the command's own layout names the words, the others' members what it doesn't read, and a word the layouts split
+    # otherwise (the cycles' mover byte in a body's float) is one plain word named after the own layout's member in it
+    def of(index):
+        found = []
+        for g in union.children[index].children:
+            leaves(g, path + [g.name], found, layouts)
+        return found
+
+    def bits(leaf):
+        return set(range(leaf[0], leaf[0] + leaf[1]))
+
+    own_leaves = of(own)
+    taken = [leaf for leaf in own_leaves if not unread(leaf[3], leaf[2])]
+    covered = set().union(*map(bits, taken))
+    read = set(covered)
+    for index in MOTION_FILL_ORDER:
+        if index == own:
+            continue
+        for leaf in of(index):
+            if unread(leaf[3], leaf[2]):
+                continue
+            read |= bits(leaf)
+            if not bits(leaf) & covered:
+                taken.append(leaf)
+                covered |= bits(leaf)
+    for word in sorted({(bit - BASE_BITS) // 32 for bit in read - covered}):
+        inside = [leaf for leaf in taken if (leaf[0] - BASE_BITS) // 32 == word]
+        named = [leaf for leaf in inside if leaf in own_leaves] or inside
+        start = BASE_BITS + word * 32
+        taken = [leaf for leaf in taken if leaf not in inside] + [(start, 32, "u32", path + [named[0][3][len(path)]])]
+        covered |= set(range(start, start + 32))
+    out.extend(sorted(taken + [leaf for leaf in own_leaves if not bits(leaf) & covered]))
 
 
 def words(root, layouts):

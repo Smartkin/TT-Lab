@@ -166,6 +166,8 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
 
             return type switch
             {
+                // The NTSC tools' memory is no value (a motion block's words only other kinds read have it)
+                "int32" or "single" when arg == AgentLabDefs.Filler => "0x" + arg.ToString("X8"),
                 // The lexer reads a negative literal's magnitude as an int, which int.MinValue's doesn't fit
                 "int32" when arg == 0x80000000 => "0x80000000",
                 "int32" => BitConverter.ToInt32(BitConverter.GetBytes(arg), 0).ToString(),

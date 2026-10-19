@@ -89,7 +89,7 @@ namespace Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout
         Single TargetFollowRate { get; set; } // 90
         /// <summary>
         /// With <see cref="CameraFlags.SetsYawSpeed"/>, the yaw blender's speed (65536ths of a turn a second), slowed by the sine of
-        /// how far it has left to turn. 0 in the game's levels, the scripts' SetCameraNodeValue sets it on the follow camera's own camera
+        /// how far it has left to turn. 0 in the game's levels, the scripts' SetFollowCameraRate sets it on the follow camera's own camera
         /// </summary>
         UInt32 YawSpeed { get; set; }
         /// <summary>
