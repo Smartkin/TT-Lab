@@ -1,0 +1,142 @@
+# A chunk with its scene
+TypeFolder 'AI Path'
+  Create AI Path (select two AI positions in the scene first) disabled
+TypeFolder 'AI Position'
+  Create AI Position
+LayoutFolder 'Layout 6 (AI navigation)'
+  Create AI Position in layout 6
+Resource 'Waypoint'
+  Inspect
+  Show in the scene
+  ---
+  Rename (F2)
+  Duplicate
+  Delete (Del)
+TypeFolder 'Camera'
+  Create Camera
+LayoutFolder 'Layout 4 (Cameras)'
+  Create Camera in layout 4
+Resource 'View'
+  Inspect
+  Show in the scene
+  ---
+  Rename (F2)
+  Duplicate
+  Delete (Del)
+TypeFolder 'Chunk Links'
+  Add a chunk link
+Resource 'Chunk Links'
+  Inspect
+  Show in the scene
+  Add a chunk link
+TypeFolder 'Object Instance'
+  Create Object Instance of Crash
+LayoutFolder 'Layout 0 (Main)'
+  Create Object Instance of Crash in layout 0
+Resource 'Instance 0'
+  Inspect
+  Show in the scene
+  ---
+  Rename (F2)
+  Duplicate
+  Delete (Del)
+TypeFolder 'Particles'
+  Add a particle emitter
+Resource 'Particles'
+  Inspect
+  Show in the scene
+  Add a particle emitter
+TypeFolder 'Path'
+  Create Path
+TypeFolder 'Position'
+  Create Position
+TypeFolder 'Scenery'
+Resource 'Scenery 0'
+  Inspect
+  Show in the scene
+TypeFolder 'Trigger'
+  Create Trigger
+# A chunk without its scene
+TypeFolder 'AI Path'
+  Create AI Path (select two AI positions in the scene first) disabled
+  Open the chunk's scene to make new ones disabled
+TypeFolder 'AI Position'
+  Create AI Position disabled
+  Open the chunk's scene to make new ones disabled
+LayoutFolder 'Layout 6 (AI navigation)'
+  Create AI Position in layout 6 disabled
+  Open the chunk's scene to make new ones disabled
+Resource 'Waypoint'
+  Inspect
+  Show in the scene disabled
+  ---
+  Rename (F2)
+  Duplicate disabled
+  Delete (Del)
+TypeFolder 'Camera'
+  Create Camera disabled
+  Open the chunk's scene to make new ones disabled
+LayoutFolder 'Layout 4 (Cameras)'
+  Create Camera in layout 4 disabled
+  Open the chunk's scene to make new ones disabled
+Resource 'View'
+  Inspect
+  Show in the scene disabled
+  ---
+  Rename (F2)
+  Duplicate disabled
+  Delete (Del)
+TypeFolder 'Chunk Links'
+  Add a chunk link disabled
+  Open the chunk's scene to make new ones disabled
+Resource 'Chunk Links'
+  Inspect
+  Show in the scene disabled
+  Add a chunk link disabled
+  Open the chunk's scene to make new ones disabled
+TypeFolder 'Object Instance'
+  Create Object Instance of Crash disabled
+  Open the chunk's scene to make new ones disabled
+LayoutFolder 'Layout 0 (Main)'
+  Create Object Instance of Crash in layout 0 disabled
+  Open the chunk's scene to make new ones disabled
+Resource 'Instance 0'
+  Inspect
+  Show in the scene disabled
+  ---
+  Rename (F2)
+  Duplicate disabled
+  Delete (Del)
+TypeFolder 'Particles'
+  Add a particle emitter disabled
+  Open the chunk's scene to make new ones disabled
+Resource 'Particles'
+  Inspect
+  Show in the scene disabled
+  Add a particle emitter disabled
+  Open the chunk's scene to make new ones disabled
+TypeFolder 'Path'
+  Create Path disabled
+  Open the chunk's scene to make new ones disabled
+TypeFolder 'Position'
+  Create Position disabled
+  Open the chunk's scene to make new ones disabled
+TypeFolder 'Scenery'
+Resource 'Scenery 0'
+  Inspect
+  Show in the scene disabled
+TypeFolder 'Trigger'
+  Create Trigger disabled
+  Open the chunk's scene to make new ones disabled
+# The startup chunk
+TypeFolder 'Collision Surface'
+  Create Collision Surface
+LayoutFolder 'Layout 7 (Collision surfaces)'
+  Create Collision Surface in layout 7
+Resource 'Surface'
+  Inspect
+  Show in the scene
+  ---
+  Rename (F2)
+  Duplicate
+  Delete (Del)

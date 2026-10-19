@@ -1,0 +1,84 @@
+# Without a project
+Project name=ProjectSubMenu
+  Create Project...
+  Open Project... name=OpenProjectItem gesture=Ctrl+O hotkey=Ctrl+O
+  Open Recent name=OpenRecentSubMenu list
+  Open Asset... name=OpenAssetItem gesture=Ctrl+Shift+O hotkey=Ctrl+Shift+O tip="Finds any asset of the project by a fuzzy search of its name and opens it, the resources of level chunks are in their scenes" disabled
+  Save all name=SaveProjectItem gesture=Ctrl+Shift+S hotkey=Ctrl+Shift+S disabled
+  Close Project disabled
+Build name=BuildSubMenu disabled
+  Build... tip="Builds with a profile: the version of the game and the chunks to leave out"
+  ---
+  Full Build PS2 ISO tip="Packs all assets and chunks then creates PS2 archives then creates the ISO"
+  Build Only PS2 ISO tip="Creates PS2 archives then creates the ISO"
+  Full Build XBox ISO tip="Packs all assets and chunks of the XBox version, puts the game together in the project's build/xbox/game folder then creates the ISO"
+  Build Only XBox ISO tip="Puts the XBox game together from the disc's files and the ones the last build wrote then creates the ISO"
+Tools
+  twinmusic tip="Opens the MH/MB music archives, double click one under the disc folder to open it"
+  twinpss tip="Opens the PSS videos, double click one under the disc folder to open it"
+  ---
+  Open tools folder
+  Install the tools tip="Downloads the latest twinstudio release of twinmusic and twinpss for this system into the tools folder, in place of what's there"
+  ---
+  Install the Blender add-on tip="Installs the add-on TT Lab comes with into Blender (4.5 or newer, the one picked in the Preferences or found) and turns TT Lab 1.0.0's add-on off"
+Window
+  Project Tree
+  Locate in Project Tree name=LocateInProjectTreeItem gesture=Shift+Alt+L hotkey=Shift+Alt+L tip="Picks the row of the asset of the editor last worked in, in the Project Tree, or the row of what holds it when the tree doesn't list it" disabled
+  Chunk Resources
+  Inspector
+  Scenes
+  Resources
+  Log
+  History
+  Prefabs
+  ---
+  Reopen Closed Editor name=ReopenClosedEditorItem gesture=Ctrl+Shift+T hotkey=Ctrl+Shift+T disabled
+  Recently Closed Editors list
+  ---
+  Save Layout...
+  Load Layout...
+  Reset Layout
+Preferences
+About
+# With a project
+Project name=ProjectSubMenu
+  Create Project...
+  Open Project... name=OpenProjectItem gesture=Ctrl+O hotkey=Ctrl+O
+  Open Recent name=OpenRecentSubMenu list
+  Open Asset... name=OpenAssetItem gesture=Ctrl+Shift+O hotkey=Ctrl+Shift+O tip="Finds any asset of the project by a fuzzy search of its name and opens it, the resources of level chunks are in their scenes"
+  Save all name=SaveProjectItem gesture=Ctrl+Shift+S hotkey=Ctrl+Shift+S
+  Close Project
+Build name=BuildSubMenu
+  Build... tip="Builds with a profile: the version of the game and the chunks to leave out"
+  ---
+  Full Build PS2 ISO tip="Packs all assets and chunks then creates PS2 archives then creates the ISO"
+  Build Only PS2 ISO tip="Creates PS2 archives then creates the ISO"
+  Full Build XBox ISO tip="Packs all assets and chunks of the XBox version, puts the game together in the project's build/xbox/game folder then creates the ISO"
+  Build Only XBox ISO tip="Puts the XBox game together from the disc's files and the ones the last build wrote then creates the ISO"
+Tools
+  twinmusic tip="Opens the MH/MB music archives, double click one under the disc folder to open it"
+  twinpss tip="Opens the PSS videos, double click one under the disc folder to open it"
+  ---
+  Open tools folder
+  Install the tools tip="Downloads the latest twinstudio release of twinmusic and twinpss for this system into the tools folder, in place of what's there"
+  ---
+  Install the Blender add-on tip="Installs the add-on TT Lab comes with into Blender (4.5 or newer, the one picked in the Preferences or found) and turns TT Lab 1.0.0's add-on off"
+Window
+  Project Tree
+  Locate in Project Tree name=LocateInProjectTreeItem gesture=Shift+Alt+L hotkey=Shift+Alt+L tip="Picks the row of the asset of the editor last worked in, in the Project Tree, or the row of what holds it when the tree doesn't list it"
+  Chunk Resources
+  Inspector
+  Scenes
+  Resources
+  Log
+  History
+  Prefabs
+  ---
+  Reopen Closed Editor name=ReopenClosedEditorItem gesture=Ctrl+Shift+T hotkey=Ctrl+Shift+T disabled
+  Recently Closed Editors list
+  ---
+  Save Layout...
+  Load Layout...
+  Reset Layout
+Preferences
+About

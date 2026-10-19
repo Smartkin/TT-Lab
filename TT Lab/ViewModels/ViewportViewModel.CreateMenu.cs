@@ -48,7 +48,12 @@ public partial class ViewportViewModel
             _editingContext.SetCursorCoordinates(hit);
         }
 
-        var canCreate = _editingContext.IsCursorPlaced;
+        return CreateMenuEntries(chunk, _editingContext.IsCursorPlaced);
+    }
+
+    // What the menu offers once the click placed the cursor, or didn't
+    internal IReadOnlyList<ViewportMenuEntry> CreateMenuEntries(LevelChunk chunk, bool canCreate)
+    {
         if (IsSceneryMode)
         {
             var sceneryEntries = GetSceneryMenu(canCreate).ToList();

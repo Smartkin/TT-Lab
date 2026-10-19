@@ -1,0 +1,182 @@
+A chunk's instances, the cursor placed:
+  Object instance
+  Position
+  Trigger
+  Camera
+  AI position
+  AI path (select two AI positions first, Shift+click) disabled
+  Reverse the selected AI path disabled
+  Path
+  Chunk link
+  Particle emitter
+  ---
+  Point light
+  Spot light
+  Directional light
+  Ambient light
+  ---
+  Select every instance (Ctrl+A)
+A chunk's instances, no cursor:
+  Click the collision to place the cursor first disabled
+  Object instance disabled
+  Position disabled
+  Trigger disabled
+  Camera disabled
+  AI position disabled
+  AI path (select two AI positions first, Shift+click) disabled
+  Reverse the selected AI path disabled
+  Path disabled
+  Chunk link disabled
+  Particle emitter disabled
+  ---
+  Point light disabled
+  Spot light disabled
+  Directional light disabled
+  Ambient light disabled
+  ---
+  Select every instance (Ctrl+A)
+A chunk's placed meshes, the cursor placed:
+  Cube placeholder
+  Pyramid placeholder
+  Cylinder placeholder
+  Cone placeholder
+  Sphere placeholder
+  Plane placeholder
+  Ramp placeholder
+  ---
+  A copy of the selected mesh here disabled
+  Collision of the selected mesh disabled
+  ---
+  Select every mesh (Ctrl+A)
+A chunk's placed meshes, no cursor:
+  Click the collision to place the cursor first disabled
+  Cube placeholder disabled
+  Pyramid placeholder disabled
+  Cylinder placeholder disabled
+  Cone placeholder disabled
+  Sphere placeholder disabled
+  Plane placeholder disabled
+  Ramp placeholder disabled
+  ---
+  A copy of the selected mesh here disabled
+  Collision of the selected mesh disabled
+  ---
+  Select every mesh (Ctrl+A)
+A chunk's collision, the cursor placed:
+  Cube of collision
+  Pyramid of collision
+  Cylinder of collision
+  Cone of collision
+  Sphere of collision
+  Plane of collision
+  Ramp of collision
+  ---
+  Triangle lying at the cursor
+  Draw triangles by clicking three points
+  ---
+  Select every triangle (Ctrl+A)
+A chunk's collision, no cursor:
+  Click the collision to place the cursor first disabled
+  Cube of collision disabled
+  Pyramid of collision disabled
+  Cylinder of collision disabled
+  Cone of collision disabled
+  Sphere of collision disabled
+  Plane of collision disabled
+  Ramp of collision disabled
+  ---
+  Triangle lying at the cursor disabled
+  Draw triangles by clicking three points
+  ---
+  Select every triangle (Ctrl+A)
+A chunk without resources, the cursor placed:
+  Object instance
+  Position
+  Trigger
+  Camera
+  AI position
+  AI path (select two AI positions first, Shift+click) disabled
+  Reverse the selected AI path disabled
+  Path
+  Chunk link (the chunk has no links resource) disabled
+  Particle emitter (the chunk has no particles resource) disabled
+  ---
+  Point light (the chunk has no scenery) disabled
+  Spot light (the chunk has no scenery) disabled
+  Directional light (the chunk has no scenery) disabled
+  Ambient light (the chunk has no scenery) disabled
+  ---
+  Select every instance (Ctrl+A)
+A chunk without resources, no cursor:
+  Click the collision to place the cursor first disabled
+  Object instance disabled
+  Position disabled
+  Trigger disabled
+  Camera disabled
+  AI position disabled
+  AI path (select two AI positions first, Shift+click) disabled
+  Reverse the selected AI path disabled
+  Path disabled
+  Chunk link (the chunk has no links resource) disabled
+  Particle emitter (the chunk has no particles resource) disabled
+  ---
+  Point light (the chunk has no scenery) disabled
+  Spot light (the chunk has no scenery) disabled
+  Directional light (the chunk has no scenery) disabled
+  Ambient light (the chunk has no scenery) disabled
+  ---
+  Select every instance (Ctrl+A)
+A chunk without resources' placed meshes, the cursor placed:
+  Cube placeholder disabled
+  Pyramid placeholder disabled
+  Cylinder placeholder disabled
+  Cone placeholder disabled
+  Sphere placeholder disabled
+  Plane placeholder disabled
+  Ramp placeholder disabled
+  ---
+  A copy of the selected mesh here disabled
+  Collision of the selected mesh disabled
+  ---
+  Select every mesh (Ctrl+A) disabled
+A chunk without resources' placed meshes, no cursor:
+  Click the collision to place the cursor first disabled
+  Cube placeholder disabled
+  Pyramid placeholder disabled
+  Cylinder placeholder disabled
+  Cone placeholder disabled
+  Sphere placeholder disabled
+  Plane placeholder disabled
+  Ramp placeholder disabled
+  ---
+  A copy of the selected mesh here disabled
+  Collision of the selected mesh disabled
+  ---
+  Select every mesh (Ctrl+A) disabled
+A chunk without resources' collision, the cursor placed:
+  Cube of collision disabled
+  Pyramid of collision disabled
+  Cylinder of collision disabled
+  Cone of collision disabled
+  Sphere of collision disabled
+  Plane of collision disabled
+  Ramp of collision disabled
+  ---
+  Triangle lying at the cursor disabled
+  Draw triangles by clicking three points disabled
+  ---
+  Select every triangle (Ctrl+A) disabled
+A chunk without resources' collision, no cursor:
+  Click the collision to place the cursor first disabled
+  Cube of collision disabled
+  Pyramid of collision disabled
+  Cylinder of collision disabled
+  Cone of collision disabled
+  Sphere of collision disabled
+  Plane of collision disabled
+  Ramp of collision disabled
+  ---
+  Triangle lying at the cursor disabled
+  Draw triangles by clicking three points disabled
+  ---
+  Select every triangle (Ctrl+A) disabled

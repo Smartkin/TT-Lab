@@ -1,0 +1,129 @@
+The project's assets folder: Folder 'assets' [Locked]
+  Create Asset
+  Build contained chunks
+The disc folder: Folder 'disc' [Locked, Disc]
+  Create Asset
+  Build contained chunks
+A disc version's folder: Folder 'ps2' [Normal, Disc]
+  Create Asset
+  Build contained chunks
+  Rename
+  Delete
+A folder of the disc: Folder 'Crash6' [Normal, Disc]
+  Create Asset
+  Build contained chunks
+  Rename
+  Delete
+A music archive: DiscFile 'Music.mh/mb'
+  Open with twinmusic
+  Copy path
+  Show in folder
+A video: DiscFile 'Attract.pss'
+  Open with twinpss
+  Copy path
+  Show in folder
+A root package's folder: Folder 'Global PS2_Test' [Locked, IsPackage]
+  Create Asset
+  Open Settings
+  Is Enabled toggle=CheckBox checked
+A package's folder: Folder 'PS2_Test' [Locked, IsPackage]
+  Create Asset
+  Open Settings
+  Is Enabled toggle=CheckBox checked
+  Duplicate
+A package: Package 'PS2_Test'
+  Rename
+  Delete
+  Duplicate
+  Is Enabled toggle=CheckBox checked
+A folder: Folder 'GameObject' [Normal]
+  Create Asset
+  Build contained chunks
+  Rename
+  Delete
+  Duplicate
+  Move To...
+A levels folder: Folder 'levels' [Normal]
+  Create Asset
+  Build contained chunks
+  Rename
+  Delete
+  Duplicate
+  Move To...
+A folder of levels: Folder 'earth' [Normal]
+  Create Asset
+  Build contained chunks
+  Rename
+  Delete
+  Duplicate
+  Move To...
+A chunk's folder: Folder 'beach' [Normal, IsChunk]
+  Build chunk
+  Build with neighbouring chunks
+  Delete
+  Duplicate
+  Move To...
+The startup chunk's folder: Folder 'default' [Normal, IsChunk]
+  Build chunk
+  Build with neighbouring chunks
+A chunk: LevelChunk 'beach'
+  Build chunk
+  Build with neighbouring chunks
+The startup chunk: LevelChunk 'default'
+  Build chunk
+  Build with neighbouring chunks
+A game object: GameObject 'Crate'
+  Rename
+  Delete
+  Duplicate
+  Move To...
+A model: OGI 'Model'
+  Rename
+  Delete
+  Duplicate
+  Move To...
+  Edit in Blender
+  Use an Existing Blend File... tip="Use an existing blend file: Blender opens it and its model of this kind replaces this one in TT Lab once Blender linked it (when TT Lab can take it), the blend file is the model's from then on"
+A startup file: SaveIcon 'Crash'
+  Rename
+  Delete
+  Edit in Blender
+  Use an Existing Blend File... tip="Use an existing blend file: Blender opens it and its model of this kind replaces this one in TT Lab once Blender linked it (when TT Lab can take it), the blend file is the model's from then on"
+A chunk's resource: AiPosition 'Waypoint'
+  Duplicate
+  Rename
+  Delete
+A chunk's resource: Camera 'View'
+  Duplicate
+  Rename
+  Delete
+A chunk's resource: ChunkLinks 'Chunk Links'
+A chunk's resource: ObjectInstance 'Instance 0'
+  Duplicate
+  Rename
+  Delete
+A chunk's resource: Particles 'Particles'
+A chunk's resource: Path 'Route'
+  Duplicate
+  Rename
+  Delete
+A chunk's resource: Position 'Spot'
+  Duplicate
+  Rename
+  Delete
+A chunk's resource: Scenery 'Scenery 0'
+A chunk's resource: Trigger 'Box'
+  Duplicate
+  Rename
+  Delete
+The startup chunk's resource: CollisionSurface 'Surface'
+  Duplicate
+  Rename
+  Delete
+The startup chunk's resource: InstanceTemplate 'Template'
+  Duplicate
+  Rename
+  Delete
+The startup chunk's resource: DefaultParticles 'Default Particles'
+The startup chunk's resource: Collision 'Default Collision'
+The startup chunk's resource: DynamicScenery 'Default Dynamic Scenery'
