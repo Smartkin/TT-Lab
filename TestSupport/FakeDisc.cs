@@ -1,6 +1,13 @@
 using System.Text;
+using TT_Lab.Assets.Factory;
 using Twinsanity.TwinsanityInterchange.Common;
+using Twinsanity.TwinsanityInterchange.Enumerations;
+using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2;
+using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab;
+using Twinsanity.TwinsanityInterchange.Implementations.Xbox.Items.RMX;
+using Twinsanity.TwinsanityInterchange.Implementations.Xbox.Items.RMX.Code.AgentLab;
 using Twinsanity.TwinsanityInterchange.Interfaces;
+using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
 namespace TT_Lab.Tests.Support;
@@ -64,6 +71,32 @@ public sealed class FakeDisc : IDisposable
     /// A game item's or section's bytes as a file of the game (a chunk, a save icon)
     /// </summary>
     public FakeDisc Add(string path, ITwinSerializable item) => Add(path, TestGeometry.Serialize(item));
+
+    /// <summary>
+    /// A level chunk's resource file (the PS2 version's .rm2, the Xbox version's .rmx) of the game objects, of the disc's version's classes,
+    /// every other section empty and no scenery file: an object of an ID another chunk has other content of becomes a variant, which the
+    /// unpack's merge makes that chunk's override of the first chunk's object
+    /// </summary>
+    public FakeDisc AddChunk(string path, params ITwinObject[] objects)
+    {
+        var isXbox = Platform == GamePlatform.Xbox;
+        var chunk = (isXbox ? new XboxItemFactory() : new PS2ItemFactory()).GenerateRM();
+        var gameObjects = chunk.GetItem<ITwinSection>(Constants.LEVEL_CODE_SECTION).GetItem<ITwinSection>(Constants.CODE_GAME_OBJECTS_SECTION);
+        foreach (var gameObject in objects)
+        {
+            gameObject.BehaviourPack ??= isXbox ? new XboxBehaviourCommandPack() : new PS2BehaviourCommandPack();
+            gameObjects.AddItem(gameObject);
+        }
+
+        // The build adds a chunk's collision and particles once it made them, the unpack reads them of every chunk
+        var collision = isXbox ? new XboxAnyCollisionData { Version = PS2AnyCollisionData.GameVersion } : new PS2AnyCollisionData { Version = PS2AnyCollisionData.GameVersion };
+        collision.SetID(Constants.LEVEL_COLLISION_ITEM);
+        chunk.AddItem(collision);
+        var particles = isXbox ? new XboxAnyParticleData() : new PS2AnyParticleData();
+        particles.SetID(Constants.LEVEL_PARTICLES_ITEM);
+        chunk.AddItem(particles);
+        return Add(path, chunk);
+    }
 
     // The archive's header has a record of every file's path, offset and length, its data has the files one after the other
     private void WriteArchive()

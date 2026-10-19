@@ -2,8 +2,12 @@ using System.Security.Cryptography;
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData.Global;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Code;
 using TT_Lab.Project;
 using TT_Lab.Tests.Support;
+using Twinsanity.TwinsanityInterchange.Common.AgentLab;
+using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code;
+using Twinsanity.TwinsanityInterchange.Implementations.Xbox.Items.RMX.Code;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 using Path = System.IO.Path;
 
@@ -15,6 +19,8 @@ namespace TT_Lab.Tests.Projects;
 [Collection(ProjectCollection.Name)]
 public sealed class RetailUnpackTests : IDisposable
 {
+    private const string Hub = "levels/earth/hub/hubd";
+
     private readonly TestProject _project = new();
     private readonly List<IDisposable> _disposables = [];
     private readonly string _elsewhere = Path.Combine(Path.GetTempPath(), "TT Lab Tests", Guid.NewGuid().ToString("N"));
@@ -22,10 +28,13 @@ public sealed class RetailUnpackTests : IDisposable
     public RetailUnpackTests()
     {
         _project.Project.Serialize();
+        // The project's own object spawns the hub's rat, a variant of the PS2 disc the unpack's merge takes the place of
         var own = Path.Combine(_project.AssetsPath, "Test", "GameObject");
         Directory.CreateDirectory(own);
-        File.WriteAllText(Path.Combine(own, "Crate.data"), "{\"ObjectId\":{\"_uri\":\"res://Global PS2/GameObject/CRATE\"}}");
+        File.WriteAllText(Path.Combine(own, "Spawner.data"), SpawnerOf(RatOf(Hub)));
     }
+
+    private static string SpawnerOf(LabURI rat) => $"{{\"ObjectSlots\":[{{\"_uri\":\"{rat}\"}}]}}";
 
     public void Dispose()
     {
@@ -42,12 +51,15 @@ public sealed class RetailUnpackTests : IDisposable
         _project.Dispose();
     }
 
-    // The startup's files first like the game's archive: a save icon and texts
+    // The startup's files first like the game's archive: a save icon and texts. Then two levels with a rat of one ID and other values: the
+    // beach's is the asset, the hub's a variant the merge makes the hub's override of the beach's rat
     private FakeDisc Ps2Disc()
     {
         var disc = new FakeDisc(GamePlatform.PS2)
             .Add("Startup\\Crash.ico", SaveIconTlm.ToBytes(TestAssets.MakeSaveIcon()))
             .AddText("Startup\\LevelSelect.txt", "\"beach\"\t\"\"\t\"levels\\earth\\hub\\beach\"\r\n")
+            .AddChunk("Levels\\Earth\\Hub\\Beach.rm2", Rat<PS2AnyObject>(1))
+            .AddChunk("Levels\\Earth\\Hub\\Hubd.rm2", Rat<PS2AnyObject>(2))
             .AddText("Language\\English\\Text.txt", "Hello~World");
         _disposables.Add(disc);
         return disc;
@@ -57,9 +69,27 @@ public sealed class RetailUnpackTests : IDisposable
     {
         var disc = new FakeDisc(GamePlatform.Xbox)
             .AddText("Startup\\LevelSelect.txt", "\"beach\"\t\"\"\t\"levels\\earth\\hub\\beach\"\r\n")
+            .AddChunk("Levels\\Earth\\Hub\\Beach.rmx", Rat<XboxAnyObject>(1))
             .AddText("Language\\English\\Text.txt", "Hola");
         _disposables.Add(disc);
         return disc;
+    }
+
+    private static TObject Rat<TObject>(Single mass) where TObject : PS2AnyObject, new()
+    {
+        var rat = new TObject { Name = "RAT", FloatProperties = [mass], IntProperties = [0, 255] };
+        rat.SetID(0x54);
+        return rat;
+    }
+
+    // The PS2 version's rat the unpack makes of a chunk's: the first chunk's is the asset, a later chunk's of other values its variant
+    private static LabURI RatOf(string? variantsChunk = null)
+    {
+        var rat = Rat<PS2AnyObject>(1);
+        var asset = new GameObject(RetailPackages.UriOf(GamePlatform.PS2, false), variantsChunk != null, variantsChunk ?? string.Empty, rat.GetID(), rat.GetName(), rat,
+            new Dictionary<string, TwinBehaviourStarter>());
+        asset.RegenerateLinks();
+        return asset.URI;
     }
 
     private string Elsewhere(string name) => Path.Combine(_elsewhere, name);
@@ -106,7 +136,7 @@ public sealed class RetailUnpackTests : IDisposable
         Assert.Equal(directory, Directory.GetCurrentDirectory());
     }
 
-    // Two unpacks of a disc are the same files, byte for byte, their manifests included
+    // Two unpacks of a disc are the same files, byte for byte, their manifests and the chunks' overrides included
     [Fact]
     public async Task UnpackingTheSameDiscTwiceGivesTheSameFiles()
     {
@@ -124,6 +154,10 @@ public sealed class RetailUnpackTests : IDisposable
         var first = Files(Path.Combine(Elsewhere("First"), "assets"));
         Assert.Equal(first, Files(Path.Combine(Elsewhere("Second"), "assets")));
         Assert.Equal(4, first.Keys.Count(path => path.EndsWith(RetailManifest.FileName)));
+        // Each version's chunks were read, the PS2 version's rats made one asset
+        Assert.Contains($"{RetailPackages.Ps2}/GameObject/RAT_54.data", first.Keys);
+        Assert.Contains($"{RetailPackages.Xbox}/GameObject/RAT_54.data", first.Keys);
+        Assert.DoesNotContain(first.Keys, path => path.Contains("RAT_54_"));
         // A package's ID is its URI's
         Assert.Equal(SerializableAsset.HashOf(new LabURI($"res://{RetailPackages.Xbox}")), (UInt32)PackageFile(Elsewhere("First"), RetailPackages.Xbox)["ID"]!);
         var fresh = new TT_Lab.Project.Project("First", _elsewhere, null, null);
@@ -180,23 +214,92 @@ public sealed class RetailUnpackTests : IDisposable
         Assert.True(Directory.Exists(Path.Combine(destination, "assets", RetailPackages.GlobalXbox, "Language")));
     }
 
-    // An unpack stopped takes out what it made of the packages, and leaves the opened project and the current directory as they were
+    // An unpack stopped once a version is written takes out what it made of the packages, and leaves the opened project and the current
+    // directory as they were
     [Fact]
-    public void AnUnpackStoppedLeavesNoPackages()
+    public void AnUnpackStoppedTakesOutWhatItMade()
     {
         var destination = Elsewhere("Fresh");
+        var assets = Path.Combine(destination, "assets");
         var directory = Directory.GetCurrentDirectory();
         using var cancel = new CancellationTokenSource();
-        cancel.Cancel();
+        var written = new List<string>();
+        var steps = new Steps(step =>
+        {
+            // The PS2 version is written by then
+            if (step == "Unpacking XBox assets...")
+            {
+                written.AddRange(Files(assets).Keys);
+                cancel.Cancel();
+            }
+        });
 
         Assert.ThrowsAny<OperationCanceledException>(() => _project.Manager.UnpackRetail(new RetailUnpack
         {
-            Destination = destination, Versions = [GamePlatform.PS2], DiscFolders = new Dictionary<GamePlatform, string> { [GamePlatform.PS2] = Ps2Disc().Folder }
-        }, null, cancel.Token));
+            Destination = destination, Versions = [GamePlatform.PS2, GamePlatform.Xbox],
+            DiscFolders = new Dictionary<GamePlatform, string> { [GamePlatform.PS2] = Ps2Disc().Folder }
+        }, steps, cancel.Token));
 
-        Assert.Empty(Directory.GetDirectories(Path.Combine(destination, "assets")));
+        Assert.Contains(written, path => path.StartsWith($"{RetailPackages.GlobalPs2}/Startup/"));
+        Assert.Contains(written, path => path.StartsWith($"{RetailPackages.Ps2}/"));
+        Assert.Empty(Directory.GetDirectories(assets));
         Assert.Same(_project.Project, _project.Manager.OpenedProject);
         Assert.Equal(directory, Directory.GetCurrentDirectory());
+    }
+
+    // An unpack failing once its packages are written (their manifests can't be) takes them out too: they'd be taken for the game's
+    // packages, unpacked
+    [Fact]
+    public void AnUnpackFailingTakesOutWhatItMade()
+    {
+        var destination = Elsewhere("Fresh");
+        var assets = Path.Combine(destination, "assets");
+        var written = new List<string>();
+        var steps = new Steps(step =>
+        {
+            if (step.StartsWith("Recording"))
+            {
+                written.AddRange(Files(assets).Keys);
+                throw new IOException("No space left on device");
+            }
+        });
+
+        Assert.Throws<IOException>(() => _project.Manager.UnpackRetail(new RetailUnpack
+        {
+            Destination = destination, Versions = [GamePlatform.PS2], DiscFolders = new Dictionary<GamePlatform, string> { [GamePlatform.PS2] = Ps2Disc().Folder }
+        }, steps));
+
+        Assert.Contains($"{RetailPackages.GlobalPs2}/{RetailPackages.GlobalPs2}.json", written);
+        Assert.Contains($"{RetailPackages.Ps2}/{RetailPackages.Ps2}.json", written);
+        Assert.Empty(Directory.GetDirectories(assets));
+        Assert.Same(_project.Project, _project.Manager.OpenedProject);
+    }
+
+    // The merge of the disc's variants rewrites the links to them in the folders of the packages the unpack has, the game's alone: the
+    // project's own package keeps naming the hub's rat while a file of the game's package naming it is made to name the beach's
+    [Fact]
+    public void TheMergeLeavesTheProjectsOwnPackageAlone()
+    {
+        var own = Files(Path.Combine(_project.AssetsPath, "Test"));
+        var probe = Path.Combine(_project.AssetsPath, RetailPackages.Ps2, "Probe", "Probe.data");
+        var steps = new Steps(step =>
+        {
+            // Once the package's folder is made anew
+            if (step == "Unpacking PS2 assets...")
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(probe)!);
+                File.WriteAllText(probe, SpawnerOf(RatOf(Hub)));
+            }
+        });
+
+        _project.Manager.UnpackRetail(new RetailUnpack
+        {
+            Destination = _project.Project.ProjectPath, Versions = [GamePlatform.PS2],
+            DiscFolders = new Dictionary<GamePlatform, string> { [GamePlatform.PS2] = Ps2Disc().Folder }
+        }, steps);
+
+        Assert.Equal(SpawnerOf(RatOf()), File.ReadAllText(probe));
+        Assert.Equal(own, Files(Path.Combine(_project.AssetsPath, "Test")));
     }
 
     // A project shared without the game's packages gets them unpacked from the game's files in the preferences when it opens, its own
@@ -223,6 +326,10 @@ public sealed class RetailUnpackTests : IDisposable
             var opened = Assert.IsType<TT_Lab.Project.Project>(manager.OpenedProject);
             Assert.True(opened.GlobalPackagePS2.Enabled);
             Assert.False(opened.XboxPackage.Enabled);
+            // The hub's rat, which the project's own object names, is the hub's override of the beach's
+            var hub = opened.AssetManager.GetAllAssetsOf<LevelChunk>().Single(chunk => chunk.Name == "hubd");
+            Assert.Equal(RatOf(), Assert.Single(hub.Overrides).Asset);
+            Assert.False(opened.AssetManager.DoesAssetExist(RatOf(Hub)));
             Assert.Equal(own, Files(Path.Combine(_project.AssetsPath, "Test")));
             Assert.Equal($"{_project.Project.ProjectPath}/disc/ps2", opened.DiscContentPathPS2);
             Assert.True(File.Exists(Path.Combine(_project.Project.ProjectPath, "disc", "ps2", "SYSTEM.CNF")));
@@ -256,5 +363,11 @@ public sealed class RetailUnpackTests : IDisposable
 
         Assert.Equal(["Startup\\Crash.psf", "Startup\\Default.rmx", "Levels\\Earth\\Hub\\beach.rmx", "Levels\\Earth\\Hub\\Beach.smx", "Extras\\Gallery.psm",
             "Language\\English\\Text.txt"], files);
+    }
+
+    // Told every step of an unpack as it's taken, on the unpack's thread
+    private sealed class Steps(Action<string> taken) : IProgress<string>
+    {
+        public void Report(string value) => taken(value);
     }
 }
