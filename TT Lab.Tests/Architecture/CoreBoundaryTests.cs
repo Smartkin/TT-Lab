@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using TT_Lab.Project;
 
 namespace TT_Lab.Tests.Architecture;
@@ -31,6 +32,15 @@ public sealed class CoreBoundaryTests
 
         Assert.Contains("TwinTech", references);
         Assert.Empty(references.Where(IsForbidden).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void NoPackageTheCoreDependsOnIsAUiLibraryOrTtLab()
+    {
+        var packages = DependedOnLibraries("TT Lab.Core");
+
+        Assert.Contains("TwinTech", packages);
+        Assert.Empty(packages.Where(IsForbidden).Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -79,6 +89,40 @@ public sealed class CoreBoundaryTests
         }
 
         names.Remove(root.GetName().Name!);
+        return names;
+    }
+
+    // The packages and projects the core references and what those depend on in turn, from the tests' deps.json: a package the core's code
+    // doesn't use gets no assembly reference, and still goes to every program using the core
+    private static HashSet<string> DependedOnLibraries(string root)
+    {
+        var depsFile = Path.ChangeExtension(typeof(CoreBoundaryTests).Assembly.Location, ".deps.json");
+        using var deps = JsonDocument.Parse(File.ReadAllText(depsFile));
+        var target = deps.RootElement.GetProperty("runtimeTarget").GetProperty("name").GetString()!;
+        var libraries = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+        foreach (var library in deps.RootElement.GetProperty("targets").GetProperty(target).EnumerateObject())
+        {
+            libraries[library.Name[..library.Name.LastIndexOf('/')]] = library.Value;
+        }
+
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var pending = new Stack<string>([root]);
+        while (pending.TryPop(out var name))
+        {
+            if (!libraries.TryGetValue(name, out var library) || !library.TryGetProperty("dependencies", out var dependencies))
+            {
+                continue;
+            }
+
+            foreach (var dependency in dependencies.EnumerateObject())
+            {
+                if (names.Add(dependency.Name))
+                {
+                    pending.Push(dependency.Name);
+                }
+            }
+        }
+
         return names;
     }
 }

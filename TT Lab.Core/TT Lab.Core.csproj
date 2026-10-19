@@ -10,6 +10,9 @@
         <!-- A global System.IO would make Path ambiguous with Assets.Instance.Path -->
         <ImplicitUsings>disable</ImplicitUsings>
         <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
+        <!-- The build output of a project that was in the folder isn't the core's code: checkouts that ran the staging meter keep its
+             obj, whose generated assembly attributes compiled into the core twice -->
+        <DefaultItemExcludes>$(DefaultItemExcludes);**/bin/**;**/obj/**</DefaultItemExcludes>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Configuration)' == 'Release'">
         <DebugType>embedded</DebugType>
