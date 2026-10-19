@@ -238,6 +238,23 @@ public sealed class WhatTheGameReadsTests : IDisposable
         Assert.False(Grayed(document, "Root.AssetData.CameraPositioning.FollowRate"));
     }
 
+    // An orbit camera's read only takes its follow flags (OrbitCamera::Read), a spline arm's the base's values: the inspector showed
+    // nothing of either, and what it would show of an orbit camera's rate and offset never got written
+    [AvaloniaFact]
+    public void OrbitAndSplineArmCamerasShowWhatTheirFilesKeep()
+    {
+        var camera = _project.Add(new Camera { Chunk = "default", LayoutID = 4 }, "Camera");
+        camera.SetData(new CameraData(camera) { CameraLookAt = new SplineArmCamera(), CameraPositioning = new OrbitCamera() });
+        var document = Open(camera);
+
+        Assert.True(Shown(document, "Root.AssetData.CameraPositioning.Follow"));
+        Assert.False(Shown(document, "Root.AssetData.CameraPositioning.FollowRate"));
+        Assert.False(Shown(document, "Root.AssetData.CameraPositioning.Offset"));
+        Assert.True(Shown(document, "Root.AssetData.CameraLookAt.Follow"));
+        Assert.True(Shown(document, "Root.AssetData.CameraLookAt.FollowRate"));
+        Assert.True(Shown(document, "Root.AssetData.CameraLookAt.Offset"));
+    }
+
     // A subtype picked in the inspector gets its fields linked as well: they were looked for under a node outside the graph
     [AvaloniaFact]
     public void ASubtypePickedLaterGraysOutWhatItDoesNotRead()

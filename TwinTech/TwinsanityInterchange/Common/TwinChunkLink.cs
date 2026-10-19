@@ -29,8 +29,11 @@ namespace Twinsanity.TwinsanityInterchange.Common
         /// <summary>
         /// Bits 7-13 of the flags as one number (ChunkLinkFlags::keep). A nonzero keep makes a keep link: the linked chunk's RM2 (its
         /// objects) loads with the focus chunk's, a plain link's linked chunk only gets its scenery (the loaders' keep depth,
-        /// LoadLinkedChunks). An instance moves to the chunk of the deepest keep link above 1 holding it, through its load wall or,
-        /// without a wall, in the linked chunk's scenery (ChunkUpdateInstanceChunk). The tools wrote 1 (their bit 7), 2 or 3 (bit 8)
+        /// LoadLinkedChunks). An instance moving between chunks goes to the chunk of the link of the highest keep above 1 that takes it,
+        /// else stays while its chunk's scenery has a cell for it, else goes through the first link that takes it whatever its keep
+        /// (ChunkUpdateInstanceChunk). A link takes an instance through its load wall whatever its keep, a keep link without a wall
+        /// once the linked RM2 is loaded where the linked scenery has a cell for it (LinkTakesInstance). The tools wrote 1 (their bit
+        /// 7), 2 or 3 (bit 8)
         /// </summary>
         public Byte Keep { get; set; }
         /// <summary>

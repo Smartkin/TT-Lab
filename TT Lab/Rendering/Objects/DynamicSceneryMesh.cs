@@ -16,6 +16,10 @@ public class DynamicSceneryMesh : Renderable
     private readonly float _animationFps;
     private float _frameFraction = 0.0f;
     private float _frameDisplacement = 0.0f;
+    // The animation's seventh channel shows the instance once its value goes above a half and hides it once the value goes below,
+    // the instance starts shown (the decomp's LoadDynamicScenery and DynamicSceneryNode::Animate)
+    private const float ShownAbove = 0.5f;
+    private bool _isShown = true;
 
     public DynamicSceneryMesh(RenderContext context, Mesh mesh, TwinDynamicSceneryAnimation animation, float fps = 50.0f) : base(context)
     {
@@ -67,16 +71,30 @@ public class DynamicSceneryMesh : Renderable
             nextFrame = 0;
         }
 
-        var translationRotation = GetTransformFromAnimation(nextFrame);
+        var (translation, rotation, shown) = GetTransformFromAnimation(nextFrame);
         _mesh.SetPosition(vec3.Zero);
-        _mesh.LocalTransform = mat4.Translate(translationRotation.Item1) * translationRotation.Item2.ToMat4;
+        _mesh.LocalTransform = mat4.Translate(translation) * rotation.ToMat4;
+        if (shown > ShownAbove)
+        {
+            _isShown = true;
+        }
+        else if (shown < ShownAbove)
+        {
+            _isShown = false;
+        }
+
+        var isDrawn = IsVisible && _isShown;
+        if (_mesh.IsVisible != isDrawn)
+        {
+            _mesh.IsVisible = isDrawn;
+        }
     }
 
-    private (vec3, quat) GetTransformFromAnimation(int nextFrame)
+    private (vec3, quat, float) GetTransformFromAnimation(int nextFrame)
     {
         if (_animation.ModelSettings.Count <= 0)
         {
-            return (vec3.Zero, quat.Identity);
+            return (vec3.Zero, quat.Identity, 1.0f);
         }
         var model = _animation.ModelSettings[0];
         var staticIndex = model.StaticTransformationIndex;
@@ -84,15 +102,17 @@ public class DynamicSceneryMesh : Renderable
         var animatedIndexNextFrame = animatedIndexCurrentFrame;
         var currentTranslation = vec3.Zero;
         var nextTranslation = vec3.Zero;
-        var currentRotation = vec4.Zero;
-        var nextRotation = vec4.Zero;
+        var currentRotation = vec3.Zero;
+        var nextRotation = vec3.Zero;
+        float currentShown;
+        float nextShown;
         var transformChoiceX = model.TranslateX;
         var transformChoiceY = model.TranslateY;
         var transformChoiceZ = model.TranslateZ;
         var rotationChoiceX = model.RotateX;
         var rotationChoiceY = model.RotateY;
         var rotationChoiceZ = model.RotateZ;
-        var rotationChoiceW = model.RotateW;
+        var shownChoice = model.Shown;
         if (transformChoiceX == Enums.TransformType.Animated)
         {
             currentTranslation.x = _animation.AnimatedTransformations[_currentAnimationFrame].TransformationValues[animatedIndexCurrentFrame++];
@@ -159,22 +179,23 @@ public class DynamicSceneryMesh : Renderable
             nextRotation.z = (_animation.StaticTransformations[staticIndex++].Value);
         }
         
-        if (rotationChoiceW == Enums.TransformType.Animated)
+        if (shownChoice == Enums.TransformType.Animated)
         {
-            currentRotation.w = (_animation.AnimatedTransformations[_currentAnimationFrame].TransformationValues[animatedIndexCurrentFrame]);
-            nextRotation.w = (_animation.AnimatedTransformations[nextFrame].TransformationValues[animatedIndexNextFrame]);
+            currentShown = _animation.AnimatedTransformations[_currentAnimationFrame].TransformationValues[animatedIndexCurrentFrame];
+            nextShown = _animation.AnimatedTransformations[nextFrame].TransformationValues[animatedIndexNextFrame];
         }
         else
         {
-            currentRotation.w = (_animation.StaticTransformations[staticIndex].Value);
-            nextRotation.w = (_animation.StaticTransformations[staticIndex].Value);
+            currentShown = _animation.StaticTransformations[staticIndex].Value;
+            nextShown = currentShown;
         }
-        
-        var currentRotQuat = new quat(currentRotation.xyz);
-        var nextRotQuat = new quat(nextRotation.xyz);
+
+        var currentRotQuat = new quat(currentRotation);
+        var nextRotQuat = new quat(nextRotation);
         var resultRotation = GlmExtensions.SLerpSafe(currentRotQuat, nextRotQuat, _frameDisplacement);
         var resultTranslation = MathExtension.Lerp(currentTranslation, nextTranslation, _frameDisplacement);
-        
-        return (resultTranslation, resultRotation);
+        var resultShown = currentShown + (nextShown - currentShown) * _frameDisplacement;
+
+        return (resultTranslation, resultRotation, resultShown);
     }
 }

@@ -39,8 +39,9 @@ public class ChunkLink : IDocumentModel
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "Nonzero makes a keep link: the linked chunk's objects load with this chunk's, a plain link's linked chunk only shows its scenery. " +
-                     "An instance moves into the chunk of the deepest keep link above 1 holding it, through its load wall or, without a wall, where the linked " +
-                     "chunk's scenery has room for it. The game's tools wrote 1, 2 or 3")]
+                     "An instance moving between chunks goes into the chunk of the link of the highest keep above 1 that takes it; with none it stays while this chunk's " +
+                     "scenery has room for it, else it goes through the first link that takes it, whatever its keep. A link takes an instance through its load " +
+                     "wall, a keep link without a wall where the linked chunk's scenery has room for it once its objects are loaded. The game's tools wrote 1, 2 or 3")]
     [EditorParam(TextFieldViewModel.TextFieldNumberRange, new[] { 0, 127 })]
     public Byte Keep { get; set; }
 

@@ -231,7 +231,7 @@ public class DynamicSceneryModelData
         settings.RotateX = choices[3];
         settings.RotateY = choices[4];
         settings.RotateZ = choices[5];
-        settings.RotateW = Enums.TransformType.Static;
+        settings.Shown = Enums.TransformType.Static;
         for (var channel = 0; channel < channels.Count; channel++)
         {
             if (choices[channel] == Enums.TransformType.Static)
@@ -240,6 +240,7 @@ public class DynamicSceneryModelData
             }
         }
 
+        // Always shown, the game hides the instance while this channel is below a half
         Animation.StaticTransformations.Add(new Transformation { Value = 1.0f });
         var animated = Enumerable.Range(0, channels.Count).Where(channel => choices[channel] == Enums.TransformType.Animated).ToList();
         for (var frame = 0; frame < frames; frame++)

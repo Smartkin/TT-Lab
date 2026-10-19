@@ -277,7 +277,8 @@ scenery              data: Fog, TreeDepth, BoundsMin, BoundsMax, UnusedByte, Lig
   ```
 
   `translation` and `rotation` are every frame's translation and Euler angles (X, then Y, then Z), exactly the game's values. `exact` is
-  the movement as the game stores it, kept while the keys are its values.
+  the movement as the game stores it, with its seventh channel, whether the instance is shown (above a half), kept while the keys are
+  its values; a movement made from the keys always shows it.
 
 `Skydome` files have a `skydome` root with a `skydome_mesh` (`data: Order`, `mesh`) for every mesh. `Collision` files have a `collision`
 root, `DynamicScenery` files a `dynamic_scenery` root.
