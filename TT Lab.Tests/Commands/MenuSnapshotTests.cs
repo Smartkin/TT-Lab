@@ -2,7 +2,6 @@ using System.Text;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
-using Dock.Serializer;
 using Splat;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Code;
@@ -13,7 +12,6 @@ using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Project;
-using TT_Lab.Project.Prefabs;
 using TT_Lab.ServiceProviders;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels;
@@ -21,7 +19,6 @@ using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Descs;
 using TT_Lab.ViewModels.Interfaces;
 using TT_Lab.ViewModels.ResourceTree;
-using TT_Lab.Views;
 using TT_Lab.Views.Editors;
 using Path = System.IO.Path;
 
@@ -55,29 +52,8 @@ public sealed class MenuSnapshotTests : IDisposable
 
     private List<string> DescribeShell(ProjectManager manager)
     {
-        var aggregator = new TestProject.NullEventAggregator();
-        var scenes = new ScenesEditorsViewModel();
-        var resources = new ResourcesEditorsViewModel();
-        var log = new LogViewModel(aggregator, manager);
-        var tree = new ProjectTreeViewModel(_project.Tree, aggregator, scenes, resources);
-        var chunkResources = new ChunkResourcesViewModel(scenes);
-        var inspector = new ChunkInspectorViewModel(scenes);
-        var history = new HistoryViewModel(scenes, resources);
-        var prefabs = new PrefabsViewModel(scenes, aggregator, new PrefabPictures());
-        var panels = new Panels([scenes, resources, log, tree, chunkResources, inspector, history, prefabs]);
-        var factory = new DockFactory(new DockSerializer(panels), scenes, resources, log, tree, chunkResources, inspector, history, prefabs);
-        try
-        {
-            var shell = new ShellViewModel(null!, log, new EditorsViewModel(scenes, resources, manager), tree, chunkResources, inspector, history, prefabs,
-                factory, aggregator, manager);
-            // Not shown: closing the shell's window saves the preferences and the layout next to the executable
-            var window = new ShellView(shell);
-            return MenuLines.OfMenu(window.FindControl<Menu>("MainMenu")!);
-        }
-        finally
-        {
-            LogPanel.Attach(null);
-        }
+        using var shell = new TestShell(manager, _project.Tree);
+        return MenuLines.OfMenu(shell.Window.FindControl<Menu>("MainMenu")!);
     }
 
     [AvaloniaFact]
@@ -348,10 +324,5 @@ public sealed class MenuSnapshotTests : IDisposable
         var viewport = new ViewportViewModel();
         viewport.Init(document);
         return viewport;
-    }
-
-    private sealed class Panels(object[] panels) : IServiceProvider
-    {
-        public object? GetService(Type serviceType) => panels.FirstOrDefault(panel => panel.GetType() == serviceType);
     }
 }

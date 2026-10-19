@@ -9,7 +9,7 @@ namespace TT_Lab.Commands;
 // A command of the menu right clicking a property's name opens (rows, composites' headers, the side pane's titles, an asset's header).
 // AppliesTo picks the values it's offered for (every one without it), HeaderOf a header worked out as the menu opens, WhyDisabled grays it
 // out with the reason under its header (an empty reason when its header says why), IsChecked gives it a check mark
-public sealed record PropertyCommand(string Id, string Header)
+public sealed record PropertyCommand(string Id, string Header) : ICommandEntry<PropertyCommandContext>
 {
     public string? Group { get; init; }
 
@@ -64,28 +64,8 @@ public static class PropertyCommands
     // The menu's items for the value: a separator between groups
     internal static List<object> MenuItemsFor(PropertyCommandContext context)
     {
-        var offered = All.Where(command => command.AppliesTo == null
-                                           || CommandMenus.Evaluate(() => command.AppliesTo(context), false, $"Asking whether {command.Header} applies to {context.Node.Caption}"))
-            .ToList();
-        var items = new List<object>();
-        foreach (var group in CommandMenus.Arrange(offered, command => command.Group, command => command.Order))
-        {
-            if (items.Count > 0)
-            {
-                items.Add(new Separator());
-            }
-
-            foreach (var command in group)
-            {
-                var header = command.HeaderOf == null ? command.Header : CommandMenus.Evaluate(() => command.HeaderOf(context), command.Header, $"Naming {command.Header}");
-                var whyNot = command.WhyDisabled == null ? null : CommandMenus.Evaluate(() => command.WhyDisabled(context), string.Empty, $"Asking whether {command.Header} can run");
-                bool? isChecked = command.IsChecked == null ? null : CommandMenus.Evaluate(() => command.IsChecked(context), false, $"Asking whether {command.Header} is checked");
-                items.Add(CommandMenus.Item(header, whyNot, command.ToolTip, isChecked, () => command.Run(context),
-                    command.WhyDisabled == null ? null : () => command.WhyDisabled(context)));
-            }
-        }
-
-        return items;
+        var offered = All.Where(command => CommandMenus.Applies(command, command.AppliesTo, context, context.Node.Caption)).ToList();
+        return CommandMenus.Grouped<PropertyCommand, object>(offered, command => CommandMenus.ItemOf(command, context), () => new Separator());
     }
 }
 

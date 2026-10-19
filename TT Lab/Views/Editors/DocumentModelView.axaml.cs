@@ -128,7 +128,9 @@ public partial class DocumentModelView : DocumentBaseView<DocumentModelViewModel
             _blenderMenu.Flyout = BlenderMenu();
             _more = IconButton(MoreIcon);
             ToolTip.SetTip(_more, MoreHint);
-            _more.Click += (_, _) => ShowMore();
+            var moreMenu = new MenuFlyout();
+            moreMenu.Opening += FillMore;
+            _more.Flyout = moreMenu;
             _assetValues = new StackPanel
             {
                 Orientation = Avalonia.Layout.Orientation.Horizontal,
@@ -189,22 +191,22 @@ public partial class DocumentModelView : DocumentBaseView<DocumentModelViewModel
     private AssetCommandContext? MoreContext() =>
         ViewModel is { Property.Target: IAsset asset } viewModel ? new AssetCommandContext(asset, AssetCommandPlaces.AssetHeader, viewModel.Document) : null;
 
-    private void ShowMore()
+    // The header's asset commands, worked out as the menu opens: the view shows the next inspected asset as well
+    private void FillMore(object? sender, EventArgs e)
     {
-        if (_more == null || MoreContext() is not { } context)
+        var flyout = (MenuFlyout)sender!;
+        flyout.Items.Clear();
+        if (MoreContext() is { } context)
         {
-            return;
+            foreach (var item in AssetCommands.ControlsFor(context))
+            {
+                flyout.Items.Add(item);
+            }
         }
 
-        var flyout = new MenuFlyout();
-        foreach (var item in AssetCommands.ControlsFor(context))
+        if (flyout.Items.Count == 0 && e is System.ComponentModel.CancelEventArgs opening)
         {
-            flyout.Items.Add(item);
-        }
-
-        if (flyout.Items.Count > 0)
-        {
-            flyout.ShowAt(_more);
+            opening.Cancel = true;
         }
     }
 

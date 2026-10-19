@@ -40,7 +40,7 @@ public class ShellViewModel : Screen, ILabManager
     private readonly Dictionary<String, List<String>> _managerPropsToShellProps = new();
 
     public ShellViewModel(IWindowManager windowManager, LogViewModel logViewModel, EditorsViewModel editors,
-        ProjectTreeViewModel projectTree, ChunkResourcesViewModel chunkResources, ChunkInspectorViewModel chunkInspector, HistoryViewModel history, PrefabsViewModel prefabs, DockFactory dockFactory,
+        ProjectTreeViewModel projectTree, ChunkResourcesViewModel chunkResources, DockFactory dockFactory,
         IEventAggregator eventAggregator, ProjectManager projectManager)
     {
         _chunkResources = chunkResources;

@@ -1,10 +1,8 @@
 using System.Reflection;
 using Avalonia.Headless.XUnit;
 using Caliburn.Micro;
-using Dock.Serializer;
 using Newtonsoft.Json.Linq;
 using TT_Lab.Project;
-using TT_Lab.Project.Prefabs;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.ResourceTree;
@@ -144,26 +142,6 @@ public sealed class RecentProjectsTests
         return changed?.GetInvocationList() ?? [];
     }
 
-    private static ShellViewModel CreateShell(ProjectTreeController tree)
-    {
-        var aggregator = new TestProject.NullEventAggregator();
-        var manager = new ProjectManager();
-        var scenes = new ScenesEditorsViewModel();
-        var resources = new ResourcesEditorsViewModel();
-        var log = new LogViewModel(aggregator, manager);
-        var projectTree = new ProjectTreeViewModel(tree, aggregator, scenes, resources);
-        var chunkResources = new ChunkResourcesViewModel(scenes);
-        var inspector = new ChunkInspectorViewModel(scenes);
-        var history = new HistoryViewModel(scenes, resources);
-        var prefabs = new PrefabsViewModel(scenes, aggregator, new PrefabPictures());
-        var panels = new Panels([scenes, resources, log, projectTree, chunkResources, inspector, history, prefabs]);
-        var factory = new DockFactory(new DockSerializer(panels), scenes, resources, log, projectTree, chunkResources, inspector, history, prefabs);
-        return new ShellViewModel(null!, log, new EditorsViewModel(scenes, resources, manager), projectTree, chunkResources, inspector, history, prefabs, factory,
-            aggregator, manager);
-    }
-
-    private sealed class Panels(object[] panels) : IServiceProvider
-    {
-        public object? GetService(Type serviceType) => panels.FirstOrDefault(panel => panel.GetType() == serviceType);
-    }
+    // The test's finally gives the log's panel back, as disposing the test shell would
+    private static ShellViewModel CreateShell(ProjectTreeController tree) => new TestShell(new ProjectManager(), tree).Shell;
 }

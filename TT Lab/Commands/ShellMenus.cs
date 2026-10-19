@@ -8,10 +8,10 @@ using Avalonia.Input;
 namespace TT_Lab.Commands;
 
 // A command of the shell's menus. Menu is the submenu's key (ShellMenus' constants; another key makes a menu of its own before Preferences),
-// Group and Order its place there (see ShellMenus), Name the menu item's name, which code finds it by. WhyDisabled is worked out as its
-// submenu opens: none when it can run, a reason shown as its tooltip, or an empty reason when the menu says why already. IsChecked gives it
-// a check mark
-public sealed record MenuCommand(string Id, string Menu, string Header)
+// Group and Order its place there (see ShellMenus), Name the menu item's name, which code finds it by. HeaderOf, WhyDisabled and IsChecked
+// are worked out as its submenu opens: a header, none when it can run, a reason shown as its tooltip (an empty reason when the menu says why
+// already), a check mark
+public sealed record MenuCommand(string Id, string Menu, string Header) : ICommandEntry<CommandContext>
 {
     public string? Group { get; init; }
 
@@ -22,6 +22,8 @@ public sealed record MenuCommand(string Id, string Menu, string Header)
     public string? ToolTip { get; init; }
 
     public string? Name { get; init; }
+
+    public Func<CommandContext, string>? HeaderOf { get; init; }
 
     public Func<CommandContext, string?>? WhyDisabled { get; init; }
 

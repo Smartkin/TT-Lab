@@ -10,7 +10,7 @@ namespace TT_Lab.Commands;
 // A command of an asset, in the project tree's rows' menus, the Chunk Resources panel's rows' and the More menu of an asset's header (Places).
 // AppliesTo picks the assets it's offered for (every one without it), HeaderOf a header worked out as the menu opens, WhyDisabled grays it out
 // with the reason under its header (an empty reason when its header says why), IsChecked gives it a check mark
-public sealed record AssetCommand(string Id, string Header)
+public sealed record AssetCommand(string Id, string Header) : ICommandEntry<AssetCommandContext>
 {
     public string? Group { get; init; }
 
@@ -65,77 +65,22 @@ public static class AssetCommands
         return Commands.Remove(id);
     }
 
-    // The commands offered where the context is, in their menu's groups
-    internal static List<List<AssetCommand>> For(AssetCommandContext context)
-    {
-        var offered = All.Where(command => command.Places.HasFlag(context.Place)
-                                           && (command.AppliesTo == null || CommandMenus.Evaluate(() => command.AppliesTo(context), false, $"Asking whether {command.Header} applies to {context.Asset.Alias}")))
-            .ToList();
-        return CommandMenus.Arrange(offered, command => command.Group, command => command.Order);
-    }
-
-    internal static bool AnyFor(AssetCommandContext context) => For(context).Count > 0;
+    internal static bool AnyFor(AssetCommandContext context) => Offered(context).Count > 0;
 
     // As menu items, a separator between groups: a tree row's menu takes menu items alone, which a "-" header makes a separator of
-    internal static List<MenuItem> MenuItemsFor(AssetCommandContext context) => ItemsFor(context, () => new MenuItem { Header = "-" });
+    internal static List<MenuItem> MenuItemsFor(AssetCommandContext context) =>
+        CommandMenus.Grouped(Offered(context), command => CommandMenus.ItemOf(command, context), () => new MenuItem { Header = "-" });
 
     // As a flyout's items
-    internal static List<Control> ControlsFor(AssetCommandContext context) => ItemsFor<Control>(context, () => new Separator());
-
-    private static List<T> ItemsFor<T>(AssetCommandContext context, Func<T> separator) where T : Control
-    {
-        var items = new List<T>();
-        foreach (var group in For(context))
-        {
-            if (items.Count > 0)
-            {
-                items.Add(separator());
-            }
-
-            items.AddRange(group.Select(command => (T)(Control)ItemOf(command, context)));
-        }
-
-        return items;
-    }
+    internal static List<Control> ControlsFor(AssetCommandContext context) =>
+        CommandMenus.Grouped<AssetCommand, Control>(Offered(context), command => CommandMenus.ItemOf(command, context), () => new Separator());
 
     // As the scene's and Chunk Resources' entries
-    internal static List<ViewportMenuEntry> EntriesFor(AssetCommandContext context)
-    {
-        var entries = new List<ViewportMenuEntry>();
-        foreach (var group in For(context))
-        {
-            if (entries.Count > 0)
-            {
-                entries.Add(ViewportMenuEntry.Separator);
-            }
+    internal static List<ViewportMenuEntry> EntriesFor(AssetCommandContext context) =>
+        CommandMenus.Grouped(Offered(context), command => CommandMenus.EntryOf(command, context), () => ViewportMenuEntry.Separator);
 
-            foreach (var command in group)
-            {
-                var whyNot = WhyDisabled(command, context);
-                entries.Add(new ViewportMenuEntry(HeaderOf(command, context), () => CommandMenus.Start(() => command.Run(context), command.Header), whyNot == null)
-                {
-                    Reason = string.IsNullOrEmpty(whyNot) ? null : whyNot,
-                    ToolTip = command.ToolTip,
-                    IsChecked = IsChecked(command, context),
-                });
-            }
-        }
-
-        return entries;
-    }
-
-    private static MenuItem ItemOf(AssetCommand command, AssetCommandContext context)
-    {
-        return CommandMenus.Item(HeaderOf(command, context), WhyDisabled(command, context), command.ToolTip, IsChecked(command, context),
-            () => command.Run(context), command.WhyDisabled == null ? null : () => command.WhyDisabled(context));
-    }
-
-    private static string HeaderOf(AssetCommand command, AssetCommandContext context) =>
-        command.HeaderOf == null ? command.Header : CommandMenus.Evaluate(() => command.HeaderOf(context), command.Header, $"Naming {command.Header}");
-
-    private static string? WhyDisabled(AssetCommand command, AssetCommandContext context) =>
-        command.WhyDisabled == null ? null : CommandMenus.Evaluate(() => command.WhyDisabled(context), string.Empty, $"Asking whether {command.Header} can run");
-
-    private static bool? IsChecked(AssetCommand command, AssetCommandContext context) =>
-        command.IsChecked == null ? null : CommandMenus.Evaluate(() => command.IsChecked(context), false, $"Asking whether {command.Header} is checked");
+    // The commands offered where the context is
+    private static List<AssetCommand> Offered(AssetCommandContext context) =>
+        All.Where(command => command.Places.HasFlag(context.Place) && CommandMenus.Applies(command, command.AppliesTo, context, context.Asset.Alias))
+            .ToList();
 }

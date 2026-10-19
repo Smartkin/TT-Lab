@@ -5,7 +5,6 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Dock.Serializer;
 using Newtonsoft.Json;
 using Splat;
 using TT_Lab.AssetData.Code;
@@ -15,7 +14,6 @@ using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Project;
 using TT_Lab.Project.Messages;
-using TT_Lab.Project.Prefabs;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.ResourceTree;
@@ -317,42 +315,24 @@ public sealed class ProjectTreeLocateTests : IDisposable
     {
         var crate = AddObject("Crate", 0x10);
         _project.BuildProjectTree();
-        var aggregator = new TestProject.NullEventAggregator();
-        var log = new LogViewModel(aggregator, Manager);
-        var tree = CreateTree();
-        var chunkResources = new ChunkResourcesViewModel(_scenes);
-        var inspector = new ChunkInspectorViewModel(_scenes);
-        var history = new HistoryViewModel(_scenes, _resources);
-        var prefabs = new PrefabsViewModel(_scenes, aggregator, new PrefabPictures());
-        var panels = new Panels([_scenes, _resources, log, tree, chunkResources, inspector, history, prefabs]);
-        var factory = new DockFactory(new DockSerializer(panels), _scenes, _resources, log, tree, chunkResources, inspector, history, prefabs);
-        try
-        {
-            var shell = new ShellViewModel(null!, log, new EditorsViewModel(_scenes, _resources, Manager), tree, chunkResources, inspector, history, prefabs, factory,
-                aggregator, Manager);
-            // Not shown: closing the shell's window saves the preferences and the layout next to the executable
-            var window = new ShellView(shell);
-            var item = window.FindControl<MenuItem>("LocateInProjectTreeItem")!;
-            Assert.Equal(new KeyGesture(Key.L, KeyModifiers.Alt | KeyModifiers.Shift), HotKeyManager.GetHotKey(item));
-            Assert.Equal(new KeyGesture(Key.L, KeyModifiers.Alt | KeyModifiers.Shift), item.InputGesture);
-            factory.SetActiveDockable(chunkResources);
-            _resources.OpenEditor(crate);
-            await WaitUntil(() => tree.CanLocate);
+        using var shell = new TestShell(Manager, _project.Tree, _scenes, _resources);
+        var tree = shell.Tree;
+        var window = shell.Window;
+        var item = window.FindControl<MenuItem>("LocateInProjectTreeItem")!;
+        Assert.Equal(new KeyGesture(Key.L, KeyModifiers.Alt | KeyModifiers.Shift), HotKeyManager.GetHotKey(item));
+        Assert.Equal(new KeyGesture(Key.L, KeyModifiers.Alt | KeyModifiers.Shift), item.InputGesture);
+        shell.Factory.SetActiveDockable(shell.ChunkResources);
+        _resources.OpenEditor(crate);
+        await WaitUntil(() => tree.CanLocate);
 
-            window.KeyPress(Key.L, RawInputModifiers.Alt | RawInputModifiers.Shift, PhysicalKey.L, "L");
+        window.KeyPress(Key.L, RawInputModifiers.Alt | RawInputModifiers.Shift, PhysicalKey.L, "L");
 
-            Assert.Same(Row(InPackage("GameObject", "Crate")), tree.SelectedRow);
-            Assert.Same(tree, tree.Owner is Dock.Model.Core.IDock dock ? dock.ActiveDockable : null);
-            var tab = _resources.Tabs.Single();
-            await WaitUntil(() => tab.IsLoaded);
-            _resources.TabsFactory.CloseDockable(tab);
-            await WaitUntil(() => !_resources.Tabs.Any());
-        }
-        finally
-        {
-            // The shell gives the log its panel
-            LogPanel.Attach(null);
-        }
+        Assert.Same(Row(InPackage("GameObject", "Crate")), tree.SelectedRow);
+        Assert.Same(tree, tree.Owner is Dock.Model.Core.IDock dock ? dock.ActiveDockable : null);
+        var tab = _resources.Tabs.Single();
+        await WaitUntil(() => tab.IsLoaded);
+        _resources.TabsFactory.CloseDockable(tab);
+        await WaitUntil(() => !_resources.Tabs.Any());
     }
 
     // The scene viewport's one-key tools leave keys pressed with Alt to the window: Alt+Shift+L flipped the transform space as well
@@ -372,10 +352,5 @@ public sealed class ProjectTreeLocateTests : IDisposable
         Assert.True(viewport.IsWorldSpace);
         Assert.True(viewport.IsRotateTool);
         viewport.Close();
-    }
-
-    private sealed class Panels(object[] panels) : IServiceProvider
-    {
-        public object? GetService(Type serviceType) => panels.FirstOrDefault(panel => panel.GetType() == serviceType);
     }
 }

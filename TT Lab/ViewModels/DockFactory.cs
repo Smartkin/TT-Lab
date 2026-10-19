@@ -128,23 +128,29 @@ public class DockFactory : DockFactoryBase
 
     // The layout with only what may be made of it: layouts are deserialized with type name handling, so only Dock's own model and the
     // registered panels (DockPanels) are. Anything else (the panel of a plugin that isn't loaded any more) is taken out with what refers to
-    // it, the rest of the layout loads; a layout whose root is something else is refused
+    // it, the rest of the layout loads; a layout whose root isn't an object of Dock's model is refused, before loading a layout closes the
+    // floating windows
     public string ValidateLayout(string json)
     {
-        var root = JToken.Parse(json) as JContainer ?? throw new InvalidDataException("A layout is an object of JSON");
+        if (JToken.Parse(json) is not JObject root)
+        {
+            throw new InvalidDataException("A layout is an object of JSON");
+        }
+
+        var rootType = (root["$type"] as JValue)?.Value as string;
+        if (rootType == null || !IsDockModel(rootType))
+        {
+            throw new InvalidDataException($"A layout's root is a dock of Dock's model, not {rootType ?? "an object without a type"}");
+        }
+
         var panelTypes = DockPanels.All.Select(panel => TypeNameOf(panel.PanelType)).ToHashSet(StringComparer.Ordinal);
         var takenOut = new List<string>();
         var goneIds = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var made in root.DescendantsAndSelf().OfType<JObject>().ToList())
+        foreach (var made in root.Descendants().OfType<JObject>().ToList())
         {
             if (made["$type"] is not JValue { Value: string typeName } || IsAllowed(typeName, panelTypes))
             {
                 continue;
-            }
-
-            if (made == root)
-            {
-                throw new InvalidDataException($"Layout contains an unsupported type {typeName}");
             }
 
             // Inside what's taken out already
@@ -181,11 +187,9 @@ public class DockFactory : DockFactoryBase
 
     private static string TypeNameOf(Type type) => $"{type.FullName}, {type.Assembly.GetName().Name}";
 
-    private static bool IsAllowed(string typeName, HashSet<string> panelTypes)
-    {
-        var assemblyName = typeName[(typeName.IndexOf(',') + 1)..].Trim();
-        return AllowedLayoutAssemblies.Contains(assemblyName) || panelTypes.Contains(typeName);
-    }
+    private static bool IsAllowed(string typeName, HashSet<string> panelTypes) => IsDockModel(typeName) || panelTypes.Contains(typeName);
+
+    private static bool IsDockModel(string typeName) => AllowedLayoutAssemblies.Contains(typeName[(typeName.IndexOf(',') + 1)..].Trim());
 
     private static bool IsUnder(JToken token, JToken root) => token.AncestorsAndSelf().Last() == root;
 

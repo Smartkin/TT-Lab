@@ -8,8 +8,8 @@ namespace TT_Lab.Commands;
 
 // A command of the menu a right click on a chunk's scene opens, in the menus of its Modes. AppliesTo picks the scenes it's offered in (every
 // one without it), HeaderOf a header worked out as the menu opens, WhyDisabled grays it out with the reason under its header (an empty reason
-// when its header or the menu's first line says why: "Click the collision to place the cursor first")
-public sealed record ViewportCommand(string Id, string Header)
+// when its header or the menu's first line says why: "Click the collision to place the cursor first"), IsChecked gives it a check mark
+public sealed record ViewportCommand(string Id, string Header) : ICommandEntry<ViewportMenuContext>
 {
     public string? Group { get; init; }
 
@@ -24,6 +24,8 @@ public sealed record ViewportCommand(string Id, string Header)
     public Func<ViewportMenuContext, string>? HeaderOf { get; init; }
 
     public Func<ViewportMenuContext, string?>? WhyDisabled { get; init; }
+
+    public Func<ViewportMenuContext, bool>? IsChecked { get; init; }
 
     public required Func<ViewportMenuContext, Task> Run { get; init; }
 }
@@ -64,29 +66,7 @@ public static class ViewportCommands
     // The menu's entries of the context's mode, a separator between groups
     internal static List<ViewportMenuEntry> EntriesFor(ViewportMenuContext context)
     {
-        var offered = All.Where(command => command.Modes.HasFlag(context.Mode)
-                                           && (command.AppliesTo == null || CommandMenus.Evaluate(() => command.AppliesTo(context), false, $"Asking whether {command.Header} applies")))
-            .ToList();
-        var entries = new List<ViewportMenuEntry>();
-        foreach (var group in CommandMenus.Arrange(offered, command => command.Group, command => command.Order))
-        {
-            if (entries.Count > 0)
-            {
-                entries.Add(ViewportMenuEntry.Separator);
-            }
-
-            foreach (var command in group)
-            {
-                var header = command.HeaderOf == null ? command.Header : CommandMenus.Evaluate(() => command.HeaderOf(context), command.Header, $"Naming {command.Header}");
-                var whyNot = command.WhyDisabled == null ? null : CommandMenus.Evaluate(() => command.WhyDisabled(context), string.Empty, $"Asking whether {command.Header} can run");
-                entries.Add(new ViewportMenuEntry(header, () => CommandMenus.Start(() => command.Run(context), command.Header), whyNot == null)
-                {
-                    Reason = string.IsNullOrEmpty(whyNot) ? null : whyNot,
-                    ToolTip = command.ToolTip,
-                });
-            }
-        }
-
-        return entries;
+        var offered = All.Where(command => command.Modes.HasFlag(context.Mode) && CommandMenus.Applies(command, command.AppliesTo, context)).ToList();
+        return CommandMenus.Grouped(offered, command => CommandMenus.EntryOf(command, context), () => ViewportMenuEntry.Separator);
     }
 }

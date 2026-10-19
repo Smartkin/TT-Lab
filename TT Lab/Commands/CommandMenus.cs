@@ -61,7 +61,33 @@ internal sealed class CommandList<T>(Func<T, string> idOf) where T : class
     }
 }
 
-// What the registries' menus have in common: their order, their entries running commands and their unavailable entries
+// Where an entry of any registry goes in its menu (ShellMenus, AssetCommands, PropertyCommands, ViewportCommands)
+internal interface ICommandEntry
+{
+    string Header { get; }
+
+    string? Group { get; }
+
+    int Order { get; }
+
+    string? ToolTip { get; }
+}
+
+// What every registry's entry has, worked out the same way wherever it shows (CommandMenus): its header, whether it can run and its check
+// mark as its menu opens, and its work
+internal interface ICommandEntry<TContext> : ICommandEntry
+{
+    Func<TContext, string>? HeaderOf { get; }
+
+    Func<TContext, string?>? WhyDisabled { get; }
+
+    Func<TContext, bool>? IsChecked { get; }
+
+    Func<TContext, Task> Run { get; }
+}
+
+// What the registries' menus have in common: their order, their entries worked out as the menu opens and run when picked, their
+// unavailable entries
 internal static class CommandMenus
 {
     // In their menu's order: grouped, the groups by the lowest Order of their entries (the one of entries without a group last), an entry by
@@ -77,28 +103,86 @@ internal static class CommandMenus
             .ToList();
     }
 
-    // A menu entry running a command, grayed out with the reason under its header while it can't run (an empty reason grays it out with
-    // nothing more to say: its header or its menu says why)
-    public static MenuItem Item(string header, string? whyDisabled, string? toolTip, bool? isChecked, Func<Task> run, Func<string?>? whyNotNow = null)
+    // The entries offered as a menu's items, a separator between their groups
+    public static List<TItem> Grouped<TCommand, TItem>(IReadOnlyList<TCommand> offered, Func<TCommand, TItem> itemOf, Func<TItem> separator)
+        where TCommand : ICommandEntry
     {
+        var items = new List<TItem>();
+        foreach (var group in Arrange(offered, command => command.Group, command => command.Order))
+        {
+            if (items.Count > 0)
+            {
+                items.Add(separator());
+            }
+
+            items.AddRange(group.Select(itemOf));
+        }
+
+        return items;
+    }
+
+    // Whether the command is offered where the context is: one whose AppliesTo throws isn't
+    public static bool Applies<TContext>(ICommandEntry command, Func<TContext, bool>? appliesTo, TContext context, string? to = null) =>
+        appliesTo == null || Evaluate(() => appliesTo(context), false, to == null ? $"Asking whether {command.Header} applies" : $"Asking whether {command.Header} applies to {to}");
+
+    public static string HeaderOf<TContext>(ICommandEntry<TContext> command, TContext context) =>
+        command.HeaderOf == null ? command.Header : Evaluate(() => command.HeaderOf(context), command.Header, $"Naming {command.Header}");
+
+    // None when it can run, a reason when it can't (empty when its header or its menu says why)
+    public static string? WhyDisabled<TContext>(ICommandEntry<TContext> command, TContext context) =>
+        command.WhyDisabled == null ? null : Evaluate(() => command.WhyDisabled(context), string.Empty, $"Asking whether {command.Header} can run");
+
+    public static bool? IsChecked<TContext>(ICommandEntry<TContext> command, TContext context) =>
+        command.IsChecked == null ? null : Evaluate(() => command.IsChecked(context), false, $"Asking whether {command.Header} is checked");
+
+    // Picked, or its hot key pressed, an entry asks again whether it can run: what it goes by may have changed since its menu opened, and a
+    // hot key goes by no menu
+    public static void RunIfAble<TContext>(ICommandEntry<TContext> command, TContext context)
+    {
+        if (WhyDisabled(command, context) != null)
+        {
+            return;
+        }
+
+        Start(() => command.Run(context), command.Header);
+    }
+
+    // A menu entry running the command, grayed out with the reason under its header while it can't run (an empty reason grays it out with
+    // nothing more to say: its header or its menu says why)
+    public static MenuItem ItemOf<TContext>(ICommandEntry<TContext> command, TContext context)
+    {
+        var header = HeaderOf(command, context);
+        var whyDisabled = WhyDisabled(command, context);
         var item = new MenuItem
         {
             Header = string.IsNullOrEmpty(whyDisabled) ? header : Unavailable(header, whyDisabled),
             IsEnabled = whyDisabled == null,
-            Command = new RunCommand(run, whyNotNow, header),
+            Command = new RunCommand(() => RunIfAble(command, context)),
         };
-        if (toolTip != null)
+        if (command.ToolTip != null)
         {
-            ToolTip.SetTip(item, toolTip);
+            ToolTip.SetTip(item, command.ToolTip);
         }
 
-        if (isChecked is { } check)
+        if (IsChecked(command, context) is { } check)
         {
             item.ToggleType = MenuItemToggleType.CheckBox;
             item.IsChecked = check;
         }
 
         return item;
+    }
+
+    // The command as an entry of the scene's or Chunk Resources' menu
+    public static ViewportMenuEntry EntryOf<TContext>(ICommandEntry<TContext> command, TContext context)
+    {
+        var whyDisabled = WhyDisabled(command, context);
+        return new ViewportMenuEntry(HeaderOf(command, context), () => RunIfAble(command, context), whyDisabled == null)
+        {
+            Reason = string.IsNullOrEmpty(whyDisabled) ? null : whyDisabled,
+            ToolTip = command.ToolTip,
+            IsChecked = IsChecked(command, context),
+        };
     }
 
     // The scene's and Chunk Resources' entries as menu items
@@ -118,11 +202,11 @@ internal static class CommandMenus
             {
                 Header = string.IsNullOrEmpty(entry.Reason) ? entry.Header : Unavailable(entry.Header, entry.Reason),
                 IsEnabled = entry.IsEnabled && action != null,
-                Command = action == null ? null : new RunCommand(() =>
+                Command = action == null ? null : new RunCommand(() => Start(() =>
                 {
                     action();
                     return Task.CompletedTask;
-                }, null, entry.Header),
+                }, entry.Header)),
             };
             if (entry.ToolTip != null)
             {
@@ -184,10 +268,10 @@ internal static class CommandMenus
     }
 }
 
-// A menu entry's command. It can always execute: an entry's enabled state is worked out as its menu opens, and its hot key goes on to Execute,
-// which asks whether the command can run now and leaves it when it can't. A command that could not execute while a menu was closed would
-// keep its hot key off until the menu was opened again (Avalonia asks only while it's open)
-internal sealed class RunCommand(Func<Task> run, Func<string?>? whyNotNow, string what) : System.Windows.Input.ICommand
+// A menu entry's command. It can always execute: an entry's enabled state is worked out as its menu opens, and what it runs asks whether it
+// can run now (CommandMenus.RunIfAble). A command that could not execute while a menu was closed would keep its hot key off until the menu
+// was opened again (Avalonia asks only while it's open)
+internal sealed class RunCommand(Action execute) : System.Windows.Input.ICommand
 {
     public event EventHandler? CanExecuteChanged
     {
@@ -197,13 +281,5 @@ internal sealed class RunCommand(Func<Task> run, Func<string?>? whyNotNow, strin
 
     public bool CanExecute(object? parameter) => true;
 
-    public void Execute(object? parameter)
-    {
-        if (whyNotNow != null && CommandMenus.Evaluate(whyNotNow, string.Empty, $"Asking whether {what} can run") != null)
-        {
-            return;
-        }
-
-        CommandMenus.Start(run, what);
-    }
+    public void Execute(object? parameter) => execute();
 }

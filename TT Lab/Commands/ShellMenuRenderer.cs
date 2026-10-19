@@ -153,7 +153,7 @@ internal sealed class ShellMenuRenderer : IDisposable
         var item = new MenuItem
         {
             Header = command.Header,
-            Command = new RunCommand(() => command.Run(_context()), command.WhyDisabled == null ? null : () => command.WhyDisabled(_context()), command.Header),
+            Command = new RunCommand(() => CommandMenus.RunIfAble(command, _context())),
         };
         if (command.Name is { } name)
         {
@@ -201,13 +201,14 @@ internal sealed class ShellMenuRenderer : IDisposable
                 continue;
             }
 
-            var whyNot = command.WhyDisabled == null ? null : CommandMenus.Evaluate(() => command.WhyDisabled(context), string.Empty, $"Asking whether {command.Header} can run");
+            var whyNot = CommandMenus.WhyDisabled(command, context);
+            item.Header = CommandMenus.HeaderOf(command, context);
             item.IsEnabled = whyNot == null;
             ToolTip.SetTip(item, string.IsNullOrEmpty(whyNot) ? command.ToolTip : whyNot);
             ToolTip.SetShowOnDisabled(item, !string.IsNullOrEmpty(whyNot));
-            if (command.IsChecked != null)
+            if (CommandMenus.IsChecked(command, context) is { } isChecked)
             {
-                item.IsChecked = CommandMenus.Evaluate(() => command.IsChecked(context), false, $"Asking whether {command.Header} is checked");
+                item.IsChecked = isChecked;
             }
         }
     }

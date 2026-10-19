@@ -3,11 +3,13 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Dock.Model.Controls;
 using Dock.Model.Core;
-using Dock.Serializer;
+using Microsoft.Extensions.DependencyInjection;
+using Newtonsoft.Json.Linq;
 using Splat;
 using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Instance;
@@ -17,7 +19,6 @@ using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Commands;
 using TT_Lab.Project;
-using TT_Lab.Project.Prefabs;
 using TT_Lab.ServiceProviders;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels;
@@ -26,7 +27,6 @@ using TT_Lab.ViewModels.Editors.Descs;
 using TT_Lab.ViewModels.Interfaces;
 using TT_Lab.ViewModels.Panels;
 using TT_Lab.ViewModels.ResourceTree;
-using TT_Lab.Views;
 using TT_Lab.Views.Editors;
 using Path = System.IO.Path;
 
@@ -74,6 +74,8 @@ public sealed class CommandRegistryTests : IDisposable
             Gesture = gesture,
             Name = "TestPingItem",
             ToolTip = "Pings",
+            HeaderOf = _ => pinged == 0 ? "Ping" : $"Ping again ({pinged})",
+            IsChecked = _ => pinged > 0,
             WhyDisabled = _ => canPing ? null : "Nothing to ping",
             Run = _ =>
             {
@@ -83,7 +85,7 @@ public sealed class CommandRegistryTests : IDisposable
         });
         ShellMenus.Add(new MenuCommand("test.edit.thing", ShellMenus.Edit, "Undo the thing") { Run = _ => Task.CompletedTask });
         ShellMenus.Add(new MenuCommand("test.own-menu.thing", "Test Menu", "Thing") { Run = _ => Task.CompletedTask });
-        using var shell = new TestShell(Manager);
+        using var shell = new TestShell(Manager, _project.Tree);
         try
         {
             var menu = shell.Window.FindControl<Menu>("MainMenu")!;
@@ -102,18 +104,25 @@ public sealed class CommandRegistryTests : IDisposable
             Assert.False(ping.IsEnabled);
             Assert.Equal("Nothing to ping", ToolTip.GetTip(ping));
             Assert.True(ToolTip.GetShowOnDisabled(ping));
+            Assert.Equal(MenuItemToggleType.CheckBox, ping.ToggleType);
+            Assert.False(ping.IsChecked);
             tools.IsSubMenuOpen = false;
+
+            // Shown grayed out when the menu was last open, its hot key runs it once it can: the menu closing turned the item on again (the
+            // hot key goes by the item being enabled), and the command says whether it can run when it's pressed
             canPing = true;
+            shell.Window.KeyPress(Key.K, RawInputModifiers.Control | RawInputModifiers.Alt, PhysicalKey.K, "k");
+            Assert.Equal(1, pinged);
+
             tools.IsSubMenuOpen = true;
             Assert.True(ping.IsEnabled);
             Assert.Equal("Pings", ToolTip.GetTip(ping));
+            Assert.Equal("Ping again (1)", ping.Header);
+            Assert.True(ping.IsChecked);
             tools.IsSubMenuOpen = false;
 
-            // The gesture asks the command itself, whatever the menu showed last
+            // Shown enabled last, the gesture still asks the command
             canPing = false;
-            shell.Window.KeyPress(Key.K, RawInputModifiers.Control | RawInputModifiers.Alt, PhysicalKey.K, "k");
-            Assert.Equal(0, pinged);
-            canPing = true;
             shell.Window.KeyPress(Key.K, RawInputModifiers.Control | RawInputModifiers.Alt, PhysicalKey.K, "k");
             Assert.Equal(1, pinged);
 
@@ -136,7 +145,7 @@ public sealed class CommandRegistryTests : IDisposable
     [AvaloniaFact]
     public async Task AShownShellFollowsTheCommands()
     {
-        using var shell = new TestShell(Manager);
+        using var shell = new TestShell(Manager, _project.Tree);
         shell.Window.Menus.Follow();
         try
         {
@@ -166,16 +175,30 @@ public sealed class CommandRegistryTests : IDisposable
         var crate = AddObject("Crate");
         var barrel = AddObject("Barrel");
         var ran = new List<(IAsset Asset, AssetCommandPlaces Place, DocumentViewModel? Document)>();
+        var busy = false;
         AssetCommands.Add(new AssetCommand("test.assets.open-crate", "Open the crate")
         {
             AppliesTo = context => context.Asset is GameObject or ObjectInstance,
-            WhyDisabled = context => context.Asset.Alias is "Crate" or "Instance 0" ? null : "Only crates open",
+            WhyDisabled = context => busy ? "Busy" : context.Asset.Alias is "Crate" or "Instance 0" ? null : "Only crates open",
             Run = context =>
             {
                 ran.Add((context.Asset, context.Place, context.Document));
                 return Task.CompletedTask;
             },
         });
+
+        // Picked once it can't run any more (what it goes by changed while its menu was open), it asks again and doesn't; then it runs
+        async Task Pick(Action pick)
+        {
+            var before = ran.Count;
+            busy = true;
+            pick();
+            Assert.Equal(before, ran.Count);
+            busy = false;
+            pick();
+            await WaitUntil(() => ran.Count > before);
+        }
+
         try
         {
             // After TT Lab's own items, a separator between
@@ -185,8 +208,7 @@ public sealed class CommandRegistryTests : IDisposable
             Assert.Equal("Open the crate", item.Header);
             Assert.Equal("-", row.MenuOptions[^2].Header);
             Assert.True(item.IsEnabled);
-            item.Command!.Execute(null);
-            await WaitUntil(() => ran.Count > 0);
+            await Pick(() => item.Command!.Execute(null));
             Assert.Equal(((IAsset)crate, AssetCommandPlaces.ProjectTree, (DocumentViewModel?)null), Assert.Single(ran));
 
             // Grayed out with its reason under it
@@ -207,16 +229,33 @@ public sealed class CommandRegistryTests : IDisposable
             var instance = tree.Folders.Single(kind => kind.Caption == "Object Instance").Children.Single().Children.Single();
             var entries = tree.GetMenu(instance);
             Assert.True(entries[^2].IsSeparator);
-            Assert.Equal("Open the crate", entries[^1].Header);
-            entries[^1].Action!();
-            await WaitUntil(() => ran.Count > 1);
+            Assert.Equal(("Open the crate", true), (entries[^1].Header, entries[^1].IsEnabled));
+            await Pick(entries[^1].Action!);
             Assert.Equal(AssetCommandPlaces.ChunkResources, ran[1].Place);
             Assert.Same(document, ran[1].Document);
             Assert.DoesNotContain(tree.GetMenu(tree.Folders.Single(kind => kind.Caption == "Scenery").Children.Single()), entry => entry.Header == "Open the crate");
             window.Close();
 
-            // The asset header's More menu shows what applies to its asset
-            Assert.True(MoreButtonShows(crate));
+            // The asset header's More menu shows what applies to its asset, worked out as it opens, run with the header's document
+            var (headerWindow, headerDocument, more) = ShowHeader(crate);
+            try
+            {
+                Assert.True(more.IsEffectivelyVisible);
+                Click(headerWindow, more);
+                var flyout = Assert.IsType<MenuFlyout>(more.Flyout);
+                await WaitUntil(() => flyout.IsOpen);
+                var open = Assert.IsType<MenuItem>(Assert.Single(flyout.Items));
+                Assert.Equal("Open the crate", open.Header);
+                Assert.True(open.IsEnabled);
+                await Pick(() => open.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)));
+                Assert.Equal(((IAsset)crate, AssetCommandPlaces.AssetHeader, (DocumentViewModel?)headerDocument), ran[2]);
+            }
+            finally
+            {
+                headerWindow.Close();
+                headerDocument.Close();
+            }
+
             var camera = _project.Add(new Camera { Chunk = "default", LayoutID = 4 }, "Camera");
             camera.SetData(new CameraData(camera));
             Assert.False(MoreButtonShows(camera));
@@ -297,10 +336,12 @@ public sealed class CommandRegistryTests : IDisposable
         var viewport = new ViewportViewModel();
         viewport.Init(document);
         ViewportMenuContext? ran = null;
+        var busy = false;
         ViewportCommands.Add(new ViewportCommand("test.viewport.marker", "Marker")
         {
             Modes = ViewportMenuModes.Instances | ViewportMenuModes.SceneryCollision,
-            WhyDisabled = context => context.IsCursorPlaced ? null : string.Empty,
+            WhyDisabled = context => context.IsCursorPlaced && !busy ? null : string.Empty,
+            IsChecked = context => context.Mode == ViewportMenuModes.Instances,
             Run = context =>
             {
                 ran = context;
@@ -311,8 +352,13 @@ public sealed class CommandRegistryTests : IDisposable
         {
             var entries = viewport.CreateMenuEntries(chunk, true);
             Assert.True(entries[^2].IsSeparator);
-            Assert.Equal(("Marker", true), (entries[^1].Header, entries[^1].IsEnabled));
+            Assert.Equal(("Marker", true, (bool?)true), (entries[^1].Header, entries[^1].IsEnabled, entries[^1].IsChecked));
             Assert.False(viewport.CreateMenuEntries(chunk, false)[^1].IsEnabled);
+            // Picked once it can't run any more, it asks again and doesn't
+            busy = true;
+            entries[^1].Action!();
+            Assert.Null(ran);
+            busy = false;
             entries[^1].Action!();
             await WaitUntil(() => ran != null);
             Assert.Same(chunk, ran!.Chunk);
@@ -322,7 +368,7 @@ public sealed class CommandRegistryTests : IDisposable
             viewport.SetEditModeCommand.Execute(ViewportEditMode.Scenery).Subscribe();
             Assert.DoesNotContain(viewport.CreateMenuEntries(chunk, true), entry => entry.Header == "Marker");
             viewport.EditCollisionCommand.Execute().Subscribe();
-            Assert.Contains(viewport.CreateMenuEntries(chunk, true), entry => entry.Header == "Marker");
+            Assert.Equal((bool?)false, viewport.CreateMenuEntries(chunk, true).Single(entry => entry.Header == "Marker").IsChecked);
         }
         finally
         {
@@ -337,7 +383,7 @@ public sealed class CommandRegistryTests : IDisposable
         var panel = new TestPanel();
         Locator.CurrentMutable.RegisterConstant(panel);
         DockPanels.Register<TestPanel>(new DockPanelInfo("test.panel", "Test Panel", DockArea.Bottom) { Order = 500 });
-        using var shell = new TestShell(Manager, panel);
+        using var shell = new TestShell(Manager, _project.Tree, otherPanels: [panel]);
         try
         {
             var window = shell.Window.FindControl<Menu>("MainMenu")!.Items.OfType<MenuItem>().Single(top => ShellMenuPlacement.GetMenu(top) == ShellMenus.Window);
@@ -370,7 +416,7 @@ public sealed class CommandRegistryTests : IDisposable
         Locator.CurrentMutable.RegisterConstant(panel);
         DockPanels.Register<TestPanel>(new DockPanelInfo("test.panel", "Test Panel", DockArea.Bottom));
         string saved;
-        using var shell = new TestShell(Manager, panel);
+        using var shell = new TestShell(Manager, _project.Tree, otherPanels: [panel]);
         var warnings = new List<string>();
         void Warned(string line, Log.LogType type)
         {
@@ -414,6 +460,50 @@ public sealed class CommandRegistryTests : IDisposable
         }
     }
 
+    // A layout whose root isn't one of Dock's docks is refused before anything of it is made: loading one closes the floating windows first
+    [AvaloniaFact]
+    public void ALayoutThatIsNoDockIsRefused()
+    {
+        using var shell = new TestShell(Manager, _project.Tree);
+        var saved = shell.Factory.SerializeLayout();
+        var withoutType = JObject.Parse(saved);
+        withoutType.Remove("$type");
+
+        Assert.Equal(saved, shell.Factory.ValidateLayout(saved));
+        Assert.Throws<InvalidDataException>(() => shell.Factory.ValidateLayout($"[{saved}]"));
+        Assert.Throws<InvalidDataException>(() => shell.Factory.ValidateLayout(withoutType.ToString()));
+        // A panel is no layout either
+        Assert.Throws<InvalidDataException>(() => shell.Factory.ValidateLayout($$"""{ "$type": "{{typeof(LogViewModel).FullName}}, {{typeof(LogViewModel).Assembly.GetName().Name}}" }"""));
+    }
+
+    // A registered panel is one of TT Lab's services' singletons, TT Lab's own (which its scan of its view models finds) and other assemblies'
+    // (after it): the shell, the dock factory, the editors and the layouts' serializer have to get the same panel
+    [AvaloniaFact]
+    public void ARegisteredPanelIsASingletonOfTheServices()
+    {
+        DockPanels.Register<TestPanel>(new DockPanelInfo("test.panel", "Test Panel", DockArea.Bottom));
+        try
+        {
+            var services = new ServiceCollection().AddViewModels(typeof(App).Assembly);
+            ServiceLifetime LifetimeOf(Type type) => services.Single(service => service.ServiceType == type).Lifetime;
+
+            Type[] ownPanels =
+            [
+                typeof(ProjectTreeViewModel), typeof(ChunkResourcesViewModel), typeof(ChunkInspectorViewModel), typeof(ScenesEditorsViewModel),
+                typeof(ResourcesEditorsViewModel), typeof(LogViewModel), typeof(HistoryViewModel), typeof(PrefabsViewModel),
+            ];
+            Assert.All(ownPanels, panel => Assert.True(DockPanels.IsPanel(panel)));
+            Assert.All(DockPanels.All, panel => Assert.Equal(ServiceLifetime.Singleton, LifetimeOf(panel.PanelType)));
+            Assert.Equal(ServiceLifetime.Singleton, LifetimeOf(typeof(TestPanel)));
+            // A view model of no panel is made for whoever asks
+            Assert.Equal(ServiceLifetime.Transient, LifetimeOf(typeof(PreferencesViewModel)));
+        }
+        finally
+        {
+            DockPanels.Remove("test.panel");
+        }
+    }
+
     private static List<IDockable> PanelsOf(IDockable dockable) => dockable switch
     {
         IRootDock root => (root.VisibleDockables ?? []).Concat(root.HiddenDockables ?? []).SelectMany(PanelsOf).ToList(),
@@ -421,25 +511,44 @@ public sealed class CommandRegistryTests : IDisposable
         _ => [dockable],
     };
 
-    private bool MoreButtonShows(IAsset asset)
+    private static bool MoreButtonShows(IAsset asset)
+    {
+        var (window, document, more) = ShowHeader(asset);
+        try
+        {
+            return more.IsEffectivelyVisible;
+        }
+        finally
+        {
+            window.Close();
+            document.Close();
+        }
+    }
+
+    // The asset's document shown in a window, with its header's More button
+    private static (Window Window, DocumentViewModel Document, Button More) ShowHeader(IAsset asset)
     {
         var document = new DocumentViewModel(asset);
         document.Initialize();
         var window = new Window { Content = new DocumentView { ViewModel = document }, Width = 900, Height = 600 };
         window.Show();
-        try
+        for (var i = 0; i < 10; i++)
         {
-            for (var i = 0; i < 10; i++)
-            {
-                Dispatcher.UIThread.RunJobs();
-            }
+            Dispatcher.UIThread.RunJobs();
+        }
 
-            return window.GetVisualDescendants().OfType<Button>().Any(button => Equals(ToolTip.GetTip(button), DocumentModelView.MoreHint) && button.IsEffectivelyVisible);
-        }
-        finally
-        {
-            window.Close();
-        }
+        return (window, document, window.GetVisualDescendants().OfType<Button>().Single(button => Equals(ToolTip.GetTip(button), DocumentModelView.MoreHint)));
+    }
+
+    // Clicks are hit tested by what the compositor got last (PrefabDragAndSearchTests.Render)
+    private static void Click(Window window, Control control)
+    {
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+        var point = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
     }
 
     private GameObject AddObject(string name)
@@ -508,45 +617,5 @@ public sealed class CommandRegistryTests : IDisposable
             Id = "TestPanel";
             Title = "Test Panel";
         }
-    }
-}
-
-// The shell with TT Lab's panels as the app has them, its window not shown: closing it saves the preferences and the layout next to the
-// executable. Other panels given are what the layouts' serializer makes
-internal sealed class TestShell : IDisposable
-{
-    public TestShell(ProjectManager manager, params object[] otherPanels)
-    {
-        var aggregator = new TestProject.NullEventAggregator();
-        var scenes = new ScenesEditorsViewModel();
-        var resources = new ResourcesEditorsViewModel();
-        var log = new LogViewModel(aggregator, manager);
-        var tree = new ProjectTreeViewModel(Locator.Current.GetService<ProjectTreeController>()!, aggregator, scenes, resources);
-        var chunkResources = new ChunkResourcesViewModel(scenes);
-        var inspector = new ChunkInspectorViewModel(scenes);
-        var history = new HistoryViewModel(scenes, resources);
-        var prefabs = new PrefabsViewModel(scenes, aggregator, new PrefabPictures());
-        var panels = new Panels([scenes, resources, log, tree, chunkResources, inspector, history, prefabs, ..otherPanels]);
-        Factory = new DockFactory(new DockSerializer(panels), scenes, resources, log, tree, chunkResources, inspector, history, prefabs);
-        Shell = new ShellViewModel(null!, log, new EditorsViewModel(scenes, resources, manager), tree, chunkResources, inspector, history, prefabs, Factory,
-            aggregator, manager);
-        Window = new ShellView(Shell);
-    }
-
-    public DockFactory Factory { get; }
-
-    public ShellViewModel Shell { get; }
-
-    public ShellView Window { get; }
-
-    public void Dispose()
-    {
-        // The shell gives the log its panel
-        LogPanel.Attach(null);
-    }
-
-    private sealed class Panels(object[] panels) : IServiceProvider
-    {
-        public object? GetService(Type serviceType) => panels.FirstOrDefault(panel => panel.GetType() == serviceType);
     }
 }
