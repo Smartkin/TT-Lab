@@ -76,6 +76,17 @@ public static class LegacyWrites
     }
 
     /// <summary>
+    /// Records the game's asset whose file another program wrote in place while the project is in legacy mode (the project's watcher)
+    /// </summary>
+    internal static void RecordPath(IProject project, string path)
+    {
+        if (project.LegacyMode && WriteGuard.AssetAt(project, path) is { } asset && PackageAccess.IsLayered(asset))
+        {
+            Record(project, asset.URI);
+        }
+    }
+
+    /// <summary>
     /// What the project wrote in place of the game's assets, recorded so far
     /// </summary>
     public static IReadOnlyList<LabURI> Of(IProject project)

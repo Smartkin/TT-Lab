@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net.Sockets;
 using System.Reflection;
@@ -146,9 +147,20 @@ public sealed class BlenderLinkSession
     private async Task Answer(LinkProtocol.Frame frame, CancellationToken token)
     {
         (JsonObject Header, byte[]? Payload) answer;
+        IReadOnlyList<JsonObject> after = [];
         try
         {
-            answer = await OnUiThreadAsync(() => Assets.HandleAsync(frame));
+            answer = await OnUiThreadAsync(async () =>
+            {
+                try
+                {
+                    return await Assets.HandleAsync(frame);
+                }
+                finally
+                {
+                    after = Assets.TakeAfterAnswer();
+                }
+            });
         }
         // Whatever fails is the answer, the link stays
         catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -160,6 +172,10 @@ public sealed class BlenderLinkSession
 
         answer.Header["re"] = frame.Id;
         await Send(answer.Header, answer.Payload, token);
+        foreach (var push in after)
+        {
+            await Send(push, null, token);
+        }
     }
 
     /// <summary>

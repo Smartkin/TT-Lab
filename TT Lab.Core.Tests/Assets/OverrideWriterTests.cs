@@ -245,6 +245,49 @@ public sealed class OverrideWriterTests : IDisposable
         Assert.Equal(retailHash, FileListing.Sha256OfFile(replacement));
     }
 
+    // What edits the game's asset's file itself (Blender) edits a copy of it in the project's override: the game's bytes, nothing of the
+    // project's own, made once and the asset's data file from then on. Data kept as JSON is overridden by its values, and legacy mode
+    // writes the game's file in place
+    [Fact]
+    public void WhatEditsTheGamesFileEditsACopyInTheOverride()
+    {
+        Open();
+        var graph = AddGraph("behaviour COM_CRAB {}");
+        var crab = AddCrab();
+        var hermit = Project.Add(new BehaviourGraph(), "COM_HERMIT", 0x13);
+        hermit.SetData(new BehaviourGraphData(hermit) { Graph = "behaviour COM_HERMIT {}" });
+        Project.WriteRetail();
+        var retail = RetailFiles();
+        var retailHash = FileListing.Sha256OfFile(graph.FullDataPath);
+        // Its values first: the copy keeps them
+        graph.Alias = "Crab's behaviour";
+        graph.Save();
+        var changed = new List<IAsset>();
+        Store.LayerChanged += changed.AddRange;
+
+        Assert.True(OverrideWriter.EnsureReplacement(graph));
+
+        var replacement = Path.Combine(ProjectLayer, "Global PS2", "BehaviourGraph", "COM_CRAB.lab");
+        Assert.Equal(Path.GetFullPath(replacement), Path.GetFullPath(graph.FullDataPath));
+        Assert.Equal(retailHash, FileListing.Sha256OfFile(replacement));
+        Assert.True(AssetFileStamps.IsAsRecorded(replacement));
+        var written = OverrideFile.Read(OverridePath(graph.URI));
+        Assert.Equal(new OverrideReplacement("COM_CRAB.lab", retailHash), written.Data);
+        Assert.Equal(["Alias"], written.Delta.Set.Keys);
+        Assert.Equal(retail, RetailFiles());
+        Assert.Equal([graph], changed);
+        Assert.Equal(OverrideKinds.Values, OverrideMarks.Of(graph));
+        graph.UnloadData();
+        Assert.Equal("behaviour COM_CRAB {}", ((IAsset)graph).GetData<BehaviourGraphData>().Graph);
+
+        Assert.False(OverrideWriter.EnsureReplacement(graph));
+        Assert.False(OverrideWriter.EnsureReplacement(crab));
+        Project.Project.LegacyMode = true;
+        Assert.False(OverrideWriter.EnsureReplacement(hermit));
+        Assert.False(File.Exists(OverridePath(hermit.URI)));
+        Assert.Equal([graph], changed);
+    }
+
     // Data kept as JSON has all of its values against the game's once they're saved: a data file of the override, which would be read in
     // their place, goes
     [Fact]

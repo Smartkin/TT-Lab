@@ -121,6 +121,10 @@ public sealed class RetailAssetsTests : IDisposable
         }
 
         public void ReportError(string title, string message) => Errors.Add(message);
+
+        public void TellRetailFilesChanged(IReadOnlyCollection<string> paths)
+        {
+        }
     }
 
     [Fact]

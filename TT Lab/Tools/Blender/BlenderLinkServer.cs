@@ -11,6 +11,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Overrides;
+using TT_Lab.Hosting;
 using TT_Lab.Project;
 using TT_Lab.ViewModels.Editors;
 
@@ -101,6 +103,7 @@ public sealed class BlenderLinkServer : IDisposable
         _timer.Start();
         DocumentViewModel.AssetChanged += OnAssetChanged;
         DocumentViewModel.Saved += OnSaved;
+        OverrideStore.AnyLayerChanged += OnLayerChanged;
         _pushTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Normal, (_, _) => Push());
         // An exception ends a timer for good, TT Lab started without a project and nothing reached Blender after that
         _pushTimer.Start();
@@ -127,6 +130,24 @@ public sealed class BlenderLinkServer : IDisposable
     }
 
     private void OnAssetChanged(IAsset asset) => Queue(asset, false);
+
+    // The project's overrides changed (a model Blender edits got a data file of the project's override, an override reverted): the
+    // Blenders' models whose data file it changed are told where it is, once what changed them is done
+    private void OnLayerChanged(OverrideStore store, IReadOnlyCollection<IAsset> assets)
+    {
+        if (Sessions.Count == 0)
+        {
+            return;
+        }
+
+        MainThread.Current.Post(() =>
+        {
+            foreach (var session in Sessions.Where(session => session.IsWelcomed))
+            {
+                session.Assets.FollowDataPaths();
+            }
+        });
+    }
 
     private void OnSaved(DocumentViewModel document)
     {
@@ -391,6 +412,7 @@ public sealed class BlenderLinkServer : IDisposable
         _pushTimer?.Stop();
         DocumentViewModel.AssetChanged -= OnAssetChanged;
         DocumentViewModel.Saved -= OnSaved;
+        OverrideStore.AnyLayerChanged -= OnLayerChanged;
         foreach (var session in Sessions)
         {
             session.Close();

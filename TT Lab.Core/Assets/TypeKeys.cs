@@ -16,7 +16,7 @@ namespace TT_Lab.Assets;
 public static class TypeKeys
 {
     private static readonly object RegisterLock = new();
-    private static readonly HashSet<Assembly> Registered = [];
+    private static readonly HashSet<Assembly> RegisteredAssemblies = [];
     // The types' keys and aliases. Replaced whole and never changed after: assets are read in parallel while a plugin may register its
     // assembly
     private static volatile Dictionary<string, Type> _names = new(StringComparer.Ordinal);
@@ -27,13 +27,18 @@ public static class TypeKeys
         Register(typeof(ITwinItem).Assembly);
     }
 
+    /// <summary>
+    /// An assembly's types were registered (a plugin's): what goes by the types TT Lab knows, the data files' kinds, looks again
+    /// </summary>
+    public static event Action<Assembly>? Registered;
+
     // A name a type of an assembly registered before has, its key or an alias, stays that type's: a plugin can't take the place of TT
     // Lab's types, nor of the names they had before they got renamed. Within an assembly a type's key comes before another type's alias
     public static void Register(Assembly assembly)
     {
         lock (RegisterLock)
         {
-            if (!Registered.Add(assembly))
+            if (!RegisteredAssemblies.Add(assembly))
             {
                 return;
             }
@@ -55,7 +60,16 @@ public static class TypeKeys
 
             _names = names;
         }
+
+        Registered?.Invoke(assembly);
     }
+
+    /// <summary>
+    /// The registered types TT Lab makes assets of (<see cref="ResolveAsset"/>)
+    /// </summary>
+    internal static IEnumerable<Type> AssetTypes => _names.Values.Distinct().Where(IsAssetType);
+
+    private static bool IsAssetType(Type type) => type is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false } && typeof(IAsset).IsAssignableFrom(type);
 
     private static void AddName(Dictionary<string, Type> names, string name, Type type)
     {
@@ -99,7 +113,7 @@ public static class TypeKeys
     // What an asset file can name: a type TT Lab makes assets of
     internal static Type? ResolveAsset(string? key)
     {
-        return Resolve(key) is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false } type && typeof(IAsset).IsAssignableFrom(type) ? type : null;
+        return Resolve(key) is { } type && IsAssetType(type) ? type : null;
     }
 
     // The type's part of an assembly-qualified name, before the first comma outside of the brackets of generic arguments

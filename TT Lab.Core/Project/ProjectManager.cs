@@ -10,6 +10,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Hosting;
 using TT_Lab.Project.Migration;
 using TT_Lab.Util;
@@ -683,13 +684,56 @@ namespace TT_Lab.Project
             StopTreeWatcher();
             try
             {
-                _treeWatcher = new ProjectTreeWatcher(assetRoot, SyncProjectTree, paths => AssetFilesChanged?.Invoke(paths));
+                _treeWatcher = new ProjectTreeWatcher(assetRoot, SyncProjectTree, OnAssetFilesWritten);
             }
             catch (Exception ex)
             {
                 // Watching is a convenience, the tree and the editors stay as opened without it
                 Log.WriteLine($"The project tree and the editors won't follow the file system: {ex.Message}", Log.LogType.Warning);
             }
+        }
+
+        // What another program wrote of the project's assets' files: the project's override files read again first (OverrideStore), the
+        // game's data files it wrote told (outside legacy mode, they're read-only) or recorded (legacy mode writes them in place), then the
+        // editors follow it all (AssetFilesChanged)
+        internal void OnAssetFilesWritten(IReadOnlyCollection<string> paths)
+        {
+            if (OpenedProject is { } project)
+            {
+                project.Overrides.OnFilesChanged(paths);
+                var retail = paths.Where(path => File.Exists(path) && WriteGuard.RetailPackageOf(path, project) != null && !AssetFileStamps.IsAsRecorded(path)).ToList();
+                if (retail.Count > 0 && project.LegacyMode)
+                {
+                    foreach (var path in retail)
+                    {
+                        LegacyWrites.RecordPath(project, path);
+                    }
+                }
+                else if (retail.Count > 0)
+                {
+                    (TellRetailFilesChanged ?? _host.TellRetailFilesChanged)(retail);
+                }
+            }
+
+            AssetFilesChanged?.Invoke(paths);
+        }
+
+        /// <summary>
+        /// Tells of the game's files another program wrote while they're read-only, the host's notice by default, tests take it themselves
+        /// </summary>
+        internal Action<IReadOnlyCollection<string>>? TellRetailFilesChanged { get; set; }
+
+        /// <summary>
+        /// What's told of the game's files another program changed while they're read-only
+        /// </summary>
+        public static string RetailFilesChangedNotice(IReadOnlyCollection<string> paths)
+        {
+            const int shown = 5;
+            var named = string.Join(", ", paths.Take(shown).Select(Path.GetFileName));
+            var more = paths.Count > shown ? $" and {paths.Count - shown} more" : string.Empty;
+            return $"Another program changed files of the game's packages, which TT Lab keeps as the game has them: {named}{more}. What the project shows of " +
+                   "those assets is no longer the game's, and a mod can't be exported until they're unpacked again. Make the change in TT Lab, which keeps it in " +
+                   "the project's overrides, or switch legacy mode on to change the game's packages in place";
         }
 
         internal void StopTreeWatcher()

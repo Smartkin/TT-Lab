@@ -5,6 +5,8 @@ using System.Linq;
 using System.Reactive.Concurrency;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
+using TT_Lab.Assets;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Hosting;
 
 
@@ -22,7 +24,6 @@ internal sealed class ProjectTreeWatcher : IDisposable
     private static readonly TimeSpan SettleTime = TimeSpan.FromMilliseconds(500);
 
     private const string AssetsDirectory = "assets";
-    private static readonly string[] DataExtensions = [".data", ".tlm", ".lab", ".png", ".wav", ".txt"];
 
     private readonly FileSystemWatcher _watcher;
     private readonly Subject<bool> _changes = new();
@@ -94,7 +95,8 @@ internal sealed class ProjectTreeWatcher : IDisposable
             _changes.OnNext(true);
         }
 
-        if (e.ChangeType == WatcherChangeTypes.Created)
+        // An override deleted outside TT Lab is a change of its asset too, it's read without it
+        if (e.ChangeType == WatcherChangeTypes.Created || e.ChangeType == WatcherChangeTypes.Deleted && e.FullPath.EndsWith(OverrideFile.Extension, StringComparison.OrdinalIgnoreCase))
         {
             OnWritten(sender, e);
         }
@@ -125,13 +127,12 @@ internal sealed class ProjectTreeWatcher : IDisposable
         _writes.OnNext(true);
     }
 
-    // Data files in the assets folder, which builds never write to
+    // Data files in the assets folder, which builds never write to: the kinds assets keep their data in and the project's overrides
     private bool IsAssetData(string fullPath)
     {
         var relative = Path.GetRelativePath(_root, fullPath);
         var first = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
-        return string.Equals(first, AssetsDirectory, StringComparison.OrdinalIgnoreCase) &&
-               Array.Exists(DataExtensions, extension => extension.Equals(Path.GetExtension(fullPath), StringComparison.OrdinalIgnoreCase));
+        return string.Equals(first, AssetsDirectory, StringComparison.OrdinalIgnoreCase) && AssetFileKinds.IsDataFile(fullPath);
     }
 
     // The files the tree shows: asset files and the disc's music archives and videos

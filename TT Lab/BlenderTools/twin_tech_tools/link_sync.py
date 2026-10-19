@@ -1648,7 +1648,11 @@ def _write_model(root: bpy.types.Object, force: bool, checks: typing.Any) -> typ
         return "%s isn't written: TT Lab has no model of %s, export it to a model file of the project" % (root.name, os.path.basename(path))
 
     if link is None or root.name not in link.models:
-        # No TT Lab has the project open
+        # No TT Lab has the project open: the game's files it keeps as the game has them aren't written past it
+        refusal = projects.read_only_reason(path)
+        if refusal is not None:
+            return "%s isn't written: %s" % (root.name, refusal)
+
         for warning in tlm_blender.export_file(root, path):
             _tell("WARNING", warning)
 

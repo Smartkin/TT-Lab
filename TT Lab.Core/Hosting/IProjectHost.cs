@@ -21,6 +21,10 @@ public interface IProjectHost
 
     // Why the project can't open, which the manager has logged already
     void ReportError(string title, string message);
+
+    // Files of the game's packages another program wrote while they're read-only (their data files, by their full paths): what the
+    // project shows of the game's assets is no longer the game's, a notice that doesn't wait for an answer
+    void TellRetailFilesChanged(IReadOnlyCollection<string> paths);
 }
 
 // What a project without the game's packages lacks and needs (Check), and the folders the preferences have the game's files in (Found),
@@ -44,5 +48,10 @@ public sealed class HeadlessProjectHost : IProjectHost
 
     public void ReportError(string title, string message)
     {
+    }
+
+    public void TellRetailFilesChanged(IReadOnlyCollection<string> paths)
+    {
+        Log.WriteLine(ProjectManager.RetailFilesChangedNotice(paths), Log.LogType.Warning);
     }
 }
