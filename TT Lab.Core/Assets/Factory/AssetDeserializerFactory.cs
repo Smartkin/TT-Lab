@@ -24,7 +24,8 @@ public static class AssetDeserializerFactory
                 {
                     read.Add((str, AssetFiles.ReadMetadata(str, store)));
                 }
-                catch (Exception ex)
+                // An override's values the asset can't take name the override's file, the asset's own reads
+                catch (Exception ex) when (ex is not OverrideValuesException)
                 {
                     throw new ProjectException($"{str} couldn't be read: {ex.Message}", ex);
                 }

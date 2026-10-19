@@ -3,6 +3,8 @@ using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
+using System.Reflection;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Overrides;
@@ -86,21 +88,50 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
 
     /// <summary>
     /// Reads the data file's JSON with the layers' values put in before the data is filled with it, so what's done once it's read
-    /// (<see cref="OnRead"/>) sees them
+    /// (<see cref="OnRead"/>) sees them. A value the data can't take fails it naming its override's file
+    /// (<see cref="OverrideValuesException"/>)
     /// </summary>
     internal void ReadLayered(String fullPath, OverrideStore store, IReadOnlyList<LayerOverride> layers, JsonSerializerSettings? settings)
     {
-        var document = new JObject { [AssetOverrides.DataProperty] = AssetFiles.ReadJson(fullPath) };
-        store.ApplyData(document, Owner, GetType(), layers);
         settings ??= new JsonSerializerSettings();
         settings.ObjectCreationHandling = ObjectCreationHandling.Replace;
-        using (var reader = document[AssetOverrides.DataProperty]!.CreateReader())
+        try
         {
-            JsonSerializer.Create(settings).Populate(reader, this);
+            Fill(this, store.WithDataValues(AssetFiles.ReadJson(fullPath), Owner, GetType(), layers), settings);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // Data of its class filled with the file and one layer more at a time tells whose values it can't take
+            if (AnotherOfItsClass() == null)
+            {
+                throw;
+            }
+
+            throw AssetFiles.FaultOf(layers, exception,
+                count => Fill(AnotherOfItsClass()!, store.WithDataValues(AssetFiles.ReadJson(fullPath), Owner, GetType(), layers.Take(count).ToList()), settings));
         }
 
         OnRead();
         DisposedValue = false;
+    }
+
+    private static void Fill(AbstractAssetData data, JToken json, JsonSerializerSettings settings)
+    {
+        using var reader = json.CreateReader();
+        JsonSerializer.Create(settings).Populate(reader, data);
+    }
+
+    // Data of the same class and owner, none when it can't be made like its asset makes it
+    private AbstractAssetData? AnotherOfItsClass()
+    {
+        try
+        {
+            return (AbstractAssetData?)Activator.CreateInstance(GetType(), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, [Owner], null);
+        }
+        catch (Exception exception) when (exception is MissingMethodException or AmbiguousMatchException or TargetInvocationException)
+        {
+            return null;
+        }
     }
 
     protected virtual void LoadInternal(String dataPath, JsonSerializerSettings? settings = null)

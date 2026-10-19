@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData;
@@ -21,27 +22,27 @@ public static class OverrideDocuments
     public static JObject Package(IAsset asset, AbstractAssetData? data)
     {
         var document = JObject.FromObject(asset);
-        // Whether it's enabled is all of a package a layer changes
-        if (asset is TT_Lab.Assets.Package)
+        foreach (var property in document.Properties().Where(property => !IsValue(asset.GetType(), property.Name)).ToList())
         {
-            foreach (var property in document.Properties().Where(property => property.Name != nameof(TT_Lab.Assets.Package.Enabled)).ToList())
-            {
-                property.Remove();
-            }
-
-            return document;
+            property.Remove();
         }
 
-        foreach (var property in PackageIdentity)
-        {
-            document.Remove(property);
-        }
-
-        if (data != null && AssetOverrides.CanOverrideData(data.GetType()))
+        if (asset is not TT_Lab.Assets.Package && data != null && AssetOverrides.CanOverrideData(data.GetType()))
         {
             document[AssetOverrides.DataProperty] = JObject.FromObject(data);
         }
 
         return document;
+    }
+
+    /// <summary>
+    /// Whether the member of an asset's JSON is in its package document, what a layer can change: whether it's enabled is all of a package,
+    /// its data (<see cref="AssetOverrides.DataProperty"/>) is one of the others' members
+    /// </summary>
+    internal static bool IsValue(Type? assetType, string member)
+    {
+        return assetType != null && assetType.IsAssignableTo(typeof(TT_Lab.Assets.Package))
+            ? member == nameof(TT_Lab.Assets.Package.Enabled)
+            : !PackageIdentity.Contains(member);
     }
 }

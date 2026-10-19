@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -24,12 +25,13 @@ public sealed record OverrideLayer(string Name, LabURI Package, string Root, boo
 /// </summary>
 public sealed class LayerOverride
 {
-    internal LayerOverride(OverrideLayer layer, string filePath, OverrideFile @override, string? replacementPath, string? replacementLoadPath)
+    internal LayerOverride(OverrideLayer layer, string filePath, OverrideFile @override, OverrideDelta applicable, string? replacementPath,
+        string? replacementLoadPath)
     {
         Layer = layer;
         FilePath = filePath;
         Override = @override;
-        (Metadata, Data) = @override.Delta.SplitData();
+        (Metadata, Data) = applicable.SplitData();
         ReplacementPath = replacementPath;
         ReplacementLoadPath = replacementLoadPath;
     }
@@ -38,10 +40,13 @@ public sealed class LayerOverride
 
     public string FilePath { get; }
 
+    /// <summary>
+    /// The file as it was read
+    /// </summary>
     public OverrideFile Override { get; }
 
     /// <summary>
-    /// What it changes in the asset's metadata
+    /// What it changes in the asset's metadata, without what no override changes (<see cref="OverrideStore"/>)
     /// </summary>
     public OverrideDelta Metadata { get; }
 
@@ -60,15 +65,34 @@ public sealed class LayerOverride
 }
 
 /// <summary>
+/// An asset, or its data, that its own file reads into but the values of a layer's override don't: names the override's file
+/// </summary>
+public sealed class OverrideValuesException(string overrideFile, string message, Exception inner) : ProjectException(message, inner)
+{
+    // Newtonsoft ends its messages with where in the text it was, which is in neither file once the layers' values are in it
+    private static readonly Regex Position = new(@", line \d+, position \d+\.$", RegexOptions.Compiled);
+
+    public string OverrideFile { get; } = overrideFile;
+
+    internal static OverrideValuesException Of(LayerOverride layer, Exception exception)
+    {
+        var reason = Position.Replace(exception.Message, ".");
+        return new OverrideValuesException(layer.FilePath, $"{layer.FilePath} has values {layer.Override.Asset} can't be read with: {reason}", exception);
+    }
+}
+
+/// <summary>
 /// The overrides of the game's assets the project has (its own package's override files, the project layer) by the assets they override
 /// </summary>
 /// <remarks>
 /// Opening the project reads every override file before the assets (<see cref="Scan"/>), and the assets' metadata
-/// (<see cref="AssetFiles.ReadMetadata"/>) and data (<see cref="AbstractAssetData.Load"/>) are read with their layers' values put in: the
-/// assets the project has and their loaded data are the effective ones, and a replacement data file takes the place of the asset's own
-/// (<see cref="SerializableAsset.FullDataPath"/>). A file of an asset the project doesn't have, of another type than its asset or of an asset
-/// that isn't one of the game's is an orphan: kept, told and never applied. Thread-safe: the index is replaced whole and read without a lock,
-/// the baselines are kept under a lock of their own
+/// (<see cref="AssetFiles.ReadMetadata(string, OverrideStore?, Type?)"/>) and data (<see cref="AbstractAssetData.Load"/>) are read with their
+/// layers' values put in: the assets the project has and their loaded data are the effective ones, and a replacement data file takes the
+/// place of the asset's own (<see cref="SerializableAsset.FullDataPath"/>). An override applies to the project's asset of its URI and type: a
+/// file of an asset the project doesn't have, of another type than its asset or of an asset that isn't one of the game's is an orphan, kept,
+/// told and applied to nothing (an asset of its URI and type the project reads later takes its values, as opening the project again would
+/// give them). What a file has that no override changes (what makes the asset an asset of its package, links to no asset) is told and left
+/// out. Thread-safe: the index is replaced whole and read without a lock, the baselines are kept under a lock of their own
 /// </remarks>
 public sealed class OverrideStore
 {
@@ -83,7 +107,8 @@ public sealed class OverrideStore
     private volatile Dictionary<LabURI, LayerOverride[]> _index = new();
     private volatile IReadOnlyList<OverrideLayer>? _layers;
     private volatile IReadOnlyList<string> _unlayered = [];
-    private volatile IReadOnlyList<string> _orphans = [];
+    // The project's assets are read, the overrides of what it doesn't have are orphans
+    private volatile bool _assetsRead;
 
     public OverrideStore(IProject project)
     {
@@ -102,9 +127,22 @@ public sealed class OverrideStore
 
     /// <summary>
     /// The override files applied to nothing: of assets the project doesn't have, of another type than their asset, or of assets that
-    /// aren't the game's
+    /// aren't the game's, as the project's assets are now
     /// </summary>
-    public IReadOnlyList<string> Orphans => _orphans;
+    public IReadOnlyList<string> Orphans
+    {
+        get
+        {
+            var orphans = new List<string>(_unlayered);
+            foreach (var (uri, overrides) in _index)
+            {
+                var type = AssetTypeOf(uri);
+                orphans.AddRange(overrides.Where(@override => type == null || TypeOf(@override) != type).Select(@override => @override.FilePath));
+            }
+
+            return orphans.Order(StringComparer.Ordinal).ToList();
+        }
+    }
 
     /// <summary>
     /// The layers' overrides of the assets changed, raised by what changes them once the assets have their values
@@ -187,7 +225,7 @@ public sealed class OverrideStore
             _layers = layers;
             _index = index;
             _unlayered = unlayered.Order(StringComparer.Ordinal).ToList();
-            _orphans = _unlayered;
+            _assetsRead = false;
         }
 
         _baselines.Clear();
@@ -221,7 +259,113 @@ public sealed class OverrideStore
             }
         }
 
-        return new LayerOverride(layer, file, @override, replacement, replacement == null ? null : Path.GetRelativePath(_project.ProjectPath, replacement));
+        return new LayerOverride(layer, file, @override, Applicable(file, @override), replacement,
+            replacement == null ? null : Path.GetRelativePath(_project.ProjectPath, replacement));
+    }
+
+    // What no override changes is left out of what's applied and told: what makes the asset an asset of its package, which the package's
+    // document doesn't have (OverrideDocuments.IsValue: an asset of another URI, references the project's assets keep themselves), and links
+    // to no asset (LabURI asserts its prefix, which ends a Debug build). An override file is anyone's text, mods' layers too
+    private OverrideDelta Applicable(string file, OverrideFile @override)
+    {
+        var assetType = TypeKeys.ResolveAsset(@override.Type);
+        var leftOut = new List<string>();
+        var applicable = Applicable(@override.Delta, path => FirstMember(path) is not { } member || OverrideDocuments.IsValue(assetType, member), leftOut, null);
+        if (leftOut.Count > 0)
+        {
+            Tell($"left out|{file}", $"{file} changes what no override of {@override.Asset} changes, which is left out: {string.Join(", ", leftOut)}");
+        }
+
+        return applicable;
+    }
+
+    // The scope names the element of a keyed list the delta's paths start at
+    private static OverrideDelta Applicable(OverrideDelta delta, Func<string, bool> isValue, List<string> leftOut, string? scope)
+    {
+        string Named(string path) => scope == null ? path : $"{path} of {scope}";
+
+        var applicable = new OverrideDelta();
+        foreach (var (path, value) in delta.Set)
+        {
+            if (isValue(path) && !HasBadLink(value))
+            {
+                applicable.Set[path] = value;
+            }
+            else
+            {
+                leftOut.Add(Named(path));
+            }
+        }
+
+        foreach (var path in delta.Unset)
+        {
+            if (isValue(path))
+            {
+                applicable.Unset.Add(path);
+            }
+            else
+            {
+                leftOut.Add(Named(path));
+            }
+        }
+
+        foreach (var (path, list) in delta.Lists)
+        {
+            if (!isValue(path))
+            {
+                leftOut.Add(Named(path));
+                continue;
+            }
+
+            var kept = new ListDelta();
+            kept.Remove.UnionWith(list.Remove);
+            foreach (var element in list.Add)
+            {
+                if (HasBadLink(element))
+                {
+                    leftOut.Add($"an element added to {Named(path)}");
+                }
+                else
+                {
+                    kept.Add.Add(element);
+                }
+            }
+
+            foreach (var (key, change) in list.Change)
+            {
+                if (Applicable(change, _ => true, leftOut, $"{key} in {Named(path)}") is { IsEmpty: false } applicableChange)
+                {
+                    kept.Change[key] = applicableChange;
+                }
+            }
+
+            if (!kept.IsEmpty)
+            {
+                applicable.Lists[path] = kept;
+            }
+        }
+
+        return applicable;
+    }
+
+    // The member of the asset's document the path is in, none for a path that doesn't read (applying it tells so)
+    private static string? FirstMember(string path)
+    {
+        try
+        {
+            return AssetOverrides.Segments(path) is [var first, ..] && !first.StartsWith('[') ? first[1..] : null;
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+
+    // A link (what has a "_uri") to no asset of the project's
+    private static bool HasBadLink(JToken value)
+    {
+        return (value is JContainer container ? container.DescendantsAndSelf() : [value]).OfType<JObject>().Any(link =>
+            link.TryGetValue("_uri", out var uri) && !(uri is JValue { Type: JTokenType.String, Value: string text } && text.StartsWith(AssetLinks.UriPrefix, StringComparison.Ordinal)));
     }
 
     // Of a layer's files of one asset the one where the asset's override goes, else the first by its path. The others are told and left out,
@@ -249,36 +393,61 @@ public sealed class OverrideStore
     private static bool IsAt(string file, string expected) => string.Equals(Path.GetFullPath(file), Path.GetFullPath(expected), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Tells the override files of assets the project doesn't have or of another type than their asset, once its assets are read. They're
-    /// kept and not applied
+    /// Tells the override files of assets the project doesn't have or of another type than their asset, once its assets are read
     /// </summary>
     internal void CheckAssets(AssetManager assets)
     {
-        var orphans = new List<string>(_unlayered);
+        _assetsRead = true;
         foreach (var (uri, overrides) in _index)
         {
-            if (!assets.DoesAssetExist(uri))
-            {
-                foreach (var @override in overrides)
-                {
-                    orphans.Add(@override.FilePath);
-                    Tell($"orphan|{@override.FilePath}", $"{@override.FilePath} overrides {uri}, which the project doesn't have: it's kept and not applied");
-                }
+            TellOrphans(uri, overrides, assets.DoesAssetExist(uri) ? assets.GetAsset(uri).GetType() : null);
+        }
+    }
 
+    private void TellOrphans(LabURI uri, IEnumerable<LayerOverride> overrides, Type? assetType)
+    {
+        foreach (var @override in overrides)
+        {
+            if (assetType == null)
+            {
+                Tell($"orphan|{@override.FilePath}", $"{@override.FilePath} overrides {uri}, which the project doesn't have: it's kept and applied to nothing");
                 continue;
             }
 
-            var type = assets.GetAsset(uri).GetType();
-            orphans.AddRange(overrides.Where(@override => !IsOfType(@override, type)).Select(@override => @override.FilePath));
+            IsOfType(@override, assetType);
         }
-
-        _orphans = orphans.Order(StringComparer.Ordinal).ToList();
     }
 
+    // The type of the project's asset of the URI, none when it has none
+    private Type? AssetTypeOf(LabURI uri)
+    {
+        var assets = _project.AssetManager;
+        try
+        {
+            return assets.DoesAssetExist(uri) ? assets.GetAsset(uri).GetType() : null;
+        }
+        catch (KeyNotFoundException)
+        {
+            // Taken out of the project meanwhile
+            return null;
+        }
+    }
+
+    private static Type? TypeOf(LayerOverride @override) => TypeKeys.ResolveAsset(@override.Override.Type);
+
     /// <summary>
-    /// The layers' overrides of the asset of the URI, in the order they apply in
+    /// The layers' overrides of the project's asset of the URI, in the order they apply in: of its type, all of them when the project has no
+    /// asset of the URI (they're applied to nothing)
     /// </summary>
-    public IReadOnlyList<LayerOverride> DeltasOf(LabURI uri) => _index.TryGetValue(uri, out var overrides) ? overrides : [];
+    public IReadOnlyList<LayerOverride> DeltasOf(LabURI uri)
+    {
+        if (!_index.TryGetValue(uri, out var overrides))
+        {
+            return [];
+        }
+
+        return AssetTypeOf(uri) is { } type ? LayersOf(uri, type) : overrides;
+    }
 
     /// <summary>
     /// The layers' overrides of an asset of the type, what's of another type left out and told
@@ -293,9 +462,15 @@ public sealed class OverrideStore
         return overrides.All(@override => IsOfType(@override, assetType)) ? overrides : overrides.Where(@override => IsOfType(@override, assetType)).ToList();
     }
 
+    // An internal asset has none, its owner's data makes it
+    private IReadOnlyList<LayerOverride> LayersOf(IAsset asset)
+    {
+        return _index.Count == 0 || asset.IsInternal ? [] : LayersOf(asset.URI, asset.GetType());
+    }
+
     private bool IsOfType(LayerOverride @override, Type assetType)
     {
-        if (TypeKeys.ResolveAsset(@override.Override.Type) == assetType)
+        if (TypeOf(@override) == assetType)
         {
             return true;
         }
@@ -307,7 +482,7 @@ public sealed class OverrideStore
     /// <summary>
     /// Whether the project's own layer overrides the asset
     /// </summary>
-    public bool HasProjectOverride(IAsset asset) => _index.TryGetValue(asset.URI, out var overrides) && overrides.Any(@override => @override.Layer.IsWritable);
+    public bool HasProjectOverride(IAsset asset) => LayersOf(asset).Any(@override => @override.Layer.IsWritable);
 
     /// <summary>
     /// The data file that takes the place of the asset's: the replacement of the topmost layer with one, none when no layer has one
@@ -317,37 +492,15 @@ public sealed class OverrideStore
     // Its path relative to the project's folder, the way an asset's own data file is
     internal string? ReplacementLoadPath(IAsset asset) => Replacement(asset)?.ReplacementLoadPath;
 
-    private LayerOverride? Replacement(IAsset asset)
-    {
-        // Internal assets have no files, their owner's data makes them
-        if (_index.Count == 0 || asset.IsInternal || !_index.TryGetValue(asset.URI, out var overrides))
-        {
-            return null;
-        }
-
-        for (var i = overrides.Length - 1; i >= 0; i--)
-        {
-            if (overrides[i].ReplacementPath != null && IsOfType(overrides[i], asset.GetType()))
-            {
-                return overrides[i];
-            }
-        }
-
-        return null;
-    }
+    private LayerOverride? Replacement(IAsset asset) => LayersOf(asset).LastOrDefault(@override => @override.ReplacementPath != null);
 
     /// <summary>
     /// The layers' files of the asset, their override files and the data files that take the place of its data, in the order of the layers
     /// </summary>
     public IReadOnlyList<string> FilesOf(IAsset asset)
     {
-        if (asset.IsInternal || !_index.TryGetValue(asset.URI, out var overrides))
-        {
-            return [];
-        }
-
         var files = new List<string>();
-        foreach (var @override in overrides)
+        foreach (var @override in LayersOf(asset))
         {
             files.Add(@override.FilePath);
             if (@override.ReplacementPath != null)
@@ -363,17 +516,9 @@ public sealed class OverrideStore
     /// The layers that change the asset's data with values: from the topmost one whose data file takes the place of the data below on (a
     /// replacement is the data of its layer, the layer's values go over it), the ones with values in its data
     /// </summary>
-    internal IReadOnlyList<LayerOverride> DataValuesOf(IAsset asset)
-    {
-        if (_index.Count == 0 || asset.IsInternal)
-        {
-            return [];
-        }
+    internal IReadOnlyList<LayerOverride> DataValuesOf(IAsset asset) => DataLayers(LayersOf(asset));
 
-        return WithDataValues(LayersOf(asset.URI, asset.GetType()));
-    }
-
-    private static IReadOnlyList<LayerOverride> WithDataValues(IReadOnlyList<LayerOverride> layers)
+    private static IReadOnlyList<LayerOverride> DataLayers(IReadOnlyList<LayerOverride> layers)
     {
         var from = 0;
         for (var i = layers.Count - 1; i >= 0; i--)
@@ -401,16 +546,20 @@ public sealed class OverrideStore
             return null;
         }
 
-        var data = AssetFiles.ReadJson(path);
         var layers = DataValuesOf(asset);
-        if (layers.Count == 0)
-        {
-            return data;
-        }
+        var data = AssetFiles.ReadJson(path);
+        return layers.Count == 0 ? data : WithDataValues(data, asset, dataType ?? AssetFiles.DataTypeOf(asset), layers);
+    }
 
+    /// <summary>
+    /// The data's JSON with the layers' values put in, the data as loading it reads it (<see cref="AbstractAssetData.Load"/>): changed in
+    /// place, where nothing else holds it
+    /// </summary>
+    internal JToken WithDataValues(JToken data, IAsset asset, Type? dataType, IReadOnlyList<LayerOverride> layers)
+    {
         var document = new JObject { [AssetOverrides.DataProperty] = data };
-        ApplyData(document, asset, dataType ?? AssetFiles.DataTypeOf(asset), layers);
-        return document[AssetOverrides.DataProperty];
+        Apply(document, asset.URI, ListRules.For(asset.GetType(), dataType), layers.Select(layer => (layer.Layer, layer.Data)));
+        return document[AssetOverrides.DataProperty]!;
     }
 
     /// <summary>
@@ -419,14 +568,6 @@ public sealed class OverrideStore
     internal void ApplyMetadata(JObject metadata, LabURI uri, Type assetType, IEnumerable<LayerOverride> layers)
     {
         Apply(metadata, uri, ListRules.For(assetType), layers.Select(layer => (layer.Layer, layer.Metadata)));
-    }
-
-    /// <summary>
-    /// Puts the layers' data values into the asset's data JSON, which is under <see cref="AssetOverrides.DataProperty"/> of the document
-    /// </summary>
-    internal void ApplyData(JObject document, IAsset asset, Type? dataType, IEnumerable<LayerOverride> layers)
-    {
-        Apply(document, asset.URI, ListRules.For(asset.GetType(), dataType), layers.Select(layer => (layer.Layer, layer.Data)));
     }
 
     // What a layer can't do (the asset below changed since: a value or element it changes isn't there any more) is told once
@@ -445,10 +586,12 @@ public sealed class OverrideStore
     }
 
     /// <summary>
-    /// What the layers' values link to: the references of the game's assets aren't kept in their overrides, an asset's references hold its
+    /// What the layer's values link to: the references of the game's assets aren't kept in their overrides, an asset's references hold its
     /// file's and every link its layers set or add
     /// </summary>
-    internal static IEnumerable<string> LinksIn(OverrideDelta delta)
+    internal static IEnumerable<string> LinksIn(LayerOverride layer) => LinksIn(layer.Metadata).Concat(LinksIn(layer.Data));
+
+    private static IEnumerable<string> LinksIn(OverrideDelta delta)
     {
         foreach (var value in delta.Set.Values)
         {
@@ -479,8 +622,8 @@ public sealed class OverrideStore
 
     /// <summary>
     /// The document (<see cref="OverrideDocuments.Package"/>) of the asset as the layers below the project's own make it, what the project's
-    /// override is worked out against: its own files read again, with its data when the data is kept as JSON the default way. Kept for the
-    /// assets asked for last while the files it's made of stay as they are
+    /// override is worked out against: its own files read again the way opening the project reads them, with its data when the data is kept
+    /// as JSON the default way. Kept for the assets asked for last while the files it's made of stay as they are
     /// </summary>
     public JObject Baseline(IAsset asset, bool withData)
     {
@@ -516,21 +659,12 @@ public sealed class OverrideStore
             return (JObject)kept.DeepClone();
         }
 
-        var json = File.ReadAllText(metadataPath);
-        if (below.Count > 0)
-        {
-            var metadata = AssetFiles.ParseObject(json);
-            ApplyMetadata(metadata, asset.URI, type, below);
-            json = metadata.ToString(Formatting.None);
-        }
-
-        var detached = (IAsset)Activator.CreateInstance(type)!;
-        detached.Deserialize(json);
+        var detached = AssetFiles.ReadMetadata(metadataPath, type, this, below);
         AbstractAssetData? data = null;
         if (dataPath != null)
         {
             data = (AbstractAssetData)Activator.CreateInstance(dataType!, detached)!;
-            data.ReadLayered(dataPath, this, WithDataValues(below), null);
+            data.ReadLayered(dataPath, this, DataLayers(below), null);
         }
 
         var document = OverrideDocuments.Package(detached, data);
@@ -547,6 +681,7 @@ public sealed class OverrideStore
     internal IReadOnlyCollection<LabURI> Refresh(IEnumerable<string> files)
     {
         var changed = new HashSet<LabURI>();
+        var read = new List<LayerOverride>();
         lock (_indexLock)
         {
             var layers = Layers;
@@ -595,6 +730,7 @@ public sealed class OverrideStore
                 }
 
                 changed.Add(@override.Asset);
+                read.Add(entry);
                 if (!index.TryGetValue(@override.Asset, out var list))
                 {
                     list = [];
@@ -614,6 +750,14 @@ public sealed class OverrideStore
 
             _index = index.Where(pair => pair.Value.Count > 0).ToDictionary(pair => pair.Key, pair => pair.Value.ToArray());
             _unlayered = unlayered.Order(StringComparer.Ordinal).ToList();
+        }
+
+        if (_assetsRead)
+        {
+            foreach (var entry in read)
+            {
+                TellOrphans(entry.Override.Asset, [entry], AssetTypeOf(entry.Override.Asset));
+            }
         }
 
         _baselines.Forget(changed);

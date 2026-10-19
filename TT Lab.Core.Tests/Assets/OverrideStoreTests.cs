@@ -346,9 +346,143 @@ public sealed class OverrideStoreTests : IDisposable
         TT_Lab.Project.Project? project = null;
         var lines = Logged(() => project = Reopen());
 
-        Assert.Equal("Crab", project!.AssetManager.GetAsset(crab.URI).Alias);
+        var opened = project!.AssetManager.GetAsset(crab.URI);
+        Assert.Equal("Crab", opened.Alias);
         Assert.Contains(lines, line => line.Contains(path) && line.Contains("it's kept and not applied"));
         Assert.Equal([path], project.Overrides.Orphans);
+        // It's no override of the asset
+        Assert.False(project.Overrides.HasProjectOverride(opened));
+        Assert.Empty(project.Overrides.FilesOf(opened));
+        Assert.Empty(project.Overrides.DeltasOf(crab.URI));
+    }
+
+    // An override is applied to the project's asset of its URI and type whenever the project has it: an asset file that appears while the
+    // project is open (the project tree's sync reads it) takes its override's values, like opening the project again would give them
+    [Fact]
+    public void AnAssetFileThatAppearsTakesItsOverridesValues()
+    {
+        var crab = AddCrab(exitPoints: 2);
+        _project.Project.Serialize();
+        var json = Path.Combine(crab.FullPath, "Crab.json");
+        var away = Path.Combine(_project.Root, "Crab.json");
+        File.Move(json, away);
+        var path = WriteOverride(crab, Values(("Alias", "The project's crab"), ("AssetData.ExitPointCount", 7)));
+        var project = Reopen();
+        _project.Manager.BuildProjectTree();
+        _project.Manager.StopTreeWatcher();
+        Assert.False(project.AssetManager.DoesAssetExist(crab.URI));
+        Assert.Equal([path], project.Overrides.Orphans);
+
+        File.Move(away, json);
+        _project.Manager.SyncProjectTree();
+
+        var opened = project.AssetManager.GetAsset<GameObject>(crab.URI);
+        Assert.Equal("The project's crab", opened.Alias);
+        Assert.Equal((byte)7, ((IAsset)opened).GetData<GameObjectData>().ExitPointCount);
+        Assert.Empty(project.Overrides.Orphans);
+        Assert.True(project.Overrides.HasProjectOverride(opened));
+    }
+
+    // The orphans are the files applied to nothing as the project's assets and the override files are now
+    [Fact]
+    public void OrphansFollowTheFilesReadAgain()
+    {
+        var crab = AddCrab();
+        _project.Project.Serialize();
+        var nobody = WriteOverride(new LabURI($"res://PS2/{Beach}/GameObject/Nobody"), typeof(GameObject), Values(("Alias", "Nobody")));
+        var store = Reopen().Overrides;
+        Assert.Equal([nobody], store.Orphans);
+
+        File.Delete(nobody);
+        store.Refresh([nobody]);
+        Assert.Empty(store.Orphans);
+
+        var ghost = WriteOverride(new LabURI($"res://PS2/{Beach}/GameObject/Ghost"), typeof(GameObject), Values(("Alias", "Ghost")));
+        var trigger = WriteOverride(crab.URI, typeof(Trigger), Values(("Alias", "A trigger crab")), path: Path.Combine(Path.GetDirectoryName(OverridePath(crab.URI))!, "Trigger crab.override"));
+        var lines = Logged(() => store.Refresh([ghost, trigger]));
+
+        Assert.Equal(new HashSet<string> { ghost, trigger }, store.Orphans.ToHashSet());
+        Assert.Contains(lines, line => line.Contains(ghost) && line.Contains("which the project doesn't have"));
+        Assert.Contains(lines, line => line.Contains(trigger) && line.Contains("it's kept and not applied"));
+    }
+
+    // An override file is anyone's text: what makes the asset an asset of its package (its URI, references) isn't a value an override
+    // changes, and a link to no asset isn't applied either; both are told, the rest of the file applies
+    [Fact]
+    public void WhatNoOverrideChangesIsLeftOutAndTold()
+    {
+        var sky = new LabURI($"res://PS2/{Beach}/Skydome/Sky");
+        var bird = new LabURI("res://Global PS2/GameObject/Bird");
+        var chunk = AddBeach(Resource("Crate"));
+        chunk.Skydome = sky;
+        chunk.Overrides = [new AssetOverride { Asset = bird, Values = { ["AssetData.Kept"] = 1 } }];
+        _project.Project.Serialize();
+        var references = chunk.References.ToList();
+        var delta = Values(("URI", Link(new LabURI($"res://PS2/{Beach}/Elsewhere"))), ("Alias", "The project's beach"), ("Skydome", new JObject { ["_uri"] = "x" }));
+        delta.Unset.Add("References");
+        var resources = new ListDelta();
+        resources.Add.Add(new JObject { ["_uri"] = 5 });
+        resources.Add.Add(Link(Resource("Rat")));
+        delta.Lists["ChunkResources"] = resources;
+        var ownValues = new ListDelta();
+        ownValues.Change[bird.ToString()] = Values(("Values['AssetData.Model']", new JObject { ["_uri"] = "Model" }));
+        delta.Lists["Overrides"] = ownValues;
+        var path = WriteOverride(chunk, delta);
+
+        TT_Lab.Project.Project? project = null;
+        var lines = Logged(() => project = Reopen());
+
+        var opened = project!.AssetManager.GetAsset<LevelChunk>(chunk.URI);
+        Assert.Equal("The project's beach", opened.Alias);
+        Assert.Equal(sky, opened.Skydome);
+        Assert.Equal([Resource("Crate"), Resource("Rat")], opened.ChunkResources);
+        Assert.Equal(references.Append(Resource("Rat")), opened.References);
+        Assert.Equal(["AssetData.Kept"], Assert.Single(opened.Overrides).Values.Keys);
+        var told = Assert.Single(lines, line => line.Contains(path) && line.Contains("left out"));
+        Assert.Contains("URI", told);
+        Assert.Contains("References", told);
+        Assert.Contains("Skydome", told);
+        Assert.Contains("an element added to ChunkResources", told);
+        Assert.Contains($"of {bird} in Overrides", told);
+        // Nothing else was told: what's left out doesn't come back as something the layer can't do
+        Assert.DoesNotContain(lines, line => line.Contains("The override of"));
+        Assert.Contains("Skydome", project.Overrides.DeltasOf(chunk.URI).Single().Override.Delta.Set.Keys);
+        Assert.DoesNotContain("Skydome", project.Overrides.DeltasOf(chunk.URI).Single().Metadata.Set.Keys);
+    }
+
+    // A value the asset or its data can't take fails reading it naming the override's file, not the game's file, which reads; a game's file
+    // that doesn't read on its own is the one named
+    [Fact]
+    public void AValueTheAssetCantTakeNamesItsOverride()
+    {
+        var crab = AddCrab();
+        _project.Project.Serialize();
+        var path = WriteOverride(crab, Values(("LayoutID", "x")));
+
+        var exception = Assert.ThrowsAny<Exception>(Reopen);
+
+        var reason = Assert.IsType<OverrideValuesException>(exception is AggregateException aggregate ? aggregate.Flatten().InnerExceptions[0] : exception);
+        Assert.Equal(path, reason.OverrideFile);
+        Assert.Contains(path, reason.Message);
+        Assert.Contains("LayoutID", reason.Message);
+        Assert.DoesNotContain("Crab.json", reason.Message);
+        Assert.DoesNotContain(", line ", reason.Message);
+
+        WriteOverride(crab, Values(("AssetData.ExitPointCount", "seven")));
+        var opened = Reopen().AssetManager.GetAsset<GameObject>(crab.URI);
+        var dataReason = Assert.Throws<OverrideValuesException>(() => ((IAsset)opened).GetData<GameObjectData>());
+        Assert.Contains(path, dataReason.Message);
+        Assert.Contains("ExitPointCount", dataReason.Message);
+        Assert.DoesNotContain(", line ", dataReason.Message);
+
+        var retail = JObject.Parse(File.ReadAllText(crab.FullDataPath));
+        retail["JointIdCount"] = "nine";
+        File.WriteAllText(crab.FullDataPath, retail.ToString(Formatting.Indented));
+        WriteOverride(crab, Values(("AssetData.ExitPointCount", 7)));
+        opened = Reopen().AssetManager.GetAsset<GameObject>(crab.URI);
+        var fileReason = Assert.Throws<JsonSerializationException>(() => ((IAsset)opened).GetData<GameObjectData>());
+        Assert.Contains("Crab.data", fileReason.Message);
+        Assert.DoesNotContain(path, fileReason.Message);
     }
 
     // Reading an asset's file again replaces what it keeps, what an edit put into a dictionary or list goes, and the overrides' values come

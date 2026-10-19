@@ -28,7 +28,8 @@ public static class AssetFiles
     /// <summary>
     /// The asset of the metadata file, read with its layers' values merged in before it's read: what reading it does
     /// (<see cref="IAsset.Deserialize"/>) and what's done once the project's assets are read (<see cref="IAsset.PostDeserialize"/>) see
-    /// them. The references of an asset with layers are what its file has and every link its layers' values and additions have
+    /// them. The references of an asset with layers are what its file has and every link its layers' values and additions have. A value the
+    /// asset can't take fails it naming its override's file (<see cref="OverrideValuesException"/>)
     /// </summary>
     /// <param name="type">The asset's type when the caller knows it, else the one the file names</param>
     public static IAsset ReadMetadata(string path, OverrideStore? store, Type? type = null)
@@ -36,23 +37,71 @@ public static class AssetFiles
         var json = File.ReadAllText(path);
         var header = JsonConvert.DeserializeObject<Header>(json);
         type ??= TypeKeys.ResolveAsset(header?.Type) ?? throw new ProjectException(header?.Type == null ? "it names no asset type" : $"unknown asset type {header.Type}");
+        var layers = store is { IsEmpty: false } && header?.URI is { } uri ? store.LayersOf(uri, type) : [];
+        return Read(json, type, store, layers);
+    }
+
+    /// <summary>
+    /// The asset of the metadata file with the layers given put in, the ones below the project's for its baseline
+    /// (<see cref="OverrideStore.Baseline"/>)
+    /// </summary>
+    internal static IAsset ReadMetadata(string path, Type type, OverrideStore store, IReadOnlyList<LayerOverride> layers)
+    {
+        return Read(File.ReadAllText(path), type, store, layers);
+    }
+
+    private static IAsset Read(string json, Type type, OverrideStore? store, IReadOnlyList<LayerOverride> layers)
+    {
+        if (store == null || layers.Count == 0)
+        {
+            return Deserialized(json, type);
+        }
+
+        try
+        {
+            return Deserialized(Merged(json, type, store, layers), type);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            throw FaultOf(layers, exception, count => Deserialized(count == 0 ? json : Merged(json, type, store, layers.Take(count).ToList()), type));
+        }
+    }
+
+    private static IAsset Deserialized(string json, Type type)
+    {
         var asset = (IAsset)Activator.CreateInstance(type)!;
-        asset.Deserialize(header?.URI is { } uri ? MergedMetadata(json, uri, type, store) : json);
+        asset.Deserialize(json);
         return asset;
     }
 
-    // The metadata file's text with the layers' values of the asset in it, the text as it is without any
-    private static string MergedMetadata(string json, LabURI uri, Type type, OverrideStore? store)
+    // The metadata file's text with the layers' values of the asset in it
+    private static string Merged(string json, Type type, OverrideStore store, IReadOnlyList<LayerOverride> layers)
     {
-        if (store == null || store.IsEmpty || store.LayersOf(uri, type) is not { Count: > 0 } layers)
-        {
-            return json;
-        }
-
         var metadata = ParseObject(json);
-        store.ApplyMetadata(metadata, uri, type, layers);
+        store.ApplyMetadata(metadata, layers[0].Override.Asset, type, layers);
         AddReferences(metadata, layers);
         return metadata.ToString(Formatting.None);
+    }
+
+    /// <summary>
+    /// Why the file couldn't be read with its layers' values, worked out by reading it with one layer more at a time from none: the file's
+    /// own error when it can't be read on its own, else an <see cref="OverrideValuesException"/> naming the first layer it can't be read with
+    /// </summary>
+    internal static Exception FaultOf(IReadOnlyList<LayerOverride> layers, Exception exception, Action<int> readWith)
+    {
+        for (var count = 0; count < layers.Count; count++)
+        {
+            try
+            {
+                readWith(count);
+            }
+            catch (Exception failed) when (failed is not OutOfMemoryException)
+            {
+                return count == 0 ? failed : OverrideValuesException.Of(layers[count - 1], failed);
+            }
+        }
+
+        return OverrideValuesException.Of(layers[^1], exception);
     }
 
     // The game's assets' references aren't kept in their overrides: what the layers link to is added to the file's, which deleting and moving
@@ -66,7 +115,7 @@ public static class AssetFiles
 
         var empty = LabURI.Empty.ToString();
         var known = references.OfType<JObject>().Select(link => (string?)link["_uri"]).OfType<string>().ToHashSet(StringComparer.Ordinal);
-        foreach (var link in layers.SelectMany(layer => OverrideStore.LinksIn(layer.Override.Delta)))
+        foreach (var link in layers.SelectMany(OverrideStore.LinksIn))
         {
             if (link != empty && known.Add(link))
             {
