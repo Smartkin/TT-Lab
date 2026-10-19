@@ -25,6 +25,11 @@
         <ProjectReference Include="..\TwinTech\TwinTech.csproj" />
     </ItemGroup>
 
+    <!-- The helpers both test projects share, of TT Lab.Core and TwinTech alone -->
+    <ItemGroup>
+        <Compile Include="..\TestSupport\**\*.cs" LinkBase="TestSupport" />
+    </ItemGroup>
+
     <ItemGroup>
         <Using Include="Xunit" />
     </ItemGroup>

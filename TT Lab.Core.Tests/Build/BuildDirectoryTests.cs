@@ -1,5 +1,4 @@
 using System.Text;
-using Splat;
 using TT_Lab.AssetData.Global;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
@@ -38,7 +37,7 @@ public sealed class BuildDirectoryTests : IDisposable
     {
         public override void ExportToFile(ITwinItemFactory factory, string directory)
         {
-            Directory.SetCurrentDirectory(Path.Combine(Locator.Current.GetService<ProjectManager>()!.OpenedProject!.ProjectPath, "assets"));
+            Directory.SetCurrentDirectory(Path.Combine(ProjectContext.Current!.ProjectPath, "assets"));
             base.ExportToFile(factory, directory);
         }
     }

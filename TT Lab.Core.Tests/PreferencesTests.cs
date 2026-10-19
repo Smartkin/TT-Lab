@@ -1,4 +1,3 @@
-using System.Reflection;
 using Newtonsoft.Json.Linq;
 using TT_Lab.Tests.Support;
 
@@ -107,20 +106,5 @@ public sealed class PreferencesTests : IDisposable
         Preferences.Load();
 
         Assert.Equal("loaded", Preferences.GetPreference<string>(key));
-    }
-
-    // The editor's keys are registered as soon as one is read, under the names settings files have them by
-    [Fact]
-    public void TheEditorsKeysAreRegisteredUnderTheirNames()
-    {
-        var keys = typeof(UiPreferences).GetFields(BindingFlags.Public | BindingFlags.Static).ToList();
-
-        Assert.NotEmpty(keys);
-        Assert.All(keys, field =>
-        {
-            var key = (string)field.GetValue(null)!;
-            Assert.Equal(field.Name, key);
-            Assert.NotNull(Preferences.GetPreference<object>(key));
-        });
     }
 }

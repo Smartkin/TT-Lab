@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using TT_Lab.AssetData.Instance.Scenery;
 using TT_Lab.Assets.Graphics;
+using TT_Lab.Tests.Support;
 using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.Tests.Assets;
@@ -32,7 +33,7 @@ public class SchemaTests
         ["YScrollFormula"] = typeof(TwinShader.YScrollFormula)
     };
 
-    public static JsonObject Schema { get; } = LoadSchema();
+    private static JsonObject Schema => AddOnSchema.Schema;
 
     [Fact]
     public void AddOnKnowsTheGamesEnums()
@@ -65,36 +66,5 @@ public class SchemaTests
 
         Assert.Equal(SceneryFog.Tables.Select(table => table.Name), names);
         Assert.Equal(SceneryFog.Colors.Select(color => new[] { (int)color.R, color.G, color.B, color.A }), colors);
-    }
-
-    /// <summary>
-    /// Keys the add-on knows for a type of the given kinds of elements, null when it doesn't know the type
-    /// </summary>
-    public static HashSet<string>? KnownKeys(string type, params string[] kinds)
-    {
-        var types = Schema["types"]!.AsObject();
-        foreach (var kind in kinds)
-        {
-            if (types[kind]![type] is JsonArray keys)
-            {
-                return keys.Select(key => key!.GetValue<string>()).ToHashSet();
-            }
-        }
-
-        return null;
-    }
-
-    private static JsonObject LoadSchema()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
-        {
-            var path = Path.Combine(directory.FullName, "TT Lab", "BlenderTools", "twin_tech_tools", "schema.json");
-            if (File.Exists(path))
-            {
-                return JsonNode.Parse(File.ReadAllText(path))!.AsObject();
-            }
-        }
-
-        throw new FileNotFoundException("The Blender add-on's schema.json wasn't found above the tests");
     }
 }

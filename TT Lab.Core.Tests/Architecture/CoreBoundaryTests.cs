@@ -22,7 +22,8 @@ public sealed class CoreBoundaryTests
     public void TheCoreIsAnAssemblyOfItsOwn()
     {
         Assert.Equal("TT Lab.Core", Core.GetName().Name);
-        Assert.NotSame(Core, typeof(App).Assembly);
+        // These tests reference the core and TwinTech alone, TT Lab's application is no type of the core's
+        Assert.Null(Core.GetType("TT_Lab.App"));
     }
 
     [Fact]
@@ -92,8 +93,9 @@ public sealed class CoreBoundaryTests
         return names;
     }
 
-    // The packages and projects the core references and what those depend on in turn, from the tests' deps.json: a package the core's code
-    // doesn't use gets no assembly reference, and still goes to every program using the core
+    // The packages and projects the core references and what those depend on in turn, from the tests' deps.json (these tests reference the
+    // core and TwinTech alone, so it has them as every program using the core gets them): a package the core's code doesn't use gets no
+    // assembly reference, and still goes to every program using the core
     private static HashSet<string> DependedOnLibraries(string root)
     {
         var depsFile = Path.ChangeExtension(typeof(CoreBoundaryTests).Assembly.Location, ".deps.json");

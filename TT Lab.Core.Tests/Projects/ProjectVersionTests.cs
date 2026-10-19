@@ -1,5 +1,4 @@
 using Newtonsoft.Json.Linq;
-using Splat;
 using TT_Lab.Project;
 using TT_Lab.Tests.Support;
 
@@ -31,7 +30,7 @@ public sealed class ProjectVersionTests : IDisposable
     {
         TT_Lab.Project.Project.Deserialize(_projectFile);
 
-        var opened = Locator.Current.GetService<ProjectManager>()!.OpenedProject!;
+        var opened = _project.Manager.OpenedProject!;
         Assert.NotSame(_project.Project, opened);
         Assert.Equal(_project.Project.Version, opened.Version);
     }

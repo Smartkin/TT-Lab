@@ -52,8 +52,10 @@ jobs:
         working-directory: TT Lab/BlenderTools
         run: python scripts/package_addon.py
 
+      # Every test project of the solution (TT Lab.Tests, TT Lab.Core.Tests), a results file each: one file name for all of them kept the last
+      # project's results alone
       - name: Test
-        run: dotnet test "TT Lab.Tests/TT Lab.Tests.csproj" -c Release --logger "trx;LogFileName=results.trx" --logger "console;verbosity=normal" --results-directory TestResults
+        run: dotnet test "TT Lab.sln" -c Release --logger "trx;LogFilePrefix=results" --logger "console;verbosity=normal" --results-directory TestResults
 
       - name: Upload test results
         if: always()

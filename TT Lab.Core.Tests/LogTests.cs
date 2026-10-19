@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using TT_Lab.Tests.Support;
-using TT_Lab.ViewModels;
 
 namespace TT_Lab.Tests;
 
@@ -33,11 +32,10 @@ public sealed class LogTests
         Assert.EndsWith($": {marker} warning", ours[1].Line);
     }
 
-    // Projects are made and opened without a log panel too, clearing the log threw then
+    // Projects are made and opened without a log panel too (a program without TT Lab's has none), clearing the log threw then
     [Fact]
     public void ClearingWithoutAPanelOnlyTellsItsListeners()
     {
-        LogPanel.Attach(null);
         var cleared = 0;
         Action listener = () => cleared++;
         Log.Cleared += listener;

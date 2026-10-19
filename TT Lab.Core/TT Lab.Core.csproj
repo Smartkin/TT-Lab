@@ -39,6 +39,7 @@
     <ItemGroup>
         <InternalsVisibleTo Include="TT Lab" />
         <InternalsVisibleTo Include="TT Lab.Tests" />
+        <InternalsVisibleTo Include="TT Lab.Core.Tests" />
     </ItemGroup>
 
     <!-- The native PS2ImageMaker libraries in Libraries/Native are copied by NativeLibs.targets, which every app imports: a library's copy
