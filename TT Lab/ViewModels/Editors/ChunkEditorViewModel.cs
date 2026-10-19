@@ -23,6 +23,7 @@ using TT_Lab.Extensions;
 using TT_Lab.Rendering;
 using TT_Lab.Rendering.Objects;
 using TT_Lab.Rendering.Objects.SceneInstances;
+using TT_Lab.Rendering.Providers;
 using TT_Lab.Rendering.Scene;
 using TT_Lab.ServiceProviders;
 using TT_Lab.Services;

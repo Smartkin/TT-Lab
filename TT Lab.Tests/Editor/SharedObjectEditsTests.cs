@@ -8,6 +8,7 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Rendering.Providers;
 using TT_Lab.ServiceProviders;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels.Editors;
@@ -93,7 +94,7 @@ public sealed class SharedObjectEditsTests : IDisposable
         .ToList();
 
     // The model the scene draws the instance with
-    private static LabURI ModelOf(PropertyNode resource) => ((IAsset)resource.Find("[data]")!.Target).GetData<ObjectInstanceData>().ModelOf(resource);
+    private static LabURI ModelOf(PropertyNode resource) => ObjectInstanceDataObjects.ModelOf(((IAsset)resource.Find("[data]")!.Target).GetData<ObjectInstanceData>(), resource);
 
     // What a link under the instance's object leads to, the asset a chunk's view is of
     private static IAsset LinkedBy(PropertyNode link)

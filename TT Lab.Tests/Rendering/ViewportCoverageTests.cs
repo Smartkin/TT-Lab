@@ -54,6 +54,15 @@ public sealed class ViewportCoverageTests
         typeof(TriggerData),
     };
 
+    // The shown types whose objects a provider of their own makes, not the data's override: the core split moves them one group at a time
+    public static TheoryData<Type, Type> ProvidedTypes => new()
+    {
+        { typeof(SerializableAsset), typeof(SerializableAssetObjects) },
+        { typeof(LevelChunk), typeof(LevelChunkObjects) },
+        { typeof(ObjectInstanceData), typeof(ObjectInstanceDataObjects) },
+        { typeof(SceneryData), typeof(SceneryDataObjects) },
+    };
+
     // The object's property is the node its provider was given
     private static ViewportObject Named(string name, PropertyNode property) => new(null!, name, property);
 
@@ -84,6 +93,16 @@ public sealed class ViewportCoverageTests
 
         Assert.False(provided && overridden, $"{type.Name} has a provider, its override of GetViewportObjects is never asked");
         Assert.True(provided || overridden, $"{type.Name} has neither a provider nor an override of GetViewportObjects, a viewport shows nothing of it");
+    }
+
+    [Theory]
+    [MemberData(nameof(ProvidedTypes))]
+    public void TheProvidedTypesHaveTheirOwnProviders(Type type, Type provider)
+    {
+        Assert.Contains<object[]>(ShownTypes, row => (Type)row[0] == type);
+        Assert.IsType(provider, ViewportObjectProviders.ProviderFor(type));
+        Assert.False(typeof(AbstractAssetData).IsAssignableFrom(type) && OverrideOf(type) != typeof(AbstractAssetData),
+            $"{type.Name} has its provider, an override of GetViewportObjects it or a base class has is never asked");
     }
 
     // Moving a base class's override into a provider before its derived classes' (the particles' and the default chunk's particles') would

@@ -2,6 +2,8 @@ using Avalonia.Headless.XUnit;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.AssetData.Instance.Scenery;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Rendering;
+using TT_Lab.Rendering.Providers;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Descs;
@@ -39,5 +41,16 @@ public sealed class SceneryFogTests : IDisposable
         Assert.Equal("Green", field.SelectedChoice!.Name);
         // One the game has no table for is still shown
         Assert.Equal("Not a table", SceneryFog.Find(9).Name);
+    }
+
+    // The viewport draws a chunk's fog the way the chunk's version of the game does
+    [Fact]
+    public void AScenerysFogIsItsVersionOfTheGames()
+    {
+        var ps2 = _project.Add(new Scenery { Chunk = "levels/test" }, "Scenery");
+        var xbox = _project.Add(new Scenery { Chunk = "levels/test" }, "XboxScenery", 0, _project.Project.XboxPackage);
+
+        Assert.Equal(new GameFog(3, false), new SceneryData(ps2) { Fog = 3 }.GetFog());
+        Assert.Equal(new GameFog(3, true), new SceneryData(xbox) { Fog = 3 }.GetFog());
     }
 }
