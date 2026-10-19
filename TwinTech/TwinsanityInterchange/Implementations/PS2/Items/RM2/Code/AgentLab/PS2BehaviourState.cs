@@ -9,6 +9,7 @@ using Twinsanity.AgentLab.Resolvers.Interfaces;
 using Twinsanity.AgentLab.Resolvers.Interfaces.Decompiler;
 using Twinsanity.Libraries;
 using Twinsanity.AgentLab;
+using Twinsanity.AgentLab.Syntax;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 
@@ -60,19 +61,6 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
 
             writer.WriteLine();
 
-            if (ControlPacket != null)
-            {
-                StringUtils.WriteLineTabulated(writer, $"[ControlPacket({ControlPacket.Name})]", tabs);
-            }
-            if (UsesObjectSlot)
-            {
-                StringUtils.WriteLineTabulated(writer, $"[UseObjectSlot({(ITwinBehaviourState.ObjectBehaviourSlots)BehaviourIndexOrSlot})]", tabs);
-            }
-            if (Interrupting)
-            {
-                StringUtils.WriteLineTabulated(writer, "[Interrupting]", tabs);
-            }
-
             for (var i = 0; i < Bodies.Count; i++)
             {
                 Bodies[i].IsCompletionBody = HasCompletionBody && i == 0;
@@ -80,9 +68,10 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
 
             // A completion block marks the first body, the attribute is only for a first body that can't be written as one
             var firstIsCompletionBlock = Bodies.Count > 0 && (Bodies[0].Condition == null || Bodies[0].Condition.IsPlainNext);
-            if (HasCompletionBody && !firstIsCompletionBlock)
+            var slot = UsesObjectSlot ? ((ITwinBehaviourState.ObjectBehaviourSlots)BehaviourIndexOrSlot).ToString() : null;
+            foreach (var attribute in AgentLabFormat.StateAttributes(ControlPacket?.Name, slot, Interrupting, HasCompletionBody && !firstIsCompletionBlock))
             {
-                StringUtils.WriteLineTabulated(writer, "[SkipFirstBody]", tabs);
+                StringUtils.WriteLineTabulated(writer, attribute, tabs);
             }
 
             var behaviourIndex = stateResolver?.ResolveBehaviour() ?? BehaviourIndexOrSlot.ToString();
@@ -90,24 +79,15 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
             {
                 behaviourIndex = null;
             }
-            
-            if (behaviourIndex != null && !UsesObjectSlot)
-            {
-                // A behaviour's name is written as it is, a URI or an index as a string
-                var reference = AgentLabLexer.IsIdentifier(behaviourIndex) && !AgentLabLexer.IsReservedKeyword(behaviourIndex) ? behaviourIndex : $"\"{behaviourIndex}\"";
-                StringUtils.WriteLineTabulated(writer, $"state State_{Index}({reference}) {{", tabs);
-            }
-            else
-            {
-                StringUtils.WriteLineTabulated(writer, $"state State_{Index}() {{", tabs);
-            }
 
+            // A behaviour's name is written as it is, a URI or an index as a string
+            StringUtils.WriteLineTabulated(writer, AgentLabFormat.StateHeader(AgentLabFormat.StateName(Index), UsesObjectSlot ? null : behaviourIndex), tabs);
             foreach (var body in Bodies)
             {
                 body.Decompile(resolver, writer, tabs + 1);
             }
-            
-            StringUtils.WriteLineTabulated(writer, "}", tabs);
+
+            StringUtils.WriteLineTabulated(writer, AgentLabFormat.CloseBrace, tabs);
             writer.WriteLine();
         }
 

@@ -6,6 +6,7 @@ using Twinsanity.AgentLab.AgentLabObjectDescs;
 using Twinsanity.AgentLab.AgentLabObjectDescs.PS2;
 using Twinsanity.AgentLab.Resolvers;
 using Twinsanity.AgentLab.Resolvers.Interfaces;
+using Twinsanity.AgentLab.Syntax;
 using Twinsanity.Libraries;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
@@ -53,13 +54,13 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
         {
             if (IsPlainCompletion)
             {
-                StringUtils.WriteLineTabulated(writer, "completion {", tabs);
+                StringUtils.WriteLineTabulated(writer, AgentLabFormat.CompletionHead, tabs);
                 Condition?.DecompileValues(writer, tabs + 1, true);
             }
             else if (Condition == null)
             {
                 // Only bodies made by hand lack a condition, the game's all have one
-                StringUtils.WriteLineTabulated(writer, "else {", tabs);
+                StringUtils.WriteLineTabulated(writer, AgentLabFormat.ElseHead, tabs);
             }
             else
             {
@@ -68,7 +69,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
 
             if (RestartsState)
             {
-                StringUtils.WriteLineTabulated(writer, "restart = true;", tabs + 1);
+                StringUtils.WriteLineTabulated(writer, AgentLabFormat.RestartStatement(true), tabs + 1);
             }
 
             tabs += 1;
@@ -79,11 +80,11 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
 
             if (HasStateJump)
             {
-                StringUtils.WriteLineTabulated(writer, $"execute State_{JumpToState};", tabs);
+                StringUtils.WriteLineTabulated(writer, AgentLabFormat.Execute(AgentLabFormat.StateName(JumpToState)), tabs);
             }
 
             tabs -= 1;
-            StringUtils.WriteLineTabulated(writer, "}", tabs);
+            StringUtils.WriteLineTabulated(writer, AgentLabFormat.CloseBrace, tabs);
         }
 
         public void Read(BinaryReader reader, int length)

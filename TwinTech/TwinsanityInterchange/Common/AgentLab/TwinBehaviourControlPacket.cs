@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using Twinsanity.AgentLab.Resolvers;
 using Twinsanity.AgentLab.Resolvers.Interfaces;
+using Twinsanity.AgentLab.Syntax;
 using Twinsanity.Libraries;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
@@ -141,55 +142,11 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
         }
         public void WriteText(StreamWriter writer, Int32 tabs = 0)
         {
-            Name = $"ControlPacket_{PacketIndex}";
-            StringUtils.WriteLineTabulated(writer, $"packet {Name} {"{"}", tabs);
-            StringUtils.WriteLineTabulated(writer, "settings {", tabs + 1);
+            Name = AgentLabFormat.ControlPacketName(PacketIndex);
+            foreach (var line in AgentLabFormat.ControlPacket(Name, this))
             {
-                StringUtils.WriteLineTabulated(writer, $"Space = {Space};", tabs + 2);
-                StringUtils.WriteLineTabulated(writer, $"Motion = {Motion};", tabs + 2);
-                StringUtils.WriteLineTabulated(writer, $"ContinuousRotate = {ContinuousRotate};", tabs + 2);
-                StringUtils.WriteLineTabulated(writer, $"AccelerationFunction = {AccelerationFunction};", tabs + 2);
-                StringUtils.WriteLineTabulated(writer, $"Translates = {Translates.ToString().ToLower()};", tabs + 2);
-                StringUtils.WriteLineTabulated(writer, $"Rotates = {Rotates.ToString().ToLower()};", tabs + 2);
-                StringUtils.WriteLineTabulated(writer, $"TranslationContinues = {TranslationContinues.ToString().ToLower()};", tabs + 2);
-                StringUtils.WriteLineTabulated(writer, $"TracksDestination = {TracksDestination.ToString().ToLower()};", tabs + 2);
-                StringUtils.WriteLineTabulated(writer, $"InterpolatesAngles = {InterpolatesAngles.ToString().ToLower()};", tabs + 2);
-                StringUtils.WriteLineTabulated(writer, $"YawFaces = {YawFaces.ToString().ToLower()};", tabs + 2);
-                StringUtils.WriteLineTabulated(writer, $"PitchFaces = {PitchFaces.ToString().ToLower()};", tabs + 2);
-                StringUtils.WriteLineTabulated(writer, $"OrientsPredicts = {OrientsPredicts.ToString().ToLower()};", tabs + 2);
-                StringUtils.WriteLineTabulated(writer, $"KeyIsLocal = {KeyIsLocal.ToString().ToLower()};", tabs + 2);
-                StringUtils.WriteLineTabulated(writer, $"UsesRotator = {UsesRotator.ToString().ToLower()};", tabs + 2);
-                StringUtils.WriteLineTabulated(writer, $"UsesInterpolator = {UsesInterpolator.ToString().ToLower()};", tabs + 2);
-                StringUtils.WriteLineTabulated(writer, $"UsesPhysics = {UsesPhysics.ToString().ToLower()};", tabs + 2);
-                StringUtils.WriteLineTabulated(writer, $"ContinuouslyRotatesInWorldSpace = {ContinuouslyRotatesInWorldSpace.ToString().ToLower()};", tabs + 2);
-                StringUtils.WriteLineTabulated(writer, $"Axes = {Axes};", tabs + 2);
-                StringUtils.WriteLineTabulated(writer, $"Stalls = {Stalls.ToString().ToLower()};", tabs + 2);
+                StringUtils.WriteLineTabulated(writer, line.Text, tabs + line.Depth);
             }
-            StringUtils.WriteLineTabulated(writer, "}", tabs + 1);
-            StringUtils.WriteLineTabulated(writer, "data {", tabs + 1);
-            {
-                // Compiling gives the values float slots in the order they're written, so they're written in the order of their slots
-                var order = Enumerable.Range(0, Bytes.Count).Where(i => Bytes[i] != 0xFF).OrderBy(i => Bytes[i] >= 0x80 ? 0x100 + i : Bytes[i]).ToList();
-                foreach (var i in order)
-                {
-                    var packet = (ControlPacketData)i;
-                    if (Bytes[i] >= 0x80)
-                    {
-                        StringUtils.WriteLineTabulated(writer, $"{(ControlPacketData)i} = InstanceFloat[{Bytes[i] - 128}];", tabs + 2);
-                        continue;
-                    }
-                    if (IsIntegerPacket(packet))
-                    {
-                        StringUtils.WriteLineTabulated(writer, $"{(ControlPacketData)i} = {(UInt32)Floats[Bytes[i]]};", tabs + 2);
-                    }
-                    else
-                    {
-                        StringUtils.WriteLineTabulated(writer, $"{(ControlPacketData)i} = {BitConverter.UInt32BitsToSingle(Floats[Bytes[i]]).ToString(CultureInfo.InvariantCulture)};", tabs + 2);
-                    }
-                }
-            }
-            StringUtils.WriteLineTabulated(writer, "}", tabs + 1);
-            StringUtils.WriteLineTabulated(writer, "}", tabs);
         }
 
         public void ReadText(StreamReader reader)
