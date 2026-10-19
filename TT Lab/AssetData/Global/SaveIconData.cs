@@ -1,14 +1,8 @@
 ﻿using System;
-using System.Collections.Generic;
 using TT_Lab.AssetData.Graphics.TlModel;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Attributes;
-using TT_Lab.Rendering.Objects;
-using TT_Lab.ViewModels;
-using TT_Lab.ViewModels.Editors.Descs;
-using TT_Lab.ViewModels.Editors.PropertyGraph;
-using TT_Lab.ViewModels.Interfaces;
 using Newtonsoft.Json;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2;
 using Twinsanity.TwinsanityInterchange.Interfaces;
@@ -33,7 +27,7 @@ public class SaveIconData : AbstractAssetData
     /// <summary>
     /// The icon as the console's browser has it
     /// </summary>
-    [Editable(Caption = "Animation", EditorDescType = typeof(SaveIconAnimationEditorDesc), EditorOrientation = Avalonia.Controls.Dock.Top,
+    [Editable(Caption = "Animation", Editor = EditorKeys.SaveIconAnimation, Orientation = EditorOrientation.Top,
               Hint = "The icon's shapes blended by their weights over its frames, which the console's browser plays 60 a second times the icon's speed, over and over. Made in Blender: shape keys with their values keyed")]
     public PS2SaveIcon Icon { get; set; }
 
@@ -42,18 +36,6 @@ public class SaveIconData : AbstractAssetData
     public override ITwinItem Export(ITwinItemFactory factory)
     {
         return Icon;
-    }
-
-    public override List<ViewportObject> GetViewportObjects(ViewportContext viewportContext, PropertyNode property)
-    {
-        var context = viewportContext.RenderContext;
-        var preview = new SaveIconPreview(context, Owner.URI, Icon);
-        var (min, max) = SaveIconPreview.GetBounds(Icon);
-        var editableObject = new EditableObject(context, preview, "SAVE_ICON_PREVIEW_EDITABLE", min, max - min)
-        {
-            IsSelectable = false
-        };
-        return [new ViewportObject(editableObject, $"SAVE_ICON_PREVIEW_{property.Path}", property, preview)];
     }
 
     public override void Import(LabURI package, String? variant, Int32? layoutId)

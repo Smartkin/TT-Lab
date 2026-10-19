@@ -71,6 +71,9 @@ public sealed class ViewportCoverageTests
         { typeof(PathData), typeof(PathDataObjects) },
         { typeof(PositionData), typeof(PositionDataObjects) },
         { typeof(OGIData), typeof(OGIDataObjects) },
+        { typeof(SaveIconData), typeof(SaveIconDataObjects) },
+        { typeof(MaterialData), typeof(MaterialDataObjects) },
+        { typeof(SkydomeData), typeof(SkydomeDataObjects) },
     };
 
     // The object's property is the node its provider was given

@@ -10,8 +10,6 @@ using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
 using TT_Lab.Project;
 using TT_Lab.Util;
-using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.Descs;
 
 namespace TT_Lab.Assets;
 
@@ -25,7 +23,7 @@ public class LevelChunk : SerializableAsset
 
     // Shown like the project tree, a folder for each kind of resource
     [JsonProperty(Required = Required.Always, ObjectCreationHandling = ObjectCreationHandling.Replace)]
-    [Editable(Caption = "Resources", EditorDescType = typeof(ChunkResourcesEditorDesc), EditorOrientation = Avalonia.Controls.Dock.Top)]
+    [Editable(Caption = "Resources", Editor = EditorKeys.ChunkResources, Orientation = EditorOrientation.Top)]
     [OnReferenceDeleted(DeletedReferenceAction.Remove)]
     [OverrideList(ListOverride.ByUri)]
     public List<LabURI> ChunkResources { get; set; } = [];
@@ -43,9 +41,9 @@ public class LevelChunk : SerializableAsset
 
     [JsonProperty(Required = Required.Always)]
     [Editable]
-    [EditorParam(DocumentCompositeViewModel.EditorExplicitOrder, -4)]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(Skydome))]
-    [EditorParam(UriLinkViewModel.IncludeEmpty, true)]
+    [EditorParam(EditorParams.ExplicitOrder, -4)]
+    [EditorParam(EditorParams.BrowseType, typeof(Skydome))]
+    [EditorParam(EditorParams.IncludeEmpty, true)]
     [EditorHiddenWhen(nameof(IsGlobalDefaultChunk))]
     [OnReferenceDeleted(DeletedReferenceAction.Clear)]
     public LabURI Skydome { get; set; } = LabURI.Empty;

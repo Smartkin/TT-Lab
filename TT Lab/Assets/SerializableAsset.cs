@@ -11,10 +11,8 @@ using TT_Lab.AssetData;
 using TT_Lab.Attributes;
 using TT_Lab.Project;
 using TT_Lab.Util;
-using TT_Lab.ViewModels.Editors;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items;
-using TT_Lab.ViewModels.Editors.Descs;
 
 namespace TT_Lab.Assets;
 
@@ -92,13 +90,13 @@ public abstract class SerializableAsset : IAsset
     protected virtual string BuildSettings() => string.Empty;
     
     [Editable]
-    [EditorParam(DocumentCompositeViewModel.EditorExplicitOrder, -5)]
-    [EditorParam(TextFieldViewModel.TextFieldAsciiOnly, true)]
+    [EditorParam(EditorParams.ExplicitOrder, -5)]
+    [EditorParam(EditorParams.TextFieldAsciiOnly, true)]
     public String Alias { get; set; }
     
     [Editable]
-    [EditorParam(DocumentCompositeViewModel.EditorExplicitOrder, Int32.MaxValue)]
-    [EditorParam(DocumentCompositeViewModel.EditorInline, true)]
+    [EditorParam(EditorParams.ExplicitOrder, Int32.MaxValue)]
+    [EditorParam(EditorParams.Inline, true)]
     public AbstractAssetData? AssetData
     {
         // Builds work on their scope's data, or on the asset's own when an editor has it loaded
@@ -110,8 +108,8 @@ public abstract class SerializableAsset : IAsset
     internal AbstractAssetData? LoadedData => _assetData;
 
     public String Chunk { get; set; }
-    [Editable(EditorDescType = typeof(LayoutEditorDesc))]
-    [EditorParam(DocumentCompositeViewModel.EditorExplicitOrder, -4)]
+    [Editable(Editor = EditorKeys.Layout)]
+    [EditorParam(EditorParams.ExplicitOrder, -4)]
     public Int32? LayoutID { get; set; }
     public Boolean IsLoaded => AssetData is { Disposed: false };
     public bool IsInternal { get; set; } = false;

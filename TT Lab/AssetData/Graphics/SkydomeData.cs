@@ -8,10 +8,6 @@ using TT_Lab.AssetData.Graphics.TlModel;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Attributes;
-using TT_Lab.Rendering.Objects;
-using TT_Lab.ViewModels;
-using TT_Lab.ViewModels.Editors.PropertyGraph;
-using TT_Lab.ViewModels.Interfaces;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items;
@@ -147,17 +143,5 @@ public class SkydomeData : AbstractAssetData
 
         section = graphicsSection.GetItem<ITwinSection>(Constants.GRAPHICS_SKYDOMES_SECTION);
         return base.ResolveChunkResources(factory, section, id, layoutId);
-    }
-
-    public override List<ViewportObject> GetViewportObjects(ViewportContext viewportContext,
-        PropertyNode property)
-    {
-        var visual = new Skydome(viewportContext.RenderContext, this, viewportContext.RenderContext.MeshService);
-        var editableObject = new EditableObject(viewportContext.RenderContext, visual, "SKYDOME_EDITABLE")
-        {
-            IsSelectable = false
-        };
-        var sky = Owner.URI;
-        return [new ViewportObject(editableObject, $"SKYDOME_EDITABLE_{property.Path}", property) { Category = ViewportObjectCategory.Skydome, Draws = uri => uri == sky }];
     }
 }

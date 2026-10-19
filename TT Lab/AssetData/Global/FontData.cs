@@ -6,8 +6,6 @@ using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Global;
 using TT_Lab.Attributes;
 using TT_Lab.Util;
-using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.Descs;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 
@@ -32,15 +30,15 @@ public class FontData : AbstractAssetData
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Font Pages", Hint = "The game's font keeps 3 pages at most")]
-    [EditorParam(DocumentCollectionViewModel.MaxCount, MaxPages)]
+    [EditorParam(EditorParams.MaxCount, MaxPages)]
     public List<LabURI> FontPages { get; set; }
     
     /// <summary>
     /// A box per character from the space on: its page (0 or 1 the first, 2 the second...), its left column and the row under its
-    /// bottom one (the pages are upside down), its size. Edited on the pages with <see cref="FontEditorDesc"/>
+    /// bottom one (the pages are upside down), its size. Edited on the pages with TT Lab's font editor (<see cref="EditorKeys.Font"/>)
     /// </summary>
     [JsonProperty(Required = Required.Always)]
-    [Editable(Caption = "Characters", EditorDescType = typeof(FontEditorDesc), EditorOrientation = Avalonia.Controls.Dock.Top)]
+    [Editable(Caption = "Characters", Editor = EditorKeys.Font, Orientation = EditorOrientation.Top)]
     public List<VectorCharacterData> CharacterData { get; set; }
     
     [JsonProperty(Required = Required.Always)]

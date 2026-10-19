@@ -10,14 +10,7 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Attributes;
-using TT_Lab.Rendering.Objects;
-using TT_Lab.ViewModels;
-using TT_Lab.ViewModels.Editors.PropertyGraph;
-using TT_Lab.ViewModels.Interfaces;
-using GlmSharp;
 using TT_Lab.Attributes.EditorParamWrappers;
-using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.Descs;
 using Twinsanity.Libraries;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Enumerations;
@@ -60,7 +53,7 @@ public class MaterialData : AbstractAssetData
     /// </summary>
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "The types of the material's shaders: the game keeps a bit for each and loads the shaders' programs by them. Building writes them from the shaders",
-              EditorDescType = typeof(ActivatedShadersEditorDesc), EditorOrientation = Avalonia.Controls.Dock.Top)]
+              Editor = EditorKeys.ActivatedShaders, Orientation = EditorOrientation.Top)]
     [EditorReadOnly]
     public AppliedShaders ActivatedShaders { get; set; }
 
@@ -85,8 +78,8 @@ public class MaterialData : AbstractAssetData
     
     [JsonProperty(Required = Required.Always)]
     [Editable]
-    [EditorParam(DocumentModelViewModel.EditorExplicitOrder, -2)]
-    [EditorParam(TextFieldViewModel.TextFieldAsciiOnly, true)]
+    [EditorParam(EditorParams.ExplicitOrder, -2)]
+    [EditorParam(EditorParams.TextFieldAsciiOnly, true)]
     public String Name { get; set; }
     
     /// <summary>
@@ -94,40 +87,20 @@ public class MaterialData : AbstractAssetData
     /// <see cref="RenderBuckets"/>. Buckets only order the draws, the look is the shaders' in any of them
     /// </summary>
     [JsonProperty(Required = Required.Always)]
-    [Editable(Hint = "Which of the game's 28 render buckets the material's draws go into, drawn in bucket order: 0 skydomes (right after the screen's clear), 2 opaque scenery and objects, 3 opaque global objects, 6-19 alpha-blended (later ones draw over earlier ones), 22 particles, 24 the UI, 26 fonts. A bucket doesn't change how the material looks, only when it's drawn", EditorDescType = typeof(RenderBucketEditorDesc))]
-    [EditorParam(DocumentModelViewModel.EditorExplicitOrder, -1)]
+    [Editable(Hint = "Which of the game's 28 render buckets the material's draws go into, drawn in bucket order: 0 skydomes (right after the screen's clear), 2 opaque scenery and objects, 3 opaque global objects, 6-19 alpha-blended (later ones draw over earlier ones), 22 particles, 24 the UI, 26 fonts. A bucket doesn't change how the material looks, only when it's drawn", Editor = EditorKeys.RenderBucket)]
+    [EditorParam(EditorParams.ExplicitOrder, -1)]
     public UInt32 RenderBucket { get; set; }
     
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Shaders", Hint = "The game keeps a material's shaders in 4 slots, the count comes right after them (ReadMaterialShader)")]
-    [EditorParam(DocumentCollectionViewModel.ItemCaptionPrefix, "Shader")]
-    [EditorParam(DocumentCollectionViewModel.MaxCount, MaxShaders)]
-    [EditorParam(DocumentModelViewModel.EditorExplicitOrder, 1)]
+    [EditorParam(EditorParams.ItemCaptionPrefix, "Shader")]
+    [EditorParam(EditorParams.MaxCount, MaxShaders)]
+    [EditorParam(EditorParams.ExplicitOrder, 1)]
     public List<LabShader> Shaders { get; set; }
 
     protected override void Dispose(Boolean disposing)
     {
         Shaders.Clear();
-    }
-
-    public override List<ViewportObject> GetViewportObjects(ViewportContext viewportContext, PropertyNode property)
-    {
-        var context = viewportContext.RenderContext;
-        var preview = new MaterialPreview(context, this);
-        var editableObject = new EditableObject(context, preview, "MATERIAL_PREVIEW_EDITABLE", new vec3(-1, 0, -1), new vec3(2, 2, 2))
-        {
-            IsSelectable = false
-        };
-        var data = property.Find(nameof(SerializableAsset.AssetData)) ?? property;
-        return [new ViewportObject(editableObject, $"MATERIAL_PREVIEW_{property.Path}", property)
-        {
-            RenderDependencies = [data],
-            Refresh = () =>
-            {
-                preview.Refresh();
-                return true;
-            }
-        }];
     }
 
     public override String GetStringified()

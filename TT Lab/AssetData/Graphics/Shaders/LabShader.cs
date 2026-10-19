@@ -7,9 +7,6 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Attributes;
 using TT_Lab.Util;
-using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.Descs;
-using TT_Lab.ViewModels.Editors.PropertyGraph;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Common.ShaderAnimation;
 using static Twinsanity.TwinsanityInterchange.Common.TwinShader;
@@ -30,13 +27,12 @@ public class LabShader : IDocumentModel
     [Editable]
     public TwinShader.Type ShaderType { get; set; } = TwinShader.Type.StandardLit;
     
+    // It and the floats are shown for what the shader's type reads of them, captioned by what they are (TT Lab's LabShaderFields)
     [Editable(Hint = "The cloth deformations' mode (types 23 and 26)")]
-    [EditorLinkedField(typeof(ShaderParams), nameof(ShaderType))]
     public UInt32 IntParam { get; set; }
     
     [Editable(Hint = "The cloth deformations' speed and amplitudes (types 23 and 26), how far the reflection surface's copy of the frame moves by its normal (16), the screen copies' value (17 and 24), the waves' speed and amplitude (28)")]
-    [EditorParam(DocumentCollectionViewModel.IsCollectionEditable, false)]
-    [EditorLinkedField(typeof(ShaderParams), nameof(ShaderType))]
+    [EditorParam(EditorParams.IsCollectionEditable, false)]
     public Single[] FloatParam { get; set; } = new Single[4];
     
     [System.Text.Json.Serialization.JsonConverter(typeof(JsonEnumStringConverter<AlphaBlending>))]
@@ -68,12 +64,12 @@ public class LabShader : IDocumentModel
     
     [System.Text.Json.Serialization.JsonConverter(typeof(JsonEnumStringConverter<DestinationAlphaTestMode>))]
     [Editable]
-    [EditorLinkedField(typeof(DestinationAlphaRead), nameof(DAlphaTest))]
+    [ReadWhen(typeof(DestinationAlphaRead), nameof(DAlphaTest))]
     public DestinationAlphaTestMode DAlphaTestMode { get; set; }
     
     [System.Text.Json.Serialization.JsonConverter(typeof(JsonEnumStringConverter<DepthTestMethod>))]
     [Editable]
-    [EditorLinkedField(typeof(DepthTestRead), nameof(ShaderType))]
+    [ReadWhen(typeof(DepthTestRead), nameof(ShaderType))]
     public DepthTestMethod DepthTest { get; set; } = DepthTestMethod.GEQUAL;
     
     [System.Text.Json.Serialization.JsonConverter(typeof(JsonEnumStringConverter<ShadingMethod>))]
@@ -101,27 +97,27 @@ public class LabShader : IDocumentModel
     
     [System.Text.Json.Serialization.JsonConverter(typeof(JsonEnumStringConverter<ColorSpecMethod>))]
     [Editable]
-    [EditorLinkedField(typeof(CustomBlendRead), nameof(UseCustomAlphaRegSettings))]
+    [ReadWhen(typeof(CustomBlendRead), nameof(UseCustomAlphaRegSettings))]
     public ColorSpecMethod SpecOfColA { get; set; }
     
     [System.Text.Json.Serialization.JsonConverter(typeof(JsonEnumStringConverter<ColorSpecMethod>))]
     [Editable]
-    [EditorLinkedField(typeof(CustomBlendRead), nameof(UseCustomAlphaRegSettings))]
+    [ReadWhen(typeof(CustomBlendRead), nameof(UseCustomAlphaRegSettings))]
     public ColorSpecMethod SpecOfColB { get; set; }
     
     [System.Text.Json.Serialization.JsonConverter(typeof(JsonEnumStringConverter<AlphaSpecMethod>))]
     [Editable]
-    [EditorLinkedField(typeof(CustomBlendRead), nameof(UseCustomAlphaRegSettings))]
+    [ReadWhen(typeof(CustomBlendRead), nameof(UseCustomAlphaRegSettings))]
     public AlphaSpecMethod SpecOfAlphaC { get; set; }
     
     [System.Text.Json.Serialization.JsonConverter(typeof(JsonEnumStringConverter<ColorSpecMethod>))]
     [Editable]
-    [EditorLinkedField(typeof(CustomBlendRead), nameof(UseCustomAlphaRegSettings))]
+    [ReadWhen(typeof(CustomBlendRead), nameof(UseCustomAlphaRegSettings))]
     public ColorSpecMethod SpecOfColD { get; set; }
     
     [Editable]
-    [EditorLinkedField(typeof(FixedAlphaRead), nameof(UseCustomAlphaRegSettings))]
-    [EditorLinkedField(typeof(FixedAlphaRead), nameof(SpecOfAlphaC))]
+    [ReadWhen(typeof(FixedAlphaRead), nameof(UseCustomAlphaRegSettings))]
+    [ReadWhen(typeof(FixedAlphaRead), nameof(SpecOfAlphaC))]
     public Byte FixedAlphaValue { get; set; }
     
     [System.Text.Json.Serialization.JsonConverter(typeof(JsonEnumStringConverter<TextureFilter>))]
@@ -156,8 +152,8 @@ public class LabShader : IDocumentModel
     
     [System.Text.Json.Serialization.JsonIgnore]
     [Editable]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(Texture))]
-    [EditorParam(UriLinkViewModel.IncludeEmpty, true)]
+    [EditorParam(EditorParams.BrowseType, typeof(Texture))]
+    [EditorParam(EditorParams.IncludeEmpty, true)]
     public LabURI TextureId { get; set; } = LabURI.Empty;
     
     [Editable(Caption = "Unused value", Hint = "Never read by the game: 4 in every retail material but the UI's, which have 6")]
@@ -180,7 +176,7 @@ public class LabShader : IDocumentModel
     public Boolean AntiAliasing { get; set; }
     
     [Editable(Caption = "Animation drives color", Hint = "With an animation, its color track sets the shader color every frame (RGB times 256, alpha times 127)")]
-    [EditorLinkedField(typeof(AnimationColorRead), nameof(Animation))]
+    [ReadWhen(typeof(AnimationColorRead), nameof(Animation))]
     public Boolean AnimationDrivesColor { get; set; }
     
     [System.Text.Json.Serialization.JsonConverter(typeof(ShaderBinaryVector4Converter))]
@@ -192,19 +188,19 @@ public class LabShader : IDocumentModel
     [System.Text.Json.Serialization.JsonConverter(typeof(ShaderBinaryVector4Converter))]
     [Newtonsoft.Json.JsonConverter(typeof(BitsVector4Converter))]
     [Editable(Caption = "Shader color", Hint = "Only X's integer part reaches the shader's VU1 program as a byte: 0 in the retail materials, 1 in the UI's (1, 1, 1, 64); the rest have (0, 0, 0, 128)")]
-    [EditorLinkedField(typeof(ShaderColorRead), nameof(AnimationDrivesColor))]
-    [EditorLinkedField(typeof(ShaderColorRead), nameof(Animation))]
+    [ReadWhen(typeof(ShaderColorRead), nameof(AnimationDrivesColor))]
+    [ReadWhen(typeof(ShaderColorRead), nameof(Animation))]
     public Vector4 ShaderColor { get; set; } = new();
     
     [System.Text.Json.Serialization.JsonConverter(typeof(JsonVector4Converter))]
     [Newtonsoft.Json.JsonConverter(typeof(BitsVector4Converter))]
     [Editable(Caption = "UV scroll", Hint = "X and Y the U and V scroll's phases in turns, Z and W their speeds in turns a second, for the Scroll and Sway settings. The U's cosine sway moves V instead, a mistake of the game's")]
-    [EditorLinkedField(typeof(ScrollRead), nameof(XScrollSettings))]
-    [EditorLinkedField(typeof(ScrollRead), nameof(YScrollSettings))]
+    [ReadWhen(typeof(ScrollRead), nameof(XScrollSettings))]
+    [ReadWhen(typeof(ScrollRead), nameof(YScrollSettings))]
     public Vector4 UvScroll { get; set; } = new();
     
     [System.Text.Json.Serialization.JsonIgnore]
-    [Editable(IsConstructible = true, IsCopiedWhole = true, EditorDescType = typeof(ShaderAnimationEditorDesc), EditorOrientation = Avalonia.Controls.Dock.Top,
+    [Editable(IsConstructible = true, IsCopiedWhole = true, Editor = EditorKeys.ShaderAnimation, Orientation = EditorOrientation.Top,
               Hint = "Six tracks (U, V, red, green, blue, alpha) in 1/4096ths, static or a value per frame, looping at the frames per second. The FromAnimation scroll modes take U and V as the UV offset, 'Animation drives color' the color. The viewport plays it.")]
     public TwinShaderAnimation? Animation { get; set; }
 
@@ -455,114 +451,39 @@ public class LabShader : IDocumentModel
 
     // What the game only reads for some shader types or settings (the decomp's shaderclasses.cpp and shadersettings.cpp), grayed out while
     // it doesn't
-    /// <summary>
-    /// What the shader's type reads of its integer and floats (the decomp's cloth, screen copy and wave shaders: their readers and frame
-    /// updates), each shown captioned by what it is and the rest hidden
-    /// </summary>
-    private sealed class ShaderParams : IFieldChange
-    {
-        private const String TurnsSpeed = "How fast the waves' phases go round, in turns a second";
-
-        public void DataChanged(PropertyNode listeningNode, PropertyNode changedNode)
-        {
-            if (listeningNode.Target is not LabShader shader)
-            {
-                return;
-            }
-
-            if (listeningNode.Name == nameof(IntParam))
-            {
-                listeningNode.Presentation = ModeOf(shader.ShaderType);
-                return;
-            }
-
-            var (list, elements) = FloatsOf(shader.ShaderType);
-            listeningNode.Presentation = list;
-            foreach (var element in listeningNode.Children)
-            {
-                var index = element.Index ?? 0;
-                element.Presentation = index < elements.Length ? elements[index] : NodePresentation.Hidden;
-            }
-        }
-
-        public void Linked(PropertyNode listeningNode, PropertyNode changedNode) => DataChanged(listeningNode, changedNode);
-
-        private static NodePresentation ModeOf(TwinShader.Type type) => type switch
-        {
-            TwinShader.Type.UnlitClothDeformation => new NodePresentation(false, "Wave Mode", "0: the waves are the sines of their phases, 1: their cosines " +
-                "(the phases going round at the speed); from 2 on the phases move toward random places by the speed and are the waves themselves"),
-            TwinShader.Type.UnlitClothDeformation2 => new NodePresentation(false, "Wave Mode", "0: the waves are the sines of their phases, 1: their " +
-                "cosines, 2: the cosines times the cosine of a second phase going twice as fast (V's 2.3 times), the speed then in radians a second"),
-            _ => NodePresentation.Hidden,
-        };
-
-        private static (NodePresentation List, NodePresentation[] Elements) FloatsOf(TwinShader.Type type)
-        {
-            var hidden = NodePresentation.Hidden;
-            return type switch
-            {
-                TwinShader.Type.UnlitClothDeformation => (new NodePresentation(false, "Waves"),
-                [
-                    new NodePresentation(false, "Speed", TurnsSpeed + " (from Wave Mode 2 on, how much of the way toward their random places they go a second)"),
-                    new NodePresentation(false, "Amplitude", "How far the vertexes move along every axis"), hidden, hidden
-                ]),
-                TwinShader.Type.UnlitClothDeformation2 => (new NodePresentation(false, "Waves"),
-                [
-                    new NodePresentation(false, "Speed", TurnsSpeed + " (Wave Mode 2: radians a second)"),
-                    new NodePresentation(false, "Amplitude X", "How far the vertexes move along X"),
-                    new NodePresentation(false, "Amplitude Y", "How far the vertexes move along Y"),
-                    new NodePresentation(false, "Amplitude Z", "How far the vertexes move along Z")
-                ]),
-                TwinShader.Type.LitReflectionSurface => (new NodePresentation(false, "Reflection"),
-                [
-                    new NodePresentation(false, "Offset", "How far the copy of the frame the surface draws moves by its normal"), hidden, hidden, hidden
-                ]),
-                TwinShader.Type.SHADER_17 or TwinShader.Type.ScreenCopy => (new NodePresentation(false, "Screen Copy"),
-                [
-                    new NodePresentation(false, "Corner Value", "The float the screen copy's VU1 program gets with the screen's corner"), hidden, hidden, hidden
-                ]),
-                TwinShader.Type.WaveDeformation => (new NodePresentation(false, "Waves"),
-                [
-                    new NodePresentation(false, "Speed", TurnsSpeed), new NodePresentation(false, "Amplitude", "How far the vertexes move"), hidden, hidden
-                ]),
-                _ => (hidden, [hidden, hidden, hidden, hidden]),
-            };
-        }
-    }
-
-    private sealed class CustomBlendRead : ReadWhen<LabShader>
+    private sealed class CustomBlendRead : ReadRule<LabShader>
     {
         protected override Boolean IsRead(LabShader owner) => owner.UseCustomAlphaRegSettings;
     }
 
-    private sealed class FixedAlphaRead : ReadWhen<LabShader>
+    private sealed class FixedAlphaRead : ReadRule<LabShader>
     {
         protected override Boolean IsRead(LabShader owner) => owner.UseCustomAlphaRegSettings && owner.SpecOfAlphaC == AlphaSpecMethod.FIX;
     }
 
-    private sealed class DestinationAlphaRead : ReadWhen<LabShader>
+    private sealed class DestinationAlphaRead : ReadRule<LabShader>
     {
         protected override Boolean IsRead(LabShader owner) => owner.DAlphaTest == DestinationAlphaTest.ON;
     }
 
     // Skies always draw with ALWAYS
-    private sealed class DepthTestRead : ReadWhen<LabShader>
+    private sealed class DepthTestRead : ReadRule<LabShader>
     {
         protected override Boolean IsRead(LabShader owner) => owner.ShaderType != TwinShader.Type.UnlitSkydome;
     }
 
-    private sealed class ScrollRead : ReadWhen<LabShader>
+    private sealed class ScrollRead : ReadRule<LabShader>
     {
         protected override Boolean IsRead(LabShader owner) => owner.XScrollSettings >= XScrollFormula.Scroll || owner.YScrollSettings >= YScrollFormula.Scroll;
     }
 
-    private sealed class AnimationColorRead : ReadWhen<LabShader>
+    private sealed class AnimationColorRead : ReadRule<LabShader>
     {
         protected override Boolean IsRead(LabShader owner) => owner.Animation != null;
     }
 
     // The animation's color track sets it every frame
-    private sealed class ShaderColorRead : ReadWhen<LabShader>
+    private sealed class ShaderColorRead : ReadRule<LabShader>
     {
         protected override Boolean IsRead(LabShader owner) => !owner.AnimationDrivesColor || owner.Animation == null;
     }
