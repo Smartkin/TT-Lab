@@ -13,6 +13,7 @@ using TT_Lab.ServiceProviders;
 using TT_Lab.Tests.Support;
 using TT_Lab.Tools.Blender;
 using TT_Lab.ViewModels.Editors;
+using TT_Lab.ViewModels.ResourceTree;
 using TT_Lab.Views.Editors;
 
 namespace TT_Lab.Tests.Tools;

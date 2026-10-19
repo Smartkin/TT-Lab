@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Instance;
-using TT_Lab.ViewModels.ResourceTree;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 
@@ -66,11 +65,6 @@ namespace TT_Lab.Assets.Instance
                 AssetData.Load(DataLoadPath);
             }
             return AssetData;
-        }
-
-        protected override ResourceTreeElementViewModel CreateResourceTreeElement(ResourceTreeElementViewModel? parent = null)
-        {
-            return new InstanceElementGenericViewModel<Camera>(URI, parent);
         }
     }
 }

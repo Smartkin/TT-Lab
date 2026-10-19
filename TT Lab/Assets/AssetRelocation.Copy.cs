@@ -9,6 +9,7 @@ using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Hosting;
 using TT_Lab.Project;
+using TT_Lab.ViewModels.ResourceTree;
 
 using Path = System.IO.Path;
 

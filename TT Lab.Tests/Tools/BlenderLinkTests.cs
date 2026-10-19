@@ -23,6 +23,7 @@ using TT_Lab.Tools.Blender;
 using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Composite;
 using TT_Lab.ViewModels.Editors;
+using TT_Lab.ViewModels.ResourceTree;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 
 namespace TT_Lab.Tests.Tools;

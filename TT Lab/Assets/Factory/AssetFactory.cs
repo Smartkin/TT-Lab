@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using TT_Lab.Project;
 using TT_Lab.Services;
 using TT_Lab.Util;
+using TT_Lab.ViewModels.ResourceTree;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 
 namespace TT_Lab.Assets.Factory;

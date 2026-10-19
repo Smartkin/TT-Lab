@@ -5,7 +5,6 @@ using System.IO;
 using TT_Lab.AssetData;
 using TT_Lab.Attributes;
 using TT_Lab.Project;
-using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Assets;
 
@@ -88,9 +87,4 @@ public class Package : SerializableAsset
     }
 
     public override uint Section { get; }
-
-    protected override ResourceTreeElementViewModel CreateResourceTreeElement(ResourceTreeElementViewModel? parent = null)
-    {
-        return new PackageElementViewModel(URI, parent);
-    }
 }

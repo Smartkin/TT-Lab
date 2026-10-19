@@ -4,7 +4,6 @@ using System.IO;
 using TT_Lab.AssetData;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Project;
-using TT_Lab.ViewModels.ResourceTree;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.Assets;
@@ -172,11 +171,6 @@ public class Folder : SerializableAsset
         {
             assetManager.GetAsset(item).ResolveChunkResources(factory, section);
         }
-    }
-
-    protected override ResourceTreeElementViewModel CreateResourceTreeElement(ResourceTreeElementViewModel? parent = null)
-    {
-        return new FolderElementViewModel(URI, parent);
     }
 
     private string GetIconPath()

@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Instance;
-using TT_Lab.ViewModels.ResourceTree;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.SM;
 
@@ -46,10 +45,5 @@ public class Scenery : SerializableInstance
         }
             
         return AssetData;
-    }
-
-    protected override ResourceTreeElementViewModel CreateResourceTreeElement(ResourceTreeElementViewModel? parent = null)
-    {
-        return new SceneryElementViewModel(URI, parent);
     }
 }

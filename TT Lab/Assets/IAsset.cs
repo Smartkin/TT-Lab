@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using TT_Lab.AssetData;
 using TT_Lab.Util;
 using TT_Lab.ViewModels.Interfaces;
-using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Assets;
 
@@ -270,11 +269,6 @@ public interface IAsset : IDocumentModel
     {
         return (T)GetData();
     }
-
-    /// <summary>
-    /// Returns asset's viewmodel for editing
-    /// </summary>
-    ResourceTreeElementViewModel GetResourceTreeElement(ResourceTreeElementViewModel? parent = null);
 
     /// <summary>
     /// Sets or creates the parameter
