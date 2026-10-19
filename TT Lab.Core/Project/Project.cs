@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.AssetResolvers;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Project.Build;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
@@ -68,11 +69,14 @@ public class Project : IProject
 
     public string ProjectPath => Location ?? System.IO.Path.Combine(Path, Name);
 
+    public OverrideStore Overrides { get; }
+
     public Project()
     {
         LastModified = DateTime.Now;
         UUID = Guid.NewGuid();
         AssetManager = new() { VersionOf = package => GetPlatform(package) };
+        Overrides = new OverrideStore(this);
     }
 
     public Project(string name, string path, string? discContentPathPS2, string? discContentPathXbox) : this()
@@ -264,6 +268,8 @@ public class Project : IProject
             ProjectContext.Set(pr, null);
         }
 
+        // The overrides of the game's assets are read first, the assets are read with their values
+        pr.Overrides.Scan();
         // Let's not kill user's CPUs here
         const int taskLimit = 4;
         var taskList = new List<Task<Dictionary<LabURI, IAsset>>>();
@@ -273,7 +279,7 @@ public class Project : IProject
         {
             Log.WriteLine($"Opening {dir}...");
             var assetFiles = System.IO.Directory.GetFiles(dir, "*.json", System.IO.SearchOption.AllDirectories);
-            taskList.Add(AssetDeserializerFactory.GetAssets(assetFiles));
+            taskList.Add(AssetDeserializerFactory.GetAssets(assetFiles, pr.Overrides));
             if (taskList.Count < taskLimit)
             {
                 continue;
@@ -306,6 +312,7 @@ public class Project : IProject
             }
         }
         pr.AssetManager.AddAllAssets(assets);
+        pr.Overrides.CheckAssets(pr.AssetManager);
         Log.WriteLine("Post processing the assets...");
         foreach (var asset in assets)
         {

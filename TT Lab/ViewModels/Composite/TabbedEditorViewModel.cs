@@ -138,11 +138,11 @@ public abstract partial class TabbedEditorViewModel : Document
     /// closing it without saving does, else the new document takes them over: they're in the data, which stays loaded but for what's read
     /// again. Gives what <see cref="LoadAgain"/> keeps
     /// </summary>
-    internal async Task<KeptState?> Unload(bool discardChanges, IReadOnlySet<LabURI> reread, string rereadNames)
+    internal Task<KeptState?> Unload(bool discardChanges, IReadOnlySet<LabURI> reread, string rereadNames)
     {
         if (!IsLoaded || Document == null)
         {
-            return null;
+            return Task.FromResult<KeptState?>(null);
         }
 
         var view = Viewport?.CurrentView;
@@ -153,7 +153,7 @@ public abstract partial class TabbedEditorViewModel : Document
             kept = new KeptState(view, null, null);
             try
             {
-                await RevertToSaved();
+                RevertToSaved();
             }
             catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException)
             {
@@ -178,7 +178,7 @@ public abstract partial class TabbedEditorViewModel : Document
         Document = null;
         Viewport = null;
         Title = $"{_asset.Name} (Loading)";
-        return kept;
+        return Task.FromResult<KeptState?>(kept);
     }
 
     internal void LoadAgain(KeptState? kept)
@@ -226,7 +226,7 @@ public abstract partial class TabbedEditorViewModel : Document
             // Nothing changed stays as it is: other editors may be using the data, and it's let go of once none does
             else if (Document.IsDirty)
             {
-                await RevertToSaved();
+                RevertToSaved();
             }
 
             Cleanup();
@@ -236,13 +236,15 @@ public abstract partial class TabbedEditorViewModel : Document
         return false;
     }
 
-    // The asset as it was saved: its file read again and its data let go of
-    private async Task RevertToSaved()
+    // The asset as it was saved, its overrides' values merged in like opening the project reads it (a game's asset): its file read again,
+    // every value it keeps replaced (a dictionary's keys taken out, a list's elements), and its data let go of
+    private void RevertToSaved()
     {
-        await using System.IO.FileStream fs = new($"{_asset.FullPath}{System.IO.Path.DirectorySeparatorChar}{_asset.Name}.json", System.IO.FileMode.Open, System.IO.FileAccess.Read);
-        using System.IO.StreamReader reader = new(fs);
-        var json = await reader.ReadToEndAsync();
-        _asset.Deserialize(json);
+        if (_asset is SerializableAsset asset)
+        {
+            asset.ReadSaved();
+        }
+
         DiscardData();
         // The chunks' views took the changes, they take the saved asset back
         DocumentViewModel.TellChanged(_asset);

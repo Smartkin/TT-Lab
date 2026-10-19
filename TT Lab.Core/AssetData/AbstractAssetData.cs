@@ -1,8 +1,11 @@
 ﻿using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Project;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 
@@ -41,13 +44,21 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
     public void Load(String dataPath, JsonSerializerSettings? settings = null)
     {
         // Resolved up front and the working directory is left alone, assets load and save in parallel
-        var projectPath = ProjectContext.Current!.ProjectPath;
-        var fullPath = System.IO.Path.Combine(projectPath, dataPath);
+        var project = ProjectContext.Current!;
+        var fullPath = System.IO.Path.Combine(project.ProjectPath, dataPath);
         // A model file the add-on wrote that loading takes and writes again: the Blender that wrote it knows it by what it wrote
         var exported = Tools.Blender.TakenExports.Before(fullPath, Owner);
         try
         {
-            LoadInternal(fullPath, settings);
+            if (LayersWithValues(project.Overrides, fullPath) is { } layers)
+            {
+                ReadLayered(fullPath, project.Overrides, layers, settings);
+            }
+            else
+            {
+                LoadInternal(fullPath, settings);
+            }
+
             Tools.Blender.TakenExports.After(fullPath, exported);
             // After what loading wrote itself (materials made in Blender added to the project), the project's watcher doesn't take it for
             // another program's change
@@ -58,6 +69,38 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
             // Newtonsoft only says where in the file, which of thousands of files it was is what finds it
             throw new JsonSerializationException($"{dataPath} can't be read: {ex.Message}", ex);
         }
+    }
+
+    // The layers with values of the owner's data, when it's the owner's data file that's read and the data is kept as JSON the default way:
+    // the overrides of the game's assets (OverrideStore). Other files (a copy's, a kept one) are read as they are
+    private IReadOnlyList<LayerOverride>? LayersWithValues(OverrideStore store, string fullPath)
+    {
+        if (Owner is not { IsInternal: false } owner || store.DataValuesOf(owner) is not { Count: > 0 } layers || !AssetOverrides.CanOverrideData(GetType()) ||
+            !AssetFileStamps.PathComparer.Equals(System.IO.Path.GetFullPath(fullPath), System.IO.Path.GetFullPath(owner.FullDataPath)))
+        {
+            return null;
+        }
+
+        return layers;
+    }
+
+    /// <summary>
+    /// Reads the data file's JSON with the layers' values put in before the data is filled with it, so what's done once it's read
+    /// (<see cref="OnRead"/>) sees them
+    /// </summary>
+    internal void ReadLayered(String fullPath, OverrideStore store, IReadOnlyList<LayerOverride> layers, JsonSerializerSettings? settings)
+    {
+        var document = new JObject { [AssetOverrides.DataProperty] = AssetFiles.ReadJson(fullPath) };
+        store.ApplyData(document, Owner, GetType(), layers);
+        settings ??= new JsonSerializerSettings();
+        settings.ObjectCreationHandling = ObjectCreationHandling.Replace;
+        using (var reader = document[AssetOverrides.DataProperty]!.CreateReader())
+        {
+            JsonSerializer.Create(settings).Populate(reader, this);
+        }
+
+        OnRead();
+        DisposedValue = false;
     }
 
     protected virtual void LoadInternal(String dataPath, JsonSerializerSettings? settings = null)

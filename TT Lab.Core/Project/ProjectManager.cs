@@ -898,7 +898,8 @@ namespace TT_Lab.Project
             folder.AddChild(discFile.URI);
         }
 
-        // An asset file made outside TT Lab, or one it already has (its own saves raise the same events)
+        // An asset file made outside TT Lab, or one it already has (its own saves raise the same events). Read like opening the project reads
+        // it, with the values of its overrides when it's one of the game's assets
         private IAsset? LoadAssetFile(Type type, FileInfo fileInfo, LabURI uri)
         {
             var assetManager = OpenedProject!.AssetManager;
@@ -909,8 +910,7 @@ namespace TT_Lab.Project
 
             try
             {
-                var asset = (IAsset)Activator.CreateInstance(type)!;
-                asset.Deserialize(File.ReadAllText(fileInfo.FullName));
+                var asset = AssetFiles.ReadMetadata(fileInfo.FullName, OpenedProject.Overrides, type);
                 assetManager.AddAsset(asset);
                 asset.PostDeserialize();
                 return asset;

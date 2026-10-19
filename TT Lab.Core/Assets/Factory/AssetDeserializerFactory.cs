@@ -1,16 +1,17 @@
-﻿using Newtonsoft.Json;
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Project;
 
 namespace TT_Lab.Assets.Factory;
 
 public static class AssetDeserializerFactory
 {
-    public static async Task<Dictionary<LabURI, IAsset>> GetAssets(string[] jsonAssets)
+    // Read with the values of the overrides of the game's assets merged in (AssetFiles.ReadMetadata)
+    public static async Task<Dictionary<LabURI, IAsset>> GetAssets(string[] jsonAssets, OverrideStore? store = null)
     {
         var read = new ConcurrentBag<(string File, IAsset Asset)>();
         var tasks = new Task[jsonAssets.Length];
@@ -21,14 +22,7 @@ public static class AssetDeserializerFactory
             {
                 try
                 {
-                    using System.IO.FileStream fs = new(str, System.IO.FileMode.Open, System.IO.FileAccess.Read);
-                    using System.IO.StreamReader reader = new(fs);
-                    var json = reader.ReadToEnd();
-                    var key = JsonConvert.DeserializeObject<BaseAsset>(json)!.Type;
-                    var type = TypeKeys.ResolveAsset(key) ?? throw new ProjectException(key == null ? "it names no asset type" : $"unknown asset type {key}");
-                    var newAsset = (IAsset)Activator.CreateInstance(type)!;
-                    newAsset.Deserialize(json);
-                    read.Add((str, newAsset));
+                    read.Add((str, AssetFiles.ReadMetadata(str, store)));
                 }
                 catch (Exception ex)
                 {
@@ -59,11 +53,5 @@ public static class AssetDeserializerFactory
         }
 
         return assets.ToDictionary(pair => pair.Key, pair => pair.Value.Asset);
-    }
-
-    [JsonObject]
-    private class BaseAsset
-    {
-        public string? Type { get; set; }
     }
 }

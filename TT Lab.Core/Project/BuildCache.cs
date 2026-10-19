@@ -11,9 +11,9 @@ using TT_Lab.Assets.Factory;
 namespace TT_Lab.Project;
 
 // Remembers which assets every build output was made from, so outputs whose assets didn't change are reused by the next build.
-// An asset's fingerprint is its metadata plus its data file's contents. Assets whose data is loaded when the build starts can have
-// unsaved changes so they always count as changed. The tool's own fingerprint covers TT Lab's code and definition files, so updating
-// TT Lab invalidates every output
+// An asset's fingerprint is its metadata plus its data file's contents and its overrides' files (a game's asset's values and data the
+// project's package has, OverrideStore). Assets whose data is loaded when the build starts can have unsaved changes so they always count as
+// changed. The tool's own fingerprint covers TT Lab's code and definition files, so updating TT Lab invalidates every output
 public sealed class BuildCache
 {
     private const int CacheVersion = 1;
@@ -22,6 +22,7 @@ public sealed class BuildCache
     private readonly string _projectPath;
     private readonly string _manifestPath;
     private readonly AssetManager _assetManager;
+    private readonly Assets.Overrides.OverrideStore? _overrides;
     private readonly Manifest _manifest;
     private readonly HashSet<LabURI> _volatileAssets;
     private readonly Dictionary<LabURI, string> _fingerprints = new();
@@ -49,11 +50,12 @@ public sealed class BuildCache
         public string Hash { get; set; } = string.Empty;
     }
 
-    private BuildCache(string projectPath, AssetManager assetManager, Manifest manifest)
+    private BuildCache(string projectPath, AssetManager assetManager, Manifest manifest, Assets.Overrides.OverrideStore? overrides)
     {
         _projectPath = projectPath;
         _manifestPath = Path.Combine(projectPath, "build", "cache", "manifest.ttcache");
         _assetManager = assetManager;
+        _overrides = overrides;
         _manifest = manifest;
         _volatileAssets = assetManager.GetAssets().Where(asset => asset.IsLoaded && !asset.IsInternal).Select(asset => asset.URI).ToHashSet();
 
@@ -69,7 +71,8 @@ public sealed class BuildCache
         _manifest.Entries.Clear();
     }
 
-    public static BuildCache Load(string projectPath, AssetManager assetManager)
+    // The overrides are the open project's unless others are given
+    public static BuildCache Load(string projectPath, AssetManager assetManager, Assets.Overrides.OverrideStore? overrides = null)
     {
         var manifestPath = Path.Combine(projectPath, "build", "cache", "manifest.ttcache");
         Manifest? manifest = null;
@@ -85,7 +88,7 @@ public sealed class BuildCache
             }
         }
 
-        return new BuildCache(projectPath, assetManager, manifest ?? new Manifest());
+        return new BuildCache(projectPath, assetManager, manifest ?? new Manifest(), overrides ?? ProjectContext.Current?.Overrides);
     }
 
     // Dependencies on links: a chunk's file has the links to the chunks a build leaves out dropped
@@ -256,6 +259,12 @@ public sealed class BuildCache
             if (dataPath != null && File.Exists(dataPath))
             {
                 hash.AppendData(Encoding.UTF8.GetBytes(GetFileHash(dataPath)));
+            }
+
+            // What the project's overrides change of a game's asset, its values and a file in place of its data
+            foreach (var file in _overrides?.FilesOf(asset) ?? [])
+            {
+                hash.AppendData(Encoding.UTF8.GetBytes(File.Exists(file) ? GetFileHash(file) : "-"));
             }
 
             fingerprint = Convert.ToHexString(hash.GetHashAndReset());

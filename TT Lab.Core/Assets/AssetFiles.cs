@@ -1,0 +1,172 @@
+using System;
+using System.Collections;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Newtonsoft.Json.Serialization;
+using TT_Lab.AssetData;
+using TT_Lab.Assets.Overrides;
+using TT_Lab.Project;
+
+namespace TT_Lab.Assets;
+
+/// <summary>
+/// An asset's files as TT Lab reads them: its metadata file into an asset, a game's asset with the values of its layers' overrides
+/// (<see cref="OverrideStore"/>) merged in
+/// </summary>
+public static class AssetFiles
+{
+    private static readonly JsonSerializer ContractSerializer = JsonSerializer.CreateDefault();
+    private static readonly ConcurrentDictionary<Type, Type?> DataTypes = new();
+    private static readonly Lazy<IReadOnlyDictionary<string, Type>> DataClasses = new(() => typeof(AbstractAssetData).Assembly.GetTypes()
+        .Where(type => !type.IsAbstract && type.IsAssignableTo(typeof(AbstractAssetData)))
+        .GroupBy(type => type.Name).ToDictionary(group => group.Key, group => group.First()));
+
+    /// <summary>
+    /// The asset of the metadata file, read with its layers' values merged in before it's read: what reading it does
+    /// (<see cref="IAsset.Deserialize"/>) and what's done once the project's assets are read (<see cref="IAsset.PostDeserialize"/>) see
+    /// them. The references of an asset with layers are what its file has and every link its layers' values and additions have
+    /// </summary>
+    /// <param name="type">The asset's type when the caller knows it, else the one the file names</param>
+    public static IAsset ReadMetadata(string path, OverrideStore? store, Type? type = null)
+    {
+        var json = File.ReadAllText(path);
+        var header = JsonConvert.DeserializeObject<Header>(json);
+        type ??= TypeKeys.ResolveAsset(header?.Type) ?? throw new ProjectException(header?.Type == null ? "it names no asset type" : $"unknown asset type {header.Type}");
+        var asset = (IAsset)Activator.CreateInstance(type)!;
+        asset.Deserialize(header?.URI is { } uri ? MergedMetadata(json, uri, type, store) : json);
+        return asset;
+    }
+
+    // The metadata file's text with the layers' values of the asset in it, the text as it is without any
+    private static string MergedMetadata(string json, LabURI uri, Type type, OverrideStore? store)
+    {
+        if (store == null || store.IsEmpty || store.LayersOf(uri, type) is not { Count: > 0 } layers)
+        {
+            return json;
+        }
+
+        var metadata = ParseObject(json);
+        store.ApplyMetadata(metadata, uri, type, layers);
+        AddReferences(metadata, layers);
+        return metadata.ToString(Formatting.None);
+    }
+
+    // The game's assets' references aren't kept in their overrides: what the layers link to is added to the file's, which deleting and moving
+    // go by (a superset, the link index has them exactly)
+    private static void AddReferences(JObject metadata, IReadOnlyList<LayerOverride> layers)
+    {
+        if (metadata[nameof(IAsset.References)] is not JArray references)
+        {
+            return;
+        }
+
+        var empty = LabURI.Empty.ToString();
+        var known = references.OfType<JObject>().Select(link => (string?)link["_uri"]).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        foreach (var link in layers.SelectMany(layer => OverrideStore.LinksIn(layer.Override.Delta)))
+        {
+            if (link != empty && known.Add(link))
+            {
+                references.Add(new JObject { ["_uri"] = link });
+            }
+        }
+    }
+
+    /// <summary>
+    /// JSON read keeping text that looks like a date as text, the way it's written
+    /// </summary>
+    internal static JObject ParseObject(string json)
+    {
+        using var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None };
+        return JObject.Load(reader);
+    }
+
+    /// <summary>
+    /// A file's JSON read keeping text that looks like a date as text, the way it's written
+    /// </summary>
+    internal static JToken ReadJson(string path)
+    {
+        using var reader = new JsonTextReader(File.OpenText(path)) { DateParseHandling = DateParseHandling.None };
+        return JToken.ReadFrom(reader);
+    }
+
+    /// <summary>
+    /// The asset's data class without loading the data: the loaded data's, else the one named after the asset's type or a type it derives
+    /// from (OGI's OGIData, Particles' ParticleData), none when no class is
+    /// </summary>
+    internal static Type? DataTypeOf(IAsset asset)
+    {
+        if (asset.IsLoaded && asset is SerializableAsset { AssetData: { } data })
+        {
+            return data.GetType();
+        }
+
+        return DataTypes.GetOrAdd(asset.GetType(), assetType =>
+        {
+            for (var type = assetType; type != null && type != typeof(SerializableAsset); type = type.BaseType)
+            {
+                if (DataClasses.Value.TryGetValue($"{type.Name}Data", out var named) ||
+                    type.Name.EndsWith('s') && DataClasses.Value.TryGetValue($"{type.Name[..^1]}Data", out named))
+                {
+                    return named;
+                }
+            }
+
+            return null;
+        });
+    }
+
+    /// <summary>
+    /// Every member of an asset's file the other asset has: a list or a dictionary without a setter gets the other's elements, the rest the
+    /// other's values
+    /// </summary>
+    internal static void CopySerialized(IAsset from, IAsset to)
+    {
+        if (ContractSerializer.ContractResolver.ResolveContract(to.GetType()) is not JsonObjectContract contract)
+        {
+            return;
+        }
+
+        foreach (var member in contract.Properties.Where(member => !member.Ignored && member.Readable && member.ValueProvider != null))
+        {
+            var value = member.ValueProvider!.GetValue(from);
+            if (member.Writable)
+            {
+                member.ValueProvider.SetValue(to, value);
+                continue;
+            }
+
+            switch (member.ValueProvider.GetValue(to))
+            {
+                case IDictionary dictionary when !dictionary.IsReadOnly && value is IDictionary values:
+                    dictionary.Clear();
+                    foreach (DictionaryEntry entry in values)
+                    {
+                        dictionary[entry.Key] = entry.Value;
+                    }
+
+                    break;
+                case IList list when !list.IsReadOnly && !list.IsFixedSize && value is IList values:
+                    list.Clear();
+                    foreach (var element in values)
+                    {
+                        list.Add(element);
+                    }
+
+                    break;
+            }
+        }
+    }
+
+    // What an asset's file is read by first
+    [JsonObject]
+    private sealed class Header
+    {
+        public string? Type { get; set; }
+
+        public LabURI? URI { get; set; }
+    }
+}

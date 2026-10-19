@@ -88,6 +88,11 @@ namespace TT_Lab.Project
         /// </summary>
         string ProjectPath { get; }
 
+        /// <summary>
+        /// The overrides of the game's assets the project's own package has, read before the assets when the project opens
+        /// </summary>
+        Assets.Overrides.OverrideStore Overrides { get; }
+
         void CreateBasePackages();
 
         void CopyDiscContents();
