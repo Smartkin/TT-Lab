@@ -1,0 +1,21 @@
+A value with values copied:
+  Copy values
+  Paste values
+A value without values copied:
+  Copy values
+  Paste values | No values are copied disabled
+An asset's header:
+  Copy values
+  Paste values
+A chunk's shared value:
+  Copy values
+  Paste values
+  ---
+  Put back the shared value disabled
+  Make this the shared value for every chunk disabled
+A chunk's own value:
+  Copy values
+  Paste values | This value is grayed out disabled
+  ---
+  Put back the shared value
+  Make this the shared value for every chunk

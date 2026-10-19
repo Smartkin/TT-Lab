@@ -16,6 +16,7 @@ using Splat;
 using TT_Lab.AssetData;
 using TT_Lab.Assets;
 using TT_Lab.Command;
+using TT_Lab.Commands;
 using TT_Lab.Controls;
 using TT_Lab.Util;
 using TT_Lab.ViewModels.Interfaces;
@@ -210,36 +211,12 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         return newItem;
     }
 
+    // The row's own items, before the asset commands every row gets (AssetCommands: TT Lab's own are ProjectTreeCommands)
     protected virtual void CreateContextMenu()
     {
-        RegisterMenuItem(new MenuItemSettings
-        {
-            Header = "Rename",
-            Action = PerformAssetRename,
-        });
-        RegisterMenuItem(new MenuItemSettings
-        {
-            Header = "Delete",
-            Action = StartDeletingAsset,
-        });
-        RegisterRelocationItems();
-        if (Tools.Blender.BlenderEditing.CanEdit(Asset))
-        {
-            RegisterMenuItem(new MenuItemSettings
-            {
-                Header = "Edit in Blender",
-                Action = EditInBlender,
-            });
-            var useExisting = RegisterMenuItem(new MenuItemSettings
-            {
-                Header = Tools.Blender.BlenderEditing.UseExistingHeader,
-                Action = UseBlendFile,
-            });
-            Avalonia.Controls.ToolTip.SetTip(useExisting, Tools.Blender.BlenderEditing.UseExistingHint);
-        }
     }
 
-    private async void EditInBlender()
+    internal async void EditInBlender()
     {
         try
         {
@@ -251,7 +228,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         }
     }
 
-    private async void UseBlendFile()
+    internal async void UseBlendFile()
     {
         try
         {
@@ -263,29 +240,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         }
     }
 
-    // Duplicate and Move To..., for what can be copied or moved
-    protected void RegisterRelocationItems(bool canMove = true)
-    {
-        if (AssetRelocation.WhyNotDuplicable(Asset) == null)
-        {
-            RegisterMenuItem(new MenuItemSettings
-            {
-                Header = "Duplicate",
-                Action = Duplicate,
-            });
-        }
-
-        if (canMove && AssetRelocation.WhyNotMovable(Asset) == null)
-        {
-            RegisterMenuItem(new MenuItemSettings
-            {
-                Header = "Move To...",
-                Action = MoveTo,
-            });
-        }
-    }
-
-    private async void Duplicate()
+    internal async void DuplicateAsset()
     {
         try
         {
@@ -297,7 +252,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         }
     }
 
-    private async void MoveTo()
+    internal async void MoveTo()
     {
         try
         {
@@ -319,7 +274,23 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
     {
         _menuOptions.Clear();
         
-        await Dispatcher.UIThread.InvokeAsync(CreateContextMenu, DispatcherPriority.Background);
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            CreateContextMenu();
+            // Whatever the row's kind adds of its own, the asset commands follow
+            var commands = AssetCommands.MenuItemsFor(new AssetCommandContext(Asset, AssetCommandPlaces.ProjectTree, row: this));
+            if (_menuOptions.Count > 0 && commands.Count > 0)
+            {
+                _menuOptions.Add(new MenuItem { Header = "-" });
+            }
+
+            foreach (var item in commands)
+            {
+                item.HorizontalAlignment = HorizontalAlignment.Stretch;
+                item.VerticalAlignment = VerticalAlignment.Center;
+                _menuOptions.Add(item);
+            }
+        }, DispatcherPriority.Background);
     }
 
     public void StopRenaming()
@@ -387,14 +358,14 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         }
     }
  
-    private void PerformAssetRename()
+    internal void PerformAssetRename()
     {
         _isRenaming = true;
         NotifyOfPropertyChange(nameof(IsRenaming));
         NotifyOfPropertyChange(nameof(IsNotRenaming));
     }
 
-    protected async void StartDeletingAsset()
+    protected internal async void StartDeletingAsset()
     {
         var result = new OpenDialogueCommand.DialogueResult();
         var showCommandDialogue = new DeleteAssetDialogue(result, this);

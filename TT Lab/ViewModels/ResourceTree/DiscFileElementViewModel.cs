@@ -10,21 +10,18 @@ namespace TT_Lab.ViewModels.ResourceTree;
 /// </summary>
 public class DiscFileElementViewModel(LabURI asset, ResourceTreeElementViewModel? parent = null) : ResourceTreeElementViewModel(asset, parent)
 {
-    private DiscFile File => GetAsset<DiscFile>();
+    internal DiscFile File => GetAsset<DiscFile>();
 
     public override void CreateEditor()
     {
         OpenWithTool();
     }
 
-    protected override void CreateContextMenu()
-    {
-        RegisterMenuItem(new MenuItemSettings { Header = $"Open with {ExternalTools.ToolName(File.Tool)}", Action = OpenWithTool });
-        RegisterMenuItem(new MenuItemSettings { Header = "Copy path", Action = () => CopyPath(File.MainPath) });
-        RegisterMenuItem(new MenuItemSettings { Header = "Show in folder", Action = () => ExternalTools.ShowInFileManager(File.MainPath) });
-    }
+    internal void CopyMainPath() => CopyPath(File.MainPath);
 
-    private void OpenWithTool()
+    internal void ShowInFolder() => ExternalTools.ShowInFileManager(File.MainPath);
+
+    internal void OpenWithTool()
     {
         CopyPath(File.MainPath);
         ExternalTools.Launch(File.Tool, File.MainPath);

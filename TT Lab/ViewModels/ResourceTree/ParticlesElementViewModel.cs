@@ -7,8 +7,4 @@ public class ParticlesElementViewModel : ResourceTreeElementViewModel
     public ParticlesElementViewModel(LabURI asset, ResourceTreeElementViewModel? parent = null) : base(asset, parent)
     {
     }
-
-    protected override void CreateContextMenu()
-    {
-    }
 }

@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ReactiveUI;
+using TT_Lab.Commands;
 using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Editors;
 
@@ -56,20 +57,9 @@ public partial class ChunkResourcesTreeView : DocumentBaseView<ChunkResourcesTre
         }
 
         var flyout = new MenuFlyout();
-        foreach (var entry in entries)
+        foreach (var item in CommandMenus.ItemsOf(entries))
         {
-            if (entry.IsSeparator)
-            {
-                flyout.Items.Add(new Separator());
-                continue;
-            }
-
-            flyout.Items.Add(new MenuItem
-            {
-                Header = entry.Header,
-                IsEnabled = entry.IsEnabled && entry.Action != null,
-                Command = entry.Action == null ? null : ReactiveCommand.Create(entry.Action),
-            });
+            flyout.Items.Add(item);
         }
 
         flyout.ShowAt(e.Source as Control ?? Tree, true);

@@ -119,7 +119,7 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
     public PropertyNode Property { get; }
     
     protected readonly CompositeDisposable FullDeactivationDisposables = new();
-    protected DocumentViewModel Document { get; private set; }
+    protected internal DocumentViewModel Document { get; private set; }
     
     private readonly List<ILifecycleNode> _dependencies = [];
 

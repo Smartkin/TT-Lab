@@ -8,6 +8,7 @@ using ReactiveUI;
 using ReactiveUI.Avalonia;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
+using TT_Lab.Commands;
 using TT_Lab.Project.Prefabs;
 using TT_Lab.ViewModels;
 
@@ -113,20 +114,9 @@ public partial class ViewportView : ReactiveUserControl<ViewportViewModel>, IPre
         }
 
         var flyout = new MenuFlyout();
-        foreach (var entry in entries)
+        foreach (var item in CommandMenus.ItemsOf(entries))
         {
-            if (entry.IsSeparator)
-            {
-                flyout.Items.Add(new Separator());
-                continue;
-            }
-
-            flyout.Items.Add(new MenuItem
-            {
-                Header = entry.Header,
-                IsEnabled = entry.IsEnabled && entry.Action != null,
-                Command = entry.Action == null ? null : ReactiveCommand.Create(entry.Action),
-            });
+            flyout.Items.Add(item);
         }
 
         flyout.ShowAt(ViewportControl, true);

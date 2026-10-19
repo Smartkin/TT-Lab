@@ -14,17 +14,7 @@ public abstract class InstanceElementViewModel : ResourceTreeElementViewModel
     {
     }
 
-    protected override void CreateContextMenu()
-    {
-        RegisterMenuItem(new MenuItemSettings
-        {
-            Header = "Duplicate",
-            Action = DuplicateInstance
-        });
-        base.CreateContextMenu();
-    }
-
-    protected virtual void DuplicateInstance()
+    protected internal virtual void DuplicateInstance()
     {
         OnDuplicate?.Invoke(this, Duplicate!);
         Duplicate = null;

@@ -7,8 +7,4 @@ public class DynamicSceneryElementViewModel : ResourceTreeElementViewModel
     public DynamicSceneryElementViewModel(LabURI asset, ResourceTreeElementViewModel? parent = null) : base(asset, parent)
     {
     }
-
-    protected override void CreateContextMenu()
-    {
-    }
 }

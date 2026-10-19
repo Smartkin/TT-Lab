@@ -16,55 +16,60 @@ using TT_Lab.Tools.Pcsx2;
 using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Interfaces;
+using TT_Lab.ViewModels.Panels;
 
 namespace TT_Lab;
 
 public static class DependencyInjection
 {
+    // Besides the shell's panels (DockPanels), which are singletons as well
     private static readonly HashSet<Type> SingletonViewModels =
     [
-        typeof(LogViewModel),
-        typeof(ProjectTreeViewModel),
-        typeof(ChunkResourcesViewModel),
-        typeof(ChunkInspectorViewModel),
-        typeof(HistoryViewModel),
-        typeof(PrefabsViewModel),
-        typeof(ScenesEditorsViewModel),
-        typeof(ResourcesEditorsViewModel),
         typeof(EditorsViewModel)
     ];
 
     public static IServiceCollection RegisterAllViewsAndViewModels(this IServiceCollection services)
     {
-        Locator.CurrentMutable.RegisterViewsForViewModels(Assembly.GetCallingAssembly());
-        
-        var assemblies = new [] { Assembly.GetCallingAssembly() };
-        foreach (var assembly in assemblies)
-        {
-            assembly.GetTypes()
-                .Where(type => !type.IsAbstract)
-                .Where(type => !type.IsInterface)
-                .Where(type => type.IsClass)
-                .Where(type => type.Name.EndsWith("ViewModel"))
-                .ToList()
-                .ForEach(viewModelType =>
-                {
-                    if (viewModelType == typeof(ShellViewModel))
-                    {
-                        services.AddSingleton<ILabManager, ShellViewModel>();
-                        return;
-                    }
+        var assembly = Assembly.GetCallingAssembly();
+        Locator.CurrentMutable.RegisterViewsForViewModels(assembly);
+        return services.AddViewModels(assembly);
+    }
 
-                    if (SingletonViewModels.Contains(viewModelType))
-                    {
-                        services.AddSingleton(viewModelType);
-                        return;
-                    }
-                        
-                    services.AddTransient(viewModelType, viewModelType);
-                });
+    // The assembly's view models: the shell's panels (DockPanels, other assemblies' too) and the ones listed singletons, the rest made for
+    // whoever asks
+    internal static IServiceCollection AddViewModels(this IServiceCollection services, Assembly assembly)
+    {
+        var singletons = new HashSet<Type>();
+        assembly.GetTypes()
+            .Where(type => !type.IsAbstract)
+            .Where(type => !type.IsInterface)
+            .Where(type => type.IsClass)
+            .Where(type => type.Name.EndsWith("ViewModel"))
+            .ToList()
+            .ForEach(viewModelType =>
+            {
+                if (viewModelType == typeof(ShellViewModel))
+                {
+                    services.AddSingleton<ILabManager, ShellViewModel>();
+                    return;
+                }
+
+                if (SingletonViewModels.Contains(viewModelType) || DockPanels.IsPanel(viewModelType))
+                {
+                    services.AddSingleton(viewModelType);
+                    singletons.Add(viewModelType);
+                    return;
+                }
+
+                services.AddTransient(viewModelType, viewModelType);
+            });
+
+        // Panels of other assemblies, which the search above doesn't go over
+        foreach (var panel in DockPanels.All.Where(panel => !singletons.Contains(panel.PanelType)))
+        {
+            services.AddSingleton(panel.PanelType);
         }
-        
+
         return services;
     }
 

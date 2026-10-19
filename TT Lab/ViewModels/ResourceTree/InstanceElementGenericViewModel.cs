@@ -16,7 +16,7 @@ public class InstanceElementGenericViewModel<T> : InstanceElementViewModel where
     {
     }
 
-    protected override void DuplicateInstance()
+    protected internal override void DuplicateInstance()
     {
         var newInstance = new T
         {

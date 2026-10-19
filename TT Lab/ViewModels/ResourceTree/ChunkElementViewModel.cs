@@ -16,22 +16,7 @@ public class ChunkElementViewModel : ResourceTreeElementViewModel
     {
     }
 
-    protected override void CreateContextMenu()
-    {
-        RegisterMenuItem(new MenuItemSettings
-        {
-            Header = "Build chunk",
-            Action = RebuildChunk
-        });
-        RegisterMenuItem(new MenuItemSettings
-        {
-            Header = "Build with neighbouring chunks",
-            Action = RebuildChunkAndLinks
-        });
-
-    }
-
-    private async void RebuildChunkAndLinks()
+    internal async void RebuildChunkAndLinks()
     {
         try
         {

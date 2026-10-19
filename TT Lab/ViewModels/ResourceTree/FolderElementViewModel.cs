@@ -2,8 +2,6 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Avalonia.Controls;
-using Avalonia.Data;
 using Caliburn.Micro;
 using Splat;
 using TT_Lab.AssetData;
@@ -61,84 +59,16 @@ public class FolderElementViewModel : ResourceTreeElementViewModel
         return ((Folder)Asset).Mark;
     }
     
-    protected override void CreateContextMenu()
-    {
-        var mark = GetMark();
+    internal bool IsChunkFolder => GetMark().HasFlag(FolderMark.IsChunk);
 
-        if (mark.HasFlag(FolderMark.IsChunk))
-        {
-            RegisterMenuItem(new MenuItemSettings
-            {
-                Header = "Build chunk",
-                Action = async () => await RebuildChunk()
-            });
-            RegisterMenuItem(new MenuItemSettings
-            {
-                Header = "Build with neighbouring chunks",
-                Action = RebuildChunkAndLinks
-            });
-            if (GetFirstChild() is LevelChunk { IsGlobalDefaultChunk: false })
-            {
-                RegisterMenuItem(new MenuItemSettings
-                {
-                    Header = "Delete",
-                    Action = StartDeletingAsset
-                });
-            }
+    internal bool IsPackageFolder => GetMark().HasFlag(FolderMark.IsPackage);
 
-            RegisterRelocationItems();
-            return;
-        }
-        
-        RegisterMenuItem(new MenuItemSettings
-        {
-            Header = "Create Asset",
-            Action = CreateItem
-        });
+    internal bool IsLocked => GetMark().HasFlag(FolderMark.Locked);
 
-        if (mark.HasFlag(FolderMark.IsPackage))
-        {
-            RegisterMenuItem(new MenuItemSettings
-            {
-                Header = "Open Settings",
-                Action = OpenPackageSettings
-            });
-            
-            var binding = new Binding
-            {
-                Mode = BindingMode.TwoWay,
-                Source = this,
-                UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged,
-                Path = nameof(IsPackageEnabled),
-                // NotifyOnSourceUpdated = true,
-                // NotifyOnTargetUpdated = true
-            };
-        
-            RegisterMenuItem(new MenuItemSettings
-            {
-                Header = "Is Enabled",
-                IsCheckable = true,
-                IsChecked = binding
-            });
-            // Packages stay in the project's assets folder
-            RegisterRelocationItems(canMove: false);
-        }
-        else
-        {
-            RegisterMenuItem(new MenuItemSettings
-            {
-                Header = "Build contained chunks",
-                Action = BuildContainedChunks
-            });
-        }
-        
-        if (!mark.HasFlag(FolderMark.Locked))
-        {
-            base.CreateContextMenu();
-        }
-    }
-    
-    private async void BuildContainedChunks()
+    // The folder of a level's chunk, not the startup chunk's, which stays
+    internal bool IsLevelChunkFolder => IsChunkFolder && GetFirstChild() is LevelChunk { IsGlobalDefaultChunk: false };
+
+    internal async void BuildContainedChunks()
     {
         if (Children == null)
         {
@@ -161,7 +91,7 @@ public class FolderElementViewModel : ResourceTreeElementViewModel
         Log.WriteLine("Finished building contained chunks...");
     }
 
-    private void OpenPackageSettings()
+    internal void OpenPackageSettings()
     {
         Locator.Current.GetService<ILabManager>()!.OpenEditor(AssetManager.Get().GetAsset<Package>(Asset.Package));
     }
@@ -175,7 +105,7 @@ public class FolderElementViewModel : ResourceTreeElementViewModel
         }
     }
 
-    private async void CreateItem()
+    internal async void CreateItem()
     {
         var assetCreatorDialogue = Locator.Current.GetService<CreateAssetViewModel>()!;
         ListAssetsToCreate(assetCreatorDialogue);
@@ -189,7 +119,7 @@ public class FolderElementViewModel : ResourceTreeElementViewModel
 
     private IAsset GetFirstChild() => AssetManager.Get().GetAsset(((Folder)Asset).Children[0]);
     
-    private async void RebuildChunkAndLinks()
+    internal async void RebuildChunkAndLinks()
     {
         try
         {
@@ -225,7 +155,7 @@ public class FolderElementViewModel : ResourceTreeElementViewModel
         }
     }
 
-    private async Task RebuildChunk()
+    internal async Task RebuildChunk()
     {
         try
         {
