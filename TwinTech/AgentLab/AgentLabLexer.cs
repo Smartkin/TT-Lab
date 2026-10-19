@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -7,29 +6,59 @@ using System.Linq;
 
 namespace Twinsanity.AgentLab;
 
+/// <summary>
+/// Splits AgentLab text into tokens, skipping whitespace and // comments
+/// </summary>
 public class AgentLabLexer : IDisposable
 {
-    private StringReader _reader;
-    private AgentLabToken _currentToken;
-    private List<AgentLabToken> _reservedKeywords = new();
-    private char[] _reservedChar = { '/', '*', '!', '[', ']', '{', '}', '(', ')', '+', '-', '=', ';', ':', ',', '>', '<', '"', '\'', '~' };
-    private static readonly Lazy<HashSet<string>> ReservedWords = new(() => new AgentLabLexer(string.Empty)._reservedKeywords.Select(keyword => keyword.ToString()).ToHashSet());
-    private Char? _currentChar;
+    private static readonly Dictionary<string, AgentLabToken> Keywords = MakeKeywords();
+    private readonly string _text;
+    private readonly StringReader _reader;
+    private int _position;
     private int _line = 1;
-    private int _column;
-    
-    public AgentLabLexer(string text)
+    private int _lineStart;
+    // Only made when the trivia is asked for: the trivia read so far, the tokens given out, and for every token where its
+    // leading trivia starts and where its trailing trivia starts among the trivia
+    private readonly List<AgentLabTrivia> _trivia;
+    private readonly List<AgentLabToken> _tokens;
+    private readonly List<int> _triviaBounds;
+    private bool _gaveEnd;
+
+    /// <summary>
+    /// Lexes the text, skipping its trivia
+    /// </summary>
+    public AgentLabLexer(string text) : this(text, false)
     {
-        InitKeywords();
-        _reader = new StringReader(text);
-        Advance();
     }
 
-    public AgentLabLexer(StringReader reader)
+    /// <summary>
+    /// Lexes the text, keeping its trivia (whitespace, ends of lines and comments) for <see cref="ToTokenList"/> when asked
+    /// </summary>
+    public AgentLabLexer(string text, bool collectTrivia)
     {
-        InitKeywords();
+        _text = text ?? throw new ArgumentNullException(nameof(text));
+        if (collectTrivia)
+        {
+            _trivia = new List<AgentLabTrivia>();
+            _tokens = new List<AgentLabToken>();
+            _triviaBounds = new List<int>();
+        }
+    }
+
+    /// <summary>
+    /// Lexes what's left to read of the reader, which the lexer disposes with itself
+    /// </summary>
+    public AgentLabLexer(StringReader reader) : this(reader.ReadToEnd())
+    {
         _reader = reader;
-        Advance();
+    }
+
+    /// <summary>
+    /// Every token of the text with its trivia, which together give back the text
+    /// </summary>
+    public static AgentLabTokenList Tokenize(string text)
+    {
+        return new AgentLabLexer(text, true).ToTokenList();
     }
 
     /// <summary>
@@ -41,245 +70,327 @@ public class AgentLabLexer : IDisposable
     }
 
     /// <summary>
-    /// Whether the word is a keyword or a token type's name, which the lexer never gives back as an identifier
+    /// Whether the word is a keyword or a token type's name, so a name spelled like one is written quoted. The lexer gives such a
+    /// word back as that type, eof aside: no word ends the script, so eof is an identifier, quoted all the same
     /// </summary>
     public static bool IsReservedKeyword(string word)
     {
-        return IsIdentifier(word) && (ReservedWords.Value.Contains(word) || Enum.TryParse(word, true, out AgentLabToken.TokenType _));
+        return IsIdentifier(word) && (Keywords.ContainsKey(word) || Enum.TryParse(word, true, out AgentLabToken.TokenType _));
     }
 
-    private void InitKeywords()
+    private static Dictionary<string, AgentLabToken> MakeKeywords()
     {
-        static AgentLabToken GenerateKeyword(string keyword)
+        var keywords = new Dictionary<string, AgentLabToken>(StringComparer.Ordinal);
+        void Add(string keyword, AgentLabToken.TokenType type = AgentLabToken.TokenType.Identifier)
         {
-            return new AgentLabToken(AgentLabToken.TokenType.Identifier, keyword);
+            // An identifier token takes the type its word names, if any
+            keywords.Add(keyword, new AgentLabToken(type, keyword));
         }
 
-        static AgentLabToken GenerateKeywordType(AgentLabToken.TokenType type, string keyword)
-        {
-            return new AgentLabToken(type, keyword);
-        }
-        
-        _reservedKeywords.Clear();
-        _reservedKeywords.Add(GenerateKeyword("library"));
-        _reservedKeywords.Add(GenerateKeyword("behaviour"));
-        _reservedKeywords.Add(GenerateKeyword("state"));
-        _reservedKeywords.Add(GenerateKeyword("starter"));
-        _reservedKeywords.Add(GenerateKeyword("assigner"));
-        _reservedKeywords.Add(GenerateKeyword("interval"));
-        _reservedKeywords.Add(GenerateKeyword("unknown"));
-        _reservedKeywords.Add(GenerateKeyword("threshold"));
-        _reservedKeywords.Add(GenerateKeyword("if"));
-        _reservedKeywords.Add(GenerateKeyword("const"));
-        _reservedKeywords.Add(GenerateKeyword("execute"));
-        _reservedKeywords.Add(GenerateKeyword("true"));
-        _reservedKeywords.Add(GenerateKeyword("false"));
-        _reservedKeywords.Add(GenerateKeywordType(AgentLabToken.TokenType.BooleanType, "bool"));
-        _reservedKeywords.Add(GenerateKeywordType(AgentLabToken.TokenType.IntegerType, "int"));
-        _reservedKeywords.Add(GenerateKeywordType(AgentLabToken.TokenType.FloatType, "float"));
-        _reservedKeywords.Add(GenerateKeywordType(AgentLabToken.TokenType.TaggedFloatType, "tfloat"));
-        _reservedKeywords.Add(GenerateKeywordType(AgentLabToken.TokenType.TaggedIntType, "tint"));
-        _reservedKeywords.Add(GenerateKeywordType(AgentLabToken.TokenType.TaggedAngleType, "tangle"));
-        _reservedKeywords.Add(GenerateKeywordType(AgentLabToken.TokenType.SignedIntegerType, "sint"));
-        _reservedKeywords.Add(GenerateKeywordType(AgentLabToken.TokenType.Action, "action"));
-        _reservedKeywords.Add(GenerateKeywordType(AgentLabToken.TokenType.Condition, "condition"));
-        _reservedKeywords.Add(GenerateKeyword("GlobalObjectId"));
-        _reservedKeywords.Add(GenerateKeyword("Priority"));
-        _reservedKeywords.Add(GenerateKeyword("GraphPriority"));
-        _reservedKeywords.Add(GenerateKeyword("NonBlocking"));
-        _reservedKeywords.Add(GenerateKeyword("Interrupting"));
-        _reservedKeywords.Add(GenerateKeyword("SkipFirstBody"));
-        _reservedKeywords.Add(GenerateKeyword("UseObjectSlot"));
-        _reservedKeywords.Add(GenerateKeyword("ControlPacket"));
-        _reservedKeywords.Add(GenerateKeyword("GlobalIndex"));
-        _reservedKeywords.Add(GenerateKeyword("InstanceType"));
-        _reservedKeywords.Add(GenerateKeyword("settings"));
-        _reservedKeywords.Add(GenerateKeyword("data"));
+        Add("library");
+        Add("behaviour");
+        Add("state");
+        Add("starter");
+        Add("assigner");
+        Add("interval");
+        Add("unknown");
+        Add("threshold");
+        Add("if");
+        Add("const");
+        Add("execute");
+        Add("true");
+        Add("false");
+        Add("bool", AgentLabToken.TokenType.BooleanType);
+        Add("int", AgentLabToken.TokenType.IntegerType);
+        Add("float", AgentLabToken.TokenType.FloatType);
+        Add("tfloat", AgentLabToken.TokenType.TaggedFloatType);
+        Add("tint", AgentLabToken.TokenType.TaggedIntType);
+        Add("tangle", AgentLabToken.TokenType.TaggedAngleType);
+        Add("sint", AgentLabToken.TokenType.SignedIntegerType);
+        Add("action", AgentLabToken.TokenType.Action);
+        Add("condition", AgentLabToken.TokenType.Condition);
+        Add("GlobalObjectId");
+        Add("Priority");
+        Add("GraphPriority");
+        Add("NonBlocking");
+        Add("Interrupting");
+        Add("SkipFirstBody");
+        Add("UseObjectSlot");
+        Add("ControlPacket");
+        Add("GlobalIndex");
+        Add("InstanceType");
+        Add("settings");
+        Add("data");
+        return keywords;
     }
 
-    private void Advance()
+    // Characters that end a word or a number
+    private static bool IsReserved(char character)
     {
-        if (_currentChar == '\n')
-        {
-            _line++;
-            _column = 0;
-        }
-
-        _column++;
-        var peek = _reader.Peek();
-        if (peek != -1)
-        {
-            _currentChar = (char)_reader.Read();
-        }
-        else
-        {
-            _currentChar = null;
-        }
+        return character is '/' or '*' or '!' or '[' or ']' or '{' or '}' or '(' or ')' or '+' or '-' or '=' or ';' or ':' or ',' or '>' or '<'
+            or '"' or '\'' or '~';
     }
 
-    private Char? Peek()
+    /// <summary>
+    /// The next token, the end of the text once everything is read
+    /// </summary>
+    public AgentLabToken GetNextToken()
     {
-        Char? resultChar = null;
-        var peek = _reader.Peek();
-        if (peek != -1)
-        {
-            resultChar = (Char)_reader.Peek();
-        }
-
-        return resultChar;
-    }
-
-    private string AdvanceLine(char stopCharacter = '\n')
-    {
-        var line = "";
-        while (_currentChar.HasValue && _currentChar.Value != stopCharacter)
-        {
-            line += _currentChar.Value;
-            Advance();
-        }
-
-        return line;
-    }
-
-    private string AdvanceLexeme()
-    {
-        var lexeme = string.Empty;
-        while (_currentChar.HasValue && !char.IsWhiteSpace(_currentChar.Value) && !_reservedChar.Contains(_currentChar.Value))
-        {
-            lexeme += _currentChar.Value;
-            Advance();
-        }
-        
-        return lexeme;
-    }
-
-    private AgentLabToken GetIdentifier()
-    {
-        var result = AdvanceLexeme();
-        var token = _reservedKeywords.Where(keyword => keyword.ToString() == result).FirstOrDefault(new AgentLabToken(AgentLabToken.TokenType.Identifier, result));
+        SkipTrivia();
+        var start = _position;
+        var line = _line;
+        var column = start - _lineStart + 1;
+        var isEnd = start == _text.Length;
+        var token = isEnd ? new AgentLabToken(AgentLabToken.TokenType.Eof, null) : ReadToken();
+        token = token.WithPosition(line, column).WithSpan(start, _position - start);
+        Record(token, isEnd);
         return token;
     }
 
-    public AgentLabToken GetNextToken()
+    /// <summary>
+    /// Reads the rest of the text and gives every token of it with its trivia, for a lexer that collects trivia
+    /// </summary>
+    public AgentLabTokenList ToTokenList()
     {
-        while (_currentChar != null)
+        if (_tokens == null)
         {
-            AgentLabToken token = new AgentLabToken(AgentLabToken.TokenType.Eof, null);
-
-            if (char.IsWhiteSpace(_currentChar.Value))
-            {
-                Advance();
-                continue;
-            }
-
-            var line = _line;
-            var column = _column;
-            
-            if (char.IsAsciiDigit(_currentChar.Value))
-            {
-                var lexeme = AdvanceLexeme();
-                // Floats like 1E+30 have their exponent's sign after the e
-                if (_currentChar == '-' || (_currentChar == '+' && !lexeme.StartsWith("0x") && (lexeme.EndsWith("e") || lexeme.EndsWith("E"))))
-                {
-                    lexeme += _currentChar;
-                    Advance();
-                    lexeme += AdvanceLexeme();
-                }
-                
-                if (lexeme.Contains('.') || (lexeme.ToLower().Contains('e') && !lexeme.StartsWith("0x")))
-                {
-                    if (float.TryParse(lexeme, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
-                    {
-                        token = new AgentLabToken(AgentLabToken.TokenType.FloatingPoint, value);
-                    }
-                    else
-                    {
-                        // TODO: Raise lexer error
-                    }
-                }
-                else
-                {
-                    if (lexeme.StartsWith("0x"))
-                    {
-                        if (int.TryParse(lexeme[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var parseResult))
-                        {
-                            token = new AgentLabToken(AgentLabToken.TokenType.Integer, parseResult).AsHexLiteral();
-                        }
-                    }
-                    else if (int.TryParse(lexeme, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
-                    {
-                        token = new AgentLabToken(AgentLabToken.TokenType.Integer, value);
-                    }
-                    else
-                    {
-                        // TODO: Raise lexer error
-                    }
-                }
-            }
-
-            if (token.Type == AgentLabToken.TokenType.Eof)
-            {
-                token = _currentChar switch
-                {
-                    '"' or '\'' => new AgentLabToken(AgentLabToken.TokenType.String, (new Func<string>(() =>
-                    {
-                        var skipChar = _currentChar.Value;
-                        Advance();
-                        return AdvanceLine(skipChar);
-                    })).Invoke()),
-                    '/' when Peek() == '/' => new AgentLabToken(AgentLabToken.TokenType.Comment, AdvanceLine()),
-                    '=' when Peek() == '=' => new AgentLabToken(AgentLabToken.TokenType.Equality, "=="),
-                    '>' when Peek() == '=' => new AgentLabToken(AgentLabToken.TokenType.GreaterEqual, ">="),
-                    '<' when Peek() == '=' => new AgentLabToken(AgentLabToken.TokenType.LessEqual, "<="),
-                    '>' => new AgentLabToken(AgentLabToken.TokenType.Greater, '>'),
-                    '<' => new AgentLabToken(AgentLabToken.TokenType.Less, '<'),
-                    ',' => new AgentLabToken(AgentLabToken.TokenType.Comma, ','),
-                    ':' => new AgentLabToken(AgentLabToken.TokenType.Colon, ':'),
-                    ';' => new AgentLabToken(AgentLabToken.TokenType.Semicolon, ';'),
-                    '!' => new AgentLabToken(AgentLabToken.TokenType.Not, '!'),
-                    '=' => new AgentLabToken(AgentLabToken.TokenType.Assign, '='),
-                    '[' => new AgentLabToken(AgentLabToken.TokenType.AttributeOpen, '['),
-                    ']' => new AgentLabToken(AgentLabToken.TokenType.AttributeClose, ']'),
-                    '+' => new AgentLabToken(AgentLabToken.TokenType.AddOperator, '+'),
-                    '-' => new AgentLabToken(AgentLabToken.TokenType.SubtractOperator, '-'),
-                    '*' => new AgentLabToken(AgentLabToken.TokenType.MultiplyOperator, '*'),
-                    '/' => new AgentLabToken(AgentLabToken.TokenType.DivideOperator, '/'),
-                    '(' => new AgentLabToken(AgentLabToken.TokenType.LeftParen, '('),
-                    ')' => new AgentLabToken(AgentLabToken.TokenType.RightParen, ')'),
-                    '{' => new AgentLabToken(AgentLabToken.TokenType.OpenBracket, '{'),
-                    '}' => new AgentLabToken(AgentLabToken.TokenType.CloseBracket, '}'),
-                    '~' => new AgentLabToken(AgentLabToken.TokenType.Tilde, '~'),
-                    _ => token
-                };
-                
-                if (token.Type != AgentLabToken.TokenType.Comment && token.Type != AgentLabToken.TokenType.Eof)
-                {
-                    Advance();
-                }
-
-                switch (token.Type)
-                {
-                    case AgentLabToken.TokenType.Equality or AgentLabToken.TokenType.GreaterEqual or AgentLabToken.TokenType.LessEqual:
-                        Advance();
-                        break;
-                    case AgentLabToken.TokenType.Comment:
-                        return GetNextToken();
-                }
-            }
-
-            if (token.Type == AgentLabToken.TokenType.Eof)
-            {
-                _currentToken = GetIdentifier().WithPosition(line, column);
-                return _currentToken;
-            }
-            
-            _currentToken = token.WithPosition(line, column);
-            return _currentToken;
+            throw new InvalidOperationException("The lexer was made without collecting trivia");
         }
-        
-        return new AgentLabToken(AgentLabToken.TokenType.Eof, null).WithPosition(_line, _column);
+
+        while (!_gaveEnd)
+        {
+            GetNextToken();
+        }
+
+        // The end's trailing trivia is empty: nothing is read after it
+        var bounds = new int[_triviaBounds.Count + 1];
+        _triviaBounds.CopyTo(bounds);
+        bounds[^1] = _trivia.Count;
+        return new AgentLabTokenList(_text, _tokens.ToArray(), _trivia.ToArray(), bounds);
     }
-    
+
+    // A token's trailing trivia is what follows it on its line, through the end of the line, the next token's leading trivia
+    // the rest before it (Roslyn's rule), so the end of the text carries what's after the last line with a token
+    private void Record(AgentLabToken token, bool isEnd)
+    {
+        if (_tokens == null || _gaveEnd)
+        {
+            return;
+        }
+
+        if (_tokens.Count == 0)
+        {
+            _triviaBounds.Add(0);
+        }
+        else
+        {
+            var split = _triviaBounds[^1];
+            while (split < _trivia.Count && _trivia[split].Kind != AgentLabTrivia.TriviaKind.EndOfLine)
+            {
+                split++;
+            }
+
+            _triviaBounds.Add(split < _trivia.Count ? split + 1 : split);
+        }
+
+        _triviaBounds.Add(_trivia.Count);
+        _tokens.Add(token);
+        _gaveEnd = isEnd;
+    }
+
+    private char CharAt(int position)
+    {
+        return position < _text.Length ? _text[position] : '\0';
+    }
+
+    private bool IsEndOfLine(int position)
+    {
+        return CharAt(position) == '\n' || (CharAt(position) == '\r' && CharAt(position + 1) == '\n');
+    }
+
+    // Lines count from 1 after every \n, columns from 1 after it, a \r taking a column like any other character
+    private void PassLines(int from, int to)
+    {
+        for (var i = from; i < to; i++)
+        {
+            if (_text[i] == '\n')
+            {
+                _line++;
+                _lineStart = i + 1;
+            }
+        }
+    }
+
+    private void SkipTrivia()
+    {
+        while (_position < _text.Length)
+        {
+            var start = _position;
+            var character = _text[start];
+            AgentLabTrivia.TriviaKind kind;
+            if (IsEndOfLine(start))
+            {
+                _position += character == '\r' ? 2 : 1;
+                PassLines(start, _position);
+                kind = AgentLabTrivia.TriviaKind.EndOfLine;
+            }
+            else if (char.IsWhiteSpace(character))
+            {
+                // A \r on its own is whitespace like the lexer always took it, only \n starts a line
+                do
+                {
+                    _position++;
+                }
+                while (_position < _text.Length && char.IsWhiteSpace(_text[_position]) && !IsEndOfLine(_position));
+
+                kind = AgentLabTrivia.TriviaKind.Whitespace;
+            }
+            else if (character == '/' && CharAt(start + 1) == '/')
+            {
+                var end = _text.IndexOf('\n', start);
+                if (end < 0)
+                {
+                    end = _text.Length;
+                }
+                else if (_text[end - 1] == '\r')
+                {
+                    end--;
+                }
+
+                _position = end;
+                kind = AgentLabTrivia.TriviaKind.Comment;
+            }
+            else
+            {
+                return;
+            }
+
+            _trivia?.Add(new AgentLabTrivia(kind, start, _position - start));
+        }
+    }
+
+    private AgentLabToken ReadToken()
+    {
+        var character = _text[_position];
+        if (char.IsAsciiDigit(character))
+        {
+            return ReadNumber();
+        }
+
+        if (character is '"' or '\'')
+        {
+            return ReadString(character);
+        }
+
+        if ((character is '=' or '>' or '<') && CharAt(_position + 1) == '=')
+        {
+            _position += 2;
+            return character switch
+            {
+                '=' => new AgentLabToken(AgentLabToken.TokenType.Equality, "=="),
+                '>' => new AgentLabToken(AgentLabToken.TokenType.GreaterEqual, ">="),
+                _ => new AgentLabToken(AgentLabToken.TokenType.LessEqual, "<=")
+            };
+        }
+
+        var type = character switch
+        {
+            '>' => AgentLabToken.TokenType.Greater,
+            '<' => AgentLabToken.TokenType.Less,
+            ',' => AgentLabToken.TokenType.Comma,
+            ':' => AgentLabToken.TokenType.Colon,
+            ';' => AgentLabToken.TokenType.Semicolon,
+            '!' => AgentLabToken.TokenType.Not,
+            '=' => AgentLabToken.TokenType.Assign,
+            '[' => AgentLabToken.TokenType.AttributeOpen,
+            ']' => AgentLabToken.TokenType.AttributeClose,
+            '+' => AgentLabToken.TokenType.AddOperator,
+            '-' => AgentLabToken.TokenType.SubtractOperator,
+            '*' => AgentLabToken.TokenType.MultiplyOperator,
+            '/' => AgentLabToken.TokenType.DivideOperator,
+            '(' => AgentLabToken.TokenType.LeftParen,
+            ')' => AgentLabToken.TokenType.RightParen,
+            '{' => AgentLabToken.TokenType.OpenBracket,
+            '}' => AgentLabToken.TokenType.CloseBracket,
+            '~' => AgentLabToken.TokenType.Tilde,
+            _ => AgentLabToken.TokenType.Identifier
+        };
+
+        if (type != AgentLabToken.TokenType.Identifier)
+        {
+            _position++;
+            return new AgentLabToken(type, character);
+        }
+
+        var start = _position;
+        SkipWord();
+        var word = _text.Substring(start, _position - start);
+        return Keywords.TryGetValue(word, out var keyword) ? keyword : new AgentLabToken(AgentLabToken.TokenType.Identifier, word);
+    }
+
+    private void SkipWord()
+    {
+        while (_position < _text.Length && !char.IsWhiteSpace(_text[_position]) && !IsReserved(_text[_position]))
+        {
+            _position++;
+        }
+    }
+
+    // A string runs to its closing quote, over lines too, or to the end of the text
+    private AgentLabToken ReadString(char quote)
+    {
+        var contentStart = _position + 1;
+        var contentEnd = _text.IndexOf(quote, contentStart);
+        if (contentEnd < 0)
+        {
+            contentEnd = _text.Length;
+        }
+
+        PassLines(contentStart, contentEnd);
+        _position = Math.Min(contentEnd + 1, _text.Length);
+        return new AgentLabToken(AgentLabToken.TokenType.String, _text.Substring(contentStart, contentEnd - contentStart));
+    }
+
+    private AgentLabToken ReadNumber()
+    {
+        var start = _position;
+        SkipWord();
+        var isHex = _position - start >= 2 && _text[start] == '0' && _text[start + 1] == 'x';
+        // Floats like 1E+30 have their exponent's sign after the e. A - goes into the number after anything
+        var next = CharAt(_position);
+        if (next == '-' || (next == '+' && !isHex && (_text[_position - 1] is 'e' or 'E')))
+        {
+            _position++;
+            SkipWord();
+        }
+
+        var lexeme = _text.Substring(start, _position - start);
+        if (lexeme.Contains('.') || (!isHex && (lexeme.Contains('e') || lexeme.Contains('E'))))
+        {
+            if (float.TryParse(lexeme, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+            {
+                return new AgentLabToken(AgentLabToken.TokenType.FloatingPoint, value);
+            }
+        }
+        else if (isHex)
+        {
+            if (int.TryParse(lexeme.AsSpan(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var bits))
+            {
+                return new AgentLabToken(AgentLabToken.TokenType.Integer, bits).AsHexLiteral();
+            }
+        }
+        else if (int.TryParse(lexeme, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+        {
+            return new AgentLabToken(AgentLabToken.TokenType.Integer, value);
+        }
+
+        // Kept whole for the parser to report, it used to be dropped for what came after it
+        return new AgentLabToken(AgentLabToken.TokenType.Undefined, lexeme).AsInvalidNumber();
+    }
+
+    /// <summary>
+    /// Disposes the reader the lexer was made with
+    /// </summary>
     public void Dispose()
     {
         _reader?.Dispose();
