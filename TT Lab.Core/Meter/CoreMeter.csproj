@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <!-- The core split's meter: counts the staging project's errors, method bodies included. Not in TT Lab.sln, it goes with the staging
+         mode at the flip -->
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net8.0</TargetFramework>
+        <AssemblyName>CoreMeter</AssemblyName>
+        <RootNamespace>CoreMeter</RootNamespace>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>disable</ImplicitUsings>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- The compiler of the 9.0.1xx SDKs -->
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.12.0" />
+    </ItemGroup>
+</Project>

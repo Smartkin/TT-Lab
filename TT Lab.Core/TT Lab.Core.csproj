@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <!-- Staging mode of the core split: compiles the files that move to TT Lab.Core from where they are in TT Lab, with only the core's
-         packages, and its errors are what's left to untangle. Not in TT Lab.sln. The flip moves exactly these files here -->
+         packages, and its errors are what's left to untangle. Not in TT Lab.sln. The flip moves exactly these files here.
+         The meter in Meter/ counts them (dotnet run of its project), not this project's build: csc only binds method bodies and
+         initializers once no declaration has an error, so the build reports the declarations' errors alone until they're all gone -->
     <PropertyGroup>
         <TargetFramework>net8.0</TargetFramework>
         <AssemblyName>TT Lab.Core</AssemblyName>
@@ -100,4 +102,16 @@
         <EmbeddedResource Include="..\TT Lab\Media\boat_guy.png" LogicalName="Media/boat_guy.png" />
         <EmbeddedResource Include="..\TT Lab\Tools\Pcsx2\LevelSelectPal.pnach" LogicalName="TT_Lab.Tools.Pcsx2.LevelSelectPal.pnach" />
     </ItemGroup>
+
+    <!-- The meter's run (CoreMeter): Compile writes the compiler's arguments into CoreMeterArguments without compiling, which the meter
+         compiles with Roslyn, method bodies included -->
+    <PropertyGroup Condition="'$(CoreMeter)' == 'true'">
+        <ProvideCommandLineArgs>true</ProvideCommandLineArgs>
+        <SkipCompilerExecution>true</SkipCompilerExecution>
+        <!-- An output that's never there: CoreCompile, which hands out the arguments, is skipped while its outputs are up to date -->
+        <NonExistentFile>__NonExistentSubDir__\__NonExistentFile__</NonExistentFile>
+    </PropertyGroup>
+    <Target Name="WriteCompilerArguments" AfterTargets="CoreCompile" Condition="'$(CoreMeter)' == 'true'">
+        <WriteLinesToFile File="$(CoreMeterArguments)" Lines="@(CscCommandLineArgs)" Overwrite="true" />
+    </Target>
 </Project>
