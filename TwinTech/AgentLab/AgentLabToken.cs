@@ -73,7 +73,7 @@ public struct AgentLabToken
         Condition, // "condition"
         Packet, // "packet"
         BehaviourLibrary, // "behaviour_library"
-        Undefined, // "undefined"
+        Undefined, // "undefined", and a number the lexer can't read (too big, malformed), which the parser reports
         AddOperator, // "+"
         SubtractOperator, // "-"
         MultiplyOperator, // "*"
@@ -122,14 +122,41 @@ public struct AgentLabToken
     public int Column { get; private set; }
 
     /// <summary>
+    /// Where the token starts in the script, counted in characters from 0. 0 if the token doesn't come from a script
+    /// </summary>
+    public int Start { get; private set; }
+
+    /// <summary>
+    /// How many characters of the script the token takes: a string's quotes included, 0 for the end of the script
+    /// </summary>
+    public int Length { get; private set; }
+
+    /// <summary>
+    /// Where the text after the token starts in the script
+    /// </summary>
+    public int End => Start + Length;
+
+    /// <summary>
     /// The integer was written in hex, which stands for the argument's bits whatever the parameter's type
     /// </summary>
     public bool IsHexLiteral { get; private set; }
+
+    /// <summary>
+    /// A number the lexer couldn't read (too big, malformed), an <see cref="TokenType.Undefined"/> token holding its text
+    /// </summary>
+    internal bool IsInvalidNumber { get; private set; }
 
     internal AgentLabToken AsHexLiteral()
     {
         var token = this;
         token.IsHexLiteral = true;
+        return token;
+    }
+
+    internal AgentLabToken AsInvalidNumber()
+    {
+        var token = this;
+        token.IsInvalidNumber = true;
         return token;
     }
 
@@ -140,6 +167,15 @@ public struct AgentLabToken
         token.Column = column;
         return token;
     }
+
+    internal AgentLabToken WithSpan(int start, int length)
+    {
+        var token = this;
+        token.Start = start;
+        token.Length = length;
+        return token;
+    }
+
     internal object Value => _value;
 
     public T GetValue<T>()
