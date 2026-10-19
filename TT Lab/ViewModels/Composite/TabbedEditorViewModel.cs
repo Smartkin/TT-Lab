@@ -312,5 +312,5 @@ public abstract partial class TabbedEditorViewModel : Document
 
     public string AssetName => _asset.Name;
 
-    public Bitmap IconPath => MiscUtils.GetLabIcon(System.IO.Path.GetFileNameWithoutExtension(_asset.IconPath));
+    public Bitmap IconPath => UiUtils.GetLabIcon(System.IO.Path.GetFileNameWithoutExtension(_asset.IconPath));
 }

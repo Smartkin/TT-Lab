@@ -597,7 +597,7 @@ namespace TT_Lab.Project
         /// Tells what migrating a project did and left to the user, tests take it themselves
         /// </summary>
         internal Action<string> TellMigrated { get; set; } = summary =>
-            Dispatcher.UIThread.Post(() => new MessageDialogue("Project migrated", summary).ShowDialog(MiscUtils.GetMainWindow()));
+            Dispatcher.UIThread.Post(() => new MessageDialogue("Project migrated", summary).ShowDialog(UiUtils.GetMainWindow()));
 
         // The first few of what the migration left to the user, the log has every one
         internal static string MigrationSummary(string name, MigrationResult result)
@@ -621,7 +621,7 @@ namespace TT_Lab.Project
         private static void ReportOpeningError(string message)
         {
             Log.WriteLine($"Error opening project: {message}", Log.LogType.Error);
-            Dispatcher.UIThread.Post(() => new MessageDialogue("Can't open the project", message).ShowDialog(MiscUtils.GetMainWindow()));
+            Dispatcher.UIThread.Post(() => new MessageDialogue("Can't open the project", message).ShowDialog(UiUtils.GetMainWindow()));
         }
 
         public void BuildPs2Project()

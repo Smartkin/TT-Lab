@@ -212,7 +212,7 @@ public class PreferencesViewModel : Screen
 
     public async Task ChoosePcsx2()
     {
-        var picked = await MiscUtils.GetFileFromDialogueAsync("Pick PCSX2's executable", "PCSX2", OperatingSystem.IsWindows() ? ["*.exe"] : ["*"]);
+        var picked = await UiUtils.GetFileFromDialogueAsync("Pick PCSX2's executable", "PCSX2", OperatingSystem.IsWindows() ? ["*.exe"] : ["*"]);
         if (!string.IsNullOrEmpty(picked))
         {
             Pcsx2Path = picked;
@@ -223,7 +223,7 @@ public class PreferencesViewModel : Screen
 
     public async Task ChooseDiscImage()
     {
-        var picked = await MiscUtils.GetFileFromDialogueAsync("Pick a disc image of Crash Twinsanity (PS2)", "Disc images", ["*.iso", "*.bin", "*.chd", "*.cso"]);
+        var picked = await UiUtils.GetFileFromDialogueAsync("Pick a disc image of Crash Twinsanity (PS2)", "Disc images", ["*.iso", "*.bin", "*.chd", "*.cso"]);
         if (!string.IsNullOrEmpty(picked))
         {
             Pcsx2DiscImage = picked;
@@ -266,7 +266,7 @@ public class PreferencesViewModel : Screen
 
     public async Task ChooseBlender()
     {
-        var picked = await MiscUtils.GetFileFromDialogueAsync("Pick Blender's executable", "Blender", OperatingSystem.IsWindows() ? ["*.exe"] : ["*"]);
+        var picked = await UiUtils.GetFileFromDialogueAsync("Pick Blender's executable", "Blender", OperatingSystem.IsWindows() ? ["*.exe"] : ["*"]);
         if (!string.IsNullOrEmpty(picked))
         {
             BlenderPath = picked;

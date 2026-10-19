@@ -76,12 +76,14 @@
         <Compile Include="..\TT Lab\Util\CloneUtils.cs" />
         <Compile Include="..\TT Lab\Util\CommandLineArguments.cs" />
         <Compile Include="..\TT Lab\Util\DirectoryCase.cs" />
+        <Compile Include="..\TT Lab\Util\EmbeddedFiles.cs" />
         <Compile Include="..\TT Lab\Util\FuzzyMatch.cs" />
         <Compile Include="..\TT Lab\Util\ManifestResourceLoader.cs" />
         <Compile Include="..\TT Lab\Util\MiscUtils.cs" />
         <Compile Include="..\TT Lab\Util\NameRules.cs" />
         <Compile Include="..\TT Lab\Util\NamedChoice.cs" />
         <Compile Include="..\TT Lab\Util\NaturalStringComparer.cs" />
+        <Compile Include="..\TT Lab\Util\SplineMath.cs" />
         <Compile Include="..\TT Lab\Log.cs" />
         <Compile Include="..\TT Lab\Preferences.cs" />
     </ItemGroup>
@@ -93,8 +95,6 @@
         <Compile Include="..\TT Lab\Attributes\EditorOrientation.cs" Condition="Exists('..\TT Lab\Attributes\EditorOrientation.cs')" />
         <Compile Include="..\TT Lab\Attributes\LinkScope.cs" Condition="Exists('..\TT Lab\Attributes\LinkScope.cs')" />
         <Compile Include="..\TT Lab\Attributes\ReadRule.cs" Condition="Exists('..\TT Lab\Attributes\ReadRule.cs')" />
-        <Compile Include="..\TT Lab\Util\EmbeddedFiles.cs" Condition="Exists('..\TT Lab\Util\EmbeddedFiles.cs')" />
-        <Compile Include="..\TT Lab\Util\SplineMath.cs" Condition="Exists('..\TT Lab\Util\SplineMath.cs')" />
     </ItemGroup>
 
     <!-- The native PS2ImageMaker libraries come with the flip, through NativeLibs.targets: a library's copy only reaches its own bin -->

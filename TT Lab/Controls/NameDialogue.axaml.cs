@@ -47,7 +47,7 @@ public partial class NameDialogue : Window
     public static async Task<AssetRelocation.NameAnswer?> Ask(AssetRelocation.NameRequest request)
     {
         var dialogue = new NameDialogue(request);
-        await dialogue.ShowDialog(MiscUtils.GetMainWindow());
+        await dialogue.ShowDialog(UiUtils.GetMainWindow());
         return dialogue._answer;
     }
 

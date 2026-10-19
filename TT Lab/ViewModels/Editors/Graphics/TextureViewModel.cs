@@ -217,7 +217,7 @@ public class TextureViewModel(DocumentViewModel document, PropertyNode data, par
 
     public async Task ReplaceButton()
     {
-        var file = await MiscUtils.GetFileFromDialogueAsync("Choose an image file...", "Image files", ["*.jpg","*.png","*.bmp"]);
+        var file = await UiUtils.GetFileFromDialogueAsync("Choose an image file...", "Image files", ["*.jpg","*.png","*.bmp"]);
         ReplaceWith(file);
     }
 

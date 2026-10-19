@@ -25,7 +25,7 @@ public partial class PsmEditorView : DocumentBaseView<PsmEditorViewModel>
 
     private async void ReplacePictureClicked(object? sender, RoutedEventArgs e)
     {
-        var file = await MiscUtils.GetFileFromDialogueAsync("Replace the picture", "Image files", ["*.png", "*.jpg", "*.jpeg", "*.bmp"]);
+        var file = await UiUtils.GetFileFromDialogueAsync("Replace the picture", "Image files", ["*.png", "*.jpg", "*.jpeg", "*.bmp"]);
         if (string.IsNullOrEmpty(file))
         {
             return;
@@ -40,7 +40,7 @@ public partial class PsmEditorView : DocumentBaseView<PsmEditorViewModel>
 
     private async void ReplacePartClicked(object? sender, RoutedEventArgs e)
     {
-        var file = await MiscUtils.GetFileFromDialogueAsync("Replace the picked part", "Image files", ["*.png", "*.jpg", "*.jpeg", "*.bmp"]);
+        var file = await UiUtils.GetFileFromDialogueAsync("Replace the picked part", "Image files", ["*.png", "*.jpg", "*.jpeg", "*.bmp"]);
         if (string.IsNullOrEmpty(file))
         {
             return;
@@ -60,7 +60,7 @@ public partial class PsmEditorView : DocumentBaseView<PsmEditorViewModel>
             return;
         }
 
-        var file = await MiscUtils.GetSaveFileFromDialogueAsync("Save the picture", "PNG image", ["*.png"], $"{ViewModel.Name}.png", "png");
+        var file = await UiUtils.GetSaveFileFromDialogueAsync("Save the picture", "PNG image", ["*.png"], $"{ViewModel.Name}.png", "png");
         if (!string.IsNullOrEmpty(file))
         {
             var png = ViewModel.GetPicturePng();
@@ -75,7 +75,7 @@ public partial class PsmEditorView : DocumentBaseView<PsmEditorViewModel>
             return;
         }
 
-        var file = await MiscUtils.GetSaveFileFromDialogueAsync("Save the part", "PNG image", ["*.png"], $"{part.Name}.png", "png");
+        var file = await UiUtils.GetSaveFileFromDialogueAsync("Save the part", "PNG image", ["*.png"], $"{part.Name}.png", "png");
         if (!string.IsNullOrEmpty(file) && ViewModel.GetPartPng() is { } png)
         {
             WithFile(file, () => File.WriteAllBytes(file, png));

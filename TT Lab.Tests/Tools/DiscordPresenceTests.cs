@@ -54,7 +54,7 @@ public sealed class DiscordPresenceTests : IDisposable
     [Fact]
     public void EveryEditorShowsItsIcon()
     {
-        var icons = ManifestResourceLoader.GetFilesIn("Media/LabIcons").Select(path => System.IO.Path.GetFileNameWithoutExtension(path).ToLowerInvariant()).ToHashSet();
+        var icons = LabResources.GetFilesIn("Media/LabIcons").Select(path => System.IO.Path.GetFileNameWithoutExtension(path).ToLowerInvariant()).ToHashSet();
         IAsset[] editors =
         [
             Of<LevelChunk>(), Of<OGI>(), Of<SaveIcon>(), Of<BehaviourGraph>(), Of<BehaviourCommandsSequence>(), Of<Texture>(), Of<Skydome>(), Of<SoundEffect>(),

@@ -25,7 +25,7 @@ public partial class MigrationDialogue : Window
     public static async Task<bool> Ask(string message)
     {
         var dialogue = new MigrationDialogue(message);
-        await dialogue.ShowDialog(MiscUtils.GetMainWindow());
+        await dialogue.ShowDialog(UiUtils.GetMainWindow());
         return dialogue._migrate;
     }
 

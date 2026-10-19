@@ -126,7 +126,7 @@ public class ChunkEditorViewModel :
             return true;
         }
             
-        await _unsavedChangesDialogue.ShowDialog(MiscUtils.GetMainWindow());
+        await _unsavedChangesDialogue.ShowDialog(UiUtils.GetMainWindow());
             
         _unsavedChangesDialogue = new UnsavedChangesDialogue(_dialogueResult,
             AssetManager.Get().GetAsset(EditableResource).Alias);

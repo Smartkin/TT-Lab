@@ -24,13 +24,13 @@ public class TextureService
     {
         _renderContext = renderContext;
 
-        RegisterTexture(LabURI.BoatGuy, ManifestResourceLoader.LoadBitmap(MiscUtils.BoatGuyPath));
+        RegisterTexture(LabURI.BoatGuy, LabResources.LoadBitmap(MiscUtils.BoatGuyPath));
 
-        foreach (var labIcon in ManifestResourceLoader.GetFilesIn("Media/LabIcons"))
+        foreach (var labIcon in LabResources.GetFilesIn("Media/LabIcons"))
         {
             var iconName = Path.GetFileNameWithoutExtension(labIcon);
             LabURI.RegisterLabIcon(iconName);
-            RegisterTexture(LabURI.GetLabIcon(iconName), ManifestResourceLoader.LoadBitmap(labIcon));
+            RegisterTexture(LabURI.GetLabIcon(iconName), LabResources.LoadBitmap(labIcon));
         }
     }
 

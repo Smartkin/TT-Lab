@@ -86,7 +86,7 @@ public static class AssetDataFactory
     
     public static async Task<AssetCreationStatus> CreateSoundEffectData(IAsset asset)
     {
-        var file = await MiscUtils.GetFileFromDialogueAsync("Choose a wave file...", "Sound files", ["*.wav"]);
+        var file = await UiUtils.GetFileFromDialogueAsync("Choose a wave file...", "Sound files", ["*.wav"]);
         if (string.IsNullOrEmpty(file))
         {
             Log.WriteLine("No sound file provided.");

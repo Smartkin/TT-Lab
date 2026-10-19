@@ -398,7 +398,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
     {
         var result = new OpenDialogueCommand.DialogueResult();
         var showCommandDialogue = new DeleteAssetDialogue(result, this);
-        await showCommandDialogue.ShowDialog(MiscUtils.GetMainWindow());
+        await showCommandDialogue.ShowDialog(UiUtils.GetMainWindow());
         if (result.Result == null)
         {
             return;
@@ -451,7 +451,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
 
     public Boolean IsNotRenaming => !_isRenaming;
 
-    public Bitmap IconPath => MiscUtils.GetLabIcon(System.IO.Path.GetFileNameWithoutExtension(Asset.IconPath));
+    public Bitmap IconPath => UiUtils.GetLabIcon(System.IO.Path.GetFileNameWithoutExtension(Asset.IconPath));
 
     public Boolean IsSelected
     {

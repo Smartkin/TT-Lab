@@ -157,7 +157,7 @@ public sealed partial class PrefabFolderEntry : ReactiveObject
     public string Tip { get; }
 
     // The project tree's
-    public Bitmap Icon => MiscUtils.GetLabIcon("Folder");
+    public Bitmap Icon => UiUtils.GetLabIcon("Folder");
     public ReactiveCommand<Unit, Unit> OpenCommand { get; }
     public ReactiveCommand<Unit, Unit> StartRenameCommand { get; }
     public ReactiveCommand<Unit, Unit> CommitRenameCommand { get; }

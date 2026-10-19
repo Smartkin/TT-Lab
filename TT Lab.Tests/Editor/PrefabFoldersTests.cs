@@ -252,7 +252,7 @@ public sealed class PrefabFoldersTests : IDisposable
             _ => "?"
         }));
         var icon = tiles[0].GetVisualDescendants().OfType<Image>().Single(image => image.IsVisible);
-        Assert.Same(TT_Lab.Util.MiscUtils.GetLabIcon("Folder"), icon.Source);
+        Assert.Same(TT_Lab.Util.UiUtils.GetLabIcon("Folder"), icon.Source);
 
         var point = tiles[0].TranslatePoint(new Point(tiles[0].Bounds.Width / 2, 40), window)!.Value;
         window.MouseDown(point, MouseButton.Left);

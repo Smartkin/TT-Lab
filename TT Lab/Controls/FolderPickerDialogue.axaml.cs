@@ -59,7 +59,7 @@ public partial class FolderPickerDialogue : Window
     public static async Task<Folder?> Ask(IAsset item)
     {
         var dialogue = new FolderPickerDialogue(item, Choices(item));
-        await dialogue.ShowDialog(MiscUtils.GetMainWindow());
+        await dialogue.ShowDialog(UiUtils.GetMainWindow());
         return dialogue._answer;
     }
 
@@ -87,7 +87,7 @@ public partial class FolderPickerDialogue : Window
             {
                 Folder = shown,
                 Name = shown.Alias,
-                Icon = MiscUtils.GetLabIcon(System.IO.Path.GetFileNameWithoutExtension(shown.IconPath)),
+                Icon = UiUtils.GetLabIcon(System.IO.Path.GetFileNameWithoutExtension(shown.IconPath)),
                 Problem = destinations.WhyNot(shown),
                 IsExpanded = expanded.Contains(shown) || shown.Parent == LabURI.Empty
             };

@@ -299,13 +299,13 @@ public static class BlenderEditing
     {
         var folder = Path.GetDirectoryName(suggested)!;
         Directory.CreateDirectory(folder);
-        var picked = await MiscUtils.GetSaveFileFromDialogueAsync("Where the model's blend file goes", "Blend files", ["*.blend"], Path.GetFileName(suggested), "blend", folder);
+        var picked = await UiUtils.GetSaveFileFromDialogueAsync("Where the model's blend file goes", "Blend files", ["*.blend"], Path.GetFileName(suggested), "blend", folder);
         return string.IsNullOrEmpty(picked) ? null : picked;
     }
 
     private static async Task<string?> AskExisting(IAsset asset, string folder)
     {
-        var picked = await MiscUtils.GetFileFromDialogueAsync($"The blend file whose model replaces {asset.Alias}", "Blend files", ["*.blend"], Directory.Exists(folder) ? folder : string.Empty);
+        var picked = await UiUtils.GetFileFromDialogueAsync($"The blend file whose model replaces {asset.Alias}", "Blend files", ["*.blend"], Directory.Exists(folder) ? folder : string.Empty);
         return string.IsNullOrEmpty(picked) ? null : picked;
     }
 

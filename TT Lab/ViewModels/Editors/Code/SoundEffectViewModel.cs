@@ -335,7 +335,7 @@ public partial class SoundEffectViewModel : DocumentDataViewModel<SoundEffectDat
 
     public async Task ReplaceSound()
     {
-        var file = await MiscUtils.GetFileFromDialogueAsync("Choose a wave file...", "Sound files", ["*.wav"]);
+        var file = await UiUtils.GetFileFromDialogueAsync("Choose a wave file...", "Sound files", ["*.wav"]);
         if (string.IsNullOrEmpty(file))
         {
             return;

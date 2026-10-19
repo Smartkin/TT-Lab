@@ -39,7 +39,7 @@ public partial class ChoiceDialogue : Window
     public static async Task<int?> Ask(string title, string message, IReadOnlyList<string> answers)
     {
         var dialogue = new ChoiceDialogue(title, message, answers);
-        await dialogue.ShowDialog(MiscUtils.GetMainWindow());
+        await dialogue.ShowDialog(UiUtils.GetMainWindow());
         return dialogue._answer;
     }
 

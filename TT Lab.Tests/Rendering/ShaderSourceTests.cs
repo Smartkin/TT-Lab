@@ -9,7 +9,7 @@ public class ShaderSourceTests
     public static TheoryData<string> Shaders()
     {
         var shaders = new TheoryData<string>();
-        foreach (var shader in ManifestResourceLoader.GetFilesIn("Media/Shaders"))
+        foreach (var shader in LabResources.GetFilesIn("Media/Shaders"))
         {
             shaders.Add(Path.GetFileName(shader));
         }
@@ -42,8 +42,8 @@ public class ShaderSourceTests
     [Fact]
     public void RelativePathsResolveLikeTheFileSystem()
     {
-        Assert.Equal(ManifestResourceLoader.LoadTextFile("Media/Shaders/lygia/math/const.glsl"),
-            ManifestResourceLoader.LoadTextFile("Media/Shaders//lygia/lighting/specular/../../math/./const.glsl"));
-        Assert.Throws<FileNotFoundException>(() => ManifestResourceLoader.Open("Media/Shaders/Missing.frag"));
+        Assert.Equal(LabResources.LoadTextFile("Media/Shaders/lygia/math/const.glsl"),
+            LabResources.LoadTextFile("Media/Shaders//lygia/lighting/specular/../../math/./const.glsl"));
+        Assert.Throws<FileNotFoundException>(() => LabResources.Open("Media/Shaders/Missing.frag"));
     }
 }

@@ -55,7 +55,7 @@ public class Shader : IDisposable
         {
             initialShaderPath = sourceFile[..(sourceFile.LastIndexOf('/') + 1)];
         }
-        var source = ManifestResourceLoader.LoadTextFile($"Media/Shaders/{sourceFile}");
+        var source = LabResources.LoadTextFile($"Media/Shaders/{sourceFile}");
         if (switches != 0)
         {
             ProcessSwitches(ref source, switches);
@@ -104,7 +104,7 @@ public class Shader : IDisposable
         {
             var includePath = StringUtils.GetStringInBetween(shaderSource, "#include \"", "\"");
             var includeLoadPath = $"Media/Shaders/{initialShaderPath}{includePath}";
-            var includeText = ManifestResourceLoader.LoadTextFile(includeLoadPath);
+            var includeText = LabResources.LoadTextFile(includeLoadPath);
             var furtherIncludePath = initialShaderPath;
             if (includePath.Contains('/'))
             {
