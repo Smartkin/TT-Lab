@@ -238,13 +238,7 @@ class Program
         //         compilerGraphResolver.AddNewGraphRef(graph.Name, (short)graph.GetID());
         //         var starter = (TwinBehaviourStarter)behaviours.GetItem(i - 1);
         //         var globalObjectIdResolver = new DefaultStarterAssignerGlobalObjectIdResolversList(starter.Assigners.Select(assigner => new DefaultStarterAssignerGlobalObjectIdResolver(assigner.RefListIndex)).Cast<IStarterAssignerGlobalObjectIdResolver>().ToArray());
-        //         var stateList = new List<IStateResolver>();
-        //         for (var j = 0; j < graph.ScriptStates.Count; j++)
-        //         {
-        //             stateList.Add(new DefaultStateResolver(graph.GetName()));
-        //         }
-        //         var stateResolver = new DefaultStateResolversList(stateList.ToArray());
-        //         resolver = new DefaultGraphResolver(new DefaultStarterResolver(starter, globalObjectIdResolver), stateResolver);
+        //         resolver = new DefaultGraphResolver(new DefaultStarterResolver(starter, globalObjectIdResolver));
         //     }
         //     var script = AgentLabDecompiler.Decompile(behaviour, resolver);
         //     using var scriptFs = new FileStream(((ITwinItem)behaviour).GetName() + ".lab", FileMode.Create, FileAccess.Write);
@@ -261,7 +255,7 @@ class Program
         //             Graph = new PS2GraphDesc(),
         //             CommandPack = new PS2CommandPackDesc(),
         //             CommandsSequence = new PS2CommandsSequenceDesc(),
-        //             Resolver = new DefaultCompilerResolver(compilerGraphResolver, new DefaultGlobalObjectIdResolver())
+        //             Resolver = new DefaultCompilerResolver(compilerGraphResolver)
         //         };
         //         var recompiledBehaviour = AgentLabCompiler.Compile(script, compilerOptions);
         //         if (recompiledBehaviour.CompilerStatus.IsError)
@@ -731,13 +725,8 @@ class Program
             if (i > 0 && behaviours.GetItem(i - 1) is TwinBehaviourStarter starter)
             {
                 var globalObjectIdResolver = new DefaultStarterAssignerGlobalObjectIdResolversList(starter.Assigners.Select(assigner => new DefaultStarterAssignerGlobalObjectIdResolver(assigner.RefListIndex)).Cast<IStarterAssignerGlobalObjectIdResolver>().ToArray());
-                var stateList = new List<IStateResolver>();
-                for (var j = 0; j < graph.ScriptStates.Count; j++)
-                {
-                    stateList.Add(new DefaultStateResolver(graph.GetName()));
-                }
-
-                resolver = new DefaultGraphResolver(new DefaultStarterResolver(starter, globalObjectIdResolver), new DefaultStateResolversList(stateList.ToArray()));
+                // The states' children and the commands' references are written as numbers, there's no project to name them
+                resolver = new DefaultGraphResolver(new DefaultStarterResolver(starter, globalObjectIdResolver));
             }
 
             var script = AgentLabDecompiler.Decompile(graph, resolver);

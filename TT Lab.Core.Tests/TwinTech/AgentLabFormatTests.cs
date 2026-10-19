@@ -135,7 +135,8 @@ public class AgentLabFormatTests
 
         """.ReplaceLineEndings("\n");
 
-    private static readonly string[] Children = ["COM_CHILD", null!, "state", "a\"b", null!];
+    // The children's names by their behaviours' IDs (State_0 runs 7, State_2 9 and State_3 5)
+    private static readonly Dictionary<short, string> ChildNames = new() { [7] = "COM_CHILD", [9] = "state", [5] = "a\"b" };
 
     [Fact]
     public void TheDecompilerWritesTheMadeUpGraphsText()
@@ -164,7 +165,7 @@ public class AgentLabFormatTests
             var end = text.IndexOf('\n', text.IndexOf('\n', syntax.Span.End) + 1) + 1;
             var commands = syntax.Bodies.Select(body => body.Commands.Select(command => command.Text).ToList()).ToList();
 
-            Assert.Equal(text[start..end], AgentLabFormat.Text(StateLines(state, i, Children[i], commands), "   ", "   ", "\n"));
+            Assert.Equal(text[start..end], AgentLabFormat.Text(StateLines(state, i, ChildNames.GetValueOrDefault(state.BehaviourIndexOrSlot), commands), "   ", "   ", "\n"));
         }
 
         var head = AgentLabFormat.Text([new FormattedLine(0, AgentLabFormat.StartFromAttribute(AgentLabFormat.StateName(graph.StartState))),
@@ -188,7 +189,7 @@ public class AgentLabFormatTests
         var firstIsCompletion = state.Bodies.Count > 0 && (state.Bodies[0].Condition == null || state.Bodies[0].Condition.IsPlainNext);
         var slot = state.UsesObjectSlot ? ((ITwinBehaviourState.ObjectBehaviourSlots)state.BehaviourIndexOrSlot).ToString() : null;
         lines.AddRange(AgentLabFormat.StateAttributes(packet, slot, state.Interrupting, state.HasCompletionBody && !firstIsCompletion).Select(attribute => new FormattedLine(0, attribute)));
-        lines.Add(new FormattedLine(0, AgentLabFormat.StateHeader(AgentLabFormat.StateName(index), state.UsesObjectSlot ? null : child)));
+        lines.Add(new FormattedLine(0, AgentLabFormat.StateHeader(AgentLabFormat.StateName(index), state.UsesObjectSlot ? null : AgentLabFormat.ChildReference(state.BehaviourIndexOrSlot, child))));
         for (var j = 0; j < state.Bodies.Count; j++)
         {
             var body = state.Bodies[j];
@@ -301,8 +302,12 @@ public class AgentLabFormatTests
         Assert.Equal("if Random() < 0.25 {", AgentLabFormat.IfHead("Random", "", true, 0.25f));
         Assert.Equal("if HeadLookingAtFocus(2) > 0.5", AgentLabFormat.IfCondition("HeadLookingAtFocus", "2", false, "0.5"));
         Assert.Equal(("else {", "completion {", "execute State_3;"), (AgentLabFormat.ElseHead, AgentLabFormat.CompletionHead, AgentLabFormat.Execute("State_3")));
-        Assert.Equal("state S(\"res://a\") {", AgentLabFormat.StateHeader("S", "res://a"));
+        Assert.Equal("state S(\"res://a\") {", AgentLabFormat.StateHeader("S", AgentLabFormat.Reference("res://a")));
         Assert.Equal("state S() {", AgentLabFormat.StateHeader("S", null));
+        // a child is the writing rule's: a name or URI, its number when nothing names it, none for -1
+        Assert.Equal(("COM_X", "12", "\"state\"", (string?)null), (AgentLabFormat.ChildReference(12, "COM_X"), AgentLabFormat.ChildReference(12, null),
+            AgentLabFormat.ChildReference(3, "state"), AgentLabFormat.ChildReference(AgentLabFormat.NoChild, "COM_X")));
+        Assert.Equal("state S(12) {", AgentLabFormat.StateHeader("S", AgentLabFormat.ChildReference(12, null)));
         Assert.Equal(["[ControlPacket(P)]", "[UseObjectSlot(OnTouch)]", "[Interrupting]", "[SkipFirstBody]"], AgentLabFormat.StateAttributes("P", "OnTouch", true, true));
         Assert.Empty(AgentLabFormat.StateAttributes(null, null, false, false));
         Assert.Equal(("State_3", "ControlPacket_3", "restart = false;"), (AgentLabFormat.StateName(3), AgentLabFormat.ControlPacketName(3), AgentLabFormat.RestartStatement(false)));
@@ -346,11 +351,16 @@ public class AgentLabFormatTests
         return read;
     }
 
-    // The children by name, a reserved word and a reference with a double quote; the states past the made-up graph's have none
+    // The children by name, a reserved word and a reference with a double quote, by their behaviours' IDs
     internal static string Decompile(PS2BehaviourGraph graph, TwinBehaviourStarter starter)
     {
-        var states = new DefaultStateResolversList(Enumerable.Range(0, graph.ScriptStates.Count).Select(i => new DefaultStateResolver(i < Children.Length ? Children[i] : null)).ToArray());
-        return AgentLabDecompiler.Decompile(graph, new DefaultGraphResolver(new DefaultStarterResolver(starter, null), states)).ReplaceLineEndings("\n");
+        var names = new TableReferenceNames();
+        foreach (var (id, name) in ChildNames)
+        {
+            names.Add(AgentLabReferenceKind.Behaviour, id, name);
+        }
+
+        return AgentLabDecompiler.Decompile(graph, new DefaultGraphResolver(new DefaultStarterResolver(starter, null), names)).ReplaceLineEndings("\n");
     }
 
     private static TwinBehaviourCondition Condition(ushort index, float threshold, float weight, float window = 0.0f, bool notGate = false)

@@ -76,6 +76,10 @@ public sealed class BehaviourReferenceTests : IDisposable
         var data = new BehaviourGraphData(_level, graph);
         data.Import(_level.Package, null, null);
         Assert.Contains("state State_0(COM_GLOBAL) {", data.Graph);
+        // a child the graph's scope has no behaviour of is its number, it was "res://EMPTY"
+        var unfound = new BehaviourGraphData(_level, Compile(_level, Script("153")).Get<ITwinBehaviourGraph>());
+        unfound.Import(_level.Package, null, null);
+        Assert.Contains("state State_0(153) {", unfound.Graph);
 
         var byUri = Compile(_level, Script($"\"{_global.URI}\""));
         Assert.False(byUri.CompilerStatus.IsError, byUri.CompilerStatus.Message);

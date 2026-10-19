@@ -142,7 +142,7 @@ public class AgentLabCheckAndCompileTests
         graph.Write(writer);
         var read = new PS2BehaviourGraph();
         read.Read(new BinaryReader(new MemoryStream(stream.ToArray())), (int)stream.Length);
-        var script = AgentLabDecompiler.Decompile(read, new DecompilerGraphResolver(new DefaultStarterResolver(null, null), new DefaultStateResolversList(new DefaultStateResolver(null))));
+        var script = AgentLabDecompiler.Decompile(read, new DecompilerGraphResolver(new DefaultStarterResolver(null, null)));
         Assert.Contains("SpinData = 1.5;", script);
         Assert.False(AgentLabCompiler.Check(script, Definitions).IsError, AgentLabCompiler.Check(script, Definitions).Message);
         Assert.Equal(data.Floats, Graph(script).ScriptStates[0].ControlPacket.Floats);

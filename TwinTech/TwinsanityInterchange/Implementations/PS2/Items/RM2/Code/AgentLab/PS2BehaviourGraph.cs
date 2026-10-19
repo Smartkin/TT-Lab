@@ -6,6 +6,7 @@ using System.Text.Json;
 using Twinsanity.AgentLab.AgentLabObjectDescs;
 using Twinsanity.AgentLab.AgentLabObjectDescs.PS2;
 using Twinsanity.AgentLab.Resolvers;
+using Twinsanity.AgentLab.Resolvers.Decompiler;
 using Twinsanity.AgentLab.Resolvers.Interfaces;
 using Twinsanity.AgentLab.Resolvers.Interfaces.Decompiler;
 using Twinsanity.AgentLab.Syntax;
@@ -64,14 +65,16 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
             return Name;
         }
 
+        /// <summary>
+        /// Writes the graph with the starter of the resolver (an <see cref="IGraphResolver"/>) and its references by its names
+        /// (<see cref="IGraphResolver.GetReferenceNames"/>, or the resolver's own when it's an <see cref="IReferenceNameResolver"/>),
+        /// numbers without them
+        /// </summary>
         public override void Decompile(IResolver resolver, StreamWriter writer, int tabs = 0)
         {
             var graphResolver = resolver as IGraphResolver;
-            TwinBehaviourStarter starter = null;
-            if (graphResolver != null)
-            {
-                starter = graphResolver.GetStarterResolver().ResolveStarter();
-            }
+            var starter = graphResolver?.GetStarterResolver()?.ResolveStarter();
+            var names = ReferenceNames.Of(resolver);
             
             StringUtils.WriteLineTabulated(writer, AgentLabFormat.StartFromAttribute(AgentLabFormat.StateName(StartState)), tabs);
             var priority = starter?.Priority ?? Priority;
@@ -89,11 +92,9 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
                 starter.Decompile(graphResolver.GetStarterResolver().GetAssignerResolvers(), writer, tabs + 1);
             }
 
-            var index = 0;
             foreach (var state in ScriptStates)
             {
-                var stateResolver = graphResolver?.GetStateResolvers()?.GetStateResolver(index++);
-                state.Decompile(stateResolver, writer, tabs + 1);
+                state.Decompile(names, writer, tabs + 1);
             }
             StringUtils.WriteLineTabulated(writer, AgentLabFormat.CloseBrace, tabs);
         }

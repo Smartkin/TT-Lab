@@ -7,7 +7,10 @@ using System.Linq;
 using Twinsanity.AgentLab.AgentLabObjectDescs;
 using Twinsanity.AgentLab.AgentLabObjectDescs.PS2;
 using Twinsanity.AgentLab.Resolvers;
+using Twinsanity.AgentLab.Resolvers.Decompiler;
 using Twinsanity.AgentLab.Resolvers.Interfaces;
+using Twinsanity.AgentLab.Resolvers.Interfaces.Decompiler;
+using Twinsanity.AgentLab.Syntax;
 using Twinsanity.Libraries;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
@@ -62,9 +65,13 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
             return;
         }
 
+        /// <summary>
+        /// Writes the command, its references by the names of the resolver (an <see cref="IReferenceNameResolver"/>, an
+        /// <see cref="IGraphResolver"/>'s), numbers without one
+        /// </summary>
         public void Decompile(IResolver resolver, StreamWriter writer, int tabs = 0)
         {
-            WriteText(writer, tabs);
+            WriteText(writer, tabs, ReferenceNames.Of(resolver));
         }
 
         public void Read(BinaryReader reader, int length)
@@ -115,6 +122,14 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
 
         public void WriteText(StreamWriter writer, Int32 tabs = 0)
         {
+            WriteText(writer, tabs, NumbersOnlyReferences.Instance);
+        }
+
+        /// <summary>
+        /// Writes the command the way scripts write it, its references (objects, collision surfaces, particle systems) by the names given
+        /// </summary>
+        public void WriteText(StreamWriter writer, Int32 tabs, IReferenceNameResolver references)
+        {
             AgentLabDefs defs = Defs;
             StringUtils.WriteTabulated(writer, $"{MapCommand(CommandIndex, defs)}(", tabs);
             // Scripts don't have the arguments the game never reads, whatever the game's files left there
@@ -132,7 +147,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
                     writer.Write(", ");
                 }
 
-                writer.Write($"{ToStringArgument(Arguments[i], i, CommandIndex, defs)}");
+                writer.Write(ToStringArgument(Arguments[i], i, def, references ?? NumbersOnlyReferences.Instance));
             }
             writer.WriteLine(");");
         }
@@ -150,14 +165,20 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
             }
         }
 
-        private string ToStringArgument(UInt32 arg, Int32 pos, UInt32 index, AgentLabDefs defs)
+        private string ToStringArgument(UInt32 arg, Int32 pos, AgentLabCommandDef def, IReferenceNameResolver references)
         {
-            if (defs.CommandMap.TryGetValue(index.ToString(), out var def) && def.GetFields(pos) is { } fields)
+            if (def?.GetFields(pos) is { } fields)
             {
-                return PackedArgument.Format(arg, fields);
+                return PackedArgument.Format(arg, fields, (field, value) => ReferenceText(def, pos, field, value, references));
             }
 
-            var type = ArgumentType(pos, index, defs);
+            var type = ArgumentType(pos, def);
+            if (def?.GetReference(pos) is { IsEmpty: false })
+            {
+                // A whole word's value is signed when the word is
+                return ReferenceText(def, pos, null, type == "int32" ? unchecked((Int32)arg) : arg, references);
+            }
+
             var tagged = TaggedValue.TypeOfLabType(type);
             if (tagged != null)
             {
@@ -181,14 +202,33 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
             };
         }
 
-        private static string ArgumentType(Int32 pos, UInt32 index, AgentLabDefs defs)
+        // A reference's value: by the names given where the game reads it, as a plain number in a slot of a list past the list's count, a
+        // leftover the game never reads (a field holding what's left out is left out before)
+        private String ReferenceText(AgentLabCommandDef def, Int32 argument, AgentLabArgumentField field, Int64 value, IReferenceNameResolver references)
         {
-            if (!defs.CommandMap.TryGetValue(index.ToString(), out var def))
+            if (!def.ReadsReference(argument, field, Arguments))
+            {
+                return AgentLabFormat.ReferenceNumber(value);
+            }
+
+            var spec = (field == null ? def.GetReference(argument) : field.Reference).ToSpec();
+            return ReferenceNames.Write(references, spec, value);
+        }
+
+        private static string ArgumentType(Int32 pos, AgentLabCommandDef def)
+        {
+            if (def == null)
             {
                 return "hex";
             }
 
             return pos < def.Arguments.Count ? def.Arguments[pos].ToLower() : "hex";
+        }
+
+        private static string ArgumentType(Int32 pos, UInt32 index, AgentLabDefs defs)
+        {
+            defs.CommandMap.TryGetValue(index.ToString(), out var def);
+            return ArgumentType(pos, def);
         }
 
         private UInt32 ToArgumentString(string arg, Int32 pos, UInt32 index, AgentLabDefs defs)

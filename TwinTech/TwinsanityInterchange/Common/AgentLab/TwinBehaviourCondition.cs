@@ -4,7 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Twinsanity.AgentLab.Resolvers;
+using Twinsanity.AgentLab.Resolvers.Decompiler;
 using Twinsanity.AgentLab.Resolvers.Interfaces;
+using Twinsanity.AgentLab.Resolvers.Interfaces.Decompiler;
 using Twinsanity.AgentLab.Syntax;
 using Twinsanity.Libraries;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab;
@@ -99,7 +101,9 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
         public Boolean ReadsParameter => PS2BehaviourGraph.GetAgentLabDefs().GetCondition(ConditionIndex) is not { Parameter: null };
 
         /// <summary>
-        /// Writes the head of the body's block, either "if Condition(parameter) > threshold {" or "else {"
+        /// Writes the head of the body's block, either "if Condition(parameter) > threshold {" or "else {", a parameter referring to
+        /// something (an object's ID) by the names of the resolver (an <see cref="IReferenceNameResolver"/>, an
+        /// <see cref="IGraphResolver"/>'s), its number without one
         /// </summary>
         public void Decompile(IResolver resolver, StreamWriter writer, int tabs = 0)
         {
@@ -111,8 +115,26 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
             }
 
             var defs = PS2BehaviourGraph.GetAgentLabDefs();
-            StringUtils.WriteLineTabulated(writer, AgentLabFormat.IfHead(MapIndex(ConditionIndex, defs), ReadsParameter ? Parameter.ToString() : "", NotGate, Threshold), tabs);
+            StringUtils.WriteLineTabulated(writer, AgentLabFormat.IfHead(MapIndex(ConditionIndex, defs), ParameterText(defs, ReferenceNames.Of(resolver)), NotGate, Threshold), tabs);
             DecompileValues(writer, tabs + 1);
+        }
+
+        // The parameter as scripts write it: nothing for a condition that never reads it, a reference's by the names given (always written,
+        // a condition's parameter has no value it takes when left out), the number otherwise
+        private String ParameterText(AgentLabDefs defs, IReferenceNameResolver names)
+        {
+            var condition = defs.GetCondition(ConditionIndex);
+            if (condition is { Parameter: null })
+            {
+                return "";
+            }
+
+            if (condition?.ParameterReference is { IsEmpty: false } reference)
+            {
+                return ReferenceNames.Write(names, reference.ToSpec(), Parameter);
+            }
+
+            return Parameter.ToString();
         }
 
         /// <summary>

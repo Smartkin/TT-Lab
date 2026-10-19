@@ -1,3 +1,4 @@
+using System.Globalization;
 using TT_Lab.AssetData.Code.Behaviour;
 using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.AgentLabObjectDescs.PS2;
@@ -6,6 +7,8 @@ using Twinsanity.AgentLab.Syntax;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
+using DecompilerGraphResolver = Twinsanity.AgentLab.Resolvers.Decompiler.DefaultGraphResolver;
+using DefaultStarterResolver = Twinsanity.AgentLab.Resolvers.Decompiler.DefaultStarterResolver;
 
 namespace TT_Lab.Tests.TwinTech;
 
@@ -396,6 +399,32 @@ public class BehaviourEditsTests
         Assert.Equal(Replaced(slotted, "[UseObjectSlot(OnTouch)]", "[UseObjectSlot(OnSpawn)]"), Edit(slotted, script => BehaviourEdits.SetObjectSlot(script, "Idle", "OnSpawn")));
         Assert.Equal(Replaced(Base, "state Idle(\"7\")", "state Idle(COM_X)"), Edit(slotted, script => BehaviourEdits.SetChild(script, "Idle", "COM_X")));
         Assert.Equal(Replaced(Base, "state Idle(\"7\")", "state Idle()"), Edit(slotted, script => BehaviourEdits.SetObjectSlot(script, "Idle", null)));
+        // a child by its index is its number, the decompiler's way of a child nothing names, which compiles to the index; "153" is a name
+        var numbered = Edit(Base, script => BehaviourEdits.SetChild(script, "Idle", 153));
+        Assert.Equal(Replaced(Base, "state Idle(\"7\")", "state Idle(153)"), numbered);
+        Assert.Equal(153, CompiledGraph(numbered).ScriptStates[0].BehaviourIndexOrSlot);
+        Assert.Equal(Replaced(Base, "state Walk()", "state Walk(0)"), Edit(Base, script => BehaviourEdits.SetChild(script, "Walk", 0)));
+        Assert.Equal(Replaced(Base, "state Idle(\"7\")", "state Idle()"), Edit(Base, script => BehaviourEdits.SetChild(script, "Idle", AgentLabFormat.NoChild)));
+        Assert.Equal(Replaced(Base, "state Idle(\"7\")", "state Idle(32767)"), Edit(slotted, script => BehaviourEdits.SetChild(script, "Idle", 32767)));
+        Assert.Equal(Replaced(Base, "state Idle(\"7\")", "state Idle(\"153\")"), Edit(Base, script => BehaviourEdits.SetChild(script, "Idle", "153")));
+        Assert.Equal("Made Idle run behaviour 153", BehaviourEdits.SetChild(AgentLabScript.Parse(Base), "Idle", 153).Description);
+    }
+
+    // A decompiled child nothing names is its number: set to a behaviour and back as it's written, the text comes back and compiles to it
+    [Fact]
+    public void AChildWrittenAsItsNumberComesBackAsItsNumber()
+    {
+        var (graph, starter) = AgentLabFormatTests.MakeUpGraph();
+        var text = AgentLabDecompiler.Decompile(graph, new DecompilerGraphResolver(new DefaultStarterResolver(starter, null))).ReplaceLineEndings("\n");
+        var script = AgentLabScript.Parse(text);
+        var child = script.Behaviour!.FindState("State_0")!.Child;
+        Assert.Equal(("7", true), (child.Reference, child.IsName));
+
+        var named = Edit(text, s => BehaviourEdits.SetChild(s, "State_0", "COM_X"));
+        Assert.Contains("state State_0(COM_X) {", named);
+        var back = Edit(named, s => SetChildAsWritten(s, "State_0", child));
+        Assert.Equal(text, back);
+        Assert.Equal(7, CompiledGraph(back).ScriptStates[0].BehaviourIndexOrSlot);
     }
 
     [Fact]
@@ -557,7 +586,9 @@ public class BehaviourEditsTests
     {
         var (graph, starter) = AgentLabFormatTests.MakeUpGraph();
         var decompiled = AgentLabFormatTests.Decompile(graph, starter);
-        foreach (var text in new[] { Base, decompiled, Base.Replace("\n", "\r\n") })
+        // the default resolver's children, numbers
+        var numbered = AgentLabDecompiler.Decompile(graph, new DecompilerGraphResolver(new DefaultStarterResolver(starter, null))).ReplaceLineEndings("\n");
+        foreach (var text in new[] { Base, decompiled, numbered, Base.Replace("state Idle(\"7\")", "state Idle(7)"), Base.Replace("\n", "\r\n") })
         {
             var script = AgentLabScript.Parse(text);
             var states = script.Behaviour!.States.Select(state => state.Name).ToList();
@@ -574,7 +605,8 @@ public class BehaviourEditsTests
 
                 if (state.ObjectSlot == null)
                 {
-                    AssertInverse(text, s => BehaviourEdits.SetChild(s, state.Name, "COM_OTHER"), s => BehaviourEdits.SetChild(s, state.Name, state.Child.Reference));
+                    AssertInverse(text, s => BehaviourEdits.SetChild(s, state.Name, "COM_OTHER"), s => SetChildAsWritten(s, state.Name, state.Child));
+                    AssertInverse(text, s => BehaviourEdits.SetChild(s, state.Name, 4321), s => SetChildAsWritten(s, state.Name, state.Child));
                 }
 
                 var completion = state.SkipFirstBody != null || state.Bodies.FirstOrDefault()?.Kind == BodyKind.Completion;
@@ -625,6 +657,9 @@ public class BehaviourEditsTests
         Assert.Equal(After(g => g.ScriptStates[1].Interrupting = true), Changed(BehaviourEdits.SetInterrupting(script, "State_1", true)));
         Assert.Equal(After(g => g.ScriptStates[0].Interrupting = false), Changed(BehaviourEdits.SetInterrupting(script, "State_0", false)));
         Assert.Equal(After(g => g.ScriptStates[1].Bodies[1].RestartsState = true), Changed(BehaviourEdits.SetRestart(script, "State_1", 1, true)));
+        // a child by its index is what the decompiler writes of one nothing names, no child empty parentheses
+        Assert.Equal(After(g => g.ScriptStates[4].BehaviourIndexOrSlot = 153), Changed(BehaviourEdits.SetChild(script, "State_4", 153)));
+        Assert.Equal(After(g => g.ScriptStates[0].BehaviourIndexOrSlot = -1), Changed(BehaviourEdits.SetChild(script, "State_0", AgentLabFormat.NoChild)));
         // the default weight follows the threshold
         Assert.Equal(After(g => Threshold(g.ScriptStates[1].Bodies[1], 0.25f)), Changed(BehaviourEdits.SetBodyValue(script, "State_1", 1, BodyValue.Threshold, "0.25")));
         Assert.Equal(After(g => Threshold(g.ScriptStates[0].Bodies[2], 0.25f)), Changed(BehaviourEdits.SetBodyValue(script, "State_0", 2, BodyValue.Threshold, "0.25")));
@@ -721,6 +756,9 @@ public class BehaviourEditsTests
             (() => BehaviourEdits.SetExecute(script, "Walk", 0, "1st"), "1st isn't a name a state can have"),
             (() => BehaviourEdits.SetExecute(script, "Walk", 0, "state"), "state isn't a name a state can have"),
             (() => BehaviourEdits.SetChild(script, "Walk", "a\"b'c"), "a\"b'c has both quote characters"),
+            (() => BehaviourEdits.SetChild(script, "Walk", 32768), "A state's child behaviour is 0 to 32767 (-1 for none), not 32768"),
+            (() => BehaviourEdits.SetChild(script, "Walk", -2), "A state's child behaviour is 0 to 32767 (-1 for none), not -2"),
+            (() => BehaviourEdits.SetChild(script, "Nope", 7), "The behaviour has no state Nope"),
             (() => BehaviourEdits.SetObjectSlot(script, "Walk", "1x"), "1x isn't an object slot's name"),
             (() => BehaviourEdits.AddControlPacket(script, "Walk"), "Walk has a control packet, ControlPacket_1"),
             (() => BehaviourEdits.AddControlPacket(script, "Done", "Walk"), "A control packet can't be named Walk: A state is named Walk"),
@@ -788,6 +826,14 @@ public class BehaviourEditsTests
         Assert.Equal(text, Edit(changed, inverse));
     }
 
+    // The child as it's written: a number by its index, a name or URI by the writing rule, none for empty parentheses
+    private static ScriptChange SetChildAsWritten(AgentLabScript script, string state, ChildBehaviourSyntax child)
+    {
+        return child.IsName && int.TryParse(child.Reference, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var index)
+            ? BehaviourEdits.SetChild(script, state, index)
+            : BehaviourEdits.SetChild(script, state, child.Reference);
+    }
+
     private static string Replaced(string text, string old, string replacement)
     {
         var at = text.IndexOf(old, StringComparison.Ordinal);
@@ -826,10 +872,12 @@ public class BehaviourEditsTests
     {
         var graphResolver = new DefaultGraphResolver();
         graphResolver.AddNewGraphRef("TEST", 12);
+        // Base's Idle runs the behaviour named "7", a name that isn't an identifier
+        var behaviours = new TableReferenceResolver().Add(AgentLabReferenceKind.Behaviour, "7", 7);
         return new AgentLabCompiler.CompilerOptions
         {
             Command = new PS2CommandDesc(), CommandPack = new PS2CommandPackDesc(), State = new PS2StateDesc(), StateBody = new PS2StateBodyDesc(), Graph = new PS2GraphDesc(),
-            ActionDefinitionsFile = Definitions, Resolver = new DefaultCompilerResolver(graphResolver)
+            ActionDefinitionsFile = Definitions, Resolver = new DefaultCompilerResolver(graphResolver, behaviours)
         };
     }
 }
