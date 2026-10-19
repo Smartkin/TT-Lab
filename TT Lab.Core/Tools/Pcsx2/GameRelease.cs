@@ -51,6 +51,13 @@ public sealed record GameRelease(
     // level select in the pause menu reading Startup\LevelSelect.txt, and save and load state. Only made for the PAL release
     public string? LevelSelectPatch { get; init; }
 
+    // The development build's start chunk (G_StartChunk_Path, a String: the text's pointer, then its length), which PlaysSession reads where a
+    // retail release's patched executable has the path in the gap after .vutext; none for the retail releases
+    public UInt32? StartChunkString { get; init; }
+
+    // The engine's development build (DevelopmentBuild.ReleaseOf), never one of All: booted as it's built, nothing of it patched
+    public bool IsDevelopmentBuild => StartChunkString != null;
+
     public static string Supported => string.Join(", ", All.Select(release => release.Name));
 
     /// <summary>

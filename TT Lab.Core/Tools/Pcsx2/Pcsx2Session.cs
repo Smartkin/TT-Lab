@@ -328,9 +328,23 @@ public sealed class Pcsx2Session : IDisposable
         }
     }
 
-    // The patched executable carries the start chunk's path in the gap after .vutext (GameExecutable.Patch), no other game has it there
-    internal static bool PlaysSession(PineClient pine, GameRelease release, string startChunk) =>
-        pine.ReadString(release.StartChunkGap, GameExecutable.MaxChunkPathLength + 1) == startChunk;
+    // The patched executable carries the start chunk's path in the gap after .vutext (GameExecutable.Patch), no other game has it there. The
+    // development build has it in G_StartChunk_Path once it read STARTCHUNK.TXT, in the case the file has it and the game reads it in
+    internal static bool PlaysSession(PineClient pine, GameRelease release, string startChunk)
+    {
+        if (release.StartChunkString is not { } path)
+        {
+            return pine.ReadString(release.StartChunkGap, GameExecutable.MaxChunkPathLength + 1) == startChunk;
+        }
+
+        var text = pine.ReadUInt32(path);
+        var length = pine.ReadUInt32(path + 4);
+        return text != 0 && length > 0 && length <= MostStartChunkLength &&
+               string.Equals(pine.ReadString(text, (int)length), startChunk, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // What a String read off the game's memory is let have, a chunk's path is a few dozen characters
+    private const UInt32 MostStartChunkLength = 1024;
 
     public void Dispose()
     {

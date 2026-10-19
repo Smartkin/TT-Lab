@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives;
 
@@ -30,8 +31,38 @@ public sealed class Pcsx2DevFolder(string path)
     /// </summary>
     public void WriteExecutable(GameRelease release, string discContentPath, string startChunk)
     {
+        if (release.IsDevelopmentBuild)
+        {
+            throw new ArgumentException("The development build is booted as it's built, WriteDevelopmentBuild puts it into the folder", nameof(release));
+        }
+
         var retail = File.ReadAllBytes(DiscPath.Find(discContentPath, release.Executable)!);
         WriteIfChanged(ExecutablePath(release), GameExecutable.Patch(release, retail, startChunk));
+    }
+
+    /// <summary>
+    /// The engine's development build (<see cref="DevelopmentBuild"/>) as the executable, copied when it changed, and STARTCHUNK.TXT naming
+    /// the start chunk (one ASCII line with LF), the game's paths of the ones that changed: the game reads both only as it boots
+    /// </summary>
+    public List<string> WriteDevelopmentBuild(string elfPath, string startChunk)
+    {
+        if (startChunk.Length == 0 || startChunk.Any(character => character is < ' ' or > '~'))
+        {
+            throw new ArgumentException($"The development build reads its start chunk as one line of ASCII, {startChunk} isn't one", nameof(startChunk));
+        }
+
+        var changed = new List<string>();
+        if (CopyIfChanged(elfPath, Path.Combine(FolderPath, DevelopmentBuild.Executable)))
+        {
+            changed.Add(GamePath(DevelopmentBuild.Executable));
+        }
+
+        if (WriteIfChanged(Path.Combine(FolderPath, DevelopmentBuild.StartChunkFile), Encoding.ASCII.GetBytes(startChunk + "\n")))
+        {
+            changed.Add(GamePath(DevelopmentBuild.StartChunkFile));
+        }
+
+        return changed;
     }
 
     /// <summary>
@@ -100,10 +131,11 @@ public sealed class Pcsx2DevFolder(string path)
 
     /// <summary>
     /// Whether the game reads the file only as it boots (the decomp's <c>GameController::Starting</c>): the startup's files (the default
-    /// chunk, its particles' decals, the icons, the font, the front end's sounds, the level select) and the language's texts. It reads the
-    /// others when it needs them
+    /// chunk, its particles' decals, the icons, the font, the front end's sounds, the level select) and the language's texts, and the
+    /// development build itself and its start chunk. It reads the others when it needs them
     /// </summary>
-    public static bool IsReadAtBoot(string gamePath) => gamePath.StartsWith("STARTUP/") || gamePath.StartsWith("LANGUAGE/CODE/") || gamePath.StartsWith("LANGUAGE/AGENTLAB/");
+    public static bool IsReadAtBoot(string gamePath) => gamePath.StartsWith("STARTUP/") || gamePath.StartsWith("LANGUAGE/CODE/") || gamePath.StartsWith("LANGUAGE/AGENTLAB/") ||
+                                                       gamePath is DevelopmentBuild.Executable or DevelopmentBuild.StartChunkFile;
 
     /// <summary>
     /// The music and speech banks next to the archive (Crash6/*.mh and *.mb), which twinmusic edits

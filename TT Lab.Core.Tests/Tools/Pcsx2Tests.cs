@@ -143,7 +143,7 @@ public sealed class Pcsx2Tests : IDisposable
     }
 
     // PCSX2's side of PINE over a memory of words: reads answer from it, writes change it, a request for an unknown opcode fails
-    private sealed class FakePcsx2 : Stream
+    internal sealed class FakePcsx2 : Stream
     {
         private readonly MemoryStream _answers = new();
         public Dictionary<uint, uint> Memory { get; } = [];
