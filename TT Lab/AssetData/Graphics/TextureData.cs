@@ -3,21 +3,17 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
-using Avalonia;
-using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using SkiaSharp;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Attributes;
-using TT_Lab.ViewModels.Editors.Descs;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 
 namespace TT_Lab.AssetData.Graphics;
 
-[Editable(Caption = "Texture Editor", EditorDescType = typeof(TextureEditorDesc), EditorOrientation = Avalonia.Controls.Dock.Top)]
+[Editable(Caption = "Texture Editor", Editor = EditorKeys.Texture, Orientation = EditorOrientation.Top)]
 public class TextureData : AbstractAssetData
 {
     public TextureData(IAsset asset) : base(asset)
@@ -29,38 +25,36 @@ public class TextureData : AbstractAssetData
         SetTwinItem(texture);
     }
 
-    private Bitmap? _bitmap;
-    // The exact pixels (ARGB) the bitmap shows. Avalonia's bitmaps lose the color of fully transparent pixels, which filtering blends into
-    // the edges of what the texture draws
+    // The exact pixels (ARGB, top row first), which TT Lab shows through bitmaps of its own (TextureBitmaps): Avalonia's bitmaps lose the
+    // color of fully transparent pixels, which filtering blends into the edges of what the texture draws
     private UInt32[]? _pixels;
 
-    public Bitmap? Bitmap
-    {
-        get => _bitmap;
-        set
-        {
-            _bitmap = value;
-            _pixels = null;
-        }
-    }
+    public Int32 Width { get; private set; }
+
+    public Int32 Height { get; private set; }
+
+    public Boolean HasPixels => _pixels != null;
+
+    // The pixels are let go of, replaced or the data disposed: what was made of them (TT Lab's bitmaps, in native memory) goes with them
+    internal event Action<TextureData>? PixelsReleased;
 
     public Byte[] GetPngBytes()
     {
-        return EncodePng(GetPixels(), Bitmap!.PixelSize.Width, Bitmap.PixelSize.Height);
+        return EncodePng(GetPixels(), Width, Height);
     }
 
     // The picture's size and pixels, not the PNG they're kept in
     public override Byte[] GetFingerprint()
     {
-        if (Bitmap == null && IsTwinItemValid())
+        if (!HasPixels && IsTwinItemValid())
         {
             Import(LabURI.Empty, null, null);
         }
 
         var pixels = GetPixels();
         var fingerprint = new Byte[8 + pixels.Length * 4];
-        BitConverter.TryWriteBytes(fingerprint.AsSpan(0, 4), Bitmap!.PixelSize.Width);
-        BitConverter.TryWriteBytes(fingerprint.AsSpan(4, 4), Bitmap.PixelSize.Height);
+        BitConverter.TryWriteBytes(fingerprint.AsSpan(0, 4), Width);
+        BitConverter.TryWriteBytes(fingerprint.AsSpan(4, 4), Height);
         MemoryMarshal.AsBytes(pixels.AsSpan()).CopyTo(fingerprint.AsSpan(8));
         return fingerprint;
     }
@@ -94,16 +88,15 @@ public class TextureData : AbstractAssetData
     /// </summary>
     public TextureData ResizedForTheGame()
     {
-        var size = Bitmap!.PixelSize;
-        var width = GameSize(size.Width);
-        var height = GameSize(size.Height);
-        if (width == size.Width && height == size.Height)
+        var width = GameSize(Width);
+        var height = GameSize(Height);
+        if (width == Width && height == Height)
         {
             return this;
         }
 
         var resized = new TextureData(Owner);
-        resized.SetPixels(Resample(GetPixels(), size.Width, size.Height, width, height), width, height);
+        resized.SetPixels(Resample(GetPixels(), Width, Height, width, height), width, height);
         return resized;
     }
 
@@ -142,37 +135,21 @@ public class TextureData : AbstractAssetData
     public static TextureData Copy(IAsset owner, TextureData source)
     {
         var textureData = new TextureData(owner);
-        textureData.SetPixels((UInt32[])source.GetPixels().Clone(), source.Bitmap!.PixelSize.Width, source.Bitmap.PixelSize.Height);
+        textureData.SetPixels((UInt32[])source.GetPixels().Clone(), source.Width, source.Height);
         return textureData;
     }
 
     private void SetPixels(UInt32[] pixels, Int32 width, Int32 height)
     {
-        Bitmap = BitmapOf(pixels, width, height);
         _pixels = pixels;
+        Width = width;
+        Height = height;
     }
 
     // ARGB, top row first
     internal UInt32[] GetPixels()
     {
-        if (_pixels != null)
-        {
-            return _pixels;
-        }
-
-        var bitmap = Bitmap!;
-        var pixels = new UInt32[bitmap.PixelSize.Width * bitmap.PixelSize.Height];
-        var handle = GCHandle.Alloc(pixels, GCHandleType.Pinned);
-        try
-        {
-            bitmap.CopyPixels(new PixelRect(0, 0, bitmap.PixelSize.Width, bitmap.PixelSize.Height), handle.AddrOfPinnedObject(), pixels.Length * 4, bitmap.PixelSize.Width * 4);
-        }
-        finally
-        {
-            handle.Free();
-        }
-
-        return pixels;
+        return _pixels ?? throw new InvalidOperationException("The texture has no pixels");
     }
 
     // PNGs go through Skia as they are, Avalonia premultiplies the alpha of the ones it loads and saves which darkens every partly transparent pixel
@@ -226,33 +203,35 @@ public class TextureData : AbstractAssetData
 
     public override String GetStringified()
     {
-        if (Bitmap == null && IsTwinItemValid())
+        if (!HasPixels && IsTwinItemValid())
         {
             Import(LabURI.Empty, null, null);
         }
-        using var ms = new MemoryStream(EncodePng(GetPixels(), Bitmap!.PixelSize.Width, Bitmap.PixelSize.Height));
+        using var ms = new MemoryStream(EncodePng(GetPixels(), Width, Height));
         using var br = new BinaryReader(ms);
         return new String(br.ReadChars((int)ms.Length));
     }
 
     protected override void Dispose(Boolean disposing)
     {
-        // Disposed is already set by the time this runs, the bitmap's pixels live in native memory so they have to be freed explicitly
-        Bitmap?.Dispose();
-        Bitmap = null;
+        // Disposed is already set by the time this runs. The pixels go before they're said to be let go of, so no bitmap is made of them again
+        _pixels = null;
+        Width = 0;
+        Height = 0;
+        PixelsReleased?.Invoke(this);
     }
         
     protected override void SaveInternal(string dataPath, JsonSerializerSettings? settings = null)
     {
-        if (Bitmap != null && !Disposed)
+        if (HasPixels && !Disposed)
         {
-            File.WriteAllBytes(dataPath, EncodePng(GetPixels(), Bitmap.PixelSize.Width, Bitmap.PixelSize.Height));
+            File.WriteAllBytes(dataPath, EncodePng(GetPixels(), Width, Height));
         }
     }
 
     protected override void LoadInternal(String dataPath, JsonSerializerSettings? settings = null)
     {
-        Bitmap?.Dispose();
+        PixelsReleased?.Invoke(this);
         using var stream = new FileStream(dataPath, FileMode.Open, FileAccess.Read);
         var (pixels, width, height) = DecodePng(stream);
         SetPixels(pixels, width, height);
@@ -278,32 +257,18 @@ public class TextureData : AbstractAssetData
             bits[i] = texture.Colors[i].ToARGB();
         }
 
-        Bitmap?.Dispose();
+        PixelsReleased?.Invoke(this);
         SetPixels(bits, width, height);
-    }
-
-    // A bitmap of the pixels (ARGB, top row first) as they are, not premultiplied
-    internal static Bitmap BitmapOf(UInt32[] pixels, Int32 width, Int32 height)
-    {
-        var handle = GCHandle.Alloc(pixels, GCHandleType.Pinned);
-        try
-        {
-            return new Bitmap(PixelFormat.Bgra8888, AlphaFormat.Unpremul, handle.AddrOfPinnedObject(), new PixelSize(width, height), new Vector(96, 96), width * 4);
-        }
-        finally
-        {
-            handle.Free();
-        }
     }
 
     public override ITwinItem Export(ITwinItemFactory factory)
     {
-        if (Bitmap == null)
+        if (!HasPixels)
         {
             return factory.GenerateTexture();
         }
 
-        return Build(factory, GetPixels(), Bitmap.PixelSize.Width, (Texture)Owner);
+        return Build(factory, GetPixels(), Width, (Texture)Owner);
     }
 
     // What building makes of the pixels with the texture's settings, which the texture's viewer shows level by level

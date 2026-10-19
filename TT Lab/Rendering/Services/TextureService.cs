@@ -50,15 +50,15 @@ public class TextureService
         var assetManager = AssetManager.Get();
         var textureAsset = assetManager.GetAsset<Texture>(uri);
         var textureData = assetManager.GetAssetData<TextureData>(uri);
-        if (textureData.Bitmap == null)
+        if (!textureData.HasPixels)
         {
             return null;
         }
 
-        // The pixels as they are: the GS blends by straight alpha, the bitmap's are premultiplied, which darkened every partly
+        // The pixels as they are: the GS blends by straight alpha, a bitmap's are premultiplied, which darkened every partly
         // transparent pixel and the edges filtering blends into the see-through ones
-        var width = textureData.Bitmap.PixelSize.Width;
-        var height = textureData.Bitmap.PixelSize.Height;
+        var width = textureData.Width;
+        var height = textureData.Height;
         var pixels = textureData.GetPixels();
         texture = new TextureBuffer(_renderContext, MemoryMarshal.AsBytes(pixels.AsSpan()), (uint)width, (uint)height);
         _textures.Add(uri, texture);
@@ -85,13 +85,13 @@ public class TextureService
 
         var textureAsset = assetManager.GetAsset<Texture>(uri);
         var textureData = assetManager.GetAssetData<TextureData>(uri);
-        if (textureData.Bitmap == null)
+        if (!textureData.HasPixels)
         {
             return;
         }
 
-        var width = textureData.Bitmap.PixelSize.Width;
-        var height = textureData.Bitmap.PixelSize.Height;
+        var width = textureData.Width;
+        var height = textureData.Height;
         texture.Replace(MemoryMarshal.AsBytes(textureData.GetPixels().AsSpan()), (uint)width, (uint)height, PS2AnyTexture.LevelsOf(width, height, textureAsset.GenerateMipmaps));
     }
 

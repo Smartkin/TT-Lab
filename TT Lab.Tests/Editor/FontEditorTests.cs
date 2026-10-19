@@ -247,7 +247,7 @@ public sealed class FontEditorTests : IDisposable
         Assert.True(editor.ReplacePage(new MemoryStream(PagePng(7, 32))));
 
         var pixels = ((IAsset)texture).GetData<TextureData>();
-        Assert.Equal(32, pixels.Bitmap!.PixelSize.Width);
+        Assert.Equal(32, pixels.Width);
         Assert.Equal(PixelAt(7, 3, 2), pixels.GetPixels()[2 * 32 + 3]);
         Assert.Equal(32, editor.Pages[0].Image!.PixelSize.Width);
     }

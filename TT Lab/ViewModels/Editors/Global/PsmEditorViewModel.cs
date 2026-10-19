@@ -5,10 +5,7 @@ using System.Linq;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
-using System.Runtime.InteropServices;
-using Avalonia;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 using TT_Lab.AssetData.Global;
@@ -123,11 +120,11 @@ public partial class PsmEditorViewModel : DocumentDataViewModel<List<LabURI>>
             {
                 var part = assetManager.GetAssetData<PTCData>(uris[i]);
                 var texture = assetManager.GetAssetData<TextureData>(part.TextureID);
-                var size = texture.Bitmap?.PixelSize ?? new PixelSize(0, 0);
+                var size = texture.HasPixels ? (texture.Width, texture.Height) : (0, 0);
                 names.Add(part.MaterialID != LabURI.Empty && assetManager.DoesAssetExist(part.MaterialID) ? assetManager.GetAssetData<MaterialData>(part.MaterialID).Name : string.Empty);
                 textures.Add(part.TextureID);
-                pixels.Add(texture.Bitmap == null ? null : texture.GetPixels());
-                sizes.Add((size.Width, size.Height));
+                pixels.Add(texture.HasPixels ? texture.GetPixels() : null);
+                sizes.Add(size);
             }
             catch (Exception exception)
             {
@@ -183,15 +180,7 @@ public partial class PsmEditorViewModel : DocumentDataViewModel<List<LabURI>>
             return null;
         }
 
-        var handle = GCHandle.Alloc(pixels, GCHandleType.Pinned);
-        try
-        {
-            return new Bitmap(PixelFormat.Bgra8888, AlphaFormat.Unpremul, handle.AddrOfPinnedObject(), new PixelSize(width, height), new Vector(96, 96), width * 4);
-        }
-        finally
-        {
-            handle.Free();
-        }
+        return TextureBitmaps.Create(pixels, width, height);
     }
 
     /// <summary>

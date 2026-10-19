@@ -148,7 +148,7 @@ public sealed class BlenderLinkEndToEndTests : IDisposable
         Assert.True(File.Exists(painted.FullDataPath) && File.Exists(picture.FullDataPath));
         Assert.Equal((model.URI.ToString(), model.URI.ToString()), (painted.Parameters[BlenderAssets.OwnerParameter]?.ToString(), picture.Parameters[BlenderAssets.OwnerParameter]?.ToString()));
         Assert.Equal(picture.URI, DataOf<MaterialData>(painted).Shaders[0].TextureId);
-        Assert.Equal((64, 64), (DataOf<TextureData>(picture).Bitmap!.PixelSize.Width, DataOf<TextureData>(picture).Bitmap!.PixelSize.Height));
+        Assert.Equal((64, 64), (DataOf<TextureData>(picture).Width, DataOf<TextureData>(picture).Height));
 
         // The model Blender wrote draws it, a step of its document keeps the one before
         var body = _project.AssetManager.GetAssetData<RigidModelData>(Assert.Single(DataOf<OGIData>(model).RigidModelIds));

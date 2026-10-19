@@ -1287,10 +1287,10 @@ public sealed class BlenderLinkTests : IDisposable
 
         document.Undo();
         Assert.Equal(format, texture.PixelFormat);
-        Assert.Equal(64, DataOf<TextureData>(texture).Bitmap!.PixelSize.Width);
+        Assert.Equal(64, DataOf<TextureData>(texture).Width);
         document.Redo();
         Assert.Equal(ITwinTexture.TexturePixelFormat.PSMCT32, texture.PixelFormat);
-        Assert.Equal(256, DataOf<TextureData>(texture).Bitmap!.PixelSize.Width);
+        Assert.Equal(256, DataOf<TextureData>(texture).Width);
     }
 
     // The PNG with a text chunk after its header: the same pixels, other bytes

@@ -37,7 +37,7 @@ public class TextureViewModel(DocumentViewModel document, PropertyNode data, par
     private (TextureData Data, ITwinTexture.TextureFunction Function, bool Mipmaps, ITwinTexture.TexturePixelFormat Format)? _builtFor;
     private int _building;
 
-    public Bitmap? Texture => ShowsOriginal || _levels.Count == 0 ? CurrentValue?.Bitmap : _levels[Math.Min(MipLevel, _levels.Count - 1)];
+    public Bitmap? Texture => ShowsOriginal || _levels.Count == 0 ? TextureBitmaps.Of(CurrentValue) : _levels[Math.Min(MipLevel, _levels.Count - 1)];
 
     /// <summary>
     /// The picture as it's stored instead of what the game gets
@@ -72,7 +72,7 @@ public class TextureViewModel(DocumentViewModel document, PropertyNode data, par
         {
             if (ShowsOriginal || _levels.Count == 0)
             {
-                return CurrentValue?.Bitmap is { } picture ? $"The picture as it's stored, {picture.PixelSize.Width}x{picture.PixelSize.Height}" : string.Empty;
+                return CurrentValue is { HasPixels: true } picture ? $"The picture as it's stored, {picture.Width}x{picture.Height}" : string.Empty;
             }
 
             var level = _levels[Math.Min(MipLevel, _levels.Count - 1)];
@@ -123,7 +123,7 @@ public class TextureViewModel(DocumentViewModel document, PropertyNode data, par
 
     private void MakeLevels()
     {
-        if (CurrentValue is not { Bitmap: { } picture } texture || Document.DocumentModel is not Texture owner)
+        if (CurrentValue is not { HasPixels: true } texture || Document.DocumentModel is not Texture owner)
         {
             _builtFor = null;
             ShowLevels([], string.Empty);
@@ -139,7 +139,7 @@ public class TextureViewModel(DocumentViewModel document, PropertyNode data, par
         _builtFor = key;
         var building = ++_building;
         var pixels = texture.GetPixels();
-        var width = picture.PixelSize.Width;
+        var width = texture.Width;
         var xbox = (Locator.Current.GetService<ProjectManager>()?.OpenedProject as TT_Lab.Project.Project)?.GetPlatform(owner.Package) == GamePlatform.Xbox;
         BuildText = "Making what the game gets...";
         Task.Run(() => Levels.Of(pixels, width, owner, xbox)).ContinueWith(made => Dispatcher.UIThread.Post(() =>
@@ -156,7 +156,7 @@ public class TextureViewModel(DocumentViewModel document, PropertyNode data, par
             }
 
             var levels = made.Result;
-            ShowLevels(levels.Pixels.Select(level => TextureData.BitmapOf(level.Pixels, level.Width, level.Height)).ToList(), levels.Description);
+            ShowLevels(levels.Pixels.Select(level => TextureBitmaps.Create(level.Pixels, level.Width, level.Height)).ToList(), levels.Description);
         }));
     }
 
@@ -261,16 +261,14 @@ public class TextureViewModel(DocumentViewModel document, PropertyNode data, par
                 return;
             }
 
-            var image = data.Bitmap!;
-            if (image.Size.Width > 256 || image.Size.Height > 256 || !MathExtension.IsPowerOfTwo((long)image.Size.Width)
-                || !MathExtension.IsPowerOfTwo((long)image.Size.Height)
-                || image.Size.Width < 8 || image.Size.Height < 8)
+            if (data.Width > 256 || data.Height > 256 || !MathExtension.IsPowerOfTwo(data.Width)
+                || !MathExtension.IsPowerOfTwo(data.Height)
+                || data.Width < 8 || data.Height < 8)
             {
-                Log.WriteLine($@"Image is not compatible. Provided image dimensions: {image.Size.Width:N0}x{image.Size.Height:N0}
+                Log.WriteLine($@"Image is not compatible. Provided image dimensions: {data.Width:N0}x{data.Height:N0}
                 * Width and height can't exceed 256 pixels
                 * Width and height have to be a power of 2
                 * Width and height can't be less than 8 pixels");
-                image.Dispose();
                 return;
             }
 
@@ -283,7 +281,7 @@ public class TextureViewModel(DocumentViewModel document, PropertyNode data, par
             {
                 var texAsset = AssetManager.Get().GetAsset((LabURI)e.Data.Data);
                 var source = texAsset.GetData<TextureData>();
-                SetValueCommand.Execute(source.Bitmap == null ? new TextureData((IAsset)Document.DocumentModel) : TextureData.Copy((IAsset)Document.DocumentModel, source));
+                SetValueCommand.Execute(source.HasPixels ? TextureData.Copy((IAsset)Document.DocumentModel, source) : new TextureData((IAsset)Document.DocumentModel));
                 this.RaisePropertyChanged(nameof(Texture));
                 Log.WriteLine($"Replacing with texture: {texAsset.Alias}");
             }
