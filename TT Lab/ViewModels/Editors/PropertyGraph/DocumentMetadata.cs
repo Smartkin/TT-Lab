@@ -101,7 +101,7 @@ public record DocumentMetadata : EditorMetadata
                     ContainedTypeConstructor = containedTypeConstructor,
                     EditorDescType = DescTypeOf(foreignEditable) ?? metadata.EditorDescType,
                     Editable = foreignEditable ?? metadata.Editable,
-                    EditorParams = metadata.EditorParams,
+                    EditorParams = ParamsOver(metadata.EditorParams, foreign),
                     EditorParamWrappers = [..metadata.EditorParamWrappers, ..foreign.OfType<EditorParamWrapperBaseAttribute>()],
                     FieldReactors = foreignReactors.Count == 0 ? metadata.FieldReactors : Merge(metadata.FieldReactors, foreignReactors)
                 });
@@ -183,6 +183,24 @@ public record DocumentMetadata : EditorMetadata
             }
 
             list.AddRange(reactors);
+        }
+
+        return result;
+    }
+
+    // A foreign type's property's own parameters (ForeignPropertyAttributes') over its type's, which the cache shares and are never changed
+    private static Dictionary<string, object> ParamsOver(Dictionary<string, object> typeParams, IEnumerable<Attribute> foreign)
+    {
+        var own = foreign.OfType<EditorParamAttribute>().ToList();
+        if (own.Count == 0)
+        {
+            return typeParams;
+        }
+
+        var result = new Dictionary<string, object>(typeParams);
+        foreach (var param in own)
+        {
+            result[param.Param] = param.Value;
         }
 
         return result;

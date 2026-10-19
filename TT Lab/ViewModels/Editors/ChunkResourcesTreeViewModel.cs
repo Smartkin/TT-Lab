@@ -89,9 +89,9 @@ public sealed partial class ChunkResourcesTreeViewModel(DocumentViewModel docume
 {
     private static readonly StringComparer NameOrder = StringComparer.OrdinalIgnoreCase;
 
-    // Kinds every level chunk shows a folder of, empty or not, so a first one can be made: the instances its scene makes
-    private static List<Type> LevelKinds() =>
-        AssetCreationEntries.ViewportEntries.Where(entry => entry.Place == AssetCreationPlace.ChunkInstances).Select(entry => entry.AssetType).ToList();
+    // Kinds every level chunk shows a folder of, empty or not, so a first one can be made: the instances and own resources its scene's menu
+    // makes
+    private static List<Type> LevelKinds() => AssetCreationEntries.SceneMenuEntries.Select(entry => entry.AssetType).Distinct().ToList();
 
     [Reactive]
     private ChunkResourceRow? _selectedRow;
@@ -382,8 +382,13 @@ public sealed partial class ChunkResourcesTreeViewModel(DocumentViewModel docume
         }
     }
 
-    // Instances of layouts, and what the chunk lists without having it
-    public static bool CanDelete(ChunkResourceRow row) => row.Kind == ChunkResourceRowKind.Missing || (row.Kind == ChunkResourceRowKind.Resource && row.Layout != null);
+    // Instances of layouts, the chunk's own resources its scene makes, and what the chunk lists without having it
+    public static bool CanDelete(ChunkResourceRow row) => row.Kind == ChunkResourceRowKind.Missing
+                                                          || (row.Kind == ChunkResourceRowKind.Resource && (row.Layout != null || IsMadeByTheScene(row)));
+
+    // A chunk's own resource of a kind its scene makes (AssetCreationPlace.Chunk): it's taken out like it's put in, not duplicated (copies are
+    // of layouts' instances)
+    private static bool IsMadeByTheScene(ChunkResourceRow row) => row.AssetType is { } type && AssetCreationEntries.ViewportEntryOf(type)?.Place == AssetCreationPlace.Chunk;
 
     public void Duplicate(ChunkResourceRow row)
     {
@@ -492,6 +497,12 @@ public sealed partial class ChunkResourcesTreeViewModel(DocumentViewModel docume
                     entries.Add(ViewportMenuEntry.Separator);
                     entries.Add(new ViewportMenuEntry("Rename (F2)", () => BeginRename(row)));
                     entries.Add(new ViewportMenuEntry("Duplicate", () => Duplicate(row), Viewport != null));
+                    entries.Add(new ViewportMenuEntry("Delete (Del)", () => Delete(row)));
+                }
+                else if (IsMadeByTheScene(row))
+                {
+                    entries.Add(ViewportMenuEntry.Separator);
+                    entries.Add(new ViewportMenuEntry("Rename (F2)", () => BeginRename(row)));
                     entries.Add(new ViewportMenuEntry("Delete (Del)", () => Delete(row)));
                 }
                 // A level chunk's resources are only edited in its scene, the startup chunk's are the whole game's

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using GlmSharp;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
@@ -12,7 +13,7 @@ using Path = TT_Lab.Assets.Instance.Path;
 
 namespace TT_Lab.ViewModels.ResourceTree;
 
-// Where an asset is made: the kind of folder whose Create Asset dialogue offers it
+// Where an asset is made: the kind of folder whose Create Asset dialogue offers it, or a chunk's scene
 public enum AssetCreationPlace
 {
     // Every folder but the project's assets folder
@@ -27,11 +28,22 @@ public enum AssetCreationPlace
     ChunkInstances,
     // The default chunk's folders of what only it has
     DefaultOnly,
+    // A chunk itself: a resource of it that isn't a layout's instance (a plugin's kind, made without a layout like the chunk's scenery), which
+    // only its scene makes. No folder of the tree makes them, a chunk's folder shows none of its resources
+    Chunk,
 }
 
 // What a creator is given: the new asset, named, numbered and in its package (and layout, for a chunk's instance), which goes into the project
 // once the creator succeeds, and the folder it's made in: the one the dialogue was opened on, the chunk's own in its scene
-public sealed record AssetCreationContext(IAsset Asset, Folder Folder);
+public sealed record AssetCreationContext(IAsset Asset, Folder Folder)
+{
+    // The chunk whose scene makes it, none in the Create Asset dialogue
+    public LevelChunk? Chunk { get; init; }
+
+    // Where the scene puts it, the cursor or in front of the camera while the cursor isn't placed: placing it moves its objects there once
+    // it's made. None in the dialogue and for what has no place in the world (the default chunk's tables)
+    public vec3? At { get; init; }
+}
 
 // A kind of asset made in a place, offered by its name and made through its creator, which can ask for something first (a wave file)
 public sealed class AssetCreationEntry
@@ -62,9 +74,9 @@ public sealed class AssetCreationEntry
     public int? ViewportOrder { get; }
 }
 
-// What can be made where: the Create Asset dialogue of each kind of folder, and of a chunk's instances what its scene's menu and its kind's
-// folder of the chunk's resources make (the entries with a viewport order). TT Lab's own entries are registered first, a plugin's go through
-// Register like them
+// What can be made where: the Create Asset dialogue of each kind of folder, and of a chunk's instances and own resources what its scene's menu
+// and its kind's folder of the chunk's resources make (the entries with a viewport order). TT Lab's own entries are registered first, a
+// plugin's go through Register like them
 public static class AssetCreationEntries
 {
     private static readonly object RegistrationLock = new();
@@ -95,10 +107,11 @@ public static class AssetCreationEntries
         Register(AssetCreationPlace.DefaultOnly, "Instance Template", typeof(InstanceTemplate), creation => AssetDataFactory.CreateInstanceTemplateData(creation.Asset), viewportOrder: 80);
     }
 
-    // The place's entry of the asset type, which the dialogue makes with the creator. With a viewport order a chunk's scene makes it too, with
-    // the same creator: only a chunk's instances, the folder of their kind of the chunk's resources offering them, the scene's menu those of
-    // its layouts (ChunkInstances, at the cursor), not the default chunk's tables (DefaultOnly). Registered again for the place, the last one
-    // is the entry, where the first one was in the place's list
+    // The place's entry of the asset type, which the Create Asset dialogue of the place's folders makes with the creator. With a viewport order
+    // a chunk's scene makes it too, with the same creator: a chunk's instances in a layout (ChunkInstances and DefaultOnly) and the chunk's own
+    // resources without one (Chunk, which no folder makes, so they need the order). The folder of their kind of the chunk's resources offers
+    // every one, the scene's menu those with a place in the world, at the cursor (not the default chunk's tables, DefaultOnly). Registered
+    // again for the place, the last one is the entry, where the first one was in the place's list
     public static void Register(AssetCreationPlace place, string displayName, Type assetType, Func<AssetCreationContext, AssetCreationStatus> creator,
         int? viewportOrder = null)
     {
@@ -106,7 +119,7 @@ public static class AssetCreationEntries
         Register(new AssetCreationEntry(place, displayName, assetType, creator, null, viewportOrder));
     }
 
-    // A creator awaiting something first (a file the user picks): only the dialogue makes the asset
+    // A creator awaiting something first (a file the user picks): only the dialogue makes the asset, never a chunk's scene
     public static void Register(AssetCreationPlace place, string displayName, Type assetType, Func<AssetCreationContext, Task<AssetCreationStatus>> creator)
     {
         ArgumentNullException.ThrowIfNull(creator);
@@ -123,10 +136,16 @@ public static class AssetCreationEntries
             throw new ArgumentException($"{entry.AssetType.Name} isn't an asset class made without arguments", "assetType");
         }
 
-        if (entry.ViewportOrder != null && (entry.Place is not (AssetCreationPlace.ChunkInstances or AssetCreationPlace.DefaultOnly)
-                                            || !typeof(SerializableInstance).IsAssignableFrom(entry.AssetType)))
+        if (entry.Place == AssetCreationPlace.Chunk && (entry.ViewportOrder == null || entry.Creator == null))
         {
-            throw new ArgumentException($"A chunk's scene only makes its instances, a {entry.AssetType.Name} of {entry.Place} isn't one", "viewportOrder");
+            throw new ArgumentException($"Only a chunk's scene makes a chunk's own resources, give the {entry.AssetType.Name} a viewport order and a creator it doesn't await",
+                "viewportOrder");
+        }
+
+        if (entry.ViewportOrder != null && !IsMadeByTheScene(entry))
+        {
+            throw new ArgumentException($"A chunk's scene makes its layouts' instances and its own resources (Chunk), a {entry.AssetType.Name} of {entry.Place} is neither",
+                "viewportOrder");
         }
 
         lock (RegistrationLock)
@@ -180,8 +199,20 @@ public static class AssetCreationEntries
     public static IReadOnlyList<AssetCreationEntry> ViewportEntries =>
         _entries.Where(entry => entry.ViewportOrder != null).OrderBy(entry => entry.ViewportOrder!.Value).ToList();
 
+    // What the scene's menu offers of them, in its order: the default chunk's tables (DefaultOnly) have no place in the world, only the
+    // folders of the chunk's resources make them
+    public static IReadOnlyList<AssetCreationEntry> SceneMenuEntries => ViewportEntries.Where(entry => entry.Place != AssetCreationPlace.DefaultOnly).ToList();
+
     // The entry a chunk's scene makes the type with, none when it doesn't make it
     public static AssetCreationEntry? ViewportEntryOf(Type assetType) => ViewportEntries.FirstOrDefault(entry => entry.AssetType == assetType);
+
+    // The scene makes a layout's instance in a layout and a chunk's own resource without one
+    private static bool IsMadeByTheScene(AssetCreationEntry entry) => entry.Place switch
+    {
+        AssetCreationPlace.ChunkInstances or AssetCreationPlace.DefaultOnly => typeof(SerializableInstance).IsAssignableFrom(entry.AssetType),
+        AssetCreationPlace.Chunk => true,
+        _ => false,
+    };
 
     private static AssetCreationPlace? KindOf(Folder folder)
     {

@@ -18,6 +18,7 @@ using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Project;
 using TT_Lab.Project.Prefabs;
+using TT_Lab.ServiceProviders;
 using TT_Lab.ViewModels.ResourceTree;
 using Twinsanity.TwinsanityInterchange.Common.Lights;
 using Twinsanity.TwinsanityInterchange.Enumerations;
@@ -85,14 +86,14 @@ public partial class ViewportViewModel
     }
 
     /// <summary>
-    /// The menu's entries making the chunk's instances, in the scene's order of what it makes (<see cref="AssetCreationEntries.ViewportEntries"/>):
-    /// an object instance is of the chunk's default object, an AI path joins the two AI positions selected and is followed by reversing the
-    /// AI paths selected
+    /// The menu's entries making the chunk's instances and own resources, in the scene's order of what it makes
+    /// (<see cref="AssetCreationEntries.SceneMenuEntries"/>): an object instance is of the chunk's default object, an AI path joins the two AI
+    /// positions selected and is followed by reversing the AI paths selected
     /// </summary>
     internal IReadOnlyList<ViewportMenuEntry> CreationMenu(LevelChunk chunk, bool canCreate)
     {
         var entries = new List<ViewportMenuEntry>();
-        foreach (var entry in AssetCreationEntries.ViewportEntries.Where(entry => entry.Place == AssetCreationPlace.ChunkInstances))
+        foreach (var entry in AssetCreationEntries.SceneMenuEntries)
         {
             var type = entry.AssetType;
             if (type == typeof(ObjectInstance))
@@ -198,9 +199,10 @@ public partial class ViewportViewModel
     }
 
     /// <summary>
-    /// A new instance of the type in the chunk's layout, made by the creator of what the scene makes of it
-    /// (<see cref="AssetCreationEntries.ViewportEntryOf"/>), at the cursor when it has a place, selected and one step to undo. None when it
-    /// can't be made: an object instance without any object, an AI path without two AI positions selected, a type the scene doesn't make
+    /// A new instance of the type in the chunk's layout, or a new resource of the chunk without one (a chunk's own kind, see
+    /// <see cref="AssetCreationPlace.Chunk"/>), made by the creator of what the scene makes of it (<see cref="AssetCreationEntries.ViewportEntryOf"/>),
+    /// at the cursor when it has a place, selected and one step to undo. None when it can't be made: an object instance without any object, an
+    /// AI path without two AI positions selected, a type the scene doesn't make, what its creator refuses
     /// </summary>
     internal IAsset? CreateResource(Type type, int layout)
     {
@@ -211,7 +213,7 @@ public partial class ViewportViewModel
 
         var position = NewResourcePosition();
         var displayName = PrefabLibrary.Describe(type);
-        IAsset instance;
+        IAsset? instance;
         vec3? placeAt = position;
         if (type == typeof(ObjectInstance))
         {
@@ -252,16 +254,28 @@ public partial class ViewportViewModel
         }
         else if (AssetCreationEntries.ViewportEntryOf(type) is { Creator: { } creator } entry)
         {
-            var folder = chunk.GetChunkFolder();
-            instance = CreateInstance(type, NewName(displayName), (Enums.Layouts)layout, asset => creator(new AssetCreationContext(asset, folder)));
             // What only the default chunk has (its collision surfaces and templates) has no place in the world
             if (entry.Place == AssetCreationPlace.DefaultOnly)
             {
                 placeAt = null;
             }
+
+            var folder = chunk.GetChunkFolder();
+            var at = placeAt;
+            AssetCreationStatus Create(IAsset asset) => creator(new AssetCreationContext(asset, folder) { Chunk = chunk, At = at });
+            instance = entry.Place == AssetCreationPlace.Chunk
+                ? CreateChunkResource(type, NewName(displayName), Create)
+                : CreateInstance(type, NewName(displayName), (Enums.Layouts)layout, Create);
         }
         else
         {
+            return null;
+        }
+
+        // A registered entry's creator can refuse it (TT Lab's never do): nothing goes into the chunk, and the history gets no step
+        if (instance == null)
+        {
+            Log.WriteLine($"No {displayName} was made in {chunk.Alias}: its creator refused it", Log.LogType.Warning);
             return null;
         }
 
@@ -269,11 +283,32 @@ public partial class ViewportViewModel
         return instance;
     }
 
+    // A new resource of the chunk that isn't a layout's instance (a plugin's kind), not among the chunk's resources yet and only written
+    // when the chunk gets saved, like an instance. Its files go by the chunk's path into a folder of its type, like the chunk's scenery's: in
+    // the chunk's own folder they'd be listed next to the chunk, which its folder's row takes for its first child. None when the creator
+    // refuses it
+    private IAsset? CreateChunkResource(Type type, string name, Func<IAsset, AssetCreationStatus> createData)
+    {
+        var chunk = (LevelChunk)_document!.DocumentModel;
+        return AssetFactory.CreateAsset(type, chunk.GetChunkFolder(), name, "", TwinIdGeneratorServiceProvider.GetGenerator(type), asset =>
+        {
+            if (asset is SerializableAsset resource)
+            {
+                resource.Chunk = chunk.AdditionalPath!;
+            }
+
+            asset.AdditionalPath = chunk.AdditionalPath;
+            asset.FolderInPackage = null;
+            asset.RegenerateLinks();
+            return createData(asset);
+        }, unsaved: true);
+    }
+
     /// <summary>
     /// A new instance of the object in the chunk's layout at the cursor, with what the object's type needs (its template values, those of
     /// its type without any), selected and one step to undo
     /// </summary>
-    internal IAsset CreateObjectInstance(GameObject gameObject, int layout)
+    internal IAsset? CreateObjectInstance(GameObject gameObject, int layout)
     {
         var displayName = $"{gameObject.Alias} instance";
         var instance = CreateInstance(typeof(ObjectInstance), NewName(displayName), (Enums.Layouts)layout, asset =>
@@ -284,6 +319,11 @@ public partial class ViewportViewModel
             data.TakeValuesOf((GameObjectData)gameObject.GetData());
             return status;
         });
+        if (instance == null)
+        {
+            return null;
+        }
+
         PlaceInstances([(instance, NewResourcePosition())], $"Placed {displayName}");
         return instance;
     }
@@ -377,11 +417,12 @@ public partial class ViewportViewModel
     internal IAsset CreateAiPath(AiPosition from, AiPosition to)
     {
         var name = $"AI path {from.Alias} to {to.Alias} {(uint)Guid.NewGuid().GetHashCode():X8}";
+        // Its creator never refuses it
         var path = CreateInstance(typeof(AiPath), name, (Enums.Layouts)(from.LayoutID ?? 0), asset =>
         {
             asset.SetData(new AiPathData(asset) { PathBegin = from.URI, PathEnd = to.URI });
             return AssetCreationStatus.Success;
-        });
+        })!;
         PlaceInstances([(path, null)], $"Placed AI path {from.Alias} to {to.Alias}");
         return path;
     }

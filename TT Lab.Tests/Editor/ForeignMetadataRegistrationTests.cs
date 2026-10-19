@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Globalization;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using TT_Lab.AssetData;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
@@ -27,6 +29,8 @@ public sealed class ForeignMetadataRegistrationTests : IDisposable
         public int Power { get; set; }
 
         public float Range { get; set; }
+
+        public int Charge { get; set; }
     }
 
     [Flags]
@@ -62,6 +66,14 @@ public sealed class ForeignMetadataRegistrationTests : IDisposable
     private static PropertyMetadata MetadataOf(string property) =>
         DocumentMetadataCache.Get(typeof(Gadget)).Properties.Single(metadata => metadata.PropertyInfo.Name == property);
 
+    private static void Pump()
+    {
+        for (var i = 0; i < 10; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     [AvaloniaFact]
     public void AForeignPropertyHasTheAttributesRegisteredForIt()
     {
@@ -84,6 +96,34 @@ public sealed class ForeignMetadataRegistrationTests : IDisposable
         Assert.Equal(("Power", "Watts", false), (editor.Caption, editor.Hint, editor.IsReadOnly));
         Assert.Contains(ForeignPropertyAttributes.Of(typeof(BossCamera).GetProperty(nameof(BossCamera.WorldToArena))!), attribute => attribute is EditorReadOnlyAttribute);
         Assert.Throws<ArgumentException>(() => ForeignPropertyAttributes.Register(typeof(Gadget), "Weight", new EditableAttribute()));
+    }
+
+    // Its editor parameters too, over its type's (which every property of the type shares): a number range turns down what's past it. Only a
+    // foreign list's were read, the others had their type's alone
+    [AvaloniaFact]
+    public void AForeignPropertyHasTheParametersRegisteredForIt()
+    {
+        DocumentMetadataCache.Register(typeof(Gadget), true);
+        Assert.False(MetadataOf(nameof(Gadget.Charge)).EditorParams.ContainsKey(EditorParams.TextFieldNumberRange));
+
+        ForeignPropertyAttributes.Register(typeof(Gadget), nameof(Gadget.Charge), new EditorParamAttribute(EditorParams.TextFieldNumberRange, new[] { 0, 100 }));
+
+        Assert.Equal(new[] { 0, 100 }, MetadataOf(nameof(Gadget.Charge)).EditorParams[EditorParams.TextFieldNumberRange]);
+        Assert.False(DocumentMetadataCache.Get(typeof(int), true).EditorParams.ContainsKey(EditorParams.TextFieldNumberRange));
+        var document = Open();
+        var gadget = ((Model)document.DocumentModel).Gadget;
+        var field = Assert.IsAssignableFrom<TextFieldViewModel>(Editor(document, "Root.Gadget.Charge"));
+        var window = new Window { Content = new ContentControl { Content = field }, Width = 600, Height = 200 };
+        window.Show();
+        Pump();
+        field.Text = "500";
+        Pump();
+        Assert.Equal(0, gadget.Charge);
+        Assert.False(field.ValidationContext.IsValid);
+        field.Text = "50";
+        Pump();
+        Assert.Equal(50, gadget.Charge);
+        window.Close();
     }
 
     [AvaloniaFact]

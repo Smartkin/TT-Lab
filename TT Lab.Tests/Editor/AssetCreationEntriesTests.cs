@@ -1,7 +1,9 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using GlmSharp;
 using Splat;
+using TT_Lab.AssetData;
 using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.Assets;
@@ -9,6 +11,7 @@ using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Attributes;
 using TT_Lab.ServiceProviders;
 using TT_Lab.Services.Implementations;
 using TT_Lab.Tests.Support;
@@ -17,6 +20,7 @@ using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Descs;
 using TT_Lab.ViewModels.ResourceTree;
+using Twinsanity.TwinsanityInterchange.Interfaces;
 using Path = System.IO.Path;
 
 namespace TT_Lab.Tests.Editor;
@@ -39,12 +43,52 @@ public sealed class AssetCreationEntriesTests : IDisposable
     public void Dispose()
     {
         AssetCreationEntries.Remove(AssetCreationPlace.ChunkInstances, typeof(Marker));
+        AssetCreationEntries.Remove(AssetCreationPlace.Chunk, typeof(Note));
+        AssetCreationEntries.Remove(AssetCreationPlace.Normal, typeof(Note));
         _project.Dispose();
     }
 
     // A plugin's kind of a chunk's instances
     private sealed class Marker : Position
     {
+    }
+
+    // A plugin's kind of asset (plugins 4.5: no layout's instance), like the sample's notes a chunk's own resource
+    private sealed class Note : SerializableAsset
+    {
+        public override uint Section => 0;
+
+        public override AbstractAssetData GetData()
+        {
+            if (!IsLoaded)
+            {
+                AssetData = new NoteData(this);
+            }
+
+            return AssetData!;
+        }
+    }
+
+    private sealed class NoteData(IAsset owner) : AbstractAssetData(owner)
+    {
+        [Editable]
+        public string Text { get; set; } = "The crate's behind the hut";
+
+        protected override void Dispose(bool disposing)
+        {
+        }
+
+        public override void Import(LabURI package, string? variant, int? layoutId)
+        {
+        }
+
+        public override ITwinItem Export(ITwinItemFactory factory) => throw new NotSupportedException();
+    }
+
+    private static AssetCreationStatus MakeNote(AssetCreationContext creation)
+    {
+        creation.Asset.SetData(new NoteData(creation.Asset));
+        return AssetCreationStatus.Success;
     }
 
     private static Folder ProjectAssetsFolder =>
@@ -249,6 +293,149 @@ public sealed class AssetCreationEntriesTests : IDisposable
         Assert.DoesNotContain("Marker", viewport.CreationMenu(chunk, canCreate: true).Select(entry => entry.Header));
     }
 
+    // A plugin's kind of a chunk's own resource is made by the chunk's scene and by no folder's dialogue: the scene's menu at its place in
+    // the scene's order and an empty folder of every level chunk's resources make it through its creator, which is told the chunk and where
+    // it goes, in a folder of its type in the chunk's like the scenery, one step to undo. The folders of the chunk's resources rename it and
+    // take it out like an instance
+    [AvaloniaFact]
+    public void AChunksOwnKindIsMadeByItsScene()
+    {
+        var made = new List<AssetCreationContext>();
+        AssetCreationEntries.Register(AssetCreationPlace.Chunk, "Note", typeof(Note), creation =>
+        {
+            made.Add(creation);
+            return MakeNote(creation);
+        }, viewportOrder: 75);
+
+        Assert.DoesNotContain("Note", Offered(_project.GetFolder(_package, "Graphics")));
+        Assert.DoesNotContain("Note", Offered(AddFolder(_project.GetFolder(_package, "Graphics"), "Layout", FolderMark.InChunk)));
+        Assert.Equal(AssetCreationPlace.Chunk, AssetCreationEntries.ViewportEntryOf(typeof(Note))?.Place);
+
+        var chunk = CreateChunk();
+        var (document, viewport) = OpenScene(chunk);
+        var menu = viewport.CreationMenu(chunk, canCreate: true);
+        Assert.Equal(["Path", "Note"], menu.Select(entry => entry.Header).TakeLast(2));
+        menu.Single(entry => entry.Header == "Note").Action!();
+
+        var note = Assert.IsType<Note>(Assert.Single(made).Asset);
+        Assert.Same(chunk, made[0].Chunk);
+        // In front of the camera without a cursor, the scene of the tests has none
+        Assert.Equal(vec3.Zero, made[0].At);
+        Assert.Same(chunk.GetChunkFolder(), made[0].Folder);
+        Assert.Contains(note.URI, chunk.ChunkResources);
+        Assert.Null(note.LayoutID);
+        Assert.Equal(chunk.AdditionalPath, note.Chunk);
+        Assert.True(note.IsUnsaved);
+        Assert.Equal(Path.GetFullPath(Path.Combine(chunk.FullPath, nameof(Note))), Path.GetFullPath(note.FullPath));
+        var notes = chunk.GetChunkFolder().Children.Select(_project.AssetManager.GetAsset).OfType<Folder>().Single(folder => folder.Alias == nameof(Note));
+        Assert.Contains(note.URI, notes.Children);
+        document.Undo();
+        Assert.DoesNotContain(note.URI, chunk.ChunkResources);
+        Assert.False(document.History.CanUndo);
+
+        var tree = Assert.IsType<ChunkResourcesTreeViewModel>(EditorDescRegistry.GetDesc(document, document.PropertyGraph.Find("Root.ChunkResources")!).Construct());
+        var window = new Window { Content = new ContentControl { Content = tree }, Width = 400, Height = 700 };
+        window.Show();
+        Pump();
+        var folder = tree.Folders.Single(row => row.AssetType == typeof(Note));
+        Assert.Empty(folder.Children);
+        var create = Assert.Single(tree.GetMenu(folder));
+        Assert.Equal("Create Note", create.Header);
+        create.Action!();
+        Pump();
+        Assert.Equal(2, made.Count);
+        Assert.Contains(made[1].Asset.URI, chunk.ChunkResources);
+        var row = Assert.Single(folder.Children);
+        Assert.Equal(["Inspect", "Show in the scene", "", "Rename (F2)", "Delete (Del)"], tree.GetMenu(row).Select(entry => entry.Header));
+        Assert.True(ChunkResourcesTreeViewModel.CanDelete(row));
+        tree.Delete(row);
+        Pump();
+        Assert.DoesNotContain(made[1].Asset.URI, chunk.ChunkResources);
+        window.Close();
+        viewport.Close();
+    }
+
+    // Saved with the chunk, and when its scene closes without the chunk listing it (its placing undone) it leaves the project like an
+    // instance would, it was never written
+    [AvaloniaFact]
+    public async Task AChunksOwnResourcesAreSavedWithItOrLeaveWithItsScene()
+    {
+        AssetCreationEntries.Register(AssetCreationPlace.Chunk, "Note", typeof(Note), MakeNote, viewportOrder: 75);
+        var scenes = new ScenesEditorsViewModel();
+        var chunk = CreateChunk();
+        scenes.OpenEditor(chunk);
+        var tab = scenes.Tabs.Single(tab => tab.EditableResource == chunk.URI);
+        await WaitUntil(() => tab.IsLoaded);
+        var kept = Assert.IsType<Note>(tab.Viewport!.CreateResource(typeof(Note), 0));
+        var undone = Assert.IsType<Note>(tab.Viewport!.CreateResource(typeof(Note), 0));
+        tab.Document!.Undo();
+        Assert.DoesNotContain(undone.URI, chunk.ChunkResources);
+
+        tab.SaveTab();
+        Assert.False(kept.IsUnsaved);
+        Assert.True(File.Exists(Path.Combine(kept.FullPath, $"{kept.Name}.json")));
+        Assert.True(File.Exists(kept.FullDataPath));
+        scenes.TabsFactory.CloseDockable(tab);
+        await WaitUntil(() => !scenes.Tabs.Contains(tab));
+        Assert.True(_project.AssetManager.DoesAssetExist(kept.URI));
+        Assert.False(_project.AssetManager.DoesAssetExist(undone.URI));
+    }
+
+    // A registered creator can refuse what it's asked to make (a chunk without what it needs): nothing goes into the chunk, and the scene's
+    // history gets no step. Placing what it gave none of opened a step that never ended, every later edit of the chunk went into it
+    [AvaloniaFact]
+    public void WhatACreatorRefusesIsntPlaced()
+    {
+        AssetCreationEntries.Register(AssetCreationPlace.ChunkInstances, "Marker", typeof(Marker), _ => AssetCreationStatus.Failed, viewportOrder: 65);
+        AssetCreationEntries.Register(AssetCreationPlace.Chunk, "Note", typeof(Note), creation => creation.Chunk == null ? MakeNote(creation) : AssetCreationStatus.Failed,
+            viewportOrder: 75);
+        var chunk = CreateChunk();
+        var (document, viewport) = OpenScene(chunk);
+        var resources = chunk.ChunkResources.ToList();
+
+        viewport.CreationMenu(chunk, canCreate: true).Single(entry => entry.Header == "Marker").Action!();
+        Assert.Null(viewport.CreateResource(typeof(Marker), 0));
+        Assert.Null(viewport.CreateResource(typeof(Note), 0));
+
+        Assert.Equal(resources, chunk.ChunkResources);
+        Assert.False(document.History.IsGrouping);
+        Assert.False(document.History.CanUndo);
+        Assert.Empty(_project.AssetManager.GetAllAssetsOf<Marker>());
+        Assert.Empty(_project.AssetManager.GetAllAssetsOf<Note>());
+        viewport.Close();
+    }
+
+    // A plugin's kind of asset a folder's dialogue makes is numbered like TT Lab's: the lowest ID its kind has free
+    [AvaloniaFact]
+    public async Task TheDialogueMakesAPluginsKindOfAsset()
+    {
+        AssetCreationEntries.Register(AssetCreationPlace.Normal, "Note", typeof(Note), MakeNote);
+        var graphics = _project.GetFolder(_package, "Graphics");
+        Assert.Equal("Note", Offered(graphics)[^1]);
+        foreach (var name in new[] { "First", "Second" })
+        {
+            var dialogue = Dialogue(graphics);
+            dialogue.SelectedCreationModel = dialogue.CreatableAssets.Single(model => model.DisplayName == "Note");
+            dialogue.AssetName = name;
+            await dialogue.CreateAssetButton();
+        }
+
+        var notes = _project.AssetManager.GetAllAssetsOf<Note>().OrderBy(note => note.ID).ToList();
+        Assert.Equal([1u, 2u], notes.Select(note => note.ID));
+        Assert.Equal(["First", "Second"], notes.Select(note => note.Alias));
+        Assert.All(notes, note => Assert.True(File.Exists(Path.Combine(note.FullPath, $"{note.Name}.json"))));
+    }
+
+    private static async Task WaitUntil(Func<bool> condition)
+    {
+        for (var i = 0; i < 250 && !condition(); i++)
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.True(condition());
+    }
+
     // What the dialogue can't show or the scene can't make is refused
     [Fact]
     public void WhatCantBeMadeIsRefused()
@@ -256,10 +443,14 @@ public sealed class AssetCreationEntriesTests : IDisposable
         Assert.Throws<ArgumentException>(() => AssetCreationEntries.Register(AssetCreationPlace.Normal, "Asset", typeof(SerializableAsset), _ => AssetCreationStatus.Success));
         Assert.Throws<ArgumentException>(() => AssetCreationEntries.Register(AssetCreationPlace.Normal, "Text", typeof(string), _ => AssetCreationStatus.Success));
         Assert.Throws<ArgumentException>(() => AssetCreationEntries.Register(AssetCreationPlace.Normal, " ", typeof(GameObject), _ => AssetCreationStatus.Success));
-        // Only a chunk's instances are made in its scene
+        // A chunk's scene only makes its layouts' instances and its own resources
         Assert.Throws<ArgumentException>(() => AssetCreationEntries.Register(AssetCreationPlace.Normal, "Marker", typeof(Marker), _ => AssetCreationStatus.Success, viewportOrder: 1));
         Assert.Throws<ArgumentException>(() => AssetCreationEntries.Register(AssetCreationPlace.ChunkInstances, "Object", typeof(GameObject), _ => AssetCreationStatus.Success, viewportOrder: 1));
         Assert.DoesNotContain(AssetCreationEntries.In(AssetCreationPlace.Normal), entry => entry.DisplayName is "Asset" or "Text" or " " or "Marker");
         Assert.Equal(["Game Object", "Game Model", "Behaviour", "Sound Effect", "Skydome"], AssetCreationEntries.In(AssetCreationPlace.Normal).Select(entry => entry.DisplayName));
+        // Which only the scene makes, with a viewport order and a creator it doesn't await
+        Assert.Throws<ArgumentException>(() => AssetCreationEntries.Register(AssetCreationPlace.Chunk, "Note", typeof(Note), _ => AssetCreationStatus.Success));
+        Assert.Throws<ArgumentException>(() => AssetCreationEntries.Register(AssetCreationPlace.Chunk, "Note", typeof(Note), _ => Task.FromResult(AssetCreationStatus.Success)));
+        Assert.Empty(AssetCreationEntries.In(AssetCreationPlace.Chunk));
     }
 }

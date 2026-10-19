@@ -1058,15 +1058,17 @@ public partial class ViewportViewModel : ReactiveObject
     {
         var chunk = (LevelChunk)_document!.DocumentModel;
         var name = isNew ? $"New {basedOn.Type.Name} {(uint)Guid.NewGuid().GetHashCode()}" : $"{basedOn.Name} Copy {(uint)Guid.NewGuid().GetHashCode():X8}";
+        // Its creator never refuses it
         return CreateInstance(basedOn.Type, name, (Enums.Layouts)basedOn.LayoutID!, asset =>
         {
             asset.SetData(basedOn.GetData<AbstractAssetData>().CopyFor(asset));
             return AssetCreationStatus.Success;
-        });
+        })!;
     }
 
-    // A new instance of the chunk's layout with the data the creator gives it, not among the chunk's resources yet
-    private IAsset CreateInstance(Type type, string name, Enums.Layouts layout, Func<IAsset, AssetCreationStatus> createData)
+    // A new instance of the chunk's layout with the data the creator gives it, not among the chunk's resources yet. None when the creator
+    // refuses it: TT Lab's never do, a registered creation entry's can (AssetCreationEntries)
+    private IAsset? CreateInstance(Type type, string name, Enums.Layouts layout, Func<IAsset, AssetCreationStatus> createData)
     {
         var chunk = (LevelChunk)_document!.DocumentModel;
         return AssetFactory.CreateAsset(type, chunk.GetChunkFolder(), name, "",
@@ -1079,7 +1081,7 @@ public partial class ViewportViewModel : ReactiveObject
                 instanceAsset.RegenerateLinks();
                 return createData(asset);
             },
-            layout)!;
+            layout);
     }
 
     // Puts the new instance among the chunk's resources and shows it, at the cursor when asked, and selects it
@@ -1096,12 +1098,23 @@ public partial class ViewportViewModel : ReactiveObject
     {
         var placing = _document!.History.BeginGroup(description);
         var chunkResources = _document.PropertyGraph.Root.Find(nameof(LevelChunk.ChunkResources))!;
-        var elements = placements.Select(placement =>
+        List<(IAsset Instance, vec3? Position, PropertyNode Element)> elements;
+        try
         {
-            var element = chunkResources.AddElement()!;
-            element.SetValue(placement.Instance.URI);
-            return (placement.Instance, placement.Position, Element: element);
-        }).ToList();
+            elements = placements.Select(placement =>
+            {
+                var element = chunkResources.AddElement()!;
+                element.SetValue(placement.Instance.URI);
+                return (placement.Instance, placement.Position, Element: element);
+            }).ToList();
+        }
+        catch
+        {
+            // The step ends with what got in, or every later change of the document would go into it
+            placing.Dispose();
+            throw;
+        }
+
         var renderContext = _renderContext;
         if (renderContext == null)
         {
