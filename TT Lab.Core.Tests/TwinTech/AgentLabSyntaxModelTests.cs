@@ -511,6 +511,180 @@ public class AgentLabSyntaxModelTests
         Assert.Equal(($"Unknown character {named}", offset, 1, 1, offset + 1), (error.Message, error.Offset, error.Length, error.Line, error.Column));
     }
 
+    // R4: read with its definitions a script's values are what the compiler binds them as: where something is referred to an argument, a
+    // field's value or a condition's parameter is a reference, of a command given its count of arguments; a const's name there is one too
+    // (the check refuses it), an expression isn't
+    private static readonly string ReferencesScript =
+        "behaviour REFS {\n" +
+        "   const SPEED = 2;\n" +
+        "   state S(COM_CHILD) {\n" +
+        "      if FocusActorEquals(CRATE) > 0.5 {\n" +
+        "         SendUserMessage({message = 3}, {object = 'a crate', byIndex = true}, 0, 0);\n" +
+        "         AddTrail({}, {}, -1, {system = (SPARKS)}, {}, {}, {}, {}, {}, " + string.Join(", ", Enumerable.Repeat("0", 17)) + ");\n" +
+        "         SetSurface({surface = \"res://Global PS2/CollisionSurface/SURF_ICE\"});\n" +
+        "         SetSurface({surface = none}, 1);\n" +
+        "         Foo({object = X});\n" +
+        "         SendUserMessage({}, {object = 1 + 2}, 0, 0);\n" +
+        "         SendUserMessage({}, { object = SPEED }, 0, 0);\n" +
+        "      }\n" +
+        "   }\n" +
+        "   state T(\"res://PS2/BehaviourGraph/COM_OTHER\") {\n" +
+        "      if AgentRef1ActorEquals(0x12) > 0.5 {\n" +
+        "      }\n" +
+        "   }\n" +
+        "   state U() {\n" +
+        "   }\n" +
+        "}\n";
+
+    private const string Definitions = "ActionDefinitionsPs2.lab";
+
+    private static string References(AgentLabScript script) =>
+        string.Join("\n", script.References.Select(site => $"{site.Kind} {site.Form} {site.Text} '{Text(script.Text, site.Span)}' {site.Owner}.{site.Parameter}.{site.Field}"));
+
+    [Fact]
+    public void ReferencesAreReadWithTheDefinitions()
+    {
+        var script = AgentLabScript.Parse(ReferencesScript, Definitions);
+
+        Assert.Null(script.Error);
+        Assert.Equal(Definitions, script.ActionDefinitionsFile);
+        Assert.Equal(
+            "Behaviour Name COM_CHILD 'COM_CHILD' S..\n" +
+            "Object Name CRATE 'CRATE' FocusActorEquals.objectId.\n" +
+            "Object String a crate ''a crate'' SendUserMessage.flags.object\n" +
+            "CollisionSurface Number -1 '-1' AddTrail.surface.\n" +
+            "ParticleSystem Name SPARKS '(SPARKS)' AddTrail.systemAndSounds.system\n" +
+            "CollisionSurface String res://Global PS2/CollisionSurface/SURF_ICE '\"res://Global PS2/CollisionSurface/SURF_ICE\"' SetSurface.request.surface\n" +
+            "Object Name SPEED 'SPEED' SendUserMessage.flags.object\n" +
+            "Behaviour String res://PS2/BehaviourGraph/COM_OTHER '\"res://PS2/BehaviourGraph/COM_OTHER\"' T..\n" +
+            "Object Number 0x12 '0x12' AgentRef1ActorEquals.objectId.", References(script));
+
+        var states = script.Behaviour!.States;
+        Assert.Equal([AgentLabReferenceForm.Name, AgentLabReferenceForm.String, null], states.Select(state => state.Child.Form));
+        var condition = states[0].Bodies[0].Condition!.Parameter!;
+        Assert.Equal((ArgumentKind.Reference, AgentLabReferenceKind.Object, "CRATE"), (condition.Kind, condition.ReferenceKind, condition.Text));
+        Assert.Same(script.References[1], condition.Reference);
+
+        var commands = states[0].Bodies[0].Commands;
+        var flags = commands[0].Arguments[1];
+        Assert.Equal([(ArgumentKind.Fields, null), (ArgumentKind.Fields, null), (ArgumentKind.Number, null), (ArgumentKind.Number, null)],
+            commands[0].Arguments.Select(argument => (argument.Kind, argument.ReferenceKind)));
+        Assert.Equal([("object", ArgumentKind.Reference, "'a crate'", "object = 'a crate'"), ("byIndex", ArgumentKind.Bool, "true", "byIndex = true")],
+            flags.Fields.Select(field => (field.Name, field.Value.Kind, field.Value.Text, Text(script.Text, field.Span))));
+        Assert.Equal(AgentLabReferenceSpec.Of(new() { Kind = "object", None = "0xFF" }).ToString(), flags.Fields[0].Value.Reference!.Spec.ToString());
+        Assert.Equal((ArgumentKind.Reference, AgentLabReferenceKind.CollisionSurface, "-1"), (commands[1].Arguments[2].Kind, commands[1].Arguments[2].ReferenceKind, commands[1].Arguments[2].Text));
+        Assert.Equal((AgentLabReferenceKind.ParticleSystem, "(SPARKS)"), (commands[1].Arguments[3].Fields[0].Value.ReferenceKind, commands[1].Arguments[3].Fields[0].Value.Text));
+        Assert.Equal(ArgumentKind.Reference, commands[2].Arguments[0].Fields[0].Value.Kind);
+        // not bound: another count of arguments, a command the definitions don't have, an expression
+        Assert.Equal(ArgumentKind.Const, commands[3].Arguments[0].Fields[0].Value.Kind);
+        Assert.Equal(ArgumentKind.Const, commands[4].Arguments[0].Fields[0].Value.Kind);
+        Assert.Equal(ArgumentKind.Expression, commands[5].Arguments[1].Fields[0].Value.Kind);
+        Assert.Equal((ArgumentKind.Reference, "object = SPEED"), (commands[6].Arguments[1].Fields[0].Value.Kind, Text(script.Text, commands[6].Arguments[1].Fields[0].Span)));
+        AssertModel(script);
+
+        // the references Find finds
+        Assert.Equal(script.References.Select(site => site.ToString()), AgentLabReferences.Find(ReferencesScript, Definitions).Select(site => site.ToString()));
+    }
+
+    // Without definitions only the states' children are references: a name is a const's, a string a string, a number a number
+    [Fact]
+    public void WithoutDefinitionsOnlyChildrenAreReferences()
+    {
+        var withDefinitions = AgentLabScript.Parse(ReferencesScript, Definitions);
+        foreach (var script in new[] { AgentLabScript.Parse(ReferencesScript), AgentLabScript.Parse(ReferencesScript, "NoSuchDefinitions.lab") })
+        {
+            Assert.Null(script.Error);
+            Assert.Null(script.ActionDefinitionsFile);
+            Assert.Equal(withDefinitions.References.Where(site => site.Kind == AgentLabReferenceKind.Behaviour).Select(site => site.ToString()),
+                script.References.Select(site => site.ToString()));
+            var commands = script.Behaviour!.States[0].Bodies[0].Commands;
+            Assert.Equal([ArgumentKind.String, ArgumentKind.Bool], commands[0].Arguments[1].Fields.Select(field => field.Value.Kind));
+            Assert.Equal((ArgumentKind.Number, (AgentLabReferenceKind?)null), (commands[1].Arguments[2].Kind, commands[1].Arguments[2].ReferenceKind));
+            Assert.Equal(ArgumentKind.Const, commands[1].Arguments[3].Fields[0].Value.Kind);
+            Assert.Equal(ArgumentKind.Const, script.Behaviour.States[0].Bodies[0].Condition!.Parameter!.Kind);
+            // the rest of the model is the same
+            Assert.Equal(Untyped(Describe(withDefinitions)), Untyped(Describe(script)));
+            AssertModel(script);
+        }
+    }
+
+    // What Describe says of a script without its arguments' kinds
+    private static string Untyped(string described) =>
+        System.Text.RegularExpressions.Regex.Replace(described, @"\b(Number|Bool|String|Const|Tagged|Fields|Expression|Reference) ", "");
+
+    // A library's and a list of commands' references are the script's too, they have no behaviour
+    [Fact]
+    public void LibrariesAndCommandListsHaveTheirReferences()
+    {
+        var library = AgentLabScript.Parse("[GlobalIndex(3)]\n[InstanceType(Crate)]\nlibrary L {\n   behaviour B {\n      SetSurface({surface = SURF_ICE});\n   }\n" +
+                                           "   SendUserMessage({}, {object = 7}, 0, 0);\n}\n", Definitions);
+        Assert.Null(library.Behaviour);
+        Assert.Equal("CollisionSurface Name SURF_ICE 'SURF_ICE' SetSurface.request.surface\nObject Number 7 '7' SendUserMessage.flags.object", References(library));
+
+        var commands = AgentLabScript.Parse("SetSurface({surface = 'ice'});\nBecomeSticky(0, 1.0, {object = any}, 0);\n", Definitions);
+        Assert.Null(commands.Behaviour);
+        Assert.Equal("CollisionSurface String ice ''ice'' SetSurface.request.surface\nObject Any any 'any' BecomeSticky.object.object", References(commands));
+        // a script that doesn't parse has none
+        Assert.Empty(AgentLabScript.Parse("SetSurface({surface = 'ice'});\nBecomeSticky(", Definitions).References);
+    }
+
+    // Fields' places, the parser's own whatever the definitions say
+    [Fact]
+    public void FieldsAreWhereTheyreWritten()
+    {
+        const string text = "behaviour A {\n   state S() {\n      else {\n         Foo({a = 1, b=(2 + 3) ,c = X}, {}, 4);\n      }\n   }\n}\n";
+
+        var script = AgentLabScript.Parse(text, Definitions);
+
+        var arguments = script.Behaviour!.States[0].Bodies[0].Commands[0].Arguments;
+        Assert.Equal([("a", "a = 1", "1", ArgumentKind.Number), ("b", "b=(2 + 3)", "(2 + 3)", ArgumentKind.Expression), ("c", "c = X", "X", ArgumentKind.Const)],
+            arguments[0].Fields.Select(field => (field.Name, Text(text, field.Span), field.Value.Text, field.Value.Kind)));
+        Assert.Equal("a", Text(text, arguments[0].Fields[0].NameSpan));
+        Assert.Empty(arguments[1].Fields);
+        Assert.Empty(arguments[2].Fields);
+        Assert.Equal($"b = (2 + 3) {arguments[0].Fields[1].Span}", arguments[0].Fields[1].ToString());
+        Assert.Throws<NotSupportedException>(() => ((IList<FieldSyntax>)arguments[0].Fields).RemoveAt(0));
+        Assert.Throws<NotSupportedException>(() => ((IList<AgentLabReferenceSite>)AgentLabScript.Parse(ReferencesScript, Definitions).References).RemoveAt(0));
+        AssertModel(script);
+    }
+
+    // What an edit makes of a script read with definitions is read with them too, its references bound like the script's (R4 review)
+    [Fact]
+    public void AnEditReadsItsResultWithTheScriptsDefinitions()
+    {
+        const string text = "behaviour TEST {\n   state S(COM_A) {\n      if FocusActorEquals(CRATE) > 0.5 {\n         SendUserMessage({}, {object = X}, 0, 0);\n" +
+                            "      }\n   }\n   state T() {\n   }\n}\n";
+        var script = AgentLabScript.Parse(text, Definitions);
+        Assert.Equal(3, script.References.Count);
+
+        var edited = BehaviourEdits.SetInterrupting(script, "T", true).NewScript;
+
+        Assert.Equal(Definitions, edited.ActionDefinitionsFile);
+        Assert.Equal(AgentLabScript.Parse(edited.Text, Definitions).References.Select(site => site.ToString()), edited.References.Select(site => site.ToString()));
+        Assert.Equal(3, edited.References.Count);
+        var body = edited.Behaviour!.States[0].Bodies[0];
+        Assert.Equal((ArgumentKind.Reference, ArgumentKind.Reference), (body.Condition!.Parameter!.Kind, body.Commands[0].Arguments[1].Fields[0].Value.Kind));
+        AssertModel(edited);
+        // read without them, it stays without them
+        var unbound = BehaviourEdits.SetInterrupting(AgentLabScript.Parse(text), "T", true).NewScript;
+        Assert.Equal(((string?)null, 1, ArgumentKind.Const), (unbound.ActionDefinitionsFile, unbound.References.Count, unbound.Behaviour!.States[0].Bodies[0].Condition!.Parameter!.Kind));
+    }
+
+    // A script that doesn't parse keeps the definitions it was read with, so its text read again with them once it's fixed is bound
+    [Fact]
+    public void AScriptThatDoesntParseKeepsItsDefinitions()
+    {
+        var broken = AgentLabScript.Parse("behaviour T {\n   state S(", Definitions);
+
+        Assert.NotNull(broken.Error);
+        Assert.Equal(Definitions, broken.ActionDefinitionsFile);
+        Assert.Empty(broken.References);
+        Assert.Null(AgentLabScript.Parse("behaviour T {\n   state S(", "NoSuchDefinitions.lab").ActionDefinitionsFile);
+        var repaired = AgentLabScript.Parse("behaviour T {\n   state S() {\n      else {\n         SetSurface({surface = SURF_ICE});\n      }\n   }\n}\n",
+            broken.ActionDefinitionsFile);
+        Assert.Equal(ArgumentKind.Reference, repaired.Behaviour!.States[0].Bodies[0].Commands[0].Arguments[0].Fields[0].Value.Kind);
+    }
+
     private static (PS2BehaviourGraph Graph, string Script) MakeUpGraph()
     {
         var graph = new PS2BehaviourGraph { Name = "TEST", StartState = 1, Priority = 3 };
@@ -712,6 +886,14 @@ public class AgentLabSyntaxModelTests
                 Assert.Equal(state.Child.Reference, state.Child.IsName ? Text(text, state.Child.Span) : Text(text, state.Child.Span)[1..^1]);
             }
 
+            // a child is a reference whatever the script is read with
+            Assert.Equal(state.Child.Reference == null, state.Child.Form == null);
+            Assert.Equal(state.Child.Form == AgentLabReferenceForm.String, state.Child.Form != null && !state.Child.IsName);
+            if (state.Child.Form != null)
+            {
+                Assert.Contains(script.References, site => site.Span == state.Child.Span && site.Kind == AgentLabReferenceKind.Behaviour && site.Owner == state.Name);
+            }
+
             foreach (var comment in state.LeadingComments)
             {
                 Assert.Contains(comment, script.Comments);
@@ -735,6 +917,12 @@ public class AgentLabSyntaxModelTests
                 {
                     AssertIs(body.Condition.Name, body.Condition.NameSpan);
                     AssertIs(body.Condition.ParameterText ?? "", body.Condition.ParameterSpan);
+                    Assert.Equal(body.Condition.ParameterText, body.Condition.Parameter?.Text);
+                    if (body.Condition.Parameter != null)
+                    {
+                        Assert.Equal(body.Condition.ParameterSpan, body.Condition.Parameter.Span);
+                        AssertArgument(body.Condition.Parameter, body.Condition.CallSpan);
+                    }
                     AssertWithin(body.HeadSpan, body.Condition.CallSpan, body.ComparisonSpan!.Value, body.Threshold!.ValueSpan);
                     AssertIs(body.IsNot ? "<" : ">", body.ComparisonSpan.Value);
                 }
@@ -768,8 +956,7 @@ public class AgentLabSyntaxModelTests
                     Assert.EndsWith(";", command.Text);
                     foreach (var argument in command.Arguments)
                     {
-                        AssertIs(argument.Text, argument.Span);
-                        AssertWithin(command.Span, argument.Span);
+                        AssertArgument(argument, command.Span);
                     }
                 }
 
@@ -787,6 +974,42 @@ public class AgentLabSyntaxModelTests
         {
             AssertIs(comment.Text, comment.Span);
             Assert.StartsWith("//", comment.Text);
+        }
+
+        // every reference where the script writes it, in its order
+        Assert.Equal(script.References.OrderBy(site => site.Span.Start), script.References);
+        foreach (var site in script.References)
+        {
+            var written = Text(text, site.Span);
+            Assert.True(written.Contains(site.Text.TrimStart('-'), StringComparison.OrdinalIgnoreCase), $"{site} in {written}");
+            AssertWithin(behaviour.Span, site.Span);
+        }
+
+        // An argument (a field's value, a condition's parameter) where it's written, its fields within it in their order, a reference the
+        // script's own
+        void AssertArgument(ArgumentSyntax argument, TextSpan holder)
+        {
+            AssertIs(argument.Text, argument.Span);
+            AssertWithin(holder, argument.Span);
+            Assert.Equal(argument.Kind == ArgumentKind.Reference, argument.Reference != null);
+            Assert.Equal(argument.Reference?.Kind, argument.ReferenceKind);
+            if (argument.Reference != null)
+            {
+                Assert.Equal(argument.Span, argument.Reference.Span);
+                Assert.Contains(argument.Reference, script.References);
+            }
+
+            Assert.True(argument.Kind == ArgumentKind.Fields || argument.Fields.Count == 0, argument.ToString());
+            FieldSyntax? previousField = null;
+            foreach (var field in argument.Fields)
+            {
+                AssertIs(field.Name, field.NameSpan);
+                Assert.Equal((field.NameSpan.Start, field.Value.Span.End), (field.Span.Start, field.Span.End));
+                Assert.Matches($"^{field.Name}\\s*=", Text(text, field.Span));
+                Assert.True(previousField == null || field.Span.Start >= previousField.Span.End);
+                previousField = field;
+                AssertArgument(field.Value, field.Span);
+            }
         }
 
         void AssertAttributes(IReadOnlyList<AttributeSyntax> attributes, TextSpan holder)

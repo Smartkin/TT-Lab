@@ -2,7 +2,10 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using Twinsanity.AgentLab.AbstractSyntaxTree;
+using Twinsanity.AgentLab.Syntax;
 using Twinsanity.AgentLab.SymbolTable;
+using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 
 namespace Twinsanity.AgentLab;
 
@@ -54,7 +57,19 @@ public enum AgentLabCompletionKind
     /// <summary>
     /// Behaviour graph a state runs as its child
     /// </summary>
-    Behaviour
+    Behaviour,
+    /// <summary>
+    /// Game object a command or condition reads the ID of
+    /// </summary>
+    Object,
+    /// <summary>
+    /// Collision surface of the default chunk a command reads the ID of
+    /// </summary>
+    CollisionSurface,
+    /// <summary>
+    /// Particle system of the default chunk a command reads the index of
+    /// </summary>
+    ParticleSystem
 }
 
 /// <summary>
@@ -63,17 +78,30 @@ public enum AgentLabCompletionKind
 public class AgentLabCompletionItem
 {
     /// <summary>
-    /// Creates a suggestion
+    /// Creates a suggestion that inserts its text
     /// </summary>
-    public AgentLabCompletionItem(string text, AgentLabCompletionKind kind, string description)
+    public AgentLabCompletionItem(string text, AgentLabCompletionKind kind, string description) : this(text, kind, description, null)
+    {
+    }
+
+    /// <summary>
+    /// Creates a suggestion that inserts other text than it shows: a reference a script can't write bare (a name that isn't an
+    /// identifier, a URI), quoted
+    /// </summary>
+    /// <param name="text">What the suggestion shows</param>
+    /// <param name="kind">What it refers to</param>
+    /// <param name="description">Signature or explanation shown next to it</param>
+    /// <param name="insertText">What choosing it writes, null for its text</param>
+    public AgentLabCompletionItem(string text, AgentLabCompletionKind kind, string description, string insertText)
     {
         Text = text;
         Kind = kind;
         Description = description;
+        InsertText = insertText ?? text;
     }
 
     /// <summary>
-    /// Text that gets inserted
+    /// Text the suggestion shows, which the typed word is matched with
     /// </summary>
     public string Text { get; }
 
@@ -86,6 +114,12 @@ public class AgentLabCompletionItem
     /// Signature or explanation shown next to the suggestion
     /// </summary>
     public string Description { get; }
+
+    /// <summary>
+    /// Text that gets inserted: the text, or for a reference a script can't write bare its string
+    /// (<see cref="AgentLabFormat.Reference"/>: a name in quotes, a URI)
+    /// </summary>
+    public string InsertText { get; }
 }
 
 /// <summary>
@@ -118,20 +152,44 @@ public class AgentLabCompletionResult
 /// </summary>
 public class AgentLabHover
 {
+    private readonly bool _isBehaviourReference;
+
     /// <summary>
     /// Creates the hint
     /// </summary>
+    /// <param name="title">The word and what kind of thing it is</param>
+    /// <param name="description">What it does or holds</param>
+    /// <param name="isBehaviourReference">Whether the word is the behaviour a state runs, for hints made without the
+    /// <see cref="Reference"/></param>
     public AgentLabHover(string title, string description, bool isBehaviourReference = false)
     {
         Title = title;
         Description = description;
-        IsBehaviourReference = isBehaviourReference;
+        _isBehaviourReference = isBehaviourReference;
     }
 
     /// <summary>
-    /// Whether the word is the behaviour a state runs, which the editor can look up and open
+    /// Creates the hint of a reference
     /// </summary>
-    public bool IsBehaviourReference { get; }
+    /// <param name="title">The reference and what kind of thing it names</param>
+    /// <param name="description">What its place refers to</param>
+    /// <param name="reference">The reference the word is</param>
+    public AgentLabHover(string title, string description, AgentLabReference reference) : this(title, description)
+    {
+        Reference = reference;
+    }
+
+    /// <summary>
+    /// The reference the word is (a state's child behaviour, an object, a collision surface or a particle system), which the editor can
+    /// look up, describe and open; null for anything else
+    /// </summary>
+    public AgentLabReference Reference { get; }
+
+    /// <summary>
+    /// Whether the word is the behaviour a state runs as its child, a <see cref="Reference"/> of
+    /// <see cref="AgentLabReferenceKind.Behaviour"/>
+    /// </summary>
+    public bool IsBehaviourReference => _isBehaviourReference || Reference?.Kind == AgentLabReferenceKind.Behaviour;
 
     /// <summary>
     /// The word and what kind of thing it is, like an action's signature
@@ -152,12 +210,16 @@ public class AgentLabSignature
     /// <summary>
     /// Creates the signature
     /// </summary>
-    public AgentLabSignature(string name, AgentLabCompletionKind kind, IReadOnlyList<string> parameters, int currentParameter)
+    public AgentLabSignature(string name, AgentLabCompletionKind kind, IReadOnlyList<string> parameters, int currentParameter, string currentField = null,
+        string currentFieldText = null, AgentLabReferenceSpec currentReference = null)
     {
         Name = name;
         Kind = kind;
         Parameters = parameters;
         CurrentParameter = currentParameter;
+        CurrentField = currentField;
+        CurrentFieldText = currentFieldText;
+        CurrentReference = currentReference;
     }
 
     /// <summary>
@@ -171,7 +233,8 @@ public class AgentLabSignature
     public AgentLabCompletionKind Kind { get; }
 
     /// <summary>
-    /// Every parameter as its type and name
+    /// Every parameter as its type and name, what it refers to after an int's type (<c>int&lt;object&gt; objectId</c>); a packed one as
+    /// its fields, the ones that refer to something with their type too (<c>object {int&lt;object&gt; id, designator, nearDistance}</c>)
     /// </summary>
     public IReadOnlyList<string> Parameters { get; }
 
@@ -179,31 +242,53 @@ public class AgentLabSignature
     /// Index of the parameter the caret is at
     /// </summary>
     public int CurrentParameter { get; }
+
+    /// <summary>
+    /// The field of the current packed parameter whose value the caret is in (after its <c>name =</c>), null anywhere else
+    /// </summary>
+    public string CurrentField { get; }
+
+    /// <summary>
+    /// <see cref="CurrentField"/> as its type and name (<c>int&lt;object&gt; id</c>, <c>bool byIndex</c>), null without one
+    /// </summary>
+    public string CurrentFieldText { get; }
+
+    /// <summary>
+    /// What the current parameter, or the current field of a packed one, refers to (an object, a collision surface, a particle system),
+    /// null when it refers to nothing
+    /// </summary>
+    public AgentLabReferenceSpec CurrentReference { get; }
 }
 
 /// <summary>
-/// The behaviour a state's parentheses name, as a name or as a string (a URI, an index)
+/// A reference written in a script where something is referred to: the behaviour a state runs as its child, or an object, a collision
+/// surface or a particle system a command's argument, a packed argument's field or a condition's parameter refers to; written as a name,
+/// a string in either quotes (a URI when it starts with res://), an integer, none or any
 /// </summary>
 public class AgentLabReference
 {
-    /// <summary>
-    /// Creates the reference
-    /// </summary>
-    public AgentLabReference(string reference, int start, int end, bool isName)
+    internal AgentLabReference(AgentLabReferenceSlot slot, AgentLabReferenceForm form, string reference, int start, int end, TextSpan span, long? value,
+        string owner, string parameter, string field)
     {
+        Slot = slot;
+        Form = form;
         Reference = reference;
         Start = start;
         End = end;
-        IsName = isName;
+        Span = span;
+        Value = value;
+        Owner = owner;
+        Parameter = parameter;
+        Field = field;
     }
 
     /// <summary>
-    /// The name or the string's content
+    /// The name, the string's content, the number the way the compiler reads it (its sign, hex as 0x and capitals), or none or any
     /// </summary>
     public string Reference { get; }
 
     /// <summary>
-    /// Offset of the reference's first character, after the quote of a string
+    /// Offset of the reference's first character: a name's, the first after a string's quote, a number's sign
     /// </summary>
     public int Start { get; }
 
@@ -213,9 +298,71 @@ public class AgentLabReference
     public int End { get; }
 
     /// <summary>
-    /// Whether the behaviour is named, strings are for what only the resolver understands
+    /// The reference as it's written: a string's quotes, a number's sign and the parentheses it's written in included, where the
+    /// compiler's errors about it are
     /// </summary>
-    public bool IsName { get; }
+    public TextSpan Span { get; }
+
+    /// <summary>
+    /// Whether it names what it refers to by its name: written bare, or a string that isn't a URI
+    /// </summary>
+    public bool IsName => Form == AgentLabReferenceForm.Name || (Form == AgentLabReferenceForm.String && !IsUri);
+
+    /// <summary>
+    /// Whether it's a string naming an asset by its URI
+    /// </summary>
+    public bool IsUri => Form == AgentLabReferenceForm.String && Reference.StartsWith(AgentLabReferenceSite.UriPrefix, StringComparison.Ordinal);
+
+    /// <summary>
+    /// What it refers to
+    /// </summary>
+    public AgentLabReferenceKind Kind => Spec.Kind;
+
+    /// <summary>
+    /// How it's written
+    /// </summary>
+    public AgentLabReferenceForm Form { get; }
+
+    /// <summary>
+    /// What its place refers to: the kind, the values the game gives a meaning of there and the list it's a slot of
+    /// </summary>
+    public AgentLabReferenceSpec Spec => Slot.Spec;
+
+    /// <summary>
+    /// The value of a number, of none and of any (the place's, null where the place has none), null for a name or a string
+    /// </summary>
+    public long? Value { get; }
+
+    /// <summary>
+    /// The command or condition it's an argument of, or the state whose child behaviour it is
+    /// </summary>
+    public string Owner { get; }
+
+    /// <summary>
+    /// The parameter it's given for, null for a child behaviour
+    /// </summary>
+    public string Parameter { get; }
+
+    /// <summary>
+    /// The packed field it's given for, null for a whole parameter, a condition's parameter or a child behaviour
+    /// </summary>
+    public string Field { get; }
+
+    /// <summary>
+    /// The place it's written in, the way the compiler's errors say it: <c>field object of flags of SendUserMessage</c>,
+    /// <c>the child behaviour of state S</c>
+    /// </summary>
+    public string Place => Slot.Place;
+
+    internal AgentLabReferenceSlot Slot { get; }
+
+    /// <summary>
+    /// The reference and where it's written, for debugging
+    /// </summary>
+    public override string ToString()
+    {
+        return $"{Form} {Reference} {Span} in {Place}";
+    }
 }
 
 /// <summary>
@@ -268,6 +415,12 @@ public static class AgentLabCompletion
     private static readonly HashSet<string> StarterNames = new() { "AssignType", "AssignLocality", "AssignStatus", "AssignPreference", "RefListIndex" };
     private static readonly HashSet<string> AttributeEnums = new() { "ObjectBehaviourSlot", "InstanceType" };
 
+    // What ends a value where something is referred to: a state's child and a condition's parameter their parentheses, an argument the next
+    // one or the call's end, a field the next field or the braces' end
+    private static readonly string[] CallEnds = { ")" };
+    private static readonly string[] ArgumentEnds = { ",", ")" };
+    private static readonly string[] FieldEnds = { ",", "}" };
+
     private enum BlockKind
     {
         TopLevel,
@@ -288,7 +441,8 @@ public static class AgentLabCompletion
     {
         Identifier,
         Number,
-        Symbol
+        Symbol,
+        String
     }
 
     private readonly struct Token
@@ -301,8 +455,12 @@ public static class AgentLabCompletion
         }
 
         public TokenKind Kind { get; }
+        // A string's as it's written, its quotes included
         public string Text { get; }
         public int Start { get; }
+        public int End => Start + Text.Length;
+        // A string closed on its line ends with the quote it starts with
+        public bool IsClosedString => Kind == TokenKind.String && Text.Length >= 2 && Text[^1] == Text[0];
     }
 
     private sealed class Block
@@ -336,12 +494,19 @@ public static class AgentLabCompletion
         /// Each packed parameter's fields as their declaration (int name : 4), null for plain ones
         /// </summary>
         public List<Dictionary<string, string>> FieldDescriptions { get; init; } = new();
+        /// <summary>
+        /// The parameters scripts give as the definitions have them: what each of them and their fields refer to
+        /// </summary>
+        public List<AgentLabParamSymbol> ParameterSymbols { get; init; } = new();
         public string Description { get; init; }
         public bool IsDeleted { get; init; }
         /// <summary>
         /// The command's or condition's own name when this is one of its old names
         /// </summary>
         public string NewName { get; init; }
+
+        // Its own name of something the game has, which the compiler binds the references of
+        public bool IsCurrent => NewName == null && !IsDeleted;
 
         // What the hover hint says about it after the signature
         public string Notes(string kindNote)
@@ -379,6 +544,36 @@ public static class AgentLabCompletion
         // The suggestion lists don't change, so every completion hands out the same items (the editor caches its rows by them)
         public List<AgentLabCompletionItem> ActionItems { get; set; } = new();
         public List<AgentLabCompletionItem> ConditionItems { get; set; } = new();
+        // none and any of every place that has them, by the place
+        public ConcurrentDictionary<string, IReadOnlyList<AgentLabCompletionItem>> SpecialItems { get; } = new();
+    }
+
+    // A ( or { a statement leaves open: where it is, the last comma it has (itself without one) and how many it has
+    private sealed class Group
+    {
+        public Group(int open, bool isParenthesis)
+        {
+            Open = open;
+            IsParenthesis = isParenthesis;
+            LastSeparator = open;
+        }
+
+        public int Open { get; }
+        public bool IsParenthesis { get; }
+        public int LastSeparator { get; set; }
+        public int Commas { get; set; }
+    }
+
+    // Where a value refers to something: the compiler's words for the place, what it's an argument of and what ends a value there
+    private sealed class ReferencePlace
+    {
+        public AgentLabReferenceSlot Slot { get; init; }
+        public string Owner { get; init; }
+        public string Parameter { get; init; }
+        public string Field { get; init; }
+        public bool IsChild { get; init; }
+        public string[] Ends { get; init; }
+        public AgentLabReferenceSpec Spec => Slot.Spec;
     }
 
     private static readonly Dictionary<string, string> KeywordDescriptions = new()
@@ -440,15 +635,30 @@ public static class AgentLabCompletion
     }
 
     /// <summary>
-    /// What the word at an offset is: a keyword, an attribute, an action or condition with its parameters, a field of a
-    /// packed argument, a literal helper, an enum value or setting, or something the script declares. Null over anything else
+    /// The kind of suggestion a reference of the kind is, the one an editor's suggestions of what's referred to have
+    /// </summary>
+    public static AgentLabCompletionKind CompletionKindOf(AgentLabReferenceKind kind)
+    {
+        return kind switch
+        {
+            AgentLabReferenceKind.Object => AgentLabCompletionKind.Object,
+            AgentLabReferenceKind.CollisionSurface => AgentLabCompletionKind.CollisionSurface,
+            AgentLabReferenceKind.ParticleSystem => AgentLabCompletionKind.ParticleSystem,
+            _ => AgentLabCompletionKind.Behaviour
+        };
+    }
+
+    /// <summary>
+    /// What the word at an offset is: a reference (<see cref="GetReference"/>, the hint's <see cref="AgentLabHover.Reference"/>), a
+    /// keyword, an attribute, an action or condition with its parameters, a field of a packed argument, a literal helper, an enum value or
+    /// setting, or something the script declares. Null over anything else
     /// </summary>
     public static AgentLabHover GetHover(string script, int offset, string actionDefinitionsFile)
     {
         offset = Math.Clamp(offset, 0, script.Length);
-        if (GetBehaviourReference(script, offset) is { } reference)
+        if (GetReference(script, offset, actionDefinitionsFile) is { } reference)
         {
-            return new AgentLabHover(reference.IsName ? $"behaviour {reference.Reference}" : reference.Reference, "Behaviour the state runs as its child while it lasts", true);
+            return new AgentLabHover(TitleOf(reference), DescriptionOf(reference), reference);
         }
 
         var start = offset;
@@ -540,56 +750,62 @@ public static class AgentLabCompletion
     }
 
     /// <summary>
-    /// The behaviour reference of a state header the offset is in (<c>state Name(Behaviour)</c> or <c>state Name("res://...")</c>),
-    /// null anywhere else
+    /// The reference at an offset of the script, where the offset is in what it's written as (its <see cref="AgentLabReference.Span"/>:
+    /// the parentheses it's written in and a number's sign included) or right after it: the behaviour a state names in its parentheses
+    /// (<c>state S(COM_X)</c>), or with definitions what a command's argument, a packed argument's field or a condition's parameter refers
+    /// to (an object, a collision surface, a particle system); written as a name, a string in either quotes, an integer with its sign, none
+    /// or any, in parentheses or not, each read the way the lexer and the binder read it (a word spelled like a keyword the lexer reads as
+    /// an identifier, <c>threshold</c>, is a name). Null anywhere else: in comments, in a string that isn't closed on its line, for what the
+    /// compiler doesn't take for a reference (an expression, a float, a word the lexer reads as a keyword: <c>true</c>, <c>if</c>) and in
+    /// what it doesn't bind (a command or condition of an old name, one the game doesn't have). The text is scanned like completion scans
+    /// it, so the script doesn't have to compile
     /// </summary>
-    public static AgentLabReference GetBehaviourReference(string script, int offset)
+    /// <param name="script">AgentLab code</param>
+    /// <param name="offset">Offset in the script</param>
+    /// <param name="actionDefinitionsFile">Name of the AgentLab file that contains action definitions, null for the states' child
+    /// behaviours alone</param>
+    /// <returns>The reference, null where there's none</returns>
+    public static AgentLabReference GetReference(string script, int offset, string actionDefinitionsFile)
     {
-        offset = Math.Clamp(offset, 0, script.Length);
-        var start = offset;
-        while (start > 0 && IsIdentifierChar(script[start - 1]))
-        {
-            start--;
-        }
-
-        var end = offset;
-        while (end < script.Length && IsIdentifierChar(script[end]))
-        {
-            end++;
-        }
-
-        if (start < end)
-        {
-            if (char.IsAsciiDigit(script[start]))
-            {
-                return null;
-            }
-
-            // a word of a string is part of the string's reference
-            var tokens = Scan(script, start, out var insideCommentOrString);
-            if (!insideCommentOrString)
-            {
-                return IsStateHeader(GetContext(tokens).Statement) ? new AgentLabReference(script.Substring(start, end - start), start, end, true) : null;
-            }
-        }
-
-        // Inside a string: its quotes are on the offset's line
-        var lineStart = offset > 0 ? script.LastIndexOf('\n', offset - 1) + 1 : 0;
-        var lineEnd = script.IndexOf('\n', offset);
-        if (lineEnd < 0)
-        {
-            lineEnd = script.Length;
-        }
-
-        var open = offset > lineStart ? script.LastIndexOf('"', offset - 1, offset - lineStart) : -1;
-        var close = offset < lineEnd ? script.IndexOf('"', offset, lineEnd - offset) : -1;
-        if (open < 0 || close < 0)
+        if (string.IsNullOrEmpty(script))
         {
             return null;
         }
 
-        var before = Scan(script, open, out var insideOther);
-        return !insideOther && IsStateHeader(GetContext(before).Statement) ? new AgentLabReference(script.Substring(open + 1, close - open - 1), open + 1, close, false) : null;
+        offset = Math.Clamp(offset, 0, script.Length);
+        var tokens = Scan(script, script.Length, out _);
+        var definitions = actionDefinitionsFile == null ? null : GetDefinitions(actionDefinitionsFile);
+        AgentLabReference endingThere = null;
+        foreach (var at in ValueTokensAround(tokens, offset))
+        {
+            if (ReferenceAt(tokens, at, definitions) is not { } reference)
+            {
+                continue;
+            }
+
+            if (reference.Span.Contains(offset))
+            {
+                return reference;
+            }
+
+            if (reference.Span.End == offset)
+            {
+                endingThere ??= reference;
+            }
+        }
+
+        return endingThere;
+    }
+
+    /// <summary>
+    /// The behaviour reference of a state header the offset is in (<c>state Name(Behaviour)</c> or <c>state Name("res://...")</c>),
+    /// null anywhere else: <see cref="GetReference"/> of a state's child written as a name or a string
+    /// </summary>
+    public static AgentLabReference GetBehaviourReference(string script, int offset)
+    {
+        return GetReference(script, offset, null) is { Kind: AgentLabReferenceKind.Behaviour, Form: AgentLabReferenceForm.Name or AgentLabReferenceForm.String } reference
+            ? reference
+            : null;
     }
 
     /// <summary>
@@ -655,32 +871,32 @@ public static class AgentLabCompletion
     /// <param name="offset">Caret's offset in the script</param>
     /// <param name="actionDefinitionsFile">Name of the AgentLab file that contains action definitions</param>
     /// <param name="commandsOnly">Whether the script can only be a list of commands, like an object's command pack</param>
+    /// <param name="references">What can be written where something is referred to, which only the editor knows: asked with the kind of
+    /// what the place refers to (a state's child behaviour, an object, a collision surface or a particle system a command's argument, a
+    /// packed argument's field or a condition's parameter refers to) when the caret is where such a value starts. Null suggests none</param>
+    /// <returns>Suggestions, empty inside of comments, strings and numbers. Where something is referred to the references and, where the
+    /// place has them, none and any</returns>
+    public static AgentLabCompletionResult GetCompletions(string script, int offset, string actionDefinitionsFile, bool commandsOnly,
+        Func<AgentLabReferenceKind, IEnumerable<AgentLabCompletionItem>> references)
+    {
+        return Complete(script, offset, actionDefinitionsFile, commandsOnly, references);
+    }
+
+    /// <summary>
+    /// Gets the suggestions for the caret's place in the script, the behaviours a state can run as its child given apart: the
+    /// <see cref="GetCompletions(string, int, string, bool, Func{AgentLabReferenceKind, IEnumerable{AgentLabCompletionItem}})"/> of
+    /// references that are behaviours alone
+    /// </summary>
+    /// <param name="script">AgentLab code</param>
+    /// <param name="offset">Caret's offset in the script</param>
+    /// <param name="actionDefinitionsFile">Name of the AgentLab file that contains action definitions</param>
+    /// <param name="commandsOnly">Whether the script can only be a list of commands, like an object's command pack</param>
     /// <param name="behaviours">The behaviours a state can run as its child, asked for inside a state's parentheses only. Null suggests none</param>
     /// <returns>Suggestions, empty inside of comments, strings and numbers</returns>
     public static AgentLabCompletionResult GetCompletions(string script, int offset, string actionDefinitionsFile, bool commandsOnly = false, Func<IEnumerable<AgentLabCompletionItem>> behaviours = null)
     {
-        offset = Math.Clamp(offset, 0, script.Length);
-        var wordStart = offset;
-        while (wordStart > 0 && IsIdentifierChar(script[wordStart - 1]))
-        {
-            wordStart--;
-        }
-
-        var empty = new AgentLabCompletionResult(wordStart, Array.Empty<AgentLabCompletionItem>());
-        if (wordStart < offset && char.IsAsciiDigit(script[wordStart]))
-        {
-            return empty;
-        }
-
-        var tokens = Scan(script, wordStart, out var insideCommentOrString);
-        if (insideCommentOrString)
-        {
-            return empty;
-        }
-
-        var definitions = GetDefinitions(actionDefinitionsFile);
-        var items = GetItems(GetContext(tokens), definitions, script, commandsOnly, behaviours);
-        return new AgentLabCompletionResult(wordStart, items);
+        return Complete(script, offset, actionDefinitionsFile, commandsOnly,
+            behaviours == null ? null : kind => kind == AgentLabReferenceKind.Behaviour ? behaviours() : Enumerable.Empty<AgentLabCompletionItem>());
     }
 
     /// <summary>
@@ -713,8 +929,38 @@ public static class AgentLabCompletion
             return null;
         }
 
-        var parameter = CurrentParameter(statement, call, out _);
-        return new AgentLabSignature(callable.Name, callable.Kind, callable.Parameters, parameter);
+        var parameter = CurrentParameter(statement, call, out var insideFields);
+        var symbol = parameter < callable.ParameterSymbols.Count ? callable.ParameterSymbols[parameter] : null;
+        var field = insideFields && symbol != null && CurrentField(statement) is { } fieldName ? symbol.FindField(fieldName) : null;
+        var reference = field != null ? AgentLabParamSymbol.SpecOf(field) : insideFields ? null : symbol?.ReferenceSpec;
+        return new AgentLabSignature(callable.Name, callable.Kind, callable.Parameters, parameter, field?.Name, field == null ? null : FieldText(field), reference);
+    }
+
+    private static AgentLabCompletionResult Complete(string script, int offset, string actionDefinitionsFile, bool commandsOnly,
+        Func<AgentLabReferenceKind, IEnumerable<AgentLabCompletionItem>> references)
+    {
+        offset = Math.Clamp(offset, 0, script.Length);
+        var wordStart = offset;
+        while (wordStart > 0 && IsIdentifierChar(script[wordStart - 1]))
+        {
+            wordStart--;
+        }
+
+        var empty = new AgentLabCompletionResult(wordStart, Array.Empty<AgentLabCompletionItem>());
+        if (wordStart < offset && char.IsAsciiDigit(script[wordStart]))
+        {
+            return empty;
+        }
+
+        var tokens = Scan(script, wordStart, out var insideCommentOrString);
+        if (insideCommentOrString)
+        {
+            return empty;
+        }
+
+        var definitions = GetDefinitions(actionDefinitionsFile);
+        var items = GetItems(GetContext(tokens), definitions, script, commandsOnly, references);
+        return new AgentLabCompletionResult(wordStart, items);
     }
 
     // Which argument of the call opened at statement[call] the caret is in, and whether it's inside that argument's {...}
@@ -749,19 +995,37 @@ public static class AgentLabCompletion
         return parameter;
     }
 
-    private static List<AgentLabCompletionItem> GetItems(Context context, Definitions definitions, string script, bool commandsOnly, Func<IEnumerable<AgentLabCompletionItem>> behaviours)
+    // The field whose value the statement ends in: the name before = right after the innermost open braces' { or their last comma, null
+    // outside braces and at a field's name
+    private static string CurrentField(List<Token> statement)
+    {
+        var groups = OpenGroups(statement, statement.Count);
+        if (groups.Count == 0 || groups[^1].IsParenthesis)
+        {
+            return null;
+        }
+
+        var name = groups[^1].LastSeparator + 1;
+        return name + 1 < statement.Count && statement[name].Kind == TokenKind.Identifier && statement[name + 1].Text == "=" ? statement[name].Text : null;
+    }
+
+    private static List<AgentLabCompletionItem> GetItems(Context context, Definitions definitions, string script, bool commandsOnly,
+        Func<AgentLabReferenceKind, IEnumerable<AgentLabCompletionItem>> references)
     {
         var items = new List<AgentLabCompletionItem>();
         var statement = context.Statement;
 
-        // A state's parentheses name the behaviour it runs as its child
-        if (IsStateHeader(statement))
+        // Where something is referred to (a state's child behaviour among them): what the editor has of the kind, and none and any where
+        // the place has them. A child is written without parentheses of its own
+        var valueStart = ValueStart(statement, false, out _, out _);
+        if (FindPlace(statement, valueStart, definitions) is { } place && (!place.IsChild || valueStart == statement.Count))
         {
-            if (behaviours != null)
+            if (references != null)
             {
-                items.AddRange(behaviours());
+                items.AddRange(references(place.Spec.Kind) ?? Enumerable.Empty<AgentLabCompletionItem>());
             }
 
+            items.AddRange(SpecialItems(definitions, place));
             return items;
         }
 
@@ -811,6 +1075,14 @@ public static class AgentLabCompletion
             var parameter = CurrentParameter(statement, openCall, out var insideFields);
             if (insideFields && openCall > 0 && definitions.Actions.TryGetValue(statement[openCall - 1].Text, out var callable) && parameter < callable.Fields.Count && callable.Fields[parameter] != null)
             {
+                // A field's value: true or false for a bool, the script's consts for a number (a reference's are offered above)
+                if (CurrentField(statement) is { } fieldName)
+                {
+                    var field = callable.ParameterSymbols[parameter].FindField(fieldName);
+                    items.AddRange(field is { IsBool: true } ? GetBooleans() : GetValues(script, false));
+                    return items;
+                }
+
                 // the fields of the packed argument, the ones already given left out
                 var given = new HashSet<string>(statement.Skip(openCall + 1).Where((token, index) => index + openCall + 2 < statement.Count && statement[index + openCall + 2].Text == "=").Select(token => token.Text));
                 items.AddRange(callable.Fields[parameter].Where(field => !given.Contains(field)).Select(field => new AgentLabCompletionItem(field, AgentLabCompletionKind.Field, $"Field of {callable.Parameters[parameter]}")));
@@ -920,12 +1192,6 @@ public static class AgentLabCompletion
 
     private static bool IsSetting(string enumName) => !StarterNames.Contains(enumName) && !AttributeEnums.Contains(enumName);
 
-    // state Name( with the reference about to be written
-    private static bool IsStateHeader(List<Token> statement)
-    {
-        return statement.Count == 3 && statement[0].Text == "state" && statement[1].Kind == TokenKind.Identifier && statement[2].Text == "(";
-    }
-
     private static bool IsAfterAssign(List<Token> statement) => statement.Any(token => token.Text == "=");
 
     private static AgentLabCompletionItem Keyword(string keyword, string description) => new(keyword, AgentLabCompletionKind.Keyword, description);
@@ -965,6 +1231,32 @@ public static class AgentLabCompletion
         return withBooleans ? constants.Concat(GetBooleans()) : constants;
     }
 
+    // none and any where the place has them, the same items every time the place is completed
+    private static IReadOnlyList<AgentLabCompletionItem> SpecialItems(Definitions definitions, ReferencePlace place)
+    {
+        var spec = place.Spec;
+        if (spec.None == null && spec.Any == null)
+        {
+            return Array.Empty<AgentLabCompletionItem>();
+        }
+
+        return definitions.SpecialItems.GetOrAdd(place.Slot.Place, _ =>
+        {
+            var items = new List<AgentLabCompletionItem>();
+            if (spec.None != null)
+            {
+                items.Add(Keyword(ReferenceNode.NoneWord, $"none = {spec.NoneText}, which {place.Slot.Reader} reads as nothing"));
+            }
+
+            if (spec.Any != null)
+            {
+                items.Add(Keyword(ReferenceNode.AnyWord, $"any = {spec.AnyText}, which {place.Slot.Reader} reads as every one"));
+            }
+
+            return items;
+        });
+    }
+
     // Names declared by the keyword anywhere in the script, in the order they're declared
     private static IEnumerable<string> GetDeclared(string script, string keyword)
     {
@@ -998,6 +1290,308 @@ public static class AgentLabCompletion
         }
 
         return open.Count > 0 ? open.Peek() : -1;
+    }
+
+    // The ( and { the statement's first tokens (up to end) leave open, the innermost last
+    private static List<Group> OpenGroups(List<Token> statement, int end)
+    {
+        var groups = new List<Group>();
+        for (var i = 0; i < end; i++)
+        {
+            switch (statement[i].Text)
+            {
+                case "(" or "{":
+                    groups.Add(new Group(i, statement[i].Text == "("));
+                    break;
+                case ")" or "}" when groups.Count > 0:
+                    groups.RemoveAt(groups.Count - 1);
+                    break;
+                case "," when groups.Count > 0:
+                    groups[^1].Commas++;
+                    groups[^1].LastSeparator = i;
+                    break;
+            }
+        }
+
+        return groups;
+    }
+
+    // Where the value the statement ends in starts: before the parentheses it's written in (one right after a name is a call's) and, for
+    // a number, its sign. How many parentheses there are, and where the sign is (-1 for none)
+    private static int ValueStart(List<Token> statement, bool isNumber, out int groups, out int sign)
+    {
+        groups = 0;
+        sign = -1;
+        var start = statement.Count;
+        while (start > 0)
+        {
+            var token = statement[start - 1];
+            if (token.Text == "(" && (start < 2 || statement[start - 2].Kind != TokenKind.Identifier))
+            {
+                groups++;
+            }
+            else if (token.Text == "-" && isNumber && sign < 0)
+            {
+                sign = start - 1;
+            }
+            else
+            {
+                break;
+            }
+
+            start--;
+        }
+
+        return start;
+    }
+
+    // The place of a value written after the statement's first tokens (up to end) where it refers to something: a state's child behaviour,
+    // a command's argument or packed argument's field, a condition's parameter (of an if's head); null anywhere else, and for all but a
+    // state's child without definitions. The places the binder binds: of commands and conditions by their own names, whatever count of
+    // arguments they're given here
+    private static ReferencePlace FindPlace(List<Token> statement, int end, Definitions definitions)
+    {
+        if (end == 3 && statement[0].Text == "state" && statement[1].Kind == TokenKind.Identifier && statement[2].Text == "(")
+        {
+            var state = statement[1].Text;
+            return new ReferencePlace { Slot = AgentLabReferenceSlot.OfChild(state), Owner = state, IsChild = true, Ends = CallEnds };
+        }
+
+        var groups = definitions == null ? null : OpenGroups(statement, end);
+        if (groups == null || groups.Count == 0)
+        {
+            return null;
+        }
+
+        var innermost = groups[^1];
+        if (innermost.IsParenthesis)
+        {
+            // an argument: right after the call's ( or one of its commas
+            if (innermost.LastSeparator != end - 1 || !IsCall(statement, innermost.Open))
+            {
+                return null;
+            }
+
+            var callee = statement[innermost.Open - 1].Text;
+            if (groups.Count == 1 && innermost.Open == 2 && statement[0].Text == "if")
+            {
+                if (!definitions.Conditions.TryGetValue(callee, out var condition) || !condition.IsCurrent || innermost.Commas > 0 || condition.ParameterSymbols.Count == 0
+                    || condition.ParameterSymbols[0].Reference == null)
+                {
+                    return null;
+                }
+
+                var conditionParameter = condition.ParameterSymbols[0];
+                return new ReferencePlace
+                {
+                    Slot = AgentLabReferenceSlot.OfCondition(conditionParameter, callee), Owner = callee, Parameter = conditionParameter.Name, Ends = CallEnds
+                };
+            }
+
+            if (!definitions.Actions.TryGetValue(callee, out var action) || !action.IsCurrent || innermost.Commas >= action.ParameterSymbols.Count)
+            {
+                return null;
+            }
+
+            var parameter = action.ParameterSymbols[innermost.Commas];
+            return parameter.Fields == null && parameter.Reference != null
+                ? new ReferencePlace { Slot = AgentLabReferenceSlot.OfWord(parameter, callee), Owner = callee, Parameter = parameter.Name, Ends = ArgumentEnds }
+                : null;
+        }
+
+        // a field's value: right after name =, the name right after the braces' { or one of their commas, the braces an argument of a call
+        if (groups.Count < 2 || end < 3 || statement[end - 1].Text != "=" || statement[end - 2].Kind != TokenKind.Identifier || innermost.LastSeparator != end - 3)
+        {
+            return null;
+        }
+
+        var call = groups[^2];
+        if (!call.IsParenthesis || call.LastSeparator != innermost.Open - 1 || !IsCall(statement, call.Open))
+        {
+            return null;
+        }
+
+        var command = statement[call.Open - 1].Text;
+        if (!definitions.Actions.TryGetValue(command, out var callable) || !callable.IsCurrent || call.Commas >= callable.ParameterSymbols.Count)
+        {
+            return null;
+        }
+
+        var packed = callable.ParameterSymbols[call.Commas];
+        var field = packed.Fields == null ? null : packed.FindField(statement[end - 2].Text);
+        return field?.Reference == null
+            ? null
+            : new ReferencePlace { Slot = AgentLabReferenceSlot.OfField(field, packed.Name, command), Owner = command, Parameter = packed.Name, Field = field.Name, Ends = FieldEnds };
+    }
+
+    // A parenthesis right after a name opens its call
+    private static bool IsCall(List<Token> statement, int open) => open > 0 && statement[open - 1].Kind == TokenKind.Identifier;
+
+    // The words, numbers and strings a reference at the offset can be written with: the first one at or after the offset past the
+    // parentheses and sign a value is written after, and the last one before it past the parentheses it's closed in
+    private static IEnumerable<int> ValueTokensAround(List<Token> tokens, int offset)
+    {
+        var next = 0;
+        while (next < tokens.Count && tokens[next].End <= offset)
+        {
+            next++;
+        }
+
+        var after = next;
+        while (after < tokens.Count && tokens[after].Text is "(" or "-")
+        {
+            after++;
+        }
+
+        if (after < tokens.Count && tokens[after].Kind != TokenKind.Symbol)
+        {
+            yield return after;
+        }
+
+        var before = next < tokens.Count && tokens[next].Start < offset ? next : next - 1;
+        while (before >= 0 && tokens[before].Text == ")")
+        {
+            before--;
+        }
+
+        if (before >= 0 && before != after && tokens[before].Kind != TokenKind.Symbol)
+        {
+            yield return before;
+        }
+    }
+
+    // The reference the word, number or string at the index is, null where it's none: in a place the binder binds, written alone there,
+    // made of what the lexer reads the token as the way the binder makes it (ReferenceNode: none and any, a number's text and value)
+    private static AgentLabReference ReferenceAt(List<Token> tokens, int at, Definitions definitions)
+    {
+        var token = tokens[at];
+        if (!TryLex(token, out var lexed))
+        {
+            return null;
+        }
+
+        var statement = GetContext(tokens.GetRange(0, at)).Statement;
+        var valueStart = ValueStart(statement, lexed.Type == AgentLabToken.TokenType.Integer, out var groups, out var sign);
+        var place = FindPlace(statement, valueStart, definitions);
+        // A child is the token alone
+        if (place == null || (place.IsChild && valueStart < statement.Count))
+        {
+            return null;
+        }
+
+        // After it the parentheses it's written in, then what ends a value there, or nothing yet
+        var next = at + 1;
+        var closed = 0;
+        while (closed < groups && next < tokens.Count && tokens[next].Text == ")")
+        {
+            closed++;
+            next++;
+        }
+
+        if (next < tokens.Count && (closed < groups || Array.IndexOf(place.Ends, tokens[next].Text) < 0))
+        {
+            return null;
+        }
+
+        var negative = sign >= 0;
+        var node = lexed.Type switch
+        {
+            AgentLabToken.TokenType.Integer => ReferenceNode.OfNumber(lexed, negative, place.Spec),
+            AgentLabToken.TokenType.String => ReferenceNode.OfString(lexed, place.Spec),
+            _ => ReferenceNode.OfWord(lexed, place.Spec)
+        };
+        long? value = node.Form switch
+        {
+            AgentLabReferenceForm.Number => node.Number,
+            AgentLabReferenceForm.None => place.Spec.None,
+            AgentLabReferenceForm.Any => place.Spec.Any,
+            _ => null
+        };
+        var quoted = token.Kind == TokenKind.String;
+        var first = valueStart < statement.Count ? statement[valueStart].Start : token.Start;
+        var last = closed > 0 ? tokens[next - 1].End : token.End;
+        var start = negative ? statement[sign].Start : quoted ? token.Start + 1 : token.Start;
+        var end = quoted ? token.End - 1 : token.End;
+        return new AgentLabReference(place.Slot, node.Form, node.Text, start, end, TextSpan.FromBounds(first, last), value, place.Owner, place.Parameter,
+            place.Field);
+    }
+
+    // The token the lexer reads all of a scanned token as, when it's what the binder takes for a reference: a word the lexer reads as an
+    // identifier (none, any and words spelled like keywords that aren't one among them), an integer, or a string closed on its line. The
+    // word string is the lexer's token of strings, which the parser reads as the string of its letters
+    private static bool TryLex(Token token, out AgentLabToken lexed)
+    {
+        lexed = default;
+        if (token.Kind == TokenKind.Symbol || (token.Kind == TokenKind.String && !token.IsClosedString))
+        {
+            return false;
+        }
+
+        using var lexer = new AgentLabLexer(token.Text);
+        lexed = lexer.GetNextToken();
+        return lexed.Length == token.Text.Length && lexed.Type switch
+        {
+            AgentLabToken.TokenType.Identifier or AgentLabToken.TokenType.String => true,
+            AgentLabToken.TokenType.Integer => lexed.Value is int,
+            _ => false
+        };
+    }
+
+    // What the hint says a reference is: what it names (the compiler's word for it) and its name (a URI as it is), or none or any
+    private static string TitleOf(AgentLabReference reference)
+    {
+        if (reference.Form is AgentLabReferenceForm.None or AgentLabReferenceForm.Any || reference.IsUri)
+        {
+            return reference.Reference;
+        }
+
+        var noun = AgentLabReferenceSlot.NounOf(reference.Kind);
+        return $"{char.ToLowerInvariant(noun[0])}{noun[1..]} {reference.Reference}";
+    }
+
+    // What the place takes, in the compiler's words (AgentLabReferenceSlot's): what can be written there, the values the game reads
+    // otherwise there as the definitions write them, and the list it's a slot of
+    private static string DescriptionOf(AgentLabReference reference)
+    {
+        var slot = reference.Slot;
+        var spec = reference.Spec;
+        switch (reference.Form)
+        {
+            case AgentLabReferenceForm.None when spec.None != null:
+                return $"{slot.PlaceStarting} takes none as {spec.NoneText}, which {slot.Reader} reads as nothing";
+            case AgentLabReferenceForm.Any when spec.Any != null:
+                return $"{slot.PlaceStarting} takes any as {spec.AnyText}, which {slot.Reader} reads as every one";
+            case AgentLabReferenceForm.None or AgentLabReferenceForm.Any:
+                return slot.NoSpecial(reference.Form == AgentLabReferenceForm.None ? ReferenceNode.NoneWord : ReferenceNode.AnyWord);
+        }
+
+        if (reference.Kind == AgentLabReferenceKind.Behaviour)
+        {
+            return "Behaviour the state runs as its child while it lasts";
+        }
+
+        var lines = new List<string> { $"{slot.PlaceStarting} takes {slot.Takes}" };
+        if (spec.None != null)
+        {
+            lines.Add($"none is {spec.NoneText}, which {slot.Reader} reads as nothing");
+        }
+
+        if (spec.Any != null)
+        {
+            lines.Add($"any is {spec.AnyText}, which {slot.Reader} reads as every one");
+        }
+
+        if (spec.IsCounted)
+        {
+            lines.Add($"A slot of a list {spec.CountedBy} counts: {slot.Reader} reads it while its place in the list is below the count");
+        }
+
+        if (spec.Hanging != null)
+        {
+            lines.Add($"A slot of the hanging list {spec.Hanging} counts too: read while its place there is below that count and {spec.CountedBy} isn't 0");
+        }
+
+        return string.Join("\n", lines);
     }
 
     private static Context GetContext(List<Token> tokens)
@@ -1092,7 +1686,8 @@ public static class AgentLabCompletion
 
     private static bool IsIdentifierChar(char character) => char.IsLetterOrDigit(character) || character == '_';
 
-    // Splits the script up to the end into tokens, skipping comments and strings
+    // Splits the script up to the end into tokens, skipping comments: a string is a token of its own, to its closing quote or the end of
+    // its line, made only when it ends before the end
     private static List<Token> Scan(string script, int end, out bool insideCommentOrString)
     {
         var tokens = new List<Token>();
@@ -1134,6 +1729,8 @@ public static class AgentLabCompletion
                     break;
                 }
 
+                var stringEnd = script[closing] == character ? closing + 1 : closing;
+                tokens.Add(new Token(TokenKind.String, script[i..stringEnd], i));
                 i = closing + 1;
                 continue;
             }
@@ -1169,12 +1766,12 @@ public static class AgentLabCompletion
     {
         return DefinitionsCache.GetOrAdd(actionDefinitionsFile ?? string.Empty, file =>
         {
-            var table = new AgentLabSymbolTableBuilder().BuildBuiltInTypes().BuildActions(file).BuildConditions().GetSymbolTable();
+            var table = AgentLabDefinitionTables.Of(file);
             var definitions = new Definitions();
             foreach (var action in table.GetSymbols<AgentLabActionSymbol>())
             {
                 // Scripts only have the parameters the game reads
-                var parameters = action.Parameters.GetSymbols<AgentLabParamSymbol>().Where(parameter => !parameter.IsUnread).ToList();
+                var parameters = AgentLabReferenceBinder.ReadParameters(action);
                 definitions.Actions[action.Name] = new Callable
                 {
                     Name = action.Name,
@@ -1182,6 +1779,7 @@ public static class AgentLabCompletion
                     Parameters = parameters.Select(ParameterText).ToList(),
                     Fields = parameters.Select(parameter => parameter.Fields == null ? null : parameter.ReadFields.Select(field => field.Name).ToList()).ToList(),
                     FieldDescriptions = parameters.Select(parameter => parameter.Fields == null ? null : parameter.ReadFields.ToDictionary(field => field.Name, field => field.ToString())).ToList(),
+                    ParameterSymbols = parameters,
                     Description = action.Description,
                     IsDeleted = action.IsDeleted,
                     NewName = action.NewName
@@ -1204,6 +1802,7 @@ public static class AgentLabCompletion
                         AgentLabParamSymbol parameter => new List<string> { ParameterText(parameter) },
                         var type => new List<string> { $"{GetTypeName(type)} param" }
                     },
+                    ParameterSymbols = condition.Parameter == null ? new List<AgentLabParamSymbol>() : new List<AgentLabParamSymbol> { condition.Parameter },
                     Description = condition.Description,
                     IsDeleted = condition.IsDeleted,
                     NewName = condition.NewName
@@ -1227,16 +1826,27 @@ public static class AgentLabCompletion
         });
     }
 
-    // A parameter as the signature shows it, packed ones with the fields the game reads
+    // A parameter as the signature shows it: a plain one's type with what it refers to (int<object> objectId), a packed one's fields the
+    // game reads, the ones that refer to something with their type too (object {int<object> id, designator, nearDistance})
     private static string ParameterText(AgentLabParamSymbol parameter)
     {
         if (parameter.Fields == null)
         {
-            return $"{GetTypeName(parameter.Type)} {parameter.Name}";
+            return $"{GetTypeName(parameter.Type)}{ReferenceText(parameter.Reference)} {parameter.Name}";
         }
 
-        return $"{parameter.Name} {{{string.Join(", ", parameter.ReadFields.Select(field => field.Name))}}}";
+        return $"{parameter.Name} {{{string.Join(", ", parameter.ReadFields.Select(field => field.Reference == null ? field.Name : FieldText(field)))}}}";
     }
+
+    // A field as the signature shows it, its type with what it refers to: int<object, none = 0xFF> object
+    private static string FieldText(AgentLabArgumentField field)
+    {
+        var type = field.IsBool ? AgentLabArgumentField.BoolType : field.IsSigned ? AgentLabArgumentField.SignedIntType : AgentLabArgumentField.IntType;
+        return $"{type}{ReferenceText(field.Reference)} {field.Name}";
+    }
+
+    // What a parameter or field refers to the way the definitions declare it after an int, nothing for none
+    private static string ReferenceText(AgentLabReferenceDef reference) => reference?.ToString() ?? string.Empty;
 
     private static string GetTypeName(AgentLabSymbol type)
     {

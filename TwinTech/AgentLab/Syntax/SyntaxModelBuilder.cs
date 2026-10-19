@@ -13,11 +13,15 @@ internal sealed class SyntaxModelBuilder
     // The script's tokens with their trivia and its comments by where they start, for the comments above states; none for a fragment
     private readonly AgentLabTokenList _tokens;
     private readonly Dictionary<int, CommentSyntax> _comments = new();
+    // The script's references, the arguments' own (AgentLabReferences.SitesOf); none for a fragment
+    private readonly IReadOnlyDictionary<ReferenceNode, AgentLabReferenceSite> _sites;
 
-    public SyntaxModelBuilder(string text, AgentLabTokenList tokens = null, IReadOnlyList<CommentSyntax> comments = null)
+    public SyntaxModelBuilder(string text, AgentLabTokenList tokens = null, IReadOnlyList<CommentSyntax> comments = null,
+        IReadOnlyDictionary<ReferenceNode, AgentLabReferenceSite> sites = null)
     {
         _text = text;
         _tokens = tokens;
+        _sites = sites;
         if (comments == null)
         {
             return;
@@ -72,7 +76,8 @@ internal sealed class SyntaxModelBuilder
     {
         // No parameter is an empty one before the closing parenthesis
         var parameterSpan = node.Number?.Span ?? new TextSpan(node.RightParen?.Start ?? node.Span.End, 0);
-        return new ConditionSyntax(node.Name, Of(node.Token), node.Number == null ? null : TextOf(parameterSpan), parameterSpan, node.Span);
+        return new ConditionSyntax(node.Name, Of(node.Token), node.Number == null ? null : TextOf(parameterSpan), parameterSpan, node.Span,
+            node.Number == null ? null : Value(node.Number));
     }
 
     public IReadOnlyList<CommandSyntax> Commands(ActionListNode node)
@@ -93,7 +98,9 @@ internal sealed class SyntaxModelBuilder
 
     public ArgumentSyntax Value(IAgentLabTreeNode node)
     {
-        return new ArgumentSyntax(KindOf(node), node.Span, TextOf(node.Span));
+        var reference = node is ReferenceNode referenceNode ? SiteOf(referenceNode) : null;
+        var fields = node is FieldGroupNode group ? Fields(group) : Array.Empty<FieldSyntax>();
+        return new ArgumentSyntax(KindOf(node), node.Span, TextOf(node.Span), reference, fields);
     }
 
     // A reference of none (empty parentheses, an empty fragment) is where it would be written: at the token after it. A number is written
@@ -101,8 +108,26 @@ internal sealed class SyntaxModelBuilder
     public static ChildBehaviourSyntax Child(ReferenceNode node, int noneAt, TextSpan? parenSpan)
     {
         return node == null
-            ? new ChildBehaviourSyntax(null, false, new TextSpan(noneAt, 0), parenSpan)
-            : new ChildBehaviourSyntax(node.Text, node.Form != AgentLabReferenceForm.String, node.Span, parenSpan);
+            ? new ChildBehaviourSyntax(null, false, new TextSpan(noneAt, 0), parenSpan, null)
+            : new ChildBehaviourSyntax(node.Text, node.Form != AgentLabReferenceForm.String, node.Span, parenSpan, node.Form);
+    }
+
+    private IReadOnlyList<FieldSyntax> Fields(FieldGroupNode group)
+    {
+        var fields = new FieldSyntax[group.Fields.Count];
+        for (var i = 0; i < fields.Length; i++)
+        {
+            var (name, value) = group.Fields[i];
+            fields[i] = new FieldSyntax(name.GetValue<string>(), Of(name), TextSpan.FromBounds(name.Start, value.Span.End), Value(value));
+        }
+
+        return ReadOnly(fields);
+    }
+
+    // The node's site among the script's references; a node the walk didn't find (none is left out of it) gets one of no command
+    private AgentLabReferenceSite SiteOf(ReferenceNode node)
+    {
+        return _sites != null && _sites.TryGetValue(node, out var site) ? site : new AgentLabReferenceSite(node.Spec, node.Form, node.Text, node.Span, null);
     }
 
     private StateSyntax State(StateNode node, int index)
@@ -320,11 +345,14 @@ internal sealed class SyntaxModelBuilder
         }
     }
 
-    // A value is a number with any signs in front of it, a name a const's, operations and array elements expressions
+    // A value is a number with any signs in front of it, a name a const's, operations and array elements expressions; what the binder
+    // made a reference one whatever it's written as
     private static ArgumentKind KindOf(IAgentLabTreeNode node)
     {
         switch (node)
         {
+            case ReferenceNode:
+                return ArgumentKind.Reference;
             case NumberNode:
                 return ArgumentKind.Number;
             case UnaryOperationNode unary:

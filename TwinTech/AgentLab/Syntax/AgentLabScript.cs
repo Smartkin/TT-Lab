@@ -16,22 +16,33 @@ public sealed class AgentLabScript
     // Where every line starts: lines start after every \n, a \r on its own takes a column like the lexer's
     private readonly int[] _lineStarts;
 
-    private AgentLabScript(string text, int[] lineStarts, AgentLabSyntaxError error, BehaviourSyntax behaviour, IReadOnlyList<CommentSyntax> comments)
+    private AgentLabScript(string text, int[] lineStarts, AgentLabSyntaxError error, BehaviourSyntax behaviour, IReadOnlyList<CommentSyntax> comments,
+        IReadOnlyList<AgentLabReferenceSite> references, string actionDefinitionsFile)
     {
         Text = text;
         _lineStarts = lineStarts;
         Error = error;
         Behaviour = behaviour;
         Comments = comments;
+        References = references;
+        ActionDefinitionsFile = actionDefinitionsFile;
         NewLine = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
         IndentUnit = WorkOutIndentUnit();
     }
 
     /// <summary>
-    /// Reads the script, never throwing: a script that doesn't parse has its <see cref="Error"/> and no <see cref="Behaviour"/>.
-    /// Null reads as an empty script
+    /// Reads the script, never throwing: a script that doesn't parse has its <see cref="Error"/>, no <see cref="Behaviour"/> and no
+    /// <see cref="References"/>. Null reads as an empty script. With definitions the values that refer to something are read as the
+    /// compiler binds them (<see cref="AgentLabReferences.Find(string, string, bool)"/>): a command's argument, a packed argument's
+    /// field and a condition's parameter that refer to an object, a collision surface or a particle system are a
+    /// <see cref="ArgumentKind.Reference"/>; without them a name there is a <see cref="ArgumentKind.Const"/>, a string a
+    /// <see cref="ArgumentKind.String"/> and a number a <see cref="ArgumentKind.Number"/>. States' child behaviours are references
+    /// either way
     /// </summary>
-    public static AgentLabScript Parse(string text)
+    /// <param name="text">AgentLab code</param>
+    /// <param name="actionDefinitionsFile">Name of the AgentLab file that contains action definitions, null to read the script without
+    /// them; definitions that don't read are none</param>
+    public static AgentLabScript Parse(string text, string actionDefinitionsFile = null)
     {
         text ??= string.Empty;
         var lineStarts = LineStarts(text);
@@ -48,6 +59,9 @@ public sealed class AgentLabScript
         }
 
         IReadOnlyList<CommentSyntax> comments = Array.Empty<CommentSyntax>();
+        IReadOnlyList<AgentLabReferenceSite> references = Array.Empty<AgentLabReferenceSite>();
+        // Kept whether the script parses or not, so its text read again with them once it's fixed is bound
+        var definitions = AgentLabDefinitionTables.TryOf(actionDefinitionsFile);
         BehaviourSyntax behaviour = null;
         try
         {
@@ -55,18 +69,40 @@ public sealed class AgentLabScript
             // when the parse stopped at an error
             var tokens = lexer.ToTokenList();
             comments = SyntaxModelBuilder.Comments(tokens);
+            Dictionary<ReferenceNode, AgentLabReferenceSite> sites = null;
+            if (failure == null && tree != null)
+            {
+                if (definitions != null)
+                {
+                    AgentLabReferenceBinder.Bind(tree, definitions);
+                }
+
+                var found = AgentLabReferences.SitesOf(tree, definitions);
+                sites = new Dictionary<ReferenceNode, AgentLabReferenceSite>(found.Count);
+                var list = new AgentLabReferenceSite[found.Count];
+                for (var i = 0; i < list.Length; i++)
+                {
+                    sites[found[i].Node] = found[i].Site;
+                    list[i] = found[i].Site;
+                }
+
+                references = list.Length == 0 ? Array.Empty<AgentLabReferenceSite>() : Array.AsReadOnly(list);
+            }
+
             if (failure == null && tree is BehaviourNode node)
             {
-                behaviour = new SyntaxModelBuilder(text, tokens, comments).Behaviour(node);
+                behaviour = new SyntaxModelBuilder(text, tokens, comments, sites).Behaviour(node);
             }
         }
         catch (Exception e)
         {
             failure ??= e;
             behaviour = null;
+            references = Array.Empty<AgentLabReferenceSite>();
         }
 
-        return new AgentLabScript(text, lineStarts, failure == null ? null : ErrorOf(failure, text, lineStarts), behaviour, comments);
+        return new AgentLabScript(text, lineStarts, failure == null ? null : ErrorOf(failure, text, lineStarts), behaviour, comments, references,
+            definitions == null ? null : actionDefinitionsFile);
     }
 
     /// <summary>
@@ -90,6 +126,20 @@ public sealed class AgentLabScript
     /// Every comment of the script in its order, also of one that doesn't parse
     /// </summary>
     public IReadOnlyList<CommentSyntax> Comments { get; }
+
+    /// <summary>
+    /// Every reference the script writes, in its order: the states' child behaviours and, read with definitions, the objects, collision
+    /// surfaces and particle systems its commands, packed arguments' fields and conditions refer to (of a library and a list of commands
+    /// too), what <see cref="AgentLabReferences.Find(string, string, bool)"/> finds; none for a script that doesn't parse
+    /// </summary>
+    public IReadOnlyList<AgentLabReferenceSite> References { get; }
+
+    /// <summary>
+    /// The definitions the script was read with, null for none (none given, or ones that don't read). A script that doesn't parse has
+    /// them too, so its text read again with them once it's fixed is bound, and so is what an edit (<see cref="BehaviourEdits"/>) makes
+    /// of a script read with them
+    /// </summary>
+    public string ActionDefinitionsFile { get; }
 
     /// <summary>
     /// The script's end of line: \r\n when it has one, \n otherwise

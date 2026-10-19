@@ -161,6 +161,10 @@ public sealed class AgentLabReferenceSpec
     /// </summary>
     public bool IsCounted => CountedBy != null;
 
+    // None and Any as the definitions wrote them, for a spec made of numbers decimal up to 9 and hex past it; null where there's none
+    internal string NoneText => _noneText ?? Format(None);
+    internal string AnyText => _anyText ?? Format(Any);
+
     /// <summary>
     /// What the definitions say: their <see cref="AgentLabReferenceDef"/>'s kind and values
     /// </summary>
@@ -239,8 +243,8 @@ public sealed class AgentLabReferenceSpec
         return new AgentLabReferenceDef
         {
             Kind = KindName(Kind),
-            None = _noneText ?? Format(None),
-            Any = _anyText ?? Format(Any),
+            None = NoneText,
+            Any = AnyText,
             Whole = Whole,
             CountedBy = CountedBy,
             Hanging = Hanging

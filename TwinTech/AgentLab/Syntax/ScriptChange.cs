@@ -32,7 +32,8 @@ public sealed class ScriptChange
     public string NewText => NewScript.Text;
 
     /// <summary>
-    /// The script after the change, read (a change never leaves a script that doesn't read)
+    /// The script after the change, read (a change never leaves a script that doesn't read) with the definitions the script was read with
+    /// (<see cref="AgentLabScript.ActionDefinitionsFile"/>), so its references are bound like the script's
     /// </summary>
     public AgentLabScript NewScript { get; }
 
