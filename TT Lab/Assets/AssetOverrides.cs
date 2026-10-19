@@ -160,17 +160,28 @@ public static class AssetOverrides
                 case '.':
                     position++;
                     break;
-                // A name that isn't an identifier, a dictionary's key
-                case '[' when position + 1 < path.Length && path[position + 1] == '\'':
+                // A name that isn't an identifier, a dictionary's key: a chunk's value of a path, nested in a path, has Newtonsoft's
+                // escapes of its quotes and backslashes
+                case '[' when position + 1 < path.Length && path[position + 1] is '\'' or '"':
                 {
-                    var end = path.IndexOf("']", position, StringComparison.Ordinal);
-                    segments.Add(($".{path[(position + 2)..end]}", end + 2));
-                    position = end + 2;
+                    var (name, end) = ReadQuotedName(path, position + 1);
+                    if (end >= path.Length || path[end] != ']')
+                    {
+                        throw new FormatException($"The name at {position} of the path {path} isn't closed by ']'");
+                    }
+
+                    segments.Add(($".{name}", end + 1));
+                    position = end + 1;
                     break;
                 }
                 case '[':
                 {
                     var end = path.IndexOf(']', position);
+                    if (end < 0)
+                    {
+                        throw new FormatException($"The index at {position} of the path {path} isn't closed by ']'");
+                    }
+
                     segments.Add((path[position..(end + 1)], end + 1));
                     position = end + 1;
                     break;
@@ -187,6 +198,63 @@ public static class AssetOverrides
         }
 
         return segments;
+    }
+
+    // The name in the quotes starting at the index, unescaped the way JSON strings are, and the index after its closing quote
+    private static (string Name, int End) ReadQuotedName(string path, int quote)
+    {
+        var quoteCharacter = path[quote];
+        var name = new System.Text.StringBuilder();
+        for (var index = quote + 1; index < path.Length; index++)
+        {
+            var character = path[index];
+            if (character == quoteCharacter)
+            {
+                return (name.ToString(), index + 1);
+            }
+
+            if (character != '\\')
+            {
+                name.Append(character);
+                continue;
+            }
+
+            if (++index >= path.Length)
+            {
+                break;
+            }
+
+            switch (path[index])
+            {
+                case 'b':
+                    name.Append('\b');
+                    break;
+                case 'f':
+                    name.Append('\f');
+                    break;
+                case 'n':
+                    name.Append('\n');
+                    break;
+                case 'r':
+                    name.Append('\r');
+                    break;
+                case 't':
+                    name.Append('\t');
+                    break;
+                case 'u' when index + 4 < path.Length &&
+                              ushort.TryParse(path.AsSpan(index + 1, 4), System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out var code):
+                    name.Append((char)code);
+                    index += 4;
+                    break;
+                case '\\' or '\'' or '"' or '/':
+                    name.Append(path[index]);
+                    break;
+                default:
+                    throw new FormatException($"The path {path} has an unknown escape \\{path[index]} at {index - 1}");
+            }
+        }
+
+        throw new FormatException($"The path {path} ends in the quoted name starting at {quote}");
     }
 
     private static readonly JsonSerializer ContractSerializer = JsonSerializer.CreateDefault();

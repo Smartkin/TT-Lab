@@ -208,6 +208,7 @@ namespace TT_Lab.AssetData.Code
         // graph's starter in the chunks with objects referencing it
         [JsonProperty]
         [OnReferenceDeleted(DeletedReferenceAction.Remove)]
+        [OverrideList(ListOverride.ByUri)]
         public List<LabURI> GraphsWithoutStarter { get; set; } = new();
         // Off for the game's copies of the startup chunk's objects in levels, which don't list what they use. Chunks keep the game's values
         // as their own, startup objects other levels get are copies (ListsResources)

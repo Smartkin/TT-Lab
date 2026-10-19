@@ -54,6 +54,7 @@
         <Compile Include="..\TT Lab\Attributes\EditorParamWrappers\*.cs" />
         <Compile Include="..\TT Lab\Attributes\NoChunkOverridesAttribute.cs" />
         <Compile Include="..\TT Lab\Attributes\OnReferenceDeletedAttribute.cs" />
+        <Compile Include="..\TT Lab\Attributes\OverrideListAttribute.cs" />
         <Compile Include="..\TT Lab\Attributes\ReferencesAssetsAttribute.cs" />
         <Compile Include="..\TT Lab\Attributes\SupportsViewportAttribute.cs" />
         <Compile Include="..\TT Lab\Extensions\GlmExtensions.cs" />
