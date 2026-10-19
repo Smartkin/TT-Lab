@@ -2,6 +2,7 @@
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using TT_Lab.Util;
 
 namespace TT_Lab;
 
@@ -20,7 +21,8 @@ public static class Log
         Trace
     }
 
-    public static string LogsDirectory { get; } = GetLogsDirectory();
+    // Read on every access like the user's other folders, a session's log stays where it started
+    public static string LogsDirectory => UserFolders.Logs;
 
     public static string? SessionLogPath { get; private set; }
 
@@ -40,12 +42,13 @@ public static class Log
                 return;
             }
 
+            var folder = LogsDirectory;
             try
             {
-                Directory.CreateDirectory(LogsDirectory);
-                DeleteOldSessionLogs(LogsDirectory, filePrefix);
+                Directory.CreateDirectory(folder);
+                DeleteOldSessionLogs(folder, filePrefix);
 
-                SessionLogPath = Path.Combine(LogsDirectory, $"{filePrefix}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}_{Environment.ProcessId}.log");
+                SessionLogPath = Path.Combine(folder, $"{filePrefix}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}_{Environment.ProcessId}.log");
                 // Flushing every line hands it to the OS right away so the log survives the application crashing
                 sessionWriter = new StreamWriter(new FileStream(SessionLogPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite))
                 {
@@ -54,7 +57,7 @@ public static class Log
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Failed to create the session log in {LogsDirectory}: {ex.Message}");
+                Console.WriteLine($"Failed to create the session log in {folder}: {ex.Message}");
             }
         }
 
@@ -111,21 +114,5 @@ public static class Log
                 // Most likely still in use by another running instance
             }
         }
-    }
-
-    private static string GetLogsDirectory()
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TT Lab", "Logs");
-        }
-
-        var stateHome = Environment.GetEnvironmentVariable("XDG_STATE_HOME");
-        if (string.IsNullOrEmpty(stateHome))
-        {
-            stateHome = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "state");
-        }
-
-        return Path.Combine(stateHome, "tt-lab", "logs");
     }
 }
