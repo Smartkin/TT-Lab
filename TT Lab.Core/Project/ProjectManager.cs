@@ -136,12 +136,19 @@ namespace TT_Lab.Project
             var created = new Project(name, path, discContentPathPS2, discContentPathXbox);
             OpenedProject = created;
             created.CreateProjectStructure();
+            var discs = DiscsOf(discContentPathPS2, discContentPathXbox);
             Task.Factory.StartNew(() =>
             {
 #if !DEBUG
                 try
                 {
 #endif
+                // What the project's mods install on, read from the game's files given before they're copied
+                foreach (var release in ReadReleases(discs, [], null, CancellationToken.None).Values)
+                {
+                    created.RecordRelease(release);
+                }
+
                 using (RetailWrites.AllowAll())
                 {
                     if (copyDiscContents)
@@ -242,6 +249,61 @@ namespace TT_Lab.Project
             progress?.Report(step);
         }
 
+        private static Dictionary<Project.GamePlatform, string> DiscsOf(string? ps2, string? xbox)
+        {
+            var discs = new Dictionary<Project.GamePlatform, string>();
+            if (!string.IsNullOrEmpty(ps2))
+            {
+                discs[Project.GamePlatform.PS2] = ps2;
+            }
+
+            if (!string.IsNullOrEmpty(xbox))
+            {
+                discs[Project.GamePlatform.Xbox] = xbox;
+            }
+
+            return discs;
+        }
+
+        // The release of each version's game files (RetailReleases.Read: the executable and the files unpacking reads hashed), read before
+        // anything is copied or unpacked. Files of a version the project was made from have to be its release's files, else nothing is
+        // written (a ProjectException naming both); files of no release TT Lab knows give the version no record, so its mods can't be
+        // exported, which the log tells
+        private static Dictionary<Project.GamePlatform, Mods.ReleaseRecord> ReadReleases(IReadOnlyDictionary<Project.GamePlatform, string> discs,
+            IReadOnlyCollection<Mods.ReleaseRecord> made, IProgress<string>? progress, CancellationToken cancel)
+        {
+            var releases = new Dictionary<Project.GamePlatform, Mods.ReleaseRecord>();
+            foreach (var (platform, folder) in discs.OrderBy(pair => pair.Key))
+            {
+                cancel.ThrowIfCancellationRequested();
+                var version = RetailAssets.Describe(platform);
+                Step(progress, $"Checking the {version} game files...");
+                var expected = made.FirstOrDefault(release => release.Platform == platform.ToString());
+                var found = RetailReleases.TryRead(platform, folder, cancel, out var why);
+                if (expected != null)
+                {
+                    var problem = found == null
+                        ? $"The {version} game files in {folder} aren't {expected.Name}'s, which the project was made from: {why}"
+                        : RetailReleases.WhyNotTheProjects(expected, found, folder);
+                    if (problem != null)
+                    {
+                        throw new ProjectException(problem);
+                    }
+                }
+                else if (found == null)
+                {
+                    Log.WriteLine($"The {version} game files in {folder} aren't a release TT Lab knows ({why}). They're unpacked, but without a release the " +
+                                  $"{version} version's mods can't be exported: mods install on the release they were made from", Log.LogType.Warning);
+                    continue;
+                }
+
+                Log.WriteLine($"The {version} game files in {folder} are {found!.Name}'s");
+                releases[platform] = found;
+            }
+
+            return releases;
+        }
+
         // The disc's textures, materials and skies are built with the game's IDs while they're as the disc has them
         private static void RecordRetailIds(Project project, IEnumerable<IAsset> assets)
         {
@@ -310,6 +372,7 @@ namespace TT_Lab.Project
                     return;
                 }
 
+                RecordMissingReleases(projectFile);
                 Project.Deserialize(projectFile, this);
                 Log.WriteLine($"Building project tree...");
                 BuildProjectTree();
@@ -391,7 +454,7 @@ namespace TT_Lab.Project
                 return true;
             }
 
-            var check = RetailAssets.Of(projectFile, stored.Name);
+            var check = RetailAssets.Of(projectFile, stored.Name, stored.Releases);
             if (check.Problem != null)
             {
                 throw new ProjectException(check.Problem);
@@ -418,8 +481,17 @@ namespace TT_Lab.Project
             var missing = check.Versions.Where(version => version.Missing).Select(version => version.Platform).ToList();
             Log.WriteLine($"{stored.Name} doesn't have the game's packages, unpacking {string.Join(" and ", folders.Keys.Select(RetailAssets.Describe))} assets from "
                           + string.Join(" and ", folders.Values));
-            var unpacked = UnpackRetail(new RetailUnpack { Destination = stored.ProjectPath, Versions = missing, DiscFolders = folders, CopyDisc = true });
-            // The project's own packages and its file stay as they are, but for where the game's files are now
+            var unpacked = UnpackRetail(new RetailUnpack
+            {
+                Destination = stored.ProjectPath, Versions = missing, DiscFolders = folders, CopyDisc = true, Releases = stored.Releases
+            });
+            // The project's own packages and its file stay as they are, but for where the game's files are now and their releases, which a
+            // project made before they were recorded gets
+            foreach (var release in unpacked.Releases.Values)
+            {
+                stored.RecordRelease(release);
+            }
+
             foreach (var (platform, folder) in unpacked.DiscFolders)
             {
                 if (platform == Project.GamePlatform.Xbox)
@@ -436,11 +508,46 @@ namespace TT_Lab.Project
             return true;
         }
 
+        // A project made before its releases were recorded gets them from the game's files it has (its disc folders, which builds never write),
+        // a version's once: game files of no release TT Lab knows are told again at every opening
+        private static void RecordMissingReleases(string projectFile)
+        {
+            var stored = Project.ReadProjectFile(projectFile);
+            if (stored.Version != Project.CURRENT_VERSION)
+            {
+                return;
+            }
+
+            var discs = DiscsOf(stored.DiscContentPathPS2, stored.DiscContentPathXbox)
+                .Where(pair => stored.ReleaseOf(pair.Key) == null && Directory.Exists(pair.Value))
+                .ToDictionary(pair => pair.Key, pair => pair.Value);
+            if (discs.Count == 0)
+            {
+                return;
+            }
+
+            var found = ReadReleases(discs, [], null, CancellationToken.None);
+            if (found.Count == 0)
+            {
+                return;
+            }
+
+            foreach (var release in found.Values)
+            {
+                stored.RecordRelease(release);
+            }
+
+            stored.WriteProjectFile();
+            Log.WriteLine($"Recorded the release{(found.Count > 1 ? "s" : "")} {stored.Name} is made of: {string.Join(" and ", found.Values.Select(release => release.Name))}");
+        }
+
         /// <summary>
         /// Unpacks the game's packages of the versions into the destination's assets folder the way creating a project does, without the
         /// project's own package: the versions of a folder of the game's files read from it (copied into the destination's disc folder first
-        /// when asked), the others made empty and off. The packages' folders are made anew and get their manifests. A failure takes out what
-        /// was made of them. The project open before is the opened one again after, nothing else of it is touched meanwhile
+        /// when asked), the others made empty and off. The releases of the game's files are read first, before anything is written, and
+        /// files of another release than the request names (or other files of it) are refused with a <see cref="ProjectException"/> naming
+        /// both. The packages' folders are made anew and get their manifests. A failure takes out what was made of them. The project open
+        /// before is the opened one again after, nothing else of it is touched meanwhile
         /// </summary>
         /// <param name="progress">The steps of the unpack as the log tells them</param>
         /// <param name="cancel">Stops the unpack between its steps, what was made of the packages goes</param>
@@ -451,6 +558,7 @@ namespace TT_Lab.Project
             var versions = new[] { Project.GamePlatform.PS2, Project.GamePlatform.Xbox }.Where(request.Versions.Contains).ToList();
             var made = versions.SelectMany(platform => new[] { RetailPackages.NameOf(platform, true), RetailPackages.NameOf(platform, false) }).ToHashSet();
             var discs = request.DiscFolders.Where(pair => versions.Contains(pair.Key) && !string.IsNullOrEmpty(pair.Value)).ToDictionary(pair => pair.Key, pair => pair.Value);
+            var releases = ReadReleases(discs, request.Releases, progress, cancel);
             var project = new Project(Path.GetFileName(destination), Path.GetDirectoryName(destination) ?? destination, null, null) { Location = destination };
             var previousProject = OpenedProject;
             var previousDirectory = Directory.GetCurrentDirectory();
@@ -500,7 +608,7 @@ namespace TT_Lab.Project
                 unpacked[platform] = (platform == Project.GamePlatform.Xbox ? project.DiscContentPathXbox : project.DiscContentPathPS2)!;
             }
 
-            return new RetailUnpacked(made.Order(StringComparer.Ordinal).ToList(), unpacked);
+            return new RetailUnpacked(made.Order(StringComparer.Ordinal).ToList(), unpacked, releases);
         }
 
         // Each version's game files, copied into the destination's disc folder when asked but where they're there already: copying a folder

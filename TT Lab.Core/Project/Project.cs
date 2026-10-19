@@ -18,6 +18,7 @@ using TT_Lab.Assets.Instance;
 using TT_Lab.Discs;
 using TT_Lab.Extensions;
 using TT_Lab.Libraries;
+using TT_Lab.Mods;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Implementations.Base;
@@ -25,6 +26,7 @@ using Twinsanity.TwinsanityInterchange.Implementations.PS2;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives;
 using Twinsanity.TwinsanityInterchange.Implementations.Xbox;
 using Twinsanity.TwinsanityInterchange.Interfaces;
+using DiscPath = TT_Lab.Tools.Pcsx2.DiscPath;
 
 namespace TT_Lab.Project;
 
@@ -66,6 +68,22 @@ public class Project : IProject
 
     // A project's file without it was written before the game's packages were read-only, when TT Lab wrote them in place
     public bool LegacyMode { get; set; } = true;
+
+    // The release of the game each version's packages were unpacked from (RetailReleases.Read of its game files, the PS2 version's first),
+    // what the project's mods install on: recorded when the project is made from the game's files and when a version is unpacked again, and
+    // from the game's files the project has when it was made before they were recorded. A version made of files of no release TT Lab knows
+    // has none, and neither has one made without its disc
+    [JsonProperty]
+    public IReadOnlyList<ReleaseRecord> Releases { get; private set; } = [];
+
+    public ReleaseRecord? ReleaseOf(GamePlatform platform) => Releases.FirstOrDefault(release => release.Platform == platform.ToString());
+
+    // The version's release in place of the one it had
+    internal void RecordRelease(ReleaseRecord release)
+    {
+        Releases = Releases.Where(recorded => recorded.Platform != release.Platform).Append(release)
+            .OrderBy(recorded => recorded.Platform == GamePlatform.PS2.ToString() ? 0 : 1).ThenBy(recorded => recorded.Platform, StringComparer.Ordinal).ToList();
+    }
 
     // Until what's added to and taken out of the game's chunks goes into overrides, new projects write the game's packages in place
     internal const bool NewProjectsAreLegacy = true;
@@ -432,10 +450,12 @@ public class Project : IProject
             return;
         }
 
-        var archivePath = System.IO.Directory.GetFiles(System.IO.Path.Combine(DiscContentPathPS2, "Crash6"), "*.BD", System.IO.SearchOption.TopDirectoryOnly)[0];
+        // PAL's archive is Crash6/Crash.BD, NTSC's CRASH6/CRASH.BD, wherever the disc's files were copied
+        var headerPath = DiscPath.Find(DiscContentPathPS2, "Crash6", "Crash.BH") ?? throw new ProjectException($"The PS2 game files in {DiscContentPathPS2} have no Crash6/Crash.BH");
+        var archivePath = DiscPath.Find(DiscContentPathPS2, "Crash6", "Crash.BD") ?? throw new ProjectException($"The PS2 game files in {DiscContentPathPS2} have no Crash6/Crash.BD");
         Log.WriteLine("Reading game archives...");
         // Files are read from the archive when they're needed, all of it at once takes as much memory as the disc
-        var records = PS2BD.ReadRecords(archivePath.Replace(".BD", ".BH"));
+        var records = PS2BD.ReadRecords(headerPath);
         UnpackAssets(GamePlatform.PS2, records.Select(record => new DiscFile(record.Path, () => PS2BD.ReadFile(archivePath, record))).ToList(), GlobalPackagePS2, Ps2Package, gate);
     }
 
@@ -455,16 +475,18 @@ public class Project : IProject
     /// The Xbox version keeps its files loose on the disc, the folders the PS2 version packs into its archive hold the game's data, read in the
     /// archive's order: the startup's files first. The chunk an item is first found in has its asset, the other contents later chunks have
     /// of it are its variants, and the default chunk shares items with levels: sorted all together the levels came first, and an Xbox project
-    /// had the default chunk's graphs and objects in the Xbox package where a PS2 project has them in the global one
+    /// had the default chunk's graphs and objects in the Xbox package where a PS2 project has them in the global one. The folders are found
+    /// whatever their case and named as the game's are (STARTUP\x is Startup\x, like Windows found it), what's in them keeps the disc's names.
+    /// A folder's files go by their paths with '/' between their folders on every system, the order Linux had
     /// </summary>
     internal static List<DiscFile> GetXboxDiscFiles(string discPath)
     {
-        return XboxDataFolders.Select(folder => System.IO.Path.Combine(discPath, folder))
-            .Where(System.IO.Directory.Exists)
-            .SelectMany(folder => System.IO.Directory.EnumerateFiles(folder, "*", System.IO.SearchOption.AllDirectories)
-                .Order(StringComparer.OrdinalIgnoreCase).ThenBy(file => file, StringComparer.Ordinal))
-            .Select(file => new DiscFile(System.IO.Path.GetRelativePath(discPath, file).Replace(System.IO.Path.DirectorySeparatorChar, '\\'),
-                () => System.IO.File.ReadAllBytes(file)))
+        return XboxDataFolders.Select(folder => (Name: folder, Path: DiscPath.Find(discPath, folder)))
+            .Where(folder => folder.Path != null && System.IO.Directory.Exists(folder.Path))
+            .SelectMany(folder => System.IO.Directory.EnumerateFiles(folder.Path!, "*", System.IO.SearchOption.AllDirectories)
+                .Select(file => (Path: folder.Name + '/' + System.IO.Path.GetRelativePath(folder.Path!, file).Replace(System.IO.Path.DirectorySeparatorChar, '/'), File: file))
+                .OrderBy(file => file.Path, StringComparer.OrdinalIgnoreCase).ThenBy(file => file.Path, StringComparer.Ordinal))
+            .Select(file => new DiscFile(file.Path.Replace('/', '\\'), () => System.IO.File.ReadAllBytes(file.File)))
             .ToList();
     }
 

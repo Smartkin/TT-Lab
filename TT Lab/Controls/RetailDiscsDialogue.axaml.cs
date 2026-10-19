@@ -14,12 +14,12 @@ namespace TT_Lab.Controls;
 
 /// <summary>
 /// Asks for the folders of the game's files a project without the game's packages is unpacked from: the versions its packages need, at
-/// least one when they need none. The folders by version, none when cancelled
+/// least one when they need none, each of the release the project was made from. The folders by version, none when cancelled
 /// </summary>
 public partial class RetailDiscsDialogue : Window
 {
     private readonly RetailDiscsRequest? _request;
-    private readonly Dictionary<GamePlatform, (TextBox Folder, TextBlock Status)> _rows = new();
+    private readonly Dictionary<GamePlatform, (TextBox Folder, TextBlock Status, RetailAssets.Version Version)> _rows = new();
     private Button? _unpack;
     private IReadOnlyDictionary<GamePlatform, string>? _answer;
 
@@ -33,11 +33,13 @@ public partial class RetailDiscsDialogue : Window
         _request = request;
         var missing = request.Check.Versions.Where(version => version.Missing).ToList();
         var noneRequired = missing.All(version => !version.Required);
+        var releases = missing.Where(version => version.Release != null).Select(version => version.Release!.Name).ToList();
         Message.Text = $"{request.Check.ProjectName} has its own packages but not the game's, which a shared project can't have. TT Lab unpacks them from the game's files "
                        + "the way creating a project does, copying the files into the project's disc folder. "
                        + (noneRequired
                            ? "Its packages don't use the game's assets, unpack at least one version of the game."
-                           : $"Its packages use the {string.Join(" and ", missing.Where(version => version.Required).Select(version => RetailAssets.Describe(version.Platform)))} version's assets.");
+                           : $"Its packages use the {string.Join(" and ", missing.Where(version => version.Required).Select(version => RetailAssets.Describe(version.Platform)))} version's assets.")
+                       + (releases.Count > 0 ? $" It was made from {string.Join(" and ", releases)}, the game's files have to be {(releases.Count > 1 ? "those releases'" : "that release's")}." : "");
         foreach (var version in missing)
         {
             AddRow(version, request.Found.GetValueOrDefault(version.Platform));
@@ -58,9 +60,10 @@ public partial class RetailDiscsDialogue : Window
     private void AddRow(RetailAssets.Version version, string? found)
     {
         var name = RetailAssets.Describe(version.Platform);
+        var release = version.Release == null ? "" : $" of {version.Release.Name} ({version.Release.Executable}), the release the project was made from";
         var title = new TextBlock
         {
-            Text = $"{name} game files ({(version.Required ? "needed" : "optional")}): the folder with the {(version.Platform == GamePlatform.Xbox ? "disc's default.xbe" : "disc's SYSTEM.CNF")}",
+            Text = $"{name} game files ({(version.Required ? "needed" : "optional")}): the folder with the {(version.Platform == GamePlatform.Xbox ? "disc's default.xbe" : "disc's SYSTEM.CNF")}{release}",
             TextWrapping = Avalonia.Media.TextWrapping.Wrap
         };
         var folder = new TextBox { Text = found ?? string.Empty, MinWidth = 420 };
@@ -84,28 +87,34 @@ public partial class RetailDiscsDialogue : Window
         row.Children.Add(line);
         row.Children.Add(status);
         Versions.Children.Add(row);
-        _rows[version.Platform] = (folder, status);
+        _rows[version.Platform] = (folder, status, version);
     }
 
-    // The folders given that have the game's files, and whether they do: every needed version, at least one when none is needed
+    // Why the row's folder won't do, none when it will. Looked at again every time: the folder's files may have changed meanwhile, and the
+    // release is told by the executable alone
+    private static string? WhyNot(GamePlatform platform, string? folder, RetailAssets.Version version) => RetailAssets.WhyNotDisc(platform, folder, version.Release);
+
+    // The folders given that have the game's files of the project's releases, and whether they do: every needed version, at least one when
+    // none is needed
     private Dictionary<GamePlatform, string> Folders()
     {
-        return _rows.Where(row => RetailAssets.IsDisc(row.Key, row.Value.Folder.Text)).ToDictionary(row => row.Key, row => row.Value.Folder.Text!);
+        return _rows.Where(row => WhyNot(row.Key, row.Value.Folder.Text, row.Value.Version) == null).ToDictionary(row => row.Key, row => row.Value.Folder.Text!);
     }
 
     private void Check()
     {
-        foreach (var (platform, (folder, status)) in _rows)
+        foreach (var (platform, (folder, status, version)) in _rows)
         {
             status.Text = string.IsNullOrWhiteSpace(folder.Text) ? "Not unpacked."
-                : RetailAssets.IsDisc(platform, folder.Text) ? "The game's files are there."
-                : $"The folder doesn't have the {(platform == GamePlatform.Xbox ? "Xbox disc's default.xbe" : "PS2 disc's SYSTEM.CNF")}.";
+                : WhyNot(platform, folder.Text, version) is { } why ? why
+                : version.Release != null ? $"The game's files of {version.Release.Name} are there."
+                : "The game's files are there.";
         }
 
         var folders = Folders();
         var suffice = _request != null && RetailAssets.Suffice(_request.Check, folders)
                                        && _rows.All(row => string.IsNullOrWhiteSpace(row.Value.Folder.Text) || folders.ContainsKey(row.Key));
-        Problem.Text = suffice ? string.Empty : "Give the folders of the game's files needed, the ones given have to have the game's files.";
+        Problem.Text = suffice ? string.Empty : "Give the folders of the game's files needed, the ones given have to have the game's files of the releases asked for.";
         if (_unpack != null)
         {
             _unpack.IsEnabled = suffice;

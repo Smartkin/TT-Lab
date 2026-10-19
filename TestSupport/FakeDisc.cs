@@ -1,4 +1,6 @@
+using System.Security.Cryptography;
 using System.Text;
+using TT_Lab.Discs;
 using TT_Lab.Assets.Factory;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Enumerations;
@@ -13,20 +15,29 @@ using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 namespace TT_Lab.Tests.Support;
 
 /// <summary>
-/// A folder of made-up game files laid out the way creating a project takes them: the PS2 version's SYSTEM.CNF and its archive
-/// (Crash6/Crash.BH and Crash.BD, empty until files are added), the Xbox version's default.xbe and its files loose in their folders.
-/// Deleted with it
+/// A folder of made-up game files laid out the way creating a project takes them: the PS2 version's SYSTEM.CNF, its executable and its
+/// archive (Crash6/Crash.BH and Crash.BD, empty until files are added), the Xbox version's default.xbe and its files loose in their folders.
+/// Its executable is a release's (PAL 1.01's, Xbox PAL's unless another is asked for, or none), which DiscRelease tells by its SYSTEM.CNF and
+/// the executable's CRC, by the XBE's certificate. Deleted with it
 /// </summary>
 public sealed class FakeDisc : IDisposable
 {
     private readonly List<(string Path, byte[] Content)> _files = [];
 
-    public FakeDisc(GamePlatform platform)
+    public FakeDisc(GamePlatform platform) : this(platform, platform == GamePlatform.Xbox ? DiscRelease.XboxPal : DiscRelease.Ps2Pal101)
+    {
+    }
+
+    /// <param name="release">The release the disc is, one of <see cref="DiscRelease.Known"/>'s IDs, null for files of no release TT Lab knows
+    /// (an empty SYSTEM.CNF or default.xbe)</param>
+    /// <param name="seed">Makes the PS2 executable's other bytes another file of the same release</param>
+    public FakeDisc(GamePlatform platform, string? release, int seed = 1)
     {
         Platform = platform;
+        Release = release;
         Folder = Path.Combine(Path.GetTempPath(), "TT Lab Tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Folder);
-        File.WriteAllText(Path.Combine(Folder, platform == GamePlatform.Xbox ? "default.xbe" : "SYSTEM.CNF"), "");
+        WriteRelease(seed);
         if (platform == GamePlatform.PS2)
         {
             WriteArchive();
@@ -34,6 +45,18 @@ public sealed class FakeDisc : IDisposable
     }
 
     public GamePlatform Platform { get; }
+
+    /// <summary>
+    /// The release's ID, null for files of no release
+    /// </summary>
+    public string? Release { get; }
+
+    /// <summary>
+    /// The executable's name on the disc (the PS2 release's, default.xbe) and its SHA-256, what the release's record has
+    /// </summary>
+    public string Executable { get; private set; } = string.Empty;
+
+    public string ExecutableSha256 { get; private set; } = string.Empty;
 
     /// <summary>
     /// The disc's folder, what creating a project and <see cref="TT_Lab.Project.ProjectManager.UnpackRetail"/> take
@@ -96,6 +119,38 @@ public sealed class FakeDisc : IDisposable
         particles.SetID(Constants.LEVEL_PARTICLES_ITEM);
         chunk.AddItem(particles);
         return Add(path, chunk);
+    }
+
+    private void WriteRelease(int seed)
+    {
+        byte[] executable;
+        if (Platform == GamePlatform.Xbox)
+        {
+            Executable = "default.xbe";
+            var (regions, version) = Release switch
+            {
+                null => (0u, 0u),
+                DiscRelease.XboxPal => (4u, 0x13080402u),
+                DiscRelease.XboxNtsc => (7u, 1u),
+                _ => throw new ArgumentException($"{Release} isn't an Xbox release", "release")
+            };
+            executable = Release == null ? [] : TinyIso.Xbe(XbeCertificate.TwinsanityTitleId, regions, version);
+        }
+        else
+        {
+            var release = Release == null ? null : DiscRelease.Ps2ReleaseOf(Release) ?? throw new ArgumentException($"{Release} isn't a PS2 release", "release");
+            File.WriteAllBytes(Path.Combine(Folder, "SYSTEM.CNF"), release == null ? [] : TinyIso.SystemCnf(release.Executable, release.Version));
+            if (release == null)
+            {
+                return;
+            }
+
+            Executable = release.Executable;
+            executable = TinyIso.BalancedExecutable(release.Crc, seed: seed);
+        }
+
+        File.WriteAllBytes(Path.Combine(Folder, Executable), executable);
+        ExecutableSha256 = Convert.ToHexString(SHA256.HashData(executable)).ToLowerInvariant();
     }
 
     // The archive's header has a record of every file's path, offset and length, its data has the files one after the other

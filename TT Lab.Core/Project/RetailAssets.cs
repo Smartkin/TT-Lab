@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using TT_Lab.Assets;
+using TT_Lab.Mods;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
 namespace TT_Lab.Project;
@@ -17,9 +18,10 @@ namespace TT_Lab.Project;
 public static class RetailAssets
 {
     /// <summary>
-    /// A version of the game: whether its packages are missing and whether the project's own packages need them
+    /// A version of the game: whether its packages are missing and whether the project's own packages need them, and the release it was made
+    /// from, whose game files they're unpacked from again (none when the project has no record of it, any release then)
     /// </summary>
-    public sealed record Version(GamePlatform Platform, bool Missing, bool Required);
+    public sealed record Version(GamePlatform Platform, bool Missing, bool Required, ReleaseRecord? Release = null);
 
     /// <param name="ProjectName">The project's name, its own package's</param>
     /// <param name="Versions">The PS2 and Xbox versions</param>
@@ -54,17 +56,20 @@ public static class RetailAssets
     }
 
     /// <summary>
-    /// What the project in the folder of the project file lacks of the game's packages and what its own packages need
+    /// What the project in the folder of the project file lacks of the game's packages and what its own packages need, each version with the
+    /// release the project was made from (<see cref="Project.Releases"/>)
     /// </summary>
-    public static Check Of(string projectFile, string projectName)
+    public static Check Of(string projectFile, string projectName, IReadOnlyCollection<ReleaseRecord>? releases = null)
     {
+        ReleaseRecord? ReleaseOf(GamePlatform platform) => releases?.FirstOrDefault(release => release.Platform == platform.ToString());
+
         var assets = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(projectFile))!, "assets");
         var platforms = new[] { GamePlatform.PS2, GamePlatform.Xbox };
         var missing = platforms.ToDictionary(platform => platform, platform => (Global: !HasPackage(assets, GlobalPackageName(platform)),
             Package: !HasPackage(assets, PackageName(platform))));
         if (!missing.Values.Any(pair => pair.Global || pair.Package))
         {
-            return new Check(projectName, platforms.Select(platform => new Version(platform, false, false)).ToList(), null);
+            return new Check(projectName, platforms.Select(platform => new Version(platform, false, false, ReleaseOf(platform))).ToList(), null);
         }
 
         if (RetailPackages.Names.FirstOrDefault(name => IsNamedAfterTheProject(assets, name, projectName)) is { } named)
@@ -89,7 +94,8 @@ public static class RetailAssets
         }
 
         var required = RequiredVersions(assets, projectName);
-        return new Check(projectName, platforms.Select(platform => new Version(platform, missing[platform].Global, required.Contains(platform))).ToList(), null);
+        return new Check(projectName, platforms.Select(platform => new Version(platform, missing[platform].Global, required.Contains(platform), ReleaseOf(platform))).ToList(),
+            null);
     }
 
     public static string Describe(GamePlatform platform) => platform == GamePlatform.Xbox ? "Xbox" : "PS2";
@@ -189,11 +195,44 @@ public static class RetailAssets
     }
 
     /// <summary>
-    /// Where each missing version is unpacked from without asking: the folder of the game's files the preferences have, when it has them
+    /// Why the folder won't do for the version's game files, none when it will: it doesn't have them, or they're another release than the one
+    /// the project was made from. Only the release is looked at (its executable read): whether they're its files is known once they're read
+    /// for unpacking, which refuses other files of the release
+    /// </summary>
+    public static string? WhyNotDisc(GamePlatform platform, string? folder, ReleaseRecord? release)
+    {
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            return "No folder is given.";
+        }
+
+        if (!IsDisc(platform, folder))
+        {
+            return $"The folder doesn't have the {(platform == GamePlatform.Xbox ? "Xbox disc's default.xbe" : "PS2 disc's SYSTEM.CNF")}.";
+        }
+
+        if (release == null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return RetailReleases.WhyNotTheProjects(release, RetailReleases.Detect(platform, folder), folder);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return $"The {Describe(platform)} game files in {folder} aren't {release.Name}'s, which the project was made from: {exception.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Where each missing version is unpacked from without asking: the folder of the game's files the preferences have, when it has them, of
+    /// the release the project was made from
     /// </summary>
     public static Dictionary<GamePlatform, string> FromPreferences(Check check, Func<GamePlatform, string?> preferred)
     {
-        return check.Versions.Where(version => version.Missing && IsDisc(version.Platform, preferred(version.Platform)))
+        return check.Versions.Where(version => version.Missing && WhyNotDisc(version.Platform, preferred(version.Platform), version.Release) == null)
             .ToDictionary(version => version.Platform, version => preferred(version.Platform)!);
     }
 
