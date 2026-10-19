@@ -1,11 +1,10 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.IO.Compression;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using TT_Lab.Assets;
+using TT_Lab.Tools.Install;
 
 namespace TT_Lab.Tools;
 
@@ -47,8 +46,6 @@ public static class ExternalTools
         return $"{ToolName(tool)} isn't installed: Tools > Install the tools gets it from the twinstudio releases into {ToolFolder(tool)}";
     }
 
-    private static int _installing;
-
     /// <summary>
     /// The release asset of a tool for the operating system, none for one twinstudio isn't built for
     /// </summary>
@@ -63,93 +60,22 @@ public static class ExternalTools
     }
 
     /// <summary>
-    /// Downloads the latest release of both tools for this system and puts them into their folders, in place of what's there
+    /// Installs the latest release of both tools for this system into their folders, in place of what's there, through Tools.Install: each
+    /// zip checked by the size and SHA-256 GitHub gives for it and extracted safely, the tools folder locked meanwhile
     /// </summary>
     public static async Task<bool> InstallAsync(CancellationToken cancellation = default)
     {
-        if (Interlocked.Exchange(ref _installing, 1) == 1)
-        {
-            Log.WriteLine("The tools are being installed already", Log.LogType.Warning);
-            return false;
-        }
-
-        try
-        {
-            using var client = new HttpClient();
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("TT-Lab");
-            var installed = true;
-            foreach (var tool in new[] { DiscFileTool.Music, DiscFileTool.Video })
-            {
-                var asset = ReleaseAssetName(tool);
-                if (asset == null)
-                {
-                    Log.WriteLine($"twinstudio has no {ToolName(tool)} build for this system, get one from {ReleasesUrl}", Log.LogType.Warning);
-                    installed = false;
-                    continue;
-                }
-
-                var url = $"{ReleasesUrl}/latest/download/{asset}";
-                Log.WriteLine($"Downloading {url}...");
-                try
-                {
-                    await using var download = await client.GetStreamAsync(url, cancellation);
-                    var temporary = Path.GetTempFileName();
-                    try
-                    {
-                        await using (var file = File.Create(temporary))
-                        {
-                            await download.CopyToAsync(file, cancellation);
-                        }
-
-                        await using var zip = File.OpenRead(temporary);
-                        InstallFromZip(tool, zip);
-                    }
-                    finally
-                    {
-                        File.Delete(temporary);
-                    }
-
-                    Log.WriteLine($"Installed {ToolName(tool)} into {ToolFolder(tool)}");
-                }
-                catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
-                {
-                    Log.WriteLine($"Couldn't install {ToolName(tool)}: {ex.Message}", Log.LogType.Error);
-                    installed = false;
-                }
-            }
-
-            return installed;
-        }
-        finally
-        {
-            Interlocked.Exchange(ref _installing, 0);
-        }
+        using var context = ToolInstallContext.Default();
+        var report = await ToolsInstaller.InstallAsync(TwinstudioComponent.All, context, cancellation);
+        return report.Succeeded;
     }
 
     /// <summary>
-    /// Unpacks a tool's release zip into its folder, which gets emptied first, and makes its executable runnable
+    /// Unpacks a tool's release zip into its folder in place of what's there, and makes its executable runnable
     /// </summary>
     public static void InstallFromZip(DiscFileTool tool, Stream zip)
     {
-        var folder = ToolFolder(tool);
-        if (Directory.Exists(folder))
-        {
-            Directory.Delete(folder, true);
-        }
-
-        Directory.CreateDirectory(folder);
-        using var archive = new ZipArchive(zip, ZipArchiveMode.Read, leaveOpen: true);
-        archive.ExtractToDirectory(folder, overwriteFiles: true);
-        var executable = FindExecutable(tool);
-        if (executable == null)
-        {
-            throw new InvalidDataException($"The zip has no {ToolName(tool)} executable");
-        }
-
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(executable, File.GetUnixFileMode(executable) | UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
-        }
+        ToolFolders.Replace(ToolFolder(tool), into => TwinstudioComponent.Unpack(tool, zip, into));
     }
 
     /// <summary>

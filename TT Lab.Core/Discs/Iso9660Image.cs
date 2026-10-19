@@ -118,10 +118,10 @@ public sealed class Iso9660Image : DiscSource
             throw new InvalidDataException($"{name}'s directory {where} is {directory.Length} bytes at {directory.Offset}, past the image or more than a directory has");
         }
 
-        // A directory reached again is a loop
+        // A directory reached again: a loop, or one directory under two names
         if (!read.Add(directory.Offset))
         {
-            throw new InvalidDataException($"{name}'s directory {where} leads back to a directory above it");
+            throw new InvalidDataException($"{name}'s directory {where} leads back to a directory read before it: a loop or a directory under two names");
         }
 
         _directoryBytes += directory.Length;

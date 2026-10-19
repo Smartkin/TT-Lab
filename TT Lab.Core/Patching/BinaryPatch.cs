@@ -86,15 +86,34 @@ public static class BinaryPatch
         patch.ReadExactlyOrRefuse(header);
         var info = Info(header, false);
         var blocks = BlockLengths(header);
-        var whole = new byte[HeaderLength + blocks.Control + blocks.Diff + blocks.Extra];
-        header.CopyTo(whole, 0);
-        patch.ReadExactlyOrRefuse(whole.AsSpan(HeaderLength));
+        long length = blocks.Control + blocks.Diff + blocks.Extra;
+        if (patch.CanSeek && patch.Length - patch.Position != length)
+        {
+            throw new InvalidDataException("The patch's blocks aren't the lengths its header says: it's cut short or has more after them");
+        }
+
+        // As much as the stream has, not what the header claims
+        using var whole = new MemoryStream();
+        whole.Write(header);
+        var buffer = new byte[ChunkBytes];
+        for (long left = length; left > 0;)
+        {
+            var read = patch.Read(buffer, 0, (int)Math.Min(buffer.Length, left));
+            if (read == 0)
+            {
+                throw new InvalidDataException("The patch is cut short");
+            }
+
+            whole.Write(buffer, 0, read);
+            left -= read;
+        }
+
         if (patch.ReadByte() >= 0)
         {
             throw new InvalidDataException("The patch has more after its blocks");
         }
 
-        Apply(source, whole, info, output);
+        Apply(source, whole.GetBuffer().AsSpan(0, (int)whole.Length), info, output);
     }
 
     public static BinaryPatchInfo Info(ReadOnlySpan<byte> patch) => Info(patch, true);

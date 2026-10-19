@@ -102,12 +102,17 @@ public sealed class ModPackageTests : IDisposable
     [Fact]
     public void AFileThatIsntAZipOrHasNoValidManifestIsRefused()
     {
-        Assert.Contains("isn't a zip", Assert.Throws<ModPackageException>(() => ModPackage.Open(new MemoryStream("not a zip"u8.ToArray()))).Message);
+        Assert.Contains("isn't a zip TT Lab reads", Assert.Throws<ModPackageException>(() => ModPackage.Open(new MemoryStream("not a zip"u8.ToArray()))).Message);
         using var notJson = TestMods.RawZip([("manifest.json", "{ broken"u8.ToArray())]);
         Assert.Contains("isn't a JSON object", Assert.Throws<ModPackageException>(() => ModPackage.Open(notJson)).Message);
         using var newer = TestMods.RawZip([("manifest.json", "{\"Format\": 7}"u8.ToArray())]);
         Assert.Contains("newer TT Lab", Assert.Throws<ModPackageException>(() => ModPackage.Open(newer)).Message);
         Assert.Throws<ArgumentException>(() => ModPackage.Open(new UnseekableStream()));
+        // A zip whose directory doesn't read
+        var broken = TestMods.Package(TestMods.Manifest()).ToArray();
+        var directory = broken.AsSpan().LastIndexOf("PK\u0001\u0002"u8);
+        broken[directory + 3] = 0x7F;
+        Assert.Contains("isn't a zip TT Lab reads", Assert.Throws<ModPackageException>(() => ModPackage.Open(new MemoryStream(broken))).Message);
     }
 
     [Fact]

@@ -157,13 +157,8 @@ public class ShellViewModel : Screen, ILabManager
         Tools.ExternalTools.ShowInFileManager(Tools.ExternalTools.ToolsFolder);
     }
 
-    // Downloads the tools' latest release for this system into their folders, the log tells how it went
-    public async Task InstallTools()
-    {
-        Log.WriteLine("Installing the twinstudio tools...");
-        var installed = await Task.Run(() => Tools.ExternalTools.InstallAsync());
-        Log.WriteLine(installed ? "The twinstudio tools are installed, the Tools menu and the disc's files use them" : "The twinstudio tools couldn't all be installed, see the messages above", installed ? Log.LogType.Info : Log.LogType.Warning);
-    }
+    // The tools TT Lab installs in a dialogue of their own, the log tells how it went
+    public Task InstallTools() => Controls.InstallToolsDialogue.Show(new InstallToolsViewModel());
 
     public Task InstallBlenderAddon() => Tools.Blender.BlenderAddonInstaller.InstallIntoPreferredBlender();
 

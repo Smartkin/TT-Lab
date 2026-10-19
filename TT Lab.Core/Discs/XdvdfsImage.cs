@@ -122,7 +122,7 @@ public sealed class XdvdfsImage : DiscSource
 
         if (!read.Add(sector))
         {
-            throw new InvalidDataException($"{name}'s directory {where} leads back to a directory above it");
+            throw new InvalidDataException($"{name}'s directory {where} leads back to a directory read before it: a loop or a directory under two names");
         }
 
         _directoryBytes += size;

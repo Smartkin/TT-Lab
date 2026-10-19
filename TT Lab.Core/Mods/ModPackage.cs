@@ -75,7 +75,7 @@ public sealed class ModPackage : IDisposable
         }
         catch (InvalidDataException exception)
         {
-            throw new ModPackageException(name, [$"It isn't a zip: {exception.Message}"]);
+            throw new ModPackageException(name, [$"It isn't a zip TT Lab reads: {exception.Message}"]);
         }
 
         try
@@ -94,6 +94,11 @@ public sealed class ModPackage : IDisposable
             }
 
             return new ModPackage(stream, zip, leaveOpen, manifest, entries);
+        }
+        catch (InvalidDataException exception)
+        {
+            zip.Dispose();
+            throw new ModPackageException(name, [$"It isn't a zip TT Lab reads: {exception.Message}"]);
         }
         catch
         {

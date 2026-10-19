@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text;
 using Newtonsoft.Json.Linq;
 using TT_Lab.Util;
@@ -133,7 +132,7 @@ public sealed class ModManifest
         }
 
         // A byte order mark some editors put in front isn't JSON
-        return Parse(text.TrimStart('﻿'));
+        return Parse(text.TrimStart('\uFEFF'));
     }
 
     public JObject ToJson()

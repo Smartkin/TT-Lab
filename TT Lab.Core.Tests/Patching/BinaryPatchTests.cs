@@ -221,6 +221,19 @@ public sealed class BinaryPatchTests(ITestOutputHelper output)
         }
     }
 
+    // A header claiming blocks of hundreds of megabytes over a stream of a few bytes allocates what the stream has
+    [Fact]
+    public void BlockLengthsArentTakenAtTheirWord()
+    {
+        var source = "ABCDEFGH"u8.ToArray();
+        var patch = SetLong(SetLong(Patch(source, source, [8, 0, 0], new byte[8], []), 100, 120L << 20), 108, 120L << 20);
+
+        var allocated = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Contains("cut short", Assert.Throws<InvalidDataException>(() => BinaryPatch.Apply(source, new UnseekableStream(patch), new MemoryStream())).Message);
+        Assert.True(GC.GetAllocatedBytesForCurrentThread() - allocated < 4 << 20);
+        Assert.Contains("cut short or has more", Assert.Throws<InvalidDataException>(() => BinaryPatch.Apply(source, new MemoryStream(patch), new MemoryStream())).Message);
+    }
+
     // bsdiff's point: a block moved is a seek, its bytes come from the source
     [Fact]
     public void AMovedBlockGivesASmallPatch()
@@ -352,4 +365,9 @@ public sealed class BinaryPatchTests(ITestOutputHelper output)
     }
 
     private static string Sha256(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+
+    private sealed class UnseekableStream(byte[] bytes) : MemoryStream(bytes)
+    {
+        public override bool CanSeek => false;
+    }
 }

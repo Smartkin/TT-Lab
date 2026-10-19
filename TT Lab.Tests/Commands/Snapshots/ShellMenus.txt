@@ -18,7 +18,7 @@ Tools
   twinpss tip="Opens the PSS videos, double click one under the disc folder to open it"
   ---
   Open tools folder
-  Install the tools tip="Downloads the latest twinstudio release of twinmusic and twinpss for this system into the tools folder, in place of what's there"
+  Install the tools... tip="Downloads the tools TT Lab uses, each checked by its size and SHA-256: the latest twinstudio release of twinmusic and twinpss for this system into the tools folder, in place of what's there"
   ---
   Install the Blender add-on tip="Installs the add-on TT Lab comes with into Blender (4.5 or newer, the one picked in the Preferences or found) and turns TT Lab 1.0.0's add-on off"
 Window
@@ -60,7 +60,7 @@ Tools
   twinpss tip="Opens the PSS videos, double click one under the disc folder to open it"
   ---
   Open tools folder
-  Install the tools tip="Downloads the latest twinstudio release of twinmusic and twinpss for this system into the tools folder, in place of what's there"
+  Install the tools... tip="Downloads the tools TT Lab uses, each checked by its size and SHA-256: the latest twinstudio release of twinmusic and twinpss for this system into the tools folder, in place of what's there"
   ---
   Install the Blender add-on tip="Installs the add-on TT Lab comes with into Blender (4.5 or newer, the one picked in the Preferences or found) and turns TT Lab 1.0.0's add-on off"
 Window
