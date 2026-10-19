@@ -86,6 +86,35 @@ public sealed class PluginCatalogTests : IDisposable
         Assert.Empty(catalog.Settings.Remove);
     }
 
+    // A copy in a folder named otherwise than its ID (unzipped by hand, an install that stopped) is that folder, the plugin of the ID stays;
+    // a folder named after its plugin is the plugin's uninstall
+    [Fact]
+    public void UninstallingAFolderUninstallsWhatItHolds()
+    {
+        var copy = TestPlugins.StageMadeUp(_root.Path, "tests.kept", "MadeUp");
+        var unzipped = Path.Combine(_root.Path, "tests.kept-1.0.0");
+        Directory.Move(copy, unzipped);
+        var stopped = Path.Combine(_root.Path, PluginCatalog.PendingFolder, "tests.kept.installing");
+        TestPlugins.StageMadeUp(Path.Combine(_root.Path, PluginCatalog.PendingFolder), "tests.kept", "MadeUp");
+        Directory.Move(Path.Combine(_root.Path, PluginCatalog.PendingFolder, "tests.kept"), stopped);
+        var kept = TestPlugins.StageMadeUp(_root.Path, "tests.kept", "MadeUp");
+        var gone = TestPlugins.StageMadeUp(_root.Path, "tests.gone", "MadeUp");
+        var catalog = Discover();
+
+        catalog.UninstallFolder(unzipped);
+        catalog.UninstallFolder(stopped);
+        catalog.UninstallFolder(gone);
+
+        Assert.False(Directory.Exists(unzipped));
+        Assert.False(Directory.Exists(stopped));
+        Assert.False(Directory.Exists(gone));
+        Assert.True(Directory.Exists(kept));
+        Assert.Empty(catalog.Settings.Remove);
+        Assert.Throws<ArgumentException>(() => catalog.UninstallFolder(_development.Path));
+        Assert.Throws<ArgumentException>(() => catalog.UninstallFolder(Path.Combine(_root.Path, PluginCatalog.PendingFolder)));
+        Assert.True(Directory.Exists(_development.Path));
+    }
+
     [Fact]
     public void ADevelopmentCopyWinsOverAnInstalledOne()
     {
@@ -108,7 +137,7 @@ public sealed class PluginCatalogTests : IDisposable
         var folder = TestPlugins.StageMadeUp(_root.Path, "tests.named", "MadeUp");
         Directory.Move(folder, Path.Combine(_root.Path, "tests.renamed"));
 
-        Assert.Equal("its folder isn't named after its ID tests.named", Discover().Plugins.Single().Reason);
+        Assert.Equal("its folder tests.renamed isn't named after its ID tests.named", Discover().Plugins.Single().Reason);
     }
 
     [Fact]

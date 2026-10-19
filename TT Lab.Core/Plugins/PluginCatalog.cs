@@ -149,6 +149,28 @@ public sealed class PluginCatalog
         PluginsFile.Update(Root, file => file with { Remove = file.Remove.Append(id).ToList() });
     }
 
+    // Uninstalls what a folder of the plugins folder or of its .pending holds: the plugin it's named after (Uninstall), else the folder itself
+    // at once (a plugin unzipped by hand, an install that stopped), which no start loads: uninstalling the ID its manifest has would take the
+    // plugin of that ID away
+    public void UninstallFolder(string folder)
+    {
+        var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        var name = Path.GetFileName(path);
+        var relative = Path.GetRelativePath(Root, path);
+        if (name.Length == 0 || name.StartsWith('.') || relative != name && relative != Path.Combine(PendingFolder, name))
+        {
+            throw new ArgumentException($"{folder} isn't a plugin's folder of {Root}", nameof(folder));
+        }
+
+        if (ModId.IsValid(name))
+        {
+            Uninstall(name);
+            return;
+        }
+
+        PluginPackage.DeleteTree(path);
+    }
+
     // Installs a zip or a folder Inspect read, waiting for the next start when a copy of it is loaded. Gives where it went
     public string Install(PluginPackage package) => package.InstallInto(Root);
 
@@ -191,7 +213,7 @@ public sealed class PluginCatalog
         entry.Info = new PluginInfo(manifest.Id, manifest.Name, manifest.Version, manifest.PluginApi, entry.Folder, entry.Source);
         if (entry.Source == PluginSource.Installed && Path.GetFileName(entry.Folder) != manifest.Id)
         {
-            entry.Skip($"its folder isn't named after its ID {manifest.Id}");
+            entry.Skip($"its folder {Path.GetFileName(entry.Folder)} isn't named after its ID {manifest.Id}");
             return;
         }
 

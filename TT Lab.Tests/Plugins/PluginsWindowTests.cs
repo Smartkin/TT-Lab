@@ -150,6 +150,31 @@ public sealed class PluginsWindowTests(LoadedEditorPlugin plugin) : IDisposable
         Assert.Equal("Uninstalled at the next start", window.Rows.Single(row => row.Id == "tests.windowuninstalled").StateText);
     }
 
+    // A row is its folder's: a copy in a folder not named after its ID (unzipped by hand) is listed once, and uninstalling it deletes that
+    // folder and leaves the plugin of the ID alone
+    [AvaloniaFact]
+    public void UninstallingACopyNamedOtherwiseDeletesItsFolderAlone()
+    {
+        var unzipped = Path.Combine(_root.Path, "tests.windowcopied-1.0.0");
+        Directory.Move(TestPlugins.StageMadeUp(_root.Path, "tests.windowcopied", "Copied"), unzipped);
+        var installed = TestPlugins.StageMadeUp(_root.Path, "tests.windowcopied", "Copied");
+        var catalog = TestPlugins.Catalog(_root.Path);
+        catalog.Discover();
+        var window = Window(catalog);
+        Assert.Equal(2, window.Rows.Count);
+        var copy = window.Rows.Single(row => row.HasReason);
+        Assert.Equal("its folder tests.windowcopied-1.0.0 isn't named after its ID tests.windowcopied", copy.Reason);
+
+        copy.UninstallCommand.Execute().Subscribe();
+
+        Assert.StartsWith("Uninstall: Delete the folder tests.windowcopied-1.0.0? It holds a copy of Copied (tests.windowcopied)", _asked.Single());
+        Assert.False(Directory.Exists(unzipped));
+        Assert.True(Directory.Exists(installed));
+        Assert.False(catalog.Settings.IsRemoved("tests.windowcopied"));
+        Assert.Equal("The folder tests.windowcopied-1.0.0 is deleted", window.Summary);
+        Assert.Equal("Not loaded", window.Rows.Single(row => !row.HasReason).StateText);
+    }
+
     [AvaloniaFact]
     public void TheWindowShowsItsRowsAndTheRestartNotice()
     {

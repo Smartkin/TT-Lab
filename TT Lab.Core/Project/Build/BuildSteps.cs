@@ -114,22 +114,21 @@ public static class BuildSteps
     internal static void RunImageStaging(IProject project, GamePlatform platform, string stagingFolder) =>
         ImageStaging(For(project), new ImageRun(project, platform, stagingFolder));
 
-    // The steps' fingerprints of the chunk the build cache keeps with it
+    // The steps' fingerprints of the chunk the build cache keeps with it, of every step that ran, one that said nothing of the chunk too: the
+    // cache only compares what it kept, and a chunk stayed as it was built once its step said something of it
     internal static IReadOnlyDictionary<string, string> Fingerprints(IReadOnlyList<BuildStep> steps, LevelChunk chunk, GamePlatform platform)
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var step in steps)
         {
-            if (Fingerprint(step, chunk, platform) is { } fingerprint)
-            {
-                values[$"{FingerprintPrefix}{step.Id} {chunk.URI}"] = fingerprint;
-            }
+            values[$"{FingerprintPrefix}{step.Id} {chunk.URI}"] = Kept(Fingerprint(step, chunk, platform));
         }
 
         return values;
     }
 
-    // The cache asks the steps again what they'd record: a chunk is built again when a step's fingerprint of it changed
+    // The cache asks the steps again what they'd record: a chunk is built again when a step's fingerprint of it changed, and when the step is
+    // gone
     internal static void Track(BuildCache cache, IReadOnlyList<BuildStep> steps, GamePlatform platform, AssetManager assets)
     {
         var byId = steps.ToDictionary(step => step.Id, StringComparer.Ordinal);
@@ -142,9 +141,12 @@ public static class BuildSteps
             }
 
             var chunk = new LabURI(suffix[(space + 1)..]);
-            return assets.DoesAssetExist(chunk) && assets.GetAsset(chunk) is LevelChunk levelChunk ? Fingerprint(step, levelChunk, platform) : null;
+            return assets.DoesAssetExist(chunk) && assets.GetAsset(chunk) is LevelChunk levelChunk ? Kept(Fingerprint(step, levelChunk, platform)) : null;
         });
     }
+
+    // What the cache keeps of a fingerprint: none and every string (an empty one included) told apart
+    private static string Kept(string? fingerprint) => fingerprint == null ? "-" : $"={fingerprint}";
 
     private static string? Fingerprint(BuildStep step, LevelChunk chunk, GamePlatform platform)
     {

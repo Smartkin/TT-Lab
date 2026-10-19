@@ -27,10 +27,11 @@ public sealed partial class PluginRow : ReactiveObject
     [Reactive(SetModifier = AccessModifier.Private)]
     private bool _waitsForRestart;
 
-    internal PluginRow(PluginsViewModel window, string id, PluginEntry? entry, PluginManifest? manifest)
+    internal PluginRow(PluginsViewModel window, string id, string folder, PluginEntry? entry, PluginManifest? manifest)
     {
         _window = window;
         Id = id;
+        Folder = folder;
         Entry = entry;
         Manifest = manifest ?? entry?.Manifest;
         ToggleCommand = ReactiveCommand.Create(() => _window.SetDisabled(this, !IsDisabled));
@@ -38,6 +39,12 @@ public sealed partial class PluginRow : ReactiveObject
     }
 
     public string Id { get; }
+
+    // The folder it stands for, which uninstalling it takes away
+    internal string Folder { get; }
+
+    // A copy in a folder not named after the ID its manifest has (unzipped by hand, an install that stopped): no start loads it
+    internal bool IsCopyNamedOtherwise => Manifest != null && Path.GetFileName(Folder) != Manifest.Id;
 
     internal PluginEntry? Entry { get; }
 
@@ -242,17 +249,22 @@ public sealed partial class PluginsViewModel : ReactiveObject
         Reload();
     }
 
+    // The row's folder: a copy named otherwise than its ID goes on its own, the plugin of the ID stays
     internal async Task UninstallAsync(PluginRow row)
     {
-        if (!await Confirm("Uninstall", $"Uninstall {row.Name} ({row.Id})? Its files are deleted, its settings stay."))
+        var folder = Path.GetFileName(row.Folder);
+        var question = row.IsCopyNamedOtherwise
+            ? $"Delete the folder {folder}? It holds a copy of {row.Name} ({row.Manifest!.Id}) that doesn't load, the plugin of the ID stays."
+            : $"Uninstall {row.Name} ({row.Id})? Its files are deleted, its settings stay.";
+        if (!await Confirm("Uninstall", question))
         {
             return;
         }
 
         try
         {
-            _catalog.Uninstall(row.Id);
-            Summary = $"{row.Name} is uninstalled";
+            _catalog.UninstallFolder(row.Folder);
+            Summary = row.IsCopyNamedOtherwise ? $"The folder {folder} is deleted" : $"{row.Name} is uninstalled";
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -270,16 +282,16 @@ public sealed partial class PluginsViewModel : ReactiveObject
         var known = new HashSet<string>(StringComparer.Ordinal);
         foreach (var entry in _catalog.Plugins.Where(entry => entry.Source != PluginSource.Mod || entry.State == PluginState.Loaded))
         {
-            var row = new PluginRow(this, entry.Id, entry, null);
+            var row = new PluginRow(this, entry.Id, entry.Folder, entry, null);
             var uninstalled = entry.Source == PluginSource.Installed && (settings.IsRemoved(entry.Id) || !Directory.Exists(entry.Folder));
             row.Refresh(settings, _catalog.IsPending(entry.Id), false, uninstalled);
             rows.Add(row);
             known.Add(entry.Id);
         }
 
-        foreach (var (id, manifest) in InstalledSinceStart(known))
+        foreach (var (id, folder, manifest) in InstalledSinceStart(known))
         {
-            var row = new PluginRow(this, id, null, manifest);
+            var row = new PluginRow(this, id, folder, null, manifest);
             row.Refresh(settings, _catalog.IsPending(id), true, false);
             rows.Add(row);
         }
@@ -297,30 +309,36 @@ public sealed partial class PluginsViewModel : ReactiveObject
         }
     }
 
-    private IEnumerable<(string Id, PluginManifest? Manifest)> InstalledSinceStart(ISet<string> known)
+    // The plugins folder's folders the catalog didn't find, and what waits in .pending of a plugin the catalog has no row of (a row says its
+    // plugin's waits), each by its folder's name
+    private IEnumerable<(string Id, string Folder, PluginManifest? Manifest)> InstalledSinceStart(ISet<string> known)
     {
-        foreach (var folder in new[] { _catalog.Root, Path.Combine(_catalog.Root, PluginCatalog.PendingFolder) }.Where(Directory.Exists))
+        var found = _catalog.Plugins.Select(entry => entry.Folder).ToHashSet(StringComparer.Ordinal);
+        foreach (var plugin in FoldersIn(_catalog.Root).Where(plugin => !found.Contains(plugin)))
         {
-            foreach (var plugin in Directory.EnumerateDirectories(folder).Where(path => !Path.GetFileName(path).StartsWith('.')))
-            {
-                var id = Path.GetFileName(plugin);
-                if (!known.Add(id))
-                {
-                    continue;
-                }
+            known.Add(Path.GetFileName(plugin));
+            yield return (Path.GetFileName(plugin), plugin, ManifestOf(plugin));
+        }
 
-                PluginManifest? manifest = null;
-                try
-                {
-                    manifest = PluginManifest.Read(plugin);
-                }
-                catch (Exception exception) when (exception is InvalidDataException or IOException)
-                {
-                    // Listed by its folder's name
-                }
+        foreach (var plugin in FoldersIn(Path.Combine(_catalog.Root, PluginCatalog.PendingFolder)).Where(plugin => known.Add(Path.GetFileName(plugin))))
+        {
+            yield return (Path.GetFileName(plugin), plugin, ManifestOf(plugin));
+        }
+    }
 
-                yield return (id, manifest);
-            }
+    private static IEnumerable<string> FoldersIn(string folder) =>
+        Directory.Exists(folder) ? Directory.EnumerateDirectories(folder).Where(path => !Path.GetFileName(path).StartsWith('.')).ToList() : [];
+
+    // None when it doesn't read, listed by its folder's name
+    private static PluginManifest? ManifestOf(string plugin)
+    {
+        try
+        {
+            return PluginManifest.Read(plugin);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException)
+        {
+            return null;
         }
     }
 

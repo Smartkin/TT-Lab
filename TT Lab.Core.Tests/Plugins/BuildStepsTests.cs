@@ -393,6 +393,16 @@ public sealed class BuildStepsTests : IDisposable
         Calls.Clear();
         Project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
         Assert.Equal(["ChunkResolved crater"], Calls.Where(call => call.StartsWith("ChunkResolved")));
+
+        // And the other way round: the chunk keeps that the step said nothing of it
+        Calls.Clear();
+        Project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+        Assert.DoesNotContain(Calls, call => call.StartsWith("ChunkResolved"));
+
+        ChunkFingerprints["crater"] = "1";
+        Calls.Clear();
+        Project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+        Assert.Equal(["ChunkResolved crater"], Calls.Where(call => call.StartsWith("ChunkResolved")));
     }
 
     // Many chunks resolving at once each get their own note and their own call

@@ -27,8 +27,8 @@ public abstract class BuildStep
     {
     }
 
-    // What the chunk's files depend on of the step besides its assets, none when nothing: a chunk is built again when it changes (the
-    // build cache's step:<id>)
+    // What the chunk's files depend on of the step besides its assets, none when nothing: a chunk is built again when it changes, from none
+    // and to none too (the build cache's step:<id>)
     public virtual string? ChunkFingerprint(LevelChunk chunk, GamePlatform platform) => null;
 
     public virtual void FilesWritten(BuildRun run)
