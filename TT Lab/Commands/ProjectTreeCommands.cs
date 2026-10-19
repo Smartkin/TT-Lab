@@ -57,7 +57,7 @@ internal sealed class ProjectTreeCommands : ICommandSet
     {
         FolderElementViewModel folder => !folder.IsChunkFolder && !folder.IsLocked,
         DiscFileElementViewModel or ChunkElementViewModel or ChunkLinksElementViewModel or CollisionElementViewModel or DynamicSceneryElementViewModel
-            or ParticlesElementViewModel or SceneryElementViewModel => false,
+            or ParticlesElementViewModel or SceneryElementViewModel or TakenOutGroupViewModel => false,
         _ => true,
     };
 

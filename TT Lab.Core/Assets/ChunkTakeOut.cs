@@ -38,13 +38,31 @@ public static class ChunkTakeOut
     /// <summary>
     /// The layout instances the chunk owns (<see cref="LevelChunk.Owns"/>) and doesn't list, in the order of their URIs
     /// </summary>
-    public static IReadOnlyList<IAsset> TakenOutOf(LevelChunk chunk)
+    public static IReadOnlyList<IAsset> TakenOutOf(LevelChunk chunk) => TakenOutOf([chunk])[chunk];
+
+    /// <summary>
+    /// What's taken out of each of the chunks, the instances gone over once for all of them
+    /// </summary>
+    public static IReadOnlyDictionary<LevelChunk, IReadOnlyList<IAsset>> TakenOutOf(IReadOnlyCollection<LevelChunk> chunks)
     {
         var assets = AssetManager.Get();
-        var listed = chunk.ChunkResources.ToHashSet();
-        return LayoutInstanceTypes.SelectMany(assets.GetAllAssetsOf)
-            .Where(asset => IsChunkInstance(asset) && asset is SerializableAsset { IsUnsaved: false } && chunk.Owns(asset) && !listed.Contains(asset.URI))
-            .OrderBy(asset => asset.URI.ToString(), System.StringComparer.Ordinal).ToList();
+        var byPlace = chunks.Where(chunk => chunk.AdditionalPath != null).GroupBy(chunk => (chunk.HomePackage(), chunk.AdditionalPath!))
+            .ToDictionary(group => group.Key, group => group.ToList());
+        var found = chunks.ToDictionary(chunk => chunk, _ => new List<IAsset>());
+        foreach (var asset in LayoutInstanceTypes.SelectMany(assets.GetAllAssetsOf))
+        {
+            if (!IsChunkInstance(asset) || asset is not SerializableAsset { IsUnsaved: false, Chunk: var path } || !byPlace.TryGetValue((asset.HomePackage(), path), out var owners))
+            {
+                continue;
+            }
+
+            foreach (var chunk in owners.Where(chunk => !chunk.ChunkResources.Contains(asset.URI)))
+            {
+                found[chunk].Add(asset);
+            }
+        }
+
+        return found.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<IAsset>)pair.Value.OrderBy(asset => asset.URI.ToString(), System.StringComparer.Ordinal).ToList());
     }
 
     // The asset manager keeps assets by their own types

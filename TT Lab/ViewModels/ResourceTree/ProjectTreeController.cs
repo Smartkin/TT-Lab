@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Caliburn.Micro;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Overrides;
+using TT_Lab.Hosting;
 using TT_Lab.Project;
 using TT_Lab.Project.Messages;
 
@@ -32,7 +34,9 @@ public sealed class ProjectTreeController : IDisposable
         ProjectFolders.Moved += OnMoved;
         ProjectFolders.Changed += RefreshTreeSearch;
         ProjectFolders.Synced += DoSearch;
+        ProjectFolders.Synced += RefreshTakenOut;
         ProjectFolders.Cleared += OnCleared;
+        OverrideStore.AnyLayerChanged += OnLayerChanged;
     }
 
     public string SearchAsset
@@ -191,6 +195,76 @@ public sealed class ProjectTreeController : IDisposable
         RefreshTreeSearch();
     }
 
+    // The rows of what the project's overrides changed show their marks again, the chunks' taken out groups are made again, on the UI thread
+    // and without making rows
+    private void OnLayerChanged(OverrideStore store, IReadOnlyCollection<IAsset> assets)
+    {
+        MainThread.Current.Post(() =>
+        {
+            if (_root == null || ProjectContext.Current?.Overrides != store)
+            {
+                return;
+            }
+
+            var chunks = new HashSet<LevelChunk>();
+            foreach (var asset in assets)
+            {
+                ResourceTreeRows.Existing(asset)?.RefreshMarks();
+                if (asset is LevelChunk chunk)
+                {
+                    chunks.Add(chunk);
+                }
+                else if (LevelChunk.Owning(asset) is { } owning)
+                {
+                    chunks.Add(owning);
+                }
+            }
+
+            RefreshTakenOut(chunks);
+            RefreshTreeSearch();
+        }, background: true);
+    }
+
+    // A sync read what changed outside the overrides too (a chunk saved in legacy mode)
+    private void RefreshTakenOut()
+    {
+        if (_root != null && ProjectContext.Current is { } project)
+        {
+            RefreshTakenOut(project.AssetManager.GetAllAssetsOf<LevelChunk>());
+        }
+    }
+
+    private static void RefreshTakenOut(IReadOnlyCollection<LevelChunk> chunks)
+    {
+        var rows = new Dictionary<LevelChunk, FolderElementViewModel>();
+        foreach (var chunk in chunks)
+        {
+            try
+            {
+                if (ResourceTreeRows.Existing(chunk.GetChunkFolder()) is FolderElementViewModel row)
+                {
+                    rows[chunk] = row;
+                }
+            }
+            catch (KeyNotFoundException)
+            {
+                // A chunk whose folder the tree doesn't have
+            }
+        }
+
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        var takenOut = ChunkTakeOut.TakenOutOf(rows.Keys);
+        foreach (var (chunk, row) in rows)
+        {
+            row.RefreshTakenOut(takenOut[chunk]);
+            row.RefreshMarks();
+        }
+    }
+
     private void OnCleared()
     {
         _root = null;
@@ -208,6 +282,8 @@ public sealed class ProjectTreeController : IDisposable
         ProjectFolders.Moved -= OnMoved;
         ProjectFolders.Changed -= RefreshTreeSearch;
         ProjectFolders.Synced -= DoSearch;
+        ProjectFolders.Synced -= RefreshTakenOut;
         ProjectFolders.Cleared -= OnCleared;
+        OverrideStore.AnyLayerChanged -= OnLayerChanged;
     }
 }

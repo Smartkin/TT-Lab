@@ -71,6 +71,9 @@ public static class ResourceTreeRows
         return row;
     }
 
+    // The asset's row when one was made, none gets made for it
+    internal static ResourceTreeElementViewModel? Existing(IAsset asset) => Made.TryGetValue(asset, out var row) ? row : null;
+
     // Only the row the tree has, none gets made for it
     internal static void RemoveFromTree(IAsset asset)
     {

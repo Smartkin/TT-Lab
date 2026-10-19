@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -29,12 +30,57 @@ public class FolderElementViewModel : ResourceTreeElementViewModel
     {
         base.Init();
 
+        // A chunk's resources are edited in its scene, its row lists only what's taken out of it
         if (GetMark().HasFlag(FolderMark.IsChunk))
         {
+            RefreshTakenOut();
             return;
         }
         
         BuildChildren((Folder)Asset);
+    }
+
+    // The chunk of a chunk's folder
+    internal LevelChunk? Chunk => IsChunkFolder ? ((Folder)Asset).Children.Where(AssetManager.Get().DoesAssetExist).Select(AssetManager.Get().GetAsset).OfType<LevelChunk>().FirstOrDefault() : null;
+
+    protected override IAsset MarkedAsset => Chunk ?? Asset;
+
+    public override bool ShowsLock => IsPackageFolder && IsReadOnlyPackageAsset;
+
+    /// <summary>
+    /// A chunk's row's group of the instances taken out of it, none while there's none
+    /// </summary>
+    internal TakenOutGroupViewModel? TakenOut { get; private set; }
+
+    // A group of what's taken out of the chunk while there's any, made again when that changes
+    internal void RefreshTakenOut(IReadOnlyList<IAsset>? takenOut = null)
+    {
+        if (Chunk is not { } chunk)
+        {
+            return;
+        }
+
+        takenOut ??= ChunkTakeOut.TakenOutOf(chunk);
+        if (takenOut.Count == 0)
+        {
+            if (TakenOut != null)
+            {
+                TakenOut = null;
+                SetChildren(null);
+            }
+
+            return;
+        }
+
+        if (TakenOut != null && TakenOut.GetInternalChildren()?.Select(row => row.Asset).SequenceEqual(takenOut) == true)
+        {
+            return;
+        }
+
+        var wasExpanded = TakenOut?.IsExpanded == true;
+        TakenOut = new TakenOutGroupViewModel(chunk, (Folder)Asset, takenOut, this);
+        TakenOut.RestoreExpanded(wasExpanded);
+        SetChildren([TakenOut]);
     }
 
     public override bool IsEnabled => !GetMark().HasFlag(FolderMark.IsPackage) || IsPackageEnabled;

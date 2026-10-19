@@ -669,6 +669,7 @@ namespace TT_Lab.Project
 
         internal void BuildProjectTree()
         {
+            _mirroredChunks = null;
             var root = new Folder(OpenedProject!.Name)
             {
                 Mark = FolderMark.Locked
@@ -707,6 +708,7 @@ namespace TT_Lab.Project
                 return;
             }
 
+            _mirroredChunks = null;
             var changed = false;
             foreach (var folderUri in _treeRoot.Children.ToList())
             {
@@ -862,7 +864,7 @@ namespace TT_Lab.Project
 
             foreach (var childDirectory in directory.GetDirectories().OrderBy(child => child.Name, TreeOrder))
             {
-                if (folder.Children.Any(uri => assetManager.GetAsset(uri) is Folder existing && existing.Alias == childDirectory.Name))
+                if (folder.Children.Any(uri => assetManager.GetAsset(uri) is Folder existing && existing.Alias == childDirectory.Name) || IsLeftOut(folder, childDirectory))
                 {
                     continue;
                 }
@@ -955,6 +957,44 @@ namespace TT_Lab.Project
 
             folder.Children.Clear();
             assetManager.RemoveAsset(folder);
+        }
+
+        // The paths of the game's chunks under the game's packages' names, worked out once per build or sync of the tree
+        private HashSet<string>? _mirroredChunks;
+
+        // The project's package keeps its overrides of the game's assets and what it adds to the game's chunks under the game's packages'
+        // names: a game's chunk's folder there is no folder of the tree (the chunk's row shows what it has, its taken out instances), nor
+        // one holding nothing but overrides and chunks' folders. What the project made there for the game's assets (Blender's materials,
+        // placeholders) shows
+        private bool IsLeftOut(Folder parent, DirectoryInfo directory)
+        {
+            if (OpenedProject?.BasePackage is not { } own || parent.Package != own.URI || AssetRelocation.PathInPackage(parent) is not { } path)
+            {
+                return false;
+            }
+
+            var relative = path.Length == 0 ? directory.Name : $"{path}/{directory.Name}";
+            var top = relative.Split('/')[0];
+            if (!RetailPackages.Names.Any(name => name.Equals(top, StringComparison.OrdinalIgnoreCase)))
+            {
+                return false;
+            }
+
+            return MirroredChunks().Contains(relative) || !HoldsAssets(directory, relative);
+        }
+
+        private bool HoldsAssets(DirectoryInfo directory, string relative)
+        {
+            return directory.EnumerateFiles("*.json").Any() || directory.EnumerateDirectories()
+                .Any(child => !MirroredChunks().Contains($"{relative}/{child.Name}") && HoldsAssets(child, $"{relative}/{child.Name}"));
+        }
+
+        private HashSet<string> MirroredChunks()
+        {
+            return _mirroredChunks ??= OpenedProject!.AssetManager.GetAllAssetsOf<LevelChunk>()
+                .Where(chunk => RetailPackages.IsRetail(chunk.Package) && !string.IsNullOrEmpty(chunk.AdditionalPath))
+                .Select(chunk => $"{chunk.Package.GetPackageName()}/{chunk.AdditionalPath!.Replace('\\', '/')}")
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
         }
 
         private static readonly string[] _reservedLockedDirectories = ["assets", "disc", "build"];
@@ -1069,7 +1109,7 @@ namespace TT_Lab.Project
             foreach (var assetDirectory in directory.GetDirectories().OrderBy(child => child.Name, TreeOrder))
             {
                 var directoryName = assetDirectory.Name;
-                if (!setFolderAsParent && !ShownRootDirectories.Contains(directoryName, TreeOrder))
+                if (!setFolderAsParent && !ShownRootDirectories.Contains(directoryName, TreeOrder) || IsLeftOut(folder, assetDirectory))
                 {
                     continue;
                 }
