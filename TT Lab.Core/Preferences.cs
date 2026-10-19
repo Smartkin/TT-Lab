@@ -39,6 +39,12 @@ public static class Preferences
     public const string Pcsx2ReloadOnSave = "Pcsx2ReloadOnSave";
     // Arguments PCSX2 gets besides TT Lab's own, one line split like a shell's
     public const string Pcsx2Arguments = "Pcsx2Arguments";
+    // The engine's tools of the user's own in place of what Tools > Install the tools installs (Tools/Engine): the PS2 toolchain's folder (what
+    // PS2DEV names, holding ee/bin), a Python that has the decomp's packages, and a clone of the decomp the engine's sources come from
+    // (TT_LAB_DECOMP wins over it). Empty for none
+    public const string EngineToolchainPath = "EngineToolchainPath";
+    public const string EnginePythonPath = "EnginePythonPath";
+    public const string DecompClonePath = "DecompClonePath";
 
     static Preferences()
     {
@@ -50,6 +56,9 @@ public static class Preferences
         RegisterDefault(Pcsx2DiscImage, "");
         RegisterDefault(Pcsx2ReloadOnSave, true);
         RegisterDefault(Pcsx2Arguments, "");
+        RegisterDefault(EngineToolchainPath, "");
+        RegisterDefault(EnginePythonPath, "");
+        RegisterDefault(DecompClonePath, "");
     }
 
     // settings.json next to the executable, another program using the core names its own file before loading them

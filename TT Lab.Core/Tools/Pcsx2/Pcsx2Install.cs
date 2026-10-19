@@ -211,12 +211,21 @@ public sealed class Pcsx2Install
     }
 
     /// <summary>
-    /// The release's level select and save state patch, for the patched executable's CRC
+    /// The release's level select and save state patch, for the patched executable's CRC. The development build has its level select built
+    /// in and is laid out like the C++ build, not like the retail executable the patch writes into: none is ever written for its CRC, and one
+    /// found there is the user's, left alone with a warning
     /// </summary>
     public void WritePatches(GameRelease release)
     {
         if (release.LevelSelectPatch == null)
         {
+            if (release.IsDevelopmentBuild && File.Exists(PatchesPath(release)))
+            {
+                Log.WriteLine($"{PatchesPath(release)} patches the engine's development build (CRC {release.PatchedCrc:X8}): TT Lab writes no patches for " +
+                              "it and leaves this one alone, but the development build isn't laid out like the retail executable, so a patch made for " +
+                              "that writes into other code. Move it away if the game misbehaves", Log.LogType.Warning);
+            }
+
             return;
         }
 

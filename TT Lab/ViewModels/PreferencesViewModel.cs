@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Caliburn.Micro;
 using TT_Lab.Command;
 using TT_Lab.Tools.Discord;
+using TT_Lab.Tools.Engine;
 using TT_Lab.Tools.Pcsx2;
 using TT_Lab.Util;
 using ICommand = System.Windows.Input.ICommand;
@@ -19,6 +20,7 @@ public class PreferencesViewModel : Screen
     // The sections' titles, what settings.json keeps the collapsed ones by
     public const string GeneralSection = "General";
     public const string DirectGameLaunchSection = "Direct Game Launch";
+    public const string EngineSection = "Engine";
     public const string DiscordSection = "Discord Rich Presence";
     public const string BlenderSection = "Blender";
 
@@ -64,6 +66,12 @@ public class PreferencesViewModel : Screen
     {
         get => IsExpanded(DirectGameLaunchSection);
         set => SetExpanded(DirectGameLaunchSection, value);
+    }
+
+    public bool IsEngineExpanded
+    {
+        get => IsExpanded(EngineSection);
+        set => SetExpanded(EngineSection, value);
     }
 
     public bool IsDiscordExpanded
@@ -231,6 +239,91 @@ public class PreferencesViewModel : Screen
     }
 
     public void ForgetDiscImage() => Pcsx2DiscImage = "";
+
+    // Engine: the user's own tools in place of what Tools > Install the tools installs for building the engine (Tools/Engine), none picked
+    // uses those; TT_LAB_DECOMP names a clone over the preference's
+    public string EngineToolchainPath
+    {
+        get => Preferences.GetPreference<string>(Preferences.EngineToolchainPath);
+        set
+        {
+            Preferences.SetPreference(Preferences.EngineToolchainPath, value);
+            NotifyOfPropertyChange();
+        }
+    }
+
+    public string EnginePythonPath
+    {
+        get => Preferences.GetPreference<string>(Preferences.EnginePythonPath);
+        set
+        {
+            Preferences.SetPreference(Preferences.EnginePythonPath, value);
+            NotifyOfPropertyChange();
+        }
+    }
+
+    public string DecompClonePath
+    {
+        get => Preferences.GetPreference<string>(Preferences.DecompClonePath);
+        set
+        {
+            Preferences.SetPreference(Preferences.DecompClonePath, value);
+            NotifyOfPropertyChange();
+            NotifyOfPropertyChange(nameof(DecompCloneNote));
+        }
+    }
+
+    public ICommand ChooseEngineToolchainCommand => new SelectFolderCommand(null, this, nameof(EngineToolchainPath));
+
+    public ICommand ChooseDecompCloneCommand => new SelectFolderCommand(null, this, nameof(DecompClonePath));
+
+    public async Task ChooseEnginePython()
+    {
+        var picked = await UiUtils.GetFileFromDialogueAsync("Pick a Python that has the decomp's packages (a decomp clone's .venv)", "Python",
+            OperatingSystem.IsWindows() ? ["*.exe"] : ["*"]);
+        if (!string.IsNullOrEmpty(picked))
+        {
+            EnginePythonPath = picked;
+        }
+    }
+
+    public void ForgetEngineToolchain() => EngineToolchainPath = "";
+
+    public void ForgetEnginePython() => EnginePythonPath = "";
+
+    public void ForgetDecompClone() => DecompClonePath = "";
+
+    // What's found without one of the user's own, what the empty fields say
+    public string FoundEngineToolchain
+    {
+        get
+        {
+            var options = EngineTools.Options;
+            return EngineTools.IsToolchainInstalled(options)
+                ? $"Installed: {options.InstalledToolchain}"
+                : $"Not installed: Tools > Install the tools gets ps2dev {options.Pins.Toolchain.Version}";
+        }
+    }
+
+    public string FoundEnginePython
+    {
+        get
+        {
+            var options = EngineTools.Options;
+            return EngineTools.IsVenvInstalled(options)
+                ? $"Installed: {options.VenvPython}"
+                : $"Not installed: Tools > Install the tools gets Python {options.Pins.PythonVersion} and the decomp's packages";
+        }
+    }
+
+    public string FoundDecompClone => $"None: the commit TT Lab pins ({EngineTools.Options.Pins.Decomp.Commit[..12]}) comes from GitHub";
+
+    // TT_LAB_DECOMP's clone, which wins over the one picked here
+    public string DecompCloneNote => Environment.GetEnvironmentVariable(EngineTools.DecompCloneVariable) is { Length: > 0 } clone
+        ? $"{EngineTools.DecompCloneVariable} names {clone}, which TT Lab takes in place of this"
+        : string.Empty;
+
+    public Task InstallTheTools() => Controls.InstallToolsDialogue.Show(new InstallToolsViewModel());
 
     // Blender: what Edit in Blender opens models in (Tools/Blender), none picked finds it on its own
     public string BlenderPath

@@ -47,5 +47,8 @@
     <ItemGroup>
         <EmbeddedResource Include="Media/boat_guy.png" LogicalName="Media/boat_guy.png" />
         <EmbeddedResource Include="Tools/Pcsx2/LevelSelectPal.pnach" LogicalName="TT_Lab.Tools.Pcsx2.LevelSelectPal.pnach" />
+        <!-- The engine's pins and the decomp's requirements lock, which scripts/fetch_tools.py and update_pins.py read and write too -->
+        <EmbeddedResource Include="Tools/Engine/engine-pins.json" LogicalName="TT_Lab.Tools.Engine.engine-pins.json" />
+        <EmbeddedResource Include="Tools/Engine/decomp-requirements.lock" LogicalName="TT_Lab.Tools.Engine.decomp-requirements.lock" />
     </ItemGroup>
 </Project>

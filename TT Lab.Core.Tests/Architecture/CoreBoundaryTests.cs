@@ -6,8 +6,8 @@ using TT_Lab.Project;
 namespace TT_Lab.Tests.Architecture;
 
 // TT Lab.Core is what TT Lab shares with programs without its UI (the ModManager): it references no UI framework, nor anything that does,
-// and never TT Lab itself. It embeds only what its own code reads, boat guy and the level select's patch; the shaders, icons and pictures
-// are TT Lab's
+// and never TT Lab itself. It embeds only what its own code reads, boat guy, the level select's patch and the engine's pins with the decomp's
+// requirements lock; the shaders, icons and pictures are TT Lab's
 public sealed class CoreBoundaryTests
 {
     private static readonly string[] ForbiddenAssemblyPrefixes =
@@ -45,9 +45,10 @@ public sealed class CoreBoundaryTests
     }
 
     [Fact]
-    public void TheCoreEmbedsBoatGuyAndTheLevelSelectPatchAlone()
+    public void TheCoreEmbedsWhatItsOwnCodeReadsAlone()
     {
-        Assert.Equal(["Media/boat_guy.png", "TT_Lab.Tools.Pcsx2.LevelSelectPal.pnach"], Core.GetManifestResourceNames().Order(StringComparer.Ordinal));
+        Assert.Equal(["Media/boat_guy.png", "TT_Lab.Tools.Engine.decomp-requirements.lock", "TT_Lab.Tools.Engine.engine-pins.json",
+            "TT_Lab.Tools.Pcsx2.LevelSelectPal.pnach"], Core.GetManifestResourceNames().Order(StringComparer.Ordinal));
     }
 
     private static bool IsForbidden(string name)
