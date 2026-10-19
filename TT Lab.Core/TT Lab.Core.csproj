@@ -21,6 +21,8 @@
     <ItemGroup>
         <PackageReference Include="geometry3Sharp" Version="1.0.324" />
         <PackageReference Include="GlmSharpStd" Version="0.9.8" />
+        <!-- The blueprints' layered layout (MIT, no UI): only positions are taken from it -->
+        <PackageReference Include="Microsoft.Msagl" Version="1.1.6" />
         <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
         <PackageReference Include="SharpHash" Version="1.2.0" />
         <!-- The versions TT Lab gets through Avalonia.Skia: bump them together with Avalonia -->

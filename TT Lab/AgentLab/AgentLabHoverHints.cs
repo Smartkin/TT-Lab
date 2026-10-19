@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using AvaloniaEdit;
 using Twinsanity.AgentLab;
+using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.AgentLab;
 
@@ -20,17 +21,21 @@ public sealed class AgentLabHoverHints : IDisposable
     private readonly Func<string, string>? _describeBehaviour;
     private string? _shownWord;
 
-    public AgentLabHoverHints(TextEditor editor, string actionDefinitionsFile, Func<string, string>? describeBehaviour = null)
+    public AgentLabHoverHints(TextEditor editor, string actionDefinitionsFile, Func<string, string>? describeBehaviour = null, AgentLabTextContext? context = null)
     {
         _editor = editor;
         _actionDefinitionsFile = actionDefinitionsFile;
         _describeBehaviour = describeBehaviour;
+        Context = context;
         ToolTip.SetPlacement(_editor.TextArea, PlacementMode.Pointer);
         ToolTip.SetShowDelay(_editor.TextArea, 0);
         _editor.TextArea.TextView.PointerHover += OnPointerHover;
         _editor.TextArea.TextView.PointerHoverStopped += OnPointerHoverStopped;
         _editor.TextArea.TextEntered += OnTextEntered;
     }
+
+    // The script the editor's text is a part of, null when it's the whole script: the hints are the script's at the place in it
+    public AgentLabTextContext? Context { get; set; }
 
     public void Dispose()
     {
@@ -46,13 +51,16 @@ public sealed class AgentLabHoverHints : IDisposable
     public AgentLabHover? GetHover(int offset)
     {
         var text = _editor.Document.Text;
-        var hover = AgentLabCompletion.GetHover(text, offset, _actionDefinitionsFile);
-        if (hover != null && AgentLabCompletion.GetDeclaration(text, offset) != null)
+        var (script, at) = Context?.InScript(text, offset) ?? (text, offset);
+        var hover = AgentLabCompletion.GetHover(script, at, _actionDefinitionsFile);
+        // Navigation selects a declaration in the editor's text, and of a part of a script only one in it
+        if (hover != null && AgentLabCompletion.GetDeclaration(script, at) is { } declaration &&
+            (Context == null || Context.ToEditor(TextSpan.FromBounds(declaration.Start, declaration.End), text.Length) != null))
         {
             return new AgentLabHover(hover.Title, $"{hover.Description}, Ctrl+click or F12 goes to it");
         }
 
-        if (hover is not { IsBehaviourReference: true } || _describeBehaviour == null || AgentLabCompletion.GetBehaviourReference(text, offset) is not { } reference)
+        if (hover is not { IsBehaviourReference: true } || _describeBehaviour == null || AgentLabCompletion.GetBehaviourReference(script, at) is not { } reference)
         {
             return hover;
         }
