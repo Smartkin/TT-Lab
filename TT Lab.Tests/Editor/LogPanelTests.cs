@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using TT_Lab.Project;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels;
@@ -59,6 +60,28 @@ public sealed class LogPanelTests : IDisposable
         await WaitUntil(() => _panel.Text.Text.Contains("after clearing"));
 
         Assert.DoesNotContain("before clearing", _panel.Text.Text);
+    }
+
+    // Projects are made and opened without a log panel too, clearing the log threw then. The core's tests have no panel to detach
+    [AvaloniaFact]
+    public void ClearingWithNoPanelAttachedOnlyTellsTheListeners()
+    {
+        LogPanel.Attach(null);
+        var cleared = 0;
+        Action listener = () => cleared++;
+        Log.Cleared += listener;
+        try
+        {
+            Log.Clear();
+            // What clearing posts to the dispatcher runs within the test
+            Dispatcher.UIThread.RunJobs();
+        }
+        finally
+        {
+            Log.Cleared -= listener;
+        }
+
+        Assert.Equal(1, cleared);
     }
 
     // The log tells every line, Debug and Trace ones only go to the session log

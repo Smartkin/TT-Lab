@@ -1,37 +1,33 @@
-using Caliburn.Micro;
-using Splat;
 using TT_Lab.Assets;
 using TT_Lab.Project;
-using TT_Lab.Services.Hosting;
-using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Tests.Support;
 
-// TT Lab reaches the opened project through ProjectContext (the UI the manager through the service locator) and works relative to the
-// current directory, so tests using a project can't run in parallel with each other
+// The core reaches the opened project through ProjectContext and works relative to the current directory, so tests using a project can't
+// run in parallel with each other. Each test assembly compiling this has a collection of its own, they run in processes of their own
 [CollectionDefinition(Name, DisableParallelization = true)]
 public sealed class ProjectCollection
 {
     public const string Name = "Project";
 }
 
+// The core's part: the project opened through the core's own manager, which asks nobody anything (its HeadlessProjectHost). TT Lab's tests
+// add theirs (TT Lab.Tests/Support/TestProject.Ui.cs): the core connected to TT Lab like the app does, the manager in the service locator and
+// the project tree's rows
 /// <summary>
 /// Empty project with the base packages in a temporary directory, opened for as long as it lives
 /// </summary>
-public sealed class TestProject : IDisposable
+public sealed partial class TestProject : IDisposable
 {
     private readonly string _previousDirectory = Directory.GetCurrentDirectory();
     private readonly ProjectManager _projectManager;
 
     public TestProject()
     {
-        CoreWiring.Connect();
+        Connecting();
         Root = Path.Combine(Path.GetTempPath(), "TT Lab Tests", Guid.NewGuid().ToString("N"));
         _projectManager = new ProjectManager();
-        Locator.CurrentMutable.RegisterConstant(_projectManager);
-        // The project tree's rows, the Project Tree panel's in TT Lab
-        Tree = new ProjectTreeController(new NullEventAggregator());
-        Locator.CurrentMutable.RegisterConstant(Tree);
+        Opening(_projectManager);
         Project = new TT_Lab.Project.Project("Test", Root, string.Empty, string.Empty);
         _projectManager.OpenedProject = Project;
         Project.CreateProjectStructure();
@@ -40,9 +36,19 @@ public sealed class TestProject : IDisposable
 
     public string Root { get; }
     public TT_Lab.Project.Project Project { get; }
-    public ProjectTreeController Tree { get; }
     public AssetManager AssetManager => Project.AssetManager;
     public string AssetsPath => Path.Combine(Project.ProjectPath, "assets");
+
+    /// <summary>
+    /// The manager the project is opened with, the context's (<see cref="ProjectContext.Manager"/>)
+    /// </summary>
+    public ProjectManager Manager => _projectManager;
+
+    partial void Connecting();
+
+    partial void Opening(ProjectManager manager);
+
+    partial void Closing();
 
     /// <summary>
     /// Registers an asset in the Global PS2 package
@@ -88,9 +94,7 @@ public sealed class TestProject : IDisposable
     {
         Directory.SetCurrentDirectory(_previousDirectory);
         _projectManager.StopTreeWatcher();
-        Tree.Dispose();
-        Locator.CurrentMutable.UnregisterAll<ProjectManager>();
-        Locator.CurrentMutable.UnregisterAll<ProjectTreeController>();
+        Closing();
         ProjectContext.Reset();
         try
         {
@@ -100,13 +104,5 @@ public sealed class TestProject : IDisposable
         {
             // A file still held open only leaves some garbage in the temporary directory
         }
-    }
-
-    internal sealed class NullEventAggregator : IEventAggregator
-    {
-        public bool HandlerExistsFor(Type messageType) => false;
-        public void Subscribe(object subscriber, Func<Func<Task>, Task> marshal) { }
-        public void Unsubscribe(object subscriber) { }
-        public Task PublishAsync(object message, Func<Func<Task>, Task> marshal, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }

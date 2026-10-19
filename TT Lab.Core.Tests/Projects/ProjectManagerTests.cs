@@ -29,14 +29,12 @@ public sealed class ProjectManagerTests : IDisposable
         Assert.True(condition());
     }
 
-    // A plain test, off Avalonia's UI thread and with no dispatcher pumped for it: the core and its headless host alone
+    // The core and its headless host alone, without TT Lab: nothing follows the folders but the test
     [Fact]
     public async Task AProjectOpensAndClosesWithoutTheUi()
     {
         var beach = _project.Add(new LevelChunk { AdditionalPath = "levels/earth/hub/beach" }, "beach", package: _project.Project.Ps2Package);
         _project.Project.Serialize();
-        // The folders alone, without TT Lab's rows following them
-        _project.Tree.Dispose();
         var events = new List<string>();
         Folder? built = null;
         IProject? ready = null;

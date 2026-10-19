@@ -373,7 +373,7 @@ public sealed class TlmSceneryTests : IDisposable
                 // The items of the scenery's lists
                 foreach (var treeNode in node.GetData().GetIndexed("TreeNodes"))
                 {
-                    Assert.Subset(SchemaTests.KnownKeys("SceneryTreeNode", "Items")!, treeNode.Select(pair => pair.Key).ToHashSet());
+                    Assert.Subset(AddOnSchema.KnownKeys("SceneryTreeNode", "Items")!, treeNode.Select(pair => pair.Key).ToHashSet());
                     treeNodes++;
                 }
 
@@ -389,7 +389,7 @@ public sealed class TlmSceneryTests : IDisposable
 
         void Check(string type, JsonObject data, string element)
         {
-            var known = SchemaTests.KnownKeys(type, element);
+            var known = AddOnSchema.KnownKeys(type, element);
             Assert.True(known != null, $"The add-on doesn't know {type}");
             Assert.Subset(known, data.Select(pair => pair.Key).ToHashSet());
             checkedTypes.Add(type);

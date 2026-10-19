@@ -1,4 +1,3 @@
-using Splat;
 using TT_Lab.AssetData.Code;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
@@ -39,7 +38,7 @@ public sealed class ProjectOpeningTests : IDisposable
 
         Open();
 
-        var opened = Locator.Current.GetService<ProjectManager>()!.OpenedProject!;
+        var opened = _project.Manager.OpenedProject!;
         Assert.NotSame(_project.Project, opened);
         Assert.Equal("CRAB", ((IAsset)opened.AssetManager.GetAsset<GameObject>(crab.URI)).GetData<GameObjectData>().Name);
     }

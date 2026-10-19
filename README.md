@@ -54,7 +54,7 @@ python scripts/fetch_tools.py --os Linux   # or --os Windows
 Run the tests (they need no game data):
 
 ```bash
-dotnet test "TT Lab.Tests/TT Lab.Tests.csproj"
+dotnet test "TT Lab.sln"
 cd "TT Lab/BlenderTools"
 python -m unittest discover -s tests
 ```

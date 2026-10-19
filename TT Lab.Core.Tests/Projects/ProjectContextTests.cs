@@ -1,4 +1,3 @@
-using Splat;
 using TT_Lab.Assets;
 using TT_Lab.Project;
 using TT_Lab.Tests.Support;
@@ -19,7 +18,7 @@ public sealed class ProjectContextTests : IDisposable
     [Fact]
     public void TheOpenedProjectIsTheContexts()
     {
-        var manager = Locator.Current.GetService<ProjectManager>()!;
+        var manager = _project.Manager;
 
         Assert.Same(_project.Project, ProjectContext.Current);
         Assert.Same(manager, ProjectContext.Manager);
@@ -37,7 +36,7 @@ public sealed class ProjectContextTests : IDisposable
     public void AProjectReadIsItsManagersOpenedProject()
     {
         _project.Project.Serialize();
-        var manager = Locator.Current.GetService<ProjectManager>()!;
+        var manager = _project.Manager;
 
         TT_Lab.Project.Project.Deserialize(ProjectFile);
 
