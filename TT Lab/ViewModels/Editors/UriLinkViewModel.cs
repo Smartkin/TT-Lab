@@ -1,17 +1,14 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
-using System.Reflection;
 using System.Threading.Tasks;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 using Splat;
 using TT_Lab.AssetData;
 using TT_Lab.Assets;
-using TT_Lab.Assets.Instance;
 using TT_Lab.Attributes;
 using TT_Lab.Util;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
@@ -54,19 +51,10 @@ public partial class UriLinkViewModel : DocumentDataViewModel<LabURI>
     protected override void ApplyEditorAttributes()
     {
         base.ApplyEditorAttributes();
-        
-        _browseType = GetEditorParameter(BrowseType, typeof(IAsset))!;
-        if (_browseType == typeof(IAsset) && CurrentValue != LabURI.Empty)
-        {
-            var asset = AssetManager.Get().GetAsset(CurrentValue!);
-            _browseType = asset.GetType();
-        }
-        
-        _browseScope = GetEditorParameter(BrowseScope, LinkScope.Project);
-        _browseExcludeWhen = GetEditorParameter<string>(BrowseExcludeWhen);
-        _browseExcludeOwnerChunk = GetEditorParameter(BrowseExcludeOwnerChunk, false);
+
+        // A link of no particular kind takes its value's
+        _rule = FieldRule.Of(EditorParameters).ForValue(CurrentValue);
         _openInInspector = GetEditorParameter(OpenInInspector, false);
-        _isIncludeEmpty = GetEditorParameter(IncludeEmpty, false);
     }
 
     protected override void OnCurrentValueChanged()
@@ -93,18 +81,20 @@ public partial class UriLinkViewModel : DocumentDataViewModel<LabURI>
     private void UpdateMissingDependency()
     {
         // Game objects, their instances and behaviours of the other version can't be used whatever the dependencies
-        if (WhyNotOfThisVersion() is { } why)
+        var uri = CurrentValue;
+        var refusal = uri == null || uri == LabURI.Empty ? null : _rule.WhyNot(ContextOf(Property), uri, LinkChecks.Version | LinkChecks.Dependency);
+        if (refusal?.Check == LinkChecks.Version)
         {
             _missingDependency = null;
             IsMissingDependency = true;
             CanAddDependency = false;
-            MissingDependencyText = why;
+            MissingDependencyText = refusal.Reason;
             AddDependencyHint = string.Empty;
             return;
         }
 
-        _missingDependency = FindMissingDependency();
-        IsMissingDependency = _missingDependency != null;
+        _missingDependency = refusal is { Keeping: { } keeping, Dependency: { } dependency } ? (keeping, dependency) : null;
+        IsMissingDependency = refusal != null;
         CanAddDependency = _missingDependency != null;
         MissingDependencyText = MissingDependencyWarning;
         AddDependencyHint = _missingDependency is { } missing
@@ -112,60 +102,24 @@ public partial class UriLinkViewModel : DocumentDataViewModel<LabURI>
             : string.Empty;
     }
 
-    private string? WhyNotOfThisVersion()
+    /// <summary>
+    /// Where the link is: the asset holding it, the package keeping its value and the chunk it's in, by the targets of the nodes above it
+    /// </summary>
+    internal static HolderContext ContextOf(PropertyNode link) => HolderContext.Of(TargetsAbove(link), link.Graph?.Overrides);
+
+    private static IEnumerable<object?> TargetsAbove(PropertyNode link)
     {
-        var uri = CurrentValue;
-        var assets = AssetManager.Get();
-        if (uri == null || uri == LabURI.Empty || !assets.DoesAssetExist(uri))
+        for (var node = link.Parent; node != null; node = node.Parent)
         {
-            return null;
+            yield return node.Target;
         }
-
-        return AssetVersions.WhyNotUsableBy(CurrentPackage()?.URI, assets.GetAsset(uri));
     }
-
-    private (Package Current, Package Referenced)? FindMissingDependency()
-    {
-        var uri = CurrentValue;
-        var assets = AssetManager.Get();
-        if (uri == null || uri == LabURI.Empty || !assets.DoesAssetExist(uri))
-        {
-            return null;
-        }
-
-        var referenced = assets.GetAsset(uri);
-        var referencedPackage = referenced.Package;
-        if (referenced is Package || referencedPackage == null || CurrentPackage() is not { } current || assets.IsOwnOrDependency(current.URI, referencedPackage)
-            || !assets.DoesAssetExist(referencedPackage) || assets.GetAsset(referencedPackage) is not Package package)
-        {
-            return null;
-        }
-
-        return (current, package);
-    }
-
-    private Package? CurrentPackage() => PackageKeeping(Property);
 
     /// <summary>
     /// The package a link's value is kept in: its asset's, or for a chunk's view of an asset it shares the chunk's, which keeps the value as
     /// its own
     /// </summary>
-    internal static Package? PackageKeeping(PropertyNode link)
-    {
-        var assets = AssetManager.Get();
-        for (var node = link.Parent; node != null; node = node.Parent)
-        {
-            if (node.Target is not IAsset asset)
-            {
-                continue;
-            }
-
-            var package = asset is SerializableAsset { OverriddenAsset: not null } && link.Graph?.Overrides is { } overrides ? overrides.Chunk.Package : asset.Package;
-            return package != null && assets.DoesAssetExist(package) && assets.GetAsset(package) is Package found ? found : null;
-        }
-
-        return null;
-    }
+    internal static Package? PackageKeeping(PropertyNode link) => ContextOf(link).KeepingPackage;
 
     [ReactiveCommand]
     private async Task AddDependency()
@@ -199,60 +153,17 @@ public partial class UriLinkViewModel : DocumentDataViewModel<LabURI>
     /// <summary>
     /// What the link browser offers: the assets of the link's type in its scope, without the excluded ones
     /// </summary>
-    internal List<LabURI> GetBrowseCandidates()
-    {
-        var assetManager = AssetManager.Get();
-        var resourcesToBrowse = new List<LabURI>();
-        switch (_browseScope)
-        {
-            case LinkScope.Project:
-                // A link of no particular type offers everything, the browser tells the types apart
-                resourcesToBrowse.AddRange(_browseType == typeof(IAsset) ? assetManager.GetAllAssetUris() : assetManager.GetAllAssetUrisOf(_browseType));
-                break;
-            case LinkScope.Document:
-                resourcesToBrowse.AddRange(Document.Uris);
-                break;
-            case LinkScope.Chunk:
-            {
-                var (package, chunk) = GetOwnerChunkPath();
-                resourcesToBrowse.AddRange(assetManager.GetAllAssetUrisOf(_browseType)
-                    .Where(uri => assetManager.GetAsset(uri) is SerializableInstance instance && instance.Package == package && instance.Chunk == chunk));
-                break;
-            }
-        }
+    internal List<LabURI> GetBrowseCandidates() => _rule.Candidates(BrowseContext());
 
-        if (_browseExcludeWhen != null)
-        {
-            resourcesToBrowse.RemoveAll(IsExcludedFromBrowsing);
-        }
-
-        if (_browseExcludeOwnerChunk)
-        {
-            var ownerChunk = GetOwnerChunk();
-            resourcesToBrowse.RemoveAll(link => link != LabURI.Empty && link == ownerChunk);
-        }
-
-        // The other version's assets are offered but for the game objects, instances and behaviours, which only their version uses
-        if (CurrentPackage() is { } current)
-        {
-            resourcesToBrowse.RemoveAll(link => link != LabURI.Empty && assetManager.DoesAssetExist(link)
-                                                && AssetVersions.WhyNotUsableBy(current.URI, assetManager.GetAsset(link)) != null);
-        }
-
-        if (_isIncludeEmpty)
-        {
-            resourcesToBrowse.Add(LabURI.Empty);
-        }
-
-        return resourcesToBrowse;
-    }
+    // Where the link is, with the document's assets for a link browsing them
+    internal HolderContext BrowseContext() => ContextOf(Property).WithDocumentAssets(Document.Uris);
 
     [ReactiveCommand]
     private async Task<LabURI> SelectUriFromLink()
     {
         var uri = CurrentValue;
         var resourcesToBrowse = GetBrowseCandidates();
-        var linkBrowser = new ResourceBrowserViewModel(_browseType, resourcesToBrowse, uri);
+        var linkBrowser = new ResourceBrowserViewModel(_rule.Kind, resourcesToBrowse, uri);
         var linkBrowserDialogue = new ResourceBrowserView
         {
             DataContext = linkBrowser
@@ -268,63 +179,10 @@ public partial class UriLinkViewModel : DocumentDataViewModel<LabURI>
         return uri!;
     }
 
-    private bool IsExcludedFromBrowsing(LabURI uri) => IsExcludedFromBrowsing(uri, _browseExcludeWhen!);
-
-    /// <summary>
-    /// Whether a link field that leaves out the assets the condition (a boolean property of theirs) is true of leaves the asset out
-    /// </summary>
-    internal static bool IsExcludedFromBrowsing(LabURI uri, string condition)
-    {
-        if (uri == LabURI.Empty)
-        {
-            return false;
-        }
-
-        var asset = AssetManager.Get().GetAsset(uri);
-        var property = asset.GetType().GetProperty(condition, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        return property?.GetValue(asset) is true;
-    }
-
-    // The link can be edited either as a part of the chunk's document or from within one of the chunk's resources
-    // The chunk the edited asset belongs to: the chunk itself or the instance's chunk, as the package and chunk path
-    private (LabURI? Package, string? Chunk) GetOwnerChunkPath()
-    {
-        for (var node = Property.Parent; node != null; node = node.Parent)
-        {
-            switch (node.Target)
-            {
-                case LevelChunk chunk:
-                    return (chunk.Package, chunk.AdditionalPath);
-                case SerializableInstance { Chunk: not null } instance:
-                    return (instance.Package, instance.Chunk);
-            }
-        }
-
-        return (null, null);
-    }
-
-    private LabURI GetOwnerChunk() => OwnerChunkOf(Property);
-
     /// <summary>
     /// The chunk the asset a link is in belongs to: the chunk itself or the instance's chunk
     /// </summary>
-    internal static LabURI OwnerChunkOf(PropertyNode link)
-    {
-        for (var node = link.Parent; node != null; node = node.Parent)
-        {
-            switch (node.Target)
-            {
-                case LevelChunk chunk:
-                    return chunk.URI;
-                case SerializableInstance { Chunk: not null } instance:
-                    var ownerChunk = AssetManager.Get().GetAllAssetsOf<LevelChunk>()
-                        .FirstOrDefault(c => c.Package == instance.Package && c.AdditionalPath == instance.Chunk);
-                    return ownerChunk?.URI ?? LabURI.Empty;
-            }
-        }
-
-        return LabURI.Empty;
-    }
+    internal static LabURI OwnerChunkOf(PropertyNode link) => ContextOf(link).OwnerChunk;
 
     [ReactiveCommand]
     private void OpenDocument()
@@ -361,18 +219,16 @@ public partial class UriLinkViewModel : DocumentDataViewModel<LabURI>
     public const string BrowseExcludeOwnerChunk = EditorParams.BrowseExcludeOwnerChunk;
     public const string IncludeEmpty = EditorParams.IncludeEmpty;
     
-    private Type _browseType = typeof(IAsset);
-    private LinkScope _browseScope = LinkScope.Project;
+    private FieldRule _rule = FieldRule.Any;
     private bool _openInInspector = false;
-    private string? _browseExcludeWhen;
-    private bool _isIncludeEmpty = false;
-    private bool _browseExcludeOwnerChunk;
 
     // The kind of asset the link takes, its rules read without the field being shown (replacing many links at once), what it takes is
     // GetBrowseCandidates
-    internal Type ReadReplacementKind()
+    internal Type ReadReplacementKind() => ReadRule().Kind;
+
+    internal FieldRule ReadRule()
     {
         ApplyEditorAttributes();
-        return _browseType;
+        return _rule;
     }
 }

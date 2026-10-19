@@ -9,31 +9,32 @@ using TT_Lab.ViewModels.Editors.Descs;
 namespace TT_Lab.ViewModels.Editors.PropertyGraph;
 
 // A link the inspector lets be edited, of the kind of asset its field takes. What it can be replaced with is what its own link browser
-// offers (its scope, exclusions and the version's assets)
+// offers, its field's rules where it is (its scope, exclusions and the version's assets)
 public sealed class ReplaceableLink
 {
-    private readonly UriLinkViewModel _editor;
     private HashSet<LabURI>? _candidates;
 
-    internal ReplaceableLink(PropertyNode node, UriLinkViewModel editor, Type kind, string caption)
+    internal ReplaceableLink(PropertyNode node, FieldRule rule, HolderContext context, string caption)
     {
         Node = node;
         Path = node.Path;
-        _editor = editor;
-        Kind = kind;
+        Rule = rule;
+        Context = context;
         Caption = caption;
         Original = node.GetValue<LabURI>() ?? LabURI.Empty;
     }
 
     public PropertyNode Node { get; }
     public string Path { get; }
-    public Type Kind { get; }
+    public FieldRule Rule { get; }
+    public HolderContext Context { get; }
+    public Type Kind => Rule.Kind;
     public string Caption { get; }
 
     // What it linked when the dialogue listed it
     public LabURI Original { get; }
 
-    public IReadOnlySet<LabURI> Candidates => _candidates ??= _editor.GetBrowseCandidates().ToHashSet();
+    public IReadOnlySet<LabURI> Candidates => _candidates ??= Rule.Candidates(Context).ToHashSet();
 }
 
 // A part of the asset with links in it, the way the inspector shows it: an object, a list or one of its elements
@@ -81,7 +82,7 @@ internal static class LinkReplacement
             switch (editor)
             {
                 case UriLinkViewModel link:
-                    branch.Links.Add(new ReplaceableLink(child, link, link.ReadReplacementKind(), childCaption));
+                    branch.Links.Add(new ReplaceableLink(child, link.ReadRule(), link.BrowseContext(), childCaption));
                     break;
                 case DocumentModelViewModel or DocumentCollectionViewModel:
                     var inner = Find(document, child, childCaption);
