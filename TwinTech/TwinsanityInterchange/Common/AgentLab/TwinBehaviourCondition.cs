@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using Twinsanity.AgentLab.Resolvers;
 using Twinsanity.AgentLab.Resolvers.Interfaces;
+using Twinsanity.AgentLab.Syntax;
 using Twinsanity.Libraries;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab;
 using Twinsanity.TwinsanityInterchange.Interfaces;
@@ -104,18 +105,13 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
         {
             if (IsPlainElse)
             {
-                StringUtils.WriteLineTabulated(writer, "else {", tabs);
+                StringUtils.WriteLineTabulated(writer, AgentLabFormat.ElseHead, tabs);
                 DecompileValues(writer, tabs + 1, true);
                 return;
             }
-            {
-                var defs = PS2BehaviourGraph.GetAgentLabDefs();
-                StringUtils.WriteTabulated(writer, $"if {MapIndex(ConditionIndex, defs)}({(ReadsParameter ? Parameter.ToString() : "")})", tabs);
-                writer.Write(NotGate ? " < " : " > ");
-                writer.Write(TaggedValue.FloatLiteral(Threshold) ?? Threshold.ToString("R", CultureInfo.InvariantCulture));
-                writer.WriteLine(" {");
-            }
 
+            var defs = PS2BehaviourGraph.GetAgentLabDefs();
+            StringUtils.WriteLineTabulated(writer, AgentLabFormat.IfHead(MapIndex(ConditionIndex, defs), ReadsParameter ? Parameter.ToString() : "", NotGate, Threshold), tabs);
             DecompileValues(writer, tabs + 1);
         }
 
@@ -125,19 +121,9 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
         /// </summary>
         public void DecompileValues(StreamWriter writer, int tabs, bool includeThreshold = false)
         {
-            if (includeThreshold && Threshold != DefaultThreshold)
+            foreach (var value in AgentLabFormat.BodyValues(Threshold, TimeWindow, Weight, false, includeThreshold))
             {
-                StringUtils.WriteLineTabulated(writer, $"threshold = {TaggedValue.FloatLiteral(Threshold) ?? Threshold.ToString("R", CultureInfo.InvariantCulture)};", tabs);
-            }
-
-            if (TimeWindow != 0.0f)
-            {
-                StringUtils.WriteLineTabulated(writer, $"window = {TaggedValue.FloatLiteral(TimeWindow) ?? TimeWindow.ToString("R", CultureInfo.InvariantCulture)};", tabs);
-            }
-
-            if (Weight != DefaultWeight(Threshold))
-            {
-                StringUtils.WriteLineTabulated(writer, $"weight = {TaggedValue.FloatLiteral(Weight) ?? Weight.ToString("R", CultureInfo.InvariantCulture)};", tabs);
+                StringUtils.WriteLineTabulated(writer, value, tabs);
             }
         }
 

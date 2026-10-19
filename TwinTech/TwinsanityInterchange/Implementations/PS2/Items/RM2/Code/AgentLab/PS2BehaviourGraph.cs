@@ -8,6 +8,7 @@ using Twinsanity.AgentLab.AgentLabObjectDescs.PS2;
 using Twinsanity.AgentLab.Resolvers;
 using Twinsanity.AgentLab.Resolvers.Interfaces;
 using Twinsanity.AgentLab.Resolvers.Interfaces.Decompiler;
+using Twinsanity.AgentLab.Syntax;
 using Twinsanity.Libraries;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
@@ -72,15 +73,15 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
                 starter = graphResolver.GetStarterResolver().ResolveStarter();
             }
             
-            StringUtils.WriteLineTabulated(writer, $"[StartFrom(State_{StartState})]", tabs);
+            StringUtils.WriteLineTabulated(writer, AgentLabFormat.StartFromAttribute(AgentLabFormat.StateName(StartState)), tabs);
             var priority = starter?.Priority ?? Priority;
-            StringUtils.WriteLineTabulated(writer, $"[Priority({priority})]", tabs);
+            StringUtils.WriteLineTabulated(writer, AgentLabFormat.PriorityAttribute(priority), tabs);
             // The graph has a priority of its own next to its starter's
             if (starter != null && Priority != 0)
             {
-                StringUtils.WriteLineTabulated(writer, $"[GraphPriority({Priority})]", tabs);
+                StringUtils.WriteLineTabulated(writer, AgentLabFormat.GraphPriorityAttribute(Priority), tabs);
             }
-            StringUtils.WriteLineTabulated(writer, $"behaviour {Name} {{", tabs);
+            StringUtils.WriteLineTabulated(writer, AgentLabFormat.BehaviourHeader(Name), tabs);
 
             if (starter != null)
             {
@@ -94,7 +95,7 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
                 var stateResolver = graphResolver?.GetStateResolvers()?.GetStateResolver(index++);
                 state.Decompile(stateResolver, writer, tabs + 1);
             }
-            StringUtils.WriteLineTabulated(writer, "}", tabs);
+            StringUtils.WriteLineTabulated(writer, AgentLabFormat.CloseBrace, tabs);
         }
 
         public override void Read(BinaryReader reader, int length)
