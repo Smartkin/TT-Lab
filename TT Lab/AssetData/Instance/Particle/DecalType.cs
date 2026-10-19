@@ -4,7 +4,6 @@ using System.Linq;
 using Newtonsoft.Json;
 using TT_Lab.Attributes;
 using TT_Lab.Util;
-using TT_Lab.ViewModels.Editors;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Common.Particles;
 
@@ -59,7 +58,7 @@ public class DecalType : IDocumentModel
     [Editable] public Int32 VariantCount { get; set; }
 
     [Editable]
-    [EditorParam(DocumentCollectionViewModel.IsCollectionEditable, false)]
+    [EditorParam(EditorParams.IsCollectionEditable, false)]
     public List<DecalVariant> Variants { get; set; }
 
     // The tools' memory
@@ -105,7 +104,7 @@ public class DecalVariant : IDocumentModel
         return name;
     }
 
-    [Editable] [EditorParam(TextFieldViewModel.TextFieldStringLength, 8U)] [EditorParam(TextFieldViewModel.TextFieldAsciiOnly, true)]
+    [Editable] [EditorParam(EditorParams.TextFieldStringLength, 8U)] [EditorParam(EditorParams.TextFieldAsciiOnly, true)]
     public string Name { get; set; } = "NULL";
 
     // What the tools left in the name's buffer after its NUL, written back so the file stays the same
@@ -113,11 +112,11 @@ public class DecalVariant : IDocumentModel
     public string? NameLeftover { get; set; }
 
     [Editable(Caption = "Colors (r, g, b, alpha)")]
-    [EditorParam(DocumentCollectionViewModel.IsCollectionEditable, false)]
+    [EditorParam(EditorParams.IsCollectionEditable, false)]
     public Vector4[] Colors { get; set; } = [new(), new(), new(), new()];
 
     [Editable(Caption = "Sizes (x, y, z, time; the first's W the lifetime)")]
-    [EditorParam(DocumentCollectionViewModel.IsCollectionEditable, false)]
+    [EditorParam(EditorParams.IsCollectionEditable, false)]
     public Vector4[] Sizes { get; set; } = [new(), new(), new(), new()];
 
     [JsonProperty(Required = Required.Always)] public UInt32 NameLeftover1 { get; set; }
@@ -160,7 +159,7 @@ public class DecalUvPacket : IDocumentModel
 
     // Texture coordinates (u, v, u, v) of the decal images on the decal texture
     [Editable]
-    [EditorParam(DocumentCollectionViewModel.IsCollectionEditable, false)]
+    [EditorParam(EditorParams.IsCollectionEditable, false)]
     public Vector4[] Uvs { get; set; }
 
     // The game uploads (this + 1) × 2 of the vectors

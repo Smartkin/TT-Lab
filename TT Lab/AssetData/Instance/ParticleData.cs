@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using GlmSharp;
 using TT_Lab.AssetData.Graphics;
 using TT_Lab.AssetData.Instance.Particle;
 using TT_Lab.Assets;
@@ -11,12 +10,6 @@ using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
-using TT_Lab.Extensions;
-using TT_Lab.Rendering.Objects;
-using TT_Lab.ViewModels;
-using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.PropertyGraph;
-using TT_Lab.ViewModels.Interfaces;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM;
@@ -43,15 +36,15 @@ public class ParticleData : AbstractAssetData
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "The game keeps 300 particle systems at once, the default chunk's first (255 on the PS2) and then every loaded chunk's")]
-    [EditorParam(DocumentModelViewModel.EditorExplicitOrder, -10)]
-    [EditorParam(DocumentCollectionViewModel.MaxCount, MaxLoadedSystems)]
+    [EditorParam(EditorParams.ExplicitOrder, -10)]
+    [EditorParam(EditorParams.MaxCount, MaxLoadedSystems)]
     public List<ParticleSystem> ParticleSystems { get; set; }
     
     [JsonProperty(Required = Required.Always)]
     [Editable]
-    [EditorParam(DocumentModelViewModel.EditorExplicitOrder, -10)]
+    [EditorParam(EditorParams.ExplicitOrder, -10)]
     [EditorHiddenWhen(nameof(CannotHaveEmitters))]
-    [EditorParam(DocumentCollectionViewModel.MaxCount, MaxLoadedEmitters)]
+    [EditorParam(EditorParams.MaxCount, MaxLoadedEmitters)]
     public List<ParticleSystemInstance> ParticleInstances { get; set; }
 
     // The default chunk's particles only hold the systems every chunk can use
@@ -188,57 +181,5 @@ public class ParticleData : AbstractAssetData
         {
             emitter.Write(writer);
         }
-    }
-
-    public override List<ViewportObject> GetViewportObjects(ViewportContext viewportContext, PropertyNode property)
-    {
-        var viewportObjects = new List<ViewportObject>();
-        if (ParticleInstances.Count == 0)
-        {
-            return viewportObjects;
-        }
-        
-        var pages = GetTexturePages();
-        var pageBlends = GetPageBlends();
-        var instIdx = 0;
-        foreach (var inst in ParticleInstances)
-        {
-            var visual = viewportContext.EditingContext.CreateParticleBillboard();
-            var color = System.Drawing.Color.FromKnownColor(System.Drawing.KnownColor.Blue);
-            visual.Diffuse = new vec4(color.R / 255.0f, color.G / 255.0f, color.B / 255.0f,  color.A / 255.0f * 0.5f);
-        
-            // Same size as the billboard
-            var size = vec3.Ones * 2.0f;
-            var offset = -vec3.Ones;
-            var editableObject = new EditableObject(viewportContext.RenderContext, visual, $"{Owner.FullDataPath}{instIdx}", offset, size);
-            color = System.Drawing.Color.FromKnownColor(System.Drawing.KnownColor.LightBlue);
-            editableObject.SelectedColor = new vec4(color.R / 255.0f, color.G / 255.0f, color.B / 255.0f,  color.A / 255.0f * 0.25f);
-            editableObject.UnselectedColor = visual.Diffuse;
-            editableObject.SetPosition(inst.Position.ToGlm());
-
-            var emitter = new ParticleEmitter(viewportContext.RenderContext, $"{Owner.FullDataPath}{instIdx} particles", pages, pageBlends, instIdx);
-            emitter.Configure(FindSystem(inst.Name)?.System, inst);
-            editableObject.AddChild(emitter);
-
-            var particleProp = property.Find($"[data].AssetData.{nameof(ParticleInstances)}[{instIdx++}].{nameof(ParticleSystemInstance.Position)}")!;
-            var systems = property.Find($"[data].AssetData.{nameof(ParticleSystems)}")!;
-            var emitterData = inst;
-            viewportObjects.Add(new ViewportObject(editableObject, particleProp.Path, property)
-            {
-                Position = particleProp,
-                Category = ViewportObjectCategory.Particles,
-                InspectorFocus = particleProp.Parent,
-                DuplicatedElement = particleProp.Parent,
-                // The emitter's system can be renamed or edited, or it can be pointed at another one
-                RenderDependencies = [particleProp.Parent!, systems],
-                Refresh = () =>
-                {
-                    emitter.Configure(FindSystem(emitterData.Name)?.System, emitterData);
-                    return true;
-                },
-            });
-        }
-        
-        return viewportObjects;
     }
 }

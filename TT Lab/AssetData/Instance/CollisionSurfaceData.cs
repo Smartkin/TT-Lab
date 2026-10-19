@@ -6,9 +6,6 @@ using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Attributes;
 using TT_Lab.Util;
-using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.Descs;
-using TT_Lab.ViewModels.Editors.Instance;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces;
@@ -21,6 +18,9 @@ namespace TT_Lab.AssetData.Instance;
 public class CollisionSurfaceData : AbstractAssetData
 {
     public const int MaxSurfaces = 128;
+
+    // The particle index of a surface that plays none
+    public const UInt16 NoParticleSystem = 0xFFFF;
 
     private const string SoundKinds = "The game plays a surface's sounds by contact kind (0 impact, 1 and 2 steps, 3 land, 4 hard impact, 5 scrape): " +
                                       "objects landing on it play 0 (4 when hard) and 5 while scraping along, scripts play any with DoSound's surface sound kind. " +
@@ -51,9 +51,9 @@ public class CollisionSurfaceData : AbstractAssetData
         HardImpactSoundId = LabURI.Empty;
         LandSoundId = LabURI.Empty;
         ScrapeSoundId = LabURI.Empty;
-        ImpactParticles = DefaultParticleSystemFieldViewModel.None;
-        HardImpactParticles = DefaultParticleSystemFieldViewModel.None;
-        StepParticles = DefaultParticleSystemFieldViewModel.None;
+        ImpactParticles = NoParticleSystem;
+        HardImpactParticles = NoParticleSystem;
+        StepParticles = NoParticleSystem;
     }
 
     public CollisionSurfaceData(IAsset asset, ITwinSurface collisionSurface) : this(asset)
@@ -73,8 +73,8 @@ public class CollisionSurfaceData : AbstractAssetData
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Impact sound", Hint = "Contact kind 0: objects landing on the surface and touching water. " + SoundKinds)]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(SoundEffect))]
-    [EditorParam(UriLinkViewModel.IncludeEmpty, true)]
+    [EditorParam(EditorParams.BrowseType, typeof(SoundEffect))]
+    [EditorParam(EditorParams.IncludeEmpty, true)]
     [OnReferenceDeleted(DeletedReferenceAction.Clear)]
     public LabURI ImpactSoundId { get; set; }
 
@@ -83,20 +83,20 @@ public class CollisionSurfaceData : AbstractAssetData
     public Single ImpactSoundVolume { get => PhysicsParameters[SurfacePhysics.ImpactSoundVolume]; set => PhysicsParameters[SurfacePhysics.ImpactSoundVolume] = value; }
 
     [JsonProperty(Required = Required.Always)]
-    [Editable(Caption = "Impact particles", Hint = "Played on impact (contact kind 0) and when objects touch water. " + ParticleKinds, EditorDescType = typeof(DefaultParticleSystemEditorDesc))]
+    [Editable(Caption = "Impact particles", Hint = "Played on impact (contact kind 0) and when objects touch water. " + ParticleKinds, Editor = EditorKeys.DefaultParticleSystem)]
     public UInt16 ImpactParticles { get; set; }
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Step sound 1", Hint = "Contact kind 1, played by scripts. " + SoundKinds)]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(SoundEffect))]
-    [EditorParam(UriLinkViewModel.IncludeEmpty, true)]
+    [EditorParam(EditorParams.BrowseType, typeof(SoundEffect))]
+    [EditorParam(EditorParams.IncludeEmpty, true)]
     [OnReferenceDeleted(DeletedReferenceAction.Clear)]
     public LabURI StepSoundId1 { get; set; }
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Step sound 2", Hint = "Contact kind 2, played by scripts")]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(SoundEffect))]
-    [EditorParam(UriLinkViewModel.IncludeEmpty, true)]
+    [EditorParam(EditorParams.BrowseType, typeof(SoundEffect))]
+    [EditorParam(EditorParams.IncludeEmpty, true)]
     [OnReferenceDeleted(DeletedReferenceAction.Clear)]
     public LabURI StepSoundId2 { get; set; }
 
@@ -105,13 +105,13 @@ public class CollisionSurfaceData : AbstractAssetData
     public Single StepSoundVolume { get => PhysicsParameters[SurfacePhysics.StepSoundVolume]; set => PhysicsParameters[SurfacePhysics.StepSoundVolume] = value; }
 
     [JsonProperty(Required = Required.Always)]
-    [Editable(Caption = "Step particles", Hint = "Played with the step sounds (contact kinds 1 and 2). " + ParticleKinds, EditorDescType = typeof(DefaultParticleSystemEditorDesc))]
+    [Editable(Caption = "Step particles", Hint = "Played with the step sounds (contact kinds 1 and 2). " + ParticleKinds, Editor = EditorKeys.DefaultParticleSystem)]
     public UInt16 StepParticles { get; set; }
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Land sound", Hint = "Contact kind 3, played by scripts (on sand it throws sand up too)")]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(SoundEffect))]
-    [EditorParam(UriLinkViewModel.IncludeEmpty, true)]
+    [EditorParam(EditorParams.BrowseType, typeof(SoundEffect))]
+    [EditorParam(EditorParams.IncludeEmpty, true)]
     [OnReferenceDeleted(DeletedReferenceAction.Clear)]
     public LabURI LandSoundId { get; set; }
 
@@ -121,8 +121,8 @@ public class CollisionSurfaceData : AbstractAssetData
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Hard impact sound", Hint = "Contact kind 4: objects landing hard on the surface")]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(SoundEffect))]
-    [EditorParam(UriLinkViewModel.IncludeEmpty, true)]
+    [EditorParam(EditorParams.BrowseType, typeof(SoundEffect))]
+    [EditorParam(EditorParams.IncludeEmpty, true)]
     [OnReferenceDeleted(DeletedReferenceAction.Clear)]
     public LabURI HardImpactSoundId { get; set; }
 
@@ -131,13 +131,13 @@ public class CollisionSurfaceData : AbstractAssetData
     public Single HardImpactSoundVolume { get => PhysicsParameters[SurfacePhysics.HardImpactSoundVolume]; set => PhysicsParameters[SurfacePhysics.HardImpactSoundVolume] = value; }
 
     [JsonProperty(Required = Required.Always)]
-    [Editable(Caption = "Hard impact particles", Hint = "Played on a hard impact (contact kind 4). " + ParticleKinds, EditorDescType = typeof(DefaultParticleSystemEditorDesc))]
+    [Editable(Caption = "Hard impact particles", Hint = "Played on a hard impact (contact kind 4). " + ParticleKinds, Editor = EditorKeys.DefaultParticleSystem)]
     public UInt16 HardImpactParticles { get; set; }
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Scrape sound", Hint = "Contact kind 5: objects scraping along the surface")]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(SoundEffect))]
-    [EditorParam(UriLinkViewModel.IncludeEmpty, true)]
+    [EditorParam(EditorParams.BrowseType, typeof(SoundEffect))]
+    [EditorParam(EditorParams.IncludeEmpty, true)]
     [OnReferenceDeleted(DeletedReferenceAction.Clear)]
     public LabURI ScrapeSoundId { get; set; }
 
@@ -164,7 +164,7 @@ public class CollisionSurfaceData : AbstractAssetData
 
     [JsonIgnore]
     [Editable(Hint = "The downhill pull works on ground whose normal's Y is below this: 0.98 (11 degrees of slope) or 0.99 (8 degrees) on the slippy surfaces")]
-    [EditorLinkedField(typeof(DownhillSlopeRead), nameof(DownhillPull))]
+    [ReadWhen(typeof(DownhillSlopeRead), nameof(DownhillPull))]
     public Single DownhillPullSlope { get => PhysicsParameters[SurfacePhysics.DownhillPullSlope]; set => PhysicsParameters[SurfacePhysics.DownhillPullSlope] = value; }
 
     /// <summary>
@@ -179,17 +179,17 @@ public class CollisionSurfaceData : AbstractAssetData
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Contact message", Hint = "What touching the surface does: handed to the player standing on it with bit 9 of the mask and to the agents of rigid bodies touching it with bit 8. The deadly surfaces deal 100 hit points of their kind of hit")]
-    [EditorLinkedField(typeof(ContactMessageRead), nameof(CollisionMask))]
+    [ReadWhen(typeof(ContactMessageRead), nameof(CollisionMask))]
     public ContactMessage ContactMessage { get; set; }
 
     // Only handed on with one of the mask's message bits, the downhill pull's slope only matters with a pull
-    private sealed class ContactMessageRead : ReadWhen<CollisionSurfaceData>
+    private sealed class ContactMessageRead : ReadRule<CollisionSurfaceData>
     {
         protected override Boolean IsRead(CollisionSurfaceData owner) =>
             (owner.CollisionMask & (SurfaceCollisionFlags.SendsContactMessageToObjects | SurfaceCollisionFlags.SendsContactMessageToPlayer)) != 0;
     }
 
-    private sealed class DownhillSlopeRead : ReadWhen<CollisionSurfaceData>
+    private sealed class DownhillSlopeRead : ReadRule<CollisionSurfaceData>
     {
         protected override Boolean IsRead(CollisionSurfaceData owner) => owner.DownhillPull > 0;
     }

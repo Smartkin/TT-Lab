@@ -25,7 +25,7 @@ public record DefaultParticleSystemChoice(UInt16 Index, string Name)
 public partial class DefaultParticleSystemFieldViewModel(DocumentViewModel document, PropertyNode node, params DocumentNodeViewModel[] dependencies)
     : DocumentDataViewModel<UInt16>(document, node, dependencies)
 {
-    public const UInt16 None = 0xFFFF;
+    public const UInt16 None = CollisionSurfaceData.NoParticleSystem;
 
     private IReadOnlyList<DefaultParticleSystemChoice> _choices = [];
 
