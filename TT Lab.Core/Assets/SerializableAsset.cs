@@ -196,7 +196,8 @@ public abstract class SerializableAsset : IAsset
         return hashResult;
     }
 
-    // The ID the build gives loaded data of the text (GetStringified and the salt)
+    // The CRC32 of the text's UTF-8 bytes: the ID the build gives loaded data of the text (GetStringified and the salt), and the ID of a
+    // package, chunk or file of the game outside of chunks of its URI
     public static UInt32 HashOf(string stringified)
     {
         return SharpHash.Base.HashFactory.Checksum.CreateCRC(CRCStandard.CRC32).ComputeString(stringified, new UTF8Encoding()).GetUInt32();

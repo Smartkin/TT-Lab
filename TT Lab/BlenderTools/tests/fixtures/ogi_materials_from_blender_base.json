@@ -40,7 +40,7 @@
       "LodParamK": 65467,
       "LodParamL": 0,
       "TextureId": {
-        "_uri": "res://Global PS2_Test/Texture/Fur"
+        "_uri": "res://Global PS2/Texture/Fur"
       },
       "UnusedValue": 4,
       "XScrollSettings": 0,
@@ -105,7 +105,7 @@
       "LodParamK": 0,
       "LodParamL": 0,
       "TextureId": {
-        "_uri": "res://Global PS2_Test/Texture/Gloss"
+        "_uri": "res://Global PS2/Texture/Gloss"
       },
       "UnusedValue": 0,
       "XScrollSettings": 1,

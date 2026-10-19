@@ -97,7 +97,7 @@ public sealed class PrefabPicturesTests : IDisposable
         var wumpaB = Save("Wumpa B", wumpa.URI);
         var crabPrefab = Save("Crab", crab.URI);
         var soundPrefab = Save("Sound", sound.URI);
-        var gone = Save("Gone", new LabURI("res://Global PS2_Test/GameObject/Gone"));
+        var gone = Save("Gone", new LabURI("res://Global PS2/GameObject/Gone"));
         var group = Save("Group", crab.URI, PrefabKind.Group);
         var pictured = Save("Pictured", crab.URI);
         File.WriteAllBytes(PictureOf(pictured), [1, 2, 3]);

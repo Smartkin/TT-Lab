@@ -41,7 +41,7 @@ All numbers are little endian. Arrays live in the binary data and the JSON point
 Parts refer to materials by their index in `materials`. A material is one of the project's `Material` assets:
 
 ```json
-{ "uri": "res://Global PS2_Project/Material/lambert2", "name": "lambert2" }
+{ "uri": "res://Global PS2/Material/lambert2", "name": "lambert2" }
 ```
 
 A file the Blender add-on writes has `"exported_by": "twin_tech_tools <version>"` at its top, which TT Lab's own files never have. TT Lab
@@ -77,8 +77,8 @@ TT Lab writes the file again with what it made of Blender's as its own: the mate
 textures, which the add-on takes as the project's from then on:
 
 ```json
-{ "uri": "res://PS2_Project/Material/Hat", "name": "Hat", "blender_id": "<uuid>",
-  "images": [ { "blender_id": "<uuid>", "uri": "res://PS2_Project/Texture/Hat" } ] }
+{ "uri": "res://PS2/Material/Hat", "name": "Hat", "blender_id": "<uuid>",
+  "images": [ { "blender_id": "<uuid>", "uri": "res://PS2/Texture/Hat" } ] }
 ```
 
 The materials and textures made for a model that a file the add-on wrote no longer uses are deleted once nothing else uses them. An

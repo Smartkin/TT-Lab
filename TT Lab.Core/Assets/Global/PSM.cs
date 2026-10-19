@@ -13,7 +13,7 @@ public class PSM : GlobalAsset
 
     public PSM() { }
 
-    public PSM(LabURI package, Boolean needVariant, String variant, String name, ITwinPSM psm) : base((UInt32)Guid.NewGuid().GetHashCode(), name, package, needVariant, variant)
+    public PSM(LabURI package, Boolean needVariant, String variant, String name, ITwinPSM psm) : base(0, name, package, needVariant, variant)
     {
         AssetData = new PSMData(this, psm);
     }

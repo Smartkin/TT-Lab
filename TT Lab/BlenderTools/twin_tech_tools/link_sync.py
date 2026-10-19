@@ -965,7 +965,7 @@ _KEEPS_DRAWING = ("material_changed", "relink_material", "picture_changed", "pic
 
 def _others(link: Link) -> typing.Any:
     """The scene's materials and pictures by their projects (materials.ProjectBlocks) for the link's: TT Lab tells of its project's URIs,
-    which another project of the same name has too."""
+    and every other project has the game's assets' too, another project of the same name all of them."""
     from . import materials
 
     if _in_batch[0] and link.root_folder in _batch_blocks:

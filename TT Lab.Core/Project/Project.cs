@@ -311,11 +311,13 @@ public class Project : IProject
         {
             asset.Value.PostDeserialize();
         }
-        pr.BasePackage = (Package)assets.Values.First(a => a.Name == pr.Name);
-        pr.GlobalPackagePS2 = (Package)assets.Values.First(a => a.Name == $"Global PS2_{pr.Name}");
-        pr.GlobalPackageXbox = (Package)assets.Values.First(a => a.Name == $"Global XBOX_{pr.Name}");
-        pr.Ps2Package = (Package)assets.Values.First(a => a.Name == $"PS2_{pr.Name}");
-        pr.XboxPackage = (Package)assets.Values.First(a => a.Name == $"XBOX_{pr.Name}");
+        pr.BasePackage = PackageAt(new LabURI($"res://{pr.Name}"));
+        pr.GlobalPackagePS2 = PackageAt(RetailPackages.UriOf(GamePlatform.PS2, true));
+        pr.GlobalPackageXbox = PackageAt(RetailPackages.UriOf(GamePlatform.Xbox, true));
+        pr.Ps2Package = PackageAt(RetailPackages.UriOf(GamePlatform.PS2, false));
+        pr.XboxPackage = PackageAt(RetailPackages.UriOf(GamePlatform.Xbox, false));
+
+        Package PackageAt(LabURI uri) => assets.GetValueOrDefault(uri) as Package ?? throw new ProjectException($"The project has no package {uri.GetPackageName()}");
     }
 
     public void CopyDiscContents()
@@ -350,22 +352,28 @@ public class Project : IProject
         return $"{ProjectPath}/disc/{name}";
     }
 
+    // The game's packages have the same names in every project, the project's own package is named after the project
     public void CreateBasePackages()
     {
+        if (RetailPackages.WhyNotPackageName(Name) is { } why)
+        {
+            throw new ProjectException($"A project can't be named {Name}: {why}");
+        }
+
         BasePackage = new Package(Name);
         BasePackage.RegenerateLinks();
         AssetManager.AddAsset(BasePackage);
-        GlobalPackagePS2 = new Package("Global PS2", Name);
+        GlobalPackagePS2 = new Package(RetailPackages.GlobalPs2);
         GlobalPackagePS2.RegenerateLinks();
-        GlobalPackageXbox = new Package("Global XBOX", Name)
+        GlobalPackageXbox = new Package(RetailPackages.GlobalXbox)
         {
             Enabled = false
         };
         GlobalPackageXbox.RegenerateLinks();
-        Ps2Package = new Package("PS2", Name);
+        Ps2Package = new Package(RetailPackages.Ps2);
         Ps2Package.RegenerateLinks();
         Ps2Package.AddDependency(GlobalPackagePS2.URI);
-        XboxPackage = new Package("XBOX", Name)
+        XboxPackage = new Package(RetailPackages.Xbox)
         {
             Enabled = false
         };

@@ -109,11 +109,12 @@ marks the model changed in TT Lab when it isn't the revision it has, and its nex
 and file, also once an undo gave it the old file back. `closing` comes before TT Lab quits or opens another project: what Blender made or changed that wasn't saved goes, and the add-on's
 syncs write its models into their own files from then on.
 
-URIs are their project's, and two projects of one name have the same ones: of the materials and pictures of a URI the add-on goes by the
-one the scene's models of the link's project draw, else one no other project's model draws (left over by a deleted model, a model of no
-file's), never another project's (`materials.ProjectBlocks`, a copy of the project, by its UUID, being the project; a model of no file is of
-no project). Importing a model shares a material or picture of a URI with the scene's models of its project only. A material Blender
-couldn't read from the project's files (drawn magenta, no settings of its own) takes TT Lab's settings as they are.
+URIs are their project's, and every project has the same ones of the game's assets (the game's packages are `Global PS2`, `PS2`,
+`Global XBOX` and `XBOX` in every project), two projects of one name all the same ones: of the materials and pictures of a URI the add-on
+goes by the one the scene's models of the link's project draw, else one no other project's model draws (left over by a deleted model, a
+model of no file's), never another project's (`materials.ProjectBlocks`, a copy of the project, by its UUID, being the project; a model of
+no file is of no project). Importing a model shares a material or picture of a URI with the scene's models of its project only. A material
+Blender couldn't read from the project's files (drawn magenta, no settings of its own) takes TT Lab's settings as they are.
 
 `edit_in_blender` is TT Lab's Edit in Blender of a model this Blender has linked already: the add-on selects it. `use_for` is TT Lab's
 Use an Existing Blend File of the blend file this Blender has open (its `hello`'s or last `blend_saved`'s `path`): the add-on puts its model

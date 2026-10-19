@@ -23,7 +23,7 @@ import twin_tech_tools  # noqa: E402
 from twin_tech_tools import gs_material, material_settings, material_ui, materials, png, tlm, tlm_blender  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
-PACKAGE = "Global PS2_Test"
+PACKAGE = "Global PS2"
 FUR = "res://%s/Material/Crash Fur" % PACKAGE
 FUR_TEXTURE = "res://%s/Texture/Fur" % PACKAGE
 GLOSS_TEXTURE = "res://%s/Texture/Gloss" % PACKAGE
@@ -184,8 +184,8 @@ def check_import_and_sync(directory):
     # Written again before TT Lab read the file, all of it again
     check(export(root, model)[0].get("changed") == entry["changed"], "a file TT Lab didn't read lost what Blender changed")
 
-    # TT Lab took it: nothing more to send, and what TT Lab changes afterwards isn't taken back. Another project of the same name's material
-    # of the URI, which comes first, isn't the one TT Lab took
+    # TT Lab took it: nothing more to send, and what TT Lab changes afterwards isn't taken back. Another project's material of the URI (the
+    # game's package's, every project's), which comes first, isn't the one TT Lab took
     other_root = tlm_blender.import_file(bpy.context, make_project(os.path.join(directory, "Other"))[0])
     others = [material for material, _ in materials._drawn(other_root).values() if material.get(tlm_blender.URI_PROPERTY) == FUR]
     check(len(others) == 1 and others[0] != material, "the other project's model draws %s" % [material.name for material in others])

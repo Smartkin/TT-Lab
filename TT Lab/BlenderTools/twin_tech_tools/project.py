@@ -26,6 +26,9 @@ import os
 import typing
 
 PROJECT_EXTENSION = ".tson"
+# The game's packages, named the same in every project (TT Lab's RetailPackages), with the version of the game they're of
+RETAIL_PACKAGES = {"res://Global PS2": "PS2", "res://PS2": "PS2", "res://Global XBOX": "XBOX", "res://XBOX": "XBOX"}
+_GLOBAL_PACKAGES = ("res://Global PS2", "res://Global XBOX")
 _MATERIAL_TYPE = "TT_Lab.Assets.Graphics.Material"
 _TEXTURE_TYPE = "TT_Lab.Assets.Graphics.Texture"
 _ASSET_FOLDERS = ("Material", "Texture")
@@ -94,7 +97,6 @@ def _location(uri: str) -> str:
 class Project:
     def __init__(self, root: str):
         self.root = root
-        self.name = _project_name(root)
         # Made once with the project, a project copied or moved keeps it
         self.uuid = _project_value(root, "UUID")
         self.materials: typing.Dict[str, ProjectMaterial] = {}
@@ -108,14 +110,12 @@ class Project:
 
     def version_of(self, package: typing.Optional[str]) -> str:
         """The version of the game a package's assets are for, "PS2" or "XBOX": the version of the package it was made on, its first
-        dependency, followed to one of the project's packages of a version like TT Lab's Project.GetPlatform, PS2 when it gets to none."""
-        versions = {"res://Global PS2_%s" % self.name: "PS2", "res://PS2_%s" % self.name: "PS2",
-                    "res://Global XBOX_%s" % self.name: "XBOX", "res://XBOX_%s" % self.name: "XBOX"}
+        dependency, followed to one of the game's packages like TT Lab's Project.GetPlatform, PS2 when it gets to none."""
         visited = set()
         current = package or ""
         while current and current not in visited:
-            if current in versions:
-                return versions[current]
+            if current in RETAIL_PACKAGES:
+                return RETAIL_PACKAGES[current]
 
             visited.add(current)
             current = self._first_dependency(current)
@@ -223,15 +223,6 @@ def uuid_of(root: str) -> str:
     return _project_value(root, "UUID")
 
 
-def _project_name(root: str) -> str:
-    """The project's name, which its packages of a version are named after: its file's, which TT Lab names after it."""
-    path = _project_file(root)
-    if path is None:
-        return ""
-
-    return _project_value(root, "Name") or os.path.basename(path)[:-len(PROJECT_EXTENSION)]
-
-
 def version_of_file(path: str) -> str:
     """The version of the game a file of a project's assets is for, "PS2" or "XBOX". TT Lab takes a package it can't tell for PS2,
     and so is a file outside of a project."""
@@ -266,17 +257,12 @@ def is_global_package_file(path: str) -> bool:
     """Whether a file of a project's assets is in one of the global packages (the startup's and the default chunk's assets), whose
     materials the game draws in other render buckets."""
     root = find_root(path)
-    package = package_of(root, path) if root is not None else None
-    return package is not None and package.startswith("res://Global ")
+    return root is not None and package_of(root, path) in _GLOBAL_PACKAGES
 
 
 def platform_of(package: str) -> typing.Optional[str]:
-    """The version of the game a package is for, None for the packages both share. TT Lab names them after it."""
-    name = package.upper()
-    if "XBOX" in name:
-        return "XBOX"
-
-    return "PS2" if "PS2" in name else None
+    """The version of the game whose package it is, None for the project's own packages."""
+    return RETAIL_PACKAGES.get(package)
 
 
 _projects: typing.Dict[str, Project] = {}

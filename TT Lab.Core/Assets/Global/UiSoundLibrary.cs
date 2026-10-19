@@ -12,7 +12,7 @@ public class UiSoundLibrary : GlobalAsset
 
     public UiSoundLibrary() { }
 
-    public UiSoundLibrary(LabURI package, Boolean needVariant, String variant, String name, ITwinSection frontend) : base((UInt32)Guid.NewGuid().GetHashCode(), name, package, needVariant, variant)
+    public UiSoundLibrary(LabURI package, Boolean needVariant, String variant, String name, ITwinSection frontend) : base(0, name, package, needVariant, variant)
     {
         AssetData = new UiSoundLibraryData(this, frontend);
     }

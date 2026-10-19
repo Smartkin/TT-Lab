@@ -238,7 +238,7 @@ public sealed class TlmFixtureTests : IDisposable
     [AvaloniaFact]
     public void MaterialSettingsChangedInBlenderAreTheProjects()
     {
-        _project.BuildProjectTree("Global PS2_Test/Material", "Global PS2_Test/Texture");
+        _project.BuildProjectTree("Global PS2/Material", "Global PS2/Texture");
         var fur = _project.AssetManager.GetAllAssetsOf<Material>().Single(material => material.Alias == "Crash Fur");
         // The pictures the add-on's project drew it with
         _assets.AddTexture("Fur", 0xFF3264C8);
@@ -264,7 +264,7 @@ public sealed class TlmFixtureTests : IDisposable
     [AvaloniaFact]
     public async Task AnOpenEditorShowsTheMaterialSettingsChangedInBlender()
     {
-        _project.BuildProjectTree("Global PS2_Test/Material", "Global PS2_Test/Texture");
+        _project.BuildProjectTree("Global PS2/Material", "Global PS2/Texture");
         Locator.Current.GetService<ProjectManager>()!.WorkableProject = true;
         var fur = _project.AssetManager.GetAllAssetsOf<Material>().Single(material => material.Alias == "Crash Fur");
         _assets.AddTexture("Fur", 0xFF3264C8);
@@ -667,7 +667,7 @@ public sealed class TlmFixtureTests : IDisposable
     public void MeshesRiggedInBlenderAreTheModelsParts()
     {
         // The material made in Blender for them becomes a material of the package
-        _project.BuildProjectTree("Global PS2_Test/Material", "Global PS2_Test/Texture");
+        _project.BuildProjectTree("Global PS2/Material", "Global PS2/Texture");
         var data = ((IAsset)_ogi).GetData<OGIData>();
         var expectations = Expectations(BlenderRiggedName);
         var skinBefore = _assets.Get(data.Skin).GetData<SkinData>().SubSkins.Sum(subSkin => subSkin.Vertexes.Count);
@@ -809,7 +809,7 @@ public sealed class TlmFixtureTests : IDisposable
 
     private T ReadTemplate<T>(T asset, string name, string template) where T : SerializableAsset
     {
-        _project.BuildProjectTree("Global PS2_Test/Material", "Global PS2_Test/Texture");
+        _project.BuildProjectTree("Global PS2/Material", "Global PS2/Texture");
         _project.Add(asset, name);
         Directory.CreateDirectory(Path.GetDirectoryName(asset.FullDataPath)!);
         File.Copy(FixturePath(template), asset.FullDataPath, true);

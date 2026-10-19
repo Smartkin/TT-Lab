@@ -26,7 +26,7 @@ from twin_tech_tools import gs_material, link_sync, material_settings, save_hook
 from fake_tt_lab import FakeTTLab  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
-PACKAGE = "Global PS2_Test"
+PACKAGE = "Global PS2"
 FUR = "res://%s/Material/Crash Fur" % PACKAGE
 UUID = "11111111-2222-3333-4444-555555555555"
 

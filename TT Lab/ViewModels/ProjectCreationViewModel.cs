@@ -42,6 +42,8 @@ public class ProjectCreationViewModel : Screen, INotifyDataErrorInfo
     const String PROJECT_NAME_NOT_ASCII_ERROR = "Project name " + NameRules.AsciiOnly;
     const String PROJECT_NAME_EMPTY_ERROR = "Project name must not be empty";
     const String PROJECT_NAME_TOO_LONG_ERROR = "Project name must be less than 32 characters long";
+    // The project's own package is named after it
+    const String PROJECT_NAME_RESERVED_ERROR = "Project name can't be Global PS2, PS2, Global XBOX or XBOX, the game's packages have those names";
     const String PROJECT_PATH_EMPTY_ERROR = "Project path must not be empty";
     const String PROJECT_WITH_THIS_NAME_IN_THIS_FOLDER_ALREADY_EXISTS_ERROR = "Project with this name in the chosen folder already exists";
     const String DISC_CONTENT_PATH_EMPTY_ERROR = "PS2 and XBox disc content paths must not be both empty";
@@ -145,6 +147,16 @@ public class ProjectCreationViewModel : Screen, INotifyDataErrorInfo
         else
         {
             _dataValidatorService.RemoveError(nameof(ProjectName), PROJECT_NAME_NOT_ASCII_ERROR);
+        }
+
+        if (RetailPackages.WhyNotPackageName(projectName) != null)
+        {
+            _dataValidatorService.AddError(nameof(ProjectName), PROJECT_NAME_RESERVED_ERROR);
+            isValid = false;
+        }
+        else
+        {
+            _dataValidatorService.RemoveError(nameof(ProjectName), PROJECT_NAME_RESERVED_ERROR);
         }
             
         if (!string.IsNullOrEmpty(projectName) && Directory.Exists(ProjectPath + "/" + projectName))

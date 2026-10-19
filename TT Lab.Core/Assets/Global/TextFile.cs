@@ -14,7 +14,7 @@ public class TextFile : GlobalAsset
 
     public TextFile() { }
 
-    public TextFile(LabURI package, Boolean needVariant, String variant, String name, String data) : base((UInt32)Guid.NewGuid().GetHashCode(), name, package, needVariant, variant)
+    public TextFile(LabURI package, Boolean needVariant, String variant, String name, String data) : base(0, name, package, needVariant, variant)
     {
         AssetData = new TextFileData(this, data);
     }

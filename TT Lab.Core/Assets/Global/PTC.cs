@@ -14,7 +14,7 @@ public class PTC : GlobalAsset
 
     public PTC() { }
 
-    public PTC(LabURI package, Boolean needVariant, String variant, String name, ITwinPTC ptc) : base((UInt32)Guid.NewGuid().GetHashCode(), name, package, needVariant, variant)
+    public PTC(LabURI package, Boolean needVariant, String variant, String name, ITwinPTC ptc) : base(0, name, package, needVariant, variant)
     {
         AssetData = new PTCData(this, ptc);
     }
