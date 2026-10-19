@@ -1,16 +1,9 @@
 ﻿using Newtonsoft.Json;
 using System;
-using System.Collections.Generic;
 using System.IO;
-using GlmSharp;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Attributes;
-using TT_Lab.Extensions;
-using TT_Lab.Rendering.Objects;
-using TT_Lab.ViewModels;
-using TT_Lab.ViewModels.Editors.PropertyGraph;
-using TT_Lab.ViewModels.Interfaces;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces;
@@ -81,79 +74,4 @@ public class AiPositionData : AbstractAssetData
             throw new InvalidOperationException($"{owner.Alias}'s chunk has AI positions or paths in layouts {string.Join(", ", indexes.AiLayouts)}, the game keeps one layout's: put them all in one");
         }
     }
-
-    public override List<ViewportObject> GetViewportObjects(ViewportContext viewportContext, PropertyNode property)
-    {
-        var visual = viewportContext.EditingContext.CreateAiPositionBillboard();
-        var color = System.Drawing.Color.FromKnownColor(System.Drawing.KnownColor.Blue);
-        visual.Diffuse = new vec4(color.R / 255.0f, color.G / 255.0f, color.B / 255.0f,  color.A / 255.0f * 0.5f);
-        
-        // Same size as the billboard
-        var size = vec3.Ones * 2.0f;
-        var offset = -vec3.Ones;
-        var editableObject = new EditableObject(viewportContext.RenderContext, visual, Owner.FullDataPath, offset, size);
-        color = System.Drawing.Color.FromKnownColor(System.Drawing.KnownColor.LightBlue);
-        editableObject.SelectedColor = new vec4(color.R / 255.0f, color.G / 255.0f, color.B / 255.0f,  color.A / 255.0f * 0.25f);
-        editableObject.UnselectedColor = visual.Diffuse;
-        editableObject.SetPosition(Coords.ToGlm());
-
-        var coords = property.Find($"[data].AssetData.{nameof(Coords)}");
-        var radius = property.Find($"[data].AssetData.{nameof(Radius)}");
-        var objects = new List<ViewportObject>
-        {
-            new(editableObject, property.Path, property)
-            {
-                Position = coords,
-                Category = ViewportObjectCategory.AiPositions,
-            }
-        };
-        if (coords == null || radius == null)
-        {
-            return objects;
-        }
-
-        // The radius is dragged by a handle on its ring, whose distance from the position it takes
-        var converter = new AiPositionRadiusHandle(coords);
-        var handle = new EditableObject(viewportContext.RenderContext, null, $"{Owner.FullDataPath}_RADIUS", -vec3.Ones * RadiusHandleSize, vec3.Ones * RadiusHandleSize * 2.0f);
-        handle.SetPosition(converter.ToPosition(Radius));
-        var ring = new AiPositionRadiusVisual(viewportContext.RenderContext, editableObject, handle, Radius);
-        objects[0] = objects[0] with
-        {
-            RenderDependencies = [radius],
-            Refresh = () =>
-            {
-                ring.Radius = radius.GetValue<float>();
-                return true;
-            },
-        };
-        objects.Add(new ViewportObject(handle, $"{property.Path}_RADIUS", property)
-        {
-            Position = radius,
-            PositionConverter = converter,
-            Category = ViewportObjectCategory.AiPositions,
-            InspectorFocus = radius,
-            RenderDependencies = [coords],
-            Refresh = () =>
-            {
-                handle.SetPosition(converter.ToPosition(radius.GetValue()));
-                return true;
-            },
-        });
-        return objects;
-    }
-
-    // Half the size of the box the radius handle is picked by
-    private const float RadiusHandleSize = 0.2f;
-}
-
-/// <summary>
-/// The handle of an AI position's radius stands on the +X side of its ring, and the radius is how far from the position it's dragged
-/// </summary>
-internal sealed class AiPositionRadiusHandle(PropertyNode coords) : IPositionConverter
-{
-    private vec3 Center => coords.GetValue() is Vector3 center ? center.ToGlm() : vec3.Zero;
-
-    public vec3 ToPosition(object? data) => AiPositionRadiusVisual.HandlePosition(Center, data is float radius ? radius : 0.0f);
-
-    public object ToData(vec3 position) => (position - Center).Length;
 }

@@ -9,7 +9,6 @@ using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
 using TT_Lab.Extensions;
 using TT_Lab.Util;
-using TT_Lab.ViewModels.Editors;
 using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.AssetData.Instance;
@@ -20,15 +19,15 @@ public class ChunkLink : IDocumentModel
 {
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "A link with loading hulls only loads its chunk while the player is inside one of them, this loads it while there's no player yet as well")]
-    [EditorLinkedField(typeof(LoadsWithoutPlayerRead), nameof(Hulls))]
+    [ReadWhen(typeof(LoadsWithoutPlayerRead), nameof(Hulls))]
     public Boolean LoadsWithoutPlayer { get; set; }
     
     [JsonProperty(Required = Required.Always)]
     [Editable(MaxLinkGraphDepth = 4)]
-    [EditorParam(DocumentCompositeViewModel.EditorExplicitOrder, -1)]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(LevelChunk))]
-    [EditorParam(UriLinkViewModel.BrowseExcludeWhen, nameof(LevelChunk.IsGlobalDefaultChunk))]
-    [EditorParam(UriLinkViewModel.BrowseExcludeOwnerChunk, true)]
+    [EditorParam(EditorParams.ExplicitOrder, -1)]
+    [EditorParam(EditorParams.BrowseType, typeof(LevelChunk))]
+    [EditorParam(EditorParams.BrowseExcludeWhen, nameof(LevelChunk.IsGlobalDefaultChunk))]
+    [EditorParam(EditorParams.BrowseExcludeOwnerChunk, true)]
     public LabURI Path { get; set; }
     
     [JsonProperty(Required = Required.Always)]
@@ -40,12 +39,11 @@ public class ChunkLink : IDocumentModel
                      "An instance moving between chunks goes into the chunk of the link of the highest keep above 1 that takes it; with none it stays while this chunk's " +
                      "scenery has room for it, else it goes through the first link that takes it, whatever its keep. A link takes an instance through its load " +
                      "wall, a keep link without a wall where the linked chunk's scenery has room for it once its objects are loaded. The game's tools wrote 1, 2 or 3")]
-    [EditorParam(TextFieldViewModel.TextFieldNumberRange, new[] { 0, 127 })]
+    [EditorParam(EditorParams.TextFieldNumberRange, new[] { 0, 127 })]
     public Byte Keep { get; set; }
 
     [JsonProperty(Required = Required.Always)]
     [Editable]
-    [EditorLinkedField(typeof(InverseMatrixChange), nameof(ChunkMatrix))]
     [EditorReadOnly]
     public Matrix4 ObjectMatrix { get; set; }
     
@@ -114,7 +112,7 @@ public class ChunkLink : IDocumentModel
 
 
     // Only a link with loading hulls reads it (LoadLinkedChunks)
-    private sealed class LoadsWithoutPlayerRead : ReadWhen<ChunkLink>
+    private sealed class LoadsWithoutPlayerRead : ReadRule<ChunkLink>
     {
         protected override Boolean IsRead(ChunkLink owner) => owner.Hulls is { Count: > 0 };
     }
