@@ -22,16 +22,16 @@ A video: DiscFile 'Attract.pss'
   Open with twinpss
   Copy path
   Show in folder
-A root package's folder: Folder 'Global PS2_Test' [Locked, IsPackage]
+A root package's folder: Folder 'Global PS2' [Locked, IsPackage]
   Create Asset
   Open Settings
   Is Enabled toggle=CheckBox checked
-A package's folder: Folder 'PS2_Test' [Locked, IsPackage]
+A package's folder: Folder 'PS2' [Locked, IsPackage]
   Create Asset
   Open Settings
   Is Enabled toggle=CheckBox checked
   Duplicate
-A package: Package 'PS2_Test'
+A package: Package 'PS2'
   Rename
   Delete
   Duplicate
