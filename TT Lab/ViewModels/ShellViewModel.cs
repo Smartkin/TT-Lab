@@ -73,7 +73,6 @@ public class ShellViewModel : Screen, ILabManager
         EditorsViewModel.RecentlyClosedChanged += UpdateRecentlyClosedEditors;
 
         Preferences.Load();
-        RecentProjectList.Changed += UpdateRecentProjects;
         UpdateRecentProjects();
         Layout = LoadAutoSavedLayout() ?? DockFactory.CreateLayout();
     }
@@ -453,8 +452,18 @@ public class ShellViewModel : Screen, ILabManager
             cancellationToken);
     }
 
+    // The menu follows the recent projects while the window shows, which activates the shell: the list is static, and a shell it kept
+    // listening to would live as long as the process, a test's never shown with all its panels
+    protected override async Task OnActivatedAsync(CancellationToken cancellationToken)
+    {
+        RecentProjectList.Changed += UpdateRecentProjects;
+        UpdateRecentProjects();
+        await base.OnActivatedAsync(cancellationToken);
+    }
+
     protected override async Task OnDeactivateAsync(Boolean close, CancellationToken cancellationToken)
     {
+        RecentProjectList.Changed -= UpdateRecentProjects;
         if (close)
         {
             Preferences.Save();

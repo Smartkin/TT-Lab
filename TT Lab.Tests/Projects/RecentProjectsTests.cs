@@ -1,7 +1,13 @@
+using System.Reflection;
 using Avalonia.Headless.XUnit;
+using Caliburn.Micro;
+using Dock.Serializer;
 using Newtonsoft.Json.Linq;
+using TT_Lab.Project;
+using TT_Lab.Project.Prefabs;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels;
+using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Tests.Projects;
 
@@ -51,9 +57,8 @@ public sealed class RecentProjectsTests
         }
     }
 
-    // A project opened goes to the top, a folder that turned out to have none goes, each change saved right away and told to the menu, which
-    // follows it on the UI thread where TT Lab changes the list
-    [AvaloniaFact]
+    // A project opened goes to the top, a folder that turned out to have none goes, each change saved right away and told to the menu
+    [Fact]
     public void ChangesAreSavedAndTold()
     {
         var previousFile = Preferences.FilePath;
@@ -83,5 +88,82 @@ public sealed class RecentProjectsTests
             Preferences.FilePath = previousFile;
             Directory.Delete(folder, true);
         }
+    }
+
+    // The shell's menu follows the list while its window shows, the window activating and closing the shell (done here the way it does it).
+    // The list is static: a shell it kept listening to lived as long as the process, a test's never shown with its panels and editors, and
+    // tests changing the list later changed that shell's menu off the UI thread
+    [AvaloniaFact]
+    public async Task TheShellsMenuFollowsTheListWhileItsWindowShows()
+    {
+        var previousFile = Preferences.FilePath;
+        var previous = Preferences.GetPreference<List<string>>(UiPreferences.RecentProjects);
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        using var tree = new ProjectTreeController(new TestProject.NullEventAggregator());
+        ShellViewModel? shell = null;
+        try
+        {
+            // Closing the shell saves the settings
+            Preferences.FilePath = Path.Combine(folder, "settings.json");
+            Preferences.SetPreference(UiPreferences.RecentProjects, new List<string> { Project(1) });
+            shell = CreateShell(tree);
+
+            RecentProjects.Add(Project(2));
+
+            Assert.DoesNotContain(ChangedHandlers(), handler => handler.Target == shell);
+            Assert.Equal([Project(1)], shell.RecentProjects.Select(entry => entry.Path));
+
+            await ((IActivate)shell).ActivateAsync();
+            Assert.Equal([Project(2), Project(1)], shell.RecentProjects.Select(entry => entry.Path));
+            RecentProjects.Add(Project(3));
+            Assert.Equal([Project(3), Project(2), Project(1)], shell.RecentProjects.Select(entry => entry.Path));
+
+            await ((IDeactivate)shell).DeactivateAsync(true);
+            RecentProjects.Remove(Project(3));
+            Assert.Equal([Project(3), Project(2), Project(1)], shell.RecentProjects.Select(entry => entry.Path));
+            Assert.DoesNotContain(ChangedHandlers(), handler => handler.Target == shell);
+        }
+        finally
+        {
+            if (shell is { IsActive: true })
+            {
+                await ((IDeactivate)shell).DeactivateAsync(true);
+            }
+
+            // The shell gives the log its panel
+            LogPanel.Attach(null);
+            Preferences.SetPreference(UiPreferences.RecentProjects, previous);
+            Preferences.FilePath = previousFile;
+            Directory.Delete(folder, true);
+        }
+    }
+
+    private static Delegate[] ChangedHandlers()
+    {
+        var changed = (Delegate?)typeof(RecentProjects).GetField(nameof(RecentProjects.Changed), BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null);
+        return changed?.GetInvocationList() ?? [];
+    }
+
+    private static ShellViewModel CreateShell(ProjectTreeController tree)
+    {
+        var aggregator = new TestProject.NullEventAggregator();
+        var manager = new ProjectManager();
+        var scenes = new ScenesEditorsViewModel();
+        var resources = new ResourcesEditorsViewModel();
+        var log = new LogViewModel(aggregator, manager);
+        var projectTree = new ProjectTreeViewModel(tree, aggregator, scenes, resources);
+        var chunkResources = new ChunkResourcesViewModel(scenes);
+        var inspector = new ChunkInspectorViewModel(scenes);
+        var history = new HistoryViewModel(scenes, resources);
+        var prefabs = new PrefabsViewModel(scenes, aggregator, new PrefabPictures());
+        var panels = new Panels([scenes, resources, log, projectTree, chunkResources, inspector, history, prefabs]);
+        var factory = new DockFactory(new DockSerializer(panels), scenes, resources, log, projectTree, chunkResources, inspector, history, prefabs);
+        return new ShellViewModel(null!, log, new EditorsViewModel(scenes, resources, manager), projectTree, chunkResources, inspector, history, prefabs, factory,
+            aggregator, manager);
+    }
+
+    private sealed class Panels(object[] panels) : IServiceProvider
+    {
+        public object? GetService(Type serviceType) => panels.FirstOrDefault(panel => panel.GetType() == serviceType);
     }
 }
