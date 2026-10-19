@@ -4,7 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:controls1="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
              xmlns:code="clr-namespace:TT_Lab.ViewModels.Editors.Code"
-             xmlns:assetCode="clr-namespace:TT_Lab.AssetData.Code"
+             xmlns:assetCode="clr-namespace:TT_Lab.AssetData.Code;assembly=TT Lab.Core"
              xmlns:labControls="clr-namespace:TT_Lab.Controls"
              x:DataType="code:OgiAnimationsViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"

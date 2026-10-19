@@ -1,0 +1,40 @@
+<Project>
+    <!-- TT Lab.Core's native libraries (PS2ImageMaker), imported by every app that uses the core: a library's own copy of them only reaches
+         its own bin -->
+    <PropertyGroup>
+        <BuildDependsOn>
+            $(BuildDependsOn);CopyNativeLibs
+        </BuildDependsOn>
+    </PropertyGroup>
+
+    <!-- Combined so an absolute output folder (dotnet build -o) gets them too, they went into a folder of that name inside the project -->
+    <Target Name="CopyNativeLibs" AfterTargets="AfterBuild">
+        <ItemGroup>
+            <NativeLibrariesWindows Include="$(MSBuildThisFileDirectory)TT Lab.Core\Libraries\Native\Windows\*.dll" />
+            <RuntimeCopyPathWindows Include="$([System.IO.Path]::Combine($(MSBuildProjectDirectory), $(OutDir)))runtimes\win-x64\native\" />
+        </ItemGroup>
+        <ItemGroup>
+            <NativeLibrariesLinux Include="$(MSBuildThisFileDirectory)TT Lab.Core\Libraries\Native\Linux\*.so" />
+            <RuntimeCopyPathLinux Include="$([System.IO.Path]::Combine($(MSBuildProjectDirectory), $(OutDir)))runtimes\linux-x64\native\" />
+        </ItemGroup>
+
+        <Message Text="Copying Windows native libraries into resulting executable..." Importance="high" />
+        <Copy SourceFiles="@(NativeLibrariesWindows)" DestinationFolder="@(RuntimeCopyPathWindows)" />
+        <Message Text="Copying Linux native libraries into resulting executable..." Importance="high" />
+        <Copy SourceFiles="@(NativeLibrariesLinux)" DestinationFolder="@(RuntimeCopyPathLinux)" />
+    </Target>
+
+    <!-- Publishing for a runtime flattens the packages' native libraries next to the executable, ours have to go there as well.
+         Publishing without a runtime keeps the same layout as the build -->
+    <Target Name="PublishNativeLibs" AfterTargets="Publish">
+        <ItemGroup>
+            <PublishNativeLibrariesWindows Include="$(MSBuildThisFileDirectory)TT Lab.Core\Libraries\Native\Windows\*.dll" />
+            <PublishNativeLibrariesLinux Include="$(MSBuildThisFileDirectory)TT Lab.Core\Libraries\Native\Linux\*.so" />
+        </ItemGroup>
+
+        <Copy Condition="'$(RuntimeIdentifier)' == ''" SourceFiles="@(PublishNativeLibrariesWindows)" DestinationFolder="$(PublishDir)runtimes\win-x64\native\" />
+        <Copy Condition="'$(RuntimeIdentifier)' == ''" SourceFiles="@(PublishNativeLibrariesLinux)" DestinationFolder="$(PublishDir)runtimes\linux-x64\native\" />
+        <Copy Condition="$(RuntimeIdentifier.StartsWith('win'))" SourceFiles="@(PublishNativeLibrariesWindows)" DestinationFolder="$(PublishDir)" />
+        <Copy Condition="$(RuntimeIdentifier.StartsWith('linux'))" SourceFiles="@(PublishNativeLibrariesLinux)" DestinationFolder="$(PublishDir)" />
+    </Target>
+</Project>

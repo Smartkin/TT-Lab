@@ -5,7 +5,7 @@
              xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
              xmlns:composite="clr-namespace:TT_Lab.Views.Composite"
              xmlns:valueConverters="clr-namespace:TT_Lab.ValueConverters"
-             xmlns:graphics="clr-namespace:TT_Lab.Assets.Graphics"
+             xmlns:graphics="clr-namespace:TT_Lab.Assets.Graphics;assembly=TT Lab.Core"
              xmlns:code="clr-namespace:TT_Lab.ViewModels.Editors.Code"
              xmlns:ogi="clr-namespace:TT_Lab.Views.Editors.Code.OGI"
              x:DataType="code:OGIViewModel"

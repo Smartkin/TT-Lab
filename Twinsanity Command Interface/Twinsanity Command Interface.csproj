@@ -23,7 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\TwinTech\TwinTech.csproj" />
-    <ProjectReference Include="..\TT Lab\TT Lab.csproj" />
+    <ProjectReference Include="..\TT Lab.Core\TT Lab.Core.csproj" />
   </ItemGroup>
 
 </Project>

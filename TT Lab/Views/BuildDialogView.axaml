@@ -3,7 +3,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:viewModels="clr-namespace:TT_Lab.ViewModels"
-        xmlns:build="clr-namespace:TT_Lab.Project.Build"
+        xmlns:build="clr-namespace:TT_Lab.Project.Build;assembly=TT Lab.Core"
         xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
         x:DataType="viewModels:BuildDialogViewModel"
         mc:Ignorable="d" d:DesignWidth="520" d:DesignHeight="600"

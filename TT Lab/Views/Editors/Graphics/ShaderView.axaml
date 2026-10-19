@@ -7,7 +7,7 @@
              xmlns:controls1="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
              xmlns:composite="clr-namespace:TT_Lab.Views.Composite"
              xmlns:viewModels="clr-namespace:TT_Lab.ViewModels.Editors.Graphics"
-             xmlns:graphics="clr-namespace:TT_Lab.Assets.Graphics"
+             xmlns:graphics="clr-namespace:TT_Lab.Assets.Graphics;assembly=TT Lab.Core"
              xmlns:util="clr-namespace:TT_Lab.Util"
              x:DataType="viewModels:ShaderViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
