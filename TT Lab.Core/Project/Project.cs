@@ -67,8 +67,8 @@ public class Project : IProject
     // A project's file without it was written before the game's packages were read-only, when TT Lab wrote them in place
     public bool LegacyMode { get; set; } = true;
 
-    // Until what's added to and taken out of the game's chunks goes into overrides, new projects write the game's packages in place
-    internal const bool NewProjectsAreLegacy = true;
+    // New projects keep what they change of the game's assets in their overrides, the game's packages read-only
+    internal const bool NewProjectsAreLegacy = false;
 
     // Where the project is when that isn't where it was made (copied, moved, cloned under another name): its file only says where it was made
     [JsonIgnore]

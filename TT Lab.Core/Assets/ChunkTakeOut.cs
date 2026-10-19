@@ -1,0 +1,200 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
+using TT_Lab.Assets.Instance;
+using TT_Lab.Assets.Overrides;
+using TT_Lab.Hosting;
+using TT_Lab.Project;
+
+namespace TT_Lab.Assets;
+
+/// <summary>
+/// Taking instances out of their chunks and putting them back: the game's assets can't be deleted while their packages are read-only, so
+/// deleting one of a game's chunk's instances takes it out of the chunk (its resources, through the project's override of the chunk) and fixes
+/// what linked to it the way deleting does, through the overrides of the assets that hold the links. What's taken out stays an asset of the
+/// chunk's path, its ID taken, and can be put back
+/// </summary>
+public static class ChunkTakeOut
+{
+    /// <summary>
+    /// Whether deleting the asset takes it out of its chunk instead: one of a game's chunk's layout instances while the game's packages are
+    /// read-only
+    /// </summary>
+    public static bool TakesOut(IAsset asset)
+    {
+        return PackageAccess.IsReadOnly(asset.Package) && IsChunkInstance(asset) && LevelChunk.Owning(asset) != null;
+    }
+
+    /// <summary>
+    /// Whether the asset is one of a chunk's layout instances that the chunk doesn't list: taken out of it (the game's while their packages
+    /// are read-only, the project's additions and what a scene took out and saved). One never saved has no files to stay, it isn't
+    /// </summary>
+    public static bool IsTakenOut(IAsset asset)
+    {
+        return IsChunkInstance(asset) && asset is SerializableAsset { IsUnsaved: false } && LevelChunk.Owning(asset) is { } chunk && !chunk.ChunkResources.Contains(asset.URI);
+    }
+
+    /// <summary>
+    /// The layout instances the chunk owns (<see cref="LevelChunk.Owns"/>) and doesn't list, in the order of their URIs
+    /// </summary>
+    public static IReadOnlyList<IAsset> TakenOutOf(LevelChunk chunk)
+    {
+        var assets = AssetManager.Get();
+        var listed = chunk.ChunkResources.ToHashSet();
+        return LayoutInstanceTypes.SelectMany(assets.GetAllAssetsOf)
+            .Where(asset => IsChunkInstance(asset) && asset is SerializableAsset { IsUnsaved: false } && chunk.Owns(asset) && !listed.Contains(asset.URI))
+            .OrderBy(asset => asset.URI.ToString(), System.StringComparer.Ordinal).ToList();
+    }
+
+    // The asset manager keeps assets by their own types
+    private static readonly System.Type[] LayoutInstanceTypes = typeof(SerializableInstance).Assembly.GetTypes()
+        .Where(type => type is { IsAbstract: false, IsClass: true } && type.IsAssignableTo(typeof(SerializableInstance))).ToArray();
+
+    // A layout's instance, what a chunk's scene places and takes out: its scenery, collision, links and particles stay with it
+    private static bool IsChunkInstance(IAsset asset) => asset is SerializableInstance { LayoutID: not null, Chunk: not null } && !asset.IsInternal;
+
+    /// <summary>
+    /// Why the asset can't be taken out of its chunk, none when it can
+    /// </summary>
+    public static string? WhyNotTakenOut(IAsset asset)
+    {
+        if (!IsChunkInstance(asset) || LevelChunk.Owning(asset) is not { } chunk)
+        {
+            return $"{asset.Alias} isn't one of a chunk's instances";
+        }
+
+        // The game finds the default chunk's surfaces by their IDs, which have to go without gaps (CollisionSurfaceData.CheckPlace)
+        if (asset is CollisionSurface && chunk.IsGlobalDefaultChunk)
+        {
+            return $"{asset.Alias} is one of the default chunk's collision surfaces, which every chunk's collision finds by its ID";
+        }
+
+        if (!chunk.ChunkResources.Contains(asset.URI))
+        {
+            return $"{asset.Alias} is taken out of {chunk.Alias} already";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Takes the instances out of their chunks and fixes what links to them the way deleting them would (<see cref="DeletedReferenceFixer"/>):
+    /// the editors showing what changes close first, asking about their unsaved changes, then the chunks and the assets linking to them are
+    /// saved (the game's into the project's overrides). It can't be undone, like deleting. False when nothing was taken out
+    /// </summary>
+    public static async Task<bool> TakeOutAsync(IReadOnlyCollection<IAsset> instances)
+    {
+        if (instances.Count == 0)
+        {
+            return false;
+        }
+
+        var names = string.Join(", ", instances.Select(instance => instance.Alias));
+        if (instances.Select(WhyNotTakenOut).FirstOrDefault(why => why != null) is { } refused)
+        {
+            Log.WriteLine($"Can't take {names} out: {refused}.", Log.LogType.Error);
+            return false;
+        }
+
+        var assetManager = AssetManager.Get();
+        var removed = instances.Select(instance => instance.URI).ToHashSet();
+        // The chunks are among them: they list the instances
+        var dependents = assetManager.GetAssets().Where(asset => !asset.IsInternal && !removed.Contains(asset.URI) && asset.IsReferencingAny(removed)).ToList();
+        var byUri = instances.ToDictionary(instance => instance.URI);
+        var placeholders = new Dictionary<IAsset, Dictionary<LabURI, LabURI>>();
+        foreach (var dependent in dependents)
+        {
+            var finder = new DeletedReferenceFixer(removed);
+            dependent.FixDeletedReferences(finder);
+            if (finder.RequiredPlaceholders.Select(uri => byUri[uri]).FirstOrDefault(instance => !PlaceholderAssets.CanReplace(instance, removed)) is { } lacking)
+            {
+                Log.WriteLine($"Can't take {names} out: {dependent.Alias} requires {lacking.Alias} and there is no placeholder {lacking.Type.Name} that could replace it.",
+                    Log.LogType.Error);
+                return false;
+            }
+
+            placeholders[dependent] = finder.RequiredPlaceholders.ToDictionary(uri => uri, _ => LabURI.Empty);
+        }
+
+        var editors = EditorHost.Current;
+        if (editors != null && !await editors.CloseEditorsReferencing(removed.Concat(dependents.Select(dependent => dependent.URI)).ToHashSet()))
+        {
+            Log.WriteLine($"Taking {names} out was cancelled.");
+            return false;
+        }
+
+        foreach (var dependent in dependents)
+        {
+            var own = placeholders[dependent];
+            foreach (var uri in own.Keys.ToList())
+            {
+                own[uri] = PlaceholderAssets.GetOrCreateFor(byUri[uri], dependent);
+            }
+
+            dependent.FixDeletedReferences(new DeletedReferenceFixer(removed, own));
+            dependent.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData | SerializationFlags.FixReferences);
+        }
+
+        Log.WriteLine($"Took {names} out of {string.Join(", ", instances.Select(LevelChunk.Owning).OfType<LevelChunk>().Distinct().Select(chunk => chunk.Alias))} " +
+                      $"and fixed the links to {(instances.Count == 1 ? "it" : "them")} in {dependents.Count} assets");
+        if (editors != null)
+        {
+            MainThread.Current.Post(() => _ = editors.ShowChangedAssets(instances.Concat(dependents).ToList()));
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Puts an instance taken out of its chunk back among its resources: one of the game's where the game's chunk has it among the instances
+    /// it keeps (so the project's override of the chunk has nothing left of it), another at the end. The chunk's editors close first, asking
+    /// about their unsaved changes, and the chunk is saved. False when it wasn't put back
+    /// </summary>
+    public static async Task<bool> PutBackAsync(IAsset instance)
+    {
+        if (!IsTakenOut(instance) || LevelChunk.Owning(instance) is not { } chunk)
+        {
+            Log.WriteLine($"{instance.Alias} isn't taken out of a chunk", Log.LogType.Warning);
+            return false;
+        }
+
+        var editors = EditorHost.Current;
+        if (editors != null && !await editors.CloseEditorsReferencing(new HashSet<LabURI> { chunk.URI }))
+        {
+            Log.WriteLine($"Putting {instance.Alias} back was cancelled.");
+            return false;
+        }
+
+        chunk.ChunkResources.Insert(PlaceOf(chunk, instance.URI), instance.URI);
+        chunk.Serialize(SerializationFlags.SetDirectoryToAssets);
+        Log.WriteLine($"Put {instance.Alias} back into {chunk.Alias}");
+        if (editors != null)
+        {
+            MainThread.Current.Post(() => _ = editors.ShowChangedAssets([chunk, instance]));
+        }
+
+        return true;
+    }
+
+    // Where the layers below the project's have it, after what they have before it: else the end
+    private static int PlaceOf(LevelChunk chunk, LabURI uri)
+    {
+        if (!PackageAccess.IsLayered(chunk) || ProjectContext.Current is not { } project)
+        {
+            return chunk.ChunkResources.Count;
+        }
+
+        var below = (project.Overrides.Baseline(chunk, false)[nameof(LevelChunk.ChunkResources)] as JArray ?? [])
+            .Select(element => (string?)element["_uri"]).OfType<string>().ToList();
+        var index = below.IndexOf(uri.ToString());
+        if (index < 0)
+        {
+            return chunk.ChunkResources.Count;
+        }
+
+        var after = below.Skip(index + 1).ToHashSet();
+        var place = chunk.ChunkResources.FindIndex(resource => after.Contains(resource.ToString()));
+        return place < 0 ? chunk.ChunkResources.Count : place;
+    }
+}

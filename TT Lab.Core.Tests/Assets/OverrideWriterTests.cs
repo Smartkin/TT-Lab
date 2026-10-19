@@ -741,14 +741,14 @@ public sealed class OverrideWriterTests : IDisposable
         Assert.Equal(["PS2/levels/earth/hub/beach/Position/Layout_0/Position 0.override"], ProjectLayerFiles());
     }
 
-    // A new project writes the game's packages in place until what's added to their chunks goes into overrides, and a project's file
-    // without the setting is of a project that wrote them in place
+    // A new project keeps what it changes of the game's assets in its overrides, and a project's file without the setting is of a project
+    // that wrote the game's packages in place
     [Fact]
     public void LegacyModeIsKeptInTheProjectsFile()
     {
         Open();
         Project.WriteRetail();
-        Assert.True(new TT_Lab.Project.Project("New", Project.Root, null, null).LegacyMode);
+        Assert.False(new TT_Lab.Project.Project("New", Project.Root, null, null).LegacyMode);
         Assert.False(Project.Reopen().LegacyMode);
 
         var file = JObject.Parse(File.ReadAllText(Project.ProjectFile));

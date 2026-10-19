@@ -23,7 +23,8 @@ public class TwinIdGeneratorService<T> : ITwinIdGeneratorService where T : IAsse
 
 // The lowest ID free among a kind's elements of a layout of one version's chunk: the PS2 and Xbox chunks of a path are numbered
 // apart, an ID past the other version's elements left a gap in this one's (the default chunk's surfaces are found by their ID). The
-// chunk's package is its home package, what the project added to one of the game's chunks is numbered with the game's
+// chunk's package is its home package, what the project added to one of the game's chunks is numbered with the game's, and what the
+// project took out of it keeps its ID (it's still an asset of the chunk's path)
 public class TwinIdGeneratorServiceInstance(Type type, Enums.Layouts layout, string chunk, LabURI package) : ITwinIdGeneratorService
 {
     public UInt32 GenerateTwinId()

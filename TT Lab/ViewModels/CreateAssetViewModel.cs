@@ -70,8 +70,8 @@ public class CreateAssetViewModel : Screen, INotifyDataErrorInfo
         if (SelectedCreationModel.IsInstance)
         {
             Debug.Assert(_activeChunkService.CurrentChunkEditor != null, "A chunk must be active for a new instance to be created");
-            var chunk = AssetManager.Get().GetAsset(_activeChunkService.CurrentChunkEditor.EditableResource);
-            idGenerator = TwinIdGeneratorServiceProvider.GetGeneratorForChunk(SelectedCreationModel.AssetType, chunk.AdditionalPath!, chunk.Package, LayoutID);
+            var chunk = AssetManager.Get().GetAsset<LevelChunk>(_activeChunkService.CurrentChunkEditor.EditableResource);
+            idGenerator = TwinIdGeneratorServiceProvider.GetGeneratorForChunk(SelectedCreationModel.AssetType, chunk, LayoutID);
         }
         else
         {

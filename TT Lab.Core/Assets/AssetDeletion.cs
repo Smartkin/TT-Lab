@@ -10,10 +10,6 @@ namespace TT_Lab.Assets;
 public static class AssetDeletion
 {
     /// <summary>
-    /// Deletes the asset along with everything it contains, and fixes up the references other assets had to them
-    /// </summary>
-    /// <returns>Whether the asset got deleted</returns>
-    /// <summary>
     /// Takes an asset that never got saved out of the project, like an instance made for a chunk that the chunk doesn't list anymore
     /// (its placing undone, the chunk closed without saving): nothing refers to it and it has no files. It stayed in the project tree,
     /// and once its data got released it couldn't be opened
@@ -30,8 +26,19 @@ public static class AssetDeletion
         assetManager.RemoveAsset(asset);
     }
 
+    /// <summary>
+    /// Deletes the asset along with everything it contains, and fixes up the references other assets had to them. One of the game's chunks'
+    /// instances is taken out of its chunk instead while its package is read-only (<see cref="ChunkTakeOut"/>)
+    /// </summary>
+    /// <returns>Whether the asset got deleted</returns>
     public static async Task<bool> DeleteAsync(IAsset asset)
     {
+        // One of the game's chunks' instances can't be deleted while its package is read-only, it's taken out of its chunk
+        if (ChunkTakeOut.TakesOut(asset))
+        {
+            return await ChunkTakeOut.TakeOutAsync([asset]);
+        }
+
         var assetManager = AssetManager.Get();
         var assetsToDelete = CollectAssetsToDelete(asset);
         if (assetsToDelete.OfType<LevelChunk>().Any(chunk => chunk.IsGlobalDefaultChunk))
@@ -52,13 +59,13 @@ public static class AssetDeletion
             .Where(a => !a.IsInternal && !deletedAssets.Contains(a.URI) && a.IsReferencingAny(deletedAssets))
             .ToList();
 
-        var requiredPlaceholders = new HashSet<LabURI>();
+        var requiredPlaceholders = new Dictionary<IAsset, IReadOnlySet<LabURI>>();
         var canDelete = true;
         foreach (var dependent in dependents)
         {
             var finder = new DeletedReferenceFixer(deletedAssets);
             dependent.FixDeletedReferences(finder);
-            requiredPlaceholders.UnionWith(finder.RequiredPlaceholders);
+            requiredPlaceholders[dependent] = finder.RequiredPlaceholders;
             foreach (var missingPlaceholder in finder.RequiredPlaceholders.Select(assetManager.GetAsset)
                          .Where(deleted => !PlaceholderAssets.CanReplace(deleted, deletedAssets)))
             {
@@ -98,12 +105,15 @@ public static class AssetDeletion
             assetManager.RemoveAsset(internalAsset);
         }
 
-        // Placeholders are made only after the deletion since they could otherwise end up in a deleted folder
+        // Placeholders are made only after the deletion since they could otherwise end up in a deleted folder. A holder kept in the project's
+        // overrides (one of the game's assets) gets the project's placeholders, nothing's made in a read-only package
         var deletedByUri = assetsToDelete.ToDictionary(a => a.URI);
-        var placeholders = requiredPlaceholders.ToDictionary(uri => uri, uri => PlaceholderAssets.GetOrCreate(deletedByUri[uri]));
+        var placeholders = new HashSet<LabURI>();
         foreach (var dependent in dependents)
         {
-            dependent.FixDeletedReferences(new DeletedReferenceFixer(deletedAssets, placeholders));
+            var own = requiredPlaceholders[dependent].ToDictionary(uri => uri, uri => PlaceholderAssets.GetOrCreateFor(deletedByUri[uri], dependent));
+            placeholders.UnionWith(own.Keys);
+            dependent.FixDeletedReferences(new DeletedReferenceFixer(deletedAssets, own));
             dependent.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData | SerializationFlags.FixReferences);
         }
 

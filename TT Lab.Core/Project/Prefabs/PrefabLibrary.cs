@@ -566,7 +566,7 @@ public sealed class PrefabLibrary
         var layout = (Enums.Layouts)layoutId;
         var name = $"{prefabName} {(uint)Guid.NewGuid().GetHashCode():X8}";
         var instance = AssetFactory.CreateAsset(type, chunk.GetChunkFolder(), name, string.Empty,
-            TwinIdGeneratorServiceProvider.GetGeneratorForChunk(type, chunk.AdditionalPath!, chunk.Package, layout),
+            TwinIdGeneratorServiceProvider.GetGeneratorForChunk(type, chunk, layout),
             asset =>
             {
                 var instanceAsset = (SerializableInstance)asset;
