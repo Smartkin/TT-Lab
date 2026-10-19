@@ -1,6 +1,5 @@
 ﻿using GlmSharp;
 using Newtonsoft.Json;
-using Splat;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -75,7 +74,7 @@ public class SceneryData : AbstractAssetData
     /// </summary>
     public GameFog GetFog()
     {
-        var xbox = Owner != null && Locator.Current.GetService<ProjectManager>()?.OpenedProject is Project.Project project
+        var xbox = Owner != null && ProjectContext.Current is Project.Project project
                    && project.GetPlatform(Owner.Package) == Project.Project.GamePlatform.Xbox;
         return GameFog.Of(Fog, xbox);
     }

@@ -1,5 +1,4 @@
 using System;
-using Splat;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Project;
@@ -25,7 +24,7 @@ public static class AssetVersions
 
     public static bool IsVersionBound(IAsset asset) => IsVersionBound(asset.GetType());
 
-    private static TT_Lab.Project.Project? OpenedProject => Locator.Current.GetService<ProjectManager>()?.OpenedProject as TT_Lab.Project.Project;
+    private static TT_Lab.Project.Project? OpenedProject => ProjectContext.Current as TT_Lab.Project.Project;
 
     public static string Describe(GamePlatform platform) => platform == GamePlatform.Xbox ? "Xbox" : "PS2";
 

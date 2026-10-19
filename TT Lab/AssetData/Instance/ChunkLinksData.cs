@@ -10,7 +10,6 @@ using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
 using TT_Lab.Extensions;
 using TT_Lab.Rendering.Objects;
-using TT_Lab.Rendering.Scene;
 using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 using TT_Lab.ViewModels.Interfaces;

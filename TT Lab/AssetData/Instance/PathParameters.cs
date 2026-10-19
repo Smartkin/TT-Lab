@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using GlmSharp;
-using TT_Lab.Rendering.Objects;
+using TT_Lab.Util;
 using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.AssetData.Instance;

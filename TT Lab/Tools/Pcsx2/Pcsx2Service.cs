@@ -8,7 +8,6 @@ using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Threading;
 using System.Threading.Tasks;
-using Splat;
 using System.Text;
 using TT_Lab.AssetData.Global;
 using TT_Lab.AssetData.Instance;
@@ -72,7 +71,7 @@ public sealed class Pcsx2Service : IDisposable
     /// </summary>
     public static string? WhyNotPlayable(LevelChunk chunk)
     {
-        if (Locator.Current.GetService<ProjectManager>()?.OpenedProject is not TT_Lab.Project.Project project)
+        if (ProjectContext.Current is not TT_Lab.Project.Project project)
         {
             return "No project is open";
         }
@@ -475,7 +474,7 @@ public sealed class Pcsx2Service : IDisposable
         }
 
         Log.WriteLine("PCSX2 wasn't found, pick its executable (Preferences > Direct Game Launch keeps it)", Log.LogType.Warning);
-        var picked = await MiscUtils.GetFileFromDialogueAsync("Pick PCSX2's executable", "PCSX2", OperatingSystem.IsWindows() ? ["*.exe"] : ["*"]);
+        var picked = await UiUtils.GetFileFromDialogueAsync("Pick PCSX2's executable", "PCSX2", OperatingSystem.IsWindows() ? ["*.exe"] : ["*"]);
         if (string.IsNullOrEmpty(picked))
         {
             return null;
@@ -503,7 +502,7 @@ public sealed class Pcsx2Service : IDisposable
         }
 
         Log.WriteLine("Pick a disc image of the game for PCSX2 to boot, the project has none built yet (Preferences > Direct Game Launch keeps it)", Log.LogType.Warning);
-        var picked = await MiscUtils.GetFileFromDialogueAsync("Pick a disc image of Crash Twinsanity (PS2)", "Disc images", ["*.iso", "*.bin", "*.chd", "*.cso"]);
+        var picked = await UiUtils.GetFileFromDialogueAsync("Pick a disc image of Crash Twinsanity (PS2)", "Disc images", ["*.iso", "*.bin", "*.chd", "*.cso"]);
         if (string.IsNullOrEmpty(picked))
         {
             return null;

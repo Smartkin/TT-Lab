@@ -1,5 +1,4 @@
-﻿using Caliburn.Micro;
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -7,7 +6,6 @@ using System.Diagnostics;
 using System.Linq;
 using System.Reactive.Disposables;
 using System.Threading;
-using Splat;
 using TT_Lab.AssetData;
 using TT_Lab.Project;
 
@@ -264,7 +262,7 @@ public class AssetManager
     /// <returns>AssetManager for the currently opened project</returns>
     public static AssetManager Get()
     {
-        return Locator.Current.GetService<ProjectManager>()!.OpenedProject!.AssetManager;
+        return ProjectContext.Current!.AssetManager;
     }
 
     private LabURI GetUriByTwinId(LabURI package, Type type, IAsset requester, UInt32 id, int? layoutId = null)

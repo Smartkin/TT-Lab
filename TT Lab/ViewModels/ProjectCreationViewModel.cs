@@ -18,7 +18,7 @@ namespace TT_Lab.ViewModels;
 public class ProjectCreationViewModel : Screen, INotifyDataErrorInfo
 {
     private string _projectName = "New project";
-    private string _projectPath = Preferences.GetPreference<string>(Preferences.ProjectsPath);
+    private string _projectPath = Preferences.GetPreference<string>(UiPreferences.ProjectsPath);
     private string _ps2DiscContentPath = Preferences.GetPreference<string>(Preferences.Ps2DiscContentPath);
     // Only picked when wanted, a remembered path would add the Xbox version to every new project
     private string _xboxDiscContentPath = "";
@@ -278,7 +278,7 @@ public class ProjectCreationViewModel : Screen, INotifyDataErrorInfo
         set
         {
             _dataValidatorService.ValidateProperty(value);
-            Preferences.SetPreference(Preferences.ProjectsPath, value);
+            Preferences.SetPreference(UiPreferences.ProjectsPath, value);
             _projectPath = value;
             _dataValidatorService.ValidateProperty(ProjectName, nameof(ProjectName));
             NotifyOfPropertyChange(nameof(ProjectPath));

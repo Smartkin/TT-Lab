@@ -262,7 +262,7 @@ public class FolderElementViewModel : ResourceTreeElementViewModel
         {
             DataContext = assetCreatorDialogue
         };
-        await dialogue.ShowDialog(MiscUtils.GetMainWindow());
+        await dialogue.ShowDialog(UiUtils.GetMainWindow());
     }
 
     private IAsset GetFirstChild() => AssetManager.Get().GetAsset(((Folder)Asset).Children[0]);

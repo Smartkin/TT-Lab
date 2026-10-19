@@ -266,7 +266,7 @@ public partial class UriLinkViewModel : DocumentDataViewModel<LabURI>
         {
             DataContext = linkBrowser
         };
-        var result = await linkBrowserDialogue.ShowDialog<bool?>(MiscUtils.GetMainWindow());
+        var result = await linkBrowserDialogue.ShowDialog<bool?>(UiUtils.GetMainWindow());
         if (result.HasValue && result.Value)
         {
             Document.RemoveResource(uri);

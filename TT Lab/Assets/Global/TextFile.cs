@@ -33,9 +33,4 @@ public class TextFile : GlobalAsset
     {
         GetData().SaveTo(System.IO.Path.Combine(directory, ExportFileName));
     }
-
-    public override Type GetEditorType()
-    {
-        throw new NotImplementedException();
-    }
 }

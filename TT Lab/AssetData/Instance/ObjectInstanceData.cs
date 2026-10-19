@@ -28,7 +28,6 @@ using ObjectInstance = TT_Lab.Assets.Instance.ObjectInstance;
 using OGI = TT_Lab.Rendering.Objects.OGI;
 using Path = TT_Lab.Assets.Instance.Path;
 using Position = TT_Lab.Assets.Instance.Position;
-using TT_Lab.Views.Editors;
 
 namespace TT_Lab.AssetData.Instance;
 

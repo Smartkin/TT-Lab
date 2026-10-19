@@ -1,7 +1,6 @@
 ﻿using System;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Instance;
-using TT_Lab.ViewModels.Editors.Instance;
 using TT_Lab.ViewModels.ResourceTree;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
@@ -20,11 +19,6 @@ namespace TT_Lab.Assets.Instance
 
         public AiPath()
         {
-        }
-
-        public override Type GetEditorType()
-        {
-            return typeof(AiPathViewModel);
         }
 
         public override AbstractAssetData GetData()

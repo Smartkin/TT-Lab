@@ -2,9 +2,7 @@
 using System.Collections.Generic;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Instance;
-using TT_Lab.ViewModels.Editors.Instance;
 using TT_Lab.ViewModels.ResourceTree;
-using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.SM;
 
@@ -37,11 +35,6 @@ public class Scenery : SerializableInstance
         {
             ((SceneryData)AssetData!).Collision = collision;
         }
-    }
-
-    public override Type GetEditorType()
-    {
-        return typeof(SceneryViewModel);
     }
 
     public override AbstractAssetData GetData()

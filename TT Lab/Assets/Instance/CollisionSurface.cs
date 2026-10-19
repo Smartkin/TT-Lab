@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Instance;
-using TT_Lab.ViewModels.Editors.Instance;
 using TT_Lab.ViewModels.ResourceTree;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Enumerations;
@@ -91,11 +90,6 @@ public class CollisionSurface : SerializableInstance
 
     public CollisionSurface()
     {
-    }
-
-    public override Type GetEditorType()
-    {
-        return typeof(CollisionSurfaceViewModel);
     }
 
     public override AbstractAssetData GetData()

@@ -126,7 +126,7 @@ public class ChunkEditorViewModel :
             return true;
         }
             
-        await _unsavedChangesDialogue.ShowDialog(MiscUtils.GetMainWindow());
+        await _unsavedChangesDialogue.ShowDialog(UiUtils.GetMainWindow());
             
         _unsavedChangesDialogue = new UnsavedChangesDialogue(_dialogueResult,
             AssetManager.Get().GetAsset(EditableResource).Alias);
@@ -268,7 +268,6 @@ public class ChunkEditorViewModel :
                 DeactivateItemAsync(CurrentInstanceEditor, false);
             }
 
-            // CurrentInstanceEditor = (InstanceSectionResourceEditorViewModel)Locator.Current.GetService(asset.GetEditorType())!;
             CurrentInstanceEditor!.EditableResource = asset.URI;
             CurrentInstanceEditor.ParentEditor = this;
             ActivateItemAsync(CurrentInstanceEditor);

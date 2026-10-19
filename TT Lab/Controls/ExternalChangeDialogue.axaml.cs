@@ -25,7 +25,7 @@ public partial class ExternalChangeDialogue : Window
     public static async Task<bool> Ask(string message)
     {
         var dialogue = new ExternalChangeDialogue(message);
-        await dialogue.ShowDialog(MiscUtils.GetMainWindow());
+        await dialogue.ShowDialog(UiUtils.GetMainWindow());
         return dialogue._reload;
     }
 

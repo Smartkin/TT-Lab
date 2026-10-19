@@ -58,11 +58,11 @@ public sealed class ViewportSnappingTests
         var wasCulling = first.CullsLods;
         try
         {
-            Assert.Equal(Preferences.GetPreference<bool>(Preferences.ViewportLodCulling), wasCulling);
+            Assert.Equal(Preferences.GetPreference<bool>(UiPreferences.ViewportLodCulling), wasCulling);
             first.ToggleLodCullingCommand.Execute().Subscribe();
 
             Assert.Equal(!wasCulling, second.CullsLods);
-            Assert.Equal(!wasCulling, Preferences.GetPreference<bool>(Preferences.ViewportLodCulling));
+            Assert.Equal(!wasCulling, Preferences.GetPreference<bool>(UiPreferences.ViewportLodCulling));
         }
         finally
         {

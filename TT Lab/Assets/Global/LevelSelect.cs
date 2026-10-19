@@ -2,11 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using Splat;
 using TT_Lab.AssetData.Global;
+using TT_Lab.Hosting;
 using TT_Lab.Project;
 using TT_Lab.Tools.Pcsx2;
-using TT_Lab.ViewModels;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
 namespace TT_Lab.Assets.Global;
@@ -113,7 +112,7 @@ public static class LevelSelect
 
     public static void MoveChunk(LevelChunk chunk, string oldAdditionalPath)
     {
-        if (Locator.Current.GetService<ProjectManager>()?.OpenedProject is not TT_Lab.Project.Project project || string.IsNullOrEmpty(chunk.AdditionalPath)
+        if (ProjectContext.Current is not TT_Lab.Project.Project project || string.IsNullOrEmpty(chunk.AdditionalPath)
             || Find(project, project.GetPlatform(chunk.Package)) is not { } file)
         {
             return;
@@ -134,7 +133,7 @@ public static class LevelSelect
 
     public static void AddChunk(LevelChunk chunk)
     {
-        if (Locator.Current.GetService<ProjectManager>()?.OpenedProject is not TT_Lab.Project.Project project || string.IsNullOrEmpty(chunk.AdditionalPath)
+        if (ProjectContext.Current is not TT_Lab.Project.Project project || string.IsNullOrEmpty(chunk.AdditionalPath)
             || Find(project, project.GetPlatform(chunk.Package)) is not { } file)
         {
             return;
@@ -155,7 +154,7 @@ public static class LevelSelect
 
     public static void RemoveChunks(IEnumerable<LevelChunk> chunks)
     {
-        if (Locator.Current.GetService<ProjectManager>()?.OpenedProject is not TT_Lab.Project.Project project)
+        if (ProjectContext.Current is not TT_Lab.Project.Project project)
         {
             return;
         }
@@ -174,19 +173,15 @@ public static class LevelSelect
     // otherwise
     private static bool Update(TextFile file, Func<string, string> change)
     {
-        var document = Locator.Current.GetService<EditorsViewModel>()?.ResourcesEditorsViewModel.Tabs
-            .FirstOrDefault(tab => tab.EditableResource == file.URI)?.Document;
-        if (document?.PropertyGraph.Find($"Root.{nameof(SerializableAsset.AssetData)}.{nameof(TextFileData.Text)}") is { } node)
+        var edited = EditorHost.Current?.TryEdit(file.URI, $"Root.{nameof(SerializableAsset.AssetData)}.{nameof(TextFileData.Text)}", value =>
         {
-            var current = node.GetValue<string>() ?? "";
+            var current = value as string ?? "";
             var changed = change(current);
-            if (changed == current)
-            {
-                return false;
-            }
-
-            node.SetValue(changed);
-            return true;
+            return changed == current ? value : changed;
+        });
+        if (edited is { } changedInEditor)
+        {
+            return changedInEditor;
         }
 
         var wasLoaded = file.IsLoaded;

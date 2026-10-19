@@ -28,7 +28,7 @@ public partial class FontEditorView : DocumentBaseView<FontEditorViewModel>
 
     private async void ReplacePageClicked(object? sender, RoutedEventArgs e)
     {
-        var file = await MiscUtils.GetFileFromDialogueAsync("Replace the page's image", "Image files", ["*.png"]);
+        var file = await UiUtils.GetFileFromDialogueAsync("Replace the page's image", "Image files", ["*.png"]);
         if (string.IsNullOrEmpty(file))
         {
             return;

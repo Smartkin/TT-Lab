@@ -42,9 +42,9 @@ public partial class LogViewModel : Document, IActivatableViewModel, IHandle<Pro
 
     public ViewModelActivator Activator { get; } = new();
     
-    public Stream SadEasterEgg => ManifestResourceLoader.Open("Images/SadTransparent.gif");
+    public Stream SadEasterEgg => LabResources.Open("Images/SadTransparent.gif");
     
-    public Boolean SadEasterEggVisibility => Preferences.GetPreference<Boolean>(Preferences.SillinessEnabled) && _projectManager.IsCreatingProject;
+    public Boolean SadEasterEggVisibility => Preferences.GetPreference<Boolean>(UiPreferences.SillinessEnabled) && _projectManager.IsCreatingProject;
     
     public async Task HandleAsync(ProjectManagerMessage message, CancellationToken cancellationToken)
     {

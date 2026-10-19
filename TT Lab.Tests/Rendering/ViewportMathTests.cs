@@ -1,8 +1,8 @@
 using GlmSharp;
 using TT_Lab.Extensions;
 using TT_Lab.Rendering;
-using TT_Lab.Rendering.Objects;
 using TT_Lab.Rendering.Objects.Gizmo;
+using TT_Lab.Util;
 
 namespace TT_Lab.Tests.Rendering;
 

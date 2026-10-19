@@ -19,17 +19,17 @@ namespace TT_Lab.Tests.Editor;
 public sealed class ToolTipTests : IDisposable
 {
     private readonly string _wasArguments = Preferences.GetPreference<string>(Preferences.Pcsx2Arguments);
-    private readonly List<string> _wasCollapsed = Preferences.GetPreference<List<string>>(Preferences.CollapsedPreferenceSections);
+    private readonly List<string> _wasCollapsed = Preferences.GetPreference<List<string>>(UiPreferences.CollapsedPreferenceSections);
 
     public ToolTipTests()
     {
-        Preferences.SetPreference(Preferences.CollapsedPreferenceSections, new List<string>());
+        Preferences.SetPreference(UiPreferences.CollapsedPreferenceSections, new List<string>());
     }
 
     public void Dispose()
     {
         Preferences.SetPreference(Preferences.Pcsx2Arguments, _wasArguments);
-        Preferences.SetPreference(Preferences.CollapsedPreferenceSections, _wasCollapsed);
+        Preferences.SetPreference(UiPreferences.CollapsedPreferenceSections, _wasCollapsed);
     }
 
     private static void Pump()

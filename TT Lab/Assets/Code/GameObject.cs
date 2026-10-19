@@ -4,7 +4,6 @@ using TT_Lab.AssetData;
 using TT_Lab.AssetData.Code;
 using TT_Lab.Assets.Factory;
 using Twinsanity.TwinsanityInterchange.Interfaces;
-using TT_Lab.ViewModels.Editors.Code;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
@@ -30,11 +29,6 @@ public class GameObject : SerializableAsset
     public GameObject(LabURI package, Boolean needVariant, String variant, UInt32 id, String name, ITwinObject @object, Dictionary<string, TwinBehaviourStarter> starterMap) : base(id, name, package, needVariant, variant)
     {
         AssetData = new GameObjectData(this, @object, starterMap);
-    }
-
-    public override Type GetEditorType()
-    {
-        return typeof(GameObjectViewModel);
     }
 
     public override AbstractAssetData GetData()

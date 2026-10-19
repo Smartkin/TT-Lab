@@ -6,9 +6,6 @@ using TT_Lab.Assets.Factory;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
 using TT_Lab.ViewModels.Editors.Descs;
-using TT_Lab.Util;
-using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.Code;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
@@ -91,11 +88,6 @@ public class SoundEffect : SerializableAsset
         LoopStart = sound.LoopStart;
         LoopEnd = sound.LoopEnd;
         Raw = false;
-    }
-
-    public override Type GetEditorType()
-    {
-        return typeof(SoundEffectViewModel);
     }
 
     public override void ResolveChunkResources(ITwinItemFactory factory, ITwinSection section)

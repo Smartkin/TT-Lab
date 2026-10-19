@@ -183,7 +183,7 @@ public class ShellViewModel : Screen, ILabManager
 
         var viewModel = new BuildDialogViewModel(project);
         var dialog = new Views.BuildDialogView { DataContext = viewModel };
-        await dialog.ShowDialog(MiscUtils.GetMainWindow());
+        await dialog.ShowDialog(UiUtils.GetMainWindow());
         if (viewModel.Result != null)
         {
             _projectManager.Build(viewModel.Result);
@@ -223,7 +223,7 @@ public class ShellViewModel : Screen, ILabManager
 
     public async Task OpenProject()
     {
-        var proj = await MiscUtils.GetFileFromDialogueAsync("Choose TT Lab Project...", "TT Lab Project Files", ["*.tson", "*.xson"], Preferences.GetPreference<string>(Preferences.ProjectsPath));
+        var proj = await UiUtils.GetFileFromDialogueAsync("Choose TT Lab Project...", "TT Lab Project Files", ["*.tson", "*.xson"], Preferences.GetPreference<string>(UiPreferences.ProjectsPath));
         if (proj != string.Empty)
         {
             await OpenProjectAt(System.IO.Path.GetDirectoryName(proj)!);
@@ -351,7 +351,7 @@ public class ShellViewModel : Screen, ILabManager
 
     public async Task SaveLayoutAs()
     {
-        var path = await MiscUtils.GetSaveFileFromDialogueAsync("Save Layout...", LayoutFileFilterName, LayoutFileFilters, "Custom.layout.json", "json");
+        var path = await UiUtils.GetSaveFileFromDialogueAsync("Save Layout...", LayoutFileFilterName, LayoutFileFilters, "Custom.layout.json", "json");
         if (path == string.Empty)
         {
             return;
@@ -370,7 +370,7 @@ public class ShellViewModel : Screen, ILabManager
 
     public async Task LoadLayoutFrom()
     {
-        var path = await MiscUtils.GetFileFromDialogueAsync("Load Layout...", LayoutFileFilterName, LayoutFileFilters);
+        var path = await UiUtils.GetFileFromDialogueAsync("Load Layout...", LayoutFileFilterName, LayoutFileFilters);
         if (path == string.Empty)
         {
             return;

@@ -600,7 +600,7 @@ public partial class DocumentViewModel : ReactiveObject
         
         // Created on demand, every window holds on to a native window until it's closed
         var unsavedChangesDialogue = new UnsavedChangesDialogue(_dialogueResult, DocumentModel.DocumentName);
-        await unsavedChangesDialogue.ShowDialog(MiscUtils.GetMainWindow());
+        await unsavedChangesDialogue.ShowDialog(UiUtils.GetMainWindow());
 
         var result = MiscUtils.ConvertEnum<UnsavedChangesDialogue.AnswerResult>(_dialogueResult.Result);
         switch (result)

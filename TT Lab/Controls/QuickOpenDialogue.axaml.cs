@@ -72,7 +72,7 @@ public partial class QuickOpenDialogue : Window
     public static async Task<IAsset?> Ask()
     {
         var dialogue = new QuickOpenDialogue(Task.Run(() => AssetSearch.Of(AssetManager.Get().GetAssets())));
-        await dialogue.ShowDialog(MiscUtils.GetMainWindow());
+        await dialogue.ShowDialog(UiUtils.GetMainWindow());
         return dialogue.Chosen;
     }
 
@@ -118,7 +118,7 @@ public partial class QuickOpenDialogue : Window
             Asset = match.Entry.Asset,
             Name = match.Entry.Name,
             Where = match.Entry.Where,
-            Icon = MiscUtils.GetLabIcon(System.IO.Path.GetFileNameWithoutExtension(match.Entry.Asset.IconPath)),
+            Icon = UiUtils.GetLabIcon(System.IO.Path.GetFileNameWithoutExtension(match.Entry.Asset.IconPath)),
         }).ToList();
         Results.ItemsSource = _shown;
         Results.SelectedIndex = _shown.Count > 0 ? 0 : -1;

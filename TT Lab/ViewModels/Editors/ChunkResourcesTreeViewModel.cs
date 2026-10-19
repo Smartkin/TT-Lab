@@ -231,8 +231,8 @@ public sealed partial class ChunkResourcesTreeViewModel(DocumentViewModel docume
         }
 
         folder = layout == null
-            ? new ChunkResourceRow(ChunkResourceRowKind.TypeFolder, kind, null, KindName(kind), MiscUtils.GetLabIcon("Folder"), null)
-            : new ChunkResourceRow(ChunkResourceRowKind.LayoutFolder, kind, layout, LayoutName(layout.Value), MiscUtils.GetLabIcon("Folder"), parent)
+            ? new ChunkResourceRow(ChunkResourceRowKind.TypeFolder, kind, null, KindName(kind), UiUtils.GetLabIcon("Folder"), null)
+            : new ChunkResourceRow(ChunkResourceRowKind.LayoutFolder, kind, layout, LayoutName(layout.Value), UiUtils.GetLabIcon("Folder"), parent)
             {
                 Hint = ChunkLayouts.Find(layout)!.Description,
             };
@@ -246,13 +246,13 @@ public sealed partial class ChunkResourcesTreeViewModel(DocumentViewModel docume
         if (!_resources.TryGetValue(entry.Uri, out var row) || row.Parent != folder)
         {
             row = entry.Asset == null
-                ? new ChunkResourceRow(ChunkResourceRowKind.Missing, null, null, entry.Uri.ToString(), MiscUtils.GetLabIcon("Common_Node"), folder)
+                ? new ChunkResourceRow(ChunkResourceRowKind.Missing, null, null, entry.Uri.ToString(), UiUtils.GetLabIcon("Common_Node"), folder)
                 {
                     Uri = entry.Uri,
                     Hint = "The chunk lists this asset, but it isn't in the project",
                 }
                 : new ChunkResourceRow(ChunkResourceRowKind.Resource, entry.Asset.GetType(), entry.Asset.LayoutID, entry.Asset.Alias,
-                    MiscUtils.GetLabIcon(System.IO.Path.GetFileNameWithoutExtension(entry.Asset.IconPath)), folder)
+                    UiUtils.GetLabIcon(System.IO.Path.GetFileNameWithoutExtension(entry.Asset.IconPath)), folder)
                 {
                     Uri = entry.Uri,
                 };

@@ -2,8 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Caliburn.Micro;
-using Splat;
 using TT_Lab.AssetData;
 using TT_Lab.Attributes;
 using TT_Lab.Project;
@@ -65,7 +63,7 @@ public class Package : SerializableAsset
 
     public override void Serialize(SerializationFlags serializationFlags = SerializationFlags.None)
     {
-        var path = Path.Combine(Locator.Current.GetService<ProjectManager>()!.OpenedProject!.ProjectPath, "assets", SavePath);
+        var path = Path.Combine(ProjectContext.Current!.ProjectPath, "assets", SavePath);
         Directory.CreateDirectory(path);
         
         var json = JsonConvert.SerializeObject(this, Formatting.Indented);
@@ -90,11 +88,6 @@ public class Package : SerializableAsset
     }
 
     public override uint Section { get; }
-
-    public override Type GetEditorType()
-    {
-        throw new NotImplementedException();
-    }
 
     protected override ResourceTreeElementViewModel CreateResourceTreeElement(ResourceTreeElementViewModel? parent = null)
     {

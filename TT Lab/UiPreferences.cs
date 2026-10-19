@@ -1,0 +1,36 @@
+using System.Collections.Generic;
+using TT_Lab.Util;
+
+namespace TT_Lab;
+
+// The settings only TT Lab's editor reads, kept in the core's store and file (Preferences) under the keys they always had. Reading a key
+// runs the type initializer, which registers every default first; a value loaded before stays
+public static class UiPreferences
+{
+    public static readonly string SillinessEnabled = Register("SillinessEnabled", true);
+    public static readonly string ProjectsPath = Register("ProjectsPath", ManifestResourceLoader.GetPathInExe(""));
+    public static readonly string ViewportSnapping = Register("ViewportSnapping", false);
+    public static readonly string ViewportTranslationSnap = Register("ViewportTranslationSnap", 1.0);
+    public static readonly string ViewportRotationSnap = Register("ViewportRotationSnap", 15.0);
+    public static readonly string ViewportScaleSnap = Register("ViewportScaleSnap", 0.1);
+    public static readonly string ViewportGridShown = Register("ViewportGridShown", true);
+    // Whether chunks' scenes leave out the scenery's levels of detail past their distances, like the game
+    public static readonly string ViewportLodCulling = Register("ViewportLodCulling", false);
+    // Folders of the projects opened last, newest first
+    public static readonly string RecentProjects = Register("RecentProjects", new List<string>());
+    public static readonly string LastBuildProfile = Register("LastBuildProfile", "");
+    // Whether the OGI viewers draw the model's skeleton over it
+    public static readonly string OgiViewerSkeleton = Register("OgiViewerSkeleton", false);
+    // Whether Discord shows what's done in TT Lab (Tools/Discord)
+    public static readonly string DiscordRichPresence = Register("DiscordRichPresence", false);
+    // Blender's executable, or its Flatpak's ID, that models are edited in (Tools/Blender), found on its own when empty
+    public static readonly string BlenderPath = Register("BlenderPath", "");
+    // The Preferences window's sections left collapsed, by their titles
+    public static readonly string CollapsedPreferenceSections = Register("CollapsedPreferenceSections", new List<string>());
+
+    private static string Register(string key, object value)
+    {
+        Preferences.RegisterDefault(key, value);
+        return key;
+    }
+}

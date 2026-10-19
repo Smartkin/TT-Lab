@@ -35,7 +35,7 @@ public class DiscFileElementViewModel(LabURI asset, ResourceTreeElementViewModel
     {
         try
         {
-            var clipboard = TopLevel.GetTopLevel(MiscUtils.GetMainWindow())?.Clipboard;
+            var clipboard = TopLevel.GetTopLevel(UiUtils.GetMainWindow())?.Clipboard;
             if (clipboard != null)
             {
                 await clipboard.SetTextAsync(path);

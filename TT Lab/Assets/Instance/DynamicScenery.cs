@@ -23,11 +23,6 @@ namespace TT_Lab.Assets.Instance
             AssetData = new DynamicSceneryData(this, dynamicScenery);
         }
 
-        public override Type GetEditorType()
-        {
-            throw new NotImplementedException();
-        }
-
         public override AbstractAssetData GetData()
         {
             if (!IsLoaded || AssetData.Disposed)

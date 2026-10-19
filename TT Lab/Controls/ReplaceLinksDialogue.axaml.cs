@@ -201,7 +201,7 @@ public partial class ReplaceLinksDialogue : Window
     public static async Task<LinkReplacementChoice?> Ask(LinkBranch tree)
     {
         var dialogue = new ReplaceLinksDialogue(tree);
-        await dialogue.ShowDialog(MiscUtils.GetMainWindow());
+        await dialogue.ShowDialog(UiUtils.GetMainWindow());
         return dialogue.Answered;
     }
 

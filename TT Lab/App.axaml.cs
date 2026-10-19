@@ -15,6 +15,7 @@ using ReactiveUI.Builder;
 using Splat;
 using Splat.Microsoft.Extensions.DependencyInjection;
 using TT_Lab.Controls;
+using TT_Lab.Services.Hosting;
 using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Interfaces;
 using TT_Lab.Views;
@@ -35,6 +36,7 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        CoreWiring.Connect();
         var hostBuilder = Host.CreateDefaultBuilder()
             .ConfigureServices((context, services) =>
             {

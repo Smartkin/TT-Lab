@@ -1,15 +1,11 @@
-﻿using Caliburn.Micro;
-using Newtonsoft.Json;
+﻿using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using Splat;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Project;
-using TT_Lab.Rendering;
 using TT_Lab.ViewModels;
-using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 using TT_Lab.ViewModels.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces;
@@ -49,7 +45,7 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
     public void Load(String dataPath, JsonSerializerSettings? settings = null)
     {
         // Resolved up front and the working directory is left alone, assets load and save in parallel
-        var projectPath = Locator.Current.GetService<ProjectManager>()!.OpenedProject!.ProjectPath;
+        var projectPath = ProjectContext.Current!.ProjectPath;
         var fullPath = System.IO.Path.Combine(projectPath, dataPath);
         // A model file the add-on wrote that loading takes and writes again: the Blender that wrote it knows it by what it wrote
         var exported = Tools.Blender.TakenExports.Before(fullPath, Owner);
@@ -107,7 +103,7 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
             return;
         }
         
-        var assetsPath = System.IO.Path.Combine(Locator.Current.GetService<ProjectManager>()!.OpenedProject!.ProjectPath, "assets");
+        var assetsPath = System.IO.Path.Combine(ProjectContext.Current!.ProjectPath, "assets");
         var fullPath = System.IO.Path.Combine(assetsPath, dataPath);
         SaveInternal(fullPath, settings);
         AssetFileStamps.Record(fullPath);

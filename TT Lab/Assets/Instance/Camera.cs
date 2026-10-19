@@ -1,9 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
-using Newtonsoft.Json;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Instance;
-using TT_Lab.ViewModels.Editors.Instance;
 using TT_Lab.ViewModels.ResourceTree;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
@@ -32,11 +30,6 @@ namespace TT_Lab.Assets.Instance
                 ["CameraLookAtType"] = null,
                 ["CameraPositioningType"] = null
             };
-        }
-
-        public override Type GetEditorType()
-        {
-            return typeof(CameraViewModel);
         }
 
         public override void Deserialize(String json)

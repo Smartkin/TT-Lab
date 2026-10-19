@@ -1,12 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
-using Avalonia.Media.Imaging;
-using Splat;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Code.Behaviour;
@@ -26,9 +23,7 @@ using TT_Lab.Util;
 using Twinsanity.Libraries;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Enumerations;
-using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
-using Twinsanity.TwinsanityInterchange.Interfaces.Items.SM;
 using ChunkLinks = TT_Lab.Assets.Instance.ChunkLinks;
 using Collision = TT_Lab.Assets.Instance.Collision;
 using ObjectInstance = TT_Lab.Assets.Instance.ObjectInstance;
@@ -65,7 +60,7 @@ public static class AssetDataFactory
     // version's global one, and the project's package depends on it like on the others
     public static AssetCreationStatus CreatePackageData(IAsset asset)
     {
-        var project = Locator.Current.GetService<ProjectManager>()!.OpenedProject!;
+        var project = ProjectContext.Current!;
         var package = (Package)asset;
         package.Variation = string.Empty;
         package.RegenerateLinks();
@@ -79,7 +74,7 @@ public static class AssetDataFactory
 
     public static AssetCreationStatus CreateFolderData(IAsset parent, IAsset asset)
     {
-        var projectPath = Locator.Current.GetService<ProjectManager>()!.OpenedProject!.ProjectPath;
+        var projectPath = ProjectContext.Current!.ProjectPath;
         var parentFolder = (Folder)parent;
         var folder = (Folder)asset;
         folder.Parent = parentFolder.URI;
@@ -90,7 +85,7 @@ public static class AssetDataFactory
     
     public static async Task<AssetCreationStatus> CreateSoundEffectData(IAsset asset)
     {
-        var file = await MiscUtils.GetFileFromDialogueAsync("Choose a wave file...", "Sound files", ["*.wav"]);
+        var file = await UiUtils.GetFileFromDialogueAsync("Choose a wave file...", "Sound files", ["*.wav"]);
         if (string.IsNullOrEmpty(file))
         {
             Log.WriteLine("No sound file provided.");
@@ -329,7 +324,7 @@ public static class AssetDataFactory
 
     private static LevelChunk? FindChunkAt(string chunkPath, LabURI package)
     {
-        if (Locator.Current.GetService<ProjectManager>()?.OpenedProject is not TT_Lab.Project.Project project)
+        if (ProjectContext.Current is not TT_Lab.Project.Project project)
         {
             return null;
         }

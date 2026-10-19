@@ -3,11 +3,12 @@ using Caliburn.Micro;
 using Splat;
 using TT_Lab.Assets;
 using TT_Lab.Project;
+using TT_Lab.Services.Hosting;
 
 namespace TT_Lab.Tests.Support;
 
-// TT Lab reaches the opened project through the service locator and works relative to the current directory, so tests using a
-// project can't run in parallel with each other
+// TT Lab reaches the opened project through ProjectContext (the UI the manager through the service locator) and works relative to the
+// current directory, so tests using a project can't run in parallel with each other
 [CollectionDefinition(Name, DisableParallelization = true)]
 public sealed class ProjectCollection
 {
@@ -24,6 +25,7 @@ public sealed class TestProject : IDisposable
 
     public TestProject()
     {
+        CoreWiring.Connect();
         Root = Path.Combine(Path.GetTempPath(), "TT Lab Tests", Guid.NewGuid().ToString("N"));
         _projectManager = new ProjectManager(new NullEventAggregator());
         Locator.CurrentMutable.RegisterConstant(_projectManager);
@@ -83,6 +85,7 @@ public sealed class TestProject : IDisposable
         Directory.SetCurrentDirectory(_previousDirectory);
         _projectManager.StopTreeWatcher();
         Locator.CurrentMutable.UnregisterAll<ProjectManager>();
+        ProjectContext.Reset();
         try
         {
             Directory.Delete(Root, true);

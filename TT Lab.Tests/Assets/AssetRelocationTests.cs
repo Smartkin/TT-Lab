@@ -264,6 +264,30 @@ public sealed class AssetRelocationTests : IDisposable
         Assert.Equal("Heroes", characters.Alias);
     }
 
+    // The editors of what moves close before it moves, and the ones closed before open it where it is now (the move reaches TT Lab's
+    // editors through the core's editor host)
+    [AvaloniaFact]
+    public async Task WhatMovesClosesItsEditorsAndTheClosedOnesFollowIt()
+    {
+        _project.BuildProjectTree(Path.Combine(Global.Name, "Characters"), Path.Combine(Global.Name, "Mods"));
+        var characters = _project.GetFolder(Global, "Characters");
+        var reimu = AddObject(characters, "Reimu");
+        var marisa = AddObject(characters, "Marisa");
+        using var editors = new TestEditors();
+        await editors.Open(reimu);
+        var marisasTab = await editors.Open(marisa);
+        marisasTab.RequestClose();
+        await TestEditors.WaitUntil(() => editors.Editors.RecentlyClosed.Any(closed => closed.Uri == marisa.URI));
+        var marisaBefore = marisa.URI;
+
+        Assert.True(await AssetRelocation.MoveAsync(characters, _project.GetFolder(Global, "Mods")), Said);
+
+        Assert.NotEqual(marisaBefore, marisa.URI);
+        Assert.Empty(editors.Tabs);
+        Assert.Contains(editors.Editors.RecentlyClosed, closed => closed.Uri == marisa.URI);
+        Assert.DoesNotContain(editors.Editors.RecentlyClosed, closed => closed.Uri == marisaBefore);
+    }
+
     [Fact]
     public async Task ScriptsAndModelFilesFollowWhatMoves()
     {
@@ -650,6 +674,29 @@ public sealed class AssetRelocationTests : IDisposable
         Assert.NotEqual(reimu.ID, reimuCopy.ID);
         Assert.NotEqual(graph.ID, copies["COM_REIMU (2)"].ID);
         Assert.NotEqual(helper.ID, copies["COM_HELPER (2)"].ID);
+    }
+
+    // Copies are made of what's saved: duplicating names the open editors with unsaved changes to what it copies (asked of TT Lab's
+    // editors through the core's editor host)
+    [AvaloniaFact]
+    public async Task DuplicatingNamesTheEditorsWithUnsavedChanges()
+    {
+        _project.BuildProjectTree(Path.Combine(Global.Name, "Characters"));
+        var characters = _project.GetFolder(Global, "Characters");
+        var reimu = AddObject(characters, "Reimu");
+        AddObject(characters, "Marisa");
+        var saved = Data<GameObjectData>(reimu).ExitPointCount;
+        using var editors = new TestEditors();
+        var document = (await editors.Open(reimu)).Document!;
+        document.PropertyGraph.Find("Root.AssetData.ExitPointCount")!.SetValue((Byte)(saved + 5));
+
+        _answers["Duplicate"] = 1;
+        var copy = Assert.IsType<Folder>(await AssetRelocation.DuplicateAsync(characters));
+
+        Assert.Contains($"{reimu.Name} has unsaved changes, the copies are made of what's saved", Said);
+        var copies = copy.Children.Select(_project.AssetManager.GetAsset).ToDictionary(asset => asset.Alias);
+        Assert.Equal(saved, Data<GameObjectData>(copies["Reimu (2)"]).ExitPointCount);
+        Assert.True(document.IsDirty);
     }
 
     [Fact]

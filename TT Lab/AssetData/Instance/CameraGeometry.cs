@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using GlmSharp;
 using TT_Lab.Extensions;
-using TT_Lab.Rendering;
 using TT_Lab.Rendering.Objects;
 using TT_Lab.Util;
 using TT_Lab.ViewModels;

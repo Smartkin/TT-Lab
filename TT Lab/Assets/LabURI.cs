@@ -3,8 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
-using Caliburn.Micro;
-using Splat;
 using TT_Lab.Project;
 
 namespace TT_Lab.Assets;
@@ -137,7 +135,7 @@ public class LabURI : IEquatable<LabURI>, IComparable
         get
         {
             if (this == Empty) return "Empty";
-            if (Locator.Current.GetService<ProjectManager>()!.OpenedProject == null) return _uri;
+            if (ProjectContext.Current == null) return _uri;
             if (AssetManager.Get().DoesAssetExist(this)) return AssetManager.Get().GetAsset(this).Name;
             return _uri;
         }

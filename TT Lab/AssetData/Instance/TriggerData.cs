@@ -20,7 +20,6 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 using static Twinsanity.TwinsanityInterchange.Enumerations.Enums;
 using ObjectInstance = TT_Lab.Assets.Instance.ObjectInstance;
-using Trigger = TT_Lab.Assets.Instance.Trigger;
 
 namespace TT_Lab.AssetData.Instance;
 

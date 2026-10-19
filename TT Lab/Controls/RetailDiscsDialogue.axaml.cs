@@ -54,7 +54,7 @@ public partial class RetailDiscsDialogue : Window
     internal static async Task<IReadOnlyDictionary<GamePlatform, string>?> Ask(Request request)
     {
         var dialogue = new RetailDiscsDialogue(request);
-        await dialogue.ShowDialog(MiscUtils.GetMainWindow());
+        await dialogue.ShowDialog(UiUtils.GetMainWindow());
         return dialogue._answer;
     }
 

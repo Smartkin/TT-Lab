@@ -36,7 +36,7 @@ public partial class UnsavedChangesDialogue : Window
     public static async Task<AnswerResult> Ask(string unsavedDocumentName)
     {
         var result = new OpenDialogueCommand.DialogueResult();
-        await new UnsavedChangesDialogue(result, unsavedDocumentName).ShowDialog(MiscUtils.GetMainWindow());
+        await new UnsavedChangesDialogue(result, unsavedDocumentName).ShowDialog(UiUtils.GetMainWindow());
         return result.Result is AnswerResult answer ? answer : AnswerResult.CANCEL;
     }
 

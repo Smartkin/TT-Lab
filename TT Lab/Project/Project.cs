@@ -1,16 +1,11 @@
-﻿using Caliburn.Micro;
-using Newtonsoft.Json;
+﻿using Newtonsoft.Json;
 using System;
 using System.Diagnostics;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using Splat;
-using TT_Lab.AssetData;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.AssetResolvers;
 using TT_Lab.Assets;
@@ -18,32 +13,16 @@ using TT_Lab.Project.Build;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Global;
-using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Extensions;
 using TT_Lab.Libraries;
-using TT_Lab.Util;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Implementations.Base;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives;
-using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.Graphics;
-using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2;
-using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code;
-using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab;
-using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Layout;
-using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.SM2;
-using Twinsanity.TwinsanityInterchange.Implementations.PS2.Sections;
-using Twinsanity.TwinsanityInterchange.Implementations.PS2.Sections.Graphics;
-using Twinsanity.TwinsanityInterchange.Implementations.PS2.Sections.RM2;
-using Twinsanity.TwinsanityInterchange.Implementations.PS2.Sections.RM2.Code;
-using Twinsanity.TwinsanityInterchange.Implementations.PS2.Sections.RM2.Layout;
 using Twinsanity.TwinsanityInterchange.Implementations.Xbox;
 using Twinsanity.TwinsanityInterchange.Interfaces;
-using Twinsanity.TwinsanityInterchange.Interfaces.Items;
-using Path = TT_Lab.Assets.Instance.Path;
-using ReactiveUI;
 
 namespace TT_Lab.Project;
 
@@ -266,7 +245,8 @@ public class Project : IProject
 
     private static bool IsWindowsPath(string path) => path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':' || path.StartsWith(@"\\");
 
-    public static void Deserialize(string projectPath)
+    // The manager opening it, else the one that opened the last project; without either the project is only the context's
+    public static void Deserialize(string projectPath, ProjectManager? manager = null)
     {
         var pr = ReadProjectFile(projectPath);
         if (pr.Version != CURRENT_VERSION)
@@ -275,7 +255,14 @@ public class Project : IProject
                                        "Create the project again from the game's files to use it with this version.");
         }
         System.IO.Directory.SetCurrentDirectory(System.IO.Path.GetDirectoryName(projectPath)!);
-        Locator.Current.GetService<ProjectManager>()!.OpenedProject = pr;
+        if ((manager ?? ProjectContext.Manager) is { } opening)
+        {
+            opening.OpenedProject = pr;
+        }
+        else
+        {
+            ProjectContext.Set(pr, null);
+        }
 
         // Let's not kill user's CPUs here
         const int taskLimit = 4;
@@ -814,7 +801,7 @@ public class Project : IProject
     /// </summary>
     public static string GetActionDefinitionsFile(IAsset? asset)
     {
-        var project = Locator.Current.GetService<ProjectManager>()?.OpenedProject as Project;
+        var project = ProjectContext.Current as Project;
         return asset != null && project != null && project.GetPlatform(asset.Package) == GamePlatform.Xbox ? "ActionDefinitionsXbox.lab" : "ActionDefinitionsPs2.lab";
     }
 

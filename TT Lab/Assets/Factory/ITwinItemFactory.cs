@@ -5,7 +5,6 @@ using System.IO;
 using TT_Lab.AssetData.Graphics.SubModels;
 using Twinsanity.AgentLab;
 using Twinsanity.TwinsanityInterchange.Common;
-using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM;

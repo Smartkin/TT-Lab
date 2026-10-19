@@ -28,6 +28,7 @@ public class TestApplication : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        TT_Lab.Services.Hosting.CoreWiring.Connect();
         // Editors apply their validation on the main thread scheduler, which is the thread pool unless it's set
         var mainThread = new TestMainThreadScheduler();
         RxApp.MainThreadScheduler = mainThread;

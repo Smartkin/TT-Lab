@@ -21,11 +21,6 @@ public class LodModel : SerializableAsset
     {
     }
 
-    public override Type GetEditorType()
-    {
-        throw new NotImplementedException();
-    }
-
     public override AbstractAssetData GetData()
     {
         if (!IsLoaded || AssetData.Disposed)

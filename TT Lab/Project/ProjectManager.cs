@@ -6,22 +6,16 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Avalonia.Controls;
-using Avalonia.Data;
 using Avalonia.Threading;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Splat;
-using TT_Lab.AssetData;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
-using TT_Lab.Command;
 using TT_Lab.Controls;
 using TT_Lab.Project.Messages;
 using TT_Lab.Project.Migration;
-using TT_Lab.Rendering;
 using TT_Lab.Util;
-using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Project
@@ -33,7 +27,6 @@ namespace TT_Lab.Project
 
         private IProject? _openedProject;
         private bool _isCreatingProject;
-        private readonly CommandManager _commandManager = new();
         private BindableCollection<ResourceTreeElementViewModel> _projectTree = new();
         private readonly BindableCollection<ResourceTreeElementViewModel> _internalTree = new();
         private bool _workableProject = false;
@@ -63,8 +56,7 @@ namespace TT_Lab.Project
             set
             {
                 _openedProject = value;
-                // The directories found are the last project's, or its own as they were before it got opened again
-                DirectoryCase.Forget();
+                ProjectContext.Set(value, this);
                 _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage());
             }
         }
@@ -195,7 +187,7 @@ namespace TT_Lab.Project
 
         public string ProjectTitle => OpenedProject != null ? $"TT Lab - {OpenedProject.Name}" : "TT Lab";
 
-        public IReadOnlyList<string> RecentProjects => Preferences.GetPreference<List<string>>(Preferences.RecentProjects);
+        public IReadOnlyList<string> RecentProjects => Preferences.GetPreference<List<string>>(UiPreferences.RecentProjects);
 
         public void CreateProject(string name, string path, string? discContentPathPS2, string? discContentPathXbox, bool copyDiscContents)
         {
@@ -383,7 +375,7 @@ namespace TT_Lab.Project
                             return;
                         }
 
-                        Project.Deserialize(prFile);
+                        Project.Deserialize(prFile, this);
                         Log.WriteLine($"Building project tree...");
                         BuildProjectTree();
                         ProjectReadyAt = DateTime.UtcNow;
@@ -604,7 +596,7 @@ namespace TT_Lab.Project
         /// Tells what migrating a project did and left to the user, tests take it themselves
         /// </summary>
         internal Action<string> TellMigrated { get; set; } = summary =>
-            Dispatcher.UIThread.Post(() => new MessageDialogue("Project migrated", summary).ShowDialog(MiscUtils.GetMainWindow()));
+            Dispatcher.UIThread.Post(() => new MessageDialogue("Project migrated", summary).ShowDialog(UiUtils.GetMainWindow()));
 
         // The first few of what the migration left to the user, the log has every one
         internal static string MigrationSummary(string name, MigrationResult result)
@@ -628,7 +620,7 @@ namespace TT_Lab.Project
         private static void ReportOpeningError(string message)
         {
             Log.WriteLine($"Error opening project: {message}", Log.LogType.Error);
-            Dispatcher.UIThread.Post(() => new MessageDialogue("Can't open the project", message).ShowDialog(MiscUtils.GetMainWindow()));
+            Dispatcher.UIThread.Post(() => new MessageDialogue("Can't open the project", message).ShowDialog(UiUtils.GetMainWindow()));
         }
 
         public void BuildPs2Project()
@@ -731,21 +723,6 @@ namespace TT_Lab.Project
             _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage(nameof(ProjectOpened)));
             _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage(nameof(ProjectTitle)));
             _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage(nameof(ProjectTree)));
-        }
-
-        public void ExecuteCommand(ICommand command)
-        {
-            _commandManager.Execute(command);
-        }
-
-        public void Undo()
-        {
-            _commandManager.Undo();
-        }
-
-        public void Redo()
-        {
-            _commandManager.Redo();
         }
 
         private void BuildProjectTree()
@@ -1193,7 +1170,7 @@ namespace TT_Lab.Project
                 return;
             }
 
-            Preferences.SetPreference(Preferences.RecentProjects, recents);
+            Preferences.SetPreference(UiPreferences.RecentProjects, recents);
             Preferences.Save();
             RecentProjectsChanged?.Invoke();
         }

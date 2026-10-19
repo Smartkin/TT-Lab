@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Code.Behaviour;
 using Twinsanity.TwinsanityInterchange.Enumerations;
-using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 
 namespace TT_Lab.Assets.Code
@@ -34,11 +33,6 @@ namespace TT_Lab.Assets.Code
             {
                 AssetManager.Get().TryAddAsset(graphLink.Value, this);
             }
-        }
-
-        public override Type GetEditorType()
-        {
-            throw new NotImplementedException();
         }
 
         public override AbstractAssetData GetData()

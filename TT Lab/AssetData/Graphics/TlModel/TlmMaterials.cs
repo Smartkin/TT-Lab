@@ -3,13 +3,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
-using Avalonia;
-using Avalonia.Threading;
 using TT_Lab.AssetData.Graphics.Shaders;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Graphics;
+using TT_Lab.Hosting;
 using TT_Lab.Project;
-using Splat;
 using TT_Lab.Tools.Blender;
 using Twinsanity.TwinsanityInterchange.Common;
 using static Twinsanity.TwinsanityInterchange.Enumerations.Enums;
@@ -305,7 +303,7 @@ public sealed class TlmMaterials(TlmFile file, IAsset? owner = null)
             return shader.ShaderType == TwinShader.Type.StandardUnlit ? 16u : 14u;
         }
 
-        var project = Locator.Current.GetService<ProjectManager>()?.OpenedProject as Project.Project;
+        var project = ProjectContext.Current as Project.Project;
         var isGlobal = project != null && (owner.Package == project.GlobalPackagePS2.URI || owner.Package == project.GlobalPackageXbox.URI);
         return isGlobal ? 3u : 2u;
     }
@@ -409,7 +407,7 @@ public sealed class TlmMaterials(TlmFile file, IAsset? owner = null)
             if (!string.IsNullOrEmpty(linked) && new LabURI(linked) != LabURI.Empty && !AssetManager.Get().DoesAssetExist(new LabURI(linked)))
             {
                 Log.WriteLine($"{material} from Blender draws {linked}, which the project doesn't have: it draws the placeholder texture", Log.LogType.Warning);
-                shader["TextureId"] = new JsonObject { ["_uri"] = OnUiThread(() => PlaceholderAssets.GetOrCreate(typeof(Texture), package)).ToString() };
+                shader["TextureId"] = new JsonObject { ["_uri"] = MainThread.Current.Invoke(() => PlaceholderAssets.GetOrCreate(typeof(Texture), package)).ToString() };
             }
         }
 
@@ -441,18 +439,13 @@ public sealed class TlmMaterials(TlmFile file, IAsset? owner = null)
         if (png.Length == 0)
         {
             Log.WriteLine($"{material} from Blender draws the picture {name}, which the project has no texture of: it draws the placeholder texture", Log.LogType.Warning);
-            return OnUiThread(() => PlaceholderAssets.GetOrCreate(typeof(Texture), package));
+            return MainThread.Current.Invoke(() => PlaceholderAssets.GetOrCreate(typeof(Texture), package));
         }
 
         AddedToProject = true;
         var made = BlenderAssets.CreateTexture(owner!, name, png, blenderId, blenderId == null || !BlenderAssets.IsShared(blenderId));
         _taken.Add(made.URI);
         return made.URI;
-    }
-
-    private static T OnUiThread<T>(Func<T> action)
-    {
-        return Application.Current != null && !Dispatcher.UIThread.CheckAccess() ? Dispatcher.UIThread.Invoke(action) : action();
     }
 
     // Skins get the skinned shader like the game's, a rigid one fed a skin's packets hung the game. Shadows fall on rigid parts like on the

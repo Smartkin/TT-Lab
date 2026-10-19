@@ -9,7 +9,6 @@ using Avalonia.Media.Imaging;
 using GlmSharp;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using Splat;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Graphics.TlModel;
 using TT_Lab.AssetData.Instance;
@@ -59,7 +58,7 @@ public sealed class PrefabLibrary
 
     public static PrefabLibrary? ForOpenedProject()
     {
-        return Locator.Current.GetService<ProjectManager>()?.OpenedProject is Project project ? new PrefabLibrary(project) : null;
+        return ProjectContext.Current is Project project ? new PrefabLibrary(project) : null;
     }
 
     public const char FolderSeparator = '/';

@@ -62,7 +62,7 @@ public class MaterialTableTests
     [Fact]
     public void TheShaderReadsTheEntryInTheSameOrder()
     {
-        var source = ManifestResourceLoader.LoadTextFile("Media/Shaders/Includes/TwinMaterial.glsl");
+        var source = LabResources.LoadTextFile("Media/Shaders/Includes/TwinMaterial.glsl");
         var body = Regex.Match(source, @"struct TwinMaterialEntry \{(.*?)\};", RegexOptions.Singleline).Groups[1].Value;
         var fields = Regex.Matches(body, @"^\s*(\w+) (\w+);", RegexOptions.Multiline).Select(match => $"{match.Groups[1].Value} {match.Groups[2].Value}");
 

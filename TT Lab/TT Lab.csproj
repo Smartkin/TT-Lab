@@ -164,7 +164,8 @@
       <AvaloniaResource Include="Images/AfroGod.png" />
       <AvaloniaResource Include="Images/God_Messenger.png" />
       <AvaloniaResource Include="Images/tt_lab_logo_v6_2k.ico" />
-      <!-- Read through Util/ManifestResourceLoader by their paths here. Nothing uses Media's fonts, the app's Inter comes from its package -->
+      <!-- Read through Util/LabResources by their paths here, boat guy also through the core's Util/ManifestResourceLoader (the core
+           will keep it, LabResources falls back to the core's files). Nothing uses Media's fonts, the app's Inter comes from its package -->
       <EmbeddedResource Include="Images\SadTransparent.gif;Media\**\*" Exclude="Media\Fonts\**" LogicalName="%(RelativeDir)%(Filename)%(Extension)" />
       <Content Include="BlenderTools\dist\*">
           <CopyToOutputDirectory>Always</CopyToOutputDirectory>

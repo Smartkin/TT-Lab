@@ -2,7 +2,6 @@
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Graphics;
 using TT_Lab.Attributes;
-using TT_Lab.ViewModels.Editors.Graphics;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 
@@ -24,11 +23,6 @@ public class Model : SerializableAsset
 
     public Model()
     {
-    }
-
-    public override Type GetEditorType()
-    {
-        return typeof(ModelViewModel);
     }
 
     public override AbstractAssetData GetData()

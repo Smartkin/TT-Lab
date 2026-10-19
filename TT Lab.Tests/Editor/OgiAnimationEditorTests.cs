@@ -358,8 +358,8 @@ public sealed class OgiAnimationEditorTests : IDisposable
     [AvaloniaFact]
     public void TheSkeletonIsShownByAPreferenceOfTheViewers()
     {
-        var before = Preferences.GetPreference<bool>(Preferences.OgiViewerSkeleton);
-        Preferences.SetPreference(Preferences.OgiViewerSkeleton, false);
+        var before = Preferences.GetPreference<bool>(UiPreferences.OgiViewerSkeleton);
+        Preferences.SetPreference(UiPreferences.OgiViewerSkeleton, false);
         try
         {
             var ogi = AddOgi("Skeleton", CreateAnimation(0x1, "Walk"));
@@ -378,7 +378,7 @@ public sealed class OgiAnimationEditorTests : IDisposable
 
             Assert.True(viewport.ShowsSkeletons);
             Assert.True(player.ShowsSkeleton);
-            Assert.True(Preferences.GetPreference<bool>(Preferences.OgiViewerSkeleton));
+            Assert.True(Preferences.GetPreference<bool>(UiPreferences.OgiViewerSkeleton));
             Assert.True(otherViewer.ShowsSkeletons);
             Assert.True(Construct<OgiAnimationsViewModel>(document, "Root.AssetData.Animations").ShowsSkeleton);
             Assert.True(OpenViewer(AddOgi("Later")).Viewport.ShowsSkeletons);
@@ -391,7 +391,7 @@ public sealed class OgiAnimationEditorTests : IDisposable
             Assert.False(box.IsChecked);
             window.Close();
 
-            Preferences.SetPreference(Preferences.OgiViewerSkeleton, true);
+            Preferences.SetPreference(UiPreferences.OgiViewerSkeleton, true);
             var (objectDocument, _) = OpenGameObject(new ModelSlot());
             Assert.False(OpenViewer((IAsset)objectDocument.DocumentModel).Viewport.ShowsSkeletons);
 
@@ -404,7 +404,7 @@ public sealed class OgiAnimationEditorTests : IDisposable
         }
         finally
         {
-            Preferences.SetPreference(Preferences.OgiViewerSkeleton, before);
+            Preferences.SetPreference(UiPreferences.OgiViewerSkeleton, before);
         }
     }
 

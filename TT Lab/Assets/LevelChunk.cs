@@ -2,17 +2,13 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Caliburn.Micro;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using Splat;
 using TT_Lab.AssetData;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
-using TT_Lab.Attributes.Viewport;
 using TT_Lab.Project;
-using TT_Lab.Rendering;
 using TT_Lab.Util;
 using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Editors;
@@ -82,7 +78,7 @@ public class LevelChunk : SerializableAsset
     {
         get
         {
-            var project = Locator.Current.GetService<ProjectManager>()?.OpenedProject;
+            var project = ProjectContext.Current;
             if (project == null || !Name.Equals("default", StringComparison.InvariantCultureIgnoreCase))
             {
                 return false;
@@ -255,11 +251,6 @@ public class LevelChunk : SerializableAsset
     }
 
     public override uint Section { get; }
-
-    public override Type GetEditorType()
-    {
-        return typeof(ChunkEditorViewModel);
-    }
 
     protected override ResourceTreeElementViewModel CreateResourceTreeElement(ResourceTreeElementViewModel? parent = null)
     {

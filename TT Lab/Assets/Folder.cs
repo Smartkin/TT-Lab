@@ -1,12 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
-using Newtonsoft.Json;
-using Splat;
 using TT_Lab.AssetData;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Project;
-using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.ResourceTree;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 
@@ -64,7 +61,7 @@ public class Folder : SerializableAsset
     public override void Delete()
     {
         AssetManager.Get().RemoveAsset(this);
-        var projectPath = Locator.Current.GetService<ProjectManager>()!.OpenedProject!.ProjectPath;
+        var projectPath = ProjectContext.Current!.ProjectPath;
         var directory = Path.Combine(projectPath, GetPath().TrimStart('/'));
         if (Directory.Exists(directory))
         {
@@ -161,11 +158,6 @@ public class Folder : SerializableAsset
     public override void RegenerateUri()
     {
         URI = new LabURI($"res://__GLOBAL_FOLDER__{GetPath()}");
-    }
-
-    public override Type GetEditorType()
-    {
-        throw new NotSupportedException();
     }
 
     public override AbstractAssetData GetData()

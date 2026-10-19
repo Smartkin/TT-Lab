@@ -116,7 +116,7 @@ public partial class ResourceBrowserOpener : UserControl
         {
             DataContext = linkBrowser
         };
-        var result = await linkBrowserDialogue.ShowDialog<bool?>(MiscUtils.GetMainWindow());
+        var result = await linkBrowserDialogue.ShowDialog<bool?>(UiUtils.GetMainWindow());
         if (result.HasValue && result.Value)
         {
             LinkedResource = linkBrowser.SelectedLink;

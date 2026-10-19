@@ -5,7 +5,7 @@ using System.Linq;
 using System.Reactive.Concurrency;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
-using Avalonia.Threading;
+using TT_Lab.Hosting;
 
 
 namespace TT_Lab.Project;
@@ -51,7 +51,7 @@ internal sealed class ProjectTreeWatcher : IDisposable
             _changes.OnNext(true);
         };
         _subscription = _changes.Throttle(SettleTime, TaskPoolScheduler.Default)
-            .Subscribe(_ => Dispatcher.UIThread.Post(() =>
+            .Subscribe(_ => MainThread.Current.Post(() =>
             {
                 try
                 {
@@ -61,7 +61,7 @@ internal sealed class ProjectTreeWatcher : IDisposable
                 {
                     Log.WriteLine($"Couldn't sync the project tree with the file system: {ex.Message}", Log.LogType.Warning);
                 }
-            }, DispatcherPriority.Background));
+            }, background: true));
         _writesSubscription = _writes.Throttle(SettleTime, TaskPoolScheduler.Default)
             .Subscribe(_ =>
             {
@@ -72,7 +72,7 @@ internal sealed class ProjectTreeWatcher : IDisposable
                     _written.Clear();
                 }
 
-                Dispatcher.UIThread.Post(() =>
+                MainThread.Current.Post(() =>
                 {
                     try
                     {
@@ -82,7 +82,7 @@ internal sealed class ProjectTreeWatcher : IDisposable
                     {
                         Log.WriteLine($"Couldn't reload what changed outside TT Lab: {ex.Message}", Log.LogType.Warning);
                     }
-                }, DispatcherPriority.Background);
+                }, background: true);
             });
         _watcher.EnableRaisingEvents = true;
     }

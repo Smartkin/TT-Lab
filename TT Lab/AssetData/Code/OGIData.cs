@@ -1,8 +1,6 @@
 ﻿using Newtonsoft.Json;
-using Splat;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Numerics;
@@ -26,7 +24,6 @@ using TT_Lab.ViewModels.Interfaces;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces;
-using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 using Skin = TT_Lab.Assets.Graphics.Skin;
 using Vector4 = Twinsanity.TwinsanityInterchange.Common.Vector4;
@@ -373,7 +370,7 @@ public class OGIData : AbstractAssetData
         }
     }
 
-    private bool IsXboxModel() => Locator.Current.GetService<TT_Lab.Project.ProjectManager>()?.OpenedProject is TT_Lab.Project.Project project
+    private bool IsXboxModel() => TT_Lab.Project.ProjectContext.Current is TT_Lab.Project.Project project
                                   && project.GetPlatform(Owner.Package) == TT_Lab.Project.Project.GamePlatform.Xbox;
 
     // The game finds an exit point by its place (BindExitPoints, a character's hand is 0 and its head 1) and never reads its ID: the exit

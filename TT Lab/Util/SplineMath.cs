@@ -1,7 +1,7 @@
 using System;
 using GlmSharp;
 
-namespace TT_Lab.Rendering.Objects;
+namespace TT_Lab.Util;
 
 public static class SplineMath
 {

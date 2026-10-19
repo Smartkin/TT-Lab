@@ -2,9 +2,7 @@
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Graphics;
 using TT_Lab.Attributes;
-using TT_Lab.ViewModels.Editors.Graphics;
 using Twinsanity.TwinsanityInterchange.Enumerations;
-using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 
 namespace TT_Lab.Assets.Graphics;
@@ -22,11 +20,6 @@ public class BlendSkin : SerializableAsset
     public BlendSkin(LabURI package, Boolean needVariant, String variant, UInt32 id, String name, ITwinBlendSkin blendSkin) : base(id, name, package, needVariant, variant)
     {
         AssetData = new BlendSkinData(this, blendSkin);
-    }
-
-    public override Type GetEditorType()
-    {
-        return typeof(BlendSkinViewModel);
     }
 
     public override AbstractAssetData GetData()

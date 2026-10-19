@@ -16,20 +16,20 @@ namespace TT_Lab.Tests.Editor;
 // the connection, and PCSX2's extra arguments are typed under Direct Game Launch
 public sealed class PreferencesWindowTests : IDisposable
 {
-    private readonly List<string> _wasCollapsed = Preferences.GetPreference<List<string>>(Preferences.CollapsedPreferenceSections);
-    private readonly bool _wasEnabled = Preferences.GetPreference<bool>(Preferences.DiscordRichPresence);
+    private readonly List<string> _wasCollapsed = Preferences.GetPreference<List<string>>(UiPreferences.CollapsedPreferenceSections);
+    private readonly bool _wasEnabled = Preferences.GetPreference<bool>(UiPreferences.DiscordRichPresence);
     private readonly string _wasArguments = Preferences.GetPreference<string>(Preferences.Pcsx2Arguments);
 
     public PreferencesWindowTests()
     {
-        Preferences.SetPreference(Preferences.CollapsedPreferenceSections, new List<string>());
-        Preferences.SetPreference(Preferences.DiscordRichPresence, false);
+        Preferences.SetPreference(UiPreferences.CollapsedPreferenceSections, new List<string>());
+        Preferences.SetPreference(UiPreferences.DiscordRichPresence, false);
     }
 
     public void Dispose()
     {
-        Preferences.SetPreference(Preferences.CollapsedPreferenceSections, _wasCollapsed);
-        Preferences.SetPreference(Preferences.DiscordRichPresence, _wasEnabled);
+        Preferences.SetPreference(UiPreferences.CollapsedPreferenceSections, _wasCollapsed);
+        Preferences.SetPreference(UiPreferences.DiscordRichPresence, _wasEnabled);
         Preferences.SetPreference(Preferences.Pcsx2Arguments, _wasArguments);
     }
 
@@ -68,7 +68,7 @@ public sealed class PreferencesWindowTests : IDisposable
         sections[2].IsExpanded = false;
         sections[2].IsExpanded = true;
         Pump();
-        Assert.Equal(["Direct Game Launch"], Preferences.GetPreference<List<string>>(Preferences.CollapsedPreferenceSections));
+        Assert.Equal(["Direct Game Launch"], Preferences.GetPreference<List<string>>(UiPreferences.CollapsedPreferenceSections));
 
         var again = Show(Presence());
         Assert.Equal([true, false, true, true], Sections(again).Select(section => section.IsExpanded));
@@ -94,7 +94,7 @@ public sealed class PreferencesWindowTests : IDisposable
         Assert.Equal(Color.FromRgb(0x55, 0x55, 0x55), Dot());
 
         enabled.Checked = true;
-        Assert.True(Preferences.GetPreference<bool>(Preferences.DiscordRichPresence));
+        Assert.True(Preferences.GetPreference<bool>(UiPreferences.DiscordRichPresence));
         presence.Tick();
         Assert.Equal(Color.FromRgb(0xE8, 0xC3, 0x3A), Dot());
         client!.RaiseReady();
