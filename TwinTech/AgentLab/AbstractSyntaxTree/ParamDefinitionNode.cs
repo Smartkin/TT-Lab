@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 
 namespace Twinsanity.AgentLab.AbstractSyntaxTree;
 
@@ -19,6 +20,11 @@ internal class ParamDefinitionNode : AgentLabTreeNode
     /// The fields scripts gave it before (its old layout), which they get an error naming the new ones for; null without any
     /// </summary>
     public List<FieldDefinitionNode> OldFields { get; set; }
+    /// <summary>
+    /// What a plain int parameter refers to (<c>int&lt;surface, any = -1&gt;</c>), null for a plain value or a packed parameter, whose
+    /// fields have their own
+    /// </summary>
+    public AgentLabReferenceDef Reference { get; set; }
     public override AgentLabToken? NameToken => Token;
     
     public ParamDefinitionNode(AgentLabToken token, TypeNode type)

@@ -7,7 +7,10 @@ versions have the same). Run it in TwinTech/ after changing the JSON (AgentLabSy
 
 ~ before a parameter or field marks what the game never reads: scripts don't have it, the compiler writes the NTSC tools' 0xCD
 filler there. ~ before a definition marks a command or condition the game has no class for. The old names and the fields a
-parameter had before are refused with an error naming what they are now."""
+parameter had before are refused with an error naming what they are now. What a field, a whole parameter or a condition's
+parameter refers to follows its int (the JSON's Reference, ArgumentReferences and ParameterReference):
+
+    int<object, none = 0xFF, any = 0xFFFF, whole, countedBy = "target.objectCount", hanging = "choice.hangingCount"> name : 16"""
 try:
     import json5 as json
 except ImportError:
@@ -33,9 +36,28 @@ def quoted(text):
     return "'" + text.replace("'", '"') + "'"
 
 
+def reference(spec):
+    # What an int refers to, <kind, ...> after it; a spec of nothing set is none
+    if not spec or not any(spec.values()):
+        return ""
+    parts = [spec.get('Kind') or ""]
+    if spec.get('None'):
+        parts.append("none = " + spec['None'])
+    if spec.get('Any'):
+        parts.append("any = " + spec['Any'])
+    if spec.get('Whole'):
+        parts.append("whole")
+    if spec.get('CountedBy'):
+        parts.append("countedBy = " + quoted(spec['CountedBy']))
+    if spec.get('Hanging'):
+        parts.append("hanging = " + quoted(spec['Hanging']))
+    return "<" + ", ".join(parts) + ">"
+
+
 def field_list(fields, marks_unread=True):
     return ", ".join(("~" if marks_unread and f.get('Unread') else "") +
-                     (("bool " + f['Name']) if f['Type'] == 'bool' else (f['Type'] + " " + f['Name'] + " : " + str(f['Width'])))
+                     (("bool" + reference(f.get('Reference')) + " " + f['Name']) if f['Type'] == 'bool'
+                      else (f['Type'] + reference(f.get('Reference')) + " " + f['Name'] + " : " + str(f['Width'])))
                      for f in fields)
 
 
@@ -52,6 +74,7 @@ def parameters(command, count):
     names = command.get('ArgumentNames', [])
     types = command.get('Arguments', [])
     fields = command.get('ArgumentFields', {})
+    references = command.get('ArgumentReferences', {})
     old_fields = command.get('OldFields', {})
     unread = set(command.get('Unread', []))
     params = []
@@ -60,12 +83,12 @@ def parameters(command, count):
         kind = TYPES.get(types[position].lower(), 'int') if position < len(types) else 'int'
         packed = fields.get(str(position))
         if position in unread:
-            param = "~" + kind + " " + name
+            param = "~" + kind + reference(references.get(str(position))) + " " + name
         elif packed:
             # the fields the game packs into the dword, each with its width in bits
             param = name + " { " + field_list(packed) + " }"
         else:
-            param = kind + " " + name
+            param = kind + reference(references.get(str(position))) + " " + name
         if str(position) in old_fields:
             param += " [{ " + field_list(old_fields[str(position)], False) + " }]"
         params.append(param)
@@ -98,15 +121,20 @@ def generate_conditions(definitions, source, output):
         if condition.get('Deleted'):
             text += "~condition " + condition['Name'] + "()" + tail({'OldNames': condition.get('OldNames')}, index)
             continue
-        parameter = ("int " + condition['Parameter']) if condition.get('Parameter') else ""
+        parameter = ("int" + reference(condition.get('ParameterReference')) + " " + condition['Parameter']) if condition.get('Parameter') else ""
         text += "condition " + condition['Name'] + "(" + parameter + ")" + tail(condition, index)
     with open(output, 'w', newline='\r\n') as result:
         result.write(text)
 
 
-for source, output in (('AgentLabDefsPS2.json', 'AgentLab/ActionDefinitionsPs2.lab'), ('AgentLabDefsXbox.json', 'AgentLab/ActionDefinitionsXbox.lab')):
-    with open(source, 'r', encoding='utf-8-sig') as f:
-        agentLabDefs = json.load(f)
-    generate_actions(agentLabDefs, source, output)
-    if 'Conditions' in agentLabDefs:
-        generate_conditions(agentLabDefs, source, 'AgentLab/ConditionDefinitions.lab')
+def main():
+    for source, output in (('AgentLabDefsPS2.json', 'AgentLab/ActionDefinitionsPs2.lab'), ('AgentLabDefsXbox.json', 'AgentLab/ActionDefinitionsXbox.lab')):
+        with open(source, 'r', encoding='utf-8-sig') as f:
+            agentLabDefs = json.load(f)
+        generate_actions(agentLabDefs, source, output)
+        if 'Conditions' in agentLabDefs:
+            generate_conditions(agentLabDefs, source, 'AgentLab/ConditionDefinitions.lab')
+
+
+if __name__ == "__main__":
+    main()

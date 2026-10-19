@@ -18,6 +18,11 @@ internal class AgentLabParamSymbol : AgentLabSymbol
     /// The fields scripts gave it before (its old layout), which they get an error naming the new ones for; null without any
     /// </summary>
     public IReadOnlyList<AgentLabArgumentField> OldFields { get; init; }
+    /// <summary>
+    /// What a plain int parameter (a whole word, a condition's parameter) refers to, null for a plain value or a packed parameter,
+    /// whose fields have their own (<see cref="AgentLabArgumentField.Reference"/>)
+    /// </summary>
+    public AgentLabReferenceDef Reference { get; init; }
 
     public AgentLabParamSymbol(string name, AgentLabSymbol type = null, IReadOnlyList<AgentLabArgumentField> fields = null) : base(name, type)
     {
