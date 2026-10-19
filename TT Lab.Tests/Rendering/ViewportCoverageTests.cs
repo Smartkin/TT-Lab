@@ -54,6 +54,15 @@ public sealed class ViewportCoverageTests
         typeof(TriggerData),
     };
 
+    // The shown types whose objects a provider of their own makes, not the data's override: the core split moves them one group at a time
+    public static TheoryData<Type, Type> ProvidedTypes => new()
+    {
+        { typeof(SerializableAsset), typeof(SerializableAssetObjects) },
+        { typeof(LevelChunk), typeof(LevelChunkObjects) },
+        { typeof(CameraData), typeof(CameraDataObjects) },
+        { typeof(TriggerData), typeof(TriggerDataObjects) },
+    };
+
     // The object's property is the node its provider was given
     private static ViewportObject Named(string name, PropertyNode property) => new(null!, name, property);
 
@@ -75,13 +84,6 @@ public sealed class ViewportCoverageTests
         return null;
     }
 
-    // The shown types whose objects a provider of their own makes, their data having no override left
-    public static TheoryData<Type, Type> ProvidedTypes => new()
-    {
-        { typeof(TriggerData), typeof(TriggerDataObjects) },
-        { typeof(CameraData), typeof(CameraDataObjects) },
-    };
-
     [Theory]
     [MemberData(nameof(ShownTypes))]
     public void EveryShownTypeHasItsProviderOrItsOverride(Type type)
@@ -95,11 +97,12 @@ public sealed class ViewportCoverageTests
 
     [Theory]
     [MemberData(nameof(ProvidedTypes))]
-    public void ATypeMovedToAProviderHasItsOwnAndNoOverride(Type type, Type provider)
+    public void TheProvidedTypesHaveTheirOwnProviders(Type type, Type provider)
     {
-        Assert.Contains(type, ((IEnumerable<object[]>)ShownTypes).Select(row => (Type)row[0]));
+        Assert.Contains<object[]>(ShownTypes, row => (Type)row[0] == type);
         Assert.IsType(provider, ViewportObjectProviders.ProviderFor(type));
-        Assert.Equal(typeof(AbstractAssetData), OverrideOf(type));
+        Assert.False(typeof(AbstractAssetData).IsAssignableFrom(type) && OverrideOf(type) != typeof(AbstractAssetData),
+            $"{type.Name} has its provider, an override of GetViewportObjects it or a base class has is never asked");
     }
 
     // Moving a base class's override into a provider before its derived classes' (the particles' and the default chunk's particles') would
