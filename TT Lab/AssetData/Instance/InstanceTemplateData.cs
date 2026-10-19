@@ -10,7 +10,6 @@ using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Attributes;
 using TT_Lab.Util;
-using TT_Lab.ViewModels.Editors;
 using Twinsanity.Libraries;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Layout;
@@ -44,17 +43,17 @@ public class InstanceTemplateData : AbstractAssetData
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "The tools' name of the template. The game reads templates into a table it never looks up, so nothing of a template does anything in the game")]
-    [EditorParam(TextFieldViewModel.TextFieldAsciiOnly, true)]
+    [EditorParam(EditorParams.TextFieldAsciiOnly, true)]
     public String TemplateName { get; set; }
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "The object the tools made instances of the template of. The copy of its header the template keeps (exit points, react joints, subtype and type) is written again from it")]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(GameObject))]
+    [EditorParam(EditorParams.BrowseType, typeof(GameObject))]
     public LabURI ObjectId { get; set; }
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Behaviours", Hint = "The graphs whose starters the template lists, which the game never runs from it")]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(BehaviourGraph))]
+    [EditorParam(EditorParams.BrowseType, typeof(BehaviourGraph))]
     [OnReferenceDeleted(DeletedReferenceAction.Remove)]
     public List<LabURI> BehaviourStarters { get; set; }
 
@@ -64,17 +63,17 @@ public class InstanceTemplateData : AbstractAssetData
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Tagged values", Hint = "Values the scripts read as an int, an angle or a float, or the index of another property. A plain number keeps the value's type, Int(x), Float(x) and Angle(x) change it")]
-    [EditorParam(DocumentCollectionViewModel.MaxCount, MaxProperties)]
+    [EditorParam(EditorParams.MaxCount, MaxProperties)]
     public List<TaggedProperty> TaggedProperties { get; set; }
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Floats")]
-    [EditorParam(DocumentCollectionViewModel.MaxCount, MaxProperties)]
+    [EditorParam(EditorParams.MaxCount, MaxProperties)]
     public List<Single> FloatProperties { get; set; }
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Integers")]
-    [EditorParam(DocumentCollectionViewModel.MaxCount, MaxProperties)]
+    [EditorParam(EditorParams.MaxCount, MaxProperties)]
     public List<Int32> IntProperties { get; set; }
 
     protected override void Dispose(Boolean disposing)

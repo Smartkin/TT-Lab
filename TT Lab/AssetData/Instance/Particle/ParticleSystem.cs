@@ -1,13 +1,9 @@
 using Newtonsoft.Json;
 using System;
 using System.IO;
-using System.Linq;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
 using TT_Lab.Util;
-using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.Descs;
-using TT_Lab.ViewModels.Editors.PropertyGraph;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Common.Particles;
 
@@ -167,9 +163,9 @@ public class ParticleSystem : IDocumentModel
 
     [Editable] [EditorReadOnly] public UInt32 Version { get; set; } = 0x1E;
 
-    [Editable(EditorDescType = typeof(ParticleSystemNameEditorDesc), Hint = "What emitters play the system by, its own in its version of the game")]
-    [EditorParam(TextFieldViewModel.TextFieldStringLength, 16U)]
-    [EditorParam(TextFieldViewModel.TextFieldAsciiOnly, true)]
+    [Editable(Editor = EditorKeys.ParticleSystemName, Hint = "What emitters play the system by, its own in its version of the game")]
+    [EditorParam(EditorParams.TextFieldStringLength, 16U)]
+    [EditorParam(EditorParams.TextFieldAsciiOnly, true)]
     public String Name { get; set; } = "NEW_SYSTEM";
 
     // What the tools left in the name's buffer after its NUL, written back so the file stays the same
@@ -193,7 +189,6 @@ public class ParticleSystem : IDocumentModel
     [Editable(Caption = "Off Time Random (frames)")] public UInt16 OffTimeRandom { get; set; }
 
     [Editable]
-    [EditorLinkedField(typeof(EmittersFollowGenerator), nameof(GenSort))]
     public TwinParticleSystem.GenSortType GenSort { get; set; }
 
     // 0 none, 1 velocity XZ = 2 × start, 2 velocity XZ = -start, 3 velocity XZ = 4 × start, 4 velocity XZ = 16 × start, 5 pulled in with a
@@ -201,7 +196,7 @@ public class ParticleSystem : IDocumentModel
     [Editable(Caption = "Gen Code (velocity rule)")] public Byte GenCode { get; set; }
 
     // Which of the page's shaders draws the particles, 7 draws distorting hexagons (see ParticleBlendModes)
-    [Editable(EditorDescType = typeof(ParticleBlendModeEditorDesc), Hint = "How the particles are drawn over what's behind them, hover a choice for what the game does with it")]
+    [Editable(Editor = EditorKeys.ParticleBlendMode, Hint = "How the particles are drawn over what's behind them, hover a choice for what the game does with it")]
     public Byte BlendMode { get; set; }
 
     [Editable] [EditorHidden] public Byte UnusedByte { get; set; }
@@ -219,29 +214,29 @@ public class ParticleSystem : IDocumentModel
     [Editable] [EditorHidden] public Single UnusedFloat6 { get; set; } = 0.5f;
 
     // Along the emitter's up, or along the radius of the radial sorts
-    [EditorLinkedField(typeof(VelocityRead), nameof(GenSort))]
-    [EditorLinkedField(typeof(VelocityRead), nameof(CollisionNumSpheres))]
+    [ReadWhen(typeof(VelocityRead), nameof(GenSort))]
+    [ReadWhen(typeof(VelocityRead), nameof(CollisionNumSpheres))]
     [Editable] public Single Velocity { get; set; }
 
     // Box sorts: ± velocity per axis. Radial sorts: X ± speed, Y ± turn, Z ± tilt in 65536ths of a turn
-    [EditorLinkedField(typeof(BoxRead), nameof(GenSort))]
+    [ReadWhen(typeof(BoxRead), nameof(GenSort))]
     [Editable] public Vector3 RandomEmit { get; set; } = new();
 
     // Box sorts: ± start per axis. Radial sorts: X radius, Y turn, Z tilt from the up in 65536ths of a turn
-    [EditorLinkedField(typeof(BoxRead), nameof(GenSort))]
+    [ReadWhen(typeof(BoxRead), nameof(GenSort))]
     [Editable] public Vector3 RandomStart { get; set; } = new();
 
     // The Ranges sorts (2 to 5): start = random × scale + base, the random 0 to 2^31
-    [EditorLinkedField(typeof(RangesRead), nameof(GenSort))]
+    [ReadWhen(typeof(RangesRead), nameof(GenSort))]
     [Editable(Caption = "Start Random Scale (Ranges sorts)")] public Vector3 StartRandomScale { get; set; } = new();
 
-    [EditorLinkedField(typeof(RangesRead), nameof(GenSort))]
+    [ReadWhen(typeof(RangesRead), nameof(GenSort))]
     [Editable(Caption = "Start Base (Ranges sorts)")] public Vector3 StartBase { get; set; } = new();
 
-    [EditorLinkedField(typeof(RangesRead), nameof(GenSort))]
+    [ReadWhen(typeof(RangesRead), nameof(GenSort))]
     [Editable(Caption = "Velocity Random Scale (Ranges sorts)")] public Vector3 VelocityRandomScale { get; set; } = new();
 
-    [EditorLinkedField(typeof(RangesRead), nameof(GenSort))]
+    [ReadWhen(typeof(RangesRead), nameof(GenSort))]
     [Editable(Caption = "Velocity Base (Ranges sorts)")] public Vector3 VelocityBase { get; set; } = new();
 
     // A particle is at start + velocity × t + gravity × t² along the gravity up, so negative falls
@@ -267,16 +262,16 @@ public class ParticleSystem : IDocumentModel
     [Editable(Caption = "Jibber Y Amp (ten thousandths)")] public Single JibberYAmp { get; set; }
 
     // Curves are keys of a time in the particle's life and a value, they end at the first key at 1
-    [Editable(Caption = "Color (128 leaves the texture as is)", EditorDescType = typeof(ParticleGradientEditorDesc), EditorOrientation = Avalonia.Controls.Dock.Top)]
+    [Editable(Caption = "Color (128 leaves the texture as is)", Editor = EditorKeys.ParticleGradient, Orientation = EditorOrientation.Top)]
     public Vector4[] ColorGradients { get; set; } = [new(), new(), new(), new(), new(), new(), new(), new()];
 
-    [Editable(Caption = "Alpha", EditorDescType = typeof(ParticleCurveEditorDesc), EditorOrientation = Avalonia.Controls.Dock.Top)]
+    [Editable(Caption = "Alpha", Editor = EditorKeys.ParticleCurve, Orientation = EditorOrientation.Top)]
     public Vector2[] AlphaGradient { get; set; } = [new(), new(), new(), new(), new(), new(), new(), new()];
 
     // Only the Distortion mode's: the hexagon's rim shows what's behind it moved by its offset from the middle times X / 16384 and -Y / 4096
     // in the game's screen units, fading out to nothing 40 units from the camera
     [Editable(Caption = "Distortion (Distortion mode)", Hint = "A positive X pulls what the hexagon shows in towards its middle sideways (magnifying), a positive Y pushes it out up and down, negative values the other way. Both fade out to nothing 40 units away from the camera")]
-    [EditorLinkedField(typeof(DistortionRead), nameof(BlendMode))]
+    [ReadWhen(typeof(DistortionRead), nameof(BlendMode))]
     public Vector2 Distortion { get; set; } = new()
     {
         X = 0.125f,
@@ -288,24 +283,24 @@ public class ParticleSystem : IDocumentModel
 
     [Editable(Caption = "Max Size (editor range)")] [EditorHidden] public Single MaxSize { get; set; } = 500.0f;
 
-    [Editable(Caption = "Width (ten thousandths)", EditorDescType = typeof(ParticleCurveEditorDesc), EditorOrientation = Avalonia.Controls.Dock.Top)]
+    [Editable(Caption = "Width (ten thousandths)", Editor = EditorKeys.ParticleCurve, Orientation = EditorOrientation.Top)]
     public Vector2[] SizeWidth { get; set; } = [new(), new(), new(), new(), new(), new(), new(), new()];
 
-    [Editable(Caption = "Height (ten thousandths)", EditorDescType = typeof(ParticleCurveEditorDesc), EditorOrientation = Avalonia.Controls.Dock.Top)]
+    [Editable(Caption = "Height (ten thousandths)", Editor = EditorKeys.ParticleCurve, Orientation = EditorOrientation.Top)]
     public Vector2[] SizeHeight { get; set; } = [new(), new(), new(), new(), new(), new(), new(), new()];
 
     [Editable(Caption = "Min Rotation (editor range)")] [EditorHidden] public Single MinRotation { get; set; } = -360.0f;
 
     [Editable(Caption = "Max Rotation (editor range)")] [EditorHidden] public Single MaxRotation { get; set; } = 360.0f;
 
-    [Editable(Caption = "Angle (65536ths of a turn)", EditorDescType = typeof(ParticleCurveEditorDesc), EditorOrientation = Avalonia.Controls.Dock.Top)]
+    [Editable(Caption = "Angle (65536ths of a turn)", Editor = EditorKeys.ParticleCurve, Orientation = EditorOrientation.Top)]
     public Vector2[] Rotation { get; set; } = [new(), new(), new(), new(), new(), new(), new(), new()];
 
-    [Editable(Caption = "Unused Gradient 1", EditorDescType = typeof(ParticleCurveEditorDesc), EditorOrientation = Avalonia.Controls.Dock.Top)]
+    [Editable(Caption = "Unused Gradient 1", Editor = EditorKeys.ParticleCurve, Orientation = EditorOrientation.Top)]
     [EditorHidden]
     public Vector2[] UnusedGradient1 { get; set; } = [new(), new(), new(), new(), new(), new(), new(), new()];
 
-    [Editable(Caption = "Unused Gradient 2", EditorDescType = typeof(ParticleCurveEditorDesc), EditorOrientation = Avalonia.Controls.Dock.Top)]
+    [Editable(Caption = "Unused Gradient 2", Editor = EditorKeys.ParticleCurve, Orientation = EditorOrientation.Top)]
     [EditorHidden]
     public Vector2[] UnusedGradient2 { get; set; } = [new(), new(), new(), new(), new(), new(), new(), new()];
 
@@ -314,35 +309,35 @@ public class ParticleSystem : IDocumentModel
 
     [Editable] [EditorHidden] public Vector2 TextureEnd { get; set; } = new();
 
-    [Editable(Caption = "Collision Radius", EditorDescType = typeof(ParticleCurveEditorDesc), EditorOrientation = Avalonia.Controls.Dock.Top)]
-    [EditorLinkedField(typeof(CollisionRead), nameof(CollisionNumSpheres))]
+    [Editable(Caption = "Collision Radius", Editor = EditorKeys.ParticleCurve, Orientation = EditorOrientation.Top)]
+    [ReadWhen(typeof(CollisionRead), nameof(CollisionNumSpheres))]
     public Vector2[] CollisionRadius { get; set; } = [new(), new(), new(), new(), new(), new(), new(), new()];
 
     [Editable] public Byte CollisionNumSpheres { get; set; }
 
     // The list the game draws the system from: only list 0 and, for the Distortion mode, list 2 are drawn
-    [Editable(EditorDescType = typeof(ParticleDrawListEditorDesc), Hint = "The list the game draws the system from. List 0 is drawn every frame, list 1 never, list 2 only with the Distortion blend mode (which always goes in it)")]
-    [EditorLinkedField(typeof(DrawListRead), nameof(BlendMode))]
+    [Editable(Editor = EditorKeys.ParticleDrawList, Hint = "The list the game draws the system from. List 0 is drawn every frame, list 1 never, list 2 only with the Distortion blend mode (which always goes in it)")]
+    [ReadWhen(typeof(DrawListRead), nameof(BlendMode))]
     public Byte DrawList { get; set; }
 
     [Editable(Caption = "Scale Factor (super scale)")] public Single ScaleFactor { get; set; }
 
     [Editable] public Int16 ParticleGhostsNum { get; set; }
 
-    [EditorLinkedField(typeof(GhostsRead), nameof(ParticleGhostsNum))]
+    [ReadWhen(typeof(GhostsRead), nameof(ParticleGhostsNum))]
     [Editable(Caption = "Ghost Separation (seconds)")] public Single GhostSeparation { get; set; }
 
-    [EditorLinkedField(typeof(StarRead), nameof(GenSort))]
+    [ReadWhen(typeof(StarRead), nameof(GenSort))]
     [Editable(Caption = "Star Radial Points (Star sort)")] public Int16 StarRadialPoints { get; set; } = 5;
 
-    [EditorLinkedField(typeof(StarRead), nameof(GenSort))]
+    [ReadWhen(typeof(StarRead), nameof(GenSort))]
     [Editable(Caption = "Star Radius Ratio (Star sort)")] public Single StarRadiusRatio { get; set; } = 0.5f;
 
-    [EditorLinkedField(typeof(RampRead), nameof(GenSort))]
+    [ReadWhen(typeof(RampRead), nameof(GenSort))]
     [Editable(Caption = "Ramp Time (radial sorts, seconds)")] public Single RampTime { get; set; }
 
     // Which of the default chunk's texture pages the picture is on, edited together with the rectangle it takes from it
-    [Editable(Caption = "Texture", EditorDescType = typeof(ParticleTextureEditorDesc), EditorOrientation = Avalonia.Controls.Dock.Top,
+    [Editable(Caption = "Texture", Editor = EditorKeys.ParticleTexture, Orientation = EditorOrientation.Top,
         Hint = "Click one of the game's pictures, outlined on the page, drag the rectangle or its corners, or drag elsewhere on the page to take another part of it")]
     public Int32 TexturePage { get; set; }
 
@@ -355,78 +350,51 @@ public class ParticleSystem : IDocumentModel
         or TwinParticleSystem.GenSortType.Reuse or TwinParticleSystem.GenSortType.RangesRandomLife;
 
     // What the game only reads for some generators, blend modes or settings (the decomp's particles.cpp), grayed out while it doesn't
-    private sealed class RangesRead : ReadWhen<ParticleSystem>
+    private sealed class RangesRead : ReadRule<ParticleSystem>
     {
         protected override Boolean IsRead(ParticleSystem owner) => IsRanges(owner.GenSort);
     }
 
-    private sealed class BoxRead : ReadWhen<ParticleSystem>
+    private sealed class BoxRead : ReadRule<ParticleSystem>
     {
         protected override Boolean IsRead(ParticleSystem owner) => !IsRanges(owner.GenSort);
     }
 
     // The collision spheres take the velocity as well
-    private sealed class VelocityRead : ReadWhen<ParticleSystem>
+    private sealed class VelocityRead : ReadRule<ParticleSystem>
     {
         protected override Boolean IsRead(ParticleSystem owner) => !IsRanges(owner.GenSort) || owner.CollisionNumSpheres > 0;
     }
 
     // Only Radial and Star ramp their radius up, Rotor and Sphere take it as it is
-    private sealed class RampRead : ReadWhen<ParticleSystem>
+    private sealed class RampRead : ReadRule<ParticleSystem>
     {
         protected override Boolean IsRead(ParticleSystem owner) => owner.GenSort is TwinParticleSystem.GenSortType.Radial or TwinParticleSystem.GenSortType.Star;
     }
 
-    private sealed class StarRead : ReadWhen<ParticleSystem>
+    private sealed class StarRead : ReadRule<ParticleSystem>
     {
         protected override Boolean IsRead(ParticleSystem owner) => owner.GenSort == TwinParticleSystem.GenSortType.Star;
     }
 
-    private sealed class DistortionRead : ReadWhen<ParticleSystem>
+    private sealed class DistortionRead : ReadRule<ParticleSystem>
     {
         protected override Boolean IsRead(ParticleSystem owner) => owner.BlendMode == ParticleBlendModes.Distortion;
     }
 
     // The Distortion mode's systems all go in the distortion list whatever theirs says
-    private sealed class DrawListRead : ReadWhen<ParticleSystem>
+    private sealed class DrawListRead : ReadRule<ParticleSystem>
     {
         protected override Boolean IsRead(ParticleSystem owner) => owner.BlendMode != ParticleBlendModes.Distortion;
     }
 
-    private sealed class GhostsRead : ReadWhen<ParticleSystem>
+    private sealed class GhostsRead : ReadRule<ParticleSystem>
     {
         protected override Boolean IsRead(ParticleSystem owner) => owner.ParticleGhostsNum > 0;
     }
 
-    private sealed class CollisionRead : ReadWhen<ParticleSystem>
+    private sealed class CollisionRead : ReadRule<ParticleSystem>
     {
         protected override Boolean IsRead(ParticleSystem owner) => owner.CollisionNumSpheres > 0;
-    }
-
-    // The emitters of the same particles gray out their bounce values by the generator of the system they play
-    private sealed class EmittersFollowGenerator : IFieldChange
-    {
-        public void DataChanged(PropertyNode listener, PropertyNode changed)
-        {
-            var emitters = listener.Parent?.Parent?.Parent?.FindChild($".{nameof(ParticleData.ParticleInstances)}");
-            if (emitters == null)
-            {
-                return;
-            }
-
-            foreach (var field in emitters.Children.SelectMany(emitter => emitter.Children))
-            {
-                ParticleSystemInstance.FollowPlayedSystem(field);
-            }
-        }
-
-        // The emitters follow on their own when they get linked, undo and redo replay the change
-        public void Linked(PropertyNode listener, PropertyNode changed)
-        {
-            if (listener.Graph?.IsReplaying == true)
-            {
-                DataChanged(listener, changed);
-            }
-        }
     }
 }

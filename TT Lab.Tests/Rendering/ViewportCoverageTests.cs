@@ -59,6 +59,8 @@ public sealed class ViewportCoverageTests
     {
         { typeof(SerializableAsset), typeof(SerializableAssetObjects) },
         { typeof(LevelChunk), typeof(LevelChunkObjects) },
+        { typeof(ParticleData), typeof(ParticleDataObjects) },
+        { typeof(DefaultParticleData), typeof(DefaultParticleDataObjects) },
         { typeof(ObjectInstanceData), typeof(ObjectInstanceDataObjects) },
         { typeof(SceneryData), typeof(SceneryDataObjects) },
     };
