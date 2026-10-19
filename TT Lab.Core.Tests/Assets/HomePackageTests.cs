@@ -131,6 +131,66 @@ public sealed class HomePackageTests : IDisposable
         Assert.Same(graph, Assets.FindByName<BehaviourGraph>(script, "COM_SHELL"));
     }
 
+    // A mod's graph of a game graph's name takes the game's one's place in the scripts of what depends on the mod, as it did while the
+    // variation of what the project makes made it a variant, in legacy mode too; the game's scripts keep naming the game's graph
+    [Fact]
+    public void AModsGraphOfAGamesGraphsNameIsTheOneItsDependentsName()
+    {
+        var variation = Project.BasePackage.ID.ToString();
+        var mod = AddPackage("Mod", Project.Ps2Package);
+        Project.BasePackage.AddDependency(mod.URI);
+        var retail = _project.Add(new BehaviourGraph(), "COM_CRAB", 0x11, Project.Ps2Package);
+        var modCrab = _project.Add(new BehaviourGraph { Variation = variation }, "COM_CRAB", 0x13, mod);
+        var script = _project.Add(new BehaviourGraph { Variation = variation }, "COM_SCRIPT", 0x15, Project.BasePackage);
+        var gameScript = _project.Add(new BehaviourGraph(), "COM_GAME", 0x17, Project.Ps2Package);
+
+        foreach (var legacy in new[] { true, false })
+        {
+            Project.LegacyMode = legacy;
+            Assert.Same(modCrab, Assets.FindByName<BehaviourGraph>(script, "COM_CRAB"));
+            Assert.Equal([modCrab], Assets.GetAssetsInScopeOf<BehaviourGraph>(script).Where(graph => graph.InvariantName == "COM_CRAB"));
+            Assert.Same(retail, Assets.FindByName<BehaviourGraph>(gameScript, "COM_CRAB"));
+        }
+    }
+
+    // In legacy mode the game's packages are written in place, what the project makes there too: a graph made there of a game graph's name
+    // takes its place in the scripts made there, the game's scripts keep naming the game's own and find what only the project made
+    [Fact]
+    public void TheGamesScriptsNameTheGamesGraphOfANameTheProjectMadeInItsPackage()
+    {
+        Project.LegacyMode = true;
+        var variation = Project.BasePackage.ID.ToString();
+        var retail = _project.Add(new BehaviourGraph(), "COM_CRAB", 0x11, Project.Ps2Package);
+        var made = _project.Add(new BehaviourGraph { Variation = variation }, "COM_CRAB", 0x13, Project.Ps2Package);
+        var madeOnly = _project.Add(new BehaviourGraph { Variation = variation }, "COM_NEW", 0x15, Project.Ps2Package);
+        var gameScript = _project.Add(new BehaviourGraph(), "COM_GAME", 0x17, Project.Ps2Package);
+        var madeScript = _project.Add(new BehaviourGraph { Variation = variation }, "COM_MADE", 0x19, Project.Ps2Package);
+
+        Assert.Same(retail, Assets.FindByName<BehaviourGraph>(gameScript, "COM_CRAB"));
+        Assert.Same(made, Assets.FindByName<BehaviourGraph>(madeScript, "COM_CRAB"));
+        Assert.Same(madeOnly, Assets.FindByName<BehaviourGraph>(gameScript, "COM_NEW"));
+    }
+
+    // What's kept in the project's package sees the project's package and what it depends on but the game's packages: the global packages'
+    // scripts the project overrides and what it adds to the default chunk name their own graphs and the mods', not the levels'
+    [Fact]
+    public void TheGlobalPackagesScriptsTheProjectOverridesNameNoLevelsGraph()
+    {
+        var mod = AddPackage("Mod", Project.Ps2Package);
+        Project.BasePackage.AddDependency(mod.URI);
+        var script = _project.Add(new BehaviourGraph(), "COM_GLOBAL", 0x11, Project.GlobalPackagePS2);
+        _project.Add(new BehaviourGraph(), "COM_LEVEL_ONLY", 0x13, Project.Ps2Package);
+        var modGraph = _project.Add(new BehaviourGraph(), "COM_MOD_CRAB", 0x15, mod);
+        var added = AddTo(Project.GlobalPackagePS2, InstanceAt("default"), "Crab 0", 0);
+
+        foreach (var requester in new IAsset[] { script, added })
+        {
+            Assert.Null(Assets.FindByName<BehaviourGraph>(requester, "COM_LEVEL_ONLY"));
+            Assert.DoesNotContain(Assets.GetAssetsInScopeOf<BehaviourGraph>(requester), graph => graph.InvariantName == "COM_LEVEL_ONLY");
+            Assert.Same(modGraph, Assets.FindByName<BehaviourGraph>(requester, "COM_MOD_CRAB"));
+        }
+    }
+
     // A chunk's links take what it lists of its path: what the project added to a game's chunk and not what it took out of it
     [Fact]
     public void AGamesChunksLinksTakeWhatItListsWhatTheProjectAddedIncluded()

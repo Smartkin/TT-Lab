@@ -542,6 +542,32 @@ public sealed class LinkIndexTests : IDisposable
         Assert.Null(Assert.Single(await _index.HoldersOfName("COM_LATER")).Target);
     }
 
+    // A game's script the project overrides sees the packages the project's package depends on (AssetManager.ExtendedScopeOf), in legacy
+    // mode another script of its package doesn't: they were one scope of names, which the first of them decided for both
+    [Fact]
+    public async Task AGamesScriptTheProjectOverridesNamesWhatTheProjectsPackageReaches()
+    {
+        var mod = AddPackage("Mod", Ps2);
+        _project.Project.BasePackage.AddDependency(mod.URI);
+        var modGraph = Add(new BehaviourGraph(), "COM_MOD", mod);
+        var overridden = Add(new BehaviourGraph(), "COM_OVERRIDDEN");
+        var plain = Add(new BehaviourGraph(), "COM_PLAIN");
+        WriteData(overridden, Script("COM_OVERRIDDEN", "COM_MOD"));
+        WriteData(plain, Script("COM_PLAIN", "COM_MOD"));
+        var store = _project.Project.Overrides;
+        var path = TT_Lab.Assets.Overrides.OverrideStore.PathOf(store.Layers.Single(layer => layer.IsWritable), overridden.URI);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var delta = new TT_Lab.Assets.Overrides.OverrideDelta();
+        delta.Set["Alias"] = "Overridden";
+        new TT_Lab.Assets.Overrides.OverrideFile { Asset = overridden.URI, Type = TypeKeys.KeyOf(typeof(BehaviourGraph)), Delta = delta }.Write(path);
+        store.Refresh([path]);
+        Assert.True(store.HasProjectOverride(overridden));
+        await ReadyIndex();
+
+        Assert.Equal([overridden.URI.ToString()], (await LinksTo(modGraph.URI)).Select(link => link.Holder));
+        Assert.Contains(await _index!.HoldersOfName("COM_MOD"), link => link.Holder == plain.URI.ToString() && link.Target == null);
+    }
+
     // Links into a package from holders of every package, and the chunk a holder belongs to
     [Fact]
     public async Task LinksIntoAPackageAndOwnerChunks()

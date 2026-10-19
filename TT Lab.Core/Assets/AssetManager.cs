@@ -292,17 +292,17 @@ public class AssetManager
         var candidates = _assets.GetValuesByTypeAndId(type, id).Where(f => (HasNoVariation(f.Variation, newAssets) || f.Variation == variation)
                                                                           && (layoutId != null || f.LayoutID == layoutId)).ToList();
         // The PS2 and Xbox versions' assets share IDs, only the ones of packages the requester's (home) package depends on count. Packages
-        // depending on the requester's are the last resort, then the project's package's of its version for what's kept in it (what the
-        // project added to the game's chunks, its overrides of the game's assets)
+        // depending on the requester's are the last resort, then for what's kept in the project's package (what the project added to the
+        // game's chunks, its overrides of the game's assets) that package's and its dependencies' of its version, not the game's packages
         var matchedAssets = candidates.Where(f => IsOwnOrDependency(package, f.HomePackage())).ToList();
         if (matchedAssets.Count == 0)
         {
             matchedAssets = candidates.Where(f => DependsOn(f.HomePackage(), package)).ToList();
         }
 
-        if (matchedAssets.Count == 0 && ExtendedScopeOf?.Invoke(requester) is { } extended)
+        if (matchedAssets.Count == 0 && ExtendedPackagesOf(requester) is { Count: > 0 } extended)
         {
-            matchedAssets = candidates.Where(f => IsOwnOrDependency(extended, f.HomePackage()) && IsSameVersion(package, f.HomePackage())).ToList();
+            matchedAssets = candidates.Where(f => extended.Contains(f.HomePackage()) && IsSameVersion(package, f.HomePackage())).ToList();
         }
 
         if (matchedAssets.Count == 0)
@@ -314,12 +314,13 @@ public class AssetManager
         // requester finds what's in its own folder first (a scenery's material its scenery's texture, a PSM's its own), then what
         // the package shares, and another chunk's folder only when nothing else has the ID. The order the assets were added in
         // decided before, which gave the hub's materials the Totem's textures. A package depending on both versions' packages finds
-        // its own version's
+        // its own version's. What the project made ranks like what has no variation unless it takes the place of others for the
+        // requester (an addition of the requester's chunk comes before another chunk's instance of the ID)
         var requesterFolder = requester.AdditionalPath ?? string.Empty;
         var savePathFolders = requester.SavePath.Replace('/', '\\').Split('\\');
         return matchedAssets
             .OrderByDescending(f => IsSameVersion(package, f.HomePackage()))
-            .ThenByDescending(f => !HasNoVariation(f.Variation, newAssets))
+            .ThenByDescending(f => TakesPlaceFor(requester, f, variation, newAssets))
             .ThenByDescending(f => (f.AdditionalPath ?? string.Empty) == requesterFolder)
             .ThenByDescending(f => string.IsNullOrEmpty(f.AdditionalPath))
             .ThenByDescending(SavePathMatches)
@@ -342,9 +343,20 @@ public class AssetManager
     // find it like any other
     private static Boolean HasNoVariation(String? variation, String? newAssets) => string.IsNullOrEmpty(variation) || variation == newAssets;
 
+    private static Boolean IsMadeByProject(String? variation, String? newAssets) => !string.IsNullOrEmpty(variation) && variation == newAssets;
+
     private static String VariationOf(IAsset requester, String? newAssets)
     {
         return !HasNoVariation(requester.Variation, newAssets) ? requester.Variation : ChunkVariation(requester.Chunk);
+    }
+
+    // What takes the place of the other assets of its name or ID for the requester: the requester's chunk's variant of an asset, and for what
+    // the project made what the project made, as it did while its variation made it a variant (a mod's graph of a game graph's name is the
+    // one the mod's dependents name). The game's assets don't take what the project made over their own
+    private static Boolean TakesPlaceFor(IAsset requester, IAsset asset, String variation, String? newAssets)
+    {
+        return !string.IsNullOrEmpty(asset.Variation)
+               && (asset.Variation == variation || (IsMadeByProject(asset.Variation, newAssets) && IsMadeByProject(requester.Variation, newAssets)));
     }
 
     private Boolean DependsOn(LabURI? package, LabURI? dependency)
@@ -527,7 +539,7 @@ public class AssetManager
     /// <summary>
     /// The package whose assets a requester refers to past its home package's scope, of its version: the project's own for what the
     /// project added to the game's chunks and the game's assets it keeps overrides of, so its overrides of the game's scripts name graphs of
-    /// the packages it depends on
+    /// the packages it depends on. The game's packages it depends on are only reached through the requester's own scope
     /// </summary>
     internal Func<IAsset, LabURI?>? ExtendedScopeOf { get; set; }
 
@@ -575,20 +587,54 @@ public class AssetManager
     private IEnumerable<T> AssetsInScopeOf<T>(IAsset requester) where T : IAsset
     {
         var home = requester.HomePackage();
-        var packages = PackagesInScopeOf(home);
-        if (ExtendedScopeOf?.Invoke(requester) is { } extended)
-        {
-            packages.UnionWith(PackagesInScopeOf(extended));
-        }
-
+        var own = PackagesInScopeOf(home);
+        var extended = ExtendedPackagesOf(requester);
         var newAssets = NewAssetVariation?.Invoke();
         var variation = VariationOf(requester, newAssets);
         var candidates = _assets.GetValuesByType(typeof(T))
-            .Where(asset => packages.Contains(asset.HomePackage()) && IsSameVersion(home, asset.HomePackage())
+            .Where(asset => (own.Contains(asset.HomePackage()) || extended.Contains(asset.HomePackage())) && IsSameVersion(home, asset.HomePackage())
                             && (HasNoVariation(asset.Variation, newAssets) || asset.Variation == variation))
-            .Cast<T>().ToList();
-        var variants = candidates.Where(asset => !HasNoVariation(asset.Variation, newAssets)).Select(asset => asset.InvariantName).ToHashSet();
-        return candidates.Where(asset => !HasNoVariation(asset.Variation, newAssets) || !variants.Contains(asset.InvariantName));
+            .Select(asset => (Asset: (T)asset, Rank: RankOf(asset)))
+            .ToList();
+        // Of the assets of a name the requester finds the best ranked: its own scope's before what the project's package adds to it, then
+        // what takes the place of others for it, then what has no variation, then what the project made. A game's script names the game's
+        // graph of a name a mod has too, a mod's dependents the mod's
+        var best = new Dictionary<string, int>();
+        foreach (var (asset, rank) in candidates)
+        {
+            best[asset.InvariantName] = Math.Max(rank, best.GetValueOrDefault(asset.InvariantName, rank));
+        }
+
+        return candidates.Where(candidate => candidate.Rank == best[candidate.Asset.InvariantName]).Select(candidate => candidate.Asset);
+
+        int RankOf(IAsset asset)
+        {
+            var tier = TakesPlaceFor(requester, asset, variation, newAssets) ? 2 : string.IsNullOrEmpty(asset.Variation) ? 1 : 0;
+            return (own.Contains(asset.HomePackage()) ? 3 : 0) + tier;
+        }
+    }
+
+    // The packages a requester sees past its own scope (ExtendedScopeOf): the project's package and what it depends on but the game's
+    // packages, which only its own scope reaches, the global packages' scripts name their own
+    private HashSet<LabURI> ExtendedPackagesOf(IAsset requester)
+    {
+        if (ExtendedScopeOf?.Invoke(requester) is not { } extended)
+        {
+            return [];
+        }
+
+        var packages = PackagesInScopeOf(extended);
+        packages.RemoveWhere(package => RetailPackages.IsRetail(package));
+        return packages;
+    }
+
+    /// <summary>
+    /// What the requester's scope (<see cref="GetAssetsInScopeOf{T}"/>) is made of, the same for requesters of the same scope
+    /// </summary>
+    internal object ScopeKeyOf(IAsset requester)
+    {
+        var newAssets = NewAssetVariation?.Invoke();
+        return (requester.HomePackage(), ExtendedScopeOf?.Invoke(requester), VariationOf(requester, newAssets), IsMadeByProject(requester.Variation, newAssets));
     }
 
     // The package and every package it depends on. Assets being created during a project's creation don't have their package yet
