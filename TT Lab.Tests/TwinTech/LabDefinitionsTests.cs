@@ -223,7 +223,6 @@ public class LabDefinitionsTests
         Assert.False(result.CompilerStatus.IsError, result.CompilerStatus.Message);
         var bodies = result.Get<ITwinBehaviourGraph>().ScriptStates[0].Bodies;
         Assert.Equal([(700, 3), (701, 0), (2, 0)], bodies.Select(body => ((int)body.Condition.ConditionIndex, (int)body.Condition.Parameter)));
-        Assert.True(AgentLabCompiler.Check(script, Ps2Actions).IsError);
         Assert.Contains("IsInSpace takes no parameter", AgentLabCompiler.Check(script.Replace("IsInSpace()", "IsInSpace(1)"), name).Message);
     }
 
@@ -249,6 +248,7 @@ public class LabDefinitionsTests
         var conditionHover = AgentLabCompletion.GetHover(condition, inCondition, name)!;
         Assert.Equal("condition IsOnTheMoon(int area)", conditionHover.Title);
         Assert.Contains("area: the moon's area", conditionHover.Description);
+        Assert.Null(AgentLabCompletion.GetHover(condition, inCondition, Ps2Actions));
         var (arguments, inArguments) = At("<body>", "SetMoonGravity(0.5, |");
         var parameters = AgentLabCompletion.GetSignature(arguments, inArguments, name)!;
         Assert.Equal(["float gravity", "flags {instant, kind}"], parameters.Parameters);
@@ -300,14 +300,27 @@ public class LabDefinitionsTests
         Assert.Equal(AgentLabDefinitionFiles.ConditionsFor(name), AgentLabDefinitionFiles.ConditionsFor(otherActions));
     }
 
+    // The embedded names, and no commands at all, build the embedded conditions: a script of nothing but an added condition is
+    // refused under them. No commands come right after the registered name, which they'd go on with if builders shared its name
     [Fact]
     public void EmbeddedNamesAreUnaffected()
     {
         var name = Register(WithAdditions());
+        var addedCondition = Script.Replace("<state>", "if IsOnTheMoon(3) > 0.5 {\n      }").Replace("<body>", "");
+        var (state, inState) = At("<state>", "if |");
 
         foreach (var embedded in new[] { Ps2Actions, "ActionDefinitionsXbox.lab", "", "NoSuchDefinitions.lab" })
         {
             Assert.Equal("ConditionDefinitions.lab", AgentLabDefinitionFiles.ConditionsFor(embedded));
+        }
+
+        var registered = AgentLabCompiler.Check(addedCondition, name);
+        Assert.False(registered.IsError, registered.Message);
+        Assert.Contains(Suggestions(state, inState, name), item => item.Item1 == "IsOnTheMoon");
+        foreach (var embedded in new[] { "", Ps2Actions, "ActionDefinitionsXbox.lab" })
+        {
+            Assert.Contains("Undefined condition call IsOnTheMoon", AgentLabCompiler.Check(addedCondition, embedded).Message);
+            Assert.DoesNotContain(Suggestions(state, inState, embedded), item => item.Item1 is "IsOnTheMoon" or "IsInSpace");
         }
 
         Assert.Equal(Generated(Ps2Actions).Replace("\r\n", "\n"), AgentLabDefinitionFiles.ReadText(Ps2Actions).Replace("\r\n", "\n"));
