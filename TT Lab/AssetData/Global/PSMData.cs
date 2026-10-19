@@ -5,7 +5,6 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Global;
 using TT_Lab.Attributes;
-using TT_Lab.ViewModels.Editors.Descs;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.AssetData.Global;
@@ -24,10 +23,11 @@ public class PSMData : AbstractAssetData
     }
 
     /// <summary>
-    /// The parts, a texture and a material each: the tiles of a picture or the HUD's icons, edited as the picture with <see cref="PsmEditorDesc"/>
+    /// The parts, a texture and a material each: the tiles of a picture or the HUD's icons, edited as the picture with TT Lab's PSM editor
+    /// (<see cref="EditorKeys.Psm"/>)
     /// </summary>
     [JsonProperty(Required = Required.Always)]
-    [Editable(Caption = "Picture", EditorDescType = typeof(PsmEditorDesc), EditorOrientation = Avalonia.Controls.Dock.Top)]
+    [Editable(Caption = "Picture", Editor = EditorKeys.Psm, Orientation = EditorOrientation.Top)]
     [OnReferenceDeleted(DeletedReferenceAction.Remove)]
     public List<LabURI> PTCs { get; set; }
 

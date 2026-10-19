@@ -5,7 +5,6 @@ using TT_Lab.AssetData.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
-using TT_Lab.ViewModels.Editors.Descs;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
@@ -25,7 +24,7 @@ public class SoundEffect : SerializableAsset
     /// The SPU2 pitch the PS2 version plays at, the sample rate times 4096 over 48000. Replacing the wav sets it from the wav's rate
     /// </summary>
     [JsonProperty(Required = Required.Always)]
-    [Editable(Caption = "Sample rate", EditorDescType = typeof(SampleRateEditorDesc), Hint = "The rate the PS2 plays the sound at, kept as its pitch: the rate times 4096 over 48000 (682 for 8000 Hz, 1881 for 22050 Hz, 2730 for 32000 Hz). Replacing the wav sets it from the wav's rate, the Xbox version rounds its rate to it")]
+    [Editable(Caption = "Sample rate", Editor = EditorKeys.SampleRate, Hint = "The rate the PS2 plays the sound at, kept as its pitch: the rate times 4096 over 48000 (682 for 8000 Hz, 1881 for 22050 Hz, 2730 for 32000 Hz). Replacing the wav sets it from the wav's rate, the Xbox version rounds its rate to it")]
     public UInt16 Pitch { get; set; }
     
     [JsonProperty(Required = Required.Always)]
