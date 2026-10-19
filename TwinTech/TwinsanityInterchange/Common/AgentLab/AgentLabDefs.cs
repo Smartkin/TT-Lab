@@ -450,16 +450,11 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
             return "{" + String.Join(", ", parts) + "}";
         }
 
-        // What the compiler gives the field when a script leaves it out: a reference's none, else its any, else 0
+        // What the compiler gives the field when a script leaves it out, the spec's like AgentLabParamSymbol.LeftOutBits takes it: a
+        // reference's none, else its any, else 0
         private static Int64 LeftOut(AgentLabArgumentField field)
         {
-            var reference = field.Reference;
-            if (reference == null)
-            {
-                return 0;
-            }
-
-            return AgentLabReferenceDef.TryParseValue(reference.None, out var none) ? none : AgentLabReferenceDef.TryParseValue(reference.Any, out var any) ? any : 0;
+            return field.Reference is { IsEmpty: false } reference ? reference.ToSpec().LeftOut : 0;
         }
     }
 }

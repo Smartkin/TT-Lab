@@ -95,8 +95,10 @@ internal sealed class AgentLabReferenceSlot
     /// <param name="node">The reference</param>
     /// <param name="resolver">What looks names and strings up and tells what's wrong with a number, null to leave them</param>
     /// <param name="warn">Told what may be wrong with a reference that compiles, null when nobody asks</param>
+    /// <param name="isRead">Whether the game reads the place: a number where it doesn't (a slot of a list past the list's count) is a
+    /// leftover, nothing is asked about it</param>
     /// <exception cref="AgentLabSyntaxException">The reference has no value the place holds, at the reference</exception>
-    public long? Encode(ReferenceNode node, IReferenceResolver resolver, Action<string> warn)
+    public long? Encode(ReferenceNode node, IReferenceResolver resolver, Action<string> warn, bool isRead = true)
     {
         switch (node.Form)
         {
@@ -110,7 +112,8 @@ internal sealed class AgentLabReferenceSlot
                     throw Error(node, FormattableString.Invariant($"{PlaceStarting} takes {Least} to {Most}, not {node.Text}"));
                 }
 
-                if (warn != null)
+                // The place's none or any written as a number names nothing, the resolver isn't told the place's values
+                if (warn != null && isRead && !IsSame(node.Number, Spec.None) && !IsSame(node.Number, Spec.Any))
                 {
                     Warn(warn, resolver?.CheckNumber(Spec.Kind, node.Number));
                 }

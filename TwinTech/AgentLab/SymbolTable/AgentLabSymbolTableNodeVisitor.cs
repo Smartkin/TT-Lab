@@ -515,7 +515,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     }
 
     // The names and types of a {name = value, ...} argument against the parameter's fields the game reads
-    private void CheckFieldGroup(FieldGroupNode group, AgentLabParamSymbol parameter, string actionName)
+    private void CheckFieldGroup(FieldGroupNode group, AgentLabParamSymbol parameter, string actionName, Func<AgentLabArgumentField, bool> readsReference)
     {
         if (parameter.Fields == null)
         {
@@ -540,7 +540,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
 
             if (field.Reference != null)
             {
-                CheckReference(value, AgentLabReferenceSlot.OfField(field, parameter.Name, actionName), name);
+                CheckReference(value, AgentLabReferenceSlot.OfField(field, parameter.Name, actionName), name, readsReference(field));
                 continue;
             }
 
@@ -569,8 +569,9 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     }
 
     // A value where a parameter, field or condition's parameter refers to an object, a collision surface or a particle system, or a
-    // state's child behaviour: its form, its range and, with a resolver, what it names. The value worked out is kept for the compiler
-    private void CheckReference(IAgentLabTreeNode value, AgentLabReferenceSlot slot, AgentLabToken fallback)
+    // state's child behaviour: its form, its range and, with a resolver, what it names. The value worked out is kept for the compiler.
+    // A slot of a list past the list's count holds a leftover the game never reads, a number there is asked nothing about
+    private void CheckReference(IAgentLabTreeNode value, AgentLabReferenceSlot slot, AgentLabToken fallback, bool isRead = true)
     {
         if (value is not ReferenceNode reference)
         {
@@ -591,7 +592,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
             }
         }
 
-        reference.Value = slot.Encode(reference, References, Diagnostics == null ? null : warning => Warn(warning, reference));
+        reference.Value = slot.Encode(reference, References, Diagnostics == null ? null : warning => Warn(warning, reference), isRead);
     }
 
     private object VisitReferenceNode(IAgentLabTreeNode node)
@@ -993,13 +994,16 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
             parameterTypes.Add(TypeOfArgument(((ParamNode)action.Parameters!.Children[i]).Value, expectedSymbols[i]));
         }
 
+        bool Reads(AgentLabParamSymbol parameter, AgentLabArgumentField field) =>
+            actionSymbol.ReadsReference(parameter, field, count => CountOf(count, action, expectedSymbols));
+
         for (var i = 0; i < argumentsProvided; i++)
         {
             var value = ((ParamNode)action.Parameters!.Children[i]).Value;
             var expectedArgument = expectedSymbols[i];
             if (value is FieldGroupNode group)
             {
-                CheckFieldGroup(group, expectedArgument, action.Name);
+                CheckFieldGroup(group, expectedArgument, action.Name, field => Reads(expectedArgument, field));
                 continue;
             }
 
@@ -1012,7 +1016,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
 
             if (expectedArgument.Reference != null)
             {
-                CheckReference(value, AgentLabReferenceSlot.OfWord(expectedArgument, action.Name), action.Token);
+                CheckReference(value, AgentLabReferenceSlot.OfWord(expectedArgument, action.Name), action.Token, Reads(expectedArgument, null));
                 continue;
             }
 
@@ -1047,6 +1051,39 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         }
 
         return parameter.Reference != null && value is not FieldGroupNode ? null : Visit(value) as AgentLabSymbol;
+    }
+
+    // The value a script gives a count of the command's references (a parameter, or parameter.field of a packed one), null when it can't be
+    // told; a field left out is 0, like any plain field. A whole word is its 32 bits, the way the game reads them
+    private long? CountOf(string path, ActionNode action, List<AgentLabParamSymbol> parameters)
+    {
+        var dot = path.IndexOf('.');
+        var index = parameters.FindIndex(parameter => parameter.Name == (dot < 0 ? path : path[..dot]));
+        if (index < 0 || action.Parameters?.Children[index] is not ParamNode given)
+        {
+            return null;
+        }
+
+        if (dot < 0)
+        {
+            return given.Value is not FieldGroupNode && TryIntegerValue(given.Value, out var word) ? unchecked((uint)word) : null;
+        }
+
+        if (given.Value is not FieldGroupNode group)
+        {
+            return null;
+        }
+
+        var name = path[(dot + 1)..];
+        foreach (var (fieldName, value) in group.Fields)
+        {
+            if (fieldName.GetValue<string>() == name)
+            {
+                return TryIntegerValue(value, out var count) ? count : null;
+            }
+        }
+
+        return 0;
     }
 
     private static bool IsTagged(AgentLabParamSymbol parameter)
@@ -1475,6 +1512,13 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     {
         var constDecl = (ConstDeclarationNode)node;
         var constNode = (ConstNode)constDecl.Assign.Left;
+        // Written where something is referred to, none and any are the values the game reads as nothing and as every one, never a const
+        if (constNode.Name is ReferenceNode.NoneWord or ReferenceNode.AnyWord)
+        {
+            var meaning = constNode.Name == ReferenceNode.NoneWord ? "nothing" : "every one";
+            throw new AgentLabSyntaxException($"A const can't be named {constNode.Name}: where something is referred to, {constNode.Name} is the value the game reads as {meaning}", constNode.Token);
+        }
+
         if (SymbolTable.Lookup(constNode.Name) != null)
         {
             throw new AgentLabSyntaxException($"Const {constNode.Name} redefinition!", constNode.Token);
@@ -1684,6 +1728,12 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var symbol = SymbolTable.Lookup(name.Name);
         if (symbol == null)
         {
+            // A const of a name no const can have has its declaration's error
+            if (isValue && _constNamesNotDefined.Contains(name.Name))
+            {
+                return UnknownType;
+            }
+
             throw new AgentLabSyntaxException($"Undefined const {name.Name}!", name.Token);
         }
 

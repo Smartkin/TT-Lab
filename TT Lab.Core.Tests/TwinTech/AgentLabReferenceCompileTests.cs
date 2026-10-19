@@ -59,8 +59,8 @@ public class AgentLabReferenceCompileTests
         graphs.AddNewGraphRef("TEST", 12);
         return new AgentLabCompiler.CompilerOptions
         {
-            Command = new PS2CommandDesc(), CommandPack = new PS2CommandPackDesc(), State = new PS2StateDesc(), StateBody = new PS2StateBodyDesc(), Graph = new PS2GraphDesc(),
-            ActionDefinitionsFile = Definitions, Resolver = new DefaultCompilerResolver(graphs, references ?? Table)
+            Command = new PS2CommandDesc(), CommandPack = new PS2CommandPackDesc(), CommandsSequence = new PS2CommandsSequenceDesc(), State = new PS2StateDesc(),
+            StateBody = new PS2StateBodyDesc(), Graph = new PS2GraphDesc(), ActionDefinitionsFile = Definitions, Resolver = new DefaultCompilerResolver(graphs, references ?? Table)
         };
     }
 
@@ -71,12 +71,12 @@ public class AgentLabReferenceCompileTests
         return result.Get<ITwinBehaviourCommandPack>().Commands[0].Arguments;
     }
 
-    // The error a script's compile, its check and its diagnosis give alike, at the text of the script it names: a behaviour's, or
-    // commands' like an object's pack
+    // The error a script's compile, its check and its diagnosis give alike, at the text of the script it names: a behaviour's or a
+    // library's, or commands' like an object's pack
     private static string Refused(string script, string at, IReferenceResolver? references = null)
     {
         references ??= Table;
-        var isBehaviour = script.StartsWith("behaviour");
+        var isBehaviour = script.StartsWith("behaviour") || script.StartsWith("[");
         var compiled = (isBehaviour ? AgentLabCompiler.Compile(script, Options(references)) : AgentLabCompiler.CompileCommands(script, Options(references))).CompilerStatus;
         var check = isBehaviour ? AgentLabCompiler.Check(script, Definitions, references) : AgentLabCompiler.CheckCommands(script, Definitions, references);
         var diagnosis = isBehaviour ? AgentLabCompiler.Diagnose(script, Definitions, references) : AgentLabCompiler.DiagnoseCommands(script, Definitions, references);
@@ -325,5 +325,84 @@ public class AgentLabReferenceCompileTests
 
         Assert.False(AgentLabCompiler.Compile(script, Options()).CompilerStatus.IsError);
         Assert.Contains("takes no none", AgentLabCompiler.Check(script.Replace("COM_NOTHING", "none"), Definitions, Table).Message);
+    }
+
+    // What the diagnosis warns of in a list of commands, with a resolver that has nothing: what it's told of every number
+    private static string[] Warnings(string commands)
+    {
+        var diagnosis = AgentLabCompiler.DiagnoseCommands(commands, Definitions, new TableReferenceResolver());
+        Assert.Empty(diagnosis.Errors);
+        Assert.All(diagnosis.Warnings, warning => Assert.Equal(AgentLabDiagnosticSeverity.Warning, warning.Severity));
+        return diagnosis.Warnings.Select(warning => warning.Message).ToArray();
+    }
+
+    // A place's none or any written as a number is no object's, surface's or particle system's ID or index: the resolver, which isn't
+    // told the place's values, is asked nothing about it (the decompiler writes every retail none and any so until R3)
+    [Fact]
+    public void ANumberThatIsThePlacesNoneOrAnyNamesNothing()
+    {
+        Assert.Empty(Warnings(Message("object = 255")));
+        Assert.Empty(Warnings(Message("object = 0xFF")));
+        Assert.Empty(Warnings(Trail("-1")));
+        Assert.Empty(Warnings(Trail("0xFFFFFFFF")));
+        Assert.Empty(Warnings(Trail("-1", "{system = 65535}")));
+        Assert.Empty(Warnings("AddToLinkedCounter({object = 65535}, {}, 0);"));
+        Assert.Empty(Warnings("BecomeSticky(0, 1.0, {object = 0}, 0);"));
+        // any other number is still the resolver's to tell of
+        Assert.Equal(["No object has the value 254"], Warnings(Message("object = 254")));
+        Assert.Equal(["No collision surface has the value -2", "No particle system has the value 65534"], Warnings(Trail("-2", "{system = 65534}")));
+    }
+
+    // The slots of a list past its count are leftovers the game never reads: a number there is asked nothing about, the slots below the
+    // count are, and RequestFocus's hanging slots also below the hanging list's count while the list's count isn't 0
+    [Fact]
+    public void ASlotPastItsListsCountIsALeftover()
+    {
+        static string Perception(string count) =>
+            $"AddPerception({{kind = 1}}, 1.0, 0, {{objects0 = 5}}, {{objects3 = 1234}}, {{}}, {{}}, {{{count}}}, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0);";
+        Assert.Equal(["No object has the value 5"], Warnings(Perception("objectCount = 1")));
+        Assert.Equal(["No object has the value 5", "No object has the value 1234"], Warnings(Perception("objectCount = 4")));
+        // a count left out is 0, a count of the script's consts and operations is what it compiles to
+        Assert.Empty(Warnings(Perception("")));
+        Assert.Equal(["No object has the value 5", "No object has the value 1234"], Warnings(Perception("objectCount = 2 * 2")));
+
+        static string Focus(string target, string choice) =>
+            $"RequestFocus(0.0, 0.0, 0.0, 0.0, {{listedObjects0 = 5}}, {{}}, {{listedObjects4 = 6, listedObjects5 = 7}}, {{{target}}}, {{{choice}}}, 0, 1.0);";
+        Assert.Equal(["No object has the value 5", "No object has the value 6"], Warnings(Focus("objectCount = 1", "hangingCount = 1")));
+        Assert.Equal(["No object has the value 5", "No object has the value 6", "No object has the value 7"], Warnings(Focus("objectCount = 1", "hangingCount = 2")));
+        Assert.Equal(["No object has the value 5", "No object has the value 6", "No object has the value 7"], Warnings(Focus("objectCount = 6", "")));
+        Assert.Empty(Warnings(Focus("", "hangingCount = 2")));
+
+        // a leftover still has to fit its place, and a name in one is looked up: the script compiles it
+        Assert.Equal("Field objects3 of objects2 of AddPerception takes 0 to 65535, not 70000", Refused(Perception("objectCount = 1").Replace("1234", "70000"), "70000"));
+        Assert.Equal("CRATES isn't an object", Refused(Perception("objectCount = 1").Replace("1234", "CRATES"), "CRATES"));
+    }
+
+    // none and any are reserved words: no const has either name, where something is referred to they're the place's values
+    [Fact]
+    public void NoConstIsNamedNoneOrAny()
+    {
+        var none = $"behaviour TEST {{\n   const none = 3;\n   state S() {{\n      if Random() > 0.5 {{\n         {Message("object = none")}\n         AddLives(none);\n      }}\n   }}\n}}\n";
+        Assert.Equal("A const can't be named none: where something is referred to, none is the value the game reads as nothing", Refused(none, "none"));
+
+        var any = $"behaviour TEST {{\n   const any = 1;\n   state S() {{\n      if Random() > 0.5 {{\n         BecomeSticky(0, 1.0, {{object = any}}, 0);\n         AddLives(any);\n      }}\n   }}\n}}\n";
+        Assert.Equal("A const can't be named any: where something is referred to, any is the value the game reads as every one", Refused(any, "any"));
+    }
+
+    // A library's linear behaviours and its creation command refer like any commands, and are checked like them
+    [Fact]
+    public void ALibrarysCommandsRefer()
+    {
+        var library = $"[GlobalIndex(3)]\n[InstanceType(Pickup)]\nlibrary LIB {{\n   behaviour PUP_STATE_IDLE {{\n      {Message("object = CRATE")}\n   }}\n   {Message("byIndex = true")}\n}}\n";
+
+        var result = AgentLabCompiler.Compile(library, Options());
+        Assert.False(result.CompilerStatus.IsError, result.CompilerStatus.Message);
+        var sequence = result.Get<ITwinBehaviourCommandsSequence>();
+        Assert.Equal(5, Field("SendUserMessage", 1, "object", sequence.BehaviourPacks.Single().Value.Commands.Single().Arguments));
+        // the creation command's object left out is its none
+        Assert.Equal(0xFF, Field("SendUserMessage", 1, "object", sequence.Commands.Single().Arguments));
+
+        Assert.Equal("CRATES isn't an object", Refused(library.Replace("object = CRATE", "object = CRATES"), "CRATES"));
+        Assert.Equal("Object TOKEN has the ID 255, which SendUserMessage reads as none", Refused(library.Replace("byIndex = true", "object = TOKEN"), "TOKEN"));
     }
 }
