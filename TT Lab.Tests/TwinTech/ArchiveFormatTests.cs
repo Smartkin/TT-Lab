@@ -124,6 +124,11 @@ public sealed class ArchiveFormatTests : IDisposable
         var records = PS2BD.ReadRecords(bhPath);
         // Every file once, by its path in the folder with the game's separators
         Assert.Equal(files.Keys.Select(path => path.Replace('/', '\\')).Order(), records.Select(record => record.Path).Order());
+        // In the order Directory.GetFiles lists them, the order BuildRecords always took them in (it lists them the way WriteArchive does
+        // now, so comparing with it can't tell)
+        var listed = Directory.GetFiles(Archives, "*.*", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(Archives, file).Replace('/', '\\'));
+        Assert.Equal(listed, records.Select(record => record.Path));
         foreach (var record in records)
         {
             Assert.Equal(files[record.Path.Replace('\\', '/')], PS2BD.ReadFile(bdPath, record));
@@ -140,23 +145,33 @@ public sealed class ArchiveFormatTests : IDisposable
         Assert.Equal(end, new FileInfo(bdPath).Length);
     }
 
-    // The header keeps offsets and lengths as Int32s, which BuildRecords wrapped around past 2 GB
-    [Fact]
-    public void AnArchivePastWhatItsHeaderHoldsIsRefusedNamingTheFile()
+    // The header keeps offsets and lengths as Int32s, which BuildRecords wrapped around past 2 GB: a file longer than they hold (no bytes
+    // before it) or one ending past them after the others (a file of 2 bytes at the folder's top, which Directory.GetFiles lists before its
+    // folders' files) is refused by its name before any of it is read
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void AnArchivePastWhatItsHeaderHoldsIsRefusedNamingTheFile(int bytesBefore)
     {
-        var huge = Path.Combine(Archives, "Levels", "huge.rm2");
-        Directory.CreateDirectory(Path.GetDirectoryName(huge)!);
-        // Sparse where the file system makes it so, it's refused before any of it is read
-        using (var stream = File.Create(huge))
+        if (bytesBefore > 0)
         {
-            stream.SetLength((long)int.MaxValue + 1);
+            File.WriteAllBytes(Path.Combine(Archives, "First.bin"), Bytes(new Random(7), bytesBefore));
         }
 
-        // Streams that can't take a byte: nothing goes into either
+        var huge = Path.Combine(Archives, "Levels", "huge.rm2");
+        Directory.CreateDirectory(Path.GetDirectoryName(huge)!);
+        // Sparse where the file system makes it so, ending a byte past what the header holds
+        using (var stream = File.Create(huge))
+        {
+            stream.SetLength((long)int.MaxValue + 1 - bytesBefore);
+        }
+
+        // Streams with room for the files before it alone: a byte more throws a NotSupportedException
         using var bh = new MemoryStream(Array.Empty<byte>());
-        using var bd = new MemoryStream(Array.Empty<byte>());
+        using var bd = new MemoryStream(new byte[bytesBefore]);
         var refusal = Assert.Throws<IOException>(() => PS2BD.WriteArchive(Archives, bh, bd));
 
         Assert.Contains(huge, refusal.Message);
+        Assert.Equal(bytesBefore, bd.Position);
     }
 }
