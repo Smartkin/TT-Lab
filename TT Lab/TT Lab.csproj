@@ -36,43 +36,9 @@
     <PropertyGroup Condition="'$(IsLinux)'=='true'">
         <DefineConstants>_LINUX</DefineConstants>
     </PropertyGroup>
-    
-    <PropertyGroup>
-        <BuildDependsOn>
-            $(BuildDependsOn);CopyNativeLibs
-        </BuildDependsOn>
-    </PropertyGroup>
-    
-    <!-- Combined so an absolute output folder (dotnet build -o) gets them too, they went into a folder of that name inside the project -->
-    <Target Name="CopyNativeLibs" AfterTargets="AfterBuild">
-        <ItemGroup>
-            <NativeLibrariesWindows Include="$(MSBuildProjectDirectory)\Libraries\Native\Windows\*.dll" />
-            <RuntimeCopyPathWindows Include="$([System.IO.Path]::Combine($(MSBuildProjectDirectory), $(OutDir)))runtimes\win-x64\native\" />
-        </ItemGroup>
-        <ItemGroup>
-            <NativeLibrariesLinux Include="$(MSBuildProjectDirectory)\Libraries\Native\Linux\*.so" />
-            <RuntimeCopyPathLinux Include="$([System.IO.Path]::Combine($(MSBuildProjectDirectory), $(OutDir)))runtimes\linux-x64\native\" />
-        </ItemGroup>
-        
-        <Message Text="Copying Windows native libraries into resulting executable..." Importance="high" />
-        <Copy SourceFiles="@(NativeLibrariesWindows)" DestinationFolder="@(RuntimeCopyPathWindows)" />
-        <Message Text="Copying Linux native libraries into resulting executable..." Importance="high" />
-        <Copy SourceFiles="@(NativeLibrariesLinux)" DestinationFolder="@(RuntimeCopyPathLinux)" />
-    </Target>
 
-    <!-- Publishing for a runtime flattens the packages' native libraries next to the executable, ours have to go there as well.
-         Publishing without a runtime keeps the same layout as the build -->
-    <Target Name="PublishNativeLibs" AfterTargets="Publish">
-        <ItemGroup>
-            <PublishNativeLibrariesWindows Include="$(MSBuildProjectDirectory)\Libraries\Native\Windows\*.dll" />
-            <PublishNativeLibrariesLinux Include="$(MSBuildProjectDirectory)\Libraries\Native\Linux\*.so" />
-        </ItemGroup>
-
-        <Copy Condition="'$(RuntimeIdentifier)' == ''" SourceFiles="@(PublishNativeLibrariesWindows)" DestinationFolder="$(PublishDir)runtimes\win-x64\native\" />
-        <Copy Condition="'$(RuntimeIdentifier)' == ''" SourceFiles="@(PublishNativeLibrariesLinux)" DestinationFolder="$(PublishDir)runtimes\linux-x64\native\" />
-        <Copy Condition="$(RuntimeIdentifier.StartsWith('win'))" SourceFiles="@(PublishNativeLibrariesWindows)" DestinationFolder="$(PublishDir)" />
-        <Copy Condition="$(RuntimeIdentifier.StartsWith('linux'))" SourceFiles="@(PublishNativeLibrariesLinux)" DestinationFolder="$(PublishDir)" />
-    </Target>
+    <!-- The core's native PS2ImageMaker libraries, copied into the build's runtimes folders and next to a published executable -->
+    <Import Project="..\NativeLibs.targets" />
 
     <!-- Copying BlenderTools\dist next to TT Lab leaves the zips an earlier build put there, and the add-on of the highest version among
          them is taken for the one TT Lab comes with (BlenderAddonInstaller.BundledZip): only the ones dist has stay -->
@@ -151,6 +117,7 @@
     </ItemGroup>
 
     <ItemGroup>
+      <ProjectReference Include="..\TT Lab.Core\TT Lab.Core.csproj" />
       <ProjectReference Include="..\TwinTech\TwinTech.csproj" />
     </ItemGroup>
 
@@ -160,12 +127,11 @@
 
     <ItemGroup>
       <EmbeddedResource Include="AgentLab/agentlab.tmLanguage.json" LogicalName="TT_Lab.AgentLab.agentlab.tmLanguage.json" />
-      <EmbeddedResource Include="Tools/Pcsx2/LevelSelectPal.pnach" LogicalName="TT_Lab.Tools.Pcsx2.LevelSelectPal.pnach" />
       <AvaloniaResource Include="Images/AfroGod.png" />
       <AvaloniaResource Include="Images/God_Messenger.png" />
       <AvaloniaResource Include="Images/tt_lab_logo_v6_2k.ico" />
-      <!-- Read through Util/LabResources by their paths here, boat guy also through the core's Util/ManifestResourceLoader (the core
-           will keep it, LabResources falls back to the core's files). Nothing uses Media's fonts, the app's Inter comes from its package -->
+      <!-- Read through Util/LabResources by their paths here, which falls back to the core's files (boat guy, read through the core's
+           Util/ManifestResourceLoader). Nothing uses Media's fonts, the app's Inter comes from its package -->
       <EmbeddedResource Include="Images\SadTransparent.gif;Media\**\*" Exclude="Media\Fonts\**" LogicalName="%(RelativeDir)%(Filename)%(Extension)" />
       <Content Include="BlenderTools\dist\*">
           <CopyToOutputDirectory>Always</CopyToOutputDirectory>
@@ -175,16 +141,9 @@
       <Content Include="tools\twinmusic\**\*;tools\twinpss\**\*">
           <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       </Content>
-      <Content Include="Libraries\Native\Windows\PS2ImageMaker.dll">
-          <PackagePath>runtimes/win-x64/native</PackagePath>
-      </Content>
-      <Content Include="Libraries\Native\Linux\libPS2ImageMaker.so">
-          <PackagePath>runtimes/linux-x64/native</PackagePath>
-      </Content>
     </ItemGroup>
 
     <ItemGroup>
-      <Folder Include="Libraries\Native\Linux\" />
       <Folder Include="Rendering\Native\Windows\" />
     </ItemGroup>
 </Project>

@@ -8,7 +8,7 @@
              xmlns:composite="clr-namespace:TT_Lab.Views.Composite"
              xmlns:compositeViewModels="clr-namespace:TT_Lab.ViewModels.Composite"
              xmlns:viewModels="clr-namespace:TT_Lab.ViewModels.Editors.Instance"
-             xmlns:assets="clr-namespace:TT_Lab.Assets"
+             xmlns:assets="clr-namespace:TT_Lab.Assets;assembly=TT Lab.Core"
              x:DataType="viewModels:ObjectInstanceViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="TT_Lab.Views.Editors.Instance.ObjectInstanceView">

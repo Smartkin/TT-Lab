@@ -12,9 +12,9 @@
              xmlns:code="clr-namespace:TT_Lab.ViewModels.Editors.Code"
              xmlns:behaviour="clr-namespace:TT_Lab.Views.Editors.Code.Behaviour"
              xmlns:local="clr-namespace:TT_Lab.Views.Editors.Code"
-             xmlns:assets="clr-namespace:TT_Lab.Assets.Code"
+             xmlns:assets="clr-namespace:TT_Lab.Assets.Code;assembly=TT Lab.Core"
              xmlns:composite1="clr-namespace:TT_Lab.ViewModels.Composite"
-             xmlns:assets1="clr-namespace:TT_Lab.Assets"
+             xmlns:assets1="clr-namespace:TT_Lab.Assets;assembly=TT Lab.Core"
              x:DataType="code:GameObjectViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="TT_Lab.Views.Editors.Code.GameObjectView">

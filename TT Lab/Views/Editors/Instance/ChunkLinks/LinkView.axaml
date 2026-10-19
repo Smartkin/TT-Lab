@@ -6,7 +6,7 @@
              xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
              xmlns:composite="clr-namespace:TT_Lab.Views.Composite"
              xmlns:controls1="clr-namespace:TT_Lab.Controls"
-             xmlns:assets="clr-namespace:TT_Lab.Assets"
+             xmlns:assets="clr-namespace:TT_Lab.Assets;assembly=TT Lab.Core"
              xmlns:chunkLinks="clr-namespace:TT_Lab.Views.Editors.Instance.ChunkLinks"
              x:DataType="viewModels:LinkViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
