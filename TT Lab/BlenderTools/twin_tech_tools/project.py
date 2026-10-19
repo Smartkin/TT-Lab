@@ -26,8 +26,8 @@ import os
 import typing
 
 PROJECT_EXTENSION = ".tson"
-_MATERIAL_TYPE = "TT_Lab.Assets.Graphics.Material,"
-_TEXTURE_TYPE = "TT_Lab.Assets.Graphics.Texture,"
+_MATERIAL_TYPE = "TT_Lab.Assets.Graphics.Material"
+_TEXTURE_TYPE = "TT_Lab.Assets.Graphics.Texture"
 _ASSET_FOLDERS = ("Material", "Texture")
 
 
@@ -163,12 +163,12 @@ class Project:
                     continue
 
                 uri = uri_of(metadata.get("URI"))
-                asset_type = str(metadata.get("Type", ""))
+                asset_type = type_key_of(metadata.get("Type"))
                 name = str(metadata.get("Alias") or metadata.get("InvariantName") or os.path.splitext(file)[0])
                 base = os.path.splitext(path)[0]
-                if asset_type.startswith(_MATERIAL_TYPE):
+                if asset_type == _MATERIAL_TYPE:
                     self.materials[uri] = ProjectMaterial(uri, name, uri_of(metadata.get("Package")), base + ".data")
-                elif asset_type.startswith(_TEXTURE_TYPE):
+                elif asset_type == _TEXTURE_TYPE:
                     self.textures[uri] = ProjectTexture(uri, name, base + ".png", uri_of(metadata.get("Package")))
 
     def texture_of(self, material: ProjectMaterial) -> typing.Optional[ProjectTexture]:
@@ -296,6 +296,11 @@ def open_project_at(root: str, refresh: bool = False) -> typing.Optional[Project
         _projects[root] = Project(root)
 
     return _projects[root]
+
+
+def type_key_of(value: typing.Any) -> str:
+    """An asset's type as TT Lab names it: its full name, which TT Lab before 2.0.0 wrote with its assembly after a comma."""
+    return str(value or "").split(",", 1)[0].strip()
 
 
 def uri_of(value: typing.Any) -> str:

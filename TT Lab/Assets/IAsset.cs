@@ -63,9 +63,10 @@ public interface IAsset : IDocumentModel
     String? FolderInPackage { get; set; }
     
     /// <summary>
-    /// Asset's string type
+    /// Asset's type, written as its key (<see cref="TypeKeys"/>)
     /// </summary>
     [JsonProperty(Required = Required.Always)]
+    [JsonConverter(typeof(TypeKeyConverter))]
     Type Type { get; }
 
     /// <summary>

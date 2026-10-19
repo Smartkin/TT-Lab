@@ -690,16 +690,7 @@ public sealed class PrefabLibrary
 
     private static Type ResolveType(string? name)
     {
-        if (name != null)
-        {
-            var type = typeof(PrefabLibrary).Assembly.GetType(name) ?? typeof(Enums).Assembly.GetType(name);
-            if (type != null)
-            {
-                return type;
-            }
-        }
-
-        throw new InvalidDataException($"Unknown prefab type {name}");
+        return TypeKeys.Resolve(name) ?? throw new InvalidDataException($"Unknown prefab type {name}");
     }
 
     private static string FileName(string name)

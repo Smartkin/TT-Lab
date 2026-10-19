@@ -504,6 +504,27 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(material.package, "res://Global PS2_Test")
         self.assertEqual(opened.texture_of(material).png_path, os.path.join(self.root, "assets", "Global PS2_Test", "Texture", "Wood.png"))
 
+    # TT Lab 2.0.0 names an asset's type by its full name, the setup's assets have it with its assembly the way TT Lab wrote it before
+    def test_assets_are_found_by_their_type_with_or_without_its_assembly(self):
+        package = os.path.join(self.root, "assets", "Global PS2_Test")
+        self._write(os.path.join(package, "Texture", "Oak.json"), {"Type": "TT_Lab.Assets.Graphics.Texture", "Alias": "Oak",
+                                                                  "URI": {"_uri": "res://Global PS2_Test/Texture/Oak"}})
+        self._write(os.path.join(package, "Material", "Stain.json"), {"Type": "TT_Lab.Assets.Graphics.Material", "Alias": "Stain",
+                                                                    "URI": {"_uri": "res://Global PS2_Test/Material/Stain"}})
+        # A type whose name starts like a material's isn't one
+        self._write(os.path.join(package, "Material", "Preset.json"), {"Type": "TT_Lab.Assets.Graphics.MaterialPreset", "Alias": "Preset",
+                                                                     "URI": {"_uri": "res://Global PS2_Test/Material/Preset"}})
+
+        opened = project.Project(self.root)
+
+        self.assertEqual(sorted(opened.materials), ["res://Global PS2_Test/Material/Stain", "res://Global PS2_Test/Material/Varnish"])
+        self.assertEqual(sorted(opened.textures), ["res://Global PS2_Test/Texture/Oak", "res://Global PS2_Test/Texture/Wood"])
+        self.assertEqual(opened.materials["res://Global PS2_Test/Material/Stain"].name, "Stain")
+        self.assertEqual(project.type_key_of("TT_Lab.Assets.Graphics.Texture, TT Lab, Version=1.1.0.0, Culture=neutral, PublicKeyToken=null"),
+                         "TT_Lab.Assets.Graphics.Texture")
+        self.assertEqual(project.type_key_of("TT_Lab.Assets.Graphics.Texture"), "TT_Lab.Assets.Graphics.Texture")
+        self.assertEqual(project.type_key_of(None), "")
+
     def test_materials_say_which_chunk_they_are_of(self):
         package_material = project.ProjectMaterial("res://PS2_Test/Material/lambert1_10", "lambert1_10", "res://PS2_Test", "")
         scenery_material = project.ProjectMaterial("res://PS2_Test/levels/school/rooftop/roof01/Material/lambert1_10", "lambert1_10",

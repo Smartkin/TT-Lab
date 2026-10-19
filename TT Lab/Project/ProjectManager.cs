@@ -1063,14 +1063,15 @@ namespace TT_Lab.Project
         // Folders and assets in the order of their names, the file system's order looked random
         private static readonly StringComparer TreeOrder = StringComparer.OrdinalIgnoreCase;
 
-        // Only asset files matter, anything else like build outputs can live in the project's folders too
+        // Only asset files matter (a URI and the key of a type TT Lab makes assets of), anything else like build outputs can live in the
+        // project's folders too
         private static (Type Type, LabURI Uri)? ReadAssetHeader(FileInfo fileInfo)
         {
             try
             {
                 using var reader = new JsonTextReader(new StreamReader(fileInfo.FullName));
-                if (JsonSerializer.Create().Deserialize(reader) is not JObject deserialized || deserialized["Type"]?.ToObject<Type>() is not { } assetType
-                    || deserialized["URI"]?.ToObject<LabURI>() is not { } assetUri)
+                if (JsonSerializer.Create().Deserialize(reader) is not JObject deserialized || deserialized["Type"] is not JValue { Value: string typeKey }
+                    || TypeKeys.ResolveAsset(typeKey) is not { } assetType || deserialized["URI"]?.ToObject<LabURI>() is not { } assetUri)
                 {
                     return null;
                 }

@@ -85,7 +85,7 @@ public sealed class CopiedValues
             using var document = JsonDocument.Parse(text);
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(Marker, out var version) || version.ValueKind != JsonValueKind.Number || version.GetInt32() != Version
-                || !root.TryGetProperty("Type", out var typeName) || Type.GetType(typeName.GetString() ?? string.Empty) is not { } type
+                || !root.TryGetProperty("Type", out var typeName) || ResolveType(typeName.GetString()) is not { } type
                 || !root.TryGetProperty("Values", out var values))
             {
                 return null;
@@ -101,7 +101,18 @@ public sealed class CopiedValues
         }
     }
 
-    internal static string TypeName(Type type) => $"{type.FullName}, {type.Assembly.GetName().Name}";
+    // A type TypeKeys finds by its key, others (the framework's, a list of TT Lab's) with their assembly for Type.GetType
+    internal static string TypeName(Type type)
+    {
+        var key = TypeKeys.KeyOf(type);
+        return TypeKeys.Resolve(key) == type ? key : $"{key}, {type.Assembly.GetName().Name}";
+    }
+
+    // Keys and the names earlier TT Labs wrote through TypeKeys, the rest (written with their assembly) through Type.GetType
+    private static Type? ResolveType(string? name)
+    {
+        return TypeKeys.Resolve(name) ?? Type.GetType(name ?? string.Empty);
+    }
 
     /// <summary>
     /// Whether a node under a value is one of its values: a custom editor's node is the value itself, a link's data is another asset's
@@ -434,7 +445,7 @@ public sealed class CopiedValues
     /// </summary>
     internal static Type TypeOf(JsonElement json, Type declared)
     {
-        if (json.ValueKind == JsonValueKind.Object && json.TryGetProperty(TypeKey, out var name) && Type.GetType(name.GetString() ?? string.Empty) is { } type)
+        if (json.ValueKind == JsonValueKind.Object && json.TryGetProperty(TypeKey, out var name) && ResolveType(name.GetString()) is { } type)
         {
             return type;
         }
