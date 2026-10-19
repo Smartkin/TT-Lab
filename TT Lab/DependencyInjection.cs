@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using Caliburn.Micro;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using ReactiveUI;
 using Splat;
 using TT_Lab.Hosting;
@@ -28,46 +29,38 @@ public static class DependencyInjection
         typeof(EditorsViewModel)
     ];
 
-    public static IServiceCollection RegisterAllViewsAndViewModels(this IServiceCollection services)
+    // The assembly's views and view models: TT Lab's, a plugin's editor part's (PluginHost)
+    public static IServiceCollection RegisterAllViewsAndViewModels(this IServiceCollection services, Assembly assembly)
     {
-        var assembly = Assembly.GetCallingAssembly();
         Locator.CurrentMutable.RegisterViewsForViewModels(assembly);
         return services.AddViewModels(assembly);
     }
 
     // The assembly's view models: the shell's panels (DockPanels, other assemblies' too) and the ones listed singletons, the rest made for
-    // whoever asks
+    // whoever asks. A type registered already (a plugin's panel, whose assembly was gone over first) stays as it is
     internal static IServiceCollection AddViewModels(this IServiceCollection services, Assembly assembly)
     {
-        var singletons = new HashSet<Type>();
-        assembly.GetTypes()
-            .Where(type => !type.IsAbstract)
-            .Where(type => !type.IsInterface)
-            .Where(type => type.IsClass)
-            .Where(type => type.Name.EndsWith("ViewModel"))
-            .ToList()
-            .ForEach(viewModelType =>
+        foreach (var viewModelType in assembly.GetTypes().Where(type => type is { IsAbstract: false, IsInterface: false, IsClass: true } && type.Name.EndsWith("ViewModel")))
+        {
+            if (viewModelType == typeof(ShellViewModel))
             {
-                if (viewModelType == typeof(ShellViewModel))
-                {
-                    services.AddSingleton<ILabManager, ShellViewModel>();
-                    return;
-                }
+                services.TryAddSingleton<ILabManager, ShellViewModel>();
+                continue;
+            }
 
-                if (SingletonViewModels.Contains(viewModelType) || DockPanels.IsPanel(viewModelType))
-                {
-                    services.AddSingleton(viewModelType);
-                    singletons.Add(viewModelType);
-                    return;
-                }
+            if (SingletonViewModels.Contains(viewModelType) || DockPanels.IsPanel(viewModelType))
+            {
+                services.TryAddSingleton(viewModelType);
+                continue;
+            }
 
-                services.AddTransient(viewModelType, viewModelType);
-            });
+            services.TryAddTransient(viewModelType, viewModelType);
+        }
 
         // Panels of other assemblies, which the search above doesn't go over
-        foreach (var panel in DockPanels.All.Where(panel => !singletons.Contains(panel.PanelType)))
+        foreach (var panel in DockPanels.All)
         {
-            services.AddSingleton(panel.PanelType);
+            services.TryAddSingleton(panel.PanelType);
         }
 
         return services;

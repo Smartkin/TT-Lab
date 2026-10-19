@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using TT_Lab.Attributes;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
@@ -27,7 +28,7 @@ public abstract partial record EditorDesc
         result.Caption = caption;
         result.Hint = Node.Metadata?.Editable?.Hint;
         result.IsReadOnly = Node.IsReadOnly;
-        result.EditorParameters = EditorAttributeAppliers.ParametersOf(Node.Metadata);
+        result.EditorParameters = Over(result.EditorParameters, EditorAttributeAppliers.ParametersOf(Node.Metadata));
         ApplyAttributeWrappers(result);
         Finish(result);
         return result;
@@ -42,6 +43,24 @@ public abstract partial record EditorDesc
     {
         IsConstructible = Node.Metadata?.Editable?.IsConstructible ?? false,
     };
+
+    // What ConstructInternal gave the editor (a desc's own settings, CodeEditorDesc.ValidateCode) under the property's parameters, which say
+    // otherwise where they have the key: they replaced them whole. The property's dictionary as it is when there's nothing under it
+    private static Dictionary<string, object> Over(Dictionary<string, object> own, Dictionary<string, object> property)
+    {
+        if (own.Count == 0)
+        {
+            return property;
+        }
+
+        var parameters = new Dictionary<string, object>(own);
+        foreach (var (key, value) in property)
+        {
+            parameters[key] = value;
+        }
+
+        return parameters;
+    }
 
     // The side of the editor its caption goes on
     internal static Avalonia.Controls.Dock OrientationOf(EditableAttribute? editable)

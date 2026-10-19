@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using TT_Lab.Plugins;
 
 namespace TT_Lab.Commands;
 
@@ -32,9 +33,9 @@ public sealed record PropertyCommand(string Id, string Header) : ICommandEntry<P
 // a chunk's own values' (PropertyMenuCommands), then what's added after them
 public static class PropertyCommands
 {
-    private static readonly CommandList<PropertyCommand> Commands = new(command => command.Id);
+    private static readonly CommandList<PropertyCommand> Commands = new(nameof(PropertyCommands), command => command.Id, command => command.Header);
 
-    // Registered again, the last one is kept in the first one's place
+    // Registered again, the last one is kept in the first one's place. A plugin's command is its own (ShellMenus.Add)
     public static void Add(PropertyCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -42,7 +43,7 @@ public static class PropertyCommands
         ArgumentException.ThrowIfNullOrWhiteSpace(command.Header, nameof(command));
         ArgumentNullException.ThrowIfNull(command.Run, nameof(command));
         CommandSets.Ensure();
-        Commands.Add(command);
+        Commands.Add(command, ExtensionLedger.OwnerOf(command.Run, command.AppliesTo, command.WhyDisabled, command.HeaderOf, command.IsChecked));
     }
 
     public static IReadOnlyList<PropertyCommand> All

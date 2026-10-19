@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
+using TT_Lab.Plugins;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 
 namespace TT_Lab.ViewModels.Editors;
@@ -19,6 +20,8 @@ public static class EditorAttributeAppliers
 
     static EditorAttributeAppliers()
     {
+        ExtensionLedger.AddRegistry(nameof(EditorAttributeAppliers), key => Appliers.TryRemove((Type)key, out _));
+        using var ttLab = ExtensionLedger.AsTtLab();
         Register<EditorHiddenAttribute>((_, editor) => editor.IsVisible = false);
         Register<EditorReadOnlyAttribute>((_, editor) => editor.IsReadOnly = true);
         Register<EditorHiddenInAttribute>((attribute, editor) => editor.IsVisible = !IsWithin(editor, attribute.EditorName, attribute.PartialComparison));
@@ -27,11 +30,17 @@ public static class EditorAttributeAppliers
         RegisterParameter<EditorCollectionItemPrefixAttribute>(EditorParams.ItemCaptionPrefix, attribute => attribute.Caption);
     }
 
-    // The last one registered for a type is what it does
+    // The last one registered for a type is what it does. A plugin's (its attribute's or its function's) can't take the place of TT Lab's or
+    // another plugin's. It changes the editor, never its parameters: an attribute giving a parameter is registered with RegisterParameter.
+    // An editor's parameters can be the metadata's own, which every editor of the property shares, so a plugin's applier gets a copy
     public static void Register<TAttribute>(Action<TAttribute, DocumentNodeViewModel> applier) where TAttribute : EditorParamWrapperBaseAttribute
     {
         ArgumentNullException.ThrowIfNull(applier);
-        Appliers[typeof(TAttribute)] = new Applier((attribute, editor) => applier((TAttribute)attribute, editor), null);
+        var owner = ExtensionLedger.OwnerOf(typeof(TAttribute), applier);
+        if (ExtensionLedger.Claim(nameof(EditorAttributeAppliers), typeof(TAttribute), owner, typeof(TAttribute).Name))
+        {
+            Appliers[typeof(TAttribute)] = new Applier((attribute, editor) => applier((TAttribute)attribute, editor), null, owner);
+        }
     }
 
     // An attribute giving the editor a parameter, which its editors get with their metadata's (ParametersOf). An applier writing it into the
@@ -42,7 +51,11 @@ public static class EditorAttributeAppliers
     {
         ArgumentException.ThrowIfNullOrEmpty(parameter);
         ArgumentNullException.ThrowIfNull(value);
-        Appliers[typeof(TAttribute)] = new Applier(null, attribute => new KeyValuePair<string, object>(parameter, value((TAttribute)attribute)));
+        var owner = ExtensionLedger.OwnerOf(typeof(TAttribute), value);
+        if (ExtensionLedger.Claim(nameof(EditorAttributeAppliers), typeof(TAttribute), owner, typeof(TAttribute).Name))
+        {
+            Appliers[typeof(TAttribute)] = new Applier(null, attribute => new KeyValuePair<string, object>(parameter, value((TAttribute)attribute)), owner);
+        }
     }
 
     internal static bool Applies(Type attributeType) => Find(attributeType) != null;
@@ -80,8 +93,19 @@ public static class EditorAttributeAppliers
             return;
         }
 
-        // A parameter came with the editor's parameters
-        applier.ToEditor?.Invoke(attribute, editor);
+        if (applier.ToEditor == null)
+        {
+            // A parameter came with the editor's parameters
+            return;
+        }
+
+        // A plugin writing into the metadata's parameters would give them to every editor of the property (RegisterParameter's case)
+        if (applier.Owner != null && ReferenceEquals(editor.EditorParameters, editor.Property.Metadata?.EditorParams))
+        {
+            editor.EditorParameters = new Dictionary<string, object>(editor.EditorParameters);
+        }
+
+        applier.ToEditor(attribute, editor);
     }
 
     private static Applier? Find(Type attributeType)
@@ -152,8 +176,9 @@ public static class EditorAttributeAppliers
         return false;
     }
 
-    // What an attribute of a type does: something to its editor, or a parameter its editor gets
+    // What an attribute of a type does: something to its editor, or a parameter its editor gets, and the plugin that registered it
     private sealed record Applier(
         Action<EditorParamWrapperBaseAttribute, DocumentNodeViewModel>? ToEditor,
-        Func<EditorParamWrapperBaseAttribute, KeyValuePair<string, object>>? Parameter);
+        Func<EditorParamWrapperBaseAttribute, KeyValuePair<string, object>>? Parameter,
+        PluginInfo? Owner);
 }

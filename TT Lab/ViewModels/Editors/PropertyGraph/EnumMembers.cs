@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Linq;
 using System.Reflection;
 using Avalonia.Data.Converters;
+using TT_Lab.Plugins;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 
 namespace TT_Lab.ViewModels.Editors.PropertyGraph;
@@ -30,6 +31,7 @@ public static class EnumMembers
 
     static EnumMembers()
     {
+        ExtensionLedger.AddRegistry(nameof(EnumMembers), key => Remove(((Type, string))key));
         // The tools' tags, set on every surface, and never set past the player's bit 20: none of them read (the decomp's SurfaceFlags)
         foreach (var bit in Enumerable.Range(0, 4).Concat(Enumerable.Range(12, 8)).Concat(Enumerable.Range(21, 11)))
         {
@@ -61,11 +63,29 @@ public static class EnumMembers
             throw new ArgumentException($"Nothing to register of {type.Name}.{member}: give its hint or whether it's never read", nameof(hint));
         }
 
+        // A plugin's (its enum's, else the plugin whose entry point runs) can't take the place of TT Lab's or another plugin's
+        if (!ExtensionLedger.Claim(nameof(EnumMembers), (type, member), ExtensionLedger.OwnerOf(type), $"{type.Name}.{member}"))
+        {
+            return;
+        }
+
         lock (RegistrationLock)
         {
             var registered = new Dictionary<(Type Type, string Member), (string? Hint, bool? IsNeverRead)>(_registered);
             registered.TryGetValue((type, member), out var before);
             registered[(type, member)] = (hint ?? before.Hint, neverRead ?? before.IsNeverRead);
+            _registered = registered;
+        }
+
+        DocumentMetadataCache.Clear();
+    }
+
+    private static void Remove((Type Type, string Member) key)
+    {
+        lock (RegistrationLock)
+        {
+            var registered = new Dictionary<(Type Type, string Member), (string? Hint, bool? IsNeverRead)>(_registered);
+            registered.Remove(key);
             _registered = registered;
         }
 

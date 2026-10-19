@@ -8,6 +8,7 @@ using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Plugins;
 using TT_Lab.Util;
 using Path = TT_Lab.Assets.Instance.Path;
 
@@ -85,6 +86,12 @@ public static class AssetCreationEntries
 
     static AssetCreationEntries()
     {
+        ExtensionLedger.AddRegistry(nameof(AssetCreationEntries), key =>
+        {
+            var (place, assetType) = ((AssetCreationPlace, Type))key;
+            Remove(place, assetType);
+        });
+        using var ttLab = ExtensionLedger.AsTtLab();
         Register(AssetCreationPlace.ProjectAssets, "Package", typeof(Package), creation => AssetDataFactory.CreatePackageData(creation.Asset));
         Register(AssetCreationPlace.AnyFolder, "Folder", typeof(Folder), creation => AssetDataFactory.CreateFolderData(creation.Folder, creation.Asset));
         Register(AssetCreationPlace.Levels, "Chunk", typeof(LevelChunk), creation => AssetDataFactory.CreateChunkData(creation.Folder, creation.Asset));
@@ -148,6 +155,13 @@ public static class AssetCreationEntries
                 "viewportOrder");
         }
 
+        // A plugin's entry (its type's or its creator's) is its own: it can't take the place of one TT Lab or another plugin has
+        var owner = ExtensionLedger.OwnerOf(entry.AssetType, entry.Creator, entry.CreatorAsync);
+        if (!ExtensionLedger.Claim(nameof(AssetCreationEntries), (entry.Place, entry.AssetType), owner, $"{entry.DisplayName} ({entry.Place})"))
+        {
+            return;
+        }
+
         lock (RegistrationLock)
         {
             var entries = _entries.ToList();
@@ -168,6 +182,7 @@ public static class AssetCreationEntries
     // Tests take what they registered out again
     internal static bool Remove(AssetCreationPlace place, Type assetType)
     {
+        ExtensionLedger.Release(nameof(AssetCreationEntries), (place, assetType));
         lock (RegistrationLock)
         {
             var entries = _entries.Where(entry => entry.Place != place || entry.AssetType != assetType).ToArray();

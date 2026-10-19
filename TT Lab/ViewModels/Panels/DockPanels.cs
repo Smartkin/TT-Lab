@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Dock.Model.ReactiveUI.Controls;
 using TT_Lab.Commands;
+using TT_Lab.Plugins;
 
 namespace TT_Lab.ViewModels.Panels;
 
@@ -30,16 +31,22 @@ public static class DockPanels
 {
     public const string MenuGroup = "Panels";
 
-    private static readonly CommandList<RegisteredPanel> Panels = new(panel => panel.Info.Id);
+    private static readonly CommandList<RegisteredPanel> Panels = new(nameof(DockPanels), panel => panel.Info.Id, panel => panel.Info.Title);
 
-    // Registered again, the last one is kept
+    // Registered again, the last one is kept. A plugin's panel (its type's) and its Window menu entry are its own, it can't take an ID TT Lab
+    // or another plugin has
     public static void Register<TPanel>(DockPanelInfo info) where TPanel : Document
     {
         ArgumentNullException.ThrowIfNull(info);
         ArgumentException.ThrowIfNullOrWhiteSpace(info.Id, nameof(info));
         ArgumentException.ThrowIfNullOrWhiteSpace(info.Title, nameof(info));
         CommandSets.Ensure();
-        Panels.Add(new RegisteredPanel(typeof(TPanel), info));
+        var owner = ExtensionLedger.OwnerOf(typeof(TPanel));
+        if (!Panels.Add(new RegisteredPanel(typeof(TPanel), info), owner))
+        {
+            return;
+        }
+
         ShellMenus.Add(new MenuCommand(MenuCommandId(info.Id), ShellMenus.Window, info.Title)
         {
             Group = MenuGroup,
@@ -49,7 +56,7 @@ public static class DockPanels
                 context.ShowPanel(info.Id);
                 return Task.CompletedTask;
             },
-        });
+        }, owner, idKey: false);
     }
 
     internal static IReadOnlyList<RegisteredPanel> All

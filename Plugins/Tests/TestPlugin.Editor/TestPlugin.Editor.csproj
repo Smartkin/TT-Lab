@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- The editor part of the tests' plugin: TT Lab.Tests stages its plugin/ layout (StageTestPlugins), the core part's with it, and never
+         references its assembly -->
+    <PropertyGroup>
+        <TargetFramework>net8.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <IsPackable>false</IsPackable>
+        <Version>1.0.0</Version>
+        <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+        <!-- The SDK took TT Lab.Core (a name with a space) for a transitive reference of its own as well, which it copied -->
+        <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+        <!-- TwinTech is x64 -->
+        <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3270</MSBuildWarningsAsMessages>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- Its compiled XAML and avares:// resources, Avalonia's own TT Lab's -->
+        <PackageReference Include="Avalonia" Version="11.3.12" PrivateAssets="all" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- TT Lab's assemblies are TT Lab's: not copied, and kept from flowing to the test projects -->
+        <ProjectReference Include="..\..\..\TT Lab\TT Lab.csproj" Private="false" PrivateAssets="all" />
+        <ProjectReference Include="..\..\..\TT Lab.Core\TT Lab.Core.csproj" Private="false" PrivateAssets="all" />
+        <ProjectReference Include="..\..\..\TwinTech\TwinTech.csproj" Private="false" PrivateAssets="all" />
+        <!-- Its core part, copied into core/ with its own dependency -->
+        <ProjectReference Include="..\TestPlugin.Core\TestPlugin.Core.csproj" PrivateAssets="all" />
+        <ProjectReference Include="..\TestPlugin.Dependency\TestPlugin.Dependency.csproj" PrivateAssets="all" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <AvaloniaResource Include="Assets/note.png" />
+    </ItemGroup>
+
+    <!-- bin/.../plugin/: plugin.json, core/ (the core part and its dependency) and editor/ -->
+    <Target Name="LayOutTestPlugin" AfterTargets="Build">
+        <ItemGroup>
+            <_TestPluginCoreFile Include="@(ReferenceCopyLocalPaths)" Condition="'%(Filename)%(Extension)' == 'TestPlugin.Core.dll' Or '%(Filename)%(Extension)' == 'TestPlugin.Dependency.dll'" />
+        </ItemGroup>
+        <Copy SourceFiles="plugin.json" DestinationFolder="$(OutDir)plugin" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="@(_TestPluginCoreFile)" DestinationFolder="$(OutDir)plugin/core" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(OutDir)plugin/editor" SkipUnchangedFiles="true" />
+    </Target>
+
+</Project>

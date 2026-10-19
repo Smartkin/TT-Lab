@@ -1,4 +1,5 @@
 using System;
+using TT_Lab.Plugins;
 using TT_Lab.Util;
 
 namespace TT_Lab.Commands;
@@ -36,6 +37,8 @@ internal static class CommandSets
             }
 
             _registering = true;
+            // TT Lab's own, whatever runs first: a plugin's entry point adding a command fills the registries
+            using var ttLab = ExtensionLedger.AsTtLab();
             try
             {
                 foreach (var set in new RegistryEntries<ICommandSet>().Search(typeof(ICommandSet).Assembly))

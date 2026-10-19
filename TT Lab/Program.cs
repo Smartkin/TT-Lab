@@ -15,6 +15,13 @@ class Program
     public static void Main(string[] args)
     {
         Log.StartSession();
+        // CI's check of the published executable with plugins, before anything of Avalonia
+        if (args is [TT_Lab.Plugins.PluginSelfTest.Switch, var folder, ..])
+        {
+            Environment.ExitCode = TT_Lab.Plugins.PluginSelfTest.Run(folder, Console.Out);
+            return;
+        }
+
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         // Once the windows are gone (their menus still used it), before the process ends
         TT_Lab.Util.DBusShutdown.Disconnect();

@@ -42,7 +42,7 @@ public static class LinkExtractors
     {
         ArgumentException.ThrowIfNullOrEmpty(kind);
         ArgumentNullException.ThrowIfNull(extractor);
-        if (!ExtensionLedger.Claim(nameof(LinkExtractors), kind, ExtensionLedger.OwnerOf(extractor), $"the extractor of {kind} links"))
+        if (!ExtensionLedger.Claim(nameof(LinkExtractors), kind, ExtensionLedger.OwnerOf(extractor), kind))
         {
             return;
         }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using TT_Lab.Plugins;
 using TT_Lab.ViewModels;
 
 namespace TT_Lab.Commands;
@@ -36,9 +37,9 @@ public sealed record AssetCommand(string Id, string Header) : ICommandEntry<Asse
 // any, come first
 public static class AssetCommands
 {
-    private static readonly CommandList<AssetCommand> Commands = new(command => command.Id);
+    private static readonly CommandList<AssetCommand> Commands = new(nameof(AssetCommands), command => command.Id, command => command.Header);
 
-    // Registered again, the last one is kept in the first one's place
+    // Registered again, the last one is kept in the first one's place. A plugin's command is its own (ShellMenus.Add)
     public static void Add(AssetCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -46,7 +47,7 @@ public static class AssetCommands
         ArgumentException.ThrowIfNullOrWhiteSpace(command.Header, nameof(command));
         ArgumentNullException.ThrowIfNull(command.Run, nameof(command));
         CommandSets.Ensure();
-        Commands.Add(command);
+        Commands.Add(command, ExtensionLedger.OwnerOf(command.Run, command.AppliesTo, command.WhyDisabled, command.HeaderOf, command.IsChecked));
     }
 
     public static IReadOnlyList<AssetCommand> All

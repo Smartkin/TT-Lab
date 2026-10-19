@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using Avalonia.Media.Imaging;
 using TT_Lab.Assets;
+using TT_Lab.Plugins;
 
 namespace TT_Lab.Util;
 
@@ -10,6 +11,11 @@ namespace TT_Lab.Util;
 public static class AssetIcons
 {
     private static readonly ConcurrentDictionary<Type, Func<IAsset, Bitmap>> Icons = new();
+
+    static AssetIcons()
+    {
+        ExtensionLedger.AddRegistry(nameof(AssetIcons), key => Icons.TryRemove((Type)key, out _));
+    }
 
     // The icon of the class's assets and of its subclasses', unless one of those has its own, the last one registered for a class being its.
     // It's asked for whenever an asset is shown, so it keeps the bitmaps it gives. An interface is refused: icons go by an asset's class and
@@ -22,7 +28,13 @@ public static class AssetIcons
             throw new ArgumentException($"{typeof(TAsset).Name} is an interface: an asset's icon goes by its class and its base classes, register a class");
         }
 
-        Icons[typeof(TAsset)] = asset => icon((TAsset)asset);
+        // A plugin's icon (its type's or its function's) is its own, it can't take the place of one TT Lab or another plugin has. One that
+        // throws is logged once, its assets get the icon of their IconPath
+        var owner = ExtensionLedger.OwnerOf(typeof(TAsset), icon);
+        if (ExtensionLedger.Claim(nameof(AssetIcons), typeof(TAsset), owner, typeof(TAsset).Name))
+        {
+            Icons[typeof(TAsset)] = asset => PluginCallbacks.Call(owner, $"the icon of {typeof(TAsset).Name}", () => icon((TAsset)asset), () => IconPathOf(asset));
+        }
     }
 
     public static Bitmap Of(IAsset asset)
@@ -35,6 +47,8 @@ public static class AssetIcons
             }
         }
 
-        return UiUtils.GetLabIcon(System.IO.Path.GetFileNameWithoutExtension(asset.IconPath));
+        return IconPathOf(asset);
     }
+
+    private static Bitmap IconPathOf(IAsset asset) => UiUtils.GetLabIcon(System.IO.Path.GetFileNameWithoutExtension(asset.IconPath));
 }

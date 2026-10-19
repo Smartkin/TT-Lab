@@ -4,6 +4,7 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
+using TT_Lab.Plugins;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Descs;
@@ -96,4 +97,55 @@ public sealed class EditorAttributeAppliersTests : IDisposable
         Assert.Equal("Chunk Link 0", element.Caption);
         Assert.Equal("Path", Assert.Single(element.Links).Caption);
     }
+
+    // A plugin's applier writing its editor's parameters gets a copy of them: the metadata's are every editor's of the property, and the
+    // cache keeps them (an attribute giving a parameter is registered with RegisterParameter)
+    [AvaloniaFact]
+    public void APluginsApplierWritesItsEditorsParametersNotTheMetadatas()
+    {
+        var path = _project.Add(new AiPath { Chunk = "default", LayoutID = 6 }, "AI Path");
+        path.SetData(new AiPathData(path));
+        var editor = Editor(path, "Root.AssetData.Flags");
+        var metadata = editor.Property.Metadata!.EditorParams;
+        Assert.Same(metadata, editor.EditorParameters);
+        var plugin = new PluginInfo("tests.applier", "Applier", "1.0.0", 1, string.Empty, PluginSource.Installed);
+        using (ExtensionLedger.EnterScope(plugin))
+        {
+            EditorAttributeAppliers.Register<PluginWrapperAttribute>((_, node) => node.EditorParameters["tests.applier/written"] = true);
+        }
+
+        try
+        {
+            EditorAttributeAppliers.Apply(new PluginWrapperAttribute(), editor);
+
+            Assert.True(editor.GetEditorParameter<bool>("tests.applier/written"));
+            Assert.DoesNotContain("tests.applier/written", metadata.Keys);
+            Assert.All(metadata, parameter => Assert.Equal(parameter.Value, editor.EditorParameters[parameter.Key]));
+        }
+        finally
+        {
+            ExtensionLedger.Revoke(plugin);
+        }
+
+        Assert.False(EditorAttributeAppliers.Applies(typeof(PluginWrapperAttribute)));
+    }
+
+    // What a desc gives its editor (a link opening in the inspector) stays under the property's own parameters, which were set over it whole
+    [AvaloniaFact]
+    public void ADescsOwnParametersStayUnderThePropertys()
+    {
+        var path = _project.Add(new AiPath { Chunk = "default", LayoutID = 6 }, "AI Path");
+        path.SetData(new AiPathData(path));
+        var document = new DocumentViewModel(path);
+        document.Initialize();
+        var node = document.PropertyGraph.Find("Root.AssetData.PathBegin")!;
+
+        var editor = (Assert.IsType<UriLinkEditorDesc>(EditorDescRegistry.GetDesc(document, node)) with { OpenInInspector = true }).Construct();
+
+        Assert.True(editor.GetEditorParameter(UriLinkViewModel.OpenInInspector, false));
+        Assert.Equal(typeof(AiPosition), editor.GetEditorParameter<Type>(EditorParams.BrowseType));
+        Assert.DoesNotContain(UriLinkViewModel.OpenInInspector, node.Metadata!.EditorParams.Keys);
+    }
+
+    private sealed class PluginWrapperAttribute : EditorParamWrapperBaseAttribute;
 }
