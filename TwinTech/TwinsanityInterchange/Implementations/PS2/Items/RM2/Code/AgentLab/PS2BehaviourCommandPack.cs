@@ -6,7 +6,9 @@ using System.Linq;
 using Twinsanity.AgentLab.AgentLabObjectDescs;
 using Twinsanity.AgentLab.AgentLabObjectDescs.PS2;
 using Twinsanity.AgentLab.Resolvers;
+using Twinsanity.AgentLab.Resolvers.Decompiler;
 using Twinsanity.AgentLab.Resolvers.Interfaces;
+using Twinsanity.AgentLab.Resolvers.Interfaces.Decompiler;
 using Twinsanity.Libraries;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 
@@ -38,11 +40,16 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
             return;
         }
 
+        /// <summary>
+        /// Writes the commands, their references by the names of the resolver (an <see cref="IReferenceNameResolver"/>, an
+        /// <see cref="IGraphResolver"/>'s), numbers without one
+        /// </summary>
         public void Decompile(IResolver resolver, StreamWriter writer, int tabs = 0)
         {
+            var names = ReferenceNames.Of(resolver);
             foreach (var cmd in Commands)
             {
-                cmd.WriteText(writer, tabs);
+                cmd.Decompile(names, writer, tabs);
             }
         }
 

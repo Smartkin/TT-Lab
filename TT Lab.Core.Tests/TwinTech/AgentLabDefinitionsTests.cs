@@ -534,11 +534,12 @@ public class AgentLabDefinitionsTests
         Assert.Null(numbers.CheckNumber(AgentLabReferenceKind.ParticleSystem, 9999));
         Assert.Null(numbers.NameOf(AgentLabReferenceKind.Object, 1));
         var graphs = new CompilerGraphs();
-        // without references of its own the default resolver takes numbers, and a child behaviour's index written as a string of digits,
-        // which is how the decompiler writes a child it has no name of
+        // without references of its own the default resolver takes numbers only, a string of digits is a name like any other (the
+        // decompiler writes a child it has no name of as its number)
         var defaults = ((ICompilerResolver)new DefaultCompilerResolver(graphs)).GetReferenceResolver();
+        Assert.Same(numbers, defaults);
         Assert.Equal("CRATE_1 can't be resolved without a project", defaults.Lookup(AgentLabReferenceKind.Object, "CRATE_1", true).Error);
-        Assert.Equal(12, defaults.Lookup(AgentLabReferenceKind.Behaviour, "12", true).Value);
+        Assert.False(defaults.Lookup(AgentLabReferenceKind.Behaviour, "12", true).IsFound);
         Assert.False(defaults.Lookup(AgentLabReferenceKind.Object, "12", true).IsFound);
         Assert.False(defaults.Lookup(AgentLabReferenceKind.Behaviour, "res://12", false).IsFound);
         Assert.Null(defaults.CheckNumber(AgentLabReferenceKind.ParticleSystem, 9999));

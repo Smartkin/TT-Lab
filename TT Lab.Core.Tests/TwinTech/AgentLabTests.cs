@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.AgentLabObjectDescs.PS2;
 using Twinsanity.AgentLab.AgentLabObjectDescs.Xbox;
@@ -453,6 +454,35 @@ public class AgentLabTests
             Assert.True(compiled[i].CommandIndex == command.CommandIndex && expected.SequenceEqual(compiled[i].Arguments),
                 $"{def.Name} ({command.CommandIndex}) came back as {string.Join(", ", compiled[i].Arguments.Select(word => $"0x{word:X8}"))}, not {string.Join(", ", expected.Select(word => $"0x{word:X8}"))}\n{LineOf(script, i + 1)}");
         }
+
+        // Every value the decompiler asks the name of named kind_value, the names compile back through a table of them to the same words
+        var asked = new TableReferenceNames();
+        Assert.Equal(script, AgentLabDecompiler.Decompile(pack, asked));
+        var (names, table) = NamesOf(asked);
+        var named = AgentLabDecompiler.Decompile(pack, names);
+        var options = xbox ? XboxOptions() : Ps2Options();
+        options.Resolver = new DefaultCompilerResolver(new CompilerGraphResolver(), table);
+        var namedResult = AgentLabCompiler.CompileCommands(named, options);
+
+        Assert.False(namedResult.CompilerStatus.IsError, $"{namedResult.CompilerStatus.Message}\n{LineOf(named, namedResult.CompilerStatus.Line)}");
+        Assert.All(new[] { "object_", "particle_", "surface_" }, name => Assert.Contains(name, named));
+        Assert.Equal(PackBytes(result.Get<ITwinBehaviourCommandPack>()), PackBytes(namedResult.Get<ITwinBehaviourCommandPack>()));
+    }
+
+    // Every value a decompile asked the name of and was told nothing has (its Unresolved) named kind_value (object_12, particle_3), with a
+    // table looking those names up
+    private static (TableReferenceNames Names, TableReferenceResolver Table) NamesOf(TableReferenceNames asked)
+    {
+        var names = new TableReferenceNames();
+        var table = new TableReferenceResolver();
+        foreach (var (kind, value) in asked.Unresolved.Distinct())
+        {
+            var name = $"{AgentLabReferenceSpec.KindName(kind)}_{value}";
+            names.Add(kind, value, name);
+            table.Add(kind, name, value);
+        }
+
+        return (names, table);
     }
 
     // Every condition keeps a parameter its check reads and gets 0 for one it doesn't (both versions have the PS2 definitions')
@@ -473,13 +503,12 @@ public class AgentLabTests
         {
             Bodies = part.Select(condition => (ITwinBehaviourStateBody)new PS2BehaviourStateBody { Condition = condition }).ToList()
         }).ToList();
-        var states = new DefaultStateResolversList(graph.ScriptStates.Select(_ => new DefaultStateResolver(null)).ToArray());
         // read from its bytes like the game's, which numbers the states
         var bytes = Bytes(graph);
         var read = new PS2BehaviourGraph();
         read.Read(new BinaryReader(new MemoryStream(bytes)), bytes.Length);
 
-        var script = AgentLabDecompiler.Decompile(read, new DecompilerGraphResolver(new DefaultStarterResolver(null, null), states));
+        var script = AgentLabDecompiler.Decompile(read, new DecompilerGraphResolver(new DefaultStarterResolver(null, null)));
         var result = AgentLabCompiler.Compile(script, Ps2Options("TEST", 12));
 
         Assert.False(result.CompilerStatus.IsError, $"{result.CompilerStatus.Message}\n{LineOf(script, result.CompilerStatus.Line)}");
@@ -492,6 +521,19 @@ public class AgentLabTests
             Assert.True(compiled[i].ConditionIndex == conditions[i].ConditionIndex && compiled[i].Parameter == expected,
                 $"{def.Name} ({conditions[i].ConditionIndex}) came back as {compiled[i].ConditionIndex} with {compiled[i].Parameter}, not {expected}");
         }
+
+        // A parameter referring to an object named kind_value compiles back through a table of the names to the same graph
+        var asked = new TableReferenceNames();
+        Assert.Equal(script, AgentLabDecompiler.Decompile(read, new DecompilerGraphResolver(new DefaultStarterResolver(null, null), asked)));
+        var (names, table) = NamesOf(asked);
+        var named = AgentLabDecompiler.Decompile(read, new DecompilerGraphResolver(new DefaultStarterResolver(null, null), names));
+        var options = Ps2Options("TEST", 12);
+        options.Resolver = new DefaultCompilerResolver(options.Resolver.GetGraphResolver(), table);
+        var namedResult = AgentLabCompiler.Compile(named, options);
+
+        Assert.False(namedResult.CompilerStatus.IsError, $"{namedResult.CompilerStatus.Message}\n{LineOf(named, namedResult.CompilerStatus.Line)}");
+        Assert.Equal(3, Regex.Matches(named, @"ActorEquals\(object_\d+\)").Count);
+        Assert.Equal(Bytes(result.Get<ITwinBehaviourGraph>()), Bytes(namedResult.Get<ITwinBehaviourGraph>()));
     }
 
     // A motion block's kind is the script's (its motion bits) and picks the layout its first 15 words are read by (FollowMotionBlock),
@@ -591,8 +633,7 @@ public class AgentLabTests
         read.Read(new BinaryReader(new MemoryStream(bytes)), bytes.Length);
         var starter = new TwinBehaviourStarter { Priority = 1 };
         starter.Assigners.Add(new TwinBehaviourAssigner { AssignType = TwinBehaviourAssigner.AssignTypeID.ORIGINATOR });
-        var decompiled = AgentLabDecompiler.Decompile(read, new DecompilerGraphResolver(new DefaultStarterResolver(starter, null),
-            new DefaultStateResolversList(new DefaultStateResolver(null), new DefaultStateResolver(null))));
+        var decompiled = AgentLabDecompiler.Decompile(read, new DecompilerGraphResolver(new DefaultStarterResolver(starter, null)));
         Assert.Contains("[UseObjectSlot(Slot_9)]", decompiled);
         Assert.Contains("[UseObjectSlot(OnGettingThrownAttacked)]", decompiled);
         var again = AgentLabCompiler.Compile(decompiled, Ps2Options("TEST_BEHAVIOUR", 12));
@@ -714,7 +755,7 @@ public class AgentLabTests
         var read = new PS2BehaviourGraph();
         read.Read(new BinaryReader(new MemoryStream(graphBytes)), graphBytes.Length);
 
-        var script = AgentLabDecompiler.Decompile(read, new DecompilerGraphResolver(new DefaultStarterResolver(starter, null), new DefaultStateResolversList(new DefaultStateResolver(null), new DefaultStateResolver(null))));
+        var script = AgentLabDecompiler.Decompile(read, new DecompilerGraphResolver(new DefaultStarterResolver(starter, null)));
         var result = AgentLabCompiler.Compile(script, Ps2Options("TEST", 12));
 
         Assert.False(result.CompilerStatus.IsError, result.CompilerStatus.Message + "\n" + script);
@@ -753,11 +794,19 @@ public class AgentLabTests
         var graph = result.Get<ITwinBehaviourGraph>();
         Assert.Equal([7, 12, 9], graph.ScriptStates.Select(state => (int)state.BehaviourIndexOrSlot));
 
-        var states = new DefaultStateResolversList(new DefaultStateResolver("COM_CHILD"), new DefaultStateResolver("res://Global PS2/BehaviourGraph/COM_OTHER"), new DefaultStateResolver(null));
-        var script = AgentLabDecompiler.Decompile(graph, new DecompilerGraphResolver(new DefaultStarterResolver(null, null), states));
-        // States only get their index written, both are State_0 here
+        // read from its bytes like the game's, which numbers the states; nothing names 12, it's written as its number
+        var bytes = Bytes(graph);
+        var read = new PS2BehaviourGraph();
+        read.Read(new BinaryReader(new MemoryStream(bytes)), bytes.Length);
+        var names = new TableReferenceNames().Add(AgentLabReferenceKind.Behaviour, 7, "COM_CHILD").Add(AgentLabReferenceKind.Behaviour, 9, "res://Global PS2/BehaviourGraph/COM_OTHER");
+        var script = AgentLabDecompiler.Decompile(read, new DecompilerGraphResolver(new DefaultStarterResolver(null, null), names));
         Assert.True(script.Contains("state State_0(COM_CHILD) {"), script);
-        Assert.True(script.Contains("(\"res://Global PS2/BehaviourGraph/COM_OTHER\") {"), script);
+        Assert.True(script.Contains("state State_1(12) {"), script);
+        Assert.True(script.Contains("state State_2(\"res://Global PS2/BehaviourGraph/COM_OTHER\") {"), script);
+        Assert.Equal([(AgentLabReferenceKind.Behaviour, 12L)], names.Unresolved);
+        var again = AgentLabCompiler.Compile(script, options);
+        Assert.False(again.CompilerStatus.IsError, again.CompilerStatus.Message);
+        Assert.Equal([7, 12, 9], again.Get<ITwinBehaviourGraph>().ScriptStates.Select(state => (int)state.BehaviourIndexOrSlot));
 
         var unknown = AgentLabCompiler.Compile("behaviour A {\n   state S(COM_UNKNOWN) {\n   }\n}\n", options);
         Assert.True(unknown.CompilerStatus.IsError);

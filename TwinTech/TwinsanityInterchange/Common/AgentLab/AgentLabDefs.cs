@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json.Serialization;
 using Twinsanity.AgentLab;
+using Twinsanity.AgentLab.Syntax;
 
 namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
 {
@@ -416,18 +417,23 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
         }
     }
     /// <summary>
-    /// The script form of a packed argument: <c>{name = value, ...}</c> with the fields the game reads that aren't 0 in the order
-    /// they're declared, and a reference's at 0 when the compiler gives it another value left out (its none or any)
+    /// The script form of a packed argument: <c>{name = value, ...}</c> with the fields the game reads in the order they're declared, but
+    /// those holding what the compiler gives a field a script leaves out (0, a reference's none, else its any)
     /// </summary>
     public static class PackedArgument
     {
-        public static String Format(UInt32 value, IReadOnlyList<AgentLabArgumentField> fields)
+        /// <param name="value">The word</param>
+        /// <param name="fields">Its fields</param>
+        /// <param name="reference">How a reference field's value is written, given the field and its value (the decompiler's names); null
+        /// for none, any and numbers (<see cref="AgentLabFormat.ReferenceValue"/> without names)</param>
+        public static String Format(UInt32 value, IReadOnlyList<AgentLabArgumentField> fields, Func<AgentLabArgumentField, Int64, String> reference = null)
         {
             var parts = new List<String>();
             foreach (var field in fields)
             {
+                var spec = SpecOf(field);
                 var fieldValue = field.Get(value);
-                if (field.Unread || (fieldValue == 0 && LeftOut(field) == 0))
+                if (field.Unread || fieldValue == (spec?.LeftOut ?? 0))
                 {
                     continue;
                 }
@@ -441,6 +447,10 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
                     // leftover tool memory the Xbox's own layouts keep is easier to tell apart in hex
                     parts.Add($"{field.Name} = 0x{(UInt32)fieldValue & (field.Mask >> field.Bit):X}");
                 }
+                else if (spec != null)
+                {
+                    parts.Add($"{field.Name} = {reference?.Invoke(field, fieldValue) ?? AgentLabFormat.ReferenceValue(spec, fieldValue, null)}");
+                }
                 else
                 {
                     parts.Add($"{field.Name} = {fieldValue}");
@@ -450,11 +460,11 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
             return "{" + String.Join(", ", parts) + "}";
         }
 
-        // What the compiler gives the field when a script leaves it out, the spec's like AgentLabParamSymbol.LeftOutBits takes it: a
-        // reference's none, else its any, else 0
-        private static Int64 LeftOut(AgentLabArgumentField field)
+        // What the field refers to, null for a plain value: its LeftOut is what the compiler gives it left out, like
+        // AgentLabParamSymbol.LeftOutBits takes it
+        private static AgentLabReferenceSpec SpecOf(AgentLabArgumentField field)
         {
-            return field.Reference is { IsEmpty: false } reference ? reference.ToSpec().LeftOut : 0;
+            return field.Reference is { IsEmpty: false } reference ? reference.ToSpec() : null;
         }
     }
 }

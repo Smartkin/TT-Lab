@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using Twinsanity.AgentLab.AbstractSyntaxTree;
 using Twinsanity.Libraries;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 
@@ -154,6 +155,107 @@ public static class AgentLabFormat
     }
 
     /// <summary>
+    /// What a state's halfword holds when the state runs no child behaviour
+    /// </summary>
+    public const int NoChild = -1;
+
+    // An object's ID past its low 15 bits is another object's to the game, the compiler refuses one, and a state's child is a signed
+    // halfword: no name compiles to more (AgentLabReferenceSlot)
+    private const long MostNamedId = 0x7FFF;
+
+    /// <summary>
+    /// Whether the decompiler writes a reference's value as the name of what has it, asking for its name: not the spec's none or any,
+    /// which are written as such, nor a value no name compiles back to, which is written as its number: an object's ID past its low 15 bits
+    /// (bit 15 in a masked field), a behaviour's past a state's halfword, a negative value
+    /// </summary>
+    public static bool IsNamed(AgentLabReferenceSpec spec, long value)
+    {
+        if (spec == null)
+        {
+            throw new ArgumentNullException(nameof(spec));
+        }
+
+        if (IsSpecial(value, spec.None) || IsSpecial(value, spec.Any) || value < 0)
+        {
+            return false;
+        }
+
+        return spec.Kind is not (AgentLabReferenceKind.Object or AgentLabReferenceKind.Behaviour) || value <= MostNamedId;
+    }
+
+    /// <summary>
+    /// A reference's value as the decompiler writes it, the one rule of every kind: <c>none</c> or <c>any</c> for the spec's special
+    /// values, the name or URI of what has it by <see cref="Reference"/> when it's written by name (<see cref="IsNamed"/>), else its
+    /// number (<see cref="ReferenceNumber"/>): when <paramref name="name"/> is null (nothing has the value, the resolver keeps the warning)
+    /// and for a name no string can hold (both quote characters). A field holding what a script leaving it out compiles to is left out
+    /// before (<see cref="PackedArgument.Format"/>)
+    /// </summary>
+    /// <param name="spec">What the place refers to</param>
+    /// <param name="value">The value the place holds, a whole word's signed when its type is</param>
+    /// <param name="name">The name or URI of what has the value, null for nothing</param>
+    public static string ReferenceValue(AgentLabReferenceSpec spec, long value, string name)
+    {
+        if (spec == null)
+        {
+            throw new ArgumentNullException(nameof(spec));
+        }
+
+        if (IsSpecial(value, spec.None))
+        {
+            return NoneValue;
+        }
+
+        if (IsSpecial(value, spec.Any))
+        {
+            return AnyValue;
+        }
+
+        if (name == null || !IsNamed(spec, value) || (name.Contains('"') && name.Contains('\'')))
+        {
+            return ReferenceNumber(value);
+        }
+
+        return Reference(name);
+    }
+
+    /// <summary>
+    /// A reference written as its number: decimal, the word's bits in hex where the lexer reads no decimal (<c>int.MinValue</c>'s magnitude
+    /// and what's past <c>int.MaxValue</c> don't fit its integers)
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value doesn't fit a word, signed or not</exception>
+    public static string ReferenceNumber(long value)
+    {
+        if (value < Int32.MinValue || value > UInt32.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(value), value, "A reference's value is a word, signed or not");
+        }
+
+        return value is > Int32.MinValue and <= Int32.MaxValue
+            ? value.ToString(CultureInfo.InvariantCulture)
+            : "0x" + unchecked((uint)value).ToString("X8", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// A state's child behaviour as the decompiler writes it in the state's parentheses (<see cref="ReferenceValue"/>): the name or URI of
+    /// the behaviour, its number when nothing names it; null for no child (<see cref="NoChild"/>)
+    /// </summary>
+    /// <param name="child">The state's halfword</param>
+    /// <param name="name">The name or URI of the behaviour of the index, null for nothing</param>
+    public static string ChildReference(int child, string name)
+    {
+        return child == NoChild ? null : ReferenceValue(ReferenceNode.ChildBehaviour, child, name);
+    }
+
+    private const string NoneValue = ReferenceNode.NoneWord;
+    private const string AnyValue = ReferenceNode.AnyWord;
+
+    // A special value and a value of the word are the same 32 bits (any = -1 is 0xFFFFFFFF), the way the compiler compares them
+    private static bool IsSpecial(long value, long? special)
+    {
+        return special != null && unchecked((uint)value) == unchecked((uint)special.Value);
+    }
+
+    /// <summary>
     /// A float the way scripts write a body's values: a literal lexing as a float that reads back as the same bits
     /// (<see cref="TaggedValue.FloatLiteral"/>), else its round trip text (NaN, infinities, denormals)
     /// </summary>
@@ -257,12 +359,12 @@ public static class AgentLabFormat
     }
 
     /// <summary>
-    /// The line a state starts with: <c>state Name(child) {</c>, the child behaviour written as a <see cref="Reference"/>, empty
-    /// parentheses for none (a state running an object slot has none)
+    /// The line a state starts with: <c>state Name(child) {</c>, the child behaviour as it's written (<see cref="ChildReference"/>, a
+    /// <see cref="Reference"/>), empty parentheses for none (a state running an object slot has none)
     /// </summary>
     public static string StateHeader(string name, string child)
     {
-        return $"state {name}({(child == null ? "" : Reference(child))}) {{";
+        return $"state {name}({child ?? ""}) {{";
     }
 
     /// <summary>

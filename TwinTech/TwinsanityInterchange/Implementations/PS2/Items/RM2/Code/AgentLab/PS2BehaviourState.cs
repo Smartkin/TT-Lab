@@ -5,6 +5,7 @@ using System.Linq;
 using Twinsanity.AgentLab.AgentLabObjectDescs;
 using Twinsanity.AgentLab.AgentLabObjectDescs.PS2;
 using Twinsanity.AgentLab.Resolvers;
+using Twinsanity.AgentLab.Resolvers.Decompiler;
 using Twinsanity.AgentLab.Resolvers.Interfaces;
 using Twinsanity.AgentLab.Resolvers.Interfaces.Decompiler;
 using Twinsanity.Libraries;
@@ -54,10 +55,14 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
             return;
         }
 
+        /// <summary>
+        /// Writes the state, its child behaviour and the references of its bodies by the names of the resolver (an
+        /// <see cref="IReferenceNameResolver"/>, an <see cref="IGraphResolver"/>'s), numbers without one
+        /// </summary>
         public void Decompile(IResolver resolver, StreamWriter writer, int tabs = 0)
         {
-            var stateResolver = resolver as IStateResolver;
-            ControlPacket?.Decompile(resolver, writer, tabs);
+            var names = ReferenceNames.Of(resolver);
+            ControlPacket?.Decompile(names, writer, tabs);
 
             writer.WriteLine();
 
@@ -74,17 +79,11 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
                 StringUtils.WriteLineTabulated(writer, attribute, tabs);
             }
 
-            var behaviourIndex = stateResolver?.ResolveBehaviour() ?? BehaviourIndexOrSlot.ToString();
-            if (BehaviourIndexOrSlot == -1)
-            {
-                behaviourIndex = null;
-            }
-
-            // A behaviour's name is written as it is, a URI or an index as a string
-            StringUtils.WriteLineTabulated(writer, AgentLabFormat.StateHeader(AgentLabFormat.StateName(Index), UsesObjectSlot ? null : behaviourIndex), tabs);
+            // The child by the name or URI of the behaviour, its number when nothing names it
+            StringUtils.WriteLineTabulated(writer, AgentLabFormat.StateHeader(AgentLabFormat.StateName(Index), UsesObjectSlot ? null : ReferenceNames.Child(names, BehaviourIndexOrSlot)), tabs);
             foreach (var body in Bodies)
             {
-                body.Decompile(resolver, writer, tabs + 1);
+                body.Decompile(names, writer, tabs + 1);
             }
 
             StringUtils.WriteLineTabulated(writer, AgentLabFormat.CloseBrace, tabs);

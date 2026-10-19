@@ -97,11 +97,11 @@ public class AgentLabSyntaxModelTests
         Assert.Equal(graph.ScriptStates.SelectMany(state => state.Bodies).Select(body => body.Commands.Count), behaviour.States.SelectMany(state => state.Bodies).Select(body => body.Commands.Count));
         Assert.Equal(graph.ScriptStates.Count(state => state.ControlPacket != null), behaviour.ControlPackets.Count);
 
-        // Children by name, string and index, an object slot and attributes
+        // Children by name, string and number, an object slot and attributes
         var states = behaviour.States;
-        Assert.Equal([("COM_CHILD", true), (null, false), ("res://Global PS2/BehaviourGraph/COM_OTHER", false), ("5", false)],
+        Assert.Equal([("COM_CHILD", true), (null, false), ("res://Global PS2/BehaviourGraph/COM_OTHER", false), ("5", true)],
             states.Select(state => ((string?)state.Child.Reference, state.Child.IsName)));
-        Assert.Equal(["COM_CHILD", "()", "\"res://Global PS2/BehaviourGraph/COM_OTHER\"", "\"5\""],
+        Assert.Equal(["COM_CHILD", "()", "\"res://Global PS2/BehaviourGraph/COM_OTHER\"", "5"],
             states.Select(state => state.Child.Reference == null ? Text(Script, state.Child.ParenSpan!.Value) : Text(Script, state.Child.Span)));
         Assert.Equal([null, "OnTouch", null, null], states.Select(state => state.ObjectSlot?.Value));
         Assert.Equal(["ControlPacket_0", null, "ControlPacket_2", null], states.Select(state => state.ControlPacket?.Value));
@@ -540,10 +540,10 @@ public class AgentLabSyntaxModelTests
         var read = new PS2BehaviourGraph();
         read.Read(new BinaryReader(new MemoryStream(bytes)), bytes.Length);
 
-        var states = new DefaultStateResolversList(new DefaultStateResolver("COM_CHILD"), new DefaultStateResolver(null), new DefaultStateResolver("res://Global PS2/BehaviourGraph/COM_OTHER"),
-            new DefaultStateResolver(null));
+        // State_3's child has no name, it's written as its number
+        var children = new TableReferenceNames().Add(AgentLabReferenceKind.Behaviour, 7, "COM_CHILD").Add(AgentLabReferenceKind.Behaviour, 9, "res://Global PS2/BehaviourGraph/COM_OTHER");
         // The decompiler writes the system's ends of lines, the tests make their \r\n themselves
-        return (read, AgentLabDecompiler.Decompile(read, new DecompilerGraphResolver(new DefaultStarterResolver(starter, null), states)).ReplaceLineEndings("\n"));
+        return (read, AgentLabDecompiler.Decompile(read, new DecompilerGraphResolver(new DefaultStarterResolver(starter, null), children)).ReplaceLineEndings("\n"));
     }
 
     private static TwinBehaviourCondition Condition(ushort index, float threshold, float weight, float window = 0.0f, bool notGate = false)
@@ -571,7 +571,7 @@ public class AgentLabSyntaxModelTests
         return stream.ToArray();
     }
 
-    // The made-up graph's children by name and URI, strings of digits are indexes like the default resolver's
+    // The made-up graph's children by name and URI, a number is the number
     private sealed class ChildResolver(ICompilerResolver resolver) : ICompilerResolver, IReferenceResolver
     {
         public IGraphResolver GetGraphResolver() => resolver.GetGraphResolver();

@@ -6,7 +6,9 @@ using System.Linq;
 using Twinsanity.AgentLab.AgentLabObjectDescs;
 using Twinsanity.AgentLab.AgentLabObjectDescs.PS2;
 using Twinsanity.AgentLab.Resolvers;
+using Twinsanity.AgentLab.Resolvers.Decompiler;
 using Twinsanity.AgentLab.Resolvers.Interfaces;
+using Twinsanity.AgentLab.Resolvers.Interfaces.Decompiler;
 using Twinsanity.Libraries;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Implementations.Base;
@@ -46,8 +48,13 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
             return 4 + BehaviourPacks.Sum(pair => pair.Value.GetLength()) + BehaviourPacks.Count * Constants.SIZE_UINT16 + Commands.Sum(com => com.GetLength());
         }
 
+        /// <summary>
+        /// Writes the library, the references of its commands by the names of the resolver (an <see cref="IReferenceNameResolver"/>, an
+        /// <see cref="IGraphResolver"/>'s), numbers without one
+        /// </summary>
         public void Decompile(IResolver resolver, StreamWriter writer, int tabs = 0)
         {
+            var names = ReferenceNames.Of(resolver);
             StringUtils.WriteLineTabulated(writer, $"[GlobalIndex({IndexInGlobalStorage})]", tabs);
             StringUtils.WriteLineTabulated(writer, $"[InstanceType({Key})]", tabs);
             StringUtils.WriteLineTabulated(writer, $"library BehaviourLibrary_{id} {{", tabs);
@@ -55,14 +62,14 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
             foreach (var packPair in BehaviourPacks)
             {
                 StringUtils.WriteLineTabulated(writer, $"behaviour {(ITwinBehaviourCommandsSequence.GameReservedIds)packPair.Key} {{", tabs + 1);
-                packPair.Value.Decompile(resolver, writer, tabs + 2);
+                packPair.Value.Decompile(names, writer, tabs + 2);
                 StringUtils.WriteLineTabulated(writer, "}", tabs + 1);
                 writer.WriteLine();
             }
             
             foreach (var cmd in Commands)
             {
-                cmd.Decompile(resolver, writer, tabs + 1);
+                cmd.Decompile(names, writer, tabs + 1);
             }
             StringUtils.WriteLineTabulated(writer, "}", tabs);
         }

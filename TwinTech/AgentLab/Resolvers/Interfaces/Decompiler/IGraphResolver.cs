@@ -1,13 +1,18 @@
 namespace Twinsanity.AgentLab.Resolvers.Interfaces.Decompiler;
 
+/// <summary>
+/// What a behaviour graph is decompiled with: its starter, and the names its references are written by
+/// </summary>
 public interface IGraphResolver : IResolver
 {
+    /// <summary>
+    /// The graph's starter, the one before it in the game's files
+    /// </summary>
     IStarterResolver GetStarterResolver();
-    IStateResolversList GetStateResolvers();
 
     /// <summary>
-    /// How the graph's references to objects, collision surfaces, particle systems and behaviours are written: as numbers, unless
-    /// the resolver gives names
+    /// How the graph's references to behaviours, objects, collision surfaces and particle systems are written: by the names it gives,
+    /// <see cref="NumbersOnlyReferences"/> for numbers only
     /// </summary>
-    IReferenceNameResolver GetReferenceNames() => NumbersOnlyReferences.Instance;
+    IReferenceNameResolver GetReferenceNames();
 }

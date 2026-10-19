@@ -116,26 +116,33 @@ public class BehaviourGraphData : AbstractAssetData
     public override void Import(LabURI package, String? variant, Int32? layoutId)
     {
         var graph = GetTwinItem<ITwinBehaviourGraph>();
-        var starter = _starter;
         // An assigner's index is an instance's RefListIndex, not an object, so nothing gets resolved for it
-        IStarterAssignerGlobalObjectIdResolversList? globalObjectIdResolver = null;
+        var resolver = new DefaultGraphResolver(new DefaultStarterResolver(_starter, null), new ImportedChildren(Owner));
+        Graph = AgentLabDecompiler.Decompile(graph, resolver);
+    }
 
-        var stateList = new List<IStateResolver>();
-        foreach (var state in graph.ScriptStates)
+    // The behaviours a graph's states run as written by TT Lab: by its name when the name finds it from the graph, by its URI otherwise,
+    // its number when the graph's scope has no behaviour of the ID. Objects, collision surfaces and particle systems are numbers until
+    // TT Lab names them too
+    private sealed class ImportedChildren : IReferenceNameResolver
+    {
+        private readonly IAsset _graph;
+
+        public ImportedChildren(IAsset graph)
         {
-            string? graphName = null;
-            if (state.BehaviourIndexOrSlot != -1 && !state.UsesObjectSlot)
+            _graph = graph;
+        }
+
+        public string? NameOf(AgentLabReferenceKind kind, long value)
+        {
+            if (kind != AgentLabReferenceKind.Behaviour)
             {
-                // By its name when the name finds it from this graph, by its URI otherwise
-                var uri = AssetManager.Get().GetUriByTwinId<BehaviourGraph>(Owner, (uint)state.BehaviourIndexOrSlot);
-                graphName = uri == LabURI.Empty ? uri : BehaviourReferences.ReferenceTo(Owner, AssetManager.Get().GetAsset<BehaviourGraph>(uri));
+                return null;
             }
 
-            stateList.Add(new DefaultStateResolver(graphName));
+            var uri = AssetManager.Get().GetUriByTwinId<BehaviourGraph>(_graph, (uint)value);
+            return uri == LabURI.Empty ? null : BehaviourReferences.ReferenceTo(_graph, AssetManager.Get().GetAsset<BehaviourGraph>(uri));
         }
-        var stateResolver = new DefaultStateResolversList(stateList.ToArray());
-        var resolver = new DefaultGraphResolver(new DefaultStarterResolver(starter, globalObjectIdResolver), stateResolver);
-        Graph = AgentLabDecompiler.Decompile(graph, resolver);
     }
 
     // A build compiles a behaviour for every chunk using it and again when writing objects' slots. Compiling only depends on the

@@ -255,10 +255,11 @@ public class AgentLabReferenceCompileTests
             Refused(Message("object = \"res://XBOX/GameObject/CRATE\""), "\"res://XBOX/GameObject/CRATE\"", new VersionedResolver()));
         Assert.Equal("CRATE isn't a collision surface", Refused("SetSurface({surface = CRATE});", "CRATE"));
         Assert.Equal("COM_NOTHING isn't a behaviour", Refused(Behaviour("COM_NOTHING"), "COM_NOTHING"));
-        // without a resolver of its own a compile takes numbers only, the default resolver a child's index as a string of digits
+        // without a resolver of its own a compile takes numbers only, a child's index too; a string of digits is a name like any other
         var numbersOnly = new DefaultCompilerResolver(new DefaultGraphResolver()).GetReferenceResolver();
         Assert.Equal("CRATE can't be resolved without a project", Refused(Message("object = CRATE"), "CRATE", numbersOnly));
-        Assert.Equal(12, Graph(Behaviour("\"12\""), numbersOnly).ScriptStates[0].BehaviourIndexOrSlot);
+        Assert.Equal(12, Graph(Behaviour("12"), numbersOnly).ScriptStates[0].BehaviourIndexOrSlot);
+        Assert.Equal("12 can't be resolved without a project", Refused(Behaviour("\"12\""), "\"12\"", numbersOnly));
     }
 
     // The check and the diagnosis look references up with the resolver they're given, without one they leave names alone; what the

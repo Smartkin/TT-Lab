@@ -826,10 +826,12 @@ public class BehaviourEditsTests
     {
         var graphResolver = new DefaultGraphResolver();
         graphResolver.AddNewGraphRef("TEST", 12);
+        // Base's Idle runs the behaviour named "7", a name that isn't an identifier
+        var behaviours = new TableReferenceResolver().Add(AgentLabReferenceKind.Behaviour, "7", 7);
         return new AgentLabCompiler.CompilerOptions
         {
             Command = new PS2CommandDesc(), CommandPack = new PS2CommandPackDesc(), State = new PS2StateDesc(), StateBody = new PS2StateBodyDesc(), Graph = new PS2GraphDesc(),
-            ActionDefinitionsFile = Definitions, Resolver = new DefaultCompilerResolver(graphResolver)
+            ActionDefinitionsFile = Definitions, Resolver = new DefaultCompilerResolver(graphResolver, behaviours)
         };
     }
 }
