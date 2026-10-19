@@ -285,18 +285,23 @@ public sealed class Pcsx2Install
     }
 
     /// <summary>
-    /// Boots the executable with the disc image in, in a window of its own that closes PCSX2 with it. The extra arguments (the
-    /// preferences') go after TT Lab's own and before the disc image, which PCSX2 takes after its options
+    /// Boots the executable with the disc image in, or the image's own executable without one, in a window of its own that closes PCSX2
+    /// with it. The extra arguments (the preferences') go after TT Lab's own and before the disc image, which PCSX2 takes after its options.
+    /// The Flatpak gets the executable's folder and the image's, read only
     /// </summary>
-    public ProcessStartInfo StartInfo(string executable, string discImage, IReadOnlyList<string>? extraArguments = null)
+    public ProcessStartInfo StartInfo(string? executable, string discImage, IReadOnlyList<string>? extraArguments = null)
     {
         var info = new ProcessStartInfo { UseShellExecute = false };
         if (IsFlatpak)
         {
             info.FileName = "flatpak";
             info.ArgumentList.Add("run");
-            info.ArgumentList.Add($"--filesystem={Path.GetDirectoryName(executable)}");
-            info.ArgumentList.Add($"--filesystem={Path.GetDirectoryName(discImage)}:ro");
+            if (executable != null)
+            {
+                info.ArgumentList.Add($"--filesystem={Path.GetDirectoryName(Path.GetFullPath(executable))}");
+            }
+
+            info.ArgumentList.Add($"--filesystem={Path.GetDirectoryName(Path.GetFullPath(discImage))}:ro");
             info.ArgumentList.Add(FlatpakId);
         }
         else
@@ -304,7 +309,8 @@ public sealed class Pcsx2Install
             info.FileName = Executable!;
         }
 
-        foreach (var argument in new[] { "-nogui", "-fastboot", "-elf", executable }.Concat(extraArguments ?? []).Concat(["--", discImage]))
+        string[] booted = executable == null ? ["-nogui", "-fastboot"] : ["-nogui", "-fastboot", "-elf", executable];
+        foreach (var argument in booted.Concat(extraArguments ?? []).Concat(["--", discImage]))
         {
             info.ArgumentList.Add(argument);
         }

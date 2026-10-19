@@ -25,7 +25,7 @@ public sealed class XboxImageTests : IDisposable
     }
 
     // Finds a file the way the Xbox does: a binary search in every directory's tree, names compared without case
-    private static (uint Sector, uint Size, byte Attributes)? Find(byte[] image, string path)
+    internal static (uint Sector, uint Size, byte Attributes)? Find(byte[] image, string path)
     {
         var (sector, size) = (BitConverter.ToUInt32(image, 0x10000 + 0x14), BitConverter.ToUInt32(image, 0x10000 + 0x18));
         (uint Sector, uint Size, byte Attributes)? found = null;

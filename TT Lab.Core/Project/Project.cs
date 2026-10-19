@@ -15,6 +15,7 @@ using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Discs;
 using TT_Lab.Extensions;
 using TT_Lab.Libraries;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
@@ -1029,9 +1030,24 @@ public class Project : IProject
         }
     }
 
+    /// <summary>
+    /// Writes the version's files (its chunks and global files) into its build folder, the ones nothing they're made of changed in since
+    /// the last build kept, and gives the folder: the PS2 version's are packed into its archive, the Xbox version's go onto its disc as
+    /// they are. Cancelling stops before the next chunk or file
+    /// </summary>
+    public string BuildFiles(GamePlatform platform, CancellationToken ct)
+    {
+        if (!PackAssets(platform, null, ct))
+        {
+            throw new InvalidOperationException($"{GetGlobalPackage(platform).Name} has to be enabled to build the game");
+        }
+
+        return GetBuildFilesPath(platform);
+    }
+
     // Writes the platform's chunks and global files, the files that didn't change since the last build are kept. Every path is
     // absolute: saving a chunk while the build ran changed the current directory, and the global files went somewhere else or nowhere
-    private bool PackAssets(GamePlatform platform, BuildProfile? profile = null)
+    private bool PackAssets(GamePlatform platform, BuildProfile? profile = null, CancellationToken ct = default)
     {
         var globalPackage = GetGlobalPackage(platform);
         if (!globalPackage.Enabled)
@@ -1040,6 +1056,7 @@ public class Project : IProject
             return false;
         }
 
+        ct.ThrowIfCancellationRequested();
         var excludedChunks = profile?.ExcludedChunkUris() ?? [];
         if (profile != null)
         {
@@ -1074,7 +1091,7 @@ public class Project : IProject
         var levelsPath = System.IO.Path.Combine(filesPath, "Levels");
         var jobs = new List<(LevelChunk Chunk, string[] Outputs)>();
         var createdDirectories = new List<string>();
-        var leftOut = new LeftOutChunks(excludedChunks, platform, filesPath, DiscContentPathPS2);
+        var leftOut = new LeftOutChunks(excludedChunks, platform, filesPath, platform == GamePlatform.PS2 ? Ps2ArchiveFolders() : []);
         var claimedOutputs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var folder in chunksFolder)
         {
@@ -1083,7 +1100,7 @@ public class Project : IProject
 
         try
         {
-            WriteChunks(factory, cache, jobs, memoryGate);
+            WriteChunks(factory, cache, jobs, memoryGate, ct);
         }
         finally
         {
@@ -1102,10 +1119,11 @@ public class Project : IProject
         {
             Log.WriteLine($"Writing {globalFolder}...");
             phaseTimer.Restart();
-            WriteGlobalFolder(factory, cache, globalPackage, globalFolder, filesPath, ref totalGlobals, ref currentGlobalsCount);
+            WriteGlobalFolder(factory, cache, globalPackage, globalFolder, filesPath, ref totalGlobals, ref currentGlobalsCount, ct);
             Log.WriteLine($"Finished writing {globalFolder} in {phaseTimer.Elapsed}");
         }
 
+        ct.ThrowIfCancellationRequested();
         Log.WriteLine("Writing Startup...");
         phaseTimer.Restart();
         var startupPath = System.IO.Path.Combine(filesPath, "Startup");
@@ -1119,7 +1137,7 @@ public class Project : IProject
         }
 
         factory.AnimationIds.Save();
-        WriteStartupFiles(factory, cache, globalPackage, startupPath, ref totalGlobals, ref currentGlobalsCount);
+        WriteStartupFiles(factory, cache, globalPackage, startupPath, ref totalGlobals, ref currentGlobalsCount, ct);
         cache.Save();
 
         Log.WriteLine($"Finished writing Startup in {phaseTimer.Elapsed}");
@@ -1174,7 +1192,8 @@ public class Project : IProject
     }
 
     // A folder of the global package, written into the build's folder of its name
-    private void WriteGlobalFolder(ITwinItemFactory factory, BuildCache cache, Package globalPackage, string name, string filesPath, ref UInt32 total, ref UInt32 current)
+    private void WriteGlobalFolder(ITwinItemFactory factory, BuildCache cache, Package globalPackage, string name, string filesPath, ref UInt32 total, ref UInt32 current,
+        CancellationToken ct = default)
     {
         var folderUri = globalPackage.GetPackageFolder().FindChild<Folder>(name);
         if (folderUri == LabURI.Empty)
@@ -1184,25 +1203,23 @@ public class Project : IProject
 
         var directory = System.IO.Path.Combine(filesPath, name);
         System.IO.Directory.CreateDirectory(directory);
-        ResolveGlobalAssets(factory, cache, AssetManager.GetAsset<Folder>(folderUri).Children, directory, ref total, ref current);
+        ResolveGlobalAssets(factory, cache, AssetManager.GetAsset<Folder>(folderUri).Children, directory, ref total, ref current, ct);
     }
 
     // Startup's files but the default chunk. They were always exported right after the default chunk, which leaves the factory resolving for it
-    private void WriteStartupFiles(ITwinItemFactory factory, BuildCache cache, Package globalPackage, string startupPath, ref UInt32 total, ref UInt32 current)
+    private void WriteStartupFiles(ITwinItemFactory factory, BuildCache cache, Package globalPackage, string startupPath, ref UInt32 total, ref UInt32 current,
+        CancellationToken ct = default)
     {
         factory.IsDefaultResolution = true;
         System.IO.Directory.CreateDirectory(startupPath);
         var files = StartupFoldersOf(globalPackage).SelectMany(folder => folder.Children).Where(e => !e.GetUri().EndsWith("/default")).ToList();
-        ResolveGlobalAssets(factory, cache, files, startupPath, ref total, ref current);
+        ResolveGlobalAssets(factory, cache, files, startupPath, ref total, ref current, ct);
     }
 
     /// <summary>
-    /// Puts the Xbox game together in the build folder: the disc's files with the ones the build wrote in place of theirs
+    /// Puts the Xbox game together in the build folder (<see cref="GetXboxGamePath"/>) of the disc's files and the ones the last build wrote,
+    /// and makes its image
     /// </summary>
-    /// <remarks>
-    /// The Xbox's file system doesn't tell names apart by case, the build's files replace the disc's ones whatever case their names have.
-    /// Files that are already the same as their source are left alone so building again doesn't copy the whole disc
-    /// </remarks>
     public void CreateXboxGame()
     {
         if (string.IsNullOrEmpty(DiscContentPathXbox) || !System.IO.Directory.Exists(DiscContentPathXbox))
@@ -1211,125 +1228,202 @@ public class Project : IProject
             return;
         }
 
-        var phaseTimer = Stopwatch.StartNew();
-        var gamePath = GetXboxGamePath();
-        var filesPath = GetBuildFilesPath(GamePlatform.Xbox);
-        Log.WriteLine("Putting the Xbox game together...");
-        var built = System.IO.Directory.Exists(filesPath)
-            ? System.IO.Directory.EnumerateFiles(filesPath, "*", System.IO.SearchOption.AllDirectories).ToList()
-            : [];
-        var builtPaths = built.Select(file => System.IO.Path.GetRelativePath(filesPath, file)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var copied = 0;
-        foreach (var file in System.IO.Directory.EnumerateFiles(DiscContentPathXbox, "*", System.IO.SearchOption.AllDirectories))
-        {
-            var relativePath = System.IO.Path.GetRelativePath(DiscContentPathXbox, file);
-            if (builtPaths.Contains(relativePath))
-            {
-                continue;
-            }
-
-            copied += SyncFile(file, System.IO.Path.Combine(gamePath, relativePath)) ? 1 : 0;
-        }
-
-        var replaced = 0;
-        foreach (var file in built)
-        {
-            replaced += SyncFile(file, ResolveCaseInsensitive(gamePath, System.IO.Path.GetRelativePath(filesPath, file))) ? 1 : 0;
-        }
-
-        Log.WriteLine($"Copied {copied} files of the disc and {replaced} built files in {phaseTimer.Elapsed}. The game is in {gamePath}");
-
-        phaseTimer.Restart();
-        var imagePath = System.IO.Path.Combine(ProjectPath, "build", "image", $"{Name} (Xbox).iso");
-        Log.WriteLine("Creating Xbox ISO image...");
-        var reported = 0;
-        XboxImageMaker.Make(gamePath, imagePath, progress =>
-        {
-            // Every tenth of the way is enough to see it moving
-            var tenth = (Int32)(progress * 10);
-            if (tenth > reported)
-            {
-                reported = tenth;
-                Log.WriteLine($"ISO creating progress {progress * 100:F0}%...");
-            }
-        });
-        Log.WriteLine($"Finished creating the ISO in {phaseTimer.Elapsed}! Check the {System.IO.Path.GetDirectoryName(imagePath)} folder!");
+        WriteXboxImage(DiscContentPathXbox, GetBuildFilesPath(GamePlatform.Xbox), GetXboxGamePath(), System.IO.Path.Combine(ProjectPath, "build", "image", $"{Name} (Xbox).iso"));
     }
 
     public string GetXboxGamePath() => System.IO.Path.Combine(ProjectPath, "build", "xbox", "game");
 
-    private static bool SyncFile(string source, string destination)
-    {
-        var sourceInfo = new System.IO.FileInfo(source);
-        var destinationInfo = new System.IO.FileInfo(destination);
-        if (destinationInfo.Exists && destinationInfo.Length == sourceInfo.Length && destinationInfo.LastWriteTimeUtc == sourceInfo.LastWriteTimeUtc)
-        {
-            return false;
-        }
+    /// <summary>
+    /// Where the PS2 version's disc is put together for its image: the disc folder stays the game's
+    /// </summary>
+    public string GetPs2StagingPath() => System.IO.Path.Combine(ProjectPath, "build", "ps2", "disc");
 
-        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(destination)!);
-        System.IO.File.Copy(source, destination, true);
-        System.IO.File.SetLastWriteTimeUtc(destination, sourceInfo.LastWriteTimeUtc);
-        return true;
-    }
-
-    // The path under the root with every folder and file that already exists in some case taking that case
-    private static string ResolveCaseInsensitive(string root, string relativePath)
-    {
-        var current = root;
-        foreach (var part in relativePath.Split(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar))
-        {
-            var existing = System.IO.Directory.Exists(current)
-                ? System.IO.Directory.EnumerateFileSystemEntries(current).FirstOrDefault(entry => System.IO.Path.GetFileName(entry).Equals(part, StringComparison.OrdinalIgnoreCase))
-                : null;
-            current = existing ?? System.IO.Path.Combine(current, part);
-        }
-
-        return current;
-    }
-
+    /// <summary>
+    /// Packs the last build's files into the PS2 version's archive and makes its image, staged in <see cref="GetPs2StagingPath"/>
+    /// </summary>
     public void CreatePs2ArchivesAndIso()
     {
-        var phaseTimer = Stopwatch.StartNew();
-        Log.WriteLine("Packing into BD/BH archives...");
+        if (string.IsNullOrEmpty(DiscContentPathPS2) || !System.IO.Directory.Exists(DiscContentPathPS2))
         {
-            var bd = new PS2BD("", $"{DiscContentPathPS2}/Crash6/Crash.BH");
-            using var bdFile = new System.IO.FileStream($"{DiscContentPathPS2}/Crash6/Crash.BD",
-                System.IO.FileMode.Create, System.IO.FileAccess.Write);
-            using var bdWriter = new System.IO.BinaryWriter(bdFile);
-            bd.BuildRecords($"{ProjectPath}/build/archives");
-            bd.Write(bdWriter);
-            bdWriter.Flush();
-            bdWriter.Close();
+            Log.WriteLine("The PS2 disc content wasn't found, the image can't be made", Log.LogType.Error);
+            return;
         }
-        GC.Collect();
+
+        WritePs2Image(DiscContentPathPS2, GetBuildFilesPath(GamePlatform.PS2), GetPs2StagingPath(), System.IO.Path.Combine(ProjectPath, "build", "image", $"{Name}.iso"));
+    }
+
+    // The folders a PS2 archive (Crash6/Crash.BH and BD) is read from, the newest first: the one the last build made, in its staging folder,
+    // then the game's own in the disc folder
+    internal IReadOnlyList<string> Ps2ArchiveFolders()
+    {
+        return string.IsNullOrEmpty(DiscContentPathPS2) ? [GetPs2StagingPath()] : [GetPs2StagingPath(), DiscContentPathPS2];
+    }
+
+    // The folder of the newest PS2 archive there is, the last build's or the game's own: the disc folder when neither is there
+    internal string? Ps2ArchiveFolder() => Ps2ArchiveFolders().FirstOrDefault(DiscArchive.IsIn) ?? DiscContentPathPS2;
+
+    /// <summary>
+    /// Makes the PS2 version's disc image of the disc's files with the archive of the build's files (<paramref name="archivesFolder"/>,
+    /// Crash6/Crash.BH and BD in the disc's case) and the replacements (a path on the disc to the file put there) in their place, put
+    /// together in <paramref name="stagingFolder"/>. The disc's folder isn't written
+    /// </summary>
+    public void WritePs2Image(string discFolder, string archivesFolder, string stagingFolder, string imagePath, IReadOnlyDictionary<string, string>? replacements = null,
+        CancellationToken ct = default)
+    {
+        if (!System.IO.Directory.Exists(archivesFolder))
+        {
+            throw new System.IO.DirectoryNotFoundException($"There are no built files in {archivesFolder} to pack, the PS2 version has to be built first");
+        }
+
+        var phaseTimer = Stopwatch.StartNew();
+        var header = OnDisc(discFolder, "Crash6/Crash.BH");
+        var data = OnDisc(discFolder, "Crash6/Crash.BD");
+        var replaced = (replacements ?? new Dictionary<string, string>()).Select(replacement => (Path: OnDisc(discFolder, replacement.Key), File: replacement.Value)).ToList();
+        // Before the archive, which takes its time
+        var missing = replaced.FirstOrDefault(replacement => !System.IO.File.Exists(replacement.File));
+        if (missing.File != null)
+        {
+            throw new System.IO.FileNotFoundException($"{missing.File} isn't there to be put in place of {missing.Path}", missing.File);
+        }
+
+        Log.WriteLine("Putting the PS2 disc together...");
+        var staged = DiscStaging.Sync(discFolder, stagingFolder, [header, data, ..replaced.Select(replacement => replacement.Path)], ct);
+        Log.WriteLine($"Linked {staged.Linked} files of the disc, copied {staged.Copied} and removed {staged.Removed} in {phaseTimer.Elapsed}");
+
+        phaseTimer.Restart();
+        Log.WriteLine("Packing into BD/BH archives...");
+        // The header is moved in last, once the files it tells of are in
+        DiscStaging.Write(stagingFolder, header, bh => DiscStaging.Write(stagingFolder, data, bd => PS2BD.WriteArchive(archivesFolder, bh, bd)));
+        foreach (var (path, file) in replaced)
+        {
+            DiscStaging.Replace(stagingFolder, path, file);
+        }
 
         Log.WriteLine($"Finished packing the archives in {phaseTimer.Elapsed}");
+        ct.ThrowIfCancellationRequested();
         phaseTimer.Restart();
         Log.WriteLine("Creating PS2 ISO image...");
-        if (!System.IO.Directory.Exists($"{ProjectPath}/build/image"))
+        WriteImage(imagePath, image => MakePs2Image(stagingFolder, image), ct);
+        Log.WriteLine($"Finished creating the ISO in {phaseTimer.Elapsed}! Check the {System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(imagePath))} folder!");
+    }
+
+    /// <summary>
+    /// Puts the Xbox version's game together in <paramref name="stagingFolder"/> of the disc's files and the build's
+    /// (<paramref name="filesFolder"/>, laid out like the disc) in place of theirs, and makes its disc image. The disc's folder isn't written
+    /// </summary>
+    public void WriteXboxImage(string discFolder, string filesFolder, string stagingFolder, string imagePath, CancellationToken ct = default)
+    {
+        var phaseTimer = Stopwatch.StartNew();
+        Log.WriteLine("Putting the Xbox game together...");
+        // The Xbox's file system doesn't tell names apart by case, a built file takes the place of the disc's of its name in any case
+        var built = System.IO.Directory.Exists(filesFolder)
+            ? System.IO.Directory.EnumerateFiles(filesFolder, "*", System.IO.SearchOption.AllDirectories)
+                .Select(file => (Path: OnDisc(discFolder, System.IO.Path.GetRelativePath(filesFolder, file)), File: file)).ToList()
+            : [];
+        var staged = DiscStaging.Sync(discFolder, stagingFolder, built.Select(file => file.Path).ToList(), ct);
+        var replaced = 0;
+        foreach (var (path, file) in built)
         {
-            System.IO.Directory.CreateDirectory($"{ProjectPath}/build/image");
+            ct.ThrowIfCancellationRequested();
+            replaced += DiscStaging.Replace(stagingFolder, path, file) ? 1 : 0;
         }
-        var progress = Ps2ImageMaker.StartPacking(DiscContentPathPS2!, $"{ProjectPath}/build/image/{Name}.iso");
-        Thread.Sleep(TimeSpan.FromSeconds(0.5));
-        progress = Ps2ImageMaker.PollProgress();
-        while (!progress.Finished)
+
+        Log.WriteLine($"Linked {staged.Linked} files of the disc, copied {staged.Copied}, removed {staged.Removed} and put {replaced} built files in place in {phaseTimer.Elapsed}. The game is in {stagingFolder}");
+
+        phaseTimer.Restart();
+        Log.WriteLine("Creating Xbox ISO image...");
+        var reported = new ProgressTenths();
+        WriteImage(imagePath, image => XboxImageMaker.Make(stagingFolder, image, progress =>
         {
+            ct.ThrowIfCancellationRequested();
+            reported.Report(progress);
+        }), ct);
+        Log.WriteLine($"Finished creating the ISO in {phaseTimer.Elapsed}! Check the {System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(imagePath))} folder!");
+    }
+
+    // The path of a file of the disc in the disc's own case, folder by folder as far as the disc has them
+    private static string OnDisc(string discFolder, string path) => System.IO.Path.GetRelativePath(discFolder, DiscStaging.PathFor(discFolder, path));
+
+    // The image is written next to where it goes and moved there once it's whole: the last one stays until then, and a PCSX2 playing it
+    // goes on reading its own
+    private static void WriteImage(string imagePath, Action<string> make, CancellationToken ct)
+    {
+        var image = System.IO.Path.GetFullPath(imagePath);
+        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(image)!);
+        var part = image + ".part";
+        try
+        {
+            make(part);
+            ct.ThrowIfCancellationRequested();
+            System.IO.File.Move(part, image, true);
+        }
+        finally
+        {
+            try
+            {
+                System.IO.File.Delete(part);
+            }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+            {
+                Log.WriteLine($"{part} couldn't be deleted: {ex.Message}", Log.LogType.Warning);
+            }
+        }
+    }
+
+    // Writes the PS2 image of a folder: PS2ImageMaker's native packer, which tests stand in for (their output has no native libraries)
+    internal Action<string, string> MakePs2Image { get; set; } = MakePs2ImageNatively;
+
+    // The native packer has one packing and its progress for the whole process
+    private static readonly object Ps2ImagePacking = new();
+
+    private static void MakePs2ImageNatively(string folder, string imagePath)
+    {
+        lock (Ps2ImagePacking)
+        {
+            Ps2ImageMaker.StartPacking(folder, imagePath);
+            // Until the packing's thread started, its progress is the last packing's
             Thread.Sleep(TimeSpan.FromSeconds(0.5));
-            progress = Ps2ImageMaker.PollProgress();
-            Log.WriteLine($"ISO creating progress {progress.ProgressPercentage * 100:F2}%...");
+            var progress = Ps2ImageMaker.PollProgress();
+            var reported = new ProgressTenths();
+            while (!progress.Finished && progress.ProgressS != Ps2ImageMaker.ProgressState.Failed)
+            {
+                Thread.Sleep(TimeSpan.FromSeconds(0.5));
+                progress = Ps2ImageMaker.PollProgress();
+                reported.Report(progress.ProgressPercentage);
+            }
+
+            if (progress.ProgressS == Ps2ImageMaker.ProgressState.Failed)
+            {
+                throw new System.IO.IOException($"PS2ImageMaker couldn't make the image of {folder}" + (string.IsNullOrEmpty(progress.File) ? "" : $", it stopped at {progress.File}"));
+            }
         }
-        Log.WriteLine($"Finished creating the ISO in {phaseTimer.Elapsed}! Check the {ProjectPath}/build/image folder!");
+    }
+
+    // Every tenth of the way is enough to see it moving
+    private sealed class ProgressTenths
+    {
+        private int _reported;
+
+        public void Report(double progress)
+        {
+            var tenth = (Int32)(progress * 10);
+            if (tenth > _reported)
+            {
+                _reported = tenth;
+                Log.WriteLine($"ISO creating progress {progress * 100:F0}%...");
+            }
+        }
     }
 
     // Writes the assets' files into the directory, a folder's into a directory of its own in it
-    internal void ResolveGlobalAssets(ITwinItemFactory factory, BuildCache cache, List<LabURI> assets, string directory, ref UInt32 totalGlobals, ref UInt32 currentGlobalsCount)
+    internal void ResolveGlobalAssets(ITwinItemFactory factory, BuildCache cache, List<LabURI> assets, string directory, ref UInt32 totalGlobals, ref UInt32 currentGlobalsCount,
+        CancellationToken ct = default)
     {
         var assetManager = AssetManager.Get();
         totalGlobals += (UInt32)assets.Select(assetManager.GetAsset).Count(a => a is not Folder && !a.SkipExport);
         foreach (var item in assets)
         {
+            ct.ThrowIfCancellationRequested();
             var asset = assetManager.GetAsset(item);
             // Assets embedded in others (a PSM's PTCs) are written by their owner
             if (asset is not Folder && asset.SkipExport)
@@ -1376,7 +1470,7 @@ public class Project : IProject
 
             var subdirectory = System.IO.Path.Combine(directory, asset.Name);
             System.IO.Directory.CreateDirectory(subdirectory);
-            ResolveGlobalAssets(factory, cache, folder.Children, subdirectory, ref totalGlobals, ref currentGlobalsCount);
+            ResolveGlobalAssets(factory, cache, folder.Children, subdirectory, ref totalGlobals, ref currentGlobalsCount, ct);
         }
     }
 
@@ -1443,12 +1537,11 @@ public class Project : IProject
     }
 
     // Chunks a build profile leaves out aren't written. The Xbox game takes the disc's files of the ones the build folder doesn't have,
-    // the PS2 archive is made of the build folder alone, so a left out chunk that was never built gets its files from the disc's
-    // archive, the last build's or the game's own, and is only written when that doesn't have it either
-    internal sealed class LeftOutChunks(IReadOnlySet<LabURI> excluded, GamePlatform platform, string filesPath, string? discContentPath)
+    // the PS2 archive is made of the build folder alone, so a left out chunk that was never built gets its files from the first of the
+    // archives that has them (Ps2ArchiveFolders: the last build's, then the game's own) and is only written when none has them
+    internal sealed class LeftOutChunks(IReadOnlySet<LabURI> excluded, GamePlatform platform, string filesPath, IReadOnlyList<string> archiveFolders)
     {
-        private DiscArchive? _discArchive;
-        private bool _discArchiveOpened;
+        private List<DiscArchive>? _archives;
 
         public bool Contains(LevelChunk chunk) => excluded.Contains(chunk.URI);
 
@@ -1461,29 +1554,25 @@ public class Project : IProject
                 return true;
             }
 
-            if (!_discArchiveOpened)
-            {
-                _discArchiveOpened = true;
-                _discArchive = DiscArchive.Open(discContentPath);
-            }
-
+            _archives ??= archiveFolders.Select(DiscArchive.Open).OfType<DiscArchive>().ToList();
             var files = outputs.Select(output => (System.IO.Path.GetRelativePath(filesPath, output), output)).ToList();
-            if (_discArchive != null && _discArchive.TryCopy(files))
+            if (_archives.FirstOrDefault(archive => archive.TryCopy(files)) is { } source)
             {
-                Log.WriteLine($"{chunk.Alias} is left out by the build profile and was never built, taking its files from the disc's archive");
+                Log.WriteLine($"{chunk.Alias} is left out by the build profile and was never built, taking its files from {source.DataPath}");
                 return true;
             }
 
-            Log.WriteLine($"{chunk.Alias} is left out by the build profile but neither the build nor the disc's archive has it, writing it so the archive has it");
+            Log.WriteLine($"{chunk.Alias} is left out by the build profile but neither the build nor an archive has it, writing it so the archive has it");
             return false;
         }
     }
 
-    // Chunks build in parallel while the build stays within its memory budget, only writing their files waits on the disk
-    private void WriteChunks(ITwinItemFactory factory, BuildCache cache, List<(LevelChunk Chunk, string[] Outputs)> jobs, MemoryGate gate)
+    // Chunks build in parallel while the build stays within its memory budget, only writing their files waits on the disk. Cancelled, the
+    // chunks started are finished and no other starts
+    private void WriteChunks(ITwinItemFactory factory, BuildCache cache, List<(LevelChunk Chunk, string[] Outputs)> jobs, MemoryGate gate, CancellationToken ct)
     {
         var started = 0;
-        var options = new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount };
+        var options = new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount, CancellationToken = ct };
         // Chunks take them one at a time, the heavy ones would otherwise end up waiting behind each other
         Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(jobs, System.Collections.Concurrent.EnumerablePartitionerOptions.NoBuffering), options, job =>
         {

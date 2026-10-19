@@ -558,6 +558,35 @@ public sealed class Pcsx2Tests : IDisposable
         Assert.Equal(["-nogui", "-fastboot", "-elf", "/dev/SLES_525.68", "--", "/games/Crash.iso"], install.StartInfo("/dev/SLES_525.68", "/games/Crash.iso").ArgumentList);
     }
 
+    // A disc image booted the way a player's PCSX2 boots it (the ModManager's Play): with its own executable, the Flatpak given its folder
+    // to read alone
+    [Fact]
+    public void WithoutAnExecutableTheImageBootsItsOwn()
+    {
+        var folder = Path.Combine(_root, "pcsx2");
+        Directory.CreateDirectory(folder);
+        var executable = Path.Combine(folder, "pcsx2-qt");
+        File.WriteAllText(executable, "");
+        File.WriteAllText(Path.Combine(folder, "portable.ini"), "");
+        var install = Pcsx2Install.Find(executable)!;
+
+        var info = install.StartInfo(null, "/games/Crash.iso", ["-fullscreen"]);
+
+        Assert.Equal(executable, info.FileName);
+        Assert.Equal(["-nogui", "-fastboot", "-fullscreen", "--", "/games/Crash.iso"], info.ArgumentList);
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        var flatpak = Pcsx2Install.Find(Pcsx2Install.FlatpakId)!;
+        var image = flatpak.StartInfo(null, "/games/Crash.iso");
+        Assert.Equal("flatpak", image.FileName);
+        Assert.Equal(["run", "--filesystem=/games:ro", Pcsx2Install.FlatpakId, "-nogui", "-fastboot", "--", "/games/Crash.iso"], image.ArgumentList);
+        Assert.Equal(["run", "--filesystem=/dev", "--filesystem=/games:ro", Pcsx2Install.FlatpakId, "-nogui", "-fastboot", "-elf", "/dev/SLES_525.68", "--", "/games/Crash.iso"],
+            flatpak.StartInfo("/dev/SLES_525.68", "/games/Crash.iso").ArgumentList);
+    }
+
     // PCSX2 2.0 and 2.2 open PINE on its default slot whatever the game settings say: a session takes the game there only when it carries the
     // session's start chunk, which the patched executable keeps in the gap after .vutext, so another PCSX2 with PINE on is left alone
     [Fact]
