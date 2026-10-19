@@ -1,0 +1,76 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Twinsanity.AgentLab.Syntax;
+
+namespace TT_Lab.Blueprints;
+
+// What a layout makes of a script's text changing under it
+public static class BlueprintContinuity
+{
+    // A state renamed in the code keeps its card's place: when the new script has one name the old one hasn't and lacks one it had, or
+    // their states differ only by names at the same places, each old name's entry goes to the new name (one the new name has already
+    // stays). What still names the old one is the checker's to report. Scripts that don't parse change nothing
+    public static BlueprintLayout Carry(AgentLabScript oldScript, AgentLabScript newScript, BlueprintLayout layout)
+    {
+        if (oldScript.Behaviour is not { } before || newScript.Behaviour is not { } after)
+        {
+            return layout;
+        }
+
+        return Carry(before.States.Select(state => state.Name).ToList(), after.States.Select(state => state.Name).ToList(), layout);
+    }
+
+    // The same of the states' names in their scripts' order, two of a name kept
+    public static BlueprintLayout Carry(IReadOnlyList<string> oldStates, IReadOnlyList<string> newStates, BlueprintLayout layout)
+    {
+        var oldNames = oldStates.ToHashSet(StringComparer.Ordinal);
+        var newNames = newStates.ToHashSet(StringComparer.Ordinal);
+        var gone = oldStates.Where(name => !newNames.Contains(name)).Distinct().ToList();
+        var come = newStates.Where(name => !oldNames.Contains(name)).Distinct().ToList();
+        if (gone.Count == 0 || come.Count == 0)
+        {
+            return layout;
+        }
+
+        var renames = new List<(string From, string To)>();
+        if (gone.Count == 1 && come.Count == 1)
+        {
+            renames.Add((gone[0], come[0]));
+        }
+        else if (oldStates.Count == newStates.Count)
+        {
+            for (var i = 0; i < oldStates.Count; i++)
+            {
+                if (oldStates[i] == newStates[i])
+                {
+                    continue;
+                }
+
+                // A name that's in both moved, which no rename does
+                if (newNames.Contains(oldStates[i]) || oldNames.Contains(newStates[i]))
+                {
+                    return layout;
+                }
+
+                renames.Add((oldStates[i], newStates[i]));
+            }
+        }
+
+        foreach (var (from, to) in renames)
+        {
+            if (!layout.States.ContainsKey(to))
+            {
+                layout = layout.WithRenamedState(from, to);
+            }
+        }
+
+        return layout;
+    }
+
+    // Without the entries of states the script doesn't have; a script that doesn't parse keeps them all
+    public static BlueprintLayout Prune(AgentLabScript script, BlueprintLayout layout)
+    {
+        return script.Behaviour is { } behaviour ? layout.WithStatesOnly(behaviour.States.Select(state => state.Name)) : layout;
+    }
+}
