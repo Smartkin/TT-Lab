@@ -3,6 +3,7 @@ using GlmSharp;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Rendering.Providers;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels.Editors;
 using Twinsanity.TwinsanityInterchange.Common;

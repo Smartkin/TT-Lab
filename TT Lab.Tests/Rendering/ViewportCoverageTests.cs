@@ -63,6 +63,11 @@ public sealed class ViewportCoverageTests
         { typeof(SceneryData), typeof(SceneryDataObjects) },
         { typeof(CameraData), typeof(CameraDataObjects) },
         { typeof(TriggerData), typeof(TriggerDataObjects) },
+        { typeof(AiPathData), typeof(AiPathDataObjects) },
+        { typeof(AiPositionData), typeof(AiPositionDataObjects) },
+        { typeof(ChunkLinksData), typeof(ChunkLinksDataObjects) },
+        { typeof(PathData), typeof(PathDataObjects) },
+        { typeof(PositionData), typeof(PositionDataObjects) },
     };
 
     // The object's property is the node its provider was given

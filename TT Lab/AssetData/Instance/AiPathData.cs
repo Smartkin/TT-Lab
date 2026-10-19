@@ -1,18 +1,11 @@
 ﻿using TT_Lab.Attributes.EditorParamWrappers;
 using Newtonsoft.Json;
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Attributes;
-using TT_Lab.Rendering.Objects;
 using AiPosition = TT_Lab.Assets.Instance.AiPosition;
-using TT_Lab.ViewModels;
-using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.PropertyGraph;
-using TT_Lab.ViewModels.Interfaces;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
@@ -35,14 +28,14 @@ public class AiPathData : AbstractAssetData
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "One of the two AI positions the path joins, routes go along it both ways. The game finds it by its index among the chunk's AI positions")]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(AiPosition))]
-    [EditorParam(UriLinkViewModel.BrowseScope, UriLinkViewModel.Scope.Chunk)]
+    [EditorParam(EditorParams.BrowseType, typeof(AiPosition))]
+    [EditorParam(EditorParams.BrowseScope, LinkScope.Chunk)]
     public LabURI PathBegin { get; set; }
         
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "The other AI position the path joins")]
-    [EditorParam(UriLinkViewModel.BrowseType, typeof(AiPosition))]
-    [EditorParam(UriLinkViewModel.BrowseScope, UriLinkViewModel.Scope.Chunk)]
+    [EditorParam(EditorParams.BrowseType, typeof(AiPosition))]
+    [EditorParam(EditorParams.BrowseScope, LinkScope.Chunk)]
     public LabURI PathEnd { get; set; }
         
     [JsonProperty(Required = Required.Always)]
@@ -94,30 +87,7 @@ public class AiPathData : AbstractAssetData
         return factory.GenerateAIPath(ms);
     }
 
-    public override List<ViewportObject> GetViewportObjects(ViewportContext viewportContext, PropertyNode property)
-    {
-        var visual = new AiPathVisual(viewportContext.RenderContext, $"{Owner.FullDataPath}_AI_PATH");
-        UpdateEnds(visual);
-        var dependencies = new[] { property.Find($"[data].AssetData.{nameof(PathBegin)}"), property.Find($"[data].AssetData.{nameof(PathEnd)}") }
-            .OfType<PropertyNode>().ToList();
-        return [new ViewportObject(visual, $"AI_PATH_{property.Path}", property)
-        {
-            Category = ViewportObjectCategory.AiPaths,
-            RenderDependencies = dependencies,
-            Refresh = () =>
-            {
-                UpdateEnds(visual);
-                return true;
-            }
-        }];
-    }
-
-    private void UpdateEnds(AiPathVisual visual)
-    {
-        visual.SetEnds(GetPosition(PathBegin), GetPosition(PathEnd));
-    }
-
-    private static AiPositionData? GetPosition(LabURI uri)
+    internal static AiPositionData? GetPosition(LabURI uri)
     {
         var assetManager = AssetManager.Get();
         if (uri == LabURI.Empty || !assetManager.DoesAssetExist(uri))

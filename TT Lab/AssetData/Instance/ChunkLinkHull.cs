@@ -7,7 +7,6 @@ using Newtonsoft.Json;
 using TT_Lab.Attributes;
 using TT_Lab.Extensions;
 using TT_Lab.Util;
-using TT_Lab.ViewModels.Editors;
 using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.AssetData.Instance;
@@ -26,7 +25,7 @@ public class ChunkLinkHull : IDocumentModel
 
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "The corners relative to the placement, W is 1. The faces are made of them, so they're moved rather than added or taken out")]
-    [EditorParam(DocumentCollectionViewModel.IsCollectionEditable, false)]
+    [EditorParam(EditorParams.IsCollectionEditable, false)]
     public List<Vector4> Vertexes { get; set; }
 
     /// <summary>
