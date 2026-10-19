@@ -21,7 +21,6 @@ using TT_Lab.ServiceProviders;
 using TT_Lab.Util;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
-using TT_Lab.ViewModels.Interfaces;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Path = System.IO.Path;
 using Scenery = TT_Lab.Assets.Instance.Scenery;

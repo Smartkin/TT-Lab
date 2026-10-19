@@ -7,7 +7,6 @@ using System.Linq;
 using System.Reflection;
 using TT_Lab.AssetData;
 using TT_Lab.Assets;
-using TT_Lab.ViewModels.Interfaces;
 
 namespace TT_Lab.ViewModels.Editors.PropertyGraph;
 

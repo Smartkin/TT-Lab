@@ -10,11 +10,8 @@ using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
 using TT_Lab.Project;
 using TT_Lab.Util;
-using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Descs;
-using TT_Lab.ViewModels.Editors.PropertyGraph;
-using TT_Lab.ViewModels.Interfaces;
 
 namespace TT_Lab.Assets;
 
@@ -206,41 +203,6 @@ public class LevelChunk : SerializableAsset
         }
 
         return folder;
-    }
-
-    public override List<ViewportObject> GetViewportObjects(ViewportContext viewportContext,
-        PropertyNode property)
-    {
-        var assetManager = AssetManager.Get();
-        var result = new List<ViewportObject>();
-        var total = ChunkResources.Count + (Skydome != LabURI.Empty ? 1 : 0);
-        var done = 0;
-        if (Skydome != LabURI.Empty)
-        {
-            viewportContext.Progress?.Invoke("Skydome", done++, total);
-            var skydomeData = assetManager.GetAssetData(Skydome);
-            var skydomeProp = property.Find(nameof(Skydome))!;
-            result.AddRange(skydomeData.GetViewportObjects(viewportContext, skydomeProp));
-        }
-
-        var chunkResourceList = property.Find(nameof(ChunkResources))!;
-        // The game draws the chunk's scenery and the linked chunks' before the instances, the scene's draws go by the order their objects are
-        // made in (SceneOrder): an Xbox chunk lists its instances first
-        var resources = ChunkResources.Select((uri, index) => (Asset: assetManager.GetAsset(uri), Index: index))
-            .OrderBy(resource => resource.Asset switch { Instance.Scenery => 0, Instance.ChunkLinks => 1, _ => 2 });
-        foreach (var (asset, idx) in resources)
-        {
-            // Named like the Chunk Resources panel's folders
-            viewportContext.Progress?.Invoke($"{ChunkResourcesTreeViewModel.KindName(asset.GetType())}: {asset.Alias}", done++, total);
-            var data = assetManager.GetAssetData(asset.URI);
-            var dataDoc = chunkResourceList.Find($"[{idx}]");
-            if (dataDoc is not null)
-            {
-                result.AddRange(data.GetViewportObjects(viewportContext, dataDoc));
-            }
-        }
-
-        return result;
     }
 
     public override AbstractAssetData GetData()
