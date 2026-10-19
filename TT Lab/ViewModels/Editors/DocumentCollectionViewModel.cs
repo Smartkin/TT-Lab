@@ -25,15 +25,12 @@ public partial class DocumentCollectionViewModel : DocumentCompositeViewModel
 
     public override ReactiveCommand<Unit, Unit> AddCommand => CreateNewItemCommand;
 
-    public const string ItemIndexAsChars = "DOCUMENT_COLLECTION_ITEM_INDEX_AS_CHARS";
-    public const string ItemCaptionPrefix = "DOCUMENT_COLLECTION_FIELD_ITEM_CAPTION_PREFIX";
-    // The elements' field shown next to their index, their Name by default; a link shows its asset's name (an OGI's material slots)
-    public const string ItemCaptionField = "DOCUMENT_COLLECTION_ITEM_CAPTION_FIELD";
-    public const string IsCollectionEditable = "DOCUMENT_COLLECTION_IS_EDITABLE";
-    // The most elements the game takes, like a material's 4 shaders
-    public const string MaxCount = "DOCUMENT_COLLECTION_MAX_COUNT";
-    // The editor desc of the elements, when they need another editor than their type's (a spline's samples)
-    public const string ElementEditor = "DOCUMENT_COLLECTION_ELEMENT_EDITOR";
+    public const string ItemIndexAsChars = EditorParams.ItemIndexAsChars;
+    public const string ItemCaptionPrefix = EditorParams.ItemCaptionPrefix;
+    public const string ItemCaptionField = EditorParams.ItemCaptionField;
+    public const string IsCollectionEditable = EditorParams.IsCollectionEditable;
+    public const string MaxCount = EditorParams.MaxCount;
+    public const string ElementEditor = EditorParams.ElementEditor;
     
     public DocumentCollectionViewModel(DocumentViewModel document, PropertyNode node, params DocumentNodeViewModel[] dependencies) : base(document, node, dependencies)
     {

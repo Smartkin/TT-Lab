@@ -12,6 +12,7 @@ using Splat;
 using TT_Lab.AssetData;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Attributes;
 using TT_Lab.Util;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 using TT_Lab.ViewModels.Interfaces;
@@ -46,13 +47,11 @@ public partial class UriLinkViewModel : DocumentDataViewModel<LabURI>
 
     private (Package Current, Package Referenced)? _missingDependency;
 
+    // LinkScope's old name, its members in the same order: data gives the browse scope as either until every attribute gives a LinkScope
     public enum Scope
     {
         Project,
         Document,
-        /// <summary>
-        /// The assets of the chunk the edited asset belongs to (an instance's other instances, positions and paths)
-        /// </summary>
         Chunk
     }
     
@@ -71,7 +70,12 @@ public partial class UriLinkViewModel : DocumentDataViewModel<LabURI>
             _browseType = asset.GetType();
         }
         
-        _browseScope = GetEditorParameter(BrowseScope, Scope.Project);
+        _browseScope = GetEditorParameter<object>(BrowseScope) switch
+        {
+            LinkScope scope => scope,
+            Scope scope => (LinkScope)scope,
+            _ => LinkScope.Project,
+        };
         _browseExcludeWhen = GetEditorParameter<string>(BrowseExcludeWhen);
         _browseExcludeOwnerChunk = GetEditorParameter(BrowseExcludeOwnerChunk, false);
         _openInInspector = GetEditorParameter(OpenInInspector, false);
@@ -214,14 +218,14 @@ public partial class UriLinkViewModel : DocumentDataViewModel<LabURI>
         var resourcesToBrowse = new List<LabURI>();
         switch (_browseScope)
         {
-            case Scope.Project:
+            case LinkScope.Project:
                 // A link of no particular type offers everything, the browser tells the types apart
                 resourcesToBrowse.AddRange(_browseType == typeof(IAsset) ? assetManager.GetAllAssetUris() : assetManager.GetAllAssetUrisOf(_browseType));
                 break;
-            case Scope.Document:
+            case LinkScope.Document:
                 resourcesToBrowse.AddRange(Document.Uris);
                 break;
-            case Scope.Chunk:
+            case LinkScope.Chunk:
             {
                 var (package, chunk) = GetOwnerChunkPath();
                 resourcesToBrowse.AddRange(assetManager.GetAllAssetUrisOf(_browseType)
@@ -363,16 +367,15 @@ public partial class UriLinkViewModel : DocumentDataViewModel<LabURI>
         shell.OpenEditor(AssetManager.Get().GetAsset(uri!));
     }
 
-    public const string BrowseType = "URI_LINK_FIELD_BROWSE_TYPE_NAME";
-    public const string BrowseScope = "URI_LINK_FIELD_BROWSE_SCOPE";
-    public const string OpenInInspector = "URI_LINK_FIELD_OPEN_IN_INSPECTOR";
-    // Name of a boolean property on the browsed assets, assets where it's true can't be linked
-    public const string BrowseExcludeWhen = "URI_LINK_FIELD_BROWSE_EXCLUDE_WHEN";
-    public const string BrowseExcludeOwnerChunk = "URI_LINK_FIELD_BROWSE_EXCLUDE_OWNER_CHUNK";
-    public const string IncludeEmpty = "URI_LINK_FIELD_BROWSE_INCLUDE_EMPTY";
+    public const string BrowseType = EditorParams.BrowseType;
+    public const string BrowseScope = EditorParams.BrowseScope;
+    public const string OpenInInspector = EditorParams.OpenInInspector;
+    public const string BrowseExcludeWhen = EditorParams.BrowseExcludeWhen;
+    public const string BrowseExcludeOwnerChunk = EditorParams.BrowseExcludeOwnerChunk;
+    public const string IncludeEmpty = EditorParams.IncludeEmpty;
     
     private Type _browseType = typeof(IAsset);
-    private Scope _browseScope = Scope.Project;
+    private LinkScope _browseScope = LinkScope.Project;
     private bool _openInInspector = false;
     private string? _browseExcludeWhen;
     private bool _isIncludeEmpty = false;

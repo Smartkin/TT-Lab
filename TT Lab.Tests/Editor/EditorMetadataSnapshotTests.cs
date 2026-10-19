@@ -5,6 +5,7 @@ using System.Text;
 using TT_Lab.Assets;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
+using TT_Lab.ViewModels.Editors.Descs;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 
 namespace TT_Lab.Tests.Editor;
@@ -45,7 +46,8 @@ public class EditorMetadataSnapshotTests
                     $"Only now ({added.Count}):\n{string.Join("\n", added.Take(20))}");
     }
 
-    private static List<string> Describe()
+    // The types the snapshot covers and whether the inspector shows every property of them (TwinTech's)
+    internal static IEnumerable<(Type Type, bool SearchesAll)> CoveredTypes()
     {
         var moved = typeof(LabURI).Assembly.GetTypes()
             .Where(type => IsMoved(type.Namespace) && !type.ContainsGenericParameters && HasEditorAttributes(type))
@@ -54,8 +56,13 @@ public class EditorMetadataSnapshotTests
         var foreign = DocumentMetadataCache.ForeignTypes
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
             .Select(type => (Type: type, SearchesAll: true));
+        return moved.Concat(foreign);
+    }
+
+    private static List<string> Describe()
+    {
         var lines = new List<string>();
-        foreach (var (type, searchesAll) in moved.Concat(foreign))
+        foreach (var (type, searchesAll) in CoveredTypes())
         {
             DocumentMetadata metadata;
             try
@@ -104,7 +111,7 @@ public class EditorMetadataSnapshotTests
         }
 
         text.Append(" desc=").Append(metadata.EditorDescType?.Name ?? "-");
-        text.Append(" orientation=").Append(OrientationOf(editable));
+        text.Append(" orientation=").Append(EditorDesc.OrientationOf(editable));
         if (!string.IsNullOrEmpty(editable?.Caption))
         {
             text.Append(" caption=\"").Append(editable.Caption).Append('"');
@@ -168,15 +175,12 @@ public class EditorMetadataSnapshotTests
         return text.ToString();
     }
 
-    private static string OrientationOf(EditableAttribute? editable)
-    {
-        return (editable?.EditorOrientation ?? Avalonia.Controls.Dock.Left).ToString();
-    }
-
     private static string FormatParam(string key, object? value)
     {
         return value switch
         {
+            // A list's elements' editor by its key is the one it was by its desc's type
+            string editor when key == EditorParams.ElementEditor => EditorDescRegistry.TypeOf(editor)?.Name ?? $"unknown key \"{editor}\"",
             Array array => $"{array.GetType().GetElementType()!.Name}[{string.Join(",", array.Cast<object?>().Select(FormatValue))}]",
             IFormattable and not Enum => $"{value.GetType().Name}:{FormatValue(value)}",
             _ => FormatValue(value),

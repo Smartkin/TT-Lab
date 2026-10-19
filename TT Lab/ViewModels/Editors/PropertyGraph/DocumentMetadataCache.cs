@@ -10,6 +10,9 @@ namespace TT_Lab.ViewModels.Editors.PropertyGraph;
 public static class DocumentMetadataCache
 {
     private static readonly ConcurrentDictionary<Type, DocumentMetadata> Cache = new();
+    // Whether a type's metadata has every property is what it was first made with (the foreign types' and what they're made of before
+    // anything else), so metadata made again after Clear is what it was whatever asks for it first
+    private static readonly ConcurrentDictionary<Type, bool> SearchesAllProperties = new();
 
     static DocumentMetadataCache()
     {
@@ -18,13 +21,18 @@ public static class DocumentMetadataCache
 
     public static void Register<T>(bool searchAllProperties = false) => Register(typeof(T), searchAllProperties);
     
-    public static void Register(Type type, bool searchAllProperties) => Cache.AddOrUpdate(type, static (t, arg) => new DocumentMetadata(t, arg), static (type, metadata, arg3) => metadata,
+    public static void Register(Type type, bool searchAllProperties) => Cache.AddOrUpdate(type, static (t, arg) => Make(t, arg), static (type, metadata, arg3) => metadata,
         searchAllProperties);
 
     public static DocumentMetadata Get<T>(bool searchAllProperties = false) => Get(typeof(T), searchAllProperties);
 
     public static DocumentMetadata Get(Type type, bool searchAllProperties = false)
-        => Cache.GetOrAdd(type, static (t, arg) => new DocumentMetadata(t, arg), searchAllProperties);
+        => Cache.GetOrAdd(type, static (t, arg) => Make(t, arg), searchAllProperties);
+
+    // Made again as it's asked for: metadata keeps what registries had when it was made (the editors of keys)
+    internal static void Clear() => Cache.Clear();
+
+    private static DocumentMetadata Make(Type type, bool searchAllProperties) => new(type, SearchesAllProperties.GetOrAdd(type, searchAllProperties));
 
     // TwinTech's types the inspector shows every property of
     internal static readonly Type[] ForeignTypes =

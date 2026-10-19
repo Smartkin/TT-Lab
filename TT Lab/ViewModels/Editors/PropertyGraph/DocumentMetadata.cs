@@ -7,6 +7,7 @@ using System.Linq.Expressions;
 using System.Reflection;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
+using TT_Lab.ViewModels.Editors.Descs;
 
 namespace TT_Lab.ViewModels.Editors.PropertyGraph;
 
@@ -17,7 +18,7 @@ public record DocumentMetadata : EditorMetadata
     public DocumentMetadata(Type type, bool searchAllAttributes = false)
     {
         Editable = type.GetCustomAttribute<EditableAttribute>();
-        EditorDescType = Editable?.EditorDescType;
+        EditorDescType = DescTypeOf(Editable);
         EditorParams = type.GetCustomAttributes<EditorParamAttribute>().ToDictionary(x => x.Param, x => x.Value);
         EditorParamWrappers = type.GetCustomAttributes<EditorParamWrapperBaseAttribute>().ToArray();
         FieldReactors = GetFieldReactors(type);
@@ -97,7 +98,7 @@ public record DocumentMetadata : EditorMetadata
                 {
                     PropertyInfo = property,
                     ContainedTypeConstructor = containedTypeConstructor,
-                    EditorDescType = foreignEditable?.EditorDescType ?? metadata.EditorDescType,
+                    EditorDescType = DescTypeOf(foreignEditable) ?? metadata.EditorDescType,
                     Editable = foreignEditable ?? metadata.Editable,
                     EditorParams = metadata.EditorParams,
                     EditorParamWrappers = [..metadata.EditorParamWrappers, ..foreign.OfType<EditorParamWrapperBaseAttribute>()],
@@ -117,7 +118,7 @@ public record DocumentMetadata : EditorMetadata
                     PropertyInfo = property,
                     ContainedTypeConstructor = containedTypeConstructor,
                     TypeConstructors = typeConstructors,
-                    EditorDescType = editableAttribute.EditorDescType,
+                    EditorDescType = DescTypeOf(editableAttribute),
                     Editable = editableAttribute,
                     EditorParams = property.GetCustomAttributes<EditorParamAttribute>().ToDictionary(x => x.Param, x => x.Value),
                     EditorParamWrappers = property.GetCustomAttributes<EditorParamWrapperBaseAttribute>().ToArray(),
@@ -130,6 +131,9 @@ public record DocumentMetadata : EditorMetadata
         Properties = editableProps.ToArray();
     }
     
+    // The editor's key, or its desc as the attribute names it until every attribute names a key
+    private static Type? DescTypeOf(EditableAttribute? editable) => EditorDescRegistry.TypeOf(editable?.Editor) ?? editable?.EditorDescType;
+
     // Reflection gives properties in no promised order: the inspector lays them out as they're declared, a base class's before its
     // subclasses'
     private static IEnumerable<PropertyInfo> InDeclarationOrder(IEnumerable<PropertyInfo> properties)

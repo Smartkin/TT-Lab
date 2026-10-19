@@ -9,6 +9,7 @@ using DynamicData;
 using DynamicData.Kernel;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
+using TT_Lab.Attributes;
 using TT_Lab.ViewModels.Editors.Descs;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 
@@ -38,9 +39,8 @@ public abstract partial class DocumentCompositeViewModel : DocumentNodeViewModel
 
     public readonly ReadOnlyObservableCollection<DocumentNodeViewModel> Nodes;
 
-    public const string EditorExplicitOrder = "DOCUMENT_MODEL_EXPLICIT_ORDER";
-    // The property's own properties are laid out with the ones next to it instead of in an editor of its own, like an asset's data
-    public const string EditorInline = "DOCUMENT_MODEL_INLINE";
+    public const string EditorExplicitOrder = EditorParams.ExplicitOrder;
+    public const string EditorInline = EditorParams.Inline;
 
     // Keyed by the editors themselves: paths move when elements go in or out before them, a list's element put back by undo replaced
     // the editor of the one that had moved to its path

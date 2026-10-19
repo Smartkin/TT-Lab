@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using TT_Lab.Attributes;
-using TT_Lab.Attributes.EditorParamWrappers;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 
 namespace TT_Lab.ViewModels.Editors.Descs;
@@ -20,7 +19,7 @@ public abstract partial record EditorDesc
     public DocumentNodeViewModel Construct()
     {
         var result = ConstructInternal();
-        result.Orientation = Node.Metadata?.Editable?.EditorOrientation ?? Avalonia.Controls.Dock.Left;
+        result.Orientation = OrientationOf(Node.Metadata?.Editable);
         var caption = Node.Metadata?.Editable?.Caption;
         if (string.IsNullOrEmpty(caption))
         {
@@ -44,7 +43,29 @@ public abstract partial record EditorDesc
     {
         IsConstructible = Node.Metadata?.Editable?.IsConstructible ?? false,
     };
-    
+
+    // The side of the editor its caption goes on: the attribute's Avalonia one while it isn't the default, else its Orientation
+    internal static Avalonia.Controls.Dock OrientationOf(EditableAttribute? editable)
+    {
+        if (editable == null)
+        {
+            return Avalonia.Controls.Dock.Left;
+        }
+
+        if (editable.EditorOrientation != Avalonia.Controls.Dock.Left)
+        {
+            return editable.EditorOrientation;
+        }
+
+        return editable.Orientation switch
+        {
+            EditorOrientation.Top => Avalonia.Controls.Dock.Top,
+            EditorOrientation.Right => Avalonia.Controls.Dock.Right,
+            EditorOrientation.Bottom => Avalonia.Controls.Dock.Bottom,
+            _ => Avalonia.Controls.Dock.Left,
+        };
+    }
+
     private void ApplyAttributeWrappers(DocumentNodeViewModel documentNode)
     {
         var wrappers = Node.Metadata?.EditorParamWrappers;
@@ -55,7 +76,7 @@ public abstract partial record EditorDesc
         
         foreach (var wrapper in wrappers)
         {
-            wrapper.ApplyTo(documentNode);
+            EditorAttributeAppliers.Apply(wrapper, documentNode);
         }
     }
     
