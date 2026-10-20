@@ -139,10 +139,11 @@ internal sealed class ImportExportCommands : ICommandSet
 
     // Replacing whole data can't be undone: the editors showing the asset close first, asking about their unsaved changes (one keeping the data
     // it had would show it and save it over the file's), then what drew it without showing it draws it again and the editor it was replaced
-    // from opens again
+    // from opens again. A chunk's view of an asset it shares (the header's in the chunk's inspector) is never saved as itself: the file replaces
+    // the asset's data, every chunk's
     private static async Task ReplaceAsync(AssetCommandContext context)
     {
-        var asset = context.Asset;
+        var asset = context.Asset is SerializableAsset { OverriddenAsset: { } shared } ? shared : context.Asset;
         var importers = ReplacersOf(asset);
         var file = await AskForFileToRead($"Replace {asset.Alias} from a file", importers.Select(KindOf).ToList());
         if (string.IsNullOrEmpty(file))

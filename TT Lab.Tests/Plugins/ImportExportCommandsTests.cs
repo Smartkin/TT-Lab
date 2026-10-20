@@ -2,11 +2,18 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Twinsanity.Libraries;
+using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 using TT_Lab.AssetData;
+using TT_Lab.AssetData.Code;
+using TT_Lab.AssetData.Instance;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
+using TT_Lab.Assets.Factory;
+using TT_Lab.Assets.Instance;
 using TT_Lab.Commands;
+using TT_Lab.ServiceProviders;
 using TT_Lab.Tests.Support;
+using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.ResourceTree;
 using Path = System.IO.Path;
 
@@ -61,6 +68,16 @@ public sealed class ImportExportCommandsTests(LoadedEditorPlugin plugin) : IDisp
     {
         var file = Path.Combine(_project!.Root, name);
         File.WriteAllText(file, text);
+        return file;
+    }
+
+    // A mono wave of silence at the rate
+    private string WriteWave(string name, uint rate)
+    {
+        var file = Path.Combine(_project!.Root, name);
+        using var writer = new BinaryWriter(File.Create(file));
+        short channels = 1;
+        Riff.SaveRiff(writer, new byte[400], ref channels, ref rate);
         return file;
     }
 
@@ -147,14 +164,7 @@ public sealed class ImportExportCommandsTests(LoadedEditorPlugin plugin) : IDisp
         }
 
         Assert.DoesNotContain(notes.Children.Select(_project!.AssetManager.GetAsset), asset => asset is SoundEffect);
-        var file = Path.Combine(_project!.Root, "Splash.wav");
-        using (var writer = new BinaryWriter(File.Create(file)))
-        {
-            short channels = 1;
-            uint rate = 22050;
-            Riff.SaveRiff(writer, new byte[400], ref channels, ref rate);
-        }
-
+        var file = WriteWave("Splash.wav", 22050);
         ImportExportCommands.AskForFileToRead = (_, _) => Task.FromResult<string?>(file);
 
         (await ItemOf(notes.GetResourceTreeElement(), "Import..."))!.Command!.Execute(null);
@@ -162,7 +172,7 @@ public sealed class ImportExportCommandsTests(LoadedEditorPlugin plugin) : IDisp
         await WaitUntil(() => notes.Children.Select(_project.AssetManager.GetAsset).OfType<SoundEffect>().Any());
         var sound = notes.Children.Select(_project.AssetManager.GetAsset).OfType<SoundEffect>().Single();
         Assert.Equal("Splash", sound.Alias);
-        Assert.Equal(Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.ITwinSound.PitchOf(22050), sound.Pitch);
+        Assert.Equal(ITwinSound.PitchOf(22050), sound.Pitch);
     }
 
     // Outside legacy mode the game's packages take nothing, the entry says why
@@ -207,5 +217,61 @@ public sealed class ImportExportCommandsTests(LoadedEditorPlugin plugin) : IDisp
         await WaitUntil(() => File.Exists(exported));
         Assert.Equal("Note.txt", suggested);
         Assert.Equal("Behind the crate", File.ReadAllText(exported));
+    }
+
+    // In a chunk's inspector the header's asset is the chunk's view of what it shares, which is never saved as itself: the file replaces the
+    // shared asset's data, its file and every chunk's
+    [AvaloniaFact]
+    public async Task ReplacingAChunksViewOfASharedAssetReplacesTheAsset()
+    {
+        Open();
+        var splash = _project!.Add(new SoundEffect(), "Splash");
+        splash.SetData(new SoundEffectData(splash, WriteWave("Splash.wav", 22050)));
+        splash.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+        var box = _project.Add(new GameObject(), "Box", 0x5);
+        var boxData = new GameObjectData(box) { Name = "Box" };
+        boxData.SoundSlots.Add(splash.URI);
+        box.SetData(boxData);
+        box.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+        var chunk = CreateChunk("beach");
+        var instance = _project.Add(new ObjectInstance { Chunk = chunk.AdditionalPath!, AdditionalPath = chunk.AdditionalPath, LayoutID = 0 }, "Box instance", 0x10);
+        instance.SetData(new ObjectInstanceData(instance) { ObjectId = box.URI });
+        chunk.ChunkResources.Add(instance.URI);
+        var document = new DocumentViewModel(chunk);
+        document.Initialize();
+        try
+        {
+            var resource = document.PropertyGraph.Find("Root.ChunkResources")!.Children.Single(each => each.Find("[data]")!.Target == instance);
+            var view = Assert.IsAssignableFrom<SerializableAsset>(resource.Find("[data].AssetData.ObjectId[data].AssetData.SoundSlots[0]")!.Find("[data]")!.Target);
+            Assert.Same(splash, view.OverriddenAsset);
+
+            var wave = WriteWave("Bigger splash.wav", 44100);
+            ImportExportCommands.AskForFileToRead = (_, _) => Task.FromResult<string?>(wave);
+            await AssetCommands.All.Single(command => command.Id == "tt-lab.files.replace").Run(new AssetCommandContext(view, AssetCommandPlaces.AssetHeader, document));
+
+            Assert.Equal(ITwinSound.PitchOf(44100), splash.Pitch);
+            var read = _project.Add(new SoundEffect(), "Read");
+            read.SetData(new SoundEffectData(read, wave));
+            read.Serialize(SerializationFlags.SaveData);
+            Assert.Equal(File.ReadAllBytes(read.FullDataPath), File.ReadAllBytes(splash.FullDataPath));
+        }
+        finally
+        {
+            document.Close();
+        }
+    }
+
+    // A new chunk of the global package's levels folder, with the object and surface every new chunk's Crash and ground take
+    private LevelChunk CreateChunk(string name)
+    {
+        var crash = _project!.Add(new GameObject(), "Crash", 0x0);
+        crash.SetData(new GameObjectData(crash) { Name = "Crash" });
+        var surface = new CollisionSurface { Chunk = "default", LayoutID = ChunkLayouts.CollisionSurfaces };
+        surface.Parameters.Add(CollisionSurface.EditorColorParameter, CollisionSurface.DefaultColors[0]);
+        _project.Add(surface, "Surface", 0x0);
+        surface.SetData(new CollisionSurfaceData(surface));
+        var folder = Folder("levels");
+        return (LevelChunk)AssetFactory.CreateAsset(typeof(LevelChunk), folder, name, string.Empty,
+            TwinIdGeneratorServiceProvider.GetGenerator<LevelChunk>(), asset => AssetDataFactory.CreateChunkData(folder, asset))!;
     }
 }
