@@ -121,7 +121,8 @@ internal sealed class ChunkLinksDataObjects : ViewportObjectProvider<ChunkLinksD
         }
 
         var linkedChunk = assetManager.GetAsset<LevelChunk>(link.Path);
-        var linkedSceneryUri = linkedChunk.ChunkResources.FirstOrDefault(uri => assetManager.GetAsset(uri).Section == Constants.SCENERY_SCENERY_ITEM);
+        // By its type: a plugin's kind of resource can have any section
+        var linkedSceneryUri = linkedChunk.ChunkResources.FirstOrDefault(uri => assetManager.GetAsset(uri) is Assets.Instance.Scenery);
         if (linkedSceneryUri == null)
         {
             return null;

@@ -34,7 +34,8 @@ public class ChunkLink : EditableObject
         var assetManager = AssetManager.Get();
         var linkedChunk = assetManager.GetAsset<LevelChunk>(_chunkLinkData.Path);
         var chunkData = linkedChunk.ChunkResources;
-        var linkedSceneryUri = chunkData.First(uri => assetManager.GetAsset(uri).Section == Constants.SCENERY_SCENERY_ITEM);
+        // By its type: a plugin's kind of resource can have any section
+        var linkedSceneryUri = chunkData.First(uri => assetManager.GetAsset(uri) is Assets.Instance.Scenery);
         var linkedScenery = assetManager.GetAssetData<SceneryData>(linkedSceneryUri);
         var linkedSceneryNode = new Node(Context, this);
         var linkedSceneryRender = new Scenery(Context, Context.MeshService, linkedScenery);

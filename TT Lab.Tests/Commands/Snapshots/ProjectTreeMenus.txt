@@ -43,6 +43,8 @@ A folder: Folder 'GameObject' [Normal]
   Delete
   Duplicate
   Move To...
+  -
+  Import... tip="Makes an asset of a file in the folder: what the folder's Create Asset makes and an importer reads (a wave as a sound effect, a plugin's own)"
 A levels folder: Folder 'levels' [Normal]
   Create Asset
   Build contained chunks

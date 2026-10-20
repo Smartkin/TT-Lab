@@ -79,7 +79,7 @@ public class BillboardSet : Renderable, IInstancedRenderable
                 continue;
             }
 
-            instances.Add(billboard.RenderTransform, billboard.IsHighlighted ? HighlightColor : Diffuse, InstanceBuffer.NoLightSet, InstanceBuffer.FacesView);
+            instances.Add(billboard.RenderTransform, billboard.IsHighlighted ? HighlightColor : billboard.Tint ?? Diffuse, InstanceBuffer.NoLightSet, InstanceBuffer.FacesView);
             _instanceCount++;
         }
     }

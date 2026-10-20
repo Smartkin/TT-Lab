@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using GlmSharp;
 using Microsoft.Extensions.DependencyInjection;
 using TestPlugin.Core;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Factory;
 using TT_Lab.Attributes;
 using TT_Lab.Commands;
 using TT_Lab.Plugins;
@@ -26,18 +29,74 @@ public sealed class TestEditor : IEditorPlugin
 {
     public const string NoteEditor = "tests.core/note";
     public const string HelloCommand = "tests.core/hello";
+    public const string DescribeCommand = "tests.core/describe";
+    public const string MarkCommand = "tests.core/mark";
+    public const string ShoutCommand = "tests.core/shout";
     public const string Panel = "tests.core/panel";
+
+    // What its commands were run with and whether Hello can run, for the tests
+    public static int Hellos { get; set; }
+
+    public static bool HelloAllowed { get; set; } = true;
+
+    public static List<(IAsset Asset, AssetCommandPlaces Place)> Described { get; } = [];
+
+    public static List<vec3> Marked { get; } = [];
 
     public void Register(EditorPluginContext context)
     {
         EditorDescRegistry.RegisterEditor(NoteEditor, typeof(TestNoteEditorDesc));
         ResourceTreeRows.Register<TestNote>((note, parent) => new ResourceTreeElementViewModel(note.URI, parent));
         AssetIcons.Register<TestNote>(_ => NoteIcon.Value);
-        ShellMenus.Add(new MenuCommand(HelloCommand, ShellMenus.Tools, "Hello from the test plugin") { Run = _ => Task.CompletedTask });
+        ShellMenus.Add(new MenuCommand(HelloCommand, ShellMenus.Tools, "Hello from the test plugin")
+        {
+            Gesture = new KeyGesture(Key.H, KeyModifiers.Control | KeyModifiers.Alt),
+            WhyDisabled = _ => HelloAllowed ? null : "Not now",
+            Run = _ =>
+            {
+                Hellos++;
+                return Task.CompletedTask;
+            },
+        });
+        AssetCommands.Add(new AssetCommand(DescribeCommand, "Describe (test plugin)")
+        {
+            AppliesTo = command => command.Asset is not Package,
+            Run = command =>
+            {
+                Described.Add((command.Asset, command.Place));
+                return Task.CompletedTask;
+            },
+        });
+        ViewportCommands.Add(new ViewportCommand(MarkCommand, "Mark the cursor (test plugin)")
+        {
+            Run = command =>
+            {
+                Marked.Add(command.Cursor);
+                return Task.CompletedTask;
+            },
+        });
+        PropertyCommands.Add(new PropertyCommand(ShoutCommand, "Shout")
+        {
+            AppliesTo = command => command.Property.GetValue() is string,
+            Run = command =>
+            {
+                command.Property.SetValue(((string)command.Property.GetValue()!).ToUpperInvariant());
+                return Task.CompletedTask;
+            },
+        });
+        // Its notes are made in a package's folders and in a chunk's scene, at the cursor
+        AssetCreationEntries.Register(AssetCreationPlace.Normal, "Test Note", typeof(TestNote), MakeNote);
+        AssetCreationEntries.Register(AssetCreationPlace.Chunk, "Test Note", typeof(TestNote), MakeNote, viewportOrder: 75);
         DockPanels.Register<TestPanelViewModel>(new DockPanelInfo(Panel, "Test Panel", DockArea.Bottom));
         context.Services.AddSingleton<TestService>();
         // TT Lab's own, which stays TT Lab's
         ShellMenus.Add(new MenuCommand("tt-lab.tools.plugins", ShellMenus.Tools, "Not TT Lab's") { Run = _ => Task.CompletedTask });
+    }
+
+    private static AssetCreationStatus MakeNote(AssetCreationContext creation)
+    {
+        creation.Asset.SetData(new TestNoteData(creation.Asset) { Text = "A new note" });
+        return AssetCreationStatus.Success;
     }
 
     internal static readonly Lazy<Bitmap> NoteIcon = new(() => new Bitmap(AssetLoader.Open(new Uri("avares://TestPlugin.Editor/Assets/note.png"))));
@@ -48,10 +107,14 @@ public sealed class TestService;
 // An editor of a plugin's key
 public sealed record TestNoteEditorDesc : EditorDesc;
 
-// What the scene shows of a note: nothing, the provider is what's looked for
+// What the scene shows of a note: a marker of its color (ViewportVisuals) where the chunk's origin is
 public sealed class TestNoteObjects : ViewportObjectProvider<TestNoteData>
 {
-    public override List<ViewportObject> GetViewportObjects(TestNoteData model, ViewportContext viewportContext, PropertyNode property) => [];
+    public override List<ViewportObject> GetViewportObjects(TestNoteData model, ViewportContext viewportContext, PropertyNode property)
+    {
+        var marker = ViewportVisuals.Marker(viewportContext, model.GetOwner().FullDataPath, System.Drawing.Color.FromArgb(unchecked((int)0xFF000000) | model.Color));
+        return [new ViewportObject(marker, property.Path, property) { Category = ViewportObjectCategory.Other }];
+    }
 }
 
 // A note's color follows its text
@@ -81,6 +144,9 @@ public sealed class ThrowingEditor : IEditorPlugin
         AssetIcons.Register<TestNote>(_ => TestEditor.NoteIcon.Value);
         AssetCreationEntries.Register(AssetCreationPlace.Normal, "Test Note", typeof(TestNote), _ => TT_Lab.Assets.Factory.AssetCreationStatus.Success);
         ShellMenus.Add(new MenuCommand($"{id}/hello", ShellMenus.Tools, "Hello before failing") { Run = _ => Task.CompletedTask });
+        AssetCommands.Add(new AssetCommand($"{id}/describe", "Describe before failing") { Run = _ => Task.CompletedTask });
+        ViewportCommands.Add(new ViewportCommand($"{id}/mark", "Mark before failing") { Run = _ => Task.CompletedTask });
+        PropertyCommands.Add(new PropertyCommand($"{id}/shout", "Shout before failing") { Run = _ => Task.CompletedTask });
         DockPanels.Register<TestPanelViewModel>(new DockPanelInfo($"{id}/panel", "Failed Panel", DockArea.Bottom));
         EnumMembers.Register(typeof(Twinsanity.TwinsanityInterchange.Enumerations.Enums.AiPathFlags),
             nameof(Twinsanity.TwinsanityInterchange.Enumerations.Enums.AiPathFlags.NeedsJump), hint: "Said by a plugin that failed");
