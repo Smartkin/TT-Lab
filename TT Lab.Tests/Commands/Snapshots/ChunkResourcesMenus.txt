@@ -14,6 +14,7 @@ Resource 'Waypoint'
   Delete (Del)
   ---
   Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 TypeFolder 'Camera'
   Create Camera
 LayoutFolder 'Layout 4 (Cameras)'
@@ -27,6 +28,7 @@ Resource 'View'
   Delete (Del)
   ---
   Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 TypeFolder 'Chunk Links'
   Add a chunk link
 Resource 'Chunk Links'
@@ -35,6 +37,7 @@ Resource 'Chunk Links'
   Add a chunk link
   ---
   Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 TypeFolder 'Object Instance'
   Create Object Instance of Crash
 LayoutFolder 'Layout 0 (Main)'
@@ -48,6 +51,7 @@ Resource 'Instance 0'
   Delete (Del)
   ---
   Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 TypeFolder 'Particles'
   Add a particle emitter
 Resource 'Particles'
@@ -56,6 +60,7 @@ Resource 'Particles'
   Add a particle emitter
   ---
   Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 TypeFolder 'Path'
   Create Path
 TypeFolder 'Position'
@@ -66,6 +71,7 @@ Resource 'Scenery 0'
   Show in the scene
   ---
   Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 TypeFolder 'Trigger'
   Create Trigger
 # A chunk without its scene
@@ -87,6 +93,7 @@ Resource 'Waypoint'
   Delete (Del)
   ---
   Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 TypeFolder 'Camera'
   Create Camera disabled
   Open the chunk's scene to make new ones disabled
@@ -102,6 +109,7 @@ Resource 'View'
   Delete (Del)
   ---
   Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 TypeFolder 'Chunk Links'
   Add a chunk link disabled
   Open the chunk's scene to make new ones disabled
@@ -112,6 +120,7 @@ Resource 'Chunk Links'
   Open the chunk's scene to make new ones disabled
   ---
   Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 TypeFolder 'Object Instance'
   Create Object Instance of Crash disabled
   Open the chunk's scene to make new ones disabled
@@ -127,6 +136,7 @@ Resource 'Instance 0'
   Delete (Del)
   ---
   Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 TypeFolder 'Particles'
   Add a particle emitter disabled
   Open the chunk's scene to make new ones disabled
@@ -137,6 +147,7 @@ Resource 'Particles'
   Open the chunk's scene to make new ones disabled
   ---
   Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 TypeFolder 'Path'
   Create Path disabled
   Open the chunk's scene to make new ones disabled
@@ -149,6 +160,7 @@ Resource 'Scenery 0'
   Show in the scene disabled
   ---
   Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 TypeFolder 'Trigger'
   Create Trigger disabled
   Open the chunk's scene to make new ones disabled
@@ -166,3 +178,4 @@ Resource 'Surface'
   Delete (Del)
   ---
   Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"

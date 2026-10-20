@@ -6,6 +6,8 @@ Project name=ProjectSubMenu
   Open Asset... name=OpenAssetItem gesture=Ctrl+Shift+O hotkey=Ctrl+Shift+O tip="Finds any asset of the project by a fuzzy search of its name and opens it, the resources of level chunks are in their scenes" disabled
   Save all name=SaveProjectItem gesture=Ctrl+Shift+S hotkey=Ctrl+Shift+S disabled
   Close Project disabled
+Edit
+  Undo Replace name=UndoReplaceItem tip="Takes the last Replace everywhere back: the files it wrote get their bytes back, while nothing changed them since" disabled
 Build name=BuildSubMenu disabled
   Build... tip="Builds with a profile: the version of the game and the chunks to leave out"
   ---
@@ -51,6 +53,8 @@ Project name=ProjectSubMenu
   Open Asset... name=OpenAssetItem gesture=Ctrl+Shift+O hotkey=Ctrl+Shift+O tip="Finds any asset of the project by a fuzzy search of its name and opens it, the resources of level chunks are in their scenes"
   Save all name=SaveProjectItem gesture=Ctrl+Shift+S hotkey=Ctrl+Shift+S
   Close Project
+Edit
+  Undo Replace name=UndoReplaceItem tip="Nothing was replaced" disabled
 Build name=BuildSubMenu
   Build... tip="Builds with a profile: the version of the game and the chunks to leave out"
   ---

@@ -11,10 +11,8 @@ using TT_Lab.ViewModels.Interfaces;
 
 namespace TT_Lab.ViewModels.Usages;
 
-/// <summary>
-/// Opens where a holder keeps a link: the holder's editor (a chunk's resource's chunk, inspecting the resource) with the link's node revealed
-/// as far as the editor has nodes of it, a prefab's folder in the Prefabs panel, a build profile in the Build dialogue
-/// </summary>
+// Opens where a holder keeps a link: the holder's editor (a chunk's resource's chunk, inspecting the resource) with the link's node revealed
+// as far as the editor has nodes of it, a prefab's folder in the Prefabs panel, a build profile in the Build dialogue
 internal static class UsageNavigation
 {
     private static readonly TimeSpan LongestLoading = TimeSpan.FromSeconds(30);
@@ -90,10 +88,8 @@ internal static class UsageNavigation
         return null;
     }
 
-    /// <summary>
-    /// The node of the link in the editor of its holder (its root the holder's own), as far down as the editor has nodes of the path: the
-    /// metadata's from the root, the data's from its node. A model file's or script's link has no node of its own, its holder's root is it
-    /// </summary>
+    // The node of the link in the editor of its holder (its root the holder's own), as far down as the editor has nodes of the path: the
+    // metadata's from the root, the data's from its node. A model file's or script's link has no node of its own, its holder's root is it
     internal static PropertyNode? NodeAt(PropertyNode root, IAsset holder, LinkLocation location)
     {
         var isData = location.Kind == LinkExtractors.Data;

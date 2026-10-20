@@ -15,10 +15,8 @@ using TT_Lab.Util;
 
 namespace TT_Lab.ViewModels.Usages;
 
-/// <summary>
-/// The Usages panel: what links to an asset, by the holders keeping the links (assets, prefabs, build profiles) with where each keeps them,
-/// found through the project's link index. Double clicking a link opens its holder there, a holder is located in the Project Tree
-/// </summary>
+// The Usages panel: what links to an asset, by the holders keeping the links (assets, prefabs, build profiles) with where each keeps them,
+// found through the project's link index. Double clicking a link opens its holder there, a holder is located in the Project Tree
 public sealed partial class UsagesViewModel : Document
 {
     public const string PanelId = "Usages";
@@ -43,14 +41,10 @@ public sealed partial class UsagesViewModel : Document
 
     public ObservableCollection<UsageHolderRow> Holders { get; } = [];
 
-    /// <summary>
-    /// What the panel shows the usages of, none before it's asked
-    /// </summary>
+    // What the panel shows the usages of, none before it's asked
     public LabURI? Target { get; private set; }
 
-    /// <summary>
-    /// Lists what links to the asset, the search before it given up. The index may be being built, the panel says how far it is
-    /// </summary>
+    // Lists what links to the asset, the search before it given up. The index may be being built, the panel says how far it is
     public async Task FindAsync(LabURI target)
     {
         _search?.Cancel();
@@ -109,17 +103,14 @@ public sealed partial class UsagesViewModel : Document
         }
     }
 
-    /// <summary>
-    /// The usages of what was looked for last, looked for again
-    /// </summary>
+    // The usages of what was looked for last, looked for again
     public Task RefreshAsync() => Target is { } target ? FindAsync(target) : Task.CompletedTask;
 
     private void Show(IReadOnlyList<LinkUsage> usages)
     {
-        var assets = AssetManager.Get();
         foreach (var holder in usages.GroupBy(usage => usage.Holder).OrderBy(group => group.Key, StringComparer.Ordinal))
         {
-            var asset = !LinkHolder.IsFileKey(holder.Key) && assets.DoesAssetExist(new LabURI(holder.Key)) ? assets.GetAsset(new LabURI(holder.Key)) : null;
+            var asset = LinkHolder.AssetOf(holder.Key);
             var (caption, detail) = UsageCaptions.HolderOf(holder.Key, asset);
             var row = new UsageHolderRow
             {
@@ -139,14 +130,10 @@ public sealed partial class UsagesViewModel : Document
             : $"{(usages.Count == 1 ? "1 link" : $"{usages.Count} links")} in {(Holders.Count == 1 ? "1 asset or file" : $"{Holders.Count} assets and files")}";
     }
 
-    /// <summary>
-    /// The link's holder opened where it keeps the link
-    /// </summary>
+    // The link's holder opened where it keeps the link
     public Task OpenAsync(UsageRow row) => UsageNavigation.OpenAsync(row);
 
-    /// <summary>
-    /// The holder's row picked in the Project Tree, or the row of what holds it
-    /// </summary>
+    // The holder's row picked in the Project Tree, or the row of what holds it
     public void Locate(UsageHolderRow holder)
     {
         if (holder.Asset is not { } asset || Locator.Current.GetService<ProjectTreeViewModel>() is not { } tree)

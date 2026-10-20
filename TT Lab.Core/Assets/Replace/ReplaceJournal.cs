@@ -122,7 +122,7 @@ public sealed class ReplaceJournal
         }
 
         var assets = project.AssetManager;
-        var holders = journal.Holders.Where(holder => !LinkHolder.IsFileKey(holder) && assets.DoesAssetExist(new LabURI(holder))).Select(holder => new LabURI(holder)).ToHashSet();
+        var holders = journal.Holders.Select(LinkHolder.AssetOf).OfType<IAsset>().Select(asset => asset.URI).ToHashSet();
         if (EditorHost.Current is { } editors)
         {
             if (!await editors.CloseEditorsReferencing(holders))

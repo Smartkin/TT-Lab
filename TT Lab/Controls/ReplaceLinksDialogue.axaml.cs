@@ -5,9 +5,7 @@ using System.ComponentModel;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using TT_Lab.Assets;
@@ -17,100 +15,6 @@ using TT_Lab.ViewModels.Editors.PropertyGraph;
 using TT_Lab.Views;
 
 namespace TT_Lab.Controls;
-
-// A row of the Replace links tree: a part of the asset, ticked when everything under it is, or one of its links
-public sealed class LinkChoice : INotifyPropertyChanged
-{
-    private bool? _isChecked = false;
-
-    public event PropertyChangedEventHandler? PropertyChanged;
-
-    // Ticking or unticking anywhere in the tree, for the pickers to follow
-    internal event Action? Ticked;
-
-    public required string Caption { get; init; }
-    public string? Target { get; init; }
-    public ReplaceableLink? Link { get; init; }
-    public LinkChoice? Parent { get; init; }
-    public bool IsExpanded { get; set; } = true;
-    public List<LinkChoice> Children { get; } = [];
-
-    // A click on a partly ticked branch unticks it, like any ticked one
-    public bool? IsChecked
-    {
-        get => _isChecked;
-        set
-        {
-            SetDown(value == true);
-            Parent?.FollowChildren();
-            Root.Ticked?.Invoke();
-        }
-    }
-
-    public IEnumerable<LinkChoice> Descendants => Children.SelectMany(child => child.Descendants.Prepend(child));
-
-    private LinkChoice Root
-    {
-        get
-        {
-            var root = this;
-            while (root.Parent != null)
-            {
-                root = root.Parent;
-            }
-
-            return root;
-        }
-    }
-
-    /// <summary>
-    /// A link ticked with every link of the tree to the same asset, or unticked with them when it's ticked
-    /// </summary>
-    internal void TickEveryLinkToTheSame()
-    {
-        if (Link == null)
-        {
-            return;
-        }
-
-        var isChecked = _isChecked != true;
-        var root = Root;
-        foreach (var choice in root.Descendants.Where(choice => choice.Link != null && choice.Link.Original == Link.Original))
-        {
-            choice.Set(isChecked);
-            choice.Parent?.FollowChildren();
-        }
-
-        root.Ticked?.Invoke();
-    }
-
-    private void SetDown(bool isChecked)
-    {
-        Set(isChecked);
-        foreach (var child in Children)
-        {
-            child.SetDown(isChecked);
-        }
-    }
-
-    private void FollowChildren()
-    {
-        var states = Children.Select(child => child._isChecked).Distinct().ToList();
-        Set(states.Count == 1 ? states[0] : null);
-        Parent?.FollowChildren();
-    }
-
-    private void Set(bool? isChecked)
-    {
-        if (_isChecked == isChecked)
-        {
-            return;
-        }
-
-        _isChecked = isChecked;
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsChecked)));
-    }
-}
 
 // What replaces the ticked links of one kind of asset, none leaves them as they are
 public sealed class LinkKindChoice : INotifyPropertyChanged
@@ -189,7 +93,7 @@ public partial class ReplaceLinksDialogue : Window
         _root.Ticked += Follow;
         Links.ItemsSource = new[] { _root };
         // Before the link's check box or the tree's selection take the click
-        Links.AddHandler(PointerPressedEvent, Links_OnPointerPressed, RoutingStrategies.Tunnel);
+        Links.AddHandler(PointerPressedEvent, LinkChoice.TickTheSameOnShiftClick, RoutingStrategies.Tunnel);
         _replace = AddButton("Replace", true, false, Answer);
         AddButton("Cancel", false, true, Close);
         Follow();
@@ -291,18 +195,6 @@ public partial class ReplaceLinksDialogue : Window
         }
     }
 
-    private static void Links_OnPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (!e.KeyModifiers.HasFlag(KeyModifiers.Shift) || !e.GetCurrentPoint(sender as Visual).Properties.IsLeftButtonPressed
-            || (e.Source as StyledElement)?.DataContext is not LinkChoice { Link: not null } choice)
-        {
-            return;
-        }
-
-        e.Handled = true;
-        choice.TickEveryLinkToTheSame();
-    }
-
     private async void Pick_OnClick(object? sender, RoutedEventArgs e)
     {
         if ((sender as Control)?.DataContext is not LinkKindChoice kind)
@@ -340,7 +232,10 @@ public partial class ReplaceLinksDialogue : Window
         Close();
     }
 
-    private Button AddButton(string text, bool isDefault, bool isCancel, Action click)
+    private Button AddButton(string text, bool isDefault, bool isCancel, Action click) => AddAnswer(Answers, text, isDefault, isCancel, click);
+
+    // A button of a dialogue's answers (Replace everywhere's too)
+    internal static Button AddAnswer(Panel answers, string text, bool isDefault, bool isCancel, Action click)
     {
         var button = new Button
         {
@@ -353,7 +248,7 @@ public partial class ReplaceLinksDialogue : Window
             IsCancel = isCancel,
         };
         button.Click += (_, _) => click();
-        Answers.Children.Add(button);
+        answers.Children.Add(button);
         return button;
     }
 }

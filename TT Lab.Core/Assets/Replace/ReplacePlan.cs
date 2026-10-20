@@ -88,7 +88,8 @@ public sealed class ReplacePlan
 
     /// <summary>
     /// Why the candidate can't replace the asset everywhere, none when it can: an asset of the same type, the same version's for what only
-    /// its version uses (and a chunk), a command sequence with every behaviour pack the asset has
+    /// its version uses (and a chunk), an instance of the same chunk for a chunk's instance, a command sequence with every behaviour pack the
+    /// asset has
     /// </summary>
     public static string? WhyNotReplacement(LabURI target, LabURI candidate)
     {
@@ -107,8 +108,8 @@ public sealed class ReplacePlan
         return null;
     }
 
-    // An asset of the same type, of the same version for what only its version uses: a link through a pack the candidate hasn't got is left
-    // as it is (ReplaceSkip.Rule)
+    // An asset of the same type, of the same version for what only its version uses, of the same chunk for a chunk's instance (its chunk's
+    // resources and instances are what links to it): a link through a pack the candidate hasn't got is left as it is (ReplaceSkip.Rule)
     private static string? WhyNotOfTheSameKind(LabURI target, LabURI candidate)
     {
         var assets = AssetManager.Get();
@@ -127,6 +128,12 @@ public sealed class ReplacePlan
         if (replacement.GetType() != replaced.GetType() || replacement.URI != candidate)
         {
             return $"{replacement.Alias} isn't a {replaced.GetType().Name} like {replaced.Alias}";
+        }
+
+        if (replaced is Instance.SerializableInstance { Chunk: { } chunk } && (replacement is not Instance.SerializableInstance { Chunk: { } other } || other != chunk
+                || replacement.HomePackage() != replaced.HomePackage()))
+        {
+            return $"{replacement.Alias} isn't an instance of {replaced.Alias}'s chunk";
         }
 
         if ((AssetVersions.IsVersionBound(replaced) || replaced is LevelChunk) && ProjectContext.Current is TT_Lab.Project.Project project
@@ -207,7 +214,7 @@ public sealed class ReplacePlan
         }
 
         var assets = AssetManager.Get();
-        var holder = !LinkHolder.IsFileKey(usage.Holder) && assets.DoesAssetExist(new LabURI(usage.Holder)) ? assets.GetAsset(new LabURI(usage.Holder)) : null;
+        var holder = LinkHolder.AssetOf(usage.Holder);
         if (holder == null && !LinkHolder.IsFileKey(usage.Holder))
         {
             return Skipped(usage, ReplaceSkip.Changed, "It isn't in the project any more");

@@ -12,10 +12,8 @@ using TT_Lab.ViewModels.Editors.Descs;
 
 namespace TT_Lab.ViewModels.Usages;
 
-/// <summary>
-/// Where a holder keeps a link, the way the inspector names it: an asset's metadata and data by their properties' captions down to the link
-/// (<see cref="LinkPlaces"/>), a chunk's own values by the asset they're of, a script by its line, files by their JSON
-/// </summary>
+// Where a holder keeps a link, the way the inspector names it: an asset's metadata and data by their properties' captions down to the link
+// (LinkPlaces), a chunk's own values by the asset they're of, a script by its line, files by their JSON
 internal static class UsageCaptions
 {
     private const string Between = " › ";
@@ -33,10 +31,8 @@ internal static class UsageCaptions
         };
     }
 
-    /// <summary>
-    /// A JSON path of a document of the type, by its properties' captions, elements by their indexes and keys by what they are (an asset's
-    /// name for its URI)
-    /// </summary>
+    // A JSON path of a document of the type, by its properties' captions, elements by their indexes and keys by what they are (an asset's
+    // name for its URI)
     public static string Of(Type? root, string? path)
     {
         var parts = LinkPlaces.Walk(root, path).Select(Caption).ToList();

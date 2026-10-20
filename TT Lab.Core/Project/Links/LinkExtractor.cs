@@ -60,6 +60,13 @@ public sealed class LinkHolder
 
     public static bool IsFileKey(string key) => key.StartsWith(FilePrefix, StringComparison.Ordinal);
 
+    // The asset a holder's key names, none for a file's or one the project hasn't got
+    public static IAsset? AssetOf(string key)
+    {
+        var assets = AssetManager.Get();
+        return !IsFileKey(key) && assets.DoesAssetExist(new LabURI(key)) ? assets.GetAsset(new LabURI(key)) : null;
+    }
+
     public static string KeyOf(IAsset asset) => asset.URI.ToString();
 
     public static string KeyOfFile(string relativePath) => FilePrefix + NormalizePath(relativePath);

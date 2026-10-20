@@ -26,10 +26,16 @@ internal sealed class FileJournal
     private readonly List<(string From, string To, bool IsDirectory)> _moves = [];
     private readonly List<string> _createdDirectories = [];
     private readonly List<string> _createdFiles = [];
-    // A file's bytes before the journal's first write of it, none for a file that wasn't there
-    private readonly List<(string Path, byte[]? Before)> _overwritten = [];
+    // A file's bytes before the journal's first write of it, none for a file that wasn't there: held while the journal is made, read from
+    // where a kept journal has them when it's taken back
+    private readonly List<Written> _overwritten = [];
     private readonly HashSet<string> _overwrittenPaths = new(AssetFileStamps.PathComparer);
     private readonly List<FileState> _after = [];
+
+    private sealed record Written(string Path, bool Existed, byte[]? Bytes, string? KeptAt)
+    {
+        public byte[] Before => Bytes ?? File.ReadAllBytes(KeptAt!);
+    }
 
     /// <summary>
     /// What a file is after the change: none for one that isn't there
@@ -108,7 +114,8 @@ internal sealed class FileJournal
         path = Path.GetFullPath(path);
         if (_overwrittenPaths.Add(path))
         {
-            _overwritten.Add((path, File.Exists(path) ? File.ReadAllBytes(path) : null));
+            var existed = File.Exists(path);
+            _overwritten.Add(new Written(path, existed, existed ? File.ReadAllBytes(path) : null, null));
         }
     }
 
@@ -139,7 +146,7 @@ internal sealed class FileJournal
     {
         _after.Clear();
         var paths = new List<string>();
-        paths.AddRange(_overwritten.Select(entry => entry.Path));
+        paths.AddRange(_overwritten.Select(written => written.Path));
         paths.AddRange(_createdFiles.Select(Path.GetFullPath));
         paths.AddRange(_moves.Where(move => !move.IsDirectory).Select(move => Path.GetFullPath(move.To)));
         foreach (var path in paths.Distinct(AssetFileStamps.PathComparer))
@@ -159,11 +166,12 @@ internal sealed class FileJournal
     /// </summary>
     public void Rollback()
     {
-        foreach (var (path, before) in Enumerable.Reverse(_overwritten))
+        foreach (var written in Enumerable.Reverse(_overwritten))
         {
+            var path = written.Path;
             TryUndo(() =>
             {
-                if (before == null)
+                if (!written.Existed)
                 {
                     if (File.Exists(path))
                     {
@@ -173,7 +181,7 @@ internal sealed class FileJournal
                 else
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                    File.WriteAllBytes(path, before);
+                    File.WriteAllBytes(path, written.Before);
                 }
 
                 AssetFileStamps.Record(path);
@@ -216,7 +224,7 @@ internal sealed class FileJournal
     /// <summary>
     /// Every file and folder the journal knows of: what was written, made and moved
     /// </summary>
-    public IEnumerable<string> Paths => _overwritten.Select(entry => entry.Path).Concat(_createdFiles).Concat(_moves.SelectMany(move => new[] { move.From, move.To }))
+    public IEnumerable<string> Paths => _overwritten.Select(written => written.Path).Concat(_createdFiles).Concat(_moves.SelectMany(move => new[] { move.From, move.To }))
         .Concat(_createdDirectories);
 
     private static void TryUndo(Action undo, string path)
@@ -246,15 +254,15 @@ internal sealed class FileJournal
         var manifest = new Manifest();
         for (var i = 0; i < _overwritten.Count; i++)
         {
-            var (path, before) = _overwritten[i];
+            var written = _overwritten[i];
             string? kept = null;
-            if (before != null)
+            if (written.Existed)
             {
                 kept = $"{i:D5}.bin";
-                File.WriteAllBytes(Path.Combine(temporary, BeforeFolder, kept), before);
+                File.WriteAllBytes(Path.Combine(temporary, BeforeFolder, kept), written.Before);
             }
 
-            manifest.Overwritten.Add(new ManifestFile { Path = Relative(root, path), Before = kept });
+            manifest.Overwritten.Add(new ManifestFile { Path = Relative(root, written.Path), Before = kept });
         }
 
         manifest.Created.AddRange(_createdFiles.Select(file => Relative(root, file)));
@@ -288,8 +296,14 @@ internal sealed class FileJournal
             foreach (var file in manifest.Overwritten)
             {
                 var full = Full(root, file.Path);
+                var kept = file.Before == null ? null : Path.Combine(folder, BeforeFolder, Path.GetFileName(file.Before));
+                if (kept != null && !File.Exists(kept))
+                {
+                    throw new InvalidDataException($"The journal lost what {file.Path} was");
+                }
+
                 journal._overwrittenPaths.Add(full);
-                journal._overwritten.Add((full, file.Before == null ? null : File.ReadAllBytes(Path.Combine(folder, BeforeFolder, Path.GetFileName(file.Before)))));
+                journal._overwritten.Add(new Written(full, kept != null, null, kept));
             }
 
             journal._createdFiles.AddRange(manifest.Created.Select(file => Full(root, file)));

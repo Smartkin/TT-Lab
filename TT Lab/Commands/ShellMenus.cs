@@ -35,7 +35,7 @@ public sealed record MenuCommand(string Id, string Menu, string Header) : IComma
 
 // The shell's menu commands. A submenu has its commands and the items its XAML places among them (ShellMenuPlacement) in groups with
 // separators between them: the groups by the lowest Order of their entries (entries without a group last), an entry by its Order, then by
-// when it was registered. A submenu without any is hidden (Edit until something goes there)
+// when it was registered. A submenu without any is hidden
 public static class ShellMenus
 {
     public const string Project = "ProjectSubMenu";

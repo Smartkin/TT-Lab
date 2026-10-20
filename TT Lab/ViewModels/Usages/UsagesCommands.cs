@@ -35,10 +35,8 @@ internal sealed class UsagesCommands : ICommandSet
         });
     }
 
-    /// <summary>
-    /// What a row or an editor stands for when usages of it are looked for: a chunk's folder its chunk. Folders, disc files, packages and
-    /// the parts of other assets are linked to by nothing of their own
-    /// </summary>
+    // What a row or an editor stands for when usages of it are looked for: a chunk's folder its chunk. Folders, disc files, packages and
+    // the parts of other assets are linked to by nothing of their own
     internal static IAsset? TargetOf(IAsset asset)
     {
         if (asset is Folder folder)

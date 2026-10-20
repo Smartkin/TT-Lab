@@ -126,10 +126,11 @@ public sealed class CommandRegistryTests : IDisposable
             shell.Window.KeyPress(Key.K, RawInputModifiers.Control | RawInputModifiers.Alt, PhysicalKey.K, "k");
             Assert.Equal(1, pinged);
 
-            // The Edit menu shows once it has something, a menu of another key is a menu of its own before Preferences
+            // The Edit menu shows what it has (Undo Replace, then the command of no group), a menu of another key is a menu of its own before
+            // Preferences
             var edit = tops.Single(top => ShellMenuPlacement.GetMenu(top) == ShellMenus.Edit);
             Assert.True(edit.IsVisible);
-            Assert.Equal(["Undo the thing"], edit.Items.OfType<MenuItem>().Select(item => item.Header));
+            Assert.Equal(["Undo Replace", "Undo the thing"], edit.Items.OfType<MenuItem>().Select(item => item.Header));
             var headers = menu.Items.OfType<MenuItem>().Select(item => item.Header as string).ToList();
             Assert.Equal(headers.IndexOf("Preferences") - 1, headers.IndexOf("Test Menu"));
         }
@@ -145,12 +146,16 @@ public sealed class CommandRegistryTests : IDisposable
     [AvaloniaFact]
     public async Task AShownShellFollowsTheCommands()
     {
+        var undoReplace = ShellMenus.All.Single(command => command.Id == ReplaceEverywhereCommands.UndoId);
         using var shell = new TestShell(Manager, _project.Tree);
         shell.Window.Menus.Follow();
         try
         {
+            // Edit's own command taken out, it has nothing and hides
             var edit = shell.Window.FindControl<Menu>("MainMenu")!.Items.OfType<MenuItem>().Single(top => ShellMenuPlacement.GetMenu(top) == ShellMenus.Edit);
-            Assert.False(edit.IsVisible);
+            Assert.True(edit.IsVisible);
+            ShellMenus.Remove(undoReplace.Id);
+            await WaitUntil(() => !edit.IsVisible);
 
             ShellMenus.Add(new MenuCommand("test.edit.later", ShellMenus.Edit, "Later") { Name = "TestLaterItem", Run = _ => Task.CompletedTask });
             await WaitUntil(() => edit.IsVisible);
@@ -164,6 +169,11 @@ public sealed class CommandRegistryTests : IDisposable
         finally
         {
             ShellMenus.Remove("test.edit.later");
+            if (ShellMenus.All.All(command => command.Id != undoReplace.Id))
+            {
+                ShellMenus.Add(undoReplace);
+            }
+
             shell.Window.Menus.Dispose();
         }
     }

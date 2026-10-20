@@ -243,8 +243,8 @@ public sealed class ReplaceTests : IDisposable
         return sequence;
     }
 
-    // A link is left with the reason its field gives (another version's, out of its chunk, a package its holder doesn't depend on), and so is
-    // one whose holder has unsaved changes in an editor
+    // A link is left with the reason its field gives (another version's, out of its chunk, a package its holder doesn't depend on, what a
+    // chunk lists already), and so is one whose holder has unsaved changes in an editor; a chunk's instance is replaced by its chunk's
     [Fact]
     public async Task LinksTheReplacementCantGoIntoAreLeftWithTheirReasons()
     {
@@ -258,9 +258,14 @@ public sealed class ReplaceTests : IDisposable
         var instance = AddInstance("Instance", "levels/a");
         var otherInstance = AddInstance("Other Instance", "levels/b");
         var nearInstance = AddInstance("Near Instance", "levels/a");
+        var strayInstance = AddInstance("Stray Instance", "levels/a");
         var trigger = _project.Add(new Trigger { Chunk = "levels/a", LayoutID = 0 }, "Box", _nextId++, Ps2);
         trigger.SetData(new TriggerData(trigger) { Instances = [instance.URI] });
         Write(trigger);
+        var chunk = new LevelChunk(Ps2.URI, "a") { AdditionalPath = "levels/a", ChunkResources = [instance.URI, nearInstance.URI, trigger.URI] };
+        chunk.RegenerateUri();
+        _project.AssetManager.AddAsset(chunk);
+        Write(chunk);
         await StartIndex();
 
         var plan = await Plan(target, replacement);
@@ -271,9 +276,16 @@ public sealed class ReplaceTests : IDisposable
         var dependency = (await Plan(target, distant)).Usages.Single(usage => usage.Holder == modCrate.URI.ToString());
         Assert.Equal((ReplaceSkip.Rule, LinkChecks.Dependency), (dependency.Skip, dependency.Check));
 
-        var scope = Assert.Single((await Plan(instance, otherInstance)).Usages);
+        Assert.Equal([nearInstance.URI.ToString(), strayInstance.URI.ToString()], ReplacePlan.Candidates(instance.URI).Select(uri => uri.ToString()).Order(StringComparer.Ordinal));
+        await Assert.ThrowsAsync<ArgumentException>(() => Plan(instance, otherInstance));
+        // The trigger takes the chunk's resources, the chunk lists a resource once
+        var stray = (await Plan(instance, strayInstance)).Usages;
+        var scope = stray.Single(usage => usage.Holder == trigger.URI.ToString());
         Assert.Equal((ReplaceSkip.Rule, LinkChecks.Scope), (scope.Skip, scope.Check));
-        Assert.True(Assert.Single((await Plan(instance, nearInstance)).Usages).IsAllowed);
+        Assert.True(stray.Single(usage => usage.Holder == chunk.URI.ToString()).IsAllowed);
+        var near = (await Plan(instance, nearInstance)).Usages;
+        Assert.True(near.Single(usage => usage.Holder == trigger.URI.ToString()).IsAllowed);
+        Assert.Contains("already", near.Single(usage => usage.Holder == chunk.URI.ToString()).Reason);
 
         var before = EditorHost.Current;
         EditorHost.Current = new UnsavedEditors(modCrate.URI, "Mod Crate");
