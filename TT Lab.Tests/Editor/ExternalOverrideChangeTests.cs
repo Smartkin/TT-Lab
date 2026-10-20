@@ -67,4 +67,36 @@ public sealed class ExternalOverrideChangeTests : IDisposable
         Assert.False(tab.Document.IsDirty);
         window.Close();
     }
+
+    // Saving the game's value back deletes the override, which the watcher hands back: TT Lab's own deletion leaves the editor as it is (it
+    // was made again as if another program had changed the asset, a scene built again)
+    [AvaloniaFact]
+    public async Task AnOverrideTTLabDeletedLeavesTheEditorAsItIs()
+    {
+        var crab = _project.Add(new GameObject(), "Crab", 0x10);
+        crab.SetData(new GameObjectData(crab) { Name = "CRAB", ExitPointCount = 2 });
+        _project.WriteRetail();
+        var manager = Locator.Current.GetService<ProjectManager>()!;
+        manager.WorkableProject = true;
+        ((IAsset)crab).GetData<GameObjectData>().ExitPointCount = 4;
+        crab.Save();
+        var path = OverrideStore.PathOf(_project.Project.Overrides.Layers.Single(layer => layer.IsWritable), crab.URI);
+        var resources = new ResourcesEditorsViewModel();
+        var editors = new EditorsViewModel(new ScenesEditorsViewModel(), resources, manager);
+        var window = new Window { Content = new EditorsViewerView { DataContext = resources }, Width = 1200, Height = 800 };
+        window.Show();
+        resources.OpenEditor(crab);
+        var tab = resources.Tabs.Single(tab => tab.EditableResource == crab.URI);
+        await WaitUntil(() => tab.IsLoaded);
+        var document = tab.Document!;
+
+        document.PropertyGraph.Find(ExitPoints)!.SetValue((byte)2);
+        document.Save();
+        Assert.False(File.Exists(path));
+        await editors.ReloadChangedFiles([path]);
+
+        Assert.Same(document, tab.Document);
+        Assert.True(tab.IsLoaded);
+        window.Close();
+    }
 }

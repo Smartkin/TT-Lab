@@ -56,6 +56,38 @@ public sealed class ExternalWritesTests : IDisposable
         Assert.Equal((byte)2, ((IAsset)crab).GetData<GameObjectData>().ExitPointCount);
     }
 
+    // An override TT Lab deleted itself (one that changes nothing any more, or reverted) is no other program's change: the watcher hands its
+    // deletion back, which made the editors showing its asset again. Made again by another program, it is
+    [Fact]
+    public async Task AnOverrideTTLabDeletedIsNoOtherProgramsChange()
+    {
+        var crab = AddCrab();
+        _project.WriteRetail();
+        crab.Alias = "Crab A";
+        crab.Save();
+        var path = OverrideStore.PathOf(Store.Layers.Single(layer => layer.IsWritable), crab.URI);
+        var text = File.ReadAllText(path);
+
+        crab.Alias = "Crab";
+        crab.Save();
+
+        Assert.False(File.Exists(path));
+        Assert.True(AssetFileStamps.IsAsRecorded(path));
+
+        crab.Alias = "Crab B";
+        crab.Save();
+        Assert.True(await Store.RevertAsync(crab));
+
+        Assert.False(File.Exists(path));
+        Assert.True(AssetFileStamps.IsAsRecorded(path));
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+        Assert.False(AssetFileStamps.IsAsRecorded(path));
+        _project.Manager.OnAssetFilesWritten([path]);
+        Assert.Equal("Crab A", crab.Alias);
+    }
+
     // Outside legacy mode the game's files are TT Lab's to keep as the game has them, a change of another program's is told; in legacy mode
     // it's what the project changed in place
     [Fact]

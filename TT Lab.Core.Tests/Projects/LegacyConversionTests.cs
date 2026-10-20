@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Code.Behaviour;
@@ -66,7 +67,7 @@ public sealed class LegacyConversionTests : IDisposable
 
     // The game's assets unpacked, then changed in legacy mode: the crab's values and the graph's script written in place, an instance made
     // in the beach and saved with it
-    private void UnpackAndChangeInPlace()
+    private void UnpackAndChangeInPlace(Action? unpacked = null)
     {
         _crab = _project.Add(new GameObject(), "Crab", 0x10);
         _crab.SetData(new GameObjectData(_crab) { Name = "CRAB", ExitPointCount = 2 });
@@ -76,12 +77,7 @@ public sealed class LegacyConversionTests : IDisposable
         _beach = new LevelChunk(_project.Project.Ps2Package.URI, "beach") { AdditionalPath = Beach, ChunkResources = [_crab0.URI] };
         _beach.RegenerateUri();
         _project.AssetManager.AddAsset(_beach);
-        _project.WriteRetail();
-        RetailManifest.Write(_project.Project, RetailPackages.Names);
-        foreach (var name in RetailPackages.Names)
-        {
-            CopyFolder(Path.Combine(_project.AssetsPath, name), Path.Combine(_unpacked, name));
-        }
+        Unpack(unpacked);
 
         ((IAsset)_crab).GetData<GameObjectData>().ExitPointCount = 4;
         _crab.Save();
@@ -91,6 +87,58 @@ public sealed class LegacyConversionTests : IDisposable
         crab1.Serialize(SerializationFlags.SaveData);
         _beach.ChunkResources.Add(crab1.URI);
         _beach.Serialize();
+    }
+
+    // The game's packages as unpacking writes them and a copy of them, what unpacking them again gives. What happened to the project after
+    // its unpack (an earlier TT Lab's unpack writing files otherwise, changes outside legacy mode) comes after the copy, the record of what
+    // unpacking wrote for the project made again after it
+    private void Unpack(Action? unpacked = null)
+    {
+        _project.WriteRetail();
+        RetailManifest.Write(_project.Project, RetailPackages.Names);
+        foreach (var name in RetailPackages.Names)
+        {
+            CopyFolder(Path.Combine(_project.AssetsPath, name), Path.Combine(_unpacked, name));
+        }
+
+        if (unpacked != null)
+        {
+            unpacked();
+            RetailManifest.Write(_project.Project, RetailPackages.Names);
+        }
+    }
+
+    private BehaviourGraph AddHermit(string script)
+    {
+        var hermit = _project.Add(new BehaviourGraph(), "COM_HERMIT", 0x13);
+        hermit.SetData(new BehaviourGraphData(hermit) { Graph = script });
+        return hermit;
+    }
+
+    // The asset's data file in the game's package, whatever the project's override has
+    private string InPlace(SerializableAsset asset) => Path.Combine(ProjectFolder, asset.RetailDataLoadPath);
+
+    // Outside legacy mode, the project's override of the game's asset takes the change
+    private void SaveOutsideLegacyMode(SerializableAsset asset)
+    {
+        _project.Project.LegacyMode = false;
+        asset.Save();
+        _project.Project.LegacyMode = true;
+    }
+
+    private static async Task<(T Result, List<string> Lines)> Logged<T>(Func<Task<T>> action)
+    {
+        var lines = new ConcurrentQueue<string>();
+        void Listener(string line, Log.LogType type) => lines.Enqueue(line);
+        Log.LineWritten += Listener;
+        try
+        {
+            return (await action(), lines.ToList());
+        }
+        finally
+        {
+            Log.LineWritten -= Listener;
+        }
     }
 
     private ObjectInstance AddInstance(string name, UInt32 id)
@@ -251,6 +299,182 @@ public sealed class LegacyConversionTests : IDisposable
         Assert.Equal(retail, RetailFiles(_project.AssetsPath));
         Assert.True(Opened.LegacyMode);
         Assert.False(Directory.Exists(Fresh));
+    }
+
+    // A project unpacked by an earlier TT Lab has files a fresh unpack writes otherwise: what the project didn't change of them is the game's
+    // as unpacked again, no override of the project's (going by the fresh unpack, every one was)
+    [Fact]
+    public async Task WhatAFreshUnpackWritesOtherwiseIsntWhatTheProjectChanged()
+    {
+        var hermit = AddHermit("behaviour COM_HERMIT {}");
+        UnpackAndChangeInPlace(() => File.WriteAllText(InPlace(hermit), "behaviour COM_HERMIT\n{\n}"));
+        var asked = new List<int>();
+        Manager.AskLegacySwitchOff = written =>
+        {
+            asked.Add(written);
+            return Task.FromResult(LegacySwitchOff.Convert);
+        };
+
+        Assert.True(await LegacyConversion.TurnOffAsync(Manager));
+
+        Assert.Equal([4], asked);
+        var project = Opened;
+        Assert.Equal(RetailFiles(_unpacked), RetailFiles(_project.AssetsPath));
+        var reopened = project.AssetManager.GetAsset<BehaviourGraph>(hermit.URI);
+        Assert.False(project.Overrides.HasProjectOverride(reopened));
+        Assert.Equal("behaviour COM_HERMIT {}", ((IAsset)reopened).GetData<BehaviourGraphData>().Graph);
+        Assert.True(project.Overrides.HasProjectOverride(project.AssetManager.GetAsset(_graph.URI)));
+    }
+
+    // One of the game's assets unpacked for the project under a name a fresh unpack doesn't give (an earlier TT Lab's unpack) and changed in
+    // legacy mode would be a second one of the game's next to the fresh one as the project's addition: nothing changes, the project says why
+    [Fact]
+    public async Task AGamesAssetAFreshUnpackDoesntGiveKeepsLegacyModeOn()
+    {
+        GameObject hermit = null!;
+        UnpackAndChangeInPlace(() =>
+        {
+            hermit = _project.Add(new GameObject(), "Hermit", 0x12);
+            hermit.SetData(new GameObjectData(hermit) { Name = "HERMIT" });
+            _project.WriteRetail();
+        });
+        ((IAsset)hermit).GetData<GameObjectData>().ExitPointCount = 3;
+        hermit.Save();
+        LegacyWrites.Flush();
+        var retail = RetailFiles(_project.AssetsPath);
+        var own = OwnFiles();
+        Manager.AskLegacySwitchOff = _ => Task.FromResult(LegacySwitchOff.Convert);
+
+        var (switchedOff, lines) = await Logged(() => LegacyConversion.TurnOffAsync(Manager));
+
+        Assert.False(switchedOff);
+        Assert.Contains(lines, line => line.Contains("Hermit was unpacked for the project under a name a fresh unpack of the game doesn't give", StringComparison.Ordinal));
+        Assert.Equal(retail, RetailFiles(_project.AssetsPath));
+        Assert.Equal(own, OwnFiles());
+        Assert.True(Opened.LegacyMode);
+        Assert.False(Directory.Exists(Fresh));
+    }
+
+    // The game's asset the project overrides already, written in place by another program in legacy mode (Blender exporting the model over
+    // the game's file): the project's override of it takes what was written as well, which went with the game's package unpacked again
+    [Fact]
+    public async Task WhatWasWrittenInPlaceOfAnAssetTheProjectOverridesIsKept()
+    {
+        var hermit = AddHermit("behaviour COM_HERMIT {}");
+        UnpackAndChangeInPlace(() =>
+        {
+            hermit.Alias = "Hermit";
+            SaveOutsideLegacyMode(hermit);
+        });
+        await File.WriteAllTextAsync(InPlace(hermit), "behaviour COM_HERMIT { state Hide {} }");
+        Manager.AskLegacySwitchOff = _ => Task.FromResult(LegacySwitchOff.Convert);
+
+        Assert.True(await LegacyConversion.TurnOffAsync(Manager));
+
+        var project = Opened;
+        Assert.Equal(RetailFiles(_unpacked), RetailFiles(_project.AssetsPath));
+        var reopened = project.AssetManager.GetAsset<BehaviourGraph>(hermit.URI);
+        Assert.Equal("Hermit", reopened.Alias);
+        Assert.Equal("behaviour COM_HERMIT { state Hide {} }", ((IAsset)reopened).GetData<BehaviourGraphData>().Graph);
+        Assert.NotNull(project.Overrides.ReplacementPath(reopened));
+    }
+
+    // An override of the project's that the fresh unpack makes needless (a newer TT Lab unpacks the asset the way the project changed it)
+    // goes with its data file. What another program wrote in place under the override's own data file goes with the game's package, which
+    // is told
+    [Fact]
+    public async Task AnOverrideTheFreshUnpackMakesNeedlessGoes()
+    {
+        const string hidden = "behaviour COM_HERMIT { state Hide {} }";
+        var hermit = AddHermit(hidden);
+        UnpackAndChangeInPlace(() =>
+        {
+            File.WriteAllText(InPlace(hermit), "behaviour COM_HERMIT {}");
+            ((IAsset)hermit).GetData<BehaviourGraphData>().Graph = hidden;
+            SaveOutsideLegacyMode(hermit);
+        });
+        var store = _project.Project.Overrides;
+        var overridePath = store.ProjectOverrideOf(hermit)!.FilePath;
+        var replacement = store.ReplacementPath(hermit)!;
+        await File.WriteAllTextAsync(InPlace(hermit), "behaviour COM_HERMIT { state Run {} }");
+        Manager.AskLegacySwitchOff = _ => Task.FromResult(LegacySwitchOff.Convert);
+
+        var (switchedOff, lines) = await Logged(() => LegacyConversion.TurnOffAsync(Manager));
+
+        Assert.True(switchedOff);
+        Assert.Contains(lines, line => line.Contains("COM_HERMIT's data file was written in place in legacy mode", StringComparison.Ordinal));
+        var project = Opened;
+        Assert.Equal(RetailFiles(_unpacked), RetailFiles(_project.AssetsPath));
+        var reopened = project.AssetManager.GetAsset<BehaviourGraph>(hermit.URI);
+        Assert.False(project.Overrides.HasProjectOverride(reopened));
+        Assert.False(File.Exists(overridePath));
+        Assert.False(File.Exists(replacement));
+        Assert.Equal(hidden, ((IAsset)reopened).GetData<BehaviourGraphData>().Graph);
+    }
+
+    // An editor whose unsaved changes are saved as the editors close still writes the game's files in place: switching legacy mode off
+    // takes what it wrote too
+    [Fact]
+    public async Task WhatAnEditorSavesAsItClosesIsTheProjectsToo()
+    {
+        _crab = _project.Add(new GameObject(), "Crab", 0x10);
+        _crab.SetData(new GameObjectData(_crab) { Name = "CRAB", ExitPointCount = 2 });
+        Unpack();
+        Manager.AskLegacySwitchOff = _ => Task.FromResult(LegacySwitchOff.Convert);
+        var before = EditorHost.Current;
+        EditorHost.Current = new SavingEditors(() =>
+        {
+            ((IAsset)_crab).GetData<GameObjectData>().ExitPointCount = 4;
+            _crab.Save();
+        });
+        try
+        {
+            Assert.True(await LegacyConversion.TurnOffAsync(Manager));
+        }
+        finally
+        {
+            EditorHost.Current = before;
+        }
+
+        var project = Opened;
+        Assert.False(project.LegacyMode);
+        Assert.Equal(RetailFiles(_unpacked), RetailFiles(_project.AssetsPath));
+        var crab = project.AssetManager.GetAsset<GameObject>(_crab.URI);
+        Assert.True(project.Overrides.HasProjectOverride(crab));
+        Assert.Equal((byte)4, ((IAsset)crab).GetData<GameObjectData>().ExitPointCount);
+    }
+
+    // Editors whose unsaved changes are saved as they close, the first time they're asked to
+    private sealed class SavingEditors(Action save) : IEditorHost
+    {
+        private Action? _save = save;
+
+        public Task<bool> CloseEditorsReferencing(IReadOnlySet<LabURI> assets)
+        {
+            _save?.Invoke();
+            _save = null;
+            return Task.FromResult(true);
+        }
+
+        public void ForgetDeletedAssets(IReadOnlySet<LabURI> assets)
+        {
+        }
+
+        public void FollowMovedAssets(IReadOnlyDictionary<LabURI, LabURI> moved)
+        {
+        }
+
+        public IReadOnlyList<string> UnsavedEditorsReferencing(IReadOnlySet<LabURI> assets) => [];
+
+        public bool? TryEdit(LabURI asset, string nodePath, Func<object?, object?> change) => null;
+
+        public bool TryAddDependency(LabURI package, LabURI dependency) => false;
+
+        public bool IsShown(LabURI asset) => false;
+
+        public Task ShowChangedAssets(IReadOnlyCollection<IAsset> assets) => Task.CompletedTask;
+
+        public IReadOnlySet<string> LinksKeptByHistory(IReadOnlySet<string> links) => new HashSet<string>();
     }
 
     // Nothing written in place: legacy mode goes off without asking or unpacking anything

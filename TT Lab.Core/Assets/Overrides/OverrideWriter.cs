@@ -114,12 +114,7 @@ public static class OverrideWriter
         var overrideChanged = false;
         if (file.IsEmpty)
         {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-                AssetFileStamps.Forget(path);
-                overrideChanged = true;
-            }
+            overrideChanged = Delete(path);
         }
         else if (!File.Exists(path) || File.ReadAllText(path) != file.ToText())
         {
@@ -303,14 +298,18 @@ public static class OverrideWriter
         return true;
     }
 
-    private static void Delete(string path)
+    // Whether there was a file to delete. Its deletion is TT Lab's, which the project's watcher hands back like another program's
+    private static bool Delete(string path)
     {
-        if (File.Exists(path))
+        if (!File.Exists(path))
         {
-            File.Delete(path);
+            AssetFileStamps.Forget(path);
+            return false;
         }
 
-        AssetFileStamps.Forget(path);
+        File.Delete(path);
+        AssetFileStamps.RecordDeleted(path);
+        return true;
     }
 
     // The folders from the one given up that are empty, never the layer's own folder or what's outside it

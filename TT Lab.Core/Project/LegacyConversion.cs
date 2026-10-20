@@ -23,10 +23,12 @@ namespace TT_Lab.Project;
 /// are unpacked again from the game's files
 /// </summary>
 /// <remarks>
-/// Switching off closes the project and unpacks the packages into the build folder, opens the project again to work out what it changed of
-/// them against the fresh unpack, then closes it to write the overrides and put the fresh packages in place of the written ones, and opens
-/// it again. What was made in the game's packages becomes the project's, under the game's package's name like what it adds to the game's
-/// chunks (<see cref="IAsset.Extends"/>), its links following. A failure leaves the project's files as they were, the fresh unpack deleted
+/// Switching off closes the project and unpacks the packages into the build folder, opens the project again to work out each asset it
+/// changed (what it wrote in place and the assets of the files that aren't what unpacking wrote for it, by its own record) against the fresh
+/// unpack, the project's overrides of them included, then closes it to write the overrides and put the fresh packages in place of the
+/// written ones, and opens it again. What was made in the game's packages becomes the project's, under the game's package's name like what
+/// it adds to the game's chunks (<see cref="IAsset.Extends"/>), its links following. A failure leaves the project's files as they were, the
+/// fresh unpack deleted
 /// </remarks>
 public static class LegacyConversion
 {
@@ -75,13 +77,21 @@ public static class LegacyConversion
     }
 
     /// <summary>
-    /// Turns legacy mode off: what the project wrote of the game's packages in place becomes its overrides of them or goes, as the host's
-    /// question is answered, and the packages written in are the game's again. False when legacy mode stays on (cancelled, the game's files
-    /// not given, what can't become the project's, a failure, which the host is told of)
+    /// Turns legacy mode off: the editors close first (asked about their unsaved changes), then what the project wrote of the game's packages
+    /// in place becomes its overrides of them or goes, as the host's question is answered, and the packages written in are the game's again.
+    /// False when legacy mode stays on (cancelled, the game's files not given, what can't become the project's, a failure, which the host is
+    /// told of)
     /// </summary>
     public static async Task<bool> TurnOffAsync(ProjectManager manager, CancellationToken cancel = default)
     {
         if (manager.OpenedProject is not Project { LegacyMode: true } project)
+        {
+            return false;
+        }
+
+        // The editors close first, asked about their unsaved changes: what they save still writes the game's files in place, and what the
+        // project changed of them is looked at after it
+        if (!await manager.CloseEditorsAsync())
         {
             return false;
         }
@@ -107,7 +117,7 @@ public static class LegacyConversion
         }
 
         var answer = await manager.AskToSwitchLegacyModeOff(changes.Assets);
-        if (answer == LegacySwitchOff.Cancel || !await manager.CloseEditorsAsync())
+        if (answer == LegacySwitchOff.Cancel)
         {
             return false;
         }
@@ -205,6 +215,7 @@ public static class LegacyConversion
         public IReadOnlyList<string> Packages { get; } = packages;
         public List<(string Path, string Text)> Files { get; } = [];
         public List<(string From, string To)> Copies { get; } = [];
+        public HashSet<string> Deleted { get; } = new(AssetFileStamps.PathComparer);
         public List<string> Remapped { get; } = [];
         public Dictionary<string, string> Map { get; } = new(StringComparer.Ordinal);
         public int Overrides { get; set; }
@@ -221,35 +232,44 @@ public static class LegacyConversion
         var assets = project.AssetManager;
         var collected = LegacyWrites.Of(project).Where(assets.DoesAssetExist).Select(assets.GetAsset)
             .Where(asset => changes.Packages.Contains(asset.Package.GetPackageName())).ToHashSet();
+        // By package, the files unpacking didn't write for the project: none without its record of what it wrote
+        var notUnpacked = new Dictionary<string, HashSet<string>?>(StringComparer.Ordinal);
         foreach (var package in changes.Packages)
         {
             steps.Report($"Looking at what the project changed of {package}");
-            var differences = await RetailManifest.VerifyAsync(PackageFolder(project.ProjectPath, package), Path.Combine(fresh, "assets", package, RetailManifest.FileName), null, cancel);
+            // What the project changed is what isn't what unpacking wrote for it: an unpack of another TT Lab writes some of what the project
+            // didn't change otherwise. Without the record, what isn't the fresh unpack's is all that tells
+            var differences = await RetailManifest.VerifyAsync(project, package, null, cancel);
+            notUnpacked[package] = differences.HasManifest ? differences.Extra.ToHashSet(StringComparer.Ordinal) : null;
+            if (!differences.HasManifest)
+            {
+                Log.WriteLine($"{package} has no record of what unpacking wrote for the project, everything a fresh unpack of the game writes otherwise is taken for the " +
+                              "project's change", Log.LogType.Warning);
+                differences = await RetailManifest.VerifyAsync(PackageFolder(project.ProjectPath, package), Path.Combine(fresh, "assets", package, RetailManifest.FileName), null, cancel);
+            }
+
             collected.UnionWith(AssetsOfFiles(project, package, differences.Changed.Concat(differences.Extra)));
         }
 
         var overrides = new List<(string Path, OverrideFile File)>();
         var strays = new List<SerializableAsset>();
+        var gone = new List<SerializableAsset>();
         steps.Report("Working out the project's overrides");
         foreach (var asset in collected.OfType<SerializableAsset>().Where(asset => !asset.IsInternal).OrderBy(asset => asset.URI.ToString(), StringComparer.Ordinal))
         {
             cancel.ThrowIfCancellationRequested();
-            // What the project overrides already keeps its override: legacy mode saved it there, never in place
-            if (store.HasProjectOverride(asset))
-            {
-                continue;
-            }
-
             var freshMetadata = FreshPathOf(project, fresh, MetadataPathOf(asset));
             if (!File.Exists(freshMetadata))
             {
-                strays.Add(asset);
+                var package = asset.Package.GetPackageName();
+                var made = notUnpacked[package];
+                (made == null || made.Contains(InPackage(PackageFolder(project.ProjectPath, package), MetadataPathOf(asset))) ? strays : gone).Add(asset);
                 continue;
             }
 
-            if (OverrideOf(project, store, layer, asset, freshMetadata, fresh, plan) is { } made)
+            if (OverrideOf(project, store, layer, asset, freshMetadata, fresh, plan) is { } written)
             {
-                overrides.Add(made);
+                overrides.Add(written);
             }
         }
 
@@ -259,6 +279,17 @@ public static class LegacyConversion
         {
             plan.Refusal = $"{Named(refused)} {(refused.Count == 1 ? "was" : "were")} made in the game's packages in legacy mode, and only your own packages have chunks and " +
                            "packages: move them into one of your packages first, or discard what legacy mode wrote";
+            return plan;
+        }
+
+        // Unpacked for the project under a name or in a place a fresh unpack doesn't give it (an earlier TT Lab's unpack, another disc): one of
+        // the game's assets, which can't be an addition of the project's next to the fresh one
+        if (gone.Count > 0)
+        {
+            var one = gone.Count == 1;
+            plan.Refusal = $"{Named(gone.Select(asset => asset.Alias).ToList())} {(one ? "was" : "were")} unpacked for the project under {(one ? "a name" : "names")} a fresh " +
+                           $"unpack of the game doesn't give, so what legacy mode wrote of {(one ? "it" : "them")} can't become the project's overrides: move " +
+                           $"{(one ? "it" : "them")} into one of your packages first, or discard what legacy mode wrote";
             return plan;
         }
 
@@ -307,25 +338,29 @@ public static class LegacyConversion
         if (plan.Map.Count > 0)
         {
             steps.Report("Looking for what links to what was made in the game's packages");
-            plan.Remapped.AddRange(LinkingFiles(project, plan.Map));
+            plan.Remapped.AddRange(LinkingFiles(project, plan.Map).Where(path => !plan.Deleted.Contains(Path.GetFullPath(path))));
         }
 
         return plan;
     }
 
-    // The project's override of the game's asset: what it is now against the fresh unpack's, its data file in place of the fresh one's
-    // when the data isn't JSON and its bytes differ
+    // The project's override of the game's asset: what it is now, the override the project has of it included, against the fresh unpack's,
+    // a data file in place of the fresh one's when the data isn't JSON and its bytes differ (the override's own, else a copy of the one
+    // written in place). The project's override, or its data file, goes when the asset doesn't need it against the fresh unpack
     private static (string Path, OverrideFile File)? OverrideOf(Project project, OverrideStore store, OverrideLayer layer, SerializableAsset asset, string freshMetadata,
         string fresh, Plan plan)
     {
+        var own = store.ProjectOverrideOf(asset);
         var dataType = AssetFiles.DataTypeOf(asset);
         var isJson = dataType != null && AssetOverrides.CanOverrideData(dataType);
-        var currentData = Path.Combine(project.ProjectPath, asset.RetailDataLoadPath);
-        var freshData = FreshPathOf(project, fresh, currentData);
+        var inPlace = Path.Combine(project.ProjectPath, asset.RetailDataLoadPath);
+        // The data the project has: the override's data file takes the place of the one in the game's package
+        var current = own?.ReplacementPath ?? inPlace;
+        var freshData = FreshPathOf(project, fresh, inPlace);
         var below = AssetFiles.ReadMetadata(freshMetadata, asset.GetType(), store, []);
         AbstractAssetData? belowData = null;
         AbstractAssetData? data = null;
-        if (isJson && File.Exists(currentData) && File.Exists(freshData))
+        if (isJson && File.Exists(current) && File.Exists(freshData))
         {
             belowData = (AbstractAssetData)Activator.CreateInstance(dataType!, below)!;
             belowData.ReadLayered(freshData, store, [], null);
@@ -334,20 +369,60 @@ public static class LegacyConversion
 
         var delta = LayerDiff.Of(OverrideDocuments.Package(below, belowData), OverrideDocuments.Package(asset, data), ListRules.For(asset, data));
         belowData?.Dispose();
-        var path = OverrideStore.PathOf(layer, asset.URI);
+        var path = own?.FilePath ?? OverrideStore.PathOf(layer, asset.URI);
         OverrideReplacement? replacement = null;
-        if (!isJson && File.Exists(currentData) && File.Exists(freshData))
+        // The data the override's data file has is all the fresh unpack's or all in the values, else it stays
+        var replacementNeeded = true;
+        if (!isJson && File.Exists(current) && File.Exists(freshData))
         {
-            var belowHash = FileListing.Sha256OfFile(freshData);
-            if (FileListing.Sha256OfFile(currentData) != belowHash)
+            if (own is { ReplacementPath: not null, Override.Data: { } replaced } && File.Exists(inPlace) && FileListing.Sha256OfFile(inPlace) != replaced.BaseSha256)
             {
-                plan.Copies.Add((currentData, Path.Combine(Path.GetDirectoryName(path)!, asset.Data)));
-                replacement = new OverrideReplacement(asset.Data, belowHash);
+                Log.WriteLine($"{asset.Alias}'s data file was written in place in legacy mode while the project's override of it has a data file of its own, which " +
+                              "stays its data", Log.LogType.Warning);
+            }
+
+            var belowHash = FileListing.Sha256OfFile(freshData);
+            replacementNeeded = FileListing.Sha256OfFile(current) != belowHash;
+            if (replacementNeeded)
+            {
+                var target = own?.ReplacementPath ?? Path.Combine(Path.GetDirectoryName(path)!, asset.Data);
+                if (!AssetFileStamps.PathComparer.Equals(Path.GetFullPath(current), Path.GetFullPath(target)))
+                {
+                    plan.Copies.Add((current, target));
+                }
+
+                replacement = new OverrideReplacement(Path.GetFileName(target), belowHash);
+            }
+        }
+        else if (data != null)
+        {
+            replacementNeeded = false;
+        }
+
+        if (own is { ReplacementPath: not null } && replacement == null)
+        {
+            if (replacementNeeded)
+            {
+                replacement = own.Override.Data;
+            }
+            else
+            {
+                plan.Deleted.Add(Path.GetFullPath(own.ReplacementPath));
             }
         }
 
         var file = new OverrideFile { Asset = asset.URI, Type = TypeKeys.KeyOf(asset.GetType()), Delta = delta, Data = replacement };
-        return file.IsEmpty ? null : (path, file);
+        if (!file.IsEmpty)
+        {
+            return (path, file);
+        }
+
+        if (own != null)
+        {
+            plan.Deleted.Add(Path.GetFullPath(own.FilePath));
+        }
+
+        return null;
     }
 
     // The project's files that link to what moves (by the URIs the map has): its own packages' assets, overrides and model files, and its
@@ -398,6 +473,11 @@ public static class LegacyConversion
             foreach (var (path, text) in plan.Files)
             {
                 journal.Write(path, text);
+            }
+
+            foreach (var path in plan.Deleted)
+            {
+                journal.Delete(path);
             }
 
             foreach (var path in plan.Remapped)

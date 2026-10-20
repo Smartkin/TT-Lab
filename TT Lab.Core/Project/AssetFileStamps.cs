@@ -7,8 +7,9 @@ using System.Security.Cryptography;
 namespace TT_Lab.Project;
 
 /// <summary>
-/// How every asset's data file was when TT Lab last read or wrote it, its length and the time it was written, so the project's watcher tells
-/// what TT Lab saved itself from what another program changed (a text editor saving a script, Blender exporting a model over its file)
+/// How every asset's data file was when TT Lab last read or wrote it, its length and the time it was written, or that TT Lab deleted it (the
+/// project's override files), so the project's watcher tells what TT Lab saved itself from what another program changed (a text editor
+/// saving a script, Blender exporting a model over its file)
 /// </summary>
 internal static class AssetFileStamps
 {
@@ -18,6 +19,9 @@ internal static class AssetFileStamps
 
     public static readonly StringComparer PathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
     private static readonly ConcurrentDictionary<string, Stamp> Stamps = new(PathComparer);
+
+    // A file TT Lab deleted, which is as recorded while it isn't there
+    private static readonly Stamp Deleted = new(-1, default, null);
 
     private readonly record struct Stamp(long Length, DateTime WriteTime, ulong? Content);
 
@@ -42,14 +46,29 @@ internal static class AssetFileStamps
     }
 
     /// <summary>
-    /// Whether the file is the one TT Lab last read or wrote, a file it never did is someone else's
+    /// Records a file TT Lab deleted: it's as recorded until something makes it again
+    /// </summary>
+    public static void RecordDeleted(string path) => Stamps[Normalize(path)] = Deleted;
+
+    /// <summary>
+    /// Whether the file is the one TT Lab last read or wrote, or isn't there since TT Lab deleted it: a file it never did is someone else's
     /// </summary>
     public static bool IsAsRecorded(string path)
     {
         try
         {
+            if (!Stamps.TryGetValue(Normalize(path), out var stamp))
+            {
+                return false;
+            }
+
             var file = new FileInfo(path);
-            if (!file.Exists || !Stamps.TryGetValue(Normalize(path), out var stamp) || stamp.Length != file.Length || stamp.WriteTime != file.LastWriteTimeUtc)
+            if (!file.Exists)
+            {
+                return stamp == Deleted;
+            }
+
+            if (stamp.Length != file.Length || stamp.WriteTime != file.LastWriteTimeUtc)
             {
                 return false;
             }
