@@ -119,11 +119,34 @@ public sealed class ImportExportCommandsTests(LoadedEditorPlugin plugin) : IDisp
         Assert.Null(await ItemOf(Folder("levels").GetResourceTreeElement(), "Import..."));
     }
 
+    // A wave becomes a sound effect at its rate's pitch; one its importer can't read makes nothing, the log says why
     [AvaloniaFact]
     public async Task AWaveImportedIsASoundEffect()
     {
         Open();
         var notes = Folder("Notes");
+        var errors = new List<string>();
+        Action<string, Log.LogType> listener = (line, type) =>
+        {
+            if (type == Log.LogType.Error)
+            {
+                errors.Add(line);
+            }
+        };
+        Log.LineWritten += listener;
+        try
+        {
+            var broken = WriteFile("Broken.wav", "not a wave");
+            ImportExportCommands.AskForFileToRead = (_, _) => Task.FromResult<string?>(broken);
+            (await ItemOf(notes.GetResourceTreeElement(), "Import..."))!.Command!.Execute(null);
+            await WaitUntil(() => errors.Any(line => line.Contains("Couldn't import Broken.wav into Notes: Couldn't read the wave")));
+        }
+        finally
+        {
+            Log.LineWritten -= listener;
+        }
+
+        Assert.DoesNotContain(notes.Children.Select(_project!.AssetManager.GetAsset), asset => asset is SoundEffect);
         var file = Path.Combine(_project!.Root, "Splash.wav");
         using (var writer = new BinaryWriter(File.Create(file)))
         {

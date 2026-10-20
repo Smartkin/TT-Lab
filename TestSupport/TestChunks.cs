@@ -14,7 +14,8 @@ namespace TT_Lab.Tests.Support;
 
 /// <summary>
 /// Chunks of a test project that build: a version's default chunk and level chunks under levels/earth of a scenery of one triangle of
-/// collision, no links and particles, files unpacking reads like the game's. <see cref="Saved"/> writes the project like TT Lab saves it
+/// collision, links and particles without any, files unpacking reads like the game's. <see cref="Saved"/> writes the project like TT Lab
+/// saves it
 /// </summary>
 public sealed class TestChunks(TestProject project, GamePlatform platform)
 {

@@ -33,7 +33,6 @@ public sealed class RawItemResolver(ChunkFile file)
         var assetManager = AssetManager.Get();
         foreach (var item in _items)
         {
-            item.RegenerateLinks();
             assetManager.AddAsset(item);
             chunk.ChunkResources.Add(item.URI);
         }
