@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
@@ -107,6 +108,32 @@ public static class LinkPlaces
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// For a path of a chunk's metadata into its own values of an asset it shares (<c>Overrides[i].Values['path']</c> and on), the asset and
+    /// the path in that asset's chunk document (its metadata, its data under <see cref="AssetOverrides.DataProperty"/>); none for any other
+    /// path
+    /// </summary>
+    public static (LabURI Asset, string Within)? ChunkValueOf(LevelChunk chunk, string path)
+    {
+        List<string> segments;
+        try
+        {
+            segments = AssetOverrides.Segments(path);
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+
+        if (segments is not [$".{nameof(LevelChunk.Overrides)}", var index, $".{nameof(AssetOverride.Values)}", var key, ..]
+            || !Assets.Overrides.JsonPaths.IsIndex(index, out var place) || place >= chunk.Overrides.Count)
+        {
+            return null;
+        }
+
+        return (chunk.Overrides[place].Asset, segments.Skip(4).Aggregate(key[1..], Assets.Overrides.JsonPaths.Append));
     }
 
     private static PropertyInfo? PropertyOf(JsonProperty member)

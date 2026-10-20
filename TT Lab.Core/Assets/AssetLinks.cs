@@ -305,14 +305,7 @@ internal static class AssetLinks
     /// </summary>
     public static bool RemapModelFile(string path, IReadOnlyDictionary<string, string> map, string? destination = null)
     {
-        var bytes = File.ReadAllBytes(path);
-        string? remapped = null;
-        var length = bytes.Length >= TlmHeaderSize && bytes.AsSpan(0, 4).SequenceEqual(TlmMagic) ? BitConverter.ToInt32(bytes, 8) : -1;
-        if (length >= 0 && TlmHeaderSize + length <= bytes.Length)
-        {
-            remapped = Remap(Encoding.UTF8.GetString(bytes, TlmHeaderSize, length), map, QuoteSystemText);
-        }
-
+        var remapped = EditModelJson(File.ReadAllBytes(path), json => Remap(json, map, QuoteSystemText));
         if (remapped == null)
         {
             if (destination != null)
@@ -323,12 +316,33 @@ internal static class AssetLinks
             return false;
         }
 
-        // The JSON is padded to 4 bytes with spaces, the binary data after it is written as it was
-        var json = Encoding.UTF8.GetBytes(remapped.TrimEnd(' '));
-        var padding = -json.Length & 3;
         using (WriteGuard.Check(destination ?? path))
-        using (var stream = new FileStream(destination ?? path, FileMode.Create, FileAccess.Write))
-        using (var writer = new BinaryWriter(stream))
+        {
+            File.WriteAllBytes(destination ?? path, remapped);
+        }
+
+        AssetFileStamps.Record(destination ?? path);
+        Project.Links.LinkIndex.Written(destination ?? path);
+        return true;
+    }
+
+    /// <summary>
+    /// A TT Lab model file's bytes with its JSON made over by the edit, its binary data as it was: none when the edit gives none back (it
+    /// changed nothing) or the bytes aren't a model file's
+    /// </summary>
+    public static Byte[]? EditModelJson(Byte[] bytes, Func<string, string?> edit)
+    {
+        var length = bytes.Length >= TlmHeaderSize && bytes.AsSpan(0, 4).SequenceEqual(TlmMagic) ? BitConverter.ToInt32(bytes, 8) : -1;
+        if (length < 0 || TlmHeaderSize + length > bytes.Length || edit(Encoding.UTF8.GetString(bytes, TlmHeaderSize, length)) is not { } edited)
+        {
+            return null;
+        }
+
+        // The JSON is padded to 4 bytes with spaces, the binary data after it is written as it was
+        var json = Encoding.UTF8.GetBytes(edited.TrimEnd(' '));
+        var padding = -json.Length & 3;
+        using var stream = new MemoryStream(bytes.Length - length + json.Length + padding);
+        using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
         {
             writer.Write(bytes, 0, 8);
             writer.Write(json.Length + padding);
@@ -341,9 +355,7 @@ internal static class AssetLinks
             writer.Write(bytes, TlmHeaderSize + length, bytes.Length - TlmHeaderSize - length);
         }
 
-        AssetFileStamps.Record(destination ?? path);
-        Project.Links.LinkIndex.Written(destination ?? path);
-        return true;
+        return stream.ToArray();
     }
 
     // A copy's file as it is, nothing of it to give other URIs

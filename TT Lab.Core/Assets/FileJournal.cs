@@ -1,0 +1,352 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Newtonsoft.Json;
+using TT_Lab.Assets.Overrides;
+using TT_Lab.Project;
+using TT_Lab.Project.Links;
+using TT_Lab.Util;
+
+namespace TT_Lab.Assets;
+
+/// <summary>
+/// What a change of the project's files did to them, taken back when it fails (<see cref="Rollback"/>) or later (a replace undone): files
+/// moved, files and folders made, and files written over, deleted or made by a write with what they were before it
+/// (<see cref="Overwrite"/>). Once it's done, what every file it touched is (<see cref="Seal"/>) tells whether anything changed them since
+/// (<see cref="ChangedSince"/>). It can be kept in a folder of its own and read back (<see cref="Persist"/>, <see cref="Load"/>), its paths
+/// relative to the project's folder so the project can move meanwhile
+/// </summary>
+internal sealed class FileJournal
+{
+    private const string ManifestName = "journal.json";
+    private const string BeforeFolder = "before";
+
+    private readonly List<(string From, string To, bool IsDirectory)> _moves = [];
+    private readonly List<string> _createdDirectories = [];
+    private readonly List<string> _createdFiles = [];
+    // A file's bytes before the journal's first write of it, none for a file that wasn't there
+    private readonly List<(string Path, byte[]? Before)> _overwritten = [];
+    private readonly HashSet<string> _overwrittenPaths = new(AssetFileStamps.PathComparer);
+    private readonly List<FileState> _after = [];
+
+    /// <summary>
+    /// What a file is after the change: none for one that isn't there
+    /// </summary>
+    internal sealed record FileState(string Path, long Length, long Ticks, string? Sha256)
+    {
+        public static FileState Of(string path)
+        {
+            var file = new FileInfo(path);
+            return file.Exists ? new FileState(path, file.Length, file.LastWriteTimeUtc.Ticks, FileListing.Sha256OfFile(path)) : new FileState(path, -1, 0, null);
+        }
+
+        // The same file: no other length, and its bytes the same when its write time isn't (written again with what it had)
+        public bool Holds()
+        {
+            var file = new FileInfo(Path);
+            if (!file.Exists || Sha256 == null)
+            {
+                return !file.Exists && Sha256 == null;
+            }
+
+            return file.Length == Length && (file.LastWriteTimeUtc.Ticks == Ticks || FileListing.Sha256OfFile(Path) == Sha256);
+        }
+    }
+
+    /// <summary>
+    /// The files the journal wrote, made or moved to, as they were once it was sealed
+    /// </summary>
+    public IReadOnlyList<FileState> After => _after;
+
+    public bool IsEmpty => _moves.Count == 0 && _createdDirectories.Count == 0 && _createdFiles.Count == 0 && _overwritten.Count == 0;
+
+    public void CreateDirectory(string path)
+    {
+        var missing = new Stack<string>();
+        for (var directory = path; !string.IsNullOrEmpty(directory) && !Directory.Exists(directory); directory = Path.GetDirectoryName(directory))
+        {
+            missing.Push(directory);
+        }
+
+        while (missing.Count > 0)
+        {
+            var directory = missing.Pop();
+            WriteGuard.CheckReadOnly(directory);
+            Directory.CreateDirectory(directory);
+            _createdDirectories.Add(directory);
+        }
+    }
+
+    // Nothing moves into or out of a read-only package, in legacy mode what moves out of the game's packages is recorded
+    public void MoveDirectory(string from, string to)
+    {
+        WriteGuard.CheckReadOnly(from);
+        WriteGuard.CheckReadOnly(to);
+        CreateDirectory(Path.GetDirectoryName(to)!);
+        Directory.Move(from, to);
+        _moves.Add((from, to, true));
+    }
+
+    public void MoveFile(string from, string to)
+    {
+        using var leaving = WriteGuard.Check(from);
+        using var arriving = WriteGuard.Check(to);
+        CreateDirectory(Path.GetDirectoryName(to)!);
+        File.Move(from, to);
+        _moves.Add((from, to, false));
+    }
+
+    public void Created(string file) => _createdFiles.Add(file);
+
+    /// <summary>
+    /// Keeps what the file is before it's first written, deleted or made, by whatever writes it: taking the journal back puts it back
+    /// </summary>
+    public void Overwrite(string path)
+    {
+        path = Path.GetFullPath(path);
+        if (_overwrittenPaths.Add(path))
+        {
+            _overwritten.Add((path, File.Exists(path) ? File.ReadAllBytes(path) : null));
+        }
+    }
+
+    /// <summary>
+    /// Writes the file the way TT Lab writes its own (the write guard asked, its stamp recorded, the link index told), what it was kept first
+    /// </summary>
+    public void WriteBytes(string path, byte[] bytes)
+    {
+        Overwrite(path);
+        CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        using (WriteGuard.Check(path))
+        {
+            File.WriteAllBytes(path, bytes);
+        }
+
+        AssetFileStamps.Record(path);
+        LinkIndex.Written(path);
+    }
+
+    public void WriteText(string path, string text, bool bom) => WriteBytes(path, Encode(text, bom));
+
+    private static byte[] Encode(string text, bool bom) => new UTF8Encoding(bom).GetPreamble().Concat(new UTF8Encoding(false).GetBytes(text)).ToArray();
+
+    /// <summary>
+    /// Every path the journal took a file to or wrote, what it holds now: what a later change of them is told by
+    /// </summary>
+    public void Seal()
+    {
+        _after.Clear();
+        var paths = new List<string>();
+        paths.AddRange(_overwritten.Select(entry => entry.Path));
+        paths.AddRange(_createdFiles.Select(Path.GetFullPath));
+        paths.AddRange(_moves.Where(move => !move.IsDirectory).Select(move => Path.GetFullPath(move.To)));
+        foreach (var path in paths.Distinct(AssetFileStamps.PathComparer))
+        {
+            _after.Add(FileState.Of(path));
+        }
+    }
+
+    /// <summary>
+    /// The files that aren't what sealing the journal found any more
+    /// </summary>
+    public IReadOnlyList<string> ChangedSince() => _after.Where(state => !state.Holds()).Select(state => state.Path).ToList();
+
+    /// <summary>
+    /// Takes back what the journal did, the last first: written files get their bytes back (the ones that weren't there go), made files
+    /// go, moves go back and made folders go while they're empty. What can't be put back is logged and the rest goes on
+    /// </summary>
+    public void Rollback()
+    {
+        foreach (var (path, before) in Enumerable.Reverse(_overwritten))
+        {
+            TryUndo(() =>
+            {
+                if (before == null)
+                {
+                    if (File.Exists(path))
+                    {
+                        File.Delete(path);
+                    }
+                }
+                else
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    File.WriteAllBytes(path, before);
+                }
+
+                AssetFileStamps.Record(path);
+                LinkIndex.Written(path);
+            }, path);
+        }
+
+        foreach (var file in Enumerable.Reverse(_createdFiles))
+        {
+            TryUndo(() => File.Delete(file), file);
+        }
+
+        foreach (var (from, to, isDirectory) in Enumerable.Reverse(_moves))
+        {
+            TryUndo(() =>
+            {
+                if (isDirectory)
+                {
+                    Directory.Move(to, from);
+                }
+                else
+                {
+                    File.Move(to, from);
+                }
+            }, to);
+        }
+
+        foreach (var directory in Enumerable.Reverse(_createdDirectories))
+        {
+            TryUndo(() =>
+            {
+                if (Directory.Exists(directory) && !Directory.EnumerateFileSystemEntries(directory).Any())
+                {
+                    Directory.Delete(directory);
+                }
+            }, directory);
+        }
+    }
+
+    /// <summary>
+    /// Every file and folder the journal knows of: what was written, made and moved
+    /// </summary>
+    public IEnumerable<string> Paths => _overwritten.Select(entry => entry.Path).Concat(_createdFiles).Concat(_moves.SelectMany(move => new[] { move.From, move.To }))
+        .Concat(_createdDirectories);
+
+    private static void TryUndo(Action undo, string path)
+    {
+        try
+        {
+            undo();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Log.WriteLine($"Couldn't put {path} back: {exception.Message}", Log.LogType.Error);
+        }
+    }
+
+    /// <summary>
+    /// Keeps the journal in the folder in place of what's there: its manifest and the bytes written over, paths relative to the root
+    /// </summary>
+    public void Persist(string folder, string root)
+    {
+        var temporary = $"{Path.TrimEndingDirectorySeparator(folder)}.writing";
+        if (Directory.Exists(temporary))
+        {
+            Directory.Delete(temporary, true);
+        }
+
+        Directory.CreateDirectory(Path.Combine(temporary, BeforeFolder));
+        var manifest = new Manifest();
+        for (var i = 0; i < _overwritten.Count; i++)
+        {
+            var (path, before) = _overwritten[i];
+            string? kept = null;
+            if (before != null)
+            {
+                kept = $"{i:D5}.bin";
+                File.WriteAllBytes(Path.Combine(temporary, BeforeFolder, kept), before);
+            }
+
+            manifest.Overwritten.Add(new ManifestFile { Path = Relative(root, path), Before = kept });
+        }
+
+        manifest.Created.AddRange(_createdFiles.Select(file => Relative(root, file)));
+        manifest.Directories.AddRange(_createdDirectories.Select(directory => Relative(root, directory)));
+        manifest.Moves.AddRange(_moves.Select(move => new ManifestMove { From = Relative(root, move.From), To = Relative(root, move.To), IsDirectory = move.IsDirectory }));
+        manifest.After.AddRange(_after.Select(state => new ManifestState { Path = Relative(root, state.Path), Length = state.Length, Ticks = state.Ticks, Sha256 = state.Sha256 }));
+        File.WriteAllText(Path.Combine(temporary, ManifestName), JsonConvert.SerializeObject(manifest, Formatting.Indented));
+        if (Directory.Exists(folder))
+        {
+            Directory.Delete(folder, true);
+        }
+
+        Directory.Move(temporary, folder);
+    }
+
+    /// <summary>
+    /// The journal kept in the folder, none when there's none or it doesn't read
+    /// </summary>
+    public static FileJournal? Load(string folder, string root)
+    {
+        var path = Path.Combine(folder, ManifestName);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            var manifest = JsonConvert.DeserializeObject<Manifest>(File.ReadAllText(path)) ?? throw new InvalidDataException("The journal is empty");
+            var journal = new FileJournal();
+            foreach (var file in manifest.Overwritten)
+            {
+                var full = Full(root, file.Path);
+                journal._overwrittenPaths.Add(full);
+                journal._overwritten.Add((full, file.Before == null ? null : File.ReadAllBytes(Path.Combine(folder, BeforeFolder, Path.GetFileName(file.Before)))));
+            }
+
+            journal._createdFiles.AddRange(manifest.Created.Select(file => Full(root, file)));
+            journal._createdDirectories.AddRange(manifest.Directories.Select(directory => Full(root, directory)));
+            journal._moves.AddRange(manifest.Moves.Select(move => (Full(root, move.From), Full(root, move.To), move.IsDirectory)));
+            journal._after.AddRange(manifest.After.Select(state => new FileState(Full(root, state.Path), state.Length, state.Ticks, state.Sha256)));
+            return journal;
+        }
+        catch (Exception exception) when (exception is JsonException or IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Log.WriteLine($"The journal in {folder} couldn't be read: {exception.Message}", Log.LogType.Warning);
+            return null;
+        }
+    }
+
+    private static string Relative(string root, string path) => Path.GetRelativePath(root, Path.GetFullPath(path)).Replace('\\', '/');
+
+    // A path that leads out of the root is no journal's
+    private static string Full(string root, string relative)
+    {
+        var full = Path.GetFullPath(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)));
+        var top = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar;
+        if (!full.StartsWith(top, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+        {
+            throw new InvalidDataException($"The journal names {relative}, which isn't in the project");
+        }
+
+        return full;
+    }
+
+    private sealed class Manifest
+    {
+        public List<ManifestFile> Overwritten { get; set; } = [];
+        public List<string> Created { get; set; } = [];
+        public List<string> Directories { get; set; } = [];
+        public List<ManifestMove> Moves { get; set; } = [];
+        public List<ManifestState> After { get; set; } = [];
+    }
+
+    private sealed class ManifestFile
+    {
+        public string Path { get; set; } = string.Empty;
+        public string? Before { get; set; }
+    }
+
+    private sealed class ManifestMove
+    {
+        public string From { get; set; } = string.Empty;
+        public string To { get; set; } = string.Empty;
+        public bool IsDirectory { get; set; }
+    }
+
+    private sealed class ManifestState
+    {
+        public string Path { get; set; } = string.Empty;
+        public long Length { get; set; }
+        public long Ticks { get; set; }
+        public string? Sha256 { get; set; }
+    }
+}

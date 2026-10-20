@@ -66,19 +66,11 @@ internal static class UsageCaptions
     // A chunk's own values of an asset it shares by the asset and the value's place in it
     private static string Metadata(IAsset holder, string? path)
     {
-        if (holder is not LevelChunk chunk || path == null)
+        if (holder is not LevelChunk chunk || path == null || LinkPlaces.ChunkValueOf(chunk, path) is not var (overridden, within))
         {
             return Of(holder.GetType(), path);
         }
 
-        var segments = AssetOverrides.Segments(path);
-        if (segments is not [".Overrides", var index, ".Values", var key, ..] || !JsonPaths.IsIndex(index, out var place) || place >= chunk.Overrides.Count)
-        {
-            return Of(holder.GetType(), path);
-        }
-
-        var overridden = chunk.Overrides[place].Asset;
-        var within = segments.Skip(4).Aggregate(key[1..], JsonPaths.Append);
         var assets = AssetManager.Get();
         var value = assets.DoesAssetExist(overridden) ? OfDocument(assets.GetAsset(overridden), within) : Of(null, within);
         return $"Own values of {NameOf(overridden)}{Between}{value}";

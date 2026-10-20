@@ -370,7 +370,7 @@ public static partial class AssetRelocation
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException or ProjectException)
         {
-            journal.Undo();
+            journal.Rollback();
             throw new IOException($"{plan.Set.Item.Alias} couldn't be copied, nothing was made: {exception.Message}", exception);
         }
 
