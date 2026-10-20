@@ -346,7 +346,7 @@ public sealed class AssetCreationEntriesTests : IDisposable
         Assert.Equal(2, made.Count);
         Assert.Contains(made[1].Asset.URI, chunk.ChunkResources);
         var row = Assert.Single(folder.Children);
-        Assert.Equal(["Inspect", "Show in the scene", "", "Rename (F2)", "Delete (Del)"], tree.GetMenu(row).Select(entry => entry.Header));
+        Assert.Equal(["Inspect", "Show in the scene", "", "Rename (F2)", "Delete (Del)", "", "Find usages"], tree.GetMenu(row).Select(entry => entry.Header));
         Assert.True(ChunkResourcesTreeViewModel.CanDelete(row));
         tree.Delete(row);
         Pump();

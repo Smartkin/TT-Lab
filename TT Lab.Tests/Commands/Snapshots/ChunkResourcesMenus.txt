@@ -12,6 +12,8 @@ Resource 'Waypoint'
   Rename (F2)
   Duplicate
   Delete (Del)
+  ---
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
 TypeFolder 'Camera'
   Create Camera
 LayoutFolder 'Layout 4 (Cameras)'
@@ -23,12 +25,16 @@ Resource 'View'
   Rename (F2)
   Duplicate
   Delete (Del)
+  ---
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
 TypeFolder 'Chunk Links'
   Add a chunk link
 Resource 'Chunk Links'
   Inspect
   Show in the scene
   Add a chunk link
+  ---
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
 TypeFolder 'Object Instance'
   Create Object Instance of Crash
 LayoutFolder 'Layout 0 (Main)'
@@ -40,12 +46,16 @@ Resource 'Instance 0'
   Rename (F2)
   Duplicate
   Delete (Del)
+  ---
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
 TypeFolder 'Particles'
   Add a particle emitter
 Resource 'Particles'
   Inspect
   Show in the scene
   Add a particle emitter
+  ---
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
 TypeFolder 'Path'
   Create Path
 TypeFolder 'Position'
@@ -54,6 +64,8 @@ TypeFolder 'Scenery'
 Resource 'Scenery 0'
   Inspect
   Show in the scene
+  ---
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
 TypeFolder 'Trigger'
   Create Trigger
 # A chunk without its scene
@@ -73,6 +85,8 @@ Resource 'Waypoint'
   Rename (F2)
   Duplicate disabled
   Delete (Del)
+  ---
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
 TypeFolder 'Camera'
   Create Camera disabled
   Open the chunk's scene to make new ones disabled
@@ -86,6 +100,8 @@ Resource 'View'
   Rename (F2)
   Duplicate disabled
   Delete (Del)
+  ---
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
 TypeFolder 'Chunk Links'
   Add a chunk link disabled
   Open the chunk's scene to make new ones disabled
@@ -94,6 +110,8 @@ Resource 'Chunk Links'
   Show in the scene disabled
   Add a chunk link disabled
   Open the chunk's scene to make new ones disabled
+  ---
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
 TypeFolder 'Object Instance'
   Create Object Instance of Crash disabled
   Open the chunk's scene to make new ones disabled
@@ -107,6 +125,8 @@ Resource 'Instance 0'
   Rename (F2)
   Duplicate disabled
   Delete (Del)
+  ---
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
 TypeFolder 'Particles'
   Add a particle emitter disabled
   Open the chunk's scene to make new ones disabled
@@ -115,6 +135,8 @@ Resource 'Particles'
   Show in the scene disabled
   Add a particle emitter disabled
   Open the chunk's scene to make new ones disabled
+  ---
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
 TypeFolder 'Path'
   Create Path disabled
   Open the chunk's scene to make new ones disabled
@@ -125,6 +147,8 @@ TypeFolder 'Scenery'
 Resource 'Scenery 0'
   Inspect
   Show in the scene disabled
+  ---
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
 TypeFolder 'Trigger'
   Create Trigger disabled
   Open the chunk's scene to make new ones disabled
@@ -140,3 +164,5 @@ Resource 'Surface'
   Rename (F2)
   Duplicate
   Delete (Del)
+  ---
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"

@@ -244,8 +244,8 @@ public sealed class CommandRegistryTests : IDisposable
                 Click(headerWindow, more);
                 var flyout = Assert.IsType<MenuFlyout>(more.Flyout);
                 await WaitUntil(() => flyout.IsOpen);
-                var open = Assert.IsType<MenuItem>(Assert.Single(flyout.Items));
-                Assert.Equal("Open the crate", open.Header);
+                // Find usages is every asset's
+                var open = flyout.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Open the crate"));
                 Assert.True(open.IsEnabled);
                 await Pick(() => open.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)));
                 Assert.Equal(((IAsset)crate, AssetCommandPlaces.AssetHeader, (DocumentViewModel?)headerDocument), ran[2]);
@@ -258,7 +258,7 @@ public sealed class CommandRegistryTests : IDisposable
 
             var camera = _project.Add(new Camera { Chunk = "default", LayoutID = 4 }, "Camera");
             camera.SetData(new CameraData(camera));
-            Assert.False(MoreButtonShows(camera));
+            Assert.DoesNotContain("Open the crate", await MoreItems(camera));
         }
         finally
         {
@@ -282,7 +282,7 @@ public sealed class CommandRegistryTests : IDisposable
             var row = crate.GetResourceTreeElement();
             await row.CreateContextMenuAction();
             Assert.DoesNotContain(row.MenuOptions, option => Equals(option.Header, "Header only"));
-            Assert.True(MoreButtonShows(crate));
+            Assert.Contains("Header only", await MoreItems(crate));
         }
         finally
         {
@@ -388,8 +388,8 @@ public sealed class CommandRegistryTests : IDisposable
         {
             var window = shell.Window.FindControl<Menu>("MainMenu")!.Items.OfType<MenuItem>().Single(top => ShellMenuPlacement.GetMenu(top) == ShellMenus.Window);
             var headers = window.Items.Select(item => (item as MenuItem)?.Header as string ?? "---").ToList();
-            // With the panels, after TT Lab's own
-            Assert.Equal(headers.IndexOf("Prefabs") + 1, headers.IndexOf("Test Panel"));
+            // With the panels, after TT Lab's own (the Usages panel the last of them)
+            Assert.Equal(headers.IndexOf("Usages") + 1, headers.IndexOf("Test Panel"));
             Assert.False(shell.Factory.IsInLayout(panel));
 
             window.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Test Panel")).Command!.Execute(null);
@@ -511,12 +511,21 @@ public sealed class CommandRegistryTests : IDisposable
         _ => [dockable],
     };
 
-    private static bool MoreButtonShows(IAsset asset)
+    // What the asset header's More menu offers, none when it doesn't show
+    private static async Task<List<string>> MoreItems(IAsset asset)
     {
         var (window, document, more) = ShowHeader(asset);
         try
         {
-            return more.IsEffectivelyVisible;
+            if (!more.IsEffectivelyVisible)
+            {
+                return [];
+            }
+
+            Click(window, more);
+            var flyout = Assert.IsType<MenuFlyout>(more.Flyout);
+            await WaitUntil(() => flyout.IsOpen);
+            return flyout.Items.OfType<MenuItem>().Select(item => item.Header as string ?? string.Empty).ToList();
         }
         finally
         {

@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:usages="clr-namespace:TT_Lab.ViewModels.Usages"
+             x:DataType="usages:UsagesViewModel"
+             mc:Ignorable="d" d:DesignWidth="500" d:DesignHeight="300"
+             x:Class="TT_Lab.Views.Usages.UsagesView">
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="6,4">
+            <Button DockPanel.Dock="Right" x:Name="Refresh" Content="Find again" Click="Refresh_OnClick" IsEnabled="{Binding !IsSearching}"
+                    IsVisible="{Binding Target, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="Looks for what links to it again"/>
+            <StackPanel Orientation="Vertical" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                           IsVisible="{Binding Target, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                <TextBlock x:Name="Status" Text="{Binding Status}" Opacity="0.7" TextWrapping="Wrap"/>
+            </StackPanel>
+        </DockPanel>
+        <TreeView x:Name="UsagesTree" ItemsSource="{Binding Holders}" DoubleTapped="UsagesTree_OnDoubleTapped" KeyDown="UsagesTree_OnKeyDown">
+            <TreeView.Styles>
+                <Style Selector="TreeViewItem" x:DataType="usages:UsageHolderRow">
+                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                </Style>
+            </TreeView.Styles>
+            <TreeView.DataTemplates>
+                <TreeDataTemplate DataType="usages:UsageHolderRow" ItemsSource="{Binding Locations}">
+                    <StackPanel Orientation="Horizontal" Spacing="6" Background="Transparent" ToolTip.Tip="{Binding Detail}">
+                        <StackPanel.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Locate in Project Tree" Click="Locate_OnClick"
+                                          IsEnabled="{Binding Asset, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                            </ContextMenu>
+                        </StackPanel.ContextMenu>
+                        <Image Source="{Binding Icon}" Width="16" Height="16" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Caption}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Detail}" Opacity="0.6" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Count}" Opacity="0.6" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </TreeDataTemplate>
+                <DataTemplate DataType="usages:UsageRow">
+                    <StackPanel Orientation="Horizontal" Spacing="6" Background="Transparent" ToolTip.Tip="Double click to open it here">
+                        <StackPanel.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Open" Click="Open_OnClick"/>
+                            </ContextMenu>
+                        </StackPanel.ContextMenu>
+                        <TextBlock Text="{Binding Caption}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Detail}" Opacity="0.6" FontStyle="Italic" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </DataTemplate>
+            </TreeView.DataTemplates>
+        </TreeView>
+    </DockPanel>
+</UserControl>

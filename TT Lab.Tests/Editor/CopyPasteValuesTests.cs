@@ -755,7 +755,7 @@ public sealed class CopyPasteValuesTests : IDisposable
     {
         var gameObject = AddObject("_Bossarea_Earth_300404_1430_BossActorsOnly_Bossarea_e3earthhub_mechoonly_cutsceneonly_act_CORTEX_TRAINING_MINIBOSS_252", 0x30, _ => { });
         var document = Open(gameObject);
-        var window = new Window { Content = new DocumentView { ViewModel = document }, Width = 500, Height = 400 };
+        var window = new Window { Content = new DocumentView { ViewModel = document }, Width = 700, Height = 400 };
         window.Show();
         for (var i = 0; i < 10; i++)
         {
@@ -763,10 +763,10 @@ public sealed class CopyPasteValuesTests : IDisposable
         }
 
         var header = window.GetVisualDescendants().OfType<DocumentModelView>().First(view => view.ViewModel!.IsAssetRoot).Header;
-        // Edit in Blender is only a model's
+        // Edit in Blender is only a model's, the More menu every asset's (Find usages): the window is wide enough to leave the alias some room
         var icons = ((StackPanel)Assert.Single(window.GetVisualDescendants().OfType<Button>(), button => Equals(ToolTip.GetTip(button), DocumentNodeViewModel.CopyAssetValuesHint)).Parent!)
             .Children.Where(icon => icon.IsVisible).ToList();
-        Assert.Equal(3, icons.Count);
+        Assert.Equal(4, icons.Count);
         Assert.All(icons, icon =>
         {
             var right = Avalonia.VisualExtensions.TranslatePoint(icon, new Avalonia.Point(icon.Bounds.Width, 0), header)!.Value.X;
