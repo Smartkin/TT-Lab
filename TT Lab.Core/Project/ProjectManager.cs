@@ -711,7 +711,7 @@ namespace TT_Lab.Project
                 }
                 else if (retail.Count > 0)
                 {
-                    (TellRetailFilesChanged ?? _host.TellRetailFilesChanged)(retail);
+                    TellRetailFiles(retail);
                 }
             }
 
@@ -722,6 +722,97 @@ namespace TT_Lab.Project
         /// Tells of the game's files another program wrote while they're read-only, the host's notice by default, tests take it themselves
         /// </summary>
         internal Action<IReadOnlyCollection<string>>? TellRetailFilesChanged { get; set; }
+
+        internal void TellRetailFiles(IReadOnlyCollection<string> paths) => (TellRetailFilesChanged ?? _host.TellRetailFilesChanged)(paths);
+
+        /// <summary>
+        /// Asks what switching legacy mode off makes of what the project wrote of the game's packages in place, the host's question by
+        /// default, tests answer it themselves
+        /// </summary>
+        internal Func<int, Task<LegacySwitchOff>>? AskLegacySwitchOff { get; set; }
+
+        internal Task<LegacySwitchOff> AskToSwitchLegacyModeOff(int written) => (AskLegacySwitchOff ?? _host.AskLegacySwitchOffAsync)(written);
+
+        // Why something the project needed for a change of its own didn't happen, the host's message
+        internal void Tell(string title, string message)
+        {
+            Log.WriteLine(message, Log.LogType.Warning);
+            _host.ReportError(title, message);
+        }
+
+        /// <summary>
+        /// Shows how a long operation goes, the host's progress (TT Lab's dialogue, the log's lines without it)
+        /// </summary>
+        public IProgressSession ShowProgress(string title) => _host.ShowProgress(title);
+
+        /// <summary>
+        /// Closes the open project, the editors asked about their unsaved changes first (which can cancel it: false then, nothing done), runs
+        /// the work with the project's folder while it's closed and opens the project again, whatever the work did. The work's failure is
+        /// thrown once the project is open again, its steps show in the host's progress
+        /// </summary>
+        public async Task<bool> CloseAndReopenAsync(string title, Func<string, IProgress<string>, CancellationToken, Task> whileClosed, CancellationToken cancel = default)
+        {
+            // Asked before the progress shows, which takes the window's input
+            if (OpenedProject == null || !await CloseEditorsAsync())
+            {
+                return false;
+            }
+
+            using var progress = ShowProgress(title);
+            return await CloseAndReopenAsync(progress, whileClosed, cancel);
+        }
+
+        // The same with progress shown already: what closes and opens a project more than once shows one
+        internal async Task<bool> CloseAndReopenAsync(IProgressSession progress, Func<string, IProgress<string>, CancellationToken, Task> whileClosed, CancellationToken cancel)
+        {
+            if (OpenedProject is not { } project || !await CloseEditorsAsync())
+            {
+                return false;
+            }
+
+            var folder = project.ProjectPath;
+
+            progress.Report("Closing the project");
+            CloseProject();
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancel, progress.CancellationToken);
+            var steps = new Progress<string>(step => progress.Report(step));
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo? failure = null;
+            try
+            {
+                await Task.Run(() => whileClosed(folder, steps, linked.Token), CancellationToken.None);
+            }
+            catch (Exception exception)
+            {
+                failure = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
+            }
+
+            progress.Report("Opening the project again");
+            await OpenProjectAsync(folder);
+            failure?.Throw();
+            return true;
+        }
+
+        // The open editors closed, asked about their unsaved changes first: false when that was cancelled
+        internal async Task<bool> CloseEditorsAsync()
+        {
+            return OpenedProject is not { } project || EditorHost.Current is not { } editors
+                   || await editors.CloseEditorsReferencing(project.AssetManager.GetAssets().Select(asset => asset.URI).ToHashSet());
+        }
+
+        // Opens the project of the folder like OpenProject and waits for it: whether it opened
+        internal async Task<bool> OpenProjectAsync(string folder)
+        {
+            var projectFiles = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.tson") : [];
+            if (projectFiles.Length == 0)
+            {
+                Log.WriteLine($"Can't open the project, there's no TT Lab project in {folder}", Log.LogType.Warning);
+                return false;
+            }
+
+            IsOpeningProject = true;
+            await Task.Run(() => OpenProjectFileAsync(projectFiles[0]));
+            return OpenedProject != null;
+        }
 
         /// <summary>
         /// What's told of the game's files another program changed while they're read-only

@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using TT_Lab.Project;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
@@ -25,6 +27,34 @@ public interface IProjectHost
     // Files of the game's packages another program wrote while they're read-only (their data files, by their full paths): what the
     // project shows of the game's assets is no longer the game's, a notice that doesn't wait for an answer
     void TellRetailFilesChanged(IReadOnlyCollection<string> paths);
+
+    // Switching legacy mode off: what becomes of what the project wrote of the game's packages in place (that many of the game's assets,
+    // none when only their files changed): the project's overrides, discarded, or legacy mode stays on
+    Task<LegacySwitchOff> AskLegacySwitchOffAsync(int written);
+
+    // Shows how a long operation goes until it's disposed, its steps and a way to cancel it (the session's token)
+    IProgressSession ShowProgress(string title);
+}
+
+// What switching legacy mode off makes of what the project wrote of the game's packages in place
+public enum LegacySwitchOff
+{
+    // The project's overrides of the game's assets, the game's packages unpacked again
+    Convert,
+    // Gone, the game's packages unpacked again
+    Discard,
+    // Legacy mode stays on
+    Cancel
+}
+
+// A long operation shown while it goes, from any thread
+public interface IProgressSession : IDisposable
+{
+    // What it's doing now and how far it got (0 to 1, none when it can't tell)
+    void Report(string step, double? fraction = null);
+
+    // Cancelled when the user gives up on it
+    CancellationToken CancellationToken { get; }
 }
 
 // What a project without the game's packages lacks and needs (Check), and the folders the preferences have the game's files in (Found),
@@ -53,5 +83,32 @@ public sealed class HeadlessProjectHost : IProjectHost
     public void TellRetailFilesChanged(IReadOnlyCollection<string> paths)
     {
         Log.WriteLine(ProjectManager.RetailFilesChangedNotice(paths), Log.LogType.Warning);
+    }
+
+    public Task<LegacySwitchOff> AskLegacySwitchOffAsync(int written) => Task.FromResult(LegacySwitchOff.Cancel);
+
+    public IProgressSession ShowProgress(string title) => new LoggedProgress(title);
+}
+
+// A long operation's steps in the log, nothing cancels it
+public sealed class LoggedProgress(string title) : IProgressSession
+{
+    private string? _step;
+
+    public CancellationToken CancellationToken => CancellationToken.None;
+
+    public void Report(string step, double? fraction = null)
+    {
+        if (step == _step)
+        {
+            return;
+        }
+
+        _step = step;
+        Log.WriteLine($"{title}: {step}");
+    }
+
+    public void Dispose()
+    {
     }
 }

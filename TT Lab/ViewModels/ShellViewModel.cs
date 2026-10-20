@@ -520,7 +520,8 @@ public class ShellViewModel : Screen, ILabManager
 
     public Boolean TreeOptionsVisibility => ProjectOpened;
 
-    public String WindowTitle => _projectManager.OpenedProject is { } project ? $"TT Lab - {project.Name}" : "TT Lab";
+    // A project writing the game's packages in place says so
+    public String WindowTitle => _projectManager.OpenedProject is { } project ? $"TT Lab - {project.Name}{(project.LegacyMode ? " (legacy)" : string.Empty)}" : "TT Lab";
 
     public LogViewModel Logger { get; }
 

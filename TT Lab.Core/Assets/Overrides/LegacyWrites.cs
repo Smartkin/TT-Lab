@@ -110,6 +110,18 @@ public static class LegacyWrites
     }
 
     /// <summary>
+    /// Forgets what's recorded of the project of the folder, read from its file again when it's asked about: switching legacy mode off
+    /// changed the file past the recording
+    /// </summary>
+    internal static void Forget(string projectFolder)
+    {
+        lock (Lock)
+        {
+            Projects.Remove(Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectFolder)));
+        }
+    }
+
+    /// <summary>
     /// Writes what's recorded and not written yet
     /// </summary>
     public static void Flush()

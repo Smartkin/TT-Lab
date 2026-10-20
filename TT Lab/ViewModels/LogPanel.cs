@@ -24,9 +24,15 @@ public static class LogPanel
         Log.Cleared += OnCleared;
     }
 
+    // A flush posted to a dispatcher that went away never runs (the tests' sessions make the dispatcher again between tests, a project
+    // opened in the background logs past its test's end): a panel attached schedules one again with the next line
     public static void Attach(LogViewModel? log)
     {
-        panel = log;
+        lock (PendingLock)
+        {
+            panel = log;
+            isFlushScheduled = false;
+        }
     }
 
     private static void OnLineWritten(string line, Log.LogType type)

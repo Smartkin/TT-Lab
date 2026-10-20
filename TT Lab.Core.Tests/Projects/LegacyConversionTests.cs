@@ -1,0 +1,308 @@
+using TT_Lab.AssetData;
+using TT_Lab.AssetData.Code;
+using TT_Lab.AssetData.Code.Behaviour;
+using TT_Lab.AssetData.Instance;
+using TT_Lab.Assets;
+using TT_Lab.Assets.Code;
+using TT_Lab.Assets.Instance;
+using TT_Lab.Assets.Overrides;
+using TT_Lab.Hosting;
+using TT_Lab.Project;
+using TT_Lab.Tests.Support;
+using TT_Lab.Util;
+using GamePlatform = TT_Lab.Project.Project.GamePlatform;
+using Path = System.IO.Path;
+
+namespace TT_Lab.Tests.Projects;
+
+// Switching legacy mode off: what the project wrote of the game's packages in place becomes its overrides of them (what was made there its
+// own, under the game's package's name) or goes, the packages unpacked again from the game's files (here a copy of them as unpacking wrote
+// them); a failure on the way leaves the project's files as they were. And what keeps a project's changes of the game's assets from being a
+// mod
+[Collection(ProjectCollection.Name)]
+public sealed class LegacyConversionTests : IDisposable
+{
+    private const string Beach = "levels/earth/hub/beach";
+
+    private readonly TestProject _project = new();
+    private readonly string _unpacked;
+    private readonly Func<ProjectManager, string, IReadOnlyCollection<GamePlatform>, string, IProgress<string>, CancellationToken, Task<bool>> _unpack = LegacyConversion.Unpack;
+    private readonly List<IReadOnlyCollection<GamePlatform>> _unpackedVersions = [];
+    private GameObject _crab = null!;
+    private BehaviourGraph _graph = null!;
+    private ObjectInstance _crab0 = null!;
+    private LevelChunk _beach = null!;
+
+    public LegacyConversionTests()
+    {
+        _unpacked = Path.Combine(_project.Root, "unpacked");
+        // The game's packages unpacked again are what unpacking wrote of them first
+        LegacyConversion.Unpack = (_, _, versions, destination, _, _) =>
+        {
+            _unpackedVersions.Add(versions);
+            foreach (var name in versions.SelectMany(version => new[] { RetailPackages.NameOf(version, true), RetailPackages.NameOf(version, false) }))
+            {
+                CopyFolder(Path.Combine(_unpacked, name), Path.Combine(destination, "assets", name));
+            }
+
+            return Task.FromResult(true);
+        };
+    }
+
+    public void Dispose()
+    {
+        LegacyConversion.Unpack = _unpack;
+        LegacyConversion.Step = null;
+        _project.Dispose();
+    }
+
+    private ProjectManager Manager => _project.Manager;
+
+    private TT_Lab.Project.Project Opened => (TT_Lab.Project.Project)Manager.OpenedProject!;
+
+    private string ProjectFolder => _project.Project.ProjectPath;
+
+    private string Fresh => Path.Combine(ProjectFolder, "build", LegacyConversion.FreshFolder);
+
+    // The game's assets unpacked, then changed in legacy mode: the crab's values and the graph's script written in place, an instance made
+    // in the beach and saved with it
+    private void UnpackAndChangeInPlace()
+    {
+        _crab = _project.Add(new GameObject(), "Crab", 0x10);
+        _crab.SetData(new GameObjectData(_crab) { Name = "CRAB", ExitPointCount = 2 });
+        _graph = _project.Add(new BehaviourGraph(), "COM_CRAB", 0x11);
+        _graph.SetData(new BehaviourGraphData(_graph) { Graph = "behaviour COM_CRAB {}" });
+        _crab0 = AddInstance("Crab 0", 0);
+        _beach = new LevelChunk(_project.Project.Ps2Package.URI, "beach") { AdditionalPath = Beach, ChunkResources = [_crab0.URI] };
+        _beach.RegenerateUri();
+        _project.AssetManager.AddAsset(_beach);
+        _project.WriteRetail();
+        RetailManifest.Write(_project.Project, RetailPackages.Names);
+        foreach (var name in RetailPackages.Names)
+        {
+            CopyFolder(Path.Combine(_project.AssetsPath, name), Path.Combine(_unpacked, name));
+        }
+
+        ((IAsset)_crab).GetData<GameObjectData>().ExitPointCount = 4;
+        _crab.Save();
+        ((IAsset)_graph).GetData<BehaviourGraphData>().Graph = "behaviour COM_CRAB { state Walk {} }";
+        _graph.Save();
+        var crab1 = AddInstance("Crab 1", 1);
+        crab1.Serialize(SerializationFlags.SaveData);
+        _beach.ChunkResources.Add(crab1.URI);
+        _beach.Serialize();
+    }
+
+    private ObjectInstance AddInstance(string name, UInt32 id)
+    {
+        var instance = _project.Add(new ObjectInstance { Chunk = Beach, AdditionalPath = Beach, LayoutID = 0 }, name, id, _project.Project.Ps2Package);
+        instance.SetData(new ObjectInstanceData(instance));
+        return instance;
+    }
+
+    private static void CopyFolder(string from, string to)
+    {
+        if (!Directory.Exists(from))
+        {
+            return;
+        }
+
+        foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Combine(to, Path.GetRelativePath(from, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target, true);
+        }
+    }
+
+    // Every file of a folder by its path in it, with its SHA-256
+    private static Dictionary<string, string> FilesOf(string folder)
+    {
+        return Directory.Exists(folder)
+            ? Directory.GetFiles(folder, "*", SearchOption.AllDirectories).ToDictionary(file => Path.GetRelativePath(folder, file).Replace('\\', '/'), FileListing.Sha256OfFile)
+            : [];
+    }
+
+    private Dictionary<string, string> RetailFiles(string assets) => RetailPackages.Names.ToDictionary(name => name, name => string.Join("\n", FilesOf(Path.Combine(assets, name))
+        .OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"{pair.Key} {pair.Value}")));
+
+    private Dictionary<string, string> OwnFiles() => FilesOf(Path.Combine(_project.AssetsPath, "Test"));
+
+    private static bool ProjectFileSaysLegacy(string folder)
+    {
+        var file = Directory.GetFiles(folder, "*.tson").Single();
+        return Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(file))["LegacyMode"]!.ToObject<bool>();
+    }
+
+    [Fact]
+    public async Task WhatWasWrittenInPlaceBecomesTheProjectsOverrides()
+    {
+        UnpackAndChangeInPlace();
+        var asked = new List<int>();
+        Manager.AskLegacySwitchOff = written =>
+        {
+            asked.Add(written);
+            return Task.FromResult(LegacySwitchOff.Convert);
+        };
+
+        Assert.True(await LegacyConversion.TurnOffAsync(Manager));
+
+        // The crab, the graph, the beach and the instance made in it
+        Assert.Equal([4], asked);
+        Assert.Equal(GamePlatform.PS2, Assert.Single(Assert.Single(_unpackedVersions)));
+        var project = Opened;
+        Assert.NotSame(_project.Project, project);
+        Assert.False(project.LegacyMode);
+        Assert.False(ProjectFileSaysLegacy(ProjectFolder));
+        // The game's packages are what unpacking wrote, and say so
+        Assert.Equal(RetailFiles(_unpacked), RetailFiles(_project.AssetsPath));
+        foreach (var name in RetailPackages.Names)
+        {
+            Assert.True((await RetailManifest.VerifyAsync(project, name)).IsUnchanged, name);
+        }
+
+        var crab = project.AssetManager.GetAsset<GameObject>(_crab.URI);
+        Assert.Equal((byte)4, ((IAsset)crab).GetData<GameObjectData>().ExitPointCount);
+        Assert.Equal(["AssetData.ExitPointCount"], project.Overrides.ProjectOverrideOf(crab)!.Override.Delta.Set.Keys);
+        var graph = project.AssetManager.GetAsset<BehaviourGraph>(_graph.URI);
+        Assert.Equal("behaviour COM_CRAB { state Walk {} }", ((IAsset)graph).GetData<BehaviourGraphData>().Graph);
+        Assert.NotNull(project.Overrides.ReplacementPath(graph));
+
+        // What was made in the game's beach is the project's addition to it, which the beach's override lists
+        var moved = new LabURI($"res://Test/PS2/{Beach}/ObjectInstance/Layout_0/Crab 1");
+        var crab1 = project.AssetManager.GetAsset<ObjectInstance>(moved);
+        Assert.Equal(project.BasePackage.URI, crab1.Package);
+        Assert.Equal(project.Ps2Package.URI, crab1.Extends);
+        var beach = project.AssetManager.GetAsset<LevelChunk>(_beach.URI);
+        Assert.Equal([_crab0.URI, moved], beach.ChunkResources);
+        Assert.True(beach.Owns(crab1));
+        Assert.False(project.AssetManager.DoesAssetExist(new LabURI($"res://PS2/{Beach}/ObjectInstance/Layout_0/Crab 1")));
+
+        Assert.Empty(LegacyWrites.Of(project));
+        Assert.False(File.Exists(LegacyWrites.PathOf(project)));
+        Assert.False(Directory.Exists(Fresh));
+        Assert.DoesNotContain(Directory.GetDirectories(Path.Combine(ProjectFolder, "build")), folder => Path.GetFileName(folder).StartsWith("legacy-backup", StringComparison.Ordinal));
+        Assert.Null(await RetailState.WhyNotExportableAsync(project));
+    }
+
+    [Fact]
+    public async Task WhatWasWrittenInPlaceCanGo()
+    {
+        UnpackAndChangeInPlace();
+        Manager.AskLegacySwitchOff = _ => Task.FromResult(LegacySwitchOff.Discard);
+
+        Assert.True(await LegacyConversion.TurnOffAsync(Manager));
+
+        var project = Opened;
+        Assert.False(project.LegacyMode);
+        Assert.Equal(RetailFiles(_unpacked), RetailFiles(_project.AssetsPath));
+        Assert.Equal(["Test.json"], OwnFiles().Keys.ToList());
+        Assert.Equal((byte)2, ((IAsset)project.AssetManager.GetAsset<GameObject>(_crab.URI)).GetData<GameObjectData>().ExitPointCount);
+        Assert.Equal([_crab0.URI], project.AssetManager.GetAsset<LevelChunk>(_beach.URI).ChunkResources);
+        Assert.Empty(LegacyWrites.Of(project));
+        Assert.False(Directory.Exists(Fresh));
+    }
+
+    // Anything failing once the project's files are being changed puts them back as they were, the project in legacy mode as before
+    [Fact]
+    public async Task AFailureLeavesTheProjectsFilesAsTheyWere()
+    {
+        UnpackAndChangeInPlace();
+        LegacyWrites.Flush();
+        var retail = RetailFiles(_project.AssetsPath);
+        var own = OwnFiles();
+        var legacy = await File.ReadAllTextAsync(LegacyWrites.PathOf(_project.Project));
+        Manager.AskLegacySwitchOff = _ => Task.FromResult(LegacySwitchOff.Convert);
+        LegacyConversion.Step = step =>
+        {
+            if (step == "swapped")
+            {
+                throw new IOException("A file of the game's packages is open in another program");
+            }
+        };
+
+        Assert.False(await LegacyConversion.TurnOffAsync(Manager));
+
+        Assert.Equal(retail, RetailFiles(_project.AssetsPath));
+        Assert.Equal(own, OwnFiles());
+        Assert.Equal(legacy, await File.ReadAllTextAsync(LegacyWrites.PathOf(_project.Project)));
+        Assert.True(ProjectFileSaysLegacy(ProjectFolder));
+        Assert.True(Opened.LegacyMode);
+        Assert.Equal(4, LegacyWrites.Of(Opened).Count);
+        Assert.False(Directory.Exists(Fresh));
+        Assert.DoesNotContain(Directory.GetDirectories(Path.Combine(ProjectFolder, "build")), folder => Path.GetFileName(folder).StartsWith("legacy-backup", StringComparison.Ordinal));
+    }
+
+    // A chunk made in the game's packages can't be the project's addition: nothing changes, the project says why
+    [Fact]
+    public async Task AChunkMadeInTheGamesPackagesKeepsLegacyModeOn()
+    {
+        UnpackAndChangeInPlace();
+        var reef = new LevelChunk(_project.Project.Ps2Package.URI, "reef") { AdditionalPath = "levels/earth/hub/reef" };
+        reef.RegenerateUri();
+        _project.AssetManager.AddAsset(reef);
+        reef.Serialize();
+        LegacyWrites.Flush();
+        var retail = RetailFiles(_project.AssetsPath);
+        Manager.AskLegacySwitchOff = _ => Task.FromResult(LegacySwitchOff.Convert);
+
+        Assert.False(await LegacyConversion.TurnOffAsync(Manager));
+
+        Assert.Equal(retail, RetailFiles(_project.AssetsPath));
+        Assert.True(Opened.LegacyMode);
+        Assert.False(Directory.Exists(Fresh));
+    }
+
+    // Nothing written in place: legacy mode goes off without asking or unpacking anything
+    [Fact]
+    public async Task NothingWrittenSwitchesOffWithoutAsking()
+    {
+        _crab = _project.Add(new GameObject(), "Crab", 0x10);
+        _crab.SetData(new GameObjectData(_crab) { Name = "CRAB" });
+        _project.WriteRetail();
+        RetailManifest.Write(_project.Project, RetailPackages.Names);
+        Manager.AskLegacySwitchOff = _ => throw new InvalidOperationException("Nothing to ask about");
+
+        Assert.True(await LegacyConversion.TurnOffAsync(Manager));
+
+        Assert.False(Opened.LegacyMode);
+        Assert.Empty(_unpackedVersions);
+        Assert.True(await LegacyConversion.TurnOnAsync(Manager));
+        Assert.True(Opened.LegacyMode);
+        Assert.True(ProjectFileSaysLegacy(ProjectFolder));
+    }
+
+    [Fact]
+    public async Task WhatKeepsTheProjectsChangesFromBeingAMod()
+    {
+        _crab = _project.Add(new GameObject(), "Crab", 0x10);
+        _crab.SetData(new GameObjectData(_crab) { Name = "CRAB" });
+        _project.WriteRetail();
+        Assert.Contains("legacy mode", await RetailState.WhyNotExportableAsync(_project.Project));
+
+        _project.Project.LegacyMode = false;
+        Assert.Contains("no record of what unpacking wrote", await RetailState.WhyNotExportableAsync(_project.Project));
+        RetailManifest.Write(_project.Project, RetailPackages.Names);
+        Assert.Null(await RetailState.WhyNotExportableAsync(_project.Project));
+
+        var data = _crab.FullDataPath;
+        var unpacked = await File.ReadAllTextAsync(data);
+        await File.WriteAllTextAsync(data, unpacked.Replace("\"CRAB\"", "\"HERMIT\""));
+        var changed = await RetailState.WhyNotExportableAsync(_project.Project);
+        Assert.Contains("1 file of the game's package Global PS2 isn't what unpacking the game wrote", changed);
+        Assert.Contains("GameObject/Crab.data", changed);
+        await File.WriteAllTextAsync(data, unpacked);
+
+        LegacyWrites.Record(_project.Project, _crab.URI);
+        Assert.Contains("written in place", await RetailState.WhyNotExportableAsync(_project.Project));
+        LegacyWrites.Clear(_project.Project);
+
+        var store = _project.Project.Overrides;
+        var gone = new LabURI("res://Global PS2/GameObject/Gone");
+        var orphan = OverrideStore.PathOf(store.Layers.Single(layer => layer.IsWritable), gone);
+        Directory.CreateDirectory(Path.GetDirectoryName(orphan)!);
+        new OverrideFile { Asset = gone, Type = TypeKeys.KeyOf(typeof(GameObject)), Delta = new OverrideDelta { Set = { ["Alias"] = "Gone" } } }.Write(orphan);
+        store.Refresh([orphan]);
+        Assert.Contains("1 override of the project names an asset it doesn't have (Gone.override)", await RetailState.WhyNotExportableAsync(_project.Project));
+    }
+}
