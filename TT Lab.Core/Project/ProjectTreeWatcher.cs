@@ -15,8 +15,10 @@ namespace TT_Lab.Project;
 /// <summary>
 /// Tells the project manager when asset files or folders of the project got made, deleted or renamed outside TT Lab, so the tree
 /// follows the file system, and when assets' data files got written (a script saved by a text editor, a model Blender exported over its
-/// file; exporters often write elsewhere and rename over the file, which counts too), so open editors follow them. One watcher for both:
-/// starting one on a whole project takes a fifth of a second and a watch per folder
+/// file; exporters often write elsewhere and rename over the file, which counts too), so open editors follow them. The folders the tree
+/// shows are watched with everything in them (assets and disc, each a watcher for both kinds of change: starting one on a folder takes its
+/// time and a watch per folder), the project's own folder without what's in its other folders: the engine sources' split writes ten thousand
+/// files and a build tens of thousands, which ran over a whole project's watcher's buffer and synced the tree for nothing
 /// </summary>
 internal sealed class ProjectTreeWatcher : IDisposable
 {
@@ -25,7 +27,11 @@ internal sealed class ProjectTreeWatcher : IDisposable
 
     private const string AssetsDirectory = "assets";
 
-    private readonly FileSystemWatcher _watcher;
+    private readonly FileSystemWatcher _rootWatcher;
+    // The shown folders' watchers by their names, made again when the folder is made, renamed or deleted
+    private readonly Dictionary<string, FileSystemWatcher> _folderWatchers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _watchersLock = new();
+    private bool _disposed;
     private readonly Subject<bool> _changes = new();
     private readonly IDisposable _subscription;
     private readonly string _root;
@@ -36,21 +42,15 @@ internal sealed class ProjectTreeWatcher : IDisposable
     public ProjectTreeWatcher(string projectPath, Action sync, Action<IReadOnlyCollection<string>>? dataWritten = null)
     {
         _root = Path.GetFullPath(projectPath);
-        _watcher = new FileSystemWatcher(_root)
+        _rootWatcher = new FileSystemWatcher(_root)
         {
-            IncludeSubdirectories = true,
-            NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
-            InternalBufferSize = 64 * 1024,
+            IncludeSubdirectories = false,
+            NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName,
         };
-        _watcher.Created += OnChanged;
-        _watcher.Deleted += OnChanged;
-        _watcher.Renamed += OnRenamed;
-        _watcher.Changed += OnWritten;
-        _watcher.Error += (_, e) =>
-        {
-            Log.WriteLine($"The project folder watcher lost changes: {e.GetException().Message}", Log.LogType.Debug);
-            _changes.OnNext(true);
-        };
+        _rootWatcher.Created += OnRootChanged;
+        _rootWatcher.Deleted += OnRootChanged;
+        _rootWatcher.Renamed += OnRootChanged;
+        _rootWatcher.Error += OnError;
         _subscription = _changes.Throttle(SettleTime, TaskPoolScheduler.Default)
             .Subscribe(_ => MainThread.Current.Post(() =>
             {
@@ -85,7 +85,80 @@ internal sealed class ProjectTreeWatcher : IDisposable
                     }
                 }, background: true);
             });
-        _watcher.EnableRaisingEvents = true;
+        _rootWatcher.EnableRaisingEvents = true;
+        foreach (var name in Directory.EnumerateDirectories(_root).Select(Path.GetFileName).OfType<string>().Where(IsShownFolder))
+        {
+            Watch(name);
+        }
+    }
+
+    // A shown folder of the project with everything in it, watched anew: none while it isn't there
+    private void Watch(string name)
+    {
+        lock (_watchersLock)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (_folderWatchers.Remove(name, out var old))
+            {
+                old.EnableRaisingEvents = false;
+                old.Dispose();
+            }
+
+            var folder = Path.Combine(_root, name);
+            if (!Directory.Exists(folder))
+            {
+                return;
+            }
+
+            var watcher = new FileSystemWatcher(folder)
+            {
+                IncludeSubdirectories = true,
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
+                InternalBufferSize = 64 * 1024,
+            };
+            watcher.Created += OnChanged;
+            watcher.Deleted += OnChanged;
+            watcher.Renamed += OnRenamed;
+            watcher.Changed += OnWritten;
+            watcher.Error += OnError;
+            try
+            {
+                watcher.EnableRaisingEvents = true;
+            }
+            catch (Exception exception) when (exception is IOException or ArgumentException or UnauthorizedAccessException)
+            {
+                // Gone again meanwhile: its making or renaming tells the root's watcher
+                watcher.Dispose();
+                return;
+            }
+
+            _folderWatchers[name] = watcher;
+        }
+    }
+
+    // assets or disc made, deleted or renamed: their watchers made again and the tree synced; the project's other folders and files aren't
+    // the tree's
+    private void OnRootChanged(object sender, FileSystemEventArgs e)
+    {
+        var names = e is RenamedEventArgs renamed ? new[] { e.Name, renamed.OldName } : [e.Name];
+        foreach (var name in names.OfType<string>().Where(IsShownFolder))
+        {
+            Watch(name);
+            _changes.OnNext(true);
+        }
+    }
+
+    private static bool IsShownFolder(string name) =>
+        Array.Exists(ProjectManager.ShownRootDirectories, shown => string.Equals(shown, name, StringComparison.OrdinalIgnoreCase));
+
+    private void OnError(object sender, ErrorEventArgs e)
+    {
+        Log.WriteLine($"The project folder watcher lost changes: {e.GetException().Message}", Log.LogType.Debug);
+        _changes.OnNext(true);
     }
 
     private void OnChanged(object sender, FileSystemEventArgs e)
@@ -156,8 +229,20 @@ internal sealed class ProjectTreeWatcher : IDisposable
 
     public void Dispose()
     {
-        _watcher.EnableRaisingEvents = false;
-        _watcher.Dispose();
+        lock (_watchersLock)
+        {
+            _disposed = true;
+            _rootWatcher.EnableRaisingEvents = false;
+            _rootWatcher.Dispose();
+            foreach (var watcher in _folderWatchers.Values)
+            {
+                watcher.EnableRaisingEvents = false;
+                watcher.Dispose();
+            }
+
+            _folderWatchers.Clear();
+        }
+
         _subscription.Dispose();
         _changes.Dispose();
         _writesSubscription.Dispose();

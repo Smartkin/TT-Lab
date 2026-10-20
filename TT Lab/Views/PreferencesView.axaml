@@ -72,7 +72,7 @@
                     </Expander.Header>
                     <StackPanel>
                         <TextBlock Margin="5" TextWrapping="Wrap" Opacity="0.8"
-                                   Text="A PAL 1.01 project's engine sources change the game's code. TT Lab builds them with ps2dev's toolchain and the decomp's Python tools, which Tools > Install the tools downloads: pick your own here to build with them instead."/>
+                                   Text="A PAL 1.01 project's engine sources change the game's code. TT Lab builds them with ps2dev's toolchain and the decomp's Python tools, which Tools > Install the tools downloads: pick your own here to build with them instead. They're edited in your code editor, which Project > Open Engine Sources and the Log's compile errors open."/>
                         <Grid Margin="5" ColumnDefinitions="Auto,2*,30,30">
                             <Label VerticalAlignment="Center" Grid.Column="0" Content="PS2 toolchain"/>
                             <TextBox x:Name="EngineToolchainPath" Grid.Column="1" Margin="5, 0, 0, 0" HorizontalAlignment="Stretch" Watermark="{Binding FoundEngineToolchain}" Height="30" TextWrapping="NoWrap" VerticalAlignment="Center" Text="{Binding EngineToolchainPath}" IsReadOnly="True"/>
@@ -92,6 +92,24 @@
                             <Button Command="{Binding ForgetDecompClone}" Grid.Column="3" Content="×" ToolTip.Tip="Take the engine's sources from GitHub"/>
                         </Grid>
                         <TextBlock Margin="5,0" TextWrapping="Wrap" Opacity="0.8" Text="{Binding DecompCloneNote}" IsVisible="{Binding DecompCloneNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        <Grid Margin="5" ColumnDefinitions="Auto,2*">
+                            <Label VerticalAlignment="Center" Grid.Column="0" Content="Code editor"/>
+                            <ComboBox x:Name="CodeEditor" Grid.Column="1" Margin="5, 0, 0, 0" HorizontalAlignment="Stretch" ItemsSource="{Binding CodeEditors}" SelectedItem="{Binding CodeEditor}"
+                                      ToolTip.Tip="What Project > Open Engine Sources opens the engine folder in, and what the Log's compile errors open their file at their line in: C++ is edited in your own editor, clangd reads the build's compile_commands.json"/>
+                        </Grid>
+                        <TextBlock x:Name="FoundCodeEditor" Margin="5,0" TextWrapping="Wrap" Opacity="0.8" Text="{Binding FoundCodeEditor}"/>
+                        <Grid Margin="5" ColumnDefinitions="Auto,2*">
+                            <Label VerticalAlignment="Center" Grid.Column="0" Content="Open a folder"/>
+                            <TextBox x:Name="CodeEditorFolderCommand" Grid.Column="1" Margin="5, 0, 0, 0" HorizontalAlignment="Stretch" Watermark="editor {folder}" Height="30" TextWrapping="NoWrap" VerticalAlignment="Center"
+                                     Text="{Binding CodeEditorFolderCommand}" IsReadOnly="{Binding !IsCustomCodeEditor}"
+                                     ToolTip.Tip="The command line opening a folder: spaces separate its arguments, quotes keep spaces in one, and {folder} is put into the arguments having it. Pick Custom to type your own"/>
+                        </Grid>
+                        <Grid Margin="5" ColumnDefinitions="Auto,2*">
+                            <Label VerticalAlignment="Center" Grid.Column="0" Content="Open a file at a line"/>
+                            <TextBox x:Name="CodeEditorFileCommand" Grid.Column="1" Margin="5, 0, 0, 0" HorizontalAlignment="Stretch" Watermark="editor {folder} {file}:{line}:{column}" Height="30" TextWrapping="NoWrap" VerticalAlignment="Center"
+                                     Text="{Binding CodeEditorFileCommand}" IsReadOnly="{Binding !IsCustomCodeEditor}"
+                                     ToolTip.Tip="The command line opening a file at a line and column: {folder} (the engine folder), {file}, {line} and {column} are put into the arguments having them. Pick Custom to type your own"/>
+                        </Grid>
                         <StackPanel Margin="5" Orientation="Horizontal" Spacing="8">
                             <Button x:Name="InstallTheTools" Command="{Binding InstallTheTools}" Content="Install the tools..."
                                     ToolTip.Tip="Tools > Install the tools: the toolchain, uv, Python and the decomp's packages and sources, each checked by its hash"/>

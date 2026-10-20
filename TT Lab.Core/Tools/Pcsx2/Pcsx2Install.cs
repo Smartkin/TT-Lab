@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using TT_Lab.Util;
 
 namespace TT_Lab.Tools.Pcsx2;
 
@@ -58,28 +59,19 @@ public sealed class Pcsx2Install
             return File.Exists(configured) ? new Pcsx2Install(configured, NativeSettingsFolder(configured, toldPortable)) : null;
         }
 
-        if (OperatingSystem.IsLinux())
+        if (OperatingSystem.IsLinux() && ProgramSearch.IsFlatpakInstalled(FlatpakId))
         {
-            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            if (Directory.Exists(Path.Combine(home, ".local/share/flatpak/app", FlatpakId)) || Directory.Exists(Path.Combine("/var/lib/flatpak/app", FlatpakId)))
-            {
-                return Flatpak();
-            }
+            return Flatpak();
         }
 
-        var names = OperatingSystem.IsWindows() ? new[] { "pcsx2-qt.exe", "pcsx2.exe" } : ["pcsx2-qt", "pcsx2"];
-        var found = SearchFolders().SelectMany(folder => names.Select(name => Path.Combine(folder, name))).FirstOrDefault(File.Exists);
+        string[] names = OperatingSystem.IsWindows() ? ["pcsx2-qt.exe", "pcsx2.exe"] : ["pcsx2-qt", "pcsx2"];
+        var found = ProgramSearch.FindOnPath(names) ?? ProgramFolders().SelectMany(folder => names.Select(name => Path.Combine(folder, name))).FirstOrDefault(File.Exists);
         return found == null ? null : new Pcsx2Install(found, NativeSettingsFolder(found, toldPortable));
     }
 
     // PCSX2's installer doesn't put itself on the path
-    private static IEnumerable<string> SearchFolders()
+    private static IEnumerable<string> ProgramFolders()
     {
-        foreach (var folder in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-        {
-            yield return folder;
-        }
-
         if (!OperatingSystem.IsWindows())
         {
             yield break;
@@ -300,22 +292,21 @@ public sealed class Pcsx2Install
     /// </summary>
     public ProcessStartInfo StartInfo(string? executable, string discImage, IReadOnlyList<string>? extraArguments = null)
     {
-        var info = new ProcessStartInfo { UseShellExecute = false };
+        ProcessStartInfo info;
         if (IsFlatpak)
         {
-            info.FileName = "flatpak";
-            info.ArgumentList.Add("run");
+            var filesystems = new List<string>();
             if (executable != null)
             {
-                info.ArgumentList.Add($"--filesystem={Path.GetDirectoryName(Path.GetFullPath(executable))}");
+                filesystems.Add(Path.GetDirectoryName(Path.GetFullPath(executable))!);
             }
 
-            info.ArgumentList.Add($"--filesystem={Path.GetDirectoryName(Path.GetFullPath(discImage))}:ro");
-            info.ArgumentList.Add(FlatpakId);
+            filesystems.Add($"{Path.GetDirectoryName(Path.GetFullPath(discImage))}:ro");
+            info = ProgramSearch.FlatpakStartInfo(FlatpakId, filesystems);
         }
         else
         {
-            info.FileName = Executable!;
+            info = new ProcessStartInfo(Executable!) { UseShellExecute = false };
         }
 
         string[] booted = executable == null ? ["-nogui", "-fastboot"] : ["-nogui", "-fastboot", "-elf", executable];

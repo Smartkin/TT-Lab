@@ -8,6 +8,10 @@ Project name=ProjectSubMenu
   Close Project disabled
   ---
   Legacy mode name=LegacyModeItem tip="Legacy mode writes the game's packages in place, Export Mod is off meanwhile. Out of it they're read-only and what the project changes of the game's assets is kept in its overrides of them; switching it off makes what was written in place overrides, or discards it" toggle=CheckBox unchecked disabled
+  ---
+  Add Engine Sources... name=AddEngineSourcesItem tip="Copies the decomp's sources into the project's engine folder and splits the project's own PAL 1.01 executable into the asm they build with: Build ISO and Play then build the game's engine of them, and C++ changes are the project's engine changes" disabled
+  Open Engine Sources name=OpenEngineSourcesItem tip="Opens the project's engine folder in your code editor (Preferences > Engine), set up for clangd" disabled
+  Remove Engine Sources... name=RemoveEngineSourcesItem tip="Deletes the engine folder of a setup that didn't finish, a split that failed or was cancelled" disabled
 Build name=BuildSubMenu disabled
   Build... tip="Builds with a profile: the version of the game and the chunks to leave out"
   ---
@@ -54,6 +58,10 @@ Project name=ProjectSubMenu
   Close Project
   ---
   Legacy mode name=LegacyModeItem tip="The project is busy" toggle=CheckBox checked disabled
+  ---
+  Add Engine Sources... name=AddEngineSourcesItem tip="Engine sources are for the PS2 version's PAL 1.01 (SLES-52568) release, and the project has no PS2 disc" disabled
+  Open Engine Sources name=OpenEngineSourcesItem tip="The project has no engine sources: Project > Add Engine Sources... adds them" disabled
+  Remove Engine Sources... name=RemoveEngineSourcesItem tip="Deletes the engine folder of a setup that didn't finish, a split that failed or was cancelled" disabled
 Build name=BuildSubMenu
   Build... tip="Builds with a profile: the version of the game and the chunks to leave out"
   ---

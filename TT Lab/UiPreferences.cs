@@ -27,6 +27,11 @@ public static class UiPreferences
     public static readonly string BlenderPath = Register("BlenderPath", "");
     // The Preferences window's sections left collapsed, by their titles
     public static readonly string CollapsedPreferenceSections = Register("CollapsedPreferenceSections", new List<string>());
+    // The code editor engine sources and the Log's located entries open in (Tools/Engine/CodeEditorLauncher): a preset's name, and the
+    // command lines of your own (Custom) for a folder and for a file at a line
+    public static readonly string CodeEditor = Register("CodeEditor", "VS Code");
+    public static readonly string CodeEditorFolderCommand = Register("CodeEditorFolderCommand", "");
+    public static readonly string CodeEditorFileCommand = Register("CodeEditorFileCommand", "");
 
     private static string Register(string key, object value)
     {
