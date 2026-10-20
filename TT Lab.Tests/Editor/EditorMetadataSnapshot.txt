@@ -334,6 +334,9 @@ TT_Lab.AssetData.Instance.TriggerData.OnStayEnabled editable desc=- orientation=
 TT_Lab.AssetData.Instance.TriggerData.OnStay editable desc=- orientation=Left wrappers=[EditorHiddenIn(EditorName="Camera", PartialComparison=true)] reactors={Kind:[Message3Read], OnStayEnabled:[Message3Read]}
 TT_Lab.AssetData.Instance.TriggerData.OnExitEnabled editable desc=- orientation=Left hint=0482b3b4 wrappers=[EditorHiddenIn(EditorName="Camera", PartialComparison=true)] reactors={Header:[HeaderTrigger4Controller], Kind:[NotASoundBox]}
 TT_Lab.AssetData.Instance.TriggerData.OnExit editable desc=- orientation=Left wrappers=[EditorHiddenIn(EditorName="Camera", PartialComparison=true)] reactors={Kind:[Message4Read], OnExitEnabled:[Message4Read]}
+TT_Lab.AssetData.RawItemData (type) desc=- orientation=Left
+TT_Lab.AssetData.RawItemData.Size editable desc=- orientation=Left hint=fa7f88cd wrappers=[EditorReadOnly]
+TT_Lab.AssetData.RawItemData.Decoded editable desc=- orientation=Left hint=bfcf75d8
 TT_Lab.Assets.Code.Behaviour (type) desc=- orientation=Left
 TT_Lab.Assets.Code.Behaviour.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
 TT_Lab.Assets.Code.Behaviour.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
@@ -582,6 +585,12 @@ TT_Lab.Assets.Package.AssetData editable desc=- orientation=Left params={DOCUMEN
 TT_Lab.Assets.Package.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
 TT_Lab.Assets.Package.Enabled editable desc=- orientation=Left
 TT_Lab.Assets.Package.Dependencies editable desc=- orientation=Left depth=2 elements
+TT_Lab.Assets.Raw.RawItem (type) desc=- orientation=Left
+TT_Lab.Assets.Raw.RawItem.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
+TT_Lab.Assets.Raw.RawItem.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}
+TT_Lab.Assets.Raw.RawItem.LayoutID editable desc=LayoutEditorDesc orientation=Left elements params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-4}
+TT_Lab.Assets.Raw.RawItem.WrittenBack editable desc=- orientation=Left hint=e2854591
+TT_Lab.Assets.Raw.RawItem.Location editable desc=- orientation=Left hint=31d05e82 wrappers=[EditorReadOnly]
 TT_Lab.Assets.SerializableAsset (type) desc=- orientation=Left
 TT_Lab.Assets.SerializableAsset.Alias editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:-5, TEXT_FIELD_ASCII_ONLY=true}
 TT_Lab.Assets.SerializableAsset.AssetData editable desc=- orientation=Left params={DOCUMENT_MODEL_EXPLICIT_ORDER=Int32:2147483647, DOCUMENT_MODEL_INLINE=true}

@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Factory;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.AssetResolvers;
@@ -10,6 +11,7 @@ public class SceneryChunkResolver : AssetResolver<ITwinSection>
     private readonly SceneryResolver _sceneryResolver;
     private readonly DynamicSceneryResolver _dynamicSceneryResolver;
     private readonly ChunkLinkResolver _chunkLinkResolver;
+    private readonly RawItemResolver _rawItemResolver = new(ChunkFile.Scenery);
 
     public LevelChunk LevelChunk { get; private set; }
     
@@ -44,6 +46,7 @@ public class SceneryChunkResolver : AssetResolver<ITwinSection>
         _dynamicSceneryResolver.CreateAssetsFromChunk(chunk, package);
         _sceneryResolver.CreateAssetsFromChunk(chunk, package);
         _chunkLinkResolver.CreateAssetsFromChunk(chunk, package);
+        _rawItemResolver.CreateAssetsFromChunk(chunk, package, ChunkPath);
     }
 
     protected override IAsset CreateAsset(ITwinSection chunk, Package package, ITwinSection item, bool needVariant, string variant)
@@ -63,7 +66,7 @@ public class SceneryChunkResolver : AssetResolver<ITwinSection>
         LevelChunk.ChunkResources.AddRange(_sceneryResolver.GetAssets().Select(m => m.Uri));
         _chunkLinkResolver.FinalizeResolve();
         LevelChunk.ChunkResources.AddRange(_chunkLinkResolver.GetAssets().Select(m => m.Uri));
-        
+        _rawItemResolver.FinalizeResolve(LevelChunk);
         base.FinalizeResolve();
     }
 }

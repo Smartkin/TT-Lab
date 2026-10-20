@@ -2,12 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Concurrent;
 using System.IO;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using TestPlugin.Dependency;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Importing;
+using TT_Lab.Assets.Raw;
+using TT_Lab.Attributes;
 using TT_Lab.Plugins;
 using TT_Lab.Project.Build;
 using TT_Lab.Project.Links;
@@ -36,6 +39,7 @@ public sealed class GoodCore : ICorePlugin
         BuildSteps.Register(new NotesStep(context.Plugin.Id));
         AssetImporters.Register(new NoteTextImporter(context.Plugin.Id));
         AssetExporters.Register(new NoteTextExporter(context.Plugin.Id));
+        RawItemFormats.Register(new NoteTextFormat(context.Plugin.Id));
         context.ProjectOpened += _ => ProjectsOpened++;
         context.ProjectClosing += _ => ProjectsClosed++;
     }
@@ -48,6 +52,7 @@ public sealed class ThrowingCore : ICorePlugin
     {
         LinkExtractors.Register($"{context.Plugin.Id}/throwing", new NothingExtractor());
         AssetImporters.Register(new NoteTextImporter(context.Plugin.Id));
+        RawItemFormats.Register(new NoteTextFormat(context.Plugin.Id));
         throw new InvalidOperationException("Not today");
     }
 }
@@ -189,4 +194,25 @@ public sealed class NoteTextExporter(string pluginId) : AssetExporter
     {
         return File.WriteAllTextAsync(file, asset.GetData<TestNoteData>().Text, cancellationToken);
     }
+}
+
+// The scenery's unused item 3, where notes go (TestNote), read as a note's text: what a raw item of the slot shows in the inspector
+public sealed class NoteTextFormat(string pluginId) : RawItemFormat
+{
+    public override string Id => $"{pluginId}/note-text";
+
+    public override string Name => "Note text";
+
+    public override bool Reads(ChunkSlot slot, TT_Lab.Project.Project.GamePlatform platform) =>
+        slot == ChunkSlot.SceneryUnused(Twinsanity.TwinsanityInterchange.Enumerations.Constants.SCENERY_UNUSED_3_ITEM);
+
+    public override object Decode(ReadOnlySpan<byte> bytes, TT_Lab.Project.Project.GamePlatform platform) => new NoteText { Text = Encoding.UTF8.GetString(bytes) };
+
+    public override byte[] Encode(object model, TT_Lab.Project.Project.GamePlatform platform) => Encoding.UTF8.GetBytes(((NoteText)model).Text);
+}
+
+public sealed class NoteText
+{
+    [Editable]
+    public string Text { get; set; } = string.Empty;
 }

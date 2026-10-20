@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using TT_Lab.Assets.Raw;
 using TT_Lab.Plugins;
 
 namespace TT_Lab.Assets.Importing;
 
-// The exporters (AssetExporter): TT Lab's textures' and PSMs' pictures as PNGs, then a plugin's, like the importers
+// The exporters (AssetExporter): TT Lab's textures' and PSMs' pictures as PNGs and raw items' bytes, then a plugin's, like the importers
 public static class AssetExporters
 {
     private static readonly object Lock = new();
@@ -17,6 +18,7 @@ public static class AssetExporters
         using var ttLab = ExtensionLedger.AsTtLab();
         Register(new TextureExporter());
         Register(new PsmExporter());
+        Register(new RawItemExporter());
     }
 
     public static IReadOnlyList<AssetExporter> All => _exporters;
