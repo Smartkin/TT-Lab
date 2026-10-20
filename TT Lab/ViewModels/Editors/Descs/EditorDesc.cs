@@ -88,7 +88,7 @@ public abstract partial record EditorDesc
         }
     }
     
-    private static string ToSpacedWords(string input)
+    internal static string ToSpacedWords(string input)
     {
         if (string.IsNullOrEmpty(input))
         {

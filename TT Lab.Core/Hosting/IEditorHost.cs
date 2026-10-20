@@ -35,6 +35,13 @@ public interface IEditorHost
 
     // Which of the links (assets' URIs) a step of an open editor's history keeps: undoing or redoing it puts the link back
     IReadOnlySet<string> LinksKeptByHistory(IReadOnlySet<string> links);
+
+    // Lets go of the documents no editor shows (what a linked Blender changes goes into) of the assets and of the ones reading them, before
+    // their files are written past them: a later change goes into a document made of the files. Their unsaved changes go with them, what
+    // replaces links first skips the assets UnsavedEditorsReferencing names and undoing a replace refuses them
+    void ReleaseLinkedDocuments(IReadOnlySet<LabURI> assets)
+    {
+    }
 }
 
 // The host sets its own as it starts (TT Lab's CoreWiring), a program without editors leaves it null

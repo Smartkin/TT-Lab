@@ -63,20 +63,35 @@ A chunk's folder: Folder 'beach' [Normal, IsChunk]
   Delete
   Duplicate
   Move To...
+  -
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 The startup chunk's folder: Folder 'default' [Normal, IsChunk]
   Build chunk
   Build with neighbouring chunks
+  -
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 A chunk: LevelChunk 'beach'
   Build chunk
   Build with neighbouring chunks
+  -
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 The startup chunk: LevelChunk 'default'
   Build chunk
   Build with neighbouring chunks
+  -
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 A game object: GameObject 'Crate'
   Rename
   Delete
   Duplicate
   Move To...
+  -
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 A model: OGI 'Model'
   Rename
   Delete
@@ -84,46 +99,88 @@ A model: OGI 'Model'
   Move To...
   Edit in Blender
   Use an Existing Blend File... tip="Use an existing blend file: Blender opens it and its model of this kind replaces this one in TT Lab once Blender linked it (when TT Lab can take it), the blend file is the model's from then on"
+  -
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 A startup file: SaveIcon 'Crash'
   Rename
   Delete
   Edit in Blender
   Use an Existing Blend File... tip="Use an existing blend file: Blender opens it and its model of this kind replaces this one in TT Lab once Blender linked it (when TT Lab can take it), the blend file is the model's from then on"
+  -
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 A chunk's resource: AiPosition 'Waypoint'
   Duplicate
   Rename
   Delete
+  -
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 A chunk's resource: Camera 'View'
   Duplicate
   Rename
   Delete
+  -
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 A chunk's resource: ChunkLinks 'Chunk Links'
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 A chunk's resource: ObjectInstance 'Instance 0'
   Duplicate
   Rename
   Delete
+  -
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 A chunk's resource: Particles 'Particles'
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 A chunk's resource: Path 'Route'
   Duplicate
   Rename
   Delete
+  -
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 A chunk's resource: Position 'Spot'
   Duplicate
   Rename
   Delete
+  -
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 A chunk's resource: Scenery 'Scenery 0'
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 A chunk's resource: Trigger 'Box'
   Duplicate
   Rename
   Delete
+  -
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 The startup chunk's resource: CollisionSurface 'Surface'
   Duplicate
   Rename
   Delete
+  -
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 The startup chunk's resource: InstanceTemplate 'Template'
   Duplicate
   Rename
   Delete
+  -
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 The startup chunk's resource: DefaultParticles 'Default Particles'
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 The startup chunk's resource: Collision 'Default Collision'
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"
 The startup chunk's resource: DynamicScenery 'Default Dynamic Scenery'
+  Find usages tip="Lists what links to it in the Usages panel: assets, a chunk's own values, prefabs and build profiles"
+  Replace everywhere... tip="Replaces every link to it with another asset of its kind: pick it and tick the links, the files change right away (Edit > Undo Replace takes it back)"

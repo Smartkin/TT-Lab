@@ -1,0 +1,42 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
+        xmlns:local="clr-namespace:TT_Lab.Controls"
+        mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="660"
+        x:Class="TT_Lab.Controls.ReplaceEverywhereDialogue"
+        Width="720" Height="680" MinWidth="420" MinHeight="380" ShowInTaskbar="False" Topmost="True" WindowStartupLocation="CenterOwner">
+    <controls:GroupBox>
+        <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="6">
+            <TextBlock Grid.Row="0" x:Name="Message" TextWrapping="Wrap" Margin="4"/>
+            <Grid Grid.Row="1" ColumnDefinitions="Auto,*" Margin="4">
+                <TextBlock Grid.Column="0" Text="Replace with" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <!-- A text block, a button's own text takes an underscore for an access key -->
+                <Button Grid.Column="1" x:Name="Pick" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="Pick_OnClick"
+                        ToolTip.Tip="Pick what replaces it, from the assets of its kind (and of its version for what only its version uses)">
+                    <TextBlock x:Name="Picked" Text="Pick what replaces it..."/>
+                </Button>
+            </Grid>
+            <TreeView Grid.Row="2" x:Name="Links" Margin="4">
+                <TreeView.Styles>
+                    <Style Selector="TreeViewItem" x:DataType="local:LinkChoice">
+                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                    </Style>
+                </TreeView.Styles>
+                <TreeView.ItemTemplate>
+                    <TreeDataTemplate x:DataType="local:LinkChoice" ItemsSource="{Binding Children}">
+                        <StackPanel Orientation="Horizontal" Spacing="6" Background="Transparent" ToolTip.Tip="{Binding Reason}">
+                            <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" IsThreeState="False" IsEnabled="{Binding IsEnabled}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Caption}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Target}" VerticalAlignment="Center" Opacity="0.65"/>
+                            <TextBlock Text="{Binding Reason}" VerticalAlignment="Center" FontStyle="Italic" Foreground="#FFE06060"/>
+                        </StackPanel>
+                    </TreeDataTemplate>
+                </TreeView.ItemTemplate>
+            </TreeView>
+            <TextBlock Grid.Row="3" x:Name="Problem" TextWrapping="Wrap" Margin="4" Foreground="#FFE06060"/>
+            <StackPanel Grid.Row="4" x:Name="Answers" Orientation="Horizontal" HorizontalAlignment="Right"/>
+        </Grid>
+    </controls:GroupBox>
+</Window>

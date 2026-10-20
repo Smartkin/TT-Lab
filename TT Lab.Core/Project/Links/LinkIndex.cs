@@ -194,6 +194,20 @@ public sealed class LinkIndex
         index.EnqueueNamesOf(asset);
     }
 
+    // The project's overrides of the game's assets changed (the store read their files again): the assets are read again with them
+    internal static void OverridesChanged(IEnumerable<LabURI> assets)
+    {
+        if (Current is not { } index || !index.IsCurrentProject)
+        {
+            return;
+        }
+
+        foreach (var asset in assets)
+        {
+            index.Enqueue(new Recheck(asset.ToString(), true));
+        }
+    }
+
     // TT Lab wrote the file, its holder is read again
     internal static void Written(string path)
     {
@@ -666,7 +680,7 @@ public sealed class LinkIndex
         }
 
         var asset = assets.GetAsset(uri);
-        return asset.URI.ToString() == key && IsHolder(asset) ? LinkHolder.Of(asset, _projectPath) : null;
+        return asset.URI.ToString() == key && IsHolder(asset) ? LinkHolder.Of(asset, _projectPath, _project.Overrides) : null;
     }
 
     private static bool IsHolder(IAsset asset) => !asset.IsInternal && asset is not (Folder or DiscFile or Package) && asset is not SerializableAsset { IsUnsaved: true };
@@ -801,7 +815,7 @@ public sealed class LinkIndex
             }
         }
 
-        var holders = assets.Where(IsHolder).Select(asset => LinkHolder.Of(asset, _projectPath)).ToList();
+        var holders = assets.Where(IsHolder).Select(asset => LinkHolder.Of(asset, _projectPath, _project.Overrides)).ToList();
         var files = new Dictionary<string, bool>(StringComparer.Ordinal);
         RescanFileHolders(files);
         holders.AddRange(files.Keys.Select(HolderOf).OfType<LinkHolder>());

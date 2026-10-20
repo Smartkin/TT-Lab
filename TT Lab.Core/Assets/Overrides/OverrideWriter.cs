@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData;
 using TT_Lab.Project;
 using TT_Lab.Project.Links;
@@ -58,6 +59,33 @@ public static class OverrideWriter
     }
 
     /// <summary>
+    /// Writes the project's override of the asset from an edited document of it (<see cref="OverrideDocuments.Package"/>: its data under
+    /// <see cref="AssetOverrides.DataProperty"/> when it's JSON and edited, else the override's data values kept) and, for data that isn't
+    /// JSON, the bytes of its data file, which go next to the override in place of the data below while they aren't its bytes: what
+    /// replacing links everywhere writes of a game's asset, whose metadata and data in memory stay as they are
+    /// </summary>
+    internal static void SaveEdited(SerializableAsset asset, JObject document, byte[]? data)
+    {
+        var project = ProjectContext.Current ?? throw new InvalidOperationException($"{asset.Alias} can't be saved without a project");
+        CheckHasFiles(asset);
+        var store = project.Overrides;
+        var hasJsonData = document.ContainsKey(AssetOverrides.DataProperty);
+        var rules = ListRules.For(asset.GetType(), hasJsonData ? AssetFiles.DataTypeOf(asset) : null);
+        bool changed;
+        lock (store.WriteLockOf(asset.URI))
+        {
+            changed = Write(project, store, asset, document, rules, hasJsonData, data == null ? null : path => File.WriteAllBytes(path, data));
+        }
+
+        if (changed)
+        {
+            store.TellLayerChanged([asset]);
+        }
+
+        LinkIndex.Saved(asset);
+    }
+
+    /// <summary>
     /// Refuses, naming it, an asset the writer has nothing to override of: one whose metadata file the game's package doesn't have (made
     /// in it, never written, or missing)
     /// </summary>
@@ -73,22 +101,30 @@ public static class OverrideWriter
     // Whether the override or its data file changed
     private static bool Write(IProject project, OverrideStore store, SerializableAsset asset, SerializationFlags flags)
     {
+        var data = asset.IsLoaded && flags.HasFlag(SerializationFlags.SaveData) ? asset.AssetData : null;
+        var jsonData = data != null && AssetOverrides.CanOverrideData(data.GetType()) ? data : null;
+        return Write(project, store, asset, OverrideDocuments.Package(asset, jsonData), ListRules.For(asset, jsonData), jsonData != null,
+            data != null && jsonData == null ? path => data.SaveTo(path) : null);
+    }
+
+    // The document the asset is now, its data in it when it's JSON and saved, the data that isn't JSON written by what's given
+    private static bool Write(IProject project, OverrideStore store, SerializableAsset asset, JObject current, ListRules rules, bool hasJsonData,
+        Action<string>? writeData)
+    {
         var layer = store.Layers.Last(each => each.IsWritable);
         var layers = store.LayersOf(asset.URI, asset.GetType());
         var own = layers.LastOrDefault(over => over.Layer.IsWritable);
-        var data = asset.IsLoaded && flags.HasFlag(SerializationFlags.SaveData) ? asset.AssetData : null;
-        var jsonData = data != null && AssetOverrides.CanOverrideData(data.GetType()) ? data : null;
         // The data below: a lower layer's data file in place of the asset's own, else its own
         var belowData = layers.LastOrDefault(over => !over.Layer.IsWritable && over.ReplacementPath != null)?.ReplacementPath ??
                         Path.Combine(project.ProjectPath, asset.RetailDataLoadPath);
-        if (data != null && !File.Exists(belowData))
+        if ((hasJsonData || writeData != null) && !File.Exists(belowData))
         {
             throw new ReadOnlyPackageException($"{asset.Alias}'s data file {belowData} isn't in the files of the game's package {asset.Package.GetPackageName()}: " +
                                                "unpack the game's packages again", asset.Package);
         }
 
-        var delta = LayerDiff.Of(store.Baseline(asset, jsonData != null), OverrideDocuments.Package(asset, jsonData), ListRules.For(asset, jsonData));
-        if (jsonData == null && own != null)
+        var delta = LayerDiff.Of(store.Baseline(asset, hasJsonData), current, rules);
+        if (!hasJsonData && own != null)
         {
             Keep(own.Data, delta);
         }
@@ -99,15 +135,15 @@ public static class OverrideWriter
         var replacement = own?.ReplacementPath != null ? own.Override.Data : null;
         string? writtenReplacement = null;
         string? droppedReplacement = null;
-        if (jsonData != null)
+        if (hasJsonData)
         {
             // The values have all of the data against the layers below, a data file of the override would be read in their place
             droppedReplacement = own?.ReplacementPath;
             replacement = null;
         }
-        else if (data != null)
+        else if (writeData != null)
         {
-            (replacement, writtenReplacement) = SaveReplacement(asset, data, belowData, path, own?.ReplacementPath, replacement);
+            (replacement, writtenReplacement) = SaveReplacement(asset, writeData, belowData, path, own?.ReplacementPath, replacement);
         }
 
         var file = new OverrideFile { Asset = asset.URI, Type = TypeKeys.KeyOf(asset.GetType()), Delta = delta, Data = replacement };
@@ -166,7 +202,7 @@ public static class OverrideWriter
     // Data that isn't JSON, written next to the override in place of the data below it unless it's the bytes below (its own data file's or
     // a lower layer's replacement): a replacement there already is kept whatever its bytes (an identical replacement is what Blender
     // edits), and kept as it is when the data is its bytes
-    private static (OverrideReplacement? Replacement, string? Written) SaveReplacement(SerializableAsset asset, AbstractAssetData data, string below,
+    private static (OverrideReplacement? Replacement, string? Written) SaveReplacement(SerializableAsset asset, Action<string> writeData, string below,
         string overridePath, string? replacementPath, OverrideReplacement? kept)
     {
         var existing = replacementPath != null && File.Exists(replacementPath) ? replacementPath : null;
@@ -175,7 +211,7 @@ public static class OverrideWriter
         var temporary = $"{target}.tmp";
         try
         {
-            data.SaveTo(temporary);
+            writeData(temporary);
         }
         catch
         {

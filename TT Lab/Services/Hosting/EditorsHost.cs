@@ -24,9 +24,31 @@ internal sealed class EditorsHost : IEditorHost
 
     public void FollowMovedAssets(IReadOnlyDictionary<LabURI, LabURI> moved) => Editors?.FollowMovedAssets(moved);
 
+    // A linked Blender's changes in a document no tab shows are unsaved changes too
     public IReadOnlyList<string> UnsavedEditorsReferencing(IReadOnlySet<LabURI> assets)
     {
-        return Editors?.GetUnsavedEditors().Where(editor => editor.GetReferencedAssets().Any(assets.Contains)).Select(editor => editor.AssetName).ToList() ?? [];
+        var editors = Editors?.GetUnsavedEditors().Where(editor => editor.GetReferencedAssets().Any(assets.Contains)).Select(editor => editor.AssetName).ToList() ?? [];
+        editors.AddRange(HeadlessDocumentsReading(assets).Where(document => document.IsDirty).Select(document => $"Blender's changes of {document.DocumentModel.DocumentName}"));
+        return editors;
+    }
+
+    public void ReleaseLinkedDocuments(IReadOnlySet<LabURI> assets)
+    {
+        foreach (var document in HeadlessDocumentsReading(assets).ToList())
+        {
+            if (document.DocumentModel is IAsset asset)
+            {
+                Tools.Blender.LinkedDocuments.Forget(asset.URI);
+            }
+        }
+    }
+
+    // The documents of no tab whose asset is one of the assets or reads one
+    private static IEnumerable<DocumentViewModel> HeadlessDocumentsReading(IReadOnlySet<LabURI> assets)
+    {
+        var tabs = Editors?.AllTabs.Select(tab => tab.Document).OfType<DocumentViewModel>().ToHashSet() ?? [];
+        return Tools.Blender.LinkedDocuments.Documents().Where(document => !tabs.Contains(document) && document.DocumentModel is IAsset asset
+                                                                            && (assets.Contains(asset.URI) || document.PropertyGraph.Tracker.ExploredUris.Any(assets.Contains)));
     }
 
     public bool? TryEdit(LabURI asset, string nodePath, Func<object?, object?> change)

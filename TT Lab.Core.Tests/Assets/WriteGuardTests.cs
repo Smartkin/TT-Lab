@@ -204,7 +204,7 @@ public sealed class WriteGuardTests : IDisposable
         Assert.True(File.Exists(skyPicture));
 
         // What the move moves files with refuses them under the game's folders, whatever offered them
-        var journal = new AssetRelocation.FileJournal();
+        var journal = new FileJournal();
         var moved = Path.Combine(Path.GetDirectoryName(retailTexture.FullDataPath)!, "Sky.png");
         Refused(() => journal.MoveFile(skyPicture, moved), moved);
         var madeFolder = Path.Combine(Path.GetDirectoryName(retailTexture.FullDataPath)!, "Made", "Deeper");

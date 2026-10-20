@@ -8,6 +8,8 @@ Project name=ProjectSubMenu
   Close Project disabled
   ---
   Legacy mode name=LegacyModeItem tip="Legacy mode writes the game's packages in place, Export Mod is off meanwhile. Out of it they're read-only and what the project changes of the game's assets is kept in its overrides of them; switching it off makes what was written in place overrides, or discards it" toggle=CheckBox unchecked disabled
+Edit
+  Undo Replace name=UndoReplaceItem tip="Takes the last Replace everywhere back: the files it wrote get their bytes back, while nothing changed them since" disabled
 Build name=BuildSubMenu disabled
   Build... tip="Builds with a profile: the version of the game and the chunks to leave out"
   ---
@@ -35,6 +37,7 @@ Window
   Log
   History
   Prefabs
+  Usages
   ---
   Reopen Closed Editor name=ReopenClosedEditorItem gesture=Ctrl+Shift+T hotkey=Ctrl+Shift+T disabled
   Recently Closed Editors list
@@ -54,6 +57,8 @@ Project name=ProjectSubMenu
   Close Project
   ---
   Legacy mode name=LegacyModeItem tip="The project is busy" toggle=CheckBox checked disabled
+Edit
+  Undo Replace name=UndoReplaceItem tip="Nothing was replaced" disabled
 Build name=BuildSubMenu
   Build... tip="Builds with a profile: the version of the game and the chunks to leave out"
   ---
@@ -81,6 +86,7 @@ Window
   Log
   History
   Prefabs
+  Usages
   ---
   Reopen Closed Editor name=ReopenClosedEditorItem gesture=Ctrl+Shift+T hotkey=Ctrl+Shift+T disabled
   Recently Closed Editors list

@@ -335,18 +335,6 @@ public static partial class AssetRelocation
                 return "the project's assets folder only holds packages";
             }
 
-            // The game's folders while they're read-only, and the project's package's folders of the game's packages, where it keeps its
-            // overrides of their assets and what it adds to their chunks
-            if (ReadOnlyReason(target) is { } readOnly)
-            {
-                return readOnly;
-            }
-
-            if (IsGamesFolderInProjectPackage(target, targetPath))
-            {
-                return $"the project's package keeps its overrides of the game's package {targetPath.Split('/')[0]} there";
-            }
-
             if (item is Folder folder)
             {
                 if (folder == target || IsInside(target, folder))
@@ -498,13 +486,6 @@ public static partial class AssetRelocation
         }
 
         return path.StartsWith(prefix + "/", StringComparison.Ordinal) ? path[(prefix.Length + 1)..] : null;
-    }
-
-    // A folder of the project's own package under one of the game's packages' names
-    private static bool IsGamesFolderInProjectPackage(Folder folder, string pathInPackage)
-    {
-        return OpenedProject?.BasePackage is { } own && folder.Package == own.URI && pathInPackage.Length > 0
-               && RetailPackages.Names.Any(name => name.Equals(pathInPackage.Split('/')[0], StringComparison.OrdinalIgnoreCase));
     }
 
     // Where an asset's files are in its package: the URI's path between the package and the name
@@ -856,98 +837,6 @@ public static partial class AssetRelocation
 
             var normalized = NormalizePath(path);
             return _moves.Any(move => IsUnder(normalized, move.From)) ? Map(normalized) : path;
-        }
-    }
-
-    // File moves and what was made for them, taken back when one fails
-    internal sealed class FileJournal
-    {
-        private readonly List<(string From, string To, bool IsDirectory)> _moves = [];
-        private readonly List<string> _createdDirectories = [];
-        private readonly List<string> _createdFiles = [];
-
-        public void CreateDirectory(string path)
-        {
-            var missing = new Stack<string>();
-            for (var directory = path; !string.IsNullOrEmpty(directory) && !Directory.Exists(directory); directory = Path.GetDirectoryName(directory))
-            {
-                missing.Push(directory);
-            }
-
-            while (missing.Count > 0)
-            {
-                var directory = missing.Pop();
-                WriteGuard.CheckReadOnly(directory);
-                Directory.CreateDirectory(directory);
-                _createdDirectories.Add(directory);
-            }
-        }
-
-        // Nothing moves into or out of a read-only package, in legacy mode what moves out of the game's packages is recorded
-        public void MoveDirectory(string from, string to)
-        {
-            WriteGuard.CheckReadOnly(from);
-            WriteGuard.CheckReadOnly(to);
-            CreateDirectory(Path.GetDirectoryName(to)!);
-            Directory.Move(from, to);
-            _moves.Add((from, to, true));
-        }
-
-        public void MoveFile(string from, string to)
-        {
-            using var leaving = WriteGuard.Check(from);
-            using var arriving = WriteGuard.Check(to);
-            CreateDirectory(Path.GetDirectoryName(to)!);
-            File.Move(from, to);
-            _moves.Add((from, to, false));
-        }
-
-        public void Created(string file) => _createdFiles.Add(file);
-
-        public void Undo()
-        {
-            foreach (var file in Enumerable.Reverse(_createdFiles))
-            {
-                TryUndo(() => File.Delete(file), file);
-            }
-
-            foreach (var (from, to, isDirectory) in Enumerable.Reverse(_moves))
-            {
-                TryUndo(() =>
-                {
-                    if (isDirectory)
-                    {
-                        Directory.Move(to, from);
-                    }
-                    else
-                    {
-                        File.Move(to, from);
-                    }
-                }, to);
-            }
-
-            foreach (var directory in Enumerable.Reverse(_createdDirectories))
-            {
-                TryUndo(() =>
-                {
-                    if (Directory.Exists(directory) && !Directory.EnumerateFileSystemEntries(directory).Any())
-                    {
-                        Directory.Delete(directory);
-                    }
-                }, directory);
-            }
-        }
-
-        private static void TryUndo(Action undo, string path)
-        {
-            try
-            {
-                undo();
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                Log.WriteLine($"Couldn't put {path} back: {exception.Message}", Log.LogType.Error);
-            }
         }
     }
 }

@@ -446,7 +446,7 @@ public static partial class AssetRelocation
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ReadOnlyPackageException)
         {
-            journal.Undo();
+            journal.Rollback();
             throw new IOException($"The files of {plan.Item.Alias} couldn't be moved, they're where they were: {exception.Message}", exception);
         }
 

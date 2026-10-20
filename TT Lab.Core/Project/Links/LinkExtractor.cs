@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Overrides;
 using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.Project.Links;
@@ -33,15 +35,22 @@ public sealed class LinkHolder
 {
     public const string FilePrefix = "file:";
 
-    private LinkHolder(string key, IAsset? asset, string? file, string projectPath)
+    private LinkHolder(string key, IAsset? asset, string? file, string projectPath, OverrideStore? overrides = null)
     {
         Key = key;
         Asset = asset;
         File = file;
         ProjectPath = projectPath;
+        // Only the game's assets are layered, whatever the project's mode: an override applies in legacy mode too
+        if (asset != null && overrides != null && PackageAccess.IsLayered(asset) && overrides.Layers.LastOrDefault(layer => layer.IsWritable) is { } own)
+        {
+            Overrides = overrides;
+            OverrideFile = OverrideStore.PathOf(own, asset.URI);
+        }
     }
 
-    public static LinkHolder Of(IAsset asset, string projectPath) => new(asset.URI.ToString(), asset, null, projectPath);
+    /// <param name="overrides">The project's overrides, which a game's asset is read with</param>
+    public static LinkHolder Of(IAsset asset, string projectPath, OverrideStore? overrides = null) => new(asset.URI.ToString(), asset, null, projectPath, overrides);
 
     public static LinkHolder OfFile(string relativePath, string projectPath)
     {
@@ -50,6 +59,13 @@ public sealed class LinkHolder
     }
 
     public static bool IsFileKey(string key) => key.StartsWith(FilePrefix, StringComparison.Ordinal);
+
+    // The asset a holder's key names, none for a file's or one the project hasn't got
+    public static IAsset? AssetOf(string key)
+    {
+        var assets = AssetManager.Get();
+        return !IsFileKey(key) && assets.DoesAssetExist(new LabURI(key)) ? assets.GetAsset(new LabURI(key)) : null;
+    }
 
     public static string KeyOf(IAsset asset) => asset.URI.ToString();
 
@@ -75,9 +91,20 @@ public sealed class LinkHolder
     public string PrimaryFile => Asset != null ? System.IO.Path.Combine(Asset.FullPath, $"{Asset.Name}.json") : FullPathOf(File!);
 
     /// <summary>
-    /// The asset's data file, none for a file
+    /// The asset's data file, none for a file. A game's asset's is its override's data file when it has one
     /// </summary>
     public string? DataFile => Asset?.FullDataPath;
+
+    /// <summary>
+    /// For a game's asset, where the project's override of it goes (<see cref="OverrideStore.PathOf"/>), there or not: the asset in memory
+    /// and its data are read with its overrides' values. None for anything else
+    /// </summary>
+    public string? OverrideFile { get; }
+
+    /// <summary>
+    /// The overrides a game's asset is read with, none for anything else
+    /// </summary>
+    public OverrideStore? Overrides { get; }
 
     public string FullPathOf(string relativePath) => System.IO.Path.Combine(ProjectPath, relativePath.Replace('/', System.IO.Path.DirectorySeparatorChar));
 
@@ -217,12 +244,13 @@ public interface ILinkExtractor
 /// <summary>
 /// A file a holder's links were read from as it was then: its length and when it was written, -1 for a file that wasn't there
 /// </summary>
-/// <param name="Key">"@" the holder's primary file (an asset's metadata, the file itself), "#" an asset's data file, else the path in the
-/// project's folder</param>
+/// <param name="Key">"@" the holder's primary file (an asset's metadata, the file itself), "#" an asset's data file, "%" where the project's
+/// override of a game's asset goes (<see cref="LinkHolder.OverrideFile"/>), else the path in the project's folder</param>
 public readonly record struct LinkStamp(string Key, long Length, long Ticks)
 {
     public const string Primary = "@";
     public const string Data = "#";
+    public const string Override = "%";
 
     public static LinkStamp? Of(LinkHolder holder, string fullPath)
     {
@@ -245,7 +273,12 @@ public readonly record struct LinkStamp(string Key, long Length, long Ticks)
             return Primary;
         }
 
-        return holder.DataFile is { } data && SamePath(full, data) ? Data : holder.RelativePathOf(full);
+        if (holder.DataFile is { } data && SamePath(full, data))
+        {
+            return Data;
+        }
+
+        return holder.OverrideFile is { } own && SamePath(full, own) ? Override : holder.RelativePathOf(full);
     }
 
     private static bool SamePath(string first, string second)
@@ -257,6 +290,7 @@ public readonly record struct LinkStamp(string Key, long Length, long Ticks)
     {
         Primary => holder.PrimaryFile,
         Data => holder.DataFile ?? string.Empty,
+        Override => holder.OverrideFile ?? string.Empty,
         _ => holder.FullPathOf(Key)
     };
 

@@ -1,5 +1,6 @@
 using TT_Lab.Assets;
 using TT_Lab.Assets.Overrides;
+using TT_Lab.Assets.Replace;
 using TT_Lab.Controls;
 using TT_Lab.Hosting;
 using TT_Lab.ViewModels.Editors;
@@ -32,6 +33,15 @@ public static class CoreWiring
                 var saved = DocumentViewModel.IsSaving;
                 MainThread.Current.Post(() => EditorsHost.TellLayersChanged(assets, !saved));
             };
+            // What replacing links everywhere wrote of the assets, or undoing it put back, the documents showing them under their links and the
+            // Blender link follow like an edit of another editor
+            ReplaceExecutor.Replaced += assets => MainThread.Current.Post(() =>
+            {
+                foreach (var asset in assets)
+                {
+                    DocumentViewModel.TellChanged(asset);
+                }
+            });
             AssetRelocation.Ask = ChoiceDialogue.Ask;
             AssetRelocation.AskName = NameDialogue.Ask;
             AssetRelocation.AskFolder = FolderPickerDialogue.Ask;
