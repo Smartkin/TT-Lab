@@ -244,7 +244,8 @@ public sealed class ReplaceTests : IDisposable
     }
 
     // A link is left with the reason its field gives (another version's, out of its chunk, a package its holder doesn't depend on, what a
-    // chunk lists already), and so is one whose holder has unsaved changes in an editor; a chunk's instance is replaced by its chunk's
+    // chunk lists already), and so is one whose holder has unsaved changes in an editor, a linked Blender's included, whose document isn't let
+    // go of with them; a chunk's instance is replaced by its chunk's
     [Fact]
     public async Task LinksTheReplacementCantGoIntoAreLeftWithTheirReasons()
     {
@@ -288,16 +289,19 @@ public sealed class ReplaceTests : IDisposable
         Assert.Contains("already", near.Single(usage => usage.Holder == chunk.URI.ToString()).Reason);
 
         var before = EditorHost.Current;
-        EditorHost.Current = new UnsavedEditors(modCrate.URI, "Mod Crate");
+        var editors = new FakeEditors();
+        editors.Blender[modCrate.URI] = "Blender's changes of Mod Crate";
+        EditorHost.Current = editors;
         try
         {
             var unsaved = (await Plan(target, replacement)).Usages.Single(usage => usage.Holder == modCrate.URI.ToString());
             Assert.Equal(ReplaceSkip.UnsavedChanges, unsaved.Skip);
             Assert.Contains("Mod Crate", unsaved.Reason);
-            // What's skipped isn't written even when it's ticked
+            // What's skipped isn't written even when it's ticked, the plan it was ticked in made before Blender changed it
             await ReplaceExecutor.RunAsync(plan, plan.Usages);
             Assert.Equal([target.URI], SlotsIn(modCrate.FullDataPath));
             Assert.Equal([target.URI], SlotsIn(xbox.FullDataPath));
+            Assert.DoesNotContain(modCrate.URI, editors.Released);
         }
         finally
         {
@@ -400,6 +404,71 @@ public sealed class ReplaceTests : IDisposable
         Assert.EndsWith(" ", File.ReadAllText(crate.FullDataPath));
     }
 
+    // Undoing closes the holders' editors first: one saved from the question closing it asks wrote past the replace, so the undo is refused
+    // naming the file and the save stays; a linked Blender's changes of a holder not saved yet refuse it too, and its document is kept
+    [Fact]
+    public async Task AnUndoIsRefusedOnceClosingTheEditorsSavedAHolder()
+    {
+        var target = AddObject("Wumpa");
+        var replacement = AddObject("Apple");
+        var crate = AddObject("Crate", null, target.URI);
+        await StartIndex();
+        var plan = await Plan(target, replacement);
+        await ReplaceExecutor.RunAsync(plan, plan.Usages);
+        var replaced = File.ReadAllBytes(crate.FullDataPath);
+        var before = EditorHost.Current;
+        try
+        {
+            var blender = new FakeEditors();
+            blender.Blender[crate.URI] = "Blender's changes of Crate";
+            EditorHost.Current = blender;
+            var unsaved = await Assert.ThrowsAsync<InvalidOperationException>(() => ReplaceJournal.UndoAsync(_project.Project));
+            Assert.Contains("Blender's changes of Crate", unsaved.Message);
+            Assert.Empty(blender.Released);
+            Assert.Equal(replaced, File.ReadAllBytes(crate.FullDataPath));
+
+            var tabs = new FakeEditors
+            {
+                Saving = _ =>
+                {
+                    ((IAsset)crate).GetData<GameObjectData>().Name = "Saved Crate";
+                    Write(crate);
+                },
+            };
+            tabs.Tabs[crate.URI] = "Crate";
+            EditorHost.Current = tabs;
+            Assert.Null(ReplaceJournal.WhyNotUndoable(_project.Project));
+            var saved = await Assert.ThrowsAsync<InvalidOperationException>(() => ReplaceJournal.UndoAsync(_project.Project));
+            Assert.Contains(Path.GetRelativePath(_project.Project.ProjectPath, crate.FullDataPath), saved.Message);
+            Assert.Contains("Saved Crate", File.ReadAllText(crate.FullDataPath));
+            Assert.Equal([replacement.URI], SlotsIn(crate.FullDataPath));
+        }
+        finally
+        {
+            EditorHost.Current = before;
+        }
+    }
+
+    // Undoing is refused once what was replaced isn't in the project any more: deleting it touched none of what the replace wrote, which no
+    // longer linked to it, and the links put back would lead nowhere
+    [Fact]
+    public async Task UndoingIsRefusedOnceTheReplacedAssetIsGone()
+    {
+        var target = AddObject("Wumpa");
+        var replacement = AddObject("Apple");
+        var crate = AddObject("Crate", null, target.URI);
+        await StartIndex();
+        var plan = await Plan(target, replacement);
+        await ReplaceExecutor.RunAsync(plan, plan.Usages);
+
+        Assert.True(await AssetDeletion.DeleteAsync(target));
+
+        Assert.Empty(ReplaceJournal.Load(_project.Project)!.Files.ChangedSince());
+        Assert.Contains(target.URI.ToString(), ReplaceJournal.WhyNotUndoable(_project.Project));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ReplaceJournal.UndoAsync(_project.Project));
+        Assert.Equal([replacement.URI], SlotsIn(crate.FullDataPath));
+    }
+
     // A journal kept and read back puts back what it wrote, deletes what it made and tells what changed since
     [Fact]
     public void AJournalIsKeptAndTakenBack()
@@ -428,9 +497,37 @@ public sealed class ReplaceTests : IDisposable
         Assert.Null(FileJournal.Load(Path.Combine(root, "build", "journal", "none"), root));
     }
 
-    private sealed class UnsavedEditors(LabURI asset, string editor) : IEditorHost
+    // Editors with unsaved changes: tabs, which closing asks about (Saving is answering Yes), and a linked Blender's documents of no tab, which
+    // releasing lets go of with their changes
+    private sealed class FakeEditors : IEditorHost
     {
-        public Task<bool> CloseEditorsReferencing(IReadOnlySet<LabURI> assets) => Task.FromResult(true);
+        public Dictionary<LabURI, string> Tabs { get; } = new();
+
+        public Dictionary<LabURI, string> Blender { get; } = new();
+
+        public Action<LabURI>? Saving { get; init; }
+
+        public List<LabURI> Released { get; } = [];
+
+        public Task<bool> CloseEditorsReferencing(IReadOnlySet<LabURI> assets)
+        {
+            foreach (var asset in Tabs.Keys.Where(assets.Contains).ToList())
+            {
+                Saving?.Invoke(asset);
+                Tabs.Remove(asset);
+            }
+
+            return Task.FromResult(true);
+        }
+
+        public void ReleaseLinkedDocuments(IReadOnlySet<LabURI> assets)
+        {
+            Released.AddRange(assets);
+            foreach (var asset in assets)
+            {
+                Blender.Remove(asset);
+            }
+        }
 
         public void ForgetDeletedAssets(IReadOnlySet<LabURI> assets)
         {
@@ -440,7 +537,10 @@ public sealed class ReplaceTests : IDisposable
         {
         }
 
-        public IReadOnlyList<string> UnsavedEditorsReferencing(IReadOnlySet<LabURI> assets) => assets.Contains(asset) ? [editor] : [];
+        public IReadOnlyList<string> UnsavedEditorsReferencing(IReadOnlySet<LabURI> assets)
+        {
+            return Tabs.Concat(Blender).Where(editor => assets.Contains(editor.Key)).Select(editor => editor.Value).ToList();
+        }
 
         public bool? TryEdit(LabURI asset, string nodePath, Func<object?, object?> change) => null;
 

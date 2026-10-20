@@ -51,26 +51,22 @@ public static class ReplaceExecutor
         }
 
         var wanted = ticked.Where(usage => usage.IsAllowed).Select(usage => usage.Key).ToHashSet(StringComparer.Ordinal);
-        var holders = plan.Usages.Where(usage => wanted.Contains(usage.Key)).Select(usage => usage.Holder).Distinct().ToList();
-        var holderAssets = holders.Where(holder => !LinkHolder.IsFileKey(holder)).Select(holder => new LabURI(holder)).ToHashSet();
         var editors = EditorHost.Current;
-        if (editors != null)
+        if (editors != null && !await editors.CloseEditorsReferencing(AssetsOf(plan.Usages.Where(usage => wanted.Contains(usage.Key)))))
         {
-            if (!await editors.CloseEditorsReferencing(holderAssets))
-            {
-                Log.WriteLine($"Replacing {plan.Target} was cancelled");
-                return ReplaceResult.Cancel;
-            }
-
-            editors.ReleaseLinkedDocuments(holderAssets);
+            Log.WriteLine($"Replacing {plan.Target} was cancelled");
+            return ReplaceResult.Cancel;
         }
 
-        // What closing the editors saved or let go of is part of it now
+        // What closing the editors saved or let go of is part of it now, and what a linked Blender changed meanwhile isn't written over
         var again = await ReplacePlan.MakeAsync(plan.Target, plan.Replacement, cancel);
         var toDo = again.Usages.Where(usage => usage.IsAllowed && wanted.Contains(usage.Key)).ToList();
         var left = again.Usages.Where(usage => !usage.IsAllowed && wanted.Contains(usage.Key)).ToList();
         left.AddRange(plan.Usages.Where(usage => wanted.Contains(usage.Key) && again.Usages.All(other => other.Key != usage.Key))
             .Select(usage => usage with { Written = null, Skip = ReplaceSkip.Changed, Reason = "It changed since it was looked at" }));
+        // The holders' documents of no tab (a linked Blender's) go once the plan skipped the ones with unsaved changes, which would go with them
+        editors?.ReleaseLinkedDocuments(AssetsOf(toDo));
+        var holders = toDo.Select(usage => usage.Holder).Distinct().ToList();
         var journal = new FileJournal();
         var changed = new List<IAsset>();
         var wroteFiles = false;
@@ -117,6 +113,11 @@ public static class ReplaceExecutor
         Log.WriteLine($"Replaced {plan.Target} with {plan.Replacement} in {(toDo.Count == 1 ? "1 link" : $"{toDo.Count} links")} of {(holders.Count == 1 ? "1 asset or file" : $"{holders.Count} assets and files")}" +
                       (left.Count > 0 ? $", {left.Count} left as they were" : string.Empty));
         return new ReplaceResult(toDo.Count, left, false);
+    }
+
+    private static HashSet<LabURI> AssetsOf(IEnumerable<ReplaceUsage> usages)
+    {
+        return usages.Select(usage => usage.Holder).Where(holder => !LinkHolder.IsFileKey(holder)).Select(holder => new LabURI(holder)).ToHashSet();
     }
 
     // The links of a file of the project's: a prefab's and its model file's, a build profile's

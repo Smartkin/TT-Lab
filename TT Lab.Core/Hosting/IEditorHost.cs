@@ -38,7 +38,7 @@ public interface IEditorHost
 
     // Lets go of the documents no editor shows (what a linked Blender changes goes into) of the assets and of the ones reading them, before
     // their files are written past them: a later change goes into a document made of the files. Their unsaved changes go with them, what
-    // replaces links first skips the assets UnsavedEditorsReferencing names
+    // replaces links first skips the assets UnsavedEditorsReferencing names and undoing a replace refuses them
     void ReleaseLinkedDocuments(IReadOnlySet<LabURI> assets)
     {
     }

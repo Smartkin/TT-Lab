@@ -13,7 +13,7 @@ namespace TT_Lab.Assets.Replace;
 /// <summary>
 /// The last replace's journal (<see cref="ReplaceExecutor"/>), kept in the project's <c>build/journal/last-replace</c> in place of the one
 /// before it: what was replaced with what, the holders and what their files were before and after it. Undoing it puts the files back while
-/// nothing changed them since (<see cref="WhyNotUndoable"/>, <see cref="UndoAsync"/>)
+/// nothing changed them since and what was replaced is still there (<see cref="WhyNotUndoable"/>, <see cref="UndoAsync"/>)
 /// </summary>
 public sealed class ReplaceJournal
 {
@@ -80,29 +80,48 @@ public sealed class ReplaceJournal
     }
 
     /// <summary>
-    /// Why the project's last replace can't be undone, none when it can: there's none, or a file it wrote changed since (named)
+    /// Why the project's last replace can't be undone, none when it can: there's none, what it replaced isn't in the project any more, or a
+    /// file it wrote changed since (named)
     /// </summary>
-    public static string? WhyNotUndoable(IProject project)
+    public static string? WhyNotUndoable(IProject project) => Load(project) is { } journal ? journal.WhyNot(project) : "Nothing was replaced";
+
+    private string? WhyNot(IProject project)
     {
-        if (Load(project) is not { } journal)
+        // Deleted or moved since, nothing linked to it any more and neither touched what the replace wrote: the links put back would lead
+        // nowhere
+        if (!project.AssetManager.DoesAssetExist(Target))
         {
-            return "Nothing was replaced";
+            return $"{Target} isn't in the project any more";
         }
 
-        var changed = journal.Files.ChangedSince();
+        var changed = Files.ChangedSince();
         if (changed.Count == 0)
         {
             return null;
         }
 
         var names = changed.Select(path => Path.GetRelativePath(project.ProjectPath, path)).ToList();
-        return $"{(names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(3))}{(names.Count > 3 ? $" and {names.Count - 3} more" : string.Empty)}")} changed since";
+        return $"{Names(names)} changed since";
+    }
+
+    private static string Names(IReadOnlyList<string> names)
+    {
+        return names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(3))}{(names.Count > 3 ? $" and {names.Count - 3} more" : string.Empty)}";
+    }
+
+    private void CheckUndoable(IProject project)
+    {
+        if (WhyNot(project) is { } why)
+        {
+            throw new InvalidOperationException($"The replace can't be undone: {why}");
+        }
     }
 
     /// <summary>
     /// Undoes the project's last replace: the editors of its holders close first (asking about their unsaved changes), its files get their
-    /// bytes back and what it made goes, the holders are read again and the journal goes. False when it was cancelled; refused naming the
-    /// files when something changed them since
+    /// bytes back and what it made goes, the holders are read again and the journal goes. False when it was cancelled; refused saying why
+    /// when it can't be undone (<see cref="WhyNotUndoable"/>), an editor saving its holder as it closed included, or a linked Blender's
+    /// changes of one aren't saved
     /// </summary>
     public static async Task<bool> UndoAsync(IProject project)
     {
@@ -116,11 +135,7 @@ public sealed class ReplaceJournal
             throw new InvalidOperationException("Nothing was replaced");
         }
 
-        if (WhyNotUndoable(project) is { } why)
-        {
-            throw new InvalidOperationException($"The replace can't be undone: {why}");
-        }
-
+        journal.CheckUndoable(project);
         var assets = project.AssetManager;
         var holders = journal.Holders.Select(LinkHolder.AssetOf).OfType<IAsset>().Select(asset => asset.URI).ToHashSet();
         if (EditorHost.Current is { } editors)
@@ -129,6 +144,14 @@ public sealed class ReplaceJournal
             {
                 Log.WriteLine($"Undoing the replace of {journal.Target} was cancelled");
                 return false;
+            }
+
+            // Saved from the question closing it asked, the files would get their bytes back over the save. Releasing the documents of no
+            // tab lets go of their unsaved changes
+            journal.CheckUndoable(project);
+            if (editors.UnsavedEditorsReferencing(holders) is { Count: > 0 } unsaved)
+            {
+                throw new InvalidOperationException($"The replace can't be undone: unsaved changes in {Names(unsaved)}, save them first");
             }
 
             editors.ReleaseLinkedDocuments(holders);
