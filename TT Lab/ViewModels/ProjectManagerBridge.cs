@@ -1,3 +1,5 @@
+using System;
+using System.Threading.Tasks;
 using Avalonia.Threading;
 using Caliburn.Micro;
 using TT_Lab.Project;
@@ -16,9 +18,11 @@ public sealed class ProjectManagerBridge
 
     private readonly IEventAggregator _eventAggregator;
     private readonly PrefabPictures _pictures;
+    private readonly ProjectManager _manager;
 
     public ProjectManagerBridge(ProjectManager manager, IEventAggregator eventAggregator, PrefabPictures pictures)
     {
+        _manager = manager;
         _eventAggregator = eventAggregator;
         _pictures = pictures;
         manager.StateChanged += Publish;
@@ -48,5 +52,18 @@ public sealed class ProjectManagerBridge
         {
             _pictures.TakeMissing(opened);
         }
+
+        // Once, in the background: the game's files another program changed while TT Lab wasn't running
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await RetailState.TellIfChangedAsync(_manager, project);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                Log.WriteLine($"Couldn't tell whether the game's packages are still the game's: {exception.Message}", Log.LogType.Warning);
+            }
+        });
     }
 }

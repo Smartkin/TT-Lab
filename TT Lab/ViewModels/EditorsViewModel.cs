@@ -173,10 +173,14 @@ public class EditorsViewModel
             return;
         }
 
-        // Data that isn't loaded gets read from the file anyway, unless a scene drew it before letting go of it
+        // Data that isn't loaded gets read from the file anyway, unless a scene drew it before letting go of it. The project's override
+        // files change their assets too: the store read them again, the editors showing them read them again here
         var assetManager = AssetManager.Get();
+        var overrides = _projectManager.OpenedProject?.Overrides;
+        var layered = (overrides?.AssetsOfFiles(written) ?? []).ToHashSet();
+        var layeredAsked = (overrides?.AssetsOfFiles(written.Where(askedAbout.Contains)) ?? []).ToHashSet();
         var changed = assetManager.GetAssets()
-            .Where(asset => !asset.IsInternal && written.Contains(AssetFileStamps.Normalize(asset.FullDataPath)))
+            .Where(asset => !asset.IsInternal && (written.Contains(AssetFileStamps.Normalize(asset.FullDataPath)) || layered.Contains(asset)))
             .Where(asset => asset.IsLoaded || AllTabs.Any(tab => tab.Shows(new HashSet<LabURI> { asset.URI })))
             .ToList();
         // A file that doesn't read (its program failed writing it, a model exported over another kind of asset) leaves what TT Lab has
@@ -196,7 +200,8 @@ public class EditorsViewModel
         }
 
         var changedUris = changed.Select(asset => asset.URI).ToHashSet();
-        var fresh = changed.Where(asset => askedAbout.Contains(AssetFileStamps.Normalize(asset.FullDataPath))).Select(asset => asset.URI).ToHashSet();
+        var fresh = changed.Where(asset => askedAbout.Contains(AssetFileStamps.Normalize(asset.FullDataPath)) || layeredAsked.Contains(asset)).Select(asset => asset.URI)
+            .ToHashSet();
         var asked = AllTabs.Where(tab => tab.Document?.HasChangesIn(fresh) == true).ToList();
         var discard = false;
         if (asked.Count > 0)
@@ -237,6 +242,12 @@ public class EditorsViewModel
             asset.UnloadData();
         }
 
+        // An override changed changes the asset's metadata too, read again with its layers once no editor shows it
+        foreach (var asset in reread.Where(layered.Contains).OfType<SerializableAsset>())
+        {
+            asset.ReadSaved();
+        }
+
         // The internal assets the old data made go with it, the new data makes its own
         assetManager.RemoveOrphanedInternalAssets(stillShown);
         foreach (var tab in reloading)
@@ -247,7 +258,8 @@ public class EditorsViewModel
         if (kept.Count > 0)
         {
             var keptChanged = changed.Where(asset => keptAssets.Contains(asset.URI)).ToList();
-            Defer(keptChanged.Select(asset => asset.FullDataPath));
+            // An override file is looked at again by its own path, its asset's data file may be as TT Lab wrote it
+            Defer(keptChanged.Select(asset => asset.FullDataPath).Concat(written.Where(path => overrides?.AssetsOfFiles([path]).Any(keptChanged.Contains) == true)));
             Log.WriteLine($"{NameAssets(keptChanged)} changed outside TT Lab, {NameEditors(kept)} kept {(kept.Count == 1 ? "its" : "their")} unsaved changes");
         }
 

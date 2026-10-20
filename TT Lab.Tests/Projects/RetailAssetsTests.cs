@@ -121,6 +121,14 @@ public sealed class RetailAssetsTests : IDisposable
         }
 
         public void ReportError(string title, string message) => Errors.Add(message);
+
+        public void TellRetailFilesChanged(IReadOnlyCollection<string> paths)
+        {
+        }
+
+        public Task<LegacySwitchOff> AskLegacySwitchOffAsync(int written) => Task.FromResult(LegacySwitchOff.Cancel);
+
+        public IProgressSession ShowProgress(string title) => new LoggedProgress(title);
     }
 
     [Fact]

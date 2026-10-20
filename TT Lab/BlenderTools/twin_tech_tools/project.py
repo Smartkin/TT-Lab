@@ -26,6 +26,8 @@ import os
 import typing
 
 PROJECT_EXTENSION = ".tson"
+# The project's override of one of the game's assets, next to the data file that takes the place of the game's (TT Lab's OverrideFile)
+OVERRIDE_EXTENSION = ".override"
 # The game's packages, named the same in every project (TT Lab's RetailPackages), with the version of the game they're of
 RETAIL_PACKAGES = {"res://Global PS2": "PS2", "res://PS2": "PS2", "res://Global XBOX": "XBOX", "res://XBOX": "XBOX"}
 _GLOBAL_PACKAGES = ("res://Global PS2", "res://Global XBOX")
@@ -227,37 +229,99 @@ def version_of_file(path: str) -> str:
     """The version of the game a file of a project's assets is for, "PS2" or "XBOX". TT Lab takes a package it can't tell for PS2,
     and so is a file outside of a project."""
     project = open_project(path) if path else None
-    package = package_of(project.root, path) if project is not None else None
+    package = home_package_of(project.root, path) if project is not None else None
     return project.version_of(package) if project is not None and package is not None else "PS2"
 
 
 def package_of(root: str, path: str) -> typing.Optional[str]:
     """The URI of the package the file is in, packages are the folders right under the project's assets."""
-    relative = os.path.relpath(os.path.abspath(path), os.path.join(root, "assets"))
-    parts = relative.split(os.sep)
+    parts = _parts_in_assets(root, path)
     return "res://" + parts[0] if len(parts) > 1 and parts[0] != ".." else None
 
 
+def home_package_of(root: str, path: str) -> typing.Optional[str]:
+    """The package whose asset the file is of, like TT Lab's HomePackage: a package keeps what it has of the game's packages (its overrides
+    of the game's assets and their data files, what it added to the game's chunks) in a folder named after the game's package, a file
+    there is of the game's package."""
+    package = package_of(root, path)
+    if package is None or package in RETAIL_PACKAGES:
+        return package
+
+    parts = _parts_in_assets(root, path)
+    mirrored = "res://" + parts[1] if len(parts) > 2 else ""
+    return mirrored if mirrored in RETAIL_PACKAGES else package
+
+
+def _parts_in_assets(root: str, path: str) -> typing.List[str]:
+    return os.path.relpath(os.path.abspath(path), os.path.join(root, "assets")).split(os.sep)
+
+
 def model_asset_of(path: str) -> typing.Optional[typing.Dict[str, str]]:
-    """The URI and name of the project's asset whose data file the file is, by the asset's `<name>.json` next to it. None for a file that
-    isn't the data file of one of a project's assets (a prefab's model, a file of no project)."""
+    """The URI and name of the project's asset whose data file the file is, by the asset's `<name>.json` next to it, or for a data file of
+    the project's override of one of the game's assets by the `<name>.override` naming it. None for a file that isn't the data file of one
+    of a project's assets (a prefab's model, a file of no project)."""
     root = find_root(path)
     if root is None or package_of(root, path) is None:
         return None
 
-    metadata = _load_json(os.path.splitext(os.path.abspath(path))[0] + ".json")
-    uri = uri_of(metadata.get("URI")) if isinstance(metadata, dict) else ""
+    base = os.path.splitext(os.path.abspath(path))[0]
+    metadata = _load_json(base + ".json")
+    if not isinstance(metadata, dict):
+        return _overridden_asset_of(root, path, base)
+
+    uri = uri_of(metadata.get("URI"))
     if not uri.startswith("res://"):
         return None
 
     return {"uri": uri, "name": str(metadata.get("Alias") or metadata.get("InvariantName") or os.path.splitext(os.path.basename(path))[0])}
 
 
+def _overridden_asset_of(root: str, path: str, base: str) -> typing.Optional[typing.Dict[str, str]]:
+    """The game's asset whose data file the file is in the project's override of it: the override names the asset and its data file, the
+    name is the override's own or the game's asset's."""
+    override = _load_json(base + OVERRIDE_EXTENSION)
+    if not isinstance(override, dict):
+        return None
+
+    uri = uri_of(override.get("Asset"))
+    data = override.get("Data")
+    if not uri.startswith("res://") or not isinstance(data, dict) or os.path.normcase(str(data.get("File", ""))) != os.path.normcase(os.path.basename(path)):
+        return None
+
+    values = override.get("Set")
+    name = values.get("Alias") if isinstance(values, dict) else None
+    if not name:
+        retail = _load_json(os.path.join(root, "assets", *uri.split("://", 1)[-1].split("/")) + ".json")
+        name = (retail.get("Alias") or retail.get("InvariantName")) if isinstance(retail, dict) else None
+
+    return {"uri": uri, "name": str(name or uri.rsplit("/", 1)[-1])}
+
+
 def is_global_package_file(path: str) -> bool:
-    """Whether a file of a project's assets is in one of the global packages (the startup's and the default chunk's assets), whose
-    materials the game draws in other render buckets."""
+    """Whether a file of a project's assets is of one of the global packages (the startup's and the default chunk's assets), whose
+    materials the game draws in other render buckets: in their folders, or in a package's folders of what it keeps of them."""
     root = find_root(path)
-    return root is not None and package_of(root, path) in _GLOBAL_PACKAGES
+    return root is not None and home_package_of(root, path) in _GLOBAL_PACKAGES
+
+
+def is_legacy(root: str) -> bool:
+    """Whether the project writes the game's packages in place (its legacy mode): a project's file without it was written before TT Lab
+    kept them as the game has them."""
+    path = _project_file(root)
+    data = _load_json(path) if path is not None else None
+    return not isinstance(data, dict) or bool(data.get("LegacyMode", True))
+
+
+def read_only_reason(path: str) -> typing.Optional[str]:
+    """Why the file can't be written past TT Lab, None when it can: a file of one of the game's packages, which TT Lab keeps as the game
+    has them while the project isn't in legacy mode. TT Lab writes what changes of them into the project's overrides."""
+    root = find_root(path) if path else None
+    package = package_of(root, path) if root is not None else None
+    if package not in RETAIL_PACKAGES or is_legacy(root):
+        return None
+
+    return ("%s is a file of the game's package %s, which TT Lab keeps as the game has it: edit the model with TT Lab's Edit in Blender, which "
+            "keeps what changes in the project's override of it, or switch the project's legacy mode on" % (os.path.basename(path), package.split("://", 1)[-1]))
 
 
 def platform_of(package: str) -> typing.Optional[str]:

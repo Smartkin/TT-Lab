@@ -270,13 +270,16 @@ public sealed class TlmMaterials(TlmFile file, IAsset? owner = null)
         return AddedToProject;
     }
 
-    // Made again whenever the owner loads, like the owner's other internal assets
+    // Made again whenever the owner loads, like the owner's other internal assets. One of the game's models while their packages are
+    // read-only gets it in the project's package, like what Blender makes for it
     private static LabURI CreatePlaceholder(IAsset owner, string name, TlmMaterialUse use)
     {
         var skin = use == TlmMaterialUse.Skin;
+        var place = AssetPlacement.ForReadOnlyOwner(owner);
         var material = new Material
         {
-            Package = owner.Package,
+            Package = place.Package,
+            Extends = place.Extends,
             InvariantName = $"{owner.Name}_{RigidModelData.SanitizeName(name)}{(skin ? "_Skin" : string.Empty)}",
             Alias = name,
             IsInternal = true,
@@ -304,7 +307,8 @@ public sealed class TlmMaterials(TlmFile file, IAsset? owner = null)
         }
 
         var project = ProjectContext.Current as Project.Project;
-        var isGlobal = project != null && (owner.Package == project.GlobalPackagePS2.URI || owner.Package == project.GlobalPackageXbox.URI);
+        var home = owner.HomePackage();
+        var isGlobal = project != null && (home == project.GlobalPackagePS2.URI || home == project.GlobalPackageXbox.URI);
         return isGlobal ? 3u : 2u;
     }
 

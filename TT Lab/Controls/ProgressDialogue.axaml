@@ -1,0 +1,17 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
+        mc:Ignorable="d" d:DesignWidth="460" d:DesignHeight="110"
+        x:Class="TT_Lab.Controls.ProgressDialogue"
+        Width="460" SizeToContent="Height" CanResize="False" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <controls:GroupBox>
+        <StackPanel Margin="10" Spacing="8">
+            <TextBlock x:Name="Step" TextWrapping="Wrap"/>
+            <ProgressBar x:Name="Bar" Minimum="0" Maximum="1" IsIndeterminate="True" Height="16"/>
+            <Button x:Name="CancelButton" Content="Cancel" HorizontalAlignment="Right" HorizontalContentAlignment="Center" MinWidth="90" Padding="8,3"
+                    Click="CancelButton_OnClick"/>
+        </StackPanel>
+    </controls:GroupBox>
+</Window>

@@ -213,7 +213,7 @@ public class ChunkEditorViewModel :
         var chunk = AssetManager.Get().GetAsset<LevelChunk>(EditableResource);
         var newInstance = AssetFactory.CreateAsset(basedOn.Type, chunk.GetChunkFolder(),
             $"New {basedOn.GetType().Name} {(uint)Guid.NewGuid().GetHashCode()}", chunk.AdditionalPath!,
-            TwinIdGeneratorServiceProvider.GetGeneratorForChunk(basedOn.Type, chunk.AdditionalPath!, chunk.Package, (Enums.Layouts)basedOn.LayoutID!),
+            TwinIdGeneratorServiceProvider.GetGeneratorForChunk(basedOn.Type, chunk, (Enums.Layouts)basedOn.LayoutID!),
             (asset) =>
             {
                 var instanceAsset = (SerializableInstance)asset;

@@ -76,6 +76,17 @@ public static class LegacyWrites
     }
 
     /// <summary>
+    /// Records the game's asset whose file another program wrote in place while the project is in legacy mode (the project's watcher)
+    /// </summary>
+    internal static void RecordPath(IProject project, string path)
+    {
+        if (project.LegacyMode && WriteGuard.AssetAt(project, path) is { } asset && PackageAccess.IsLayered(asset))
+        {
+            Record(project, asset.URI);
+        }
+    }
+
+    /// <summary>
     /// What the project wrote in place of the game's assets, recorded so far
     /// </summary>
     public static IReadOnlyList<LabURI> Of(IProject project)
@@ -95,6 +106,18 @@ public static class LegacyWrites
         {
             Projects.Remove(FolderOf(project));
             File.Delete(PathOf(project));
+        }
+    }
+
+    /// <summary>
+    /// Forgets what's recorded of the project of the folder, read from its file again when it's asked about: switching legacy mode off
+    /// changed the file past the recording
+    /// </summary>
+    internal static void Forget(string projectFolder)
+    {
+        lock (Lock)
+        {
+            Projects.Remove(Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectFolder)));
         }
     }
 

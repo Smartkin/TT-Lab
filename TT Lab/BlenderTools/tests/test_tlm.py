@@ -495,6 +495,74 @@ class ProjectTests(unittest.TestCase):
         self.assertIsNone(project.model_asset_of(prefab))
         self.assertIsNone(project.model_asset_of(FIXTURE))
 
+    # The project keeps a data file of its override of one of the game's assets next to the override, which names the asset (no metadata of
+    # its own there): Link to Another TT Lab Model takes it for the game's asset
+    def test_a_data_file_of_an_override_is_its_game_assets(self):
+        folder = os.path.join(self.root, "assets", "Test", "Global PS2", "OGI")
+        os.makedirs(folder)
+        replacement = os.path.join(folder, "Crash.tlm")
+        stray = os.path.join(folder, "Stray.tlm")
+        for path in (replacement, stray):
+            shutil.copy(FIXTURE, path)
+
+        override = {"Format": 1, "Asset": {"_uri": "res://Global PS2/OGI/Crash"}, "Type": "TT_Lab.Assets.Code.OGI", "Data": {"File": "Crash.tlm", "BaseSha256": "00"}}
+        self._write(os.path.join(folder, "Crash.override"), override)
+        self._write(os.path.splitext(self.model)[0] + ".json", {"URI": {"_uri": "res://Global PS2/OGI/Crash"}, "Alias": "Crash Bandicoot"})
+
+        self.assertEqual(project.model_asset_of(replacement), {"uri": "res://Global PS2/OGI/Crash", "name": "Crash Bandicoot"})
+        # Renamed in the project, its override has the name
+        self._write(os.path.join(folder, "Crash.override"), dict(override, Set={"Alias": "Crash of the mod"}))
+        self.assertEqual(project.model_asset_of(replacement)["name"], "Crash of the mod")
+        # An override without a data file, or of another one, names no model of the file
+        self._write(os.path.join(folder, "Stray.override"), {"Format": 1, "Asset": {"_uri": "res://Global PS2/OGI/Stray"}, "Type": "TT_Lab.Assets.Code.OGI"})
+        self.assertIsNone(project.model_asset_of(stray))
+        self._write(os.path.join(folder, "Stray.override"), dict(override, Asset={"_uri": "res://Global PS2/OGI/Stray"}))
+        self.assertIsNone(project.model_asset_of(stray))
+
+    # A package keeps what it has of the game's packages (its overrides' data files, what it added to their chunks) in folders named after
+    # them: a file there is of the game's package, its version and its render buckets
+    def test_a_packages_files_of_the_games_packages_are_of_them(self):
+        assets = os.path.join(self.root, "assets")
+        os.makedirs(os.path.join(assets, "Test"))
+        self._write(os.path.join(assets, "Test", "Test.json"), {"Dependencies": [{"_uri": "res://PS2"}], "URI": {"_uri": "res://Test"}})
+        xbox = os.path.join(assets, "Test", "Global XBOX", "OGI", "Model.tlm")
+        global_ps2 = os.path.join(assets, "Test", "Global PS2", "OGI", "Model.tlm")
+        ps2 = os.path.join(assets, "Test", "PS2", "levels", "earth", "hub", "beach", "Scenery", "beach.tlm")
+        own = os.path.join(assets, "Test", "OGI", "Model.tlm")
+
+        self.assertEqual(project.home_package_of(self.root, xbox), "res://Global XBOX")
+        self.assertEqual(project.home_package_of(self.root, ps2), "res://PS2")
+        self.assertEqual(project.home_package_of(self.root, own), "res://Test")
+        self.assertEqual(project.home_package_of(self.root, os.path.join(assets, "Test", "Mine", "OGI", "Model.tlm")), "res://Test")
+        self.assertEqual(project.home_package_of(self.root, self.model), "res://Global PS2")
+        self.assertEqual(project.version_of_file(xbox), "XBOX")
+        self.assertEqual(project.version_of_file(ps2), "PS2")
+        self.assertTrue(project.is_global_package_file(global_ps2))
+        self.assertTrue(project.is_global_package_file(xbox))
+        self.assertFalse(project.is_global_package_file(ps2))
+        self.assertFalse(project.is_global_package_file(own))
+
+    # Outside legacy mode TT Lab keeps the game's packages as the game has them: a model isn't exported into their files past TT Lab, what
+    # the project keeps of them and its own packages are
+    def test_the_games_files_arent_written_past_tt_lab_outside_legacy_mode(self):
+        # The setup's project file says nothing: a project TT Lab wrote before the game's packages were read-only
+        self.assertIsNone(project.read_only_reason(self.model))
+
+        with open(os.path.join(self.root, "Test.tson"), "w") as file:
+            json.dump({"Name": "Test", "LegacyMode": False}, file)
+
+        reason = project.read_only_reason(self.model)
+        self.assertIn("Crash.tlm is a file of the game's package Global PS2", reason)
+        self.assertIsNone(project.read_only_reason(os.path.join(self.root, "assets", "Test", "Global PS2", "OGI", "Crash.tlm")))
+        self.assertIsNone(project.read_only_reason(os.path.join(self.root, "assets", "Mod", "OGI", "Crash.tlm")))
+        self.assertIsNone(project.read_only_reason(os.path.join(tempfile.gettempdir(), "nowhere", "model.tlm")))
+        self.assertIsNone(project.read_only_reason(""))
+
+        with open(os.path.join(self.root, "Test.tson"), "w") as file:
+            json.dump({"Name": "Test", "LegacyMode": True}, file)
+
+        self.assertIsNone(project.read_only_reason(self.model))
+
     def test_materials_are_drawn_with_their_texture(self):
         opened = project.Project(self.root)
 

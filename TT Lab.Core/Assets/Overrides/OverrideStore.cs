@@ -802,6 +802,75 @@ public sealed class OverrideStore
     }
 
     /// <summary>
+    /// What another program wrote, made or deleted of the layers' override files (the project's watcher): the files read again, the
+    /// metadata of their assets that no editor shows read again in place with the layers below and their data let go of, and
+    /// <see cref="LayerChanged"/> told. What TT Lab wrote itself (<see cref="AssetFileStamps"/>) is left alone. The editors showing an asset
+    /// read it again themselves, asking about their unsaved changes first: the assets whose layers changed
+    /// </summary>
+    public IReadOnlyCollection<IAsset> OnFilesChanged(IEnumerable<string> paths)
+    {
+        var overrides = paths.Where(path => path.EndsWith(OverrideFile.Extension, StringComparison.OrdinalIgnoreCase) && !AssetFileStamps.IsAsRecorded(path)).ToList();
+        if (overrides.Count == 0)
+        {
+            return [];
+        }
+
+        var assets = _project.AssetManager;
+        var changed = Refresh(overrides).Where(assets.DoesAssetExist).Select(assets.GetAsset).Where(asset => !asset.IsInternal).ToList();
+        var editors = EditorHost.Current;
+        foreach (var asset in changed.Where(asset => editors?.IsShown(asset.URI) != true))
+        {
+            lock (WriteLockOf(asset.URI))
+            {
+                (asset as SerializableAsset)?.ReadSaved();
+            }
+
+            asset.UnloadData();
+        }
+
+        if (changed.Count > 0)
+        {
+            TellLayerChanged(changed);
+        }
+
+        return changed;
+    }
+
+    /// <summary>
+    /// The assets whose layers' files (override files and data files taking the place of theirs) the paths are, an override file that
+    /// isn't there any more by its place
+    /// </summary>
+    public IReadOnlyCollection<IAsset> AssetsOfFiles(IEnumerable<string> paths)
+    {
+        var wanted = paths.Select(Path.GetFullPath).ToHashSet(AssetFileStamps.PathComparer);
+        var assets = _project.AssetManager;
+        var uris = _index.Where(pair => pair.Value.Any(layer => wanted.Contains(Path.GetFullPath(layer.FilePath))
+                                                                 || layer.ReplacementPath != null && wanted.Contains(Path.GetFullPath(layer.ReplacementPath))))
+            .Select(pair => pair.Key).ToHashSet();
+        foreach (var path in wanted.Where(path => path.EndsWith(OverrideFile.Extension, StringComparison.OrdinalIgnoreCase)))
+        {
+            if (UriAt(path) is { } uri)
+            {
+                uris.Add(uri);
+            }
+        }
+
+        return uris.Where(assets.DoesAssetExist).Select(assets.GetAsset).Where(asset => !asset.IsInternal).ToList();
+    }
+
+    // The asset a layer's override file at its place overrides (PathOf the other way): its path in the layer's folder without the extension
+    private LabURI? UriAt(string path)
+    {
+        foreach (var layer in Layers.Where(layer => IsUnder(path, layer.Root)))
+        {
+            var relative = Path.GetRelativePath(layer.Root, path).Replace('\\', '/');
+            return new LabURI($"{AssetLinks.UriPrefix}{relative[..^OverrideFile.Extension.Length]}");
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// What writes the asset's overrides holds while it does
     /// </summary>
     internal object WriteLockOf(LabURI uri) => _writeLocks.GetOrAdd(uri, _ => new object());

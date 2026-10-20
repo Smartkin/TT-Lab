@@ -1893,6 +1893,11 @@ def export_file(root: bpy.types.Object, path: str) -> typing.List[str]:
     model is that project's: what it draws of another project is made its own first (link_sync.separate)."""
     from . import link_sync
 
+    # The game's files TT Lab keeps as the game has them: what changes of them goes into the project's overrides, through TT Lab
+    refusal = projects.read_only_reason(path)
+    if refusal is not None:
+        raise ValueError(refusal)
+
     previous = root.get(PATH_PROPERTY, "")
     if not link_sync._same_file(previous, path):
         link_sync.separate(root, path)

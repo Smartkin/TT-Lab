@@ -15,9 +15,11 @@ using Newtonsoft.Json;
 using Splat;
 using TT_Lab.AssetData;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Command;
 using TT_Lab.Commands;
 using TT_Lab.Controls;
+using TT_Lab.Project;
 using TT_Lab.Util;
 using TT_Lab.ViewModels.Interfaces;
 using Action = System.Action;
@@ -63,9 +65,14 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
     private Boolean _isRenaming;
     private Boolean _contextMenuCreated;
 
-    public ResourceTreeElementViewModel(LabURI asset, ResourceTreeElementViewModel? parent = null)
+    public ResourceTreeElementViewModel(LabURI asset, ResourceTreeElementViewModel? parent = null) : this(AssetManager.Get().GetAsset(asset), parent)
     {
-        _asset = AssetManager.Get().GetAsset(asset);
+    }
+
+    // A row of what isn't an asset of the project (a group of a chunk's row)
+    protected ResourceTreeElementViewModel(IAsset asset, ResourceTreeElementViewModel? parent)
+    {
+        _asset = asset;
         _parent = parent;
         _newAlias = Alias;
     }
@@ -90,6 +97,19 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
             select c.GetResourceTreeElement(this)).OrderBy(element => element.Asset is Folder ? 0 : 1);
         _children = new BindableCollection<ResourceTreeElementViewModel>(children);
         _internalChildren = new List<ResourceTreeElementViewModel>(_children);
+    }
+
+    // Rows of its own instead of a folder's, none takes them away
+    protected void SetChildren(IReadOnlyList<ResourceTreeElementViewModel>? rows)
+    {
+        foreach (var row in rows ?? [])
+        {
+            row._parent = this;
+        }
+
+        _children = rows == null ? null : new BindableCollection<ResourceTreeElementViewModel>(rows);
+        _internalChildren = rows == null ? null : new List<ResourceTreeElementViewModel>(rows);
+        NotifyOfPropertyChange(nameof(Children));
     }
 
     public void ClearChildren()
@@ -492,6 +512,68 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
     /// </summary>
     public bool IsLinkedToBlender => Tools.Blender.LinkMarks.IsLinked(_asset.URI);
 
+    // What the marks of the project's overrides are of: a chunk's folder's row marks its chunk
+    protected virtual IAsset MarkedAsset => _asset;
+
+    /// <summary>
+    /// The asset is in one of the game's packages while they're read-only: what's changed of it goes into the project's override of it
+    /// </summary>
+    public bool IsReadOnlyPackageAsset => PackageAccess.IsReadOnly(_asset.Package);
+
+    /// <summary>
+    /// A read-only package's own row, which shows a lock
+    /// </summary>
+    public virtual bool ShowsLock => false;
+
+    /// <summary>
+    /// The project's override of the asset has something of its own: values, a data file of other bytes, a chunk's own values
+    /// </summary>
+    public bool IsOverridden => OverrideMarks.Of(MarkedAsset) != OverrideKinds.None;
+
+    /// <summary>
+    /// A chunk's instance the chunk doesn't list, shown grayed in its chunk's Taken out group
+    /// </summary>
+    public bool IsTakenOut => ChunkTakeOut.IsTakenOut(_asset);
+
+    /// <summary>
+    /// The row's tooltip: what the game's packages being read-only and the project's overrides make of the asset
+    /// </summary>
+    public string? RowTip
+    {
+        get
+        {
+            var project = ProjectContext.Current?.Name;
+            var lines = new List<string>();
+            if (IsReadOnlyPackageAsset)
+            {
+                lines.Add($"Retail (read-only): edits become overrides in {project}");
+            }
+
+            if (OverrideMarks.Of(MarkedAsset) is var kinds and not OverrideKinds.None)
+            {
+                lines.Add($"Overridden in {project}: {OverrideMarks.Describe(kinds)}");
+            }
+
+            if (IsTakenOut && LevelChunk.Owning(_asset) is { } chunk)
+            {
+                lines.Add($"Taken out of {chunk.Alias}: Put back puts it among its resources again");
+            }
+
+            return lines.Count == 0 ? null : string.Join("\n", lines);
+        }
+    }
+
+    // What the project's overrides make of the row changed (OverrideStore.LayerChanged, through the tree's controller)
+    internal virtual void RefreshMarks()
+    {
+        NotifyOfPropertyChange(nameof(IsReadOnlyPackageAsset));
+        NotifyOfPropertyChange(nameof(ShowsLock));
+        NotifyOfPropertyChange(nameof(IsOverridden));
+        NotifyOfPropertyChange(nameof(IsTakenOut));
+        NotifyOfPropertyChange(nameof(IsEnabled));
+        NotifyOfPropertyChange(nameof(RowTip));
+    }
+
     public String Alias
     {
         get => _asset.Alias;
@@ -518,7 +600,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         }
     }
     
-    public virtual Boolean IsEnabled => true;
+    public virtual Boolean IsEnabled => !IsTakenOut;
 
     public IAsset Asset => _asset;
 

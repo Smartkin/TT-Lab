@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Splat;
 using TT_Lab.AssetData.Graphics.TlModel;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Controls;
 using TT_Lab.Project;
 using TT_Lab.Util;
@@ -53,7 +54,7 @@ public static class BlenderEditing
 
     public static async Task EditAsync(IAsset asset)
     {
-        if (OpenedProject(asset) is not { } project)
+        if (OpenedProject(asset) is not { } project || !HasFileOfTheProject(asset))
         {
             return;
         }
@@ -102,7 +103,7 @@ public static class BlenderEditing
     /// </summary>
     public static async Task UseBlendFileAsync(IAsset asset)
     {
-        if (OpenedProject(asset) is not { } project || await ReadyBlender() is not { } blender)
+        if (OpenedProject(asset) is not { } project || !HasFileOfTheProject(asset) || await ReadyBlender() is not { } blender)
         {
             return;
         }
@@ -230,6 +231,26 @@ public static class BlenderEditing
         }
 
         return project;
+    }
+
+    // One of the game's models while their packages are read-only is edited in the project's override of it: Blender gets a copy of its
+    // file there (the game's bytes, nothing of the project's own until Blender writes it), the linked Blenders having it are told it moved
+    private static bool HasFileOfTheProject(IAsset asset)
+    {
+        try
+        {
+            if (asset is SerializableAsset serializable)
+            {
+                OverrideWriter.EnsureReplacement(serializable);
+            }
+
+            return true;
+        }
+        catch (Exception exception) when (exception is ReadOnlyPackageException or IOException or UnauthorizedAccessException)
+        {
+            Log.WriteLine($"Blender can't edit {asset.Alias}: {exception.Message}", Log.LogType.Warning);
+            return false;
+        }
     }
 
     private static BlenderLinkSession? LinkedSession(IAsset asset)

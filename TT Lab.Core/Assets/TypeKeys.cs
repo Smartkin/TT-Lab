@@ -20,7 +20,7 @@ public static class TypeKeys
 
     private static readonly object RegisterLock = new();
     // In the order they were registered: what an assembly registered first keeps its names, also once one registered before it is revoked
-    private static readonly List<Assembly> Registered = [];
+    private static readonly List<Assembly> RegisteredAssemblies = [];
     private static readonly Assembly[] Builtin = [typeof(TypeKeys).Assembly, typeof(ITwinItem).Assembly];
     // The types' keys and aliases. Replaced whole and never changed after: assets are read in parallel while a plugin may register its
     // assembly
@@ -35,6 +35,11 @@ public static class TypeKeys
         }
     }
 
+    /// <summary>
+    /// An assembly's types were registered (a plugin's): what goes by the types TT Lab knows, the data files' kinds, looks again
+    /// </summary>
+    public static event Action<Assembly>? Registered;
+
     // A name a type of an assembly registered before has, its key or an alias, stays that type's: a plugin can't take the place of TT
     // Lab's types, nor of the names they had before they got renamed. Within an assembly a type's key comes before another type's alias.
     // Names in TT Lab's namespaces (TT_Lab., Twinsanity.) are TT Lab's alone, another assembly's are left out: a plugin's type taking a name
@@ -44,30 +49,39 @@ public static class TypeKeys
         var owner = Builtin.Contains(assembly) ? null : ExtensionLedger.OwnerOf(assembly);
         lock (RegisterLock)
         {
-            if (Registered.Contains(assembly) || !ExtensionLedger.Claim(Registry, assembly, owner, assembly.GetName().Name))
+            if (RegisteredAssemblies.Contains(assembly) || !ExtensionLedger.Claim(Registry, assembly, owner, assembly.GetName().Name))
             {
                 return;
             }
 
-            Registered.Add(assembly);
+            RegisteredAssemblies.Add(assembly);
             var names = new Dictionary<string, Type>(_names, StringComparer.Ordinal);
             AddNames(names, assembly, true);
             _names = names;
         }
+
+        Registered?.Invoke(assembly);
     }
+
+    /// <summary>
+    /// The registered types TT Lab makes assets of (<see cref="ResolveAsset"/>)
+    /// </summary>
+    internal static IEnumerable<Type> AssetTypes => _names.Values.Distinct().Where(IsAssetType);
+
+    private static bool IsAssetType(Type type) => type is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false } && typeof(IAsset).IsAssignableFrom(type);
 
     // Takes an assembly's names back (a plugin whose entry point failed), the names its types had taken from others' given back to them
     internal static void Revoke(Assembly assembly)
     {
         lock (RegisterLock)
         {
-            if (!Registered.Remove(assembly))
+            if (!RegisteredAssemblies.Remove(assembly))
             {
                 return;
             }
 
             var names = new Dictionary<string, Type>(StringComparer.Ordinal);
-            foreach (var registered in Registered)
+            foreach (var registered in RegisteredAssemblies)
             {
                 AddNames(names, registered, false);
             }
@@ -82,7 +96,7 @@ public static class TypeKeys
     {
         lock (RegisterLock)
         {
-            return Registered.Contains(assembly);
+            return RegisteredAssemblies.Contains(assembly);
         }
     }
 
@@ -176,7 +190,7 @@ public static class TypeKeys
     // What an asset file can name: a type TT Lab makes assets of
     internal static Type? ResolveAsset(string? key)
     {
-        return Resolve(key) is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false } type && typeof(IAsset).IsAssignableFrom(type) ? type : null;
+        return Resolve(key) is { } type && IsAssetType(type) ? type : null;
     }
 
     // The type's part of an assembly-qualified name, before the first comma outside of the brackets of generic arguments

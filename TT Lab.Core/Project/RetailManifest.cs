@@ -65,10 +65,19 @@ public static class RetailManifest
     /// The files the package's folder has that differ from what unpacking wrote, are extra or are missing
     /// </summary>
     /// <param name="progress">The share of the files checked</param>
-    public static async Task<Differences> VerifyAsync(IProject project, string package, IProgress<double>? progress = null, CancellationToken cancel = default)
+    public static Task<Differences> VerifyAsync(IProject project, string package, IProgress<double>? progress = null, CancellationToken cancel = default)
     {
         var folder = FolderOf(project, package);
-        var recorded = Read(Path.Combine(folder, FileName));
+        return VerifyAsync(folder, Path.Combine(folder, FileName), progress, cancel);
+    }
+
+    /// <summary>
+    /// The files a package's folder has that differ from what a manifest lists (its own, or another unpack's of the package), are extra or
+    /// are missing
+    /// </summary>
+    public static async Task<Differences> VerifyAsync(string folder, string manifest, IProgress<double>? progress = null, CancellationToken cancel = default)
+    {
+        var recorded = Read(manifest);
         if (recorded == null)
         {
             return new Differences(false, [], [], []);

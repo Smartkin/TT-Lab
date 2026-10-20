@@ -106,7 +106,11 @@ makes it again, the model's own (a material made in Blender, a picture without i
 file any more. `model_changed` says TT Lab's revision of the model changed (once per revision, never for what that Blender wrote): the add-on
 marks the model changed in TT Lab when it isn't the revision it has, and its next sync asks what to do with it (overwrite, take TT Lab's through
 `get_model`, or leave it). `moved` is a model moved in TT Lab (another folder or package): the add-on's model is the model of its new URI
-and file, also once an undo gave it the old file back. `closing` comes before TT Lab quits or opens another project: what Blender made or changed that wasn't saved goes, and the add-on's
+and file, also once an undo gave it the old file back. One of the game's models while their packages are read-only (outside legacy mode)
+is moved to the same URI when its data file changes: Edit in Blender (and Blender's first write of it) gives it a data file of the project's
+override, a copy of the game's under `assets/<project>/<game's package>/...`, and reverting the override gives it the game's file back. A
+blend file saved before names the game's file: `link_model` takes it, and the `moved` naming the override's file comes right after the
+answer. `closing` comes before TT Lab quits or opens another project: what Blender made or changed that wasn't saved goes, and the add-on's
 syncs write its models into their own files from then on.
 
 URIs are their project's, and every project has the same ones of the game's assets (the game's packages are `Global PS2`, `PS2`,
@@ -141,7 +145,14 @@ TT Lab doesn't link (it has no model of the file) is a model of no file then, wh
 `replacing` and `force`, then `save`, and saves the blend file. A replacement TT Lab refuses is said why and waits: syncing
 once it's fixed writes it as a replacement. Saved while no TT Lab has the project open, the model's file is left alone until one does.
 The Twin Tech Model panel's Link to Another TT Lab Model makes the same choice in Blender: a file browser picks the model file of a project's
-model of the model's kind (the asset's `<name>.json` next to it), which the model is given the same way, the rest going as above.
+model of the model's kind (the asset's `<name>.json` next to it, or the `<name>.override` naming the game's asset whose data file of the
+project's override it is), which the model is given the same way, the rest going as above.
+
+Exports without TT Lab (Export TLM, a sync while no TT Lab has the project open) refuse the files of the game's packages while the project
+isn't in legacy mode (`project.read_only_reason`, the `.tson`'s `LegacyMode`, a file without it being a legacy project's): TT Lab keeps
+them as the game has them and writes what changes of them into the project's overrides, through the link (Edit in Blender gives a model a
+data file of the override to export into). A file of what a package keeps of the game's packages, `assets/<package>/<game's package>/...`,
+is of the game's package's version and render buckets (`project.home_package_of`).
 
 ## What the blend file keeps
 

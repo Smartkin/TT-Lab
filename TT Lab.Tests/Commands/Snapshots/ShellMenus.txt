@@ -6,6 +6,8 @@ Project name=ProjectSubMenu
   Open Asset... name=OpenAssetItem gesture=Ctrl+Shift+O hotkey=Ctrl+Shift+O tip="Finds any asset of the project by a fuzzy search of its name and opens it, the resources of level chunks are in their scenes" disabled
   Save all name=SaveProjectItem gesture=Ctrl+Shift+S hotkey=Ctrl+Shift+S disabled
   Close Project disabled
+  ---
+  Legacy mode name=LegacyModeItem tip="Legacy mode writes the game's packages in place, Export Mod is off meanwhile. Out of it they're read-only and what the project changes of the game's assets is kept in its overrides of them; switching it off makes what was written in place overrides, or discards it" toggle=CheckBox unchecked disabled
 Build name=BuildSubMenu disabled
   Build... tip="Builds with a profile: the version of the game and the chunks to leave out"
   ---
@@ -50,6 +52,8 @@ Project name=ProjectSubMenu
   Open Asset... name=OpenAssetItem gesture=Ctrl+Shift+O hotkey=Ctrl+Shift+O tip="Finds any asset of the project by a fuzzy search of its name and opens it, the resources of level chunks are in their scenes"
   Save all name=SaveProjectItem gesture=Ctrl+Shift+S hotkey=Ctrl+Shift+S
   Close Project
+  ---
+  Legacy mode name=LegacyModeItem tip="The project is busy" toggle=CheckBox checked disabled
 Build name=BuildSubMenu
   Build... tip="Builds with a profile: the version of the game and the chunks to leave out"
   ---

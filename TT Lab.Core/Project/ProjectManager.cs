@@ -10,6 +10,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Hosting;
 using TT_Lab.Project.Migration;
 using TT_Lab.Util;
@@ -787,6 +788,7 @@ namespace TT_Lab.Project
 
         internal void BuildProjectTree()
         {
+            _mirroredChunks = null;
             var root = new Folder(OpenedProject!.Name)
             {
                 Mark = FolderMark.Locked
@@ -800,13 +802,147 @@ namespace TT_Lab.Project
             StopTreeWatcher();
             try
             {
-                _treeWatcher = new ProjectTreeWatcher(assetRoot, SyncProjectTree, paths => AssetFilesChanged?.Invoke(paths));
+                _treeWatcher = new ProjectTreeWatcher(assetRoot, SyncProjectTree, OnAssetFilesWritten);
             }
             catch (Exception ex)
             {
                 // Watching is a convenience, the tree and the editors stay as opened without it
                 Log.WriteLine($"The project tree and the editors won't follow the file system: {ex.Message}", Log.LogType.Warning);
             }
+        }
+
+        // What another program wrote of the project's assets' files: the project's override files read again first (OverrideStore), the
+        // game's data files it wrote told (outside legacy mode, they're read-only) or recorded (legacy mode writes them in place), then the
+        // editors follow it all (AssetFilesChanged)
+        internal void OnAssetFilesWritten(IReadOnlyCollection<string> paths)
+        {
+            if (OpenedProject is { } project)
+            {
+                project.Overrides.OnFilesChanged(paths);
+                var retail = paths.Where(path => File.Exists(path) && WriteGuard.RetailPackageOf(path, project) != null && !AssetFileStamps.IsAsRecorded(path)).ToList();
+                if (retail.Count > 0 && project.LegacyMode)
+                {
+                    foreach (var path in retail)
+                    {
+                        LegacyWrites.RecordPath(project, path);
+                    }
+                }
+                else if (retail.Count > 0)
+                {
+                    TellRetailFiles(retail);
+                }
+            }
+
+            AssetFilesChanged?.Invoke(paths);
+        }
+
+        /// <summary>
+        /// Tells of the game's files another program wrote while they're read-only, the host's notice by default, tests take it themselves
+        /// </summary>
+        internal Action<IReadOnlyCollection<string>>? TellRetailFilesChanged { get; set; }
+
+        internal void TellRetailFiles(IReadOnlyCollection<string> paths) => (TellRetailFilesChanged ?? _host.TellRetailFilesChanged)(paths);
+
+        /// <summary>
+        /// Asks what switching legacy mode off makes of what the project wrote of the game's packages in place, the host's question by
+        /// default, tests answer it themselves
+        /// </summary>
+        internal Func<int, Task<LegacySwitchOff>>? AskLegacySwitchOff { get; set; }
+
+        internal Task<LegacySwitchOff> AskToSwitchLegacyModeOff(int written) => (AskLegacySwitchOff ?? _host.AskLegacySwitchOffAsync)(written);
+
+        // Why something the project needed for a change of its own didn't happen, the host's message
+        internal void Tell(string title, string message)
+        {
+            Log.WriteLine(message, Log.LogType.Warning);
+            _host.ReportError(title, message);
+        }
+
+        /// <summary>
+        /// Shows how a long operation goes, the host's progress (TT Lab's dialogue, the log's lines without it)
+        /// </summary>
+        public IProgressSession ShowProgress(string title) => _host.ShowProgress(title);
+
+        /// <summary>
+        /// Closes the open project, the editors asked about their unsaved changes first (which can cancel it: false then, nothing done), runs
+        /// the work with the project's folder while it's closed and opens the project again, whatever the work did. The work's failure is
+        /// thrown once the project is open again, its steps show in the host's progress
+        /// </summary>
+        public async Task<bool> CloseAndReopenAsync(string title, Func<string, IProgress<string>, CancellationToken, Task> whileClosed, CancellationToken cancel = default)
+        {
+            // Asked before the progress shows, which takes the window's input
+            if (OpenedProject == null || !await CloseEditorsAsync())
+            {
+                return false;
+            }
+
+            using var progress = ShowProgress(title);
+            return await CloseAndReopenAsync(progress, whileClosed, cancel);
+        }
+
+        // The same with progress shown already: what closes and opens a project more than once shows one
+        internal async Task<bool> CloseAndReopenAsync(IProgressSession progress, Func<string, IProgress<string>, CancellationToken, Task> whileClosed, CancellationToken cancel)
+        {
+            if (OpenedProject is not { } project || !await CloseEditorsAsync())
+            {
+                return false;
+            }
+
+            var folder = project.ProjectPath;
+
+            progress.Report("Closing the project");
+            CloseProject();
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancel, progress.CancellationToken);
+            var steps = new Progress<string>(step => progress.Report(step));
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo? failure = null;
+            try
+            {
+                await Task.Run(() => whileClosed(folder, steps, linked.Token), CancellationToken.None);
+            }
+            catch (Exception exception)
+            {
+                failure = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
+            }
+
+            progress.Report("Opening the project again");
+            await OpenProjectAsync(folder);
+            failure?.Throw();
+            return true;
+        }
+
+        // The open editors closed, asked about their unsaved changes first: false when that was cancelled
+        internal async Task<bool> CloseEditorsAsync()
+        {
+            return OpenedProject is not { } project || EditorHost.Current is not { } editors
+                   || await editors.CloseEditorsReferencing(project.AssetManager.GetAssets().Select(asset => asset.URI).ToHashSet());
+        }
+
+        // Opens the project of the folder like OpenProject and waits for it: whether it opened
+        internal async Task<bool> OpenProjectAsync(string folder)
+        {
+            var projectFiles = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.tson") : [];
+            if (projectFiles.Length == 0)
+            {
+                Log.WriteLine($"Can't open the project, there's no TT Lab project in {folder}", Log.LogType.Warning);
+                return false;
+            }
+
+            IsOpeningProject = true;
+            await Task.Run(() => OpenProjectFileAsync(projectFiles[0]));
+            return OpenedProject != null;
+        }
+
+        /// <summary>
+        /// What's told of the game's files another program changed while they're read-only
+        /// </summary>
+        public static string RetailFilesChangedNotice(IReadOnlyCollection<string> paths)
+        {
+            const int shown = 5;
+            var named = string.Join(", ", paths.Take(shown).Select(Path.GetFileName));
+            var more = paths.Count > shown ? $" and {paths.Count - shown} more" : string.Empty;
+            return $"Another program changed files of the game's packages, which TT Lab keeps as the game has them: {named}{more}. What the project shows of " +
+                   "those assets is no longer the game's, and a mod can't be exported until they're unpacked again. Make the change in TT Lab, which keeps it in " +
+                   "the project's overrides, or switch legacy mode on to change the game's packages in place";
         }
 
         internal void StopTreeWatcher()
@@ -825,6 +961,7 @@ namespace TT_Lab.Project
                 return;
             }
 
+            _mirroredChunks = null;
             var changed = false;
             foreach (var folderUri in _treeRoot.Children.ToList())
             {
@@ -980,7 +1117,7 @@ namespace TT_Lab.Project
 
             foreach (var childDirectory in directory.GetDirectories().OrderBy(child => child.Name, TreeOrder))
             {
-                if (folder.Children.Any(uri => assetManager.GetAsset(uri) is Folder existing && existing.Alias == childDirectory.Name))
+                if (folder.Children.Any(uri => assetManager.GetAsset(uri) is Folder existing && existing.Alias == childDirectory.Name) || IsLeftOut(folder, childDirectory))
                 {
                     continue;
                 }
@@ -1073,6 +1210,44 @@ namespace TT_Lab.Project
 
             folder.Children.Clear();
             assetManager.RemoveAsset(folder);
+        }
+
+        // The paths of the game's chunks under the game's packages' names, worked out once per build or sync of the tree
+        private HashSet<string>? _mirroredChunks;
+
+        // The project's package keeps its overrides of the game's assets and what it adds to the game's chunks under the game's packages'
+        // names: a game's chunk's folder there is no folder of the tree (the chunk's row shows what it has, its taken out instances), nor
+        // one holding nothing but overrides and chunks' folders. What the project made there for the game's assets (Blender's materials,
+        // placeholders) shows
+        private bool IsLeftOut(Folder parent, DirectoryInfo directory)
+        {
+            if (OpenedProject?.BasePackage is not { } own || parent.Package != own.URI || AssetRelocation.PathInPackage(parent) is not { } path)
+            {
+                return false;
+            }
+
+            var relative = path.Length == 0 ? directory.Name : $"{path}/{directory.Name}";
+            var top = relative.Split('/')[0];
+            if (!RetailPackages.Names.Any(name => name.Equals(top, StringComparison.OrdinalIgnoreCase)))
+            {
+                return false;
+            }
+
+            return MirroredChunks().Contains(relative) || !HoldsAssets(directory, relative);
+        }
+
+        private bool HoldsAssets(DirectoryInfo directory, string relative)
+        {
+            return directory.EnumerateFiles("*.json").Any() || directory.EnumerateDirectories()
+                .Any(child => !MirroredChunks().Contains($"{relative}/{child.Name}") && HoldsAssets(child, $"{relative}/{child.Name}"));
+        }
+
+        private HashSet<string> MirroredChunks()
+        {
+            return _mirroredChunks ??= OpenedProject!.AssetManager.GetAllAssetsOf<LevelChunk>()
+                .Where(chunk => RetailPackages.IsRetail(chunk.Package) && !string.IsNullOrEmpty(chunk.AdditionalPath))
+                .Select(chunk => $"{chunk.Package.GetPackageName()}/{chunk.AdditionalPath!.Replace('\\', '/')}")
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
         }
 
         private static readonly string[] _reservedLockedDirectories = ["assets", "disc", "build"];
@@ -1187,7 +1362,7 @@ namespace TT_Lab.Project
             foreach (var assetDirectory in directory.GetDirectories().OrderBy(child => child.Name, TreeOrder))
             {
                 var directoryName = assetDirectory.Name;
-                if (!setFolderAsParent && !ShownRootDirectories.Contains(directoryName, TreeOrder))
+                if (!setFolderAsParent && !ShownRootDirectories.Contains(directoryName, TreeOrder) || IsLeftOut(folder, assetDirectory))
                 {
                     continue;
                 }

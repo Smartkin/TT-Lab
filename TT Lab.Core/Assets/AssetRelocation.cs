@@ -335,6 +335,18 @@ public static partial class AssetRelocation
                 return "the project's assets folder only holds packages";
             }
 
+            // The game's folders while they're read-only, and the project's package's folders of the game's packages, where it keeps its
+            // overrides of their assets and what it adds to their chunks
+            if (ReadOnlyReason(target) is { } readOnly)
+            {
+                return readOnly;
+            }
+
+            if (IsGamesFolderInProjectPackage(target, targetPath))
+            {
+                return $"the project's package keeps its overrides of the game's package {targetPath.Split('/')[0]} there";
+            }
+
             if (item is Folder folder)
             {
                 if (folder == target || IsInside(target, folder))
@@ -486,6 +498,13 @@ public static partial class AssetRelocation
         }
 
         return path.StartsWith(prefix + "/", StringComparison.Ordinal) ? path[(prefix.Length + 1)..] : null;
+    }
+
+    // A folder of the project's own package under one of the game's packages' names
+    private static bool IsGamesFolderInProjectPackage(Folder folder, string pathInPackage)
+    {
+        return OpenedProject?.BasePackage is { } own && folder.Package == own.URI && pathInPackage.Length > 0
+               && RetailPackages.Names.Any(name => name.Equals(pathInPackage.Split('/')[0], StringComparison.OrdinalIgnoreCase));
     }
 
     // Where an asset's files are in its package: the URI's path between the package and the name
@@ -841,7 +860,7 @@ public static partial class AssetRelocation
     }
 
     // File moves and what was made for them, taken back when one fails
-    private sealed class FileJournal
+    internal sealed class FileJournal
     {
         private readonly List<(string From, string To, bool IsDirectory)> _moves = [];
         private readonly List<string> _createdDirectories = [];

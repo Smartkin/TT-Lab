@@ -11,6 +11,7 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Hosting;
+using TT_Lab.Project;
 using TT_Lab.ServiceProviders;
 using TT_Lab.Util;
 
@@ -119,14 +120,15 @@ public static class BlenderAssets
 
     /// <summary>
     /// A material of the model's package made of Blender's, in the package's materials folder, the model's own but for one of TT Lab's
-    /// shared ones
+    /// shared ones. One of the game's models while their packages are read-only gets it in the project's package, under the game's package
+    /// the model is of (<see cref="AssetPlacement.ForReadOnlyOwner"/>)
     /// </summary>
     public static Material CreateMaterial(IAsset owner, string name, Func<IAsset, MaterialData> data, string? blenderId, TlmMaterialUse use, bool unsaved = false)
     {
         return MainThread.Current.Invoke(() =>
         {
-            var package = AssetManager.Get().GetAsset<Package>(owner.Package);
-            var material = (Material)AssetFactory.CreateAsset(typeof(Material), TypeFolder(package.GetPackageFolder(), typeof(Material)), UniqueName<Material>(owner.Package, name),
+            var place = AssetPlacement.ForReadOnlyOwner(owner);
+            var material = (Material)AssetFactory.CreateAsset(typeof(Material), FolderOf(place, typeof(Material)), UniqueName<Material>(place, name),
                 string.Empty, TwinIdGeneratorServiceProvider.GetGenerator<Material>(), asset =>
                 {
                     asset.SetData(data(asset));
@@ -142,7 +144,7 @@ public static class BlenderAssets
                     }
 
                     return AssetCreationStatus.Success;
-                }, unsaved: unsaved)!;
+                }, unsaved: unsaved, place: place)!;
             Log.WriteLine($"Added {name} made in Blender to the project as {material.URI}");
             return material;
         });
@@ -150,14 +152,14 @@ public static class BlenderAssets
 
     /// <summary>
     /// A texture of the model's package made of a Blender picture, at a size the game takes, the model's own unless it's the picture of one
-    /// of TT Lab's shared materials
+    /// of TT Lab's shared materials. Made for one of the game's models like a material (<see cref="CreateMaterial"/>)
     /// </summary>
     public static Texture CreateTexture(IAsset owner, string name, Byte[] png, string? blenderId, bool owned = true, bool unsaved = false)
     {
         return MainThread.Current.Invoke(() =>
         {
-            var package = AssetManager.Get().GetAsset<Package>(owner.Package);
-            var texture = (Texture)AssetFactory.CreateAsset(typeof(Texture), TypeFolder(package.GetPackageFolder(), typeof(Texture)), UniqueName<Texture>(owner.Package, name, true),
+            var place = AssetPlacement.ForReadOnlyOwner(owner);
+            var texture = (Texture)AssetFactory.CreateAsset(typeof(Texture), FolderOf(place, typeof(Texture)), UniqueName<Texture>(place, name, true),
                 string.Empty, TwinIdGeneratorServiceProvider.GetGenerator<Texture>(), asset =>
                 {
                     var data = GameTexture(asset, name, png);
@@ -174,7 +176,7 @@ public static class BlenderAssets
                     }
 
                     return AssetCreationStatus.Success;
-                }, unsaved: unsaved)!;
+                }, unsaved: unsaved, place: place)!;
             Log.WriteLine($"Added the picture {name} made in Blender to the project as {texture.URI}");
             return texture;
         });
@@ -393,7 +395,10 @@ public static class BlenderAssets
 
                 if (textures && other is Material && File.Exists(path))
                 {
-                    linked.UnionWith(AssetLinks.UrisIn(AssetLinks.ReadText(path).Text).Where(texts.Contains).Select(text => new LabURI(text)));
+                    // One of the game's materials draws what its overrides' values say
+                    var store = ProjectContext.Current?.Overrides;
+                    var json = store != null && store.DataValuesOf(other).Count > 0 ? store.EffectiveDataDocument(other)?.ToString() ?? string.Empty : AssetLinks.ReadText(path).Text;
+                    linked.UnionWith(AssetLinks.UrisIn(json).Where(texts.Contains).Select(text => new LabURI(text)));
                 }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -412,7 +417,13 @@ public static class BlenderAssets
     /// The name of a new asset of Blender's: a picture's without its file's extension, plain ASCII, the package's assets of the kind having
     /// no other of the name in any case (the files of two named apart only by case are the same file on Windows)
     /// </summary>
-    public static string UniqueName<T>(LabURI package, string name, bool picture = false) where T : IAsset
+    public static string UniqueName<T>(LabURI package, string name, bool picture = false) where T : IAsset => UniqueName<T>(new AssetPlacement.Place(package, null), name, picture);
+
+    /// <summary>
+    /// The name of a new asset of Blender's made in the place: one made for the game's package it extends has no name the game's assets of
+    /// the kind there have either, its files would be the project's override of one
+    /// </summary>
+    public static string UniqueName<T>(AssetPlacement.Place place, string name, bool picture = false) where T : IAsset
     {
         var cleaned = picture ? WithoutPictureExtension(name) : name.Trim();
 
@@ -422,7 +433,8 @@ public static class BlenderAssets
             cleaned = picture ? "Blender picture" : "Blender material";
         }
 
-        var taken = AssetManager.Get().GetAllAssetsOf<T>().Where(asset => asset.Package == package).Select(asset => asset.InvariantName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var taken = AssetManager.Get().GetAllAssetsOf<T>().Where(asset => asset.Package == place.Package || place.Extends != null && asset.Package == place.Extends)
+            .Select(asset => asset.InvariantName).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var candidate = cleaned;
         for (var number = 2; taken.Contains(candidate); number++)
         {
@@ -475,6 +487,14 @@ public static class BlenderAssets
         }
 
         MainThread.Current.Post(() => _ = editors.ShowChangedAssets(changed));
+    }
+
+    // The package's folder of the type, or for what's made for the game's package it extends the package's own folder: the folders of its
+    // place there are made with it
+    private static Folder FolderOf(AssetPlacement.Place place, Type type)
+    {
+        var packageFolder = AssetManager.Get().GetAsset<Package>(place.Package).GetPackageFolder();
+        return place.Extends != null ? packageFolder : TypeFolder(packageFolder, type);
     }
 
     private static Folder TypeFolder(Folder packageFolder, Type type)

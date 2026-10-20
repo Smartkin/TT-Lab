@@ -24,8 +24,9 @@ internal sealed class ProjectTreeCommands : ICommandSet
         Add("instance.duplicate", "Duplicate", 200, row => row is InstanceElementViewModel, row => ((InstanceElementViewModel)row).DuplicateInstance());
         Add("chunk.build", "Build chunk", 300, IsChunk, row => Build(row, links: false));
         Add("chunk.build-with-links", "Build with neighbouring chunks", 310, IsChunk, row => Build(row, links: true));
+        // Nothing's made in the game's folders while they're read-only, but for what's added to their chunks
         Add("folder.create-asset", "Create Asset", 400, row => row is FolderElementViewModel folder && !folder.IsChunkFolder,
-            row => ((FolderElementViewModel)row).CreateItem());
+            row => ((FolderElementViewModel)row).CreateItem(), whyDisabled: row => AssetPlacement.WhyNotIn((Folder)row.Asset));
         Add("package-folder.settings", "Open Settings", 410, IsPackageFolder, row => ((FolderElementViewModel)row).OpenPackageSettings());
         Add("package-folder.enabled", "Is Enabled", 420, IsPackageFolder, row =>
         {
@@ -56,7 +57,7 @@ internal sealed class ProjectTreeCommands : ICommandSet
     {
         FolderElementViewModel folder => !folder.IsChunkFolder && !folder.IsLocked,
         DiscFileElementViewModel or ChunkElementViewModel or ChunkLinksElementViewModel or CollisionElementViewModel or DynamicSceneryElementViewModel
-            or ParticlesElementViewModel or SceneryElementViewModel => false,
+            or ParticlesElementViewModel or SceneryElementViewModel or TakenOutGroupViewModel => false,
         _ => true,
     };
 
@@ -84,7 +85,8 @@ internal sealed class ProjectTreeCommands : ICommandSet
     }
 
     private static void Add(string id, string header, int order, Func<ResourceTreeElementViewModel, bool> appliesTo, Action<ResourceTreeElementViewModel> run,
-        Func<ResourceTreeElementViewModel, string>? headerOf = null, Func<ResourceTreeElementViewModel, bool>? isChecked = null, string? toolTip = null)
+        Func<ResourceTreeElementViewModel, string>? headerOf = null, Func<ResourceTreeElementViewModel, bool>? isChecked = null, string? toolTip = null,
+        Func<ResourceTreeElementViewModel, string?>? whyDisabled = null)
     {
         AssetCommands.Add(new AssetCommand($"tt-lab.tree.{id}", header)
         {
@@ -94,6 +96,7 @@ internal sealed class ProjectTreeCommands : ICommandSet
             ToolTip = toolTip,
             AppliesTo = context => context.Row is { } row && appliesTo(row),
             HeaderOf = headerOf == null ? null : context => headerOf(context.Row!),
+            WhyDisabled = whyDisabled == null ? null : context => whyDisabled(context.Row!),
             IsChecked = isChecked == null ? null : context => isChecked(context.Row!),
             Run = context =>
             {

@@ -17,6 +17,7 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Graphics;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Project;
 using TT_Lab.ServiceProviders;
 using TT_Lab.Util;
@@ -51,6 +52,12 @@ public sealed class BlenderLinkAssets(BlenderLinkSession session)
     // The revision of each of its models TT Lab last answered or told it: what TT Lab changes that leaves it so (a name, a save of what it
     // has) tells it nothing
     private readonly Dictionary<LabURI, string> _told = [];
+    // The data file each of its models was linked with or last told of: one of the game's models gets a data file of the project's
+    // override once Blender edits it (or loses it when the override is reverted), which Blender is told as a move
+    private readonly Dictionary<LabURI, string> _paths = [];
+    // What's told once the answer to the request being handled is sent: a model linked by the game's data file is told its override's after
+    // it's linked, Blender finds no model of the URI before
+    private readonly List<JsonObject> _afterAnswer = [];
 
     // The revisions Blender keeps of what it read of a file without TT Lab, and of what it wrote into one (LINK.md)
     private const string FileRevisionPrefix = "file:";
@@ -102,6 +109,14 @@ public sealed class BlenderLinkAssets(BlenderLinkSession session)
         var path = Text(frame, "path");
         var model = ModelAt(path) ?? throw new InvalidOperationException($"The project has no model of the file {path}");
         _models.Add(model.URI);
+        // A blend file saved before the project kept the game's model in its override names the game's data file
+        var current = model.FullDataPath;
+        _paths[model.URI] = current;
+        if (!IsSamePath(path, current))
+        {
+            _afterAnswer.Add(Moved(model.URI, model.URI, current));
+        }
+
         var materials = new JsonArray();
         var pictures = new JsonArray();
         var textures = new List<Texture>();
@@ -186,9 +201,50 @@ public sealed class BlenderLinkAssets(BlenderLinkSession session)
     // Its model was made another model, or left the blend file
     private (JsonObject, byte[]?) UnlinkModel(LinkProtocol.Frame frame)
     {
-        _models.Remove(new LabURI(Text(frame, "uri")));
+        var uri = new LabURI(Text(frame, "uri"));
+        _models.Remove(uri);
+        _paths.Remove(uri);
         return (Answer("ok"), null);
     }
+
+    /// <summary>
+    /// What's told once the answer to the request just handled is sent, taken once
+    /// </summary>
+    internal IReadOnlyList<JsonObject> TakeAfterAnswer()
+    {
+        var taken = _afterAnswer.ToList();
+        _afterAnswer.Clear();
+        return taken;
+    }
+
+    /// <summary>
+    /// Its models whose data file isn't the one it was told of any more (one of the game's models got a data file of the project's override,
+    /// or its override was reverted) are told so, as a move of the model to the same URI
+    /// </summary>
+    internal void FollowDataPaths()
+    {
+        var assetManager = AssetManager.Get();
+        foreach (var uri in _models.ToList())
+        {
+            if (!_paths.TryGetValue(uri, out var told) || !assetManager.DoesAssetExist(uri))
+            {
+                continue;
+            }
+
+            var path = assetManager.GetAsset(uri).FullDataPath;
+            if (IsSamePath(told, path))
+            {
+                continue;
+            }
+
+            _paths[uri] = path;
+            session.Push(Moved(uri, uri, path));
+        }
+    }
+
+    private static JsonObject Moved(LabURI from, LabURI to, string path) => new() { ["type"] = "moved", ["uri"] = from.ToString(), ["new_uri"] = to.ToString(), ["path"] = path };
+
+    private static bool IsSamePath(string first, string second) => AssetFileStamps.PathComparer.Equals(AssetFileStamps.Normalize(first), AssetFileStamps.Normalize(second));
 
     private (JsonObject, byte[]?) GetPicture(LinkProtocol.Frame frame)
     {
@@ -363,6 +419,8 @@ public sealed class BlenderLinkAssets(BlenderLinkSession session)
     private async Task<(JsonObject, byte[]?)> WriteModel(LinkProtocol.Frame frame)
     {
         var model = AssetOf<IAsset>(frame);
+        // What Blender has as its file: saving the game's model makes it a data file of the project's override, which Blender is told then
+        var pathBefore = model.FullDataPath;
         // The data before is the document's. A chunk's scenery is a step of its chunk's scene. A document with unsaved changes gets it as one
         // more: its file stays what it was until TT Lab saves it, undoing to where it was saved had the file of Blender's under data marked
         // saved. A model Blender didn't change (a save writes every model) is no step and leaves the file alone. Asked once the document's
@@ -422,6 +480,7 @@ public sealed class BlenderLinkAssets(BlenderLinkSession session)
         }
 
         _models.Add(model.URI);
+        _paths.TryAdd(model.URI, pathBefore);
         var written = RevisionOf(model);
         _told[model.URI] = written;
         return (new JsonObject { ["type"] = "ok", ["revision"] = written, ["problems"] = ProblemsJson(problems) }, null);
@@ -605,6 +664,7 @@ public sealed class BlenderLinkAssets(BlenderLinkSession session)
         _models.Clear();
         _used.Clear();
         _told.Clear();
+        _paths.Clear();
     }
 
     private (JsonObject, byte[]?) OpenAsset(LinkProtocol.Frame frame)
@@ -637,8 +697,9 @@ public sealed class BlenderLinkAssets(BlenderLinkSession session)
         const FolderMark NoModels = FolderMark.ChunksOnly | FolderMark.InChunk | FolderMark.DefaultOnly | FolderMark.IsChunk | FolderMark.Disc;
         foreach (var folder in assetManager.GetAllAssetsOf<Folder>())
         {
+            // The game's packages take nothing while they're read-only, their chunks' folders take no models either
             if (folder.IsInternal || !folder.Mark.HasFlag(FolderMark.Normal) && !folder.Mark.HasFlag(FolderMark.IsPackage) || (folder.Mark & NoModels) != 0
-                || folder.Parent == LabURI.Empty || folder.GetPathInLevels() != null || !assetManager.DoesAssetExist(folder.Package)
+                || folder.Parent == LabURI.Empty || folder.GetPathInLevels() != null || PackageAccess.IsReadOnly(folder.Package) || !assetManager.DoesAssetExist(folder.Package)
                 || assetManager.GetAsset(folder.Package) is not Package { Enabled: true } package)
             {
                 continue;
@@ -789,6 +850,7 @@ public sealed class BlenderLinkAssets(BlenderLinkSession session)
     /// </summary>
     internal void Release(IAsset model, string by)
     {
+        _paths.Remove(model.URI);
         if (_models.Remove(model.URI))
         {
             session.Push(new JsonObject { ["type"] = "released", ["uri"] = model.URI.ToString(), ["name"] = model.Alias, ["by"] = by });
@@ -812,9 +874,12 @@ public sealed class BlenderLinkAssets(BlenderLinkSession session)
                     _told[to] = revision;
                 }
 
+                _paths.Remove(from);
                 if (assetManager.DoesAssetExist(to))
                 {
-                    session.Push(new JsonObject { ["type"] = "moved", ["uri"] = from.ToString(), ["new_uri"] = to.ToString(), ["path"] = assetManager.GetAsset(to).FullDataPath });
+                    var path = assetManager.GetAsset(to).FullDataPath;
+                    _paths[to] = path;
+                    session.Push(Moved(from, to, path));
                 }
             }
 
@@ -848,6 +913,7 @@ public sealed class BlenderLinkAssets(BlenderLinkSession session)
             _used.Remove(uri);
             _models.Remove(uri);
             _told.Remove(uri);
+            _paths.Remove(uri);
             _made.Remove(uri);
             _changed.Remove(uri);
             session.Push(new JsonObject { ["type"] = "deleted", ["uri"] = uri.ToString() });
@@ -969,14 +1035,20 @@ public sealed class BlenderLinkAssets(BlenderLinkSession session)
     }
 
     /// <summary>
-    /// The model of the data file, none when the project has none
+    /// The model of the data file, none when the project has none. One of the game's models whose data file is the project's override's is
+    /// its model's of the game's file too: what blend files saved before the project kept it in its override name
     /// </summary>
     internal static IAsset? ModelAt(string path)
     {
         var wanted = AssetFileStamps.Normalize(path);
-        return AssetManager.Get().GetAssets().FirstOrDefault(asset => !asset.IsInternal && asset is not Folder and not Package and not DiscFile && AssetLinks.IsModelFile(asset.Data)
-                                                                       && AssetFileStamps.PathComparer.Equals(AssetFileStamps.Normalize(asset.FullDataPath), wanted));
+        var models = AssetManager.Get().GetAssets().Where(asset => !asset.IsInternal && asset is not Folder and not Package and not DiscFile && AssetLinks.IsModelFile(asset.Data))
+            .ToList();
+        return models.FirstOrDefault(asset => AssetFileStamps.PathComparer.Equals(AssetFileStamps.Normalize(asset.FullDataPath), wanted))
+               ?? models.OfType<SerializableAsset>().FirstOrDefault(asset => ProjectContext.Current?.Overrides.ReplacementPath(asset) != null
+                                                                              && AssetFileStamps.PathComparer.Equals(AssetFileStamps.Normalize(RetailDataPathOf(asset)), wanted));
     }
+
+    private static string RetailDataPathOf(SerializableAsset asset) => Path.Combine(ProjectContext.Current!.ProjectPath, asset.RetailDataLoadPath);
 
     // Read the way an editor reads it, nothing it brings taken: what keeps the game from taking the model, and what the objects drawing it
     // need of it

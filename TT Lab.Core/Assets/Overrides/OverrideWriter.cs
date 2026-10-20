@@ -114,12 +114,7 @@ public static class OverrideWriter
         var overrideChanged = false;
         if (file.IsEmpty)
         {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-                AssetFileStamps.Forget(path);
-                overrideChanged = true;
-            }
+            overrideChanged = Delete(path);
         }
         else if (!File.Exists(path) || File.ReadAllText(path) != file.ToText())
         {
@@ -214,6 +209,66 @@ public static class OverrideWriter
     }
 
     /// <summary>
+    /// Gives a game's asset of a read-only package whose data isn't JSON (a model file) a data file of the project's override, a copy of the
+    /// data below it, when its override has none: what edits the asset's file (Blender) edits the project's from then on, its
+    /// <see cref="SerializableAsset.FullDataPath"/>. The copy is the data below's bytes, an identical replacement (decision 14), which the
+    /// tree doesn't mark. Whether the asset's data file changed
+    /// </summary>
+    public static bool EnsureReplacement(SerializableAsset asset)
+    {
+        var project = ProjectContext.Current;
+        var dataType = AssetFiles.DataTypeOf(asset);
+        if (project == null || dataType == null || !PackageAccess.IsReadOnly(asset.Package) || !PackageAccess.IsLayered(asset) || AssetOverrides.CanOverrideData(dataType))
+        {
+            return false;
+        }
+
+        CheckHasFiles(asset);
+        var store = project.Overrides;
+        lock (store.WriteLockOf(asset.URI))
+        {
+            var layers = store.LayersOf(asset.URI, asset.GetType());
+            var own = layers.LastOrDefault(over => over.Layer.IsWritable);
+            if (own?.ReplacementPath != null)
+            {
+                return false;
+            }
+
+            var below = layers.LastOrDefault(over => !over.Layer.IsWritable && over.ReplacementPath != null)?.ReplacementPath ??
+                        Path.Combine(project.ProjectPath, asset.RetailDataLoadPath);
+            if (!File.Exists(below))
+            {
+                throw new ReadOnlyPackageException($"{asset.Alias}'s data file {below} isn't in the files of the game's package {asset.Package.GetPackageName()}: " +
+                                                   "unpack the game's packages again", asset.Package);
+            }
+
+            var layer = store.Layers.Last(each => each.IsWritable);
+            var path = own?.FilePath ?? OverrideStore.PathOf(layer, asset.URI);
+            var folder = DirectoryCase.Create(Path.GetDirectoryName(path)!);
+            path = Path.Combine(folder, Path.GetFileName(path));
+            var target = Path.Combine(folder, asset.Data);
+            var temporary = $"{target}.tmp";
+            File.Copy(below, temporary, true);
+            File.Move(temporary, target, true);
+            AssetFileStamps.Record(target);
+            var file = new OverrideFile
+            {
+                Asset = asset.URI,
+                Type = TypeKeys.KeyOf(asset.GetType()),
+                Delta = own?.Override.Delta ?? new OverrideDelta(),
+                Data = new OverrideReplacement(Path.GetFileName(target), FileListing.Sha256OfFile(below))
+            };
+            file.Write(path);
+            AssetFileStamps.Record(path);
+            store.Refresh([path]);
+        }
+
+        store.TellLayerChanged([asset]);
+        LinkIndex.Written(asset.FullDataPath);
+        return true;
+    }
+
+    /// <summary>
     /// Deletes the project's override of the asset and its data file, with the folders that leaves empty, and reads the store's index again:
     /// whether it had one
     /// </summary>
@@ -243,14 +298,18 @@ public static class OverrideWriter
         return true;
     }
 
-    private static void Delete(string path)
+    // Whether there was a file to delete. Its deletion is TT Lab's, which the project's watcher hands back like another program's
+    private static bool Delete(string path)
     {
-        if (File.Exists(path))
+        if (!File.Exists(path))
         {
-            File.Delete(path);
+            AssetFileStamps.Forget(path);
+            return false;
         }
 
-        AssetFileStamps.Forget(path);
+        File.Delete(path);
+        AssetFileStamps.RecordDeleted(path);
+        return true;
     }
 
     // The folders from the one given up that are empty, never the layer's own folder or what's outside it

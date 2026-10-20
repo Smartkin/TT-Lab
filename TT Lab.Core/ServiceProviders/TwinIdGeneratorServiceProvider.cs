@@ -56,7 +56,19 @@ public static class TwinIdGeneratorServiceProvider
         return _idGeneratorServices[typeof(T)];
     }
 
-    // A chunk's elements go by its path and version, a chunk without a tab (an instance duplicated in the project tree) gets them too
+    // A chunk's elements go by the chunk: the lowest ID free among the instances of the type and layout it owns (LevelChunk.Owns), the game's,
+    // the project's additions and the ones taken out of it, which keep theirs
+    public static ITwinIdGeneratorService GetGeneratorForChunk<T>(LevelChunk chunk, Enums.Layouts layout) where T : SerializableInstance
+    {
+        return GetGeneratorForChunk(typeof(T), chunk, layout);
+    }
+
+    public static ITwinIdGeneratorService GetGeneratorForChunk(Type type, LevelChunk chunk, Enums.Layouts layout)
+    {
+        return GetGeneratorForChunk(type, chunk.AdditionalPath!, chunk.HomePackage(), layout);
+    }
+
+    // A chunk known by its path and home package alone, the project may have no chunk there
     public static ITwinIdGeneratorService GetGeneratorForChunk<T>(string chunk, LabURI package, Enums.Layouts layout) where T : SerializableInstance
     {
         return GetGeneratorForChunk(typeof(T), chunk, package, layout);

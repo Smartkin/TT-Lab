@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Code.Behaviour;
+using TT_Lab.AssetData.Graphics;
 using TT_Lab.AssetData.Graphics.TlModel;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
@@ -155,6 +156,69 @@ public sealed class WriteGuardTests : IDisposable
         }
 
         Assert.Equal("behaviour COM_CRAB { state Walk {} }", File.ReadAllText(graph.FullDataPath));
+    }
+
+    // A user's picture isn't moved into a game's folder: the move offers none of them, and what moves the files is refused there too, the
+    // picture's own write as well
+    [Fact]
+    public async Task NothingMovesIntoAReadOnlyPackage()
+    {
+        Open(legacy: false);
+        var retailTexture = new TestAssets(Project).AddTexture("Grass", 0xFF00FF00);
+        var mine = AddUsersPackage("Mine");
+        var sky = Project.Add(new Texture(), "Sky", 0x1, mine);
+        sky.SetData(TextureData.CreateSolidColor(sky, 16, 0xFF0000FF));
+        Project.WriteRetail();
+        Project.BuildProjectTree();
+        var retail = RetailFiles();
+        var textures = Project.GetFolder(Project.Project.GlobalPackagePS2, "Texture");
+        var skyPicture = sky.FullDataPath;
+
+        void Refused(Action write, string path)
+        {
+            var refusal = Assert.Throws<ReadOnlyPackageException>(write);
+            Assert.Contains(path, refusal.Message);
+            Assert.Equal(Project.Project.GlobalPackagePS2.URI, refusal.Package);
+        }
+
+        Assert.Contains("read-only", AssetRelocation.WhyNotInto(sky, textures));
+        var asked = new List<string>();
+        var askedBefore = AssetRelocation.Ask;
+        AssetRelocation.Ask = (title, message, _) =>
+        {
+            asked.Add($"{title}: {message}");
+            return Task.FromResult<int?>(null);
+        };
+        Project.Manager.WorkableProject = true;
+        try
+        {
+            Assert.False(await AssetRelocation.MoveAsync(sky, textures));
+        }
+        finally
+        {
+            AssetRelocation.Ask = askedBefore;
+        }
+
+        Assert.Contains("read-only", string.Join("\n", asked));
+        Assert.Equal(mine.URI, sky.Package);
+        Assert.True(File.Exists(skyPicture));
+
+        // What the move moves files with refuses them under the game's folders, whatever offered them
+        var journal = new AssetRelocation.FileJournal();
+        var moved = Path.Combine(Path.GetDirectoryName(retailTexture.FullDataPath)!, "Sky.png");
+        Refused(() => journal.MoveFile(skyPicture, moved), moved);
+        var madeFolder = Path.Combine(Path.GetDirectoryName(retailTexture.FullDataPath)!, "Made", "Deeper");
+        Refused(() => journal.CreateDirectory(madeFolder), "Made");
+        Refused(() => journal.MoveDirectory(Path.GetDirectoryName(skyPicture)!, madeFolder), madeFolder);
+        // A picture's PNG isn't written over the game's either
+        var grass = ((IAsset)retailTexture).GetData<TextureData>();
+        Refused(() => grass.SaveTo(retailTexture.FullDataPath), retailTexture.FullDataPath);
+        Refused(() => grass.Save(Path.GetRelativePath(Project.AssetsPath, retailTexture.FullDataPath)), retailTexture.FullDataPath);
+
+        Assert.Equal(retail, RetailFiles());
+        Assert.True(File.Exists(skyPicture));
+        Assert.False(File.Exists(moved));
+        Assert.False(Directory.Exists(Path.GetDirectoryName(madeFolder)));
     }
 
     // In legacy mode the writes are done, and the game's assets whose files they changed are recorded: what's written the same isn't
