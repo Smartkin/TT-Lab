@@ -19,6 +19,8 @@ Build name=BuildSubMenu disabled
   Build Only PS2 ISO tip="Creates PS2 archives then creates the ISO"
   Full Build XBox ISO tip="Packs all assets and chunks of the XBox version, puts the game together in the project's build/xbox/game folder then creates the ISO"
   Build Only XBox ISO tip="Puts the XBox game together from the disc's files and the ones the last build wrote then creates the ISO"
+  ---
+  Cancel Engine Build name=CancelEngineBuildItem tip="Stops the engine's build that's running (Build ISO's or Play's), its compiler and everything it started" disabled
 Tools
   twinmusic tip="Opens the MH/MB music archives, double click one under the disc folder to open it"
   twinpss tip="Opens the PSS videos, double click one under the disc folder to open it"
@@ -69,6 +71,8 @@ Build name=BuildSubMenu
   Build Only PS2 ISO tip="Creates PS2 archives then creates the ISO"
   Full Build XBox ISO tip="Packs all assets and chunks of the XBox version, puts the game together in the project's build/xbox/game folder then creates the ISO"
   Build Only XBox ISO tip="Puts the XBox game together from the disc's files and the ones the last build wrote then creates the ISO"
+  ---
+  Cancel Engine Build name=CancelEngineBuildItem tip="Stops the engine's build that's running (Build ISO's or Play's), its compiler and everything it started" disabled
 Tools
   twinmusic tip="Opens the MH/MB music archives, double click one under the disc folder to open it"
   twinpss tip="Opens the PSS videos, double click one under the disc folder to open it"

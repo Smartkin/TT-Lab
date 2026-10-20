@@ -21,6 +21,9 @@ public static class Log
         Trace
     }
 
+    // Where a line is about: a file (an absolute path), its line and column (0 when it isn't known)
+    public readonly record struct SourceLocation(string File, int Line, int Column = 0);
+
     // Read on every access like the user's other folders, a session's log stays where it started
     public static string LogsDirectory => UserFolders.Logs;
 
@@ -28,6 +31,9 @@ public static class Log
 
     // Every line as the session log has it, of every type, raised on the thread that wrote it once it's in the file
     public static event Action<string, LogType>? LineWritten;
+
+    // Every line again with where it's about, none for most, raised after LineWritten: the Log panel opens a located one's file at its line
+    public static event Action<string, LogType, SourceLocation?>? EntryWritten;
 
     public static event Action? Cleared;
 
@@ -65,11 +71,25 @@ public static class Log
         TaskScheduler.UnobservedTaskException += (_, args) => WriteToSessionLog(FormatLine(LogType.Error.ToString(), $"Unobserved task exception: {args.Exception}"));
     }
 
-    public static void WriteLine(string text, LogType type = LogType.Info)
+    public static void WriteLine(string text, LogType type = LogType.Info) => Write(text, type, null);
+
+    // A line about a place in a file (a compile error)
+    public static void WriteLine(string text, LogType type, SourceLocation location) => Write(text, type, location);
+
+    private static void Write(string text, LogType type, SourceLocation? location)
     {
         var line = FormatLine(type.ToString(), text);
         WriteToSessionLog(line);
         LineWritten?.Invoke(line, type);
+        EntryWritten?.Invoke(line, type, location);
+    }
+
+    // Where a line's text starts after the type and time FormatLine puts in front of it, 0 for a line of no such start
+    public static int TextStart(string line)
+    {
+        var type = line.StartsWith('[') ? line.IndexOf(']') : -1;
+        var separator = type < 0 ? -1 : line.IndexOf(": ", type + 1, StringComparison.Ordinal);
+        return separator < 0 ? 0 : separator + 2;
     }
 
     public static void Clear()

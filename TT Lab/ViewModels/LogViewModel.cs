@@ -27,6 +27,7 @@ public partial class LogViewModel : Document, IActivatableViewModel, IHandle<Pro
     public LogViewModel(IEventAggregator eventAggregator, ProjectManager projectManager)
     {
         _projectManager = projectManager;
+        Links = new TextSegmentCollection<SourceLinkSegment>(Text);
         Id = "Logger";
         Title = "Log";
         // The undo history would keep every logged line forever
@@ -35,10 +36,24 @@ public partial class LogViewModel : Document, IActivatableViewModel, IHandle<Pro
         eventAggregator.SubscribeOnUIThread(this);
     }
 
+    // The located lines' links, which the document moves along with its text
+    public TextSegmentCollection<SourceLinkSegment> Links { get; }
+
     public void Clear()
     {
         Text.Text = "";
+        Links.Clear();
     }
+
+    // A link clicked: its file at its line in the code editor, in the open project's engine folder when it's one of its files (the Log
+    // panel's links), tests stand in for the editor
+    internal static Action<Log.SourceLocation> OpenLocation { get; set; } = location =>
+    {
+        var engine = Tools.Engine.EngineFolder.OfProject(ProjectContext.Current);
+        var inEngine = engine != null && !Path.GetRelativePath(engine.Root, location.File).StartsWith("..", StringComparison.Ordinal) &&
+                       !Path.IsPathRooted(Path.GetRelativePath(engine.Root, location.File));
+        Tools.Engine.CodeEditorLauncher.OpenFile(location.File, location.Line, location.Column, inEngine ? engine!.Root : null);
+    };
 
     public ViewModelActivator Activator { get; } = new();
     

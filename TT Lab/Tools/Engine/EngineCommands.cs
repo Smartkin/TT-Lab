@@ -11,7 +11,8 @@ using TT_Lab.Project;
 namespace TT_Lab.Tools.Engine;
 
 // Project > Add Engine Sources... (Finish Adding Engine Sources... after a setup that didn't finish), Open Engine Sources and Remove Engine
-// Sources... (a setup that didn't finish): a PAL 1.01 project's copy of the decomp, which its ISO and Play build
+// Sources... (a setup that didn't finish): a PAL 1.01 project's copy of the decomp, which its ISO and Play build; Build > Cancel Engine Build
+// while one runs
 internal sealed class EngineCommands : ICommandSet
 {
     private const string EngineGroup = "Engine";
@@ -80,6 +81,19 @@ internal sealed class EngineCommands : ICommandSet
                 _ => null
             },
             Run = RemoveAsync
+        });
+        ShellMenus.Add(new MenuCommand("tt-lab.build.cancel-engine-build", ShellMenus.Build, "Cancel Engine Build")
+        {
+            Group = EngineGroup,
+            Order = 300,
+            Name = "CancelEngineBuildItem",
+            ToolTip = "Stops the engine's build that's running (Build ISO's or Play's), its compiler and everything it started",
+            WhyDisabled = _ => EngineBuild.IsRunning ? null : string.Empty,
+            Run = _ =>
+            {
+                EngineBuild.CancelAll();
+                return Task.CompletedTask;
+            }
         });
     }
 

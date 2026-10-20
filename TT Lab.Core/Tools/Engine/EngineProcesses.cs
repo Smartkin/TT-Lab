@@ -68,6 +68,9 @@ public static class EngineProcesses
         return Starter.Value is { } starter ? starter(command, onLine) : new SystemProcess(command, onLine);
     }
 
+    // A program of the system whatever the seam has: the tests' fakes running a real one to kill
+    internal static IEngineProcess StartSystem(EngineCommand command, Action<string> onLine) => new SystemProcess(command, onLine);
+
     // Runs the program to its end, its lines kept (and handed on as they come)
     public static async Task<EngineCommandResult> RunAsync(EngineCommand command, CancellationToken cancellationToken, Action<string>? onLine = null)
     {

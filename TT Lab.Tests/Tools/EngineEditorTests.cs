@@ -297,4 +297,39 @@ public sealed class EngineEditorTests : IDisposable
         await remove.Run(context);
         Assert.False(EngineFolder.Of(project.Project).Exists);
     }
+
+    // Build > Cancel Engine Build is offered while a build runs and stops it
+    [AvaloniaFact]
+    public async Task CancelEngineBuildStopsTheBuildThatRuns()
+    {
+        using var engine = new FakeEngine();
+        engine.MakeOwnToolchain();
+        engine.MakeOwnPython();
+        using var project = new TestProject(legacy: false);
+        project.Project.DiscContentPathPS2 = engine.MakeDisc();
+        var folder = await EngineSetup.AddAsync(project.Project, null, CancellationToken.None);
+        using var shell = new TestShell(project.Manager, project.Tree);
+        var context = new CommandContext(shell.Shell);
+        var cancel = ShellMenus.All.Single(entry => entry.Id == "tt-lab.build.cancel-engine-build");
+        Assert.Equal(string.Empty, cancel.WhyDisabled!(context));
+
+        engine.HoldsBuild = true;
+        var building = Task.Run(() => EngineBuild.RunAsync(folder, EngineTarget.Normal));
+        for (var i = 0; i < 300 && !EngineBuild.IsRunning; i++)
+        {
+            await Task.Delay(20);
+        }
+
+        for (var i = 0; i < 300 && !engine.CommandsOf("python").Any(command => command.Arguments.Contains("tools/build.py")); i++)
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.Null(cancel.WhyDisabled!(context));
+        await cancel.Run(context);
+        var result = await building;
+
+        Assert.True(result.Cancelled);
+        Assert.Equal(string.Empty, cancel.WhyDisabled!(context));
+    }
 }

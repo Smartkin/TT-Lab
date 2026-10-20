@@ -36,6 +36,11 @@ public sealed class EngineFolder
 
     public string RequirementsPath => Path.Combine(Root, "requirements.txt");
 
+    // What tools/build.py makes: build/SLES_525.68.elf, the development build's in build/tt-lab-dev
+    public string ExecutablePath(EngineTarget target) => target == EngineTarget.Development
+        ? Path.Combine(Root, "build", "tt-lab-dev", RetailExecutables.PalName + ".elf")
+        : Path.Combine(Root, "build", RetailExecutables.PalName + ".elf");
+
     public bool Exists => Directory.Exists(Root);
 
     // The disc's executable the split is made of, none without a disc or one without it
