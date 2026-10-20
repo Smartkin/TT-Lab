@@ -4,6 +4,7 @@ using Newtonsoft.Json;
 using TT_Lab.AssetData;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
+using TT_Lab.Attributes;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Implementations.Base;
 using Twinsanity.TwinsanityInterchange.Interfaces;
@@ -53,9 +54,11 @@ public sealed class TestNoteData : AbstractAssetData
     }
 
     [JsonProperty]
+    [Editable]
     public string Text { get; set; } = string.Empty;
 
     [JsonProperty]
+    [Editable]
     public Int32 Color { get; set; }
 
     protected override void Dispose(bool disposing)

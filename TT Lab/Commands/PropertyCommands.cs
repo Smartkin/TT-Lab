@@ -12,6 +12,8 @@ namespace TT_Lab.Commands;
 // out with the reason under its header (an empty reason when its header says why), IsChecked gives it a check mark
 public sealed record PropertyCommand(string Id, string Header) : ICommandEntry<PropertyCommandContext>
 {
+    string ICommandEntry.Registry => nameof(PropertyCommands);
+
     public string? Group { get; init; }
 
     public int Order { get; init; }

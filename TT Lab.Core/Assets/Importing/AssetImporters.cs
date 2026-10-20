@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using TT_Lab.Assets.Raw;
 using TT_Lab.Plugins;
 
 namespace TT_Lab.Assets.Importing;
 
-// The importers (AssetImporter): TT Lab's pictures as textures, waves as sound effects and pictures as PSMs' pictures, then a plugin's in the
-// order they're registered. Read while a plugin's core part registers, so the list is replaced whole. A plugin's importer can't take TT Lab's
-// ID or another plugin's; an ID registered again is the last importer's, in the first one's place
+// The importers (AssetImporter): TT Lab's pictures as textures, waves as sound effects, pictures as PSMs' pictures and files as raw items' bytes,
+// then a plugin's in the order they're registered. Read while a plugin's core part registers, so the list is replaced whole. A plugin's
+// importer can't take TT Lab's ID or another plugin's; an ID registered again is the last importer's, in the first one's place
 public static class AssetImporters
 {
     private static readonly object Lock = new();
@@ -20,6 +21,7 @@ public static class AssetImporters
         Register(new TextureImporter());
         Register(new SoundEffectImporter());
         Register(new PsmImporter());
+        Register(new RawItemImporter());
     }
 
     public static IReadOnlyList<AssetImporter> All => _importers;

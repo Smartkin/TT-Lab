@@ -31,4 +31,11 @@ internal static class PluginCallbacks
             return fallback();
         }
     }
+
+    // A function giving nothing: whether it ran to its end, what it did before it threw staying done
+    public static bool Run(PluginInfo? owner, string extension, Action call) => Call(owner, extension, () =>
+    {
+        call();
+        return true;
+    }, () => false);
 }

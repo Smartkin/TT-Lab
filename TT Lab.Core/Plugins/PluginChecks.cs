@@ -105,8 +105,9 @@ internal sealed class AssemblyMetadata
 
 // The checks of a plugin part before any of its code runs, read from its assemblies' metadata: what .NET it's built for, that its types
 // stay out of TT Lab's namespaces, that a core part uses nothing of TT Lab's UI, and that every assembly it references is TT Lab's (of a
-// version TT Lab has, TT Lab's own of its major version) or one of its own folders has it (core/, an editor part's editor/ and core/). The
-// assemblies of its folders it uses are checked the same way
+// version TT Lab has, TT Lab's own of its major version) or one of its own folders has it (core/; an editor part's core/ then editor/, where
+// the plugin's load context looks, PluginLoadContext.PartFolders: it checked editor/ first, the assembly the context wouldn't load). The
+// assemblies of its folders it uses are checked the same way, named by their paths in the plugin with '/' on every system
 internal static class PluginChecks
 {
     // Every TT Lab of a major has its assemblies at the major's version, so a plugin binds to every release of the major
@@ -120,7 +121,7 @@ internal static class PluginChecks
     public static string? WhyNotPart(string pluginFolder, PluginPart part, bool isCore)
     {
         var partName = isCore ? "core" : "editor";
-        var folders = isCore ? new[] { PluginManifest.CoreFolder } : [PluginManifest.EditorFolder, PluginManifest.CoreFolder];
+        IReadOnlyList<string> folders = isCore ? [PluginManifest.CoreFolder] : PluginLoadContext.PartFolders;
         var main = Path.Combine(pluginFolder, part.Assembly.Replace('/', Path.DirectorySeparatorChar));
         if (!File.Exists(main))
         {
@@ -143,12 +144,12 @@ internal static class PluginChecks
             }
             catch (Exception exception) when (exception is BadImageFormatException or IOException or UnauthorizedAccessException or InvalidOperationException)
             {
-                return $"its {partName} part's {Path.GetRelativePath(pluginFolder, next.File)} isn't a .NET assembly that reads: {exception.Message}";
+                return $"its {partName} part's {InPlugin(pluginFolder, next.File)} isn't a .NET assembly that reads: {exception.Message}";
             }
 
             if (next.Needed?.Version is { } needed && assembly.Version < needed)
             {
-                return $"it needs {assembly.Name} {needed}, its {Path.GetRelativePath(pluginFolder, next.File)} is {assembly.Version}";
+                return $"it needs {assembly.Name} {needed}, its {InPlugin(pluginFolder, next.File)} is {assembly.Version}";
             }
 
             if (WhyNotFramework(assembly) is { } framework)
@@ -191,6 +192,9 @@ internal static class PluginChecks
 
         return null;
     }
+
+    // A file's path in the plugin the way its manifest writes them
+    private static string InPlugin(string pluginFolder, string file) => Path.GetRelativePath(pluginFolder, file).Replace(Path.DirectorySeparatorChar, '/');
 
     // TT Lab's assembly of the name, which the plugin's context takes before its own; none when TT Lab has none
     private static Assembly? Shared(string name)

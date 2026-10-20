@@ -44,6 +44,7 @@ public class EditingContext
     private readonly BillboardSet _aiPositionsBillboards;
     private readonly BillboardSet _chunkLinksBillboards;
     private readonly BillboardSet _lightsBillboards;
+    private readonly BillboardSet _markersBillboards;
     private readonly TransformGizmo _gizmo = new();
     private readonly Node _editCtxNode;
     private mat4 _dragStartTransform;
@@ -66,6 +67,7 @@ public class EditingContext
         _particlesBillboards = CreateBillboardSet(context, "ParticlesBillboards", "Particle_Emitter", useDiffuseOnly: false);
         _chunkLinksBillboards = CreateBillboardSet(context, "ChunkLinksBillboard", "Chunk_Link", KnownColor.Red);
         _lightsBillboards = CreateBillboardSet(context, "LightsBillboards", "Light", KnownColor.Gold);
+        _markersBillboards = CreateBillboardSet(context, "MarkersBillboards", "Common_Node", KnownColor.White);
     }
 
     public TransformGizmo Gizmo => _gizmo;
@@ -159,6 +161,14 @@ public class EditingContext
     public Billboard CreateLightBillboard()
     {
         return _lightsBillboards.CreateBillboard(0, 0, 0);
+    }
+
+    // A plugin's marker (ViewportVisuals.Marker), drawn in its own color
+    public Billboard CreateMarkerBillboard(vec4 color)
+    {
+        var billboard = _markersBillboards.CreateBillboard(0, 0, 0);
+        billboard.Tint = color;
+        return billboard;
     }
 
     public RenderContext GetRenderContext()

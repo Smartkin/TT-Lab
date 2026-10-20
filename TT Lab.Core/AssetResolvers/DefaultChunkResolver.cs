@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Factory;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.AssetResolvers;
@@ -13,6 +14,7 @@ public class DefaultChunkResolver : AssetResolver<ITwinSection>
     private readonly MeshResolver _meshResolver;
     private readonly DefaultParticleResolver _particleResolver;
     private readonly InstanceSectionResolver[] _instanceSectionResolvers;
+    private readonly RawItemResolver _rawItemResolver = new(ChunkFile.Resources);
     
     private LevelChunk _levelChunk;
     private List<MetaAsset> _unreferencedSounds = [];
@@ -67,6 +69,8 @@ public class DefaultChunkResolver : AssetResolver<ITwinSection>
         {
             instanceSectionResolver.CreateAssetsFromChunk(chunk, package);
         }
+
+        _rawItemResolver.CreateAssetsFromChunk(chunk, package, ChunkPath);
     }
 
     protected override IAsset CreateAsset(ITwinSection chunk, Package package, ITwinSection item, bool needVariant, string variant)
@@ -86,7 +90,8 @@ public class DefaultChunkResolver : AssetResolver<ITwinSection>
             instanceSectionResolver.FinalizeResolve();
             _levelChunk.ChunkResources.AddRange(instanceSectionResolver.GetAssets().Select(m => m.Uri));
         }
-        
+
+        _rawItemResolver.FinalizeResolve(_levelChunk);
         base.FinalizeResolve();
     }
 }

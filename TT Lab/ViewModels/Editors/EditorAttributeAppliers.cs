@@ -32,21 +32,23 @@ public static class EditorAttributeAppliers
 
     // The last one registered for a type is what it does. A plugin's (its attribute's or its function's) can't take the place of TT Lab's or
     // another plugin's. It changes the editor, never its parameters: an attribute giving a parameter is registered with RegisterParameter.
-    // An editor's parameters can be the metadata's own, which every editor of the property shares, so a plugin's applier gets a copy
+    // An editor's parameters can be the metadata's own, which every editor of the property shares, so a plugin's applier gets a copy. What a
+    // plugin's throws is logged once (PluginCallbacks), the editor shown with what it did before
     public static void Register<TAttribute>(Action<TAttribute, DocumentNodeViewModel> applier) where TAttribute : EditorParamWrapperBaseAttribute
     {
         ArgumentNullException.ThrowIfNull(applier);
         var owner = ExtensionLedger.OwnerOf(typeof(TAttribute), applier);
         if (ExtensionLedger.Claim(nameof(EditorAttributeAppliers), typeof(TAttribute), owner, typeof(TAttribute).Name))
         {
-            Appliers[typeof(TAttribute)] = new Applier((attribute, editor) => applier((TAttribute)attribute, editor), null, owner);
+            var extension = $"what {typeof(TAttribute).Name} does to an editor";
+            Appliers[typeof(TAttribute)] = new Applier((attribute, editor) => PluginCallbacks.Run(owner, extension, () => applier((TAttribute)attribute, editor)), null, owner);
         }
     }
 
     // An attribute giving the editor a parameter, which its editors get with their metadata's (ParametersOf). An applier writing it into the
     // editor's parameters wrote it into the metadata's, which every editor of the property shares and the metadata cache keeps: what a list's
     // elements were captioned without an editor (the Replace links dialogue, DocumentCollectionViewModel.CaptionOf) depended on whether an
-    // editor of the list had been made before
+    // editor of the list had been made before. A plugin's value that throws (or is none) gives no parameter, logged once
     public static void RegisterParameter<TAttribute>(string parameter, Func<TAttribute, object> value) where TAttribute : EditorParamWrapperBaseAttribute
     {
         ArgumentException.ThrowIfNullOrEmpty(parameter);
@@ -54,7 +56,11 @@ public static class EditorAttributeAppliers
         var owner = ExtensionLedger.OwnerOf(typeof(TAttribute), value);
         if (ExtensionLedger.Claim(nameof(EditorAttributeAppliers), typeof(TAttribute), owner, typeof(TAttribute).Name))
         {
-            Appliers[typeof(TAttribute)] = new Applier(null, attribute => new KeyValuePair<string, object>(parameter, value((TAttribute)attribute)), owner);
+            var extension = $"the {parameter} {typeof(TAttribute).Name} gives";
+            Appliers[typeof(TAttribute)] = new Applier(null, attribute =>
+                PluginCallbacks.Call<object?>(owner, extension, () => value((TAttribute)attribute), () => null) is { } given
+                    ? new KeyValuePair<string, object>(parameter, given)
+                    : null, owner);
         }
     }
 
@@ -67,12 +73,12 @@ public static class EditorAttributeAppliers
         Dictionary<string, object>? given = null;
         foreach (var wrapper in metadata?.EditorParamWrappers ?? [])
         {
-            if (Find(wrapper.GetType())?.Parameter is not { } parameter)
+            if (Find(wrapper.GetType())?.Parameter is not { } parameterOf || parameterOf(wrapper) is not { } parameter)
             {
                 continue;
             }
 
-            var (key, value) = parameter(wrapper);
+            var (key, value) = parameter;
             given ??= new Dictionary<string, object>(parameters);
             given[key] = value;
         }
@@ -176,9 +182,10 @@ public static class EditorAttributeAppliers
         return false;
     }
 
-    // What an attribute of a type does: something to its editor, or a parameter its editor gets, and the plugin that registered it
+    // What an attribute of a type does: something to its editor, or a parameter its editor gets (none when a plugin's failed), and the plugin
+    // that registered it
     private sealed record Applier(
         Action<EditorParamWrapperBaseAttribute, DocumentNodeViewModel>? ToEditor,
-        Func<EditorParamWrapperBaseAttribute, KeyValuePair<string, object>>? Parameter,
+        Func<EditorParamWrapperBaseAttribute, KeyValuePair<string, object>?>? Parameter,
         PluginInfo? Owner);
 }

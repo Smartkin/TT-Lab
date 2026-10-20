@@ -12,6 +12,8 @@ namespace TT_Lab.Commands;
 // when its header or the menu's first line says why: "Click the collision to place the cursor first"), IsChecked gives it a check mark
 public sealed record ViewportCommand(string Id, string Header) : ICommandEntry<ViewportMenuContext>
 {
+    string ICommandEntry.Registry => nameof(ViewportCommands);
+
     public string? Group { get; init; }
 
     public int Order { get; init; }

@@ -140,6 +140,7 @@ public sealed partial class PluginRow : ReactiveObject
         "BuildSteps" => "build step",
         "AssetImporters" => "importer",
         "AssetExporters" => "exporter",
+        "RawItemFormats" => "raw item format",
         _ => registry,
     };
 }

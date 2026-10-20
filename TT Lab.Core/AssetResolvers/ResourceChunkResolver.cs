@@ -1,5 +1,6 @@
 using System.Linq;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Factory;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.AssetResolvers;
@@ -12,6 +13,7 @@ public class ResourceChunkResolver : AssetResolver<ITwinSection>
     private readonly CollisionResolver _collisionResolver = new();
     private readonly ParticleResolver _particleResolver = new();
     private readonly InstanceSectionResolver[] _instanceSectionResolvers;
+    private readonly RawItemResolver _rawItemResolver = new(ChunkFile.Resources);
 
     private LevelChunk _levelChunk;
     
@@ -60,6 +62,8 @@ public class ResourceChunkResolver : AssetResolver<ITwinSection>
         {
             instanceSectionResolver.CreateAssetsFromChunk(chunk, package);
         }
+
+        _rawItemResolver.CreateAssetsFromChunk(chunk, package, ChunkPath);
     }
 
     protected override IAsset CreateAsset(ITwinSection chunk, Package package, ITwinSection item, bool needVariant, string variant)
@@ -77,7 +81,8 @@ public class ResourceChunkResolver : AssetResolver<ITwinSection>
             instanceSectionResolver.FinalizeResolve();
             _levelChunk.ChunkResources.AddRange(instanceSectionResolver.GetAssets().Select(m => m.Uri));
         }
-        
+
+        _rawItemResolver.FinalizeResolve(_levelChunk);
         base.FinalizeResolve();
     }
 }

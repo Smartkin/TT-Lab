@@ -5,6 +5,7 @@ using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Importing;
+using TT_Lab.Assets.Raw;
 using TT_Lab.Plugins;
 using TT_Lab.Project;
 using TT_Lab.Project.Build;
@@ -190,6 +191,7 @@ public sealed class PluginLoadingTests(LoadedTestPlugin plugin) : IDisposable
         Assert.Equal("its entry point failed: InvalidOperationException: Not today", entry.Reason);
         Assert.Null(LinkExtractors.Of("tests.throwing/throwing"));
         Assert.Null(AssetImporters.Find("tests.throwing/note-text"));
+        Assert.Null(RawItemFormats.Find("tests.throwing/note-text"));
         Assert.False(TypeKeys.IsRegistered(entry.CoreAssembly!));
         Assert.NotSame(CoreType(entry, "TestNote"), TypeKeys.Resolve(NoteKey));
         Assert.Empty(ExtensionLedger.Of(entry.Info!));
@@ -204,12 +206,14 @@ public sealed class PluginLoadingTests(LoadedTestPlugin plugin) : IDisposable
         var entry = TestPlugins.Load(_root.Path, "tests.unloaded");
         Assert.NotNull(LinkExtractors.Of("tests.unloaded/notes"));
         Assert.NotNull(AssetImporters.Find("tests.unloaded/note-text"));
+        Assert.NotNull(RawItemFormats.Find("tests.unloaded/note-text"));
 
         TestPlugins.Unload(entry);
 
         Assert.Null(LinkExtractors.Of("tests.unloaded/notes"));
         Assert.Null(AssetImporters.Find("tests.unloaded/note-text"));
         Assert.Null(AssetExporters.Find("tests.unloaded/note-text"));
+        Assert.Null(RawItemFormats.Find("tests.unloaded/note-text"));
         Assert.DoesNotContain(BuildSteps.All, step => step.Id == "tests.unloaded/notes");
         Assert.False(TypeKeys.IsRegistered(entry.CoreAssembly!));
         Assert.Empty(ExtensionLedger.Of(entry.Info!));

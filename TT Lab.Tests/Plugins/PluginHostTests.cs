@@ -79,7 +79,7 @@ public sealed class PluginHostTests(LoadedEditorPlugin plugin) : IDisposable
         var registries = ExtensionLedger.Of(info).Select(extension => extension.Registry).ToHashSet();
 
         Assert.Superset(new HashSet<string> { "TypeKeys", "LinkExtractors", "EditorKeys", "ResourceTreeRows", "AssetIcons", "ShellMenus", "DockPanels",
-            "ViewportObjectProviders", "LinkedFields" }, registries);
+            "ViewportObjectProviders", "LinkedFields", "AssetCommands", "ViewportCommands", "PropertyCommands", "AssetCreationEntries", "RawItemFormats" }, registries);
         Assert.Same(info, ExtensionLedger.OwnerOfKey(nameof(ShellMenus), "tests.core/hello"));
         Assert.Same(info, ExtensionLedger.OwnerOfKey(nameof(ShellMenus), "window.panels.tests.core/panel"));
         Assert.Equal("Plugins...", ShellMenus.All.Single(command => command.Id == "tt-lab.tools.plugins").Header);
@@ -109,7 +109,10 @@ public sealed class PluginHostTests(LoadedEditorPlugin plugin) : IDisposable
         Assert.Null(EditorDescRegistry.TypeOf("tests.failingeditor/note"));
         Assert.DoesNotContain(ShellMenus.All, command => command.Id.StartsWith("tests.failingeditor/") || command.Header == "Failed Panel");
         Assert.Null(DockPanels.Find("tests.failingeditor/panel"));
-        Assert.DoesNotContain(AssetCreationEntries.In(AssetCreationPlace.Normal), creation => creation.DisplayName == "Test Note");
+        Assert.DoesNotContain(AssetCreationEntries.In(AssetCreationPlace.Normal), creation => creation.AssetType.Assembly == entry.CoreAssembly);
+        Assert.DoesNotContain(AssetCommands.All, command => command.Id.StartsWith("tests.failingeditor/"));
+        Assert.DoesNotContain(ViewportCommands.All, command => command.Id.StartsWith("tests.failingeditor/"));
+        Assert.DoesNotContain(PropertyCommands.All, command => command.Id.StartsWith("tests.failingeditor/"));
         Assert.DoesNotContain("failed", EnumMembers.HintOf(typeof(Enums.AiPathFlags), nameof(Enums.AiPathFlags.NeedsJump)) ?? string.Empty);
         Assert.Empty(ForeignPropertyAttributes.Of(typeof(Twinsanity.TwinsanityInterchange.Common.Vector2).GetProperty("X")!));
         Assert.Empty(services);

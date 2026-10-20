@@ -114,6 +114,33 @@ public sealed class PluginChecksTests : IDisposable
         Assert.Contains("its core part uses Avalonia", Discover("tests.private").Reason);
     }
 
+    // An editor part's private dependency is checked where the plugin's load context finds it, core/ before editor/
+    // (PluginLoadContext.PartFolders): the checks looked in editor/ first and passed a part whose context would load core/'s older one
+    [Fact]
+    public void AnEditorPartsDependencyIsCheckedWhereItsContextFindsIt()
+    {
+        var folder = TestPlugins.StageMadeUp(_root.Path, "tests.privateeditor", "MadeUp");
+        var manifest = new PluginManifest
+        {
+            Id = "tests.privateeditor", Name = "MadeUp", Version = "1.0.0", Core = new PluginPart("core/MadeUp.dll", "MadeUp.Entry"),
+            Editor = new PluginPart("editor/MadeUp.Editor.dll", "MadeUp.Editor.Entry"),
+        };
+        File.WriteAllBytes(Path.Combine(folder, PluginManifest.FileName), manifest.ToBytes());
+        TestPlugins.WriteAssembly(Path.Combine(folder, "editor", "MadeUp.Editor.dll"), "MadeUp.Editor", new Version(1, 0, 0, 0), [("Private.Library", new Version(2, 0, 0, 0))]);
+        TestPlugins.WriteAssembly(Path.Combine(folder, "core", "Private.Library.dll"), "Private.Library", new Version(1, 0, 0, 0));
+        TestPlugins.WriteAssembly(Path.Combine(folder, "editor", "Private.Library.dll"), "Private.Library", new Version(2, 0, 0, 0));
+
+        var entry = Discover("tests.privateeditor");
+
+        Assert.Equal(PluginState.Ready, entry.State);
+        Assert.False(entry.LoadsEditor);
+        Assert.Contains("it needs Private.Library 2.0.0.0, its core/Private.Library.dll is 1.0.0.0", entry.EditorReason);
+
+        TestPlugins.WriteAssembly(Path.Combine(folder, "core", "Private.Library.dll"), "Private.Library", new Version(2, 0, 0, 0));
+        TestPlugins.WriteAssembly(Path.Combine(folder, "editor", "Private.Library.dll"), "Private.Library", new Version(1, 0, 0, 0));
+        Assert.True(Discover("tests.privateeditor").LoadsEditor);
+    }
+
     [Fact]
     public void AMissingAssemblyIsNamed()
     {

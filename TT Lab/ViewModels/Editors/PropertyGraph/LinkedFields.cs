@@ -86,7 +86,7 @@ public static class LinkedFields
 
         for (var type = property.ReflectedType ?? property.DeclaringType; type != null; type = type.BaseType)
         {
-            var links = sets.Where(set => set.OwnerType == type).SelectMany(set => set.Links).Where(link => link.Property == property.Name).ToList();
+            var links = sets.Where(set => set.OwnerType == type).SelectMany(LinksOf).Where(link => link.Property == property.Name).ToList();
             if (links.Count > 0)
             {
                 return links;
@@ -94,6 +94,14 @@ public static class LinkedFields
         }
 
         return [];
+    }
+
+    // A plugin's set's changes go through PluginFieldChange: what they throw costs their own change
+    private static IEnumerable<FieldLink> LinksOf(ILinkedFieldSet set)
+    {
+        return ExtensionLedger.OwnerOfKey(nameof(LinkedFields), set.GetType()) is { } owner
+            ? set.Links.Select(link => link with { Change = PluginFieldChange.Of(link.Change, owner) })
+            : set.Links;
     }
 
     private static void Remove(Type setType)
