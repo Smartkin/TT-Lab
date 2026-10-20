@@ -10,6 +10,7 @@ using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData;
 using TT_Lab.Hosting;
 using TT_Lab.Project;
+using TT_Lab.Project.Links;
 using TT_Lab.Util;
 
 namespace TT_Lab.Assets.Overrides;
@@ -779,6 +780,8 @@ public sealed class OverrideStore
         }
 
         _baselines.Forget(changed);
+        // What links to what, the link index's, follows the files
+        LinkIndex.OverridesChanged(changed);
         return changed;
     }
 

@@ -64,6 +64,7 @@ internal static class LinkIndexFile
                     {
                         LinkStamp.Primary => LinkStamp.Primary,
                         LinkStamp.Data => LinkStamp.Data,
+                        LinkStamp.Override => LinkStamp.Override,
                         var relative => relative
                     };
                     stamps.Add(new LinkStamp(stampKey, Convert.ToInt64(item[1]), Convert.ToInt64(item[2])));

@@ -18,6 +18,7 @@ public static class LinkExtractors
     public const string Script = "script";
     public const string Prefab = "prefab";
     public const string Profile = "profile";
+    public const string Override = "override";
 
     // Copy on write, the index reads them on its own thread
     private static ImmutableList<KeyValuePair<string, ILinkExtractor>> _registered = ImmutableList<KeyValuePair<string, ILinkExtractor>>.Empty;
@@ -33,6 +34,7 @@ public static class LinkExtractors
         Register(Script, new ScriptLinkExtractor());
         Register(Prefab, new PrefabLinkExtractor());
         Register(Profile, new ProfileLinkExtractor());
+        Register(Override, new OverrideLinkExtractor());
     }
 
     public static IReadOnlyList<KeyValuePair<string, ILinkExtractor>> All => _registered;

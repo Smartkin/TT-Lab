@@ -10,7 +10,9 @@ using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.Project.Links;
 
-// The links of an asset's data kept as JSON: every string that's a URI, a link object's ({"_uri": ...}) included
+// The links of an asset's data kept as JSON: every string that's a URI, a link object's ({"_uri": ...}) included. A game's asset's data with
+// values in its overrides is read with them (OverrideLinkExtractor.EffectiveData): what they link to is linked, what they set over isn't. Its
+// links have their paths in the data, no place in a file
 internal sealed class JsonDataLinkExtractor : ILinkExtractor
 {
     public bool Reads(LinkHolder holder) => holder.Asset is { } asset and not (LevelChunk or Package) && AssetLinks.IsJsonFile(asset.Data);
@@ -19,19 +21,31 @@ internal sealed class JsonDataLinkExtractor : ILinkExtractor
     {
         var path = holder.DataFile!;
         sink.File(path);
-        if (File.Exists(path))
+        if (!File.Exists(path))
         {
-            foreach (var uri in AssetLinks.UrisIn(FileLinks.ReadText(path)))
-            {
-                sink.Link(uri);
-            }
+            return;
+        }
+
+        var links = OverrideLinkExtractor.EffectiveData(holder) is { } effective
+            ? OverrideLinkExtractor.LinksIn(effective).Select(link => link.Uri)
+            : AssetLinks.UrisIn(FileLinks.ReadText(path));
+        foreach (var uri in links)
+        {
+            sink.Link(uri);
         }
     }
 
     public IEnumerable<LinkLocation> Locate(LinkHolder holder)
     {
         var path = holder.DataFile!;
-        return File.Exists(path) ? FileLinks.InJson(LinkExtractors.Data, holder.RelativePathOf(path), FileLinks.ReadText(path)) : [];
+        if (!File.Exists(path))
+        {
+            return [];
+        }
+
+        return OverrideLinkExtractor.EffectiveData(holder) is { } effective
+            ? OverrideLinkExtractor.Locate(LinkExtractors.Data, holder.RelativePathOf(path), effective)
+            : FileLinks.InJson(LinkExtractors.Data, holder.RelativePathOf(path), FileLinks.ReadText(path));
     }
 }
 
