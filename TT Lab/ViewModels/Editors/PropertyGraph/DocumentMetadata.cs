@@ -7,6 +7,7 @@ using System.Linq.Expressions;
 using System.Reflection;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
+using TT_Lab.Plugins;
 using TT_Lab.ViewModels.Editors.Descs;
 
 namespace TT_Lab.ViewModels.Editors.PropertyGraph;
@@ -157,7 +158,8 @@ public record DocumentMetadata : EditorMetadata
 
     // The fields the property follows and what their changes do: its read rules ([ReadWhen], a ReadRuleChange each) and what the linked
     // field sets link it to. A foreign type's property has ForeignPropertyAttributes' attributes, whose [EditorLinkedField]s count too: the
-    // attribute is TT Lab's like the table, the data (the core's) can't name it
+    // attribute is TT Lab's like the table, the data (the core's) can't name it. A plugin's changes and rules are guarded (PluginFieldChange,
+    // ReadRuleChange): what they throw costs only what they'd do
     private static Dictionary<string, List<IFieldChange>> ReactorsOf(PropertyInfo property, IEnumerable<Attribute> attributes)
     {
         var reactors = GetFieldReactors(attributes);
@@ -212,7 +214,8 @@ public record DocumentMetadata : EditorMetadata
             switch (attribute)
             {
                 case EditorLinkedFieldAttribute link:
-                    AddReactor(result, link.LinkedField, (IFieldChange)GetTypeFactory(link.ActionChange)());
+                    var change = (IFieldChange)GetTypeFactory(link.ActionChange)();
+                    AddReactor(result, link.LinkedField, PluginFieldChange.Of(change, ExtensionLedger.PluginHolding(change)));
                     break;
                 case ReadWhenAttribute read:
                     AddReactor(result, read.LinkedField, new ReadRuleChange((IReadRule)GetTypeFactory(read.Rule)()));

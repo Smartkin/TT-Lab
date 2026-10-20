@@ -61,6 +61,10 @@ internal static class ExtensionLedger
         return Running.Value;
     }
 
+    // The plugin whose load context holds the type, delegate or object's type, none for TT Lab's and every other assembly's whatever entry
+    // point runs: whose code it is (a read rule or a linked field's change a plugin's data names)
+    public static PluginInfo? PluginHolding(object? thing) => PluginOf(thing);
+
     // Whether the owner may register the key: a plugin can't take a key TT Lab or another plugin has, which is logged naming both. A plugin's
     // ID-like keys (editor keys, commands, steps, importers) should start with its ID and a '/', a warning says so when they don't
     public static bool Claim(string registry, object key, PluginInfo? owner, string? display = null, bool idKey = false)

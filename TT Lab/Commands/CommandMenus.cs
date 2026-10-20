@@ -82,9 +82,15 @@ internal sealed class CommandList<T> where T : class
     }
 }
 
-// Where an entry of any registry goes in its menu (ShellMenus, AssetCommands, PropertyCommands, ViewportCommands)
+// Where an entry of any registry goes in its menu (ShellMenus, AssetCommands, PropertyCommands, ViewportCommands), and its ID in that registry,
+// which the extension ledger knows its plugin by
 internal interface ICommandEntry
 {
+    string Id { get; }
+
+    // The registry's name in the extension ledger
+    string Registry { get; }
+
     string Header { get; }
 
     string? Group { get; }
@@ -144,20 +150,25 @@ internal static class CommandMenus
 
     // Whether the command is offered where the context is: one whose AppliesTo throws isn't
     public static bool Applies<TContext>(ICommandEntry command, Func<TContext, bool>? appliesTo, TContext context, string? to = null) =>
-        appliesTo == null || Evaluate(() => appliesTo(context), false, to == null ? $"Asking whether {command.Header} applies" : $"Asking whether {command.Header} applies to {to}");
+        appliesTo == null || Evaluate(command, "AppliesTo", () => appliesTo(context), false,
+            to == null ? $"Asking whether {command.Header} applies" : $"Asking whether {command.Header} applies to {to}");
 
     public static string HeaderOf<TContext>(ICommandEntry<TContext> command, TContext context) =>
-        command.HeaderOf == null ? command.Header : Evaluate(() => command.HeaderOf(context), command.Header, $"Naming {command.Header}");
+        command.HeaderOf == null ? command.Header : Evaluate(command, nameof(command.HeaderOf), () => command.HeaderOf(context), command.Header, $"Naming {command.Header}");
 
     // None when it can run, a reason when it can't (empty when its header or its menu says why)
     public static string? WhyDisabled<TContext>(ICommandEntry<TContext> command, TContext context) =>
-        command.WhyDisabled == null ? null : Evaluate(() => command.WhyDisabled(context), string.Empty, $"Asking whether {command.Header} can run");
+        command.WhyDisabled == null
+            ? null
+            : Evaluate(command, nameof(command.WhyDisabled), () => command.WhyDisabled(context), string.Empty, $"Asking whether {command.Header} can run");
 
     public static bool? IsChecked<TContext>(ICommandEntry<TContext> command, TContext context) =>
-        command.IsChecked == null ? null : Evaluate(() => command.IsChecked(context), false, $"Asking whether {command.Header} is checked");
+        command.IsChecked == null
+            ? null
+            : Evaluate(command, nameof(command.IsChecked), () => command.IsChecked(context), false, $"Asking whether {command.Header} is checked");
 
     // Picked, or its hot key pressed, an entry asks again whether it can run: what it goes by may have changed since its menu opened, and a
-    // hot key goes by no menu
+    // hot key goes by no menu. A plugin's work failing is logged naming the plugin, every time it does
     public static void RunIfAble<TContext>(ICommandEntry<TContext> command, TContext context)
     {
         if (WhyDisabled(command, context) != null)
@@ -165,8 +176,17 @@ internal static class CommandMenus
             return;
         }
 
-        Start(() => command.Run(context), command.Header);
+        Start(() => command.Run(context), OwnerOf(command) is { } owner ? $"{owner}: {command.Header}" : command.Header);
     }
+
+    // The plugin that registered the entry, none for TT Lab's
+    private static PluginInfo? OwnerOf(ICommandEntry command) => ExtensionLedger.OwnerOfKey(command.Registry, command.Id);
+
+    // A plugin's function failing is logged once naming the plugin and its entry (PluginCallbacks), TT Lab's every time it does
+    private static TResult Evaluate<TResult>(ICommandEntry command, string function, Func<TResult> call, TResult whenItFails, string what) =>
+        OwnerOf(command) is { } owner
+            ? PluginCallbacks.Call(owner, $"{command.Header}'s {function}", call, () => whenItFails)
+            : Evaluate(call, whenItFails, what);
 
     // A menu entry running the command, grayed out with the reason under its header while it can't run (an empty reason grays it out with
     // nothing more to say: its header or its menu says why)
@@ -274,7 +294,8 @@ internal static class CommandMenus
         }
     }
 
-    // What a registry's function gives, or what it gives when it throws: a plugin's bug costs its own entry, not the menu
+    // What a registry's function gives, or what it gives when it throws: a bug costs its own entry, not the menu (TT Lab's, a plugin's go
+    // through PluginCallbacks)
     public static TResult Evaluate<TResult>(Func<TResult> function, TResult whenItFails, string what)
     {
         try

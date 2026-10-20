@@ -12,7 +12,8 @@ namespace TT_Lab.Plugins;
 // file name. No deps.json: the single file host keeps its dependency resolution to itself
 internal sealed class PluginLoadContext : AssemblyLoadContext
 {
-    private static readonly string[] PartFolders = ["core", "editor"];
+    // In the order a part's private assemblies are looked for, which PluginChecks checks them in
+    internal static readonly string[] PartFolders = [PluginManifest.CoreFolder, PluginManifest.EditorFolder];
 
     public PluginLoadContext(PluginInfo plugin) : base($"Plugin {plugin.Id}", isCollectible: false)
     {

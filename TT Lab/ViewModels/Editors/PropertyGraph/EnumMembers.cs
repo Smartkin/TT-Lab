@@ -43,6 +43,12 @@ public static class EnumMembers
         {
             NeverRead.Add((typeof(Enums.ContactKinds), name));
         }
+
+        // TT Lab's marks are its own: a plugin can't take them (Register)
+        foreach (var key in NeverRead)
+        {
+            ExtensionLedger.Claim(nameof(EnumMembers), key, null, $"{key.Type.Name}.{key.Member}");
+        }
     }
 
     /// <summary>

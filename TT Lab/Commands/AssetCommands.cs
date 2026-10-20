@@ -13,6 +13,8 @@ namespace TT_Lab.Commands;
 // with the reason under its header (an empty reason when its header says why), IsChecked gives it a check mark
 public sealed record AssetCommand(string Id, string Header) : ICommandEntry<AssetCommandContext>
 {
+    string ICommandEntry.Registry => nameof(AssetCommands);
+
     public string? Group { get; init; }
 
     public int Order { get; init; }

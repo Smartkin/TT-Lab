@@ -14,6 +14,8 @@ namespace TT_Lab.Commands;
 // already), a check mark
 public sealed record MenuCommand(string Id, string Menu, string Header) : ICommandEntry<CommandContext>
 {
+    string ICommandEntry.Registry => nameof(ShellMenus);
+
     public string? Group { get; init; }
 
     public int Order { get; init; }

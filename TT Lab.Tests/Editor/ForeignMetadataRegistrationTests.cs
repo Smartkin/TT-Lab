@@ -6,11 +6,14 @@ using Avalonia.Threading;
 using TT_Lab.AssetData;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
+using TT_Lab.Plugins;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Descs;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 using Twinsanity.TwinsanityInterchange.Common.CameraSubtypes;
+using Twinsanity.TwinsanityInterchange.Enumerations;
+using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 
 namespace TT_Lab.Tests.Editor;
 
@@ -155,5 +158,46 @@ public sealed class ForeignMetadataRegistrationTests : IDisposable
         Assert.False(EnumMembers.IsNeverRead(typeof(Switches), nameof(Switches.Bell)));
         Assert.Throws<ArgumentException>(() => EnumMembers.Register(typeof(Switches), "Horn", hint: "Honks"));
         Assert.Throws<ArgumentException>(() => EnumMembers.Register(typeof(Switches), nameof(Switches.Bell)));
+    }
+
+    // TT Lab's marks of the bits the game never reads are TT Lab's in the extension ledger: a plugin's registration of one is refused naming
+    // TT Lab, the mark stays. A member TT Lab has no mark of is the plugin's to tell
+    [AvaloniaFact]
+    public void APluginCantTakeTtLabsMarksOfBitsTheGameNeverReads()
+    {
+        var plugin = new PluginInfo("tests.marks", "Marks", "1.0.0", 1, string.Empty, PluginSource.Installed);
+        var unread = Enum.GetName((Enums.SurfaceCollisionFlags)(1U << 12))!;
+        var refusals = new List<string>();
+        Action<string, Log.LogType> listener = (line, type) =>
+        {
+            if (type == Log.LogType.Warning && line.Contains(plugin.ToString()))
+            {
+                refusals.Add(line[line.IndexOf(plugin.ToString(), StringComparison.Ordinal)..]);
+            }
+        };
+        Log.LineWritten += listener;
+        try
+        {
+            using (ExtensionLedger.EnterScope(plugin))
+            {
+                EnumMembers.Register(typeof(ITwinCamera.CameraFlags), nameof(ITwinCamera.CameraFlags.Unused14), neverRead: false);
+                EnumMembers.Register(typeof(Enums.SurfaceCollisionFlags), unread, hint: "Read after all");
+                EnumMembers.Register(typeof(Enums.AiPathFlags), nameof(Enums.AiPathFlags.ScriptFlag6), neverRead: true);
+            }
+
+            Assert.True(EnumMembers.IsNeverRead(typeof(ITwinCamera.CameraFlags), nameof(ITwinCamera.CameraFlags.Unused14)));
+            Assert.True(EnumMembers.IsNeverRead(typeof(Enums.SurfaceCollisionFlags), unread));
+            Assert.NotEqual("Read after all", EnumMembers.HintOf(typeof(Enums.SurfaceCollisionFlags), unread));
+            Assert.Equal([$"Marks (tests.marks 1.0.0) can't register CameraFlags.Unused14 in EnumMembers: it's TT Lab's",
+                $"Marks (tests.marks 1.0.0) can't register SurfaceCollisionFlags.{unread} in EnumMembers: it's TT Lab's"], refusals);
+            Assert.True(EnumMembers.IsNeverRead(typeof(Enums.AiPathFlags), nameof(Enums.AiPathFlags.ScriptFlag6)));
+        }
+        finally
+        {
+            Log.LineWritten -= listener;
+            ExtensionLedger.Revoke(plugin);
+        }
+
+        Assert.False(EnumMembers.IsNeverRead(typeof(Enums.AiPathFlags), nameof(Enums.AiPathFlags.ScriptFlag6)));
     }
 }
