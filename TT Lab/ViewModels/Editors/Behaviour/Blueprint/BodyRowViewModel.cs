@@ -136,12 +136,16 @@ public sealed partial class BodyRowViewModel : ReactiveObject, IReferenceLine
 
     internal BodySyntax? Syntax { get; private set; }
 
+    // The body's text as the row last showed it, what its card's rows follow their bodies by
+    internal string ShownText { get; private set; } = string.Empty;
+
     // The connection of the row's execute, none for none or to its own state
     internal ConnectionViewModel? Connection { get; set; }
 
     internal void Show(AgentLabScript script, BodySyntax body)
     {
         Syntax = body;
+        ShownText = script.Text.Substring(body.Span.Start, body.Span.Length);
         Index = body.Index;
         Kind = body.Kind;
         var head = script.Text.Substring(body.HeadSpan.Start, body.HeadSpan.Length);

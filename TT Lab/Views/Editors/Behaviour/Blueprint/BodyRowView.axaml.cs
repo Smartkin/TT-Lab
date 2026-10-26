@@ -86,14 +86,28 @@ public partial class BodyRowView : UserControl
         }
     }
 
-    // The flyout of the row's editor opened and closed with it; closed by a click elsewhere, the editor commits what's typed and reads
+    // A row moved to another place of its card (its body moved, an undo putting it back) gets a view there: the editor open on it shows
+    // again at that view, the one it had went with the old view
+    protected override void OnLoaded(RoutedEventArgs e)
+    {
+        base.OnLoaded(e);
+        ShowEditor();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        HideEditor();
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    // The flyout of the row's editor opened and closed with it; closed by a click elsewhere, the editor commits what's typed and reads. The
+    // view hiding it (showing another row's or none, leaving the tree) leaves the editor open on its row
     private void ShowEditor()
     {
         var editor = Model?.Editor;
         if (EditorFlyout is { } open && (editor == null || ((Control)open.Content!).DataContext != editor))
         {
-            EditorFlyout = null;
-            open.Hide();
+            HideEditor();
         }
 
         if (editor == null || EditorFlyout != null || VisualRoot == null)
@@ -105,18 +119,29 @@ public partial class BodyRowView : UserControl
         var flyout = new Flyout { Content = content, Placement = PlacementMode.Bottom };
         flyout.Closed += (_, _) =>
         {
-            if (EditorFlyout == flyout)
+            if (EditorFlyout != flyout)
             {
-                EditorFlyout = null;
+                return;
             }
 
-            if (editor.Row.Editor == editor)
+            EditorFlyout = null;
+            // A popup closes itself as its target leaves the tree: that's the view going away, not the editor
+            if (VisualRoot != null && Model == editor.Row && editor.Row.Editor == editor)
             {
                 editor.Row.CloseEditor(true);
             }
         };
         EditorFlyout = flyout;
         flyout.ShowAt(editor is CommandListViewModel && Commands.IsVisible && editor.Row.Commands.Count > 0 ? Commands : Head);
+    }
+
+    private void HideEditor()
+    {
+        if (EditorFlyout is { } open)
+        {
+            EditorFlyout = null;
+            open.Hide();
+        }
     }
 
     private void OnHandlePressed(object? sender, PointerPressedEventArgs e)

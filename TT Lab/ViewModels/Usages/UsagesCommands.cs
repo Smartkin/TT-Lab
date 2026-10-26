@@ -1,8 +1,14 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.AssetData.Instance.Particle;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Instance;
 using TT_Lab.Commands;
+using TT_Lab.Project.Links;
+using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 using TT_Lab.ViewModels.Panels;
 
@@ -47,11 +53,37 @@ internal sealed class UsagesCommands : ICommandSet
             HeaderOf = context => $"Find usages of {DefaultSystemOf(context.Property)!.Value.System.Name}",
             Run = context =>
             {
-                var (system, index, particles) = DefaultSystemOf(context.Property)!.Value;
+                var (system, _, particles) = DefaultSystemOf(context.Property)!.Value;
                 context.ShowPanel(UsagesViewModel.PanelId);
-                return context.Services.GetService(typeof(UsagesViewModel)) is UsagesViewModel panel ? panel.FindParticleSystemAsync(particles.URI, system.Name, index) : Task.CompletedTask;
+                return context.Services.GetService(typeof(UsagesViewModel)) is UsagesViewModel panel
+                    ? panel.FindParticleSystemAsync(particles.URI, system.Name, SavedKeysOf(context.Document, context.Property))
+                    : Task.CompletedTask;
             },
         });
+    }
+
+    // What the scripts naming the default chunk's system write, which the link index keeps their references by: its name and its index as the
+    // particles' saved file has them. What the document changed and didn't save (a rename, systems put in or taken out before it) no script was
+    // written against, the index keeps the saved file's; a system put in since has no saved place, scripts name it by what it's called now
+    internal static IReadOnlySet<string> SavedKeysOf(DocumentViewModel document, PropertyNode node)
+    {
+        var (system, _, particles) = DefaultSystemOf(node)!.Value;
+        if (document.SavedNameOf(system) is not { } saved || particles is not DefaultParticles defaults)
+        {
+            return new HashSet<string>(StringComparer.Ordinal) { system.Name };
+        }
+
+        // Among the systems of its saved name (the default chunk's four XXX) it's at the place it had among the saved file's of that name
+        var data = (DefaultParticleData)node.Parent!.Parent!.GetValue()!;
+        var rank = data.ParticleSystems.Where(other => document.SavedNameOf(other) == saved).ToList().FindIndex(other => ReferenceEquals(other, system));
+        var places = DefaultParticleSystems.Saved(defaults).IndexesOf(saved);
+        var keys = new HashSet<string>(StringComparer.Ordinal) { saved };
+        if (rank >= 0 && rank < places.Count)
+        {
+            keys.Add(FormattableString.Invariant($"{ScriptLinks.IndexPrefix}{places[rank]}"));
+        }
+
+        return keys;
     }
 
     // The default chunk's particle system an element of its particles' list of systems is, with its index there and the particles

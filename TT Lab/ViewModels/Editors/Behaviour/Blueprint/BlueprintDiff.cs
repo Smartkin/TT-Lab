@@ -9,8 +9,9 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
 /// <summary>
 /// How a blueprint's view models follow each new model of the script: states by name (a rename the session tells keeps its card), bodies
-/// and commands by index, a state whose text is the same only taking the new model's spans; connections made again only for rows whose
-/// target changed, and what's wrong with the script put on the card, row or command it's in
+/// by their text (a row and the editor open on it go with their body, StateCardViewModel.ShowRows) and a row's command lines by index, a
+/// state whose text is the same only taking the new model's spans; connections made again only for rows whose target changed, and what's
+/// wrong with the script put on the card, row or command it's in
 /// </summary>
 internal static class BlueprintDiff
 {

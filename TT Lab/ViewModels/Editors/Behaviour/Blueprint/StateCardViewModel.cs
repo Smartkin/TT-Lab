@@ -124,7 +124,6 @@ public sealed partial class StateCardViewModel : BlueprintItemViewModel
         ShowPacketEditor(behaviour);
     }
 
-    // The bodies by index: a row of an index takes the body of it, rows past the bodies go
     private void ShowState(AgentLabScript script, StateSyntax state)
     {
         Name = state.Name;
@@ -156,28 +155,59 @@ public sealed partial class StateCardViewModel : BlueprintItemViewModel
         Description = lines.Count == 0 ? null : string.Join("\n", lines);
         DescriptionHeight = lines.Count * BlueprintMetrics.DescriptionLineHeight;
         EndsBehaviour = state.Bodies.Count == 0;
-        for (var i = 0; i < state.Bodies.Count; i++)
+        ShowRows(script, state);
+        Size = new Size(BlueprintMetrics.CardWidth, BlueprintMetrics.CardHeight(state));
+    }
+
+    // Each body's row goes with its body wherever the change of the script put it (CommandAlignment of their texts, like a body's command
+    // editors), and so does the editor open on it: rows kept by their index made an undo moving bodies within the card show the open
+    // editor's row another body. The rows of bodies gone go, new bodies get one; only a moved body's row leaves its place in the card
+    private void ShowRows(AgentLabScript script, StateSyntax state)
+    {
+        var rows = Rows.ToList();
+        var bodies = state.Bodies;
+        var (before, moved) = CommandAlignment.Align(rows.Select(row => row.ShownText).ToList(),
+            bodies.Select(body => script.Text.Substring(body.Span.Start, body.Span.Length)).ToList());
+        var kept = before.Where(index => index >= 0).ToHashSet();
+        for (var i = rows.Count - 1; i >= 0; i--)
         {
-            if (i < Rows.Count)
+            if (!kept.Contains(i))
             {
-                Rows[i].Show(script, state.Bodies[i]);
+                Rows.RemoveAt(i);
+                Canvas.ForgetRow(rows[i]);
             }
-            else
+        }
+
+        for (var at = 0; at < before.Length; at++)
+        {
+            if (moved[at])
+            {
+                Rows.Remove(rows[before[at]]);
+            }
+        }
+
+        // What's left is in the bodies' order: the moved rows and new ones go in at their places
+        for (var at = 0; at < before.Length; at++)
+        {
+            if (before[at] < 0)
             {
                 var row = new BodyRowViewModel(this);
-                row.Show(script, state.Bodies[i]);
-                Rows.Add(row);
+                row.Show(script, bodies[at]);
+                Rows.Insert(at, row);
+            }
+            else if (moved[at])
+            {
+                Rows.Insert(at, rows[before[at]]);
             }
         }
 
-        while (Rows.Count > state.Bodies.Count)
+        for (var at = 0; at < before.Length; at++)
         {
-            var gone = Rows[^1];
-            Rows.RemoveAt(Rows.Count - 1);
-            Canvas.ForgetRow(gone);
+            if (before[at] >= 0)
+            {
+                Rows[at].Show(script, bodies[at]);
+            }
         }
-
-        Size = new Size(BlueprintMetrics.CardWidth, BlueprintMetrics.CardHeight(state));
     }
 
     private void ShowPacket(BehaviourSyntax behaviour, StateSyntax state)

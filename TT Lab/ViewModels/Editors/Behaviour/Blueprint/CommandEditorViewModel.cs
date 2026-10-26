@@ -69,15 +69,17 @@ public sealed class CommandEditorViewModel : ScriptFieldViewModel
             : script => BehaviourEdits.ReplaceCommand(script, place.State, place.Body, index, written);
     }
 
-    // The commands the text makes in their place: from the command's index, a new one's after the commands before it
+    // The commands the text makes in their place: from the command's index, a new one's after the commands before it. A text making none (the
+    // new command's empty line, a line emptied to take its command out) is at no place: the body's last command's problems, or the next one's,
+    // were said under it
     protected override TextSpan? PlaceIn(AgentLabScript script, FieldPlace place, string text)
     {
-        if (ValueFieldViewModel.BodyOf(script, place) is not { Commands.Count: > 0 } body)
+        var count = AgentLabFragment.Parse(FragmentKind.Commands, text).Commands.Count;
+        if (count == 0 || ValueFieldViewModel.BodyOf(script, place) is not { Commands.Count: > 0 } body)
         {
             return null;
         }
 
-        var count = Math.Max(1, AgentLabFragment.Parse(FragmentKind.Commands, text).Commands.Count);
         var first = IsNew ? Math.Max(0, body.Commands.Count - count) : Index;
         if (first >= body.Commands.Count)
         {

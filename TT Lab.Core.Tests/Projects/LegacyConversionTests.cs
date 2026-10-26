@@ -5,12 +5,15 @@ using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
+using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Assets.Overrides;
 using TT_Lab.Hosting;
 using TT_Lab.Project;
+using TT_Lab.ServiceProviders;
 using TT_Lab.Tests.Support;
 using TT_Lab.Util;
+using Twinsanity.TwinsanityInterchange.Enumerations;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 using Path = System.IO.Path;
 
@@ -257,6 +260,63 @@ public sealed class LegacyConversionTests : IDisposable
         Assert.Equal(2, project.AssetManager.GetAssets().OfType<DiscFile>().Count());
         Assert.Equal((byte)4, ((IAsset)project.AssetManager.GetAsset<GameObject>(_crab.URI)).GetData<GameObjectData>().ExitPointCount);
         Assert.Equal(RetailFiles(_unpacked), RetailFiles(_project.AssetsPath));
+    }
+
+    // Legacy mode deletes the game's chunks' instances (Q6: its edits go straight into the game's packages), which frees their IDs for what's
+    // made after: switched off, the deleted one is the game's again and taken out of its chunk, the one made in its place the project's
+    // addition keeping the ID, the chunk's override operations on the game's list, and the build gives the addition the place the deleted one
+    // had. Put back, the taken out one would have its ID twice in the chunk's layout, of which a build makes one: it's refused, saying why
+    [Fact]
+    public async Task AnInstanceMadeWhereOneWasDeletedKeepsItsIdNextToTheTakeOut()
+    {
+        var crab0 = AddInstance("Crab 0", 0);
+        var crab1 = AddInstance("Crab 1", 1);
+        var crab2 = AddInstance("Crab 2", 2);
+        _beach = new LevelChunk(_project.Project.Ps2Package.URI, "beach") { AdditionalPath = Beach, ChunkResources = [crab0.URI, crab1.URI, crab2.URI] };
+        _beach.RegenerateUri();
+        _project.AssetManager.AddAsset(_beach);
+        Unpack();
+        _project.BuildProjectTree();
+
+        Assert.True(await AssetDeletion.DeleteAsync(crab1));
+        Assert.Equal([crab0.URI, crab2.URI], _beach.ChunkResources);
+        var hermit = (ObjectInstance)AssetFactory.CreateAsset(typeof(ObjectInstance), _beach.GetChunkFolder(), "Hermit", string.Empty,
+            TwinIdGeneratorServiceProvider.GetGeneratorForChunk(typeof(ObjectInstance), _beach, Enums.Layouts.LAYER_1), asset =>
+            {
+                var instance = (ObjectInstance)asset;
+                instance.Chunk = Beach;
+                instance.AdditionalPath = Beach;
+                instance.RegenerateLinks();
+                asset.SetData(new ObjectInstanceData(asset));
+                return AssetCreationStatus.Success;
+            }, Enums.Layouts.LAYER_1)!;
+        Assert.Equal((_project.Project.Ps2Package.URI, 1U), (hermit.Package, hermit.ID));
+        hermit.Serialize(SerializationFlags.SaveData);
+        _beach.ChunkResources.Add(hermit.URI);
+        _beach.Serialize();
+        Manager.AskLegacySwitchOff = _ => Task.FromResult(LegacySwitchOff.Convert);
+
+        Assert.True(await LegacyConversion.TurnOffAsync(Manager));
+
+        var project = Opened;
+        Assert.Equal(RetailFiles(_unpacked), RetailFiles(_project.AssetsPath));
+        var beach = project.AssetManager.GetAsset<LevelChunk>(_beach.URI);
+        var addition = project.AssetManager.GetAsset<ObjectInstance>(new LabURI($"res://Test/PS2/{Beach}/ObjectInstance/Layout_0/Hermit"));
+        Assert.Equal((project.BasePackage.URI, project.Ps2Package.URI, 1U), (addition.Package, addition.Extends, addition.ID));
+        Assert.Equal([crab0.URI, crab2.URI, addition.URI], beach.ChunkResources);
+        var resources = project.Overrides.ProjectOverrideOf(beach)!.Override.Delta.Lists[nameof(LevelChunk.ChunkResources)];
+        Assert.Equal([crab1.URI.ToString()], resources.Remove);
+        Assert.Equal([addition.URI.ToString()], resources.Add.Select(element => (string)element["_uri"]!));
+        var takenOut = project.AssetManager.GetAsset<ObjectInstance>(crab1.URI);
+        Assert.True(ChunkTakeOut.IsTakenOut(takenOut));
+        Assert.Equal(1U, takenOut.ID);
+        // A layout's elements are numbered in the order of their IDs
+        Assert.Equal(1U, new LayoutIndexes(Beach, beach.ChunkResources.Select(project.AssetManager.GetAsset)).IndexOf(addition));
+        Assert.Equal(3U, TwinIdGeneratorServiceProvider.GetGeneratorForChunk<ObjectInstance>(beach, Enums.Layouts.LAYER_1).GenerateTwinId());
+
+        Assert.Contains("Hermit has its ID (1)", ChunkTakeOut.WhyNotPutBack(takenOut));
+        Assert.False(await ChunkTakeOut.PutBackAsync(takenOut));
+        Assert.Equal([crab0.URI, crab2.URI, addition.URI], beach.ChunkResources);
     }
 
     [Fact]

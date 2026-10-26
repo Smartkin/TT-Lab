@@ -238,6 +238,47 @@ public sealed class FindUsagesTests : IDisposable
         }
     }
 
+    // Renamed and moved in its document without saving, a default system's usages are still the scripts naming it: they name it the way the
+    // particles' saved file has it, by its name and its index there, which the index keeps their references by
+    [AvaloniaFact]
+    public async Task AnUnsavedRenameOrMoveOfADefaultSystemFindsWhatNamesItSaved()
+    {
+        _project.BuildProjectTree(Path.Combine(Global.Name, "GameObject"));
+        _project.Add(new LevelChunk { AdditionalPath = "startup/default" }, "default", package: Global).Serialize();
+        var particles = _project.Add(new DefaultParticles(), "Default Particles", 0x900, Global);
+        var data = new DefaultParticleData(particles);
+        data.ParticleSystems.AddRange(new[] { "CRATE_BREAK", "WATER_SPLASH" }.Select(name => new ParticleSystem { Name = name }));
+        particles.SetData(data);
+        particles.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+        const string splash = "DoParticle({system = WATER_SPLASH}, {}, 0.0, 0.0, 0.0, 0.0);";
+        const string byIndex = "DoParticle({system = 1}, {}, 0.0, 0.0, 0.0, 0.0);";
+        var script = _project.Add(new BehaviourGraph(), "COM_SPLASH", 0x901, Global);
+        script.SetData(new BehaviourGraphData(script) { Graph = $"behaviour COM_SPLASH {{\n   state S() {{\n      else {{\n         {splash}\n         {byIndex}\n      }}\n   }}\n}}\n" });
+        script.Serialize(SerializationFlags.SaveData);
+        await StartIndex();
+        var document = new DocumentViewModel(particles);
+        document.Initialize();
+        try
+        {
+            document.PropertyGraph.Find("Root.AssetData.ParticleSystems")!.InsertElement(0, new ParticleSystem { Name = "FIRST" });
+            document.PropertyGraph.Find("Root.AssetData.ParticleSystems[2].Name")!.SetValue("SPLASH");
+            var system = EditorDescRegistry.GetDesc(document, document.PropertyGraph.Find("Root.AssetData.ParticleSystems[2]")!).Construct();
+            system.Activator.Activate();
+            var find = PropertyMenu.Items(system, null).OfType<MenuItem>().Single(item => Equals(item.Header, "Find usages of SPLASH"));
+            find.Command!.Execute(null);
+            await WaitUntil(() => _panel.Holders.Count == 1 && !_panel.IsSearching);
+            // One put in since has no saved place, what names it names its name now
+            Assert.Equal(["FIRST"], UsagesCommands.SavedKeysOf(document, document.PropertyGraph.Find("Root.AssetData.ParticleSystems[0]")!));
+        }
+        finally
+        {
+            document.Close();
+        }
+
+        Assert.Equal("Usages of particle system SPLASH", _panel.Heading);
+        Assert.Equal([splash, byIndex], Assert.Single(_panel.Holders).Locations.Select(location => location.Detail));
+    }
+
     private static DocumentNodeViewModel? Highlighted(DocumentNodeViewModel node)
     {
         if (node.IsHighlighted)

@@ -117,8 +117,8 @@ public static class AssetFiles
         return OverrideValuesException.Of(layers[^1], exception);
     }
 
-    // The game's assets' references aren't kept in their overrides: what the layers link to is added to the file's, which deleting and moving
-    // go by (a superset, the link index has them exactly)
+    // The game's assets' references aren't kept in their overrides: what the layers link to is added to the file's, a superset for what reads
+    // an asset's references (the link index, which deleting and moving go by, has the links exactly)
     private static void AddReferences(JObject metadata, IReadOnlyList<LayerOverride> layers)
     {
         if (metadata[nameof(IAsset.References)] is not JArray references)
