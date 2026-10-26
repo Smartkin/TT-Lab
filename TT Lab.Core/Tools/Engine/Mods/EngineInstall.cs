@@ -3,11 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
-using System.Text;
 using TT_Lab.Discs;
 using TT_Lab.Mods;
 using TT_Lab.Patching;
-using TT_Lab.Tools.Engine.Patches;
 using TT_Lab.Tools.Pcsx2;
 
 namespace TT_Lab.Tools.Engine.Mods;
@@ -17,12 +15,10 @@ namespace TT_Lab.Tools.Engine.Mods;
 // without engine sources of its own (its Build ISO) go through it
 public static class EngineInstall
 {
-    // What the source patch is read up to
-    private const long MostSourcePatchBytes = 64L << 20;
-
-    // What's wrong with an engine mod's files, none when they're the ones its section names: a format this TT Lab reads, every file of its SHA-256,
-    // the source patch of as many files as it says, and the binary patch made on the retail executable the section names, giving the
-    // executable it names. openModFile opens a file of the mod's package by its entry, none when the mod lacks it
+    // What's wrong with an engine mod's files, none when they're the ones its section names: a format this TT Lab reads, every file of its SHA-256
+    // and the binary patch made on the retail executable the section names, giving the executable it names (the source patch only applies
+    // to engine sources made of the mod, which says what's wrong with it). openModFile opens a file of the mod's package by its entry, none
+    // when the mod lacks it
     public static IReadOnlyList<string> Verify(string modName, EngineManifest engine, Func<string, Stream?> openModFile)
     {
         var problems = new List<string>();
@@ -63,23 +59,6 @@ public static class EngineInstall
         if (problems.Count > 0)
         {
             return problems;
-        }
-
-        using (var patch = openModFile(engine.SourcePatch.File)!)
-        {
-            try
-            {
-                var text = ReadText(patch, MostSourcePatchBytes);
-                var changed = SourcePatch.Summary(text).Count;
-                if (changed != engine.SourcePatch.Files)
-                {
-                    problems.Add($"{modName}'s {engine.SourcePatch.File} changes {changed} files, its manifest says {engine.SourcePatch.Files}");
-                }
-            }
-            catch (Exception exception) when (exception is SourcePatchException or InvalidDataException or DecoderFallbackException)
-            {
-                problems.Add($"{modName}'s {engine.SourcePatch.File} isn't a source patch TT Lab reads: {exception.Message}");
-            }
         }
 
         using (var binary = openModFile(engine.BinaryPatch.File)!)
@@ -157,22 +136,4 @@ public static class EngineInstall
 
     // SLES_525.68 as the release names it, SLES-52568
     private static string Shown(string executable) => executable.Replace('_', '-').Replace(".", string.Empty);
-
-    private static string ReadText(Stream stream, long mostBytes)
-    {
-        using var bytes = new MemoryStream();
-        var buffer = new byte[81920];
-        int read;
-        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
-        {
-            if (bytes.Length + read > mostBytes)
-            {
-                throw new InvalidDataException($"it's past {mostBytes >> 20} MB");
-            }
-
-            bytes.Write(buffer, 0, read);
-        }
-
-        return new UTF8Encoding(false, true).GetString(bytes.GetBuffer(), 0, (int)bytes.Length);
-    }
 }

@@ -178,7 +178,7 @@ public sealed class ProjectAgentLab : IDisposable
             return GamePs2;
         }
 
-        var merged = EngineAgentLab.Merge(PS2BehaviourGraph.GetAgentLabDefs(), additions);
+        var merged = EngineAgentLab.Merge(PS2BehaviourGraph.GetAgentLabDefs(), [(shown, additions)]);
         var problems = new List<EngineAgentLabProblem>(merged.Problems);
         var name = GamePs2;
         if (merged.Definitions != null)
@@ -189,7 +189,7 @@ public sealed class ProjectAgentLab : IDisposable
             }
             catch (InvalidDataException exception)
             {
-                problems.Add(new EngineAgentLabProblem($"The compiler can't take the definitions: {exception.Message}", 0, 0));
+                problems.Add(new EngineAgentLabProblem($"The compiler can't take the definitions: {exception.Message}", 0, 0, shown));
             }
         }
 
@@ -200,7 +200,8 @@ public sealed class ProjectAgentLab : IDisposable
 
         foreach (var problem in problems)
         {
-            var place = problem.Line > 0 ? $"{shown}:{problem.Line}:{problem.Column}" : shown;
+            var file = problem.Source ?? shown;
+            var place = problem.Line > 0 ? $"{file}:{problem.Line}:{problem.Column}" : file;
             told.Add(($"{place}: error: {problem.Message}", Log.LogType.Error, new Log.SourceLocation(path, Math.Max(problem.Line, 1), problem.Column)));
         }
 

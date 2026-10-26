@@ -162,6 +162,18 @@ public sealed class EngineModTests : IDisposable
             Assert.Equal(engine.NormalElf, EngineInstall.BuildExecutable("Moon", section, stream, engine.RetailExecutable));
         }
 
+        // What the patch makes is checked against the section's executable
+        var other = new EngineManifest
+        {
+            BaseCommit = section.BaseCommit, BaseTreeSha256 = section.BaseTreeSha256, Release = section.Release, RetailExecutable = section.RetailExecutable,
+            Executable = new EngineBuiltExecutable(section.Executable.Size, new string('e', 64)), SourcePatch = section.SourcePatch, BinaryPatch = section.BinaryPatch
+        };
+        using (var stream = new MemoryStream(binary))
+        {
+            Assert.Equal("Moon's engine patch makes another executable than the one it was built of",
+                Assert.Throws<InvalidDataException>(() => EngineInstall.BuildExecutable("Moon", other, stream, engine.RetailExecutable)).Message);
+        }
+
         var ntsc = TestElf.Make(new Dictionary<string, uint> { ["main"] = TestElf.LoadAddress }, crc: GameRelease.Ntsc100.Crc);
         using (var stream = new MemoryStream(binary))
         {
@@ -199,6 +211,41 @@ public sealed class EngineModTests : IDisposable
         engine.BuildExitCode = 0;
         (folder.ReadInfo()! with { Setup = EngineSetupState.Splitting }).Write(folder.InfoPath);
         Assert.Contains("didn't finish", export.WhyNotExportable(project.Project));
+    }
+
+    private static int BuildRuns(FakeEngine engine)
+    {
+        return engine.CommandsOf("python").Count(command => command.Arguments.Contains("tools/build.py") && !command.Arguments.Contains("--tt-lab-dev"));
+    }
+
+    // The export builds the engine first, so its patches are never of a build older than the sources: an engine whose sources changed since
+    // its last build is built again, and one that doesn't build keeps the mod from being written
+    [Fact]
+    public async Task AnExportBuildsTheEngineAndOneThatDoesntBuildIsntExported()
+    {
+        using var engine = MakeEngine();
+        using var project = MakeProject(engine);
+        var folder = await EngineSetup.AddAsync(project.Project, null, CancellationToken.None);
+        ChangeEngine(folder);
+        Assert.Null(EngineExport.LastBuild(folder));
+        await ExportAsync(project, "smartkin.moon");
+        Assert.Equal(1, BuildRuns(engine));
+        Assert.False(EngineExport.LastBuild(folder)!.Value.SourcesChanged);
+
+        File.AppendAllText(Path.Combine(folder.Root, "src", "game", "b.cpp"), "\nint d = 6;\n");
+        File.SetLastWriteTimeUtc(Path.Combine(folder.Root, "src", "game", "b.cpp"), DateTime.UtcNow.AddMinutes(1));
+        Assert.True(EngineExport.LastBuild(folder)!.Value.SourcesChanged);
+        engine.BuildExitCode = 1;
+        var plan = await ModExporter.PlanAsync(project.Project, new ModInfo { Id = "smartkin.moon", Name = "Moon", Version = "1.0.1", Authors = ["Smartkin"] });
+        Assert.True(plan.CanExport, string.Join("; ", plan.Errors));
+        var output = Path.Combine(_root, "stale.ttmod");
+
+        var refusal = await Assert.ThrowsAsync<EngineSetupException>(() => ModExporter.WriteAsync(plan, output));
+
+        Assert.Contains("didn't build", refusal.Message);
+        Assert.Equal(2, BuildRuns(engine));
+        Assert.False(File.Exists(output));
+        Assert.False(File.Exists(output + ".part"));
     }
 
     // Exported through Export Mod the package carries the engine's files and its manifest the section; another project depending on the mod

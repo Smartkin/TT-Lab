@@ -92,6 +92,26 @@ public sealed class EngineAgentLabTests
         Assert.True(AgentLabCompiler.Check(Script, ProjectAgentLab.GamePs2).IsError);
     }
 
+    // Several files merged one after the other (an engine and the changes made on it): each checked against the game's and the files before it,
+    // its problems named after it
+    [Fact]
+    public void SeveralFilesAreMergedOneAfterTheOther()
+    {
+        var mars = EngineAgentLab.Parse("{ \"CommandMap\": { \"702\": { \"Name\": \"SetMarsGravity\", \"Arguments\": [\"single\"] } } }");
+        var merged = EngineAgentLab.Merge(Game, [("moon", EngineAgentLab.Parse(Additions)), ("mars", mars)]);
+
+        Assert.Empty(merged.Problems);
+        Assert.Equal(["SetMoonGravity", "SpawnMoonRock", "SetMarsGravity"], new[] { "700", "701", "702" }.Select(index => merged.Definitions!.CommandMap[index].Name));
+        Assert.Equal("0x10", merged.Definitions!.CommandSizes[702]);
+        Assert.Same(Game, EngineAgentLab.Merge(Game, []).Definitions);
+
+        var clash = EngineAgentLab.Merge(Game, [("moon", EngineAgentLab.Parse(Additions)),
+            ("other", EngineAgentLab.Parse("{ \"CommandMap\": { \"700\": { \"Name\": \"SetOtherGravity\" } } }"))]);
+        Assert.Null(clash.Definitions);
+        var problem = Assert.Single(clash.Problems);
+        Assert.Equal(("other", "Index 700 is SetMoonGravity's"), (problem.Source, problem.Message));
+    }
+
     [Fact]
     public void ATakenIndexIsRefusedNamingItsCommand()
     {

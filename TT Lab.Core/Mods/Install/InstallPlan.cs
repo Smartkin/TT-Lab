@@ -315,8 +315,8 @@ public sealed class InstallPlan
             }
         }
 
-        // An engine of the chain installs on the disc's PS2 release and its executable. Until installs merge an engine's AgentLab definitions
-        // (M11), an engine adding commands and conditions can't be installed
+        // An engine of the chain installs on the disc's PS2 release and its executable; the commands and conditions it adds are the install's
+        // (the composed project's ProjectAgentLab takes the chosen engine mod's engine/agentlab.json)
         private void CheckEngine(EngineChoice engine)
         {
             if (engine.Refusal != null)
@@ -328,11 +328,6 @@ public sealed class InstallPlan
             if (engine.Mod is not { Engine: { } changes } mod)
             {
                 return;
-            }
-
-            if (changes.AgentLab != null)
-            {
-                Problem($"{mod.Name}'s engine adds commands and conditions ({changes.AgentLab.File}), which this ModManager can't install yet", [mod.Id]);
             }
 
             if (_request.Disc is not { } disc)

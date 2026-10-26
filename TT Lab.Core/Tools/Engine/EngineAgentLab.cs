@@ -12,8 +12,8 @@ using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 
 namespace TT_Lab.Tools.Engine;
 
-// A problem of engine/agentlab.json, where it is in the file (1-based, 0 for the file as a whole)
-public sealed record EngineAgentLabProblem(string Message, int Line, int Column);
+// A problem of engine/agentlab.json, where it is in the file (1-based, 0 for the file as a whole) and, of a merge of several files, which one
+public sealed record EngineAgentLabProblem(string Message, int Line, int Column, string? Source = null);
 
 // A command engine/agentlab.json adds, by its index of the game's size table
 public sealed record EngineAgentLabCommand(int Index, AgentLabCommandDef Definition)
@@ -261,6 +261,27 @@ public static class EngineAgentLab
         }
 
         return new EngineAgentLabMerge(merged, []);
+    }
+
+    // Several files' additions merged one after the other into the game's definitions (an engine and the engine changes made on it), each
+    // checked against the game's and what the files before it added: every problem named after its file, none merged while there's one
+    public static EngineAgentLabMerge Merge(AgentLabDefs game, IReadOnlyList<(string Source, EngineAgentLabAdditions Additions)> files)
+    {
+        var merged = game;
+        var problems = new List<EngineAgentLabProblem>();
+        foreach (var (source, additions) in files)
+        {
+            var result = Merge(merged, additions);
+            if (result.Definitions == null)
+            {
+                problems.AddRange(result.Problems.Select(problem => problem with { Source = source }));
+                continue;
+            }
+
+            merged = result.Definitions;
+        }
+
+        return problems.Count > 0 ? new EngineAgentLabMerge(null, problems) : new EngineAgentLabMerge(merged, []);
     }
 
     // The merged definitions registered for the compiler, completion and hover (ActionDefinitionsPs2.lab#<hash>, the same name for the same

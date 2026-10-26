@@ -221,11 +221,12 @@ public sealed class InstallPlanTests
         var refused = Plan(Library(a, independent), ["a.one", "c.three"]);
         Assert.Contains("a.one and c.three both change the game's engine and neither is built on the other", Assert.Single(refused.Problems).Message);
         Assert.Equal(["a.one", "c.three"], refused.Problems[0].Mods);
-        // An engine of another release, adding AgentLab definitions (not installed yet), or on an Xbox disc
+        // An engine of another release or on an Xbox disc; one adding AgentLab definitions installs, its commands the install's
         Assert.Contains("a.one's engine changes install on PS2 NTSC 1.00, the disc is PS2 PAL 1.01",
             Assert.Single(Plan(Library(Mod("a.one", engine: Engine('1', release: DiscRelease.Ps2Ntsc100))), ["a.one"]).Problems).Message);
-        Assert.Contains("adds commands and conditions (engine/agentlab.json), which this ModManager can't install yet",
-            Assert.Single(Plan(Library(Mod("a.one", engine: Engine('1', agentLab: true))), ["a.one"]).Problems).Message);
+        var withCommands = Plan(Library(Mod("a.one", engine: Engine('1', agentLab: true))), ["a.one"]);
+        Assert.Empty(withCommands.Problems);
+        Assert.Equal("a.one", withCommands.Engine.Mod?.Id);
         var onXbox = Plan(Library(Mod("a.one", releases: [Pal, XboxPal], engine: Engine('1'))), ["a.one"], disc: Disc(XboxPal));
         Assert.Empty(onXbox.Problems);
         Assert.Contains("a.one's engine changes are the PS2 version's, an image of the Xbox version leaves them out", Assert.Single(onXbox.Warnings).Message);
