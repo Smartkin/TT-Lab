@@ -21,6 +21,9 @@ public enum FolderMark
     IsChunk = 0x40,
     // The disc's files, shown for the twinstudio tools to open
     Disc = 0x80,
+    // A package's folder from outside the project's assets folder (a mod's, a composed project's), shown in it: never synced with the
+    // project's folders, made in, renamed, moved or deleted
+    Mod = 0x100,
 }
     
 public class Folder : SerializableAsset
@@ -60,6 +63,11 @@ public class Folder : SerializableAsset
 
     public override void Delete()
     {
+        if (Mark.HasFlag(FolderMark.Mod))
+        {
+            throw new ReadOnlyPackageException($"{Alias} is a folder of {PackageAccess.Describe(Package)}, which is read-only", Package);
+        }
+
         var projectPath = ProjectContext.Current!.ProjectPath;
         var directory = Path.Combine(projectPath, GetPath().TrimStart('/'));
         WriteGuard.CheckReadOnly(directory);

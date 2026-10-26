@@ -32,8 +32,9 @@ public abstract class SerializableAsset : IAsset
     protected virtual Boolean SetIdFromDataHash => false;
 
     // The folders of the URI can be named in another case on the disk, a project made on Windows has one startup folder for both of its
-    // names (DirectoryCase)
-    protected virtual String LoadPath => InProject(Path.Combine("assets", Package.GetPackageName(), URI.GetFilePathInPackage().Replace('/', Path.DirectorySeparatorChar)));
+    // names (DirectoryCase). A package's folder is the project's (IProject.PackageRoot): a mod's package is in its mod's folder, a composed
+    // project's anywhere
+    protected virtual String LoadPath => InProject(Path.Combine(PackageRootOf(Package), URI.GetFilePathInPackage().Replace('/', Path.DirectorySeparatorChar)));
     // A data file of an override of the game's asset takes the place of the asset's own (OverrideStore), the metadata stays where it is
     protected String DataLoadPath => ProjectContext.Current?.Overrides.ReplacementLoadPath(this) ?? RetailDataLoadPath;
     internal String RetailDataLoadPath => Path.Combine(LoadPath, Data);
@@ -59,8 +60,8 @@ public abstract class SerializableAsset : IAsset
     public String? AdditionalPath { get; set; }
     public String? FolderInPackage { get; set; }
     public LabURI? Extends { get; set; }
-    public String FullDataPath => $"{ProjectContext.Current!.ProjectPath}/{DataLoadPath}";
-    public String FullPath => $"{ProjectContext.Current!.ProjectPath}/{LoadPath}";
+    public String FullDataPath => InProjectFolder(DataLoadPath);
+    public String FullPath => InProjectFolder(LoadPath);
     public UInt32 ID { get; set; }
     public string HashSalt { get; set; } = string.Empty;
     public List<UInt32>? RetailFingerprints { get; set; }
@@ -172,6 +173,19 @@ public abstract class SerializableAsset : IAsset
     {
         return ProjectContext.Current?.ProjectPath is { } projectPath ? DirectoryCase.Resolve(projectPath, path) : path;
     }
+
+    // A path in the project's folder, one of a package outside it (a composed project's) as it is. Joined as text: a URI of an empty folder in
+    // its path ("res://P//Name") made a rooted path of its own, which was in the project all the same
+    private static string InProjectFolder(string path)
+    {
+        var project = ProjectContext.Current!;
+        return project.IsComposed && Path.IsPathFullyQualified(path) ? path : $"{project.ProjectPath}/{path}";
+    }
+
+    /// <summary>
+    /// The folder of a package's files, relative to the project's folder but for a composed project's packages
+    /// </summary>
+    internal static string PackageRootOf(LabURI package) => ProjectContext.Current?.PackageRoot(package) ?? Path.Combine("assets", package.GetPackageName());
 
     public void RegenerateLinks()
     {

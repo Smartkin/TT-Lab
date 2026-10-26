@@ -100,6 +100,29 @@ namespace TT_Lab.Project
         /// </summary>
         Assets.Overrides.OverrideStore Overrides { get; }
 
+        /// <summary>
+        /// The mods the project depends on, in the order their layers apply in (what each depends on before it), extracted read-only into
+        /// the project's mods folder
+        /// </summary>
+        System.Collections.Generic.IReadOnlyList<ProjectMod> Mods { get; }
+
+        /// <summary>
+        /// Whether the project is put together of folders elsewhere (<see cref="ProjectComposition"/>, the ModManager's install): every
+        /// package of it is read-only
+        /// </summary>
+        bool IsComposed { get; }
+
+        /// <summary>
+        /// The folder of a package's files: assets/&lt;name&gt; for the project's own packages, mods/&lt;id&gt;/assets/&lt;name&gt; for a mod's
+        /// (relative to the project's folder), the folders it's put together of for a composed project's (absolute)
+        /// </summary>
+        string PackageRoot(LabURI package);
+
+        /// <summary>
+        /// The mod a package is one of, none for the game's and the project's own packages
+        /// </summary>
+        LoadedMod? ModOf(LabURI? package);
+
         void CreateBasePackages();
 
         void CopyDiscContents();

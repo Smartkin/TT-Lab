@@ -85,6 +85,126 @@ public class Project : IProject
             .OrderBy(recorded => recorded.Platform == GamePlatform.PS2.ToString() ? 0 : 1).ThenBy(recorded => recorded.Platform, StringComparer.Ordinal).ToList();
     }
 
+    // The mods the project depends on as its file lists them, in the order their layers apply in (what each depends on before it), each
+    // extracted read-only into mods/<id> (LoadedMods once the project is read)
+    [JsonProperty]
+    public IReadOnlyList<ProjectMod> Mods { get; internal set; } = [];
+
+    internal const string ModsFolder = "mods";
+
+    // What the project is put together of when it has no folder of its own (ProjectManager.OpenComposed), none for a project's
+    [JsonIgnore]
+    internal ProjectComposition? Composition { get; private set; }
+
+    [JsonIgnore]
+    public bool IsComposed => Composition != null;
+
+    // The mods' manifests and folders, read with the project. Replaced whole, assets read their paths in parallel
+    [JsonIgnore]
+    public IReadOnlyList<LoadedMod> LoadedMods => _loadedMods;
+
+    private volatile IReadOnlyList<LoadedMod> _loadedMods = [];
+    private volatile Dictionary<string, LoadedMod> _modPackages = new(StringComparer.Ordinal);
+
+    public LoadedMod? ModOf(LabURI? package) => package == null ? null : _modPackages.GetValueOrDefault(package.GetPackageName());
+
+    // A package's folder: the project's own packages' in its assets folder, a mod's in its folder, a composed project's game packages in the
+    // unpack it's made of. The first two are relative to the project's folder, like the paths assets keep
+    public string PackageRoot(LabURI package)
+    {
+        var name = package.GetPackageName();
+        if (_modPackages.TryGetValue(name, out var mod))
+        {
+            return mod.PackageFolder(name);
+        }
+
+        return Composition is { } composition && RetailPackages.IsRetail(package)
+            ? System.IO.Path.Combine(composition.RetailRoot, "assets", name)
+            : System.IO.Path.Combine("assets", name);
+    }
+
+    // The manifests of the mods the project's file lists, read from their folders: a mod whose folder has none fails the opening naming it
+    internal void LoadMods()
+    {
+        var loaded = new List<LoadedMod>();
+        foreach (var mod in Mods)
+        {
+            var root = System.IO.Path.Combine(ModsFolder, mod.Id);
+            loaded.Add(new LoadedMod(ReadModManifest(System.IO.Path.Combine(ProjectPath, root), mod), root, mod.Sha256));
+        }
+
+        UseMods(loaded);
+    }
+
+    /// <summary>
+    /// The manifest of a mod's folder, a <see cref="ProjectException"/> naming the mod when it has none or one that doesn't read
+    /// </summary>
+    internal static ModManifest ReadModManifest(string folder, ProjectMod mod)
+    {
+        var file = System.IO.Path.Combine(folder, ModManifest.FileName);
+        if (!System.IO.File.Exists(file))
+        {
+            throw new ProjectException($"The project depends on the mod {mod.Id} {mod.Version}, whose files aren't in its mods folder ({folder})");
+        }
+
+        try
+        {
+            using var stream = System.IO.File.OpenRead(file);
+            return ModManifest.Read(stream);
+        }
+        catch (Exception exception) when (exception is System.IO.InvalidDataException or System.IO.IOException or UnauthorizedAccessException)
+        {
+            throw new ProjectException($"The mod {mod.Id}'s {ModManifest.FileName} ({file}) can't be read: {exception.Message}", exception);
+        }
+    }
+
+    private void UseMods(IReadOnlyList<LoadedMod> mods)
+    {
+        var packages = new Dictionary<string, LoadedMod>(StringComparer.Ordinal);
+        foreach (var mod in mods)
+        {
+            foreach (var package in mod.Manifest.Packages)
+            {
+                packages.TryAdd(package, mod);
+            }
+        }
+
+        _modPackages = packages;
+        _loadedMods = mods;
+    }
+
+    /// <summary>
+    /// The folders of the packages the project reads: its assets folder's (a composed project's game packages of its unpack) and its mods'
+    /// </summary>
+    internal IReadOnlyList<string> PackageFolders()
+    {
+        var own = Composition == null && System.IO.Directory.Exists(System.IO.Path.Combine(ProjectPath, "assets"))
+            ? System.IO.Directory.GetDirectories(System.IO.Path.Combine(ProjectPath, "assets"))
+            : [];
+        return own.Concat(OutsidePackageFolders()).ToList();
+    }
+
+    /// <summary>
+    /// The folders of the packages the project reads from outside its assets folder, which its tree shows in it all the same: its mods'
+    /// packages, and a composed project's game packages before them
+    /// </summary>
+    internal IReadOnlyList<string> OutsidePackageFolders()
+    {
+        var folders = new List<string>();
+        if (Composition is { } composition)
+        {
+            folders.AddRange(RetailPackages.Names.Select(name => System.IO.Path.Combine(composition.RetailRoot, "assets", name)).Where(System.IO.Directory.Exists));
+        }
+
+        foreach (var mod in LoadedMods)
+        {
+            folders.AddRange(mod.Manifest.Packages.Select(package => System.IO.Path.GetFullPath(System.IO.Path.Combine(ProjectPath, mod.PackageFolder(package))))
+                .Where(System.IO.Directory.Exists));
+        }
+
+        return folders;
+    }
+
     // New projects keep what they change of the game's assets in their overrides, the game's packages read-only
     internal const bool NewProjectsAreLegacy = false;
 
@@ -126,6 +246,11 @@ public class Project : IProject
     /// </summary>
     internal void WriteProjectFile()
     {
+        if (IsComposed)
+        {
+            throw new InvalidOperationException("A project put together of other folders has no file of its own");
+        }
+
         LastModified = DateTime.Now;
         var json = JsonConvert.SerializeObject(this, Formatting.Indented);
         using System.IO.FileStream fs = new(System.IO.Path.Combine(ProjectPath, Name + ".tson"), System.IO.FileMode.Create, System.IO.FileAccess.Write);
@@ -140,6 +265,11 @@ public class Project : IProject
     /// <param name="tidiedPackages">The packages whose empty folders go, every package's when none are given</param>
     public void Serialize(Func<IAsset, bool>? isWritten, bool writeProjectFile, IReadOnlySet<string>? tidiedPackages)
     {
+        if (IsComposed)
+        {
+            throw new InvalidOperationException("A project put together of other folders is never written");
+        }
+
         var path = ProjectPath;
 
         System.IO.Directory.SetCurrentDirectory(path);
@@ -148,9 +278,10 @@ public class Project : IProject
             WriteProjectFile();
         }
 
-        // Serialize all the assets, every asset writes to its own absolute path so they can all be written in parallel
+        // Serialize all the assets, every asset writes to its own absolute path so they can all be written in parallel. The mods' are their
+        // files, what the project changes of them its documents save into its overrides
         System.IO.Directory.SetCurrentDirectory("assets");
-        var assetsToSerialize = AssetManager.GetAssets().Where(asset => !asset.IsInternal && isWritten?.Invoke(asset) != true).ToList();
+        var assetsToSerialize = AssetManager.GetAssets().Where(asset => !asset.IsInternal && isWritten?.Invoke(asset) != true && ModOf(asset.Package) == null).ToList();
         var startAsset = DateTime.Now;
         Parallel.ForEach(assetsToSerialize, asset =>
         {
@@ -285,7 +416,57 @@ public class Project : IProject
             throw new ProjectException($"The project was made with project version {pr.Version} but this version of TT Lab only opens version {CURRENT_VERSION}. " +
                                        "Create the project again from the game's files to use it with this version.");
         }
+
+        pr.LoadMods();
         System.IO.Directory.SetCurrentDirectory(System.IO.Path.GetDirectoryName(projectPath)!);
+        MakeOpened(pr, manager);
+        var assets = pr.ReadAssets();
+        pr.BasePackage = PackageAt(assets, new LabURI($"res://{pr.Name}"));
+        pr.TakeRetailPackages(assets);
+    }
+
+    /// <summary>
+    /// Opens a project put together of folders elsewhere (<see cref="ProjectComposition"/>): the game's packages of the composition's unpack
+    /// and its mods' packages, read like a project's, and a package of its own in memory depending on the game's packages and then on every
+    /// mod's in load order. Its overrides' layers are the mods', none of its own: nothing of it is written
+    /// </summary>
+    internal static Project Compose(ProjectComposition composition, ProjectManager? manager)
+    {
+        var location = System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(composition.Location));
+        System.IO.Directory.CreateDirectory(location);
+        var pr = new Project(ProjectComposition.InstallPackageName, System.IO.Path.GetDirectoryName(location) ?? location,
+            composition.DiscFolders.GetValueOrDefault(GamePlatform.PS2), composition.DiscFolders.GetValueOrDefault(GamePlatform.Xbox))
+        {
+            Location = location,
+            Composition = composition,
+            Mods = composition.Mods.Select(mod => new ProjectMod(mod.Id, mod.Manifest.Version, mod.Sha256)).ToList(),
+            Releases = composition.Releases
+        };
+        pr.UseMods(composition.Mods);
+        System.IO.Directory.SetCurrentDirectory(location);
+        MakeOpened(pr, manager);
+        var assets = pr.ReadAssets();
+        var install = new Package(ProjectComposition.InstallPackageName);
+        install.RegenerateLinks();
+        foreach (var (platform, global) in new[] { (GamePlatform.PS2, true), (GamePlatform.Xbox, true), (GamePlatform.PS2, false), (GamePlatform.Xbox, false) })
+        {
+            install.AddDependency(RetailPackages.UriOf(platform, global));
+        }
+
+        foreach (var package in composition.Mods.SelectMany(mod => mod.Manifest.Packages))
+        {
+            install.AddDependency(new LabURI($"res://{package}"));
+        }
+
+        pr.AssetManager.AddAsset(install);
+        pr.BasePackage = install;
+        pr.TakeRetailPackages(assets);
+        return pr;
+    }
+
+    // The manager opening it, else the one that opened the last project; without either the project is only the context's
+    private static void MakeOpened(Project pr, ProjectManager? manager)
+    {
         if ((manager ?? ProjectContext.Manager) is { } opening)
         {
             opening.OpenedProject = pr;
@@ -294,19 +475,23 @@ public class Project : IProject
         {
             ProjectContext.Set(pr, null);
         }
+    }
 
+    // The assets of every package folder the project reads, with the values of its overrides' layers, into a new asset manager
+    private Dictionary<LabURI, IAsset> ReadAssets()
+    {
         // The overrides of the game's assets are read first, the assets are read with their values
-        pr.Overrides.Scan();
+        Overrides.Scan();
         // Let's not kill user's CPUs here
         const int taskLimit = 4;
         var taskList = new List<Task<Dictionary<LabURI, IAsset>>>();
         var completedTasks = new List<Task<Dictionary<LabURI, IAsset>>>();
         // Deserialize assets
-        foreach (var dir in System.IO.Directory.GetDirectories("assets"))
+        foreach (var dir in PackageFolders())
         {
             Log.WriteLine($"Opening {dir}...");
             var assetFiles = System.IO.Directory.GetFiles(dir, "*.json", System.IO.SearchOption.AllDirectories);
-            taskList.Add(AssetDeserializerFactory.GetAssets(assetFiles, pr.Overrides));
+            taskList.Add(AssetDeserializerFactory.GetAssets(assetFiles, Overrides));
             if (taskList.Count < taskLimit)
             {
                 continue;
@@ -327,7 +512,7 @@ public class Project : IProject
         }
         Log.WriteLine("Finished opening assets...");
         Dictionary<LabURI, IAsset> assets = new();
-        pr.AssetManager = pr.MakeAssetManager();
+        AssetManager = MakeAssetManager();
         foreach (var assetsList in completedTasks)
         {
             foreach (var asset in assetsList.Result)
@@ -338,20 +523,29 @@ public class Project : IProject
                 }
             }
         }
-        pr.AssetManager.AddAllAssets(assets);
-        pr.Overrides.CheckAssets(pr.AssetManager);
+        AssetManager.AddAllAssets(assets);
+        Overrides.CheckAssets(AssetManager);
         Log.WriteLine("Post processing the assets...");
         foreach (var asset in assets)
         {
             asset.Value.PostDeserialize();
         }
-        pr.BasePackage = PackageAt(new LabURI($"res://{pr.Name}"));
-        pr.GlobalPackagePS2 = PackageAt(RetailPackages.UriOf(GamePlatform.PS2, true));
-        pr.GlobalPackageXbox = PackageAt(RetailPackages.UriOf(GamePlatform.Xbox, true));
-        pr.Ps2Package = PackageAt(RetailPackages.UriOf(GamePlatform.PS2, false));
-        pr.XboxPackage = PackageAt(RetailPackages.UriOf(GamePlatform.Xbox, false));
 
-        Package PackageAt(LabURI uri) => assets.GetValueOrDefault(uri) as Package ?? throw new ProjectException($"The project has no package {uri.GetPackageName()}");
+        return assets;
+    }
+
+    // The game's packages are found by their URIs whatever folders they're in
+    private void TakeRetailPackages(IReadOnlyDictionary<LabURI, IAsset> assets)
+    {
+        GlobalPackagePS2 = PackageAt(assets, RetailPackages.UriOf(GamePlatform.PS2, true));
+        GlobalPackageXbox = PackageAt(assets, RetailPackages.UriOf(GamePlatform.Xbox, true));
+        Ps2Package = PackageAt(assets, RetailPackages.UriOf(GamePlatform.PS2, false));
+        XboxPackage = PackageAt(assets, RetailPackages.UriOf(GamePlatform.Xbox, false));
+    }
+
+    private static Package PackageAt(IReadOnlyDictionary<LabURI, IAsset> assets, LabURI uri)
+    {
+        return assets.GetValueOrDefault(uri) as Package ?? throw new ProjectException($"The project has no package {uri.GetPackageName()}");
     }
 
     public void CopyDiscContents()

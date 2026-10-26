@@ -41,13 +41,75 @@ public static class WriteGuard
     }
 
     /// <summary>
-    /// Whether TT Lab writes the path: it isn't in a read-only package, or the game's packages are being unpacked
+    /// The package whose files TT Lab never writes whatever the mode, which the path is in: a mod's (the project's mods folder, mods/&lt;id&gt;)
+    /// and everything a composed project reads (the game's unpack, its mods' folders, the folder of its own package), none for any other path
+    /// </summary>
+    public static LabURI? FixedPackageOf(string fullPath, IProject? project = null)
+    {
+        project ??= ProjectContext.Current;
+        if (project == null)
+        {
+            return null;
+        }
+
+        var full = Path.GetFullPath(fullPath);
+        if (Inside(full, Path.Combine(project.ProjectPath, TT_Lab.Project.Project.ModsFolder)) is { } inMods)
+        {
+            // mods/<id>/assets/<package>/... is the package's, the rest of a mod's folder its own package's
+            var parts = inMods.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+            var name = parts.Length >= 3 && parts[1] == "assets" ? parts[2] : parts.Length > 0 ? parts[0] : TT_Lab.Project.Project.ModsFolder;
+            return new LabURI($"{AssetLinks.UriPrefix}{name}");
+        }
+
+        if (project is not TT_Lab.Project.Project { Composition: { } composition })
+        {
+            return null;
+        }
+
+        foreach (var (root, package) in new[] { (Path.Combine(composition.RetailRoot, "assets"), (string?)null), (Path.Combine(project.ProjectPath, "assets"), ProjectComposition.InstallPackageName) }
+                     .Concat(composition.Mods.Select(mod => (Path.Combine(mod.Root, "assets"), (string?)mod.Id))))
+        {
+            if (Inside(full, root) is { } inside)
+            {
+                var first = inside.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+                return new LabURI($"{AssetLinks.UriPrefix}{package ?? first ?? "assets"}");
+            }
+        }
+
+        foreach (var mod in composition.Mods.Where(mod => Inside(full, mod.Root) != null))
+        {
+            return new LabURI($"{AssetLinks.UriPrefix}{mod.Id}");
+        }
+
+        return null;
+    }
+
+    // The path within the folder, none for a path outside it (the folder itself is in it)
+    private static string? Inside(string fullPath, string folder)
+    {
+        var relative = Path.GetRelativePath(Path.GetFullPath(folder), fullPath);
+        return relative == ".." || relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal) || Path.IsPathRooted(relative) ? null : relative == "." ? "" : relative;
+    }
+
+    /// <summary>
+    /// Whether TT Lab writes the path: it isn't in a read-only package, or the game's packages are being unpacked (not a mod's, which
+    /// nothing writes)
     /// </summary>
     public static bool CanWrite(string fullPath) => ReadOnlyPackageOf(fullPath) == null;
 
     private static LabURI? ReadOnlyPackageOf(string fullPath)
     {
-        if (RetailWrites.AreAllowed || ProjectContext.Current is not { } project)
+        if (ProjectContext.Current is not { } project)
+        {
+            return null;
+        }
+
+        if (FixedPackageOf(fullPath, project) is { } fixedPackage)
+        {
+            return fixedPackage;
+        }
+
+        if (RetailWrites.AreAllowed)
         {
             return null;
         }
@@ -61,6 +123,11 @@ public static class WriteGuard
     /// </summary>
     public static IDisposable? Check(string fullPath)
     {
+        if (ProjectContext.Current is { } current && FixedPackageOf(fullPath, current) is { } fixedPackage)
+        {
+            throw Refusal(fullPath, fixedPackage);
+        }
+
         if (RetailWrites.AreAllowed || ProjectContext.Current is not { } project || RetailPackageOf(fullPath, project) is not { } package)
         {
             return null;
@@ -94,7 +161,14 @@ public static class WriteGuard
 
     private static ReadOnlyPackageException Refusal(string path, LabURI package)
     {
-        return new ReadOnlyPackageException($"{path} is in the game's package {package.GetPackageName()}, which is read-only: what's changed of the game's assets goes " +
+        var project = ProjectContext.Current;
+        if (project is { IsComposed: true })
+        {
+            return new ReadOnlyPackageException($"{path} is in {PackageAccess.Describe(package, project)}, nothing of which is ever written", package);
+        }
+
+        var whose = PackageAccess.IsRetail(package) ? "the game's" : "a mod's";
+        return new ReadOnlyPackageException($"{path} is in {PackageAccess.Describe(package, project)}, which is read-only: what's changed of {whose} assets goes " +
                                             "into the project's overrides of them", package);
     }
 
