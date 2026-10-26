@@ -31,6 +31,16 @@ internal sealed class FileJournal
     private readonly List<Written> _overwritten = [];
     private readonly HashSet<string> _overwrittenPaths = new(AssetFileStamps.PathComparer);
     private readonly List<FileState> _after = [];
+    // What it did in the order it did it, by the list and the place in it: taken back the other way round, a file written before its folder
+    // moved goes back once the folder did
+    private readonly List<(Step Kind, int Index)> _steps = [];
+
+    private enum Step
+    {
+        Written,
+        Created,
+        Moved,
+    }
 
     private sealed record Written(string Path, bool Existed, byte[]? Bytes, string? KeptAt)
     {
@@ -92,7 +102,7 @@ internal sealed class FileJournal
         WriteGuard.CheckReadOnly(to);
         CreateDirectory(Path.GetDirectoryName(to)!);
         Directory.Move(from, to);
-        _moves.Add((from, to, true));
+        AddMove(from, to, true);
     }
 
     public void MoveFile(string from, string to)
@@ -101,10 +111,20 @@ internal sealed class FileJournal
         using var arriving = WriteGuard.Check(to);
         CreateDirectory(Path.GetDirectoryName(to)!);
         File.Move(from, to);
-        _moves.Add((from, to, false));
+        AddMove(from, to, false);
     }
 
-    public void Created(string file) => _createdFiles.Add(file);
+    private void AddMove(string from, string to, bool isDirectory)
+    {
+        _moves.Add((from, to, isDirectory));
+        _steps.Add((Step.Moved, _moves.Count - 1));
+    }
+
+    public void Created(string file)
+    {
+        _createdFiles.Add(file);
+        _steps.Add((Step.Created, _createdFiles.Count - 1));
+    }
 
     /// <summary>
     /// Keeps what the file is before it's first written, deleted or made, by whatever writes it: taking the journal back puts it back
@@ -116,6 +136,7 @@ internal sealed class FileJournal
         {
             var existed = File.Exists(path);
             _overwritten.Add(new Written(path, existed, existed ? File.ReadAllBytes(path) : null, null));
+            _steps.Add((Step.Written, _overwritten.Count - 1));
         }
     }
 
@@ -216,52 +237,41 @@ internal sealed class FileJournal
     public IReadOnlyList<string> ChangedSince() => _after.Where(state => !state.Holds()).Select(state => state.Path).ToList();
 
     /// <summary>
-    /// Takes back what the journal did, the last first: written files get their bytes back (the ones that weren't there go), made files
-    /// go, moves go back and made folders go while they're empty. What can't be put back is logged and the rest goes on
+    /// Takes back what the journal did, the last first: written files get their bytes back (the ones that weren't there go), made files go
+    /// and moves go back, then made folders go while they're empty. What can't be put back is logged and the rest goes on
     /// </summary>
     public void Rollback()
     {
-        foreach (var written in Enumerable.Reverse(_overwritten))
+        foreach (var (kind, index) in Enumerable.Reverse(_steps))
         {
-            var path = written.Path;
-            TryUndo(() =>
+            switch (kind)
             {
-                if (!written.Existed)
+                case Step.Written:
+                    PutBack(_overwritten[index]);
+                    break;
+                case Step.Created:
                 {
-                    if (File.Exists(path))
+                    var file = _createdFiles[index];
+                    TryUndo(() => File.Delete(file), file);
+                    break;
+                }
+                case Step.Moved:
+                {
+                    var (from, to, isDirectory) = _moves[index];
+                    TryUndo(() =>
                     {
-                        File.Delete(path);
-                    }
+                        if (isDirectory)
+                        {
+                            Directory.Move(to, from);
+                        }
+                        else
+                        {
+                            File.Move(to, from);
+                        }
+                    }, to);
+                    break;
                 }
-                else
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                    File.WriteAllBytes(path, written.Before);
-                }
-
-                AssetFileStamps.Record(path);
-                LinkIndex.Written(path);
-            }, path);
-        }
-
-        foreach (var file in Enumerable.Reverse(_createdFiles))
-        {
-            TryUndo(() => File.Delete(file), file);
-        }
-
-        foreach (var (from, to, isDirectory) in Enumerable.Reverse(_moves))
-        {
-            TryUndo(() =>
-            {
-                if (isDirectory)
-                {
-                    Directory.Move(to, from);
-                }
-                else
-                {
-                    File.Move(to, from);
-                }
-            }, to);
+            }
         }
 
         foreach (var directory in Enumerable.Reverse(_createdDirectories))
@@ -274,6 +284,29 @@ internal sealed class FileJournal
                 }
             }, directory);
         }
+    }
+
+    private static void PutBack(Written written)
+    {
+        var path = written.Path;
+        TryUndo(() =>
+        {
+            if (!written.Existed)
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            else
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllBytes(path, written.Before);
+            }
+
+            AssetFileStamps.Record(path);
+            LinkIndex.Written(path);
+        }, path);
     }
 
     /// <summary>
@@ -323,6 +356,7 @@ internal sealed class FileJournal
         manifest.Created.AddRange(_createdFiles.Select(file => Relative(root, file)));
         manifest.Directories.AddRange(_createdDirectories.Select(directory => Relative(root, directory)));
         manifest.Moves.AddRange(_moves.Select(move => new ManifestMove { From = Relative(root, move.From), To = Relative(root, move.To), IsDirectory = move.IsDirectory }));
+        manifest.Steps.AddRange(_steps.Select(step => new ManifestStep { Kind = step.Kind.ToString(), Index = step.Index }));
         manifest.After.AddRange(_after.Select(state => new ManifestState { Path = Relative(root, state.Path), Length = state.Length, Ticks = state.Ticks, Sha256 = state.Sha256 }));
         File.WriteAllText(Path.Combine(temporary, ManifestName), JsonConvert.SerializeObject(manifest, Formatting.Indented));
         if (Directory.Exists(folder))
@@ -365,6 +399,7 @@ internal sealed class FileJournal
             journal._createdDirectories.AddRange(manifest.Directories.Select(directory => Full(root, directory)));
             journal._moves.AddRange(manifest.Moves.Select(move => (Full(root, move.From), Full(root, move.To), move.IsDirectory)));
             journal._after.AddRange(manifest.After.Select(state => new FileState(Full(root, state.Path), state.Length, state.Ticks, state.Sha256)));
+            journal._steps.AddRange(StepsOf(manifest, journal));
             return journal;
         }
         catch (Exception exception) when (exception is JsonException or IOException or InvalidDataException or UnauthorizedAccessException)
@@ -372,6 +407,34 @@ internal sealed class FileJournal
             Log.WriteLine($"The journal in {folder} couldn't be read: {exception.Message}", Log.LogType.Warning);
             return null;
         }
+    }
+
+    // The steps in the order they were made, every one of them once
+    private static List<(Step Kind, int Index)> StepsOf(Manifest manifest, FileJournal journal)
+    {
+        var steps = new List<(Step Kind, int Index)>();
+        foreach (var step in manifest.Steps)
+        {
+            var made = Enum.TryParse<Step>(step.Kind, out var kind) && Enum.IsDefined(kind) ? kind switch
+            {
+                Step.Written => journal._overwritten.Count,
+                Step.Created => journal._createdFiles.Count,
+                _ => journal._moves.Count
+            } : 0;
+            if (step.Index < 0 || step.Index >= made)
+            {
+                throw new InvalidDataException($"The journal has a step {step.Kind} {step.Index} it didn't make");
+            }
+
+            steps.Add((kind, step.Index));
+        }
+
+        if (steps.Distinct().Count() != steps.Count || steps.Count != journal._overwritten.Count + journal._createdFiles.Count + journal._moves.Count)
+        {
+            throw new InvalidDataException("The journal's steps aren't the ones it made");
+        }
+
+        return steps;
     }
 
     private static string Relative(string root, string path) => Path.GetRelativePath(root, Path.GetFullPath(path)).Replace('\\', '/');
@@ -396,6 +459,13 @@ internal sealed class FileJournal
         public List<string> Directories { get; set; } = [];
         public List<ManifestMove> Moves { get; set; } = [];
         public List<ManifestState> After { get; set; } = [];
+        public List<ManifestStep> Steps { get; set; } = [];
+    }
+
+    private sealed class ManifestStep
+    {
+        public string Kind { get; set; } = string.Empty;
+        public int Index { get; set; }
     }
 
     private sealed class ManifestFile

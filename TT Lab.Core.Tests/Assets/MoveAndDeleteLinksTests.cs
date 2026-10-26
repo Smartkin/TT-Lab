@@ -328,8 +328,9 @@ public sealed class MoveAndDeleteLinksTests : IDisposable
         Assert.Equal(_project.Project.Ps2Package.URI, _project.AssetManager.GetAsset(new LabURI(placeholder)).Extends);
     }
 
-    // What deleting can't fix is said first and left as it is: a script naming a deleted graph and a prefab linking to it. Declined, nothing
-    // goes; a build profile leaving it out leaves it out no more
+    // What deleting can't fix is said first and left as it is: a script naming a deleted graph, a command sequence's script with its URI
+    // (no member of the sequence's data keeps it) and a prefab linking to it. Declined, nothing goes; a build profile leaving it out leaves it
+    // out no more
     [Fact]
     public async Task DeletingSaysWhatItLeavesAsItIs()
     {
@@ -337,6 +338,11 @@ public sealed class MoveAndDeleteLinksTests : IDisposable
         var gone = AddGraph("COM_GONE", mine);
         var user = AddGraph("COM_USER", mine, "COM_GONE");
         var crate = AddObject("Crate", mine, data => data.BehaviourSlots = [gone.URI]);
+        var sequence = _project.Add(new BehaviourCommandsSequence(), "Sequence", _nextId++, mine);
+        sequence.SetData(new BehaviourCommandsSequenceData(sequence) { Code = $"\"{gone.URI}\"\n" });
+        Save(sequence);
+        var sequenceScript = File.ReadAllText(sequence.FullDataPath);
+        Assert.Contains(gone.URI.ToString(), sequenceScript);
         var library = new PrefabLibrary(_project.Project);
         library.Save(new Prefab
         {
@@ -352,6 +358,7 @@ public sealed class MoveAndDeleteLinksTests : IDisposable
         Assert.False(await AssetDeletion.DeleteAsync(gone));
         var asked = Assert.Single(_asked);
         Assert.Contains("COM_USER's script", asked);
+        Assert.Contains("Sequence's script", asked);
         Assert.Contains("the prefab Spawning", asked);
         Assert.DoesNotContain("Crate", asked);
         Assert.True(_project.AssetManager.DoesAssetExist(gone.URI));
@@ -361,6 +368,7 @@ public sealed class MoveAndDeleteLinksTests : IDisposable
         Assert.True(await AssetDeletion.DeleteAsync(gone));
         Assert.False(_project.AssetManager.DoesAssetExist(gone.URI));
         Assert.Equal(script, File.ReadAllText(user.FullDataPath));
+        Assert.Equal(sequenceScript, File.ReadAllText(sequence.FullDataPath));
         Assert.Equal(gone.URI.ToString(), (string)Assert.Single(library.Load()).Data["SpawnScript"]!["_uri"]!);
         Assert.Equal([LabURI.Empty], SlotsOf(crate, nameof(GameObjectData.BehaviourSlots)));
         Assert.Equal(["res://Mine/levels/kept/kept"], Assert.Single(profiles.Load()).ExcludedChunks);

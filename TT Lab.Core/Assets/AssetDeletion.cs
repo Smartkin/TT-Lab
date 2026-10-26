@@ -38,7 +38,8 @@ public static class AssetDeletion
     /// Deletes the asset along with everything it contains, and fixes what links to them: what the project's link index finds linking to
     /// them in itself or its JSON data the way each link is marked (<see cref="DeletedReferenceFixer"/>, a game's asset through the project's
     /// override of it), a model file's materials made the project's placeholder material, build profiles leaving the chunks out no more. What
-    /// can't be fixed, scripts and prefabs naming them (and model files' other links), is said first and left as it is. One of the game's
+    /// can't be fixed, scripts and prefabs naming them (and model files' other links, links the fixer doesn't reach), is said first and left as
+    /// it is. One of the game's
     /// chunks' instances is taken out of its chunk instead while its package is read-only (<see cref="ChunkTakeOut"/>)
     /// </summary>
     /// <returns>Whether the asset got deleted</returns>
@@ -173,7 +174,7 @@ public static class AssetDeletion
         public Dictionary<IAsset, List<LabURI>> Materials { get; } = new();
         // Build profiles leaving deleted chunks out, by their paths
         public List<string> Profiles { get; } = [];
-        // What keeps naming them: scripts, prefabs, model files' other links
+        // What keeps naming them: scripts, prefabs, model files' other links, what the fixer doesn't reach
         public List<string> LeftAsTheyAre { get; } = [];
 
         public IEnumerable<IAsset> Holders => Placeholders.Keys.Concat(Materials.Keys);
@@ -202,6 +203,14 @@ public static class AssetDeletion
         {
             var finder = new DeletedReferenceFixer(deletedAssets);
             dependent.FixDeletedReferences(finder);
+            // Links no member of its marks keeps stay as they are: a command sequence's script, a URI in data the fixer doesn't walk
+            if (!finder.FoundReferences)
+            {
+                var key = LinkHolder.KeyOf(dependent);
+                plan.LeftAsTheyAre.Add(linking.Links.Any(link => link.Holder == key && link.Kind == LinkExtractors.Script) ? $"{dependent.Alias}'s script" : dependent.Alias);
+                continue;
+            }
+
             plan.Placeholders[dependent] = finder.RequiredPlaceholders;
             foreach (var missingPlaceholder in finder.RequiredPlaceholders.Select(uri => deleted[uri]).Distinct().Where(required => !PlaceholderAssets.CanReplace(required, deletedAssets)))
             {

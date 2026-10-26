@@ -84,7 +84,7 @@ public sealed class ChunkTakeOutUiTests : IDisposable
         var tree = Assert.IsType<ChunkResourcesTreeViewModel>(EditorDescRegistry.GetDesc(document, resources).Construct());
         var window = new Window { Content = new ContentControl { Content = tree }, Width = 400, Height = 700 };
         window.Show();
-        for (var i = 0; i < 10; i++)
+        for (var i = 0; i < 200 && !Rows(tree.Folders).Any(row => row.Uri == surface.URI); i++)
         {
             Dispatcher.UIThread.RunJobs();
         }

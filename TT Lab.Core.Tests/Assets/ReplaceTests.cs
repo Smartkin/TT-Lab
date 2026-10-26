@@ -653,6 +653,38 @@ public sealed class ReplaceTests : IDisposable
         Assert.Null(FileJournal.Load(Path.Combine(root, "build", "journal", "none"), root));
     }
 
+    // A journal takes its steps back the other way round whatever they are: a file written before its folder moved goes back where it was
+    // written once the folder moved back, from a journal kept and read back too
+    [Fact]
+    public void AJournalTakesItsStepsBackTheOtherWayRound()
+    {
+        var root = _project.Project.ProjectPath;
+        var moved = Path.Combine(root, "assets", "Test", "Moved");
+        foreach (var kept in new[] { false, true })
+        {
+            var folder = Path.Combine(root, "assets", "Test", kept ? "Kept" : "Held");
+            var written = Path.Combine(folder, "Written.txt");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(written, "before");
+            var journal = new FileJournal();
+            journal.WriteText(written, "after", false);
+            journal.MoveDirectory(folder, moved);
+            journal.WriteText(Path.Combine(moved, "Written.txt"), "moved", false);
+            journal.Seal();
+            if (kept)
+            {
+                var place = Path.Combine(root, "build", "journal", "steps");
+                journal.Persist(place, root);
+                journal = FileJournal.Load(place, root)!;
+            }
+
+            journal.Rollback();
+
+            Assert.Equal("before", File.ReadAllText(written));
+            Assert.False(Directory.Exists(moved));
+        }
+    }
+
     // Editors with unsaved changes: tabs, which closing asks about (Saving is answering Yes), and a linked Blender's documents of no tab, which
     // releasing lets go of with their changes
     private sealed class FakeEditors : IEditorHost
