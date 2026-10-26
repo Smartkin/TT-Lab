@@ -249,6 +249,7 @@ public class PreferencesViewModel : Screen
         {
             Preferences.SetPreference(Preferences.EngineToolchainPath, value);
             NotifyOfPropertyChange();
+            NotifyOfPropertyChange(nameof(FoundEngineToolchain));
         }
     }
 
@@ -259,6 +260,7 @@ public class PreferencesViewModel : Screen
         {
             Preferences.SetPreference(Preferences.EnginePythonPath, value);
             NotifyOfPropertyChange();
+            NotifyOfPropertyChange(nameof(FoundEnginePython));
         }
     }
 
@@ -270,6 +272,7 @@ public class PreferencesViewModel : Screen
             Preferences.SetPreference(Preferences.DecompClonePath, value);
             NotifyOfPropertyChange();
             NotifyOfPropertyChange(nameof(DecompCloneNote));
+            NotifyOfPropertyChange(nameof(FoundDecompClone));
         }
     }
 
@@ -316,14 +319,97 @@ public class PreferencesViewModel : Screen
         }
     }
 
-    public string FoundDecompClone => $"None: the commit TT Lab pins ({EngineTools.Options.Pins.Decomp.Commit[..12]}) comes from GitHub";
+    // Where the sources of the commit TT Lab pins come from without a clone: shipped with TT Lab, installed, else GitHub
+    public string FoundDecompClone
+    {
+        get
+        {
+            var options = EngineTools.Options;
+            var commit = options.Pins.Decomp.Commit;
+            var pinned = $"None: the commit TT Lab pins ({commit[..Math.Min(12, commit.Length)]})";
+            if (System.IO.Directory.Exists(options.ShippedDecomp(commit)))
+            {
+                return $"{pinned} is shipped with TT Lab";
+            }
+
+            return System.IO.Directory.Exists(options.UserDecomp(commit)) ? $"{pinned} is installed in {options.UserDecomp(commit)}" : $"{pinned} comes from GitHub";
+        }
+    }
 
     // TT_LAB_DECOMP's clone, which wins over the one picked here
     public string DecompCloneNote => Environment.GetEnvironmentVariable(EngineTools.DecompCloneVariable) is { Length: > 0 } clone
         ? $"{EngineTools.DecompCloneVariable} names {clone}, which TT Lab takes in place of this"
         : string.Empty;
 
-    public Task InstallTheTools() => Controls.InstallToolsDialogue.Show(new InstallToolsViewModel());
+    // Install the tools' dialogue, tests stand in for it
+    internal static Func<Task> ShowInstallTools { get; set; } = () => Controls.InstallToolsDialogue.Show(new InstallToolsViewModel());
+
+    // What's found changes with what got installed
+    public async Task InstallTheTools()
+    {
+        await ShowInstallTools();
+        NotifyOfPropertyChange(nameof(FoundEngineToolchain));
+        NotifyOfPropertyChange(nameof(FoundEnginePython));
+        NotifyOfPropertyChange(nameof(FoundDecompClone));
+    }
+
+    // The code editor engine sources and the Log's located entries open in: a preset, or your own command lines
+    public IReadOnlyList<string> CodeEditors { get; } = CodeEditorLauncher.Presets.Select(preset => preset.Name).ToList();
+
+    public string CodeEditor
+    {
+        get => CodeEditorLauncher.Current.Name;
+        set
+        {
+            if (value == null || value == CodeEditor)
+            {
+                return;
+            }
+
+            Preferences.SetPreference(UiPreferences.CodeEditor, value);
+            NotifyOfPropertyChange();
+            NotifyOfPropertyChange(nameof(IsCustomCodeEditor));
+            NotifyOfPropertyChange(nameof(CodeEditorFolderCommand));
+            NotifyOfPropertyChange(nameof(CodeEditorFileCommand));
+            NotifyOfPropertyChange(nameof(FoundCodeEditor));
+        }
+    }
+
+    public bool IsCustomCodeEditor => CodeEditor == CodeEditorLauncher.Custom;
+
+    // A preset's command lines are shown as they are, your own are the preferences'
+    public string CodeEditorFolderCommand
+    {
+        get => CodeEditorLauncher.CommandsOf(CodeEditorLauncher.Current).Folder;
+        set
+        {
+            if (!IsCustomCodeEditor)
+            {
+                return;
+            }
+
+            Preferences.SetPreference(UiPreferences.CodeEditorFolderCommand, value ?? "");
+            NotifyOfPropertyChange();
+            NotifyOfPropertyChange(nameof(FoundCodeEditor));
+        }
+    }
+
+    public string CodeEditorFileCommand
+    {
+        get => CodeEditorLauncher.CommandsOf(CodeEditorLauncher.Current).File;
+        set
+        {
+            if (!IsCustomCodeEditor)
+            {
+                return;
+            }
+
+            Preferences.SetPreference(UiPreferences.CodeEditorFileCommand, value ?? "");
+            NotifyOfPropertyChange();
+        }
+    }
+
+    public string FoundCodeEditor => CodeEditorLauncher.FoundText(CodeEditorLauncher.Current);
 
     // Blender: what Edit in Blender opens models in (Tools/Blender), none picked finds it on its own
     public string BlenderPath

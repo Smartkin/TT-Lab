@@ -96,6 +96,11 @@ public class Project : IProject
 
     public OverrideStore Overrides { get; }
 
+    private ProjectAgentLab? _agentLab;
+
+    // The AgentLab definitions of the project's scripts, the PS2 version's with what its engine sources add
+    internal ProjectAgentLab AgentLab => LazyInitializer.EnsureInitialized(ref _agentLab, () => new ProjectAgentLab(this));
+
     public Project()
     {
         LastModified = DateTime.Now;
@@ -849,6 +854,8 @@ public class Project : IProject
         var cache = BuildCache.Load(ProjectPath, AssetManager);
         cache.AnimationIds = factory.AnimationIds;
         BuildSteps.Track(cache, run.Steps, run.Platform, AssetManager);
+        // A PS2 chunk is built again once the definitions its scripts compile with are others
+        cache.TrackValues(ProjectAgentLab.CachePrefix, platform => platform == nameof(GamePlatform.PS2) ? AgentLab.DefinitionsHash(GamePlatform.PS2) : null);
         return cache;
     }
 
@@ -901,12 +908,17 @@ public class Project : IProject
     }
 
     /// <summary>
-    /// Behaviour commands of the version of the game the asset belongs to
+    /// Behaviour commands of the version of the game the asset belongs to, the PS2 version's with what the open project's engine sources add
+    /// (<see cref="ProjectAgentLab"/>): the only way editors and builds get them
     /// </summary>
     public static string GetActionDefinitionsFile(IAsset? asset)
     {
-        var project = ProjectContext.Current as Project;
-        return asset != null && project != null && project.VersionOf(asset) == GamePlatform.Xbox ? "ActionDefinitionsXbox.lab" : "ActionDefinitionsPs2.lab";
+        if (ProjectContext.Current is not Project project)
+        {
+            return ProjectAgentLab.GamePs2;
+        }
+
+        return project.AgentLab.DefinitionsFor(asset != null ? project.VersionOf(asset) : GamePlatform.PS2);
     }
 
     private Package GetGlobalPackage(GamePlatform platform) => platform == GamePlatform.Xbox ? GlobalPackageXbox : GlobalPackagePS2;
@@ -927,7 +939,7 @@ public class Project : IProject
         var animationIds = AnimationIds.Load(ProjectPath, platform, AssetManager.GetAllAssetsOf<OGI>());
         return platform == GamePlatform.Xbox
             ? new XboxItemFactory { GlobalPackage = GlobalPackageXbox, AnimationIds = animationIds }
-            : new PS2ItemFactory { GlobalPackage = GlobalPackagePS2, AnimationIds = animationIds };
+            : new PS2ItemFactory { GlobalPackage = GlobalPackagePS2, AnimationIds = animationIds, ActionDefinitions = AgentLab.DefinitionsFor(GamePlatform.PS2) };
     }
 
     // The PS2 version's files get packed into its archive, the Xbox version's are written as they're on the disc
@@ -1024,9 +1036,21 @@ public class Project : IProject
             }
         }
 
-        cache.Record($"chunk:{chunk.URI}", accessedAssets.Keys, outputs, factory.LinkedChunks, factory.Resolution.Animations,
-            BuildSteps.Fingerprints(steps, chunk, factory.Platform));
+        cache.Record($"chunk:{chunk.URI}", accessedAssets.Keys, outputs, factory.LinkedChunks, factory.Resolution.Animations, ChunkValues(steps, chunk, factory));
         Log.WriteLine($"Finished writing {chunk.Alias}");
+    }
+
+    // What a chunk's file depends on besides assets: the build steps' fingerprints of it and, for the PS2 version's, the AgentLab definitions
+    // its scripts compiled with
+    private static Dictionary<string, string> ChunkValues(IReadOnlyList<BuildStep> steps, LevelChunk chunk, ITwinItemFactory factory)
+    {
+        var values = new Dictionary<string, string>(BuildSteps.Fingerprints(steps, chunk, factory.Platform), StringComparer.Ordinal);
+        if (factory is PS2ItemFactory ps2 && factory.Platform == GamePlatform.PS2)
+        {
+            values[ProjectAgentLab.CachePrefix + nameof(GamePlatform.PS2)] = ProjectAgentLab.HashOf(ps2.DefinitionsName);
+        }
+
+        return values;
     }
 
     private void ResolveChunkResource(ITwinItemFactory factory, LevelChunk chunk, IAsset asset, ITwinSection rm2, ITwinSection sm2, bool isDefault,
@@ -1074,9 +1098,11 @@ public class Project : IProject
     public void PackAssetsPS2(BuildProfile? profile = null)
     {
         var total = Stopwatch.StartNew();
+        // The engine first: its compile errors stop the build before the chunks and the long packing
+        var replacements = Tools.Engine.EngineExecutable.For(this);
         if (PackAssets(GamePlatform.PS2, profile))
         {
-            CreatePs2ArchivesAndIso();
+            CreatePs2Image(replacements);
         }
 
         Log.WriteLine($"The PS2 build took {total.Elapsed}");
@@ -1336,17 +1362,50 @@ public class Project : IProject
     public string GetPs2StagingPath() => System.IO.Path.Combine(ProjectPath, "build", "ps2", "disc");
 
     /// <summary>
-    /// Packs the last build's files into the PS2 version's archive and makes its image, staged in <see cref="GetPs2StagingPath"/>
+    /// Packs the last build's files into the PS2 version's archive and makes its image, staged in <see cref="GetPs2StagingPath"/>: with
+    /// engine sources the engine is built first and its executable goes on the disc
     /// </summary>
     public void CreatePs2ArchivesAndIso()
     {
-        if (string.IsNullOrEmpty(DiscContentPathPS2) || !System.IO.Directory.Exists(DiscContentPathPS2))
+        if (!HasPs2DiscContent())
         {
-            Log.WriteLine("The PS2 disc content wasn't found, the image can't be made", Log.LogType.Error);
             return;
         }
 
-        WritePs2Image(DiscContentPathPS2, GetBuildFilesPath(GamePlatform.PS2), GetPs2StagingPath(), System.IO.Path.Combine(ProjectPath, "build", "image", $"{Name}.iso"));
+        // Before the engine's build, which takes its time
+        var archivesFolder = GetBuildFilesPath(GamePlatform.PS2);
+        if (!System.IO.Directory.Exists(archivesFolder))
+        {
+            throw NoBuiltFiles(archivesFolder);
+        }
+
+        CreatePs2Image(Tools.Engine.EngineExecutable.For(this));
+    }
+
+    private void CreatePs2Image(IReadOnlyDictionary<string, string> replacements)
+    {
+        if (HasPs2DiscContent())
+        {
+            WritePs2Image(DiscContentPathPS2, GetBuildFilesPath(GamePlatform.PS2), GetPs2StagingPath(), System.IO.Path.Combine(ProjectPath, "build", "image", $"{Name}.iso"),
+                replacements);
+        }
+    }
+
+    private static System.IO.DirectoryNotFoundException NoBuiltFiles(string archivesFolder)
+    {
+        return new System.IO.DirectoryNotFoundException($"There are no built files in {archivesFolder} to pack, the PS2 version has to be built first");
+    }
+
+    [System.Diagnostics.CodeAnalysis.MemberNotNullWhen(true, nameof(DiscContentPathPS2))]
+    private bool HasPs2DiscContent()
+    {
+        if (!string.IsNullOrEmpty(DiscContentPathPS2) && System.IO.Directory.Exists(DiscContentPathPS2))
+        {
+            return true;
+        }
+
+        Log.WriteLine("The PS2 disc content wasn't found, the image can't be made", Log.LogType.Error);
+        return false;
     }
 
     // The folders a PS2 archive (Crash6/Crash.BH and BD) is read from, the newest first: the one the last build made, in its staging folder,
@@ -1369,7 +1428,7 @@ public class Project : IProject
     {
         if (!System.IO.Directory.Exists(archivesFolder))
         {
-            throw new System.IO.DirectoryNotFoundException($"There are no built files in {archivesFolder} to pack, the PS2 version has to be built first");
+            throw NoBuiltFiles(archivesFolder);
         }
 
         var phaseTimer = Stopwatch.StartNew();

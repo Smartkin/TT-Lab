@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using TT_Lab.Util;
 
 namespace TT_Lab.Tools.Blender;
 
@@ -60,13 +61,13 @@ public sealed class BlenderInstall
         }
 
         var name = places.IsWindows ? "blender.exe" : "blender";
-        var onPath = places.PathVariable.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries).Select(folder => Path.Combine(folder, name)).FirstOrDefault(File.Exists);
+        var onPath = ProgramSearch.FindOnPath(name, places.PathVariable);
         if (onPath != null)
         {
             return new BlenderInstall(onPath);
         }
 
-        if (places.IsLinux && (Directory.Exists(Path.Combine(places.Home, ".local/share/flatpak/app", FlatpakId)) || Directory.Exists(Path.Combine("/var/lib/flatpak/app", FlatpakId))))
+        if (places.IsLinux && ProgramSearch.IsFlatpakInstalled(FlatpakId, places.Home))
         {
             return new BlenderInstall(null);
         }
@@ -133,17 +134,7 @@ public sealed class BlenderInstall
 
     public ProcessStartInfo StartInfo(params string[] arguments)
     {
-        var info = new ProcessStartInfo { UseShellExecute = false };
-        if (IsFlatpak)
-        {
-            info.FileName = "flatpak";
-            info.ArgumentList.Add("run");
-            info.ArgumentList.Add(FlatpakId);
-        }
-        else
-        {
-            info.FileName = Executable!;
-        }
+        var info = IsFlatpak ? ProgramSearch.FlatpakStartInfo(FlatpakId, []) : new ProcessStartInfo(Executable!) { UseShellExecute = false };
 
         foreach (var argument in arguments)
         {

@@ -65,15 +65,31 @@ public sealed class EngineProcessesTests
         Assert.Contains(missing, refused.Message);
     }
 
+    // The program and what it started: a shell waiting for a child it printed the PID of, both gone once the wait is cancelled
     [Fact]
     public async Task ACancelledWaitKillsTheProgram()
     {
-        var script = OperatingSystem.IsWindows() ? "ping -n 30 127.0.0.1 > nul" : "sleep 30";
-        using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+        using var cancel = new CancellationTokenSource();
+        var pids = new List<int>();
         var watch = Stopwatch.StartNew();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => EngineProcesses.RunAsync(Shell(script), cancel.Token));
+        var running = EngineProcesses.RunAsync(EngineBuildTests.LongRunningChild(), cancel.Token, line =>
+        {
+            if (int.TryParse(line.Trim(), out var pid))
+            {
+                lock (pids)
+                {
+                    pids.Add(pid);
+                }
+            }
+        });
+        await EngineBuildTests.WaitUntil(() => pids.Count > 0);
+        Assert.False(EngineBuildTests.IsGone(pids[0]));
+        cancel.Cancel();
 
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), $"The wait took {watch.Elapsed}");
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
+
+        await EngineBuildTests.WaitUntil(() => EngineBuildTests.IsGone(pids[0]));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), $"The wait took {watch.Elapsed}");
     }
 }

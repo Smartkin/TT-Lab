@@ -42,9 +42,12 @@ public partial class ViewportViewModel
         // viewport up on the task pool, and opening a chunk failed with a call from an invalid thread
         var canPlay = this.WhenAnyValue(x => x.CanPlayInGame).ObserveOn(RxSchedulers.MainThreadScheduler);
         var running = this.WhenAnyValue(x => x.IsGameRunning).ObserveOn(RxSchedulers.MainThreadScheduler);
+        // Stop also stops Play getting the game ready, the engine's development build among it
+        var stoppable = running.CombineLatest(game?.Preparing ?? Observable.Return(false), (isRunning, isPreparing) => isRunning || isPreparing)
+            .ObserveOn(RxSchedulers.MainThreadScheduler);
         PlayInGameCommand = ReactiveCommand.CreateFromTask(() => game!.PlayAsync(((LevelChunk)_document!.DocumentModel).URI), canPlay);
         ReloadInGameCommand = ReactiveCommand.CreateFromTask(() => game!.ReloadAsync(), running);
-        StopGameCommand = ReactiveCommand.Create(() => game!.Stop(), running);
+        StopGameCommand = ReactiveCommand.Create(() => game!.Stop(), stoppable);
         game?.Playing.ObserveOn(RxSchedulers.MainThreadScheduler).Subscribe(chunk =>
         {
             _playingChunk = chunk;

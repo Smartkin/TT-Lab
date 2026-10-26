@@ -17,14 +17,13 @@ namespace TT_Lab.AgentLab;
 public sealed class AgentLabHoverHints : IDisposable
 {
     private readonly TextEditor _editor;
-    private readonly string _actionDefinitionsFile;
     private readonly Func<string, string>? _describeBehaviour;
     private string? _shownWord;
 
     public AgentLabHoverHints(TextEditor editor, string actionDefinitionsFile, Func<string, string>? describeBehaviour = null, AgentLabTextContext? context = null)
     {
         _editor = editor;
-        _actionDefinitionsFile = actionDefinitionsFile;
+        ActionDefinitionsFile = actionDefinitionsFile;
         _describeBehaviour = describeBehaviour;
         Context = context;
         ToolTip.SetPlacement(_editor.TextArea, PlacementMode.Pointer);
@@ -36,6 +35,9 @@ public sealed class AgentLabHoverHints : IDisposable
 
     // The script the editor's text is a part of, null when it's the whole script: the hints are the script's at the place in it
     public AgentLabTextContext? Context { get; set; }
+
+    // The definitions the hints come from, others once the project's change (its engine's AgentLab additions)
+    public string ActionDefinitionsFile { get; set; }
 
     public void Dispose()
     {
@@ -52,7 +54,7 @@ public sealed class AgentLabHoverHints : IDisposable
     {
         var text = _editor.Document.Text;
         var (script, at) = Context?.InScript(text, offset) ?? (text, offset);
-        var hover = AgentLabCompletion.GetHover(script, at, _actionDefinitionsFile);
+        var hover = AgentLabCompletion.GetHover(script, at, ActionDefinitionsFile);
         // Navigation selects a declaration in the editor's text, and of a part of a script only one in it
         if (hover != null && AgentLabCompletion.GetDeclaration(script, at) is { } declaration &&
             (Context == null || Context.ToEditor(TextSpan.FromBounds(declaration.Start, declaration.End), text.Length) != null))

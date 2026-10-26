@@ -14,7 +14,7 @@ namespace TT_Lab.Tools.Pcsx2;
 /// the movie starts, and without the notices of the start. A reload is the game's own start of the chunk again (every chunk dropped and
 /// loaded from the folder with the chunks it links) and a new game in it
 /// </summary>
-public sealed class Pcsx2Session : IDisposable
+public sealed class Pcsx2Session : IGameSession
 {
     private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(200);
     // The intro movie starts 0.6 s into its state and the notices a quarter of a second into playing, polling this fast is ahead of both
@@ -58,11 +58,10 @@ public sealed class Pcsx2Session : IDisposable
     /// </summary>
     public event Action? Exited;
 
+    // PCSX2 started on the executable, its game settings and patches written already (Pcsx2Service writes them)
     public static Pcsx2Session Launch(Pcsx2Install install, GameRelease release, string executable, string discImage, string startChunk,
         IReadOnlyList<string>? extraArguments = null)
     {
-        install.WriteGameSettings(release);
-        install.WritePatches(release);
         var process = Process.Start(install.StartInfo(executable, discImage, extraArguments)) ?? throw new IOException("PCSX2 didn't start");
         var session = new Pcsx2Session(process, install, release, startChunk);
         process.EnableRaisingEvents = true;

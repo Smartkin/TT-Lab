@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
@@ -18,9 +19,12 @@ namespace TT_Lab.ViewModels.Editors;
 
 public partial class CodeEditorViewModel(DocumentViewModel document, PropertyNode code, params DocumentNodeViewModel[] dependencies) : DocumentDataViewModel<string>(document, code, dependencies)
 {
-    // The Xbox version's scripts have commands with more arguments
-    public string ActionDefinitionsFile => Project.Project.GetActionDefinitionsFile(Document.DocumentModel as IAsset);
     private static readonly TimeSpan CheckDelay = TimeSpan.FromMilliseconds(300);
+
+    // The Xbox version's scripts have commands with more arguments, the PS2 version's those the project's engine sources add: the asset's
+    // version's definitions, taken again once the project's change
+    [Reactive(SetModifier = AccessModifier.Private)]
+    private string _actionDefinitionsFile = Project.Project.GetActionDefinitionsFile(document.DocumentModel as IAsset);
 
     [Reactive]
     private String _code;
@@ -83,21 +87,39 @@ public partial class CodeEditorViewModel(DocumentViewModel document, PropertyNod
             return;
         }
 
-        // Checking reads the action definitions every time so it's only done once the typing stops. The references are looked up like the
-        // build looks them up, a resolver per check
-        var actionDefinitions = ActionDefinitionsFile;
+        FollowDefinitions(disposables);
+
+        // Checking reads the action definitions every time so it's only done once the typing stops, and again with the project's new ones. The
+        // references are looked up like the build looks them up, a resolver per check
         var asset = Asset;
         Func<string, string, AgentLabCompiler.CompilerStatus> check = IsAgentLabCommandList
             ? (code, definitions) => AgentLabCompiler.CheckCommands(code, definitions, References(asset))
             : (code, definitions) => AgentLabCompiler.Check(code, definitions, References(asset));
-        this.WhenAnyValue(x => x.Code)
-            .Where(code => code != null)
+        this.WhenAnyValue(x => x.Code, x => x.ActionDefinitionsFile)
+            .Where(checkedCode => checkedCode.Item1 != null)
             .Throttle(CheckDelay, RxSchedulers.TaskpoolScheduler)
-            .Select(code => Observable.Start(() => check(code, actionDefinitions), RxSchedulers.TaskpoolScheduler))
+            .Select(checkedCode => Observable.Start(() => check(checkedCode.Item1, checkedCode.Item2), RxSchedulers.TaskpoolScheduler))
             .Switch()
             .ObserveOn(RxSchedulers.MainThreadScheduler)
             .Subscribe(status => CodeStatus = status)
             .DisposeWith(disposables);
+    }
+
+    // The project's definitions of the asset's version while the editor's shown: an engine/agentlab.json changed meanwhile or now
+    private void FollowDefinitions(CompositeDisposable disposables)
+    {
+        void Take() => ActionDefinitionsFile = Project.Project.GetActionDefinitionsFile(Document.DocumentModel as IAsset);
+
+        Take();
+        if (Project.ProjectContext.Current is not Project.Project project)
+        {
+            return;
+        }
+
+        var agentLab = project.AgentLab;
+        void OnDefinitionsChanged() => RxSchedulers.MainThreadScheduler.Schedule(Take);
+        agentLab.DefinitionsChanged += OnDefinitionsChanged;
+        Disposable.Create(() => agentLab.DefinitionsChanged -= OnDefinitionsChanged).DisposeWith(disposables);
     }
 
     private static IReferenceResolver? References(IAsset? asset) => asset == null ? null : new LabStateGraphResolver(asset);

@@ -149,6 +149,30 @@ public static class TestElf
         return [.. padded, .. BitConverter.GetBytes(GameExecutable.Crc(padded) ^ crc)];
     }
 
+    // A retail release's executable as far as Play's patch (GameExecutable.Patch) reads it: one loaded segment from LoadAddress covering every
+    // address the patch touches, the release's bytes at them, no symbols and no CRC word (WithCrc gives it the release's)
+    public static byte[] RetailLike(GameRelease release)
+    {
+        var elf = new byte[SegmentOffset + 0x20b000];
+        "\u007fELF"u8.CopyTo(elf);
+        BinaryPrimitives.WriteUInt32LittleEndian(elf.AsSpan(0x1c), ElfHeaderSize);
+        BinaryPrimitives.WriteUInt16LittleEndian(elf.AsSpan(0x2a), ProgramHeaderSize);
+        BinaryPrimitives.WriteUInt16LittleEndian(elf.AsSpan(0x2c), 1);
+        var header = elf.AsSpan(ElfHeaderSize);
+        BinaryPrimitives.WriteUInt32LittleEndian(header, 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[4..], SegmentOffset);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[8..], LoadAddress);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[16..], (uint)(elf.Length - SegmentOffset));
+        "cdrom0:\\"u8.CopyTo(At(release.LoosePrefix));
+        "rb batch=Crash6\\Crash"u8.CopyTo(At(release.LaunchArguments));
+        BinaryPrimitives.WriteUInt32LittleEndian(At(release.StartChunkLoad), 0x3c050000 | (release.BeachLiteral + 0x8000) >> 16);
+        BinaryPrimitives.WriteUInt32LittleEndian(At(release.StartChunkLoad + 8), 0x24a50000 | release.BeachLiteral & 0xffff);
+        new Random(5).NextBytes(At(0x200000)[..64]);
+        return elf;
+
+        Span<byte> At(uint address) => elf.AsSpan((int)(SegmentOffset + address - LoadAddress));
+    }
+
     // A development build of the engine: its four symbols, the version word and the development build's CRC, without the symbols named
     public static byte[] Development(uint version = 1, uint? crc = DevelopmentBuild.Crc, params string[] without)
     {

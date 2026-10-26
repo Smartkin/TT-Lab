@@ -6,7 +6,8 @@ Usage: fetch_tools.py [--os Windows|Linux] [--decomp] [--out <folder>] [--versio
 
 --os fetches each twinstudio tool's zip of the release into <out>/<tool>/, which is where TT Lab looks for them (tools next to its
 executable). --decomp fetches the pinned commit of the decomp (TT Lab.Core/Tools/Engine/engine-pins.json) from GitHub into
-<out>/decomp/<commit>/ and checks its tree hash: GitHub's archives aren't the same bytes every time, their files are.
+<out>/decomp/<commit>/ and checks its tree hash: GitHub's archives aren't the same bytes every time, their files are. The default <out>,
+TT Lab/tools, is git-ignored and copied to TT Lab's build output (TT Lab.csproj), where TT Lab looks for the shipped tree.
 """
 import argparse
 import copy

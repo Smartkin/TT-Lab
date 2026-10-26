@@ -6,7 +6,9 @@ import os
 import subprocess
 import sys
 import tarfile
+import tempfile
 import unittest
+import zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import fetch_tools  # noqa: E402
@@ -92,6 +94,95 @@ class PythonTests(unittest.TestCase):
             update_pins.pin_python(empty_pins(), "3.14.8", "uv", self.run_listing(self.LISTING))
         with self.assertRaisesRegex(update_pins.PinError, "exact version"):
             update_pins.pin_python(empty_pins(), "3.14", "uv", self.run_listing(self.LISTING))
+
+
+class PinnedUvTests(unittest.TestCase):
+    UV = b"#!/bin/sh\necho made up\n"
+
+    @staticmethod
+    def archive(windows, uv):
+        data = io.BytesIO()
+        if windows:
+            with zipfile.ZipFile(data, "w") as archive:
+                archive.writestr("uvx.exe", b"MZ")
+                archive.writestr("uv.exe", uv)
+        else:
+            with tarfile.open(fileobj=data, mode="w:gz") as archive:
+                for name, content in (("uv-x86_64-unknown-linux-gnu/uvx", b"x"), ("uv-x86_64-unknown-linux-gnu/uv", uv)):
+                    info = tarfile.TarInfo(name)
+                    info.size = len(content)
+                    archive.addfile(info, io.BytesIO(content))
+        return data.getvalue()
+
+    def pins(self, archives):
+        pins = empty_pins()
+        pins["Uv"] = {"Version": "0.13.1", "Assets": {
+            system: {"Name": update_pins.UV_ASSETS[system], "Url": f"https://example.test/{update_pins.UV_ASSETS[system]}", "Size": len(data),
+                     "Sha256": hashlib.sha256(data).hexdigest()} for system, data in archives.items()}}
+        return pins
+
+    @staticmethod
+    def versions(answers, asked):
+        def run(command, **kwargs):
+            asked.append(command)
+            if command[0] not in answers:
+                raise FileNotFoundError(command[0])
+            return subprocess.CompletedProcess(command, 0, stdout=answers[command[0]])
+        return run
+
+    @staticmethod
+    def serving(data, requested):
+        def opener(request):
+            requested.append(request.full_url)
+            return io.BytesIO(data)
+        return opener
+
+    def test_the_uv_given_is_run_while_its_the_pinned_one(self):
+        asked, requested = [], []
+        pins = self.pins({"Linux": self.archive(False, self.UV)})
+
+        uv = update_pins.pinned_uv(pins, "/usr/bin/uv", "/nowhere", self.versions({"/usr/bin/uv": "uv 0.13.1 (2b5d65e 2025-10-01)\n"}, asked),
+                                   self.serving(b"", requested), windows=False)
+
+        self.assertEqual("/usr/bin/uv", uv)
+        self.assertEqual([["/usr/bin/uv", "--version"]], asked)
+        self.assertEqual([], requested)
+
+    def test_another_uv_or_none_gets_the_pinned_one_downloaded_and_checked(self):
+        for windows in (False, True):
+            system = "Windows" if windows else "Linux"
+            data = self.archive(windows, self.UV)
+            pins = self.pins({system: data})
+            for answers in ({"uv": "uv 0.9.0\n"}, {}):
+                with self.subTest(windows=windows, answers=answers), tempfile.TemporaryDirectory() as folder:
+                    asked, requested = [], []
+                    uv = update_pins.pinned_uv(pins, "uv", folder, self.versions(answers, asked), self.serving(data, requested), windows=windows)
+
+                    self.assertEqual(os.path.join(folder, "uv.exe" if windows else "uv"), uv)
+                    with open(uv, "rb") as file:
+                        self.assertEqual(self.UV, file.read())
+                    if not windows and os.name != "nt":
+                        self.assertTrue(os.access(uv, os.X_OK))
+                    self.assertEqual([f"https://example.test/{update_pins.UV_ASSETS[system]}"], requested)
+
+    def test_a_download_of_another_file_is_refused(self):
+        data = self.archive(False, self.UV)
+        pins = self.pins({"Linux": data})
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(update_pins.PinError, "its size or SHA-256 is another"):
+                update_pins.pinned_uv(pins, "uv", folder, self.versions({}, []), self.serving(data[:-1] + b"!", []), windows=False)
+            with self.assertRaisesRegex(update_pins.PinError, "its size or SHA-256 is another"):
+                update_pins.pinned_uv(pins, "uv", folder, self.versions({}, []), self.serving(data + b"more", []), windows=False)
+            self.assertEqual([], os.listdir(folder))
+            # An archive of the pinned bytes without a uv
+            without = io.BytesIO()
+            with tarfile.open(fileobj=without, mode="w:gz") as archive:
+                info = tarfile.TarInfo("uv-x86_64-unknown-linux-gnu/uvx")
+                info.size = 1
+                archive.addfile(info, io.BytesIO(b"x"))
+            pins = self.pins({"Linux": without.getvalue()})
+            with self.assertRaisesRegex(update_pins.PinError, "has no uv"):
+                update_pins.pinned_uv(pins, "uv", folder, self.versions({}, []), self.serving(without.getvalue(), []), windows=False)
 
 
 class DecompTests(unittest.TestCase):

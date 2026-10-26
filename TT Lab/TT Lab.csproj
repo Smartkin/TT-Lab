@@ -136,9 +136,9 @@
       <Content Include="BlenderTools\dist\*">
           <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </Content>
-      <!-- The twinstudio tools, fetched by scripts/fetch_tools.py into their own folders; CI puts them next to the published build.
-           Only their folders, tools\** takes the sources in Tools\ along on Windows -->
-      <Content Include="tools\twinmusic\**\*;tools\twinpss\**\*">
+      <!-- The twinstudio tools and the decomp's pinned sources, fetched by scripts/fetch_tools.py into their own folders; CI puts them next
+           to the published build. Only their folders, tools\** takes the sources in Tools\ along on Windows -->
+      <Content Include="tools\twinmusic\**\*;tools\twinpss\**\*;tools\decomp\**\*">
           <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       </Content>
     </ItemGroup>

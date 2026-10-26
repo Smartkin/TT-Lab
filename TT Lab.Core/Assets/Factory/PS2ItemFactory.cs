@@ -48,9 +48,20 @@ namespace TT_Lab.Assets.Factory
         public bool IsDefaultResolution { get; set; }
 
         /// <summary>
+        /// The definitions the PS2 version's scripts are compiled against when they aren't the game's own: a project's with what its engine
+        /// sources add (<see cref="Project.ProjectAgentLab"/>), which <see cref="Project.Project.CreateFactory"/> gives
+        /// </summary>
+        public String? ActionDefinitions { get; init; }
+
+        /// <summary>
         /// Behaviour commands the platform's scripts are compiled against
         /// </summary>
-        protected virtual String ActionDefinitionsFile => "ActionDefinitionsPs2.lab";
+        protected virtual String ActionDefinitionsFile => ActionDefinitions ?? "ActionDefinitionsPs2.lab";
+
+        /// <summary>
+        /// The name of the definitions the factory compiles scripts with, which a chunk's build cache entry keeps
+        /// </summary>
+        public String DefinitionsName => ActionDefinitionsFile;
 
         // The platform's class of an item read from a stream, the Xbox version's items mostly extend the PS2 ones
         protected virtual T Create<T>() where T : ITwinItem, new()
@@ -169,7 +180,7 @@ namespace TT_Lab.Assets.Factory
             return new PS2ItemFactory
             {
                 GlobalPackage = GlobalPackage, CompiledBehaviours = CompiledBehaviours, AnimationIds = AnimationIds, Warned = Warned, ExcludedChunks = ExcludedChunks,
-                Run = Run
+                Run = Run, ActionDefinitions = ActionDefinitions
             };
         }
 
