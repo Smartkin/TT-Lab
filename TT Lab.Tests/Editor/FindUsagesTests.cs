@@ -308,7 +308,6 @@ public sealed class FindUsagesTests : IDisposable
 
     private DefaultParticles AddDefaultParticles(params string[] systems)
     {
-        _project.BuildProjectTree(Path.Combine(Global.Name, "GameObject"));
         _project.Add(new LevelChunk { AdditionalPath = "startup/default" }, "default", package: Global).Serialize();
         var particles = _project.Add(new DefaultParticles(), "Default Particles", 0x900, Global);
         var data = new DefaultParticleData(particles);
