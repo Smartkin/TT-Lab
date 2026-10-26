@@ -46,9 +46,37 @@ internal sealed class EditorsHost : IEditorHost
     // The documents of no tab whose asset is one of the assets or reads one
     private static IEnumerable<DocumentViewModel> HeadlessDocumentsReading(IReadOnlySet<LabURI> assets)
     {
+        return HeadlessDocuments().Where(document => document.DocumentModel is IAsset asset
+                                                     && (assets.Contains(asset.URI) || document.PropertyGraph.Tracker.ExploredUris.Any(assets.Contains)));
+    }
+
+    // A linked Blender's documents no tab shows
+    private static IEnumerable<DocumentViewModel> HeadlessDocuments()
+    {
         var tabs = Editors?.AllTabs.Select(tab => tab.Document).OfType<DocumentViewModel>().ToHashSet() ?? [];
-        return Tools.Blender.LinkedDocuments.Documents().Where(document => !tabs.Contains(document) && document.DocumentModel is IAsset asset
-                                                                            && (assets.Contains(asset.URI) || document.PropertyGraph.Tracker.ExploredUris.Any(assets.Contains)));
+        return Tools.Blender.LinkedDocuments.Documents().Where(document => !tabs.Contains(document));
+    }
+
+    // What a tab's document or scene shows, or a linked Blender's document of no tab reads, that no open document has unsaved changes of
+    public IReadOnlySet<LabURI> ShownAsSaved(IReadOnlySet<LabURI> loaded)
+    {
+        var tabs = Editors?.AllTabs ?? [];
+        var headless = HeadlessDocuments().ToList();
+        var documents = tabs.Select(tab => tab.Document).OfType<DocumentViewModel>().Concat(headless).ToList();
+        var unsaved = documents.SelectMany(document => document.UnsavedAssets).ToHashSet();
+        var shown = tabs.SelectMany(tab => tab.GetReferencedAssets()).ToHashSet();
+        foreach (var document in headless)
+        {
+            if (document.DocumentModel is IAsset asset)
+            {
+                shown.Add(asset.URI);
+            }
+
+            shown.UnionWith(document.PropertyGraph.Tracker.ExploredUris);
+        }
+
+        // A scene draws textures and materials its document doesn't read (TabbedEditorViewModel.Shows)
+        return loaded.Where(uri => !unsaved.Contains(uri) && (shown.Contains(uri) || tabs.Any(tab => tab.Viewport?.HasRead(uri) == true))).ToHashSet();
     }
 
     public bool? TryEdit(LabURI asset, string nodePath, Func<object?, object?> change)

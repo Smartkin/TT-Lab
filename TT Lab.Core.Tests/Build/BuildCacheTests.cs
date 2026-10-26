@@ -5,6 +5,7 @@ using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Graphics;
+using TT_Lab.Hosting;
 using TT_Lab.Mods.Export;
 using TT_Lab.Project;
 using TT_Lab.Tests.Support;
@@ -134,6 +135,69 @@ public sealed class BuildCacheTests : IDisposable
         RecordAndSave(_dependency);
 
         Assert.False(Load().IsUpToDate(Key, [_output]));
+    }
+
+    // Loaded data the open editors show without an unsaved change of it has what its files have (a chunk's scene open for Play loads every
+    // resource of the chunk): what was built of it is kept, and so is what was built while they showed it. What an open document changes and
+    // doesn't save counts as changed again, so does an asset never saved
+    [Fact]
+    public void LoadedDataEditorsShowWithoutUnsavedChangesCountsAsItsFiles()
+    {
+        var editors = new ShowingEditors(_dependency.URI);
+        var before = EditorHost.Current;
+        EditorHost.Current = editors;
+        try
+        {
+            RecordAndSave(_dependency);
+            _dependency.GetData();
+            Assert.True(Load().IsUpToDate(Key, [_output]));
+            RecordAndSave(_dependency);
+            Assert.True(Load().IsUpToDate(Key, [_output]));
+
+            editors.Unsaved = true;
+            Assert.False(Load().IsUpToDate(Key, [_output]));
+            editors.Unsaved = false;
+            Assert.True(Load().IsUpToDate(Key, [_output]));
+
+            // Shown as saved by mistake, an asset of no files is never what its files have
+            _dependency.IsUnsaved = true;
+            Assert.False(Load().IsUpToDate(Key, [_output]));
+        }
+        finally
+        {
+            _dependency.IsUnsaved = false;
+            EditorHost.Current = before;
+        }
+    }
+
+    // Editors showing an asset, with an unsaved change of it or not. They're asked about every loaded asset
+    private sealed class ShowingEditors(LabURI shown) : IEditorHost
+    {
+        public bool Unsaved { get; set; }
+
+        public IReadOnlySet<LabURI> ShownAsSaved(IReadOnlySet<LabURI> loaded) => Unsaved ? new HashSet<LabURI>() : new HashSet<LabURI> { shown };
+
+        public Task<bool> CloseEditorsReferencing(IReadOnlySet<LabURI> assets) => Task.FromResult(true);
+
+        public void ForgetDeletedAssets(IReadOnlySet<LabURI> assets)
+        {
+        }
+
+        public void FollowMovedAssets(IReadOnlyDictionary<LabURI, LabURI> moved)
+        {
+        }
+
+        public IReadOnlyList<string> UnsavedEditorsReferencing(IReadOnlySet<LabURI> assets) => [];
+
+        public bool? TryEdit(LabURI asset, string nodePath, Func<object?, object?> change) => null;
+
+        public bool TryAddDependency(LabURI package, LabURI dependency) => false;
+
+        public bool IsShown(LabURI asset) => asset == shown;
+
+        public Task ShowChangedAssets(IReadOnlyCollection<IAsset> assets) => Task.CompletedTask;
+
+        public IReadOnlySet<string> LinksKeptByHistory(IReadOnlySet<string> links) => new HashSet<string>();
     }
 
     [Fact]

@@ -14,9 +14,10 @@ namespace TT_Lab.Project;
 // Remembers which assets every build output was made from, so outputs whose assets didn't change are reused by the next build.
 // An asset's fingerprint is its metadata plus its data file's contents and its overrides' files (a game's asset's values and data the
 // project's package has, OverrideStore), an override file without its sidecars' changes (one of nothing else not at all) and no sidecar at
-// all: a blueprint's layout never changes what's built (OverrideFile.GameHash). Assets whose data is loaded when the build starts can have unsaved changes so they always count as
-// changed. The tool's own fingerprint covers TT Lab's code and definition files and the plugins the project needs (their IDs, versions and
-// core parts' module version IDs), so updating TT Lab or one of them invalidates every output. Values an output depends on besides assets are
+// all: a blueprint's layout never changes what's built (OverrideFile.GameHash). Assets whose data is loaded when the build starts can have
+// unsaved changes so they count as changed, but for what open editors show without an unsaved change of it (VolatileAssets). The tool's own
+// fingerprint covers TT Lab's code and definition files and the plugins the project needs (their IDs, versions and core parts' module
+// version IDs), so updating TT Lab or one of them invalidates every output. Values an output depends on besides assets are
 // recorded by their keys (a build step's step:<id> <chunk>, TrackValues) and compared with what they are now. An asset a build gives another ID
 // than its own (Mods.IdRemap) has it in its fingerprint, one whose ID is made of its data the names of the project's mod it's made with
 // (Mods.Export.ModNames)
@@ -64,7 +65,7 @@ public sealed class BuildCache
         _assetManager = assetManager;
         _overrides = overrides;
         _manifest = manifest;
-        _volatileAssets = assetManager.GetAssets().Where(asset => asset.IsLoaded && !asset.IsInternal).Select(asset => asset.URI).ToHashSet();
+        _volatileAssets = VolatileAssets(assetManager);
 
         var toolFingerprint = ComputeToolFingerprint(assetManager);
         if (_manifest.Version == CacheVersion && _manifest.ToolFingerprint == toolFingerprint)
@@ -81,6 +82,23 @@ public sealed class BuildCache
         {
             _manifest.FileHashes.Remove(key);
         }
+    }
+
+    // Loaded data can have changes that aren't saved, which the build reads: it counts as changed. What the open editors show without an
+    // unsaved change of it has what its files have (a chunk's scene open for Play loads every resource of the chunk, and the start chunk was
+    // built again on every Play and Reload). Data no editor shows (whatever loaded it may have changed it) and an asset never saved count as
+    // changed whatever the editors say
+    private static HashSet<LabURI> VolatileAssets(AssetManager assetManager)
+    {
+        var loaded = assetManager.GetAssets().Where(asset => asset.IsLoaded && !asset.IsInternal).ToList();
+        if (loaded.Count == 0 || Hosting.EditorHost.Current is not { } editors)
+        {
+            return loaded.Select(asset => asset.URI).ToHashSet();
+        }
+
+        var withFiles = loaded.Where(asset => asset is not SerializableAsset { IsUnsaved: true }).Select(asset => asset.URI).ToHashSet();
+        var asSaved = Hosting.MainThread.Current.Invoke(() => editors.ShownAsSaved(withFiles));
+        return loaded.Select(asset => asset.URI).Where(uri => !withFiles.Contains(uri) || !asSaved.Contains(uri)).ToHashSet();
     }
 
     // The overrides are the open project's unless others are given

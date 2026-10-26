@@ -397,8 +397,8 @@ public sealed class FindUsagesTests : IDisposable
     }
 
     // The particles' editor and the default chunk's scene share the particles' data: the systems are kept as a save by either wrote them,
-    // whichever made the change. Renamed in one and saved by the other, the system is looked for by its name and index as they're saved now,
-    // the scripts writing its index included (they were kept by the name it had before, which the saved file doesn't have)
+    // whichever made the change. Renamed in one and saved by the other, the system is looked for by its name and index as they're saved now
+    // and the script writing its index is listed (its saved place was the one before that save, a name the saved file doesn't have)
     [AvaloniaFact]
     public async Task ASaveByTheOtherEditorOfTheParticlesKeepsTheirSystemsAsItWroteThem()
     {

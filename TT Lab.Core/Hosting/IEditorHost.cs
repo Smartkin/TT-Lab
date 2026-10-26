@@ -42,6 +42,10 @@ public interface IEditorHost
     void ReleaseLinkedDocuments(IReadOnlySet<LabURI> assets)
     {
     }
+
+    // Which of the loaded assets have what their files have: the ones an open editor shows that no open document has unsaved changes of. A
+    // build counts the others' loaded data as changed (BuildCache), all of it without editors to ask
+    IReadOnlySet<LabURI> ShownAsSaved(IReadOnlySet<LabURI> loaded) => new HashSet<LabURI>();
 }
 
 // The host sets its own as it starts (TT Lab's CoreWiring), a program without editors leaves it null
