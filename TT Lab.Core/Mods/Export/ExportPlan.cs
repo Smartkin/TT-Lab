@@ -120,6 +120,10 @@ public sealed class ExportPlan
 
     public bool HasPreview => Info.Preview != null;
 
+    // The game's packages' check (RetailState.WhyNotExportableAsync), which hashes their files: given to PlanAsync, an earlier plan's is taken
+    // as it is (Export Mod's checks after an edit)
+    public RetailCheck? Retail { get; internal set; }
+
     public IReadOnlyList<ExportProblem> Problems { get; internal set; } = [];
 
     public IEnumerable<ExportProblem> Errors => Problems.Where(problem => problem.IsError);
@@ -150,6 +154,9 @@ public sealed class ExportPlan
         };
     }
 }
+
+// What the game's packages' check found: why they keep the project from being exported, none when they don't
+public sealed record RetailCheck(string? Problem);
 
 // How an export goes: its step and how far it got (0 to 1, none when it can't tell)
 public sealed record ExportProgress(string Step, double? Fraction = null);

@@ -35,7 +35,8 @@ public static class ExportGate
         var project = plan.Project;
         var info = plan.Info;
         var problems = new List<ExportProblem>();
-        if (await RetailState.WhyNotExportableAsync(project, progress, cancel).ConfigureAwait(false) is { } retail)
+        plan.Retail ??= new RetailCheck(await RetailState.WhyNotExportableAsync(project, progress, cancel).ConfigureAwait(false));
+        if (plan.Retail.Problem is { } retail)
         {
             problems.Add(ExportProblem.Error(retail));
         }

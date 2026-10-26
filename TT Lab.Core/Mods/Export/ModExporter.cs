@@ -32,12 +32,15 @@ public static class ModExporter
     private static readonly UTF8Encoding Utf8 = new(false);
 
     // Where an export goes unless it's told: <project>/build/mods/<id>-<version>.ttmod
-    public static string DefaultOutput(IProject project, ModInfo info) => Path.Combine(project.ProjectPath, "build", "mods", $"{info.Id}-{info.Version}.ttmod");
+    public static string DefaultOutput(IProject project, ModInfo info) => Path.Combine(project.ProjectPath, "build", "mods", $"{info.Id}-{info.Version}{ModPackage.Extension}");
 
-    public static async Task<ExportPlan> PlanAsync(IProject project, ModInfo info, IProgress<ExportProgress>? progress = null, CancellationToken cancel = default)
+    // The plan of the export and its problems; an earlier plan's check of the game's packages is taken as it is when it's given
+    public static async Task<ExportPlan> PlanAsync(IProject project, ModInfo info, IProgress<ExportProgress>? progress = null, CancellationToken cancel = default,
+        RetailCheck? retail = null)
     {
         progress?.Report(new ExportProgress("Listing what the mod is made of"));
         var plan = await Task.Run(() => List(project, info, cancel), cancel).ConfigureAwait(false);
+        plan.Retail = retail;
         var checking = progress == null ? null : new InlineProgress<double>(fraction => progress.Report(new ExportProgress("Checking the game's packages", fraction)));
         plan.Problems = await ExportGate.CheckAsync(plan, checking, cancel).ConfigureAwait(false);
         return plan;

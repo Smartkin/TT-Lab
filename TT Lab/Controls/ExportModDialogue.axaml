@@ -1,0 +1,161 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:mods="clr-namespace:TT_Lab.ViewModels.Mods"
+        xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
+        x:DataType="mods:ExportModViewModel"
+        mc:Ignorable="d" d:DesignWidth="780" d:DesignHeight="700"
+        x:Class="TT_Lab.Controls.ExportModDialogue"
+        Title="Export Mod" Width="780" Height="700" MinWidth="560" MinHeight="460" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <controls:GroupBox>
+        <Grid Margin="8" RowDefinitions="*,Auto,Auto">
+            <ScrollViewer Grid.Row="0" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="8" Margin="0,0,8,0">
+                    <controls:GroupBox Header="Identity">
+                        <Grid Margin="6" ColumnDefinitions="110,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="ID" VerticalAlignment="Center"/>
+                            <TextBox Grid.Row="0" Grid.Column="1" x:Name="IdBox" Text="{Binding Id}" IsReadOnly="{Binding IsIdReadOnly}"
+                                     ToolTip.Tip="The author's name and the mod's with a dot between them (smartkin.beach-remix): players and the mods depending on it know the mod by it"/>
+                            <Button Grid.Row="0" Grid.Column="2" Margin="6,0,0,0" Content="Change ID..." Command="{Binding ChangeIdCommand}" IsVisible="{Binding IsIdReadOnly}"/>
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Name" VerticalAlignment="Center" Margin="0,4,0,0"/>
+                            <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,4,0,0" x:Name="NameBox" Text="{Binding Name}"/>
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Version" VerticalAlignment="Center" Margin="0,4,0,0"/>
+                            <TextBox Grid.Row="2" Grid.Column="1" Margin="0,4,0,0" x:Name="VersionBox" Text="{Binding Version}" ToolTip.Tip="A semantic version: 1.0.0, 1.2.3-beta.1"/>
+                            <TextBlock Grid.Row="2" Grid.Column="2" Margin="6,4,0,0" VerticalAlignment="Center" Opacity="0.75" Text="{Binding LastVersionText}" TextWrapping="Wrap" MaxWidth="260"/>
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Authors" VerticalAlignment="Center" Margin="0,4,0,0"/>
+                            <TextBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,4,0,0" x:Name="AuthorsBox" Text="{Binding Authors}" ToolTip.Tip="Separated by commas"/>
+                            <TextBlock Grid.Row="4" Grid.Column="0" Text="Description" Margin="0,8,0,0"/>
+                            <TextBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,4,0,0" Text="{Binding Description}" AcceptsReturn="True" TextWrapping="Wrap" Height="64"/>
+                            <TextBlock Grid.Row="5" Grid.Column="0" Text="Preview" Margin="0,8,0,0"/>
+                            <StackPanel Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,4,0,0" Spacing="4">
+                                <Image Source="{Binding PreviewImage}" MaxHeight="135" MaxWidth="240" HorizontalAlignment="Left" Stretch="Uniform" IsVisible="{Binding PreviewImage, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <Button Content="Pick a picture..." Command="{Binding PickPreviewCommand}" ToolTip.Tip="A PNG or JPEG, made a PNG of at most 1280x720"/>
+                                    <Button Content="No preview" Command="{Binding ClearPreviewCommand}"/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding PreviewProblem}" Foreground="Firebrick" TextWrapping="Wrap" IsVisible="{Binding PreviewProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                            </StackPanel>
+                            <ItemsControl Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,4,0,0" ItemsSource="{Binding Notes}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="x:String">
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="DarkOrange"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
+                    </controls:GroupBox>
+                    <controls:GroupBox Header="Mods it depends on">
+                        <StackPanel Margin="6" Spacing="4">
+                            <TextBlock Text="The project depends on no mod" Opacity="0.75" IsVisible="{Binding !HasDependencies}"/>
+                            <ItemsControl x:Name="Dependencies" ItemsSource="{Binding Dependencies}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="mods:ExportDependencyRow">
+                                        <Grid ColumnDefinitions="*,160" RowDefinitions="Auto,Auto" Margin="0,0,0,4">
+                                            <TextBlock Grid.Column="0" Text="{Binding Title}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                            <TextBox Grid.Column="1" Text="{Binding Range}" ToolTip.Tip="The versions of it the mod takes: ^1.2.0, ~1.2.0, >=1.0.0 &lt;2.0.0, 1.2.3"/>
+                                            <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Text="{Binding Problem}" Foreground="Firebrick" TextWrapping="Wrap"
+                                                       IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </controls:GroupBox>
+                    <controls:GroupBox Header="Versions of the game">
+                        <ItemsControl Margin="6" x:Name="Platforms" ItemsSource="{Binding Platforms}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="mods:ExportPlatformRow">
+                                    <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,4">
+                                        <CheckBox Grid.Column="0" VerticalAlignment="Top" IsChecked="{Binding IsIncluded, Mode=TwoWay}" Content="{Binding Title}" MinWidth="70"/>
+                                        <StackPanel Grid.Column="1" Margin="4,0">
+                                            <TextBlock Text="{Binding Release}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Content}" TextWrapping="Wrap" Opacity="0.75"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </controls:GroupBox>
+                    <controls:GroupBox Header="Packages">
+                        <StackPanel Margin="6" Spacing="4">
+                            <TextBlock Text="{Binding ProjectPackageText}" TextWrapping="Wrap" Opacity="0.75"/>
+                            <TextBlock Text="The project has no packages of the user's to take along" Opacity="0.75" IsVisible="{Binding !HasPackages}"/>
+                            <ItemsControl x:Name="Packages" ItemsSource="{Binding Packages}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="mods:ExportPackageRow">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <CheckBox IsChecked="{Binding IsIncluded, Mode=TwoWay}" Content="{Binding Name}"/>
+                                            <TextBlock Text="{Binding Details}" Opacity="0.75" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </controls:GroupBox>
+                    <controls:GroupBox Header="Plugins">
+                        <ItemsControl Margin="6" ItemsSource="{Binding Plugins}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="x:String">
+                                    <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </controls:GroupBox>
+                    <controls:GroupBox Header="Engine">
+                        <ItemsControl Margin="6" x:Name="Engine" ItemsSource="{Binding Engine}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="x:String">
+                                    <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </controls:GroupBox>
+                    <controls:GroupBox Header="Output">
+                        <StackPanel Margin="6" Spacing="4">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Margin="6,0,0,0" Content="Browse..." Command="{Binding BrowseOutputCommand}"/>
+                                <TextBox x:Name="OutputBox" Text="{Binding Output}"/>
+                            </DockPanel>
+                            <TextBlock Text="{Binding OutputProblem}" Foreground="Firebrick" TextWrapping="Wrap" IsVisible="{Binding OutputProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        </StackPanel>
+                    </controls:GroupBox>
+                </StackPanel>
+            </ScrollViewer>
+            <controls:GroupBox Grid.Row="1" Header="Checks" Margin="0,8,0,0">
+                <Grid Margin="6" RowDefinitions="Auto,Auto,Auto">
+                    <DockPanel Grid.Row="0">
+                        <Button DockPanel.Dock="Right" Margin="6,0,0,0" Content="Check again" Command="{Binding CheckAgainCommand}"
+                                ToolTip.Tip="Makes every check again, the game's packages' too: an edit only makes the ones it changes"/>
+                        <TextBlock x:Name="CheckStatus" Text="{Binding CheckStatus}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ProgressBar Grid.Row="1" Margin="0,4,0,0" Height="8" Minimum="0" Maximum="1" Value="{Binding CheckProgress, TargetNullValue=0}" IsIndeterminate="{Binding CheckProgress, Converter={x:Static ObjectConverters.IsNull}}"
+                                 IsVisible="{Binding IsChecking}"/>
+                    <ScrollViewer Grid.Row="2" MaxHeight="150" Margin="0,4,0,0" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{Binding Contents}" TextWrapping="Wrap" Opacity="0.75" IsVisible="{Binding Contents, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                            <ItemsControl x:Name="Errors" ItemsSource="{Binding Errors}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="x:String">
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="Firebrick"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <ItemsControl x:Name="Warnings" ItemsSource="{Binding Warnings}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="x:String">
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="DarkOrange"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </controls:GroupBox>
+            <StackPanel Grid.Row="2" Margin="0,8,0,0" Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right">
+                <Button x:Name="ExportButton" Content="Export" MinWidth="80" Command="{Binding ExportCommand}" IsDefault="True"/>
+                <Button Content="Cancel" MinWidth="80" Command="{Binding CancelCommand}" IsCancel="True"/>
+            </StackPanel>
+        </Grid>
+    </controls:GroupBox>
+</Window>
