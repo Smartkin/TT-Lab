@@ -7,6 +7,7 @@ using TT_Lab.AssetData.Instance;
 using TT_Lab.Assets;
 using TT_Lab.Attributes;
 using TT_Lab.Plugins;
+using TT_Lab.ViewModels.Editors.Behaviour;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 using Twinsanity.TwinsanityInterchange.Common;
 
@@ -177,6 +178,7 @@ public static class EditorDescRegistry
     {
         AddEditor(EditorKeys.ActivatedShaders, typeof(ActivatedShadersEditorDesc));
         AddEditor(EditorKeys.Angle, typeof(AngleEditorDesc));
+        AddEditor(EditorKeys.Behaviour, typeof(BehaviourEditorDesc));
         AddEditor(EditorKeys.ChunkResources, typeof(ChunkResourcesEditorDesc));
         AddEditor(EditorKeys.Code, typeof(CodeEditorDesc));
         AddEditor(EditorKeys.DefaultParticleSystem, typeof(DefaultParticleSystemEditorDesc));

@@ -19,12 +19,23 @@ public static class LayerApply
 {
     public static void Apply(JObject document, OverrideDelta delta, ListRules rules, OverrideConflicts? conflicts = null, string layerName = "")
     {
-        Apply(document, delta, rules, new Layer(conflicts, layerName), string.Empty);
+        Apply(document, delta, rules, new Layer(conflicts, layerName, OverrideConflictCategory.Values), string.Empty);
     }
 
-    private sealed record Layer(OverrideConflicts? Conflicts, string Name)
+    /// <summary>
+    /// Puts a layer's changes of an asset's sidecar (<see cref="IAsset.SidecarExtensions"/>) into the sidecar's JSON as the layers below make
+    /// it, the way <see cref="Apply"/> does: what it can't do, or sets over another layer's value, is a conflict of the layout
+    /// (<see cref="OverrideConflictCategory.Layout"/>), which never counts for the build. The ModManager doesn't apply sidecars, its conflict
+    /// list has none of them
+    /// </summary>
+    public static void ApplySidecar(JObject sidecar, OverrideDelta delta, ListRules rules, OverrideConflicts? conflicts = null, string layerName = "")
     {
-        public void Report(OverrideConflictKind kind, string path) => Conflicts?.Report(kind, Name, path);
+        Apply(sidecar, delta, rules, new Layer(conflicts, layerName, OverrideConflictCategory.Layout), string.Empty);
+    }
+
+    private sealed record Layer(OverrideConflicts? Conflicts, string Name, OverrideConflictCategory Category)
+    {
+        public void Report(OverrideConflictKind kind, string path) => Conflicts?.Report(kind, Name, path, category: Category);
     }
 
     // The scope names the element of a keyed list the delta's paths start at, for what's told to the conflicts
@@ -176,7 +187,7 @@ public static class LayerApply
             return;
         }
 
-        layer.Conflicts?.RecordSet(layer.Name, fullPath, value);
+        layer.Conflicts?.RecordSet(layer.Name, fullPath, value, layer.Category);
     }
 
     // The path within the element of the scope, for what's told to the conflicts
@@ -234,7 +245,17 @@ public enum OverrideConflictKind
     BadPath
 }
 
-public sealed record OverrideConflict(OverrideConflictKind Kind, string Layer, string Path, string? EarlierLayer = null)
+/// <summary>
+/// What a conflict is in: the asset's values and data, what the build reads, or one of its sidecars, a layout the build never reads
+/// </summary>
+public enum OverrideConflictCategory
+{
+    Values,
+    Layout
+}
+
+public sealed record OverrideConflict(OverrideConflictKind Kind, string Layer, string Path, string? EarlierLayer = null,
+    OverrideConflictCategory Category = OverrideConflictCategory.Values)
 {
     public override string ToString() => Kind switch
     {
@@ -253,21 +274,23 @@ public sealed record OverrideConflict(OverrideConflictKind Kind, string Layer, s
 public sealed class OverrideConflicts
 {
     private readonly List<OverrideConflict> _found = [];
-    private readonly List<(string Layer, string Path, JToken Value)> _set = [];
+    private readonly List<(string Layer, string Path, JToken Value, OverrideConflictCategory Category)> _set = [];
 
     public IReadOnlyList<OverrideConflict> Found => _found;
 
-    internal void Report(OverrideConflictKind kind, string layer, string path, string? earlierLayer = null)
+    internal void Report(OverrideConflictKind kind, string layer, string path, string? earlierLayer = null,
+        OverrideConflictCategory category = OverrideConflictCategory.Values)
     {
-        _found.Add(new OverrideConflict(kind, layer, path, earlierLayer));
+        _found.Add(new OverrideConflict(kind, layer, path, earlierLayer, category));
     }
 
-    // A value set at the path, or within or around it, by an earlier layer that isn't what this layer sets there
-    internal void RecordSet(string layer, string path, JToken value)
+    // A value set at the path, or within or around it, by an earlier layer that isn't what this layer sets there. A sidecar's paths are its
+    // own JSON's, never the asset document's
+    internal void RecordSet(string layer, string path, JToken value, OverrideConflictCategory category = OverrideConflictCategory.Values)
     {
-        foreach (var (earlierLayer, earlierPath, earlierValue) in _set)
+        foreach (var (earlierLayer, earlierPath, earlierValue, earlierCategory) in _set)
         {
-            if (earlierLayer == layer || !JsonPaths.Overlap(path, earlierPath))
+            if (earlierLayer == layer || earlierCategory != category || !JsonPaths.Overlap(path, earlierPath))
             {
                 continue;
             }
@@ -277,11 +300,11 @@ public sealed class OverrideConflicts
                 : JsonValues.Same(ValueWithin(value, earlierPath[path.Length..]), earlierValue);
             if (!isSame)
             {
-                Report(OverrideConflictKind.Overwritten, layer, path, earlierLayer);
+                Report(OverrideConflictKind.Overwritten, layer, path, earlierLayer, category);
             }
         }
 
-        _set.Add((layer, path, value.DeepClone()));
+        _set.Add((layer, path, value.DeepClone(), category));
     }
 
     // The value at the relative path, a keyed element's isn't found in a whole list

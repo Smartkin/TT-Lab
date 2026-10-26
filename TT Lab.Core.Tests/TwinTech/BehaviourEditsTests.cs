@@ -542,23 +542,23 @@ public class BehaviourEditsTests
         Assert.Equal(Edit(Base, script => BehaviourEdits.SetInterrupting(script, "Done", true)).Replace("\n", "\r\n"), Edit(crlf, script => BehaviourEdits.SetInterrupting(script, "Done", true)));
     }
 
-    // The new graph's template indents its levels 4 spaces past a top level of 5
+    // The new graph's template indents each of its levels 4 spaces
     [Fact]
     public void FourSpaceScriptsGetTheirIndent()
     {
         var template = BehaviourGraphData.Template.ReplaceLineEndings("\n");
 
-        Assert.Equal(Replaced(template, "     state NextState() {\n     }\n", "     state NextState() {\n         else {\n         }\n     }\n"),
+        Assert.Equal(Replaced(template, "    state NextState() {\n    }\n", "    state NextState() {\n        else {\n        }\n    }\n"),
             Edit(template, script => BehaviourEdits.AddBody(script, "NextState", BodyKind.Else)));
-        Assert.Equal(Replaced(template, "     state NextState() {\n     }\n", "     state NextState() {\n     }\n\n     state State_2() {\n     }\n"),
+        Assert.Equal(Replaced(template, "    state NextState() {\n    }\n", "    state NextState() {\n    }\n\n    state State_2() {\n    }\n"),
             Edit(template, script => BehaviourEdits.AddState(script, Definitions)));
-        Assert.Equal(Replaced(template, "             execute NextState;\n         }\n     }\n", "             NextKey();\n             execute NextState;\n         }\n     }\n"),
+        Assert.Equal(Replaced(template, "            execute NextState;\n        }\n    }\n", "            NextKey();\n            execute NextState;\n        }\n    }\n"),
             Edit(template, script => BehaviourEdits.InsertCommands(script, "StartingState", 1, 0, "NextKey();")));
         // a packet goes above the state's own comment, the blank line under the comments of nothing above staying
-        var packet = AgentLabFormat.Text(AgentLabFormat.NewControlPacket("ControlPacket_1"), "     ", "    ", "\n");
-        Assert.Contains(" its child behaviour and timer\n\n" + packet + "     // A state without bodies ends the behaviour\n     [ControlPacket(ControlPacket_1)]\n     state NextState() {\n",
+        var packet = AgentLabFormat.Text(AgentLabFormat.NewControlPacket("ControlPacket_1"), "    ", "    ", "\n");
+        Assert.Contains(" its child behaviour and timer\n\n" + packet + "    // A state without bodies ends the behaviour\n    [ControlPacket(ControlPacket_1)]\n    state NextState() {\n",
             Edit(template, script => BehaviourEdits.AddControlPacket(script, "NextState")));
-        Assert.Contains("\n             SetKey({index = 2});\n             // tfloat", Edit(template, script => BehaviourEdits.InsertCommands(script, "StartingState", 0, 1, "SetKey({index = 2});")));
+        Assert.Contains("\n            SetKey({index = 2});\n            // tfloat", Edit(template, script => BehaviourEdits.InsertCommands(script, "StartingState", 0, 1, "SetKey({index = 2});")));
     }
 
     [Fact]

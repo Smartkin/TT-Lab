@@ -24,6 +24,7 @@ using TT_Lab.AgentLab;
 using TT_Lab.Assets;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Interfaces;
+using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.Views.Editors;
 
@@ -57,6 +58,9 @@ public partial class CodeEditorView : DocumentBaseView<CodeEditorViewModel>
     internal AgentLabCodeCompletion? Completion { get; private set; }
 
     internal AgentLabHoverHints? Hints { get; private set; }
+
+    // F2's rename of a state, a behaviour graph's script in its document's side pane
+    internal AgentLabRename? Rename { get; private set; }
 
     public CodeEditorView()
     {
@@ -99,6 +103,10 @@ public partial class CodeEditorView : DocumentBaseView<CodeEditorViewModel>
                 Task.Run(() => AgentLabCompletion.Warm(changed));
             }).DisposeWith(disposables);
             new AgentLabNavigation(Editor, ViewModel.FindBehaviour, OpenAsset).DisposeWith(disposables);
+            if (ViewModel.Session is { } session)
+            {
+                Rename = new AgentLabRename(Editor, session).DisposeWith(disposables);
+            }
         }
 
         Disposable.Create(textMate, installation => installation.Dispose()).DisposeWith(disposables);
@@ -148,6 +156,13 @@ public partial class CodeEditorView : DocumentBaseView<CodeEditorViewModel>
             return;
         }
 
+        // An edit the session made (the blueprint's, a rename) changes only what it changed, the caret staying where it was
+        if (!isLoad && ViewModel?.Session?.LastChange is { } change && change.NewText == code && change.OldText == current)
+        {
+            ApplyEdits(change.Edits);
+            return;
+        }
+
         var prefix = 0;
         var shortest = Math.Min(current.Length, code.Length);
         while (prefix < shortest && current[prefix] == code[prefix])
@@ -172,6 +187,35 @@ public partial class CodeEditorView : DocumentBaseView<CodeEditorViewModel>
         Editor.CaretOffset = code.Length - suffix;
         _caretAfterChange = Editor.CaretOffset;
         Editor.TextArea.Caret.BringCaretToView();
+    }
+
+    // The edits one by one from the last, where each starts in the text before them all: the caret moves with what changes before it, and
+    // the editor scrolls to the first one only when it was out of sight (asked before the change, which leaves the lines laid out stale)
+    private void ApplyEdits(IReadOnlyList<TextEdit> edits)
+    {
+        if (edits.Count == 0)
+        {
+            return;
+        }
+
+        var document = Editor.Document;
+        var textView = Editor.TextArea.TextView;
+        var line = document.GetLineByOffset(Math.Min(edits[0].Start, document.TextLength)).LineNumber;
+        var shown = textView.VisualLinesValid && textView.VisualLines.Count > 0
+                    && line >= textView.VisualLines[0].FirstDocumentLine.LineNumber && line <= textView.VisualLines[^1].LastDocumentLine.LineNumber;
+        using (document.RunUpdate())
+        {
+            for (var i = edits.Count - 1; i >= 0; i--)
+            {
+                document.Replace(edits[i].Start, edits[i].Length, edits[i].NewText);
+            }
+        }
+
+        _caretAfterChange = Editor.CaretOffset;
+        if (!shown)
+        {
+            Editor.ScrollToLine(line);
+        }
     }
 
     // Typing moves the caret as well, so the user moved it when it isn't where the last text change left it. Looked at once the

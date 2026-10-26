@@ -6,6 +6,7 @@ public static class EditorKeys
 {
     public const string ActivatedShaders = nameof(ActivatedShaders);
     public const string Angle = nameof(Angle);
+    public const string Behaviour = nameof(Behaviour);
     public const string ChunkResources = nameof(ChunkResources);
     public const string Code = nameof(Code);
     public const string DefaultParticleSystem = nameof(DefaultParticleSystem);

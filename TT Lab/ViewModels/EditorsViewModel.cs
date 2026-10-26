@@ -180,7 +180,7 @@ public class EditorsViewModel
         var layered = (overrides?.AssetsOfFiles(written) ?? []).ToHashSet();
         var layeredAsked = (overrides?.AssetsOfFiles(written.Where(askedAbout.Contains)) ?? []).ToHashSet();
         var changed = assetManager.GetAssets()
-            .Where(asset => !asset.IsInternal && (written.Contains(AssetFileStamps.Normalize(asset.FullDataPath)) || layered.Contains(asset)))
+            .Where(asset => !asset.IsInternal && (DataFilesOf(asset).Any(written.Contains) || layered.Contains(asset)))
             .Where(asset => asset.IsLoaded || AllTabs.Any(tab => tab.Shows(new HashSet<LabURI> { asset.URI })))
             .ToList();
         // A file that doesn't read (its program failed writing it, a model exported over another kind of asset) leaves what TT Lab has
@@ -200,7 +200,7 @@ public class EditorsViewModel
         }
 
         var changedUris = changed.Select(asset => asset.URI).ToHashSet();
-        var fresh = changed.Where(asset => askedAbout.Contains(AssetFileStamps.Normalize(asset.FullDataPath)) || layeredAsked.Contains(asset)).Select(asset => asset.URI)
+        var fresh = changed.Where(asset => DataFilesOf(asset).Any(askedAbout.Contains) || layeredAsked.Contains(asset)).Select(asset => asset.URI)
             .ToHashSet();
         var asked = AllTabs.Where(tab => tab.Document?.HasChangesIn(fresh) == true).ToList();
         var discard = false;
@@ -259,13 +259,26 @@ public class EditorsViewModel
         {
             var keptChanged = changed.Where(asset => keptAssets.Contains(asset.URI)).ToList();
             // An override file is looked at again by its own path, its asset's data file may be as TT Lab wrote it
-            Defer(keptChanged.Select(asset => asset.FullDataPath).Concat(written.Where(path => overrides?.AssetsOfFiles([path]).Any(keptChanged.Contains) == true)));
+            Defer(keptChanged.SelectMany(DataFilesOf).Concat(written.Where(path => overrides?.AssetsOfFiles([path]).Any(keptChanged.Contains) == true)));
             Log.WriteLine($"{NameAssets(keptChanged)} changed outside TT Lab, {NameEditors(kept)} kept {(kept.Count == 1 ? "its" : "their")} unsaved changes");
         }
 
         if (reloading.Count > 0)
         {
             Log.WriteLine($"{NameAssets(reread)} changed outside TT Lab, reloaded {NameEditors(reloading)}");
+        }
+    }
+
+    // The files an asset's data is read from, normalized: its data file and its sidecars (a behaviour graph's blueprint layout)
+    private static IEnumerable<string> DataFilesOf(IAsset asset)
+    {
+        yield return AssetFileStamps.Normalize(asset.FullDataPath);
+        if (asset is SerializableAsset own)
+        {
+            foreach (var extension in own.SidecarExtensions)
+            {
+                yield return AssetFileStamps.Normalize(own.SidecarPath(extension));
+            }
         }
     }
 

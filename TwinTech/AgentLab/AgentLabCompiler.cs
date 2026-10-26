@@ -47,6 +47,26 @@ public static class AgentLabCompiler
                 Message = syntaxException.ToString();
             }
         }
+
+        /// <summary>
+        /// The status a check gives of a script a diagnosis found the errors of: its first error (<see cref="AgentLabDiagnostics.FirstError"/>),
+        /// its place written in front of its message the way <see cref="AgentLabCompiler.Check"/> writes it, and no error without one. What checks a script once
+        /// for several of its readers (an editor's status and its blueprint) tells the status of the diagnosis
+        /// </summary>
+        /// <param name="diagnostics">What a diagnosis of the script found, null for nothing</param>
+        public static CompilerStatus Of(AgentLabDiagnostics diagnostics)
+        {
+            var status = new CompilerStatus();
+            if (diagnostics?.FirstError is { } error)
+            {
+                status.IsError = true;
+                status.Message = error.ToString();
+                status.Line = error.Line;
+                status.Column = error.Column;
+            }
+
+            return status;
+        }
     }
 
     /// <summary>

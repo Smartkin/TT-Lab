@@ -5,11 +5,14 @@ using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Graphics;
 using TT_Lab.AssetData.Graphics.Shaders;
 using TT_Lab.AssetData.Graphics.TlModel;
+using TT_Lab.AssetData.Instance;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Graphics;
+using TT_Lab.Assets.Instance;
 using TT_Lab.Extensions;
+using TT_Lab.Project.Prefabs;
 using TT_Lab.Tests.Support;
 using TT_Lab.Tools.Blender;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items;
@@ -581,6 +584,65 @@ public sealed class TlmAssetTests : IDisposable
         Assert.False(_project.AssetManager.DoesAssetExist(woodTexture));
         Assert.True(_project.AssetManager.DoesAssetExist(stoolWood));
         Assert.True(_project.AssetManager.DoesAssetExist(TextureOfMaterial(stoolWood)));
+    }
+
+    // What reading a file the add-on wrote cleans up on its own never asks: a material made in Blender that a prefab still names, which
+    // deleting would leave naming nothing, stays and the log says why
+    [AvaloniaFact]
+    public async Task BlenderMaterialsSomethingStillNamesStayWithoutAsking()
+    {
+        _project.BuildProjectTree("Global PS2/Material", "Global PS2/Texture");
+        var chair = AddChair("Chair");
+        WithBlenderMaterial(chair.FullDataPath, Picture(0xFFC02020), exported: true);
+        var wood = BlenderMaterialOf(chair);
+        new PrefabLibrary(_project.Project).Save(new Prefab
+        {
+            Name = "Varnished", Kind = PrefabKind.Instance, Platform = "PS2", Package = _project.Project.GlobalPackagePS2.URI.ToString(),
+            AssetType = typeof(ObjectInstance).FullName!, DataType = typeof(ObjectInstanceData).FullName!, LayoutID = 0,
+            Data = new Newtonsoft.Json.Linq.JObject { ["Material"] = new Newtonsoft.Json.Linq.JObject { ["_uri"] = wood.ToString() } }
+        });
+        var varnish = _assets.AddMaterial("Varnish");
+        var asked = new List<string>();
+        var ask = AssetRelocation.Ask;
+        AssetRelocation.Ask = (title, message, _) =>
+        {
+            asked.Add($"{title}: {message}");
+            return Task.FromResult<int?>(0);
+        };
+        var kept = new List<string>();
+        void Listener(string line, Log.LogType type)
+        {
+            if (line.Contains("isn't deleted"))
+            {
+                lock (kept)
+                {
+                    kept.Add(line);
+                }
+            }
+        }
+
+        Log.LineWritten += Listener;
+        try
+        {
+            var file = TlmFile.Load(chair.FullDataPath);
+            file.Materials[1] = new JsonObject { ["uri"] = varnish.URI.ToString(), ["name"] = "Varnish" };
+            file.Json[TlmMaterials.ExportedByKey] = "twin_tech_tools test";
+            file.Save(chair.FullDataPath);
+            chair.UnloadData();
+            ((IAsset)chair).GetData<RigidModelData>();
+
+            await Settle(() => kept.Count == 0);
+
+            Assert.Contains("the prefab Varnished", Assert.Single(kept));
+            Assert.Empty(asked);
+            Assert.True(_project.AssetManager.DoesAssetExist(wood));
+            Assert.True(_project.AssetManager.DoesAssetExist(TextureOfMaterial(wood)));
+        }
+        finally
+        {
+            Log.LineWritten -= Listener;
+            AssetRelocation.Ask = ask;
+        }
     }
 
     // Read, a file the add-on wrote is written again by its URIs: the materials made of Blender's with their Blender IDs and their pictures'

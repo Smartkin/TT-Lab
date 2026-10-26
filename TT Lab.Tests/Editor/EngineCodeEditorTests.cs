@@ -10,6 +10,7 @@ using TT_Lab.Project;
 using TT_Lab.Tests.Support;
 using TT_Lab.Tools.Engine;
 using TT_Lab.ViewModels.Editors;
+using TT_Lab.ViewModels.Editors.Behaviour;
 using TT_Lab.ViewModels.Editors.Descs;
 using TT_Lab.Views.Editors;
 using Path = System.IO.Path;
@@ -17,7 +18,8 @@ using Path = System.IO.Path;
 namespace TT_Lab.Tests.Editor;
 
 // A PS2 script's editor of a project whose engine sources add commands and conditions (engine/agentlab.json): it's checked with them, its
-// completion and hover show them, and it's checked again with the definitions the project has once the file changes
+// completion and hover show them, and it's checked again with the definitions the project has once the file changes, by the document's
+// session of the script in the side pane and by itself inline
 [Collection(ProjectCollection.Name)]
 public sealed class EngineCodeEditorTests : IDisposable
 {
@@ -62,16 +64,21 @@ public sealed class EngineCodeEditorTests : IDisposable
         }
     }
 
-    // The graph's code editor shown in a window, its view once it's shown, and once the script was checked the first time
-    private (CodeEditorViewModel Editor, CodeEditorView View) Show()
+    // The graph's code editor shown in a window, its view once it's shown, and once the script was checked the first time: the document's
+    // side pane's (its status the session's check) or one inline in an inspector, which checks the script itself
+    private (CodeEditorViewModel Editor, CodeEditorView View) Show(bool inSidePane = true)
     {
         var graph = _project.Add(new BehaviourGraph(), "COM_MOON", 0x1, _project.Project.Ps2Package);
         graph.SetData(new BehaviourGraphData(graph) { Graph = Script });
         var document = new DocumentViewModel(graph);
         document.Initialize();
-        var editor = Assert.IsType<CodeEditorViewModel>(EditorDescRegistry.GetDesc(document, document.PropertyGraph.Find("Root.AssetData.Graph")!).Construct());
+        var behaviour = inSidePane
+            ? Assert.IsType<BehaviourEditorViewModel>(Assert.Single(document.SideEditors))
+            : Assert.IsType<BehaviourEditorViewModel>(EditorDescRegistry.GetDesc(document, document.PropertyGraph.Find("Root.AssetData.Graph")!).Construct());
+        var editor = behaviour.Code;
+        Assert.Equal(inSidePane, editor.Session != null);
         var notChecked = editor.CodeStatus;
-        _window = new Window { Content = new ContentControl { Content = editor }, Width = 900, Height = 700 };
+        _window = new Window { Content = new ContentControl { Content = behaviour }, Width = 900, Height = 700 };
         _window.Show();
         CodeEditorView? view = null;
         WaitFor(() => (view = _window.GetVisualDescendants().OfType<CodeEditorView>().FirstOrDefault()) is { Completion: not null });
@@ -104,10 +111,12 @@ public sealed class EngineCodeEditorTests : IDisposable
         Assert.Contains("SetMoonGravity", view.Completion.CompletionWindow!.CompletionList.CompletionData.Select(data => data.Text));
     }
 
-    [AvaloniaFact]
-    public void TheScriptIsCheckedAgainOnceTheAdditionsChange()
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheScriptIsCheckedAgainOnceTheAdditionsChange(bool inSidePane)
     {
-        var (editor, view) = Show();
+        var (editor, view) = Show(inSidePane);
         var withAdditions = editor.ActionDefinitionsFile;
         Assert.False(editor.CodeStatus.IsError, editor.CodeStatus.Message);
 

@@ -42,8 +42,10 @@ public static class AssetDeletion
     /// it is. One of the game's
     /// chunks' instances is taken out of its chunk instead while its package is read-only (<see cref="ChunkTakeOut"/>)
     /// </summary>
+    /// <param name="unlessNamed">Leaves the asset, without asking, when anything deleting can't fix still names it: what cleans up on its own
+    /// (a model's materials and pictures made in Blender that it doesn't draw any more) never asks in the middle of what it's done for</param>
     /// <returns>Whether the asset got deleted</returns>
-    public static async Task<bool> DeleteAsync(IAsset asset)
+    public static async Task<bool> DeleteAsync(IAsset asset, bool unlessNamed = false)
     {
         // One of the game's chunks' instances can't be deleted while its package is read-only, it's taken out of its chunk
         if (ChunkTakeOut.TakesOut(asset))
@@ -83,6 +85,12 @@ public static class AssetDeletion
             return false;
         }
 
+        if (plan.LeftAsTheyAre.Count > 0 && unlessNamed)
+        {
+            Log.WriteLine($"{asset.Alias} isn't deleted, {Names(plan.LeftAsTheyAre)} still name {(assetsToDelete.Count > 1 ? "what's in it" : "it")}");
+            return false;
+        }
+
         if (plan.LeftAsTheyAre.Count > 0 && await AssetRelocation.Ask("Delete", $"{Names(plan.LeftAsTheyAre)} name {asset.Alias}{(assetsToDelete.Count > 1 ? " or what's in it" : string.Empty)}, " +
                                                                               "which deleting leaves as they are. Delete it anyway?", ["Delete"]) != 0)
         {
@@ -99,7 +107,7 @@ public static class AssetDeletion
         }
 
         // What closing the editors saved is part of it now
-        if (await PlanAsync(asset, deletedByUri) is not { } again)
+        if (await PlanAsync(asset, deletedByUri) is not { } again || unlessNamed && again.LeftAsTheyAre.Count > 0)
         {
             return false;
         }

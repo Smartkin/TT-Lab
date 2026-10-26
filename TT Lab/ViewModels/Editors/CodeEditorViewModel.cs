@@ -11,6 +11,7 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Code.Resolvers.Compiler;
 using TT_Lab.Attributes;
+using TT_Lab.ViewModels.Editors.Behaviour;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.Resolvers.Interfaces.Compiler;
@@ -33,8 +34,18 @@ public partial class CodeEditorViewModel(DocumentViewModel document, PropertyNod
     private AgentLabCompiler.CompilerStatus _codeStatus = new();
 
     private bool _canClose = true;
+    private int _checks;
 
     public bool IsAgentLabCode => GetEditorParameter(ValidateAgentLabCode, false);
+
+    // A behaviour graph's script in its document's side pane has the document's session of it (its BehaviourEditorViewModel's): checked
+    // once per pause there for the code and the blueprint both, the status is its first error, and F2 renames states through it
+    internal Func<BehaviourScriptSession?>? SessionSource { get; init; }
+
+    public BehaviourScriptSession? Session => SessionSource?.Invoke();
+
+    // How many times the editor checked the script itself, which the tests count
+    internal int Checks => _checks;
 
     // The asset the code belongs to, whose package tells which behaviours the states can name
     public IAsset? Asset => DocumentViewModel.GetOwningAsset(Property) ?? Document.DocumentModel as IAsset;
@@ -88,6 +99,18 @@ public partial class CodeEditorViewModel(DocumentViewModel document, PropertyNod
         }
 
         FollowDefinitions(disposables);
+        if (Session is { } session)
+        {
+            void ShowStatus() => CodeStatus = AgentLabCompiler.CompilerStatus.Of(session.Diagnostics);
+            session.DiagnosticsChanged += ShowStatus;
+            Disposable.Create(() => session.DiagnosticsChanged -= ShowStatus).DisposeWith(disposables);
+            if (session.Diagnostics != null)
+            {
+                ShowStatus();
+            }
+
+            return;
+        }
 
         // Checking reads the action definitions every time so it's only done once the typing stops, and again with the project's new ones. The
         // references are looked up like the build looks them up, a resolver per check
@@ -98,7 +121,11 @@ public partial class CodeEditorViewModel(DocumentViewModel document, PropertyNod
         this.WhenAnyValue(x => x.Code, x => x.ActionDefinitionsFile)
             .Where(checkedCode => checkedCode.Item1 != null)
             .Throttle(CheckDelay, RxSchedulers.TaskpoolScheduler)
-            .Select(checkedCode => Observable.Start(() => check(checkedCode.Item1, checkedCode.Item2), RxSchedulers.TaskpoolScheduler))
+            .Select(checkedCode => Observable.Start(() =>
+            {
+                System.Threading.Interlocked.Increment(ref _checks);
+                return check(checkedCode.Item1, checkedCode.Item2);
+            }, RxSchedulers.TaskpoolScheduler))
             .Switch()
             .ObserveOn(RxSchedulers.MainThreadScheduler)
             .Subscribe(status => CodeStatus = status)

@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:behaviour="clr-namespace:TT_Lab.ViewModels.Editors.Behaviour"
+             x:DataType="behaviour:BehaviourEditorViewModel"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
+             x:Class="TT_Lab.Views.Editors.Behaviour.BehaviourEditorView">
+    <DockPanel LastChildFill="True">
+        <!-- In the side pane only: inline in an inspector the editor shows the code alone -->
+        <StackPanel x:Name="Modes" DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0, 0, 0, 4" IsVisible="{Binding IsInSidePane}">
+            <RadioButton x:Name="CodeMode" GroupName="BehaviourEditorMode" Content="Code" IsChecked="{Binding IsCodeMode}"
+                         ToolTip.Tip="The script's code alone"/>
+            <RadioButton x:Name="BlueprintMode" GroupName="BehaviourEditorMode" Content="Blueprint" IsChecked="{Binding IsBlueprintMode}"
+                         ToolTip.Tip="The script's states as cards of a blueprint alone"/>
+            <RadioButton x:Name="BothMode" GroupName="BehaviourEditorMode" Content="Both" IsChecked="{Binding IsBothMode}"
+                         ToolTip.Tip="The blueprint above the code, the splitter between them moves"/>
+        </StackPanel>
+        <Grid x:Name="Halves">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border x:Name="BlueprintHalf" Grid.Row="0" Background="#FF1B1B22" CornerRadius="2" Padding="8">
+                <TextBlock x:Name="BlueprintStatus" Text="{Binding BlueprintStatus}" TextWrapping="Wrap" Foreground="#FFB0B0B8"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <GridSplitter x:Name="Splitter" Grid.Row="1" Height="5" ResizeDirection="Rows" Background="Transparent"/>
+            <ContentControl x:Name="CodeHalf" Grid.Row="2" Content="{Binding Code}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+        </Grid>
+    </DockPanel>
+</UserControl>

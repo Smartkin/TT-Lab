@@ -56,12 +56,17 @@ public abstract class SerializableAsset : IAsset
     public virtual String IconPath => "Common_Node.png";
     public virtual Boolean SupportsViewport => GetType().GetCustomAttribute<SupportsViewportAttribute>() != null;
     public String Data => $"{Name}{DataExt}";
+    public virtual IReadOnlyList<String> SidecarExtensions => [];
     public bool MarkedForDeletion { get; private set; }
     public String? AdditionalPath { get; set; }
     public String? FolderInPackage { get; set; }
     public LabURI? Extends { get; set; }
     public String FullDataPath => InProjectFolder(DataLoadPath);
     public String FullPath => InProjectFolder(LoadPath);
+
+    // A sidecar is next to the asset's own data file, where its package has it: a data file of the project's override taking that one's place
+    // never moves it, the override keeps its changes of the sidecar as a delta
+    public String SidecarPath(String extension) => InProjectFolder(Path.Combine(LoadPath, $"{Name}{extension}"));
     public UInt32 ID { get; set; }
     public string HashSalt { get; set; } = string.Empty;
     public List<UInt32>? RetailFingerprints { get; set; }
@@ -249,7 +254,7 @@ public abstract class SerializableAsset : IAsset
         // what's written of the game's assets is recorded
         WriteGuard.CheckReadOnly(FullPath);
         var path = DirectoryCase.Create(FullPath);
-        using var legacyWrite = LegacyWrites.Watch(this, Path.Combine(path, $"{Name}.json"), Path.Combine(path, Data));
+        using var legacyWrite = LegacyWrites.Watch(this, [Path.Combine(path, $"{Name}.json"), Path.Combine(path, Data), ..SidecarExtensions.Select(extension => Path.Combine(path, $"{Name}{extension}"))]);
         
         // Created or loaded data needs to be saved on disk but then disposed of since we are not going to need it
         // unless user wishes to edit the exact asset
@@ -352,22 +357,15 @@ public abstract class SerializableAsset : IAsset
             return;
         }
 
-        // Its own files, not the data file of an override of the project's, which goes with the override
+        // Its own files, its sidecars with them, not the data file of an override of the project's, which goes with the override
         var project = ProjectContext.Current!;
-        var jsonPath = Path.Combine(FullPath, $"{Name}.json");
-        var dataPath = Path.Combine(project.ProjectPath, RetailDataLoadPath);
-        using (LegacyWrites.Watch(this, jsonPath, dataPath))
+        string[] files = [Path.Combine(FullPath, $"{Name}.json"), Path.Combine(project.ProjectPath, RetailDataLoadPath), ..SidecarExtensions.Select(SidecarPath)];
+        using (LegacyWrites.Watch(this, files))
         {
-            if (File.Exists(jsonPath))
+            foreach (var file in files.Where(File.Exists))
             {
-                WriteGuard.CheckReadOnly(jsonPath);
-                File.Delete(jsonPath);
-            }
-
-            if (File.Exists(dataPath))
-            {
-                WriteGuard.CheckReadOnly(dataPath);
-                File.Delete(dataPath);
+                WriteGuard.CheckReadOnly(file);
+                File.Delete(file);
             }
         }
 

@@ -395,8 +395,8 @@ public static partial class AssetRelocation
     }
 
     /// <summary>
-    /// Told what's about to be written, before each asset whose metadata the move gives new links (its URI) and each prefab's or build
-    /// profile's file (its path) is: tests make it fail
+    /// Told what's about to be written, before each asset whose metadata the move gives new links (its URI) and each data file, project's
+    /// override, script, prefab's or build profile's file (its path) is: tests make it fail
     /// </summary>
     internal static Action<string>? BeforeRewrite { get; set; }
 
@@ -606,10 +606,12 @@ public static partial class AssetRelocation
 
         var asset = unit.Item;
         journal.MoveFile(Path.Combine(from, $"{asset.Name}.json"), Path.Combine(to, $"{asset.Name}.json"));
-        var data = Path.Combine(from, asset.Data);
-        if (File.Exists(data))
+        foreach (var file in asset.SidecarExtensions.Select(extension => $"{asset.Name}{extension}").Prepend(asset.Data))
         {
-            journal.MoveFile(data, Path.Combine(to, asset.Data));
+            if (File.Exists(Path.Combine(from, file)))
+            {
+                journal.MoveFile(Path.Combine(from, file), Path.Combine(to, file));
+            }
         }
     }
 
@@ -690,10 +692,12 @@ public static partial class AssetRelocation
 
         if (IsModelFile(asset))
         {
+            BeforeRewrite?.Invoke(path);
             AssetLinks.RemapModelFile(path, map, journal: journal);
         }
         else if (HasJsonData(asset))
         {
+            BeforeRewrite?.Invoke(path);
             AssetLinks.RemapJsonFile(path, map, journal: journal);
         }
     }
@@ -712,6 +716,7 @@ public static partial class AssetRelocation
                 return;
             }
 
+            BeforeRewrite?.Invoke(own.FilePath);
             changed = AssetLinks.RemapJsonFile(own.FilePath, map, journal: journal);
             if (own.ReplacementPath is { } replacement && File.Exists(replacement))
             {
@@ -797,6 +802,7 @@ public static partial class AssetRelocation
             try
             {
                 var text = BehaviourScriptLinks.Replace(script.Text, replacements);
+                BeforeRewrite?.Invoke(path);
                 // A game's script the project has no data file of yet: its text goes into the project's override of it
                 if (!WriteGuard.CanWrite(path) && OverrideWriter.Takes(requester))
                 {

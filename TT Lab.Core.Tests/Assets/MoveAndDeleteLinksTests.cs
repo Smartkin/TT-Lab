@@ -10,6 +10,7 @@ using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Assets.Overrides;
+using TT_Lab.Blueprints;
 using TT_Lab.Project;
 using TT_Lab.Project.Build;
 using TT_Lab.Project.Links;
@@ -279,6 +280,89 @@ public sealed class MoveAndDeleteLinksTests : IDisposable
         Assert.True(await AssetRelocation.MoveAsync(crate, crates), Said);
         Assert.Equal([crate.URI], SlotsOf(first, nameof(GameObjectData.ObjectSlots)));
         Assert.Equal([crate.URI], SlotsOf(second, nameof(GameObjectData.ObjectSlots)));
+    }
+
+    // Whichever of its rewrites fails, the move is taken back whole: the files it moved and every file it wrote before the failure. A graph
+    // that a game object's metadata and data, another graph's script, the project's override of a game's object, a prefab and a build profile
+    // link to
+    [Theory]
+    [InlineData("metadata")]
+    [InlineData("data")]
+    [InlineData("script")]
+    [InlineData("override")]
+    [InlineData("prefab")]
+    [InlineData("profile")]
+    public async Task AMoveIsTakenBackWhicheverRewriteFails(string failing)
+    {
+        ReadOnly();
+        var mine = AddPackage("Mine", Global);
+        var walk = AddGraph("COM_WALK", mine);
+        // Its blueprint's layout moves with it, and back
+        ((IAsset)walk).GetData<BehaviourGraphData>().Blueprint = BlueprintLayout.Empty.WithState("Waiting", new BlueprintPoint(0, 0));
+        Save(walk);
+        var layout = Path.ChangeExtension(walk.FullDataPath, BlueprintLayoutFile.Extension);
+        Assert.True(File.Exists(layout));
+        var crate = AddObject("Crate", mine, data => data.BehaviourSlots = [walk.URI]);
+        var user = AddGraph("COM_USER", mine, $"\"{walk.URI}\"");
+        var crab = AddObject("Crab", Global);
+        _project.WriteRetail();
+        ((IAsset)crab).GetData<GameObjectData>().BehaviourSlots = [walk.URI];
+        crab.Save();
+        var overridePath = OverrideStore.PathOf(_project.Project.Overrides.Layers.Single(layer => layer.IsWritable), crab.URI);
+        Assert.Contains(walk.URI.ToString(), File.ReadAllText(overridePath));
+        var prefabs = new PrefabLibrary(_project.Project);
+        prefabs.Save(new Prefab
+        {
+            Name = "Walker", Kind = PrefabKind.Instance, Platform = "PS2", Package = mine.URI.ToString(), AssetType = typeof(ObjectInstance).FullName!,
+            DataType = typeof(ObjectInstanceData).FullName!, LayoutID = 0, Data = new JObject { ["SpawnScript"] = new JObject { ["_uri"] = walk.URI.ToString() } }
+        });
+        var profiles = new BuildProfileLibrary(_project.Project);
+        profiles.Save(new BuildProfile { Name = "Walking", ExcludedChunks = [walk.URI.ToString()] });
+        _project.BuildProjectTree(Path.Combine(mine.Name, "Scripts"));
+        var scripts = _project.GetFolder(mine, "Scripts");
+        var files = Files();
+        var oldUri = walk.URI;
+        bool Fails(string rewritten) => failing switch
+        {
+            "metadata" => rewritten == crate.URI.ToString(),
+            "data" => rewritten == crate.FullDataPath,
+            "script" => rewritten == user.FullDataPath,
+            "override" => rewritten.EndsWith(OverrideFile.Extension, StringComparison.Ordinal) && Path.GetFullPath(rewritten) == Path.GetFullPath(overridePath),
+            "prefab" => rewritten.Replace('\\', '/').Contains($"/{PrefabLibrary.FolderName}/"),
+            "profile" => rewritten.Replace('\\', '/').Contains($"/{BuildProfileLibrary.FolderName}/"),
+            _ => throw new ArgumentOutOfRangeException(nameof(failing))
+        };
+        var reached = false;
+        AssetRelocation.BeforeRewrite = rewritten =>
+        {
+            if (Fails(rewritten))
+            {
+                reached = true;
+                throw new IOException("The disk is full");
+            }
+        };
+
+        Assert.False(await AssetRelocation.MoveAsync(walk, scripts));
+
+        Assert.True(reached, Said);
+        Assert.Contains("The disk is full", Said);
+        Assert.Equal(files, Files());
+        Assert.Equal(oldUri, walk.URI);
+        Assert.Same(walk, _project.AssetManager.GetAsset(oldUri));
+        Assert.Equal([oldUri], ((IAsset)crate).GetData<GameObjectData>().BehaviourSlots);
+        Assert.Equal([oldUri], ((IAsset)crab).GetData<GameObjectData>().BehaviourSlots);
+        Assert.DoesNotContain(walk.URI, scripts.Children);
+
+        // Nothing in the way, everything gets the new link
+        AssetRelocation.BeforeRewrite = null;
+        Assert.True(await AssetRelocation.MoveAsync(walk, scripts), Said);
+        Assert.False(File.Exists(layout));
+        Assert.True(File.Exists(Path.ChangeExtension(walk.FullDataPath, BlueprintLayoutFile.Extension)));
+        Assert.Equal([walk.URI], SlotsOf(crate, nameof(GameObjectData.BehaviourSlots)));
+        Assert.Contains(walk.URI.ToString(), File.ReadAllText(user.FullDataPath));
+        Assert.Contains(walk.URI.ToString(), File.ReadAllText(overridePath));
+        Assert.Equal(walk.URI.ToString(), (string)Assert.Single(prefabs.Load()).Data["SpawnScript"]!["_uri"]!);
+        Assert.Equal([walk.URI.ToString()], Assert.Single(profiles.Load()).ExcludedChunks);
     }
 
     // A model file naming a deleted material names the placeholder material, without what Blender made of the deleted one

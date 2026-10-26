@@ -62,6 +62,7 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
                 LoadInternal(fullPath, settings);
             }
 
+            ReadSidecars(project, fullPath);
             Tools.Blender.TakenExports.After(fullPath, exported);
             // After what loading wrote itself (materials made in Blender added to the project), the project's watcher doesn't take it for
             // another program's change
@@ -85,6 +86,68 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
         }
 
         return layers;
+    }
+
+    // The owner's sidecars when it's its data file that's read (a data file of its override's too), never a copy's or a kept one: its own next
+    // to its data file in its package with its layers' deltas (OverrideStore.EffectiveSidecar). A sidecar that can't be read is told and the
+    // data has none of it, its file stays as it is until the data has one of its own. A composed project (the ModManager's) builds and never
+    // reads them
+    private void ReadSidecars(IProject project, string fullPath)
+    {
+        if (this is not ISidecarData sidecars || Owner is not SerializableAsset { IsInternal: false } owner || project.IsComposed ||
+            !AssetFileStamps.PathComparer.Equals(System.IO.Path.GetFullPath(fullPath), System.IO.Path.GetFullPath(owner.FullDataPath)))
+        {
+            return;
+        }
+
+        foreach (var extension in sidecars.SidecarExtensions)
+        {
+            try
+            {
+                if (project.Overrides.EffectiveSidecar(owner, extension, sidecars.SidecarRoot(extension)) is { } sidecar)
+                {
+                    sidecars.ReadSidecar(extension, sidecar);
+                }
+            }
+            catch (Exception exception) when (exception is JsonException or System.IO.InvalidDataException or System.IO.IOException or UnauthorizedAccessException)
+            {
+                Log.WriteLine($"{owner.Alias}'s {extension} file ({owner.SidecarPath(extension)}) couldn't be read, it's left as it is and not used: {exception.Message}",
+                    Log.LogType.Warning);
+            }
+        }
+    }
+
+    // The owner's sidecars next to its own data file in its package when that's the file written, a file only when its text isn't the
+    // sidecar's already. The writer's temporary data file of an override (SaveTo) has none: the override keeps their deltas
+    private void SaveSidecars(string fullPath)
+    {
+        if (this is not ISidecarData sidecars || Owner is not SerializableAsset { IsInternal: false } owner ||
+            !AssetFileStamps.PathComparer.Equals(System.IO.Path.GetFullPath(fullPath), System.IO.Path.GetFullPath(System.IO.Path.Combine(owner.FullPath, owner.Data))))
+        {
+            return;
+        }
+
+        var folder = System.IO.Path.GetDirectoryName(fullPath)!;
+        foreach (var extension in sidecars.SidecarExtensions)
+        {
+            if (sidecars.WriteSidecar(extension) is not { } sidecar)
+            {
+                continue;
+            }
+
+            var path = System.IO.Path.Combine(folder, $"{owner.Name}{extension}");
+            if (System.IO.File.Exists(path) && System.IO.File.ReadAllText(path) == SidecarFiles.ToText(sidecar))
+            {
+                continue;
+            }
+
+            using (WriteGuard.Check(path))
+            {
+                SidecarFiles.Write(path, sidecar);
+            }
+
+            AssetFileStamps.Record(path);
+        }
     }
 
     /// <summary>
@@ -178,6 +241,7 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
 
         AssetFileStamps.Record(fullPath);
         Project.Links.LinkIndex.Written(fullPath);
+        SaveSidecars(fullPath);
     }
 
     public virtual string GetStringified()

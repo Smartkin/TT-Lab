@@ -413,9 +413,10 @@ public static class AssetDataFactory
         return collisionData.WriteTlmNode(file);
     }
 
+    // The template's script laid out, its .blab written with it
     public static AssetCreationStatus CreateBehaviourData(IAsset asset)
     {
-        asset.SetData(new BehaviourGraphData(asset));
+        asset.SetData(new BehaviourGraphData(asset) { Blueprint = BehaviourGraphData.TemplateBlueprint });
         return AssetCreationStatus.Success;
     }
 
