@@ -419,7 +419,7 @@ namespace TT_Lab.Project
         /// </summary>
         internal Plugins.PluginCatalog? PluginCatalog { get; set; }
 
-        private Plugins.PluginCatalog? Catalog => PluginCatalog ?? Plugins.PluginCatalog.Current;
+        internal Plugins.PluginCatalog? Catalog => PluginCatalog ?? Plugins.PluginCatalog.Current;
 
         private Plugins.PluginCatalog? _ownCatalog;
 

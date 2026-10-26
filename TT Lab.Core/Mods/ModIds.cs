@@ -123,7 +123,7 @@ public static class ModIds
             foreach (var group in AssetsOf(project, kind.Key).GroupBy(asset => (Version: project.VersionOf(asset), asset.ID)).OrderBy(group => group.Key.Version).ThenBy(group => group.Key.ID))
             {
                 var holders = group.Select(asset => Of(project, asset)).ToList();
-                if (holders.Any(holder => holder.Mod != null) && holders.Select(holder => holder.Layer).Distinct(StringComparer.Ordinal).Count() > 1)
+                if (holders.Any(holder => holder.Mod != null) && holders.Select(LayerOf).Distinct().Count() > 1)
                 {
                     collisions.Add(new IdCollision(kind.Key, group.Key.Version, group.Key.ID, holders.OrderBy(holder => holder.Asset.ToString(), StringComparer.Ordinal).ToList()));
                 }
@@ -234,6 +234,9 @@ public static class ModIds
         taken.Add(id);
         return id;
     }
+
+    // Which layer the asset is of, the way builds rank them (NewIds): a mod by its ID (two mods can have one name), the game's, the project's
+    private static (string? Mod, bool IsGame) LayerOf(LayerAsset asset) => (asset.Mod, asset.Mod == null && RetailPackages.IsRetail(asset.Asset));
 
     /// <summary>
     /// The layer the asset is of: a mod's packages are its own, the game's packages the game's, the rest the project's

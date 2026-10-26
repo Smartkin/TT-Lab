@@ -486,6 +486,29 @@ public sealed class ModExportTests : IDisposable
         Assert.DoesNotContain(dependencies, dependency => dependency.EndsWith("Objects", StringComparison.Ordinal));
     }
 
+    // A script's links are read the way the link index reads them (ScriptHolders.TargetsOf): a graph naming a graph of a package left out is
+    // refused like any link to it, by the URI it writes and by the name it finds from its package
+    [Fact]
+    public async Task AScriptNamingAGraphOfAPackageLeftOutIsRefused()
+    {
+        var objects = AddUsersPackage("Objects");
+        var helpers = AddUsersPackage("Helpers");
+        objects.AddDependency(helpers.URI);
+        var helper = AddGraph("COM_HELPER", 0x21, "behaviour COM_HELPER {}", helpers);
+        AddGraph("COM_NAMED", 0x23, "behaviour COM_NAMED\n{\n   state Start(COM_HELPER)\n   {\n   }\n}\n", objects);
+        AddGraph("COM_WRITTEN", 0x25, $"behaviour COM_WRITTEN\n{{\n   state Start(\"{helper.URI}\")\n   {{\n   }}\n}}\n", objects);
+        WriteGame();
+        var info = Info();
+        info.ExcludedPackages = ["Helpers"];
+
+        var plan = await PlanAsync(info);
+
+        var links = Assert.Single(plan.Errors, error => error.Message.Contains("lead to what the mod won't have"));
+        Assert.StartsWith("2 links of", links.Message);
+        Assert.Contains($"COM_NAMED links to {helper.URI}", links.Message);
+        Assert.Contains($"COM_WRITTEN links to {helper.URI}", links.Message);
+    }
+
     // Which model Blender made a material for (its BlenderOwner parameter) isn't a link the material needs, the way moving and deleting see
     // it: the model deleted, in a package left out or named by the project's override of the game's material keeps nothing from being
     // exported, with the project's link index or without it. What an asset's data links to that its parameters name too still counts

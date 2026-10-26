@@ -490,25 +490,11 @@ public static class ExportGate
         }
     }
 
-    // What a script refers to of the project's: its URIs, and what its names find from the asset it's of (not the default chunk's particle
-    // systems, named among its particles)
+    // What a script refers to of the project's, the way the link index reads the scripts assets keep (ScriptHolders.TargetsOf): its URIs, and
+    // what its names find from the asset it's of (not the default chunk's particle systems, named among its particles)
     private static List<string> ScriptLinksOf(string script, IAsset requester, bool commandsOnly)
     {
-        var uris = new List<string>();
-        foreach (var reference in BehaviourScriptLinks.Find(script, TT_Lab.Project.Project.GetActionDefinitionsFile(requester), commandsOnly).References)
-        {
-            if (reference.IsUri)
-            {
-                uris.Add(reference.Text);
-            }
-            else if (reference is { IsName: true, Kind: { } kind } && kind != Twinsanity.AgentLab.AgentLabReferenceKind.ParticleSystem
-                     && ScriptReferences.Lookup(requester, kind, reference.Text, true).Target is { } target)
-            {
-                uris.Add(target.Asset.URI.ToString());
-            }
-        }
-
-        return uris;
+        return ScriptHolders.TargetsOf(new ScriptText(requester, commandsOnly ? ScriptPlace.Pack : ScriptPlace.File, script)).Select(uri => uri.ToString()).ToList();
     }
 
     // What the command packs a JSON text keeps refer to (an object's data, a chunk's own values, an override's changes of them)

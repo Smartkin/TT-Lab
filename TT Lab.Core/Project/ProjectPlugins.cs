@@ -218,9 +218,14 @@ public static class ProjectPlugins
     /// isn't older than the one it needs, with why (not installed, disabled, failed, built for another plugin API or another TT Lab, an older
     /// version loaded, which a restart after updating it replaces). The catalog tells what TT Lab found of the plugins it didn't load
     /// </summary>
-    public static string? WhyNotOpenable(Project project, PluginCatalog? catalog = null)
+    public static string? WhyNotOpenable(Project project, PluginCatalog? catalog = null) => WhyNotOpenable(project, CarryingModsOf(project), catalog);
+
+    /// <summary>
+    /// Why the project can't open with the mods given in place of the ones its mods folder has (a shared project's missing mods given, not
+    /// extracted yet)
+    /// </summary>
+    internal static string? WhyNotOpenable(Project project, IReadOnlyList<CarryingMod> mods, PluginCatalog? catalog)
     {
-        var mods = CarryingModsOf(project);
         var problems = Problems(NeedsOf(project, mods), catalog ?? PluginCatalog.Current, mods);
         return problems.Count == 0
             ? null

@@ -280,6 +280,39 @@ public sealed class CarriedPluginsTests(LoadedTestPlugin plugin) : IDisposable
         Assert.Single(_asked);
     }
 
+    // A copy a program has loaded holds its marker open, which keeps every program's cleanup of the copies (Forget consent) from deleting it:
+    // on Linux its files went from under the program that loaded it. What no program holds goes
+    [Fact]
+    public async Task ACopyAProgramHasLoadedIsntDeleted()
+    {
+        var carried = InstallCarrier("a.carrier", Source("tests.carryheld"));
+        Assert.Null(await OpenAsync(true));
+        var copy = CarriedParts.FolderOf(_root.Path, carried);
+        // As another program would have it loaded: held, of an ID this one doesn't have loaded
+        TestPlugins.Unload(PluginLoader.Find("tests.carryheld")!);
+        var copies = Path.Combine(_root.Path, PluginCatalog.CarriedFolder, "tests.carryheld");
+        var unloaded = Path.Combine(copies, "0.9.0-aaaaaaaaaaaa");
+        var other = Path.Combine(copies, "0.8.0-bbbbbbbbbbbb");
+        foreach (var folder in new[] { unloaded, other })
+        {
+            Directory.CreateDirectory(folder);
+            await File.WriteAllTextAsync(Path.Combine(folder, PluginManifest.FileName), "{}");
+        }
+
+        // Another program's hold of a copy, the way loading it holds it
+        using (new FileStream(Path.Combine(other, CarriedParts.HeldMarker), FileMode.OpenOrCreate, FileAccess.Read, FileShare.ReadWrite))
+        {
+            Assert.Equal(1, CarriedParts.DeleteUnloadedCopies(_root.Path));
+            Assert.False(Directory.Exists(unloaded));
+            Assert.True(File.Exists(Path.Combine(other, PluginManifest.FileName)));
+        }
+
+        Assert.Equal(1, CarriedParts.DeleteUnloadedCopies(_root.Path));
+        Assert.False(Directory.Exists(other));
+        Assert.True(File.Exists(Path.Combine(copy, PluginManifest.FileName)));
+        Assert.True(File.Exists(Path.Combine(copy, PluginManifest.CoreFolder, "TestPlugin.Core.dll")));
+    }
+
     // The files a mod carries have to be the part its manifest names: another part isn't asked about, nor run
     [Fact]
     public async Task APartThatIsntTheOneItsModNamesDoesntRun()
@@ -412,6 +445,40 @@ public sealed class CarriedPluginsTests(LoadedTestPlugin plugin) : IDisposable
             }
 
             RegisterAgain(taken);
+        }
+    }
+
+    // A shared project's missing mod carrying an older part of a plugin than the one the project's file records: the project's need is weighed
+    // first, so the part isn't asked about or run (the project wouldn't open with it), and the project is refused naming the plugin before
+    // anything is extracted
+    [Fact]
+    public async Task AMissingModsPartOlderThanTheProjectNeedsIsntAskedAbout()
+    {
+        var mod = new TestMod(Project, "a.older");
+        CarriedPlugins.Carry(mod, Source("tests.carryolder"));
+        mod.Install();
+        Project.Project.Plugins = [new ProjectPlugin("tests.carryolder", "Carried older", "1.2.0", true)];
+        Project.Project.WriteProjectFile();
+        var package = mod.Pack(Path.Combine(_sources.Path, "a.older.ttmod"));
+        Directory.Delete(mod.Root, true);
+        Project.Manager.CloseProject();
+        try
+        {
+            var refused = await OpenAsync(true, manager => manager.AskForMods = _ => Task.FromResult<IReadOnlyList<string>?>([package]));
+
+            Assert.NotNull(refused);
+            Assert.Contains("Test needs plugins TT Lab hasn't loaded: Carried older (tests.carryolder 1.2.0; the project marks it as needed and the mod Mod a.older " +
+                            "carries it): it isn't installed, and the mod Mod a.older carries 1.0.0, which doesn't meet the project's 1.2.0", refused);
+            Assert.Empty(_asked);
+            Assert.Null(PluginLoader.Find("tests.carryolder"));
+            Assert.False(Directory.Exists(mod.Root));
+        }
+        finally
+        {
+            if (PluginLoader.Find("tests.carryolder") is { } copy)
+            {
+                TestPlugins.Unload(copy);
+            }
         }
     }
 
