@@ -1,13 +1,18 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
 using TT_Lab.ModManager.Services;
+using TT_Lab.Mods.Install;
 using TT_Lab.Util;
 
 namespace TT_Lab.ModManager.ViewModels;
 
-// The Settings window: the library folder, the data folder (the release caches and extracted mods, the user's ModManager folder when empty),
-// PCSX2's executable or Flatpak and its arguments (the core's Pcsx2Path and Pcsx2Arguments, which Play goes by) and the memory an install's
-// build keeps within (the core's BuildMemoryBudget). Taken with Apply, the window's OK
+// The Settings window: the library folder, the data folder (the release caches and extracted mods, the user's ModManager folder when empty)
+// with each release's cache, its size and Clear, PCSX2's executable or Flatpak and its arguments (the core's Pcsx2Path and Pcsx2Arguments,
+// which Play goes by) and the memory an install's build keeps within (the core's BuildMemoryBudget). Taken with Apply, the window's OK
 public sealed class SettingsViewModel : ViewModelBase
 {
     private readonly IDialogs _dialogs;
@@ -28,7 +33,20 @@ public sealed class SettingsViewModel : ViewModelBase
         _memoryBudget = Preferences.GetPreference<double>(Preferences.BuildMemoryBudget).ToString(CultureInfo.InvariantCulture);
         BrowseLibrary = new Command(async () => LibraryFolder = await _dialogs.PickFolderAsync("The library of mods", LibraryFolder) ?? LibraryFolder);
         BrowseData = new Command(async () => DataFolder = await _dialogs.PickFolderAsync("The ModManager's data folder", DataFolderShown) ?? DataFolder);
+        CachesRead = ReadCachesAsync();
     }
+
+    // The release caches of the data folder in use (one changed here takes its caches along only once it's applied)
+    public IReadOnlyList<CacheRow> Caches
+    {
+        get => _caches;
+        private set => Set(ref _caches, value);
+    }
+
+    // Done once the caches are read, their sizes take a while
+    public Task CachesRead { get; }
+
+    private IReadOnlyList<CacheRow> _caches = [];
 
     public string LibraryFolder
     {
@@ -112,6 +130,17 @@ public sealed class SettingsViewModel : ViewModelBase
         return true;
     }
 
+    private async Task ReadCachesAsync()
+    {
+        var cache = new RetailCache(ModManagerSettings.DataFolderPath);
+        var caches = await Task.Run(cache.List);
+        Caches = caches.Select(info => new CacheRow(info, async row =>
+        {
+            await cache.ClearAsync(row.Folder);
+            Caches = Caches.Where(other => other != row).ToList();
+        })).ToList();
+    }
+
     private void Check()
     {
         if (string.IsNullOrWhiteSpace(LibraryFolder))
@@ -127,4 +156,24 @@ public sealed class SettingsViewModel : ViewModelBase
             Problem = null;
         }
     }
+}
+
+// A release's cache of the data folder: its release, the room it takes, and Clear, which deletes it (the next install makes it again)
+public sealed class CacheRow : ViewModelBase
+{
+    public CacheRow(CachedReleaseInfo info, Func<CacheRow, Task> clear)
+    {
+        Folder = info.Folder;
+        Name = info.Record?.Name ?? Path.GetFileName(info.Folder);
+        Size = info.Bytes >= 1L << 30 ? $"{info.Bytes / (double)(1L << 30):0.0} GB" : $"{info.Bytes / (double)(1 << 20):0.0} MB";
+        Clear = new Command(() => clear(this));
+    }
+
+    public string Folder { get; }
+
+    public string Name { get; }
+
+    public string Size { get; }
+
+    public Command Clear { get; }
 }

@@ -4,6 +4,7 @@ using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData;
+using TT_Lab.Util;
 
 namespace TT_Lab.Assets;
 
@@ -203,7 +204,7 @@ public sealed class ChunkOverrideSession(LevelChunk chunk)
             var document = new JObject { [AssetOverrides.DataProperty] = JObject.FromObject(data) };
             AssetOverrides.Apply(document, values);
             using var reader = document[AssetOverrides.DataProperty]!.CreateReader();
-            JsonSerializer.Create(new JsonSerializerSettings { ObjectCreationHandling = ObjectCreationHandling.Replace }).Populate(reader, data);
+            JsonSerializer.Create(TwinTypeBinder.ReadSettings()).Populate(reader, data);
         }
         else
         {

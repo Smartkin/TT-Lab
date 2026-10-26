@@ -73,7 +73,7 @@ public sealed class LinkIndex
     private readonly CancellationTokenSource _stop = new();
     private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Dictionary<string, string[]> _dependencies = new(StringComparer.Ordinal);
-    private readonly string _coreFingerprint = LinkIndexFile.CoreFingerprint();
+    private readonly string _coreFingerprint;
     private readonly string _extractorsFingerprint = LinkExtractors.Fingerprint();
     private Thread? _thread;
     private int _stopped;
@@ -102,6 +102,7 @@ public sealed class LinkIndex
         _manager = manager;
         _options = options;
         _projectPath = project.ProjectPath;
+        _coreFingerprint = LinkIndexFile.CoreFingerprint(project.Mods);
     }
 
     public IProject Project => _project;

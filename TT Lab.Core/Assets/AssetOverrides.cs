@@ -7,6 +7,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Serialization;
 using TT_Lab.AssetData;
+using TT_Lab.Util;
 
 namespace TT_Lab.Assets;
 
@@ -103,7 +104,7 @@ public static class AssetOverrides
             var source = (AbstractAssetData)Activator.CreateInstance(data.GetType(), view)!;
             using (var reader = document[DataProperty]!.CreateReader())
             {
-                JsonSerializer.Create(new JsonSerializerSettings { ObjectCreationHandling = ObjectCreationHandling.Replace }).Populate(reader, source);
+                JsonSerializer.Create(TwinTypeBinder.ReadSettings()).Populate(reader, source);
             }
 
             set.AddRange(dataValues.Select(value => SetValue(source, data, value.Key, 1)).OfType<string>());
@@ -455,7 +456,7 @@ public static class AssetOverrides
         var viewData = (AbstractAssetData)Activator.CreateInstance(data.GetType(), view)!;
         using (var reader = document[DataProperty]!.CreateReader())
         {
-            JsonSerializer.Create(new JsonSerializerSettings { ObjectCreationHandling = ObjectCreationHandling.Replace }).Populate(reader, viewData);
+            JsonSerializer.Create(TwinTypeBinder.ReadSettings()).Populate(reader, viewData);
         }
 
         view.SetViewData(viewData);

@@ -13,8 +13,9 @@ public class Package : SerializableAsset
 {
     public override string SavePath => Name;
     protected override string SavePathInPackage => string.Empty;
-    // A package's file is in its own folder, its URI names no package above it
-    protected override string LoadPath => Path.Combine("assets", SavePath);
+    // A package's file is in its own folder, its URI names no package above it: the project's own packages' in its assets folder, a mod's in
+    // its mod's folder (IProject.PackageRoot)
+    protected override string LoadPath => PackageRootOf(new LabURI($"res://{Name}"));
 
     [JsonProperty(Required = Required.Always)]
     [Editable]
@@ -70,7 +71,7 @@ public class Package : SerializableAsset
             return;
         }
 
-        var path = Path.Combine(ProjectContext.Current!.ProjectPath, "assets", SavePath);
+        var path = Path.Combine(ProjectContext.Current!.ProjectPath, LoadPath);
         WriteGuard.CheckReadOnly(path);
         Directory.CreateDirectory(path);
         var file = Path.Combine(path, $"{Name}.json");

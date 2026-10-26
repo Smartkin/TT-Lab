@@ -129,6 +129,8 @@ public sealed class RetailAssetsTests : IDisposable
         public Task<LegacySwitchOff> AskLegacySwitchOffAsync(int written) => Task.FromResult(LegacySwitchOff.Cancel);
 
         public IProgressSession ShowProgress(string title) => new LoggedProgress(title);
+
+        public Task<IReadOnlyList<string>?> AskForModsAsync(MissingModsRequest request) => Task.FromResult<IReadOnlyList<string>?>(null);
     }
 
     [Fact]

@@ -1,0 +1,230 @@
+using System;
+using System.ComponentModel;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Threading;
+using TT_Lab.ModManager.Services;
+using TT_Lab.Mods.Install;
+
+namespace TT_Lab.ModManager.ViewModels;
+
+// The disc bar's install: Build Image runs the plan the model has on the disc into the image the disc bar names (ModInstaller), its phase and
+// progress shown, Cancel stops it leaving the last image as it was, and Play boots a PS2 image in PCSX2 once it's there
+public sealed class InstallViewModel : ViewModelBase
+{
+    private readonly ModManagerModel _model;
+    private readonly DiscViewModel _disc;
+    private readonly IInstaller _installer;
+    private readonly IGameLauncher _launcher;
+    private CancellationTokenSource? _running;
+    private string _phase = string.Empty;
+    private string _step = string.Empty;
+    private double _progress;
+    private bool _isProgressKnown;
+    private string? _result;
+    private bool _failed;
+
+    public InstallViewModel(ModManagerModel model, DiscViewModel disc, IInstaller installer, IGameLauncher launcher)
+    {
+        _model = model;
+        _disc = disc;
+        _installer = installer;
+        _launcher = launcher;
+        Install = new Command(InstallAsync, () => WhyNotInstall == null);
+        Cancel = new Command(() => _running?.Cancel(), () => IsInstalling);
+        Play = new Command(PlayImage, () => WhyNotPlay == null);
+        _model.Changed += Refresh;
+        _disc.PropertyChanged += OnDiscChanged;
+    }
+
+    public Command Install { get; }
+
+    public Command Cancel { get; }
+
+    public Command Play { get; }
+
+    public bool IsInstalling => _running != null;
+
+    // The phase the install is in, told the way the player reads it
+    public string Phase
+    {
+        get => _phase;
+        private set => Set(ref _phase, value);
+    }
+
+    public string Step
+    {
+        get => _step;
+        private set => Set(ref _step, value);
+    }
+
+    // How far the phase got, while it can tell (IsProgressKnown)
+    public double Progress
+    {
+        get => _progress;
+        private set => Set(ref _progress, value);
+    }
+
+    public bool IsProgressKnown
+    {
+        get => _isProgressKnown;
+        private set => Set(ref _isProgressKnown, value);
+    }
+
+    // How the last install went: the image made, or why not
+    public string? Result
+    {
+        get => _result;
+        private set => Set(ref _result, value);
+    }
+
+    public bool Failed
+    {
+        get => _failed;
+        private set => Set(ref _failed, value);
+    }
+
+    // Why Build Image is off: an install running, the plan's reason, no image to write or one over the disc
+    public string? WhyNotInstall
+    {
+        get
+        {
+            if (IsInstalling)
+            {
+                return "The image is being made";
+            }
+
+            if (_model.Plan.WhyNotReady is { } why)
+            {
+                return why;
+            }
+
+            return string.IsNullOrWhiteSpace(_disc.Output) ? "Choose where the image goes" : ModInstallRequest.WhyNotOutput(_disc.Input, _disc.Output);
+        }
+    }
+
+    // Why Play is off: an install running, an image of the Xbox version or none yet
+    public string? WhyNotPlay
+    {
+        get
+        {
+            if (IsInstalling)
+            {
+                return "The image is being made";
+            }
+
+            if (_disc.Platform != "PS2")
+            {
+                return "PCSX2 plays the PS2 version's images, the Xbox version's play in an Xbox emulator";
+            }
+
+            return string.IsNullOrWhiteSpace(_disc.Output) || !File.Exists(_disc.Output) ? "Make the image first" : null;
+        }
+    }
+
+    // An install of the plan made its image, with what the mods do to each other
+    public event Action<ModInstallResult, InstallPlan>? Installed;
+
+    // An install of the plan was refused or failed
+    public event Action<ModInstallException, InstallPlan>? Refused;
+
+    public void Detach()
+    {
+        _running?.Cancel();
+        _model.Changed -= Refresh;
+        _disc.PropertyChanged -= OnDiscChanged;
+    }
+
+    private async Task InstallAsync()
+    {
+        var plan = _model.Plan;
+        var request = new ModInstallRequest { Plan = plan, Disc = _disc.Input, Output = _disc.Output, DataFolder = ModManagerSettings.DataFolderPath };
+        using var running = new CancellationTokenSource();
+        _running = running;
+        Result = null;
+        Failed = false;
+        Show(new InstallProgress(InstallPhase.Plan, "Checking the mods"));
+        Refresh();
+        try
+        {
+            var result = await _installer.RunAsync(request, new UiProgress(this), running.Token);
+            Show(new InstallProgress(InstallPhase.Done, $"Made {Path.GetFileName(result.Image)}", 1));
+            Result = $"Made {result.Image} in {result.Elapsed:hh\\:mm\\:ss}";
+            Installed?.Invoke(result, plan);
+        }
+        catch (OperationCanceledException)
+        {
+            Result = "Cancelled, the image is as it was";
+        }
+        catch (ModInstallException exception)
+        {
+            Result = exception.Message;
+            Failed = true;
+            Refused?.Invoke(exception, plan);
+        }
+        finally
+        {
+            _running = null;
+            Refresh();
+        }
+    }
+
+    private void PlayImage()
+    {
+        try
+        {
+            _launcher.Play(_disc.Output);
+            Result = $"Playing {Path.GetFileName(_disc.Output)} in PCSX2";
+            Failed = false;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or IOException or Win32Exception)
+        {
+            Result = exception.Message;
+            Failed = true;
+            Log.WriteLine($"{_disc.Output} couldn't be played: {exception.Message}", Log.LogType.Warning);
+        }
+    }
+
+    private void Show(InstallProgress progress)
+    {
+        Phase = InstallProgress.NameOf(progress.Phase);
+        Step = progress.Step;
+        IsProgressKnown = progress.Fraction != null;
+        Progress = progress.Fraction ?? 0;
+    }
+
+    private void OnDiscChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(DiscViewModel.Output) or nameof(DiscViewModel.Platform) or nameof(DiscViewModel.Input))
+        {
+            Refresh();
+        }
+    }
+
+    private void Refresh()
+    {
+        Raise(nameof(IsInstalling));
+        Raise(nameof(WhyNotInstall));
+        Raise(nameof(WhyNotPlay));
+        Install.RaiseCanExecuteChanged();
+        Cancel.RaiseCanExecuteChanged();
+        Play.RaiseCanExecuteChanged();
+    }
+
+    // The install's reports shown on the UI thread, in the order they came
+    private sealed class UiProgress(InstallViewModel owner) : IProgress<InstallProgress>
+    {
+        public void Report(InstallProgress value)
+        {
+            if (Dispatcher.UIThread.CheckAccess())
+            {
+                owner.Show(value);
+            }
+            else
+            {
+                Dispatcher.UIThread.Post(() => owner.Show(value));
+            }
+        }
+    }
+}

@@ -28,7 +28,7 @@ public static class AssetPlacement
             return null;
         }
 
-        return $"{folder.Alias} is in the game's package {folder.Package.GetPackageName()}, which is read-only: make it in one of your packages";
+        return $"{folder.Alias} is in {PackageAccess.Describe(folder.Package)}, which is read-only: make it in one of your packages";
     }
 
     /// <summary>

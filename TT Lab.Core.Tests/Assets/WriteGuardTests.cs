@@ -277,6 +277,25 @@ public sealed class WriteGuardTests : IDisposable
         Assert.Equal([ogi.URI], LegacyWrites.Of(Project.Project));
     }
 
+    // The project's override of a game's asset goes where its URI puts it in the project's overrides, never out of them: one whose URI climbs
+    // out of its folders and back to its files (what a mod's could, ModFiles refuses those) isn't saved, nothing is written or deleted
+    [Fact]
+    public void AnOverrideNeverGoesOutOfTheProjectsOverrides()
+    {
+        Open(legacy: false);
+        var crab = AddCrab();
+        Project.WriteRetail();
+        var package = crab.Package.GetPackageName();
+        crab.URI = new LabURI($"res://{package}/../../assets/{package}/GameObject/Crab");
+        Assert.True(File.Exists(Path.Combine(crab.FullPath, "Crab.json")));
+        ((IAsset)crab).GetData<GameObjectData>().ExitPointCount = 5;
+
+        var refusal = Assert.Throws<ProjectException>(() => crab.Save());
+
+        Assert.Contains("outside the project's overrides", refusal.Message);
+        Assert.False(Directory.Exists(Path.Combine(Project.AssetsPath, "assets")));
+    }
+
     // Moving what the project made, that a game's asset links to in the project's override of it, gives the override the new link: the game's
     // files stay as they were, and so do the game's packages' dependencies, the project's own package keeps the link
     [Fact]

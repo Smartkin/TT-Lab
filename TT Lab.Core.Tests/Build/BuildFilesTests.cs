@@ -76,6 +76,28 @@ public sealed class BuildFilesTests : IDisposable
         Assert.Equal([2], File.ReadAllBytes(Path.Combine(disc, "Crash6", "Crash.BD")));
     }
 
+    // The folder has the version's files and nothing else: what's left of a chunk the project no longer has (an install's of other mods) goes,
+    // with the folders that leaves empty, and the files the build keeps stay as they were
+    [Fact]
+    public void TheFolderHasNothingOfChunksTheProjectNoLongerHas()
+    {
+        var files = Project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+        var defaultChunk = Path.Combine(files, "Startup", "Default.rm2");
+        var built = File.GetLastWriteTimeUtc(defaultChunk);
+        var gone = Path.Combine(files, "Levels", "mods", "crabland");
+        Directory.CreateDirectory(Path.GetDirectoryName(gone)!);
+        File.WriteAllBytes($"{gone}.rm2", [1]);
+        File.WriteAllBytes($"{gone}.sm2", [1]);
+        File.WriteAllBytes(Path.Combine(files, "Language", "Code", "French.txt"), [1]);
+
+        Project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+
+        Assert.False(Directory.Exists(Path.Combine(files, "Levels", "mods")));
+        Assert.True(Directory.Exists(Path.Combine(files, "Levels")));
+        Assert.Equal(["English.txt"], Directory.GetFiles(Path.Combine(files, "Language", "Code")).Select(Path.GetFileName));
+        Assert.Equal(built, File.GetLastWriteTimeUtc(defaultChunk));
+    }
+
     [Fact]
     public void ACancelledBuildStopsBeforeWritingAnything()
     {

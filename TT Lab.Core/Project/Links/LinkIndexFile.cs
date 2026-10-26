@@ -17,11 +17,13 @@ internal static class LinkIndexFile
     public static string PathOf(string projectPath) => Path.Combine(projectPath, "build", "cache", "links.ttindex");
 
     /// <summary>
-    /// TT Lab's code the links were read by: the core's and TwinTech's (the scripts' lexer) versions
+    /// TT Lab's code the links were read by: the core's and TwinTech's (the scripts' lexer) versions, and the mods the project depends on,
+    /// which names in scripts are found among (another mod or another order of them is another index)
     /// </summary>
-    public static string CoreFingerprint()
+    public static string CoreFingerprint(IReadOnlyList<ProjectMod>? mods = null)
     {
-        return $"{typeof(LinkIndexFile).Assembly.ManifestModule.ModuleVersionId:N}+{typeof(Twinsanity.AgentLab.AgentLabLexer).Assembly.ManifestModule.ModuleVersionId:N}";
+        var code = $"{typeof(LinkIndexFile).Assembly.ManifestModule.ModuleVersionId:N}+{typeof(Twinsanity.AgentLab.AgentLabLexer).Assembly.ManifestModule.ModuleVersionId:N}";
+        return mods is not { Count: > 0 } ? code : $"{code}|{string.Join("|", mods.Select(mod => $"{mod.Id}@{mod.Version}@{mod.Sha256}"))}";
     }
 
     /// <summary>

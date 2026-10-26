@@ -164,6 +164,48 @@ public sealed class InstallPlanTests
         Assert.Contains("c.three and b.two carry other parts of the plugin x.water 1.2.0: b.two's is used", Assert.Single(differing.Warnings).Message);
     }
 
+    // The version of a mod an engine is built on is the one taken, the newest that fits would make the chain refuse it
+    [Fact]
+    public void AnEngineTakesTheVersionItsBuiltOn()
+    {
+        var older = Mod("a.one", "1.0.0", engine: Engine('1'));
+        var newer = Mod("a.one", "1.1.0", engine: Engine('5'));
+        var b = Mod("b.two", dependencies: ["a.one ^1.0.0"], engine: Engine('2', new EngineBase("a.one", "1.0.0", TestMods.Hash('1'))));
+
+        var plan = Plan(Library(older, newer, b), ["b.two"]);
+
+        Assert.Empty(plan.Problems);
+        Assert.Equal(["a.one 1.0.0", "b.two 1.0.0"], plan.Mods.Select(mod => $"{mod.Id} {mod.Version}"));
+        Assert.Equal(["a.one", "b.two"], plan.Engine.Chain.Select(mod => mod.Id));
+        // Without the version it's built on the plan says so
+        Assert.Contains("b.two's engine changes are built on its 1.0.0", Problems(Plan(Library(newer, b), ["b.two"])));
+    }
+
+    // Versions that depend on each other's other versions never settle: told, naming the mods
+    [Fact]
+    public void VersionsThatNeverSettleAreNamed()
+    {
+        var library = Library(Mod("a.one", "2.0.0", dependencies: ["b.two ^1.0.0"]), Mod("a.one", "1.0.0", dependencies: ["b.two ^2.0.0"]),
+            Mod("b.two", "2.0.0", dependencies: ["a.one ^1.0.0"]), Mod("b.two", "1.0.0", dependencies: ["a.one ^2.0.0"]));
+
+        var plan = Plan(library, ["a.one", "b.two"]);
+
+        var problem = plan.Problems.Single(problem => problem.Message.Contains("settle"));
+        Assert.Equal("No versions of a.one and b.two settle: each choice of one changes which versions of the others the mods depending on them take", problem.Message);
+        Assert.Equal(["a.one", "b.two"], problem.Mods);
+    }
+
+    // Until the ModManager loads plugins, asking first, a mod carrying one can't be installed
+    [Fact]
+    public void AModCarryingPluginsIsRefusedForNow()
+    {
+        var plan = Plan(Library(Mod("a.one", plugins: [Plugin("x.water", "1.0.0")]), Mod("b.two")), ["a.one", "b.two"]);
+
+        var problem = Assert.Single(plan.Problems);
+        Assert.Equal("a.one carries plugins (x.water 1.0.0), which this ModManager can't load yet", problem.Message);
+        Assert.Equal(["a.one"], problem.Mods);
+    }
+
     [Fact]
     public void TheEngineChainIsChecked()
     {

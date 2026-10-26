@@ -31,7 +31,8 @@ public static class BehaviourReferences
             return assets.FindByName<BehaviourGraph>(requester, reference);
         }
 
-        var matches = assets.GetAllAssetsOf<BehaviourGraph>().Where(graph => graph.InvariantName == reference && string.IsNullOrEmpty(graph.Variation)).ToList();
+        // What the project or a mod made is found like the game's (AssetManager.HasNoVariation)
+        var matches = assets.GetAllAssetsOf<BehaviourGraph>().Where(graph => graph.InvariantName == reference && assets.HasNoVariation(graph)).ToList();
         return matches.Count == 1 ? matches[0] : null;
     }
 

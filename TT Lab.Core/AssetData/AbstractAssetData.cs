@@ -9,6 +9,7 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Overrides;
 using TT_Lab.Project;
+using TT_Lab.Util;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.AssetData;
@@ -93,8 +94,7 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
     /// </summary>
     internal void ReadLayered(String fullPath, OverrideStore store, IReadOnlyList<LayerOverride> layers, JsonSerializerSettings? settings)
     {
-        settings ??= new JsonSerializerSettings();
-        settings.ObjectCreationHandling = ObjectCreationHandling.Replace;
+        settings = TwinTypeBinder.ReadSettings(settings);
         try
         {
             Fill(this, store.WithDataValues(AssetFiles.ReadJson(fullPath), Owner, GetType(), layers), settings);
@@ -140,9 +140,7 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
         using System.IO.StreamReader reader = new(fs);
         // Read as it's parsed, OGIs keep hundreds of megabytes of animations in theirs and the whole text took several times that
         using var jsonReader = new JsonTextReader(reader);
-        settings ??= new JsonSerializerSettings();
-        settings.ObjectCreationHandling = ObjectCreationHandling.Replace;
-        JsonSerializer.Create(settings).Populate(jsonReader, this);
+        JsonSerializer.Create(TwinTypeBinder.ReadSettings(settings)).Populate(jsonReader, this);
         OnRead();
         DisposedValue = false;
     }
@@ -160,7 +158,7 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
     /// </summary>
     public void PopulateFrom(string json)
     {
-        JsonConvert.PopulateObject(json, this, new JsonSerializerSettings { ObjectCreationHandling = ObjectCreationHandling.Replace });
+        JsonConvert.PopulateObject(json, this, TwinTypeBinder.ReadSettings());
         OnRead();
     }
 

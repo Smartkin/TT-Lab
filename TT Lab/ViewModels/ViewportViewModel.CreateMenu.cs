@@ -440,8 +440,9 @@ public partial class ViewportViewModel
             .OrderBy(other => other.Package == chunk.Package ? 0 : 1).ThenBy(other => other.URI.ToString(), StringComparer.Ordinal)
             .FirstOrDefault();
         var position = NewResourcePosition();
-        var at = mat4.Translate(position).ToTwin();
-        var link = new ChunkLink { Path = target?.URI ?? LabURI.Empty, ObjectMatrix = at, ChunkMatrix = at, LoadingWall = ChunkLink.WallAt(position) };
+        var at = mat4.Translate(position);
+        // The object matrix is the chunk matrix's inverse, what the inspector keeps it
+        var link = new ChunkLink { Path = target?.URI ?? LabURI.Empty, ObjectMatrix = at.Inverse.ToTwin(), ChunkMatrix = at.ToTwin(), LoadingWall = ChunkLink.WallAt(position) };
         return CreateElement(typeof(ChunkLinks), $"AssetData.{nameof(ChunkLinksData.Links)}", link, "Placed a chunk link");
     }
 

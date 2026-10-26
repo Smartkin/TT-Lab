@@ -9,7 +9,7 @@
     <DockPanel>
         <!-- The disc bar: the game's disc, its release and check, the image to write, whether the mods can be installed -->
         <Border DockPanel.Dock="Top" Padding="12,10" BorderThickness="0,0,0,1" BorderBrush="#40808080">
-            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Game disc" VerticalAlignment="Center" Margin="0,0,8,0" />
                 <ComboBox Grid.Row="0" Grid.Column="1" x:Name="Platform" ItemsSource="{Binding Disc.Platforms}" SelectedItem="{Binding Disc.Platform}"
                           MinWidth="80" Margin="0,0,8,0" ToolTip.Tip="The version of the game: each has its disc and image" />
@@ -31,8 +31,29 @@
                         HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
 
                 <DockPanel Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="5" Margin="0,10,0,0">
-                    <Button DockPanel.Dock="Right" Content="Settings..." Command="{Binding OpenSettings}" />
+                    <Button DockPanel.Dock="Right" Content="Settings..." Command="{Binding OpenSettings}" Margin="12,0,0,0" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                        <Button x:Name="BuildImage" Content="Build image" Command="{Binding Install.Install}" Classes="accent"
+                                ToolTip.Tip="{Binding Install.WhyNotInstall, TargetNullValue='Installs the mods on the disc into the image'}" />
+                        <Button x:Name="CancelInstall" Content="Cancel" Command="{Binding Install.Cancel}" IsVisible="{Binding Install.IsInstalling}" />
+                        <Button x:Name="Play" Content="Play in PCSX2" Command="{Binding Install.Play}"
+                                ToolTip.Tip="{Binding Install.WhyNotPlay, TargetNullValue='Boots the image in PCSX2'}" />
+                    </StackPanel>
                     <TextBlock x:Name="PlanStatus" Text="{Binding PlanStatus}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+
+                <!-- The install's phase and progress while it runs, how it went once it's done -->
+                <DockPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="5" Margin="0,6,0,0">
+                    <ProgressBar DockPanel.Dock="Right" Width="220" Minimum="0" Maximum="1" Value="{Binding Install.Progress}"
+                                 IsIndeterminate="{Binding !Install.IsProgressKnown}" IsVisible="{Binding Install.IsInstalling}" Margin="8,0,0,0" />
+                    <StackPanel>
+                        <TextBlock x:Name="InstallPhase" IsVisible="{Binding Install.IsInstalling}" TextWrapping="Wrap">
+                            <Run Text="{Binding Install.Phase}" FontWeight="SemiBold" />
+                            <Run Text="{Binding Install.Step}" />
+                        </TextBlock>
+                        <TextBlock x:Name="InstallResult" Text="{Binding Install.Result}" TextWrapping="Wrap" Classes.Problem="{Binding Install.Failed}"
+                                   IsVisible="{Binding Install.Result, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
                 </DockPanel>
             </Grid>
         </Border>
@@ -61,7 +82,10 @@
                             <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Hint}">
                                 <CheckBox Grid.Column="0" IsChecked="{Binding IsEnabled}" IsEnabled="{Binding IsValid}" VerticalAlignment="Top" />
                                 <StackPanel Grid.Column="1" Margin="4,4,8,4">
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock TextTrimming="CharacterEllipsis">
+                                        <Run Text="{Binding Name}" FontWeight="SemiBold" />
+                                        <Run Text="{Binding Version}" FontSize="11" Foreground="Gray" />
+                                    </TextBlock>
                                     <TextBlock Text="{Binding Authors}" FontSize="11" Opacity="0.7" TextTrimming="CharacterEllipsis" />
                                     <ItemsControl ItemsSource="{Binding Badges}">
                                         <ItemsControl.ItemsPanel>
@@ -130,6 +154,18 @@
                             </ContentControl.ContentTemplate>
                         </ContentControl>
                     </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Conflicts">
+                    <DockPanel Margin="0,6,0,0">
+                        <TextBlock DockPanel.Dock="Top" x:Name="ConflictsSummary" Text="{Binding Conflicts.Summary}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                        <ListBox x:Name="ConflictsList" ItemsSource="{Binding Conflicts.Lines}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ConflictLine">
+                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Classes.Problem="{Binding IsBlocking}" />
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
                 </TabItem>
                 <TabItem Header="Log">
                     <ListBox x:Name="LogList" ItemsSource="{Binding Log.Lines}" FontFamily="monospace" FontSize="11">

@@ -9,7 +9,9 @@ namespace TT_Lab.Util;
 /// the lifetime is over. Left to the process's end, the connection went down on its own thread, its observers handed that to the UI
 /// thread's dispatcher (a synchronous Send) which had stopped, and every quit logged the TaskCanceledException as a crash. Disposing
 /// it tells the observers nothing. Not sooner: the lifetime's Exit comes while a window is being torn down, whose menu then found the
-/// connection disposed. Avalonia keeps it in an internal class, reached by reflection: recheck it after updating Avalonia
+/// connection disposed. Avalonia keeps it in an internal class, reached by reflection: recheck it after updating Avalonia. TT Lab and the
+/// ModManager both compile this file (their project files link it), each a type of its own: the ModManager references nothing of TT Lab's
+/// editor
 /// </summary>
 public static class DBusShutdown
 {

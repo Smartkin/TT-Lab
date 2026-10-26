@@ -289,7 +289,7 @@ public class AssetManager
         // chunk and the items without a variant, instances belong to their chunk without being variants
         var newAssets = NewAssetVariation?.Invoke();
         var variation = VariationOf(requester, newAssets);
-        var candidates = _assets.GetValuesByTypeAndId(type, id).Where(f => (HasNoVariation(f.Variation, newAssets) || f.Variation == variation)
+        var candidates = _assets.GetValuesByTypeAndId(type, id).Where(f => (HasNoVariation(f, newAssets) || f.Variation == variation)
                                                                           && (layoutId != null || f.LayoutID == layoutId)).ToList();
         // The PS2 and Xbox versions' assets share IDs, only the ones of packages the requester's (home) package depends on count. Packages
         // depending on the requester's are the last resort, then for what's kept in the project's package (what the project added to the
@@ -339,25 +339,34 @@ public class AssetManager
         return string.IsNullOrEmpty(chunk) ? string.Empty : chunk.Replace('\\', '_').Replace('/', '_');
     }
 
-    // What the project makes has its own package's ID as its variation (NewAssetVariation), which lookups take for none: the game's assets
-    // find it like any other
-    private static Boolean HasNoVariation(String? variation, String? newAssets) => string.IsNullOrEmpty(variation) || variation == newAssets;
+    // What the project makes has its own package's ID as its variation (NewAssetVariation), what a mod made the variation its manifest
+    // records (the ID of the package of the project it was made in): lookups take them for none, the game's assets find them like any other
+    private Boolean HasNoVariation(IAsset asset, String? newAssets) => string.IsNullOrEmpty(asset.Variation) || IsMade(asset, newAssets);
 
-    private static Boolean IsMadeByProject(String? variation, String? newAssets) => !string.IsNullOrEmpty(variation) && variation == newAssets;
-
-    private static String VariationOf(IAsset requester, String? newAssets)
+    // Made by the project, or by the mod whose package it's in
+    private Boolean IsMade(IAsset asset, String? newAssets)
     {
-        return !HasNoVariation(requester.Variation, newAssets) ? requester.Variation : ChunkVariation(requester.Chunk);
+        return !string.IsNullOrEmpty(asset.Variation) && (asset.Variation == newAssets || asset.Variation == ModVariationOf?.Invoke(asset.Package));
+    }
+
+    private String VariationOf(IAsset requester, String? newAssets)
+    {
+        return !HasNoVariation(requester, newAssets) ? requester.Variation : ChunkVariation(requester.Chunk);
     }
 
     // What takes the place of the other assets of its name or ID for the requester: the requester's chunk's variant of an asset, and for what
-    // the project made what the project made, as it did while its variation made it a variant (a mod's graph of a game graph's name is the
-    // one the mod's dependents name). The game's assets don't take what the project made over their own
-    private static Boolean TakesPlaceFor(IAsset requester, IAsset asset, String variation, String? newAssets)
+    // the project or a mod made what the same one made, as it did while its variation made it a variant (a mod's graph of a game graph's name
+    // is the one its own scripts name). The game's assets don't take what the project or a mod made over their own
+    private Boolean TakesPlaceFor(IAsset requester, IAsset asset, String variation, String? newAssets)
     {
         return !string.IsNullOrEmpty(asset.Variation)
-               && (asset.Variation == variation || (IsMadeByProject(asset.Variation, newAssets) && IsMadeByProject(requester.Variation, newAssets)));
+               && (asset.Variation == variation || (IsMade(asset, newAssets) && IsMade(requester, newAssets) && asset.Variation == requester.Variation));
     }
+
+    /// <summary>
+    /// Whether lookups take the asset for one of no variation: the game's, or what the project or a mod made
+    /// </summary>
+    internal Boolean HasNoVariation(IAsset asset) => HasNoVariation(asset, NewAssetVariation?.Invoke());
 
     private Boolean DependsOn(LabURI? package, LabURI? dependency)
     {
@@ -537,6 +546,12 @@ public class AssetManager
     internal Func<String?>? NewAssetVariation { get; set; }
 
     /// <summary>
+    /// The variation of what a mod made, by a package of the mod: the one its manifest records, which lookups take for none like the
+    /// project's own. None for the game's and the project's packages
+    /// </summary>
+    internal Func<LabURI?, String?>? ModVariationOf { get; set; }
+
+    /// <summary>
     /// The package whose assets a requester refers to past its home package's scope, of its version: the project's own for what the
     /// project added to the game's chunks and the game's assets it keeps overrides of, so its overrides of the game's scripts name graphs of
     /// the packages it depends on. The game's packages it depends on are only reached through the requester's own scope
@@ -593,7 +608,7 @@ public class AssetManager
         var variation = VariationOf(requester, newAssets);
         var candidates = _assets.GetValuesByType(typeof(T))
             .Where(asset => (own.Contains(asset.HomePackage()) || extended.Contains(asset.HomePackage())) && IsSameVersion(home, asset.HomePackage())
-                            && (HasNoVariation(asset.Variation, newAssets) || asset.Variation == variation))
+                            && (HasNoVariation(asset, newAssets) || asset.Variation == variation))
             .Select(asset => (Asset: (T)asset, Rank: RankOf(asset)))
             .ToList();
         // Of the assets of a name the requester finds the best ranked: its own scope's before what the project's package adds to it, then
@@ -634,7 +649,7 @@ public class AssetManager
     internal object ScopeKeyOf(IAsset requester)
     {
         var newAssets = NewAssetVariation?.Invoke();
-        return (requester.HomePackage(), ExtendedScopeOf?.Invoke(requester), VariationOf(requester, newAssets), IsMadeByProject(requester.Variation, newAssets));
+        return (requester.HomePackage(), ExtendedScopeOf?.Invoke(requester), VariationOf(requester, newAssets), IsMade(requester, newAssets) ? requester.Variation : null);
     }
 
     // The package and every package it depends on. Assets being created during a project's creation don't have their package yet

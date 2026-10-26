@@ -8,8 +8,9 @@ using TT_Lab.ModManager.Services;
 
 namespace TT_Lab.ModManager.ViewModels;
 
-// The main window: the disc bar, the library, the load order and the Details and Log tabs, all of the one model (ModManagerModel) and its
-// install plan, whose state is said under the disc bar. The library folder is watched, mods put there or taken out show up on their own
+// The main window: the disc bar with the install (Build Image, Cancel, Play), the library, the load order and the Details, Conflicts and Log
+// tabs, all of the one model (ModManagerModel) and its install plan, whose state is said under the disc bar. The library folder is watched,
+// mods put there or taken out show up on their own
 public sealed class MainViewModel : ViewModelBase, IDisposable
 {
     private readonly IDialogs _dialogs;
@@ -19,7 +20,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     private DetailsViewModel? _details;
     private bool _disposed;
 
-    public MainViewModel(IDialogs dialogs)
+    public MainViewModel(IDialogs dialogs, IInstaller? installer = null, IGameLauncher? launcher = null)
     {
         _dialogs = dialogs;
         Model = new ModManagerModel(Preferences.GetPreference<string>(ModManagerSettings.LibraryFolder));
@@ -27,8 +28,19 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         Library = new LibraryViewModel(Model, dialogs);
         LoadOrder = new LoadOrderViewModel(Model);
         Log = new LogViewModel();
+        Install = new InstallViewModel(Model, Disc, installer ?? new CoreInstaller(), launcher ?? new Pcsx2Launcher());
+        Conflicts = new ConflictsViewModel();
+        Install.Installed += (result, plan) => Conflicts.Show(result.Conflicts, plan);
+        Install.Refused += (refusal, plan) =>
+        {
+            if (refusal.Conflicts is { } conflicts)
+            {
+                Conflicts.Show(conflicts, plan);
+            }
+        };
         OpenSettings = new Command(OpenSettingsAsync);
         Model.Changed += OnModelChanged;
+        Conflicts.Update(Model.Plan);
         Watch();
         Disc.Start();
     }
@@ -42,6 +54,10 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     public LoadOrderViewModel LoadOrder { get; }
 
     public LogViewModel Log { get; }
+
+    public InstallViewModel Install { get; }
+
+    public ConflictsViewModel Conflicts { get; }
 
     public Command OpenSettings { get; }
 
@@ -97,6 +113,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     {
         _disposed = true;
         Model.Changed -= OnModelChanged;
+        Install.Detach();
         _watcher?.Dispose();
         _reread?.Stop();
         Log.Dispose();
@@ -118,6 +135,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
             ShowDetails();
         }
 
+        Conflicts.Update(Model.Plan);
         Raise(nameof(PlanStatus));
         Raise(nameof(IsReady));
         Raise(nameof(PlanMessages));

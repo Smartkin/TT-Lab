@@ -57,9 +57,9 @@ public static class RetailAssets
 
     /// <summary>
     /// What the project in the folder of the project file lacks of the game's packages and what its own packages need, each version with the
-    /// release the project was made from (<see cref="Project.Releases"/>)
+    /// release the project was made from (<see cref="Project.Releases"/>). The versions the project's mods install on are needed too
     /// </summary>
-    public static Check Of(string projectFile, string projectName, IReadOnlyCollection<ReleaseRecord>? releases = null)
+    public static Check Of(string projectFile, string projectName, IReadOnlyCollection<ReleaseRecord>? releases = null, IReadOnlyCollection<ProjectMod>? mods = null)
     {
         ReleaseRecord? ReleaseOf(GamePlatform platform) => releases?.FirstOrDefault(release => release.Platform == platform.ToString());
 
@@ -94,11 +94,37 @@ public static class RetailAssets
         }
 
         var required = RequiredVersions(assets, projectName);
+        required.UnionWith(ModVersions(Path.GetDirectoryName(Path.GetFullPath(projectFile))!, mods ?? []));
         return new Check(projectName, platforms.Select(platform => new Version(platform, missing[platform].Global, required.Contains(platform), ReleaseOf(platform))).ToList(),
             null);
     }
 
     public static string Describe(GamePlatform platform) => platform == GamePlatform.Xbox ? "Xbox" : "PS2";
+
+    // The versions the project's mods install on, of the ones whose files it has (the others are asked for before)
+    private static IEnumerable<GamePlatform> ModVersions(string projectFolder, IReadOnlyCollection<ProjectMod> mods)
+    {
+        foreach (var mod in mods)
+        {
+            ModManifest manifest;
+            try
+            {
+                manifest = Project.ReadModManifest(Path.Combine(projectFolder, Project.ModsFolder, mod.Id), mod);
+            }
+            catch (ProjectException)
+            {
+                continue;
+            }
+
+            foreach (var release in manifest.Releases)
+            {
+                if (Enum.TryParse<GamePlatform>(release.Platform, out var platform))
+                {
+                    yield return platform;
+                }
+            }
+        }
+    }
 
     // The versions whose packages the project's own packages link to: a URI of an asset in one, or a package depending on one. The
     // project's own package depends on every one of them whatever it has

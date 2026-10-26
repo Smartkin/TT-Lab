@@ -39,16 +39,25 @@ public sealed class TestChunks(TestProject project, GamePlatform platform)
         var chunks = new Dictionary<string, LevelChunk>();
         foreach (var name in levels)
         {
-            var path = $"levels/earth/{name}";
-            var chunk = project.Add(new LevelChunk { AdditionalPath = path }, name, package: Package);
+            var chunk = MakeLevel($"levels/earth/{name}", Package);
             project.GetFolder(Package, "levels", "earth", name).AddChild(chunk);
-            chunk.ChunkResources.Add(AddScenery(path).URI);
-            chunk.ChunkResources.Add(AddLinks(path).URI);
-            chunk.ChunkResources.Add(AddParticles(Package, path).URI);
             chunks[name] = chunk;
         }
 
         return (defaultChunk, chunks);
+    }
+
+    /// <summary>
+    /// A level chunk at the path in the package, named after its last folder: a scenery of one triangle of collision on the surface (the
+    /// version's default chunk's floor when none is given), links and particles without any. Not put into the project's tree
+    /// </summary>
+    public LevelChunk MakeLevel(string path, Package package, CollisionSurface? surface = null)
+    {
+        var chunk = project.Add(new LevelChunk { AdditionalPath = path }, path.Split('/')[^1], package: package);
+        chunk.ChunkResources.Add(AddScenery(path, package, surface ?? Surface()).URI);
+        chunk.ChunkResources.Add(AddLinks(path, package).URI);
+        chunk.ChunkResources.Add(AddParticles(package, path).URI);
+        return chunk;
     }
 
     /// <summary>
@@ -75,20 +84,20 @@ public sealed class TestChunks(TestProject project, GamePlatform platform)
     }
 
     // No links, what unpacking needs of a scenery file to read
-    private ChunkLinks AddLinks(string chunk)
+    private ChunkLinks AddLinks(string chunk, Package package)
     {
-        var links = project.Add(new ChunkLinks { Chunk = chunk }, "Chunk Links", Constants.SCENERY_LINK_ITEM, Package);
+        var links = project.Add(new ChunkLinks { Chunk = chunk }, "Chunk Links", Constants.SCENERY_LINK_ITEM, package);
         links.SetData(new ChunkLinksData(links));
         return links;
     }
 
-    private Scenery AddScenery(string chunk)
+    private Scenery AddScenery(string chunk, Package package, CollisionSurface surface)
     {
-        var scenery = project.Add(new Scenery { Chunk = chunk }, "Scenery", package: Package);
-        var collision = new Collision { Package = Package.URI, Chunk = chunk, InvariantName = "Collision", Alias = "Collision", IsInternal = true, InternalOwner = scenery };
+        var scenery = project.Add(new Scenery { Chunk = chunk }, "Scenery", package: package);
+        var collision = new Collision { Package = package.URI, Chunk = chunk, InvariantName = "Collision", Alias = "Collision", IsInternal = true, InternalOwner = scenery };
         var collisionData = new CollisionData(collision);
         collisionData.Vertexes.AddRange([new Vector4(0, 0, 0, 1), new Vector4(1, 0, 0, 1), new Vector4(0, 0, 1, 1)]);
-        collisionData.Triangles.Add(new CollisionTriangle { Face = new IndexedFace(0, 1, 2), Surface = Surface().URI });
+        collisionData.Triangles.Add(new CollisionTriangle { Face = new IndexedFace(0, 1, 2), Surface = surface.URI });
         collision.SetData(collisionData);
         project.AssetManager.AddAsset(collision);
         scenery.SetData(new SceneryData(scenery) { Collision = collision.URI });

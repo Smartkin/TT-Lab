@@ -12,6 +12,7 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Overrides;
 using TT_Lab.Hosting;
+using TT_Lab.Mods;
 using TT_Lab.Project.Migration;
 using TT_Lab.Util;
 
@@ -51,6 +52,7 @@ namespace TT_Lab.Project
             _host = host ?? new HeadlessProjectHost();
             AskToMigrate = _host.AskToMigrateAsync;
             AskForRetailDiscs = _host.AskForRetailDiscsAsync;
+            AskForMods = _host.AskForModsAsync;
             TellMigrated = _host.TellMigrated;
         }
 
@@ -368,6 +370,12 @@ namespace TT_Lab.Project
                     return;
                 }
 
+                // Before the game's packages: the versions of the game the mods install on are needed of them too
+                if (!await ProvideMissingModsAsync(projectFile))
+                {
+                    return;
+                }
+
                 if (!await UnpackRetailAssetsIfMissingAsync(projectFile))
                 {
                     return;
@@ -438,6 +446,83 @@ namespace TT_Lab.Project
         internal Func<RetailDiscsRequest, Task<IReadOnlyDictionary<Project.GamePlatform, string>?>> AskForRetailDiscs { get; set; }
 
         /// <summary>
+        /// Asks for the mod packages of the mods a project depends on whose files aren't in its mods folder, the host's question, tests answer
+        /// it themselves
+        /// </summary>
+        internal Func<MissingModsRequest, Task<IReadOnlyList<string>?>> AskForMods { get; set; }
+
+        // A project shared without its mods (their folders, which a repository may leave out) gets the files of the mods it doesn't have
+        // asked for and extracted into its mods folder. A file has to be one of those mods', a file of another version is the update the
+        // host confirmed, which the project's file then lists. False when they aren't given
+        private async Task<bool> ProvideMissingModsAsync(string projectFile)
+        {
+            var stored = Project.ReadProjectFile(projectFile);
+            if (stored.Version != Project.CURRENT_VERSION)
+            {
+                return true;
+            }
+
+            var missing = stored.Mods.Where(mod => !ProjectModFolders.Has(stored.ProjectPath, mod.Id)).ToList();
+            if (missing.Count == 0)
+            {
+                return true;
+            }
+
+            var answer = await AskForMods(new MissingModsRequest(stored.Name, stored.ProjectPath, missing)).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+            if (answer == null)
+            {
+                Log.WriteLine($"Didn't open {stored.Name}, its mods folder doesn't have {string.Join(", ", missing.Select(mod => $"{mod.Id} {mod.Version}"))}", Log.LogType.Warning);
+                return false;
+            }
+
+            var mods = stored.Mods.ToList();
+            foreach (var file in answer)
+            {
+                ModManifest manifest;
+                try
+                {
+                    manifest = ModPackage.ReadManifest(file);
+                }
+                catch (IOException exception)
+                {
+                    throw new ProjectException(exception.Message, exception);
+                }
+
+                var index = mods.FindIndex(mod => mod.Id == manifest.Id);
+                if (index < 0 || missing.All(mod => mod.Id != manifest.Id))
+                {
+                    Log.WriteLine($"{file} is the mod {manifest.Id}, which isn't one of the mods {stored.Name} doesn't have, it's left out", Log.LogType.Warning);
+                    continue;
+                }
+
+                ProjectMod extracted;
+                try
+                {
+                    extracted = ProjectModFolders.Extract(stored.ProjectPath, file);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or TT_Lab.Tools.Install.ToolInstallException)
+                {
+                    throw new ProjectException($"{file} couldn't be extracted into the project's mods folder: {exception.Message}", exception);
+                }
+
+                Log.WriteLine(extracted.Version == mods[index].Version
+                    ? $"Extracted {manifest.Name} {extracted.Version} into the mods folder of {stored.Name}"
+                    : $"Extracted {manifest.Name} {extracted.Version} into the mods folder of {stored.Name} in place of {mods[index].Version}, which it had");
+                mods[index] = extracted;
+            }
+
+            var stillMissing = mods.Where(mod => !ProjectModFolders.Has(stored.ProjectPath, mod.Id)).ToList();
+            if (stillMissing.Count > 0)
+            {
+                throw new ProjectException($"{stored.Name} depends on mods whose files weren't given: {string.Join(", ", stillMissing.Select(mod => $"{mod.Id} {mod.Version}"))}");
+            }
+
+            stored.Mods = mods;
+            stored.WriteProjectFile();
+            return true;
+        }
+
+        /// <summary>
         /// Where the preferences have each version's game files, tests give their own
         /// </summary>
         internal Func<Project.GamePlatform, string?> PreferredDiscFolder { get; set; } = platform =>
@@ -455,7 +540,7 @@ namespace TT_Lab.Project
                 return true;
             }
 
-            var check = RetailAssets.Of(projectFile, stored.Name, stored.Releases);
+            var check = RetailAssets.Of(projectFile, stored.Name, stored.Releases, stored.Mods);
             if (check.Problem != null)
             {
                 throw new ProjectException(check.Problem);
@@ -770,6 +855,8 @@ namespace TT_Lab.Project
 
         public void CloseProject()
         {
+            // The log of a composed project's build (the ModManager's install) stays to be read
+            var keepsLog = OpenedProject is { IsComposed: true };
             ProjectClosing?.Invoke();
             StopTreeWatcher();
             AssetFileStamps.Clear();
@@ -780,7 +867,10 @@ namespace TT_Lab.Project
             WorkableProject = false;
             // Before the memory is collected, what follows the folders (TT Lab's tree) holds the project's assets
             ProjectFolders.TellCleared();
-            Log.Clear();
+            if (!keepsLog)
+            {
+                Log.Clear();
+            }
             MiscUtils.CollectReleasedMemory();
             StateChanged?.Invoke(nameof(WorkableProject));
             StateChanged?.Invoke(nameof(ProjectOpened));
@@ -797,9 +887,16 @@ namespace TT_Lab.Project
             var assetRoot = $"{OpenedProject!.ProjectPath}";
             var dirInfo = new DirectoryInfo(assetRoot);
             ExploreFolder(root, dirInfo, false, false);
+            AddOutsidePackages(root);
             _treeRoot = root;
             ProjectFolders.TellBuilt(root);
             StopTreeWatcher();
+            // What a composed project is put together of isn't its own to follow
+            if (OpenedProject is Project { IsComposed: true })
+            {
+                return;
+            }
+
             try
             {
                 _treeWatcher = new ProjectTreeWatcher(assetRoot, SyncProjectTree, OnAssetFilesWritten);
@@ -808,6 +905,43 @@ namespace TT_Lab.Project
             {
                 // Watching is a convenience, the tree and the editors stay as opened without it
                 Log.WriteLine($"The project tree and the editors won't follow the file system: {ex.Message}", Log.LogType.Warning);
+            }
+        }
+
+        // The packages the project reads from outside its assets folder go into its assets folder's folder all the same (their folders' URIs
+        // are the ones a package's folder has, Package.GetFolderUri), each explored from its own directory and marked as not the project's
+        // own: the mods' packages, a composed project's game packages and the package it has in memory alone, which has no folder
+        private void AddOutsidePackages(Folder root)
+        {
+            var project = (Project)OpenedProject!;
+            var outside = project.OutsidePackageFolders();
+            if (outside.Count == 0 && !project.IsComposed)
+            {
+                return;
+            }
+
+            var assetManager = project.AssetManager;
+            var assets = root.Children.Where(assetManager.DoesAssetExist).Select(assetManager.GetAsset).OfType<Folder>().FirstOrDefault(folder => folder.Alias == "assets");
+            if (assets == null)
+            {
+                assets = new Folder("assets") { Parent = LabURI.Empty, Mark = FolderMark.Locked, Package = LabURI.Empty };
+                assetManager.AddAsset(assets);
+                root.AddChild(assets);
+            }
+
+            foreach (var folder in outside)
+            {
+                ExploreNewFolder(assets, new DirectoryInfo(folder), true, false, FolderMark.Mod);
+            }
+
+            if (project.IsComposed && project.BasePackage is { } install)
+            {
+                var folder = new Folder(install.Name)
+                {
+                    Parent = assets.URI, Mark = FolderMark.IsPackage | FolderMark.Locked | FolderMark.Mod, Package = install.URI
+                };
+                assetManager.AddAsset(folder);
+                assets.AddChild(folder);
             }
         }
 
@@ -915,6 +1049,43 @@ namespace TT_Lab.Project
         {
             return OpenedProject is not { } project || EditorHost.Current is not { } editors
                    || await editors.CloseEditorsReferencing(project.AssetManager.GetAssets().Select(asset => asset.URI).ToHashSet());
+        }
+
+        /// <summary>
+        /// Opens a project put together of folders elsewhere to build it (the ModManager's install, <see cref="ProjectComposition"/>), the
+        /// open one closed first: read at once on this thread, without what a project of a folder of its own gets (no migration, no check of
+        /// the game's packages, no watcher, link index or prefab pictures: <see cref="ProjectReady"/> isn't raised). Nothing of it is written
+        /// </summary>
+        public IProject OpenComposed(ProjectComposition composition)
+        {
+            if (OpenedProject != null)
+            {
+                CloseProject();
+            }
+
+            IsOpeningProject = true;
+            try
+            {
+                var project = Project.Compose(composition, this);
+                BuildProjectTree();
+                ProjectReadyAt = DateTime.UtcNow;
+                WorkableProject = true;
+                StateChanged?.Invoke(nameof(ProjectOpened));
+                return project;
+            }
+            catch
+            {
+                if (OpenedProject != null)
+                {
+                    CloseProject();
+                }
+
+                throw;
+            }
+            finally
+            {
+                IsOpeningProject = false;
+            }
         }
 
         // Opens the project of the folder like OpenProject and waits for it: whether it opened
@@ -1033,6 +1204,12 @@ namespace TT_Lab.Project
                     ProjectFolders.TellRemoved(folder, child);
                     assetManager.RemoveAsset(child);
                     changed = true;
+                    continue;
+                }
+
+                // A mod's folders are explored from its folder, which the project's own aren't synced with
+                if (child is Folder { Mark: var mark } && mark.HasFlag(FolderMark.Mod))
+                {
                     continue;
                 }
 
@@ -1228,7 +1405,7 @@ namespace TT_Lab.Project
 
             var relative = path.Length == 0 ? directory.Name : $"{path}/{directory.Name}";
             var top = relative.Split('/')[0];
-            if (!RetailPackages.Names.Any(name => name.Equals(top, StringComparison.OrdinalIgnoreCase)))
+            if (!RetailPackages.Names.Any(name => name.Equals(top, StringComparison.OrdinalIgnoreCase)) && !IsModPackageName(top))
             {
                 return false;
             }
@@ -1242,10 +1419,16 @@ namespace TT_Lab.Project
                 .Any(child => !MirroredChunks().Contains($"{relative}/{child.Name}") && HoldsAssets(child, $"{relative}/{child.Name}"));
         }
 
+        // The project's package keeps its overrides of a mod's assets under the mod's package's name too
+        private bool IsModPackageName(string name)
+        {
+            return OpenedProject is Project project && project.LoadedMods.Any(mod => mod.Manifest.Packages.Any(package => package.Equals(name, StringComparison.OrdinalIgnoreCase)));
+        }
+
         private HashSet<string> MirroredChunks()
         {
             return _mirroredChunks ??= OpenedProject!.AssetManager.GetAllAssetsOf<LevelChunk>()
-                .Where(chunk => RetailPackages.IsRetail(chunk.Package) && !string.IsNullOrEmpty(chunk.AdditionalPath))
+                .Where(chunk => (RetailPackages.IsRetail(chunk.Package) || PackageAccess.IsMod(chunk.Package, OpenedProject)) && !string.IsNullOrEmpty(chunk.AdditionalPath))
                 .Select(chunk => $"{chunk.Package.GetPackageName()}/{chunk.AdditionalPath!.Replace('\\', '/')}")
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
         }
@@ -1291,13 +1474,16 @@ namespace TT_Lab.Project
             }
         }
 
-        private Folder ExploreNewFolder(Folder folder, DirectoryInfo directory, bool setFolderAsParent, bool loadAssets)
+        private Folder ExploreNewFolder(Folder folder, DirectoryInfo directory, bool setFolderAsParent, bool loadAssets, FolderMark outside = 0)
         {
             var mark = _reservedLockedDirectories.Contains(directory.Name) ? FolderMark.Locked : FolderMark.Normal;
             if (setFolderAsParent ? folder.Mark.HasFlag(FolderMark.Disc) : directory.Name == DiscDirectory)
             {
                 mark |= FolderMark.Disc;
             }
+
+            // A mod's folders are its own all the way down
+            mark |= outside | (setFolderAsParent ? folder.Mark & FolderMark.Mod : 0);
 
             var newFolder = new Folder(directory.Name)
             {

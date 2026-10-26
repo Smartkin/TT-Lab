@@ -20,8 +20,14 @@ internal static class DirectoryCase
     // each name, and an asset's data could go into the one and its metadata into the other
     private static readonly object Making = new();
 
+    // A path relative to the root stays relative to it, one outside it (a composed project's packages are anywhere) is resolved as it is
     public static string Resolve(string root, string relativePath)
     {
+        if (Path.IsPathRooted(relativePath))
+        {
+            return Resolve(relativePath);
+        }
+
         var path = Path.Combine(root, relativePath);
         var resolved = Resolve(path);
         return resolved == path ? relativePath : Path.GetRelativePath(root, resolved);

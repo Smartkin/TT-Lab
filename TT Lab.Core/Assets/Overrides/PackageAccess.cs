@@ -7,8 +7,8 @@ namespace TT_Lab.Assets.Overrides;
 /// (<see cref="IProject.LegacyMode"/>), what's saved of their assets goes into the project's overrides of them (<see cref="OverrideWriter"/>)
 /// </summary>
 /// <remarks>
-/// Unpacking the game writes its packages whatever the mode (<see cref="RetailWrites.AllowAll"/>). Mods' packages, which projects will depend
-/// on, join the game's as read-only whatever the mode
+/// Unpacking the game writes its packages whatever the mode (<see cref="RetailWrites.AllowAll"/>). The packages of the mods a project depends
+/// on are read-only whatever the mode, and so is every package of a composed project (<see cref="IProject.IsComposed"/>)
 /// </remarks>
 public static class PackageAccess
 {
@@ -18,29 +18,54 @@ public static class PackageAccess
     public static bool IsRetail(LabURI? package) => RetailPackages.IsRetail(package);
 
     /// <summary>
-    /// Whether TT Lab leaves the package's files as they are: one of the game's while the open project isn't in legacy mode. Without a
-    /// project nothing is
+    /// Whether the package, or the package of an asset's URI, is one of a mod's the open project depends on
+    /// </summary>
+    public static bool IsMod(LabURI? package) => IsMod(package, ProjectContext.Current);
+
+    public static bool IsMod(LabURI? package, IProject? project) => project?.ModOf(package) != null;
+
+    /// <summary>
+    /// Whether TT Lab leaves the package's files as they are: one of the game's while the open project isn't in legacy mode, a mod's, or any
+    /// of a composed project's. Without a project nothing is
     /// </summary>
     public static bool IsReadOnly(LabURI? package) => IsReadOnly(package, ProjectContext.Current);
 
-    public static bool IsReadOnly(LabURI? package, IProject? project) => project is { LegacyMode: false } && IsRetail(package);
-
-    /// <summary>
-    /// Whether layers can override the asset: an asset of one of the game's packages that isn't an internal one (its owner's data makes it)
-    /// or a chunk's view of an asset it shares
-    /// </summary>
-    public static bool IsLayered(IAsset asset)
+    public static bool IsReadOnly(LabURI? package, IProject? project)
     {
-        return IsRetail(asset.Package) && !asset.IsInternal && asset is not SerializableAsset { OverriddenAsset: not null };
+        return project is { LegacyMode: false } && IsRetail(package) || IsMod(package, project) || project is { IsComposed: true } && package != null;
     }
 
     /// <summary>
-    /// Whether what's saved of the asset goes into the project's override of it: an asset of the game's packages while they're read-only, or
-    /// one the project overrides in legacy mode
+    /// What a read-only package is, to say so: the game's package, a mod's package or a package of the project put together of others
+    /// </summary>
+    public static string Describe(LabURI package, IProject? project = null)
+    {
+        project ??= ProjectContext.Current;
+        var name = package.GetPackageName();
+        if (project?.ModOf(package) is { } mod)
+        {
+            return $"the mod {mod.Manifest.Name}'s package {name}";
+        }
+
+        return IsRetail(package) || project is not { IsComposed: true } ? $"the game's package {name}" : $"the package {name} of the project put together of others";
+    }
+
+    /// <summary>
+    /// Whether layers can override the asset: an asset of one of the game's packages or of a mod's that isn't an internal one (its owner's
+    /// data makes it) or a chunk's view of an asset it shares
+    /// </summary>
+    public static bool IsLayered(IAsset asset)
+    {
+        return (IsRetail(asset.Package) || IsMod(asset.Package)) && !asset.IsInternal && asset is not SerializableAsset { OverriddenAsset: not null };
+    }
+
+    /// <summary>
+    /// Whether what's saved of the asset goes into the project's override of it: an asset of the game's packages while they're read-only or
+    /// of a mod's, or one the project overrides in legacy mode. A composed project has no override of its own, nothing of it is saved
     /// </summary>
     public static bool SavesIntoOverride(IAsset asset, IProject? project)
     {
-        return IsLayered(asset) && project != null && (!project.LegacyMode || project.Overrides.HasProjectOverride(asset));
+        return IsLayered(asset) && project is { IsComposed: false } && (IsReadOnly(asset.Package, project) || project.Overrides.HasProjectOverride(asset));
     }
 
     /// <summary>
@@ -58,12 +83,15 @@ public static class PackageAccess
     /// </summary>
     public static string? WhyNotDeletable(IAsset asset)
     {
-        if (RetailWrites.AreAllowed || !IsReadOnly(asset.Package) || asset.IsInternal || asset is SerializableAsset { OverriddenAsset: not null } or SerializableAsset { IsUnsaved: true })
+        // Unpacking writes the game's packages, never a mod's
+        if (RetailWrites.AreAllowed && !IsMod(asset.Package) || !IsReadOnly(asset.Package) || asset.IsInternal || asset is SerializableAsset { OverriddenAsset: not null } or SerializableAsset { IsUnsaved: true })
         {
             return null;
         }
 
-        return $"{asset.Alias} is in the game's package {asset.Package.GetPackageName()}, retail assets can't be deleted";
+        return IsRetail(asset.Package)
+            ? $"{asset.Alias} is in the game's package {asset.Package.GetPackageName()}, retail assets can't be deleted"
+            : $"{asset.Alias} is in {Describe(asset.Package)}, which is read-only: its assets can't be deleted";
     }
 }
 

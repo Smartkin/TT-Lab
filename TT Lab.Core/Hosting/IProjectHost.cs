@@ -34,7 +34,15 @@ public interface IProjectHost
 
     // Shows how a long operation goes until it's disposed, its steps and a way to cancel it (the session's token)
     IProgressSession ShowProgress(string title);
+
+    // The mod packages (.ttmod files) of the mods a project depends on whose files aren't in its mods folder (a project shared without them):
+    // the files given, null when none were and the project doesn't open. A file of another version of a mod than the project lists is taken
+    // as an update, the host's to confirm before it gives it
+    Task<IReadOnlyList<string>?> AskForModsAsync(MissingModsRequest request);
 }
+
+// The mods a project depends on whose files its mods folder doesn't have, in the order of its file, and the project's folder
+public sealed record MissingModsRequest(string ProjectName, string ProjectFolder, IReadOnlyList<ProjectMod> Missing);
 
 // What switching legacy mode off makes of what the project wrote of the game's packages in place
 public enum LegacySwitchOff
@@ -61,8 +69,8 @@ public interface IProgressSession : IDisposable
 // which aren't enough
 public sealed record RetailDiscsRequest(RetailAssets.Check Check, IReadOnlyDictionary<GamePlatform, string> Found);
 
-// A program with nobody to ask: older projects aren't migrated and the game's files aren't asked for, so neither opens. What TT Lab shows
-// is in the log already: the manager logs why a project doesn't open, the migration what it did and every note
+// A program with nobody to ask: older projects aren't migrated and the game's files and missing mods aren't asked for, so none of them
+// opens. What TT Lab shows is in the log already: the manager logs why a project doesn't open, the migration what it did and every note
 public sealed class HeadlessProjectHost : IProjectHost
 {
     public Task<bool> AskToMigrateAsync(string question) => Task.FromResult(false);
@@ -88,6 +96,8 @@ public sealed class HeadlessProjectHost : IProjectHost
     public Task<LegacySwitchOff> AskLegacySwitchOffAsync(int written) => Task.FromResult(LegacySwitchOff.Cancel);
 
     public IProgressSession ShowProgress(string title) => new LoggedProgress(title);
+
+    public Task<IReadOnlyList<string>?> AskForModsAsync(MissingModsRequest request) => Task.FromResult<IReadOnlyList<string>?>(null);
 }
 
 // A long operation's steps in the log, nothing cancels it
