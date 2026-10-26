@@ -292,12 +292,34 @@ public class CameraData : AbstractAssetData
         writer.Write((UInt32)(CameraLookAt?.GetCameraType() ?? ITwinCamera.CameraType.None));
         writer.Write((UInt32)(CameraPositioning?.GetCameraType() ?? ITwinCamera.CameraType.None));
         writer.Write(Group);
-        CameraLookAt?.Write(writer);
-        CameraPositioning?.Write(writer);
+        Written(CameraLookAt)?.Write(writer);
+        Written(CameraPositioning)?.Write(writer);
 
         writer.Flush();
         ms.Position = 0;
         return factory.GenerateCamera(ms);
+    }
+
+    // The subtype the game gets: a boss camera's world to arena matrix is its arena to world matrix's inverse (the game uses each as the
+    // other's), which values put together of layers needn't be (the derived values follow the matrices from what they were read as). A copy
+    // with the inverse is written then, the data stays as it was read: editors and other chunks have it too
+    private CameraSubBase? Written(CameraSubBase? camera)
+    {
+        if (camera is not BossCamera boss)
+        {
+            return camera;
+        }
+
+        var worldToArena = InverseMatrices.Written(boss.WorldToArena, boss.ArenaToWorld, out var isOwn);
+        if (isOwn)
+        {
+            return boss;
+        }
+
+        Log.WriteLine($"The boss camera of {Owner.Name} has a world to arena matrix that isn't its arena to world matrix's inverse, the inverse is written", Log.LogType.Warning);
+        var copy = (BossCamera)CloneUtils.DeepClone(boss, typeof(BossCamera));
+        copy.WorldToArena = worldToArena;
+        return copy;
     }
 
     // The camera controller only reads these with their flags (FollowCamera's taking of a camera), without them they hold the tools'
