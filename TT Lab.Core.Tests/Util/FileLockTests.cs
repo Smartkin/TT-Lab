@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
+using TT_Lab.Tests.Support;
 using TT_Lab.Util;
 
 namespace TT_Lab.Tests.Util;
@@ -108,7 +108,7 @@ public sealed class FileLockTests : IDisposable
     // The test assembly run again, by dotnet exec: the module initializer runs before its entry point (the test SDK's, which does nothing)
     private Process StartChild(string mode)
     {
-        var start = new ProcessStartInfo(DotnetHost())
+        var start = new ProcessStartInfo(TestDotnet.Host())
         {
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
@@ -139,22 +139,6 @@ public sealed class FileLockTests : IDisposable
         Assert.Equal(0, child.ExitCode);
     }
 
-    private static string DotnetHost()
-    {
-        var name = OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet";
-        if (Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } host && File.Exists(host))
-        {
-            return host;
-        }
-
-        if (Environment.ProcessPath is { } process && Path.GetFileName(process).Equals(name, StringComparison.OrdinalIgnoreCase))
-        {
-            return process;
-        }
-
-        // The runtime is shared/Microsoft.NETCore.App/<version> of the dotnet folder
-        return Path.GetFullPath(Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..", name));
-    }
 }
 
 // The other process of FileLockTests: told the lock file, it takes the lock, says whether it got it and, to hold it, keeps it until a line
