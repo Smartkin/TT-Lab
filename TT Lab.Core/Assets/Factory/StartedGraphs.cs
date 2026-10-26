@@ -17,7 +17,7 @@ internal static class StartedGraphs
     /// <param name="factory">The chunk's factory</param>
     /// <param name="codeSection">The chunk's code section</param>
     /// <param name="holderObject">The object of the instance or template</param>
-    /// <param name="graphs">The graphs in the holder's order, none for none</param>
+    /// <param name="graphs">The graphs in the holder's order (an empty link is none)</param>
     public static void Resolve(ITwinItemFactory factory, ITwinSection codeSection, LabURI holderObject, IEnumerable<LabURI> graphs)
     {
         var assets = AssetManager.Get();

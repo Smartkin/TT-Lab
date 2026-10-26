@@ -226,8 +226,8 @@ public class BehaviourGraphData : AbstractAssetData, ISidecarData
         return factory.Resolution.Take(Owner.URI, GetCompiledBehaviour(factory));
     }
 
-    // The game only has a graph's starter in the chunks with objects referencing it, so the objects put it there, as the compile made it. It has
-    // the ID before the graph's but for two of the game's (BehaviourGraph.StarterId)
+    // The game only has a graph's starter in the chunks where something names it (an object, an instance's spawn script, a template), which
+    // puts it there as the compile made it. It has the ID before the graph's but for two of the game's (BehaviourGraph.StarterId)
     public void AddStarter(ITwinItemFactory factory, ITwinSection section)
     {
         var compiledBehaviour = GetCompiledBehaviour(factory);

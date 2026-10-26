@@ -80,15 +80,6 @@ public sealed class GraphStarterBuildTests : IDisposable
 
     private static ITwinInstance BuiltInstance(ITwinSection root) => root.GetItem<ITwinSection>(0).GetItem<ITwinSection>(Constants.LAYOUT_INSTANCES_SECTION).GetItem<ITwinInstance>(0);
 
-    private static byte[] Bytes(ITwinSerializable item)
-    {
-        using var stream = new MemoryStream();
-        using var writer = new BinaryWriter(stream);
-        item.Write(writer);
-        writer.Flush();
-        return stream.ToArray();
-    }
-
     [Fact]
     public void AStarterOfTheGamesOtherIdIsBuiltWithItAndNamedByIt()
     {
@@ -139,7 +130,7 @@ public sealed class GraphStarterBuildTests : IDisposable
         var starter = data.GetCompiledBehaviour(build).Get<TwinBehaviourStarter>();
 
         Assert.Equal(FurnitureStarter, starter.GetID());
-        var compiled = Bytes(starter);
+        var compiled = TestGeometry.Serialize(starter);
         Assert.Equal((UInt16)FurnitureStarter, BitConverter.ToUInt16(compiled, 0));
         Assert.Equal((Int32)FurnitureId + 1, BitConverter.ToInt32(compiled, 8));
 
@@ -153,7 +144,7 @@ public sealed class GraphStarterBuildTests : IDisposable
         }
 
         Assert.Equal(0x7777, starter.Assigners[0].Behaviour);
-        Assert.Equal(compiled[..8], Bytes(starter)[..8]);
+        Assert.Equal(compiled[..8], TestGeometry.Serialize(starter)[..8]);
     }
 
     // An instance's spawn script comes in like an object's behaviours: with its starter, which the instance names, the graph it runs and what
