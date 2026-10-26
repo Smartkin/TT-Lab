@@ -7,6 +7,7 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Overrides;
+using TT_Lab.Project.Links;
 using TT_Lab.Project;
 
 namespace TT_Lab.Mods.Export;
@@ -16,7 +17,9 @@ namespace TT_Lab.Mods.Export;
 // matches Mine2, and the game's packages, the mods' and TT Lab's own keep theirs. What a file is renamed by depends on its kind: metadata and
 // JSON data as text (URIs as values and as keys), a package's file and what has an ID of its URI given their new names and IDs, an override
 // file through OverrideFile (its values, its paths' keys and its lists' keys, its sidecars as they are), a model file's JSON, a script's
-// references (decision 19: a script taking the place of the game's or a mod's names what isn't the game's by its URI)
+// references, and the references of the command packs kept as strings (an object's data, a chunk's own values, an override's values):
+// decision 19, a script or pack taking the place of the game's or a mod's names what isn't the game's by its URI, of every kind but particle
+// systems (named among the default chunk's)
 public sealed class PackageRenamer
 {
     private readonly Dictionary<string, string> _names;
@@ -80,8 +83,85 @@ public sealed class PackageRenamer
         return $"{ModPackageLayout.AssetsFolder}{renamed}/{path}";
     }
 
-    // JSON with its URIs renamed as text (Newtonsoft's quoting, which TT Lab's JSON is written with), the rest as it was
-    public string RenameJson(string json) => AssetLinks.Remap(json, Rename, AssetLinks.QuoteNewtonsoft) ?? json;
+    // JSON with its URIs renamed as text (Newtonsoft's quoting, which TT Lab's JSON is written with), the rest as it was; the command packs it
+    // keeps as strings (an object's data, a chunk's own values) with their references' URIs renamed, their names found from the holder
+    public string RenameJson(string json, IAsset? holder = null)
+    {
+        var renamed = AssetLinks.Remap(json, Rename, AssetLinks.QuoteNewtonsoft) ?? json;
+        return holder == null ? renamed : RenamePacks(renamed, holder);
+    }
+
+    // The command packs of a JSON text renamed in place (the strings of a pack's property, ScriptHolders' places), the rest as it was
+    private string RenamePacks(string json, IAsset holder)
+    {
+        foreach (var path in PackPaths(json))
+        {
+            if (JsonLinkSpots.StringAt(json, path) is not var (start, end, pack) || RenameScript(pack, holder, null, true) is not { } renamed)
+            {
+                continue;
+            }
+
+            json = string.Concat(json.AsSpan(0, start), AssetLinks.QuoteNewtonsoft(renamed), json.AsSpan(end));
+        }
+
+        return json;
+    }
+
+    // The paths of the strings a JSON text keeps command packs in: an object's data's BehaviourPack, a chunk's own value of one
+    internal static List<string> PackPaths(string json)
+    {
+        var paths = new List<string>();
+        try
+        {
+            using var reader = new JsonTextReader(new System.IO.StringReader(json)) { DateParseHandling = DateParseHandling.None, FloatParseHandling = FloatParseHandling.Decimal };
+            string? property = null;
+            while (reader.Read())
+            {
+                if (reader.TokenType == JsonToken.PropertyName)
+                {
+                    property = reader.Value as string;
+                    continue;
+                }
+
+                if (reader.TokenType == JsonToken.String && property != null && IsPackProperty(property))
+                {
+                    paths.Add(reader.Path);
+                }
+
+                property = null;
+            }
+        }
+        catch (JsonException)
+        {
+            // What was read before the text stopped being JSON keeps its paths
+        }
+
+        return paths;
+    }
+
+    // A property a command pack is kept under: an object's data's, a chunk's own value of it, an override's change of either
+    private static bool IsPackProperty(string name)
+    {
+        return name == ScriptHolders.PackProperty || name == ScriptHolders.ChunkPackKey || name.EndsWith($".{ScriptHolders.PackProperty}", StringComparison.Ordinal)
+               || name.EndsWith($"['{ScriptHolders.ChunkPackKey}']", StringComparison.Ordinal);
+    }
+
+    // The URIs the command packs of a JSON text refer to, the strings a script writes them as: what an export checks it renamed
+    internal static IEnumerable<string> UrisInPacks(string json)
+    {
+        foreach (var path in PackPaths(json))
+        {
+            if (JsonLinkSpots.StringAt(json, path) is not var (_, _, pack))
+            {
+                continue;
+            }
+
+            foreach (var reference in BehaviourScriptLinks.FindLexically(pack).Where(reference => reference.IsUri))
+            {
+                yield return reference.Text;
+            }
+        }
+    }
 
     // A model file's bytes with its JSON's URIs renamed, its binary data as it was
     public byte[] RenameModel(byte[] bytes) => AssetLinks.RemapModelBytes(bytes, Rename) ?? bytes;
@@ -97,7 +177,8 @@ public sealed class PackageRenamer
         var isPackage = type == typeof(Package);
         var idOfUri = oldUri != null && (isPackage || type != null && (typeof(LevelChunk).IsAssignableFrom(type) || typeof(GlobalAsset).IsAssignableFrom(type)) ||
                                          original["ID"] is { Type: JTokenType.Integer } id && (long)id == SerializableAsset.HashOf(oldUri));
-        var renamed = RenameJson(text);
+        var holder = oldUri != null && AssetManager.Get().DoesAssetExist(new LabURI(oldUri)) ? AssetManager.Get().GetAsset(new LabURI(oldUri)) : null;
+        var renamed = RenameJson(text, holder is LevelChunk ? holder : null);
         var newUri = oldUri == null ? null : Rename(oldUri);
         if (newUri == null || !idOfUri && !isPackage)
         {
@@ -131,29 +212,35 @@ public sealed class PackageRenamer
     // sidecars' changes as they are: their paths are the sidecar's own JSON's, which has no links
     public OverrideFile RenameOverride(OverrideFile file, bool dropData)
     {
+        // Its command packs take the place of the asset's own: names of what isn't the game's are written as URIs (decision 19)
+        var assets = AssetManager.Get();
+        var owner = assets.DoesAssetExist(file.Asset) ? assets.GetAsset(file.Asset) : null;
         return new OverrideFile
         {
             Format = file.Format,
             Asset = Rename(file.Asset.ToString()) is { } asset ? new LabURI(asset) : file.Asset,
             Type = file.Type,
-            Delta = RenameDelta(file.Delta),
+            Delta = RenameDelta(file.Delta, owner),
             Data = dropData ? null : file.Data,
             Sidecars = file.Sidecars
         };
     }
 
     // A script with its references renamed: a URI string gets the new URI, quoted again; in a script taking the place of the game's or a mod's
-    // graph's (layeredOwner, that graph), a name that finds what isn't the game's from there names it by its new URI, since the mods' packages
-    // a project the mod goes into composes aren't that graph's to name (the mods design's decision 19). Other names stay names. None when
-    // nothing changed
-    public string? RenameScript(string script, IAsset? layeredOwner)
+    // (layeredOwner, the asset it's of), a name that finds what isn't the game's from there names it by its new URI, since the mods' packages a
+    // project the mod goes into composes aren't that script's to name (the mods design's decision 19), of every kind but particle systems,
+    // which are the default chunk's names. Other names stay names. Its references are found with the definitions of the asset it's of. None
+    // when nothing changed
+    public string? RenameScript(string script, IAsset? holder, IAsset? layeredOwner, bool commandsOnly = false)
     {
+        var of = layeredOwner ?? holder;
+        var definitions = of == null ? null : TT_Lab.Project.Project.GetActionDefinitionsFile(of);
         var replacements = new List<(BehaviourScriptLinks.Reference Reference, string Text)>();
-        foreach (var reference in BehaviourScriptLinks.Find(script))
+        foreach (var reference in BehaviourScriptLinks.Find(script, definitions, commandsOnly).References)
         {
-            if (BehaviourReferences.IsUri(reference.Text))
+            if (reference.IsUri)
             {
-                if (!reference.IsName && Rename(reference.Text) is { } renamed)
+                if (Rename(reference.Text) is { } renamed)
                 {
                     replacements.Add((reference, BehaviourScriptLinks.Quote(renamed)));
                 }
@@ -161,30 +248,27 @@ public sealed class PackageRenamer
                 continue;
             }
 
-            if (layeredOwner == null || !reference.IsChild || BehaviourReferences.Find(layeredOwner, reference.Text) is not { } graph || RetailPackages.IsRetail(graph.URI))
+            if (layeredOwner == null || !reference.IsName || reference.Kind is not { } kind || kind == Twinsanity.AgentLab.AgentLabReferenceKind.ParticleSystem
+                || ScriptReferences.Lookup(layeredOwner, kind, reference.Text, true).Target is not { } target || RetailPackages.IsRetail(target.Asset.URI))
             {
                 continue;
             }
 
-            replacements.Add((reference, Requote(BehaviourScriptLinks.Write(layeredOwner, graph, asUri: true))));
+            var uri = target.Asset.URI.ToString();
+            replacements.Add((reference, BehaviourScriptLinks.Quote(Rename(uri) ?? uri)));
         }
 
         return replacements.Count == 0 ? null : BehaviourScriptLinks.Replace(script, replacements);
     }
 
-    // A quoted URI as Write gives it, the URI renamed
-    private string Requote(string quoted)
-    {
-        var uri = quoted.Length >= 2 && quoted[0] is '"' or '\'' ? quoted[1..^1] : quoted;
-        return BehaviourScriptLinks.Quote(Rename(uri) ?? uri);
-    }
-
-    private OverrideDelta RenameDelta(OverrideDelta delta)
+    private OverrideDelta RenameDelta(OverrideDelta delta, IAsset? owner)
     {
         var renamed = new OverrideDelta();
         foreach (var (path, value) in delta.Set)
         {
-            renamed.Set[RenamePath(path)] = RenameToken(value);
+            renamed.Set[RenamePath(path)] = IsPackPath(path) && value is JValue { Type: JTokenType.String } pack
+                ? new JValue(RenameScript((string)pack!, owner, owner, true) ?? (string)pack!)
+                : RenameToken(value, owner);
         }
 
         foreach (var path in delta.Unset)
@@ -200,10 +284,10 @@ public sealed class PackageRenamer
                 renamedList.Remove.Add(Rename(key) ?? key);
             }
 
-            renamedList.Add.AddRange(list.Add.Select(RenameToken));
+            renamedList.Add.AddRange(list.Add.Select(token => RenameToken(token, owner)));
             foreach (var (key, change) in list.Change)
             {
-                renamedList.Change[Rename(key) ?? key] = RenameDelta(change);
+                renamedList.Change[Rename(key) ?? key] = RenameDelta(change, owner);
             }
 
             renamed.Lists[RenamePath(path)] = renamedList;
@@ -239,8 +323,22 @@ public sealed class PackageRenamer
         return renamed;
     }
 
-    // A value's strings and property names that are URIs renamed, a copy; a key isn't renamed where its object has the new one too
-    private JToken RenameToken(JToken token)
+    // A path whose last name keeps a command pack: an object's data's, a chunk's own value of one
+    private static bool IsPackPath(string path)
+    {
+        try
+        {
+            return AssetOverrides.Segments(path) is [.., var last] && last.StartsWith('.') && IsPackProperty(last[1..]);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
+    // A value's strings and property names that are URIs renamed, a copy; a key isn't renamed where its object has the new one too. The
+    // command packs it keeps (a chunk's own values of objects added whole) get their references renamed, names found from the owner
+    private JToken RenameToken(JToken token, IAsset? owner = null)
     {
         var copy = token.DeepClone();
         var tokens = copy is JContainer container ? container.DescendantsAndSelf().ToList() : [copy];
@@ -249,6 +347,10 @@ public sealed class PackageRenamer
             if (Rename((string)value.Value!) is { } renamed)
             {
                 value.Value = renamed;
+            }
+            else if (value.Parent is JProperty property && IsPackProperty(property.Name) && RenameScript((string)value.Value!, owner, owner, true) is { } script)
+            {
+                value.Value = script;
             }
         }
 

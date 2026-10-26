@@ -38,8 +38,8 @@ public static class AssetDeletion
     /// Deletes the asset along with everything it contains, and fixes what links to them: what the project's link index finds linking to
     /// them in itself or its JSON data the way each link is marked (<see cref="DeletedReferenceFixer"/>, a game's asset through the project's
     /// override of it), a model file's materials made the project's placeholder material, build profiles leaving the chunks out no more. What
-    /// can't be fixed, scripts and prefabs naming them (and model files' other links, links the fixer doesn't reach), is said first and left as
-    /// it is. One of the game's
+    /// can't be fixed, scripts, command packs and prefabs naming them (and model files' other links, links the fixer doesn't reach), is said
+    /// first and left as it is. One of the game's
     /// chunks' instances is taken out of its chunk instead while its package is read-only (<see cref="ChunkTakeOut"/>)
     /// </summary>
     /// <param name="unlessNamed">Leaves the asset, without asking, when anything deleting can't fix still names it: what cleans up on its own
@@ -211,11 +211,15 @@ public static class AssetDeletion
         {
             var finder = new DeletedReferenceFixer(deletedAssets);
             dependent.FixDeletedReferences(finder);
-            // Links no member of its marks keeps stay as they are: a command sequence's script, a URI in data the fixer doesn't walk
+            // Links no member of its marks keeps stay as they are: a script's or command pack's (said once with the scripts), a URI in data
+            // the fixer doesn't walk
             if (!finder.FoundReferences)
             {
-                var key = LinkHolder.KeyOf(dependent);
-                plan.LeftAsTheyAre.Add(linking.Links.Any(link => link.Holder == key && link.Kind == LinkExtractors.Script) ? $"{dependent.Alias}'s script" : dependent.Alias);
+                if (!linking.Scripts.Contains(dependent))
+                {
+                    plan.LeftAsTheyAre.Add(dependent.Alias);
+                }
+
                 continue;
             }
 
@@ -249,7 +253,9 @@ public static class AssetDeletion
             }
         }
 
-        plan.LeftAsTheyAre.AddRange(linking.Scripts.Select(script => $"{script.Alias}'s script"));
+        // Scripts and command packs naming what's deleted (a behaviour, an object, a default chunk's collision surface) keep their names and
+        // URIs: deleting leaves them as they are, for their writers to fix
+        plan.LeftAsTheyAre.AddRange(linking.Scripts.Select(ScriptHolders.Describe));
         var project = (TT_Lab.Project.Project)ProjectContext.Current!;
         foreach (var file in linking.Files.GroupBy(link => link.Holder))
         {

@@ -293,13 +293,9 @@ public static partial class AssetRelocation
             }
         }
 
-        var graphs = plan.Copies.Select(copy => copy.Original).OfType<BehaviourGraph>().ToList();
-        foreach (var script in ReadScripts(graphs))
+        foreach (var script in ReadScripts(plan.Copies.Select(copy => copy.Original)))
         {
-            plan.Scripts.Add(script with
-            {
-                References = script.References.Select(entry => (entry.Reference, entry.Reference.IsChild ? BehaviourReferences.Find(script.Graph, entry.Reference.Text) : null)).ToList()
-            });
+            plan.Scripts.Add(script with { References = script.References.Select(entry => (entry.Reference, FoundBefore(script.Text, entry.Reference))).ToList() });
         }
 
         return plan;
@@ -357,7 +353,8 @@ public static partial class AssetRelocation
         var timer = Stopwatch.StartNew();
         var project = OpenedProject!;
         var map = plan.Map.ToDictionary(pair => pair.Key.ToString(), pair => pair.Value.ToString());
-        var scripted = plan.Scripts.Select(script => script.Graph).ToHashSet();
+        // A copy's script file is written with its links, its data file isn't copied first
+        var scripted = plan.Scripts.Where(script => script.Text.Place == ScriptPlace.File).Select(script => script.Holder).ToHashSet();
         var journal = new FileJournal();
         try
         {
@@ -389,7 +386,7 @@ public static partial class AssetRelocation
         }
 
         var copies = plan.Copies.ToDictionary(copy => copy.Original, copy => copy.Made!);
-        RewriteScripts(plan.Scripts, plan.Map, graph => (BehaviourGraph)copies[graph], graph => copies.TryGetValue(graph, out var copy) ? (BehaviourGraph)copy : graph);
+        RewriteScripts(plan.Scripts, plan.Map, script => script with { Holder = copies[script.Holder] }, asset => copies.TryGetValue(asset, out var copy) ? copy : asset);
         if (plan.PackageCopy != null)
         {
             PackageDependencies.Add(project.BasePackage, plan.PackageCopy);

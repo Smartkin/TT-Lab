@@ -269,6 +269,31 @@ public sealed class ModExportTests : IDisposable
         Assert.Contains("state Next(COM_GAME_HELPER)", script);
     }
 
+    // Command packs are renamed like scripts: a user object's pack gets the new URIs and keeps its names, a game object's pack the project
+    // overrides takes the place of the game's and names what isn't the game's by its renamed URI (decision 19), the game's by name
+    [Fact]
+    public async Task CommandPacksAreRenamedLikeScripts()
+    {
+        static string Message(string reference) => $"SendUserMessage({{}}, {{object = {reference}}}, 0, 0);\n";
+
+        var objects = AddUsersPackage("Objects");
+        var lobster = AddObject("Lobster", 0x22, objects);
+        AddObject("Shell", 0x23, objects, data => data.BehaviourPack = Message($"\"{lobster.URI}\"") + Message("Lobster"));
+        AddObject("Gull", 0x11);
+        var crab = AddObject("Crab", 0x10);
+        WriteGame();
+        ((IAsset)crab).GetData<GameObjectData>().BehaviourPack = Message("Lobster") + Message("Gull");
+        crab.Save();
+
+        using var package = ModPackage.Open(await ExportAsync());
+
+        var shell = JObject.Parse(Text(package, $"assets/{Id}.Objects/GameObject/Shell.data"));
+        Assert.Equal(Message($"\"res://{Id}.Objects/GameObject/Lobster\"") + Message("Lobster"), (string?)shell[nameof(GameObjectData.BehaviourPack)]);
+        var crabOverride = OverrideFile.Parse(Text(package, $"assets/{Id}/Global PS2/GameObject/Crab.override"));
+        Assert.Equal(Message($"\"res://{Id}.Objects/GameObject/Lobster\"") + Message("Gull"),
+            (string?)crabOverride.Delta.Set[$"{AssetOverrides.DataProperty}.{nameof(GameObjectData.BehaviourPack)}"]);
+    }
+
     // A data file that's what it replaces goes without its override's data (and the override without anything else isn't written), and a
     // package's own override (whether it's enabled) is the author's setting
     [Fact]

@@ -92,6 +92,7 @@ public sealed class LinkIndex
     private sealed record AliasChanged(string Alias, string? Sequence) : Item;
     private sealed record PackageChanged(string Package, string[]? Dependencies) : Item;
     private sealed record RescanFiles : Item;
+    private sealed record DefinitionsChanged : Item;
 
     // A query looks at the prefabs' and profiles' folders first: nothing tells the index of what another program changes there
     private sealed record Request(Func<object?> Work, TaskCompletionSource<object?> Done, bool LooksAtFiles) : Item;
@@ -144,6 +145,11 @@ public sealed class LinkIndex
             _manager.ProjectClosing += Stop;
         }
 
+        if (_project is TT_Lab.Project.Project own)
+        {
+            own.AgentLab.DefinitionsChanged += OnDefinitionsChanged;
+        }
+
         _thread = new Thread(Run) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Link index" };
         // What the starting flow carries (a build's recording, creation's lookups, a data scope) isn't the index's
         _thread.UnsafeStart();
@@ -162,6 +168,11 @@ public sealed class LinkIndex
         {
             _manager.AssetFilesChanged -= OnFilesChanged;
             _manager.ProjectClosing -= Stop;
+        }
+
+        if (_project is TT_Lab.Project.Project own)
+        {
+            own.AgentLab.DefinitionsChanged -= OnDefinitionsChanged;
         }
 
         Interlocked.CompareExchange(ref _current, null, this);
@@ -241,6 +252,12 @@ public sealed class LinkIndex
     private void OnFilesChanged(IReadOnlyCollection<string> paths)
     {
         Enqueue(new PathsWritten(paths.ToList(), false));
+    }
+
+    // The project's definitions are others (its engine's additions changed): the holders read with them are read again when they changed
+    private void OnDefinitionsChanged()
+    {
+        Enqueue(new DefinitionsChanged());
     }
 
     private void OnAssetAdded(LabURI uri, IAsset asset) => OnAssetChanged(uri, asset, true);
@@ -522,6 +539,13 @@ public sealed class LinkIndex
                 case RescanFiles:
                     rescan = true;
                     break;
+                case DefinitionsChanged:
+                    foreach (var holder in _model.Holders.Where(holder => holder.Stamps.Any(stamp => stamp.IsValue)).ToList())
+                    {
+                        rechecks.TryAdd(_model.Text(holder.Key), false);
+                    }
+
+                    break;
                 case Request request:
                     requests.Add(request);
                     break;
@@ -534,9 +558,20 @@ public sealed class LinkIndex
         }
 
         var cache = new LinkNameCache();
+        var renamed = new List<LinkModel.Holder>();
         foreach (var (key, force) in rechecks)
         {
-            CheckHolder(key, force, cache);
+            // What names a holder read again finds it again: its names can be others now (a default chunk's particles saved with a system
+            // renamed)
+            if (CheckHolder(key, force, cache) && _model.Find(key) is { } target)
+            {
+                renamed.AddRange(_model.NamingTarget(target));
+            }
+        }
+
+        if (renamed.Count > 0)
+        {
+            ResolveNames(renamed.Distinct().ToList(), cache);
         }
 
         if (allNames)
@@ -630,7 +665,7 @@ public sealed class LinkIndex
             {
                 try
                 {
-                    return LinkExtractors.Of(kind)?.ResolveName(linkHolder, name, cache);
+                    return LinkExtractors.ResolverOf(kind)?.ResolveName(linkHolder, name, kind, cache);
                 }
                 catch (Exception exception)
                 {
@@ -723,7 +758,7 @@ public sealed class LinkIndex
         }
 
         Interlocked.Increment(ref _extracted);
-        return new Extraction(holder.Key, sink.Stamps.ToArray(), sink.Links, sink.Names, failed);
+        return new Extraction(holder.Key, sink.Stamps.ToArray(), sink.Links, sink.Names, failed, sink.IsPartial);
     }
 
     private void Warn(LinkHolder holder, Exception exception)
@@ -940,7 +975,7 @@ public sealed class LinkIndex
 
         var holders = _model.Holders.Select(holder => new Extraction(_model.Text(holder.Key), holder.Stamps,
             holder.Links.Select(link => (_model.Text(link.Raw), _model.KindText(link.Kind))).ToList(),
-            holder.Names.Select(name => (_model.Text(name.Name), _model.KindText(name.Kind))).ToList(), holder.Failed)).ToList();
+            holder.Names.Select(name => (_model.Text(name.Name), _model.KindText(name.Kind))).ToList(), holder.Failed, holder.Partial)).ToList();
         var written = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
@@ -1028,11 +1063,11 @@ public sealed class LinkIndex
                     continue;
                 }
 
-                foreach (var (kind, extractor) in LinkExtractors.All.Where(entry => Reads(entry.Value, linkHolder)))
+                foreach (var (_, extractor) in LinkExtractors.All.Where(entry => Reads(entry.Value, linkHolder)))
                 {
                     foreach (var location in Locate(extractor, linkHolder))
                     {
-                        var (target, flags) = TargetOf(location, kind, linkHolder, cache);
+                        var (target, flags) = TargetOf(location, linkHolder, cache);
                         if (target != null && target != linkHolder.Key && _model.Find(target) is { } id && ids.Contains(id))
                         {
                             usages.Add(new LinkUsage(linkHolder.Key, new LabURI(target), flags, location));
@@ -1104,6 +1139,16 @@ public sealed class LinkIndex
             StringComparer.Ordinal), cancel, looksAtFiles: false);
     }
 
+    /// <summary>
+    /// The holders whose links are only some of what they have (a script that doesn't parse: its commands' references aren't known), of the
+    /// packages' holders when they're given
+    /// </summary>
+    public Task<IReadOnlyList<string>> PartialHoldersAsync(IReadOnlySet<LabURI>? packages = null, CancellationToken cancel = default)
+    {
+        return RunAsync<IReadOnlyList<string>>(() => _model.Holders.Where(holder => holder.Partial).Select(holder => _model.Text(holder.Key))
+            .Where(key => packages == null || HolderOf(key)?.Asset?.Package is { } package && packages.Contains(package)).Order(StringComparer.Ordinal).ToList(), cancel, looksAtFiles: false);
+    }
+
     // Writes the index's file once what changed before is taken, without waiting for the index to be quiet
     internal async Task SaveAsync(CancellationToken cancel = default)
     {
@@ -1169,13 +1214,14 @@ public sealed class LinkIndex
         return links;
     }
 
-    private (string? Target, LinkFlags Flags) TargetOf(LinkLocation location, string kind, LinkHolder holder, LinkNameCache cache)
+    // A name is found by the extractor resolving its kind, the sub-key being what the index keeps it under (a particle system's index)
+    private (string? Target, LinkFlags Flags) TargetOf(LinkLocation location, LinkHolder holder, LinkNameCache cache)
     {
         if (location.IsName)
         {
             try
             {
-                return (LinkExtractors.Of(kind)?.ResolveName(holder, location.Text, cache), LinkFlags.Name);
+                return (LinkExtractors.ResolverOf(location.Kind)?.ResolveName(holder, location.SubKey ?? location.Text, location.Kind, cache), LinkFlags.Name);
             }
             catch (Exception exception)
             {

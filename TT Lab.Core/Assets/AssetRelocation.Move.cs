@@ -35,8 +35,11 @@ public static partial class AssetRelocation
         public List<Folder> Folders { get; init; } = [];
     }
 
-    // A behaviour graph's script with the references that matter and what each found before anything moved
-    internal sealed record Script(BehaviourGraph Graph, string Text, bool Bom, List<(BehaviourScriptLinks.Reference Reference, BehaviourGraph? Before)> References);
+    // A script of an asset (ScriptHolders) with the references that matter and what each name found before anything moved
+    internal sealed record Script(ScriptText Text, List<(BehaviourScriptLinks.Reference Reference, IAsset? Before)> References)
+    {
+        public IAsset Holder => Text.Holder;
+    }
 
     internal sealed class MovePlan
     {
@@ -263,39 +266,39 @@ public static partial class AssetRelocation
     }
 
     // Who links to what moves and where, through the project's link index: what links to its URIs (a command sequence's through its pack
-    // aliases and a graph's by its name too), the prefabs and build profiles among them, and the scripts that name a graph that moves, whatever
-    // the name finds now: once it's moved the name can find it or another graph of the name. Then the scripts of the packages a new dependency
-    // gives what moves, whose names can find other graphs too
+    // aliases, what scripts name by a name finding it too), the prefabs and build profiles among them, and the scripts that name what moves
+    // (a behaviour, an object), whatever the name finds now: once it's moved the name can find it or another of the name. Then the scripts of
+    // the packages a new dependency gives what moves, whose names can find others too
     private static async Task FindLinkingAsync(MovePlan plan, CancellationToken cancel)
     {
         var index = await ProjectLinks.IndexAsync(cancel);
         var oldStrings = plan.Map.Keys.Select(uri => uri.ToString()).ToHashSet(StringComparer.Ordinal);
         plan.Linking = Linking.Of(await index.HoldersOf(plan.Map.Keys, cancel), plan.Moved.ContainsKey);
         plan.LinkingFiles = plan.Linking.FilePaths(OpenedProject!.ProjectPath);
-        var movedGraphs = plan.Moved.Keys.OfType<BehaviourGraph>().ToHashSet();
-        var movedNames = movedGraphs.Select(graph => graph.InvariantName).ToHashSet();
-        var scripted = new HashSet<BehaviourGraph>(movedGraphs.Concat(plan.Linking.Scripts.Cast<BehaviourGraph>()));
-        foreach (var name in movedNames)
+        var movedNames = plan.Moved.Keys.Where(IsNamedByScripts).Select(asset => (Kind: ScriptKindOf(asset), asset.InvariantName)).ToHashSet();
+        var scripted = new HashSet<IAsset>(plan.Moved.Keys.Where(ScriptHolders.HoldsScripts).Concat(plan.Linking.Scripts));
+        foreach (var (kind, name) in movedNames)
         {
             foreach (var link in await index.HoldersOfName(name, cancel: cancel))
             {
-                if (LinkHolder.AssetOf(link.Holder) is BehaviourGraph { IsInternal: false } graph)
+                if (link.Kind == kind && LinkHolder.AssetOf(link.Holder) is { } holder && ScriptHolders.HoldsScripts(holder))
                 {
-                    scripted.Add(graph);
+                    scripted.Add(holder);
                 }
             }
         }
 
         CheckVersions(plan);
         AddDependencies(plan);
-        // A package's scripts name behaviours in its scope, which grows with a dependency
+        // A package's scripts name what's in its scope, which grows with a dependency
         var widened = plan.NewDependencies.Select(dependency => dependency.Package.URI).ToHashSet();
-        scripted.UnionWith(Assets.GetAllAssetsOf<BehaviourGraph>().Where(graph => widened.Contains(graph.Package)));
+        scripted.UnionWith(Assets.GetAssets().Where(asset => ScriptHolders.HoldsScripts(asset) && widened.Contains(asset.Package)));
         foreach (var script in ReadScripts(scripted))
         {
-            var everything = plan.Moved.ContainsKey(script.Graph) || widened.Contains(script.Graph.Package);
-            var references = script.References.Where(entry => everything || oldStrings.Contains(entry.Reference.Text) || entry.Reference.IsName && movedNames.Contains(entry.Reference.Text))
-                .Select(entry => (entry.Reference, entry.Reference.IsChild ? BehaviourReferences.Find(script.Graph, entry.Reference.Text) : null)).ToList();
+            var everything = plan.Moved.ContainsKey(script.Holder) || widened.Contains(script.Holder.Package);
+            var references = script.References.Where(entry => everything || oldStrings.Contains(entry.Reference.Text)
+                                                               || entry.Reference.IsName && movedNames.Contains((LinkExtractors.KindOf(entry.Reference.Kind), entry.Reference.Text)))
+                .Select(entry => (entry.Reference, FoundBefore(script.Text, entry.Reference))).ToList();
             if (references.Count > 0)
             {
                 plan.Scripts.Add(script with { References = references });
@@ -303,23 +306,34 @@ public static partial class AssetRelocation
         }
     }
 
-    // Every graph's script with its references, what they find is worked out for the ones that matter
-    private static List<Script> ReadScripts(IEnumerable<BehaviourGraph> graphs)
+    // Behaviours and objects are found by their names: what moving can make a name find another of
+    private static bool IsNamedByScripts(IAsset asset) => asset is BehaviourGraph or GameObject && !asset.IsInternal;
+
+    private static string ScriptKindOf(IAsset asset) => asset is GameObject ? LinkExtractors.ScriptObject : LinkExtractors.ScriptChild;
+
+    // What a name of a script finds now, from the script's holder, of what moving or copying can make it find another of or nothing: a
+    // behaviour, an object, a collision surface (the default chunk's, which a script moved to a package of another scope may not see). A
+    // particle system is named among its version's default chunk's whatever the scope
+    private static IAsset? FoundBefore(ScriptText script, BehaviourScriptLinks.Reference reference)
+    {
+        return reference is { IsName: true, Kind: { } kind } && kind != Twinsanity.AgentLab.AgentLabReferenceKind.ParticleSystem
+            ? ScriptReferences.Lookup(script.Requester, kind, reference.Text, true).Target?.Asset
+            : null;
+    }
+
+    // Every script of the holders with its references, what they find is worked out for the ones that matter
+    private static List<Script> ReadScripts(IEnumerable<IAsset> holders)
     {
         var scripts = new List<Script>();
-        foreach (var graph in graphs.Where(graph => !graph.IsInternal))
+        foreach (var holder in holders.Where(ScriptHolders.HoldsScripts))
         {
-            var path = graph.FullDataPath;
-            if (!File.Exists(path))
+            foreach (var text in ScriptHolders.Read(holder))
             {
-                continue;
-            }
-
-            var (text, bom) = AssetLinks.ReadText(path);
-            var references = BehaviourScriptLinks.Find(text);
-            if (references.Count > 0)
-            {
-                scripts.Add(new Script(graph, text, bom, references.Select(reference => (reference, (BehaviourGraph?)null)).ToList()));
+                var references = text.Find().References;
+                if (references.Count > 0)
+                {
+                    scripts.Add(new Script(text, references.Select(reference => (reference, (IAsset?)null)).ToList()));
+                }
             }
         }
 
@@ -342,10 +356,10 @@ public static partial class AssetRelocation
         }
 
         var uris = rebound.Select(asset => asset.URI).ToHashSet();
-        var graphs = rebound.OfType<BehaviourGraph>().Any();
+        var named = rebound.Any(IsNamedByScripts);
         foreach (var linker in plan.Linking.All)
         {
-            if (project.VersionOf(linker) == version || !(AssetLinks.MetadataLinks(linker).Any(uris.Contains) || graphs && plan.Linking.Scripts.Contains(linker)))
+            if (project.VersionOf(linker) == version || !(AssetLinks.MetadataLinks(linker).Any(uris.Contains) || named && plan.Linking.Scripts.Contains(linker)))
             {
                 continue;
             }
@@ -390,7 +404,7 @@ public static partial class AssetRelocation
     {
         var affected = plan.Map.Keys.ToHashSet();
         affected.UnionWith(plan.Linking.Everything.Select(asset => asset.URI));
-        affected.UnionWith(plan.Scripts.Select(script => script.Graph.URI));
+        affected.UnionWith(plan.Scripts.Select(script => script.Holder.URI));
         return affected;
     }
 
@@ -405,7 +419,7 @@ public static partial class AssetRelocation
     private static void ExecuteMove(MovePlan plan)
     {
         var timer = Stopwatch.StartNew();
-        var rewritten = plan.Moved.Keys.Concat(plan.Linking.Everything).Concat(plan.Scripts.Select(script => script.Graph)).Distinct().ToList();
+        var rewritten = plan.Moved.Keys.Concat(plan.Linking.Everything).Concat(plan.Scripts.Select(script => script.Holder)).Distinct().ToList();
         Release(rewritten);
         var before = new MovedState(plan, rewritten.Concat(plan.NewDependencies.Select(added => (IAsset)added.Package)));
         var journal = new FileJournal();
@@ -456,7 +470,7 @@ public static partial class AssetRelocation
         EditorHost.Current?.FollowMovedAssets(plan.Map);
         Relocated?.Invoke();
         Log.WriteLine($"{(plan.IsRename ? $"Renamed {LastSegment(plan.Units[0].OldDirectory)} to {plan.Item.Alias}" : $"Moved {plan.Item.Alias} into {plan.Target.Alias}")} in {timer.Elapsed}: {Counted(plan.Moved.Count, "asset")} moved{(plan.Brought.Count > 0 ? $" ({plan.Brought.Count} came along)" : string.Empty)}, "
-                      + $"links given to {Counted(plan.Linking.Everything.Count + plan.Scripts.Count(script => !plan.Linking.Scripts.Contains(script.Graph) && !plan.Moved.ContainsKey(script.Graph)), "asset")} and {Counted(plan.LinkingFiles.Count, "file")}");
+                      + $"links given to {Counted(plan.Linking.Everything.Count + plan.Scripts.Select(script => script.Holder).Distinct().Count(holder => !plan.Linking.Scripts.Contains(holder) && !plan.Moved.ContainsKey(holder)), "asset")} and {Counted(plan.LinkingFiles.Count, "file")}");
     }
 
     // The moved assets under their new URIs, a command sequence's pack aliases too
@@ -509,7 +523,7 @@ public static partial class AssetRelocation
             RemapDataFile(asset, map, journal);
         }
 
-        RewriteScripts(plan.Scripts, plan.Map, graph => graph, graph => graph, journal);
+        RewriteScripts(plan.Scripts, plan.Map, script => script, asset => asset, journal);
         foreach (var file in plan.LinkingFiles)
         {
             BeforeRewrite?.Invoke(file);
@@ -754,21 +768,28 @@ public static partial class AssetRelocation
     }
 
     // The scripts' references to what moved or got copied: a URI string gets the new URI, a name that finds something else from where its
-    // script is now names what it found before (by its URI when its name can't). Copies name the copies of what's copied with them. Written
-    // through the journal a script that can't be written fails what writes it, else it's told and the others written
-    private static void RewriteScripts(IEnumerable<Script> scripts, IReadOnlyDictionary<LabURI, LabURI> map, Func<BehaviourGraph, BehaviourGraph> requesterOf,
-        Func<BehaviourGraph, BehaviourGraph> targetOf, FileJournal? journal = null)
+    // script is now names what it found before (by its URI when its name can't), of every kind a script names (a behaviour, an object). Copies
+    // name the copies of what's copied with them, a copy's script is written with the copy (a graph's file made). Written through the journal
+    // a script that can't be written fails what writes it, else it's told and the others written
+    private static void RewriteScripts(IEnumerable<Script> scripts, IReadOnlyDictionary<LabURI, LabURI> map, Func<ScriptText, ScriptText> scriptOf,
+        Func<IAsset, IAsset> targetOf, FileJournal? journal = null)
     {
         foreach (var script in scripts)
         {
-            var requester = requesterOf(script.Graph);
+            var text = scriptOf(script.Text);
+            // A chunk's own value of an object that moves is kept under its new URI by then
+            if (text.Object is { } valueOf && map.TryGetValue(valueOf, out var movedObject))
+            {
+                text = text with { Object = movedObject };
+            }
+
+            var requester = text.Requester;
             var replacements = new List<(BehaviourScriptLinks.Reference, string)>();
             foreach (var (reference, before) in script.References)
             {
-                var isUri = BehaviourReferences.IsUri(reference.Text);
-                if (!reference.IsChild || before == null)
+                if (reference.IsUri)
                 {
-                    if (isUri && map.TryGetValue(new LabURI(reference.Text), out var uri))
+                    if (map.TryGetValue(new LabURI(reference.Text), out var uri))
                     {
                         replacements.Add((reference, BehaviourScriptLinks.Quote(uri)));
                     }
@@ -776,47 +797,32 @@ public static partial class AssetRelocation
                     continue;
                 }
 
-                var target = targetOf(before);
-                if (!reference.IsName)
+                if (before == null || reference.Kind is not { } kind)
                 {
-                    if (target.URI.ToString() != reference.Text)
-                    {
-                        replacements.Add((reference, BehaviourScriptLinks.Quote(target.URI)));
-                    }
-
                     continue;
                 }
 
-                if (BehaviourReferences.Find(requester, reference.Text) != target)
+                var target = targetOf(before);
+                if (ScriptReferences.Lookup(requester, kind, reference.Text, true).Target?.Asset != target)
                 {
-                    replacements.Add((reference, BehaviourScriptLinks.Write(requester, target, false)));
+                    replacements.Add((reference, ScriptReferences.Write(requester, new ScriptTarget(kind, target, null, target.ExportTwinID))));
                 }
             }
 
-            var path = requester.FullDataPath;
-            if (replacements.Count == 0 && File.Exists(path))
+            // A copy's script file is written with the copy, whatever it gets
+            if (replacements.Count == 0 && (text.Place != ScriptPlace.File || File.Exists(text.Holder.FullDataPath)))
             {
                 continue;
             }
 
             try
             {
-                var text = BehaviourScriptLinks.Replace(script.Text, replacements);
-                BeforeRewrite?.Invoke(path);
-                // A game's script the project has no data file of yet: its text goes into the project's override of it
-                if (!WriteGuard.CanWrite(path) && OverrideWriter.Takes(requester))
-                {
-                    journal?.KeepSaveOf(requester, true);
-                    ((IAsset)requester).GetData<BehaviourGraphData>().Graph = text;
-                    requester.Serialize(SerializationFlags.SaveData);
-                    continue;
-                }
-
-                AssetLinks.WriteText(path, text, script.Bom, journal);
+                BeforeRewrite?.Invoke(text.Place == ScriptPlace.ChunkPack ? text.Holder.URI.ToString() : text.Holder.FullDataPath);
+                ScriptHolders.Write(text, BehaviourScriptLinks.Replace(text.Text, replacements), journal);
             }
             catch (Exception exception) when (journal == null && exception is IOException or UnauthorizedAccessException or ReadOnlyPackageException)
             {
-                Log.WriteLine($"Couldn't give {requester.Alias}'s script the new links: {exception.Message}", Log.LogType.Error);
+                Log.WriteLine($"Couldn't give {ScriptHolders.Describe(requester)} the new links: {exception.Message}", Log.LogType.Error);
             }
         }
     }
@@ -945,7 +951,7 @@ public static partial class AssetRelocation
             }
         }
 
-        var linking = plan.Linking.All.Count + plan.Scripts.Count(script => !plan.Linking.All.Contains(script.Graph) && !plan.Moved.ContainsKey(script.Graph));
+        var linking = plan.Linking.All.Count + plan.Scripts.Select(script => script.Holder).Distinct().Count(holder => !plan.Linking.All.Contains(holder) && !plan.Moved.ContainsKey(holder));
         var files = plan.LinkingFiles.Count > 0 ? $" and {Counted(plan.LinkingFiles.Count, "prefab or build profile")}" : string.Empty;
         if (plan.IsRename)
         {

@@ -490,7 +490,7 @@ public static class ModExporter
             {
                 var (text, bom) = AssetLinks.ReadText(file.Source);
                 var renamed = renamer.RenameMetadata(text, file.PackageAlias);
-                Note(left, file, AssetLinks.UrisIn(renamed), renamer);
+                Note(left, file, AssetLinks.UrisIn(renamed).Concat(PackageRenamer.UrisInPacks(renamed)), renamer);
                 return Encode(renamed, bom);
             }
             case ExportFileKind.Json:
@@ -501,8 +501,8 @@ public static class ModExporter
                     return bytes;
                 }
 
-                var renamed = renamer.RenameJson(text);
-                Note(left, file, AssetLinks.UrisIn(renamed), renamer);
+                var renamed = renamer.RenameJson(text, file.Asset);
+                Note(left, file, AssetLinks.UrisIn(renamed).Concat(PackageRenamer.UrisInPacks(renamed)), renamer);
                 return Encode(renamed, bom);
             }
             case ExportFileKind.Model:
@@ -514,14 +514,14 @@ public static class ModExporter
             case ExportFileKind.Script:
             {
                 var (text, bom) = AssetLinks.ReadText(file.Source);
-                var renamed = renamer.RenameScript(text, file.LayeredOwner) ?? text;
-                Note(left, file, BehaviourScriptLinks.Find(renamed).Select(reference => reference.Text), renamer);
+                var renamed = renamer.RenameScript(text, file.Asset, file.LayeredOwner) ?? text;
+                Note(left, file, BehaviourScriptLinks.FindLexically(renamed).Where(reference => reference.IsUri).Select(reference => reference.Text), renamer);
                 return Encode(renamed, bom);
             }
             case ExportFileKind.Override:
             {
                 var renamed = renamer.RenameOverride(OverrideFile.Read(file.Source), file.DropsData).ToText();
-                Note(left, file, AssetLinks.UrisIn(renamed), renamer);
+                Note(left, file, AssetLinks.UrisIn(renamed).Concat(PackageRenamer.UrisInPacks(renamed)), renamer);
                 return Utf8.GetBytes(renamed);
             }
             default:

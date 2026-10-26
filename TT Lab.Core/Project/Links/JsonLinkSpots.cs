@@ -47,6 +47,68 @@ internal static class JsonLinkSpots
         return spots;
     }
 
+    /// <summary>
+    /// The string value at the path of a JSON text (a path as Newtonsoft writes one): where its literal is, its quotes included, and its
+    /// text; none when the text isn't JSON or has no string there
+    /// </summary>
+    public static (int Start, int End, string Value)? StringAt(string json, string path)
+    {
+        // The reader and the text give the strings in the same order, property names included
+        var ordinal = -1;
+        var strings = 0;
+        try
+        {
+            using var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None, FloatParseHandling = FloatParseHandling.Decimal };
+            while (reader.Read())
+            {
+                if (reader.TokenType == JsonToken.String && reader.Path == path)
+                {
+                    ordinal = strings;
+                    break;
+                }
+
+                if (reader.TokenType is JsonToken.PropertyName or JsonToken.String)
+                {
+                    strings++;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        if (ordinal < 0)
+        {
+            return null;
+        }
+
+        var index = 0;
+        foreach (var (start, end, value) in AssetLinks.StringLiterals(json))
+        {
+            if (index++ == ordinal)
+            {
+                return value == null ? null : (start, end, value);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The JSON text with the string value at the path written over, quoted the way the file's writer quotes (the rest of the text as it
+    /// was), none when it has no string there
+    /// </summary>
+    public static string? ReplaceStringAt(string json, string path, string value, Func<string, string> quote)
+    {
+        if (StringAt(json, path) is not var (start, end, _))
+        {
+            return null;
+        }
+
+        return string.Concat(json.AsSpan(0, start), quote(value), json.AsSpan(end));
+    }
+
     // Every string starting with the URI prefix the reader reads, in order, with its path
     private static List<(string Value, string Path)> PathsOf(string json)
     {

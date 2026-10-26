@@ -5,8 +5,10 @@ using TT_Lab.Assets;
 
 namespace TT_Lab.Project.Links;
 
-// What a holder's extractors found in it and the files they read: the links as written and the names
-internal sealed record Extraction(string Key, LinkStamp[] Stamps, IReadOnlyList<(string Raw, string Kind)> Links, IReadOnlyList<(string Name, string Kind)> Names, bool Failed);
+// What a holder's extractors found in it and the files they read: the links as written and the names, and whether that's only some of them
+// (a script that doesn't parse)
+internal sealed record Extraction(string Key, LinkStamp[] Stamps, IReadOnlyList<(string Raw, string Kind)> Links, IReadOnlyList<(string Name, string Kind)> Names, bool Failed,
+    bool Partial = false);
 
 // The links of every holder by their targets, URIs and names kept once each as numbers. A link's target is its canonical asset: a pack
 // alias's is its command sequence. Links to nothing stay, links to no asset (Empty, TT Lab's built-in meshes and folders) and to the holder
@@ -27,6 +29,7 @@ internal sealed class LinkModel
         public required Link[] Links { get; set; }
         public required NameLink[] Names { get; set; }
         public bool Failed { get; init; }
+        public bool Partial { get; init; }
     }
 
     private readonly List<string> _strings = [];
@@ -112,7 +115,7 @@ internal sealed class LinkModel
             }
         }
 
-        var holder = new Holder { Key = key, Stamps = extraction.Stamps, Links = links.ToArray(), Names = names.ToArray(), Failed = extraction.Failed };
+        var holder = new Holder { Key = key, Stamps = extraction.Stamps, Links = links.ToArray(), Names = names.ToArray(), Failed = extraction.Failed, Partial = extraction.Partial };
         _holders[key] = holder;
         Index(holder);
         return holder;
@@ -260,6 +263,12 @@ internal sealed class LinkModel
     public List<Holder> Linking(int target) => _byTarget.TryGetValue(target, out var holders) ? holders.Select(key => _holders[key]).ToList() : [];
 
     public List<Holder> Naming(int name) => _byName.TryGetValue(name, out var holders) ? holders.Select(key => _holders[key]).ToList() : [];
+
+    /// <summary>
+    /// The holders whose names find the target: the ones to find again once it changes (a default chunk's particles saved with a system of
+    /// another name)
+    /// </summary>
+    public List<Holder> NamingTarget(int target) => Linking(target).Where(holder => holder.Names.Any(name => name.Target == target)).ToList();
 
     public IEnumerable<int> Targets => _byTarget.Keys;
 

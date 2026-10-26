@@ -177,7 +177,7 @@ public sealed class MoveAndDeleteLinksTests : IDisposable
         Assert.Contains(plan.LinkingFiles, file => file.Contains(PrefabLibrary.FolderName));
         Assert.Contains(plan.LinkingFiles, file => file.Contains(BuildProfileLibrary.FolderName));
         // It doesn't link to the graph that moves, its name does once that's in its package
-        Assert.Contains(plan.Scripts, script => script.Graph == user);
+        Assert.Contains(plan.Scripts, script => script.Holder == user);
         Assert.DoesNotContain(user, plan.Linking.All);
 
         Assert.True(await AssetRelocation.MoveAsync(walk, _project.GetFolder(mine, "Scripts")), Said);
@@ -188,6 +188,45 @@ public sealed class MoveAndDeleteLinksTests : IDisposable
         Assert.Equal([walk.URI.ToString()], Assert.Single(profiles.Load()).ExcludedChunks);
         Assert.Contains($"state State0(\"{neighbour.URI}\")", File.ReadAllText(user.FullDataPath));
         Assert.Same(neighbour, BehaviourReferences.Find(user, $"{neighbour.URI}"));
+    }
+
+    private BehaviourGraph AddScript(string name, Package package, string script)
+    {
+        var graph = _project.Add(new BehaviourGraph(), name, _nextId++, package);
+        graph.SetData(new BehaviourGraphData(graph) { Graph = script });
+        return Save(graph);
+    }
+
+    private static string Message(string reference) => $"SendUserMessage({{}}, {{object = {reference}}}, 0, 0);";
+
+    private static string Watching(string name, string watched, string messaged) =>
+        $"behaviour {name} {{\n   state S() {{\n      if FocusActorEquals({watched}) > 0.5 {{\n         {Message(messaged)}\n         execute S;\n      }}\n   }}\n}}\n";
+
+    // An object's name in scripts and command packs that would find the moved one from where it goes names what it found by its URI, a
+    // graph's, an object's pack and a chunk's own value of one alike; a URI of the moved object gets its new one
+    [Fact]
+    public async Task ScriptsAndPacksNamingAnObjectKeepWhatTheyFound()
+    {
+        var mine = AddPackage("Mine", Global);
+        var other = AddPackage("Other", Global);
+        var neighbour = AddObject("WUMPA", Global);
+        var wumpa = AddObject("WUMPA", other);
+        var user = AddScript("COM_USER", mine, Watching("COM_USER", "WUMPA", $"\"{wumpa.URI}\""));
+        var shell = AddObject("SHELL", mine, data => data.BehaviourPack = Message("WUMPA") + "\n");
+        var chunk = _project.Add(new LevelChunk { AdditionalPath = "levels/a" }, "a", 0, mine);
+        chunk.Overrides.Add(new AssetOverride { Asset = shell.URI, Values = { [ScriptHolders.ChunkPackKey] = Message("WUMPA") } });
+        chunk.Serialize();
+        _project.BuildProjectTree(Path.Combine(mine.Name, "Objects"));
+        Assert.Same(neighbour, ScriptReferences.Lookup(user, Twinsanity.AgentLab.AgentLabReferenceKind.Object, "WUMPA", true).Target?.Asset);
+
+        Assert.True(await AssetRelocation.MoveAsync(wumpa, _project.GetFolder(mine, "Objects")), Said);
+
+        var found = $"\"{neighbour.URI}\"";
+        Assert.Equal(Watching("COM_USER", found, $"\"{wumpa.URI}\""), File.ReadAllText(user.FullDataPath));
+        Assert.Equal(Message(found) + "\n", ((IAsset)shell).GetData<GameObjectData>().BehaviourPack);
+        Assert.Equal(Message(found), (string?)Assert.Single(chunk.Overrides).Values[ScriptHolders.ChunkPackKey]);
+        Assert.Contains(Message(found).Replace("\"", "\\\""), File.ReadAllText(Path.Combine(chunk.FullPath, $"{chunk.Name}.json")));
+        Assert.Same(neighbour, ScriptReferences.Lookup(user, Twinsanity.AgentLab.AgentLabReferenceKind.Object, neighbour.URI.ToString(), false).Target?.Asset);
     }
 
     // A Blender material keeps the model it was made for in its parameters: it follows the model, and its package needn't depend on the
@@ -456,6 +495,44 @@ public sealed class MoveAndDeleteLinksTests : IDisposable
         Assert.Equal(gone.URI.ToString(), (string)Assert.Single(library.Load()).Data["SpawnScript"]!["_uri"]!);
         Assert.Equal([LabURI.Empty], SlotsOf(crate, nameof(GameObjectData.BehaviourSlots)));
         Assert.Equal(["res://Mine/levels/kept/kept"], Assert.Single(profiles.Load()).ExcludedChunks);
+    }
+
+    // Deleting an object or a default chunk's collision surface says first which scripts and command packs name it, a chunk's own values of
+    // packs too, and leaves them as they are
+    [Fact]
+    public async Task DeletingSaysTheScriptsAndPacksNamingWhatGoes()
+    {
+        var mine = AddPackage("Mine", Global);
+        Save(_project.Add(new LevelChunk { AdditionalPath = "startup/default" }, "default", package: Global));
+        var surface = _project.Add(new CollisionSurface { Chunk = "startup/default", LayoutID = 7 }, "SURF_WATER_0", 0, Global);
+        surface.SetData(new CollisionSurfaceData(surface));
+        Save(surface);
+        var wumpa = AddObject("WUMPA", mine);
+        var watching = Watching("COM_USER", "WUMPA", "WUMPA").Replace("execute S;", "SetSurface({surface = SURF_WATER_0});\n         execute S;");
+        var user = AddScript("COM_USER", mine, watching);
+        var shell = AddObject("SHELL", mine, data => data.BehaviourPack = Message("WUMPA") + "\n");
+        var chunk = _project.Add(new LevelChunk { AdditionalPath = "levels/a" }, "a", 0, mine);
+        chunk.Overrides.Add(new AssetOverride { Asset = shell.URI, Values = { [ScriptHolders.ChunkPackKey] = Message("WUMPA") } });
+        chunk.Serialize();
+        _project.BuildProjectTree();
+
+        _answer = null;
+        Assert.False(await AssetDeletion.DeleteAsync(wumpa));
+        var asked = Assert.Single(_asked);
+        Assert.Contains("COM_USER's script", asked);
+        Assert.Contains("SHELL's command pack", asked);
+        Assert.Contains("a's own command packs", asked);
+        Assert.True(_project.AssetManager.DoesAssetExist(wumpa.URI));
+
+        _asked.Clear();
+        Assert.False(await AssetDeletion.DeleteAsync(surface));
+        Assert.Contains("COM_USER's script", Assert.Single(_asked));
+
+        _answer = 0;
+        Assert.True(await AssetDeletion.DeleteAsync(wumpa));
+        Assert.Equal(watching, File.ReadAllText(user.FullDataPath));
+        Assert.Equal(Message("WUMPA") + "\n", ((IAsset)shell).GetData<GameObjectData>().BehaviourPack);
+        Assert.Equal(Message("WUMPA"), (string?)Assert.Single(chunk.Overrides).Values[ScriptHolders.ChunkPackKey]);
     }
 
     // A command sequence goes with its behaviour packs' URIs, and the slots linking to them are emptied

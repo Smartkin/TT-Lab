@@ -2,10 +2,14 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using ReactiveUI.Validation.Extensions;
+using TT_Lab.AssetData.Code;
+using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.AssetData.Instance.Particle;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Project.Links;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Descs;
@@ -226,6 +230,53 @@ public sealed class ParticleSystemNameTests : IDisposable
         finally
         {
             TT_Lab.ViewModels.LogPanel.Attach(null);
+        }
+    }
+
+    private const string Splashes = "behaviour COM_SPLASH {\n   state S() {\n      else {\n         DoParticle({system = FIRE}, {}, 0.0, 0.0, 0.0, 0.0);\n" +
+                                    "         DoParticle({system = 2}, {}, 0.0, 0.0, 0.0, 0.0);\n      }\n   }\n}\n";
+
+    private const string Pack = "DoParticle({system = FIRE}, {}, 0.0, 0.0, 0.0, 0.0);\n";
+
+    // Scripts and command packs naming a default system (Q35) name it by its new name once its rename is saved, found through the link
+    // index's names, the files of what nobody has open written as their assets keep them; the ones writing the index of a system past one
+    // taken out are told
+    [AvaloniaFact]
+    public async Task ScriptsAndPacksNamingARenamedDefaultSystemFollowIt()
+    {
+        var defaults = AddDefaults("FIRE", "SPARK", "SMOKE");
+        defaults.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+        var script = _project.Add(new BehaviourGraph(), "COM_SPLASH", 0x101, _project.Project.Ps2Package);
+        script.SetData(new BehaviourGraphData(script) { Graph = Splashes });
+        Unload(script);
+        var shell = _project.Add(new GameObject(), "SHELL", 0x102, _project.Project.Ps2Package);
+        shell.SetData(new GameObjectData(shell) { Name = "SHELL", BehaviourPack = Pack });
+        Unload(shell);
+        var index = LinkIndex.Start(_project.Manager, _project.Project, new LinkIndexOptions { Debounce = TimeSpan.FromMilliseconds(20), MostDelay = TimeSpan.FromMilliseconds(200), Persist = false });
+        try
+        {
+            await index.Ready.WaitAsync(TimeSpan.FromSeconds(30));
+            var document = new DocumentViewModel(defaults);
+            document.Initialize();
+            document.PropertyGraph.Find("Root.AssetData.ParticleSystems[0].Name")!.SetValue("BLAZE");
+
+            document.Save();
+
+            for (var wait = 0; wait < 200 && !File.ReadAllText(shell.FullDataPath).Contains("system = BLAZE"); wait++)
+            {
+                await Task.Delay(50);
+            }
+
+            Assert.Equal(Splashes.Replace("system = FIRE", "system = BLAZE"), File.ReadAllText(script.FullDataPath));
+            Assert.Equal(Pack.Replace("system = FIRE", "system = BLAZE"), ((IAsset)shell).GetData<GameObjectData>().BehaviourPack);
+
+            // SPARK taken out, the script writing SMOKE's index refers to what comes after it
+            ((IAsset)defaults).GetData<DefaultParticleData>().ParticleSystems.RemoveAt(1);
+            Assert.Equal(1, await ParticleSystemLinks.TellScriptsOfRemovedAsync(defaults, [("SPARK", 1)]));
+        }
+        finally
+        {
+            index.Stop();
         }
     }
 

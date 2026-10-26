@@ -8,11 +8,15 @@ using Newtonsoft.Json;
 namespace TT_Lab.Project.Links;
 
 // The link index kept between sessions, build/cache/links.ttindex: gzipped JSON of what TT Lab's code and the extractors were (an index of
-// others is made again), then every holder with the files it was read from (their lengths and write times) and its links and names as
-// written. URIs, names and kinds are in tables the holders refer to by their places
+// others is made again), then every holder with its flags (failed, partial), the files it was read from (their lengths and write times) and
+// its links and names as written. URIs, names and kinds are in tables the holders refer to by their places
 internal static class LinkIndexFile
 {
-    public const int FormatVersion = 1;
+    public const int FormatVersion = 2;
+
+    // A holder's flags: its extraction failed, its links are only some of them
+    private const int FailedFlag = 0x1;
+    private const int PartialFlag = 0x2;
 
     public static string PathOf(string projectPath) => Path.Combine(projectPath, "build", "cache", "links.ttindex");
 
@@ -57,7 +61,9 @@ internal static class LinkIndexFile
             {
                 Expect(reader, JsonToken.StartArray, false);
                 var key = strings[ReadInteger(reader)];
-                var failed = ReadInteger(reader) != 0;
+                var flags = ReadInteger(reader);
+                var failed = (flags & FailedFlag) != 0;
+                var partial = (flags & PartialFlag) != 0;
                 var stamps = new List<LinkStamp>();
                 foreach (var item in Triples(reader))
                 {
@@ -75,7 +81,7 @@ internal static class LinkIndexFile
                 var links = Pairs(reader).Select(pair => (strings[pair.First], kinds[pair.Second])).ToList();
                 var names = Pairs(reader).Select(pair => (strings[pair.First], kinds[pair.Second])).ToList();
                 Expect(reader, JsonToken.EndArray);
-                holders[key] = new Extraction(key, stamps.ToArray(), links, names, failed);
+                holders[key] = new Extraction(key, stamps.ToArray(), links, names, failed, partial);
             }
 
             return holders;
@@ -118,7 +124,7 @@ internal static class LinkIndexFile
         }
 
         var ordered = holders.OrderBy(holder => holder.Key, StringComparer.Ordinal)
-            .Select(holder => (Key: Id(holder.Key), holder.Failed, holder.Stamps,
+            .Select(holder => (Key: Id(holder.Key), Flags: (holder.Failed ? FailedFlag : 0) | (holder.Partial ? PartialFlag : 0), holder.Stamps,
                 Links: holder.Links.Select(link => (Id(link.Raw), Kind(link.Kind))).ToList(),
                 Names: holder.Names.Select(name => (Id(name.Name), Kind(name.Kind))).ToList()))
             .ToList();
@@ -149,7 +155,7 @@ internal static class LinkIndexFile
                 {
                     writer.WriteStartArray();
                     writer.WriteValue(holder.Key);
-                    writer.WriteValue(holder.Failed ? 1 : 0);
+                    writer.WriteValue(holder.Flags);
                     writer.WriteStartArray();
                     foreach (var stamp in holder.Stamps)
                     {

@@ -120,6 +120,42 @@ internal static class AssetLinks
         }
     }
 
+    // Every string literal of the JSON, property names included, in the order they're written: where its opening quote is, past its closing
+    // one, and its text (none for one whose escapes don't read)
+    internal static IEnumerable<(int Start, int End, string? Value)> StringLiterals(string json)
+    {
+        var position = 0;
+        while (position < json.Length)
+        {
+            if (json[position] != '"')
+            {
+                position++;
+                continue;
+            }
+
+            var start = position++;
+            var escaped = false;
+            while (position < json.Length && json[position] != '"')
+            {
+                if (json[position] == '\\')
+                {
+                    escaped = true;
+                    position++;
+                }
+
+                position++;
+            }
+
+            if (position >= json.Length)
+            {
+                yield break;
+            }
+
+            var end = ++position;
+            yield return (start, end, escaped ? Unescape(json.Substring(start, end - start)) : json.Substring(start + 1, end - start - 2));
+        }
+    }
+
     private static string? Unescape(string quoted)
     {
         try

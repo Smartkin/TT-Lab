@@ -198,8 +198,14 @@ public static class ScriptReferences
             return systems?.UniqueNameOf(index) is { } name && AgentLabFormat.CanBeReference(name) ? AgentLabFormat.Reference(name) : index.ToString(CultureInfo.InvariantCulture);
         }
 
-        return AgentLabFormat.Reference(asUri ? target.Asset.URI.ToString() : NameOrUri(AssetManager.Get(), requester, target.Kind, target.Asset, target.Asset));
+        return AgentLabFormat.Reference(asUri ? target.Asset.URI.ToString() : ReferenceTo(requester, target.Kind, target.Asset));
     }
+
+    /// <summary>
+    /// How the requester's script refers to an asset of the kind (a behaviour, an object, a collision surface), before it's quoted: its name
+    /// when that finds it from there and a script can write it, else its URI
+    /// </summary>
+    public static string ReferenceTo(IAsset requester, AgentLabReferenceKind kind, IAsset asset) => NameOrUri(AssetManager.Get(), requester, kind, asset, asset);
 
     /// <summary>
     /// A suggestion for everything the requester's scripts can refer to of the kind: what a name finds by its name, what several have the

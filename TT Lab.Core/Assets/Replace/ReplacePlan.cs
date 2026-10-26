@@ -207,8 +207,8 @@ public sealed class ReplacePlan
     private static ReplaceUsage Judge(ReplaceUsage usage, LabURI target, LabURI replacement)
     {
         var location = usage.Usage.Location;
-        if (location.Kind is not (LinkExtractors.Metadata or LinkExtractors.Data or LinkExtractors.Model or LinkExtractors.Script or LinkExtractors.Prefab
-            or LinkExtractors.Profile))
+        if (location.Kind is not (LinkExtractors.Metadata or LinkExtractors.Data or LinkExtractors.Model or LinkExtractors.Prefab or LinkExtractors.Profile)
+            && !LinkExtractors.IsScriptKind(location.Kind))
         {
             return Skipped(usage, ReplaceSkip.Unsupported, $"TT Lab doesn't replace the links of the kind {location.Kind}");
         }
@@ -218,6 +218,11 @@ public sealed class ReplacePlan
         if (holder == null && !LinkHolder.IsFileKey(usage.Holder))
         {
             return Skipped(usage, ReplaceSkip.Changed, "It isn't in the project any more");
+        }
+
+        if (LinkExtractors.IsScriptKind(location.Kind))
+        {
+            return JudgeScript(usage, holder!, replacement);
         }
 
         if (location.Kind == LinkExtractors.Metadata && location.Path is { } path && path.StartsWith($"{nameof(IAsset.Parameters)}.", StringComparison.Ordinal))
@@ -256,13 +261,68 @@ public sealed class ReplacePlan
             return Skipped(usage, ReplaceSkip.Rule, twice, LinkChecks.Scope);
         }
 
-        var written = candidate.ToString();
-        if (usage.Usage.Flags.HasFlag(LinkFlags.Name) && holder != null && assets.GetAsset(replacement) is BehaviourGraph graph)
+        return usage with { Written = candidate.ToString() };
+    }
+
+    // A script's reference (a graph's or sequence's script, an object's command pack, a chunk's own value of one) by the rule of what it
+    // refers to, of its holder's version: a name needs what replaces it in the holder's scope ("<package> doesn't depend on <package>") and is
+    // written by the name finding it from there, else its URI; a URI only needs the kind and version and stays one. Either compiles to the ID
+    // the build gives the replacement, which the place has to take as one (not its none or any, an object's ID within its low 15 bits). A
+    // particle system is named among the default chunk's systems, and what a script that doesn't parse (or a string of no reference's place)
+    // refers to nobody can tell
+    private static ReplaceUsage JudgeScript(ReplaceUsage usage, IAsset holder, LabURI replacement)
+    {
+        var location = usage.Usage.Location;
+        if (LinkExtractors.ReferenceKindOf(location.Kind) is not { } kind)
         {
-            written = BehaviourReferences.ReferenceTo(holder, graph);
+            return Skipped(usage, ReplaceSkip.Unsupported, $"What {ScriptHolders.Describe(holder)} refers to there can't be told: it doesn't parse, or the string isn't where a " +
+                                                           "command, condition or state refers to something");
         }
 
+        if (kind == Twinsanity.AgentLab.AgentLabReferenceKind.ParticleSystem)
+        {
+            return Skipped(usage, ReplaceSkip.Unsupported, "Scripts name particle systems among the default chunk's: replacing the default chunk's particles names no other " +
+                                                           "system (renaming a system takes the scripts naming it along)");
+        }
+
+        var version = ProjectContext.Current is TT_Lab.Project.Project project ? project.VersionOf(holder) : TT_Lab.Project.Project.GamePlatform.PS2;
+        var rule = LinkRules.ScriptRule(kind, version)!;
+        var checks = location.IsName ? LinkChecks.All : LinkChecks.Exists | LinkChecks.Kind | LinkChecks.Version | LinkChecks.Excluded;
+        if (rule.WhyNot(HolderContext.Of(holder), replacement, checks) is { } refusal)
+        {
+            return Skipped(usage, ReplaceSkip.Rule, refusal.Reason, refusal.Check);
+        }
+
+        var replacing = AssetManager.Get().GetAsset(replacement);
+        if (location.Spec is { } spec && WhyNotValue(spec, replacing) is { } wrongValue)
+        {
+            return Skipped(usage, ReplaceSkip.Rule, wrongValue, LinkChecks.Excluded);
+        }
+
+        var written = location.IsName ? ScriptReferences.ReferenceTo(holder, kind, replacing) : replacement.ToString();
         return usage with { Written = written };
+    }
+
+    // Why the place of a script's reference can't take what the build gives the asset as a name's value, none when it can (the compiler's
+    // rule, AgentLabFormat.IsNamed)
+    private static string? WhyNotValue(Twinsanity.AgentLab.AgentLabReferenceSpec spec, IAsset asset)
+    {
+        var value = asset.ExportTwinID;
+        if (Twinsanity.AgentLab.Syntax.AgentLabFormat.IsNamed(spec, value))
+        {
+            return null;
+        }
+
+        var id = spec.Kind == Twinsanity.AgentLab.AgentLabReferenceKind.CollisionSurface ? value.ToString(System.Globalization.CultureInfo.InvariantCulture) : $"0x{value:X}";
+        bool IsSame(long? special) => special != null && unchecked((UInt32)special.Value) == value;
+        if (IsSame(spec.None) || IsSame(spec.Any))
+        {
+            return $"{asset.Alias} has the ID {id}, which the place reads as {(IsSame(spec.None) ? "none" : "any")}";
+        }
+
+        return spec.Kind == Twinsanity.AgentLab.AgentLabReferenceKind.Object
+            ? $"{asset.Alias} has the ID {id}, past 0x7FFF: the game tells objects apart by their IDs' low 15 bits"
+            : $"{asset.Alias} has the ID {id}, which a state's child behaviour can't hold";
     }
 
     private static ReplaceUsage Skipped(ReplaceUsage usage, ReplaceSkip skip, string reason, LinkChecks check = LinkChecks.None) =>
@@ -299,7 +359,6 @@ public sealed class ReplacePlan
                 Instance.CollisionSurface => LinkRules.ModelSurface,
                 _ => null
             },
-            LinkExtractors.Script when location.IsName || targetAsset is BehaviourGraph => LinkRules.ScriptChild,
             LinkExtractors.Profile when ProjectContext.Current is TT_Lab.Project.Project project => LinkRules.ProfileChunk(project.VersionOf(targetAsset)),
             _ => null
         };

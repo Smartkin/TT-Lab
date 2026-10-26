@@ -406,17 +406,19 @@ public static class ExportGate
         return $"of a package the project doesn't have ({package})";
     }
 
-    // The URIs a file names as it is in the project, the references of its script by what they find: a metadata file's References and
-    // parameters apart, an override's changes of the parameters too
+    // The URIs a file names as it is in the project, the references of its scripts and command packs by what they find: a metadata file's
+    // References and parameters apart, an override's changes of the parameters too
     private static IEnumerable<string> LinksOf(ExportPlan plan, ExportFile file)
     {
         try
         {
+            var requester = file.LayeredOwner ?? file.Asset;
             switch (file.Kind)
             {
                 case ExportFileKind.Metadata:
                 case ExportFileKind.PackageFile:
-                    var metadata = AssetFiles.ParseObject(File.ReadAllText(file.Source));
+                    var text = File.ReadAllText(file.Source);
+                    var metadata = AssetFiles.ParseObject(text);
                     metadata.Remove(nameof(IAsset.References));
                     metadata.Remove(nameof(IAsset.Parameters));
                     if (file.Kind == ExportFileKind.PackageFile)
@@ -424,11 +426,13 @@ public static class ExportGate
                         metadata.Remove(nameof(Package.Dependencies));
                     }
 
-                    return UrisIn(metadata).ToList();
+                    return UrisIn(metadata).Concat(PackLinksOf(text, requester)).ToList();
                 case ExportFileKind.Json:
-                    return AssetLinks.UrisIn(AssetLinks.ReadText(file.Source).Text).ToList();
+                    var json = AssetLinks.ReadText(file.Source).Text;
+                    return AssetLinks.UrisIn(json).Concat(PackLinksOf(json, requester)).ToList();
                 case ExportFileKind.Override:
-                    var changes = AssetFiles.ParseObject(AssetLinks.ReadText(file.Source).Text);
+                    var overrideText = AssetLinks.ReadText(file.Source).Text;
+                    var changes = AssetFiles.ParseObject(overrideText);
                     // An override file's sections of values and lists are keyed by their paths in the asset's document
                     foreach (var section in new[] { "Set", "Lists" })
                     {
@@ -438,25 +442,11 @@ public static class ExportGate
                         }
                     }
 
-                    return UrisIn(changes).ToList();
+                    return UrisIn(changes).Concat(PackLinksOf(overrideText, requester)).ToList();
                 case ExportFileKind.Model:
                     return AssetLinks.UrisInModelBytes(File.ReadAllBytes(file.Source));
                 case ExportFileKind.Script:
-                    var requester = file.LayeredOwner ?? file.Asset;
-                    var uris = new List<string>();
-                    foreach (var reference in BehaviourScriptLinks.Find(AssetLinks.ReadText(file.Source).Text))
-                    {
-                        if (BehaviourReferences.IsUri(reference.Text))
-                        {
-                            uris.Add(reference.Text);
-                        }
-                        else if (reference.IsChild && BehaviourReferences.Find(requester, reference.Text) is { } graph)
-                        {
-                            uris.Add(graph.URI.ToString());
-                        }
-                    }
-
-                    return uris;
+                    return requester == null ? [] : ScriptLinksOf(AssetLinks.ReadText(file.Source).Text, requester, false);
                 default:
                     return [];
             }
@@ -465,6 +455,39 @@ public static class ExportGate
         {
             return [];
         }
+    }
+
+    // What a script refers to of the project's: its URIs, and what its names find from the asset it's of (not the default chunk's particle
+    // systems, named among its particles)
+    private static List<string> ScriptLinksOf(string script, IAsset requester, bool commandsOnly)
+    {
+        var uris = new List<string>();
+        foreach (var reference in BehaviourScriptLinks.Find(script, TT_Lab.Project.Project.GetActionDefinitionsFile(requester), commandsOnly).References)
+        {
+            if (reference.IsUri)
+            {
+                uris.Add(reference.Text);
+            }
+            else if (reference is { IsName: true, Kind: { } kind } && kind != Twinsanity.AgentLab.AgentLabReferenceKind.ParticleSystem
+                     && ScriptReferences.Lookup(requester, kind, reference.Text, true).Target is { } target)
+            {
+                uris.Add(target.Asset.URI.ToString());
+            }
+        }
+
+        return uris;
+    }
+
+    // What the command packs a JSON text keeps refer to (an object's data, a chunk's own values, an override's changes of them)
+    private static IEnumerable<string> PackLinksOf(string json, IAsset? requester)
+    {
+        if (requester == null)
+        {
+            return [];
+        }
+
+        return PackageRenamer.PackPaths(json).Select(path => JsonLinkSpots.StringAt(json, path)?.Value).OfType<string>()
+            .SelectMany(pack => ScriptLinksOf(pack, requester, true)).ToList();
     }
 
     private static IEnumerable<string> UrisIn(JToken token)

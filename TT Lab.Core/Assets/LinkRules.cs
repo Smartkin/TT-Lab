@@ -96,6 +96,12 @@ public sealed record FieldRule
     public UInt32? PackKey { get; init; }
 
     /// <summary>
+    /// Why the link doesn't take an asset of its kind, none when it does (a script's collision surface: the default chunk's alone), what the
+    /// <see cref="LinkChecks.Excluded"/> check asks
+    /// </summary>
+    public Func<IAsset, string?>? WhyNotTaken { get; init; }
+
+    /// <summary>
     /// The rule of the property as the owner type has it, from its editor parameters
     /// </summary>
     public static FieldRule For(Type ownerType, PropertyInfo property)
@@ -276,6 +282,11 @@ public sealed record FieldRule
 
     private LinkRefusal? WhyExcluded(IAsset asset)
     {
+        if (WhyNotTaken?.Invoke(asset) is { } reason)
+        {
+            return new LinkRefusal(LinkChecks.Excluded, reason);
+        }
+
         if (ExcludeWhen is not { } condition)
         {
             return null;
@@ -416,6 +427,38 @@ public static class LinkRules
     /// A state's child behaviour in a script
     /// </summary>
     public static FieldRule ScriptChild { get; } = new() { Kind = typeof(BehaviourGraph) };
+
+    /// <summary>
+    /// An object a script's command or condition refers to
+    /// </summary>
+    public static FieldRule ScriptObject { get; } = new() { Kind = typeof(GameObject) };
+
+    /// <summary>
+    /// A collision surface a script's command refers to: the default chunk's alone, which the game finds by their IDs
+    /// </summary>
+    public static FieldRule ScriptSurface { get; } = new()
+    {
+        Kind = typeof(CollisionSurface),
+        WhyNotTaken = surface => AssetManager.Get().GetAllAssetsOf<LevelChunk>().Any(chunk => chunk.IsGlobalDefaultChunk && chunk.Owns(surface))
+            ? null
+            : $"{surface.Alias} isn't a collision surface of the default chunk, the only ones the game finds by their IDs"
+    };
+
+    /// <summary>
+    /// What a script's reference of the kind takes, of the version of the game of the script's asset (a script runs on its own version's
+    /// commands): none for a particle system, which is named among the default chunk's systems, not an asset
+    /// </summary>
+    public static FieldRule? ScriptRule(Twinsanity.AgentLab.AgentLabReferenceKind kind, GamePlatform version)
+    {
+        var rule = kind switch
+        {
+            Twinsanity.AgentLab.AgentLabReferenceKind.Behaviour => ScriptChild,
+            Twinsanity.AgentLab.AgentLabReferenceKind.Object => ScriptObject,
+            Twinsanity.AgentLab.AgentLabReferenceKind.CollisionSurface => ScriptSurface,
+            _ => null
+        };
+        return rule == null ? null : rule with { Version = version };
+    }
 
     /// <summary>
     /// A material a model file's parts draw with

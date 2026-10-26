@@ -8,19 +8,77 @@ using Twinsanity.AgentLab.Syntax;
 namespace TT_Lab.Assets.Code;
 
 /// <summary>
-/// Where a script names other behaviours: the child behaviour of each state (<c>state S(COM_X)</c> or <c>state S("res://...")</c>) and any
-/// other string that's a URI (the old <c>GlobalObjectId = "res://..."</c>), found by the lexer so comments and the rest of the text stay out
+/// Where a script refers to what it names (Q35): the child behaviour of each state and the objects, collision surfaces and particle systems
+/// of its commands and conditions, found the way the compiler binds them with the script's definitions (<see cref="AgentLabReferences.Find(string, string, bool, out AgentLabSyntaxError)"/>).
+/// A script that doesn't parse has only what the lexer finds of it (a state's child, <c>state S(COM_X)</c> or <c>state S("res://...")</c>,
+/// and any other string that's a URI, of a kind nobody can tell) and is partial: its commands' references aren't known
 /// </summary>
 internal static class BehaviourScriptLinks
 {
-    /// <param name="Start">Offset of the name or of the string's opening quote</param>
-    /// <param name="End">Offset past the name or the string's closing quote</param>
-    /// <param name="Text">The name or the string's text</param>
-    /// <param name="IsName">A name rather than a string</param>
-    /// <param name="IsChild">A state's child behaviour rather than another string</param>
-    public readonly record struct Reference(int Start, int End, string Text, bool IsName, bool IsChild);
+    // A state's child behaviour, which has neither none nor any (TwinTech's ReferenceNode.ChildBehaviour)
+    private static readonly AgentLabReferenceSpec ChildSpec = new(AgentLabReferenceKind.Behaviour);
 
-    public static List<Reference> Find(string script)
+    /// <param name="Start">Offset of the reference: the name, the string's opening quote, the number's sign</param>
+    /// <param name="End">Offset past it</param>
+    /// <param name="Text">The name, the string's text, the number as it's written</param>
+    /// <param name="Kind">What it names, none for a string a script that doesn't parse has outside a state's head (or that isn't where a
+    /// reference goes)</param>
+    /// <param name="Form">How it's written</param>
+    /// <param name="Spec">What the place it's written in refers to (its kind, none and any, whether the game masks an object's ID), none for a
+    /// string of no reference's place</param>
+    public readonly record struct Reference(int Start, int End, string Text, AgentLabReferenceKind? Kind, AgentLabReferenceForm Form, AgentLabReferenceSpec? Spec = null)
+    {
+        /// <summary>
+        /// A name the script's scope finds what it names by: bare, or a string that isn't a URI
+        /// </summary>
+        public bool IsName => Form == AgentLabReferenceForm.Name || Form == AgentLabReferenceForm.String && !IsUri;
+
+        public bool IsUri => Form == AgentLabReferenceForm.String && BehaviourReferences.IsUri(Text);
+
+        /// <summary>
+        /// A state's child behaviour
+        /// </summary>
+        public bool IsChild => Kind == AgentLabReferenceKind.Behaviour;
+
+        public TextSpan Span => TextSpan.FromBounds(Start, End);
+    }
+
+    /// <summary>
+    /// A script's references in the order they're written, and whether the script didn't parse (only the lexer's children and URIs then)
+    /// </summary>
+    public sealed record Links(IReadOnlyList<Reference> References, bool IsPartial);
+
+    /// <param name="script">The script's text</param>
+    /// <param name="definitions">The definitions it's read with (<see cref="TT_Lab.Project.Project.GetActionDefinitionsFile"/>), none for its
+    /// children alone</param>
+    /// <param name="commandsOnly">Whether it's a list of commands, an object's command pack</param>
+    public static Links Find(string script, string? definitions, bool commandsOnly = false)
+    {
+        var sites = AgentLabReferences.Find(script, definitions, commandsOnly, out var error);
+        if (error != null)
+        {
+            return new Links(FindLexically(script), true);
+        }
+
+        var references = sites.Select(site => new Reference(site.Span.Start, site.Span.End, site.Text, site.Kind, site.Form, site.Spec)).ToList();
+        // A URI in a string of no reference's place (what 1.x's GlobalObjectId kept, which the compiler refuses) is still one, of no kind
+        var sitesFound = references.ToList();
+        foreach (var (token, start, end) in Lex(script))
+        {
+            if (token.Type == AgentLabToken.TokenType.String && BehaviourReferences.IsUri(token.ToString() ?? string.Empty)
+                                                             && !sitesFound.Exists(site => site.Start <= start && end <= site.End))
+            {
+                references.Add(new Reference(start, end, token.ToString()!, null, AgentLabReferenceForm.String));
+            }
+        }
+
+        return new Links(references.OrderBy(reference => reference.Start).ToList(), false);
+    }
+
+    /// <summary>
+    /// What the lexer alone finds: every state's child behaviour (a name or a string) and any other string that's a URI
+    /// </summary>
+    public static List<Reference> FindLexically(string script)
     {
         var tokens = Lex(script);
         var references = new List<Reference>();
@@ -40,7 +98,8 @@ internal static class BehaviourScriptLinks
             }
 
             children.Add(i + 3);
-            references.Add(new Reference(child.Start, child.End, child.Token.ToString() ?? string.Empty, child.Token.Type == AgentLabToken.TokenType.Identifier, true));
+            var form = child.Token.Type == AgentLabToken.TokenType.Identifier ? AgentLabReferenceForm.Name : AgentLabReferenceForm.String;
+            references.Add(new Reference(child.Start, child.End, child.Token.ToString() ?? string.Empty, AgentLabReferenceKind.Behaviour, form, ChildSpec));
         }
 
         for (var i = 0; i < tokens.Count; i++)
@@ -48,7 +107,7 @@ internal static class BehaviourScriptLinks
             var (token, start, end) = tokens[i];
             if (token.Type == AgentLabToken.TokenType.String && !children.Contains(i) && BehaviourReferences.IsUri(token.ToString() ?? string.Empty))
             {
-                references.Add(new Reference(start, end, token.ToString()!, false, false));
+                references.Add(new Reference(start, end, token.ToString()!, null, AgentLabReferenceForm.String));
             }
         }
 
@@ -85,49 +144,22 @@ internal static class BehaviourScriptLinks
 
     public static string Quote(string uri) => AgentLabFormat.Reference(uri);
 
-    // Every token with where it is in the text: the lexer counts lines from 1 and columns from 1, a line's \r counted in its columns
+    // Every token with where it is in the text, a string's quotes included; a lexer stuck on a character it doesn't know stops there
     private static List<(AgentLabToken Token, int Start, int End)> Lex(string script)
     {
-        var lineStarts = new List<int> { 0 };
-        for (var i = 0; i < script.Length; i++)
-        {
-            if (script[i] == '\n')
-            {
-                lineStarts.Add(i + 1);
-            }
-        }
-
         var tokens = new List<(AgentLabToken, int, int)>();
         using var lexer = new AgentLabLexer(script);
         var last = -1;
         while (true)
         {
             var token = lexer.GetNextToken();
-            if (token.Type == AgentLabToken.TokenType.Eof || token.Line < 1 || token.Line > lineStarts.Count)
+            if (token.Type == AgentLabToken.TokenType.Eof || token.Start <= last)
             {
                 break;
             }
 
-            var start = Math.Clamp(lineStarts[token.Line - 1] + token.Column - 1, 0, script.Length);
-            // A lexer stuck on a character it doesn't know gives it again
-            if (start <= last && token.Type == AgentLabToken.TokenType.Identifier && string.IsNullOrEmpty(token.ToString()))
-            {
-                break;
-            }
-
-            last = start;
-            var text = token.ToString() ?? string.Empty;
-            var end = start + text.Length;
-            if (token.Type == AgentLabToken.TokenType.String && start < script.Length)
-            {
-                end = start + 1 + text.Length;
-                if (end < script.Length && script[end] == script[start])
-                {
-                    end++;
-                }
-            }
-
-            tokens.Add((token, start, Math.Min(end, script.Length)));
+            last = token.Start;
+            tokens.Add((token, Math.Clamp(token.Start, 0, script.Length), Math.Clamp(token.End, 0, script.Length)));
         }
 
         return tokens;
