@@ -245,8 +245,8 @@ public sealed class MemoryGateTests
         gate.Enter();
 
         var second = Task.Run(gate.Enter);
+        Assert.True(await Eventually(() => gate.MostWaiting == 1));
         Assert.False(await EntersWithin(second, 200));
-        Assert.Equal(1, gate.MostWaiting);
 
         gate.Exit();
         Assert.True(await EntersWithin(second, 5000));
@@ -267,6 +267,7 @@ public sealed class MemoryGateTests
 
         gate.Enter();
         var waiting = Task.Run(gate.Enter);
+        Assert.True(await Eventually(() => gate.MostWaiting == 1));
         Assert.False(await EntersWithin(waiting, 200));
         probe.Collecting = () => probe.WorkingSet = 100;
         gate.Exit();
@@ -282,6 +283,7 @@ public sealed class MemoryGateTests
         using var gate = Gate(probe);
         gate.Enter();
         var waiting = Task.Run(gate.Enter);
+        Assert.True(await Eventually(() => gate.MostWaiting == 1));
         Assert.False(await EntersWithin(waiting, 200));
 
         probe.Milliseconds = 1000;
@@ -312,6 +314,7 @@ public sealed class MemoryGateTests
         // Work exiting for work waiting goes on without a collection of its own
         gate.Enter();
         var waiting = Task.Run(gate.Enter);
+        Assert.True(await Eventually(() => gate.MostWaiting == 1));
         Assert.False(await EntersWithin(waiting, 200));
         gate.Exit();
         Assert.True(await EntersWithin(waiting, 5000));
