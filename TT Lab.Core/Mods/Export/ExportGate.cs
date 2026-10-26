@@ -1,0 +1,477 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using TT_Lab.Assets;
+using TT_Lab.Assets.Code;
+using TT_Lab.Hosting;
+using TT_Lab.Project;
+using TT_Lab.Project.Links;
+using TT_Lab.Tools.Engine;
+using GamePlatform = TT_Lab.Project.Project.GamePlatform;
+
+namespace TT_Lab.Mods.Export;
+
+// What keeps the project from being exported as a mod, and what the export is told it leaves out (the mods design's 2.2). Errors: the game's
+// packages not what unpacking made of them (RetailState: legacy mode, what it wrote, changed files, orphan overrides, of the game's assets and of
+// the assets a mod no longer has); an ID, name, version or range that isn't one, a range not taking the version the project has; editors with
+// unsaved changes; a version of the game without a release record, a mod of other releases than the project's; links of the exported files to
+// what the mod won't have (an asset of a package left out, one the project doesn't have, a package of nothing, a name left of a package the
+// export renames); IDs of the project's new assets the mods it depends on have, chunks at a path one of theirs has; plugins whose core parts
+// can't go in; the engine's changes; entries the package can't have (longer than 200 characters among them); a package named like the mod's.
+// Warnings: a version that isn't past the last exported one, data files skipped as identical, packages' own overrides left out, packages left
+// out or empty, versions with something exported that the mod names no release for, references naming what the mod won't have
+public static class ExportGate
+{
+    // So many links in a message, the rest counted
+    private const int NamedLinks = 6;
+
+    public static async Task<IReadOnlyList<ExportProblem>> CheckAsync(ExportPlan plan, IProgress<double>? progress = null, CancellationToken cancel = default)
+    {
+        var project = plan.Project;
+        var info = plan.Info;
+        var problems = new List<ExportProblem>();
+        if (await RetailState.WhyNotExportableAsync(project, progress, cancel).ConfigureAwait(false) is { } retail)
+        {
+            problems.Add(ExportProblem.Error(retail));
+        }
+
+        cancel.ThrowIfCancellationRequested();
+        var releaseErrors = CheckReleases(plan, problems);
+        CheckIdentity(plan, problems, releaseErrors);
+        CheckUnsavedEditors(plan, problems);
+        CheckEngine(plan, problems);
+        CheckPlugins(plan, problems);
+        CheckEntries(plan, problems);
+        CheckCollisions(plan, problems, cancel);
+        problems.AddRange(await CheckLinksAsync(plan, cancel).ConfigureAwait(false));
+        AddWarnings(plan, problems, info);
+        return problems;
+    }
+
+    // Every version it names has the project's release, every mod the project depends on was made from the same releases; whether a version
+    // without a record was refused
+    private static bool CheckReleases(ExportPlan plan, List<ExportProblem> problems)
+    {
+        var project = plan.Project;
+        var refused = false;
+        if (plan.Platforms.Count == 0)
+        {
+            problems.Add(ExportProblem.Error("The mod names no version of the game it installs on: tick the versions it's for"));
+            refused = true;
+        }
+
+        foreach (var platform in plan.Platforms.Where(platform => ReleaseOf(project, platform) == null))
+        {
+            problems.Add(ExportProblem.Error($"The project has no release recorded for its {platform} version: its game files are of no release TT Lab knows, " +
+                                             "so the mod couldn't tell players which disc it installs on (create the project again from the game's files)"));
+            refused = true;
+        }
+
+        foreach (var mod in project.LoadedMods)
+        {
+            foreach (var release in mod.Manifest.Releases)
+            {
+                if (ReleaseOf(project, release.Platform) is not { } own || release.Matches(own))
+                {
+                    continue;
+                }
+
+                problems.Add(ExportProblem.Error(release.IsSameRelease(own)
+                    ? $"{mod.Manifest.Name} was made from other game files of {release.Name} than the project's (a modified disc or a bad dump)"
+                    : $"{mod.Manifest.Name} is made for {release.Name}, the project's {release.Platform} version is {own.Name}"));
+            }
+        }
+
+        return refused;
+    }
+
+    // The manifest the mod would have checked like reading it checks it, the ranges taking the versions of the mods the project has, the
+    // packages' new names none of the project's other packages has
+    private static void CheckIdentity(ExportPlan plan, List<ExportProblem> problems, bool releasesRefused)
+    {
+        var project = plan.Project;
+        var info = plan.Info;
+        var told = new HashSet<string>(problems.Select(problem => problem.Message), StringComparer.Ordinal);
+        foreach (var problem in plan.ManifestAt(DateTimeOffset.UnixEpoch).Validate())
+        {
+            // A version without its release is said already
+            if (releasesRefused && problem.StartsWith("The mod names no release", StringComparison.Ordinal) || !told.Add(problem))
+            {
+                continue;
+            }
+
+            problems.Add(ExportProblem.Error(problem));
+        }
+
+        foreach (var mod in project.LoadedMods)
+        {
+            if (info.Dependencies.TryGetValue(mod.Id, out var text) && VersionRange.TryParse(text, out var range) && SemVer.TryParse(mod.Manifest.Version, out var version) &&
+                !range.Contains(version))
+            {
+                problems.Add(ExportProblem.Error($"The range {text} of {mod.Manifest.Name} doesn't take {mod.Manifest.Version}, the version the project has"));
+            }
+        }
+
+        if (!ModId.IsValid(info.Id))
+        {
+            return;
+        }
+
+        // Folders of packages named alike but for their case are one folder on Windows
+        var renamed = plan.Renamer.Names;
+        foreach (var package in project.AssetManager.GetAllAssetsOf<Package>())
+        {
+            var clash = renamed.FirstOrDefault(pair => pair.Key != package.Name && string.Equals(pair.Value, package.Name, StringComparison.OrdinalIgnoreCase));
+            if (clash.Key != null)
+            {
+                problems.Add(ExportProblem.Error($"The project has a package named {package.Name}, what the export names {clash.Key}: rename the package or pick another ID"));
+            }
+        }
+    }
+
+    // The export is made of what's saved: the editors with unsaved changes of what it exports, or of the game's and mods' assets, whose changes
+    // would be the project's overrides, are named
+    private static void CheckUnsavedEditors(ExportPlan plan, List<ExportProblem> problems)
+    {
+        if (EditorHost.Current is not { } editors)
+        {
+            return;
+        }
+
+        var leftOut = plan.LeftOutPackages.Select(package => new LabURI($"{AssetLinks.UriPrefix}{package}")).ToHashSet();
+        var assets = plan.Project.AssetManager.GetAssets().Where(asset => !leftOut.Contains(asset.Package) && !leftOut.Contains(asset.URI)).Select(asset => asset.URI).ToHashSet();
+        var unsaved = MainThread.Current.Invoke(() => editors.UnsavedEditorsReferencing(assets));
+        if (unsaved.Count > 0)
+        {
+            problems.Add(ExportProblem.Error($"Editors have unsaved changes ({Named(unsaved.Distinct().ToList())}): save them first, the mod is made of what's saved"));
+        }
+    }
+
+    private static void CheckEngine(ExportPlan plan, List<ExportProblem> problems)
+    {
+        var project = plan.Project;
+        if (EngineFolder.OfProject(project) == null)
+        {
+            return;
+        }
+
+        if (ModProviders.EngineChanges is not { } engine)
+        {
+            problems.Add(ExportProblem.Error("The project has engine sources, and this TT Lab can't put engine changes into a mod"));
+            return;
+        }
+
+        if (engine.WhyNotExportable(project) is { } reason)
+        {
+            problems.Add(ExportProblem.Error(reason));
+        }
+
+        if (!plan.Platforms.Contains(GamePlatform.PS2))
+        {
+            problems.Add(ExportProblem.Error("The project's engine changes install on the PS2 version's PAL 1.01 release: tick the PS2 version"));
+        }
+    }
+
+    // The plugins the project needs have core parts the mod can carry; without the plugins' catalog (P9) none can be carried yet
+    private static void CheckPlugins(ExportPlan plan, List<ExportProblem> problems)
+    {
+        if (ModProviders.PluginParts is { } parts)
+        {
+            foreach (var (id, version) in parts.Required(plan.Project))
+            {
+                if (parts.Find(id, version) == null)
+                {
+                    problems.Add(ExportProblem.Error($"The project needs the plugin {id} {version}, whose core part TT Lab doesn't have to put into the mod"));
+                }
+            }
+
+            return;
+        }
+
+        if (plan.Project is TT_Lab.Project.Project { Plugins.Count: > 0 } own)
+        {
+            problems.Add(ExportProblem.Error($"The project needs plugins ({string.Join(", ", own.Plugins.Select(plugin => $"{plugin.Name} {plugin.Version}"))}), whose core parts " +
+                                             "this TT Lab can't put into a mod yet"));
+        }
+    }
+
+    // Every entry is one a mod package can have: a name Windows extracts, no longer than 200 characters, of one of its packages
+    private static void CheckEntries(ExportPlan plan, List<ExportProblem> problems)
+    {
+        var manifest = plan.ManifestAt(DateTimeOffset.UnixEpoch);
+        var refused = plan.Files.Select(file => ModPackageLayout.WhyNot(manifest, file.Entry)).OfType<string>().ToList();
+        refused.AddRange(plan.Files.GroupBy(file => file.Entry, StringComparer.OrdinalIgnoreCase).Where(group => group.Count() > 1)
+            .Select(group => $"The entries {string.Join(" and ", group.Select(file => file.Entry).Distinct())} are one file on Windows"));
+        if (refused.Count > 0)
+        {
+            problems.Add(ExportProblem.Error($"The mod package can't have {Counted(refused.Count, "entry", "entries")}: {Named(refused)}"));
+        }
+    }
+
+    // IDs of the project's new assets that assets of the mods it depends on have, chunks of its own at a path one of theirs has: the game
+    // tells them apart by their IDs and paths alone (ModConflicts, the mods design's 3.6)
+    private static void CheckCollisions(ExportPlan plan, List<ExportProblem> problems, CancellationToken cancel)
+    {
+        if (plan.Project is not TT_Lab.Project.Project project || project.LoadedMods.Count == 0)
+        {
+            return;
+        }
+
+        var report = ModConflicts.Compute(project, null, cancel);
+        bool IsOwn(LayerAsset asset) => asset.Mod == null && !RetailPackages.IsRetail(asset.Asset);
+        foreach (var collision in report.Ids.Where(collision => collision.Assets.Any(IsOwn)))
+        {
+            problems.Add(ExportProblem.Error($"{collision.Description}: give the project's one another ID"));
+        }
+
+        foreach (var collision in report.ChunkPaths.Where(collision => collision.Chunks.Any(IsOwn)))
+        {
+            problems.Add(ExportProblem.Error($"{collision.Description}: the build writes one of them"));
+        }
+    }
+
+    // What the exported files link to that the mod won't have: through the project's link index once it's built, else read off the files
+    private static async Task<IReadOnlyList<ExportProblem>> CheckLinksAsync(ExportPlan plan, CancellationToken cancel)
+    {
+        var project = plan.Project;
+        var broken = new List<(string Holder, string Target, string Why)>();
+        if (LinkIndex.Current is { } index && ReferenceEquals(index.Project, project) && index.Ready.IsCompletedSuccessfully)
+        {
+            var links = await index.KnownLinksAsync(cancel).ConfigureAwait(false);
+            foreach (var uri in plan.ExportedAssets)
+            {
+                if (links.TryGetValue(uri.ToString(), out var targets))
+                {
+                    broken.AddRange(targets.Select(target => (Holder: uri.ToString(), Target: target, Why: WhyBroken(plan, target, false))).Where(link => link.Why != null)!);
+                }
+            }
+
+            foreach (var uri in plan.OverriddenAssets)
+            {
+                if (links.TryGetValue(uri.ToString(), out var targets))
+                {
+                    // The game's asset's own links are the game's, what its override links to isn't told apart from them
+                    broken.AddRange(targets.Select(target => (Holder: uri.ToString(), Target: target, Why: WhyBroken(plan, target, true))).Where(link => link.Why != null)!);
+                }
+            }
+        }
+        else
+        {
+            foreach (var file in plan.Files)
+            {
+                cancel.ThrowIfCancellationRequested();
+                var holder = file.Asset?.URI.ToString() ?? file.Entry;
+                foreach (var target in LinksOf(plan, file))
+                {
+                    if (WhyBroken(plan, target, file.Kind == ExportFileKind.Override) is { } why)
+                    {
+                        broken.Add((holder, target, why));
+                    }
+                }
+            }
+        }
+
+        // A package's dependencies are links of its file the index doesn't keep
+        foreach (var package in plan.Renamer.Names.Keys.Select(name => project.AssetManager.DoesAssetExist(new LabURI($"{AssetLinks.UriPrefix}{name}"))
+                     ? project.AssetManager.GetAsset(new LabURI($"{AssetLinks.UriPrefix}{name}"))
+                     : null).OfType<Package>())
+        {
+            foreach (var dependency in package.Dependencies.Where(dependency => !plan.Renamer.LeftOut.Contains(dependency.GetPackageName())))
+            {
+                if (WhyBroken(plan, dependency.ToString(), false) is { } why)
+                {
+                    broken.Add((package.URI.ToString(), dependency.ToString(), why));
+                }
+            }
+        }
+
+        var problems = new List<ExportProblem>();
+        var distinct = broken.Distinct().ToList();
+        if (distinct.Count > 0)
+        {
+            problems.Add(ExportProblem.Error($"{Counted(distinct.Count, "link", "links")} of what's exported lead to what the mod won't have: " +
+                                             Named(distinct.Select(link => $"{NameOf(project, link.Holder)} links to {link.Target}, {link.Why}").ToList())));
+        }
+
+        // References are worked out of the data, an internal asset's comes back once its owner's data is read
+        var dangling = new List<string>();
+        foreach (var uri in plan.ExportedAssets)
+        {
+            var asset = project.AssetManager.GetAsset(uri);
+            dangling.AddRange(asset.References.Where(reference => WhyBroken(plan, reference.ToString(), false) != null)
+                .Select(reference => $"{asset.Alias}'s references name {reference}"));
+        }
+
+        if (dangling.Count > 0)
+        {
+            problems.Add(ExportProblem.Warning($"{Counted(dangling.Count, "reference", "references")} name what the mod won't have: {Named(dangling)}"));
+        }
+
+        return problems;
+    }
+
+    // Why the mod won't have what the URI names, none when it will: TT Lab's own, an asset of a package the export renames, the game's or a
+    // mod's the project has. For an override (gameLinks) the game's own links aren't the export's to check
+    private static string? WhyBroken(ExportPlan plan, string target, bool gameLinks)
+    {
+        if (target == LabURI.Empty.ToString() || target.StartsWith($"{AssetLinks.UriPrefix}__GLOBAL__/", StringComparison.Ordinal) ||
+            target.StartsWith($"{AssetLinks.UriPrefix}__GLOBAL_FOLDER__/", StringComparison.Ordinal) || !target.StartsWith(AssetLinks.UriPrefix, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var project = plan.Project;
+        var uri = new LabURI(target);
+        var package = uri.GetPackageName();
+        var exists = project.AssetManager.DoesAssetExist(uri);
+        if (plan.Renamer.IsRenamed(target))
+        {
+            return exists ? null : "which the project doesn't have";
+        }
+
+        if (plan.Renamer.LeftOut.Contains(package))
+        {
+            return $"an asset of the package {package}, which the export leaves out";
+        }
+
+        if (RetailPackages.IsRetail(uri))
+        {
+            return gameLinks || exists ? null : "which the game's packages don't have";
+        }
+
+        if (project.ModOf(uri) is { } mod)
+        {
+            return exists ? null : $"which {mod.Manifest.Name} doesn't have";
+        }
+
+        return $"of a package the project doesn't have ({package})";
+    }
+
+    // The URIs a file names as it is in the project, the references of its script by what they find: a metadata file's References apart
+    private static IEnumerable<string> LinksOf(ExportPlan plan, ExportFile file)
+    {
+        try
+        {
+            switch (file.Kind)
+            {
+                case ExportFileKind.Metadata:
+                case ExportFileKind.PackageFile:
+                    var metadata = AssetFiles.ParseObject(File.ReadAllText(file.Source));
+                    metadata.Remove(nameof(IAsset.References));
+                    if (file.Kind == ExportFileKind.PackageFile)
+                    {
+                        metadata.Remove(nameof(Package.Dependencies));
+                    }
+
+                    return UrisIn(metadata).ToList();
+                case ExportFileKind.Json:
+                case ExportFileKind.Override:
+                    return AssetLinks.UrisIn(AssetLinks.ReadText(file.Source).Text).ToList();
+                case ExportFileKind.Model:
+                    return AssetLinks.UrisInModelBytes(File.ReadAllBytes(file.Source));
+                case ExportFileKind.Script:
+                    var requester = file.LayeredOwner ?? file.Asset;
+                    var uris = new List<string>();
+                    foreach (var reference in BehaviourScriptLinks.Find(AssetLinks.ReadText(file.Source).Text))
+                    {
+                        if (BehaviourReferences.IsUri(reference.Text))
+                        {
+                            uris.Add(reference.Text);
+                        }
+                        else if (reference.IsChild && BehaviourReferences.Find(requester, reference.Text) is { } graph)
+                        {
+                            uris.Add(graph.URI.ToString());
+                        }
+                    }
+
+                    return uris;
+                default:
+                    return [];
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return [];
+        }
+    }
+
+    private static IEnumerable<string> UrisIn(JToken token)
+    {
+        var tokens = token is JContainer container ? container.DescendantsAndSelf() : [token];
+        foreach (var item in tokens)
+        {
+            switch (item)
+            {
+                case JValue { Type: JTokenType.String, Value: string text } when text.StartsWith(AssetLinks.UriPrefix, StringComparison.Ordinal):
+                    yield return text;
+                    break;
+                case JProperty property when property.Name.StartsWith(AssetLinks.UriPrefix, StringComparison.Ordinal):
+                    yield return property.Name;
+                    break;
+            }
+        }
+    }
+
+    private static void AddWarnings(ExportPlan plan, List<ExportProblem> problems, ModInfo info)
+    {
+        if (info.LastVersion != null && SemVer.TryParse(info.LastVersion, out var last) && SemVer.TryParse(info.Version, out var version) && version <= last)
+        {
+            problems.Add(ExportProblem.Warning($"The version {info.Version} isn't past {info.LastVersion}, the one exported last: players and the mods depending on it " +
+                                               "won't tell the two apart"));
+        }
+
+        if (plan.IdenticalReplacements > 0)
+        {
+            problems.Add(ExportProblem.Warning($"{Counted(plan.IdenticalReplacements, "data file", "data files")} of the project's overrides {(plan.IdenticalReplacements == 1 ? "is" : "are")} " +
+                                               "what they take the place of, the mod goes without them"));
+        }
+
+        if (plan.PackageOverrides > 0)
+        {
+            problems.Add(ExportProblem.Warning($"The project's settings of {Counted(plan.PackageOverrides, "package", "packages")} of the game or of mods (whether they're enabled) " +
+                                               "are its own and aren't exported"));
+        }
+
+        if (plan.LeftOutPackages.Count > 0)
+        {
+            problems.Add(ExportProblem.Warning($"The packages {string.Join(", ", plan.LeftOutPackages)} are left out"));
+        }
+
+        if (plan.EmptyPackages.Count > 0)
+        {
+            problems.Add(ExportProblem.Warning($"The packages {string.Join(", ", plan.EmptyPackages)} have no assets"));
+        }
+
+        foreach (var platform in plan.ContentPlatforms.Where(platform => !plan.Platforms.Contains(platform)))
+        {
+            problems.Add(ExportProblem.Warning($"The mod has something of the {platform} version and names no release of it: it doesn't install on it"));
+        }
+    }
+
+    private static ReleaseRecord? ReleaseOf(IProject project, GamePlatform platform) => ReleaseOf(project, platform.ToString());
+
+    private static ReleaseRecord? ReleaseOf(IProject project, string platform)
+    {
+        return project is TT_Lab.Project.Project own ? own.Releases.FirstOrDefault(release => release.Platform == platform) : null;
+    }
+
+    private static string NameOf(IProject project, string holder)
+    {
+        return holder.StartsWith(AssetLinks.UriPrefix, StringComparison.Ordinal) && project.AssetManager.DoesAssetExist(new LabURI(holder))
+            ? project.AssetManager.GetAsset(new LabURI(holder)).Alias
+            : holder;
+    }
+
+    private static string Counted(int count, string one, string many) => count == 1 ? $"1 {one}" : $"{count} {many}";
+
+    private static string Named(IReadOnlyList<string> names)
+    {
+        var named = string.Join("; ", names.Take(NamedLinks));
+        return names.Count > NamedLinks ? $"{named} and {names.Count - NamedLinks} more" : named;
+    }
+}

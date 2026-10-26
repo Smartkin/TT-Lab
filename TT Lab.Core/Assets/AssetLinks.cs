@@ -43,11 +43,20 @@ internal static class AssetLinks
     /// </summary>
     public static string? Remap(string json, IReadOnlyDictionary<string, string> map, Func<string, string> quote)
     {
+        return Remap(json, value => map.TryGetValue(value, out var replacement) ? replacement : null, quote);
+    }
+
+    /// <summary>
+    /// The JSON with the strings that are URIs the mapper gives another URI for replaced (values and property names alike), null when it
+    /// gives none: a mod's export names a package's URIs after the mod
+    /// </summary>
+    public static string? Remap(string json, Func<string, string?> map, Func<string, string> quote)
+    {
         StringBuilder? result = null;
         var copied = 0;
         foreach (var (start, end, value) in UriStrings(json))
         {
-            if (!map.TryGetValue(value, out var replacement))
+            if (map(value) is not { } replacement)
             {
                 continue;
             }
@@ -353,6 +362,12 @@ internal static class AssetLinks
         WriteBytes(destination ?? path, remapped, journal);
         return true;
     }
+
+    /// <summary>
+    /// A TT Lab model file's bytes with the URIs of its JSON the mapper gives another URI for replaced (System.Text.Json's quoting, which
+    /// model files are written with), its binary data as it was: none when it names none of them or the bytes aren't a model file's
+    /// </summary>
+    public static Byte[]? RemapModelBytes(Byte[] bytes, Func<string, string?> map) => EditModelJson(bytes, json => Remap(json, map, QuoteSystemText));
 
     /// <summary>
     /// A TT Lab model file's bytes with its JSON made over by the edit, its binary data as it was: none when the edit gives none back (it
