@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:blueprint="clr-namespace:TT_Lab.ViewModels.Editors.Behaviour.Blueprint"
+             x:DataType="blueprint:PacketEditorViewModel"
+             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.PacketEditorView">
+    <!-- A card's control packet expanded: its settings and data, each change one step of the history -->
+    <Border Margin="8,2,8,4" Padding="6" CornerRadius="3" Background="#FF2C2C36" IsEnabled="{Binding Card.IsEditable}">
+        <StackPanel Spacing="4">
+            <DockPanel IsVisible="{Binding SharedWith, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <Button x:Name="CopyForThisState" DockPanel.Dock="Right" Content="Copy for this state" Padding="6,1" MinHeight="0"
+                        ToolTip.Tip="Gives the state a copy of the packet of its own, the other states keep theirs"/>
+                <TextBlock Text="{Binding SharedWith, StringFormat='The packet is {0}: changing it changes theirs'}" TextWrapping="Wrap"
+                           Foreground="#FFE0C890" FontSize="11" VerticalAlignment="Center"/>
+            </DockPanel>
+            <TextBlock Text="Settings" Foreground="#FF8C8C99" FontSize="11"/>
+            <ItemsControl x:Name="Settings" ItemsSource="{Binding Settings}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="blueprint:PacketSettingViewModel">
+                        <Grid ColumnDefinitions="140,*" Height="26">
+                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Foreground="#FFD4D4D8" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding Choices}" SelectedItem="{Binding Value}" IsVisible="{Binding IsChoice}"
+                                      MinHeight="0" Padding="6,1" FontSize="12" HorizontalAlignment="Stretch"/>
+                            <CheckBox Grid.Column="1" IsChecked="{Binding BoolValue}" IsVisible="{Binding IsBool}" MinHeight="0"/>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="Data" Foreground="#FF8C8C99" FontSize="11"/>
+            <ItemsControl x:Name="Data" ItemsSource="{Binding Data}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="blueprint:PacketDataViewModel">
+                        <Grid ColumnDefinitions="140,*,Auto" Height="26">
+                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Foreground="#FFD4D4D8" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                            <TextBox Grid.Column="1" Classes="packetData" Text="{Binding Value, Mode=OneWay}" MinHeight="0" Padding="4,1" FontSize="12"
+                                     ToolTip.Tip="A number, or InstanceFloat[n] for the instance's float n (Enter)"/>
+                            <Button Grid.Column="2" Classes="removeData" Content="×" Padding="6,0" MinHeight="0" Margin="4,0,0,0"
+                                    ToolTip.Tip="Takes the value out of the packet"/>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasNewData}">
+                <ComboBox x:Name="NewData" ItemsSource="{Binding NewDataNames}" PlaceholderText="Data to add" MinHeight="0" Padding="6,1" FontSize="12"
+                          HorizontalAlignment="Stretch"/>
+                <Button x:Name="AddData" Grid.Column="1" Content="Add" Padding="8,1" MinHeight="0" Margin="4,0,0,0"
+                        ToolTip.Tip="Gives the packet the data, 0 to start with"/>
+            </Grid>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -8,7 +8,9 @@ using Avalonia.VisualTree;
 using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.Assets.Code;
 using TT_Lab.Blueprints;
+using TT_Lab.Project;
 using TT_Lab.Tests.Support;
+using TT_Lab.Tools.Engine;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Behaviour;
 using TT_Lab.ViewModels.Editors.Descs;
@@ -148,7 +150,7 @@ public sealed class BehaviourEditorTests : IDisposable
         Assert.Equal(new GridLength(0.7, GridUnitType.Star), view.Halves.RowDefinitions[2].Height);
         editor.Split = 2;
         Assert.Equal(0.9, editor.Split);
-        Assert.Contains("2 states", editor.BlueprintStatus);
+        Assert.Contains("2 states", editor.Blueprint!.Status);
 
         var inline = Assert.IsType<BehaviourEditorViewModel>(EditorDescRegistry.GetDesc(document, document.PropertyGraph.Find("Root.AssetData.Graph")!).Construct());
         Assert.False(inline.IsInSidePane);
@@ -273,6 +275,38 @@ public sealed class BehaviourEditorTests : IDisposable
         }
 
         Assert.Equal(checks + 1, session.Diagnoses);
+    }
+
+    // Closing a document closes its side pane's editor, whose session stops following the project's definitions: a closed graph's script
+    // was parsed again whenever engine/agentlab.json changed, until the project closed. An open document's session goes on following them
+    [AvaloniaFact]
+    public void AClosedDocumentsSessionStopsFollowingTheDefinitions()
+    {
+        var additions = System.IO.Path.Combine(_project.Project.ProjectPath, EngineFolder.FolderName, EngineFolder.AgentLabFile);
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(additions)!);
+        File.WriteAllText(additions, FakeEngine.AgentLabAdditions);
+        try
+        {
+            var (closed, closedEditor) = Open();
+            var (_, openEditor) = Open();
+            var closedSession = closedEditor.Session!;
+            var openSession = openEditor.Session!;
+            var withAdditions = closedSession.Definitions;
+            Assert.StartsWith("ActionDefinitionsPs2.lab#", withAdditions);
+            Assert.Equal(withAdditions, openSession.Definitions);
+
+            closed.Close();
+            File.WriteAllText(additions, "{}");
+            // What asks for the definitions next finds them changed
+            TT_Lab.Project.Project.GetActionDefinitionsFile(openEditor.Blueprint!.Asset);
+
+            WaitFor(() => openSession.Definitions == ProjectAgentLab.GamePs2);
+            Assert.Equal(withAdditions, closedSession.Definitions);
+        }
+        finally
+        {
+            _project.Project.AgentLab.Dispose();
+        }
     }
 
     // The code editor applies the session's edit as its edits: a caret after them moves with the text it's in, one before them stays,

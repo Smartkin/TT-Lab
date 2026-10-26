@@ -38,6 +38,8 @@ public static class UiPreferences
     public static readonly string BehaviourEditorSplit = Register("BehaviourEditorSplit", 0.5);
     // The author Export Mod suggests the first export's mod ID of (author.project), the first author of the mod exported last
     public static readonly string ModAuthor = Register("ModAuthor", "");
+    // Whether the blueprint's canvas shows its minimap
+    public static readonly string BlueprintMinimap = Register("BlueprintMinimap", true);
 
     private static string Register(string key, object value)
     {

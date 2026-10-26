@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:nodify="https://miroiu.github.io/nodify"
+             xmlns:blueprint="clr-namespace:TT_Lab.ViewModels.Editors.Behaviour.Blueprint"
+             xmlns:views="clr-namespace:TT_Lab.Views.Editors.Behaviour.Blueprint"
+             x:DataType="blueprint:BodyRowViewModel"
+             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.BodyRowView">
+    <!-- BlueprintMetrics' row: a head of 24, values of 20, a command line of 18 each and 3 above and below -->
+    <Grid>
+        <Border x:Name="Row" Classes="blueprintRow" Classes.picked="{Binding IsSelected}" Classes.highlighted="{Binding IsHighlighted}" Margin="6,0" Padding="0,3">
+            <StackPanel>
+                <Grid x:Name="Head" Height="24" ColumnDefinitions="14,*,Auto,Auto,Auto">
+                    <Border x:Name="Handle" Grid.Column="0" Background="Transparent" Cursor="SizeNorthSouth"
+                            ToolTip.Tip="Drag it up or down to move the body among the state's bodies">
+                        <TextBlock Text="⋮" Classes="blueprintHandle"/>
+                    </Border>
+                    <views:CodeLine x:Name="HeadText" Grid.Column="1" Code="{Binding Head}" ToolTip.Tip="{Binding HeadTip}"/>
+                    <TextBlock Grid.Column="2" Text="{Binding TargetText}" Classes="blueprintDim" Margin="4,0" MaxWidth="110"/>
+                    <TextBlock x:Name="Loop" Grid.Column="3" Text="⟲" Classes="blueprintLoop" Classes.restarts="{Binding Restarts}" IsVisible="{Binding IsSelfLoop}"
+                               ToolTip.Tip="Jumps to its own state: with restart = true it enters it again, its child behaviour and timer starting over"/>
+                    <nodify:Connector x:Name="Pin" Grid.Column="4" Margin="4,0,6,0" IsConnected="True" IsEnabled="{Binding Card.IsEditable}"
+                                      Anchor="{Binding OutputAnchor, Mode=OneWayToSource}"
+                                      ToolTip.Tip="The state the body goes to: drag it onto a card"/>
+                </Grid>
+                <StackPanel Height="20" Orientation="Horizontal" Spacing="4" Margin="14,0,0,0">
+                    <Border Classes="blueprintValue" IsVisible="{Binding Window, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            ToolTip.Tip="The time window in seconds the event conditions read">
+                        <TextBlock Text="{Binding Window}"/>
+                    </Border>
+                    <Border Classes="blueprintValue" Classes.unwritten="{Binding IsWeightDefault}"
+                            ToolTip.Tip="What the passing body's result past its threshold is weighed by, 1 / threshold while it isn't written">
+                        <TextBlock Text="{Binding Weight}"/>
+                    </Border>
+                    <Border Classes="blueprintValue" IsVisible="{Binding Restarts}"
+                            ToolTip.Tip="restart = true: a jump to its own state enters it again">
+                        <TextBlock Text="restart"/>
+                    </Border>
+                </StackPanel>
+                <ItemsControl x:Name="Commands" ItemsSource="{Binding Commands}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="blueprint:CommandLineViewModel">
+                            <Grid Height="18">
+                                <views:CodeLine Code="{Binding Code}" ToolTip.Tip="{Binding Tip}" Margin="14,0,6,0" Classes="blueprintCommand"/>
+                                <Border Classes="blueprintMark" Classes.error="{Binding HasErrors}" Classes.warning="{Binding HasWarnings}" Margin="12,0,4,0"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Height="18" Margin="14,0,0,0" Text="{Binding More}" Classes="blueprintDim"
+                           IsVisible="{Binding More, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+            </StackPanel>
+        </Border>
+        <Border Classes="blueprintMark" Classes.error="{Binding HasErrors}" Classes.warning="{Binding HasWarnings}" Margin="6,0"/>
+        <!-- Where a body dragged by its handle goes -->
+        <Border x:Name="DropBefore" Classes="blueprintDrop" VerticalAlignment="Top" Margin="6,-3,6,0" IsVisible="False"/>
+        <Border x:Name="DropAfter" Classes="blueprintDrop" VerticalAlignment="Bottom" Margin="6,0,6,-3" IsVisible="False"/>
+    </Grid>
+</UserControl>

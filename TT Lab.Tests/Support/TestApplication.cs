@@ -24,6 +24,7 @@ public class TestApplication : Application
         Styles.Add(new StyleInclude(new Uri("avares://TT Lab.Tests")) { Source = new Uri("avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml") });
         Styles.Add(new StyleInclude(new Uri("avares://TT Lab.Tests")) { Source = new Uri("avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml") });
         Styles.Add(TT_Lab.Controls.ToolTips.FitInWindows());
+        Resources.MergedDictionaries.Add(new ResourceInclude(new Uri("avares://TT Lab.Tests")) { Source = new Uri("avares://Nodify/Theme.axaml") });
     }
 
     public override void OnFrameworkInitializationCompleted()

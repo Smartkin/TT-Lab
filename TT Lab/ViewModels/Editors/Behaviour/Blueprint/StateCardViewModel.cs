@@ -1,0 +1,253 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Text;
+using Avalonia;
+using ReactiveUI.SourceGenerators;
+using TT_Lab.Blueprints;
+using Twinsanity.AgentLab;
+using Twinsanity.AgentLab.Syntax;
+
+namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
+
+/// <summary>
+/// A state's card: its name and Start badge, its child behaviour or object slot and attributes, its control packet, the comment lines above
+/// it and a row per body. The card's sizes are <see cref="BlueprintMetrics"/>' (its view's are the same), so the layout's places fit it
+/// </summary>
+public sealed partial class StateCardViewModel : BlueprintItemViewModel
+{
+    // What the card shows of the script: the state's text and the comments above it. A card whose state's text is the same in a new model
+    // only takes the new model's spans
+    private string? _shownText;
+
+    public StateCardViewModel(BlueprintViewModel canvas, string name) : base(canvas)
+    {
+        _name = name;
+    }
+
+    [Reactive]
+    private string _name;
+
+    [Reactive]
+    private bool _isStart;
+
+    // The child behaviour as it's written, or the object slot it runs instead
+    [Reactive]
+    private string? _child;
+
+    [Reactive]
+    private string? _childHint;
+
+    [Reactive]
+    private bool _isObjectSlot;
+
+    [Reactive]
+    private bool _hasChips;
+
+    [Reactive]
+    private bool _isInterrupting;
+
+    [Reactive]
+    private bool _skipsFirstBody;
+
+    [Reactive]
+    private string? _packet;
+
+    [Reactive]
+    private string? _packetSharedWith;
+
+    [Reactive]
+    private string? _packetHint;
+
+    // The comment lines right above the state, the first three
+    [Reactive]
+    private string? _description;
+
+    [Reactive]
+    private double _descriptionHeight;
+
+    [Reactive]
+    private bool _endsBehaviour;
+
+    // Where the card's input connector is on the canvas, which connections go to
+    [Reactive]
+    private Point _inputAnchor;
+
+    // The caret of the code is in the state
+    [Reactive]
+    private bool _isHighlighted;
+
+    // What's wrong with the state that no row or command of it has
+    [Reactive]
+    private string? _problems;
+
+    [Reactive]
+    private bool _hasErrors;
+
+    [Reactive]
+    private bool _hasWarnings;
+
+    public ObservableCollection<BodyRowViewModel> Rows { get; } = [];
+
+    // The model the card shows and its state in it
+    internal AgentLabScript? Script { get; private set; }
+
+    internal StateSyntax? Syntax { get; private set; }
+
+    internal bool HasProblems => Problems != null;
+
+    // Where the state starts in the text the card shows
+    internal int Offset => Syntax?.Span.Start ?? 0;
+
+    internal void Show(AgentLabScript script, StateSyntax state, BehaviourSyntax behaviour)
+    {
+        Script = script;
+        var shown = ShownText(script, state);
+        if (shown == _shownText && Syntax != null && Rows.Count == state.Bodies.Count)
+        {
+            Syntax = state;
+            for (var i = 0; i < Rows.Count; i++)
+            {
+                Rows[i].Retarget(state.Bodies[i]);
+            }
+        }
+        else
+        {
+            _shownText = shown;
+            Syntax = state;
+            ShowState(script, state);
+        }
+
+        IsStart = behaviour.StartState == state;
+        ShowPacket(behaviour, state);
+        ShowPacketEditor(behaviour);
+    }
+
+    // The bodies by index: a row of an index takes the body of it, rows past the bodies go
+    private void ShowState(AgentLabScript script, StateSyntax state)
+    {
+        Name = state.Name;
+        if (state.ObjectSlot is { } slot)
+        {
+            Child = $"Slot {slot.Value}";
+            ChildHint = AgentLabCompletion.GetHover(slot.Value ?? string.Empty, 0, Canvas.Definitions) is { } hover
+                ? hover.Description
+                : $"Runs the object's behaviour of slot {slot.Value}";
+            IsObjectSlot = true;
+        }
+        else if (state.Child.Reference is { } reference)
+        {
+            Child = script.Text.Substring(state.Child.Span.Start, state.Child.Span.Length);
+            ChildHint = $"Runs {reference} as its child behaviour while the state lasts\nCtrl+click opens it";
+            IsObjectSlot = false;
+        }
+        else
+        {
+            Child = null;
+            ChildHint = null;
+            IsObjectSlot = false;
+        }
+
+        IsInterrupting = state.Interrupting != null;
+        SkipsFirstBody = state.SkipFirstBody != null;
+        HasChips = Child != null || IsInterrupting || SkipsFirstBody;
+        var lines = state.LeadingComments.Take(BlueprintMetrics.MaxDescriptionLines).Select(comment => comment.Text.TrimStart('/').Trim()).ToList();
+        Description = lines.Count == 0 ? null : string.Join("\n", lines);
+        DescriptionHeight = lines.Count * BlueprintMetrics.DescriptionLineHeight;
+        EndsBehaviour = state.Bodies.Count == 0;
+        for (var i = 0; i < state.Bodies.Count; i++)
+        {
+            if (i < Rows.Count)
+            {
+                Rows[i].Show(script, state.Bodies[i]);
+            }
+            else
+            {
+                var row = new BodyRowViewModel(this);
+                row.Show(script, state.Bodies[i]);
+                Rows.Add(row);
+            }
+        }
+
+        while (Rows.Count > state.Bodies.Count)
+        {
+            var gone = Rows[^1];
+            Rows.RemoveAt(Rows.Count - 1);
+            Canvas.ForgetRow(gone);
+        }
+
+        Size = new Size(BlueprintMetrics.CardWidth, BlueprintMetrics.CardHeight(state));
+    }
+
+    private void ShowPacket(BehaviourSyntax behaviour, StateSyntax state)
+    {
+        if (state.ControlPacket?.Value is not { } name)
+        {
+            Packet = null;
+            PacketSharedWith = null;
+            PacketHint = null;
+            return;
+        }
+
+        Packet = name;
+        if (behaviour.FindPacket(name) is not { } packet)
+        {
+            PacketSharedWith = null;
+            PacketHint = $"No control packet {name} is declared";
+            return;
+        }
+
+        var others = packet.UsedBy.Where(user => user != state.Name).Distinct().ToList();
+        PacketSharedWith = others.Count == 0 ? null : $"shared with {string.Join(", ", others)}";
+        var hint = new StringBuilder($"Control packet {name}");
+        foreach (var setting in packet.Settings)
+        {
+            hint.Append('\n').Append(setting.Name).Append(" = ").Append(setting.ValueText);
+        }
+
+        if (packet.Data.Count > 0)
+        {
+            hint.Append("\nData:");
+            foreach (var value in packet.Data)
+            {
+                hint.Append('\n').Append(value.Name).Append(" = ").Append(value.ValueText);
+            }
+        }
+
+        PacketHint = hint.ToString();
+    }
+
+    internal void ShowProblems(IReadOnlyList<(string Message, bool IsError)>? problems)
+    {
+        var text = problems == null || problems.Count == 0 ? null : string.Join("\n", problems.Select(problem => problem.Message));
+        var hasErrors = problems?.Any(problem => problem.IsError) == true;
+        if (text == Problems && hasErrors == HasErrors)
+        {
+            return;
+        }
+
+        Problems = text;
+        HasErrors = hasErrors;
+        HasWarnings = !hasErrors && text != null;
+    }
+
+    private static string ShownText(AgentLabScript script, StateSyntax state)
+    {
+        var text = script.Text.Substring(state.Span.Start, state.Span.Length);
+        if (state.LeadingComments.Count == 0)
+        {
+            return text;
+        }
+
+        var shown = new StringBuilder(text);
+        foreach (var comment in state.LeadingComments)
+        {
+            shown.Append('\n').Append(comment.Text);
+        }
+
+        return shown.ToString();
+    }
+
+    public override string ToString() => $"Card {Name}";
+}
