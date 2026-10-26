@@ -1428,7 +1428,7 @@ public class Project : IProject
         try
         {
             BuildSteps.Starting(run);
-            PackFiles(platform, globalPackage, factory, run, excludedChunks, ct);
+            PackFiles(platform, globalPackage, factory, run, excludedChunks, ct, removesStaleFiles);
             if (removesStaleFiles)
             {
                 RemoveStaleFiles(run);
@@ -1444,8 +1444,9 @@ public class Project : IProject
         }
     }
 
+    // A build that takes out what the project no longer has (keepsOnlyItsChunks) keeps only the IDs its own chunks' animations got
     private void PackFiles(GamePlatform platform, Package globalPackage, ITwinItemFactory factory, BuildRun run, IReadOnlySet<LabURI> excludedChunks,
-        CancellationToken ct)
+        CancellationToken ct, bool keepsOnlyItsChunks = false)
     {
         using var memoryGate = new MemoryGate((long)(Preferences.GetPreference<Double>(Preferences.BuildMemoryBudget) * 1024 * 1024));
 
@@ -1474,9 +1475,20 @@ public class Project : IProject
         var createdDirectories = new List<string>();
         var leftOut = new LeftOutChunks(excludedChunks, platform, filesPath, platform == GamePlatform.PS2 ? Ps2ArchiveFolders() : []);
         var claimedOutputs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var collected = new HashSet<string>(StringComparer.Ordinal);
         foreach (var folder in chunksFolder)
         {
-            CollectChunks(run, cache, folder, levelsPath, platform, jobs, createdDirectories, leftOut, claimedOutputs);
+            CollectChunks(run, cache, folder, levelsPath, platform, jobs, createdDirectories, leftOut, claimedOutputs, collected);
+        }
+
+        // What the cache recorded of chunks the project no longer has (another install's mods') would keep the IDs their animations got, and
+        // the IDs the next animations get would depend on what was built before: a build of what the project has goes by its own chunks
+        IReadOnlySet<string>? ownChunks = null;
+        if (keepsOnlyItsChunks)
+        {
+            collected.Add($"chunk:{DefaultChunkOf(platform).URI}");
+            ownChunks = collected;
+            factory.AnimationIds.KeepOnly(cache.RecordedAnimations(ownChunks));
         }
 
         try
@@ -1514,7 +1526,7 @@ public class Project : IProject
         // left out keep the files they had, which a cache that was reset knows nothing of
         if (!cache.IsReset || excludedChunks.Count == 0)
         {
-            factory.AnimationIds.KeepOnly(cache.RecordedAnimations());
+            factory.AnimationIds.KeepOnly(cache.RecordedAnimations(ownChunks));
         }
 
         factory.AnimationIds.Save();
@@ -1967,9 +1979,10 @@ public class Project : IProject
                 select folder).ToList();
     }
 
-    // The chunks that changed since the last build with the files they're written to. A level is written next to its chunk's folder
+    // The chunks that changed since the last build with the files they're written to (jobs), and every chunk the build has by its cache key
+    // (collected). A level is written next to its chunk's folder
     private void CollectChunks(BuildRun run, BuildCache cache, Folder currentFolder, string directory, GamePlatform platform, List<(LevelChunk Chunk, string[] Outputs)> jobs,
-        List<string> createdDirectories, LeftOutChunks leftOut, ISet<string> claimedOutputs)
+        List<string> createdDirectories, LeftOutChunks leftOut, ISet<string> claimedOutputs, ISet<string> collected)
     {
         foreach (var item in currentFolder.Children)
         {
@@ -1986,6 +1999,7 @@ public class Project : IProject
                 }
 
                 run.Wrote(outputs);
+                collected.Add($"chunk:{chunk.URI}");
                 if (leftOut.Contains(chunk))
                 {
                     if (!leftOut.Keep(chunk, outputs))
@@ -2011,7 +2025,7 @@ public class Project : IProject
                 var innerDirectory = System.IO.Path.Combine(directory, innerFolder.Name);
                 System.IO.Directory.CreateDirectory(innerDirectory);
                 createdDirectories.Add(innerDirectory);
-                CollectChunks(run, cache, innerFolder, innerDirectory, platform, jobs, createdDirectories, leftOut, claimedOutputs);
+                CollectChunks(run, cache, innerFolder, innerDirectory, platform, jobs, createdDirectories, leftOut, claimedOutputs, collected);
             }
         }
     }

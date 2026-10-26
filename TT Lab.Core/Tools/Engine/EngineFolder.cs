@@ -89,6 +89,14 @@ public sealed class EngineFolder
 
     public bool IsComplete => TryReadInfo(out _) is { Setup: EngineSetupState.Complete };
 
+    // Why engine.json doesn't read while it's there (StrictJson refusing an unknown key, a newer format, a merge's conflict markers), none when it
+    // reads or isn't there (a setup that stopped before writing it): such a folder isn't taken for a setup that didn't finish, which Remove
+    // deletes with whatever C++ changes it has
+    public string? UnreadableInfo => File.Exists(InfoPath) && TryReadInfo(out var problem) == null ? problem : null;
+
+    // A setup that didn't finish: engine.json reads Splitting, or the folder has none
+    public bool IsUnfinished => Exists && !IsComplete && UnreadableInfo == null;
+
     // Why the project can't get engine sources: they're for the PS2 version's PAL 1.01 release, the split is made of the disc's own retail
     // executable, and a project has one engine folder
     public static string? WhyNotAddable(IProject project)
@@ -96,6 +104,11 @@ public sealed class EngineFolder
         var folder = Of(project);
         if (folder.Exists)
         {
+            if (folder.UnreadableInfo is { } problem)
+            {
+                return $"{problem}. The engine sources stay as they are until it reads again: Project > Open Engine Sources opens the folder";
+            }
+
             return folder.IsComplete
                 ? "The project has engine sources: Project > Open Engine Sources opens them"
                 : "Adding the project's engine sources didn't finish: Project > Finish Adding Engine Sources finishes it, Remove Engine Sources... removes them";

@@ -69,7 +69,8 @@
                                     <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,4">
                                         <CheckBox Grid.Column="0" VerticalAlignment="Top" IsChecked="{Binding IsIncluded, Mode=TwoWay}" Content="{Binding Title}" MinWidth="70"/>
                                         <StackPanel Grid.Column="1" Margin="4,0">
-                                            <TextBlock Text="{Binding Release}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Release}" TextWrapping="Wrap" IsVisible="{Binding HasRelease}"/>
+                                            <TextBlock Text="{Binding Release}" TextWrapping="Wrap" Foreground="Firebrick" IsVisible="{Binding !HasRelease}"/>
                                             <TextBlock Text="{Binding Content}" TextWrapping="Wrap" Opacity="0.75"/>
                                         </StackPanel>
                                     </Grid>

@@ -153,7 +153,6 @@ public sealed partial class ExportModViewModel : ReactiveObject
     // How long after an edit the checks are made again
     internal static TimeSpan CheckDelay { get; set; } = TimeSpan.FromMilliseconds(400);
 
-    private readonly ProjectManager _manager;
     private readonly IProject _project;
     private readonly string? _lastVersion;
     private readonly string _exportedId;
@@ -211,7 +210,6 @@ public sealed partial class ExportModViewModel : ReactiveObject
 
     public ExportModViewModel(ProjectManager manager)
     {
-        _manager = manager;
         _project = manager.OpenedProject ?? throw new InvalidOperationException("No project is open");
         ModInfo? info = null;
         try

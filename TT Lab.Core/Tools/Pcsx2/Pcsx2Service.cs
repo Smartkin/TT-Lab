@@ -67,7 +67,7 @@ public sealed class Pcsx2Service : IDisposable
     public Pcsx2Service(ProjectManager projectManager)
     {
         _projectManager = projectManager;
-        StartSession = launch => Pcsx2Session.Launch(launch.Install, launch.Release, launch.Executable, launch.DiscImage, launch.StartChunk, launch.Arguments);
+        StartSession = launch => Pcsx2Session.Start(launch.Install, launch.Release, launch.Executable, launch.DiscImage, launch.StartChunk, launch.Arguments);
     }
 
     // Starts PCSX2 on what Play got ready, its game settings and patches written; the tests' seam

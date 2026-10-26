@@ -16,19 +16,23 @@ public enum EngineChanges
 }
 
 // Watches a project's engine sources for what Play's development build and the engine's AgentLab definitions read (the decomp design's 4.2):
-// engine/src and engine/include with everything in them, agentlab.json and the split's and configure.py's inputs at the folder's root and in
-// tools/, never build/ or asm/, where the split and the builds write tens of thousands of files. The project's folder is watched without its
+// engine/src and engine/include with everything in them, agentlab.json and the split's, configure.py's and the link's inputs at the folder's
+// root and in tools/, never build/ or asm/, where the split and the builds write tens of thousands of files. The project's folder is watched without its
 // subfolders for the engine folder made (Add Engine Sources moves it into place), taken away or renamed, which counts as both changing. What
 // changed is told once the changes stop for the settle time, on a thread of the pool
 public sealed class EngineWatcher : IDisposable
 {
     public static readonly TimeSpan DefaultSettle = TimeSpan.FromSeconds(1);
 
-    // What the split (EngineStamps.SplitStamp) and configure.py (ConfigureStamp) read at the folder's root and in tools/
-    private static readonly HashSet<string> RootInputs = new(StringComparer.Ordinal) { "symbol_addrs.txt", "splat.yaml", "configure.py", "requirements.txt" };
+    // What the split (EngineStamps.SplitStamp), configure.py (ConfigureStamp) and the link read at the folder's root and in tools/: ninja links
+    // again for the retired functions, the fragments and the SDK's list (make_ld.py's inputs) and ps2_crc.py
+    private static readonly HashSet<string> RootInputs = new(StringComparer.Ordinal)
+    {
+        "symbol_addrs.txt", "splat.yaml", "configure.py", "requirements.txt", "retired.txt", "fragments.txt", "ps2sdk.txt"
+    };
     private static readonly HashSet<string> ToolInputs = new(StringComparer.Ordinal)
     {
-        "split.py", "make_splat.py", "fix_asm.py", "local_config.py", "toolchain_dlls.py", "build.py"
+        "split.py", "make_splat.py", "fix_asm.py", "local_config.py", "toolchain_dlls.py", "build.py", "make_ld.py", "ps2_crc.py"
     };
 
     private readonly string _projectPath;

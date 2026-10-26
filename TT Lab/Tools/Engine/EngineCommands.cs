@@ -57,7 +57,8 @@ internal sealed class EngineCommands : ICommandSet
             {
                 null => string.Empty,
                 { } project when EngineFolder.OfProject(project) is not { } folder => "The project has no engine sources: Project > Add Engine Sources... adds them",
-                { } project when !EngineFolder.Of(project).IsComplete => "Adding the project's engine sources didn't finish: Project > Finish Adding Engine Sources... finishes it",
+                { } project when EngineFolder.Of(project).IsUnfinished => "Adding the project's engine sources didn't finish: Project > Finish Adding Engine Sources... finishes it",
+                // A folder whose engine.json doesn't read opens, that's where it's fixed
                 _ => null
             },
             Run = context =>
@@ -80,6 +81,8 @@ internal sealed class EngineCommands : ICommandSet
             {
                 null => string.Empty,
                 _ when Volatile.Read(ref _settingUp) > 0 => "The engine sources are being added",
+                { } project when EngineFolder.OfProject(project)?.UnreadableInfo is { } problem =>
+                    $"{problem}: the folder isn't taken for a setup that didn't finish, its C++ changes would go with it",
                 _ when !IsUnfinished(context) => string.Empty,
                 _ => null
             },
@@ -102,7 +105,8 @@ internal sealed class EngineCommands : ICommandSet
 
     private static ProjectManager? ManagerOf(CommandContext context) => context.Shell?.Manager ?? Locator.Current.GetService<ProjectManager>();
 
-    private static bool IsUnfinished(CommandContext context) => context.Project is { } project && EngineFolder.OfProject(project) is { IsComplete: false };
+    // engine.json that doesn't read isn't a setup that didn't finish: it's said why and nothing is offered that removes the folder
+    private static bool IsUnfinished(CommandContext context) => context.Project is { } project && EngineFolder.OfProject(project) is { IsUnfinished: true };
 
     private static async Task AddAsync(CommandContext context)
     {
