@@ -109,7 +109,7 @@ public class BehaviourGraphData : AbstractAssetData, ISidecarData
         SetStarter(starter);
     }
 
-    [Editable(Caption = "Behaviour Graph Editor", Orientation = EditorOrientation.Top, Editor = EditorKeys.Code)]
+    [Editable(Caption = "Behaviour Graph Editor", Orientation = EditorOrientation.Top, Editor = EditorKeys.Behaviour)]
     [EditorParam(EditorParams.ValidateAgentLabCode, true)]
     public String Graph { get; set; }
 

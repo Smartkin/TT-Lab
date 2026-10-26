@@ -32,6 +32,10 @@ public static class UiPreferences
     public static readonly string CodeEditor = Register("CodeEditor", "VS Code");
     public static readonly string CodeEditorFolderCommand = Register("CodeEditorFolderCommand", "");
     public static readonly string CodeEditorFileCommand = Register("CodeEditorFileCommand", "");
+    // What a behaviour graph's editor shows in its document's side pane, Code, Blueprint or Both, and the blueprint's share of the height in
+    // Both (ViewModels/Editors/Behaviour)
+    public static readonly string BehaviourEditorMode = Register("BehaviourEditorMode", "Both");
+    public static readonly string BehaviourEditorSplit = Register("BehaviourEditorSplit", 0.5);
 
     private static string Register(string key, object value)
     {

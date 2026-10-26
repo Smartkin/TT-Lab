@@ -434,14 +434,22 @@ public static class LegacyConversion
         var sidecars = new SortedDictionary<string, OverrideDelta>(StringComparer.Ordinal);
         foreach (var extension in asset.SidecarExtensions)
         {
-            if (store.EffectiveSidecar(asset, extension) is not { } current)
+            Newtonsoft.Json.Linq.JObject? current;
+            Newtonsoft.Json.Linq.JObject below;
+            try
             {
+                current = store.EffectiveSidecar(asset, extension);
+                below = SidecarFiles.Read(FreshPathOf(project, fresh, asset.SidecarPath(extension))) ?? new Newtonsoft.Json.Linq.JObject();
+            }
+            catch (Exception exception) when (exception is Newtonsoft.Json.JsonException or InvalidDataException or IOException)
+            {
+                // A layout that doesn't read keeps nothing from switching legacy mode off, the fresh unpack's takes its place
+                Log.WriteLine($"{asset.Alias}'s {extension} file couldn't be read, the game's takes its place: {exception.Message}", Log.LogType.Warning);
                 continue;
             }
 
             var root = AssetFiles.SidecarRootOf(asset, extension);
-            var below = SidecarFiles.Read(FreshPathOf(project, fresh, asset.SidecarPath(extension))) ?? new Newtonsoft.Json.Linq.JObject();
-            if (LayerDiff.Of(below, current, root == null ? ListRules.None : ListRules.For(root)) is { IsEmpty: false } delta)
+            if (current != null && LayerDiff.Of(below, current, root == null ? ListRules.None : ListRules.For(root)) is { IsEmpty: false } delta)
             {
                 sidecars[extension] = delta;
             }

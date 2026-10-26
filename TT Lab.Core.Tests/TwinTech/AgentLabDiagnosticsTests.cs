@@ -137,7 +137,7 @@ public class AgentLabDiagnosticsTests
     }
 
     // Check throws its first error, Diagnose goes on past it: they're the same checks, so Check tells Diagnose's first error, and so
-    // does a compile
+    // does a compile and the status of the diagnosis (what a behaviour's editor shows of its session's check)
     [Theory]
     [MemberData(nameof(Scripts))]
     public void CheckTellsTheFirstDiagnostic(string script)
@@ -145,9 +145,11 @@ public class AgentLabDiagnosticsTests
         var diagnostics = Diagnose(script);
         var status = Check(script);
         var compiled = Compile(script).CompilerStatus;
+        var ofDiagnosis = AgentLabCompiler.CompilerStatus.Of(diagnostics);
 
         var first = diagnostics.FirstError;
         Assert.Equal(first != null, status.IsError);
+        Assert.Equal((status.IsError, status.Line, status.Column, status.Message), (ofDiagnosis.IsError, ofDiagnosis.Line, ofDiagnosis.Column, ofDiagnosis.Message));
         if (first != null)
         {
             Assert.Equal((first.Line, first.Column, first.ToString()), (status.Line, status.Column, status.Message));

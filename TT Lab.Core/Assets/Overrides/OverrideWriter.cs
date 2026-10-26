@@ -201,7 +201,19 @@ public static class OverrideWriter
             }
 
             var root = data.SidecarRoot(extension);
-            var delta = LayerDiff.Of(store.SidecarBaseline(asset, extension, root) ?? new JObject(), sidecar, ListRules.For(root));
+            JObject? baseline;
+            try
+            {
+                baseline = store.SidecarBaseline(asset, extension, root);
+            }
+            catch (Exception exception) when (exception is Newtonsoft.Json.JsonException or InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                // Nothing to work the changes out against, the override keeps what it had of them
+                Log.WriteLine($"{asset.Alias}'s {extension} file of the game couldn't be read, its changes aren't saved: {exception.Message}", Log.LogType.Warning);
+                continue;
+            }
+
+            var delta = LayerDiff.Of(baseline ?? new JObject(), sidecar, ListRules.For(root));
             if (delta.IsEmpty)
             {
                 sidecars.Remove(extension);
