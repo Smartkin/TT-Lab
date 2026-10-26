@@ -29,6 +29,14 @@ public partial class BehaviourEditorView : DocumentBaseView<BehaviourEditorViewM
     // The code half's editor once it's made, null before and inline
     internal TextEditor? CodeEditor => (CodeHalf.Presenter?.Child as CodeEditorView)?.Editor;
 
+    // Laid out for its mode before its first layout pass: activation comes after it, and that pass measured the blueprint's every card in
+    // Code mode too
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        LayOut();
+    }
+
     protected override void HandleActivation(CompositeDisposable disposables)
     {
         this.WhenAnyValue(view => view.ViewModel!.Mode, view => view.ViewModel!.Split, view => view.ViewModel!.IsInSidePane)
@@ -128,7 +136,8 @@ public partial class BehaviourEditorView : DocumentBaseView<BehaviourEditorViewM
         code.ScrollTo(location.Line, location.Column);
     }
 
-    // The halves the mode shows, the blueprint's share of the height the split's; inline the code is as tall as its view makes it
+    // The halves the mode shows, the blueprint's share of the height the split's; inline the code is as tall as its view makes it. The code's
+    // view is made in every mode, of no height until the view is loaded where it isn't shown: Show in code puts the caret into its text
     private void LayOut()
     {
         if (ViewModel is not { } editor)
@@ -139,7 +148,7 @@ public partial class BehaviourEditorView : DocumentBaseView<BehaviourEditorViewM
         var showsBlueprint = editor.ShowsBlueprint;
         var showsCode = editor.ShowsCode;
         BlueprintHalf.IsVisible = showsBlueprint;
-        CodeHalf.IsVisible = showsCode;
+        CodeHalf.IsVisible = showsCode || !IsLoaded;
         Splitter.IsVisible = showsBlueprint && showsCode;
         var rows = Halves.RowDefinitions;
         rows[0].Height = !showsBlueprint ? new GridLength(0) : new GridLength(showsCode ? editor.Split : 1, GridUnitType.Star);
