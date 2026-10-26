@@ -1184,6 +1184,7 @@ public class Project : IProject
     private void BuildChunk(ITwinItemFactory buildFactory, BuildCache cache, LevelChunk chunk, string outputDirectory, bool isDefault, GamePlatform platform)
     {
         var outputs = GetChunkOutputs(chunk, outputDirectory, isDefault, platform);
+        buildFactory.Run?.Wrote(outputs);
         var cacheKey = $"chunk:{chunk.URI}";
         if (cache.IsUpToDate(cacheKey, outputs))
         {
@@ -1343,11 +1344,12 @@ public class Project : IProject
     /// <summary>
     /// Writes the version's files (its chunks and global files) into its build folder, the ones nothing they're made of changed in since
     /// the last build kept, and gives the folder: the PS2 version's are packed into its archive, the Xbox version's go onto its disc as
-    /// they are. Cancelling stops before the next chunk or file
+    /// they are. What the folder has of chunks and files the project no longer has (an install's of other mods) is taken out before the
+    /// steps see the files. Cancelling stops before the next chunk or file
     /// </summary>
     public string BuildFiles(GamePlatform platform, CancellationToken ct)
     {
-        if (!PackAssets(platform, null, ct))
+        if (!PackAssets(platform, null, ct, removesStaleFiles: true))
         {
             throw new InvalidOperationException($"{GetGlobalPackage(platform).Name} has to be enabled to build the game");
         }
@@ -1357,7 +1359,7 @@ public class Project : IProject
 
     // Writes the platform's chunks and global files, the files that didn't change since the last build are kept. Every path is
     // absolute: saving a chunk while the build ran changed the current directory, and the global files went somewhere else or nowhere
-    private bool PackAssets(GamePlatform platform, BuildProfile? profile = null, CancellationToken ct = default)
+    private bool PackAssets(GamePlatform platform, BuildProfile? profile = null, CancellationToken ct = default, bool removesStaleFiles = false)
     {
         var globalPackage = GetGlobalPackage(platform);
         if (!globalPackage.Enabled)
@@ -1384,6 +1386,11 @@ public class Project : IProject
         {
             BuildSteps.Starting(run);
             PackFiles(platform, globalPackage, factory, run, excludedChunks, ct);
+            if (removesStaleFiles)
+            {
+                RemoveStaleFiles(run);
+            }
+
             BuildSteps.FilesWritten(run);
             succeeded = true;
             return true;
@@ -1426,7 +1433,7 @@ public class Project : IProject
         var claimedOutputs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var folder in chunksFolder)
         {
-            CollectChunks(cache, folder, levelsPath, platform, jobs, createdDirectories, leftOut, claimedOutputs);
+            CollectChunks(run, cache, folder, levelsPath, platform, jobs, createdDirectories, leftOut, claimedOutputs);
         }
 
         try
@@ -1805,6 +1812,7 @@ public class Project : IProject
             {
                 currentGlobalsCount++;
                 var output = System.IO.Path.GetFullPath(System.IO.Path.Combine(directory, asset.ExportFileName));
+                factory.Run?.Wrote([output]);
                 var cacheKey = $"file:{asset.URI}";
                 if (cache.IsUpToDate(cacheKey, [output]))
                 {
@@ -1844,6 +1852,31 @@ public class Project : IProject
         }
     }
 
+    // What the build folder has that the build neither wrote nor kept goes, with the folders that leaves empty: the files of chunks the project
+    // doesn't have any more, which the PS2 archive would be made of and the Xbox game would take in place of the disc's
+    private static void RemoveStaleFiles(BuildRun run)
+    {
+        var folder = System.IO.Path.GetFullPath(run.FilesFolder);
+        var stale = System.IO.Directory.EnumerateFiles(folder, "*", System.IO.SearchOption.AllDirectories).Where(file => !run.HasWritten(file)).ToList();
+        foreach (var file in stale)
+        {
+            System.IO.File.Delete(file);
+            Log.WriteLine($"Took {System.IO.Path.GetRelativePath(folder, file)} out of the build, nothing of the project writes it", Log.LogType.Debug);
+            // The build folder's own folders (Levels, Startup) stay, a folder below them goes once it's empty
+            var directory = System.IO.Path.GetDirectoryName(file)!;
+            while (System.IO.Path.GetDirectoryName(directory) is { } parent && parent.Length > folder.Length && !System.IO.Directory.EnumerateFileSystemEntries(directory).Any())
+            {
+                System.IO.Directory.Delete(directory);
+                directory = parent;
+            }
+        }
+
+        if (stale.Count > 0)
+        {
+            Log.WriteLine($"Took {stale.Count} files out of the build that nothing of the project writes any more");
+        }
+    }
+
     // The levels folders at the root of the version's enabled packages, the other version's chunks are built for it. The project's own
     // package's after the ones it depends on: chunks are made in the levels folder of any package, and the ones made in it were never built
     internal List<Folder> GetLevelsFolders(GamePlatform platform)
@@ -1859,7 +1892,7 @@ public class Project : IProject
     }
 
     // The chunks that changed since the last build with the files they're written to. A level is written next to its chunk's folder
-    private void CollectChunks(BuildCache cache, Folder currentFolder, string directory, GamePlatform platform, List<(LevelChunk Chunk, string[] Outputs)> jobs,
+    private void CollectChunks(BuildRun run, BuildCache cache, Folder currentFolder, string directory, GamePlatform platform, List<(LevelChunk Chunk, string[] Outputs)> jobs,
         List<string> createdDirectories, LeftOutChunks leftOut, ISet<string> claimedOutputs)
     {
         foreach (var item in currentFolder.Children)
@@ -1876,6 +1909,7 @@ public class Project : IProject
                     break;
                 }
 
+                run.Wrote(outputs);
                 if (leftOut.Contains(chunk))
                 {
                     if (!leftOut.Keep(chunk, outputs))
@@ -1901,7 +1935,7 @@ public class Project : IProject
                 var innerDirectory = System.IO.Path.Combine(directory, innerFolder.Name);
                 System.IO.Directory.CreateDirectory(innerDirectory);
                 createdDirectories.Add(innerDirectory);
-                CollectChunks(cache, innerFolder, innerDirectory, platform, jobs, createdDirectories, leftOut, claimedOutputs);
+                CollectChunks(run, cache, innerFolder, innerDirectory, platform, jobs, createdDirectories, leftOut, claimedOutputs);
             }
         }
     }

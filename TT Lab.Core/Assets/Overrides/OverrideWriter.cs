@@ -131,6 +131,7 @@ public static class OverrideWriter
 
         var path = own?.FilePath ?? OverrideStore.PathOf(layer, asset.URI);
         path = Path.Combine(DirectoryCase.Resolve(Path.GetDirectoryName(path)!), Path.GetFileName(path));
+        CheckPlace(layer, asset, path);
         // Data that isn't saved keeps the override's data file as it names it, there or not
         var replacement = own?.ReplacementPath != null ? own.Override.Data : null;
         string? writtenReplacement = null;
@@ -184,6 +185,29 @@ public static class OverrideWriter
         return overrideChanged || writtenReplacement != null || droppedReplacement != null;
     }
 
+    // The project's override goes into its layer's folder where the asset's URI puts it: a URI climbing out of its folders ("..") would write
+    // anywhere. Mods' files are checked for that (ModFiles), nothing TT Lab makes has one
+    private static void CheckPlace(OverrideLayer layer, IAsset asset, string path)
+    {
+        var folder = Path.GetFullPath(layer.Root) + Path.DirectorySeparatorChar;
+        // Folders can be named in another case than the URI names them (DirectoryCase)
+        if (!Path.GetFullPath(path).StartsWith(folder, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ProjectException($"{asset.URI} isn't saved: its override would go to {Path.GetFullPath(path)}, outside the project's overrides in {layer.Root}");
+        }
+    }
+
+    // The override's data file is next to it, named like the asset's
+    private static string NextTo(string overridePath, IAsset asset)
+    {
+        if (asset.Data != Path.GetFileName(asset.Data))
+        {
+            throw new ProjectException($"{asset.URI} isn't saved: its data file {asset.Data} wouldn't be next to its override");
+        }
+
+        return Path.Combine(Path.GetDirectoryName(overridePath)!, asset.Data);
+    }
+
     // The data's values the project's override has, kept while the data isn't saved
     private static void Keep(OverrideDelta data, OverrideDelta delta)
     {
@@ -206,7 +230,7 @@ public static class OverrideWriter
         string overridePath, string? replacementPath, OverrideReplacement? kept)
     {
         var existing = replacementPath != null && File.Exists(replacementPath) ? replacementPath : null;
-        var target = replacementPath ?? Path.Combine(Path.GetDirectoryName(overridePath)!, asset.Data);
+        var target = replacementPath ?? NextTo(overridePath, asset);
         target = Path.Combine(DirectoryCase.Create(Path.GetDirectoryName(target)!), Path.GetFileName(target));
         var temporary = $"{target}.tmp";
         try
@@ -280,9 +304,10 @@ public static class OverrideWriter
 
             var layer = store.Layers.Last(each => each.IsWritable);
             var path = own?.FilePath ?? OverrideStore.PathOf(layer, asset.URI);
+            CheckPlace(layer, asset, path);
             var folder = DirectoryCase.Create(Path.GetDirectoryName(path)!);
             path = Path.Combine(folder, Path.GetFileName(path));
-            var target = Path.Combine(folder, asset.Data);
+            var target = NextTo(path, asset);
             var temporary = $"{target}.tmp";
             File.Copy(below, temporary, true);
             File.Move(temporary, target, true);

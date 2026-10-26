@@ -169,20 +169,35 @@ public sealed class ModInstallerTests : IDisposable
         Assert.Equal(retail.Keys, TestFolders.Files(Path.Combine(cached, "retail")).Keys);
     }
 
-    // A mod's own level is built into the image like the game's: its chunk read from the mod's folder, its collision on the game's surface
+    // A mod's own level is built into the image like the game's: its chunk read from the mod's folder, its collision on the game's surface.
+    // The next install without the mod has nothing of it, though the release's build folder is the last install's
     [Fact]
-    public async Task AModsOwnLevelIsBuiltIntoTheImage()
+    public async Task AModsOwnLevelIsInTheImageWhileTheModIs()
     {
         using var release = FakeRelease.Make();
         MakeMods(release, (author, first, _) =>
             new TestChunks(author, release.Platform).MakeLevel("levels/mods/crabland", first.Package(), author.AssetManager.GetAllAssetsOf<CollisionSurface>().Single()));
+        var installer = new ModInstaller { MakePs2Image = MakeIso };
 
-        await new ModInstaller { MakePs2Image = MakeIso }.RunAsync(Request(release, Plan(release, "b.top")));
+        await installer.RunAsync(Request(release, Plan(release, "b.top")));
 
-        using var image = DiscSource.Open(Output);
-        FromArchive(image, "Language\\English\\Text.txt", out var paths);
-        Assert.Contains(paths, path => path.Equals("Levels\\mods\\crabland.rm2", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(paths, path => path.Equals("Levels\\earth\\beach.rm2", StringComparison.OrdinalIgnoreCase));
+        using (var image = DiscSource.Open(Output))
+        {
+            FromArchive(image, "Language\\English\\Text.txt", out var paths);
+            Assert.Contains(paths, path => path.Equals("Levels\\mods\\crabland.rm2", StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(paths, path => path.Equals("Levels\\earth\\beach.rm2", StringComparison.OrdinalIgnoreCase));
+        }
+
+        await installer.RunAsync(Request(release, Plan(release)));
+
+        using (var image = DiscSource.Open(Output))
+        {
+            Assert.NotEqual("Top's"u8.ToArray(), FromArchive(image, "Language\\English\\Text.txt", out var paths));
+            Assert.DoesNotContain(paths, path => path.StartsWith("Levels\\mods\\", StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(paths, path => path.Equals("Levels\\earth\\beach.rm2", StringComparison.OrdinalIgnoreCase));
+        }
+
+        Assert.False(Directory.Exists(Path.Combine(new RetailCache(Data).FolderOf(release.Record), "install", "build", "archives", "Levels", "mods")));
     }
 
     // On the Xbox version the built files take the place of the disc's in the image

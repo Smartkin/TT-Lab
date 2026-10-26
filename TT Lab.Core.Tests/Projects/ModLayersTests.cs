@@ -248,17 +248,24 @@ public sealed class ModLayersTests : IDisposable
         var root = mod.Root;
         var manifest = mod.Manifest;
         IReadOnlyList<string> Validate(string? id = "a.b") => ModFiles.Validate(root, manifest, [], id);
-        string AssetJson(string uri, string package, string? extends = null, string? type = null)
+        string AssetJson(string uri, string package, string? extends = null, string? type = null, string name = "Stray", string? additionalPath = null)
         {
             var json = new JObject
             {
                 ["Type"] = type ?? TypeKeys.KeyOf(typeof(GameObject)),
                 ["URI"] = new JObject { ["_uri"] = uri },
-                ["Package"] = new JObject { ["_uri"] = package }
+                ["Package"] = new JObject { ["_uri"] = package },
+                ["InvariantName"] = name,
+                ["Variation"] = ""
             };
             if (extends != null)
             {
                 json["Extends"] = new JObject { ["_uri"] = extends };
+            }
+
+            if (additionalPath != null)
+            {
+                json["AdditionalPath"] = additionalPath;
             }
 
             return json.ToString(Formatting.None);
@@ -288,6 +295,29 @@ public sealed class ModLayersTests : IDisposable
         Write(Path.Combine(objects, "Stray.json"), $"{{\"Type\":{{\"Type\":\"{TypeKeys.KeyOf(typeof(GameObject))}\"}},\"URI\":{{\"_uri\":\"res://a.b.Objects/GameObject/Stray\"}}," +
                                                    "\"Package\":{\"_uri\":\"res://a.b.Objects\"}}");
         Assert.Contains(Validate(), problem => problem.Contains("Stray.json names no asset type"));
+        // Where its files are is made of its URI, its name and its paths: the URI names the file's place (its folders in another case too),
+        // its name is the URI's last part and its paths are folders' names, so nothing of it leads out of the mod's folder or the project's
+        Write(Path.Combine(objects, "Stray.json"), AssetJson("res://a.b.Objects/gameobject/Stray", "res://a.b.Objects"));
+        Assert.DoesNotContain(Validate(), problem => problem.Contains("Stray.json"));
+        const string climbing = "res://a.b.Objects/../../../../mods/a.b/assets/a.b.Objects/GameObject/Stray";
+        Write(Path.Combine(objects, "Stray.json"), AssetJson(climbing, "res://a.b.Objects"));
+        Assert.Contains(Validate(), problem => problem.Contains($"Stray.json is the asset {climbing}, which isn't where its file is: its URI would be res://a.b.Objects/GameObject/Stray"));
+        // Its members are read the way reading the asset reads them: past a comment and by their names in any case, the last one in the file
+        var plain = AssetJson("res://a.b.Objects/GameObject/Stray", "res://a.b.Objects");
+        Write(Path.Combine(objects, "Stray.json"), $"{plain[..^1]},/* and again */\"uri\":{{\"_URI\":\"{climbing}\"}}}}");
+        Assert.Contains(Validate(), problem => problem.Contains($"Stray.json is the asset {climbing}, which isn't where its file is"));
+        Write(Path.Combine(objects, "Stray.json"), AssetJson("res://a.b.Objects/Other/Stray", "res://a.b.Objects"));
+        Assert.Contains(Validate(), problem => problem.Contains("Stray.json is the asset res://a.b.Objects/Other/Stray, which isn't where its file is"));
+        Write(Path.Combine(objects, "Stray.json"), AssetJson("res://a.b.Objects/GameObject/Stray", "res://a.b.Objects", name: "../../../Stray"));
+        Assert.Contains(Validate(), problem => problem.Contains("Stray.json is named ../../../Stray, its URI names it Stray"));
+        foreach (var path in new[] { "levels/../../../outside", "/levels/x", "levels\\C:\\x", "levels//x", "levels/x." })
+        {
+            Write(Path.Combine(objects, "Stray.json"), AssetJson("res://a.b.Objects/GameObject/Stray", "res://a.b.Objects", additionalPath: path));
+            Assert.Contains(Validate(), problem => problem.Contains($"Stray.json has {path} as its AdditionalPath, which isn't a path of folders' names"));
+        }
+
+        Write(Path.Combine(objects, "Stray.json"), AssetJson("res://a.b.Objects/GameObject/Stray", "res://a.b.Objects", additionalPath: "levels\\mods/crabland"));
+        Assert.DoesNotContain(Validate(), problem => problem.Contains("Stray.json"));
         File.Delete(Path.Combine(root, objects, "Stray.json"));
 
         var overrideFile = OverrideStore.PathOf(new OverrideLayer("a.b", new LabURI("res://a.b"), Path.Combine(root, "assets", "a.b"), false), rat.URI);
@@ -318,6 +348,29 @@ public sealed class ModLayersTests : IDisposable
         // The project doesn't open with it, naming it
         var refusal = Assert.Throws<ProjectException>(() => _project.Reopen());
         Assert.Contains("Mod a.b: Its package a.b.Objects has no a.b.Objects.json", refusal.Message);
+    }
+
+    // A mod's asset whose URI climbs out of its folders and back to its files isn't read: editing it would have written its override out of
+    // the project, wherever the URI led. Its file gives it the URI past a comment and in another case all the same
+    [Fact]
+    public void AModsAssetCantLeadOutOfTheProject()
+    {
+        var mod = new TestMod(_project, "a.b");
+        AddObject("Crab", 0x10, mod.Package());
+        mod.Install();
+        var file = Directory.GetFiles(mod.Root, "Crab.json", SearchOption.AllDirectories).Single();
+        var place = Path.GetRelativePath(Path.Combine(mod.Root, "assets", "a.b"), Path.GetDirectoryName(file)!).Replace('\\', '/');
+        var climbing = $"res://a.b/../../../../mods/a.b/assets/a.b/{place}/Crab";
+        var text = File.ReadAllText(file).TrimEnd();
+        text = $"{text[..^1]},/* and again */\"uri\":{{\"_URI\":\"{climbing}\"}}}}";
+        var read = new GameObject();
+        JsonConvert.PopulateObject(text, read);
+        Assert.Equal(climbing, read.URI.ToString());
+        File.WriteAllText(file, text);
+
+        var refusal = Assert.Throws<ProjectException>(() => _project.Reopen());
+
+        Assert.Contains($"Mod a.b: assets/a.b/{place}/Crab.json is the asset {climbing}, which isn't where its file is", refusal.Message);
     }
 
     // The mods' layers apply in the project's order: a mod after one it depends on, of a version it takes, its packages its own
