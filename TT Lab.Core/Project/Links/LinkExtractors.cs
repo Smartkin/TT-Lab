@@ -141,15 +141,11 @@ public static class LinkExtractors
         }
     }
 
-    // What the extractors are, which the index's file has to have been made by: every kind and its extractor's type, with its assembly's
-    // version when that isn't the core's (a plugin's)
+    // What the extractors are, which the index's file has to have been made by: every kind and its extractor's type, and the plugins owning
+    // some by their IDs, versions and builds (PluginFingerprints.OfExtractors)
     internal static string Fingerprint()
     {
-        var core = typeof(LinkExtractors).Assembly;
-        return string.Join(";", _registered.Select(entry =>
-        {
-            var type = entry.Value.GetType();
-            return type.Assembly == core ? $"{entry.Key}={type.FullName}" : $"{entry.Key}={type.FullName}@{type.Assembly.ManifestModule.ModuleVersionId:N}";
-        }));
+        var extractors = string.Join(";", _registered.Select(entry => $"{entry.Key}={entry.Value.GetType().FullName}"));
+        return PluginFingerprints.OfExtractors() is { Length: > 0 } plugins ? $"{extractors}|{plugins}" : extractors;
     }
 }

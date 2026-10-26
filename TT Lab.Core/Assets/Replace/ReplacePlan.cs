@@ -207,10 +207,11 @@ public sealed class ReplacePlan
     private static ReplaceUsage Judge(ReplaceUsage usage, LabURI target, LabURI replacement)
     {
         var location = usage.Usage.Location;
+        // A plugin's format is written by its extractor's rewriter, any asset of the target's kind
         if (location.Kind is not (LinkExtractors.Metadata or LinkExtractors.Data or LinkExtractors.Model or LinkExtractors.Prefab or LinkExtractors.Profile)
-            && !LinkExtractors.IsScriptKind(location.Kind))
+            && !LinkExtractors.IsScriptKind(location.Kind) && PluginLinks.RewriterOf(location.Kind) == null)
         {
-            return Skipped(usage, ReplaceSkip.Unsupported, $"TT Lab doesn't replace the links of the kind {location.Kind}");
+            return Skipped(usage, ReplaceSkip.Unsupported, PluginLinks.IsPlugins(location.Kind) ? PluginLinks.CantRewrite(location.Kind) : $"TT Lab doesn't replace the links of the kind {location.Kind}");
         }
 
         var assets = AssetManager.Get();

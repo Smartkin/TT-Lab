@@ -13,6 +13,7 @@ using TT_Lab.Assets.Instance;
 using TT_Lab.Assets.Overrides;
 using TT_Lab.Hosting;
 using TT_Lab.Project;
+using TT_Lab.Project.Links;
 
 using Path = System.IO.Path;
 
@@ -451,6 +452,11 @@ public static partial class AssetRelocation
             else if (HasJsonData(original))
             {
                 AssetLinks.RemapJsonFile(data, map, copyData);
+            }
+            else if (PluginLinks.RemapFile(LinkHolder.Of(original, OpenedProject!.ProjectPath, store), data, File.ReadAllBytes(data), uri => map.GetValueOrDefault(uri)) is { } remapped)
+            {
+                // A plugin's format, its links to what's copied with it written by its extractor's rewriter
+                AssetLinks.WriteBytes(copyData, remapped);
             }
             else
             {

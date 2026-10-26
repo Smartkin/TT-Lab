@@ -27,10 +27,11 @@ public sealed record ReplaceResult(int Replaced, IReadOnlyList<ReplaceUsage> Lef
 /// <summary>
 /// Replaces an asset with another in the links a plan ticked (<see cref="ReplacePlan"/>), on the files the way moving does: the editors of
 /// what holds them close first (asking about their unsaved changes) and the plan is made again, the user's packages' files are written over
-/// where the links are (a JSON's link by its path, a model file's, a script's, a prefab's and a build profile's by their spans), the game's
-/// assets get them in the project's overrides of them (the effective document written as the override, a model file or script as its data
-/// file), in legacy mode one the project doesn't override in place. Every file goes through a journal, which takes everything back when a
-/// write fails and is kept as the last replace, which can be undone while nothing changed its files (<see cref="ReplaceJournal"/>)
+/// where the links are (a JSON's link by its path, a model file's, a script's, a prefab's and a build profile's by their spans, a plugin's
+/// format by its extractor's rewriter, <see cref="ILinkRewriter"/>), the game's assets get them in the project's overrides of them (the
+/// effective document written as the override, a model file, script or plugin's format as its data file), in legacy mode one the project
+/// doesn't override in place. Every file goes through a journal, which takes everything back when a write fails and is kept as the last
+/// replace, which can be undone while nothing changed its files (<see cref="ReplaceJournal"/>)
 /// </summary>
 public static class ReplaceExecutor
 {
@@ -120,14 +121,19 @@ public static class ReplaceExecutor
         return usages.Select(usage => usage.Holder).Where(holder => !LinkHolder.IsFileKey(holder)).Select(holder => new LabURI(holder)).ToHashSet();
     }
 
-    // The links of a file of the project's: a prefab's and its model file's, a build profile's
+    // The links of a file of the project's: a prefab's and its model file's, a build profile's, a plugin's format's by its rewriter
     private static void WriteFile(IProject project, List<ReplaceUsage> usages, FileJournal journal)
     {
-        foreach (var file in usages.GroupBy(usage => usage.Usage.Location.File))
+        foreach (var file in usages.GroupBy(usage => (usage.Usage.Location.File, Way: WayOf(usage.Usage.Location))))
         {
-            var path = PathOf(project, file.Key);
+            var path = PathOf(project, file.Key.File);
             var edits = file.ToList();
-            if (AssetLinks.IsModelFile(path))
+            if (PluginLinks.RewriterOf(file.Key.Way) is { } rewriter)
+            {
+                var holder = LinkHolder.OfFile(edits[0].Holder[LinkHolder.FilePrefix.Length..], project.ProjectPath);
+                journal.WriteBytes(path, rewriter.Rewrite(holder, path, File.ReadAllBytes(path), RewritesOf(edits)));
+            }
+            else if (AssetLinks.IsModelFile(path))
             {
                 journal.WriteBytes(path, EditModel(File.ReadAllBytes(path), edits));
             }
@@ -139,6 +145,23 @@ public static class ReplaceExecutor
         }
     }
 
+    // How a file's links are written: TT Lab's ways (a model file's JSON, a script's text, a command pack's string of JSON, JSON), a plugin's
+    // format by its kind
+    private const string ModelWay = "model";
+    private const string ScriptWay = "script";
+    private const string PackWay = "pack";
+    private const string JsonWay = "json";
+
+    private static string WayOf(LinkLocation location) => location.Kind switch
+    {
+        LinkExtractors.Model => ModelWay,
+        var kind when LinkExtractors.IsScriptKind(kind) => location.InString ? PackWay : ScriptWay,
+        var kind when PluginLinks.IsPlugins(kind) => kind,
+        _ => JsonWay
+    };
+
+    private static List<LinkRewrite> RewritesOf(IEnumerable<ReplaceUsage> usages) => usages.Select(usage => new LinkRewrite(usage.Usage.Location, usage.Written!)).ToList();
+
     // A user's asset, or a game's one legacy mode writes in place: its files written over where the links are (an object's command pack in its
     // data's string), its metadata (its links, a chunk's own values of objects' packs, and its references, which say what its data links to)
     // written the way saving it writes it and read again into it
@@ -148,30 +171,38 @@ public static class ReplaceExecutor
         // A file's links of each way of writing them apart: an object's data has its links and its command pack's references. The packs' last:
         // their strings are found again by their paths in what the spans' edits leave, the spans are where they were in the file's text
         foreach (var file in usages.Where(usage => usage.Usage.Location.Kind != LinkExtractors.Metadata && !IsInMetadata(usage, asset))
-                     .GroupBy(usage => (usage.Usage.Location.File, Script: LinkExtractors.IsScriptKind(usage.Usage.Location.Kind), usage.Usage.Location.InString))
-                     .OrderBy(file => file.Key.InString))
+                     .GroupBy(usage => (usage.Usage.Location.File, Way: WayOf(usage.Usage.Location)))
+                     .OrderBy(file => file.Key.Way == PackWay))
         {
             var path = PathOf(project, file.Key.File);
             var edits = file.ToList();
-            var (kind, inString) = (edits[0].Usage.Location.Kind, edits[0].Usage.Location.InString);
-            if (kind == LinkExtractors.Model)
+            switch (file.Key.Way)
             {
-                journal.WriteBytes(path, EditModel(File.ReadAllBytes(path), edits));
-            }
-            else if (LinkExtractors.IsScriptKind(kind) && !inString)
-            {
-                var (text, bom) = AssetLinks.ReadText(path);
-                journal.WriteText(path, EditScript(text, edits, asset, false), bom);
-            }
-            else if (LinkExtractors.IsScriptKind(kind))
-            {
-                var (text, bom) = AssetLinks.ReadText(path);
-                journal.WriteText(path, EditScriptStrings(text, edits, asset), bom);
-            }
-            else
-            {
-                var (text, bom) = AssetLinks.ReadText(path);
-                journal.WriteText(path, EditJson(text, edits, AssetLinks.QuoteNewtonsoft), bom);
+                case ModelWay:
+                    journal.WriteBytes(path, EditModel(File.ReadAllBytes(path), edits));
+                    break;
+                case ScriptWay:
+                {
+                    var (text, bom) = AssetLinks.ReadText(path);
+                    journal.WriteText(path, EditScript(text, edits, asset, false), bom);
+                    break;
+                }
+                case PackWay:
+                {
+                    var (text, bom) = AssetLinks.ReadText(path);
+                    journal.WriteText(path, EditScriptStrings(text, edits, asset), bom);
+                    break;
+                }
+                case JsonWay:
+                {
+                    var (text, bom) = AssetLinks.ReadText(path);
+                    journal.WriteText(path, EditJson(text, edits, AssetLinks.QuoteNewtonsoft), bom);
+                    break;
+                }
+                default:
+                    var rewriter = PluginLinks.RewriterOf(file.Key.Way) ?? throw new IOException(PluginLinks.CantRewrite(file.Key.Way));
+                    journal.WriteBytes(path, rewriter.Rewrite(LinkHolder.Of(asset, project.ProjectPath, project.Overrides), path, File.ReadAllBytes(path), RewritesOf(edits)));
+                    break;
             }
 
             dataChanged = true;
@@ -260,14 +291,18 @@ public static class ReplaceExecutor
         EditScriptValues(document, packUsages, asset, AssetOverrides.DataProperty);
         EditScriptValues(document, usages.Where(usage => IsInMetadata(usage, asset)).ToList(), asset, string.Empty);
         byte[]? bytes = null;
-        var fileUsages = usages.Where(usage => usage.Usage.Location.Kind == LinkExtractors.Model || LinkExtractors.IsScriptKind(usage.Usage.Location.Kind) && !usage.Usage.Location.InString)
-            .ToList();
+        var fileUsages = usages.Where(usage => WayOf(usage.Usage.Location) is not (PackWay or JsonWay)).ToList();
         if (fileUsages.Count > 0)
         {
             var source = asset.FullDataPath;
-            bytes = fileUsages[0].Usage.Location.Kind == LinkExtractors.Model
-                ? EditModel(File.ReadAllBytes(source), fileUsages)
-                : System.Text.Encoding.UTF8.GetBytes(EditScript(AssetLinks.ReadText(source).Text, fileUsages, asset, false));
+            var way = WayOf(fileUsages[0].Usage.Location);
+            bytes = way switch
+            {
+                ModelWay => EditModel(File.ReadAllBytes(source), fileUsages),
+                ScriptWay => System.Text.Encoding.UTF8.GetBytes(EditScript(AssetLinks.ReadText(source).Text, fileUsages, asset, false)),
+                _ => (PluginLinks.RewriterOf(way) ?? throw new IOException(PluginLinks.CantRewrite(way)))
+                    .Rewrite(LinkHolder.Of(asset, ProjectContext.Current!.ProjectPath, ProjectContext.Current.Overrides), source, File.ReadAllBytes(source), RewritesOf(fileUsages))
+            };
         }
 
         journal.KeepOverrideOf(asset);

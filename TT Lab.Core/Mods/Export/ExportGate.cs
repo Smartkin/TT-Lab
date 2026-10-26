@@ -24,9 +24,10 @@ namespace TT_Lab.Mods.Export;
 // what the mod won't have (an asset of a package left out, one the project doesn't have, a package of nothing, a name left of a package the
 // export renames; not what assets keep in their parameters, which model Blender made a material for); chunks at a path one of the mods it
 // depends on has; plugins whose core parts can't go in; the engine's changes; entries the package can't have (longer than 200 characters among
-// them); a package named like the mod's. Warnings: a version that isn't past the last exported one, data files skipped as identical,
-// packages' own overrides left out, packages left out or empty, versions with something exported that the mod names no release for,
-// references naming what the mod won't have, the project's new assets of an ID one of the mods' has (builds give them other IDs)
+// them); a package named like the mod's; links of a plugin's format the plugin can't rewrite into the mod's names. Warnings: a version that
+// isn't past the last exported one, data files skipped as identical, packages' own overrides left out, packages left out or empty, versions
+// with something exported that the mod names no release for, references naming what the mod won't have, the project's new assets of an ID
+// one of the mods' has (builds give them other IDs)
 public static class ExportGate
 {
     // So many links in a message, the rest counted
@@ -51,6 +52,7 @@ public static class ExportGate
         CheckPlugins(plan, problems);
         CheckEntries(plan, problems);
         CheckCollisions(plan, problems, cancel);
+        CheckPluginFormats(plan, problems);
         problems.AddRange(await CheckLinksAsync(plan, cancel).ConfigureAwait(false));
         AddWarnings(plan, problems, info);
         return problems;
@@ -235,6 +237,19 @@ public static class ExportGate
         foreach (var collision in report.ChunkPaths.Where(collision => collision.Chunks.Any(IsOwn)))
         {
             problems.Add(ExportProblem.Error($"{collision.Description}: the build writes one of them"));
+        }
+    }
+
+    // The files of a plugin's format the export renames the links of (ILinkRewriter): a plugin without a rewriter would leave the project's
+    // packages' names in what the mod has
+    private static void CheckPluginFormats(ExportPlan plan, List<ExportProblem> problems)
+    {
+        var project = plan.Project;
+        var left = plan.ExportedAssets.Concat(plan.OverriddenAssets).Distinct().Where(project.AssetManager.DoesAssetExist)
+            .SelectMany(uri => PluginLinks.Unwritable(LinkHolder.Of(project.AssetManager.GetAsset(uri), project.ProjectPath, project.Overrides), plan.Renamer.Rename)).ToList();
+        if (left.Count > 0)
+        {
+            problems.Add(ExportProblem.Error($"Links the mod would have under the project's packages' names: {Named(left)}"));
         }
     }
 

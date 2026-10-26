@@ -11,6 +11,7 @@ using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Overrides;
 using TT_Lab.Mods.Install;
 using TT_Lab.Project;
+using TT_Lab.Project.Links;
 using TT_Lab.Tools.Engine;
 using TT_Lab.Tools.Install;
 using TT_Lab.Util;
@@ -176,7 +177,8 @@ public static class ModExporter
                     }
 
                     var isMetadata = PathComparer.Equals(Path.GetFullPath(path), Path.GetFullPath(metadata));
-                    files.Add(new ExportFile(renamer.EntryOf(package.Name, relative), Path.GetFullPath(path), isMetadata ? ExportFileKind.Metadata : KindOf(path), platform, asset));
+                    files.Add(new ExportFile(renamer.EntryOf(package.Name, relative), Path.GetFullPath(path), isMetadata ? ExportFileKind.Metadata : KindOf(project, asset, path), platform,
+                        asset));
                     taken.Add(Path.GetFullPath(path));
                 }
             }
@@ -370,6 +372,13 @@ public static class ModExporter
         return relative == "." || relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) ? null : relative.Replace('\\', '/');
     }
 
+    // An asset's file: a file of a plugin's format with links (read by a plugin's extractor) renamed by its rewriter
+    private static ExportFileKind KindOf(IProject project, IAsset asset, string path)
+    {
+        var kind = KindOf(path);
+        return kind == ExportFileKind.Copy && PluginLinks.FilesOf(LinkHolder.Of(asset, project.ProjectPath, project.Overrides)).Contains(Path.GetFullPath(path)) ? ExportFileKind.PluginFormat : kind;
+    }
+
     private static ExportFileKind KindOf(string path)
     {
         return Path.GetExtension(path).ToLowerInvariant() switch
@@ -524,6 +533,8 @@ public static class ModExporter
                 Note(left, file, AssetLinks.UrisIn(renamed).Concat(PackageRenamer.UrisInPacks(renamed)), renamer);
                 return Utf8.GetBytes(renamed);
             }
+            case ExportFileKind.PluginFormat:
+                return renamer.RenamePluginFile(LinkHolder.Of(file.Asset!, plan.Project.ProjectPath, plan.Project.Overrides), file.Source);
             default:
                 return File.ReadAllBytes(file.Source);
         }

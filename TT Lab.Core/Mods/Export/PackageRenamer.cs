@@ -166,6 +166,14 @@ public sealed class PackageRenamer
     // A model file's bytes with its JSON's URIs renamed, its binary data as it was
     public byte[] RenameModel(byte[] bytes) => AssetLinks.RemapModelBytes(bytes, Rename) ?? bytes;
 
+    // A file of a plugin's format of the holder with its links renamed by the plugins' extractors' rewriters, the rest as it was (a plugin
+    // without a rewriter leaves its links, which the export's gate refuses)
+    public byte[] RenamePluginFile(LinkHolder holder, string path)
+    {
+        var content = System.IO.File.ReadAllBytes(path);
+        return PluginLinks.RemapFile(holder, path, content, Rename) ?? content;
+    }
+
     // An asset's metadata: its URIs renamed; an ID made of its URI made of the new one (packages, chunks, the game's files outside of chunks);
     // a package's file named after its new name with its alias given and its links to packages left out dropped. Written indented like an
     // asset's save writes it when anything but its URIs changed

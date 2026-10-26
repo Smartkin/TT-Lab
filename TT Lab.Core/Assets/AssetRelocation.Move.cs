@@ -714,6 +714,17 @@ public static partial class AssetRelocation
             BeforeRewrite?.Invoke(path);
             AssetLinks.RemapJsonFile(path, map, journal: journal);
         }
+
+        // A plugin's format, its files written by its extractor's rewriter; a plugin without one keeps the links, which is said
+        var holder = LinkHolder.Of(asset, OpenedProject!.ProjectPath, OpenedProject.Overrides);
+        foreach (var left in PluginLinks.Remap(holder, uri => map.GetValueOrDefault(uri), (file, content) =>
+                 {
+                     BeforeRewrite?.Invoke(file);
+                     journal.WriteBytes(file, content);
+                 }))
+        {
+            Log.WriteLine(left, Log.LogType.Warning);
+        }
     }
 
     // The project's override of the game's asset as text, what its values link to, and the data file of the override: the game's files are
