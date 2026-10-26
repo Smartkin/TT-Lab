@@ -35,17 +35,30 @@ internal sealed class ParticleSystemLinks
     private readonly Dictionary<ParticleSystem, (string Name, int Index, IAsset Owner)> _removed = new(ReferenceEqualityComparer.Instance);
     // The default chunk's systems put in since the document was last saved: nothing saved names them
     private readonly HashSet<ParticleSystem> _added = new(ReferenceEqualityComparer.Instance);
-    // The default chunk's particles whose systems the document changed since it was last saved, whose saved systems its save keeps as saved
-    private readonly HashSet<DefaultParticleData> _changedSystems = new(ReferenceEqualityComparer.Instance);
 
     // The default chunk's particles' systems with their names as their saved file has them, kept at the first change of their names or list,
-    // whichever document made it (the particles' editor and the default chunk's scene show the same data), and kept as a document that
-    // changed them saved them: what scripts naming them or writing their indexes were written against, the default chunk's four XXX told apart
-    // by their places. Kept with the data, so its systems' saved places outlive the data being discarded (its lists emptied) or let go of,
-    // which Find again looks for a system by. Data read again is other data
+    // whichever document made it (the particles' editor and the default chunk's scene show the same data), and kept as they're saved by any
+    // save of the data, whichever document's (DefaultParticles.DataSaved: a save by the other one left them as they were before): what scripts
+    // naming them or writing their indexes were written against, the default chunk's four XXX told apart by their places. Kept with the data,
+    // so its systems' saved places outlive the data being discarded (its lists emptied) or let go of, which Find again looks for a system by.
+    // Data read again is other data
     private static readonly ConditionalWeakTable<DefaultParticleData, SavedSystem[]> SavedSystems = new();
 
     private readonly record struct SavedSystem(ParticleSystem System, string Name);
+
+    static ParticleSystemLinks()
+    {
+        DefaultParticles.DataSaved += KeepAsSaved;
+    }
+
+    // What's kept of data whose systems changed is what its save wrote; data whose systems never changed is saved as it is
+    private static void KeepAsSaved(DefaultParticleData data, IReadOnlyList<(ParticleSystem System, string Name)> systems)
+    {
+        if (SavedSystems.TryGetValue(data, out _))
+        {
+            SavedSystems.AddOrUpdate(data, systems.Select(saved => new SavedSystem(saved.System, saved.Name)).ToArray());
+        }
+    }
 
     public ParticleSystemLinks(PropertyGraph.PropertyGraph graph)
     {
@@ -128,7 +141,6 @@ internal sealed class ParticleSystemLinks
         }
 
         _added.UnionWith(other._added);
-        _changedSystems.UnionWith(other._changedSystems);
     }
 
     private void OnChanged(PropertyChange change)
@@ -165,7 +177,7 @@ internal sealed class ParticleSystemLinks
 
     // The first change of a default chunk's particles' systems keeps them as they were before it, an undo's too: as they were saved, which
     // what's kept stays from then on (a save keeps them as it saved them)
-    private void KeepSavedSystems(PropertyChange change)
+    private static void KeepSavedSystems(PropertyChange change)
     {
         var data = change switch
         {
@@ -173,13 +185,7 @@ internal sealed class ParticleSystemLinks
             { Kind: PropertyChangeKind.Insert, NewValue: ParticleSystem } or { Kind: PropertyChangeKind.Remove, OldValue: ParticleSystem } => change.Node.Parent?.GetValue(),
             _ => null
         };
-        if (data is not DefaultParticleData particles)
-        {
-            return;
-        }
-
-        _changedSystems.Add(particles);
-        if (SavedSystems.TryGetValue(particles, out _))
+        if (data is not DefaultParticleData particles || SavedSystems.TryGetValue(particles, out _))
         {
             return;
         }
@@ -301,12 +307,6 @@ internal sealed class ParticleSystemLinks
         _renamed.Clear();
         _removed.Clear();
         _added.Clear();
-        foreach (var data in _changedSystems)
-        {
-            SavedSystems.AddOrUpdate(data, SystemsOf(data));
-        }
-
-        _changedSystems.Clear();
         foreach (var (defaults, renames) in renamed)
         {
             _ = RenameEverywhereAsync(defaults, renames);

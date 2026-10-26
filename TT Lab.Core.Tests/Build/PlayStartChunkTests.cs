@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Instance;
@@ -18,29 +17,7 @@ public sealed class PlayStartChunkTests : IDisposable
     public void Dispose() => _project.Dispose();
 
     // Which of the chunks Play's build built and didn't keep as the last build left them
-    private List<string> Built(List<LevelChunk> chunks)
-    {
-        var kept = new ConcurrentQueue<string>();
-        void Listen(string line, Log.LogType type)
-        {
-            foreach (var chunk in chunks.Where(chunk => line.EndsWith($"{chunk.Alias} didn't change since the last build, keeping it", StringComparison.Ordinal)))
-            {
-                kept.Enqueue(chunk.Alias);
-            }
-        }
-
-        Log.LineWritten += Listen;
-        try
-        {
-            Pcsx2Service.BuildChunks(_project.Project, chunks);
-        }
-        finally
-        {
-            Log.LineWritten -= Listen;
-        }
-
-        return chunks.Select(chunk => chunk.Alias).Except(kept).ToList();
-    }
+    private List<string> Built(List<LevelChunk> chunks) => BuiltChunks.Playing(_project.Project, chunks);
 
     [Fact]
     public void PlayingAgainKeepsTheStartChunkAndTheChunksItLinks()

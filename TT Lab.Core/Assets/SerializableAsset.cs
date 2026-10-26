@@ -288,11 +288,14 @@ public abstract class SerializableAsset : IAsset
         // The project records the plugin of an asset's type the first time one is written
         ProjectPlugins.Note(this);
 
+        // The edits the files get, taken before they're written: one made meanwhile isn't in them
+        var edits = AssetData?.Edits ?? 0;
+
         // The game's assets save into the project's overrides of them while their packages are read-only
         if (OverrideWriter.Takes(this))
         {
             OverrideWriter.Save(this, serializationFlags);
-            FinishSave(serializationFlags);
+            FinishSave(serializationFlags, edits);
             return;
         }
 
@@ -309,7 +312,7 @@ public abstract class SerializableAsset : IAsset
             AssetData!.Save(Path.Combine(path, Data));
         }
 
-        FinishSave(serializationFlags);
+        FinishSave(serializationFlags, edits);
         if (MarkedForDeletion)
         {
             return;
@@ -327,9 +330,10 @@ public abstract class SerializableAsset : IAsset
         Project.Links.LinkIndex.Saved(this);
     }
 
-    // What a save does once the data is written: the references worked out of the data again when asked, the data let go of unless it's
-    // kept. Without saving the data its references are worked out of it loaded for that
-    private void FinishSave(SerializationFlags serializationFlags)
+    // What a save does once the data is written: its files have the edits it had (a build reads it as them while they have every edit,
+    // BuildCache), the references worked out of the data again when asked, the data let go of unless it's kept. Without saving the data its
+    // references are worked out of it loaded for that
+    private void FinishSave(SerializationFlags serializationFlags, long edits)
     {
         var fixReferences = serializationFlags.HasFlag(SerializationFlags.FixReferences);
         if (serializationFlags.HasFlag(SerializationFlags.SaveData))
@@ -339,6 +343,7 @@ public abstract class SerializableAsset : IAsset
                 return;
             }
 
+            AssetData!.NoteSaved(edits);
             if (fixReferences)
             {
                 References.Clear();
@@ -447,6 +452,18 @@ public abstract class SerializableAsset : IAsset
         if (IsInternal)
         {
             InvariantName += $"_{GetDataHash():X}";
+        }
+    }
+
+    /// <summary>
+    /// The asset got edited in memory (a document's change of it, an undo included): its loaded data, and the data of what it's part of, have
+    /// an edit their files don't have until they're saved, which a build reads as no files' (BuildCache)
+    /// </summary>
+    internal void NoteEdited()
+    {
+        for (IAsset? asset = this; asset != null; asset = asset.IsInternal ? asset.InternalOwner : null)
+        {
+            (asset as SerializableAsset)?._assetData?.NoteEdited();
         }
     }
 

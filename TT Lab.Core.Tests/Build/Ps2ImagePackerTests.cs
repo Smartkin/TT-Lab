@@ -81,11 +81,15 @@ public sealed class Ps2ImagePackerTests : IDisposable
 
         var ranAway = Assert.Throws<IOException>(() => packer.Pack(Folder, Image));
         Assert.Contains("ran away", ranAway.Message);
+        // Its thread can't be stopped: what to do about it, now, and what's left of the image
+        Assert.Contains("Close TT Lab now", ranAway.Message);
+        Assert.Contains("the image wasn't made, the last one is left as it was", ranAway.Message);
         // Stopped at the first poll past it
         Assert.InRange(new FileInfo(Image).Length, most + 1, most + (256 << 10));
         // Its thread goes on writing with the library's progress: no other packing starts
         var refused = Assert.Throws<IOException>(() => packer.Pack(Folder, Path.Combine(_root, "next.iso.part")));
         Assert.Contains("still writing", refused.Message);
+        Assert.Contains("close TT Lab now", refused.Message);
         Assert.Equal(1, _started);
     }
 
