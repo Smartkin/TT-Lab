@@ -1113,7 +1113,7 @@ public class Project : IProject
     /// The version of the game an asset is of: its home package's (<see cref="HomePackages.HomePackage"/>), the game's package an asset the
     /// project added to one of the game's chunks extends
     /// </summary>
-    internal GamePlatform VersionOf(IAsset asset) => GetPlatform(asset.HomePackage());
+    public GamePlatform VersionOf(IAsset asset) => GetPlatform(asset.HomePackage());
 
     // A package is the version of the game's packages it was made on: the one its first dependency is (of the packages TT Lab makes, the
     // version's own), that one's and so on down to the game's packages, every other one is the PS2 version's. The dependencies after the

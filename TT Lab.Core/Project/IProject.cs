@@ -128,6 +128,12 @@ namespace TT_Lab.Project
         /// </summary>
         LoadedMod? ModOf(LabURI? package);
 
+        /// <summary>
+        /// The version of the game an asset is of: its package's, the version that package was made on (what the project adds to one of the
+        /// game's chunks is of the chunk's version), PS2 when it can't tell
+        /// </summary>
+        Project.GamePlatform VersionOf(IAsset asset);
+
         void CreateBasePackages();
 
         void CopyDiscContents();

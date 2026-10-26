@@ -8,9 +8,9 @@ using TT_Lab.Project.Build;
 
 namespace TtLab.Samples.Notes;
 
-// Once a build has written the game's files, build/notes.txt lists every chunk's notes with where they stand, for whoever builds the
-// project (the notes themselves went into the chunks' sceneries, Note.ResolveChunkResources). It runs in the builds of projects that need
-// the plugin, the ones with notes
+// Once a build has written the game's files, build/notes.txt lists the notes of the chunks of the version it built with where they stand, for
+// whoever builds the project (the notes themselves went into the chunks' sceneries, Note.ResolveChunkResources). It runs in the builds of
+// projects that need the plugin, the ones with notes
 public sealed class NotesBuildStep : BuildStep
 {
     public const string FileName = "notes.txt";
@@ -23,7 +23,8 @@ public sealed class NotesBuildStep : BuildStep
     {
         var assets = run.Project.AssetManager;
         var list = new StringBuilder();
-        foreach (var chunk in assets.GetAllAssetsOf<LevelChunk>().OrderBy(chunk => chunk.AdditionalPath, StringComparer.Ordinal).ThenBy(chunk => chunk.Package.ToString(), StringComparer.Ordinal))
+        foreach (var chunk in assets.GetAllAssetsOf<LevelChunk>().Where(chunk => run.Project.VersionOf(chunk) == run.Platform)
+                     .OrderBy(chunk => chunk.AdditionalPath, StringComparer.Ordinal).ThenBy(chunk => chunk.Package.ToString(), StringComparer.Ordinal))
         {
             var notes = NotesText.NotesOf(chunk);
             if (notes.Count == 0)

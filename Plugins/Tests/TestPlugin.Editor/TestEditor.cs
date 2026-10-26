@@ -43,8 +43,15 @@ public sealed class TestEditor : IEditorPlugin
 
     public static List<vec3> Marked { get; } = [];
 
+    // The projects its context told it of
+    public static int ProjectsOpened { get; private set; }
+
+    public static int ProjectsClosed { get; private set; }
+
     public void Register(EditorPluginContext context)
     {
+        context.ProjectOpened += _ => ProjectsOpened++;
+        context.ProjectClosing += _ => ProjectsClosed++;
         EditorDescRegistry.RegisterEditor(NoteEditor, typeof(TestNoteEditorDesc));
         ResourceTreeRows.Register<TestNote>((note, parent) => new ResourceTreeElementViewModel(note.URI, parent));
         AssetIcons.Register<TestNote>(_ => NoteIcon.Value);

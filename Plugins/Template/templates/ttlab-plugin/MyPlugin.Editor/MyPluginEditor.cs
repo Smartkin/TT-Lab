@@ -33,5 +33,8 @@ public sealed class MyPluginEditor : IEditorPlugin
                 return Task.CompletedTask;
             },
         });
+        // The projects TT Lab opens and closes (on the thread opening or closing them: a panel posts to the UI thread), and opening an asset's
+        // editor (context.OpenEditor) where a command's context isn't there
+        context.ProjectOpened += project => Log.WriteLine($"{context.Plugin.Name} sees {project.Name} open");
     }
 }

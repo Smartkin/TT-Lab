@@ -17,12 +17,13 @@ public interface ICorePlugin
 public sealed class CorePluginContext
 {
     private readonly Lazy<PluginSettings> _settings;
-    private readonly ConcurrentDictionary<string, byte> _failed = new(StringComparer.Ordinal);
+    private readonly PluginProjectEvents _events;
     private readonly string _dataFolder;
 
     internal CorePluginContext(PluginInfo plugin, string dataFolder)
     {
         Plugin = plugin;
+        _events = new PluginProjectEvents(plugin);
         _dataFolder = dataFolder;
         _settings = new Lazy<PluginSettings>(() => new PluginSettings(Path.Combine(dataFolder, PluginSettings.FileName)));
     }
@@ -52,11 +53,18 @@ public sealed class CorePluginContext
         TT_Lab.Log.WriteLine($"[{Plugin.Name}] {text}", type);
     }
 
-    internal void RaiseProjectOpened(IProject project) => Raise(ProjectOpened, project, nameof(ProjectOpened));
+    internal void RaiseProjectOpened(IProject project) => _events.Raise(ProjectOpened, project, nameof(ProjectOpened));
 
-    internal void RaiseProjectClosing(IProject project) => Raise(ProjectClosing, project, nameof(ProjectClosing));
+    internal void RaiseProjectClosing(IProject project) => _events.Raise(ProjectClosing, project, nameof(ProjectClosing));
+}
 
-    private void Raise(Action<IProject>? handlers, IProject project, string what)
+// A plugin's project events raised to its handlers, the core part's and the editor part's: one that throws is logged once per event and the
+// others still run
+internal sealed class PluginProjectEvents(PluginInfo plugin)
+{
+    private readonly ConcurrentDictionary<string, byte> _failed = new(StringComparer.Ordinal);
+
+    public void Raise(Action<IProject>? handlers, IProject project, string what)
     {
         foreach (var handler in handlers?.GetInvocationList() ?? [])
         {
@@ -68,7 +76,7 @@ public sealed class CorePluginContext
             {
                 if (_failed.TryAdd(what, 0))
                 {
-                    TT_Lab.Log.WriteLine($"{Plugin}: {what} failed: {exception.Message}", TT_Lab.Log.LogType.Error);
+                    TT_Lab.Log.WriteLine($"{plugin}: {what} failed: {exception.Message}", TT_Lab.Log.LogType.Error);
                 }
             }
         }

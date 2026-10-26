@@ -56,6 +56,24 @@ public sealed class PluginHostTests(LoadedEditorPlugin plugin) : IDisposable
         Assert.Contains(ShellMenus.All, command => command is { Menu: ShellMenus.Window, Header: "Test Panel" });
     }
 
+    // Its project events come with the core part's: ready once the project's tree is built, closing before anything of it goes
+    [AvaloniaFact]
+    public void TheEditorPartFollowsTheProjects()
+    {
+        var editor = plugin.EditorType("TestEditor");
+        int Count(string name) => (int)editor.GetProperty(name)!.GetValue(null)!;
+        var (opened, closed) = (Count("ProjectsOpened"), Count("ProjectsClosed"));
+        using var project = new TestProject();
+        PluginHost.FollowProjects(project.Manager);
+
+        typeof(TT_Lab.Project.ProjectManager).GetMethod("TellReady", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(project.Manager, null);
+        Assert.Equal(opened + 1, Count("ProjectsOpened"));
+        project.Manager.CloseProject();
+
+        Assert.Equal(closed + 1, Count("ProjectsClosed"));
+    }
+
     [Fact]
     public void TheScannedProviderAndLinkedFieldsAreFound()
     {

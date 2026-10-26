@@ -7,25 +7,29 @@ using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using Dock.Model.ReactiveUI.Controls;
 using ReactiveUI;
-using Splat;
 using TT_Lab.Project;
-using TT_Lab.ViewModels.Interfaces;
+using TT_Lab.Plugins;
 
 namespace TtLab.Samples.Notes;
 
-// The Notes panel (Window > Notes, Tools > Notes): the open project's notes, where each is, read again when a project opens or closes and when
-// asked to; a double click opens a note where it's edited (a chunk's note in its chunk's scene). A panel is a Dock document of the plugin's
-// (DockPanels), a singleton of TT Lab's container, shown by its view (NotesPanelView)
+// The Notes panel (Window > Notes, Tools > Notes): the open project's notes, where each is, read again when a project opens or closes (the
+// plugin's project events) and when asked to; a double click opens a note where it's edited (a chunk's note in its chunk's scene). A panel is
+// a Dock document of the plugin's (DockPanels), a singleton of TT Lab's container made with the plugin's context (NotesEditor registers it
+// with a factory), shown by its view (NotesPanelView)
 public sealed class NotesPanelViewModel : Document
 {
-    private ProjectManager? _followed;
+    private readonly EditorPluginContext _context;
     private string _status = string.Empty;
 
-    public NotesPanelViewModel()
+    public NotesPanelViewModel(EditorPluginContext context)
     {
+        _context = context;
         Id = NotesEditor.PanelId;
         Title = "Notes";
         RefreshCommand = ReactiveCommand.Create(Refresh);
+        // A project opens on a thread of its own; while one closes it's still the open one
+        context.ProjectOpened += _ => Dispatcher.UIThread.Post(Refresh);
+        context.ProjectClosing += _ => Dispatcher.UIThread.Post(Clear);
         Refresh();
     }
 
@@ -41,7 +45,6 @@ public sealed class NotesPanelViewModel : Document
 
     public void Refresh()
     {
-        Follow();
         if (ProjectContext.Current is not { } project)
         {
             Clear();
@@ -66,21 +69,7 @@ public sealed class NotesPanelViewModel : Document
 
     public void Open(NoteRow row)
     {
-        Locator.Current.GetService<ILabManager>()?.OpenEditor(row.Note);
-    }
-
-    // The projects the manager opens and closes, once there's a manager
-    private void Follow()
-    {
-        if (_followed != null || ProjectContext.Manager is not { } manager)
-        {
-            return;
-        }
-
-        _followed = manager;
-        manager.ProjectReady += _ => Dispatcher.UIThread.Post(Refresh);
-        // The project is still the open one while it closes
-        manager.ProjectClosing += () => Dispatcher.UIThread.Post(Clear);
+        _context.OpenEditor(row.Note);
     }
 }
 
