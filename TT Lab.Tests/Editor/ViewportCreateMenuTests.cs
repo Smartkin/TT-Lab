@@ -201,7 +201,8 @@ public sealed class ViewportCreateMenuTests : IDisposable
         Assert.Equal("Root.ChunkResources[0][data].AssetData.Links[0]", link!.Path);
         var placed = Assert.Single(((IAsset)links).GetData<ChunkLinksData>().Links);
         Assert.Equal(cave.URI, placed.Path);
-        // Its load wall stands on the cursor, where the link is
+        // Its object matrix is its chunk matrix's inverse, its load wall stands on the cursor, where the link is
+        Assert.True(placed.WrittenObjectMatrix(out var isOwn) == placed.ObjectMatrix && isOwn);
         var at = placed.ChunkMatrix.Column4;
         Assert.Equal(ChunkLink.WallAt(new GlmSharp.vec3(at.X, at.Y, at.Z)).ToGlm(), placed.LoadingWall.ToGlm());
         Assert.NotNull(emitter);

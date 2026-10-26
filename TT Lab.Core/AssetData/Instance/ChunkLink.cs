@@ -94,6 +94,37 @@ public class ChunkLink : IDocumentModel
         vec4 Corner(float x, float y) => new(position.x + x, position.y + y, position.z, 1.0f);
     }
 
+    /// <summary>
+    /// The object matrix the game gets: the link's own while it's its chunk matrix's inverse (the game's are, but for rounding), else the
+    /// chunk matrix's inverse. The inspector keeps the two so, values put together of layers (mods' overrides of a link, one of them changing
+    /// only the chunk matrix) needn't
+    /// </summary>
+    public Matrix4 WrittenObjectMatrix(out bool isOwn)
+    {
+        isOwn = true;
+        var chunk = ChunkMatrix.ToGlm();
+        if (MathF.Abs(chunk.Determinant) < 1e-12f)
+        {
+            return ObjectMatrix;
+        }
+
+        var inverse = chunk.Inverse;
+        var own = ObjectMatrix.ToGlm();
+        for (var column = 0; column < 4; column++)
+        {
+            for (var row = 0; row < 4; row++)
+            {
+                if (MathF.Abs(own[column, row] - inverse[column, row]) > 1e-3f * (1 + MathF.Abs(inverse[column, row])))
+                {
+                    isOwn = false;
+                    return inverse.ToTwin();
+                }
+            }
+        }
+
+        return ObjectMatrix;
+    }
+
     // The linked chunk is the one of the same version of the game, both have chunks at the same paths
     public ChunkLink(TwinChunkLink link, LabURI package)
     {

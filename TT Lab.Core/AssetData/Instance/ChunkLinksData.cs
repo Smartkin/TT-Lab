@@ -72,7 +72,12 @@ public class ChunkLinksData : AbstractAssetData
             writer.Write(assetManager.GetAsset<LevelChunk>(link.Path).GetChunkPath().ToLowerInvariant());
             writer.Write((Byte)link.Visibility);
             writer.Write(link.Keep);
-            link.ObjectMatrix.Write(writer);
+            link.WrittenObjectMatrix(out var isOwn).Write(writer);
+            if (!isOwn)
+            {
+                Log.WriteLine($"The link of {Owner.Name} to {link.Path} has an object matrix that isn't its chunk matrix's inverse, the inverse is written", Log.LogType.Warning);
+            }
+
             link.ChunkMatrix.Write(writer);
             
             var hasValidLoadWall = link.LoadingWall.ToGlm() != mat4.Zero;
