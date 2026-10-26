@@ -209,7 +209,7 @@ public static class ChunkTakeOut
     {
         if (!IsTakenOut(instance) || LevelChunk.Owning(instance) is not { } chunk)
         {
-            return $"{instance.Alias} isn't taken out of a chunk";
+            return "it isn't taken out of a chunk";
         }
 
         var assets = AssetManager.Get();

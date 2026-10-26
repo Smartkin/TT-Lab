@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.AssetData.Instance.Particle;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Instance;
 using TT_Lab.Commands;
 using TT_Lab.Project.Links;
 using TT_Lab.ViewModels.Editors;
@@ -67,7 +68,7 @@ internal sealed class UsagesCommands : ICommandSet
     internal static IReadOnlySet<string> SavedKeysOf(DocumentViewModel document, PropertyNode node)
     {
         var (system, _, particles) = DefaultSystemOf(node)!.Value;
-        if (document.SavedNameOf(system) is not { } saved || particles is not SerializableAsset file)
+        if (document.SavedNameOf(system) is not { } saved || particles is not DefaultParticles defaults)
         {
             return new HashSet<string>(StringComparer.Ordinal) { system.Name };
         }
@@ -75,8 +76,7 @@ internal sealed class UsagesCommands : ICommandSet
         // Among the systems of its saved name (the default chunk's four XXX) it's at the place it had among the saved file's of that name
         var data = (DefaultParticleData)node.Parent!.Parent!.GetValue()!;
         var rank = data.ParticleSystems.Where(other => document.SavedNameOf(other) == saved).ToList().FindIndex(other => ReferenceEquals(other, system));
-        var names = ParticleSystemNames.SavedSystemNamesOf(file);
-        var places = Enumerable.Range(0, names.Count).Where(index => names[index] == saved).ToList();
+        var places = DefaultParticleSystems.Saved(defaults).IndexesOf(saved);
         var keys = new HashSet<string>(StringComparer.Ordinal) { saved };
         if (rank >= 0 && rank < places.Count)
         {
