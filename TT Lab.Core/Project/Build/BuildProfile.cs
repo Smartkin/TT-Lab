@@ -8,7 +8,7 @@ namespace TT_Lab.Project.Build;
 /// What a build makes: the version of the game and the chunks left out of it. A chunk left out isn't written again, the file of the
 /// last build it was in stays, and the links of the built chunks to it are dropped from their files without touching the assets
 /// </summary>
-public sealed class BuildProfile
+internal sealed class BuildProfile
 {
     public const string DefaultName = "Default";
 

@@ -5,7 +5,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.AssetResolvers;
 
-public class ResourceChunkResolver : AssetResolver<ITwinSection>
+internal class ResourceChunkResolver : AssetResolver<ITwinSection>
 {
     private readonly GameObjectResolver _gameObjectResolver;
     private readonly BehaviourResolver _behaviourResolver;

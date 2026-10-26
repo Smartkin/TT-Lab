@@ -16,7 +16,7 @@ namespace TT_Lab.AssetResolvers;
 /// 0xF65). So what a chunk's objects name by a graph's or a starter's ID is that chunk's, and a graph's starter is the one its chunk has,
 /// else another chunk's of the same graph (its ID and name): the game only has a starter in the chunks whose objects list it
 /// </summary>
-public sealed class UnpackedScripts
+internal sealed class UnpackedScripts
 {
     // The first starter of each graph, by the graph's ID and name, in the order the chunks are unpacked
     private readonly Dictionary<(UInt32 Graph, String Name), TwinBehaviourStarter> _startersOfGraphs = new();
@@ -79,7 +79,7 @@ public sealed class UnpackedScripts
 /// <summary>
 /// A chunk's starters and the assets its graphs became as it's being unpacked (<see cref="UnpackedScripts"/>)
 /// </summary>
-public sealed class ChunkScripts
+internal sealed class ChunkScripts
 {
     private readonly UnpackedScripts _unpacked;
     // The graphs the chunk's starters start by the starters' IDs, and the starters by their graphs' IDs

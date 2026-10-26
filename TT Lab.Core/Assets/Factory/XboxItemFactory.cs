@@ -42,7 +42,7 @@ namespace TT_Lab.Assets.Factory;
 /// <summary>
 /// Creates the Xbox version's items. Most of them are written like the PS2 ones, only the graphics, sounds and scripts differ
 /// </summary>
-public class XboxItemFactory : PS2ItemFactory
+internal class XboxItemFactory : PS2ItemFactory
 {
     // Joints a strip's palette can hold, the most the game's skins and blend skins use
     private const Int32 SkinPaletteLimit = 16;

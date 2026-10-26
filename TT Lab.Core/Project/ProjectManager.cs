@@ -18,7 +18,7 @@ using TT_Lab.Util;
 
 namespace TT_Lab.Project
 {
-    public class ProjectManager
+    internal class ProjectManager
     {
         private readonly IProjectHost _host;
 

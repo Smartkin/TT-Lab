@@ -13,7 +13,7 @@ namespace TT_Lab.Tools.Blender;
 /// knows the model by what it wrote (its "exported:" revision, LINK.md), which is TT Lab's model while the file is still what TT Lab wrote of
 /// it. Kept while TT Lab runs
 /// </summary>
-public static class TakenExports
+internal static class TakenExports
 {
     private static readonly byte[] ExportedBy = "\"exported_by\""u8.ToArray();
     private static readonly Dictionary<string, (string Written, string Taken)> Files = new(AssetFileStamps.PathComparer);

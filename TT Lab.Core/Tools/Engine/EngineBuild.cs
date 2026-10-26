@@ -12,7 +12,7 @@ namespace TT_Lab.Tools.Engine;
 
 // Which executable a build makes: the normal one (build/SLES_525.68.elf, Build ISO's) or the development build (TT_LAB_DEV,
 // build/tt-lab-dev/SLES_525.68.elf, Play's)
-public enum EngineTarget
+internal enum EngineTarget
 {
     Normal,
     Development
@@ -20,14 +20,14 @@ public enum EngineTarget
 
 // How a build went: the executable and its SHA-256 when it built, the errors and warnings it logged, how long it took, whether it was
 // cancelled
-public sealed record EngineBuildResult(bool Succeeded, string? ExecutablePath, string? Sha256, int Errors, int Warnings, TimeSpan Took, bool Cancelled);
+internal sealed record EngineBuildResult(bool Succeeded, string? ExecutablePath, string? Sha256, int Errors, int Warnings, TimeSpan Took, bool Cancelled);
 
 // Builds a project's engine sources (the decomp design's 3): one build of a folder at a time (a lock file in its state folder, a second build
 // waiting for the first), the tools resolved and the retail executable checked, the split or configure.py run again when what they read
 // changed (EngineStamps), then tools/build.py [--tt-lab-dev] -k 0 -j<N> through the scrubbed environment. Every line goes to the session log,
 // what the build said to the Log as entries located in their files (EngineOutput), and a summary ends it. Build > Cancel Engine Build kills
 // what runs (CancelAll), a cancelled build is a result, never an exception
-public static class EngineBuild
+internal static class EngineBuild
 {
     private const string LockFileName = "build.lock";
     // Each cc1plus takes a few hundred MB

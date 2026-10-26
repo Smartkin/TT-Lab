@@ -11,7 +11,7 @@ namespace TT_Lab.Assets.Code.Resolvers;
 /// <param name="Kind">What it refers to</param>
 /// <param name="Value">The value</param>
 /// <param name="Owner">The script's asset</param>
-public readonly record struct UnresolvedReference(AgentLabReferenceKind Kind, long Value, IAsset? Owner);
+internal readonly record struct UnresolvedReference(AgentLabReferenceKind Kind, long Value, IAsset? Owner);
 
 /// <summary>
 /// The references of a project's script looked up the project's way for the requester (<see cref="ScriptReferences"/>), compiling and
@@ -19,7 +19,7 @@ public readonly record struct UnresolvedReference(AgentLabReferenceKind Kind, lo
 /// decompiled as numbers because nothing has them. Compiles in parallel share it through a cached result, so what it keeps is taken under
 /// a lock
 /// </summary>
-public sealed class LabReferenceResolver : IReferenceResolver, IReferenceNameResolver
+internal sealed class LabReferenceResolver : IReferenceResolver, IReferenceNameResolver
 {
     private readonly List<ScriptTarget> _resolved = [];
     private readonly List<ScriptTarget> _spawned = [];

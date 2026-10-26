@@ -11,11 +11,11 @@ namespace TT_Lab.Assets;
 
 public class Package : SerializableAsset
 {
-    public override string SavePath => Name;
-    protected override string SavePathInPackage => string.Empty;
+    internal override string SavePath => Name;
+    private protected override string SavePathInPackage => string.Empty;
     // A package's file is in its own folder, its URI names no package above it: the project's own packages' in its assets folder, a mod's in
     // its mod's folder (IProject.PackageRoot)
-    protected override string LoadPath => PackageRootOf(new LabURI($"res://{Name}"));
+    private protected override string LoadPath => PackageRootOf(new LabURI($"res://{Name}"));
 
     [JsonProperty(Required = Required.Always)]
     [Editable]
@@ -26,7 +26,7 @@ public class Package : SerializableAsset
     public List<LabURI> Dependencies { get; private set; } = [];
     
     [JsonProperty(Required = Required.Always)]
-    public String Variant { get; set; } = "";
+    internal String Variant { get; set; } = "";
 
     public override string IconPath => "Package.png";
 
@@ -36,7 +36,7 @@ public class Package : SerializableAsset
         SkipExport = false;
     }
 
-    public Package(String name, String? variant = null) : base(0, name, (LabURI)$"res://{name}", !string.IsNullOrEmpty(variant), variant ?? string.Empty)
+    internal Package(String name, String? variant = null) : base(0, name, (LabURI)$"res://{name}", !string.IsNullOrEmpty(variant), variant ?? string.Empty)
     {
         Enabled = true;
         SkipExport = false;
@@ -47,17 +47,17 @@ public class Package : SerializableAsset
         return AssetManager.Get().GetAsset<Folder>(new LabURI(GetFolderUri()));
     }
 
-    public string GetFolderUri()
+    internal string GetFolderUri()
     {
         return $"res://__GLOBAL_FOLDER__/assets/{Name}";
     }
 
-    public void AddDependency(LabURI uri)
+    internal void AddDependency(LabURI uri)
     {
         Dependencies.Add(uri);
     }
 
-    public void RemoveDependency(LabURI uri)
+    internal void RemoveDependency(LabURI uri)
     {
         Dependencies.Remove(uri);
     }
@@ -94,13 +94,13 @@ public class Package : SerializableAsset
     }
 
     // The game has no ID of a package: its URI's hash is the same whenever the game's files are unpacked, a random one never was
-    public override void RegenerateUri()
+    internal override void RegenerateUri()
     {
         URI = new LabURI($"res://{Name}");
         ID = HashOf(URI);
     }
 
-    public override void Import()
+    internal override void Import()
     {
     }
 

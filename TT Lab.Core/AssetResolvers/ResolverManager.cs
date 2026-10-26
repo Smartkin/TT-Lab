@@ -5,7 +5,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.AssetResolvers;
 
-public static class ResolverManager
+internal static class ResolverManager
 {
     private static readonly Dictionary<string, Dictionary<Type, IAssetResolver>> ChunkResolvers = new();
     

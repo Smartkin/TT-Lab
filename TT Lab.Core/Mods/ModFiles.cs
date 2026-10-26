@@ -15,7 +15,7 @@ namespace TT_Lab.Mods;
 /// URI says, what it extends is the game's or a mod's it depends on, and its overrides are of the game's assets or of the mods' it depends on,
 /// kept in its own package's folder under their package's name, their data files next to them
 /// </summary>
-public static class ModFiles
+internal static class ModFiles
 {
     private const string AssetsFolder = "assets";
     private const string JsonExtension = ".json";

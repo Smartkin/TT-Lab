@@ -5,7 +5,7 @@ using TT_Lab.ModManager.ViewModels;
 namespace TT_Lab.ModManager.Views;
 
 // Closes with true once the settings are taken
-public partial class SettingsWindow : Window
+internal partial class SettingsWindow : Window
 {
     public SettingsWindow()
     {

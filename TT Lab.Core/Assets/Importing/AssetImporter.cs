@@ -40,10 +40,10 @@ public abstract class AssetImporter
     }
 
     // Whether the file is of one of its extensions
-    public bool Takes(string file) => Extensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase);
+    internal bool Takes(string file) => Extensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase);
 
     // Whether it makes or replaces assets of the type
-    public bool Imports(Type assetType) => AssetType.IsAssignableFrom(assetType);
+    internal bool Imports(Type assetType) => AssetType.IsAssignableFrom(assetType);
 }
 
 // An asset to make of a file
@@ -54,4 +54,4 @@ public sealed record ImportCreation(IAsset Asset, string File)
 }
 
 // A file an importer can't take, the message saying why for the user
-public sealed class ImportException(string message, Exception? inner = null) : Exception(message, inner);
+internal sealed class ImportException(string message, Exception? inner = null) : Exception(message, inner);

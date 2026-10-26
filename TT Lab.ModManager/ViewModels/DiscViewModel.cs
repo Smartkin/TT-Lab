@@ -15,7 +15,7 @@ namespace TT_Lab.ModManager.ViewModels;
 // The disc bar: the game's disc the mods are installed on (an image or a folder of its files, remembered per version of the game), the
 // release it is (DiscRelease, its executable read) and its game files' fingerprint (DiscFingerprint, worked out in the background once and
 // remembered by what it was worked out of), and the image to write
-public sealed class DiscViewModel : ViewModelBase
+internal sealed class DiscViewModel : ViewModelBase
 {
     private const int RememberedFingerprints = 16;
 

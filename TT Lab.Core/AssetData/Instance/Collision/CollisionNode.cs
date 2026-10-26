@@ -5,7 +5,7 @@ using Twinsanity.TwinsanityInterchange.Common.Collision;
 
 namespace TT_Lab.AssetData.Instance.Collision;
 
-public class CollisionNode
+internal class CollisionNode
 {
     public Vector3 Min { get; set; }
     public Vector3 Max { get; set; }

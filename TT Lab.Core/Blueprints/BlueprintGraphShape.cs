@@ -5,14 +5,14 @@ using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.Blueprints;
 
-public sealed record BlueprintStateShape(string Name, int Width, int Height);
+internal sealed record BlueprintStateShape(string Name, int Width, int Height);
 
 // A body's execute: the state it's in goes to the other one
-public readonly record struct BlueprintLink(string From, string To);
+internal readonly record struct BlueprintLink(string From, string To);
 
 // What laying a behaviour graph's blueprint out needs of it: its states with their cards' sizes in the script's order, where their bodies
 // go and the state it starts in
-public sealed class BlueprintGraphShape
+internal sealed class BlueprintGraphShape
 {
     private readonly Dictionary<string, BlueprintStateShape> _byName;
 

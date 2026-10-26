@@ -16,7 +16,7 @@ namespace TT_Lab.AssetData.Instance.Collision;
 /// node has 30 or fewer, which <see cref="Strategy.MedianBestAxis"/> makes again within a few boxes and the same cost per ray
 /// (<c>bvhstats</c> of the Command Interface measures a chunk's tree against the ones built here)
 /// </summary>
-public sealed class BvhBuilder
+internal sealed class BvhBuilder
 {
     /// <summary>
     /// Leaves get at most this many triangles, like the game's, a leaf's triangles are all tested by the game
@@ -28,12 +28,12 @@ public sealed class BvhBuilder
     // Bins the centroids get sorted into along every axis when picking a split
     private const int BinCount = 16;
 
-    public readonly record struct Face(int A, int B, int C);
+    internal readonly record struct Face(int A, int B, int C);
 
     /// <summary>
     /// How a node's triangles get split in two
     /// </summary>
-    public enum Strategy
+    internal enum Strategy
     {
         /// <summary>
         /// Binned surface area heuristic: the plane along any axis that makes the cheapest pair of boxes
@@ -55,19 +55,19 @@ public sealed class BvhBuilder
     /// A box of the tree. An inner node's children are indexes into the nodes, a leaf's are both the negated group index minus one, the
     /// way the game's file has them
     /// </summary>
-    public sealed record Node(vec3 Min, vec3 Max, int Left, int Right)
+    internal sealed record Node(vec3 Min, vec3 Max, int Left, int Right)
     {
         public bool IsLeaf => Left < 0;
         public int Group => ~Left;
     }
 
-    public sealed record Group(int Offset, int Size);
+    internal sealed record Group(int Offset, int Size);
 
     /// <summary>
     /// The tree with the triangles in the order the groups run over them: the triangle at <c>TriangleOrder[i]</c> of the input is the
     /// output's triangle i
     /// </summary>
-    public sealed record Tree(List<Node> Nodes, List<Group> Groups, int[] TriangleOrder);
+    internal sealed record Tree(List<Node> Nodes, List<Group> Groups, int[] TriangleOrder);
 
     private readonly struct Triangle(vec3 a, vec3 b, vec3 c)
     {

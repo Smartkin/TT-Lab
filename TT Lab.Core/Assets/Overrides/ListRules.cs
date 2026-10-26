@@ -14,7 +14,7 @@ namespace TT_Lab.Assets.Overrides;
 /// The <see cref="OverrideListAttribute"/>s of a document's lists, found by walking Newtonsoft's contracts along their paths from the
 /// document's type. A document of an asset has its data's type under <see cref="AssetOverrides.DataProperty"/>
 /// </summary>
-public sealed class ListRules
+internal sealed class ListRules
 {
     private static readonly JsonSerializer ContractSerializer = JsonSerializer.CreateDefault();
     private static readonly ConcurrentDictionary<(Type Root, Type? Data), ListRules> Cache = new();
@@ -214,7 +214,7 @@ public sealed class ListRules
 /// <summary>
 /// How a list's elements are told apart, see <see cref="OverrideListAttribute"/>
 /// </summary>
-public sealed class ListRule(ListOverride kind, string? keyProperty, bool ordered)
+internal sealed class ListRule(ListOverride kind, string? keyProperty, bool ordered)
 {
     public ListOverride Kind => kind;
 

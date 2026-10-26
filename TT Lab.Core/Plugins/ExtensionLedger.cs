@@ -8,7 +8,7 @@ using System.Threading;
 namespace TT_Lab.Plugins;
 
 // An entry of a registry and who registered it: a plugin, or TT Lab when Owner is null. Display is what the Plugins window lists it as
-public sealed record Extension(string Registry, object Key, string Display, PluginInfo? Owner);
+internal sealed record Extension(string Registry, object Key, string Display, PluginInfo? Owner);
 
 // Who registered what in every registry, so a plugin's entries can be told apart and taken back. A registration's owner is the plugin whose
 // load context holds the registered type or delegate (a delegate's by its method's declaring type), else the plugin whose entry point is

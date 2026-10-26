@@ -12,7 +12,7 @@ namespace TT_Lab.Tools;
 /// The twinstudio tools shipped next to TT Lab, each in its own folder under tools: twinmusic for the MH/MB music archives and twinpss
 /// for the PSS videos. They take no file on their command line, so the file's path is handed over and put on the clipboard as well
 /// </summary>
-public static class ExternalTools
+internal static class ExternalTools
 {
     public const string FolderName = "tools";
     public const string ReleasesUrl = "https://github.com/Smartkin/twinstudio/releases";

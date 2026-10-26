@@ -5,7 +5,7 @@ using System.Numerics;
 
 namespace TT_Lab.AssetData.Instance.Scenery;
 
-public enum PlaceholderShape
+internal enum PlaceholderShape
 {
     Cube,
     Pyramid,
@@ -20,7 +20,7 @@ public enum PlaceholderShape
 /// A placeholder shape's mesh: its faces counter-clockwise seen from outside (the right-handed normal outwards, like the game's meshes and
 /// Blender's), standing on the ground at the origin, its UVs in units so a texture repeats once a unit
 /// </summary>
-public sealed class PlaceholderMesh
+internal sealed class PlaceholderMesh
 {
     public List<Vector3> Positions { get; } = [];
     public List<Vector3> Normals { get; } = [];
@@ -57,7 +57,7 @@ public sealed class PlaceholderMesh
     }
 }
 
-public static class PlaceholderShapes
+internal static class PlaceholderShapes
 {
     /// <summary>
     /// How big a new shape is, units across and up

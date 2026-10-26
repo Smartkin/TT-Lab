@@ -7,7 +7,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.Assets;
 
-public enum DiscFileTool
+internal enum DiscFileTool
 {
     // twinmusic reads the MH/MB music archives
     Music,
@@ -19,7 +19,7 @@ public enum DiscFileTool
 /// A file of the disc the project tree shows for the twinstudio tools to open: a music archive (its MH header and MB body as one
 /// node) or a PSS video. It's never written as an asset, the tree makes it from the file
 /// </summary>
-public class DiscFile : SerializableAsset
+internal class DiscFile : SerializableAsset
 {
     private const string UriRoot = "res://__DISC__";
 
@@ -43,7 +43,7 @@ public class DiscFile : SerializableAsset
     // for every asset's data file, failed in every project with a disc folder
     private readonly string _folder;
 
-    protected override string LoadPath => _folder;
+    private protected override string LoadPath => _folder;
 
     public DiscFile(string projectPath, DiscFileTool tool, string mainPath, IReadOnlyList<string> paths)
     {
@@ -85,7 +85,7 @@ public class DiscFile : SerializableAsset
         return files;
     }
 
-    public override void RegenerateUri()
+    internal override void RegenerateUri()
     {
     }
 
@@ -93,7 +93,7 @@ public class DiscFile : SerializableAsset
     {
     }
 
-    public override void Delete()
+    internal override void Delete()
     {
         AssetManager.Get().RemoveAsset(this);
     }

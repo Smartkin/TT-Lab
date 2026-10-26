@@ -11,7 +11,7 @@ namespace TT_Lab.AssetData.Code;
 /// </summary>
 [ReferencesAssets]
 [JsonObject(MemberSerialization = MemberSerialization.OptIn)]
-public class ModelSlot
+internal class ModelSlot
 {
     public const UInt16 NoAnimation = 0xFFFF;
 

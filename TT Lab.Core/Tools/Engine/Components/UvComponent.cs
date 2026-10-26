@@ -9,7 +9,7 @@ namespace TT_Lab.Tools.Engine.Components;
 // uv at its pinned release into <user>/uv/<version>, what installs the Python and the decomp's packages (the Linux archive has its programs in
 // a folder of its own, the Windows zip at its top), installed as a PinnedArchiveComponent of the pins the options have when asked. The user's
 // own Python needs none
-public sealed class UvComponent : ToolComponent
+internal sealed class UvComponent : ToolComponent
 {
     private readonly Func<EngineToolsOptions> _options;
 

@@ -20,7 +20,7 @@ namespace TT_Lab.AssetData.Instance.Scenery;
 /// middle, which every retail one is. New boxes go down the octants their middle is in for as long as that holds, which is where the
 /// tools put 91% of them (the rest depends on the order the tools put them in)
 /// </summary>
-public static class SceneryTree
+internal static class SceneryTree
 {
     /// <summary>
     /// What new sceneries get, the depth of most of the game's trees (2 to 5)
@@ -35,12 +35,12 @@ public static class SceneryTree
     // The tools rounded some values otherwise, theirs are kept within this share of the node's size
     private const Single KeptTolerance = 1e-5f;
 
-    public readonly record struct Box(Vector3 Min, Vector3 Max)
+    internal readonly record struct Box(Vector3 Min, Vector3 Max)
     {
         public Box Union(Box other) => new(Vector3.Min(Min, other.Min), Vector3.Max(Max, other.Max));
     }
 
-    public sealed class Node(string path, Box cell)
+    internal sealed class Node(string path, Box cell)
     {
         public string Path { get; } = path;
 
@@ -308,7 +308,7 @@ public static class SceneryTree
         return computed;
     }
 
-    public sealed record Flattened(Box Root, UInt32 Depth, List<SceneryPlacement> Placements, List<SceneryTreeNode> Kept);
+    internal sealed record Flattened(Box Root, UInt32 Depth, List<SceneryPlacement> Placements, List<SceneryTreeNode> Kept);
 
     /// <summary>
     /// The game's tree as what's placed in it, in the tree's order with the node each placement is in, and the values of the nodes the

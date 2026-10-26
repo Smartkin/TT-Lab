@@ -12,7 +12,7 @@ namespace TT_Lab.Assets.Factory;
 /// <remarks>
 /// A view is made once per chunk, the chunk's resolution tells assets apart by their object
 /// </remarks>
-public sealed class ChunkOverrides(IEnumerable<AssetOverride> overrides)
+internal sealed class ChunkOverrides(IEnumerable<AssetOverride> overrides)
 {
     private readonly Dictionary<LabURI, AssetOverride> _overrides = overrides.Where(@override => @override.Values.Count > 0)
         .GroupBy(@override => @override.Asset).ToDictionary(group => group.Key, group => group.Last());

@@ -8,7 +8,7 @@ namespace TT_Lab.AssetData.Instance.Particle;
 /// <summary>
 /// A key of a particle system's curve: the time in the particle's life and up to three values, a color's red, green and blue
 /// </summary>
-public readonly record struct CurveKey(Single Time, Single Value0, Single Value1 = 0, Single Value2 = 0)
+internal readonly record struct CurveKey(Single Time, Single Value0, Single Value1 = 0, Single Value2 = 0)
 {
     public CurveKey Lerp(CurveKey to, Single amount)
     {
@@ -21,7 +21,7 @@ public readonly record struct CurveKey(Single Time, Single Value0, Single Value1
 /// Edits the 8 keys of a particle system's curve the way the game reads them: from time 0 on and up to the first key at 1, which ends the
 /// curve. Keys after it are leftovers the game doesn't read
 /// </summary>
-public static class ParticleCurveKeys
+internal static class ParticleCurveKeys
 {
     public const int MaxKeys = 8;
 

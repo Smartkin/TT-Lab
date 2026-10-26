@@ -12,7 +12,7 @@ internal static class JsonLinkSpots
 {
     private const string LinkProperty = "_uri";
 
-    public readonly record struct Spot(int Start, int End, string Value, string? Path);
+    internal readonly record struct Spot(int Start, int End, string Value, string? Path);
 
     public static List<Spot> Find(string json)
     {

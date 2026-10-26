@@ -15,7 +15,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 
 namespace TT_Lab.AssetData.Instance;
 
-public class PathData : AbstractAssetData
+internal class PathData : AbstractAssetData
 {
     public const int MinPoints = 4;
 

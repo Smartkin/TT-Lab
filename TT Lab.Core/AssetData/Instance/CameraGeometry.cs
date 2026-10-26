@@ -11,12 +11,12 @@ namespace TT_Lab.AssetData.Instance;
 /// <summary>
 /// What a camera's subtypes derive from their geometry (TT Lab's CameraHandles make the viewport handles that edit it)
 /// </summary>
-public static class CameraGeometry
+internal static class CameraGeometry
 {
     /// <summary>
     /// The geometry the derived values and handles depend on: the points, the boxes or the matrices, with the kind of camera
     /// </summary>
-    public sealed record Shape(Type? Kind, float[] Values, int Count);
+    internal sealed record Shape(Type? Kind, float[] Values, int Count);
 
     public static Shape Snapshot(CameraSubBase? camera)
     {

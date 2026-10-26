@@ -22,7 +22,7 @@ namespace TT_Lab.AssetData.Instance;
 
 
 [ReferencesAssets]
-public class CollisionData : AbstractAssetData
+internal class CollisionData : AbstractAssetData
 {
     public CollisionData(IAsset asset) : base(asset)
     {

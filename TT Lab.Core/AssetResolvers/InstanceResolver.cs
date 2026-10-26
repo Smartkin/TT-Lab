@@ -6,7 +6,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.AssetResolvers;
 
-public class InstanceResolver<TInstance, TTwinItem>(int layoutId, int sectionId) : AssetResolver<TTwinItem>
+internal class InstanceResolver<TInstance, TTwinItem>(int layoutId, int sectionId) : AssetResolver<TTwinItem>
     where TInstance : SerializableInstance
     where TTwinItem : ITwinItem
 {

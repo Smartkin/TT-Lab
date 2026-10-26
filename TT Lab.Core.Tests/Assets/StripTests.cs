@@ -11,9 +11,10 @@ namespace TT_Lab.Tests.Assets;
 
 public class StripTests
 {
-    public static TheoryData<StripWinding, string> Meshes()
+    // A winding is the core's own, a theory's data and parameters are public
+    public static TheoryData<object, string> Meshes()
     {
-        var data = new TheoryData<StripWinding, string>();
+        var data = new TheoryData<object, string>();
         foreach (var winding in new[] { StripWinding.EvenFlipped, StripWinding.OddFlipped })
         {
             foreach (var mesh in MeshesByName.Keys)
@@ -44,8 +45,9 @@ public class StripTests
 
     [Theory]
     [MemberData(nameof(Meshes))]
-    public void StripsDrawEveryTriangleOnceFacingTheSameWay(StripWinding winding, string mesh)
+    public void StripsDrawEveryTriangleOnceFacingTheSameWay(object windingValue, string mesh)
     {
+        var winding = (StripWinding)windingValue;
         var (vertexCount, faces) = MeshesByName[mesh]();
 
         var layout = Stripifier.Stripify(faces, winding);
@@ -57,8 +59,9 @@ public class StripTests
     [Theory]
     [InlineData(StripWinding.EvenFlipped)]
     [InlineData(StripWinding.OddFlipped)]
-    public void TrianglesWithoutAreaAreLeftOut(StripWinding winding)
+    public void TrianglesWithoutAreaAreLeftOut(object windingValue)
     {
+        var winding = (StripWinding)windingValue;
         List<IndexedFace> faces = [new IndexedFace(0, 1, 2), new IndexedFace(1, 1, 2), new IndexedFace(2, 3, 2)];
 
         var layout = Stripifier.Stripify(faces, winding);

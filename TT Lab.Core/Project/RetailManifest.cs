@@ -16,7 +16,7 @@ namespace TT_Lab.Project;
 /// What unpacking wrote of each of the game's packages: every file of the package's folder with its length and SHA-256, kept in the folder as
 /// gzip JSON (<see cref="FileName"/>). Unpacking a disc again gives the same files, so they tell whether the package is still the disc's
 /// </summary>
-public static class RetailManifest
+internal static class RetailManifest
 {
     public const string FileName = "retail.manifest";
 
@@ -27,13 +27,13 @@ public static class RetailManifest
     /// <summary>
     /// A file of the package as unpacking wrote it
     /// </summary>
-    public sealed record Entry(long Length, string Sha256);
+    internal sealed record Entry(long Length, string Sha256);
 
     /// <summary>
     /// How the package's files differ from what unpacking wrote, each by its path in the package's folder ('/' between the folders)
     /// </summary>
     /// <param name="HasManifest">Whether the package has a manifest to tell, without one nothing is listed</param>
-    public sealed record Differences(bool HasManifest, IReadOnlyList<string> Changed, IReadOnlyList<string> Extra, IReadOnlyList<string> Missing)
+    internal sealed record Differences(bool HasManifest, IReadOnlyList<string> Changed, IReadOnlyList<string> Extra, IReadOnlyList<string> Missing)
     {
         public bool IsUnchanged => HasManifest && Changed.Count == 0 && Extra.Count == 0 && Missing.Count == 0;
     }

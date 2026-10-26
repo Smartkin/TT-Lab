@@ -16,7 +16,7 @@ namespace TT_Lab.AssetData.Graphics.TlModel;
 /// The add-on writes the vertexes and faces it imported back as `twin_vertices` and `twin_faces`. The game's planes, axes and edges
 /// stay while those are still what the mesh has, a hull edited or moved in Blender gets them worked out again
 /// </remarks>
-public static class TlmHulls
+internal static class TlmHulls
 {
     public const string Kind = "hull";
     private const string VerticesKey = "vertices";

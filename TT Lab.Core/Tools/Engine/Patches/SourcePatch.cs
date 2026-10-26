@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 
 namespace TT_Lab.Tools.Engine.Patches;
 
-public enum SourcePatchChange
+internal enum SourcePatchChange
 {
     Added,
     Deleted,
@@ -16,10 +16,10 @@ public enum SourcePatchChange
 }
 
 // A file of a source patch and how many of its lines the patch adds and removes
-public sealed record SourcePatchFile(string Path, SourcePatchChange Change, int Added, int Removed);
+internal sealed record SourcePatchFile(string Path, SourcePatchChange Change, int Added, int Removed);
 
 // A patch that can't be made or applied, naming the file (and its line) when it's about one
-public sealed class SourcePatchException : Exception
+internal sealed class SourcePatchException : Exception
 {
     public SourcePatchException(string message, string? path = null, Exception? inner = null) : base(message, inner)
     {
@@ -37,7 +37,7 @@ public sealed class SourcePatchException : Exception
 // "\ No newline at end of file": the same folders always give the same text, and no changes give an empty one. Apply is strict (every hunk's
 // context and removed lines where it says, a deleted file all of it, an added one not there yet) and changes nothing unless every file
 // applies: the new files are written next to their targets first and moved in, put back when a move fails. Summary counts each file's lines
-public static class SourcePatch
+internal static class SourcePatch
 {
     public const int ContextLines = 3;
     public const string NoNewline = "\\ No newline at end of file";

@@ -9,7 +9,7 @@ namespace TT_Lab.AssetData.Graphics.TlModel;
 /// <summary>
 /// A node of a TT Lab model file with the nodes around it, for reading trees where the hierarchy means something
 /// </summary>
-public sealed class TlmTreeNode
+internal sealed class TlmTreeNode
 {
     private TlmTreeNode(JsonObject json, TlmTreeNode? parent)
     {

@@ -4,7 +4,7 @@ namespace TT_Lab.Hosting;
 
 // The thread the hosting program's UI runs on, where the core hands what has to run there (the project tree's sync, the assets made for
 // Blender's models). Without one (a program with no UI, the core's tests) everything runs where it's asked
-public interface IMainThread
+internal interface IMainThread
 {
     // Whether there's a main thread to hand work to
     bool IsAvailable { get; }
@@ -20,7 +20,7 @@ public interface IMainThread
     void Post(Action action, bool background = false);
 }
 
-public sealed class InlineMainThread : IMainThread
+internal sealed class InlineMainThread : IMainThread
 {
     public static InlineMainThread Instance { get; } = new();
 
@@ -40,7 +40,7 @@ public sealed class InlineMainThread : IMainThread
 }
 
 // The host sets its own as it starts (TT Lab's CoreWiring)
-public static class MainThread
+internal static class MainThread
 {
     public static IMainThread Current { get; set; } = InlineMainThread.Instance;
 }

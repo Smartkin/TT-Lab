@@ -44,7 +44,7 @@ public sealed class TestAssets(TestProject project, int seed = 31)
 {
     private readonly Random _random = new(seed);
 
-    public PS2ItemFactory Factory { get; } = new() { GlobalPackage = project.Project.GlobalPackagePS2, ChunkPath = "levels/test" };
+    internal PS2ItemFactory Factory { get; } = new() { GlobalPackage = project.Project.GlobalPackagePS2, ChunkPath = "levels/test" };
 
     /// <summary>
     /// A save icon of two shapes: a quad and a roof over it that the second shape raises, an animation blending them, and a texture of
@@ -89,14 +89,14 @@ public sealed class TestAssets(TestProject project, int seed = 31)
         return icon;
     }
 
-    public SaveIcon AddSaveIcon(string name = "Crash", PS2SaveIcon? icon = null)
+    internal SaveIcon AddSaveIcon(string name = "Crash", PS2SaveIcon? icon = null)
     {
         var saveIcon = project.Add(new SaveIcon { GlobalPath = "Startup" }, name);
         saveIcon.SetData(new SaveIconData(saveIcon, SaveIconTlm.ToBytes(icon ?? MakeSaveIcon())));
         return saveIcon;
     }
 
-    public Model AddModel(string name)
+    internal Model AddModel(string name)
     {
         var model = project.Add(new Model(), name);
         var data = new ModelData(model);
@@ -105,14 +105,14 @@ public sealed class TestAssets(TestProject project, int seed = 31)
         return model;
     }
 
-    public RigidModel AddRigidModel(string name, params LabURI[] materials)
+    internal RigidModel AddRigidModel(string name, params LabURI[] materials)
     {
         var rigidModel = project.Add(new RigidModel(), name);
         rigidModel.SetData(new RigidModelData(rigidModel) { Model = AddModel($"{name} Model").URI, Materials = [..materials] });
         return rigidModel;
     }
 
-    public Mesh AddMesh(string name)
+    internal Mesh AddMesh(string name)
     {
         var mesh = project.Add(new Mesh(), name);
         var material = AddMaterial($"{name} Material");
@@ -121,7 +121,7 @@ public sealed class TestAssets(TestProject project, int seed = 31)
     }
 
     /// <param name="joints">The joints the made-up parts' joints 0, 1 and 2 stand for</param>
-    public Skin AddSkin(LabURI material, string name = "Crash Skin", int[]? joints = null)
+    internal Skin AddSkin(LabURI material, string name = "Crash Skin", int[]? joints = null)
     {
         var skin = project.Add(new Skin(), name);
         var data = new SkinData(skin);
@@ -146,7 +146,7 @@ public sealed class TestAssets(TestProject project, int seed = 31)
         return skin;
     }
 
-    public BlendSkin AddBlendSkin(LabURI material, string name = "Crash Face")
+    internal BlendSkin AddBlendSkin(LabURI material, string name = "Crash Face")
     {
         const int shapes = 2;
         var blendSkin = project.Add(new BlendSkin(), name);
@@ -163,7 +163,7 @@ public sealed class TestAssets(TestProject project, int seed = 31)
         return blendSkin;
     }
 
-    public Material AddMaterial(string name, params LabURI[] textures)
+    internal Material AddMaterial(string name, params LabURI[] textures)
     {
         var material = project.Add(new Material(), name);
         var data = new MaterialData(material)
@@ -186,14 +186,14 @@ public sealed class TestAssets(TestProject project, int seed = 31)
     /// <summary>
     /// A material the game draws skins with: its skinned shader first, like every skin's of the game
     /// </summary>
-    public Material AddSkinMaterial(string name)
+    internal Material AddSkinMaterial(string name)
     {
         var material = AddMaterial(name);
         ((IAsset)material).GetData<MaterialData>().Shaders[0].ShaderType = TwinShader.Type.LitSkinnedModel;
         return material;
     }
 
-    public Texture AddTexture(string name, uint argb)
+    internal Texture AddTexture(string name, uint argb)
     {
         var texture = project.Add(new Texture(), name);
         texture.SetData(TextureData.CreateSolidColor(texture, 16, argb));
@@ -203,7 +203,7 @@ public sealed class TestAssets(TestProject project, int seed = 31)
     /// <summary>
     /// A skeleton of 3 joints with a skin, a blend skin, a rigid model on the middle joint and an exit point on the last one
     /// </summary>
-    public OGI AddOgi(string name = "Crash")
+    internal OGI AddOgi(string name = "Crash")
     {
         var ogi = project.Add(new OGI(), name, 0x5);
         var material = AddSkinMaterial($"{name} Fur");
@@ -252,7 +252,7 @@ public sealed class TestAssets(TestProject project, int seed = 31)
     /// The joints: 0 hips, 1 spine, 2 chest, 3 head, 4 nose, 5 and 6 the eyes (left, right), 7 and 9 the upper arms, 8 and 10 the hands, 11
     /// and 13 the thighs, 12 and 14 the shins. The game's left is its -X
     /// </remarks>
-    public OGI AddMirroredOgi(string name = "Mirror")
+    internal OGI AddMirroredOgi(string name = "Mirror")
     {
         var joints = MirroredSkeleton();
         var ogi = project.Add(new OGI(), name, 0x6);
@@ -425,7 +425,7 @@ public sealed class TestAssets(TestProject project, int seed = 31)
         };
     }
 
-    public static ModelPart RigidPart(PS2SubModel subModel)
+    internal static ModelPart RigidPart(PS2SubModel subModel)
     {
         subModel.Compile();
         var part = StripParts.FromRigid(Deserialize(new PS2SubModel(), Serialize(subModel)));
@@ -459,7 +459,7 @@ public sealed class TestAssets(TestProject project, int seed = 31)
     /// A scenery with meshes and a LOD placed in 5 nodes of its tree, kept values of two of them, a light of every kind, a collision and an
     /// animated dynamic model
     /// </summary>
-    public Scenery AddScenery()
+    internal Scenery AddScenery()
     {
         var scenery = project.Add(new Scenery { Chunk = "levels/test" }, "Scenery 0");
         var rock = AddMesh("Rock");
@@ -553,7 +553,7 @@ public sealed class TestAssets(TestProject project, int seed = 31)
     /// <summary>
     /// Two surfaces taking turns and a vertex no triangle uses
     /// </summary>
-    public (Collision, CollisionData) AddCollision(Collision collision)
+    internal (Collision, CollisionData) AddCollision(Collision collision)
     {
         var floor = project.Add(new CollisionSurface { Chunk = "default" }, "Floor", 1);
         var wall = project.Add(new CollisionSurface { Chunk = "default" }, "Wall", 2);

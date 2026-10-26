@@ -6,11 +6,11 @@ namespace TT_Lab.Mods.Install;
 
 // What a move in the load order made of the player's order (the IDs as the player has them now), and why mods went elsewhere than where they
 // were dropped
-public sealed record OrderMove(IReadOnlyList<string> Order, IReadOnlyList<string> Reasons);
+internal sealed record OrderMove(IReadOnlyList<string> Order, IReadOnlyList<string> Reasons);
 
 // The order an install layers its mods in (Q12): a mod after every mod it depends on, otherwise in the player's order. A later mod's value of
 // something two mods set wins
-public static class LoadOrder
+internal static class LoadOrder
 {
     // The mods arranged: each after the mods of the list it depends on, otherwise in the player's order, a mod the player's order doesn't
     // have after the ones it has, by ID. Mods depending on each other in a circle are no order: the circle's IDs come back instead, in the

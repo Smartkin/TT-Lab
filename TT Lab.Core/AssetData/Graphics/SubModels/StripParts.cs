@@ -11,18 +11,18 @@ namespace TT_Lab.AssetData.Graphics.SubModels;
 /// <summary>
 /// A part of a model read from the game's strips: its distinct vertexes, the triangles the strips draw and the strips themselves
 /// </summary>
-public record StripPart(List<Vertex> Vertexes, List<IndexedFace> Faces, StripLayout Layout);
+internal record StripPart(List<Vertex> Vertexes, List<IndexedFace> Faces, StripLayout Layout);
 
-public record RigidPartExport(List<Vertex> Vertexes, StripLayout Layout);
+internal record RigidPartExport(List<Vertex> Vertexes, StripLayout Layout);
 
-public record SkinPartExport(UInt32 Material, List<Vertex> Vertexes, StripLayout Layout, TwinSkinCompression? Compression);
+internal record SkinPartExport(UInt32 Material, List<Vertex> Vertexes, StripLayout Layout, TwinSkinCompression? Compression);
 
-public record BlendPartExport(UInt32 Material, List<Vertex> Vertexes, List<List<Vector4>> ShapeOffsets, StripLayout Layout, TwinSkinCompression? Compression);
+internal record BlendPartExport(UInt32 Material, List<Vertex> Vertexes, List<List<Vector4>> ShapeOffsets, StripLayout Layout, TwinSkinCompression? Compression);
 
 /// <summary>
 /// Converts between the game's strips and the vertexes and triangles TT Lab edits
 /// </summary>
-public static class StripParts
+internal static class StripParts
 {
     public const StripWinding RigidWinding = StripWinding.EvenFlipped;
     public const StripWinding SkinWinding = StripWinding.OddFlipped;

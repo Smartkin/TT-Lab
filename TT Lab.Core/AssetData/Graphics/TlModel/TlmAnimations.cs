@@ -18,7 +18,7 @@ namespace TT_Lab.AssetData.Graphics.TlModel;
 /// Every animation has the game's bytes next to every frame's local transform of every joint, which Blender shows. The add-on writes
 /// both back, TT Lab keeps the game's values of everything whose keys still hold them
 /// </remarks>
-public static class TlmAnimations
+internal static class TlmAnimations
 {
     private const Byte FallbackFps = 25;
     // GameAnimation keeps an animation's frames a second in 5 bits and plays it for its frames over them, 0 is a division by zero

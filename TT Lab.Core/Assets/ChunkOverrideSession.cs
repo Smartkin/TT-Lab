@@ -16,7 +16,7 @@ namespace TT_Lab.Assets;
 /// The chunk's own assets (its resources, instances and what's in its folder) are edited as they are. Data that can't have values of a
 /// chunk's own (models, pictures, sounds, code) is the asset's, editing it from a chunk edits it for every chunk
 /// </remarks>
-public sealed class ChunkOverrideSession(LevelChunk chunk)
+internal sealed class ChunkOverrideSession(LevelChunk chunk)
 {
     private static readonly IReadOnlyDictionary<string, JToken> NoValues = new Dictionary<string, JToken>();
 

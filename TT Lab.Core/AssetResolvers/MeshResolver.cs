@@ -6,7 +6,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 
 namespace TT_Lab.AssetResolvers;
 
-public class MeshResolver(ModelResolver modelResolver, MaterialResolver materialResolver, bool isDefault = false) : AssetResolver<ITwinMesh>
+internal class MeshResolver(ModelResolver modelResolver, MaterialResolver materialResolver, bool isDefault = false) : AssetResolver<ITwinMesh>
 {
     public override void CreateAssetsFromChunk(ITwinSection chunk, Package package)
     {

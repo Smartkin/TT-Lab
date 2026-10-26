@@ -14,7 +14,7 @@ namespace TT_Lab.AssetData;
 // A raw item's bytes, its .bin data file as they are. A plugin's format of its slot (RawItemFormats) shows them as its model in the
 // inspector, encoded into the bytes again when they're saved or built: only a model that encodes to something else than it did when it was
 // read changes them, so a format that doesn't give the same bytes back changes nothing until its model is edited
-public sealed class RawItemData : AbstractAssetData
+internal sealed class RawItemData : AbstractAssetData
 {
     private readonly object _lock = new();
     private Byte[] _bytes = [];
@@ -166,9 +166,9 @@ public sealed class RawItemData : AbstractAssetData
         File.WriteAllBytes(dataPath, GetBytes());
     }
 
-    public override string GetStringified() => Convert.ToBase64String(GetBytes());
+    internal override string GetStringified() => Convert.ToBase64String(GetBytes());
 
-    public override byte[] GetFingerprint() => GetBytes();
+    internal override byte[] GetFingerprint() => GetBytes();
 
     public override void Import(LabURI package, String? variant, Int32? layoutId)
     {

@@ -21,7 +21,7 @@ namespace TT_Lab.AssetData.Graphics;
 /// A skin whose vertexes also move by shapes the facial animations blend together
 /// </summary>
 [ReferencesAssets]
-public class BlendSkinData : AbstractAssetData
+internal class BlendSkinData : AbstractAssetData
 {
     public const string TlmAssetType = "BlendSkin";
 
@@ -49,13 +49,13 @@ public class BlendSkinData : AbstractAssetData
         Blends.Clear();
     }
 
-    public override String GetStringified()
+    internal override String GetStringified()
     {
         return Convert.ToHexString(SHA256.HashData(WriteParts(SkinData.WriteMaterial)));
     }
 
     // The materials by their IDs: their data hashes are worked out of the file or the loaded data, whichever is there first
-    public override Byte[] GetFingerprint()
+    internal override Byte[] GetFingerprint()
     {
         return WriteParts((writer, material) => writer.Write(RigidModelData.MaterialId(material)));
     }
@@ -164,7 +164,7 @@ public class BlendSkinData : AbstractAssetData
             StripParts.GetValidLayout(b.Layout, b.Vertexes, b.Faces, StripParts.SkinWinding), b.Compression)).ToList());
     }
 
-    public override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
+    internal override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
         int? layoutId = null)
     {
         var assetManager = AssetManager.Get();

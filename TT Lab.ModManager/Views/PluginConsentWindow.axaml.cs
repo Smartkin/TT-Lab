@@ -6,7 +6,7 @@ namespace TT_Lab.ModManager.Views;
 
 // Whether the core part of a plugin the mods carry may run: the plugin, the mods carrying it and the SHA-256 of its part, which an answer
 // allowing it is remembered for. Closing it doesn't allow it, the mods carrying it are turned off
-public partial class PluginConsentWindow : Window
+internal partial class PluginConsentWindow : Window
 {
     public PluginConsentWindow()
     {

@@ -7,7 +7,7 @@ using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
 namespace TT_Lab.Mods.Export;
 
-public enum ExportProblemSeverity
+internal enum ExportProblemSeverity
 {
     // Export stays refused while there's one
     Error,
@@ -15,7 +15,7 @@ public enum ExportProblemSeverity
 }
 
 // What keeps the project from being exported as a mod, or what the export is told it leaves out (the mods design's 2.2)
-public sealed record ExportProblem(ExportProblemSeverity Severity, string Message)
+internal sealed record ExportProblem(ExportProblemSeverity Severity, string Message)
 {
     public bool IsError => Severity == ExportProblemSeverity.Error;
 
@@ -27,7 +27,7 @@ public sealed record ExportProblem(ExportProblemSeverity Severity, string Messag
 }
 
 // How a file of the export is written into the mod (PackageRenamer)
-public enum ExportFileKind
+internal enum ExportFileKind
 {
     // A package's file: its URIs renamed, its name, alias and ID the mod's, its links to packages left out dropped
     PackageFile,
@@ -49,7 +49,7 @@ public enum ExportFileKind
 
 // A file of the project the export writes into the mod: where it goes in the package, where it is, how it's written, the version of the game
 // it's of (none for a package's file) and the asset it's of (the asset an override is of)
-public sealed record ExportFile(string Entry, string Source, ExportFileKind Kind, GamePlatform? Platform, IAsset? Asset)
+internal sealed record ExportFile(string Entry, string Source, ExportFileKind Kind, GamePlatform? Platform, IAsset? Asset)
 {
     // A script taking the place of the game's or a mod's graph's: names of what isn't the game's are written as URIs (decision 19)
     public IAsset? LayeredOwner { get; init; }
@@ -63,7 +63,7 @@ public sealed record ExportFile(string Entry, string Source, ExportFileKind Kind
 
 // The export as it will be made (the mods design's 2.7): the files with their entries, the packages and what they're named, what's left out
 // and why, the manifest's fields but the engine's and the plugins' (made as it's written), and the gate's problems (ExportGate)
-public sealed class ExportPlan
+internal sealed class ExportPlan
 {
     internal ExportPlan(IProject project, ModInfo info, PackageRenamer renamer)
     {
@@ -158,16 +158,16 @@ public sealed class ExportPlan
 }
 
 // What the game's packages' check found: why they keep the project from being exported, none when they don't
-public sealed record RetailCheck(string? Problem);
+internal sealed record RetailCheck(string? Problem);
 
 // How an export goes: its step and how far it got (0 to 1, none when it can't tell)
-public sealed record ExportProgress(string Step, double? Fraction = null);
+internal sealed record ExportProgress(string Step, double? Fraction = null);
 
 // The mod package an export wrote: its file, its manifest, how many files it has and how long it took
-public sealed record ExportResult(string Path, ModManifest Manifest, int Files, TimeSpan Took);
+internal sealed record ExportResult(string Path, ModManifest Manifest, int Files, TimeSpan Took);
 
 // An export that couldn't be made: the gate's errors, or what failed while it was written (nothing is left of its file)
-public sealed class ModExportException : Exception
+internal sealed class ModExportException : Exception
 {
     public ModExportException(string message, IReadOnlyList<string>? problems = null, Exception? inner = null) : base(message, inner)
     {

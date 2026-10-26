@@ -125,8 +125,11 @@
       <ProjectReference Include="..\TwinTech\TwinTech.csproj" />
     </ItemGroup>
 
+    <!-- The public surface is the editor part's plugin API (PublicSurfaceTests): the tests and the round trip harnesses outside the repository
+         ("roundtrip") see the rest -->
     <ItemGroup>
       <InternalsVisibleTo Include="TT Lab.Tests" />
+      <InternalsVisibleTo Include="roundtrip" />
     </ItemGroup>
 
     <!-- Avalonia's D-Bus connection let go of once the lifetime is over, the workaround the ModManager compiles too -->

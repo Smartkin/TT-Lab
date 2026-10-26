@@ -13,7 +13,7 @@ namespace TT_Lab.Tools.Engine;
 
 // A program the engine's tools run: its file, arguments (each one argument, spaces and all), folder, and the variables set over TT Lab's own
 // environment (a null value takes the variable out)
-public sealed record EngineCommand(string FileName, IReadOnlyList<string> Arguments)
+internal sealed record EngineCommand(string FileName, IReadOnlyList<string> Arguments)
 {
     public string? WorkingDirectory { get; init; }
 
@@ -25,7 +25,7 @@ public sealed record EngineCommand(string FileName, IReadOnlyList<string> Argume
 }
 
 // What a program printed (its output and errors as they came, a line each) and its exit code
-public sealed record EngineCommandResult(int ExitCode, IReadOnlyList<string> Output)
+internal sealed record EngineCommandResult(int ExitCode, IReadOnlyList<string> Output)
 {
     public bool Succeeded => ExitCode == 0;
 
@@ -34,7 +34,7 @@ public sealed record EngineCommandResult(int ExitCode, IReadOnlyList<string> Out
 }
 
 // A program started for the engine: its exit waited for (killing it with everything it started when the wait is cancelled) or it killed
-public interface IEngineProcess : IDisposable
+internal interface IEngineProcess : IDisposable
 {
     Task<int> WaitForExitAsync(CancellationToken cancellationToken);
 
@@ -42,7 +42,7 @@ public interface IEngineProcess : IDisposable
 }
 
 // A program that couldn't be started (not there, not runnable)
-public sealed class EngineProcessException : Exception
+internal sealed class EngineProcessException : Exception
 {
     public EngineProcessException(string message, Exception? inner = null) : base(message, inner)
     {
@@ -52,7 +52,7 @@ public sealed class EngineProcessException : Exception
 // Where the engine's tools start programs: the system's processes, their output read as UTF-8 a line at a time (output and errors handed to
 // the same callback, which two threads may call at once), standard input closed. The seam tests start fakes through (FakeEngine), kept per
 // async flow so tests running at once each have their own
-public static class EngineProcesses
+internal static class EngineProcesses
 {
     private static readonly AsyncLocal<Func<EngineCommand, Action<string>, IEngineProcess>?> Starter = new();
 

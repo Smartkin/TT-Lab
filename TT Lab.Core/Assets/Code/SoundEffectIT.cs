@@ -4,7 +4,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 
 namespace TT_Lab.Assets.Code
 {
-    public class SoundEffectIT : SoundEffect
+    internal class SoundEffectIT : SoundEffect
     {
         public override UInt32 Section => Constants.CODE_LANG_ITA_SECTION;
         public SoundEffectIT() : base() { }

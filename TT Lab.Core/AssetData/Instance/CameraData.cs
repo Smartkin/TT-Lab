@@ -17,7 +17,7 @@ namespace TT_Lab.AssetData.Instance;
 
 [ReferencesAssets]
 [JsonObject(ItemTypeNameHandling = TypeNameHandling.Auto, MemberSerialization = MemberSerialization.OptIn)]
-public class CameraData : AbstractAssetData
+internal class CameraData : AbstractAssetData
 {
     private const string AngleHint = "An angle in degrees (the game keeps 65536ths of a turn, read as signed).";
     private const string FlagsHint = "What the camera controller takes from the camera: the flags named Sets give it the angles and distance below, No Blend In cuts to it, Values Along Geometry takes the start and end values by where the target is along the line, path or spline. The rest tell the follow camera how to move: Steers keeps its probes on, Gives Target Box and Frames Instances move the point it looks at, Holds Still, Keeps Height and Only Looks At Target hold it back. Needs Running Camera and Ignores Player State say when it's taken (without the latter only while the character is on the ground), the Blends In From flags take the Blend In values while the yaw is nearer Blend In Yaw. Bit 14 is never read, bit 1 only by a switch back nothing starts. The values below are grayed out while the flags that have them read are off, they hold the tools' memory then";

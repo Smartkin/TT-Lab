@@ -16,7 +16,7 @@ namespace TT_Lab.Project;
 // never read twice in a row); the Xbox version's always the game's own. The file is read again by its stamp (path, length, write time)
 // whenever the definitions are asked for and once a watcher sees it change, DefinitionsChanged telling that the PS2 version's are others now.
 // One per project (Project.AgentLab), let go of with it
-public sealed class ProjectAgentLab : IDisposable
+internal sealed class ProjectAgentLab : IDisposable
 {
     public const string GamePs2 = "ActionDefinitionsPs2.lab";
     public const string GameXbox = "ActionDefinitionsXbox.lab";

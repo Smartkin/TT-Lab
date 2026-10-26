@@ -7,7 +7,7 @@ namespace TT_Lab.AssetData.Instance.Scenery;
 /// The values a node of the game's scenery tree had that aren't what the build works out (the tools' rounding, light bits nothing reads),
 /// kept for the node at <see cref="Path"/> while they're still within a hair of what's worked out
 /// </summary>
-public class SceneryTreeNode
+internal class SceneryTreeNode
 {
     public String Path { get; set; } = String.Empty;
 

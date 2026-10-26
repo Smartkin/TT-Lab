@@ -7,7 +7,7 @@ namespace TT_Lab.Mods.Install;
 
 // A mod file of a library: its manifest when it's a mod package TT Lab reads (ModPackage), else why it isn't one. Length and write time tell
 // whether the file changed since it was read
-public sealed record LibraryMod(string Path, ModManifest? Manifest, string? Problem, long Length, DateTime LastWriteTimeUtc)
+internal sealed record LibraryMod(string Path, ModManifest? Manifest, string? Problem, long Length, DateTime LastWriteTimeUtc)
 {
     public bool IsValid => Manifest != null && Problem == null;
 
@@ -24,7 +24,7 @@ public sealed record LibraryMod(string Path, ModManifest? Manifest, string? Prob
 // The mods of a library folder (the ModManager's): every .ttmod directly in it, read once and again when its file changes (its length or
 // write time), a file that isn't a mod package kept with why. A mod can be there in several versions; a second file of a mod's version is
 // refused as a copy of the first by name, which is the one used
-public sealed class ModLibrary
+internal sealed class ModLibrary
 {
     // The files as read, before copies were refused: what reading the folder again reuses of a file that didn't change. Reused as refused,
     // a version's other file stayed a copy once the file it copied was gone, and the mod had no version left

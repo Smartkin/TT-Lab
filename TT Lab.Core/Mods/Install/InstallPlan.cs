@@ -8,7 +8,7 @@ namespace TT_Lab.Mods.Install;
 
 // What the player asks to install: the mods of the library they enabled (by ID), their order of them, the versions they pinned (ID to a
 // version), and the disc, none until it's given
-public sealed class InstallRequest
+internal sealed class InstallRequest
 {
     public required ModLibrary Library { get; init; }
 
@@ -25,7 +25,7 @@ public sealed class InstallRequest
 }
 
 // A mod an install has, the version of the library it takes; Pulled when it's in only because enabled mods depend on it
-public sealed record PlannedMod(LibraryMod Source, bool Pulled)
+internal sealed record PlannedMod(LibraryMod Source, bool Pulled)
 {
     public ModManifest Manifest => Source.Manifest!;
 
@@ -36,16 +36,16 @@ public sealed record PlannedMod(LibraryMod Source, bool Pulled)
 
 // A plugin an install loads: the newest version any of its mods carries, the part of the last of them in the load order (Carrier) and every
 // mod carrying that version
-public sealed record PlannedPlugin(string Id, SemVer Version, ModPlugin Part, string Carrier, IReadOnlyList<string> CarriedBy);
+internal sealed record PlannedPlugin(string Id, SemVer Version, ModPlugin Part, string Carrier, IReadOnlyList<string> CarriedBy);
 
 // Something wrong with an install, and the IDs of the mods it's about (none: the install's own, like the disc)
-public sealed record PlanProblem(string Message, IReadOnlyList<string> Mods);
+internal sealed record PlanProblem(string Message, IReadOnlyList<string> Mods);
 
 // What an install takes, worked out from the manifests alone (4.5's first step): the versions of the mods (the newest of each that every mod
 // depending on it takes, compatible with this TT Lab, or the one pinned), the dependencies the enabled mods bring, their load order (after
 // what they depend on, else the player's), whether they install on the disc's release and its files, the engine chain and the plugins'
 // versions. Problems refuse the install, warnings don't. Installing comes later (ModInstaller): nothing here reads more than manifests
-public sealed class InstallPlan
+internal sealed class InstallPlan
 {
     // A choice of versions that changes the mods' dependencies settles in a few rounds, a pathological library is cut off
     private const int MostRounds = 32;

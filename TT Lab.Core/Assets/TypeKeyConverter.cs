@@ -6,7 +6,7 @@ namespace TT_Lab.Assets;
 /// <summary>
 /// Writes a type as its key and reads it back through <see cref="TypeKeys"/>, so only types of the registered assemblies
 /// </summary>
-public sealed class TypeKeyConverter : JsonConverter<Type>
+internal sealed class TypeKeyConverter : JsonConverter<Type>
 {
     public override void WriteJson(JsonWriter writer, Type? value, JsonSerializer serializer)
     {

@@ -14,7 +14,7 @@ namespace TT_Lab.Tools.Pcsx2;
 /// the movie starts, and without the notices of the start. A reload is the game's own start of the chunk again (every chunk dropped and
 /// loaded from the folder with the chunks it links) and a new game in it
 /// </summary>
-public sealed class Pcsx2Session : IGameSession
+internal sealed class Pcsx2Session : IGameSession
 {
     private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(200);
     // The intro movie starts 0.6 s into its state and the notices a quarter of a second into playing, polling this fast is ahead of both

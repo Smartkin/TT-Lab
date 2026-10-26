@@ -7,7 +7,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.SM;
 
 namespace TT_Lab.AssetResolvers;
 
-public class SceneryResolver : AssetResolver<ITwinScenery>
+internal class SceneryResolver : AssetResolver<ITwinScenery>
 {
     private readonly SkydomeResolver _skydomeResolver;
     private readonly MeshResolver _meshResolver;

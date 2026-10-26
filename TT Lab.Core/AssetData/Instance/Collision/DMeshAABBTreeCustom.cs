@@ -9,13 +9,13 @@ namespace TT_Lab.AssetData.Instance.Collision;
 /// </summary>
 /// <param name="m"></param>
 /// <param name="autoBuild"></param>
-public class DMeshAabbTreeCustom(DMesh3 m, List<CollisionTriangle> triangles, bool autoBuild = false) : DMeshAABBTree3(m, autoBuild)
+internal class DMeshAabbTreeCustom(DMesh3 m, List<CollisionTriangle> triangles, bool autoBuild = false) : DMeshAABBTree3(m, autoBuild)
 {
     private const float BOX_EPS = 5.9604645E-06F;
     private int _traversalBoxId = 0;
     private int _groupId = 0;
 
-    public class TreeTraversalCustom : TreeTraversal
+    internal class TreeTraversalCustom : TreeTraversal
     {
         public Func<int, AxisAlignedBox3f, CollisionNode> BoxEnter = (boxId, box) => new CollisionNode();
         public Action<int, int, CollisionNode> BoxExit = (minBoxId, maxBoxId, trigger) => { };

@@ -7,13 +7,13 @@ using TT_Lab.Project;
 namespace TT_Lab.ModManager.Services;
 
 // What installs the mods: the core's installer in the app (ModInstaller), tests give their own
-public interface IInstaller
+internal interface IInstaller
 {
     Task<ModInstallResult> RunAsync(ModInstallRequest request, IProgress<InstallProgress> progress, CancellationToken cancel);
 }
 
 // The ModManager's installs, one project manager of its own opening the project each one builds
-public sealed class CoreInstaller : IInstaller
+internal sealed class CoreInstaller : IInstaller
 {
     private readonly ModInstaller _installer = new(new ProjectManager());
 

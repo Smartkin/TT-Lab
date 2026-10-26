@@ -6,7 +6,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 
 namespace TT_Lab.AssetResolvers;
 
-public class RigidModelResolver(ModelResolver modelResolver, MaterialResolver materialResolver) : AssetResolver<ITwinRigidModel>
+internal class RigidModelResolver(ModelResolver modelResolver, MaterialResolver materialResolver) : AssetResolver<ITwinRigidModel>
 {
     public override void CreateAssetsFromChunk(ITwinSection chunk, Package package)
     {

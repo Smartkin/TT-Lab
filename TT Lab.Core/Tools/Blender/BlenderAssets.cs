@@ -22,7 +22,7 @@ namespace TT_Lab.Tools.Blender;
 /// file copied and exported over another model makes that model's own), changed in place, and deleted once the model's file doesn't use
 /// them any more and nothing else does
 /// </summary>
-public static class BlenderAssets
+internal static class BlenderAssets
 {
     /// <summary>
     /// Parameter of the materials and textures made of Blender's, the URI of the model they were made for

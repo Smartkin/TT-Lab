@@ -7,7 +7,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 
 namespace TT_Lab.Assets.Instance
 {
-    public class Camera : SerializableInstance
+    internal class Camera : SerializableInstance
     {
         public override UInt32 Section => Constants.LAYOUT_CAMERAS_SECTION;
         public override String IconPath => "Camera.png";
@@ -31,7 +31,7 @@ namespace TT_Lab.Assets.Instance
             };
         }
 
-        public override void Deserialize(String json)
+        internal override void Deserialize(String json)
         {
             base.Deserialize(json);
             if (Parameters["CameraLookAtType"] != null)

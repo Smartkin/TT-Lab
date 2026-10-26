@@ -13,7 +13,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 namespace TT_Lab.AssetData.Instance;
 
 [ReferencesAssets]
-public class AiPathData : AbstractAssetData
+internal class AiPathData : AbstractAssetData
 {
     public AiPathData(IAsset asset) : base(asset)
     {

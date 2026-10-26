@@ -12,7 +12,7 @@ namespace TT_Lab.Assets;
 /// <remarks>
 /// Chunks build in parallel, so every access takes the lock and collections are handed out as copies
 /// </remarks>
-public class AssetStorage : IEnumerable<KeyValuePair<string, IAsset>>
+internal class AssetStorage : IEnumerable<KeyValuePair<string, IAsset>>
 {
     private readonly object _dictLock = new();
     private readonly Dictionary<string, IAsset> _storage = new();

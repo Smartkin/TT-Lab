@@ -7,7 +7,7 @@ namespace TT_Lab.Mods;
 // A release of the game a project was made from and its mods install on: the platform (PS2, Xbox), the release's ID (ps2-pal-1.01,
 // xbox-ntsc, Discs.DiscRelease), its name to show, the executable and its SHA-256, and the disc's fingerprint: the SHA-256 of the listing of
 // the files unpacking reads (Discs.DiscFingerprint). Hashes are lowercase hex
-public sealed record ReleaseRecord(string Platform, string Id, string Name, string Executable, string ExecutableSha256, string DiscSha256)
+internal sealed record ReleaseRecord(string Platform, string Id, string Name, string Executable, string ExecutableSha256, string DiscSha256)
 {
     // The same release with the same game files, whatever it's called
     public bool Matches(ReleaseRecord other)

@@ -3,12 +3,12 @@ using System.Linq;
 
 namespace TT_Lab.Assets.Instance;
 
-public record ChunkLayout(int Id, string Name, string Description);
+internal record ChunkLayout(int Id, string Name, string Description);
 
 /// <summary>
 /// Layouts a chunk's instances are split into. The game doesn't name them, the names come from what the game keeps in each of them
 /// </summary>
-public static class ChunkLayouts
+internal static class ChunkLayouts
 {
     // Only the default chunk has collision surfaces, all of them in this layout and nothing else in it
     public const int CollisionSurfaces = 7;

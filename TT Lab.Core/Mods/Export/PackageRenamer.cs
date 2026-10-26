@@ -20,7 +20,7 @@ namespace TT_Lab.Mods.Export;
 // references, and the references of the command packs kept as strings (an object's data, a chunk's own values, an override's values):
 // decision 19, a script or pack taking the place of the game's or a mod's names what isn't the game's by its URI, of every kind but particle
 // systems (named among the default chunk's)
-public sealed class PackageRenamer
+internal sealed class PackageRenamer
 {
     private readonly Dictionary<string, string> _names;
     private readonly HashSet<string> _dropped;

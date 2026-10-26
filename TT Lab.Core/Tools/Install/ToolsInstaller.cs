@@ -8,9 +8,9 @@ using TT_Lab.Util;
 
 namespace TT_Lab.Tools.Install;
 
-public sealed record ToolInstallResult(ToolComponent Component, ToolOutcome Outcome, string? Detail = null);
+internal sealed record ToolInstallResult(ToolComponent Component, ToolOutcome Outcome, string? Detail = null);
 
-public sealed record ToolInstallReport(IReadOnlyList<ToolInstallResult> Results)
+internal sealed record ToolInstallReport(IReadOnlyList<ToolInstallResult> Results)
 {
     // Every component installed or up to date
     public bool Succeeded => Results.All(result => result.Outcome is ToolOutcome.Installed or ToolOutcome.UpToDate);
@@ -18,7 +18,7 @@ public sealed record ToolInstallReport(IReadOnlyList<ToolInstallResult> Results)
 
 // Installs components one at a time, the ones they need first: each with its root's lock held (a file every TT Lab of the user takes, two of
 // them installing at once wait for each other), a failure stopping the components needing it while the others go on, every outcome logged
-public static class ToolsInstaller
+internal static class ToolsInstaller
 {
     public static async Task<ToolInstallReport> InstallAsync(IReadOnlyList<ToolComponent> components, ToolInstallContext context, CancellationToken cancellationToken)
     {

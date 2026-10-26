@@ -4,7 +4,7 @@ using Avalonia.Controls;
 namespace TT_Lab.ModManager.Views;
 
 // A question with two answers, true for the first
-public partial class MessageWindow : Window
+internal partial class MessageWindow : Window
 {
     public MessageWindow()
     {

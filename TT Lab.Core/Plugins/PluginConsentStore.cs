@@ -12,13 +12,13 @@ namespace TT_Lab.Plugins;
 
 // A consent the user gave to run the core part of a plugin mods carry: the plugin's ID and version, the SHA-256 of the part the consent is
 // bound to (another part of the version asks again), the mods that carried it then and when it was given
-public sealed record AllowedPlugin(string Id, string Version, string CorePartSha256, IReadOnlyList<string> CarriedBy, DateTimeOffset Allowed);
+internal sealed record AllowedPlugin(string Id, string Version, string CorePartSha256, IReadOnlyList<string> CarriedBy, DateTimeOffset Allowed);
 
 // The consents remembered to run the core parts of the plugins mods carry, by plugin ID, version and the part's SHA-256 (consents.json:
 // TT Lab's in the plugins folder, the ModManager's in its own folder). Every program of the computer can share a file, so a change reads it
 // again, kept to itself by a lock file, and writes it through a temporary file; a file that doesn't read remembers nothing, so everything is
 // asked again
-public sealed class PluginConsentStore
+internal sealed class PluginConsentStore
 {
     public const string FileName = "consents.json";
     private const int CurrentFormat = 1;

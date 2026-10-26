@@ -10,7 +10,7 @@ namespace TT_Lab.Project.Build;
 /// <summary>
 /// The project's build profiles, one JSON file each in the project's profiles folder
 /// </summary>
-public sealed class BuildProfileLibrary
+internal sealed class BuildProfileLibrary
 {
     public const string FolderName = "profiles";
     private static readonly Regex UnsafeCharacters = new("[^A-Za-z0-9 _.-]+", RegexOptions.Compiled);

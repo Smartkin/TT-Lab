@@ -3,7 +3,7 @@ using Twinsanity.TwinsanityInterchange.Common.Collision;
 
 namespace TT_Lab.AssetData.Instance.Collision;
 
-public class CollisionGroup
+internal class CollisionGroup
 {
     public UInt32 Count { get; set; }
     public UInt32 FirstTriangle { get; set; }

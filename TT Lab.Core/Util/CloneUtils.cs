@@ -7,7 +7,7 @@ using System.Reflection;
 
 namespace TT_Lab.Util
 {
-    static public class CloneUtils
+    static internal class CloneUtils
     {
         /// <summary>
         /// Deep clone. Use ONLY when all other Cloning procedures do not apply.

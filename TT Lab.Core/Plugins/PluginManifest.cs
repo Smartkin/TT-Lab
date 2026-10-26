@@ -10,12 +10,12 @@ using PluginApiVersions = TT_Lab.Plugins.PluginApi;
 namespace TT_Lab.Plugins;
 
 // A plugin part's assembly (a path inside its part's folder, '/' between folders) and its entry type
-public sealed record PluginPart(string Assembly, string Entry);
+internal sealed record PluginPart(string Assembly, string Entry);
 
 // A plugin's plugin.json: its ID (a mod ID's grammar, author.name), name, version (semver), the plugin API it was built against, who made
 // it, and its parts: a core part of the core alone and an editor part of TT Lab's, at least one. Read strictly (a key this TT Lab doesn't
 // know is refused) and written the same bytes for the same manifest. WhyInvalid tells what's wrong with what was read
-public sealed class PluginManifest
+internal sealed class PluginManifest
 {
     public const int CurrentFormat = 1;
     public const string FileName = "plugin.json";

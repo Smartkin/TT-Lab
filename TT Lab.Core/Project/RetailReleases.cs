@@ -11,7 +11,7 @@ namespace TT_Lab.Project;
 /// The release of the game a project's version is unpacked from (<see cref="Project.Releases"/>): read from a folder of the version's game
 /// files (<see cref="DiscRelease"/>, the executable and the files unpacking reads), and checked against the one the project was made from
 /// </summary>
-public static class RetailReleases
+internal static class RetailReleases
 {
     /// <summary>
     /// The release of the version's game files in the folder with their fingerprint, what a project and its mods record. Throws an

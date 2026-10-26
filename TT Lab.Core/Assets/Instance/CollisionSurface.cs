@@ -9,7 +9,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 
 namespace TT_Lab.Assets.Instance;
 
-public class CollisionSurface : SerializableInstance
+internal class CollisionSurface : SerializableInstance
 {
     public static readonly Color[] DefaultColors =
     [

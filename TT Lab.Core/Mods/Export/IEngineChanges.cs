@@ -7,7 +7,7 @@ namespace TT_Lab.Mods.Export;
 
 // What exporting a mod needs of the engine: whether the project's engine changes can go into it, and their files (the engine gives itself
 // as ModProviders.EngineChanges)
-public interface IEngineChanges
+internal interface IEngineChanges
 {
     // Why the project's engine changes can't be exported now, none when they can or there are none
     string? WhyNotExportable(IProject project);

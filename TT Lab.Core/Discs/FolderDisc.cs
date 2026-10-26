@@ -6,7 +6,7 @@ namespace TT_Lab.Discs;
 
 // A disc's files copied into a folder: every file under it, a link to a file as the file it leads to, links to folders not followed (they
 // can lead back up)
-public sealed class FolderDisc : DiscSource
+internal sealed class FolderDisc : DiscSource
 {
     private readonly Dictionary<DiscEntry, string> _paths = new();
 

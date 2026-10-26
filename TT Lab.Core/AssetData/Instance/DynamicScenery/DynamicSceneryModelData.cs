@@ -18,14 +18,14 @@ using Transformation = Twinsanity.TwinsanityInterchange.Common.DynamicScenery.Tr
 
 namespace TT_Lab.AssetData.Instance.DynamicScenery;
 
-public struct DynamicModelAnimationSample
+internal struct DynamicModelAnimationSample
 {
     public (float, System.Numerics.Vector3) Translation;
     public (float, System.Numerics.Quaternion) Rotation;
 }
 
 [ReferencesAssets]
-public class DynamicSceneryModelData
+internal class DynamicSceneryModelData
 {
     /// <summary>
     /// The convex hulls the game collides the model with, in its space

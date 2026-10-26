@@ -8,7 +8,7 @@ using TT_Lab.ModManager.ViewModels;
 
 namespace TT_Lab.ModManager.Views;
 
-public partial class MainWindow : Window
+internal partial class MainWindow : Window
 {
     private static readonly DataFormat<string> DraggedMod = DataFormat.CreateStringApplicationFormat("TTLabModId");
 

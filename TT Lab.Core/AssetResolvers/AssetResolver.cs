@@ -6,7 +6,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.AssetResolvers;
 
-public abstract class AssetResolver<TTwinItem> : IAssetResolver where TTwinItem : ITwinItem
+internal abstract class AssetResolver<TTwinItem> : IAssetResolver where TTwinItem : ITwinItem
 {
     protected readonly Dictionary<string, uint> HashChecker = [];
     private readonly Dictionary<string, LabURI> _uriByHash = [];

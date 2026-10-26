@@ -13,7 +13,7 @@ namespace TT_Lab.Tools.Engine.Mods;
 // What installing an engine mod's changes takes (the decomp design's 5.3): its files checked against its manifest's section (Verify) and the
 // player's executable patched into the mod's (BuildExecutable). The ModManager's installs and a TT Lab project that depends on an engine mod
 // without engine sources of its own (its Build ISO) go through it
-public static class EngineInstall
+internal static class EngineInstall
 {
     // What's wrong with an engine mod's files, none when they're the ones its section names: a format this TT Lab reads, every file of its SHA-256
     // and the binary patch made on the retail executable the section names, giving the executable it names (the source patch only applies

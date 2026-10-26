@@ -25,7 +25,7 @@ namespace TT_Lab.Assets.Code;
 /// <param name="Asset">The asset found, the default chunk's particles for a particle system</param>
 /// <param name="SystemIndex">A particle system's index among the default chunk's, none for the other kinds</param>
 /// <param name="Value">What the reference compiles to: the asset's ID as the build writes it, a particle system's index</param>
-public sealed record ScriptTarget(AgentLabReferenceKind Kind, IAsset Asset, int? SystemIndex, long Value)
+internal sealed record ScriptTarget(AgentLabReferenceKind Kind, IAsset Asset, int? SystemIndex, long Value)
 {
     /// <summary>
     /// A particle system's name, none for the other kinds
@@ -41,7 +41,7 @@ public sealed record ScriptTarget(AgentLabReferenceKind Kind, IAsset Asset, int?
 /// <summary>
 /// A reference looked up: what it finds, or why it finds nothing, and what may be wrong with what it found
 /// </summary>
-public readonly record struct ScriptLookup(ScriptTarget? Target, string? Error, string? Warning)
+internal readonly record struct ScriptLookup(ScriptTarget? Target, string? Error, string? Warning)
 {
     public static ScriptLookup Found(ScriptTarget target, string? warning = null) => new(target, null, warning);
 
@@ -52,7 +52,7 @@ public readonly record struct ScriptLookup(ScriptTarget? Target, string? Error, 
 /// What a script's references name, the targets of each kind in the order they were first looked up: what a build brings into the chunks the
 /// script runs in (the graphs it runs, the objects it makes instances of), and what its file depends on
 /// </summary>
-public sealed class ScriptReferenceSet
+internal sealed class ScriptReferenceSet
 {
     public static ScriptReferenceSet Empty { get; } = new([], []);
 
@@ -115,7 +115,7 @@ public sealed class ScriptReferenceSet
 /// (<see cref="DefaultParticleSystems"/>). The build writes what the build gives assets (<see cref="IAsset.ExportTwinID"/>), a particle
 /// system's index. Names are found through an index per scope, made again once assets of the kind come or go
 /// </summary>
-public static class ScriptReferences
+internal static class ScriptReferences
 {
     private const string UriPrefix = AgentLabReferenceSite.UriPrefix;
 

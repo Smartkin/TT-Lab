@@ -8,7 +8,7 @@ namespace TT_Lab.Discs;
 // An Xbox executable's (default.xbe's) certificate: the game's title ID and name, the regions it plays in and its version, what tells the
 // Xbox releases of a game apart. The header ("XBEH") has the image's base address at 0x104 and the certificate's at 0x118, the certificate
 // its title ID at 8, the title's name (40 UTF-16 characters) at 0xC, the regions at 0xA0, the disc's number at 0xA8 and the version at 0xAC
-public sealed record XbeCertificate(UInt32 TitleId, string TitleName, UInt32 Regions, UInt32 DiscNumber, UInt32 Version)
+internal sealed record XbeCertificate(UInt32 TitleId, string TitleName, UInt32 Regions, UInt32 DiscNumber, UInt32 Version)
 {
     // Crash Twinsanity's
     public const UInt32 TwinsanityTitleId = 0x56550036;

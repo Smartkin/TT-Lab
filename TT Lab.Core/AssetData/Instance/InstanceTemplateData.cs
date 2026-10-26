@@ -20,7 +20,7 @@ namespace TT_Lab.AssetData.Instance;
 // The game reads templates into a table it never looks up again, so what a template holds besides its object, starters and
 // properties is the tools' copy of the object's header, made again from the object when it's built
 [ReferencesAssets]
-public class InstanceTemplateData : AbstractAssetData
+internal class InstanceTemplateData : AbstractAssetData
 {
     // The properties' header counts them in bytes
     public const int MaxProperties = 255;
@@ -147,7 +147,7 @@ public class InstanceTemplateData : AbstractAssetData
         return factory.GenerateTemplate(ms);
     }
 
-    public override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
+    internal override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
         int? layoutId = null)
     {
         var codeSection = section.GetRoot().GetItem<ITwinSection>(Constants.LEVEL_CODE_SECTION);

@@ -18,7 +18,7 @@ namespace TT_Lab.Assets;
 /// An asset's files as TT Lab reads them: its metadata file into an asset, a game's asset with the values of its layers' overrides
 /// (<see cref="OverrideStore"/>) merged in
 /// </summary>
-public static class AssetFiles
+internal static class AssetFiles
 {
     private static readonly JsonSerializer ContractSerializer = JsonSerializer.CreateDefault();
     private static readonly ConcurrentDictionary<Type, Type?> DataTypes = new();

@@ -13,7 +13,7 @@ namespace TT_Lab.AssetData.Instance.Scenery;
 /// The material placeholder shapes are drawn with: a checker of two greys a unit a square like a new chunk's ground, one of each version
 /// of the game, made the first time a placeholder is
 /// </summary>
-public static class SceneryPlaceholders
+internal static class SceneryPlaceholders
 {
     /// <summary>
     /// The checker material's ID among materials made out of a model file's (<see cref="TlmMaterials.BlenderMaterialParameter"/>), with its

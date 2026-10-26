@@ -12,7 +12,7 @@ namespace TT_Lab.Tools.Pcsx2;
 /// The game settings of the patched executable's CRC turn the host file system and PINE on only for it, and TT Lab talks to PINE on
 /// a slot of its own, out of the way of a PCSX2 the user runs with it on
 /// </summary>
-public sealed class Pcsx2Install
+internal sealed class Pcsx2Install
 {
     public const string FlatpakId = "net.pcsx2.PCSX2";
     public const int PineSlot = 28111;

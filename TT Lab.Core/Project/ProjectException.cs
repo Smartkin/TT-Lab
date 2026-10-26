@@ -7,7 +7,7 @@ namespace TT_Lab.Project
     /// Occurs when a project didn't open correctly
     /// </summary>
     [Serializable]
-    public class ProjectException : Exception
+    internal class ProjectException : Exception
     {
         public ProjectException() { }
         public ProjectException(string message) : base(message) { }

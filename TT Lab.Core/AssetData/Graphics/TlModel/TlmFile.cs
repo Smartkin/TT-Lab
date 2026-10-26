@@ -12,7 +12,7 @@ namespace TT_Lab.AssetData.Graphics.TlModel;
 /// <summary>
 /// A TT Lab model file: a JSON tree with its arrays in binary data next to it, see BlenderTools/TLM.md
 /// </summary>
-public sealed class TlmFile
+internal sealed class TlmFile
 {
     public const UInt32 FormatVersion = 2;
     private static readonly Byte[] Magic = "TLM\0"u8.ToArray();

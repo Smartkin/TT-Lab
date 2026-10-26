@@ -37,9 +37,9 @@ public sealed class FakeRelease : IDisposable
 
     public GamePlatform Platform => Disc.Platform;
 
-    public ReleaseRecord Record { get; }
+    internal ReleaseRecord Record { get; }
 
-    public DetectedRelease Detected => new(Platform, Record.Id, Record.Name, Record.Executable, Record.ExecutableSha256);
+    internal DetectedRelease Detected => new(Platform, Record.Id, Record.Name, Record.Executable, Record.ExecutableSha256);
 
     public static FakeRelease Make(GamePlatform platform = GamePlatform.PS2)
     {

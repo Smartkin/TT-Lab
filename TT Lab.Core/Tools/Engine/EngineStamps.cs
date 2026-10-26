@@ -13,7 +13,7 @@ namespace TT_Lab.Tools.Engine;
 // compile and the link up to date itself (depfiles); these cover what it can't see: the split's inputs, and the files configure.py lists
 // and the paths it writes into build.ninja (the toolchain's, the Python's, the folder's own: a moved project configures again, the asm holds no
 // absolute paths and isn't split again)
-public sealed record EngineStamps
+internal sealed record EngineStamps
 {
     public const string FileName = "state.json";
 

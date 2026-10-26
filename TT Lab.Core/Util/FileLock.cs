@@ -9,7 +9,7 @@ namespace TT_Lab.Util;
 // A lock on a file that holds between processes (TT Labs and ModManagers sharing the user's folders) and within one: the file is opened with
 // FileShare.None, which Windows refuses every other open of and .NET on Linux takes as an exclusive flock of the open file. The file stays
 // once it's let go of: deleting it would let a process still waiting on the old file and another making a new one both hold the lock
-public sealed class FileLock : IDisposable
+internal sealed class FileLock : IDisposable
 {
     private const int FirstWaitMilliseconds = 10;
     private const int LongestWaitMilliseconds = 250;

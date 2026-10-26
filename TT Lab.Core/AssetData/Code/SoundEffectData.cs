@@ -11,7 +11,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 namespace TT_Lab.AssetData.Code;
 
 [Editable(Caption = "SFX Editor", Editor = EditorKeys.SoundEffect, Orientation = EditorOrientation.Top)]
-public sealed class SoundEffectData : AbstractAssetData
+internal sealed class SoundEffectData : AbstractAssetData
 {
     public SoundEffectData(IAsset asset) : base(asset)
     {

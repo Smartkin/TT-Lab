@@ -13,7 +13,7 @@ namespace TT_Lab.AssetData.Graphics.Shaders;
 /// the next value of every frame from its animated index. Every edit works on a copy made from the game's bytes, so what it doesn't touch
 /// stays as it was
 /// </summary>
-public static class ShaderAnimationTracks
+internal static class ShaderAnimationTracks
 {
     public const int Count = 6;
     public const int DefaultFramesPerSecond = 30;

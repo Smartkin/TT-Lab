@@ -23,7 +23,7 @@ namespace TT_Lab.Assets.Factory;
 /// TT Lab gave edited copies and animations made in Blender IDs from 0x8000 up, which the game took for the IDs from 0 up: the beach's
 /// copy of Crash's idle (0x8000) took the place of a model's own idle (0), which the model then played on a skeleton it wasn't made for
 /// </remarks>
-public sealed class AnimationIds
+internal sealed class AnimationIds
 {
     /// <summary>
     /// How many animations the game's table has room for (AnimationCapacity)

@@ -10,7 +10,7 @@ namespace TT_Lab.Discs;
 // An Xbox disc image (XDVDFS, what Libraries.XboxImageMaker writes): the volume descriptor 32 sectors into the game's partition, which is at
 // the image's start or, in a redump, after a small video partition; every directory a table of entries forming a binary tree of their names,
 // 0xFF past the last. Sectors are counted from the partition's start
-public sealed class XdvdfsImage : DiscSource
+internal sealed class XdvdfsImage : DiscSource
 {
     public const int SectorSize = 2048;
     private const long VolumeDescriptorSector = 32;

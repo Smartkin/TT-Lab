@@ -13,7 +13,7 @@ namespace TT_Lab.AssetData.Instance.Scenery;
 /// so undo puts them back to the bit. Undone through the middle's or the half size's setter they were only as close as floats get, and a
 /// middle typed far enough out to round the half size away lost it for good
 /// </summary>
-public sealed record SceneryBounds
+internal sealed record SceneryBounds
 {
     public SceneryBounds(System.Numerics.Vector3 min, System.Numerics.Vector3 max)
     {

@@ -6,7 +6,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.SM;
 
 namespace TT_Lab.Assets.Instance
 {
-    public class ChunkLinks : SerializableInstance
+    internal class ChunkLinks : SerializableInstance
     {
         public override bool IsInScenery => true;
         public override UInt32 Section => Constants.SCENERY_LINK_ITEM;

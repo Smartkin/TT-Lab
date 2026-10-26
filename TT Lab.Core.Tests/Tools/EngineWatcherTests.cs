@@ -92,9 +92,10 @@ public sealed class EngineWatcherTests : IDisposable
     [InlineData("src/game/a.cpp~", EngineChanges.None)]
     [InlineData("src/game/4913", EngineChanges.None)]
     [InlineData("src/game/a.cpp.tmp", EngineChanges.None)]
-    public void APathChangesWhatItsReadFor(string path, EngineChanges changes)
+    public void APathChangesWhatItsReadFor(string path, object changes)
     {
-        Assert.Equal(changes, EngineWatcher.ChangeOf(path));
+        // EngineChanges is the core's own, a test method's parameters are public
+        Assert.Equal((EngineChanges)changes, EngineWatcher.ChangeOf(path));
     }
 
     [Fact]

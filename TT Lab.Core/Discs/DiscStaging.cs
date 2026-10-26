@@ -13,13 +13,13 @@ namespace TT_Lab.Discs;
 /// what takes a staged file's place is a file of its own made next to it, the staged one is taken away and the new one moved in. Paths are
 /// matched without case, the consoles' file systems don't tell names apart
 /// </summary>
-public static class DiscStaging
+internal static class DiscStaging
 {
     /// <summary>
     /// What a <see cref="Sync(string, string, IReadOnlyCollection{string}, CancellationToken)"/> did: the files it linked, copied where
     /// linking failed and removed, and the ones that were up to date
     /// </summary>
-    public sealed record SyncResult(int Linked, int Copied, int Removed, int Unchanged);
+    internal sealed record SyncResult(int Linked, int Copied, int Removed, int Unchanged);
 
     /// <summary>
     /// Makes the staging folder the source's: every file linked, copied where linking fails and the size or write time differ, and what the

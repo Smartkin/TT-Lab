@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:TT_Lab.ModManager.ViewModels"
-        x:Class="TT_Lab.ModManager.Views.MainWindow"
+        x:Class="TT_Lab.ModManager.Views.MainWindow" x:ClassModifier="internal"
         x:DataType="vm:MainViewModel"
         Title="{Binding Title}"
         Width="1280" Height="780" MinWidth="820" MinHeight="520"

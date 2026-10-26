@@ -7,7 +7,7 @@ using Twinsanity.TwinsanityInterchange.Enumerations;
 
 namespace TT_Lab.Services.Implementations;
 
-public class TwinIdGeneratorService<T> : ITwinIdGeneratorService where T : IAsset
+internal class TwinIdGeneratorService<T> : ITwinIdGeneratorService where T : IAsset
 {
     public virtual UInt32 GenerateTwinId()
     {
@@ -25,7 +25,7 @@ public class TwinIdGeneratorService<T> : ITwinIdGeneratorService where T : IAsse
 // apart, an ID past the other version's elements left a gap in this one's (the default chunk's surfaces are found by their ID). The
 // chunk's package is its home package, what the project added to one of the game's chunks is numbered with the game's, and what the
 // project took out of it keeps its ID (it's still an asset of the chunk's path)
-public class TwinIdGeneratorServiceInstance(Type type, Enums.Layouts layout, string chunk, LabURI package) : ITwinIdGeneratorService
+internal class TwinIdGeneratorServiceInstance(Type type, Enums.Layouts layout, string chunk, LabURI package) : ITwinIdGeneratorService
 {
     public UInt32 GenerateTwinId()
     {
@@ -42,7 +42,7 @@ public class TwinIdGeneratorServiceInstance(Type type, Enums.Layouts layout, str
     }
 }
 
-public class TwinIdGeneratorServiceFolder : TwinIdGeneratorService<Folder>
+internal class TwinIdGeneratorServiceFolder : TwinIdGeneratorService<Folder>
 {
     public override UInt32 GenerateTwinId()
     {
@@ -50,7 +50,7 @@ public class TwinIdGeneratorServiceFolder : TwinIdGeneratorService<Folder>
     }
 }
 
-public class TwinIdGeneratorServiceBehaviour : TwinIdGeneratorService<BehaviourGraph>
+internal class TwinIdGeneratorServiceBehaviour : TwinIdGeneratorService<BehaviourGraph>
 {
     public override UInt32 GenerateTwinId()
     {

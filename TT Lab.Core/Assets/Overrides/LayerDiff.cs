@@ -13,7 +13,7 @@ namespace TT_Lab.Assets.Overrides;
 /// order for a list whose order doesn't matter), every element with a key of its own. Other lists, and keyed lists that aren't, are
 /// compared element by element while their length is the same and are one value otherwise
 /// </remarks>
-public static class LayerDiff
+internal static class LayerDiff
 {
     public static OverrideDelta Of(JObject below, JObject current, ListRules rules)
     {

@@ -14,7 +14,7 @@ namespace TT_Lab.Assets.Factory;
 /// Every instance resolves its object, so an asset only goes into the chunk the first time. Assets being resolved are skipped when
 /// something they refer to refers back to them
 /// </remarks>
-public sealed class ChunkResolution
+internal sealed class ChunkResolution
 {
     private readonly HashSet<IAsset> _inProgress = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<(IAsset Asset, ITwinSection Section)> _resolved = new(new ResolvedComparer());

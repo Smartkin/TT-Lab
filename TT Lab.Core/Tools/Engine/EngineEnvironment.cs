@@ -13,7 +13,7 @@ namespace TT_Lab.Tools.Engine;
 // What the engine's tools are run with: TT Lab's own environment scrubbed of what would change what they do (the user's Python, a PS2DEV of
 // their own, the decomp's own variables), the toolset's PS2DEV, PS2SDK and venv, Python's UTF-8 and C's quotes. TT Lab never writes the
 // decomp's local.json, its variables win over it anyway
-public static class EngineEnvironment
+internal static class EngineEnvironment
 {
     public static readonly IReadOnlyList<string> Removed =
     [
@@ -143,7 +143,7 @@ public static class EngineEnvironment
 }
 
 // The engine's tools aren't there or don't run: the problems name what gets each (Tools > Install the tools, Preferences > Engine)
-public sealed class EngineToolsMissingException : Exception
+internal sealed class EngineToolsMissingException : Exception
 {
     public EngineToolsMissingException(IReadOnlyList<string> problems)
         : base("The engine's tools aren't ready: " + string.Join(" ", problems.Select(problem => problem.TrimEnd('.') + ".")))

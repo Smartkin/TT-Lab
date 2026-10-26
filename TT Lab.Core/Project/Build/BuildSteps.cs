@@ -24,7 +24,7 @@ public static class BuildSteps
         ExtensionLedger.AddRegistry(nameof(BuildSteps), id => Remove((string)id));
     }
 
-    public static IReadOnlyList<BuildStep> All => _steps;
+    internal static IReadOnlyList<BuildStep> All => _steps;
 
     // A plugin's step can't take the ID of TT Lab's or another plugin's. Registered again, the last one is kept in the first one's place
     public static void Register(BuildStep step)

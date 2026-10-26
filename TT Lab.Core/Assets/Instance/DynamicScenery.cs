@@ -6,7 +6,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.SM;
 
 namespace TT_Lab.Assets.Instance
 {
-    public class DynamicScenery : SerializableInstance
+    internal class DynamicScenery : SerializableInstance
     {
         protected override String DataExt => ".tlm";
         

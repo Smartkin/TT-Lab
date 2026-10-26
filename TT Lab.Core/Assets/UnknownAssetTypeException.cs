@@ -6,7 +6,7 @@ namespace TT_Lab.Assets;
 /// An asset file names a type TT Lab doesn't make assets of: none of its own, none a loaded plugin registered (opening a project names the
 /// discovered plugin that defines it, <see cref="ProjectPlugins.DefinedBy"/>)
 /// </summary>
-public sealed class UnknownAssetTypeException(string typeKey) : ProjectException($"unknown asset type {typeKey}")
+internal sealed class UnknownAssetTypeException(string typeKey) : ProjectException($"unknown asset type {typeKey}")
 {
     public string TypeKey { get; } = typeKey;
 }

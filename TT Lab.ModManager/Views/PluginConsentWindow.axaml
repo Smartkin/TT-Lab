@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="TT_Lab.ModManager.Views.PluginConsentWindow"
+        x:Class="TT_Lab.ModManager.Views.PluginConsentWindow" x:ClassModifier="internal"
         Title="Run a mod's plugin?"
         Width="520" SizeToContent="Height" CanResize="False" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
     <StackPanel Margin="14" Spacing="10">

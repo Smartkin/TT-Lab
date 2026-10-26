@@ -6,7 +6,7 @@ using Twinsanity.AgentLab.Syntax;
 namespace TT_Lab.Blueprints;
 
 // What a layout makes of a script's text changing under it
-public static class BlueprintContinuity
+internal static class BlueprintContinuity
 {
     // A state renamed in the code keeps its card's place: when the new script has one name the old one hasn't and lacks one it had, or
     // their states differ only by names at the same places, each old name's entry goes to the new name (one the new name has already

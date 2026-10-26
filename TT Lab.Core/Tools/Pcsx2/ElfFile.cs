@@ -7,7 +7,7 @@ using System.Text;
 namespace TT_Lab.Tools.Pcsx2;
 
 // A symbol of an ELF's symbol table: its value is its address for the game's data
-public readonly record struct ElfSymbol(string Name, UInt32 Value, UInt32 Size, byte Info, UInt16 SectionIndex)
+internal readonly record struct ElfSymbol(string Name, UInt32 Value, UInt32 Size, byte Info, UInt16 SectionIndex)
 {
     private const byte GlobalBinding = 1;
 
@@ -18,12 +18,12 @@ public readonly record struct ElfSymbol(string Name, UInt32 Value, UInt32 Size, 
 
 // A loaded segment (PT_LOAD): where its bytes are in the file and the address they go to. Past FileSize up to MemorySize it's zeros the
 // file doesn't have (.bss)
-public readonly record struct ElfSegment(UInt32 Offset, UInt32 Address, UInt32 FileSize, UInt32 MemorySize);
+internal readonly record struct ElfSegment(UInt32 Offset, UInt32 Address, UInt32 FileSize, UInt32 MemorySize);
 
 // A 32 bit little endian ELF as the PS2's executables are, read for what playing a development build needs: its loaded segments, its
 // symbol table by the names in its linked string table, and the words its segments put at an address. Every offset and count is checked
 // against the file, a file that isn't one is an InvalidDataException
-public sealed class ElfFile
+internal sealed class ElfFile
 {
     private const UInt32 LoadSegment = 1;
     private const UInt32 SymbolTableSection = 2;

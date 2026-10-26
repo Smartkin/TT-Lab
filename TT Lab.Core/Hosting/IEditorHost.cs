@@ -6,7 +6,7 @@ using TT_Lab.Assets;
 namespace TT_Lab.Hosting;
 
 // What the core asks of the hosting program's open editors (TT Lab's tabs) before and after it changes assets they may show
-public interface IEditorHost
+internal interface IEditorHost
 {
     // Closes the editors showing any of the assets, asking about their unsaved changes first: false when that was cancelled
     Task<bool> CloseEditorsReferencing(IReadOnlySet<LabURI> assets);
@@ -49,7 +49,7 @@ public interface IEditorHost
 }
 
 // The host sets its own as it starts (TT Lab's CoreWiring), a program without editors leaves it null
-public static class EditorHost
+internal static class EditorHost
 {
     public static IEditorHost? Current { get; set; }
 }

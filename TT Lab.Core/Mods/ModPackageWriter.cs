@@ -9,7 +9,7 @@ namespace TT_Lab.Mods;
 // PNGs stored as they are (they're compressed already), every entry dated when the mod was exported, so the same mod is the same bytes.
 // Finish checks the entries the way opening the package does (ModPackageLayout.Check: every file the manifest needs, named exactly); a
 // package written without them isn't one TT Lab opens
-public sealed class ModPackageWriter : IDisposable
+internal sealed class ModPackageWriter : IDisposable
 {
     private static readonly DateTimeOffset EarliestZipTime = new(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset LatestZipTime = new(2107, 12, 31, 0, 0, 0, TimeSpan.Zero);

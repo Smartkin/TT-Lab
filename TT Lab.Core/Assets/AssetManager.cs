@@ -31,7 +31,7 @@ public class AssetManager
     // Lookups a build output depends on by a value of what they find, not by the asset (Unrecorded)
     private readonly AsyncLocal<bool> _unrecorded = new();
 
-    public IDisposable RecordAccessedAssets(ConcurrentDictionary<IAsset, byte> accessedAssets)
+    internal IDisposable RecordAccessedAssets(ConcurrentDictionary<IAsset, byte> accessedAssets)
     {
         var previous = _accessedAssets.Value;
         _accessedAssets.Value = accessedAssets;
@@ -112,14 +112,14 @@ public class AssetManager
     /// </summary>
     internal event Action<LabURI, IAsset>? Removed;
 
-    public AssetManager() { }
+    internal AssetManager() { }
 
-    public AssetManager(Dictionary<LabURI, IAsset> assets)
+    internal AssetManager(Dictionary<LabURI, IAsset> assets)
     {
         AddAllAssets(assets);
     }
 
-    public void AddAllAssets(Dictionary<LabURI, IAsset> assets)
+    internal void AddAllAssets(Dictionary<LabURI, IAsset> assets)
     {
         foreach (var ass in assets)
         {
@@ -137,7 +137,7 @@ public class AssetManager
     /// THIS METHOD SHOULD ONLY BE USED WHEN YOU ARE SURE THAT DUPLICATES ARE SKIPPED INTENTIONALLY.
     /// AS THIS SKIPS LOGGING A WARNING INTO A LOG CONSOLE OF TT Lab
     /// </remarks>
-    public void TryAddAsset(LabURI uri, IAsset asset)
+    internal void TryAddAsset(LabURI uri, IAsset asset)
     {
         if (KeepInScope(asset))
         {
@@ -158,7 +158,7 @@ public class AssetManager
     /// </summary>
     /// <param name="uri">Asset's unique resource identifier</param>
     /// <param name="asset">Asset to add</param>
-    public void AddAsset(LabURI uri, IAsset asset)
+    internal void AddAsset(LabURI uri, IAsset asset)
     {
         if (KeepInScope(asset))
         {
@@ -196,7 +196,7 @@ public class AssetManager
     /// THIS METHOD SHOULD ONLY BE USED WHEN YOU ARE SURE THAT DUPLICATES ARE SKIPPED INTENTIONALLY.
     /// AS THIS SKIPS LOGGING A WARNING INTO A LOG CONSOLE OF TT Lab
     /// </remarks>
-    public void TryAddAsset(IAsset asset)
+    internal void TryAddAsset(IAsset asset)
     {
         asset.RegenerateLinks();
         TryAddAsset(asset.URI, asset);
@@ -206,7 +206,7 @@ public class AssetManager
     /// Adds the asset to the manager
     /// </summary>
     /// <param name="asset">Asset to add</param>
-    public void AddAsset(IAsset asset)
+    internal void AddAsset(IAsset asset)
     {
         asset.RegenerateLinks();
         AddAsset(asset.URI, asset);
@@ -217,7 +217,7 @@ public class AssetManager
     /// <para>Adds an asset to delayed import stage</para>
     /// </summary>
     /// <param name="asset">Asset to add</param>
-    public void AddAssetToImport(IAsset asset)
+    internal void AddAssetToImport(IAsset asset)
     {
         lock (_assetAccessLock)
         {
@@ -230,7 +230,7 @@ public class AssetManager
     /// </summary>
     /// <param name="keep">Assets that must stay even if their owner isn't loaded</param>
     /// <returns>Amount of removed assets</returns>
-    public int RemoveOrphanedInternalAssets(IReadOnlySet<LabURI> keep)
+    internal int RemoveOrphanedInternalAssets(IReadOnlySet<LabURI> keep)
     {
         var removedAssets = 0;
         bool removedAny;
@@ -264,7 +264,7 @@ public class AssetManager
     /// Removes the asset from the manager
     /// </summary>
     /// <param name="uri">Asset's unique resource identifier</param>
-    public void RemoveAsset(IAsset asset)
+    internal void RemoveAsset(IAsset asset)
     {
         // The internal assets a build's data makes are its scope's
         if (asset.IsInternal && AssetDataScope.Current is { } scope && scope.RemoveInternalAsset(asset))
@@ -755,7 +755,7 @@ public class AssetManager
     /// 
     /// </summary>
     /// <returns>All assets queued for delayed import stage</returns>
-    public ImmutableList<IAsset> GetAssetsToImport()
+    internal ImmutableList<IAsset> GetAssetsToImport()
     {
         lock (_assetAccessLock)
         {

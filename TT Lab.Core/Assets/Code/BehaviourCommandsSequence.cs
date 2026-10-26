@@ -8,7 +8,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 
 namespace TT_Lab.Assets.Code
 {
-    public class BehaviourCommandsSequence : SerializableAsset
+    internal class BehaviourCommandsSequence : SerializableAsset
     {
         protected override String DataExt => ".lab";
         public override UInt32 Section => Constants.CODE_BEHAVIOUR_COMMANDS_SEQUENCES_SECTION;
@@ -26,7 +26,7 @@ namespace TT_Lab.Assets.Code
             GenerateBehaviourGraphLinks(codeModel, package, variant);
         }
 
-        public override void PostDeserialize()
+        internal override void PostDeserialize()
         {
             base.PostDeserialize();
             foreach (var graphLink in BehaviourGraphLinks)

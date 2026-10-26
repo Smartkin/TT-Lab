@@ -8,17 +8,17 @@ using TT_Lab.Util;
 namespace TT_Lab.Blueprints;
 
 // The top left corner of a card, frame or note on a blueprint's canvas, in its pixels, Y going down
-public readonly record struct BlueprintPoint(int X, int Y);
+internal readonly record struct BlueprintPoint(int X, int Y);
 
 // A frame grouping the cards that lie within it
-public sealed record BlueprintGroup(string Id, string Title, int X, int Y, int Width, int Height);
+internal sealed record BlueprintGroup(string Id, string Title, int X, int Y, int Width, int Height);
 
 // A note on the canvas, as tall as its text
-public sealed record BlueprintComment(string Id, string Text, int X, int Y, int Width);
+internal sealed record BlueprintComment(string Id, string Text, int X, int Y, int Width);
 
 // Where a behaviour graph's blueprint has its states' cards (by the states' names), frames and notes: what its .blab file keeps. The
 // override engine walks its properties for the file's lists (BP0's sidecar), so they're named the way the file names them
-public sealed record BlueprintLayout
+internal sealed record BlueprintLayout
 {
     private static readonly ImmutableSortedDictionary<string, BlueprintPoint> NoStates =
         ImmutableSortedDictionary.Create<string, BlueprintPoint>(NaturalStringComparer.Instance);

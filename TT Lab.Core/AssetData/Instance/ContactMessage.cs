@@ -12,7 +12,7 @@ namespace TT_Lab.AssetData.Instance;
 /// What touching a collision surface does to the agent it reaches (the game's ContactMessage, <see cref="TwinContactMessage"/>)
 /// </summary>
 [JsonObject]
-public class ContactMessage : IDocumentModel
+internal class ContactMessage : IDocumentModel
 {
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "Where the contact was, its W the push of a physical contact. 0 on every retail surface")]

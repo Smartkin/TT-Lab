@@ -10,7 +10,7 @@ namespace TT_Lab.Assets.Overrides;
 /// Unpacking the game writes its packages whatever the mode (<see cref="RetailWrites.AllowAll"/>). The packages of the mods a project depends
 /// on are read-only whatever the mode, and so is every package of a composed project (<see cref="IProject.IsComposed"/>)
 /// </remarks>
-public static class PackageAccess
+internal static class PackageAccess
 {
     /// <summary>
     /// Whether the package, or the package of an asset's URI, is one of the game's: Global PS2, PS2, Global XBOX or XBOX
@@ -98,7 +98,7 @@ public static class PackageAccess
 /// <summary>
 /// A write into a read-only package that TT Lab refuses, naming what it was and why
 /// </summary>
-public sealed class ReadOnlyPackageException(string message, LabURI package) : ProjectException(message)
+internal sealed class ReadOnlyPackageException(string message, LabURI package) : ProjectException(message)
 {
     /// <summary>
     /// The read-only package

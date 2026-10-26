@@ -6,7 +6,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM;
 
 namespace TT_Lab.AssetResolvers;
 
-public class CollisionResolver : AssetResolver<ITwinCollision>
+internal class CollisionResolver : AssetResolver<ITwinCollision>
 {
     public override void CreateAssetsFromChunk(ITwinSection chunk, Package package)
     {

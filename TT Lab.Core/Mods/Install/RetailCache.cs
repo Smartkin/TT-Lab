@@ -18,7 +18,7 @@ namespace TT_Lab.Mods.Install;
 /// A release's cache in the ModManager's data folder (<c>releases/&lt;release id&gt;-&lt;fingerprint[..12]&gt;</c>): the disc's files copied,
 /// the game's packages unpacked of them, the composed project's build folder, an install's output tree, and the lock its installs hold
 /// </summary>
-public sealed record CachedRelease(string Folder, ReleaseRecord Record)
+internal sealed record CachedRelease(string Folder, ReleaseRecord Record)
 {
     public GamePlatform Platform => Enum.Parse<GamePlatform>(Record.Platform);
 
@@ -47,14 +47,14 @@ public sealed record CachedRelease(string Folder, ReleaseRecord Record)
 /// A release's cache as the data folder has it (the settings' list of them): its record and unpack format, none when its record doesn't read,
 /// and the bytes it takes
 /// </summary>
-public sealed record CachedReleaseInfo(string Folder, ReleaseRecord? Record, int? UnpackFormat, long Bytes);
+internal sealed record CachedReleaseInfo(string Folder, ReleaseRecord? Record, int? UnpackFormat, long Bytes);
 
 /// <summary>
 /// The releases' caches: the disc's game files and the game's packages unpacked of them, made once per release and made again when TT Lab
 /// unpacks the game otherwise (<see cref="RetailUnpack.FormatVersion"/>) or the unpack's files aren't what its manifests list. An install holds
 /// its release's lock for as long as it runs (two ModManagers wait for each other)
 /// </summary>
-public sealed class RetailCache(string dataFolder)
+internal sealed class RetailCache(string dataFolder)
 {
     private const int Format = 1;
     private const string RecordFile = "release.json";

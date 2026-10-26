@@ -12,7 +12,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 namespace TT_Lab.AssetData.Global;
 
 [ReferencesAssets]
-public class PTCData : AbstractAssetData
+internal class PTCData : AbstractAssetData
 {
     public PTCData(IAsset asset) : base(asset)
     {

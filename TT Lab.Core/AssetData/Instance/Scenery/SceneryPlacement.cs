@@ -12,7 +12,7 @@ namespace TT_Lab.AssetData.Instance.Scenery;
 /// A mesh or LOD placed in the scenery. The build puts it into the tree the game culls the scenery with (<see cref="SceneryTree"/>)
 /// </summary>
 [ReferencesAssets]
-public class SceneryPlacement
+internal class SceneryPlacement
 {
     /// <summary>
     /// The placed <see cref="Assets.Graphics.Mesh"/>, or the <see cref="Assets.Graphics.LodModel"/> when <see cref="IsLod"/>

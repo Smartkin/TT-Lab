@@ -10,7 +10,7 @@ namespace TT_Lab.Tools.Engine.Components;
 // ps2dev's toolchain at its pinned tag (never the rolling "latest" prerelease, whose assets get replaced in place): the archive's ps2dev/
 // folder into <user>/ps2dev/<tag>, PS2DEV, its relative links kept (copies on Windows), installed as a PinnedArchiveComponent of the pins the
 // options have when asked. The preferences' own toolchain stands in for it
-public sealed class ToolchainComponent : ToolComponent
+internal sealed class ToolchainComponent : ToolComponent
 {
     private readonly Func<EngineToolsOptions> _options;
 

@@ -9,7 +9,7 @@ namespace TT_Lab.AssetData.Graphics.TlModel;
 /// <summary>
 /// Nodes of TT Lab model files and their transforms
 /// </summary>
-public static class TlmNodes
+internal static class TlmNodes
 {
     public const string KindKey = "kind";
     public const string NameKey = "name";

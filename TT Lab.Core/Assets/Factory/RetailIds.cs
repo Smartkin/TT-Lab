@@ -19,7 +19,7 @@ namespace TT_Lab.Assets.Factory;
 /// IDs for other pictures in other chunks, and a texture brought over from one of them would take the place of the chunk's own one. The
 /// others get the ID of their data
 /// </summary>
-public sealed class RetailIds
+internal sealed class RetailIds
 {
     private static readonly AsyncLocal<RetailIds?> CurrentIds = new();
 

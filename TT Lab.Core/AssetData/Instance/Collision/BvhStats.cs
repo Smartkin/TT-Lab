@@ -9,9 +9,9 @@ namespace TT_Lab.AssetData.Instance.Collision;
 /// <summary>
 /// How a collision tree does under the game's queries, for comparing trees
 /// </summary>
-public static class BvhStats
+internal static class BvhStats
 {
-    public sealed record Summary(int Nodes, int Leaves, int Triangles, int MaxDepth, double AverageLeafDepth, int MinLeafTriangles, double AverageLeafTriangles,
+    internal sealed record Summary(int Nodes, int Leaves, int Triangles, int MaxDepth, double AverageLeafDepth, int MinLeafTriangles, double AverageLeafTriangles,
         int MaxLeafTriangles, double SahCost, double SiblingOverlap, double LeafSlack, double BoxesPerRay, double TrianglesPerRay)
     {
         public override string ToString()

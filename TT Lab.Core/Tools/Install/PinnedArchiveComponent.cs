@@ -11,7 +11,7 @@ namespace TT_Lab.Tools.Install;
 // named by its pin so two TT Labs' pins sit side by side (ps2dev/v2.0.0): extracted only through SafeExtraction within the limits given, the
 // archive's single top folder stripped when asked, its links kept when asked (symbolic links on Linux, copies on Windows), checked (Check)
 // and marked installed last. An asset of none is a tool without a build for this system
-public class PinnedArchiveComponent : ToolComponent
+internal class PinnedArchiveComponent : ToolComponent
 {
     public PinnedArchiveComponent(string id, string name, string description, string pin, PinnedAsset? asset, string folder, ToolRoot root = ToolRoot.User)
     {

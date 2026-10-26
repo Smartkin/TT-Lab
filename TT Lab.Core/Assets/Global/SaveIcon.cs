@@ -12,7 +12,7 @@ namespace TT_Lab.Assets.Global;
 /// animation blends and a 128x128 texture. Kept as a TT Lab model file the Blender add-on edits, built back into the icon
 /// </summary>
 [SupportsViewport]
-public class SaveIcon : GlobalAsset
+internal class SaveIcon : GlobalAsset
 {
     protected override String DataExt => ".tlm";
     protected override String TwinDataExt => "ico";

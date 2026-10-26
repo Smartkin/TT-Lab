@@ -8,9 +8,9 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 namespace TT_Lab.Assets.Graphics;
 
 [SupportsViewport]
-public class RigidModel : SerializableAsset
+internal class RigidModel : SerializableAsset
 {
-    protected override bool SetIdFromDataHash => true;
+    private protected override bool SetIdFromDataHash => true;
     protected override string DataExt => ".tlm";
     
     public override UInt32 Section => Constants.GRAPHICS_RIGID_MODELS_SECTION;

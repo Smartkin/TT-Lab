@@ -21,7 +21,7 @@ namespace TT_Lab.Mods;
 /// A mod package (.ttmod) read to be added to a project, to update one of its mods or to stand in for one a shared project lacks: its file,
 /// its manifest (checked the way opening the package checks it) and the SHA-256 the project's file lists it by
 /// </summary>
-public sealed record ModPackageFile(string Path, ModManifest Manifest, string Sha256)
+internal sealed record ModPackageFile(string Path, ModManifest Manifest, string Sha256)
 {
     /// <summary>
     /// The package's manifest and SHA-256, a <see cref="ModPackageException"/> (an IOException) saying what's wrong with the file
@@ -37,7 +37,7 @@ public sealed record ModPackageFile(string Path, ModManifest Manifest, string Sh
 /// How a change of the project's mods went: done (the project open again with it), refused with every reason before anything changed, or
 /// given up on (an editor's unsaved changes kept, a cancel), its problems empty then
 /// </summary>
-public sealed record ModsChange(bool Done, IReadOnlyList<string> Problems)
+internal sealed record ModsChange(bool Done, IReadOnlyList<string> Problems)
 {
     public static ModsChange Succeeded { get; } = new(true, []);
 
@@ -56,7 +56,7 @@ public sealed record ModsChange(bool Done, IReadOnlyList<string> Problems)
 /// folders go into place, the project's file lists the mods (its <c>Mods</c>, in the order their layers apply in) and its own package depends
 /// on their packages, and it opens again; a project that doesn't open with the change gets what it was back and opens again
 /// </summary>
-public static class ProjectMods
+internal static class ProjectMods
 {
     // Where a mod's package is extracted before it goes into its place, and where a removed or replaced mod's folder and the project's
     // overrides of its assets wait until the project opened with the change: no mod's ID starts with a dot or has two dots

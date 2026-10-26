@@ -5,7 +5,7 @@ namespace TT_Lab.Blueprints;
 
 // Where the states a layout has no place for go: the layout's own places stay, the others are worked out each time and never written, so
 // a script's new states (typed in the code, a graph without a .blab) get a place until the user moves something
-public static class BlueprintPlacement
+internal static class BlueprintPlacement
 {
     // Every state of the shape placed. Each missing one, in the script's order, goes right of the first placed state that jumps to it, else
     // left of the first placed one it jumps to, else below everything, then down past any card it would be closer to than the cards of a

@@ -11,7 +11,7 @@ namespace TT_Lab.Project;
 /// levels), named the same in every project: TT Lab 1.x named them after the project, and the same asset of the game had another URI in
 /// every project
 /// </summary>
-public static class RetailPackages
+internal static class RetailPackages
 {
     public const string GlobalPs2 = "Global PS2";
     public const string Ps2 = "PS2";

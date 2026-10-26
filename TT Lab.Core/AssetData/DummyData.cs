@@ -4,7 +4,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.AssetData;
 
-public class DummyData(IAsset owner) : AbstractAssetData(owner)
+internal class DummyData(IAsset owner) : AbstractAssetData(owner)
 {
     protected override void Dispose(bool disposing)
     {

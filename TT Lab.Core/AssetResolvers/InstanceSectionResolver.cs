@@ -8,7 +8,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 
 namespace TT_Lab.AssetResolvers;
 
-public class InstanceSectionResolver : AssetResolver<ITwinSection>
+internal class InstanceSectionResolver : AssetResolver<ITwinSection>
 {
     private readonly InstanceResolver<Trigger, ITwinTrigger> _triggerResolver;
     private readonly InstanceResolver<Position, ITwinPosition> _positionResolver;

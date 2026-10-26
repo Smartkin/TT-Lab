@@ -16,7 +16,7 @@ namespace TT_Lab.Assets;
 /// <summary>
 /// Minimal assets that stand in for deleted assets which other assets can't go without
 /// </summary>
-public static class PlaceholderAssets
+internal static class PlaceholderAssets
 {
     public const string PlaceholderName = "Placeholder";
 

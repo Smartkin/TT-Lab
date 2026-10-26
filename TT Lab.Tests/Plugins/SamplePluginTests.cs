@@ -308,7 +308,7 @@ public sealed class LoadedSamplePlugin : IDisposable
         }
     }
 
-    public PluginEntry Entry { get; }
+    internal PluginEntry Entry { get; }
 
     // What its editor part added to TT Lab's container
     public ServiceCollection Services { get; } = new();

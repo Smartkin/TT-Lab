@@ -67,8 +67,10 @@ public class XboxGeometryTests
     [Theory]
     [InlineData(StripWinding.EvenFlipped)]
     [InlineData(StripWinding.OddFlipped)]
-    public void OtherStripsAreSplitWhereTheySkipTriangles(StripWinding winding)
+    public void OtherStripsAreSplitWhereTheySkipTriangles(object windingValue)
     {
+        // A winding is the core's own, a test method's parameters are public
+        var winding = (StripWinding)windingValue;
         var (vertexCount, faces) = (9, Enumerable.Range(0, 3).SelectMany(row => new[]
         {
             new IndexedFace(row * 3, row * 3 + 1, row * 3 + 2)

@@ -17,7 +17,7 @@ namespace TT_Lab.AssetData.Instance;
 /// has its half extents as its scale and the vertexes are the unit cube's corners
 /// </summary>
 [JsonObject]
-public class ChunkLinkHull : IDocumentModel
+internal class ChunkLinkHull : IDocumentModel
 {
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "Where the hull is: its center, how it's turned and, for a box, its half extents")]

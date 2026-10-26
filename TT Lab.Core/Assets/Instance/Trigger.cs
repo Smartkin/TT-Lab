@@ -6,7 +6,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 
 namespace TT_Lab.Assets.Instance
 {
-    public class Trigger : SerializableInstance
+    internal class Trigger : SerializableInstance
     {
         public override UInt32 Section => Constants.LAYOUT_TRIGGERS_SECTION;
         public override String IconPath => "Trigger.png";

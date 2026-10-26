@@ -15,7 +15,7 @@ namespace TT_Lab.AssetData.Instance;
 
 [JsonObject]
 [ReferencesAssets]
-public class ChunkLink : IDocumentModel
+internal class ChunkLink : IDocumentModel
 {
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "A link with loading hulls only loads its chunk while the player is inside one of them, this loads it while there's no player yet as well")]

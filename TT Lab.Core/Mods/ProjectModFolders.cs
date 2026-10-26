@@ -6,7 +6,7 @@ namespace TT_Lab.Mods;
 /// A project's mods folder: a mod the project depends on is its package extracted into <c>mods/&lt;id&gt;</c>, read-only. What extracts them
 /// there is <see cref="ProjectMods"/>
 /// </summary>
-public static class ProjectModFolders
+internal static class ProjectModFolders
 {
     public static string FolderOf(string projectFolder, string id) => Path.Combine(projectFolder, TT_Lab.Project.Project.ModsFolder, id);
 

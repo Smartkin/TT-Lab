@@ -14,7 +14,7 @@ namespace TT_Lab.AssetData.Graphics.TlModel;
 /// arrays of numbers, so it sticks to those: lists of objects are dictionaries keyed by their index and unsigned integers are
 /// written as the signed ones with the same bits
 /// </remarks>
-public static class TlmJson
+internal static class TlmJson
 {
     public static string? GetString(this JsonObject json, string key)
     {

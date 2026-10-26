@@ -11,7 +11,7 @@ namespace TT_Lab.Assets.Importing;
 
 // A picture (PNG, JPEG or BMP, read unpremultiplied) as a texture's: its sides powers of two of 8 to 256 pixels. The texture editor's Replace
 // reads it the same way
-public sealed class TextureImporter : AssetImporter
+internal sealed class TextureImporter : AssetImporter
 {
     public const string ImporterId = "tt-lab.import.texture";
 
@@ -68,7 +68,7 @@ public sealed class TextureImporter : AssetImporter
 }
 
 // A texture's picture as a PNG
-public sealed class TextureExporter : AssetExporter
+internal sealed class TextureExporter : AssetExporter
 {
     public override string Id => "tt-lab.export.texture";
 

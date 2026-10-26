@@ -22,20 +22,20 @@ public abstract class SerializableAsset : IAsset
     private UInt32 _id;
     private AbstractAssetData? _assetData;
     
-    public virtual String SavePath => $"{Package.GetPackageName()}/{PathInPackage}";
+    internal virtual String SavePath => $"{Package.GetPackageName()}/{PathInPackage}";
     // What the project added to the game's chunks mirrors where the game's assets are, under the name of the package it extends
     private String PathInPackage => Extends == null ? SavePathInPackage : $"{Extends.GetPackageName()}/{SavePathInPackage}";
-    protected virtual String SavePathInPackage => !string.IsNullOrEmpty(FolderInPackage) ? FolderInPackage
+    private protected virtual String SavePathInPackage => !string.IsNullOrEmpty(FolderInPackage) ? FolderInPackage
         : string.IsNullOrEmpty(AdditionalPath) ? $"{Type.Name}" : $"{AdditionalPath}/{Type.Name}";
     protected virtual String DataExt => ".data";
     protected virtual String TwinDataExt => "bin";
-    protected virtual Boolean SetIdFromDataHash => false;
+    private protected virtual Boolean SetIdFromDataHash => false;
     internal Boolean IdIsDataHash => SetIdFromDataHash;
 
     // The folders of the URI can be named in another case on the disk, a project made on Windows has one startup folder for both of its
     // names (DirectoryCase). A package's folder is the project's (IProject.PackageRoot): a mod's package is in its mod's folder, a composed
     // project's anywhere
-    protected virtual String LoadPath => InProject(Path.Combine(PackageRootOf(Package), URI.GetFilePathInPackage().Replace('/', Path.DirectorySeparatorChar)));
+    private protected virtual String LoadPath => InProject(Path.Combine(PackageRootOf(Package), URI.GetFilePathInPackage().Replace('/', Path.DirectorySeparatorChar)));
     // A data file of an override of the game's asset takes the place of the asset's own (OverrideStore), the metadata stays where it is
     protected String DataLoadPath => ProjectContext.Current?.Overrides.ReplacementLoadPath(this) ?? RetailDataLoadPath;
     internal String RetailDataLoadPath => Path.Combine(LoadPath, Data);
@@ -53,25 +53,25 @@ public abstract class SerializableAsset : IAsset
         Serialize(SerializationFlags.SaveData | SerializationFlags.SetDirectoryToAssets | SerializationFlags.PreserveData | SerializationFlags.FixReferences);
     }
 
-    public Boolean Raw { get; set; }
+    internal Boolean Raw { get; set; }
     public virtual String IconPath => "Common_Node.png";
     public virtual Boolean SupportsViewport => GetType().GetCustomAttribute<SupportsViewportAttribute>() != null;
-    public String Data => $"{Name}{DataExt}";
-    public virtual IReadOnlyList<String> SidecarExtensions => [];
-    public bool MarkedForDeletion { get; private set; }
+    internal String Data => $"{Name}{DataExt}";
+    internal virtual IReadOnlyList<String> SidecarExtensions => [];
+    internal bool MarkedForDeletion { get; private set; }
     public String? AdditionalPath { get; set; }
-    public String? FolderInPackage { get; set; }
-    public LabURI? Extends { get; set; }
+    internal String? FolderInPackage { get; set; }
+    internal LabURI? Extends { get; set; }
     public String FullDataPath => InProjectFolder(DataLoadPath);
-    public String FullPath => InProjectFolder(LoadPath);
+    internal String FullPath => InProjectFolder(LoadPath);
 
     // A sidecar is next to the asset's own data file, where its package has it: a data file of the project's override taking that one's place
     // never moves it, the override keeps its changes of the sidecar as a delta
-    public String SidecarPath(String extension) => InProjectFolder(Path.Combine(LoadPath, $"{Name}{extension}"));
+    internal String SidecarPath(String extension) => InProjectFolder(Path.Combine(LoadPath, $"{Name}{extension}"));
     public UInt32 ID { get; set; }
-    public string HashSalt { get; set; } = string.Empty;
-    public List<UInt32>? RetailFingerprints { get; set; }
-    public Dictionary<String, List<UInt32>>? RetailPartIds { get; set; }
+    internal string HashSalt { get; set; } = string.Empty;
+    internal List<UInt32>? RetailFingerprints { get; set; }
+    internal Dictionary<String, List<UInt32>>? RetailPartIds { get; set; }
     // Assets identified by their data's hash have the ID of the chunk's view when the chunk being built has values of its own, and the
     // game's while they're made of what the disc's item was. The layout elements of the chunk being built are numbered the way the game
     // finds them, and a later layer's asset of an ID an earlier layer's has gets the one the build gives it (Mods.IdRemap)
@@ -81,7 +81,7 @@ public abstract class SerializableAsset : IAsset
 
     // Its game ID kept while it's made of what the disc's item was. The parts of OGIs, sceneries and skies are made again of their
     // owners' model files and found in their owners' RetailPartIds, and the build gives Default.rm2's meshes theirs (PostResolveResources)
-    protected virtual bool KeepsRetailId => false;
+    private protected virtual bool KeepsRetailId => false;
 
     internal bool RecordsRetailId => KeepsRetailId && !IsInternal;
 
@@ -100,7 +100,7 @@ public abstract class SerializableAsset : IAsset
     }
 
     // What building the item reads of the asset besides its data
-    protected virtual string BuildSettings() => string.Empty;
+    private protected virtual string BuildSettings() => string.Empty;
     
     [Editable]
     [EditorParam(EditorParams.ExplicitOrder, -5)]
@@ -125,25 +125,52 @@ public abstract class SerializableAsset : IAsset
     [EditorParam(EditorParams.ExplicitOrder, -4)]
     public Int32? LayoutID { get; set; }
     public Boolean IsLoaded => AssetData is { Disposed: false };
-    public bool IsInternal { get; set; } = false;
-    public IAsset? InternalOwner { get; set; }
+    internal bool IsInternal { get; set; } = false;
+    internal IAsset? InternalOwner { get; set; }
     public Boolean SkipExport { get; set; } = false;
 
-    public Dictionary<String, Object?> Parameters { get; set; } = new();
+    internal Dictionary<String, Object?> Parameters { get; set; } = new();
 
     /// <summary>
     /// The asset a chunk's view is of, views have the asset's URI and data file and are never saved as themselves (<see cref="AssetOverrides.CreateView"/>)
     /// </summary>
-    public IAsset? OverriddenAsset { get; internal set; }
+    internal IAsset? OverriddenAsset { get; set; }
 
     public LabURI URI { get; set; }
     public LabURI Package { get; set; }
 
     // Made in TT Lab and not written yet, like an instance placed in a chunk before the chunk gets saved: the project tree keeps it
     // while it has no file
-    public bool IsUnsaved { get; internal set; }
-    public List<LabURI> References { get; set; } = [];
+    internal bool IsUnsaved { get; set; }
+    internal List<LabURI> References { get; set; } = [];
     public String Variation { get; set; }
+
+    // What IAsset has that plugins don't use is internal there and here (the class's own members, which an explicit implementation hands
+    // through: an internal member doesn't implement an interface's)
+    String IAsset.SavePath => SavePath;
+    String? IAsset.FolderInPackage { get => FolderInPackage; set => FolderInPackage = value; }
+    String IAsset.HashSalt { get => HashSalt; set => HashSalt = value; }
+    List<UInt32>? IAsset.RetailFingerprints { get => RetailFingerprints; set => RetailFingerprints = value; }
+    Dictionary<String, List<UInt32>>? IAsset.RetailPartIds { get => RetailPartIds; set => RetailPartIds = value; }
+    LabURI? IAsset.Extends { get => Extends; set => Extends = value; }
+    List<LabURI> IAsset.References { get => References; set => References = value; }
+    Boolean IAsset.Raw { get => Raw; set => Raw = value; }
+    String IAsset.Data => Data;
+    IReadOnlyList<String> IAsset.SidecarExtensions => SidecarExtensions;
+    bool IAsset.MarkedForDeletion => MarkedForDeletion;
+    String IAsset.FullPath => FullPath;
+    Dictionary<String, Object?> IAsset.Parameters => Parameters;
+    Boolean IAsset.IsInternal { get => IsInternal; set => IsInternal = value; }
+    IAsset? IAsset.InternalOwner { get => InternalOwner; set => InternalOwner = value; }
+    void IAsset.UnloadData() => UnloadData();
+    bool IAsset.IsReferencingAny(IReadOnlySet<LabURI> assets) => IsReferencingAny(assets);
+    void IAsset.FixDeletedReferences(DeletedReferenceFixer fixer) => FixDeletedReferences(fixer);
+    void IAsset.RegenerateLinks() => RegenerateLinks();
+    UInt32 IAsset.GetDataHash() => GetDataHash();
+    void IAsset.Deserialize(String json) => Deserialize(json);
+    void IAsset.PostDeserialize() => PostDeserialize();
+    void IAsset.Delete() => Delete();
+    void IAsset.Import() => Import();
 
     private DataHash? _dataHash;
 
@@ -162,14 +189,14 @@ public abstract class SerializableAsset : IAsset
         Type = GetType();
     }
 
-    protected SerializableAsset(UInt32 id, String name, LabURI package, Boolean needVariant, String variant) : this(id, name)
+    private protected SerializableAsset(UInt32 id, String name, LabURI package, Boolean needVariant, String variant) : this(id, name)
     {
         Package = package;
         Variation = needVariant ? variant.Replace('\\', '_').Replace('/', '_') : string.Empty;
         Alias = Name;
     }
 
-    public virtual void RegenerateUri()
+    internal virtual void RegenerateUri()
     {
         URI = new LabURI($"{Package}/{PathInPackage.Replace('\\', '/')}/{Name}");
     }
@@ -192,7 +219,7 @@ public abstract class SerializableAsset : IAsset
     /// </summary>
     internal static string PackageRootOf(LabURI package) => ProjectContext.Current?.PackageRoot(package) ?? Path.Combine("assets", package.GetPackageName());
 
-    public void RegenerateLinks()
+    internal void RegenerateLinks()
     {
         RegenerateUri();
     }
@@ -201,7 +228,7 @@ public abstract class SerializableAsset : IAsset
     // mod has it (the URIs of the packages an export names after the mod renamed, Mods.Export.ModNames) whatever is loaded, so a player's build
     // and an install give the mod's graphics, and the parts drawing them, the IDs its author's build gives them, whatever their sessions have
     // loaded (a scene of the chunk open)
-    public UInt32 GetDataHash()
+    internal UInt32 GetDataHash()
     {
         var project = ProjectContext.Current;
         var names = Mods.Export.ModNames.Of(project);
@@ -272,7 +299,7 @@ public abstract class SerializableAsset : IAsset
 
     // The CRC32 of the text's UTF-8 bytes: the ID the build gives loaded data of the text (GetStringified and the salt), and the ID of a
     // package, chunk or file of the game outside of chunks of its URI
-    public static UInt32 HashOf(string stringified)
+    internal static UInt32 HashOf(string stringified)
     {
         return SharpHash.Base.HashFactory.Checksum.CreateCRC(CRCStandard.CRC32).ComputeString(stringified, new UTF8Encoding()).GetUInt32();
     }
@@ -366,7 +393,7 @@ public abstract class SerializableAsset : IAsset
         }
     }
 
-    public virtual void Deserialize(String json)
+    internal virtual void Deserialize(String json)
     {
         JsonConvert.PopulateObject(json, this);
     }
@@ -375,7 +402,7 @@ public abstract class SerializableAsset : IAsset
     /// Reads the asset's metadata file into it again the way opening the project does, its layers' values merged in: every member the file
     /// keeps is replaced, a dictionary's keys and a list's elements included, and what the file leaves out gets a new asset's value
     /// </summary>
-    public void ReadSaved()
+    internal void ReadSaved()
     {
         var saved = AssetFiles.ReadMetadata(Path.Combine(FullPath, $"{Name}.json"), ProjectContext.Current?.Overrides, GetType());
         AssetFiles.CopySerialized(saved, this);
@@ -383,9 +410,9 @@ public abstract class SerializableAsset : IAsset
         Project.Links.LinkIndex.Saved(this);
     }
 
-    public virtual void PostDeserialize() { }
+    internal virtual void PostDeserialize() { }
         
-    public virtual void Delete()
+    internal virtual void Delete()
     {
         if (MarkedForDeletion)
         {
@@ -467,7 +494,7 @@ public abstract class SerializableAsset : IAsset
         }
     }
 
-    public void UnloadData()
+    internal void UnloadData()
     {
         // Internal assets and ones never saved have no data file of their own to load it back from
         if (IsInternal || IsUnsaved)
@@ -478,7 +505,7 @@ public abstract class SerializableAsset : IAsset
         _assetData = null;
     }
 
-    public virtual void Import()
+    internal virtual void Import()
     {
         AssetData!.Import(Package, Variation, LayoutID);
         ExtractReferences(AssetData);
@@ -509,9 +536,9 @@ public abstract class SerializableAsset : IAsset
 
     public string ExportFileName => $"{InvariantName}.{TwinDataExt}";
 
-    public virtual void PreResolveResources() { }
+    internal virtual void PreResolveResources() { }
 
-    public virtual void PostResolveResources(Factory.ITwinItemFactory factory, ITwinSection section, ITwinItem? item)
+    internal virtual void PostResolveResources(Factory.ITwinItemFactory factory, ITwinSection section, ITwinItem? item)
     {
         var exportId = ExportTwinID;
         // HACK: Default.rm2 Meshes have hardcoded IDs >:(
@@ -548,7 +575,7 @@ public abstract class SerializableAsset : IAsset
         _assetData = data;
     }
 
-    protected void DisposeData(bool force = false)
+    private protected void DisposeData(bool force = false)
     {
         if (IsInternal && !force)
         {
@@ -616,7 +643,7 @@ public abstract class SerializableAsset : IAsset
     /// <summary>
     /// The asset with the chunk being built's own values when it has some
     /// </summary>
-    protected IAsset? OverrideViewOf(Factory.ITwinItemFactory factory)
+    private protected IAsset? OverrideViewOf(Factory.ITwinItemFactory factory)
     {
         return OverriddenAsset == null ? factory.Overrides?.GetView(this) : null;
     }
@@ -638,7 +665,7 @@ public abstract class SerializableAsset : IAsset
     /// <summary>
     /// The chunk being built's own version of the item when it differs from this one
     /// </summary>
-    protected IAsset? ChunkVersionOf(Factory.ITwinItemFactory factory)
+    private protected IAsset? ChunkVersionOf(Factory.ITwinItemFactory factory)
     {
         if (factory.ChunkVersions == null || !factory.ChunkVersions.TryGetValue((GetType(), ID), out var version) || version == URI)
         {
@@ -649,12 +676,12 @@ public abstract class SerializableAsset : IAsset
         return assetManager.DoesAssetExist(version) ? assetManager.GetAsset(version) : null;
     }
 
-    public virtual bool IsReferencingAny(IReadOnlySet<LabURI> assets)
+    internal virtual bool IsReferencingAny(IReadOnlySet<LabURI> assets)
     {
         return References.Any(assets.Contains);
     }
 
-    public virtual void FixDeletedReferences(DeletedReferenceFixer fixer)
+    internal virtual void FixDeletedReferences(DeletedReferenceFixer fixer)
     {
         fixer.FixObject(GetData());
     }

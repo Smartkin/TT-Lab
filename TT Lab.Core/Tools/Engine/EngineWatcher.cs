@@ -8,7 +8,7 @@ namespace TT_Lab.Tools.Engine;
 
 // What changed in a project's engine sources: what the builds compile and the split reads, or the engine's AgentLab additions
 [Flags]
-public enum EngineChanges
+internal enum EngineChanges
 {
     None = 0,
     Sources = 1,
@@ -20,7 +20,7 @@ public enum EngineChanges
 // root and in tools/, never build/ or asm/, where the split and the builds write tens of thousands of files. The project's folder is watched without its
 // subfolders for the engine folder made (Add Engine Sources moves it into place), taken away or renamed, which counts as both changing. What
 // changed is told once the changes stop for the settle time, on a thread of the pool
-public sealed class EngineWatcher : IDisposable
+internal sealed class EngineWatcher : IDisposable
 {
     public static readonly TimeSpan DefaultSettle = TimeSpan.FromSeconds(1);
 

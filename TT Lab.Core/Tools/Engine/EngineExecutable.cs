@@ -16,7 +16,7 @@ namespace TT_Lab.Tools.Engine;
 // depends on an engine mod gets the disc's executable patched into that mod's (EngineMods, integration plan 1.23: build/engine/SLES_525.68,
 // written when it changed), a project without either keeps the disc's own. A build that fails or is cancelled stops what asked for it, its
 // errors in the Log: no image is made of the retail executable
-public static class EngineExecutable
+internal static class EngineExecutable
 {
     // Where the retail executable ends, its _end: the game's heap starts there and its pools take the rest of the 32 MB
     public const UInt32 RetailEnd = 0x3DB200;

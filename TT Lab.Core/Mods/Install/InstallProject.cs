@@ -8,7 +8,7 @@ namespace TT_Lab.Mods.Install;
 /// The project an install builds: the release's game packages of its cache and the mods' packages in load order, put together in memory
 /// with no layer of its own (<see cref="ProjectComposition"/>), its build folder the cache's install folder
 /// </summary>
-public static class InstallProject
+internal static class InstallProject
 {
     public static TT_Lab.Project.Project Open(ProjectManager manager, CachedRelease release, IReadOnlyList<LoadedMod> mods)
     {

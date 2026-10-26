@@ -9,7 +9,7 @@ namespace TT_Lab.Assets.Code;
 /// The behaviours a state can run as its child: by name within the requester's package and the packages it depends on, or by URI. What
 /// <see cref="ScriptReferences"/> does for every kind, for the callers of the behaviours alone
 /// </summary>
-public static class BehaviourReferences
+internal static class BehaviourReferences
 {
     private const string UriPrefix = "res://";
 

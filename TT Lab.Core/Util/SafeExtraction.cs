@@ -10,7 +10,7 @@ using System.Threading;
 
 namespace TT_Lab.Util;
 
-public enum LinkPolicy
+internal enum LinkPolicy
 {
     Refuse,
     // Symbolic links stay links on Linux and are copies of what they lead to on Windows (making a link needs a privilege there), a tar's
@@ -22,12 +22,12 @@ public enum LinkPolicy
 // written, the copies too, over the archive's size (a zip's whole file, what's been read of a tar.gz so far, whose tar is held to it as well:
 // the reader takes an extended header into memory), and each entry's of a zip. Nothing is held to it up to SafeExtraction.RatioFloorBytes: a
 // small file of one byte over and over compresses past any ratio, many of them are held to the archive's
-public readonly record struct ExtractionLimits(int MaxEntries, long MaxTotalBytes, int MaxRatio)
+internal readonly record struct ExtractionLimits(int MaxEntries, long MaxTotalBytes, int MaxRatio)
 {
     public static ExtractionLimits None => new(int.MaxValue, long.MaxValue, int.MaxValue);
 }
 
-public enum ExtractionRefusal
+internal enum ExtractionRefusal
 {
     AbsolutePath,
     LeavesFolder,
@@ -45,7 +45,7 @@ public enum ExtractionRefusal
 }
 
 // An IOException like the disk's failures (an archive that doesn't read is the reader's InvalidDataException)
-public sealed class ExtractionRefusedException : IOException
+internal sealed class ExtractionRefusedException : IOException
 {
     public ExtractionRefusedException(ExtractionRefusal reason, string entry, string message) : base(message)
     {
@@ -70,7 +70,7 @@ internal enum ArchiveFormat
 // target whatever the system, so an archive extracts the same way everywhere, and Unix modes are kept as far as the umask lets them.
 // Everything goes into <destination>.partial, which becomes the destination once it's all there: a refused, failed or cancelled extraction
 // leaves neither, and a destination that's there already is left alone (the caller decides whether to delete it first)
-public static class SafeExtraction
+internal static class SafeExtraction
 {
     internal const long RatioFloorBytes = 1 << 20;
 

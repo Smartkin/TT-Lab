@@ -6,7 +6,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.Assets.Global;
 
-public class PTC : GlobalAsset
+internal class PTC : GlobalAsset
 {
     protected override String TwinDataExt => "ptc";
     public override UInt32 Section => throw new NotImplementedException();
@@ -29,7 +29,7 @@ public class PTC : GlobalAsset
         return AssetData;
     }
 
-    public override void PreResolveResources()
+    internal override void PreResolveResources()
     {
         base.PreResolveResources();
         

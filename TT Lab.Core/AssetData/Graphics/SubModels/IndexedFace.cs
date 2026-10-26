@@ -4,7 +4,7 @@ using System.Text;
 
 namespace TT_Lab.AssetData.Graphics.SubModels
 {
-    public class IndexedFace
+    internal class IndexedFace
     {
         public Int32[]? Indexes { get; set; }
 

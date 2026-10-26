@@ -17,7 +17,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 
 namespace TT_Lab.AssetData.Code.Behaviour;
 
-public class BehaviourGraphData : AbstractAssetData, ISidecarData
+internal class BehaviourGraphData : AbstractAssetData, ISidecarData
 {
     private static readonly string[] Sidecars = [BlueprintLayoutFile.Extension];
     // A new graph's layout is the template's every time
@@ -195,7 +195,7 @@ public class BehaviourGraphData : AbstractAssetData, ISidecarData
         return result;
     }
 
-    public override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
+    internal override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
         int? layoutId = null)
     {
         _graphId = (int)id;

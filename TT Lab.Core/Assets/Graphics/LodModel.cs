@@ -6,9 +6,9 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 
 namespace TT_Lab.Assets.Graphics;
 
-public class LodModel : SerializableAsset
+internal class LodModel : SerializableAsset
 {
-    protected override bool SetIdFromDataHash => true;
+    private protected override bool SetIdFromDataHash => true;
     public override UInt32 Section => Constants.GRAPHICS_LODS_SECTION;
     public override String IconPath => "LOD.png";
 

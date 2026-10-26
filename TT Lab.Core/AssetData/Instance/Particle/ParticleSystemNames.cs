@@ -18,7 +18,7 @@ namespace TT_Lab.AssetData.Instance.Particle;
 // system of a default system's name is played there in that one's place, the level's own version of it (retail levels have such copies).
 // The loaded particle assets are checked as they are, the default chunk's of a version nobody has loaded by the names in its file, read
 // off the UI thread when the first name gets checked and again when the file, or an override of it, changes
-public static partial class ParticleSystemNames
+internal static partial class ParticleSystemNames
 {
     // When the data file and its overrides' files were written
     private sealed record FileNames(string Written, string[] Names);

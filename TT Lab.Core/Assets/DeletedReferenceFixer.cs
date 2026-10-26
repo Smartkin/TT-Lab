@@ -10,7 +10,7 @@ namespace TT_Lab.Assets;
 /// </summary>
 /// <param name="deletedAssets">Assets that are getting deleted</param>
 /// <param name="placeholders">Placeholder to use for each deleted asset, when not given nothing gets changed and the fixer only collects what would be changed</param>
-public sealed class DeletedReferenceFixer(IReadOnlySet<LabURI> deletedAssets, IReadOnlyDictionary<LabURI, LabURI>? placeholders = null)
+internal sealed class DeletedReferenceFixer(IReadOnlySet<LabURI> deletedAssets, IReadOnlyDictionary<LabURI, LabURI>? placeholders = null)
 {
     private readonly HashSet<object> _visited = new(ReferenceEqualityComparer.Instance);
 
@@ -44,11 +44,12 @@ public sealed class DeletedReferenceFixer(IReadOnlySet<LabURI> deletedAssets, IR
         }
     }
 
+    // By their names, internal ones too (a chunk's item versions and own values)
     public void FixProperties(object owner, params string[] propertyNames)
     {
         foreach (var propertyName in propertyNames)
         {
-            FixProperty(owner, owner.GetType().GetProperty(propertyName)!);
+            FixProperty(owner, owner.GetType().GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!);
         }
     }
 

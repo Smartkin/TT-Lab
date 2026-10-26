@@ -4,9 +4,9 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.AssetResolvers;
 
-public record MetaAsset(LabURI Uri, IAsset Asset);
+internal record MetaAsset(LabURI Uri, IAsset Asset);
 
-public interface IAssetResolver
+internal interface IAssetResolver
 {
     string ChunkPath { get; }
     void CreateAssetsFromChunk(ITwinSection chunk, Package package);

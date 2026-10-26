@@ -28,7 +28,7 @@ namespace TT_Lab.Mods.Export;
 // isn't past the last exported one, data files skipped as identical, packages' own overrides left out, packages left out or empty, versions
 // with something exported that the mod names no release for, references naming what the mod won't have (not the parts a model file is made
 // into), the project's new assets of an ID one of the mods' has (builds give them other IDs)
-public static class ExportGate
+internal static class ExportGate
 {
     // So many links in a message, the rest counted
     private const int NamedLinks = 6;

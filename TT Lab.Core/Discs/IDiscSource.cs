@@ -6,10 +6,10 @@ using System.Threading;
 namespace TT_Lab.Discs;
 
 // A file of a disc: its path from the disc's root, '/' between its folders, in the disc's case, and its length
-public sealed record DiscEntry(string Path, long Length);
+internal sealed record DiscEntry(string Path, long Length);
 
 // The files of a game's disc, of an image of it or of a folder they were copied into (DiscSource.Open), found whatever their case
-public interface IDiscSource : IDisposable
+internal interface IDiscSource : IDisposable
 {
     // The image's or the folder's path
     string Location { get; }

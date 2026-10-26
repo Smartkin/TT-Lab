@@ -8,9 +8,9 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 namespace TT_Lab.Assets.Graphics;
 
 [SupportsViewport]
-public class Model : SerializableAsset
+internal class Model : SerializableAsset
 {
-    protected override bool SetIdFromDataHash => true;
+    private protected override bool SetIdFromDataHash => true;
     protected override String DataExt => ".tlm";
     public override UInt32 Section => Constants.GRAPHICS_MODELS_SECTION;
     public override String IconPath => "Model.png";

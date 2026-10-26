@@ -13,9 +13,9 @@ namespace TT_Lab.AssetData.Global;
 /// shows them (<see cref="PsmLayout"/>), the right way up. A picture of tiles gets replaced whole or a tile at a time, Icons.psm's icons one
 /// at a time. Replacing puts the pixels into the parts' texture assets and saves them, which no history can undo, like a font's pages
 /// </summary>
-public sealed class PsmParts
+internal sealed class PsmParts
 {
-    public sealed record Part(int Index, string Name, LabURI Texture, PsmPartPlace Place);
+    internal sealed record Part(int Index, string Name, LabURI Texture, PsmPartPlace Place);
 
     private PsmParts(PsmLayout layout, IReadOnlyList<Part> parts, UInt32[] pixels)
     {

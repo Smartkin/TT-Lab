@@ -10,7 +10,7 @@ using TT_Lab.Mods;
 namespace TT_Lab.Tools.Engine;
 
 // How far adding the engine sources got: Splitting until the split and the editor files are done, Complete once the folder builds
-public enum EngineSetupState
+internal enum EngineSetupState
 {
     Splitting,
     Complete
@@ -20,7 +20,7 @@ public enum EngineSetupState
 // the decomp's commit the sources are of and its tree hash (none for a commit TT Lab has no pin of), the development build's contract it
 // keeps, the release and its executable the split is made of, the engine mod the folder was made from, the TT Lab that added it and how far
 // that got. A newer TT Lab never changes its base commit
-public sealed record EngineInfo
+internal sealed record EngineInfo
 {
     public const string FileName = "engine.json";
     public const int CurrentFormat = 1;
@@ -112,7 +112,7 @@ public sealed record EngineInfo
 
 // The PAL 1.01 retail executable engine sources are split from: the decomp's split, its symbols and its matching build are made of this file
 // alone (Q14: the project's own disc's). Tests give a made-up one (Use)
-public static class RetailExecutables
+internal static class RetailExecutables
 {
     public const string PalName = "SLES_525.68";
 

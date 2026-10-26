@@ -12,7 +12,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 namespace TT_Lab.AssetData.Global;
 
 [ReferencesAssets]
-public class UiSoundLibraryData : AbstractAssetData
+internal class UiSoundLibraryData : AbstractAssetData
 {
 
     public UiSoundLibraryData(IAsset asset) : base(asset) { }

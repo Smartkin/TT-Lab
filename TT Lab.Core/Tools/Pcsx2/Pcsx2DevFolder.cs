@@ -13,7 +13,7 @@ namespace TT_Lab.Tools.Pcsx2;
 /// executable, every file of the PS2 archive on its own the way the game asks for it (upper case: LEVELS/EARTH/HUB/BEACH.RM2), and the
 /// disc's sound banks, which the game streams through the same loader (CRASH6/MUSIC.MB). Only what changed gets written
 /// </summary>
-public sealed class Pcsx2DevFolder(string path)
+internal sealed class Pcsx2DevFolder(string path)
 {
     // The archive's files, sizes and times when its files were taken out, they're only taken out again once it changed or another one is
     // taken (the last build's in its staging folder, the game's own before the first)

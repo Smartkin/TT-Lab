@@ -151,7 +151,7 @@ public static class TestElf
 
     // A retail release's executable as far as Play's patch (GameExecutable.Patch) reads it: one loaded segment from LoadAddress covering every
     // address the patch touches, the release's bytes at them, no symbols and no CRC word (WithCrc gives it the release's)
-    public static byte[] RetailLike(GameRelease release)
+    internal static byte[] RetailLike(GameRelease release)
     {
         var elf = new byte[SegmentOffset + 0x20b000];
         "\u007fELF"u8.CopyTo(elf);

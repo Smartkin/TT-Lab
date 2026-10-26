@@ -13,7 +13,7 @@ namespace TT_Lab.AssetData.Code.Object;
 
 [ReferencesAssets]
 [EditorParam(EditorParams.ExplicitOrder, 0)]
-public class ObjectTriggerBehaviourData : IDocumentModel
+internal class ObjectTriggerBehaviourData : IDocumentModel
 {
     [JsonProperty(Required = Required.Always)]
     [Editable(Hint = "What behaviour will run when the set MessageID is obtained")]

@@ -26,7 +26,7 @@ using Vector4 = Twinsanity.TwinsanityInterchange.Common.Vector4;
 namespace TT_Lab.AssetData.Code;
 
 [ReferencesAssets]
-public class OGIData : AbstractAssetData
+internal class OGIData : AbstractAssetData
 {
     public OGIData(IAsset asset) : base(asset)
     {
@@ -967,7 +967,7 @@ public class OGIData : AbstractAssetData
         return factory.GenerateOGI(ms);
     }
 
-    public override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
+    internal override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
         int? layoutId = null)
     {
         // The Xbox version's models have one color, which its shaders light

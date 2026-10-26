@@ -14,13 +14,13 @@ namespace TT_Lab.Mods;
 /// <summary>
 /// An asset of a layer: the game's, a mod's or the project's (its ID, none for the game's and the project's, and its name)
 /// </summary>
-public sealed record LayerAsset(string? Mod, string Layer, LabURI Asset, string Name);
+internal sealed record LayerAsset(string? Mod, string Layer, LabURI Asset, string Name);
 
 /// <summary>
 /// Assets of one kind and version of the game with one ID, of different layers: the game finds them by the ID alone, so a build gives the
 /// later layers' other IDs (<see cref="GivenId"/>)
 /// </summary>
-public sealed record IdCollision(string Kind, GamePlatform Version, UInt32 Id, IReadOnlyList<LayerAsset> Assets)
+internal sealed record IdCollision(string Kind, GamePlatform Version, UInt32 Id, IReadOnlyList<LayerAsset> Assets)
 {
     public string Description => $"The {Kind} {Id:X} of {Version} is {string.Join(" and ", Assets.Select(asset => $"{asset.Layer}'s {asset.Name} ({asset.Asset})"))}";
 }
@@ -29,7 +29,7 @@ public sealed record IdCollision(string Kind, GamePlatform Version, UInt32 Id, I
 /// An asset of a later layer a build gives another ID than its own (M12): its kind, version and ID, the ID it's built with and the earlier
 /// layer's asset keeping the ID. In memory alone: the asset keeps its own, what refers to it follows (<see cref="IAsset.ExportTwinID"/>)
 /// </summary>
-public sealed record GivenId(string Kind, GamePlatform Version, UInt32 Id, UInt32 NewId, LayerAsset Asset, LayerAsset Keeper)
+internal sealed record GivenId(string Kind, GamePlatform Version, UInt32 Id, UInt32 NewId, LayerAsset Asset, LayerAsset Keeper)
 {
     public string Description => $"{Asset.Layer}'s {Kind} {Asset.Name} is built with the ID {NewId:X}: {Keeper.Layer}'s {Keeper.Name} has its ID {Id:X}";
 }
@@ -38,7 +38,7 @@ public sealed record GivenId(string Kind, GamePlatform Version, UInt32 Id, UInt3
 /// The IDs a build of a version gives the later layers' assets that have an ID of an earlier layer's (<see cref="ModIds.Remap"/>): what a
 /// build on the flow it's used in writes them with
 /// </summary>
-public sealed class IdRemap
+internal sealed class IdRemap
 {
     private static readonly AsyncLocal<IdRemap?> CurrentRemap = new();
 
@@ -83,7 +83,7 @@ public sealed class IdRemap
 /// the later layers' assets of such an ID other IDs (<see cref="Remap"/>, M12): the game's keep theirs, the mods' in their load order, the
 /// project's last, and what refers to them follows, names and URIs of scripts too (numbers written in scripts don't)
 /// </summary>
-public static class ModIds
+internal static class ModIds
 {
     // The kinds the game finds by ID, named the way the messages say them; a language's sounds are its sounds
     private static readonly IReadOnlyList<(Type Type, string Kind)> Kinds =

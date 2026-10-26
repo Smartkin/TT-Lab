@@ -15,18 +15,18 @@ namespace TT_Lab.Project;
 /// (a repository can't have them) doesn't have. Its packages need a version's when they link to its assets or depend on its packages,
 /// TT Lab unpacks them from the game's files again the way creating the project did
 /// </summary>
-public static class RetailAssets
+internal static class RetailAssets
 {
     /// <summary>
     /// A version of the game: whether its packages are missing and whether the project's own packages need them, and the release it was made
     /// from, whose game files they're unpacked from again (none when the project has no record of it, any release then)
     /// </summary>
-    public sealed record Version(GamePlatform Platform, bool Missing, bool Required, ReleaseRecord? Release = null);
+    internal sealed record Version(GamePlatform Platform, bool Missing, bool Required, ReleaseRecord? Release = null);
 
     /// <param name="ProjectName">The project's name, its own package's</param>
     /// <param name="Versions">The PS2 and Xbox versions</param>
     /// <param name="Problem">Why the project can't get them back, null when it can</param>
-    public sealed record Check(string ProjectName, IReadOnlyList<Version> Versions, string? Problem)
+    internal sealed record Check(string ProjectName, IReadOnlyList<Version> Versions, string? Problem)
     {
         public bool IsMissingAny => Versions.Any(version => version.Missing);
     }

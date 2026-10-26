@@ -7,7 +7,7 @@ namespace TT_Lab.Project;
 // What changes in the model of the project's folders (the folders and what each lists), raised on the thread changing it right after the
 // model changed, where the project tree's rows changed with it before: TT Lab's ProjectTreeController keeps the rows, a program without a
 // tree has the folders alone
-public static class ProjectFolders
+internal static class ProjectFolders
 {
     // The folders of the project opened or made, under a root that isn't one of its assets: the root's folders are the tree's top
     public static event Action<Folder>? Built;

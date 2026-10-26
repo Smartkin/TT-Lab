@@ -15,7 +15,7 @@ namespace TT_Lab.Assets.Replace;
 /// before it: what was replaced with what, the holders and what their files were before and after it. Undoing it puts the files back while
 /// nothing changed them since and what was replaced is still there (<see cref="WhyNotUndoable"/>, <see cref="UndoAsync"/>)
 /// </summary>
-public sealed class ReplaceJournal
+internal sealed class ReplaceJournal
 {
     private const string FileName = "replace.json";
 

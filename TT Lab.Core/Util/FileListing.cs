@@ -11,7 +11,7 @@ namespace TT_Lab.Util;
 // What a set of files is, in one hash: a line of each file's path, length and SHA-256 (lowercase hex) separated by tabs, the lines in the
 // ordinal order of the paths, and the SHA-256 of that text (UTF-8). Whoever lists the files decides their paths (a disc's in upper case,
 // separated by '/'), the listing only refuses what would make two listings read alike
-public static class FileListing
+internal static class FileListing
 {
     public static string Sha256(IEnumerable<(string Path, long Length, string Sha256)> files)
     {

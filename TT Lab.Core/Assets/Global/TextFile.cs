@@ -5,7 +5,7 @@ using TT_Lab.Assets.Factory;
 
 namespace TT_Lab.Assets.Global;
 
-public class TextFile : GlobalAsset
+internal class TextFile : GlobalAsset
 {
     protected override String DataExt => ".txt";
     protected override String TwinDataExt => "txt";

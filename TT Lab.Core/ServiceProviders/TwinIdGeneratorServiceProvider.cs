@@ -11,7 +11,7 @@ using Twinsanity.TwinsanityInterchange.Enumerations;
 
 namespace TT_Lab.ServiceProviders;
 
-public static class TwinIdGeneratorServiceProvider
+internal static class TwinIdGeneratorServiceProvider
 {
     private static Dictionary<Type, ITwinIdGeneratorService> _idGeneratorServices = new();
     

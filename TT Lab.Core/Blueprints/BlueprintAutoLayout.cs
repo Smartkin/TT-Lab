@@ -16,7 +16,7 @@ namespace TT_Lab.Blueprints;
 // every process and on every thread (unpacking a disc twice gives the same files): MSAGL is given everything in the shape's order with its
 // one seed, its layout is taken as it is without turning it by an angle (trigonometry rounds otherwise on other systems), and its places
 // are rounded to whole pixels
-public static class BlueprintAutoLayout
+internal static class BlueprintAutoLayout
 {
     public static BlueprintLayout Layout(BlueprintGraphShape shape)
     {

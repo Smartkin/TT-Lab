@@ -11,7 +11,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 
 namespace TT_Lab.Assets.Code;
 
-public class SoundEffect : SerializableAsset
+internal class SoundEffect : SerializableAsset
 {
     protected override String DataExt => ".wav";
     public override UInt32 Section => Constants.CODE_SOUND_EFFECTS_SECTION;

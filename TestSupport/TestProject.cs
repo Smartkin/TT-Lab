@@ -51,7 +51,7 @@ public sealed partial class TestProject : IDisposable
     /// <summary>
     /// The manager the project is opened with, the context's (<see cref="ProjectContext.Manager"/>)
     /// </summary>
-    public ProjectManager Manager => _projectManager;
+    internal ProjectManager Manager => _projectManager;
 
     partial void Connecting();
 

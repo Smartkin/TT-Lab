@@ -12,7 +12,7 @@ namespace TT_Lab.Project;
 /// Whether the project's game's packages are still what unpacking the game made of them, everything the project changed kept in its
 /// overrides: what a mod is made of (its overrides of the game's assets) means nothing over packages of other files
 /// </summary>
-public static class RetailState
+internal static class RetailState
 {
     /// <summary>
     /// Why the project's changes of the game's assets can't be exported as a mod, none when they can: legacy mode, the game's assets written

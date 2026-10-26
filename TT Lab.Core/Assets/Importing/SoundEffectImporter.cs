@@ -12,7 +12,7 @@ namespace TT_Lab.Assets.Importing;
 // A wave file as a sound effect: mono, or stereo up to 22050 Hz, at most 48000 Hz. The sound plays at the pitch of its rate and loops what the
 // wave's sampler chunk loops; replaced, a sound that looped and gets a wave without a loop loops all of it. The sound editor's Replace reads
 // it the same way
-public sealed class SoundEffectImporter : AssetImporter
+internal sealed class SoundEffectImporter : AssetImporter
 {
     public const string ImporterId = "tt-lab.import.sound-effect";
 
@@ -110,7 +110,7 @@ public sealed class SoundEffectImporter : AssetImporter
 
 // A wave read for a sound effect: its data, the pitch the PS2 plays its rate at, its samples (a channel's) and the loop of its sampler chunk
 // (the first sample and the one after the last, -1 for none)
-public sealed record SoundWave(SoundEffectData Data, UInt16 Pitch, Int32 Samples, Int32 LoopStart, Int32 LoopEnd)
+internal sealed record SoundWave(SoundEffectData Data, UInt16 Pitch, Int32 Samples, Int32 LoopStart, Int32 LoopEnd)
 {
     // A loop ends on a whole block of the ADPCM: the samples of a last block that isn't full never get into it
     public const Int32 Block = ADPCM.SamplesPerBlock;

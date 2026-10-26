@@ -9,7 +9,7 @@ namespace TT_Lab.AssetData.Instance.Collision;
 /// <summary>
 /// Edits of a collision's triangles, each making a new <see cref="CollisionGeometry"/> out of the one before
 /// </summary>
-public static class CollisionEdits
+internal static class CollisionEdits
 {
     /// <summary>
     /// The collision without the triangles. Vertexes only they had go with them, the ones no triangle had (the tools' leftovers) stay

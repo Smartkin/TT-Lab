@@ -5,7 +5,7 @@ using Twinsanity.TwinsanityInterchange.Enumerations;
 
 namespace TT_Lab.Util;
 
-public static class MiscUtils
+internal static class MiscUtils
 {
     /// <summary>
     /// The picture of what has no texture: the viewport draws it for parts without a material, and placeholder textures are made of it

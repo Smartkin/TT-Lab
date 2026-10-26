@@ -10,7 +10,7 @@ namespace TT_Lab.ModManager;
 // The ModManager's settings, kept in the core's store (Preferences) in a file of its own (UserFolders.ModManagerSettingsFile), never TT Lab's
 // settings.json, which can be next to its executable. Reading a key runs the type initializer, which registers every default first; a value
 // loaded before stays. It also reads the core's BuildMemoryBudget, Pcsx2Path and Pcsx2Arguments, kept in its file too
-public static class ModManagerSettings
+internal static class ModManagerSettings
 {
     // Where the mods to install are, every .ttmod in it
     public static readonly string LibraryFolder = Register("LibraryFolder", DefaultLibraryFolder);

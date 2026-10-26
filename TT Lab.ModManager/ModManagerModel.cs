@@ -7,7 +7,7 @@ namespace TT_Lab.ModManager;
 
 // What the player picked: the library's mods, the ones enabled and their order, the versions pinned and the disc, and the install plan of them
 // (InstallPlan), worked out again whenever any of it changes. What the player changes is kept in the settings as it's changed
-public sealed class ModManagerModel
+internal sealed class ModManagerModel
 {
     private readonly HashSet<string> _enabled;
     private List<string> _order;

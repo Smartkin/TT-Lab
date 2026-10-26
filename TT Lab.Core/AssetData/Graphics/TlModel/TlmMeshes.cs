@@ -21,7 +21,7 @@ namespace TT_Lab.AssetData.Graphics.TlModel;
 /// matches them. The strips the game draws are only used again while they still draw the part's triangles, so edited parts get
 /// stripified anew
 /// </remarks>
-public static class TlmMeshes
+internal static class TlmMeshes
 {
     public static JsonObject WriteMesh(TlmFile file, IEnumerable<(ModelPart Part, Int32 Material)> parts, Boolean skinned)
     {

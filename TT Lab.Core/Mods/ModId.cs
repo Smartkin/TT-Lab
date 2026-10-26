@@ -8,7 +8,7 @@ namespace TT_Lab.Mods;
 // A mod's ID, author.name: lowercase ASCII letters, digits, '-' and '_', one dot, 1 to 32 characters on either side, neither of them a name
 // Windows keeps for a device. The export names the mod's packages after it (<id> and <id>.<package>), and one dot keeps two mods' packages
 // apart. Plugins are named the same way
-public static class ModId
+internal static class ModId
 {
     public const int MostPartLength = 32;
 

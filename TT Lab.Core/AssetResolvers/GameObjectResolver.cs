@@ -9,7 +9,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 
 namespace TT_Lab.AssetResolvers;
 
-public class GameObjectResolver : AssetResolver<ITwinObject>
+internal class GameObjectResolver : AssetResolver<ITwinObject>
 {
     private readonly UnpackedScripts _scripts;
     private readonly AnimationResolver _animationResolver = new();

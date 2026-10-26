@@ -21,7 +21,7 @@ using static Twinsanity.TwinsanityInterchange.Enumerations.Enums;
 namespace TT_Lab.AssetData.Graphics;
 
 [ReferencesAssets]
-public class MaterialData : AbstractAssetData
+internal class MaterialData : AbstractAssetData
 {
     // The game's material has 4 slots for its shaders' pointers with their count right after them, a 5th overwrote the count
     public const int MaxShaders = 4;
@@ -103,7 +103,7 @@ public class MaterialData : AbstractAssetData
         Shaders.Clear();
     }
 
-    public override String GetStringified()
+    internal override String GetStringified()
     {
         return GetStringified(texture => AssetManager.Get().GetAsset(texture).GetDataHash());
     }
@@ -157,7 +157,7 @@ public class MaterialData : AbstractAssetData
         return factory.GenerateMaterial(ms);
     }
 
-    public override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
+    internal override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
         int? layoutId = null)
     {
         var assetManager = AssetManager.Get();

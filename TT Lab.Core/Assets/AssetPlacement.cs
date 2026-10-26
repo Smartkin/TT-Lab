@@ -10,12 +10,12 @@ namespace TT_Lab.Assets;
 /// chunk's path (<see cref="IAsset.Extends"/>), what TT Lab makes for one of the game's assets (a placeholder, a material or picture Blender
 /// made) goes there too under the owner's package, anything else is refused: new assets go into the user's own packages
 /// </summary>
-public static class AssetPlacement
+internal static class AssetPlacement
 {
     /// <summary>
     /// The package an asset is made in and the game's package it extends, none for an asset of its own package
     /// </summary>
-    public readonly record struct Place(LabURI Package, LabURI? Extends);
+    internal readonly record struct Place(LabURI Package, LabURI? Extends);
 
     /// <summary>
     /// Why nothing can be made in the folder, none when it can: a folder of a read-only package that isn't one of its chunks' (or one

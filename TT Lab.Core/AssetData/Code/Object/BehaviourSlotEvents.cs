@@ -10,9 +10,9 @@ namespace TT_Lab.AssetData.Code.Object;
 /// claw's, the gun's and the vehicles'), crates and the graple have events of their own. Every other slot only runs when a script
 /// starts it (RunScriptSlot, RunSlotBehaviourOnLinked, a state's UseObjectSlot), the object's scripts decide what it's for
 /// </summary>
-public static class BehaviourSlotEvents
+internal static class BehaviourSlotEvents
 {
-    public sealed record SlotEvent(string Name, string Hint);
+    internal sealed record SlotEvent(string Name, string Hint);
 
     // An attack reaches the scripts while the instance takes hits and its part isn't invulnerable (its state's bits), and while the part
     // takes the attack's kind: all of them when it's made, scripts switch the walk into, landing on, from below, spin, slam and slide

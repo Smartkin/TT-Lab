@@ -18,7 +18,7 @@ namespace TT_Lab.Mods.Install;
 /// What the player installs: the plan of the mods (<see cref="InstallPlan"/>, resolved on the disc), the disc (an image or a folder of its
 /// files), the image to write and the ModManager's data folder, where the release's cache and the extracted mods are kept
 /// </summary>
-public sealed class ModInstallRequest
+internal sealed class ModInstallRequest
 {
     public required InstallPlan Plan { get; init; }
 
@@ -62,12 +62,12 @@ public sealed class ModInstallRequest
 /// <summary>
 /// What an install made: the image, the release it's made of, what the mods do to each other and how long it took
 /// </summary>
-public sealed record ModInstallResult(string Image, ReleaseRecord Release, ModConflictReport Conflicts, TimeSpan Elapsed);
+internal sealed record ModInstallResult(string Image, ReleaseRecord Release, ModConflictReport Conflicts, TimeSpan Elapsed);
 
 /// <summary>
 /// An install that failed, in the phase it failed in, the reason for the player in its message
 /// </summary>
-public sealed class ModInstallException(InstallPhase phase, string message, Exception? inner = null) : Exception(message, inner)
+internal sealed class ModInstallException(InstallPhase phase, string message, Exception? inner = null) : Exception(message, inner)
 {
     public InstallPhase Phase { get; } = phase;
 
@@ -86,7 +86,7 @@ public sealed class ModInstallException(InstallPhase phase, string message, Exce
 /// written. The image is written next to where it goes and moved there once whole: a failed or cancelled install leaves the last one as it
 /// was. Nothing the install reads is written: the player's disc is only read, the cache only by an unpack
 /// </summary>
-public sealed class ModInstaller(ProjectManager? manager = null)
+internal sealed class ModInstaller(ProjectManager? manager = null)
 {
     private readonly ProjectManager _manager = manager ?? new ProjectManager();
 

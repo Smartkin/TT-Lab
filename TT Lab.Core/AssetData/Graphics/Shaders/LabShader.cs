@@ -15,7 +15,7 @@ using Type = System.Type;
 namespace TT_Lab.AssetData.Graphics.Shaders;
 
 [ReferencesAssets]
-public class LabShader : IDocumentModel
+internal class LabShader : IDocumentModel
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public string ShaderName => ForcedShaderName ?? (ABlending == AlphaBlending.ON ? $"{ShaderType}Transparent" : ShaderType.ToString());

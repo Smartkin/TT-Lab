@@ -17,7 +17,7 @@ namespace TT_Lab.AssetData.Global;
 /// shape's keys of a time and a weight) and the icon as the game has it. The icon's Y goes down, the file's up like every model's: it's
 /// turned half a turn about X. Reading takes the game's icon back while the file still has everything of it
 /// </summary>
-public static class SaveIconTlm
+internal static class SaveIconTlm
 {
     public const string AssetType = "SaveIcon";
     public const string Kind = "save_icon";

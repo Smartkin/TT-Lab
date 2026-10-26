@@ -6,7 +6,7 @@ namespace TT_Lab.Plugins;
 
 // What programs of the core alone (the ModManager) don't have: UI frameworks, what references them, and TT Lab itself. The core references
 // none of them (CoreBoundaryTests), and neither may a plugin's core part, which the ModManager loads
-public static class CoreBoundary
+internal static class CoreBoundary
 {
     public const string TtLabAssembly = "TT Lab";
 

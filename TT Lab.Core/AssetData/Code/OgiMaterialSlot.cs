@@ -13,7 +13,7 @@ namespace TT_Lab.AssetData.Code;
 /// A material an OGI's meshes draw with and the parts of them drawing with it, like a material slot of Blender: another material picked
 /// draws every one of them with that one. The parts keep their links in the models' data, which the OGI's file is written from
 /// </summary>
-public sealed class OgiMaterialSlot
+internal sealed class OgiMaterialSlot
 {
     internal enum Mesh
     {

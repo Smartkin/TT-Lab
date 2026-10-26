@@ -11,7 +11,7 @@ namespace TT_Lab.ModManager.ViewModels;
 // The Details tab of a library row: what its manifest says (the version the install takes), its dependencies and their state, the releases
 // it installs on, its plugins and engine changes, what it has of each version, and its preview; a file that isn't a mod says why. The preview
 // is read once, what the plan says of the mod again whenever it changes
-public sealed class DetailsViewModel : ViewModelBase, IDisposable
+internal sealed class DetailsViewModel : ViewModelBase, IDisposable
 {
     private const long MostPreviewBytes = 8 << 20;
 

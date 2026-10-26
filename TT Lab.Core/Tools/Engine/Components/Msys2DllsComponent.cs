@@ -12,7 +12,7 @@ namespace TT_Lab.Tools.Engine.Components;
 // repository's (it can't be pinned). The script and its local_config.py are copied out of the pinned tree into <user>/msys2-dlls/tools and
 // run there, so its cache (build/msys2) never lands in a source tree. Done for a toolchain once (the marker names it), offered unticked for
 // the user's own toolchain, which it writes into
-public sealed class Msys2DllsComponent : ToolComponent
+internal sealed class Msys2DllsComponent : ToolComponent
 {
     // What every ps2dev Windows program needs, there once the script ran
     public const string SentinelDll = "libwinpthread-1.dll";

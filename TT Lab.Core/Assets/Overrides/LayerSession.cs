@@ -16,7 +16,7 @@ namespace TT_Lab.Assets.Overrides;
 /// the layers below, and what a chunk's view of a shared asset goes back to. Worked out of the asset as it is in memory and kept until it
 /// changes (<see cref="Invalidate"/>)
 /// </summary>
-public sealed class LayerSession
+internal sealed class LayerSession
 {
     private readonly Dictionary<IAsset, Documents> _documents = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<IAsset> _withFiles = new(ReferenceEqualityComparer.Instance);

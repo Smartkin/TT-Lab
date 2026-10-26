@@ -7,7 +7,7 @@ namespace TT_Lab.AssetData.Instance;
 /// over the sample, else it's a key whose bits 8-23 are an offset along the curve in 50/32768ths of a unit from -50 and bits 0-7 a
 /// share of the way toward the target in 5/128ths from -5. Nothing reads bits 25-31, they're kept
 /// </summary>
-public static class SplineSampleWord
+internal static class SplineSampleWord
 {
     public const UInt32 Passes = 1U << 24;
     // A key of neither offset nor share, like the ends of the game's splines

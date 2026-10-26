@@ -14,7 +14,7 @@ namespace TT_Lab.Assets.Global;
 // bungle"<tabs>""<tabs>"levels\earth\hub\beach"), blank lines between the worlds. The level select Play puts in the PAL release's
 // pause menu reads it (Ghidra Stuff/Engine_RE/pnach): a world is named after the folder after levels\ and goes on in another page after
 // 7 levels. Chunks made in TT Lab are added at its end, deleted ones taken out
-public static class LevelSelect
+internal static class LevelSelect
 {
     public const string FileName = "LevelSelect";
     // The patch keeps 127 characters of a path

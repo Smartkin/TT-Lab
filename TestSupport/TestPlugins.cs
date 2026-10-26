@@ -186,7 +186,7 @@ public class LoadedTestPlugin : IDisposable
 
     internal PluginCatalog Catalog { get; }
 
-    public PluginEntry Core { get; }
+    internal PluginEntry Core { get; }
 
     public void Dispose()
     {

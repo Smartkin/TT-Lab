@@ -10,7 +10,7 @@ namespace TT_Lab.Discs;
 // bridge's recognition sequence after it passed over), its root directory and the directories under it. A directory is records that never
 // cross a sector, a name's ";1" version and the dot of a name without an extension are dropped. Files of several extents (over 4 GB) and
 // interleaved ones aren't read
-public sealed class Iso9660Image : DiscSource
+internal sealed class Iso9660Image : DiscSource
 {
     public const int SectorSize = 2048;
     private const int FirstDescriptorSector = 16;

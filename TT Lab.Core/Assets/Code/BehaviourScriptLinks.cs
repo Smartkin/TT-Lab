@@ -26,7 +26,7 @@ internal static class BehaviourScriptLinks
     /// <param name="Form">How it's written</param>
     /// <param name="Spec">What the place it's written in refers to (its kind, none and any, whether the game masks an object's ID), none for a
     /// string of no reference's place</param>
-    public readonly record struct Reference(int Start, int End, string Text, AgentLabReferenceKind? Kind, AgentLabReferenceForm Form, AgentLabReferenceSpec? Spec = null)
+    internal readonly record struct Reference(int Start, int End, string Text, AgentLabReferenceKind? Kind, AgentLabReferenceForm Form, AgentLabReferenceSpec? Spec = null)
     {
         /// <summary>
         /// A name the script's scope finds what it names by: bare, or a string that isn't a URI
@@ -46,7 +46,7 @@ internal static class BehaviourScriptLinks
     /// <summary>
     /// A script's references in the order they're written, and whether the script didn't parse (only the lexer's children and URIs then)
     /// </summary>
-    public sealed record Links(IReadOnlyList<Reference> References, bool IsPartial);
+    internal sealed record Links(IReadOnlyList<Reference> References, bool IsPartial);
 
     /// <param name="script">The script's text</param>
     /// <param name="definitions">The definitions it's read with (<see cref="TT_Lab.Project.Project.GetActionDefinitionsFile"/>), none for its

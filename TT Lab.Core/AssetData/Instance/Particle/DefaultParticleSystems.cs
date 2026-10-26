@@ -13,7 +13,7 @@ namespace TT_Lab.AssetData.Instance.Particle;
 /// of its table of systems, which the default chunk's fill first. Their names are the loaded data's, else its file's with the project's
 /// overrides (<see cref="ParticleSystemNames"/>' reading, kept by the files' stamps)
 /// </summary>
-public sealed class DefaultParticleSystems
+internal sealed class DefaultParticleSystems
 {
     private readonly Dictionary<string, List<int>> _indexes = new(StringComparer.Ordinal);
 

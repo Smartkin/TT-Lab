@@ -15,7 +15,7 @@ namespace TT_Lab.Assets.Overrides;
 /// the object it goes into. What isn't there (a path, an object a value goes into, an element) is passed over, and told to the
 /// <see cref="OverrideConflicts"/> with what an earlier layer set to another value
 /// </remarks>
-public static class LayerApply
+internal static class LayerApply
 {
     public static void Apply(JObject document, OverrideDelta delta, ListRules rules, OverrideConflicts? conflicts = null, string layerName = "")
     {
@@ -217,7 +217,7 @@ public static class LayerApply
     }
 }
 
-public enum OverrideConflictKind
+internal enum OverrideConflictKind
 {
     /// <summary>
     /// What a change goes to (a value, a list, the object a value goes into) isn't in the document
@@ -248,13 +248,13 @@ public enum OverrideConflictKind
 /// <summary>
 /// What a conflict is in: the asset's values and data, what the build reads, or one of its sidecars, a layout the build never reads
 /// </summary>
-public enum OverrideConflictCategory
+internal enum OverrideConflictCategory
 {
     Values,
     Layout
 }
 
-public sealed record OverrideConflict(OverrideConflictKind Kind, string Layer, string Path, string? EarlierLayer = null,
+internal sealed record OverrideConflict(OverrideConflictKind Kind, string Layer, string Path, string? EarlierLayer = null,
     OverrideConflictCategory Category = OverrideConflictCategory.Values)
 {
     public override string ToString() => Kind switch
@@ -271,7 +271,7 @@ public sealed record OverrideConflict(OverrideConflictKind Kind, string Layer, s
 /// <summary>
 /// What the layers put into one document couldn't do or did over another layer's value, see <see cref="LayerApply"/>
 /// </summary>
-public sealed class OverrideConflicts
+internal sealed class OverrideConflicts
 {
     private readonly List<OverrideConflict> _found = [];
     private readonly List<(string Layer, string Path, JToken Value, OverrideConflictCategory Category)> _set = [];

@@ -9,7 +9,7 @@ using TT_Lab.Assets.Importing;
 namespace TT_Lab.Assets.Raw;
 
 // A file's bytes in place of a raw item's, written back into its chunk's files from then on
-public sealed class RawItemImporter : AssetImporter
+internal sealed class RawItemImporter : AssetImporter
 {
     public const string ImporterId = "tt-lab.import.raw-item";
 
@@ -43,7 +43,7 @@ public sealed class RawItemImporter : AssetImporter
 }
 
 // A raw item's bytes as a file, what its decoded model was edited to included
-public sealed class RawItemExporter : AssetExporter
+internal sealed class RawItemExporter : AssetExporter
 {
     public override string Id => "tt-lab.export.raw-item";
 

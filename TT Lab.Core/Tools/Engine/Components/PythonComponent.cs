@@ -9,7 +9,7 @@ namespace TT_Lab.Tools.Engine.Components;
 // The Python the decomp's tools run with, the exact version pinned, which uv installs into <user>/python (UV_PYTHON_INSTALL_DIR) checked by
 // its own checksums of python-build-standalone's builds: no executables put on the user's PATH, none registered with Windows. The user's own
 // Python (Preferences > Engine) stands in for it
-public sealed class PythonComponent : ToolComponent
+internal sealed class PythonComponent : ToolComponent
 {
     private readonly Func<EngineToolsOptions> _options;
 

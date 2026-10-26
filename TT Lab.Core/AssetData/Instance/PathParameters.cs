@@ -14,12 +14,12 @@ namespace TT_Lab.AssetData.Instance;
 /// Worked out from every path of the game. A segment takes at least 5 steps and one for every step length of the path it's longer, each
 /// path has a step length of its own (0.03 to 4.5 units) which isn't stored anywhere else (<see cref="TwinPathParameters"/>)
 /// </remarks>
-public static class PathParameters
+internal static class PathParameters
 {
     public const int MinSteps = 5;
     public const float DefaultStepLength = 1.0f;
 
-    public readonly record struct Values(List<Single> ArcLengths, List<Single> InverseSteps);
+    internal readonly record struct Values(List<Single> ArcLengths, List<Single> InverseSteps);
 
     public static Values Create(IReadOnlyList<vec3> points, float stepLength)
     {

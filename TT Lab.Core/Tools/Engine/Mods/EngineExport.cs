@@ -22,7 +22,7 @@ namespace TT_Lab.Tools.Engine.Mods;
 // executable against the project's own retail one (checked to give the executable back), and engine/agentlab.json as it is. An engine folder
 // without changes of its own (none, or the engine mod's it's made of alone) exports no engine section and builds nothing; a file a patch
 // can't have (binary, not UTF-8) is refused before anything's done, by WhyNotExportable
-public sealed class EngineExport : IEngineChanges
+internal sealed class EngineExport : IEngineChanges
 {
     private static readonly UTF8Encoding Utf8 = new(false);
 

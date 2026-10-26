@@ -31,17 +31,17 @@ public static class LinkExtractors
     /// <summary>
     /// The kinds of what scripts and command packs refer to
     /// </summary>
-    public static IReadOnlyList<string> ScriptKinds { get; } = [ScriptChild, ScriptObject, ScriptSurface, ScriptParticle];
+    internal static IReadOnlyList<string> ScriptKinds { get; } = [ScriptChild, ScriptObject, ScriptSurface, ScriptParticle];
 
     /// <summary>
     /// Whether links of the kind are in scripts or command packs: their own kind's, a reference's of no known kind
     /// </summary>
-    public static bool IsScriptKind(string kind) => kind == Script || ScriptKinds.Contains(kind);
+    internal static bool IsScriptKind(string kind) => kind == Script || ScriptKinds.Contains(kind);
 
     /// <summary>
     /// The kind of a script's reference of what it names, the script extractor's own for none
     /// </summary>
-    public static string KindOf(Twinsanity.AgentLab.AgentLabReferenceKind? reference)
+    internal static string KindOf(Twinsanity.AgentLab.AgentLabReferenceKind? reference)
     {
         return reference switch
         {
@@ -56,7 +56,7 @@ public static class LinkExtractors
     /// <summary>
     /// What a script's reference of the kind names, none for a kind of no reference
     /// </summary>
-    public static Twinsanity.AgentLab.AgentLabReferenceKind? ReferenceKindOf(string kind)
+    internal static Twinsanity.AgentLab.AgentLabReferenceKind? ReferenceKindOf(string kind)
     {
         return kind switch
         {
@@ -86,7 +86,7 @@ public static class LinkExtractors
         Register(Override, new OverrideLinkExtractor());
     }
 
-    public static IReadOnlyList<KeyValuePair<string, ILinkExtractor>> All => _registered;
+    internal static IReadOnlyList<KeyValuePair<string, ILinkExtractor>> All => _registered;
 
     // A plugin can't take a kind TT Lab or another plugin has (ExtensionLedger)
     public static void Register(string kind, ILinkExtractor extractor)
@@ -115,13 +115,13 @@ public static class LinkExtractors
         }
     }
 
-    public static ILinkExtractor? Of(string kind) => _registered.FirstOrDefault(entry => entry.Key == kind).Value;
+    internal static ILinkExtractor? Of(string kind) => _registered.FirstOrDefault(entry => entry.Key == kind).Value;
 
     /// <summary>
     /// What resolves the names of the kind: the extractor registered for it, else the first giving it besides its own
     /// (<see cref="ILinkExtractor.SourceKinds"/>)
     /// </summary>
-    public static ILinkExtractor? ResolverOf(string kind)
+    internal static ILinkExtractor? ResolverOf(string kind)
     {
         var registered = _registered;
         return registered.FirstOrDefault(entry => entry.Key == kind).Value ?? registered.FirstOrDefault(entry => SourceKindsOf(entry.Value).Contains(kind)).Value;

@@ -14,7 +14,7 @@ namespace TT_Lab.Plugins;
 // without running any of its code (PluginChecks); LoadCores loads the core parts of the ones that passed, in the order of their IDs, which is
 // also the order their registrations go by (the first plugin to register a key keeps it). Enabling, disabling, installing and uninstalling
 // take effect at the next start
-public sealed class PluginCatalog
+internal sealed class PluginCatalog
 {
     public const string PendingFolder = ".pending";
     public const string CarriedFolder = ".carried";

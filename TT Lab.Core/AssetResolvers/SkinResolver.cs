@@ -6,7 +6,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 
 namespace TT_Lab.AssetResolvers;
 
-public class SkinResolver(MaterialResolver materialResolver) : AssetResolver<ITwinSkin>
+internal class SkinResolver(MaterialResolver materialResolver) : AssetResolver<ITwinSkin>
 {
     public override void CreateAssetsFromChunk(ITwinSection chunk, Package package)
     {

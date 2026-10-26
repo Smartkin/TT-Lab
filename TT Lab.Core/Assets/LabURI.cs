@@ -54,9 +54,9 @@ public class LabURI : IEquatable<LabURI>, IComparable
         }
     }
     
-    public bool IsBuiltIn() => _isBuiltIn;
+    internal bool IsBuiltIn() => _isBuiltIn;
     public string GetPackageName() => _package ?? "";
-    public string GetFilePathInPackage() => _filePathInPackage ?? "";
+    internal string GetFilePathInPackage() => _filePathInPackage ?? "";
 
     public override String ToString() => _uri;
     public Int32 CompareTo(object? obj)
@@ -67,16 +67,16 @@ public class LabURI : IEquatable<LabURI>, IComparable
         return _uri.ToString(CultureInfo.InvariantCulture).CompareTo(labURI._uri.ToString(CultureInfo.InvariantCulture));
     }
 
-    public static void RegisterLabIcon(string iconName) => _labIconUris[iconName] = new LabURI($"{_prefix}{_global}/{iconName}", true);
-    public static LabURI GetLabIcon(string iconName) => _labIconUris[iconName];
+    internal static void RegisterLabIcon(string iconName) => _labIconUris[iconName] = new LabURI($"{_prefix}{_global}/{iconName}", true);
+    internal static LabURI GetLabIcon(string iconName) => _labIconUris[iconName];
     public static LabURI Empty => new($"{_prefix}EMPTY");
-    public static LabURI EmptyMaterial => new($"{_prefix}{_global}/NULL_MATERIAL", true);
-    public static LabURI BoatGuy => new($"{_prefix}{_global}/BoatGuy", true);
-    public static LabURI Plane => new($"{_prefix}{_global}/Plane", true);
-    public static LabURI Box => new($"{_prefix}{_global}/Box", true);
-    public static LabURI Volume => new($"{_prefix}{_global}/Volume", true);
-    public static LabURI Sphere => new($"{_prefix}{_global}/Sphere", true);
-    public static LabURI Circle => new($"{_prefix}{_global}/Circle", true);
+    internal static LabURI EmptyMaterial => new($"{_prefix}{_global}/NULL_MATERIAL", true);
+    internal static LabURI BoatGuy => new($"{_prefix}{_global}/BoatGuy", true);
+    internal static LabURI Plane => new($"{_prefix}{_global}/Plane", true);
+    internal static LabURI Box => new($"{_prefix}{_global}/Box", true);
+    internal static LabURI Volume => new($"{_prefix}{_global}/Volume", true);
+    internal static LabURI Sphere => new($"{_prefix}{_global}/Sphere", true);
+    internal static LabURI Circle => new($"{_prefix}{_global}/Circle", true);
 
     public static Boolean operator ==(LabURI? labURI, LabURI? other)
     {
@@ -103,7 +103,7 @@ public class LabURI : IEquatable<LabURI>, IComparable
         return other._uri == _uri;
     }
 
-    public String GetUri() { return _uri; }
+    internal String GetUri() { return _uri; }
 
     public override Int32 GetHashCode()
     {

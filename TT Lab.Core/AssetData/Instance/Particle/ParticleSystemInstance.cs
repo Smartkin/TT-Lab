@@ -13,7 +13,7 @@ namespace TT_Lab.AssetData.Instance.Particle;
 /// An emitter placed in the chunk, see <see cref="TwinParticleEmitter"/>. Rotations are in 65536ths of a turn: the tilt turns about Z
 /// (the up leans towards -X), then the yaw about Y, then the roll about X
 /// </summary>
-public class ParticleSystemInstance : IDocumentModel
+internal class ParticleSystemInstance : IDocumentModel
 {
     public ParticleSystemInstance()
     {

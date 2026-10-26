@@ -13,7 +13,7 @@ namespace TT_Lab.Libraries;
 /// The image starts with 32 empty sectors and the volume descriptor. Every directory is a table of entries forming a binary search
 /// tree ordered by their names without case, entries don't cross sectors and the unused bytes are 0xFF. Files start on sectors
 /// </remarks>
-public static class XboxImageMaker
+internal static class XboxImageMaker
 {
     public const Int32 SectorSize = 0x800;
     private const Int64 VolumeDescriptorSector = 32;

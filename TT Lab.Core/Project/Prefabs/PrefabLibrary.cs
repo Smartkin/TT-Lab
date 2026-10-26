@@ -28,7 +28,7 @@ namespace TT_Lab.Project.Prefabs;
 /// What of a chunk gets saved as a prefab: an instance of a layout, or an element of a list of a resource the chunk has once (the element's
 /// value, its list at the path in the resource's data)
 /// </summary>
-public sealed record PrefabSource(SerializableInstance Asset, object? Element, string? ListPath, string DefaultName)
+internal sealed record PrefabSource(SerializableInstance Asset, object? Element, string? ListPath, string DefaultName)
 {
     public PrefabKind Kind => Element == null ? PrefabKind.Instance : PrefabKind.Element;
 }
@@ -37,7 +37,7 @@ public sealed record PrefabSource(SerializableInstance Asset, object? Element, s
 /// The project's prefabs: instances and parts of resources saved to be placed in any chunk, one JSON file each in the project's
 /// prefabs folder. What they link to among a chunk's instances (other instances, positions, paths) is left out, the rest is kept
 /// </summary>
-public sealed class PrefabLibrary
+internal sealed class PrefabLibrary
 {
     public const string FolderName = "prefabs";
     private static readonly JsonSerializerSettings DataSettings = new() { ObjectCreationHandling = ObjectCreationHandling.Replace };
