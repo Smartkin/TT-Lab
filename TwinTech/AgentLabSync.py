@@ -65,8 +65,10 @@ SPLIT_CONDITIONS = {128: "FocusToRight", 129: "FocusToLeft", 130: "AgentRef1ToRi
                     165: "FocusInstanceCounter2EqualsThreshold", 166: "FocusInstanceCounter3EqualsThreshold"}
 # What the words and fields of a class the game reads an object's ID, a collision surface's or a particle system's index from
 # refer to, by the member's path in the class: the kind, the values the game gives a meaning of their own (None: nothing, Any:
-# every one), whether it compares an object's whole ID rather than its low 15 bits (Whole), and for a list's slot the count
-# the game reads the slots below of (CountedBy) and RequestFocus's hanging list (Hanging: its slots are read up to that count
+# every one), whether it compares an object's whole ID rather than its low 15 bits (Whole), whether the game makes an instance of
+# the object there (Spawns: CreateInstance's callers in the decomp, SpawnResidentAgent, AttachSpring's end, CreateCrateContents and
+# Shoot; the build brings what scripts name there into their chunks, the other places only compare IDs), and for a list's slot the
+# count the game reads the slots below of (CountedBy) and RequestFocus's hanging list (Hanging: its slots are read up to that count
 # too, while the list's count isn't 0), both by the member's path. R0's census of the three discs (2026-10-19,
 # AgentLab_RE/roundtrip_2.0.0/R0_decisions.md) gave the special values only where the decomp's code or the tools' parser gives
 # them a meaning: DoParticle's system has none (the parser's default 0xFFFF nothing checks, no retail script has it), the
@@ -76,20 +78,20 @@ REFERENCES = {
         "trail.surface": {"Kind": "surface", "Any": "-1"},
         "trail.system": {"Kind": "particle", "None": "0xFFFF"},
     },
-    "SpawnResidentAgentCommand": {"object.id": {"Kind": "object"}},
+    "SpawnResidentAgentCommand": {"object.id": {"Kind": "object", "Spawns": True}},
     "DoParticleCommand": {"emission.system": {"Kind": "particle"}},
     "SendUserMessageCommand": {"flags.object": {"Kind": "object", "None": "0xFF"}},
     "BroadcastUserMessageCommand": {"object.id": {"Kind": "object", "Any": "0xFFFF"}},
     "ModifyCounterCommand": {"linkedObject.id": {"Kind": "object", "Any": "0xFFFF"}},
-    "AttachSpringCommand": {"flags.object": {"Kind": "object", "None": "0xFFFF"}},
+    "AttachSpringCommand": {"flags.object": {"Kind": "object", "None": "0xFFFF", "Spawns": True}},
     "AddToLinkedCounterCommand": {"counter.object": {"Kind": "object", "Any": "0xFFFF", "Whole": True}},
     "SetSurfaceCommand": {"request.surface": {"Kind": "surface"}},
     "RunSlotBehaviourOnLinkedCommand": {"target.objectId": {"Kind": "object", "None": "0xFF"}},
     "CreateCrateContentsCommand": {
-        "contents.first": {"Kind": "object", "None": "0xFFFF"},
-        "contents.second": {"Kind": "object", "None": "0xFFFF"},
+        "contents.first": {"Kind": "object", "None": "0xFFFF", "Spawns": True},
+        "contents.second": {"Kind": "object", "None": "0xFFFF", "Spawns": True},
     },
-    "ShootCommand": {"object.id": {"Kind": "object"}},
+    "ShootCommand": {"object.id": {"Kind": "object", "Spawns": True}},
     # The seventh object (and a third hanging one) is the target word's low half, which holds the space, receiver and designator
     "RequestFocusCommand": {
         f"listedObjects{slot}": dict({"Kind": "object", "Whole": True, "CountedBy": "target.objectCount"},

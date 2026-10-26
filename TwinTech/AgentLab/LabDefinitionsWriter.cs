@@ -180,6 +180,11 @@ public static class LabDefinitionsWriter
             parts.Add("whole");
         }
 
+        if (reference.Spawns)
+        {
+            parts.Add("spawns");
+        }
+
         if (!string.IsNullOrEmpty(reference.CountedBy))
         {
             parts.Add("countedBy = " + Quoted(reference.CountedBy));

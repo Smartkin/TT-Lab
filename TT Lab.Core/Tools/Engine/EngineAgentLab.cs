@@ -59,7 +59,9 @@ public sealed record EngineAgentLabMerge(AgentLabDefs? Definitions, IReadOnlyLis
 // one of the size table's with no command of the game there but a deleted one (which it replaces, its names dropped), a condition's of a
 // halfword and free the same way, names identifiers that aren't reserved words or any of the game's names and old names of either kind,
 // argument types the writer knows, packed fields from bit 0 up covering the word, and what a word, a field or a condition's parameter refers to
-// (R1's three places) a reference the definitions can have where the game reads an int. Register gives the merged definitions' name
+// (R1's three places) a reference the definitions can have where the game reads an int (Spawns where the engine makes an instance of the
+// object, which builds bring into the chunks the scripts naming it run in, like the game's own spawning commands). Register gives the merged
+// definitions' name
 public static class EngineAgentLab
 {
     // What the merged definitions' header says they're made of
@@ -77,7 +79,7 @@ public static class EngineAgentLab
     };
     private static readonly HashSet<string> ConditionKeys = new(StringComparer.Ordinal) { "Name", "Parameter", "ParameterReference", "Description" };
     private static readonly HashSet<string> FieldKeys = new(StringComparer.Ordinal) { "Name", "Bit", "Width", "Type", "Unread", "Reference" };
-    private static readonly HashSet<string> ReferenceKeys = new(StringComparer.Ordinal) { "Kind", "None", "Any", "Whole", "CountedBy", "Hanging" };
+    private static readonly HashSet<string> ReferenceKeys = new(StringComparer.Ordinal) { "Kind", "None", "Any", "Whole", "Spawns", "CountedBy", "Hanging" };
 
     // What the game's definitions keep that an addition has none of
     private static readonly Dictionary<string, string> Refused = new(StringComparer.Ordinal)
@@ -852,6 +854,7 @@ public static class EngineAgentLab
                 None = Number(json, "None"),
                 Any = Number(json, "Any"),
                 Whole = Bool(json, "Whole"),
+                Spawns = Bool(json, "Spawns"),
                 CountedBy = String(json, "CountedBy"),
                 Hanging = String(json, "Hanging")
             };

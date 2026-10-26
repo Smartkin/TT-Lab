@@ -31,10 +31,11 @@ namespace Twinsanity.AgentLab;
 /// *                    (~ what the game never reads, the bracketed group the parameter's old fields)
 /// * field_group : OPEN_BRACKET field_definition (COMMA field_definition)* CLOSE_BRACKET - parser implemented
 /// * field_definition : (TILDE | empty) ((INT (reference_definition | empty) | SINT) field_name COLON INTEGER | BOOL field_name) - parser implemented
-/// * reference_definition : LESS reference_kind (COMMA (NONE ASSIGN reference_value | ANY ASSIGN reference_value | WHOLE - parser implemented
+/// * reference_definition : LESS reference_kind (COMMA (NONE ASSIGN reference_value | ANY ASSIGN reference_value | WHOLE | SPAWNS - parser implemented
 /// *                               | COUNTED_BY ASSIGN STRING | HANGING ASSIGN STRING))* GREATER
 /// *                    (what an int refers to: object, surface or particle, its special values, whether an object's whole ID is
-/// *                     compared, and a list's count and RequestFocus's hanging count as "parameter" or "parameter.field")
+/// *                     compared, whether the game makes an instance of the object, and a list's count and RequestFocus's hanging
+/// *                     count as "parameter" or "parameter.field")
 /// * reference_value : (SUBTRACT_OP | empty) INTEGER - parser implemented
 /// * condition_definition_list : condition_definition - parser implemented
 /// *                            | condition_definition_list
@@ -346,7 +347,7 @@ public class AgentLabParser : IDisposable
         {
             EatToken(AgentLabToken.TokenType.Comma);
             var optionToken = _currentToken;
-            var option = DefinitionWord("none, any, whole, countedBy or hanging");
+            var option = DefinitionWord("none, any, whole, spawns, countedBy or hanging");
             if (!given.Add(option))
             {
                 throw new AgentLabSyntaxException($"The reference's {option} is given twice", optionToken);
@@ -370,6 +371,14 @@ public class AgentLabParser : IDisposable
 
                     reference.Whole = true;
                     break;
+                case "spawns":
+                    if (referenceKind != AgentLabReferenceKind.Object)
+                    {
+                        throw new AgentLabSyntaxException($"Only an object is spawned, not a {kind}", optionToken);
+                    }
+
+                    reference.Spawns = true;
+                    break;
                 case "countedBy":
                     EatToken(AgentLabToken.TokenType.Assign);
                     reference.CountedBy = ReferencePath();
@@ -379,7 +388,7 @@ public class AgentLabParser : IDisposable
                     reference.Hanging = ReferencePath();
                     break;
                 default:
-                    throw new AgentLabSyntaxException($"A reference takes none, any, whole, countedBy or hanging, not {option}", optionToken);
+                    throw new AgentLabSyntaxException($"A reference takes none, any, whole, spawns, countedBy or hanging, not {option}", optionToken);
             }
         }
 

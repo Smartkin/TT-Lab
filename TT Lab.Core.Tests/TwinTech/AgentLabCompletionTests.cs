@@ -509,9 +509,9 @@ public class AgentLabCompletionTests
     {
         var (spawn, spawnAt) = At("<body>", "SpawnResidentAgent(0, 0, 0, 0, 0, {designator = 1, id = |");
         var signature = AgentLabCompletion.GetSignature(spawn, spawnAt, ActionDefinitions)!;
-        Assert.Equal("object {int<object> id, designator, nearDistance}", signature.Parameters[5]);
-        Assert.Equal((5, "id", "int<object> id"), (signature.CurrentParameter, signature.CurrentField, signature.CurrentFieldText));
-        Assert.Equal("<object>", signature.CurrentReference!.ToString());
+        Assert.Equal("object {int<object, spawns> id, designator, nearDistance}", signature.Parameters[5]);
+        Assert.Equal((5, "id", "int<object, spawns> id"), (signature.CurrentParameter, signature.CurrentField, signature.CurrentFieldText));
+        Assert.Equal("<object, spawns>", signature.CurrentReference!.ToString());
 
         var (message, messageAt) = At("<body>", "SendUserMessage({}, {byIndex = |");
         var messageSignature = AgentLabCompletion.GetSignature(message, messageAt, ActionDefinitions)!;

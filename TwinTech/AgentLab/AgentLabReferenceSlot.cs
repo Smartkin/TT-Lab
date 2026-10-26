@@ -127,7 +127,7 @@ internal sealed class AgentLabReferenceSlot
             return null;
         }
 
-        var lookup = resolver.Lookup(Spec.Kind, node.Text, node.IsName);
+        var lookup = resolver.Lookup(Spec, node.Text, node.IsName);
         if (!lookup.IsFound)
         {
             throw Error(node, lookup.Error);
