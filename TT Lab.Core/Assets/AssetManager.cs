@@ -28,6 +28,9 @@ public class AssetManager
     // Creating a project imports internal assets when a write first looks them up (CreationWriter), it flows the same way
     private readonly AsyncLocal<Action<IAsset>?> _lookupHook = new();
 
+    // Lookups a build output depends on by a value of what they find, not by the asset (Unrecorded)
+    private readonly AsyncLocal<bool> _unrecorded = new();
+
     public IDisposable RecordAccessedAssets(ConcurrentDictionary<IAsset, byte> accessedAssets)
     {
         var previous = _accessedAssets.Value;
@@ -45,6 +48,18 @@ public class AssetManager
     // Whether any build is writing a file, on any flow
     internal bool AnyBuilding => Volatile.Read(ref _recordings) > 0;
 
+    /// <summary>
+    /// What's looked up on this flow until it's disposed isn't recorded as what a build's output depends on: the output keeps a value of
+    /// what it found instead (a script's collision surface by its ID, a default particle system by its index: the build cache's value
+    /// keys), so changing anything else of the asset doesn't build the output again
+    /// </summary>
+    internal IDisposable Unrecorded()
+    {
+        var previous = _unrecorded.Value;
+        _unrecorded.Value = true;
+        return Disposable.Create(() => _unrecorded.Value = previous);
+    }
+
     internal IDisposable HookLookups(Action<IAsset> hook)
     {
         var previous = _lookupHook.Value;
@@ -61,7 +76,11 @@ public class AssetManager
 
     private T RecordAccess<T>(T asset) where T : IAsset
     {
-        _accessedAssets.Value?.TryAdd(asset, 0);
+        if (!_unrecorded.Value)
+        {
+            _accessedAssets.Value?.TryAdd(asset, 0);
+        }
+
         _lookupHook.Value?.Invoke(asset);
         return asset;
     }
@@ -69,7 +88,7 @@ public class AssetManager
     private ImmutableList<T> RecordAccess<T>(ImmutableList<T> assets) where T : IAsset
     {
         var accessedAssets = _accessedAssets.Value;
-        if (accessedAssets == null)
+        if (accessedAssets == null || _unrecorded.Value)
         {
             return assets;
         }
@@ -650,6 +669,29 @@ public class AssetManager
     {
         var newAssets = NewAssetVariation?.Invoke();
         return (requester.HomePackage(), ExtendedScopeOf?.Invoke(requester), VariationOf(requester, newAssets), IsMade(requester, newAssets) ? requester.Variation : null);
+    }
+
+    /// <summary>
+    /// What the requester's scope is made of and what it reaches, for what's kept by scope while assets come and go: its
+    /// <see cref="ScopeKeyOf"/>, its version and the packages it sees, which change with their dependencies
+    /// </summary>
+    internal object ScopeContentKeyOf(IAsset requester)
+    {
+        var home = requester.HomePackage();
+        var packages = PackagesInScopeOf(home);
+        packages.UnionWith(ExtendedPackagesOf(requester));
+        return (ScopeKeyOf(requester), VersionOf?.Invoke(home), string.Join('|', packages.Select(package => package.ToString()).Order(StringComparer.Ordinal)));
+    }
+
+    /// <summary>
+    /// Whether the requester's scope (<see cref="GetAssetsInScopeOf{T}"/>) reaches the asset's package: its own package, one it depends on
+    /// or what it sees past them, of its version
+    /// </summary>
+    internal bool IsInScopeOf(IAsset requester, IAsset asset)
+    {
+        var home = requester.HomePackage();
+        var assetHome = asset.HomePackage();
+        return (PackagesInScopeOf(home).Contains(assetHome) || ExtendedPackagesOf(requester).Contains(assetHome)) && IsSameVersion(home, assetHome);
     }
 
     // The package and every package it depends on. Assets being created during a project's creation don't have their package yet

@@ -17,6 +17,7 @@ using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
+using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 
 namespace TT_Lab.AssetData.Code
 {
@@ -412,7 +413,8 @@ namespace TT_Lab.AssetData.Code
             TaggedProperties = gameObject.TaggedProperties.Select(bits => new TaggedProperty(bits)).ToList();
             FloatProperties = CloneUtils.CloneList(gameObject.FloatProperties);
             IntProperties = CloneUtils.CloneList(gameObject.IntProperties);
-            BehaviourPack = AgentLabDecompiler.Decompile(gameObject.BehaviourPack);
+            // The object's commands refer to what the object finds
+            BehaviourPack = ScriptDecompiler.Decompile(Owner, gameObject.BehaviourPack);
         }
 
         public override ITwinItem Export(ITwinItemFactory factory)
@@ -624,17 +626,26 @@ namespace TT_Lab.AssetData.Code
                 }
             }
 
-            using var packStream = new MemoryStream();
-            using var packWriter = new StreamWriter(packStream);
-            packWriter.Write(BehaviourPack);
-            packWriter.Flush();
-            packStream.Position = 0;
-            var commandPack = factory.GenerateBehaviourCommandPack(packStream);
-            commandPack.Write(writer);
+            GetCompiledPack(factory).ItemOf<ITwinBehaviourCommandPack>(Owner).Write(writer);
 
             writer.Flush();
             ms.Position = 0;
             return factory.GenerateObject(ms);
+        }
+
+        // The chunks of a build share the compile of an object's commands, like a behaviour graph's. A chunk's view of the object with commands
+        // of its own has its own
+        public AgentLabCompiler.CompilerResult GetCompiledPack(ITwinItemFactory factory)
+        {
+            return factory.CompiledScripts.GetOrAdd((Owner.URI, (Int32)Owner.ID, BehaviourPack), _ =>
+            {
+                using var packStream = new MemoryStream();
+                using var packWriter = new StreamWriter(packStream);
+                packWriter.Write(BehaviourPack);
+                packWriter.Flush();
+                packStream.Position = 0;
+                return factory.GenerateBehaviourCommandPack(packStream, Owner);
+            });
         }
 
         // A startup object in a level is a copy of the startup chunk's unless the level had a version of its own
@@ -647,31 +658,6 @@ namespace TT_Lab.AssetData.Code
         private Boolean ReferencesStarter(LabURI graph, ITwinItemFactory factory)
         {
             return !GraphsWithoutStarter.Contains(graph) && AssetManager.Get().GetAssetData<BehaviourGraphData>(graph).GetCompiledBehaviour(factory).Contains<TwinBehaviourStarter>();
-        }
-
-        private static List<LabURI> ObjectsOfBehaviours(IEnumerable<LabURI> behaviours, ITwinItemFactory factory)
-        {
-            var assetManager = AssetManager.Get();
-            var objects = new List<LabURI>();
-            var visited = new HashSet<LabURI>();
-            var pending = new Stack<LabURI>(behaviours);
-            while (pending.Count > 0)
-            {
-                var uri = pending.Pop();
-                if (!visited.Add(uri) || !assetManager.DoesAssetExist(uri) || assetManager.GetAsset(uri) is not BehaviourGraph)
-                {
-                    continue;
-                }
-
-                var (referencedObjects, referencedGraphs) = assetManager.GetAssetData<BehaviourGraphData>(uri).GetReferences(factory);
-                objects.AddRange(referencedObjects);
-                foreach (var graph in referencedGraphs)
-                {
-                    pending.Push(graph);
-                }
-            }
-
-            return objects;
         }
 
         private IEnumerable<LabURI> WithLanguages(LabURI sound)
@@ -729,6 +715,7 @@ namespace TT_Lab.AssetData.Code
             var animationSection = codeSection.GetItem<ITwinSection>(Constants.CODE_ANIMATIONS_SECTION);
             var behaviourSection = codeSection.GetItem<ITwinSection>(Constants.CODE_BEHAVIOURS_SECTION);
             var sequenceSection = codeSection.GetItem<ITwinSection>(Constants.CODE_BEHAVIOUR_COMMANDS_SEQUENCES_SECTION);
+            var behaviours = BehaviourSlots.Concat(TriggerBehaviours.Select(trigger => trigger.TriggerBehaviour)).Where(uri => uri != LabURI.Empty);
             
             // The game's copies of the startup chunk's objects in levels don't list what they use, and what the startup chunk's objects use
             // is in the startup chunk unless the level has the object too. Chunks have the models, animations and sounds of every object's
@@ -747,129 +734,29 @@ namespace TT_Lab.AssetData.Code
                     soundAsset.ResolveChunkResources(factory, codeSection.GetItem<ITwinSection>(soundAsset.Section));
                 }
 
-                // The objects they spawn are in the chunk, a crate's extra life or health
-                var behaviours = BehaviourSlots.Concat(TriggerBehaviours.Select(trigger => trigger.TriggerBehaviour)).Where(uri => uri != LabURI.Empty);
-                foreach (var spawned in ObjectSlots.Where(uri => uri != LabURI.Empty).Concat(ObjectsOfBehaviours(behaviours, factory)).Distinct().Where(uri => uri != Owner.URI))
-                {
-                    assetManager.GetAsset(spawned).ResolveChunkResources(factory, section);
-                }
-
+                // The objects they spawn are in the chunk, a crate's extra life or health, and the ones their scripts name
+                var spawned = new ScriptChunkResources(factory, codeSection, Owner.URI, resolvesBehaviours: false, mergesReferences: false);
+                spawned.AddObjects(ObjectSlots);
+                spawned.AddReferences(GetPackReferences(factory));
+                spawned.AddBehaviours(behaviours);
+                spawned.Run();
                 return base.ResolveChunkResources(factory, section, id, layoutId);
             }
 
-            var refObjects = ObjectSlots.Distinct()
-                .Where(b => b != LabURI.Empty).ToList();
-            var refOgis = new List<LabURI>();
-            var refAnimations = new List<UInt16>();
-            var refSounds = new List<LabURI>();
-            var refBehaviours = new List<LabURI>();
-            var refBehaviourCommandSequences = new List<LabURI>();
-            
-            var refObjectsStack = new Stack<LabURI>(refObjects);
-            while(refObjectsStack.Count > 0)
-            {
-                var objAsset = assetManager.GetAsset<GameObject>(refObjectsStack.Pop());
-                objAsset.ResolveChunkResources(factory, section);
-                // Objects being resolved further up refer back to this one, theirs aren't known yet
-                if (factory.Resolution.ObjectReferences.TryGetValue(objAsset.URI, out var references))
-                {
-                    foreach (var refObject in references.RefObjects)
-                    {
-                        if (refObjects.Contains(refObject) || refObject == Owner.URI)
-                        {
-                            continue;
-                        }
-                        
-                        refObjects.Add(refObject);
-                        refObjectsStack.Push(refObject);
-                    }
-                    
-                    foreach (var refBehaviour in references.RefBehaviours)
-                    {
-                        if (refBehaviours.Contains(refBehaviour))
-                        {
-                            continue;
-                        }
-                        refBehaviours.Add(refBehaviour);
-                    }
-                    
-                    foreach (var refAnimation in references.RefAnimations)
-                    {
-                        if (refAnimations.Contains(refAnimation))
-                        {
-                            continue;
-                        }
-                        refAnimations.Add(refAnimation);
-                    }
-                    
-                    foreach (var refOgi in references.RefOgis)
-                    {
-                        if (refOgis.Contains(refOgi))
-                        {
-                            continue;
-                        }
-                        refOgis.Add(refOgi);
-                    }
-                    
-                    foreach (var refSound in references.RefSounds)
-                    {
-                        if (refSounds.Contains(refSound))
-                        {
-                            continue;
-                        }
-                        refSounds.Add(refSound);
-                    }
-                }
-            }
-            
-            refOgis.AddRange(OGISlots.Distinct()
-                .Where(b => b != LabURI.Empty)
-                .Where(b => !refOgis.Contains(b)).ToList());
+            // The objects of its slots and what they refer to, then its behaviours with the graphs they run, then the objects its scripts name
+            // with what they refer to, until nothing new turns up
+            var work = new ScriptChunkResources(factory, codeSection, Owner.URI, resolvesBehaviours: true, mergesReferences: true);
+            work.AddObjects(ObjectSlots, keepsOwner: true);
+            work.ResolveObjects();
+            ScriptChunkResources.AddNew(work.Ogis, OGISlots.Where(ogi => ogi != LabURI.Empty));
             _animationExportIds = ModelSlots.Select(slot => ResolveAnimation(slot)).ToList();
-            refAnimations.AddRange(_animationExportIds.Distinct()
-                .Where(b => b != ModelSlot.NoAnimation)
-                .Where(b => !refAnimations.Contains(b)).ToList());
-            refSounds.AddRange(SoundSlots.Distinct()
-                .Where(b => b != LabURI.Empty)
-                .Where(b => !refSounds.Contains(b)).ToList());
-            refBehaviours.AddRange(BehaviourSlots.Distinct()
-                .Where(b => b != LabURI.Empty)
-                .Where(b => !refBehaviours.Contains(b)).ToList());
-            refBehaviours.AddRange(TriggerBehaviours
-                .Select(objectTriggerBehaviourData => objectTriggerBehaviourData.TriggerBehaviour)
-                .Where(b => !refBehaviours.Contains(b)));
+            ScriptChunkResources.AddNew(work.Animations, _animationExportIds.Where(animation => animation != ModelSlot.NoAnimation));
+            ScriptChunkResources.AddNew(work.Sounds, SoundSlots.Where(sound => sound != LabURI.Empty));
+            work.AddBehaviours(behaviours);
+            work.AddReferences(GetPackReferences(factory));
+            work.Run();
 
-            var behaviourReferenceStack = new Stack<LabURI>(refBehaviours);
-            while (behaviourReferenceStack.Count > 0)
-            {
-                var behaviour = assetManager.GetAsset(behaviourReferenceStack.Pop());
-                if (behaviour is BehaviourCommandsSequence)
-                {
-                    if (!refBehaviourCommandSequences.Contains(behaviour.URI))
-                    {
-                        refBehaviourCommandSequences.Add(behaviour.URI);
-                    }
-
-                    continue;
-                }
-
-                behaviour.ResolveChunkResources(factory, behaviourSection);
-                if (!factory.Resolution.GraphReferences.TryGetValue(behaviour.URI, out var graphReferences))
-                {
-                    continue;
-                }
-
-                refObjects.AddRange(graphReferences.Objects);
-                refObjects = refObjects.Distinct().ToList();
-                refBehaviours.AddRange(graphReferences.Graphs);
-                refBehaviours = refBehaviours.Distinct().ToList();
-                foreach (var uri in graphReferences.Graphs.Distinct().Where(uri => !behaviourReferenceStack.Contains(uri)))
-                {
-                    behaviourReferenceStack.Push(uri);
-                }
-            }
-
-            foreach (var sequence in refBehaviourCommandSequences)
+            foreach (var sequence in work.Sequences)
             {
                 var seqAss = assetManager.GetAsset(sequence);
                 if (seqAss.ExportTwinID == 0 && !factory.IsDefaultResolution)
@@ -880,12 +767,12 @@ namespace TT_Lab.AssetData.Code
                 seqAss.ResolveChunkResources(factory, sequenceSection);
             }
             
-            foreach (var ogi in refOgis)
+            foreach (var ogi in work.Ogis)
             {
                 assetManager.GetAsset(ogi).ResolveChunkResources(factory, ogiSection);
             }
 
-            foreach (var sfx in refSounds.SelectMany(WithLanguages).Distinct())
+            foreach (var sfx in work.Sounds.SelectMany(WithLanguages).Distinct())
             {
                 var sfxAsset = assetManager.GetAsset(sfx);
                 var sfxSection = codeSection.GetItem<ITwinSection>(sfxAsset.Section);
@@ -894,7 +781,7 @@ namespace TT_Lab.AssetData.Code
             
             var resultingBehaviourRefs = new List<LabURI>();
             var addedSeqGraphLinks = new HashSet<uint>();
-            foreach (var refBehaviour in refBehaviours)
+            foreach (var refBehaviour in work.Behaviours)
             {
                 var behaviour = assetManager.GetAsset(refBehaviour);
                 if (behaviour is not BehaviourCommandsSequence seqAss)
@@ -923,21 +810,21 @@ namespace TT_Lab.AssetData.Code
                 }
             }
 
-            RefObjects = refObjects;
+            RefObjects = work.Objects;
             RefBehaviours = resultingBehaviourRefs;
-            RefAnimations = refAnimations;
-            RefSounds = refSounds;
-            RefBehaviourCommandsSequences = refBehaviourCommandSequences;
-            RefOGIs = refOgis;
+            RefAnimations = work.Animations;
+            RefSounds = work.Sounds;
+            RefBehaviourCommandsSequences = work.Sequences;
+            RefOGIs = work.Ogis;
             
             // Copies, the lists are the data's and disposing it clears them
             factory.Resolution.ObjectReferences[Owner.URI] = new GameObject.ReferencedResourceUris
             {
                 RefBehaviours = resultingBehaviourRefs.ToList(),
-                RefAnimations = refAnimations.ToList(),
-                RefOgis = refOgis.ToList(),
-                RefSounds = refSounds.ToList(),
-                RefObjects = refObjects.ToList()
+                RefAnimations = work.Animations.ToList(),
+                RefOgis = work.Ogis.ToList(),
+                RefSounds = work.Sounds.ToList(),
+                RefObjects = work.Objects.ToList()
             };
 
             return base.ResolveChunkResources(factory, section, id, layoutId);
@@ -954,6 +841,9 @@ namespace TT_Lab.AssetData.Code
                 return exportId is < ModelSlot.NoAnimation ? (UInt16)exportId.Value : ModelSlot.NoAnimation;
             }
         }
+
+        // What the object's commands refer to by names and strings, the chunk being built's (ChunkResolution.Take)
+        private ScriptReferenceSet GetPackReferences(ITwinItemFactory factory) => factory.Resolution.Take(Owner.URI, GetCompiledPack(factory));
 
         // What the game can't make of an object of its type (ObjectTypes), its instances are checked when their chunks get built
         private void CheckForItsType()

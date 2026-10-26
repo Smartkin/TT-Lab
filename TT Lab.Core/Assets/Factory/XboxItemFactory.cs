@@ -117,8 +117,8 @@ public class XboxItemFactory : PS2ItemFactory
     {
         return new XboxItemFactory
         {
-            GlobalPackage = GlobalPackage, CompiledBehaviours = CompiledBehaviours, AnimationIds = AnimationIds, Warned = Warned, ExcludedChunks = ExcludedChunks,
-            Run = Run
+            GlobalPackage = GlobalPackage, CompiledBehaviours = CompiledBehaviours, CompiledScripts = CompiledScripts, AnimationIds = AnimationIds, Warned = Warned,
+            ExcludedChunks = ExcludedChunks, Run = Run
         };
     }
 

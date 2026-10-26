@@ -21,8 +21,10 @@ using TextMateSharp.Grammars;
 using Avalonia.Threading;
 using Splat;
 using TT_Lab.AgentLab;
-using TT_Lab.Assets;
+using TT_Lab.Assets.Code;
+using TT_Lab.Assets.Instance;
 using TT_Lab.ViewModels.Editors;
+using TT_Lab.ViewModels.Editors.Instance;
 using TT_Lab.ViewModels.Interfaces;
 using Twinsanity.AgentLab.Syntax;
 
@@ -59,6 +61,12 @@ public partial class CodeEditorView : DocumentBaseView<CodeEditorViewModel>
 
     internal AgentLabHoverHints? Hints { get; private set; }
 
+    // Ctrl+click and F12 on a reference or a state's or packet's name
+    internal AgentLabNavigation? Navigation { get; private set; }
+
+    // What opens what a reference found, the tests' seam
+    internal Action<ScriptTarget> Open { get; set; }
+
     // F2's rename of a state, a behaviour graph's script in its document's side pane
     internal AgentLabRename? Rename { get; private set; }
 
@@ -74,6 +82,7 @@ public partial class CodeEditorView : DocumentBaseView<CodeEditorViewModel>
             IndentationSize = 4
         };
         Editor.TextArea.TextView.BackgroundRenderers.Add(_errorLineRenderer);
+        Open = OpenTarget;
 
         // The editor scrolls itself, letting its bring into view requests through makes the document's scroll viewers jump around on every click
         AddHandler(RequestBringIntoViewEvent, (_, e) => e.Handled = true);
@@ -93,16 +102,18 @@ public partial class CodeEditorView : DocumentBaseView<CodeEditorViewModel>
             var definitions = ViewModel.ActionDefinitionsFile;
             // the first completion parses the definitions, better done now than on the first keystroke
             Task.Run(() => AgentLabCompletion.Warm(definitions));
-            var completion = Completion = new AgentLabCodeCompletion(Editor, definitions, ViewModel.IsAgentLabCommandList, ViewModel.GetBehaviourSuggestions).DisposeWith(disposables);
-            var hints = Hints = new AgentLabHoverHints(Editor, definitions, DescribeBehaviour).DisposeWith(disposables);
-            // The script is checked with other definitions once the project's change (its engine's AgentLab additions), so are completion and hover
+            var completion = Completion = new AgentLabCodeCompletion(Editor, definitions, ViewModel.IsAgentLabCommandList, ViewModel.GetReferenceSuggestions).DisposeWith(disposables);
+            var hints = Hints = new AgentLabHoverHints(Editor, definitions, ViewModel.DescribeReference).DisposeWith(disposables);
+            var navigation = Navigation = new AgentLabNavigation(Editor, definitions, ViewModel.FindReference, target => Open(target)).DisposeWith(disposables);
+            // The script is checked with other definitions once the project's change (its engine's AgentLab additions), so are completion, hover
+            // and what references are found by
             this.WhenAnyValue(view => view.ViewModel!.ActionDefinitionsFile).Skip(1).Subscribe(changed =>
             {
                 completion.ActionDefinitionsFile = changed;
                 hints.ActionDefinitionsFile = changed;
+                navigation.ActionDefinitionsFile = changed;
                 Task.Run(() => AgentLabCompletion.Warm(changed));
             }).DisposeWith(disposables);
-            new AgentLabNavigation(Editor, ViewModel.FindBehaviour, OpenAsset).DisposeWith(disposables);
             if (ViewModel.Session is { } session)
             {
                 Rename = new AgentLabRename(Editor, session).DisposeWith(disposables);
@@ -143,6 +154,8 @@ public partial class CodeEditorView : DocumentBaseView<CodeEditorViewModel>
             .DisposeWith(disposables);
 
         this.BindValidation(ViewModel, viewModel => viewModel.Code, view => view.CodeParsingError.Text).DisposeWith(disposables);
+        this.OneWayBind(ViewModel, viewModel => viewModel.WarningText, view => view.CodeWarning.Text).DisposeWith(disposables);
+        this.OneWayBind(ViewModel, viewModel => viewModel.WarningText, view => view.CodeWarning.IsVisible, warnings => !string.IsNullOrEmpty(warnings)).DisposeWith(disposables);
     }
 
     private void ApplyCode(string code)
@@ -235,14 +248,21 @@ public partial class CodeEditorView : DocumentBaseView<CodeEditorViewModel>
         }, DispatcherPriority.Background);
     }
 
-    private string DescribeBehaviour(string reference)
+    // A default particle system in the default chunk's inspector, anything else in its editor
+    private void OpenTarget(ScriptTarget target)
     {
-        return ViewModel?.FindBehaviour(reference) is { } graph
-            ? $"{graph.URI}\nCtrl+click or F12 opens it"
-            : "No behaviour of this name in the package or the packages it depends on";
-    }
+        if (target.Kind == AgentLabReferenceKind.ParticleSystem)
+        {
+            if (target.Asset is DefaultParticles defaults && ViewModel?.Asset is { } owner && target.SystemIndex is { } index)
+            {
+                ParticleSystemFieldViewModel.ShowDefaultSystem(owner, defaults, index);
+            }
 
-    private static void OpenAsset(IAsset asset) => Locator.Current.GetService<ILabManager>()!.OpenEditor(asset);
+            return;
+        }
+
+        Locator.Current.GetService<ILabManager>()!.OpenEditor(target.Asset);
+    }
 
     private sealed class ErrorLineRenderer : IBackgroundRenderer
     {

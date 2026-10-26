@@ -152,20 +152,15 @@ public class AgentLabCompletionResult
 /// </summary>
 public class AgentLabHover
 {
-    private readonly bool _isBehaviourReference;
-
     /// <summary>
     /// Creates the hint
     /// </summary>
     /// <param name="title">The word and what kind of thing it is</param>
     /// <param name="description">What it does or holds</param>
-    /// <param name="isBehaviourReference">Whether the word is the behaviour a state runs, for hints made without the
-    /// <see cref="Reference"/></param>
-    public AgentLabHover(string title, string description, bool isBehaviourReference = false)
+    public AgentLabHover(string title, string description)
     {
         Title = title;
         Description = description;
-        _isBehaviourReference = isBehaviourReference;
     }
 
     /// <summary>
@@ -184,12 +179,6 @@ public class AgentLabHover
     /// look up, describe and open; null for anything else
     /// </summary>
     public AgentLabReference Reference { get; }
-
-    /// <summary>
-    /// Whether the word is the behaviour a state runs as its child, a <see cref="Reference"/> of
-    /// <see cref="AgentLabReferenceKind.Behaviour"/>
-    /// </summary>
-    public bool IsBehaviourReference => _isBehaviourReference || Reference?.Kind == AgentLabReferenceKind.Behaviour;
 
     /// <summary>
     /// The word and what kind of thing it is, like an action's signature
@@ -798,17 +787,6 @@ public static class AgentLabCompletion
     }
 
     /// <summary>
-    /// The behaviour reference of a state header the offset is in (<c>state Name(Behaviour)</c> or <c>state Name("res://...")</c>),
-    /// null anywhere else: <see cref="GetReference"/> of a state's child written as a name or a string
-    /// </summary>
-    public static AgentLabReference GetBehaviourReference(string script, int offset)
-    {
-        return GetReference(script, offset, null) is { Kind: AgentLabReferenceKind.Behaviour, Form: AgentLabReferenceForm.Name or AgentLabReferenceForm.String } reference
-            ? reference
-            : null;
-    }
-
-    /// <summary>
     /// The declaration of the state or control packet the name at the offset refers to: the state an <c>execute</c> or a
     /// <c>[StartFrom]</c> names, the packet a <c>[ControlPacket]</c> names. Null anywhere else and for names the script doesn't declare
     /// </summary>
@@ -876,27 +854,10 @@ public static class AgentLabCompletion
     /// packed argument's field or a condition's parameter refers to) when the caret is where such a value starts. Null suggests none</param>
     /// <returns>Suggestions, empty inside of comments, strings and numbers. Where something is referred to the references and, where the
     /// place has them, none and any</returns>
-    public static AgentLabCompletionResult GetCompletions(string script, int offset, string actionDefinitionsFile, bool commandsOnly,
-        Func<AgentLabReferenceKind, IEnumerable<AgentLabCompletionItem>> references)
+    public static AgentLabCompletionResult GetCompletions(string script, int offset, string actionDefinitionsFile, bool commandsOnly = false,
+        Func<AgentLabReferenceKind, IEnumerable<AgentLabCompletionItem>> references = null)
     {
         return Complete(script, offset, actionDefinitionsFile, commandsOnly, references);
-    }
-
-    /// <summary>
-    /// Gets the suggestions for the caret's place in the script, the behaviours a state can run as its child given apart: the
-    /// <see cref="GetCompletions(string, int, string, bool, Func{AgentLabReferenceKind, IEnumerable{AgentLabCompletionItem}})"/> of
-    /// references that are behaviours alone
-    /// </summary>
-    /// <param name="script">AgentLab code</param>
-    /// <param name="offset">Caret's offset in the script</param>
-    /// <param name="actionDefinitionsFile">Name of the AgentLab file that contains action definitions</param>
-    /// <param name="commandsOnly">Whether the script can only be a list of commands, like an object's command pack</param>
-    /// <param name="behaviours">The behaviours a state can run as its child, asked for inside a state's parentheses only. Null suggests none</param>
-    /// <returns>Suggestions, empty inside of comments, strings and numbers</returns>
-    public static AgentLabCompletionResult GetCompletions(string script, int offset, string actionDefinitionsFile, bool commandsOnly = false, Func<IEnumerable<AgentLabCompletionItem>> behaviours = null)
-    {
-        return Complete(script, offset, actionDefinitionsFile, commandsOnly,
-            behaviours == null ? null : kind => kind == AgentLabReferenceKind.Behaviour ? behaviours() : Enumerable.Empty<AgentLabCompletionItem>());
     }
 
     /// <summary>

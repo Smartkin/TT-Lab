@@ -27,20 +27,26 @@ public sealed class AgentLabCodeCompletion : IDisposable
 {
     private readonly TextEditor _editor;
     private readonly bool _commandsOnly;
-    private readonly Func<IEnumerable<AgentLabCompletionItem>>? _behaviours;
+    private readonly Func<AgentLabReferenceKind, IEnumerable<AgentLabCompletionItem>>? _references;
     private CompletionWindow? _completionWindow;
     private OverloadInsightWindow? _signatureWindow;
     // The library hands out the same item objects every time, so their rows are made once
     private readonly Dictionary<AgentLabCompletionItem, AgentLabCompletionData> _rows = new(ReferenceEqualityComparer.Instance);
     private static readonly char[] LineEnds = ['\n', '\r'];
 
-    public AgentLabCodeCompletion(TextEditor editor, string actionDefinitionsFile, bool commandsOnly = false, Func<IEnumerable<AgentLabCompletionItem>>? behaviours = null,
-        AgentLabTextContext? context = null)
+    /// <param name="editor">The editor of the script or a part of it</param>
+    /// <param name="actionDefinitionsFile">The definitions suggested from</param>
+    /// <param name="commandsOnly">Whether the script can only be a list of commands, like an object's command pack</param>
+    /// <param name="references">What the script can refer to of a kind (behaviours, objects, collision surfaces, particle systems), which
+    /// only the editor knows, asked where a value of the kind starts</param>
+    /// <param name="context">The script the editor's text is a part of, null for the whole script</param>
+    public AgentLabCodeCompletion(TextEditor editor, string actionDefinitionsFile, bool commandsOnly = false,
+        Func<AgentLabReferenceKind, IEnumerable<AgentLabCompletionItem>>? references = null, AgentLabTextContext? context = null)
     {
         _editor = editor;
         ActionDefinitionsFile = actionDefinitionsFile;
         _commandsOnly = commandsOnly;
-        _behaviours = behaviours;
+        _references = references;
         Context = context;
         _editor.TextArea.TextEntering += OnTextEntering;
         _editor.TextArea.TextEntered += OnTextEntered;
@@ -123,9 +129,10 @@ public sealed class AgentLabCodeCompletion : IDisposable
                 case '[':
                     ShowCompletion(_ => true, false);
                     break;
-                // Within an attribute's or a state's parentheses only, a call's parameters can be anything
+                // Within an attribute's or a state's parentheses, and where a call's parameter refers to something (a condition's object):
+                // other parameters can be anything
                 case '(':
-                    ShowCompletion(items => items.All(item => item.Kind is AgentLabCompletionKind.State or AgentLabCompletionKind.ControlPacket or AgentLabCompletionKind.EnumValue or AgentLabCompletionKind.Behaviour), false);
+                    ShowCompletion(items => items.All(IsNamedValue), false);
                     break;
                 case ' ' or '=' when IsAfterValueStart():
                     ShowCompletion(_ => true, false);
@@ -137,6 +144,14 @@ public sealed class AgentLabCodeCompletion : IDisposable
         {
             UpdateSignature(character == '(');
         }
+    }
+
+    // What a place takes from a set of values: a state, a packet, an enum's value, what's referred to and the none and any of where it is
+    private static bool IsNamedValue(AgentLabCompletionItem item)
+    {
+        return item.Kind is AgentLabCompletionKind.State or AgentLabCompletionKind.ControlPacket or AgentLabCompletionKind.EnumValue or AgentLabCompletionKind.Behaviour
+                   or AgentLabCompletionKind.Object or AgentLabCompletionKind.CollisionSurface or AgentLabCompletionKind.ParticleSystem
+               || item is { Kind: AgentLabCompletionKind.Keyword, Text: "none" or "any" };
     }
 
     // The parameter hint follows the caret: it opens once the caret is inside a call, wherever it got there from
@@ -183,7 +198,7 @@ public sealed class AgentLabCodeCompletion : IDisposable
         var document = _editor.Document;
         var caret = _editor.CaretOffset;
         var (script, offset) = AtCaret();
-        var result = AgentLabCompletion.GetCompletions(script, offset, ActionDefinitionsFile, _commandsOnly, _behaviours);
+        var result = AgentLabCompletion.GetCompletions(script, offset, ActionDefinitionsFile, _commandsOnly, _references);
         var items = Context == null ? result.Items : result.Items.Where(Context.Offers).ToList();
         if (items.Count == 0 || !shouldShow(items))
         {

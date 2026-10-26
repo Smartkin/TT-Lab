@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Twinsanity.AgentLab;
+using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.Assets.Code;
 
@@ -69,15 +70,20 @@ internal static class BehaviourScriptLinks
     }
 
     /// <summary>
-    /// How the requester's script names the graph, its URI in quotes when asked or when its name doesn't find it from there
+    /// How the requester's script names the graph, its URI in quotes when asked or when its name doesn't find it from there, a name that
+    /// isn't an identifier in quotes (the one writing rule, <see cref="AgentLabFormat.Reference"/>)
     /// </summary>
     public static string Write(IAsset requester, BehaviourGraph graph, bool asUri)
     {
-        var reference = asUri ? graph.URI.ToString() : BehaviourReferences.ReferenceTo(requester, graph);
-        return BehaviourReferences.IsUri(reference) ? Quote(reference) : reference;
+        return AgentLabFormat.Reference(asUri ? graph.URI.ToString() : BehaviourReferences.ReferenceTo(requester, graph));
     }
 
-    public static string Quote(string uri) => uri.Contains('"') ? $"'{uri}'" : $"\"{uri}\"";
+    /// <summary>
+    /// How the requester's script refers to what a reference of any kind found (<see cref="ScriptReferences.Write"/>)
+    /// </summary>
+    public static string Write(IAsset requester, ScriptTarget target, bool asUri = false) => ScriptReferences.Write(requester, target, asUri);
+
+    public static string Quote(string uri) => AgentLabFormat.Reference(uri);
 
     // Every token with where it is in the text: the lexer counts lines from 1 and columns from 1, a line's \r counted in its columns
     private static List<(AgentLabToken Token, int Start, int End)> Lex(string script)

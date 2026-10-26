@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
@@ -9,7 +10,7 @@ using ReactiveUI.SourceGenerators;
 using ReactiveUI.Validation.Extensions;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
-using TT_Lab.Assets.Code.Resolvers.Compiler;
+using TT_Lab.Assets.Code.Resolvers;
 using TT_Lab.Attributes;
 using TT_Lab.ViewModels.Editors.Behaviour;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
@@ -33,6 +34,11 @@ public partial class CodeEditorViewModel(DocumentViewModel document, PropertyNod
     [Reactive(SetModifier = AccessModifier.Private)]
     private AgentLabCompiler.CompilerStatus _codeStatus = new();
 
+    // What the compiler leaves out or can't check (a URI out of the package's scope, a number nothing has): told under the error, never
+    // keeping the editor from closing
+    [Reactive(SetModifier = AccessModifier.Private)]
+    private string _warningText = string.Empty;
+
     private bool _canClose = true;
     private int _checks;
 
@@ -47,12 +53,16 @@ public partial class CodeEditorViewModel(DocumentViewModel document, PropertyNod
     // How many times the editor checked the script itself, which the tests count
     internal int Checks => _checks;
 
-    // The asset the code belongs to, whose package tells which behaviours the states can name
+    // The asset the code belongs to, whose package tells what the script can name of behaviours, objects, surfaces and particle systems
     public IAsset? Asset => DocumentViewModel.GetOwningAsset(Property) ?? Document.DocumentModel as IAsset;
 
-    public BehaviourGraph? FindBehaviour(string reference) => Asset is { } asset ? BehaviourReferences.Find(asset, reference) : null;
+    // What a reference finds the way the build finds it (ScriptReferences), null for nothing
+    public ScriptTarget? FindReference(AgentLabReference reference) => ScriptReferences.Find(Asset, reference);
 
-    public IReadOnlyList<AgentLabCompletionItem> GetBehaviourSuggestions() => Asset is { } asset ? BehaviourReferences.GetCompletionItems(asset) : [];
+    public IReadOnlyList<AgentLabCompletionItem> GetReferenceSuggestions(AgentLabReferenceKind kind) => Asset is { } asset ? ScriptReferences.GetCompletionItems(asset, kind) : [];
+
+    // What a reference finds and where, or why it finds nothing, for its hover
+    public string DescribeReference(AgentLabReference reference) => ScriptReferences.Describe(Asset, reference);
 
     // Typing on keeps changing the same step of the document's history, the editor ends it when the caret goes elsewhere
     public void EndTypingStep() => Document.History.CloseStep();
@@ -101,7 +111,7 @@ public partial class CodeEditorViewModel(DocumentViewModel document, PropertyNod
         FollowDefinitions(disposables);
         if (Session is { } session)
         {
-            void ShowStatus() => CodeStatus = AgentLabCompiler.CompilerStatus.Of(session.Diagnostics);
+            void ShowStatus() => Show(session.Diagnostics);
             session.DiagnosticsChanged += ShowStatus;
             Disposable.Create(() => session.DiagnosticsChanged -= ShowStatus).DisposeWith(disposables);
             if (session.Diagnostics != null)
@@ -115,9 +125,9 @@ public partial class CodeEditorViewModel(DocumentViewModel document, PropertyNod
         // Checking reads the action definitions every time so it's only done once the typing stops, and again with the project's new ones. The
         // references are looked up like the build looks them up, a resolver per check
         var asset = Asset;
-        Func<string, string, AgentLabCompiler.CompilerStatus> check = IsAgentLabCommandList
-            ? (code, definitions) => AgentLabCompiler.CheckCommands(code, definitions, References(asset))
-            : (code, definitions) => AgentLabCompiler.Check(code, definitions, References(asset));
+        Func<string, string, AgentLabDiagnostics> check = IsAgentLabCommandList
+            ? (code, definitions) => AgentLabCompiler.DiagnoseCommands(code, definitions, References(asset))
+            : (code, definitions) => AgentLabCompiler.Diagnose(code, definitions, References(asset));
         this.WhenAnyValue(x => x.Code, x => x.ActionDefinitionsFile)
             .Where(checkedCode => checkedCode.Item1 != null)
             .Throttle(CheckDelay, RxSchedulers.TaskpoolScheduler)
@@ -128,8 +138,15 @@ public partial class CodeEditorViewModel(DocumentViewModel document, PropertyNod
             }, RxSchedulers.TaskpoolScheduler))
             .Switch()
             .ObserveOn(RxSchedulers.MainThreadScheduler)
-            .Subscribe(status => CodeStatus = status)
+            .Subscribe(Show)
             .DisposeWith(disposables);
+    }
+
+    // The first error is the status, which keeps the editor from closing, the warnings are told under it
+    private void Show(AgentLabDiagnostics? diagnostics)
+    {
+        CodeStatus = AgentLabCompiler.CompilerStatus.Of(diagnostics);
+        WarningText = FormatWarnings(diagnostics?.Warnings ?? []);
     }
 
     // The project's definitions of the asset's version while the editor's shown: an engine/agentlab.json changed meanwhile or now
@@ -149,7 +166,7 @@ public partial class CodeEditorViewModel(DocumentViewModel document, PropertyNod
         Disposable.Create(() => agentLab.DefinitionsChanged -= OnDefinitionsChanged).DisposeWith(disposables);
     }
 
-    private static IReferenceResolver? References(IAsset? asset) => asset == null ? null : new LabStateGraphResolver(asset);
+    private static IReferenceResolver? References(IAsset? asset) => asset == null ? null : new LabReferenceResolver(asset);
 
     // The document's history and other editors of the value change it from outside the editor
     protected override void OnCurrentValueChanged()
@@ -170,6 +187,21 @@ public partial class CodeEditorViewModel(DocumentViewModel document, PropertyNod
         }
 
         return status.Line > 0 ? $"Line {status.Line}, column {status.Column}: {GetErrorText(status)}" : status.Message;
+    }
+
+    private const int MostWarningsTold = 3;
+
+    private static string FormatWarnings(IReadOnlyList<AgentLabDiagnostic> warnings)
+    {
+        var lines = warnings.Take(MostWarningsTold)
+            .Select(warning => warning.Line > 0 ? $"Warning, line {warning.Line}, column {warning.Column}: {warning.Message}" : $"Warning: {warning.Message}")
+            .ToList();
+        if (warnings.Count > MostWarningsTold)
+        {
+            lines.Add($"And {warnings.Count - MostWarningsTold} more warnings");
+        }
+
+        return string.Join("\n", lines);
     }
 
     // Positioned errors carry the position in their message as well

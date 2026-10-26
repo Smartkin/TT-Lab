@@ -117,10 +117,15 @@ public class ParticleData : AbstractAssetData
         CheckCount("emitters", ParticleInstances.Count, MaxLoadedEmitters);
     }
 
+    // Only a warning, a chunk's file doesn't depend on the default chunk's systems: editing one doesn't build every chunk again
     private int DefaultSystemCount()
     {
-        return AssetManager.Get().GetRelatedAssetsOf<DefaultParticles>(Owner.HomePackage()).Select(defaults => ((IAsset)defaults).GetData<DefaultParticleData>().ParticleSystems.Count)
-            .FirstOrDefault();
+        var assets = AssetManager.Get();
+        using (assets.Unrecorded())
+        {
+            return assets.GetRelatedAssetsOf<DefaultParticles>(Owner.HomePackage()).Select(defaults => ((IAsset)defaults).GetData<DefaultParticleData>().ParticleSystems.Count)
+                .FirstOrDefault();
+        }
     }
 
     public (ParticleSystem System, bool IsDefault)? FindSystem(string name)

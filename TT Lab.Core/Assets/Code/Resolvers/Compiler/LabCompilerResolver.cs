@@ -1,25 +1,29 @@
-using System.Collections.Generic;
 using Twinsanity.AgentLab.Resolvers.Interfaces.Compiler;
 
 namespace TT_Lab.Assets.Code.Resolvers.Compiler;
 
 /// <summary>
-/// A compile of a project's script: the graph's own ID, and references looked up in the project (behaviours only for now)
+/// A compile of a project's script: the graph's own ID, and its references looked up in the project for the requester
+/// (<see cref="LabReferenceResolver"/>)
 /// </summary>
 public class LabCompilerResolver : ICompilerResolver
 {
     private readonly IGraphResolver _graphResolver;
-    private readonly LabStateGraphResolver _references;
 
     public LabCompilerResolver(IGraphResolver graphResolver, IAsset? requester = null)
     {
         _graphResolver = graphResolver;
-        _references = new LabStateGraphResolver(requester);
+        References = new LabReferenceResolver(requester);
     }
 
     public LabCompilerResolver(int graphId = -1, IAsset? requester = null) : this(new LabGraphResolver(graphId), requester)
     {
     }
+
+    /// <summary>
+    /// What the script's references found while it compiled
+    /// </summary>
+    public LabReferenceResolver References { get; }
 
     public IGraphResolver GetGraphResolver()
     {
@@ -28,11 +32,6 @@ public class LabCompilerResolver : ICompilerResolver
 
     public IReferenceResolver GetReferenceResolver()
     {
-        return _references;
+        return References;
     }
-
-    /// <summary>
-    /// The graphs the script's states named as their children, every time one was looked up
-    /// </summary>
-    public IReadOnlyList<LabURI> ResolvedGraphs => _references.ResolvedGraphs;
 }

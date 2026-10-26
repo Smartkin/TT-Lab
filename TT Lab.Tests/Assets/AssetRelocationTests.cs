@@ -683,8 +683,8 @@ public sealed class AssetRelocationTests : IDisposable
         var reimuCopy = copies["Reimu (2)"];
         Assert.Equal([copies["COM_REIMU (2)"].URI, copies["COM_HELPER (2)"].URI], Data<GameObjectData>(reimuCopy).BehaviourSlots);
         Assert.Equal([graph.URI, helper.URI], Data<GameObjectData>(reimu).BehaviourSlots);
-        // The copied script names the copy, by its URI since its name isn't one a script can have
-        Assert.Contains($"state Start(\"{copies["COM_REIMU (2)"].URI}\")", File.ReadAllText(copies["COM_HELPER (2)"].FullDataPath));
+        // The copied script names the copy, quoted since its name isn't an identifier
+        Assert.Contains("state Start(\"COM_REIMU (2)\")", File.ReadAllText(copies["COM_HELPER (2)"].FullDataPath));
         Assert.Contains("state Start(COM_REIMU)", File.ReadAllText(helper.FullDataPath));
         Assert.Equal(["Characters", "Characters (2)"], Rows(_project.GetFolder(Global)).Where(name => name.StartsWith("Characters")));
         Assert.NotEqual(reimu.ID, reimuCopy.ID);

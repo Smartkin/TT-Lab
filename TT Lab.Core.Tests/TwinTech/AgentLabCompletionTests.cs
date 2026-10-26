@@ -382,39 +382,40 @@ public class AgentLabCompletionTests
             new AgentLabCompletionItem("COM_A", AgentLabCompletionKind.Behaviour, "behaviour COM_A"),
             new AgentLabCompletionItem("COM_B", AgentLabCompletionKind.Behaviour, "behaviour COM_B")
         };
+        IEnumerable<AgentLabCompletionItem> References(AgentLabReferenceKind kind) => kind == AgentLabReferenceKind.Behaviour ? behaviours : [];
         var (script, offset) = At("<behaviour>", "state State_2(|");
-        Assert.Equal(["COM_A", "COM_B"], Texts(AgentLabCompletion.GetCompletions(script, offset, ActionDefinitions, false, () => behaviours).Items));
+        Assert.Equal(["COM_A", "COM_B"], Texts(AgentLabCompletion.GetCompletions(script, offset, ActionDefinitions, false, References).Items));
         (script, offset) = At("<behaviour>", "state State_2(COM|");
-        Assert.Equal(["COM_A", "COM_B"], Texts(AgentLabCompletion.GetCompletions(script, offset, ActionDefinitions, false, () => behaviours).Items));
+        Assert.Equal(["COM_A", "COM_B"], Texts(AgentLabCompletion.GetCompletions(script, offset, ActionDefinitions, false, References).Items));
         Assert.Empty(Complete("<behaviour>", "state State_2(|"));
         var body = At("<body>", "DestroyMe(|");
-        Assert.DoesNotContain("COM_A", Texts(AgentLabCompletion.GetCompletions(body.Script, body.Offset, ActionDefinitions, false, () => behaviours).Items));
+        Assert.DoesNotContain("COM_A", Texts(AgentLabCompletion.GetCompletions(body.Script, body.Offset, ActionDefinitions, false, References).Items));
     }
 
     [Fact]
     public void StatesBehaviourIsFoundUnderThePointer()
     {
         var (script, offset) = At("<behaviour>", "state State_2(COM_|A) {\n   }");
-        var reference = AgentLabCompletion.GetBehaviourReference(script, offset)!;
-        Assert.Equal("COM_A", reference.Reference);
+        var reference = AgentLabCompletion.GetReference(script, offset, ActionDefinitions)!;
+        Assert.Equal((AgentLabReferenceKind.Behaviour, "COM_A"), (reference.Kind, reference.Reference));
         Assert.True(reference.IsName);
         Assert.Equal("COM_A", script.Substring(reference.Start, reference.End - reference.Start));
         var hover = AgentLabCompletion.GetHover(script, offset, ActionDefinitions)!;
         Assert.Equal("behaviour COM_A", hover.Title);
-        Assert.True(hover.IsBehaviourReference);
+        Assert.Equal(AgentLabReferenceKind.Behaviour, hover.Reference!.Kind);
 
         (script, offset) = At("<behaviour>", "state State_2(\"res://Global PS2/Beha|viourGraph/COM_A\") {\n   }");
-        reference = AgentLabCompletion.GetBehaviourReference(script, offset)!;
+        reference = AgentLabCompletion.GetReference(script, offset, ActionDefinitions)!;
         Assert.Equal("res://Global PS2/BehaviourGraph/COM_A", reference.Reference);
         Assert.False(reference.IsName);
         Assert.Equal(reference.Reference, script.Substring(reference.Start, reference.End - reference.Start));
         Assert.Equal(reference.Reference, AgentLabCompletion.GetHover(script, offset, ActionDefinitions)!.Title);
 
         var execute = At("<body>", "execute Sta|te_1;");
-        Assert.Null(AgentLabCompletion.GetBehaviourReference(execute.Script, execute.Offset));
+        Assert.Null(AgentLabCompletion.GetReference(execute.Script, execute.Offset, ActionDefinitions));
         var name = At("<behaviour>", "state Sta|te_2(COM_A) {\n   }");
-        Assert.Null(AgentLabCompletion.GetBehaviourReference(name.Script, name.Offset));
-        Assert.False(AgentLabCompletion.GetHover(name.Script, name.Offset, ActionDefinitions)!.IsBehaviourReference);
+        Assert.Null(AgentLabCompletion.GetReference(name.Script, name.Offset, ActionDefinitions));
+        Assert.Null(AgentLabCompletion.GetHover(name.Script, name.Offset, ActionDefinitions)!.Reference);
     }
 
     // What the references design's places take (R4): the editor's references of the place's kind, then none and any where it has them
@@ -616,21 +617,21 @@ public class AgentLabCompletionTests
         Assert.Null(AgentLabCompletion.GetReference("", 0, null));
     }
 
-    // The behaviours-only API of the code editor (until it takes every kind) finds the children it found before: names and strings
+    // A state's child of any form, a string in either quotes: right after its closing quote is still the string, past its parenthesis
+    // there's none
     [Fact]
-    public void TheBehaviourReferenceIsAStatesChildOfANameOrString()
+    public void AStatesChildIsAReferenceOfEveryForm()
     {
         var (number, numberAt) = At("<behaviour>", "state State_2(1|23) {\n   }");
-        Assert.Null(AgentLabCompletion.GetBehaviourReference(number, numberAt));
+        Assert.Equal((AgentLabReferenceKind.Behaviour, AgentLabReferenceForm.Number), (AgentLabCompletion.GetReference(number, numberAt, null)!.Kind, AgentLabCompletion.GetReference(number, numberAt, null)!.Form));
         var (single, singleAt) = At("<behaviour>", "state State_2('COM|_A') {\n   }");
-        Assert.Equal(("COM_A", true), (AgentLabCompletion.GetBehaviourReference(single, singleAt)!.Reference, AgentLabCompletion.GetBehaviourReference(single, singleAt)!.IsName));
+        Assert.Equal(("COM_A", true), (AgentLabCompletion.GetReference(single, singleAt, null)!.Reference, AgentLabCompletion.GetReference(single, singleAt, null)!.IsName));
         var (field, fieldAt) = At("<body>", "SendUserMessage({}, {object = CRA|TE}, 0, 0);");
-        Assert.Null(AgentLabCompletion.GetBehaviourReference(field, fieldAt));
-        // right after the string's closing quote is still the string, past its parenthesis there's none
+        Assert.Equal(AgentLabReferenceKind.Object, AgentLabCompletion.GetReference(field, fieldAt, ActionDefinitions)!.Kind);
         var (quote, quoteAt) = At("<behaviour>", "state State_2(\"COM_A\"|) {\n   }");
-        Assert.Equal("COM_A", AgentLabCompletion.GetBehaviourReference(quote, quoteAt)!.Reference);
+        Assert.Equal("COM_A", AgentLabCompletion.GetReference(quote, quoteAt, null)!.Reference);
         var (after, afterAt) = At("<behaviour>", "state State_2(\"COM_A\")| {\n   }");
-        Assert.Null(AgentLabCompletion.GetBehaviourReference(after, afterAt));
+        Assert.Null(AgentLabCompletion.GetReference(after, afterAt, null));
     }
 
     [Fact]
@@ -640,7 +641,7 @@ public class AgentLabCompletionTests
         Assert.Equal("object CRATE", name.Title);
         Assert.Equal("Field object of flags of SendUserMessage takes an object's name, a string, a number or none\nnone is 0xFF, which SendUserMessage reads as nothing",
             name.Description);
-        Assert.Equal(("CRATE", false), (name.Reference!.Reference, name.IsBehaviourReference));
+        Assert.Equal(("CRATE", AgentLabReferenceKind.Object), (name.Reference!.Reference, name.Reference.Kind));
 
         var none = Hover("<body>", "SendUserMessage({}, {object = no|ne}, 0, 0);")!;
         Assert.Equal(("none", "Field object of flags of SendUserMessage takes none as 0xFF, which SendUserMessage reads as nothing"), (none.Title, none.Description));
@@ -659,7 +660,7 @@ public class AgentLabCompletionTests
             Hover("<body>", "RequestFocus(0, 0, 0, 0, {}, {}, {listedObjects5 = CRA|TE}, {objectCount = 1}, {hangingCount = 2}, 0, 0.0);")!.Description);
 
         var child = Hover("<behaviour>", "state State_2(1|2) {\n   }")!;
-        Assert.Equal(("behaviour 12", true, AgentLabReferenceForm.Number), (child.Title, child.IsBehaviourReference, child.Reference!.Form));
+        Assert.Equal(("behaviour 12", AgentLabReferenceKind.Behaviour, AgentLabReferenceForm.Number), (child.Title, child.Reference!.Kind, child.Reference.Form));
         // a field's name is still the field's
         Assert.StartsWith("int<object, none = 0xFF> object : 16", Hover("<body>", "SendUserMessage({}, {obj|ect = CRATE}, 0, 0);")!.Title);
     }
@@ -742,9 +743,8 @@ public class AgentLabCompletionTests
         var (script, offset) = At("<behaviour>", "state State_2(thres|hold) {\n   }");
         var child = AgentLabCompletion.GetReference(script, offset, ActionDefinitions)!;
         Assert.Equal((AgentLabReferenceKind.Behaviour, AgentLabReferenceForm.Name, "threshold"), (child.Kind, child.Form, child.Reference));
-        Assert.Equal("threshold", AgentLabCompletion.GetBehaviourReference(script, offset)!.Reference);
         var hover = AgentLabCompletion.GetHover(script, offset, ActionDefinitions)!;
-        Assert.Equal(("behaviour threshold", true), (hover.Title, hover.IsBehaviourReference));
+        Assert.Equal(("behaviour threshold", AgentLabReferenceKind.Behaviour), (hover.Title, hover.Reference!.Kind));
 
         foreach (var word in new[] { "threshold", "GlobalObjectId", "eof", "EOF", "Eof" })
         {
