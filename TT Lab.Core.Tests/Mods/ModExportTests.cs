@@ -15,6 +15,7 @@ using TT_Lab.Mods;
 using TT_Lab.Mods.Export;
 using TT_Lab.Project;
 using TT_Lab.Tests.Support;
+using TT_Lab.Tools.Blender;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 using Path = System.IO.Path;
 
@@ -446,6 +447,68 @@ public sealed class ModExportTests : IDisposable
         var dependencies = JObject.Parse(Text(package, $"assets/{Id}/{Id}.json"))["Dependencies"]!.Select(link => (string)link["_uri"]!).ToList();
         Assert.Contains($"res://{Id}.Helpers", dependencies);
         Assert.DoesNotContain(dependencies, dependency => dependency.EndsWith("Objects", StringComparison.Ordinal));
+    }
+
+    // Which model Blender made a material for (its BlenderOwner parameter) isn't a link the material needs, the way moving and deleting see
+    // it: the model deleted, in a package left out or named by the project's override of the game's material keeps nothing from being
+    // exported, with the project's link index or without it. What an asset's data links to that its parameters name too still counts
+    [Fact]
+    public async Task WhichModelBlenderMadeAMaterialForIsntALinkItNeeds()
+    {
+        var objects = AddUsersPackage("Objects");
+        var helpers = AddUsersPackage("Helpers");
+        var helper = AddGraph("COM_HELPER", 0x21, "behaviour COM_HELPER {}", helpers);
+        AddMaterial("Gone", 0x41, objects, $"{Project.BasePackage.URI}/OGI/Deleted");
+        AddMaterial("Away", 0x42, objects, $"{helpers.URI}/OGI/Hat");
+        var game = AddMaterial("GameMaterial", 0x43, null, null);
+        var lobster = AddObject("Lobster", 0x22, objects, data => data.BehaviourSlots.Add(helper.URI));
+        lobster.Parameters[BlenderAssets.OwnerParameter] = helper.URI.ToString();
+        WriteGame();
+        game.Parameters[BlenderAssets.OwnerParameter] = $"{Project.BasePackage.URI}/OGI/AlsoDeleted";
+        game.Save();
+        Assert.True(Project.Overrides.HasProjectOverride(game));
+        var info = Info();
+        info.ExcludedPackages = ["Helpers"];
+
+        TheLobstersLinkAlone(await PlanAsync(info));
+        var index = TT_Lab.Project.Links.LinkIndex.Start(_project.Manager, Project, new TT_Lab.Project.Links.LinkIndexOptions { Persist = false });
+        try
+        {
+            await index.Ready;
+            TheLobstersLinkAlone(await PlanAsync(info));
+        }
+        finally
+        {
+            index.Stop();
+        }
+
+        // Exported, the materials keep their models, named after the mod where the mod renames them
+        info.ExcludedPackages = [];
+        using var package = ModPackage.Open(await ExportAsync(info));
+        Assert.Equal($"res://{Id}/OGI/Deleted", OwnerIn($"assets/{Id}.Objects/Material/Gone.json"));
+        Assert.Equal($"res://{Id}.Helpers/OGI/Hat", OwnerIn($"assets/{Id}.Objects/Material/Away.json"));
+        Assert.Contains($"res://{Id}/OGI/AlsoDeleted", Text(package, $"assets/{Id}/Global PS2/Material/GameMaterial.override"));
+
+        void TheLobstersLinkAlone(ExportPlan plan)
+        {
+            var links = Assert.Single(plan.Errors, error => error.Message.Contains("lead to what the mod won't have"));
+            Assert.StartsWith("1 link of", links.Message);
+            Assert.Contains($"Lobster links to {helper.URI}", links.Message);
+        }
+
+        string OwnerIn(string entry) => (string)JObject.Parse(Text(package, entry))["Parameters"]![BlenderAssets.OwnerParameter]!;
+    }
+
+    private Material AddMaterial(string name, UInt32 id, Package? package, string? blenderOwner)
+    {
+        var material = _project.Add(new Material(), name, id, package);
+        if (blenderOwner != null)
+        {
+            material.Parameters[BlenderAssets.OwnerParameter] = blenderOwner;
+        }
+
+        material.SetData(new MaterialData(material) { Name = name });
+        return material;
     }
 
     // The game tells objects apart by their IDs alone: a new one of the project with a mod's object's ID is refused

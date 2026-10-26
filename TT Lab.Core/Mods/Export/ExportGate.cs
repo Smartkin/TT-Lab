@@ -8,6 +8,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Hosting;
 using TT_Lab.Project;
 using TT_Lab.Project.Links;
@@ -21,10 +22,11 @@ namespace TT_Lab.Mods.Export;
 // the assets a mod no longer has); an ID, name, version or range that isn't one, a range not taking the version the project has; editors with
 // unsaved changes; a version of the game without a release record, a mod of other releases than the project's; links of the exported files to
 // what the mod won't have (an asset of a package left out, one the project doesn't have, a package of nothing, a name left of a package the
-// export renames); IDs of the project's new assets the mods it depends on have, chunks at a path one of theirs has; plugins whose core parts
-// can't go in; the engine's changes; entries the package can't have (longer than 200 characters among them); a package named like the mod's.
-// Warnings: a version that isn't past the last exported one, data files skipped as identical, packages' own overrides left out, packages left
-// out or empty, versions with something exported that the mod names no release for, references naming what the mod won't have
+// export renames; not what assets keep in their parameters, which model Blender made a material for); IDs of the project's new assets the mods
+// it depends on have, chunks at a path one of theirs has; plugins whose core parts can't go in; the engine's changes; entries the package can't
+// have (longer than 200 characters among them); a package named like the mod's. Warnings: a version that isn't past the last exported one,
+// data files skipped as identical, packages' own overrides left out, packages left out or empty, versions with something exported that the mod
+// names no release for, references naming what the mod won't have
 public static class ExportGate
 {
     // So many links in a message, the rest counted
@@ -236,7 +238,9 @@ public static class ExportGate
         }
     }
 
-    // What the exported files link to that the mod won't have: through the project's link index once it's built, else read off the files
+    // What the exported files link to that the mod won't have: through the project's link index once it's built, else read off the files.
+    // What an asset keeps among its parameters (which model Blender made a material or picture for) isn't a link it needs, the way moving and
+    // deleting see it (AssetLinks.MetadataLinks): the model deleted or in a package left out keeps nothing from being exported
     private static async Task<IReadOnlyList<ExportProblem>> CheckLinksAsync(ExportPlan plan, CancellationToken cancel)
     {
         var project = plan.Project;
@@ -244,11 +248,12 @@ public static class ExportGate
         if (LinkIndex.Current is { } index && ReferenceEquals(index.Project, project) && index.Ready.IsCompletedSuccessfully)
         {
             var links = await index.KnownLinksAsync(cancel).ConfigureAwait(false);
+            var found = new List<(string Holder, string Target, string Why)>();
             foreach (var uri in plan.ExportedAssets)
             {
                 if (links.TryGetValue(uri.ToString(), out var targets))
                 {
-                    broken.AddRange(targets.Select(target => (Holder: uri.ToString(), Target: target, Why: WhyBroken(plan, target, false))).Where(link => link.Why != null)!);
+                    found.AddRange(targets.Select(target => (Holder: uri.ToString(), Target: target, Why: WhyBroken(plan, target, false))).Where(link => link.Why != null)!);
                 }
             }
 
@@ -257,9 +262,11 @@ public static class ExportGate
                 if (links.TryGetValue(uri.ToString(), out var targets))
                 {
                     // The game's asset's own links are the game's, what its override links to isn't told apart from them
-                    broken.AddRange(targets.Select(target => (Holder: uri.ToString(), Target: target, Why: WhyBroken(plan, target, true))).Where(link => link.Why != null)!);
+                    found.AddRange(targets.Select(target => (Holder: uri.ToString(), Target: target, Why: WhyBroken(plan, target, true))).Where(link => link.Why != null)!);
                 }
             }
+
+            broken.AddRange(await WithoutParameterLinksAsync(project, index, found, cancel).ConfigureAwait(false));
         }
         else
         {
@@ -316,6 +323,52 @@ public static class ExportGate
         return problems;
     }
 
+    // The index keeps what a holder links to, not where: the links found to a URI their holder keeps among its parameters are looked up where
+    // the holder has them, and left out when that's only there
+    private static async Task<IEnumerable<(string Holder, string Target, string Why)>> WithoutParameterLinksAsync(IProject project, LinkIndex index,
+        List<(string Holder, string Target, string Why)> links, CancellationToken cancel)
+    {
+        var parameters = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        var suspects = new HashSet<(string Holder, string Target)>();
+        foreach (var (holder, target, _) in links)
+        {
+            if (!parameters.TryGetValue(holder, out var uris))
+            {
+                uris = parameters[holder] = ParameterLinksOf(project, holder);
+            }
+
+            if (uris.Contains(target))
+            {
+                suspects.Add((holder, target));
+            }
+        }
+
+        if (suspects.Count == 0)
+        {
+            return links;
+        }
+
+        var usages = await index.UsagesOf(suspects.Select(link => new LabURI(link.Target)).Distinct().ToList(), cancel).ConfigureAwait(false);
+        var elsewhere = usages.Where(usage => !IsParameter(usage.Location)).Select(usage => (usage.Holder, usage.Target.ToString())).ToHashSet();
+        return links.Where(link => !suspects.Contains((link.Holder, link.Target)) || elsewhere.Contains((link.Holder, link.Target)));
+    }
+
+    // The URIs an asset keeps among its parameters, read like the index's metadata extractor reads them
+    private static HashSet<string> ParameterLinksOf(IProject project, string holder)
+    {
+        if (!holder.StartsWith(AssetLinks.UriPrefix, StringComparison.Ordinal) || !project.AssetManager.DoesAssetExist(new LabURI(holder)))
+        {
+            return [];
+        }
+
+        return MetadataLinkExtractor.Walk(project.AssetManager.GetAsset(new LabURI(holder))).Where(link => IsParameterPath(link.Path)).Select(link => link.Uri)
+            .ToHashSet(StringComparer.Ordinal);
+    }
+
+    private static bool IsParameter(LinkLocation location) => location.Kind == LinkExtractors.Metadata && location.Path is { } path && IsParameterPath(path);
+
+    private static bool IsParameterPath(string path) => path == nameof(IAsset.Parameters) || JsonPaths.IsUnder(path, nameof(IAsset.Parameters));
+
     // Why the mod won't have what the URI names, none when it will: TT Lab's own, an asset of a package the export renames, the game's or a
     // mod's the project has. For an override (gameLinks) the game's own links aren't the export's to check
     private static string? WhyBroken(ExportPlan plan, string target, bool gameLinks)
@@ -353,7 +406,8 @@ public static class ExportGate
         return $"of a package the project doesn't have ({package})";
     }
 
-    // The URIs a file names as it is in the project, the references of its script by what they find: a metadata file's References apart
+    // The URIs a file names as it is in the project, the references of its script by what they find: a metadata file's References and
+    // parameters apart, an override's changes of the parameters too
     private static IEnumerable<string> LinksOf(ExportPlan plan, ExportFile file)
     {
         try
@@ -364,6 +418,7 @@ public static class ExportGate
                 case ExportFileKind.PackageFile:
                     var metadata = AssetFiles.ParseObject(File.ReadAllText(file.Source));
                     metadata.Remove(nameof(IAsset.References));
+                    metadata.Remove(nameof(IAsset.Parameters));
                     if (file.Kind == ExportFileKind.PackageFile)
                     {
                         metadata.Remove(nameof(Package.Dependencies));
@@ -371,8 +426,19 @@ public static class ExportGate
 
                     return UrisIn(metadata).ToList();
                 case ExportFileKind.Json:
-                case ExportFileKind.Override:
                     return AssetLinks.UrisIn(AssetLinks.ReadText(file.Source).Text).ToList();
+                case ExportFileKind.Override:
+                    var changes = AssetFiles.ParseObject(AssetLinks.ReadText(file.Source).Text);
+                    // An override file's sections of values and lists are keyed by their paths in the asset's document
+                    foreach (var section in new[] { "Set", "Lists" })
+                    {
+                        foreach (var property in (changes[section] as JObject)?.Properties().Where(property => IsParameterPath(property.Name)).ToList() ?? [])
+                        {
+                            property.Remove();
+                        }
+                    }
+
+                    return UrisIn(changes).ToList();
                 case ExportFileKind.Model:
                     return AssetLinks.UrisInModelBytes(File.ReadAllBytes(file.Source));
                 case ExportFileKind.Script:
