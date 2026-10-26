@@ -810,7 +810,7 @@ namespace TT_Lab.AssetData.Code
             {
                 if (ReferencesStarter(graph, factory))
                 {
-                    assetManager.GetAssetData<BehaviourGraphData>(graph).AddStarter(factory, behaviourSection, assetManager.GetAsset(graph));
+                    assetManager.GetAssetData<BehaviourGraphData>(graph).AddStarter(factory, behaviourSection);
                 }
             }
 

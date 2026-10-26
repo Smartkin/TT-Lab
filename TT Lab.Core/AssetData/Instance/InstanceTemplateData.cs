@@ -4,7 +4,6 @@ using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using TT_Lab.AssetData.Code;
-using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
@@ -151,22 +150,10 @@ public class InstanceTemplateData : AbstractAssetData
     public override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
         int? layoutId = null)
     {
-        var assetManager = AssetManager.Get();
-        var root = section.GetRoot();
-        var codeSection = root.GetItem<ITwinSection>(Constants.LEVEL_CODE_SECTION);
-        var objectsSection = codeSection.GetItem<ITwinSection>(Constants.CODE_GAME_OBJECTS_SECTION);
-        var behavioursSection = codeSection.GetItem<ITwinSection>(Constants.CODE_BEHAVIOURS_SECTION);
-        assetManager.GetAsset(ObjectId).ResolveChunkResources(factory, objectsSection);
-        foreach (var behaviour in BehaviourStarters)
-        {
-            assetManager.GetAsset(behaviour).ResolveChunkResources(factory, behavioursSection);
-            assetManager.GetAssetData<BehaviourGraphData>(behaviour).AddStarter(factory, behavioursSection, assetManager.GetAsset(behaviour));
-        }
-
-        // The graphs its graphs run and the objects their scripts make instances of
-        var scripts = new ScriptChunkResources(factory, codeSection, ObjectId, resolvesBehaviours: true, mergesReferences: false);
-        scripts.AddBehaviours(BehaviourStarters);
-        scripts.Run();
+        var codeSection = section.GetRoot().GetItem<ITwinSection>(Constants.LEVEL_CODE_SECTION);
+        AssetManager.Get().GetAsset(ObjectId).ResolveChunkResources(factory, codeSection.GetItem<ITwinSection>(Constants.CODE_GAME_OBJECTS_SECTION));
+        // Its graphs with their starters, which it names, and what they run and make
+        StartedGraphs.Resolve(factory, codeSection, ObjectId, BehaviourStarters);
         return base.ResolveChunkResources(factory, section, id, layoutId);
     }
 }

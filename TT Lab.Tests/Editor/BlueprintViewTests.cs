@@ -111,6 +111,13 @@ public sealed class BlueprintViewTests : IDisposable
         Assert.Equal(walk.InputAnchor, wire.Target);
         Assert.True(ifRow.OutputAnchor.X > ContainerOf(view, idle).Location.X + 250);
         Assert.True(walk.InputAnchor.X < ContainerOf(view, walk).Location.X + 40);
+        // A card not made yet puts them where its connectors do, below whatever its head shows
+        Assert.All(canvas.Cards, card =>
+        {
+            var (input, pins) = LazyCard.AnchorsOf(card);
+            Assert.Equal(card.InputAnchor, input);
+            Assert.Equal(card.Rows.Select(row => row.OutputAnchor), pins);
+        });
 
         // Hovering a command says what hovering its name in the code says
         Assert.Contains("NextKey", ifRow.Commands[0].Tip.ToString());
@@ -405,21 +412,49 @@ public sealed class BlueprintViewTests : IDisposable
         }
     }
 
-    // The largest graph's blueprint shows within the bound the design gives a headless run (300 ms in the app), its first layout making only
-    // the cards the canvas shows, and an edit's round trip (the edit, the script set, its model, the cards diffed) within its own (30 ms in
-    // the app)
+    // A picker asked of a card the canvas hasn't made yet opens once its view is made: the view is made in the change asking for it, which it
+    // never heard, so the picker never opened and the card went on asking for it
+    [AvaloniaFact]
+    public void APickerAskedOfACardNotMadeYetOpens()
+    {
+        var script = Largest();
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var view = _editors.ShowFirstLayout(editor, BehaviourEditorMode.Blueprint);
+        var (child, condition) = (editor.Blueprint!.Cards[^1], editor.Blueprint.Cards[^2]);
+        Assert.False(Cards(view).Single(card => card.Card == child).IsMade);
+        Assert.False(Cards(view).Single(card => card.Card == condition).IsMade);
+
+        child.IsPickingChild = true;
+        condition.IsPickingCondition = true;
+
+        WaitFor(() => Within<StateCardView>(view, child).ChildFlyout is { IsOpen: true }, "The child behaviour picker never opened");
+        WaitFor(() => Within<StateCardView>(view, condition).ConditionFlyout is { IsOpen: true }, "The condition picker never opened");
+        Within<StateCardView>(view, child).ChildFlyout!.Hide();
+        Within<StateCardView>(view, condition).ConditionFlyout!.Hide();
+        Render();
+        Assert.False(child.IsPickingChild);
+        Assert.False(condition.IsPickingCondition);
+    }
+
+    // The largest graph's blueprint shows within the bound the design gives a headless run (300 ms to the first frame in the app): the
+    // window's first layout, which makes only the cards the canvas shows, the view loaded, which activates it, and its first frame, the
+    // other cards made once the UI thread is idle after it (RenderFirstFrame leaves that work, which a plain Render does too). And an edit's
+    // round trip (the edit, the script set, its model, the cards diffed) within its own (30 ms in the app)
     [AvaloniaFact]
     public void TheLargestGraphShowsAndEditsQuickly()
     {
         var script = Largest();
         var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
         var watch = Stopwatch.StartNew();
-        var firstLayout = _editors.ShowFirstLayout(editor, BehaviourEditorMode.Blueprint, 1600, 1000);
+        var view = _editors.ShowFirstLayout(editor, BehaviourEditorMode.Blueprint, 1600, 1000);
+        var madeFirst = Cards(view).Count(card => card.IsMade);
+        RenderFirstFrame(view);
         var shown = watch.Elapsed;
         Assert.Equal(59, editor.Blueprint!.Cards.Count);
         Assert.True(shown < TimeSpan.FromSeconds(3), $"The blueprint of 59 states took {shown.TotalMilliseconds} ms to show");
-        Assert.InRange(Cards(firstLayout).Count(card => card.IsMade), 1, 30);
-        WaitFor(() => firstLayout.IsLoaded && Cards(firstLayout).All(card => card.IsMade));
+        Assert.InRange(madeFirst, 1, 30);
+        Assert.Contains(Cards(view), card => !card.IsMade);
+        WaitFor(() => Cards(view).All(card => card.IsMade));
 
         var card = editor.Blueprint.CardOf("State_30")!;
         var row = card.Rows[0];

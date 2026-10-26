@@ -264,6 +264,10 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
         const int row = BlueprintMetrics.RowHeadHeight + BlueprintMetrics.RowChipsHeight + BlueprintMetrics.RowPadding;
         Assert.Equal(row + 5 * BlueprintMetrics.CommandLineHeight, BlueprintMetrics.RowHeight(full.Bodies[0]));
         Assert.Equal(row + BlueprintMetrics.CommandLineHeight, BlueprintMetrics.RowHeight(full.Bodies[1]));
+        // Where the rows start, which a card not made yet puts its pins by
+        Assert.Equal(BlueprintMetrics.CardPadding + BlueprintMetrics.HeaderHeight + BlueprintMetrics.ChipLineHeight + BlueprintMetrics.PacketLineHeight +
+                     3 * BlueprintMetrics.DescriptionLineHeight, BlueprintMetrics.RowsTop(full));
+        Assert.Equal(BlueprintMetrics.CardPadding + BlueprintMetrics.HeaderHeight + BlueprintMetrics.EndsLineHeight, BlueprintMetrics.RowsTop(plain));
         Assert.Equal(2 * BlueprintMetrics.CardPadding + BlueprintMetrics.HeaderHeight + BlueprintMetrics.ChipLineHeight + BlueprintMetrics.PacketLineHeight +
                      3 * BlueprintMetrics.DescriptionLineHeight + 2 * row + 6 * BlueprintMetrics.CommandLineHeight + BlueprintMetrics.RowSpacing,
             BlueprintMetrics.CardHeight(full));

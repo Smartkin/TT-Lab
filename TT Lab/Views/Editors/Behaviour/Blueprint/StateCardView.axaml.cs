@@ -54,14 +54,23 @@ public partial class StateCardView : UserControl
         }
     }
 
-    // A card the edit making it starts renaming (a state added) is laid out once it's renaming already
+    // A card the edit making it starts renaming (a state added) is laid out once it's renaming already, and a card whose view LazyCard makes
+    // for a picker is asked for it before the view hears the card: the view is made in the change asking for it
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
-        if (_card is { IsRenaming: true })
+        if (_card is not { } card)
+        {
+            return;
+        }
+
+        if (card.IsRenaming)
         {
             FocusRenameBox();
         }
+
+        ShowChildPicker(card);
+        ShowConditionPicker(card);
     }
 
     private void FocusRenameBox()
@@ -81,28 +90,35 @@ public partial class StateCardView : UserControl
                 FocusRenameBox();
                 break;
             case nameof(StateCardViewModel.IsPickingChild) when _card is { } card:
-                if (card.IsPickingChild)
-                {
-                    ChildFlyout = Open(new ChildBehaviourPicker { DataContext = card }, ChildChip.IsVisible ? ChildChip : Header, () => card.IsPickingChild = false);
-                }
-                else
-                {
-                    ChildFlyout?.Hide();
-                }
-
+                ShowChildPicker(card);
                 break;
             case nameof(StateCardViewModel.IsPickingCondition) when _card is { } card:
-                if (card.IsPickingCondition)
-                {
-                    ConditionFlyout = Open(ConditionPicker(card), Header, () => card.IsPickingCondition = false);
-                }
-                else
-                {
-                    ConditionFlyout?.Hide();
-                }
-
+                ShowConditionPicker(card);
                 break;
         }
+    }
+
+    private void ShowChildPicker(StateCardViewModel card)
+    {
+        ChildFlyout = Show(ChildFlyout, card.IsPickingChild, () => Open(new ChildBehaviourPicker { DataContext = card }, ChildChip.IsVisible ? ChildChip : Header,
+            () => card.IsPickingChild = false));
+    }
+
+    private void ShowConditionPicker(StateCardViewModel card)
+    {
+        ConditionFlyout = Show(ConditionFlyout, card.IsPickingCondition, () => Open(ConditionPicker(card), Header, () => card.IsPickingCondition = false));
+    }
+
+    // A picker's flyout is open while the card asks for it, opened once the view is in a window
+    private Flyout? Show(Flyout? flyout, bool asked, System.Func<Flyout> open)
+    {
+        if (!asked)
+        {
+            flyout?.Hide();
+            return flyout;
+        }
+
+        return flyout is { IsOpen: true } || VisualRoot == null ? flyout : open();
     }
 
     private static Flyout Open(Control content, Control anchor, System.Action closed)
