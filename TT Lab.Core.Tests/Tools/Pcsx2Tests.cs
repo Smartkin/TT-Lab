@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using TT_Lab.Tests.Support;
 using TT_Lab.Tools.Pcsx2;
 
 namespace TT_Lab.Tests.Tools;
@@ -22,25 +23,7 @@ public sealed class Pcsx2Tests : IDisposable
     private const uint SegmentAddress = 0x100000;
 
     // One loaded segment from 0x100000 covering every address the patch touches, with the release's bytes at them
-    private static byte[] MakeRetailLikeElf(GameRelease release)
-    {
-        var elf = new byte[SegmentOffset + 0x20b000];
-        "\u007fELF"u8.CopyTo(elf);
-        BinaryPrimitives.WriteUInt32LittleEndian(elf.AsSpan(0x1c), 0x34);
-        BinaryPrimitives.WriteUInt16LittleEndian(elf.AsSpan(0x2a), 0x20);
-        BinaryPrimitives.WriteUInt16LittleEndian(elf.AsSpan(0x2c), 1);
-        var header = elf.AsSpan(0x34);
-        BinaryPrimitives.WriteUInt32LittleEndian(header, 1);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[4..], SegmentOffset);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[8..], SegmentAddress);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[16..], (uint)(elf.Length - SegmentOffset));
-        "cdrom0:\\"u8.CopyTo(At(elf, release.LoosePrefix));
-        "rb batch=Crash6\\Crash"u8.CopyTo(At(elf, release.LaunchArguments));
-        BinaryPrimitives.WriteUInt32LittleEndian(At(elf, release.StartChunkLoad), 0x3c050000 | (release.BeachLiteral + 0x8000) >> 16);
-        BinaryPrimitives.WriteUInt32LittleEndian(At(elf, release.StartChunkLoad + 8), 0x24a50000 | release.BeachLiteral & 0xffff);
-        new Random(5).NextBytes(At(elf, 0x200000)[..64]);
-        return elf;
-    }
+    private static byte[] MakeRetailLikeElf(GameRelease release) => TestElf.RetailLike(release);
 
     // The retail executable's CRC, with a word appended
     private static byte[] MakeRetailElf(GameRelease release)

@@ -16,6 +16,7 @@ using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Global;
 using TT_Lab.Hosting;
 using TT_Lab.Project;
+using TT_Lab.Tools.Engine;
 using TT_Lab.Util;
 using ChunkLinks = TT_Lab.Assets.Instance.ChunkLinks;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
@@ -27,7 +28,10 @@ namespace TT_Lab.Tools.Pcsx2;
 /// and reloads it in the game when saving changed the chunks the game plays: they're built again (the build cache skips the ones
 /// nothing changed in), copied into the dev folder and the game starts the chunk again. The PS2 version's releases in
 /// <see cref="GameRelease"/>. The default chunk and the startup's and language's files are built with the chunks: the game reads the
-/// default chunk and the startup's files only as it boots, so a reload that changed them boots the game again
+/// default chunk and the startup's files only as it boots, so a reload that changed them boots the game again. A project with engine
+/// sources plays their development build (<see cref="DevelopmentBuild"/>, the decomp design's 4.2): built first, read for its symbols,
+/// booted as it's built with STARTCHUNK.TXT naming the chunk, and built again by a reload once its sources changed, a changed executable
+/// booting the game again
 /// </summary>
 public sealed class Pcsx2Service : IDisposable
 {
@@ -35,7 +39,7 @@ public sealed class Pcsx2Service : IDisposable
 
     private readonly ProjectManager _projectManager;
     private readonly SemaphoreSlim _building = new(1, 1);
-    private Pcsx2Session? _session;
+    private IGameSession? _session;
     private Launch? _launch;
     // The files the game reads only as it boots that changed in the folder since it booted. A newer reload cancels an older one, which may
     // have copied them already
@@ -43,15 +47,36 @@ public sealed class Pcsx2Service : IDisposable
     private CancellationTokenSource? _pendingReload;
     private CancellationTokenSource? _saveSettle;
     private readonly BehaviorSubject<LabURI?> _playing = new(null);
+    private readonly BehaviorSubject<bool> _preparingGame = new(false);
+    // What Play is getting ready, which Stop and a newer Play cancel; and which Play it is, a newer one's watcher stays when an older fails
+    private CancellationTokenSource? _preparation;
+    private int _plays;
+    // The engine's sources of the project Play started a development build of, watched while it plays: a reload builds it again once they
+    // changed (1), a reload on saving starts once they do
+    private EngineWatcher? _engineWatcher;
+    private int _engineChanged;
+    // The session BootAgainAsync stops to start the game again, whose end isn't the game's
+    private IGameSession? _replacing;
 
-    // How Play started PCSX2, booting the game again starts it the same way
-    private sealed record Launch(Pcsx2Install Install, GameRelease Release, string Executable, string DiscImage, string StartChunk,
-        IReadOnlyList<string> Arguments, LabURI Chunk, string Alias);
+    // How Play started PCSX2, booting the game again starts it the same way. A development build's release (its symbols' addresses) is the
+    // one its executable was read as last, the executable the engine folder's (DevelopmentElf), none for a retail release
+    internal sealed record Launch(Pcsx2Install Install, GameRelease Release, string Executable, string DiscImage, string StartChunk,
+        IReadOnlyList<string> Arguments, LabURI Chunk, string Alias, string? DevelopmentElf = null);
 
     public Pcsx2Service(ProjectManager projectManager)
     {
         _projectManager = projectManager;
+        StartSession = launch => Pcsx2Session.Launch(launch.Install, launch.Release, launch.Executable, launch.DiscImage, launch.StartChunk, launch.Arguments);
     }
+
+    // Starts PCSX2 on what Play got ready, its game settings and patches written; the tests' seam
+    internal Func<Launch, IGameSession> StartSession { get; set; }
+
+    // How long the engine's sources have to stop changing before a reload on saving starts
+    internal TimeSpan EngineSettle { get; set; } = EngineWatcher.DefaultSettle;
+
+    // Whether the engine's sources changed since the development build the game plays was built
+    internal bool EngineChangedSinceBuild => Volatile.Read(ref _engineChanged) != 0;
 
     // Asks for a file when PCSX2 or a disc image isn't found (the title, the filter's name and its patterns), none when nothing is
     // picked. The host gives it its dialogue, without one Play gives up
@@ -73,6 +98,11 @@ public sealed class Pcsx2Service : IDisposable
     public IObservable<LabURI?> Playing => _playing.AsObservable();
 
     /// <summary>
+    /// Whether Play or booting the game again is getting it ready (building what it plays), which Stop stops
+    /// </summary>
+    public IObservable<bool> Preparing => _preparingGame.AsObservable();
+
+    /// <summary>
     /// Why the chunk can't be played, none when it can
     /// </summary>
     public static string? WhyNotPlayable(LevelChunk chunk)
@@ -92,8 +122,9 @@ public sealed class Pcsx2Service : IDisposable
             return "The startup chunk can't be played, open a level's chunk";
         }
 
+        // The development build reads its start chunk into a String, the retail executable's patch has a gap of its own
         var path = GameExecutable.ChunkPath(chunk.AdditionalPath);
-        return path.Length > GameExecutable.MaxChunkPathLength
+        return path.Length > GameExecutable.MaxChunkPathLength && EngineFolder.OfProject(project) == null
             ? $"The game has room for chunk paths of up to {GameExecutable.MaxChunkPathLength} characters, {path} is longer"
             : null;
     }
@@ -124,29 +155,55 @@ public sealed class Pcsx2Service : IDisposable
         }
 
         Stop();
+        var play = Interlocked.Increment(ref _plays);
         // Play's build counts as the game running already, PCSX2's process takes over once it's started
-        Interlocked.Increment(ref _preparing);
+        var preparation = BeginPreparing();
+        var launched = false;
         try
         {
             var folder = DevFolder(project);
+            var engine = EngineFolder.OfProject(project);
+            if (engine != null)
+            {
+                // From before its build: what changes while it builds may not be in it
+                WatchEngine(project);
+            }
+
             var total = Stopwatch.StartNew();
             Log.WriteLine($"Getting {chunk.Alias} ready to play in PCSX2...");
             GameRelease? release = null;
-            var prepared = await RunWithProjectBusyAsync($"Error getting {chunk.Alias} ready for PCSX2", () =>
+            string? developmentElf = null;
+            var prepared = await RunWithProjectBusyAsync($"Error getting {chunk.Alias} ready for PCSX2", async () =>
             {
-                release = GameRelease.Detect(project.DiscContentPathPS2!);
-                PrepareToBoot(project, folder, release, startChunk, ChunkWithLinks(chunk));
-            });
-            if (!prepared)
+                if (engine != null)
+                {
+                    (release, developmentElf) = await BuildDevelopmentAsync(project, engine, preparation.Token);
+                }
+                else
+                {
+                    release = GameRelease.Detect(project.DiscContentPathPS2!);
+                }
+
+                preparation.Token.ThrowIfCancellationRequested();
+                PrepareToBoot(project, folder, release, startChunk, ChunkWithLinks(chunk), developmentElf);
+            }, preparation.Token, $"Stopped getting {chunk.Alias} ready for PCSX2");
+            if (!prepared || preparation.IsCancellationRequested)
             {
                 return;
             }
 
-            await LaunchAsync(new Launch(install, release!, folder.ExecutablePath(release!), discImage, startChunk, arguments, chunkUri, chunk.Alias), total);
+            launched = true;
+            await LaunchAsync(new Launch(install, release!, folder.ExecutablePath(release!), discImage, startChunk, arguments, chunkUri, chunk.Alias,
+                developmentElf), total);
         }
         finally
         {
-            Interlocked.Decrement(ref _preparing);
+            EndPreparing(preparation);
+            // Nothing plays what it built: PCSX2 didn't start, or a newer Play took over (and watches its own)
+            if (Volatile.Read(ref _plays) == play && (!launched || _session == null))
+            {
+                StopWatchingEngine();
+            }
         }
     }
 
@@ -167,12 +224,32 @@ public sealed class Pcsx2Service : IDisposable
         _pendingReload = cancellation;
         var total = Stopwatch.StartNew();
         List<string> changed = [];
-        var built = await RunWithProjectBusyAsync("Error building the chunks PCSX2 plays", () =>
+        GameRelease? rebuilt = null;
+        // The game Play started, which may be booting again by now
+        var playing = _launch;
+        var built = await RunWithProjectBusyAsync("Error building the chunks PCSX2 plays", async () =>
         {
-            // The game Play started, which may be booting again by now
-            if (_launch is not { } launch)
+            if (playing is not { } launch)
             {
                 return;
+            }
+
+            // The engine's development build first when its sources changed: an executable that changed boots the game again. Taken one build
+            // at a time, a build that doesn't finish leaves it to the next reload
+            if (launch.DevelopmentElf != null && Interlocked.Exchange(ref _engineChanged, 0) != 0)
+            {
+                try
+                {
+                    Log.WriteLine("The engine's sources changed since its development build was built, it's built again");
+                    var (release, elf) = await BuildDevelopmentAsync(project, EngineFolder.Of(project), cancellation.Token);
+                    changed.AddRange(DevFolder(project).WriteDevelopmentBuild(elf, launch.StartChunk));
+                    rebuilt = release;
+                }
+                catch
+                {
+                    Volatile.Write(ref _engineChanged, 1);
+                    throw;
+                }
             }
 
             var chunks = new List<LevelChunk>();
@@ -184,11 +261,17 @@ public sealed class Pcsx2Service : IDisposable
 
             chunks.AddRange(LoadedChunksOf(_session).Select(path => FindChunk(project, path)).OfType<LevelChunk>());
             BuildChunks(project, chunks.Distinct().ToList());
-            changed = DevFolder(project).CopyBuiltFiles(project.GetBuildFilesPath(GamePlatform.PS2));
-        });
+            changed.AddRange(DevFolder(project).CopyBuiltFiles(project.GetBuildFilesPath(GamePlatform.PS2)));
+        }, cancellation.Token);
         if (!built)
         {
             return;
+        }
+
+        // Its symbols moved with what changed, the game booted again is driven through the new ones
+        if (rebuilt != null && _launch is { } relaunched && ReferenceEquals(relaunched, playing))
+        {
+            _launch = relaunched with { Release = rebuilt };
         }
 
         _changedSinceBoot.UnionWith(changed.Where(Pcsx2DevFolder.IsReadAtBoot));
@@ -229,20 +312,22 @@ public sealed class Pcsx2Service : IDisposable
 
     // The game boots the way Play started it, the folder made ready the way Play makes it: the chunks the level select lists that the disc
     // lacks are built, it reads the level select again
-    private async Task BootAgainAsync(TT_Lab.Project.Project project, Pcsx2Session session, Launch launch, Stopwatch total)
+    private async Task BootAgainAsync(TT_Lab.Project.Project project, IGameSession session, Launch launch, Stopwatch total)
     {
         Log.WriteLine($"The game reads {string.Join(", ", _changedSinceBoot.Order())} only as it boots, PCSX2 boots {launch.Alias} again");
-        Interlocked.Increment(ref _preparing);
+        var preparation = BeginPreparing();
         try
         {
             var prepared = await RunWithProjectBusyAsync($"Error getting {launch.Alias} ready for PCSX2", () =>
-                PrepareToBoot(project, DevFolder(project), launch.Release, launch.StartChunk, []));
+                PrepareToBoot(project, DevFolder(project), launch.Release, launch.StartChunk, [], launch.DevelopmentElf), preparation.Token,
+                $"Stopped getting {launch.Alias} ready for PCSX2");
             // Stopped or played meanwhile
-            if (!prepared || _session != session)
+            if (!prepared || preparation.IsCancellationRequested || _session != session)
             {
                 return;
             }
 
+            _replacing = session;
             await session.StopAsync();
             if (_session != session)
             {
@@ -255,7 +340,7 @@ public sealed class Pcsx2Service : IDisposable
         }
         finally
         {
-            Interlocked.Decrement(ref _preparing);
+            EndPreparing(preparation);
         }
     }
 
@@ -263,13 +348,19 @@ public sealed class Pcsx2Service : IDisposable
     {
         try
         {
-            var session = Pcsx2Session.Launch(launch.Install, launch.Release, launch.Executable, launch.DiscImage, launch.StartChunk, launch.Arguments);
+            launch.Install.WriteGameSettings(launch.Release);
+            launch.Install.WritePatches(launch.Release);
+            var session = StartSession(launch);
             session.Exited += () =>
             {
                 Log.WriteLine("PCSX2 closed");
                 if (_session == session)
                 {
                     _playing.OnNext(null);
+                    if (!ReferenceEquals(Volatile.Read(ref _replacing), session))
+                    {
+                        StopWatchingEngine();
+                    }
                 }
             };
             _session = session;
@@ -287,15 +378,18 @@ public sealed class Pcsx2Service : IDisposable
         }
     }
 
-    // The game keeps running when TT Lab closes, only saving stops reloading it
+    // The game keeps running when TT Lab closes, only saving (and the engine's sources) stops reloading it
     public void Dispose()
     {
+        StopWatchingEngine();
         Disposed?.Invoke();
     }
 
     public void Stop()
     {
         _pendingReload?.Cancel();
+        CancelPreparation();
+        StopWatchingEngine();
         if (_session == null)
         {
             return;
@@ -341,7 +435,117 @@ public sealed class Pcsx2Service : IDisposable
         }, TaskScheduler.Default);
     }
 
-    private async Task<bool> RunWithProjectBusyAsync(string errorMessage, Action work)
+    private Task<bool> RunWithProjectBusyAsync(string errorMessage, Action work, CancellationToken cancellation = default, string? stopped = null)
+    {
+        return RunWithProjectBusyAsync(errorMessage, () =>
+        {
+            work();
+            return Task.CompletedTask;
+        }, cancellation, stopped);
+    }
+
+    // What Play and booting again get ready counts as the game running already (IsGameActive), Stop cancels it
+    private CancellationTokenSource BeginPreparing()
+    {
+        var preparation = new CancellationTokenSource();
+        CancelQuietly(Interlocked.Exchange(ref _preparation, preparation));
+        if (Interlocked.Increment(ref _preparing) == 1)
+        {
+            _preparingGame.OnNext(true);
+        }
+
+        return preparation;
+    }
+
+    private void EndPreparing(CancellationTokenSource preparation)
+    {
+        Interlocked.CompareExchange(ref _preparation, null, preparation);
+        if (Interlocked.Decrement(ref _preparing) == 0)
+        {
+            _preparingGame.OnNext(false);
+        }
+
+        preparation.Dispose();
+    }
+
+    private void CancelPreparation() => CancelQuietly(Volatile.Read(ref _preparation));
+
+    private static void CancelQuietly(CancellationTokenSource? preparation)
+    {
+        try
+        {
+            preparation?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Done meanwhile
+        }
+    }
+
+    // The engine's development build of a project, built (ninja does nothing when nothing changed) and read for its symbols, refused with the
+    // reason when it isn't of the PAL disc, doesn't build or isn't a development build of a contract this TT Lab plays
+    private static async Task<(GameRelease Release, string Elf)> BuildDevelopmentAsync(TT_Lab.Project.Project project, EngineFolder engine, CancellationToken cancellation)
+    {
+        if (EngineFolder.WhyNotPalDisc(project) is { } reason)
+        {
+            throw new EngineSetupException($"The project's engine sources can't be played: {reason}");
+        }
+
+        var built = await EngineBuild.RunAsync(engine, EngineTarget.Development, cancellation).ConfigureAwait(false);
+        cancellation.ThrowIfCancellationRequested();
+        if (built.Cancelled)
+        {
+            throw new EngineSetupException("The engine's development build was cancelled");
+        }
+
+        if (!built.Succeeded || built.ExecutablePath is not { } elf)
+        {
+            throw new EngineSetupException("The engine's development build didn't build: its errors are in the Log");
+        }
+
+        return (DevelopmentBuild.ReleaseOf(elf), elf);
+    }
+
+    // The engine's sources Play built the development build of, watched until it stops: a change makes the next reload build it again, and
+    // starts one when saving reloads
+    private void WatchEngine(TT_Lab.Project.Project project)
+    {
+        var path = Path.GetFullPath(project.ProjectPath);
+        Volatile.Write(ref _engineChanged, 0);
+        var watcher = new EngineWatcher(path, EngineChanges.Sources | EngineChanges.AgentLab, EngineSettle);
+        watcher.Changed += changes => OnEngineChanged(path, changes);
+        Interlocked.Exchange(ref _engineWatcher, watcher)?.Dispose();
+    }
+
+    private void StopWatchingEngine()
+    {
+        Interlocked.Exchange(ref _engineWatcher, null)?.Dispose();
+    }
+
+    // The engine's sources changed (its AgentLab additions only change how the chunks' scripts compile, which their build sees): with
+    // reloading after saving on, the game playing reloads
+    private void OnEngineChanged(string projectPath, EngineChanges changes)
+    {
+        if (changes.HasFlag(EngineChanges.Sources))
+        {
+            Volatile.Write(ref _engineChanged, 1);
+        }
+
+        if (!IsRunning || _projectManager.OpenedProject is not TT_Lab.Project.Project project || Path.GetFullPath(project.ProjectPath) != projectPath ||
+            !Preferences.GetPreference<bool>(Preferences.Pcsx2ReloadOnSave))
+        {
+            return;
+        }
+
+        Log.WriteLine(changes.HasFlag(EngineChanges.Sources)
+            ? "The engine's sources changed, PCSX2 reloads with its development build built again"
+            : "The engine's AgentLab definitions changed, PCSX2 reloads the chunks built with them");
+        MainThread.Current.Post(() => _ = ReloadAsync());
+    }
+
+    // The work on the thread pool with the project kept from other work, what fails logged; cancelled, it's what stopped it (Stop, a newer
+    // reload), said only when told what
+    private async Task<bool> RunWithProjectBusyAsync(string errorMessage, Func<Task> work, CancellationToken cancellation = default, string? stopped = null)
     {
         await _building.WaitAsync();
         _projectManager.WorkableProject = false;
@@ -349,6 +553,15 @@ public sealed class Pcsx2Service : IDisposable
         {
             await Task.Run(work);
             return true;
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            if (stopped != null)
+            {
+                Log.WriteLine(stopped);
+            }
+
+            return false;
         }
         catch (Exception ex)
         {
@@ -367,20 +580,30 @@ public sealed class Pcsx2Service : IDisposable
         }
     }
 
-    // The chunks built and the folder made ready to boot: the patched executable, the archive's files (the last build's archive, the game's
-    // own before the first), the build's over them, the sound banks and the level select, which the PAL release's patch reads as the game
-    // boots. It's the project's list, where the chunks made in TT Lab are, and those only play once built
-    internal static void PrepareToBoot(TT_Lab.Project.Project project, Pcsx2DevFolder folder, GameRelease release, string startChunk, List<LevelChunk> chunks)
+    // The chunks built and the folder made ready to boot: the patched executable (the development build as it's built, with STARTCHUNK.TXT),
+    // the archive's files (the last build's archive, the game's own before the first), the build's over them, the sound banks and the level
+    // select, which the PAL release's patch and the development build read as the game boots. It's the project's list, where the chunks made in
+    // TT Lab are, and those only play once built
+    internal static void PrepareToBoot(TT_Lab.Project.Project project, Pcsx2DevFolder folder, GameRelease release, string startChunk, List<LevelChunk> chunks,
+        string? developmentElf = null)
     {
         var archive = project.Ps2ArchiveFolder()!;
-        var levelSelect = release.LevelSelectPatch != null ? LevelSelectText(project) : null;
+        var levelSelect = release.LevelSelectPatch != null || release.IsDevelopmentBuild ? LevelSelectText(project) : null;
         if (levelSelect != null)
         {
             chunks.AddRange(ChunksTheDiscLacks(project, levelSelect, Pcsx2DevFolder.ArchiveFiles(archive)));
         }
 
         BuildChunks(project, chunks.Distinct());
-        folder.WriteExecutable(release, project.DiscContentPathPS2!, startChunk);
+        if (release.IsDevelopmentBuild)
+        {
+            folder.WriteDevelopmentBuild(developmentElf ?? throw new ArgumentNullException(nameof(developmentElf), "A development build plays its own executable"), startChunk);
+        }
+        else
+        {
+            folder.WriteExecutable(release, project.DiscContentPathPS2!, startChunk);
+        }
+
         var extracted = folder.ExtractArchive(archive);
         if (extracted > 0)
         {
@@ -448,7 +671,7 @@ public sealed class Pcsx2Service : IDisposable
     }
 
     // None while the game boots or once it stopped
-    private static IReadOnlyList<string> LoadedChunksOf(Pcsx2Session? session)
+    private static IReadOnlyList<string> LoadedChunksOf(IGameSession? session)
     {
         try
         {
@@ -538,4 +761,23 @@ public sealed class Pcsx2Service : IDisposable
     {
         return PickFile?.Invoke(title, filterName, patterns) ?? Task.FromResult<string?>(null);
     }
+}
+
+// A game PCSX2 plays (Pcsx2Session), what Play, Reload and Stop ask of it
+internal interface IGameSession : IDisposable
+{
+    bool IsRunning { get; }
+
+    // PCSX2 closed or its game stopped, raised once
+    event Action? Exited;
+
+    Task EnterGameAsync(CancellationToken cancellation);
+
+    Task ReloadAsync(CancellationToken cancellation);
+
+    IReadOnlyList<string> LoadedChunks();
+
+    void Stop();
+
+    Task StopAsync();
 }
