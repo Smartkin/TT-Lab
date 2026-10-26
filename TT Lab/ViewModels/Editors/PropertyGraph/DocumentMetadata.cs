@@ -301,8 +301,11 @@ public record DocumentMetadata : EditorMetadata
     {
         public static TypeFactoryNode BuildTree(Type type)
         {
-            var allTypes = AppDomain.CurrentDomain.GetAssemblies()
-                .SelectMany(a => a.GetTypes()).Where(t => type.IsAssignableFrom(t) && t != type).ToList();
+            // Nothing derives from a sealed type or a value type: looking through every loaded type for what does took a third of a second
+            // the first time (a behaviour graph's sealed blueprint layout, on its editor's first opening)
+            var allTypes = type.IsSealed || type.IsValueType
+                ? []
+                : AppDomain.CurrentDomain.GetAssemblies().SelectMany(a => a.GetTypes()).Where(t => type.IsAssignableFrom(t) && t != type).ToList();
             var lookup = allTypes.ToLookup(t => t.BaseType);
 
             return new TypeFactoryNode
