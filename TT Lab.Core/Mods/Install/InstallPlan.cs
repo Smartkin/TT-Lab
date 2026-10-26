@@ -147,6 +147,7 @@ public sealed class InstallPlan
             var engine = EngineChain.Choose(arranged);
             CheckEngine(engine);
             var plugins = ChoosePlugins(mods);
+            CheckPlugins(mods);
             if (_enabled.Count == 0)
             {
                 Warning("No mods are enabled: the image is the game as it is", []);
@@ -156,10 +157,12 @@ public sealed class InstallPlan
         }
 
         // The version of every mod in play (the enabled ones and what the chosen versions depend on, through others too), the newest that
-        // every chosen mod depending on it takes; again with the new choices until they settle (a version taken can depend on other mods)
+        // every chosen mod depending on it takes; again with the new choices until they settle (a version taken can depend on other mods).
+        // Choices that never settle (versions depending on each other's other versions) are a problem naming the mods that kept changing
         private Dictionary<string, LibraryMod?> ChooseVersions()
         {
             var chosen = new Dictionary<string, LibraryMod?>(StringComparer.Ordinal);
+            var changing = new List<string>();
             for (var round = 0; round < MostRounds; round++)
             {
                 var inPlay = InPlay(chosen);
@@ -170,14 +173,18 @@ public sealed class InstallPlan
                     next[id] = Candidates(id).FirstOrDefault(mod => ranges.All(range => range.Range.Contains(mod.Version)));
                 }
 
-                if (next.Count == chosen.Count && next.All(pair => chosen.TryGetValue(pair.Key, out var was) && was == pair.Value))
+                changing = next.Where(pair => !chosen.TryGetValue(pair.Key, out var was) || was != pair.Value).Select(pair => pair.Key)
+                    .Concat(chosen.Keys.Where(id => !next.ContainsKey(id))).Order(StringComparer.Ordinal).ToList();
+                if (changing.Count == 0)
                 {
-                    break;
+                    return chosen;
                 }
 
                 chosen = next;
             }
 
+            Problem($"No versions of {Names(changing.Select(id => NameOf(id, chosen)))} settle: each choice of one changes which versions of the others the " +
+                    "mods depending on them take", changing);
             return chosen;
         }
 
@@ -205,10 +212,12 @@ public sealed class InstallPlan
             return inPlay;
         }
 
-        // The ranges the chosen mods in play depending on the mod take it in
-        private static List<(string Dependent, VersionRange Range)> RangesOn(string id, IReadOnlyCollection<string> inPlay, IReadOnlyDictionary<string, LibraryMod?> chosen)
+        // The ranges the chosen mods in play depending on the mod take it in, and the exact version an engine built on its engine needs
+        // (Engine.BasedOn: the chain refuses another one)
+        private static List<(string Dependent, VersionRange Range, bool IsEngineBase)> RangesOn(string id, IReadOnlyCollection<string> inPlay,
+            IReadOnlyDictionary<string, LibraryMod?> chosen)
         {
-            var ranges = new List<(string, VersionRange)>();
+            var ranges = new List<(string, VersionRange, bool)>();
             foreach (var other in inPlay)
             {
                 if (chosen.GetValueOrDefault(other) is not { } dependent)
@@ -220,8 +229,13 @@ public sealed class InstallPlan
                 {
                     if (VersionRange.TryParse(dependency.Range, out var range))
                     {
-                        ranges.Add((other, range));
+                        ranges.Add((other, range, false));
                     }
+                }
+
+                if (dependent.Manifest.Engine?.BasedOn is { } basedOn && basedOn.Id == id && SemVer.TryParse(basedOn.Version, out var version))
+                {
+                    ranges.Add((other, VersionRange.Exact(version), true));
                 }
             }
 
@@ -248,7 +262,9 @@ public sealed class InstallPlan
 
                 var ranges = RangesOn(id, chosen.Keys, chosen);
                 var dependents = ranges.Select(range => range.Dependent).Distinct().ToList();
-                var needs = string.Join(" and ", ranges.Select(range => $"{NameOf(range.Dependent, chosen)} needs {range.Range}"));
+                var needs = string.Join(" and ", ranges.Select(range => range.IsEngineBase
+                    ? $"{NameOf(range.Dependent, chosen)}'s engine changes are built on its {range.Range}"
+                    : $"{NameOf(range.Dependent, chosen)} needs {range.Range}"));
                 var versions = _request.Library.VersionsOf(id);
                 if (versions.Count == 0)
                 {
@@ -337,6 +353,16 @@ public sealed class InstallPlan
             else if (!string.Equals(changes.RetailExecutable.Sha256, disc.Release.ExecutableSha256, StringComparison.OrdinalIgnoreCase))
             {
                 Problem($"{mod.Name}'s engine changes are made on another {changes.RetailExecutable.Name} than the disc's", [mod.Id]);
+            }
+        }
+
+        // Until ModManager loads the plugins mods carry, asking before it runs their code (M10), a mod carrying one can't be installed
+        private void CheckPlugins(IReadOnlyList<PlannedMod> mods)
+        {
+            foreach (var mod in mods.Where(mod => mod.Manifest.Plugins.Count > 0))
+            {
+                Problem($"{mod.Manifest.Name} carries plugins ({string.Join(", ", mod.Manifest.Plugins.Select(plugin => $"{plugin.Id} {plugin.Version}"))}), " +
+                        "which this ModManager can't load yet", [mod.Id]);
             }
         }
 
