@@ -1,3 +1,4 @@
+using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.AssetData.Instance;
@@ -96,6 +97,32 @@ public sealed class ModIdsTests : IDisposable
 
         Assert.Equal("LOBSTER", objects.GetItem<ITwinObject>(2).Name);
         Assert.Equal(new UInt16[] { 2 }, objects.GetItem<ITwinObject>(SharedId + 1).ObjectSlots);
+    }
+
+    // Two mods of one name are two layers, told apart by their IDs the way builds rank them: their objects of one ID collide and the later
+    // mod's is given another ID
+    [Fact]
+    public void ModsOfOneNameAreLayersOfTheirOwn()
+    {
+        var first = new TestMod(_project, "a.crates");
+        var second = new TestMod(_project, "b.crates");
+        AddObject("Box", SharedId, first.Package());
+        AddObject("Crate", SharedId, second.Package());
+        TestMod.InstallAll(first, second);
+        foreach (var mod in new[] { first, second })
+        {
+            var manifest = Path.Combine(mod.Root, ModManifest.FileName);
+            var json = JObject.Parse(File.ReadAllText(manifest));
+            json["Name"] = "Crates";
+            File.WriteAllText(manifest, json.ToString());
+        }
+
+        _project.Reopen();
+
+        var collision = Assert.Single(ModIds.FindCollisions(Project));
+        Assert.Equal(["Crates", "Crates"], collision.Assets.Select(asset => asset.Layer));
+        var given = Assert.Single(ModIds.NewIds(Project));
+        Assert.Equal(("Crate", "b.crates", 1u), (given.Asset.Name, given.Asset.Mod, given.NewId));
     }
 
     // The IDs given are the same every time whatever order the assets came in: collisions by kind and ID, each one's layers in load order
