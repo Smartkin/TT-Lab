@@ -229,6 +229,33 @@ public sealed class MoveAndDeleteLinksTests : IDisposable
         Assert.Same(neighbour, ScriptReferences.Lookup(user, Twinsanity.AgentLab.AgentLabReferenceKind.Object, neighbour.URI.ToString(), false).Target?.Asset);
     }
 
+    // A move within its package adds no dependencies: what links to it from a package that doesn't depend on it did before. In legacy mode
+    // the global package's scripts name a game object of the version's package by its URI, which refused moving the object into a folder of
+    // its package (Global PS2 is a root package), and they name it by its new URI
+    [Fact]
+    public async Task AMoveWithinItsPackageAddsNoDependencies()
+    {
+        var ps2 = _project.Project.Ps2Package;
+        var cortex = AddObject("CORTEX", ps2);
+        var watching = AddScript("COM_WATCHING", Global, Watching("COM_WATCHING", $"\"{cortex.URI}\"", $"\"{cortex.URI}\""));
+        _project.BuildProjectTree(Path.Combine(ps2.Name, "Moved"));
+        var moved = _project.GetFolder(ps2, "Moved");
+        var oldUri = cortex.URI;
+
+        var plan = await AssetRelocation.PlanMoveAsync(cortex, moved);
+
+        Assert.Empty(plan.Errors);
+        Assert.Contains(watching, plan.Linking.All);
+        Assert.Empty(plan.NewDependencies);
+
+        Assert.True(await AssetRelocation.MoveAsync(cortex, moved), Said);
+
+        Assert.NotEqual(oldUri, cortex.URI);
+        Assert.DoesNotContain("Package dependencies", Said);
+        Assert.Empty(Global.Dependencies);
+        Assert.Equal(Watching("COM_WATCHING", $"\"{cortex.URI}\"", $"\"{cortex.URI}\""), File.ReadAllText(watching.FullDataPath));
+    }
+
     // A Blender material keeps the model it was made for in its parameters: it follows the model, and its package needn't depend on the
     // model's for it
     [Fact]
