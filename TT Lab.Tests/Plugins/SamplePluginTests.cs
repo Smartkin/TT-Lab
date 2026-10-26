@@ -5,15 +5,18 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
+using Splat;
 using TT_Lab.AssetData;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Raw;
 using TT_Lab.Plugins;
+using TT_Lab.ServiceProviders;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Descs;
+using TT_Lab.ViewModels.Interfaces;
 using TT_Lab.ViewModels.ResourceTree;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2;
@@ -143,6 +146,61 @@ public sealed class SamplePluginTests(LoadedSamplePlugin sample) : IClassFixture
         Assert.Equal(AssetCreationPlace.Chunk, entry.Place);
         var refused = (IAsset)Activator.CreateInstance(noteType)!;
         Assert.Equal(AssetCreationStatus.Failed, entry.Creator!(new AssetCreationContext(refused, project.GetFolder(project.Project.GlobalPackagePS2, "Startup")) { Chunk = defaultChunk }));
+    }
+
+    // A note made in the global package's Startup folder (its Create Asset, the game's packages written in place in legacy mode) is no file of
+    // the game: the build writes none of it. Its export wrote nothing, and the build failed recording the file it hadn't written
+    [AvaloniaFact]
+    public async Task ANoteInAGlobalFolderIsNoFileOfTheGame()
+    {
+        using var project = new TestProject();
+        new TestChunks(project, GamePlatform.PS2).Make("beach");
+        var noteType = sample.CoreType("Note");
+        var startup = project.GetFolder(project.Project.GlobalPackagePS2, "Startup");
+        var entry = Assert.Single(AssetCreationEntries.For(startup), offered => offered.AssetType == noteType);
+        var note = AssetFactory.CreateAsset(noteType, startup, "Startup note", string.Empty, TwinIdGeneratorServiceProvider.GetGenerator(noteType),
+            asset => entry.Creator!(new AssetCreationContext(asset, startup)))!;
+        project.Project.Serialize();
+
+        var files = await Task.Run(() => project.Project.BuildFiles(GamePlatform.PS2, CancellationToken.None));
+
+        Assert.True(File.Exists(Path.Combine(files, "Levels", "earth", "beach.rm2")));
+        Assert.False(File.Exists(Path.Combine(files, "Startup", note.ExportFileName)));
+    }
+
+    // A chunk's note double clicked in the Notes panel opens its chunk's scene like the chunk's instances do (the shell goes by the chunk owning
+    // it, a plugin's kind of a chunk's own resource as well): it got a tab of its own, which saved it apart from its chunk
+    [AvaloniaFact]
+    public async Task TheNotesPanelOpensAChunksNoteInItsScene()
+    {
+        using var project = new TestProject();
+        var (_, levels) = new TestChunks(project, GamePlatform.PS2).Make("beach");
+        var beach = levels["beach"];
+        project.Project.Serialize();
+        var note = MakeNote(beach, "Under the palm");
+        using var shell = new TestShell(project.Manager, project.Tree);
+        Locator.CurrentMutable.RegisterConstant<ILabManager>(shell.Shell);
+        try
+        {
+            var panel = Activator.CreateInstance(sample.EditorType("NotesPanelViewModel"))!;
+            var row = Assert.Single(((System.Collections.IEnumerable)Property(panel, "Notes")).Cast<object>());
+            panel.GetType().GetMethod("Open")!.Invoke(panel, [row]);
+
+            Assert.Empty(shell.Resources.Tabs);
+            var tab = Assert.Single(shell.Scenes.Tabs);
+            Assert.Equal(beach.URI, tab.EditableResource);
+            Assert.Same(beach, LevelChunk.Owning(note));
+            await TestEditors.WaitUntil(() => tab.IsLoaded);
+            Assert.True(tab.IsLoaded);
+            Assert.NotNull(tab.Document!.FindChunkResource(note.URI));
+            shell.Scenes.TabsFactory.CloseDockable(tab);
+            await TestEditors.WaitUntil(() => !shell.Scenes.Tabs.Contains(tab));
+            Assert.DoesNotContain(tab, shell.Scenes.Tabs);
+        }
+        finally
+        {
+            Locator.CurrentMutable.UnregisterAll<ILabManager>();
+        }
     }
 
     // The scene's menu makes a note of the chunk at the cursor (the sample's creation entry), its text is edited in the chunk's document and

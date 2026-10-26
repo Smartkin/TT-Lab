@@ -77,15 +77,16 @@ public class LevelChunk : SerializableAsset
         return asset is SerializableAsset { Chunk: { } path } && path == AdditionalPath && asset.HomePackage() == this.HomePackage();
     }
 
-    // The chunk an instance belongs to (a layout's instance, the scenery, its links and particles), by its home package and path
+    // The chunk a resource of a chunk belongs to (a layout's instance, the scenery, its links and particles, a plugin's kind of a chunk's own
+    // resource), by its home package and path: a plugin's kind, which isn't an instance, got a tab of its own
     internal static LevelChunk? Owning(IAsset asset)
     {
-        if (asset is not Instance.SerializableInstance { Chunk: not null } instance)
+        if (asset is not SerializableAsset { Chunk: not null })
         {
             return null;
         }
 
-        return AssetManager.Get().GetAllAssetsOf<LevelChunk>().FirstOrDefault(chunk => chunk.Owns(instance));
+        return AssetManager.Get().GetAllAssetsOf<LevelChunk>().FirstOrDefault(chunk => chunk.Owns(asset));
     }
 
     public bool IsGlobalDefaultChunk

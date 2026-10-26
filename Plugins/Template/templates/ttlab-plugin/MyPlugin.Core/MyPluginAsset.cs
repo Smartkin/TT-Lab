@@ -12,6 +12,13 @@ namespace MyPlugin;
 // and carry it in mods. It isn't in the game's files: the build writes nothing of it
 public sealed class MyPluginAsset : SerializableAsset
 {
+    // No file of the game: in a global package's Startup, Extras or Language folder the build writes none of it. A kind that is one leaves
+    // SkipExport off and writes its file (ExportFileName in the directory) in ExportToFile
+    public MyPluginAsset()
+    {
+        SkipExport = true;
+    }
+
     public override UInt32 Section => 0;
 
     public override AbstractAssetData GetData()
@@ -27,11 +34,6 @@ public sealed class MyPluginAsset : SerializableAsset
 
     // Listed in a chunk, this puts it into the chunk's files (ChunkSlots.Put)
     public override void ResolveChunkResources(ITwinItemFactory factory, ITwinSection section)
-    {
-    }
-
-    // In a global package's Startup, Extras or Language folder, this writes it as a file of the game
-    public override void ExportToFile(ITwinItemFactory factory, string directory)
     {
     }
 }

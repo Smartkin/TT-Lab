@@ -17,6 +17,13 @@ namespace TtLab.Samples.Notes;
 // additions, index its links, rewrite them when what they link to moves and carry notes in mods
 public sealed class Note : SerializableAsset
 {
+    // A note is no file of the game: in a global package's Startup, Extras or Language folder, whose assets are the game's files, the build
+    // writes none of it (an export writing nothing failed the build, which recorded the file it hadn't written)
+    public Note()
+    {
+        SkipExport = true;
+    }
+
     // A note is no item of the game's sections: it puts its chunk's notes into a slot of its own (ResolveChunkResources)
     public override UInt32 Section => 0;
 
@@ -47,11 +54,6 @@ public sealed class Note : SerializableAsset
         }
 
         ChunkSlots.Put(chunk, this, NotesText.Slot, new BaseTwinItem(NotesText.Encode(notes)));
-    }
-
-    // A note in a global package's Startup, Extras or Language folder, whose assets are the game's files, is no file of the game
-    public override void ExportToFile(ITwinItemFactory factory, string directory)
-    {
     }
 }
 
