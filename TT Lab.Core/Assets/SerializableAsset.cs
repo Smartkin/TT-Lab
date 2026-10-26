@@ -197,35 +197,41 @@ public abstract class SerializableAsset : IAsset
         RegenerateUri();
     }
 
-    // The ID made of the asset's data (the CRC32 of its file, or of its loaded data's text and the salt) as the project's mod has the data: the
-    // URIs of the packages an export names after the mod renamed (Mods.Export.ModNames), so a player's build of the mod gives its graphics the
-    // IDs its author's build gives them. Worked out again once the mod names its packages otherwise
+    // The ID made of the asset's data: the CRC32 of its file, or of its loaded data's text and the salt. A data file a mod has is hashed as the
+    // mod has it (the URIs of the packages an export names after the mod renamed, Mods.Export.ModNames) whatever is loaded, so a player's build
+    // and an install give the mod's graphics, and the parts drawing them, the IDs its author's build gives them, whatever their sessions have
+    // loaded (a scene of the chunk open)
     public UInt32 GetDataHash()
     {
         var project = ProjectContext.Current;
         var names = Mods.Export.ModNames.Of(project);
-        if (_dataHash is { } known && known.Names == names?.Key)
+        var modsFile = ModsFileOf(project, names);
+        if (_dataHash is { } known && known.Holds(names?.Key, modsFile))
         {
             return known.Value;
         }
 
         // The salt of a part of a picture is its URI (PTCData)
         var salt = names?.Rename(HashSalt) ?? HashSalt;
+        var hasValues = project?.Overrides.DataValuesOf(this) is { Count: > 0 };
         UInt32 hashResult;
-        if (IsLoaded && AssetData != null)
+        if (modsFile is { } file)
+        {
+            var data = names != null && Mods.Export.ModNames.Renames(names, project!, this)
+                ? Mods.Export.ModExporter.DataAsExported(names, project!, this, file.Path)
+                : File.ReadAllBytes(file.Path);
+            byte[] salted = salt.Length == 0 ? data : [..data, ..Encoding.UTF8.GetBytes(salt)];
+            hashResult = SharpHash.Base.HashFactory.Checksum.CreateCRC(CRCStandard.CRC32).ComputeBytes(salted).GetUInt32();
+        }
+        else if (IsLoaded && AssetData != null)
         {
             hashResult = HashOf(AssetData.GetStringified() + salt);
         }
         // Data with values of an override of the game's asset is what loading it makes of its file, not the file
-        else if (project?.Overrides.DataValuesOf(this) is { Count: > 0 })
+        else if (hasValues)
         {
             hashResult = HashOf(GetData().GetStringified() + salt);
             DisposeData();
-        }
-        else if (names != null && Mods.Export.ModNames.Renames(names, project!, this))
-        {
-            var exported = Mods.Export.ModExporter.DataAsExported(names, project!, this, FullDataPath);
-            hashResult = SharpHash.Base.HashFactory.Checksum.CreateCRC(CRCStandard.CRC32).ComputeBytes(exported).GetUInt32();
         }
         else
         {
@@ -233,12 +239,36 @@ public abstract class SerializableAsset : IAsset
             hashResult = SharpHash.Base.HashFactory.Checksum.CreateCRC(CRCStandard.CRC32).ComputeStream(fs).GetUInt32();
         }
 
-        _dataHash = new DataHash(hashResult, names?.Key);
+        // The text of an internal asset or of data with values has other assets' hashes, which follow the names. Any other hash stays for the
+        // session, as before mods: worked out again once the names change, it could be of the loaded data where it was of the file
+        _dataHash = new DataHash(hashResult, names?.Key, modsFile != null || IsInternal || hasValues, modsFile);
         return hashResult;
     }
 
-    // A data hash and the names of the mod it was made with
-    private sealed record DataHash(UInt32 Value, string? Names);
+    // The data file a mod has the asset's data in (Mods.Export.ModNames.HasModsFile) with its length and write time, none for data without
+    // a file of its own (internal assets, ones never saved, chunks' views of assets) and data with values of an override, whose hash is of what
+    // loading the file makes of it
+    private ModsFile? ModsFileOf(IProject? project, Mods.Export.PackageRenamer? names)
+    {
+        if (project == null || IsInternal || IsUnsaved || OverriddenAsset != null || !Mods.Export.ModNames.HasModsFile(names, project, this)
+            || project.Overrides.DataValuesOf(this) is { Count: > 0 })
+        {
+            return null;
+        }
+
+        var path = FullDataPath;
+        var file = new FileInfo(path);
+        return file.Exists ? new ModsFile(path, file.Length, file.LastWriteTimeUtc.Ticks) : null;
+    }
+
+    private sealed record ModsFile(string Path, long Length, long WriteTicks);
+
+    // A data hash and what it was made of: the names of the project's mod, which it's worked out again for when they change if it follows them,
+    // and a mod's file as it was (saved again after an export, it's of the file the next export writes)
+    private sealed record DataHash(UInt32 Value, string? Names, bool FollowsNames, ModsFile? DataFile)
+    {
+        public bool Holds(string? names, ModsFile? file) => DataFile == file && (!FollowsNames || Names == names);
+    }
 
     // The CRC32 of the text's UTF-8 bytes: the ID the build gives loaded data of the text (GetStringified and the salt), and the ID of a
     // package, chunk or file of the game outside of chunks of its URI

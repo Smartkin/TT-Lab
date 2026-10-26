@@ -1,3 +1,4 @@
+using TT_Lab.AssetData;
 using TT_Lab.AssetData.Global;
 using TT_Lab.AssetData.Graphics;
 using TT_Lab.AssetData.Graphics.Shaders;
@@ -106,7 +107,7 @@ public sealed class ModExportRoundTripTests : IDisposable
         Assert.True(change.Done, string.Join("; ", change.Problems));
         var project = (TT_Lab.Project.Project)player.Manager.OpenedProject!;
         Assert.Equal("smartkin.moon", Assert.Single(project.Mods).Id);
-        // Built before any data is read: a texture's ID is the hash of its file, or of its loaded data's PNG once it's loaded
+        // The author's build read no data either: the mod's texture's ID is the hash of its file, loaded or not (ModNames.HasModsFile)
         Assert.Equal(built, TestFolders.Files(project.BuildFiles(GamePlatform.PS2, CancellationToken.None)));
         var assets = project.AssetManager;
         Assert.Equal(moon, ((IAsset)assets.GetAsset(new LabURI(material))).GetData<MaterialData>().Shaders[0].TextureId.ToString());
@@ -212,6 +213,106 @@ public sealed class ModExportRoundTripTests : IDisposable
 
         Assert.Single(ids.Materials);
         Assert.Single(ids.Meshes);
+        using var player = Unpacked(release);
+        var project = await WithMods(player, package);
+        var playersFiles = project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+        var players = GraphicsIds(playersFiles, "land");
+
+        Assert.Equal(ids.Materials, players.Materials);
+        Assert.Equal(ids.Meshes, players.Meshes);
+        Assert.Equal(built, TestFolders.Files(playersFiles));
+    }
+
+    // What a scene of the package's chunk has loaded outside of a build: the scenery with its placed meshes, which take the IDs of the materials
+    // they're drawn with, then those materials (the package's and the game's) and their pictures, whose IDs it takes too
+    private static void LoadGraphics(AssetManager assets, LabURI package, LabURI gameMaterial)
+    {
+        ((IAsset)assets.GetAllAssetsOf<Scenery>().Single(scenery => scenery.Package == package)).GetData<AbstractAssetData>();
+        IAsset own = assets.GetAllAssetsOf<Material>().Single(material => material.Package == package);
+        foreach (var material in new[] { own, assets.GetAsset<Material>(gameMaterial) })
+        {
+            var picture = assets.GetAsset(material.GetData<MaterialData>().Shaders[0].TextureId);
+            picture.GetData<AbstractAssetData>();
+            material.GetDataHash();
+            picture.GetDataHash();
+        }
+    }
+
+    // Loaded data's text hashes to other IDs than its file, and the author's session has other data loaded than a player's: a mod's data is
+    // hashed as its file whatever is loaded, and the IDs of the game's data the mod's mesh is drawn with stay as they were taken, so the IDs
+    // are the same with the author's scene open from before the first export (their IDs taken without the mod's names) and with a player's
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AModsNewGraphicsHaveTheAuthorsIdsWhateverEitherSideHasLoaded(bool authorsLoaded)
+    {
+        using var release = FakeRelease.Make();
+        string package;
+        LabURI modsPackage;
+        LabURI gameMaterial;
+        SortedDictionary<string, string> built;
+        (UInt32[] Materials, UInt32[] Meshes) ids;
+        using (var author = Unpacked(release))
+        {
+            var land = AddUsersPackage(author, "Land");
+            gameMaterial = PageMaterial(author.AssetManager).URI;
+            AddChunkWithMesh(author, land, "levels/earth/land", gameMaterial);
+            if (authorsLoaded)
+            {
+                LoadGraphics(author.AssetManager, land.URI, gameMaterial);
+            }
+
+            (package, var names) = await ExportAsync(author.Project, Info("smartkin.land", "Land"), "land.ttmod");
+            modsPackage = new LabURI(names.Rename(land.URI.ToString())!);
+            author.Manager.BuildProjectTree();
+            var files = author.Project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+            built = TestFolders.Files(files);
+            ids = GraphicsIds(files, "land");
+        }
+
+        using var player = Unpacked(release);
+        var project = await WithMods(player, package);
+        if (!authorsLoaded)
+        {
+            LoadGraphics(project.AssetManager, modsPackage, gameMaterial);
+        }
+
+        var playersFiles = project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+        var players = GraphicsIds(playersFiles, "land");
+
+        Assert.Equal(ids.Materials, players.Materials);
+        Assert.Equal(ids.Meshes, players.Meshes);
+        Assert.Equal(built, TestFolders.Files(playersFiles));
+    }
+
+    // A material saved again after an export (its data kept loaded, like an editor's) has the ID of its file in the author's build after the
+    // next export, the one a player's build of that version gives it, and so does the mesh drawn with it
+    [Fact]
+    public async Task AModsGraphicsChangedAfterAnExportHaveTheIdsOfTheNextExport()
+    {
+        using var release = FakeRelease.Make();
+        string package;
+        SortedDictionary<string, string> built;
+        (UInt32[] Materials, UInt32[] Meshes) first;
+        (UInt32[] Materials, UInt32[] Meshes) ids;
+        using (var author = Unpacked(release))
+        {
+            var material = AddChunkWithMesh(author, AddUsersPackage(author, "Land"), "levels/earth/land");
+            await ExportAsync(author.Project, Info("smartkin.land", "Land"), "land.ttmod");
+            author.Manager.BuildProjectTree();
+            first = GraphicsIds(author.Project.BuildFiles(GamePlatform.PS2, CancellationToken.None), "land");
+            ((IAsset)material).GetData<MaterialData>().RenderBucket = 3;
+            material.Save();
+            var next = Info("smartkin.land", "Land");
+            (next.Version, next.LastVersion) = ("1.0.1", "1.0.0");
+            package = (await ExportAsync(author.Project, next, "land-1.0.1.ttmod")).Path;
+            var files = author.Project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+            built = TestFolders.Files(files);
+            ids = GraphicsIds(files, "land");
+        }
+
+        Assert.NotEqual(first.Materials, ids.Materials);
+        Assert.NotEqual(first.Meshes, ids.Meshes);
         using var player = Unpacked(release);
         var project = await WithMods(player, package);
         var playersFiles = project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
