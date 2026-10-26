@@ -45,7 +45,10 @@ public sealed class LinkHolder
         if (asset != null && overrides != null && PackageAccess.IsLayered(asset) && overrides.Layers.LastOrDefault(layer => layer.IsWritable) is { } own)
         {
             Overrides = overrides;
-            OverrideFile = OverrideStore.PathOf(own, asset.URI);
+            // Where the writer writes it: in a folder named in another case when there's one (Startup and startup), an override pulled into it
+            // while TT Lab was closed is read again
+            var path = OverrideStore.PathOf(own, asset.URI);
+            OverrideFile = System.IO.Path.Combine(TT_Lab.Util.DirectoryCase.Resolve(System.IO.Path.GetDirectoryName(path)!), System.IO.Path.GetFileName(path));
         }
     }
 
@@ -96,8 +99,8 @@ public sealed class LinkHolder
     public string? DataFile => Asset?.FullDataPath;
 
     /// <summary>
-    /// For a game's asset, where the project's override of it goes (<see cref="OverrideStore.PathOf"/>), there or not: the asset in memory
-    /// and its data are read with its overrides' values. None for anything else
+    /// For a game's asset, where the project's override of it goes (<see cref="OverrideStore.PathOf"/>, in a folder named in another case when
+    /// there's one), there or not: the asset in memory and its data are read with its overrides' values. None for anything else
     /// </summary>
     public string? OverrideFile { get; }
 

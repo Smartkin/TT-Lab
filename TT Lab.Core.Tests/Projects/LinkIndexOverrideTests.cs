@@ -232,4 +232,31 @@ public sealed class LinkIndexOverrideTests : IDisposable
         Assert.Equal([crate.URI.ToString()], await HoldersOf(newModel));
         Assert.Equal([barrel.URI.ToString()], await HoldersOf(oldModel));
     }
+
+    // An override pulled while the project was closed into a folder of its place named in another case (the writer writes into the one there,
+    // Startup and startup) is read again too
+    [Fact]
+    public async Task AnOverrideInAFolderNamedInAnotherCaseIsRead()
+    {
+        var oldModel = AddRetail(new OGI(), "Old");
+        var newModel = AddRetail(new OGI(), "New");
+        var crate = AddRetail(new GameObject(), "Crate");
+        File.WriteAllText(crate.FullDataPath, $$"""{"Model":{{Link(oldModel.URI)}}}""");
+        WriteRetail();
+        var index = await ReadyIndex();
+        await index.SaveAsync();
+        index.Stop();
+
+        var path = OverridePath(crate.URI);
+        var folder = Path.GetDirectoryName(path)!;
+        var otherCase = Path.Combine(Path.GetDirectoryName(folder)!, Path.GetFileName(folder).ToLowerInvariant());
+        Assert.NotEqual(folder, otherCase);
+        Directory.CreateDirectory(otherCase);
+        new OverrideFile { Asset = crate.URI, Type = TypeKeys.KeyOf(typeof(GameObject)), Delta = SetData("Model", newModel.URI) }.Write(Path.Combine(otherCase, Path.GetFileName(path)));
+        _project.Reopen();
+        await ReadyIndex();
+
+        Assert.Equal([crate.URI.ToString()], await HoldersOf(newModel));
+        Assert.Empty(await HoldersOf(oldModel));
+    }
 }
