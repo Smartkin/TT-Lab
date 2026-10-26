@@ -1,0 +1,158 @@
+using System.Text;
+using Avalonia.Headless.XUnit;
+using Microsoft.Extensions.DependencyInjection;
+using TT_Lab.Assets;
+using TT_Lab.Assets.Factory;
+using TT_Lab.Assets.Raw;
+using TT_Lab.Plugins;
+using TT_Lab.Tests.Support;
+using TT_Lab.ViewModels;
+using TT_Lab.ViewModels.Editors;
+using TT_Lab.ViewModels.ResourceTree;
+using Twinsanity.TwinsanityInterchange.Enumerations;
+using Twinsanity.TwinsanityInterchange.Implementations.PS2;
+using Twinsanity.TwinsanityInterchange.Interfaces;
+using GamePlatform = TT_Lab.Project.Project.GamePlatform;
+using Path = System.IO.Path;
+
+namespace TT_Lab.Tests.Plugins;
+
+// The sample plugin (Plugins/Sample) as the SDK's MSBuild files lay it out and TT Lab loads it: plugin.json written the way TT Lab writes
+// manifests, its own two assemblies and nothing of TT Lab's, registered through the registries TT Lab's own entries use, and a note made in a
+// chunk's scene, saved and built into the chunk's scenery's unused item 3, which the sample's format reads back, and into its build step's
+// build/notes.txt
+[Collection(PluginCollection.Name)]
+public sealed class SamplePluginTests(LoadedSamplePlugin sample) : IClassFixture<LoadedSamplePlugin>
+{
+    private static readonly ChunkSlot NotesSlot = ChunkSlot.SceneryUnused(Constants.SCENERY_UNUSED_3_ITEM);
+
+    [Fact]
+    public void TheSdkLaysTheSampleOutTheWayTtLabLoadsIt()
+    {
+        var folder = TestPlugins.Built(LoadedSamplePlugin.Project);
+        var file = Path.Combine(folder, PluginManifest.FileName);
+        var manifest = PluginManifest.Parse(File.ReadAllText(file));
+
+        Assert.Null(manifest.WhyInvalid());
+        Assert.Equal(manifest.ToBytes(), File.ReadAllBytes(file));
+        Assert.Equal((LoadedSamplePlugin.Id, "Notes", "1.0.0", PluginApi.Version), (manifest.Id, manifest.Name, manifest.Version, manifest.PluginApi));
+        Assert.Equal(["Smartkin"], manifest.Authors);
+        Assert.Equal(new PluginPart("core/TtLab.Samples.Notes.Core.dll", "TtLab.Samples.Notes.NotesCore"), manifest.Core);
+        Assert.Equal(new PluginPart("editor/TtLab.Samples.Notes.Editor.dll", "TtLab.Samples.Notes.NotesEditor"), manifest.Editor);
+        // Its symbols aside, the plugin is its own assemblies: TT Lab's, Avalonia's and the rest TT Lab has are TT Lab's
+        var files = Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Select(path => Path.GetRelativePath(folder, path).Replace('\\', '/'))
+            .Where(path => Path.GetExtension(path) != ".pdb").Order(StringComparer.Ordinal);
+        Assert.Equal(["core/TtLab.Samples.Notes.Core.dll", "editor/TtLab.Samples.Notes.Editor.dll", "plugin.json"], files);
+    }
+
+    [Fact]
+    public void TheSampleRegistersThroughTtLabsRegistries()
+    {
+        Assert.Equal(PluginState.Loaded, sample.Entry.State);
+        Assert.Null(sample.Entry.EditorReason);
+        var registries = ExtensionLedger.Of(sample.Entry.Info!).Select(extension => extension.Registry).ToHashSet();
+
+        Assert.Superset(new HashSet<string>
+        {
+            "TypeKeys", "BuildSteps", "RawItemFormats", "AssetImporters", "AssetExporters", "ResourceTreeRows", "AssetIcons", "AssetCreationEntries", "EditorKeys",
+            "ShellMenus", "AssetCommands", "DockPanels", "ViewportObjectProviders",
+        }, registries);
+        Assert.Same(sample.CoreType("NotesTextFormat"), RawItemFormats.Find("smartkin.notes/notes-text")!.GetType());
+    }
+
+    [AvaloniaFact]
+    public async Task ANoteMadeInAChunksSceneIsBuiltIntoItsScenery()
+    {
+        using var project = new TestProject();
+        var (defaultChunk, levels) = new TestChunks(project, GamePlatform.PS2).Make("beach");
+        var beach = levels["beach"];
+        project.Project.Serialize();
+        var noteType = sample.CoreType("Note");
+
+        var note = MakeNote(beach, "Under the palm");
+        var files = await Task.Run(() => project.Project.BuildFiles(GamePlatform.PS2, CancellationToken.None));
+
+        var scenery = TestChunks.Read<PS2AnyTwinsanitySM2>(Path.Combine(files, "Levels", "earth", "beach.sm2"));
+        var notes = BytesOf(scenery.GetItem<ITwinItem>(Constants.SCENERY_UNUSED_3_ITEM));
+        Assert.Equal($"# {note.Alias}\nUnder the palm\n", Encoding.UTF8.GetString(notes));
+        var format = RawItemFormats.Find("smartkin.notes/notes-text")!;
+        Assert.True(format.Reads(NotesSlot, GamePlatform.PS2));
+        var decoded = format.Decode(notes, GamePlatform.PS2);
+        Assert.Equal(Encoding.UTF8.GetString(notes), decoded.GetType().GetProperty("Text")!.GetValue(decoded));
+        Assert.Equal(notes, format.Encode(decoded, GamePlatform.PS2));
+        var list = await File.ReadAllTextAsync(Path.Combine(project.Project.ProjectPath, "build", "notes.txt"));
+        Assert.StartsWith($"levels/earth/beach (PS2)\n  {note.Alias} at (", list);
+        Assert.EndsWith("): Under the palm\n", list);
+
+        // The default chunk has no scenery file to keep notes in: the sample's creation entry refuses it
+        var entry = AssetCreationEntries.ViewportEntryOf(noteType)!;
+        Assert.Equal(AssetCreationPlace.Chunk, entry.Place);
+        var refused = (IAsset)Activator.CreateInstance(noteType)!;
+        Assert.Equal(AssetCreationStatus.Failed, entry.Creator!(new AssetCreationContext(refused, project.GetFolder(project.Project.GlobalPackagePS2, "Startup")) { Chunk = defaultChunk }));
+    }
+
+    // The scene's menu makes a note of the chunk at the cursor (the sample's creation entry), its text is edited in the chunk's document and
+    // saved with it
+    private static IAsset MakeNote(LevelChunk chunk, string text)
+    {
+        var document = new DocumentViewModel(chunk);
+        document.Initialize();
+        var viewport = new ViewportViewModel();
+        viewport.Init(document);
+        try
+        {
+            var resources = chunk.ChunkResources.ToList();
+            viewport.CreateMenuEntries(chunk, true).Single(entry => entry.Header == "Note").Action!();
+            var note = AssetManager.Get().GetAsset(Assert.Single(chunk.ChunkResources.Except(resources)));
+            document.PropertyGraph.Find($"Root.ChunkResources[{chunk.ChunkResources.IndexOf(note.URI)}][data].AssetData.Text")!.SetValue(text);
+            document.Save();
+            return note;
+        }
+        finally
+        {
+            viewport.Close();
+            document.Close();
+        }
+    }
+
+    private static byte[] BytesOf(ITwinItem item)
+    {
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        item.Write(writer);
+        return stream.ToArray();
+    }
+}
+
+// The sample plugin of both parts, staged from its build and loaded once for the class the way TT Lab loads a plugin as it starts, and taken
+// back after it
+public sealed class LoadedSamplePlugin : IDisposable
+{
+    public const string Project = "TtLab.Samples.Notes.Editor";
+    public const string Id = "smartkin.notes";
+
+    private readonly TestPlugins.Root _root = new();
+
+    public LoadedSamplePlugin()
+    {
+        TestPlugins.Stage(_root.Path, project: Project);
+        var catalog = TestPlugins.Catalog(_root.Path);
+        catalog.Discover();
+        catalog.LoadCores();
+        Entry = catalog.Find(Id)!;
+        if (Entry.State != PluginState.Loaded || !PluginHost.LoadEditor(Entry, new ServiceCollection(), catalog.Root))
+        {
+            throw new InvalidOperationException($"The sample plugin didn't load: {Entry.Reason}");
+        }
+    }
+
+    public PluginEntry Entry { get; }
+
+    public Type CoreType(string name) => Entry.CoreAssembly!.GetType($"TtLab.Samples.Notes.{name}")!;
+
+    public void Dispose()
+    {
+        TestPlugins.Unload(Entry);
+        _root.Dispose();
+    }
+}

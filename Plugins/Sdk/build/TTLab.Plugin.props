@@ -1,0 +1,26 @@
+<Project>
+    <!--
+      A part of a TT Lab plugin: a library TT Lab loads into the plugin's own load context, which shares TT Lab's assemblies and finds the
+      plugin's own files next to its part by their names. TTLab.PluginSdk.Core imports it (TTLab.PluginSdk.Editor through it), the plugins built
+      in TT Lab's repository through Plugins/Sdk/InRepo.props. What the plugin's projects set, both parts the same in its Directory.Build.props
+      but the entry:
+        TtLabPluginId           the plugin's ID: the author's name and the plugin's with a dot between them (smartkin.notes)
+        TtLabPluginName         its name in the Plugins window, the ID without one
+        TtLabPluginEntry        the full name of the part's entry type, an ICorePlugin (core part) or an IEditorPlugin (editor part)
+        TtLabPluginPart         Core or Editor: TTLab.PluginSdk.Editor's projects are editor parts, the others core parts
+        TtLabPluginApi          the plugin API it's built against, the SDK's
+        TtLabPluginAuthors      who made it, ';' between them
+        TtLabPluginDescription, TtLabPluginWebsite, TtLabPluginIcon (a PNG put next to plugin.json)
+        Version                 the plugin's version (semver)
+      A build lays the plugin out in $(OutDir)plugin/ (TTLab.Plugin.targets), PackTtLabPlugin zips that into <id>-<version>.zip
+    -->
+    <PropertyGroup>
+        <!-- Its own dependencies are copied next to it and found by their names (TT Lab reads no deps.json), TT Lab's are left out of its
+             folders (SharedAssemblies.txt) -->
+        <EnableDynamicLoading>true</EnableDynamicLoading>
+        <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+        <GenerateDependencyFile>false</GenerateDependencyFile>
+        <!-- TwinTech is built for x64, plugins for any CPU: the reference's architecture says nothing about TT Lab's process -->
+        <ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>None</ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>
+    </PropertyGroup>
+</Project>

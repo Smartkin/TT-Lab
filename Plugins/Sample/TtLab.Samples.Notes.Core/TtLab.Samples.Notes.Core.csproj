@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- The sample's core part: what TT Lab and the ModManager both load (asset types, the build's export and step, the slot's format, the
+         importer and exporter), so nothing of TT Lab's editor -->
+    <PropertyGroup>
+        <TtLabPluginEntry>TtLab.Samples.Notes.NotesCore</TtLabPluginEntry>
+        <RootNamespace>TtLab.Samples.Notes</RootNamespace>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\TT Lab.Core\TT Lab.Core.csproj" Private="false" ExcludeAssets="runtime;native" />
+        <ProjectReference Include="..\..\..\TwinTech\TwinTech.csproj" Private="false" ExcludeAssets="runtime;native" />
+    </ItemGroup>
+
+</Project>

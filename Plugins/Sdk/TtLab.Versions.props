@@ -1,0 +1,9 @@
+<Project>
+    <!-- TT Lab's version and plugin API as its sources have them: the SDK's packages and the template are of that version, and the plugins built
+         in TT Lab's repository (the sample) are built against that API -->
+    <PropertyGroup>
+        <TtLabSourceRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..'))</TtLabSourceRoot>
+        <TtLabVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(TtLabSourceRoot)TT Lab.Core/TT Lab.Core.csproj')), '(?&lt;=&lt;Version&gt;)[^&lt;]+').Value)</TtLabVersion>
+        <TtLabPluginApiVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(TtLabSourceRoot)TT Lab.Core/Plugins/PluginApi.cs')), '(?&lt;=const int Version = )\d+').Value)</TtLabPluginApiVersion>
+    </PropertyGroup>
+</Project>

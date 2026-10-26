@@ -25,9 +25,11 @@
         <ProjectReference Include="..\TwinTech\TwinTech.csproj" />
     </ItemGroup>
 
-    <!-- The tests' plugins, built before the tests and never referenced: their plugin/ layouts are staged next to the tests -->
+    <!-- The tests' plugins and the sample plugin, built before the tests and never referenced: their plugin/ layouts are staged next to the
+         tests -->
     <ItemGroup>
         <ProjectReference Include="..\Plugins\Tests\TestPlugin.Editor\TestPlugin.Editor.csproj" ReferenceOutputAssembly="false" OutputItemType="TestPluginProject" />
+        <ProjectReference Include="..\Plugins\Sample\TtLab.Samples.Notes.Editor\TtLab.Samples.Notes.Editor.csproj" ReferenceOutputAssembly="false" OutputItemType="TestPluginProject" />
     </ItemGroup>
 
     <Import Project="..\TestSupport\TestPlugins.targets" />
