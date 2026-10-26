@@ -86,12 +86,10 @@ public sealed class BehaviourEditorTests : IDisposable
 
     private BehaviourEditorView Show(BehaviourEditorViewModel editor)
     {
-        _window = new Window { Content = new ContentControl { Content = editor }, Width = 900, Height = 900 };
-        _window.Show();
-        BehaviourEditorView? view = null;
+        var view = ShowFirstLayout(editor);
         // Shown once it's loaded, which activates it
-        WaitFor(() => (view = _window.GetVisualDescendants().OfType<BehaviourEditorView>().FirstOrDefault()) is { IsLoaded: true });
-        return view!;
+        WaitFor(() => view.IsLoaded);
+        return view;
     }
 
     // The editor in a window as the window's first layout pass leaves it
