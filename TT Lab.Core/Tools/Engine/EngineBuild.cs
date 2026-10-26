@@ -198,8 +198,9 @@ public static class EngineBuild
         return null;
     }
 
-    // What the output said as Log entries, each located in its file, its notes after it; errors and warnings counted, ninja's own lines only
-    // when nothing else says why. A run that failed without a line Parse knows (a script's SystemExit) has its last line as the error
+    // What the output said as Log entries, each located in its file (the linker's of an object at the object's source), its notes after it;
+    // errors and warnings counted, ninja's own lines only when nothing else says why. A run that failed without a line Parse knows (a script's
+    // SystemExit) has its last line as the error
     internal static (int Errors, int Warnings) Report(EngineFolder folder, EngineCommandResult result)
     {
         var diagnostics = EngineOutput.Parse(result.Output);
@@ -207,8 +208,9 @@ public static class EngineBuild
         var errors = 0;
         var ninjaErrors = 0;
         var warnings = 0;
-        foreach (var diagnostic in diagnostics)
+        foreach (var parsed in diagnostics)
         {
+            var diagnostic = parsed is { File: null, Object: { } objectFile } && SourceOf(folder, objectFile) is { } source ? parsed with { File = source } : parsed;
             var text = TextOf(folder, diagnostic, string.Empty);
             if (!seen.Add(text))
             {
@@ -279,7 +281,7 @@ public static class EngineBuild
                 EngineDiagnosticSource.Linker => "ld: ",
                 _ => string.Empty
             };
-            return indent + tool + diagnostic.Message;
+            return indent + tool + (diagnostic.Object is { } objectFile ? $"{objectFile}: " : string.Empty) + diagnostic.Message;
         }
 
         var place = Shown(folder, FullPathOf(folder, file));
@@ -289,6 +291,31 @@ public static class EngineBuild
         }
 
         return $"{indent}{place}: {word}{diagnostic.Message}";
+    }
+
+    // The engine folder's source an object of its build was compiled from: the file its path less ".o" ends with (build/src/game/e.cpp.o and
+    // the development build's build/tt-lab-dev/src/game/e.cpp.o are src/game/e.cpp), none for a library's member
+    internal static string? SourceOf(EngineFolder folder, string objectFile)
+    {
+        var stem = objectFile.EndsWith(".o", StringComparison.Ordinal) ? objectFile[..^2] : objectFile.EndsWith(".obj", StringComparison.Ordinal) ? objectFile[..^4] : null;
+        if (stem == null)
+        {
+            return null;
+        }
+
+        var parts = stem.Split('/', '\\');
+        // Its folders from the last that can't be one of the engine folder's (a drive, "..")
+        var first = Array.FindLastIndex(parts, part => part.Length == 0 || part is "." or ".." || part.Contains(':')) + 1;
+        for (var start = first; start < parts.Length; start++)
+        {
+            var candidate = Path.Combine([folder.Root, .. parts[start..]]);
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
     }
 
     // GCC prints the paths it's given, relative to the engine folder where ninja runs it

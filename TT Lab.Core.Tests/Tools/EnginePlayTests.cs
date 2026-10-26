@@ -287,6 +287,38 @@ public sealed class EnginePlayTests : IDisposable
     }
 
     [Fact]
+    public async Task ADevelopmentBuildPutInBeforeTheChunksFailedBootsWithTheNextReload()
+    {
+        var engine = await AddEngineAsync();
+        await _service.PlayAsync(_beach.URI);
+
+        // The engine's sources changed and a chunk's file can't be put into the folder: the development build is built and put in, the game
+        // left as it is
+        File.AppendAllText(Path.Combine(engine.Root, "src", "game", "a.cpp"), "int b = 2;\n");
+        await WaitUntilAsync(() => _service.EngineChangedSinceBuild);
+        _engine.DevelopmentElf = MovedDevelopmentElf();
+        File.WriteAllBytes(Path.Combine(_project.Project.ProjectPath, "build", "archives", "Levels", "earth", "hub", "held.rm2"), [4]);
+        var held = Path.Combine(DevFolder, "LEVELS", "EARTH", "HUB", "HELD.RM2.tmp");
+        Directory.CreateDirectory(held);
+        var entries = await EntriesAsync(() => _service.ReloadAsync());
+
+        Assert.Equal(2, DevelopmentBuilds);
+        Assert.Single(_launches);
+        Assert.Contains(entries, entry => entry.Type == Log.LogType.Error && entry.Line.Contains("Error building the chunks PCSX2 plays"));
+        Assert.Equal(_engine.DevelopmentElf, File.ReadAllBytes(Path.Combine(DevFolder, DevelopmentBuild.Executable)));
+        Assert.False(_service.EngineChangedSinceBuild);
+
+        // Once the chunks are put in, the game boots the executable it doesn't run yet, driven through its symbols
+        Directory.Delete(held);
+        await _service.ReloadAsync();
+
+        Assert.Equal(2, DevelopmentBuilds);
+        Assert.Equal(2, _launches.Count);
+        Assert.Equal(0, _sessions[0].Reloaded);
+        Assert.Equal(TestElf.GameControllerAddress + 0x40, _launches[1].Release.GameControllerPointer);
+    }
+
+    [Fact]
     public async Task SavingAnEngineSourceReloadsWhenSavingReloads()
     {
         var engine = await AddEngineAsync();

@@ -263,18 +263,20 @@ public sealed class Pcsx2Service : IDisposable
             BuildChunks(project, chunks.Distinct().ToList());
             changed.AddRange(DevFolder(project).CopyBuiltFiles(project.GetBuildFilesPath(GamePlatform.PS2)));
         }, cancellation.Token);
-        if (!built)
-        {
-            return;
-        }
-
-        // Its symbols moved with what changed, the game booted again is driven through the new ones
+        // What got into the folder counts whether the rest was built or not (the development build put in before the chunks failed): the game
+        // booted again, by this reload or a later one, boots it. Its symbols moved with what changed, the game booted again is driven through
+        // the new ones
         if (rebuilt != null && _launch is { } relaunched && ReferenceEquals(relaunched, playing))
         {
             _launch = relaunched with { Release = rebuilt };
         }
 
         _changedSinceBoot.UnionWith(changed.Where(Pcsx2DevFolder.IsReadAtBoot));
+        if (!built)
+        {
+            return;
+        }
+
         // A newer reload took over, or the game stopped or is booting again
         if (cancellation.IsCancellationRequested || _session is not { IsRunning: true } session || _launch is not { } current)
         {

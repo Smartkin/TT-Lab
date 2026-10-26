@@ -82,8 +82,19 @@ public sealed class EngineBuildTests
             "src/game/a.cpp:3:5: note: 'h' declared here",
             "src/game/d.cpp:1:10: fatal error: game/missing.h: No such file or directory",
             "compilation terminated.",
-            "/opt/ps2dev/ee/bin/mips64r5900el-ps2-elf-ld: build/src/game/e.cpp.o: in function `f':",
-            "src/game/e.cpp:4:(.text+0x14): undefined reference to `g()'",
+            // ld 2.45's output of the decomp's flags (no debug information): the function's first reference on the line after it, the next
+            // on their own, a vtable's in no function
+            "/opt/ps2dev/ee/bin/mips64r5900el-ps2-elf-ld: build/src/game/e.cpp.o: in function `f()':",
+            "(.text._Z1fv+0x0): undefined reference to `g()'",
+            "/opt/ps2dev/ee/bin/mips64r5900el-ps2-elf-ld: (.text._Z1fv+0x8): undefined reference to `h()'",
+            "/opt/ps2dev/ee/bin/mips64r5900el-ps2-elf-ld: build/src/game/e.cpp.o:(.rodata._ZTV1A+0x8): undefined reference to `A::v()'",
+            // With debug information, and a relocation's place ("%H")
+            "/opt/ps2dev/ee/bin/mips64r5900el-ps2-elf-ld: build/tt-lab-dev/src/game/k.cpp.o: in function `k()':",
+            "/x/engine/src/game/k.cpp:4: undefined reference to `g()'",
+            "/opt/ps2dev/ee/bin/mips64r5900el-ps2-elf-ld: /x/engine/src/game/k.cpp:9:(.text._Z1kv+0x40): relocation truncated to fit: R_MIPS_26 against `far()'",
+            // An older linker's, the source from the object's file symbol
+            "build/src/game/o.cpp.o: In function `o()':",
+            "src/game/o.cpp:(.text+0x0): undefined reference to `p()'",
             "/opt/ps2dev/ee/bin/mips64r5900el-ps2-elf-ld: /opt/ps2dev/ps2sdk/ee/lib/libkernel.a(SetGsCrt.o): warning: linking abicalls files with non-abicalls files",
             "collect2: error: ld returned 1 exit status",
             "ninja: build stopped: subcommand failed.",
@@ -99,7 +110,7 @@ public sealed class EngineBuildTests
 
         var diagnostics = EngineOutput.Parse(output);
 
-        Assert.Equal(11, diagnostics.Count);
+        Assert.Equal(16, diagnostics.Count);
         var failed = diagnostics[0];
         Assert.Equal((EngineDiagnosticKind.Error, EngineDiagnosticSource.Ninja, "failed: build/src/game/a.cpp.o"), (failed.Kind, failed.Source, failed.Message));
         var type = diagnostics[1];
@@ -115,15 +126,23 @@ public sealed class EngineBuildTests
         Assert.Equal((EngineDiagnosticKind.Note, "'h' declared here", 3, 5), (declared.Kind, declared.Message, declared.Line, declared.Column));
         Assert.Equal(("fatal error: game/missing.h: No such file or directory", "src/game/d.cpp", 1, 10),
             (diagnostics[4].Message, diagnostics[4].File, diagnostics[4].Line, diagnostics[4].Column));
-        var undefined = diagnostics[5];
-        Assert.Equal((EngineDiagnosticKind.Error, EngineDiagnosticSource.Linker, "undefined reference to `g()'", "src/game/e.cpp", 4),
-            (undefined.Kind, undefined.Source, undefined.Message, undefined.File, undefined.Line));
-        Assert.Equal((EngineDiagnosticKind.Warning, EngineDiagnosticSource.Linker), (diagnostics[6].Kind, diagnostics[6].Source));
-        Assert.Contains("non-abicalls", diagnostics[6].Message);
-        Assert.Equal((EngineDiagnosticKind.Error, "ld returned 1 exit status"), (diagnostics[7].Kind, diagnostics[7].Message));
-        Assert.Equal((EngineDiagnosticSource.Ninja, "build stopped: subcommand failed."), (diagnostics[8].Source, diagnostics[8].Message));
-        Assert.Equal((@"C:\My Projects\engine\src\w.cpp", 2, 1), (diagnostics[9].File, diagnostics[9].Line, diagnostics[9].Column));
-        var traceback = diagnostics[10];
+        // The object's source is the build's to find (EngineBuild.SourceOf)
+        Assert.Equal([
+                (EngineDiagnosticKind.Error, EngineDiagnosticSource.Linker, "in function `f()': undefined reference to `g()'", null, 0, "build/src/game/e.cpp.o"),
+                (EngineDiagnosticKind.Error, EngineDiagnosticSource.Linker, "in function `f()': undefined reference to `h()'", null, 0, "build/src/game/e.cpp.o"),
+                (EngineDiagnosticKind.Error, EngineDiagnosticSource.Linker, "undefined reference to `A::v()'", null, 0, "build/src/game/e.cpp.o"),
+                (EngineDiagnosticKind.Error, EngineDiagnosticSource.Linker, "in function `k()': undefined reference to `g()'", "/x/engine/src/game/k.cpp", 4, "build/tt-lab-dev/src/game/k.cpp.o"),
+                (EngineDiagnosticKind.Error, EngineDiagnosticSource.Linker, "in function `k()': relocation truncated to fit: R_MIPS_26 against `far()'", "/x/engine/src/game/k.cpp", 9,
+                    "build/tt-lab-dev/src/game/k.cpp.o"),
+                (EngineDiagnosticKind.Error, EngineDiagnosticSource.Linker, "in function `o()': undefined reference to `p()'", "src/game/o.cpp", 0, "build/src/game/o.cpp.o")
+            ],
+            diagnostics.Skip(5).Take(6).Select(linker => (linker.Kind, linker.Source, linker.Message, linker.File, linker.Line, linker.Object)));
+        Assert.Equal((EngineDiagnosticKind.Warning, EngineDiagnosticSource.Linker), (diagnostics[11].Kind, diagnostics[11].Source));
+        Assert.Contains("non-abicalls", diagnostics[11].Message);
+        Assert.Equal((EngineDiagnosticKind.Error, "ld returned 1 exit status"), (diagnostics[12].Kind, diagnostics[12].Message));
+        Assert.Equal((EngineDiagnosticSource.Ninja, "build stopped: subcommand failed."), (diagnostics[13].Source, diagnostics[13].Message));
+        Assert.Equal((@"C:\My Projects\engine\src\w.cpp", 2, 1), (diagnostics[14].File, diagnostics[14].Line, diagnostics[14].Column));
+        var traceback = diagnostics[15];
         Assert.Equal((EngineDiagnosticSource.Python, "ValueError: bad", "/x/tools/make_ld.py", 12),
             (traceback.Source, traceback.Message, traceback.File, traceback.Line));
 
@@ -242,6 +261,29 @@ public sealed class EngineBuildTests
             // Every raw line in the session log, ninja's status lines not in the Log
             Assert.Contains(entries, entry => entry.Type == Log.LogType.Debug && entry.Line.EndsWith("[1/2] CXX src/game/a.cpp", StringComparison.Ordinal));
             Assert.DoesNotContain(entries, entry => entry.Type != Log.LogType.Debug && entry.Line.Contains("[1/2]"));
+
+            // The linker names an undefined reference's object and function, the C++ is compiled without debug information: located at the
+            // object's source, a library's member at none
+            engine.BuildOutput.Clear();
+            engine.BuildOutput.AddRange([
+                "FAILED: build/tt-lab-dev/SLES_525.68.elf",
+                "/opt/ps2dev/ee/bin/mips64r5900el-ps2-elf-ld -m elf32lr5900n32 -T build/tt-lab-dev/link.ld -o build/tt-lab-dev/SLES_525.68.elf",
+                "/opt/ps2dev/ee/bin/mips64r5900el-ps2-elf-ld: build/tt-lab-dev/src/game/a.cpp.o: in function `f()':",
+                "(.text._Z1fv+0x0): undefined reference to `g()'",
+                "/opt/ps2dev/ee/bin/mips64r5900el-ps2-elf-ld: (.text._Z1fv+0x8): undefined reference to `h()'",
+                "/opt/ps2dev/ee/bin/mips64r5900el-ps2-elf-ld: /opt/ps2dev/ee/mips64r5900el-ps2-elf/lib/libc_nano.a(lib_a-sbrkr.o): in function `_sbrk_r':",
+                "(.text._sbrk_r+0x14): undefined reference to `_sbrk'",
+                "ninja: build stopped: subcommand failed."
+            ]);
+            entries = Entries(async () => result = await EngineBuild.RunAsync(folder, EngineTarget.Development));
+            Assert.Equal(3, result.Errors);
+            Assert.Equal([
+                    ("engine/src/game/a.cpp: error: in function `f()': undefined reference to `g()'", new Log.SourceLocation(source, 0, 0)),
+                    ("engine/src/game/a.cpp: error: in function `f()': undefined reference to `h()'", new Log.SourceLocation(source, 0, 0)),
+                    ("ld: /opt/ps2dev/ee/mips64r5900el-ps2-elf/lib/libc_nano.a(lib_a-sbrkr.o): in function `_sbrk_r': undefined reference to `_sbrk'", null)
+                ],
+                entries.Where(entry => entry.Type == Log.LogType.Error && entry.Line.Contains("undefined reference"))
+                    .Select(entry => (entry.Line[Log.TextStart(entry.Line)..], entry.Location)));
 
             // A script's SystemExit says why in its last line
             engine.BuildOutput.Clear();

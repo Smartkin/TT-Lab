@@ -28,23 +28,35 @@ public enum EngineDiagnosticSource
 public sealed record EngineDiagnostic(EngineDiagnosticKind Kind, EngineDiagnosticSource Source, string Message, string? File = null, int Line = 0, int Column = 0)
 {
     public List<EngineDiagnostic> Notes { get; } = [];
+
+    // The object file the linker names (build/src/game/e.cpp.o, a library's lib.a(member.o)), what locates it without a source file: the decomp
+    // compiles without debug information
+    public string? Object { get; init; }
 }
 
 // The engine's build output read for what the Log tells (the decomp design's 3.3): GCC's diagnostics ("<file>:<line>[:<col>]: (fatal error|
 // error|warning|note): ...", Windows' drive letters too), "In file included from"/"from" chains, "In function"/"In instantiation of"/"At
-// global scope" lines and "required from" lines as notes of the diagnostic after them, the linker's "<file>:<line>:(.text...): undefined
-// reference to ..." and its "ld: ..." lines, collect2's, ninja's FAILED, "build stopped" and "error" lines, and Python's traceback (its last
-// line, at its last frame). Pure: the build logs what it gives
+// global scope" lines and "required from" lines as notes of the diagnostic after them, the linker's lines (its places of undefined references
+// and the like, in the function it named on the line before, and its other "ld: ..." lines), collect2's, ninja's FAILED, "build stopped" and
+// "error" lines, and Python's traceback (its last line, at its last frame). Pure: the build logs what it gives
 public static class EngineOutput
 {
     private const string FileGroup = @"(?<file>(?:[A-Za-z]:)?[^:]+?)";
+    private const string ObjectGroup = @"(?<object>(?:[A-Za-z]:)?[^:]+?\.(?:o|obj)|(?:[A-Za-z]:)?[^:]+?\.a\([^)]+\))";
 
     private static readonly Regex Gcc = new($@"^{FileGroup}:(?<line>\d+)(?::(?<column>\d+))?: (?<kind>fatal error|error|warning|note): (?<message>.*)$");
     private static readonly Regex GccRequired = new($@"^{FileGroup}:(?<line>\d+):(?<column>\d+):\s+(?<message>required (?:from|by) .*)$");
     private static readonly Regex IncludedFrom = new(@"^In file included from (?<file>.+?):(?<line>\d+)(?::(?<column>\d+))?[,:]$");
     private static readonly Regex AlsoFrom = new(@"^\s+from (?<file>.+?):(?<line>\d+)(?::(?<column>\d+))?[,:]$");
     private static readonly Regex InFunction = new($@"^{FileGroup}: (?<message>(?:In |At global scope).*):$");
-    private static readonly Regex UndefinedReference = new($@"^{FileGroup}:(?<line>\d+):\((?<section>\.[^)]*)\): (?<message>.*)$");
+    // ld's place of what it says (bfd's "%C" and "%H"): [<object>:][<source>:]<line> or [<object>:][<source>:][<line>:](<section>+<offset>),
+    // the source file from the debug information or the object's file symbol and the line from the debug information, the object where it
+    // names no function; then ": " and the message. The decomp compiles without debug information, its undefined references are
+    // "(.text._Z1fv+0x0): undefined reference to `g()'" on the line after "ld: build/src/game/e.cpp.o: in function `f()':"
+    private static readonly Regex LinkerPlace = new($@"^(?:{ObjectGroup}:)?(?:{FileGroup}:)?(?:(?<line>\d+)(?=: )|(?:(?<line>\d+):)?\((?<section>\.[^)]*)\)): (?<message>.+)$");
+    // What the places after it are in: on the line before the first, ld leaves it out for the next ones of the same function (their own
+    // "ld: " lines). Older linkers wrote "In function" without "ld: "
+    private static readonly Regex LinkerFunction = new($@"^{ObjectGroup}: [Ii]n function [`‘'](?<function>.*)['’]:$");
     // ld, /usr/bin/ld, mips64r5900el-ps2-elf-ld(.exe): never a word ending with "ld" (build, field)
     private static readonly Regex Linker = new(@"^(?<tool>(?:(?:[A-Za-z]:)?[^:]*[/\\ -])?ld(?:\.exe)?): (?<message>.+)$");
     private static readonly Regex Collect2 = new(@"^(?:(?:[A-Za-z]:)?[^:]*[/\\ -])?collect2(?:\.exe)?: (?<kind>error|warning): (?<message>.+)$");
@@ -71,6 +83,9 @@ public static class EngineOutput
         var context = new List<EngineDiagnostic>();
         EngineDiagnostic? last = null;
         List<string>? traceback = null;
+        // The linker's function and object its places without an object are in, and whether the line before named it
+        (string Object, string Function)? linkerFunction = null;
+        var afterLinkerFunction = false;
         foreach (var line in lines.Select(line => line.TrimEnd('\r')))
         {
             if (traceback != null)
@@ -96,6 +111,26 @@ public static class EngineOutput
             }
 
             Match match;
+            if (afterLinkerFunction)
+            {
+                afterLinkerFunction = false;
+                if ((match = LinkerPlace.Match(line)).Success)
+                {
+                    diagnostics.Add(LinkerDiagnostic(match, linkerFunction));
+                    last = null;
+                    continue;
+                }
+            }
+
+            if ((match = LinkerFunction.Match(line)).Success)
+            {
+                linkerFunction = (match.Groups["object"].Value, match.Groups["function"].Value);
+                afterLinkerFunction = true;
+                context.Clear();
+                last = null;
+                continue;
+            }
+
             if ((match = Gcc.Match(line)).Success)
             {
                 var kind = match.Groups["kind"].Value switch
@@ -149,9 +184,10 @@ public static class EngineOutput
                 continue;
             }
 
-            if ((match = UndefinedReference.Match(line)).Success)
+            // A place of the linker's on a line of its own, told by its section
+            if ((match = LinkerPlace.Match(line)).Success && match.Groups["section"].Success)
             {
-                diagnostics.Add(Located(EngineDiagnosticKind.Error, EngineDiagnosticSource.Linker, match.Groups["message"].Value, match));
+                diagnostics.Add(LinkerDiagnostic(match, linkerFunction));
                 context.Clear();
                 last = null;
                 continue;
@@ -175,10 +211,19 @@ public static class EngineOutput
             if ((match = Linker.Match(line)).Success)
             {
                 var message = match.Groups["message"].Value;
-                if (message.EndsWith(':') && message.Contains("in function", StringComparison.Ordinal))
+                if (LinkerFunction.Match(message) is { Success: true } function)
                 {
-                    // "ld: build/x.o: in function `f':", what the undefined references after it are in
+                    linkerFunction = (function.Groups["object"].Value, function.Groups["function"].Value);
+                    afterLinkerFunction = true;
                     context.Clear();
+                    last = null;
+                    continue;
+                }
+
+                if (LinkerPlace.Match(message) is { Success: true } place)
+                {
+                    diagnostics.Add(LinkerDiagnostic(place, linkerFunction));
+                    last = null;
                     continue;
                 }
 
@@ -192,6 +237,7 @@ public static class EngineOutput
             {
                 diagnostics.Add(new EngineDiagnostic(EngineDiagnosticKind.Error, EngineDiagnosticSource.Ninja, $"failed: {match.Groups["message"].Value}"));
                 context.Clear();
+                linkerFunction = null;
                 last = null;
                 continue;
             }
@@ -216,6 +262,41 @@ public static class EngineOutput
     public static string? LastWords(IEnumerable<string> lines)
     {
         return lines.Select(line => line.Trim()).LastOrDefault(line => line.Length > 0 && !Progress.IsMatch(line));
+    }
+
+    // A place of the linker's: at its source file and line when it has them, else at its object (the function's when it names none, which the
+    // message then starts with, the way ld's two lines read), a section alone kept in the message
+    private static EngineDiagnostic LinkerDiagnostic(Match place, (string Object, string Function)? function)
+    {
+        var message = place.Groups["message"].Value;
+        var kind = EngineDiagnosticKind.Error;
+        if (message.StartsWith("warning: ", StringComparison.Ordinal))
+        {
+            kind = EngineDiagnosticKind.Warning;
+            message = message["warning: ".Length..];
+        }
+
+        var placeObject = place.Groups["object"];
+        var inFunction = placeObject.Success ? null : function;
+        if (inFunction != null)
+        {
+            message = $"in function `{inFunction.Value.Function}': {message}";
+        }
+
+        var file = place.Groups["file"];
+        var line = place.Groups["line"];
+        var section = place.Groups["section"];
+        var objectFile = placeObject.Success ? placeObject.Value : inFunction?.Object;
+        if (!file.Success && objectFile == null && section.Success)
+        {
+            message = $"({section.Value}): {message}";
+        }
+
+        return new EngineDiagnostic(kind, EngineDiagnosticSource.Linker, message, file.Success ? file.Value : null,
+            line.Success ? int.Parse(line.Value, CultureInfo.InvariantCulture) : 0)
+        {
+            Object = objectFile
+        };
     }
 
     private static EngineDiagnostic Located(EngineDiagnosticKind kind, EngineDiagnosticSource source, string message, Match match)
