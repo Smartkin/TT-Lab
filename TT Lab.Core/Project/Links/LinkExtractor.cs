@@ -45,10 +45,10 @@ public sealed class LinkHolder
         if (asset != null && overrides != null && PackageAccess.IsLayered(asset) && overrides.Layers.LastOrDefault(layer => layer.IsWritable) is { } own)
         {
             Overrides = overrides;
-            // Where the writer writes it: in a folder named in another case when there's one (Startup and startup), an override pulled into it
-            // while TT Lab was closed is read again
-            var path = OverrideStore.PathOf(own, asset.URI);
-            OverrideFile = System.IO.Path.Combine(TT_Lab.Util.DirectoryCase.Resolve(System.IO.Path.GetDirectoryName(path)!), System.IO.Path.GetFileName(path));
+            // The store's scan finds an override in a folder of its place named in another case (Startup and startup), so one pulled into
+            // it while TT Lab was closed is read again. Not looked up in the file system: most of the game's assets have no override, and
+            // DirectoryCase looks for a folder that isn't there again at every lookup, every holder of a kept index's opening
+            OverrideFile = overrides.ProjectOverrideOf(asset)?.FilePath ?? OverrideStore.PathOf(own, asset.URI);
         }
     }
 
@@ -99,8 +99,8 @@ public sealed class LinkHolder
     public string? DataFile => Asset?.FullDataPath;
 
     /// <summary>
-    /// For a game's asset, where the project's override of it goes (<see cref="OverrideStore.PathOf"/>, in a folder named in another case when
-    /// there's one), there or not: the asset in memory and its data are read with its overrides' values. None for anything else
+    /// For a game's asset, the project's override of it where the store found it, else where it goes (<see cref="OverrideStore.PathOf"/>):
+    /// the asset in memory and its data are read with its overrides' values. None for anything else
     /// </summary>
     public string? OverrideFile { get; }
 
@@ -247,8 +247,8 @@ public interface ILinkExtractor
 /// <summary>
 /// A file a holder's links were read from as it was then: its length and when it was written, -1 for a file that wasn't there
 /// </summary>
-/// <param name="Key">"@" the holder's primary file (an asset's metadata, the file itself), "#" an asset's data file, "%" where the project's
-/// override of a game's asset goes (<see cref="LinkHolder.OverrideFile"/>), else the path in the project's folder</param>
+/// <param name="Key">"@" the holder's primary file (an asset's metadata, the file itself), "#" an asset's data file, "%" the project's override
+/// of a game's asset, there or not (<see cref="LinkHolder.OverrideFile"/>), else the path in the project's folder</param>
 public readonly record struct LinkStamp(string Key, long Length, long Ticks)
 {
     public const string Primary = "@";
