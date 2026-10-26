@@ -40,6 +40,11 @@ public sealed record ModInstallResult(string Image, ReleaseRecord Release, ModCo
 public sealed class ModInstallException(InstallPhase phase, string message, Exception? inner = null) : Exception(message, inner)
 {
     public InstallPhase Phase { get; } = phase;
+
+    /// <summary>
+    /// What the mods do to each other, of an install refused for what keeps them from being installed together
+    /// </summary>
+    public ModConflictReport? Conflicts { get; init; }
 }
 
 /// <summary>
@@ -125,7 +130,7 @@ public sealed class ModInstaller(ProjectManager? manager = null)
             var conflicts = ModConflicts.Compute(project, new InlineProgress<double>(fraction => Report(InstallPhase.Checks, "Checking what the mods change", fraction)), cancel);
             if (conflicts.Blocks)
             {
-                throw new ModInstallException(InstallPhase.Checks, $"The mods can't be installed together: {string.Join("; ", conflicts.Blocking)}");
+                throw new ModInstallException(InstallPhase.Checks, $"The mods can't be installed together: {string.Join("; ", conflicts.Blocking)}") { Conflicts = conflicts };
             }
 
             foreach (var conflict in conflicts.Conflicts)

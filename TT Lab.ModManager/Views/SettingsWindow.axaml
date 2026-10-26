@@ -18,6 +18,19 @@
             <TextBox x:Name="DataFolder" Text="{Binding DataFolder}" Watermark="{Binding DataFolderShown}" />
         </DockPanel>
 
+        <TextBlock Text="The game's files of each release, unpacked by the first install on it" IsVisible="{Binding Caches.Count}" />
+        <ItemsControl x:Name="Caches" ItemsSource="{Binding Caches}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CacheRow">
+                    <DockPanel Margin="0,2">
+                        <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding Clear}" ToolTip.Tip="Deletes them, the next install unpacks the game's files again" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Size}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" ToolTip.Tip="{Binding Folder}" />
+                    </DockPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
         <TextBlock Text="PCSX2: its executable, or its Flatpak's ID, found on its own when empty" />
         <TextBox x:Name="Pcsx2Path" Text="{Binding Pcsx2Path}" />
 
