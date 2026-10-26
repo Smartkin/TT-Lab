@@ -301,8 +301,8 @@ public class CameraData : AbstractAssetData
     }
 
     // The subtype the game gets: a boss camera's world to arena matrix is its arena to world matrix's inverse (the game uses each as the
-    // other's), which values put together of layers needn't be (the derived values follow the matrices from what they were read as). A copy
-    // with the inverse is written then, the data stays as it was read: editors and other chunks have it too
+    // other's). Values put together of layers needn't be, and the derived values only follow what changes once the data is read: a copy with
+    // the inverse is written then, the data stays as it was read (editors and other chunks have it too)
     private CameraSubBase? Written(CameraSubBase? camera)
     {
         if (camera is not BossCamera boss)
