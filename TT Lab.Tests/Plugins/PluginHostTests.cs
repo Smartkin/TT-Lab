@@ -154,6 +154,8 @@ public sealed class PluginHostTests(LoadedEditorPlugin plugin) : IDisposable
         TestPlugins.Stage(good, "tests.selftest", manifest => manifest["Core"]!["Entry"] = "TestPlugin.Core.QuietCore", LoadedEditorPlugin.EditorProject);
         var output = new StringWriter();
         Assert.Equal(0, PluginSelfTest.Run(good, output));
+        // What a publish can leave out, a package only TT Lab.Core references, loads first
+        Assert.StartsWith("Every assembly TT Lab.Core and TwinTech reference loads", output.ToString());
         Assert.Contains("Plugin Test plugin (tests.selftest 1.0.0, plugin API 1)", output.ToString());
         Assert.Contains(": loaded", output.ToString());
 

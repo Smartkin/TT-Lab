@@ -1,0 +1,26 @@
+<Project>
+    <!-- What the apps using TT Lab.Core (TT Lab, the ModManager) publish. As soon as a package reference isn't published (Publish="false": the
+         ILLink tasks EnableSingleFileAnalyzer brings in, Avalonia's diagnostics in Release), the SDK leaves out of a publish the packages only a
+         project reference brings in, TT Lab.Core's (Newtonsoft.Json, SharpHash, GlmSharp, geometry3Sharp, Microsoft.Msagl, System.Text.Json):
+         the ModManager's single file couldn't load Newtonsoft.Json, and TT Lab's had no Microsoft.Msagl, which the blueprints lay states out with.
+         Their files are published again; the packages that aren't published stay out -->
+    <Target Name="PublishTheProjectReferencesPackages" AfterTargets="ResolvePackageAssets">
+        <ItemGroup>
+            <_LeftOutOfPublish Include="@(RuntimeCopyLocalItems->'%(NuGetPackageId)')" File="%(RuntimeCopyLocalItems.Identity)"
+                               Condition="'%(RuntimeCopyLocalItems.CopyToPublishDirectory)' == 'false'" />
+            <_PublishedAgain Include="@(_LeftOutOfPublish)" Exclude="@(_ExcludeFromPublishPackageReference)" />
+            <RuntimeCopyLocalItems Remove="@(_PublishedAgain->'%(File)')" />
+            <RuntimeCopyLocalItems Include="@(_PublishedAgain->'%(File)')" CopyToPublishDirectory="true" />
+        </ItemGroup>
+    </Target>
+
+    <!-- The managed assemblies a publish of the app has, its own, its project references' and its packages' (every runtime's), worked out
+         without publishing anything, its references resolved without building them when it's told BuildProjectReferences=false: TT Lab's are
+         the plugin SDK's SharedAssemblies.txt, what a plugin's folders leave out (TTLab.PluginSdk.Core) -->
+    <Target Name="PublishedAssemblies" DependsOnTargets="ResolveReferences;ComputeResolvedFilesToPublishList" Returns="@(_PublishedAssembly)">
+        <ItemGroup>
+            <_PublishedAssembly Include="@(ResolvedFileToPublish)"
+                                Condition="'%(ResolvedFileToPublish.Extension)' == '.dll' and '%(ResolvedFileToPublish.AssetType)' != 'native'" />
+        </ItemGroup>
+    </Target>
+</Project>

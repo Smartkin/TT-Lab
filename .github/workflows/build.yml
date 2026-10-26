@@ -93,9 +93,10 @@ jobs:
       - name: Fetch the decomp
         run: python scripts/fetch_tools.py --decomp --out publish/tools
 
-      # The published single file checks and loads the sample plugin (Plugins/Sample, built by the test step) the way TT Lab loads its plugins
-      # as it starts, the core part's entry run and the editor part's entry type found, without a display. Piped: the Windows executable is a
-      # GUI one, its output only reaches a pipe
+      # The published single file loads every assembly TT Lab.Core and TwinTech reference (what a publish can leave out, Publish.targets), then
+      # checks and loads the sample plugin (Plugins/Sample, built by the test step) the way TT Lab loads its plugins as it starts, the core part's
+      # entry run and the editor part's entry type found, without a display. Piped: the Windows executable is a GUI one, its output only reaches
+      # a pipe
       - name: Plugin self-test
         run: |
           executable="publish/TT Lab"
@@ -120,8 +121,8 @@ jobs:
           "./$executable" --self-test --plugins selftest-plugins | cat
 
       # The plugin SDK (TTLab.PluginSdk.Core and .Editor: TT Lab's reference assemblies, its packages at its versions without their runtime
-      # assets, the plugin build's MSBuild files and the assemblies TT Lab has), the template (dotnet new ttlab-plugin) and the sample's zip,
-      # of what the test step built
+      # assets, the plugin build's MSBuild files and the assemblies TT Lab's publish has), the template (dotnet new ttlab-plugin) and the
+      # sample's zip, of what the test step built
       - name: Pack the plugin SDK and template
         run: |
           dotnet pack "Plugins/Sdk/TTLab.PluginSdk.Core/TTLab.PluginSdk.Core.csproj" -c Release -o packages

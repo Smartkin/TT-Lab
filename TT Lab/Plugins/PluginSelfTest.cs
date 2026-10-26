@@ -1,13 +1,15 @@
 using System;
 using System.IO;
 using System.Linq;
+using TT_Lab.Util;
 
 namespace TT_Lab.Plugins;
 
-// TT Lab --self-test-plugins <folder>: CI's check of the published single file with plugins. The folder's plugins (the folder itself when
-// it's one, else every plugin folder in it) are checked and loaded the way TT Lab loads them: core entry points run, editor parts' assemblies
-// loaded and their entry types resolved, never run (no application). Every plugin is a line of standard output and the session log; the exit
-// code is 0 only when there was a plugin and every one loaded
+// TT Lab --self-test-plugins <folder>: CI's check of the published single file with plugins. Every assembly TT Lab.Core and TwinTech
+// reference is loaded (ReferencedAssemblies: the publish had no Microsoft.Msagl once, which nothing a plugin does loads), then the folder's
+// plugins (the folder itself when it's one, else every plugin folder in it) are checked and loaded the way TT Lab loads them: core entry
+// points run, editor parts' assemblies loaded and their entry types resolved, never run (no application). Every plugin is a line of standard
+// output and the session log; the exit code is 0 only when every assembly loaded, there was a plugin and every one loaded
 internal static class PluginSelfTest
 {
     public const string Switch = "--self-test-plugins";
@@ -19,6 +21,11 @@ internal static class PluginSelfTest
             output.WriteLine($"{folder} isn't a folder of plugins");
             return 2;
         }
+
+        var missing = ReferencedAssemblies.NotLoading();
+        output.WriteLine(missing.Count == 0
+            ? "Every assembly TT Lab.Core and TwinTech reference loads"
+            : $"Assemblies TT Lab.Core and TwinTech reference don't load: {string.Join("; ", missing)}");
 
         // The plugins' data goes into a folder of its own, not the user's
         var root = Path.Combine(Path.GetTempPath(), $"tt-lab-self-test-{Guid.NewGuid():N}");
@@ -56,7 +63,7 @@ internal static class PluginSelfTest
 
             var loaded = catalog.Plugins.Count > 0 && catalog.Plugins.All(entry => entry.State == PluginState.Loaded && entry.EditorReason == null);
             output.WriteLine(loaded ? $"{catalog.Plugins.Count} plugins loaded" : catalog.Plugins.Count == 0 ? "No plugin was found" : "Not every plugin loaded");
-            return loaded ? 0 : 1;
+            return loaded && missing.Count == 0 ? 0 : 1;
         }
         finally
         {
