@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
@@ -34,8 +33,6 @@ public static class LegacyConversion
 {
     internal const string FreshFolder = "fresh-retail";
     private const string BackupFolder = "legacy-backup";
-
-    private static readonly UTF8Encoding Utf8 = new(false);
 
     /// <summary>
     /// Unpacks the game's packages of the versions into the folder (the project's folder, the versions, where to, its steps), false when the
@@ -457,22 +454,23 @@ public static class LegacyConversion
     }
 
     // The project closed: the overrides and what was made in the game's packages written, the fresh packages put in place of the written
-    // ones, the project out of legacy mode. Undone when anything fails, the fresh unpack deleted either way
+    // ones, the project out of legacy mode. Undone when anything fails, the fresh unpack deleted either way. With the project closed the write
+    // guard has no game's packages to keep: the journal writes and moves them
     private static void Apply(string folder, string fresh, Plan plan, IProgress<string> steps)
     {
-        var journal = new Journal();
+        var journal = new FileJournal();
         var backup = Path.Combine(folder, "build", $"{BackupFolder}-{DateTime.Now:yyyyMMdd-HHmmss}");
         try
         {
             steps.Report("Writing the project's overrides");
             foreach (var (from, to) in plan.Copies)
             {
-                journal.Copy(from, to, plan.Map);
+                CopyRemapped(journal, from, to, plan.Map);
             }
 
             foreach (var (path, text) in plan.Files)
             {
-                journal.Write(path, text);
+                journal.WriteText(path, text, false);
             }
 
             foreach (var path in plan.Deleted)
@@ -482,7 +480,7 @@ public static class LegacyConversion
 
             foreach (var path in plan.Remapped)
             {
-                journal.Remap(path, plan.Map);
+                AssetLinks.RemapFile(path, plan.Map, journal);
             }
 
             Step?.Invoke("written");
@@ -506,14 +504,14 @@ public static class LegacyConversion
             }
 
             var projectFile = ProjectFileOf(folder);
-            journal.Remember(projectFile);
+            journal.Overwrite(projectFile);
             SetLegacyMode(projectFile, false);
             Step?.Invoke("finished");
         }
         catch
         {
             // What couldn't be moved back stays in the backup for the user, the log says what
-            journal.Undo();
+            journal.Rollback();
             throw;
         }
         finally
@@ -525,142 +523,20 @@ public static class LegacyConversion
         DeleteFolder(backup);
     }
 
-    // What putting things in place wrote, made, moved and deleted, put back when it fails
-    private sealed class Journal
+    // A copy with the URIs the map has, as it is when it's no JSON or model file
+    private static void CopyRemapped(FileJournal journal, string from, string to, IReadOnlyDictionary<string, string> map)
     {
-        private readonly List<string> _created = [];
-        private readonly Dictionary<string, byte[]> _before = new(AssetFileStamps.PathComparer);
-        private readonly List<(string From, string To)> _moves = [];
-        private readonly List<string> _directories = [];
-
-        // The file as it is, put back when it's undone
-        public void Remember(string path)
+        if (map.Count > 0 && AssetLinks.IsModelFile(from))
         {
-            if (!_before.ContainsKey(path) && !_created.Contains(path, AssetFileStamps.PathComparer) && File.Exists(path))
-            {
-                _before[path] = File.ReadAllBytes(path);
-            }
+            AssetLinks.RemapModelFile(from, map, to, journal);
         }
-
-        public void Write(string path, string text)
+        else if (map.Count > 0 && AssetLinks.IsJsonFile(from))
         {
-            Prepare(path);
-            File.WriteAllText(path, text, Utf8);
+            AssetLinks.RemapJsonFile(from, map, to, journal);
         }
-
-        // A copy with the URIs the map has, as it is when it's no JSON or model file
-        public void Copy(string from, string to, IReadOnlyDictionary<string, string> map)
+        else
         {
-            Prepare(to);
-            File.Delete(to);
-            if (map.Count > 0 && AssetLinks.IsModelFile(from))
-            {
-                AssetLinks.RemapModelFile(from, map, to);
-            }
-            else if (map.Count > 0 && AssetLinks.IsJsonFile(from))
-            {
-                AssetLinks.RemapJsonFile(from, map, to);
-            }
-            else
-            {
-                File.Copy(from, to);
-            }
-        }
-
-        public void Remap(string path, IReadOnlyDictionary<string, string> map)
-        {
-            Remember(path);
-            if (AssetLinks.IsModelFile(path))
-            {
-                AssetLinks.RemapModelFile(path, map);
-            }
-            else
-            {
-                AssetLinks.RemapJsonFile(path, map);
-            }
-        }
-
-        public void Delete(string path)
-        {
-            Remember(path);
-            File.Delete(path);
-        }
-
-        public void MoveDirectory(string from, string to)
-        {
-            CreateDirectory(Path.GetDirectoryName(to)!);
-            Directory.Move(from, to);
-            _moves.Add((from, to));
-        }
-
-        private void Prepare(string path)
-        {
-            CreateDirectory(Path.GetDirectoryName(path)!);
-            if (File.Exists(path))
-            {
-                Remember(path);
-            }
-            else if (!_created.Contains(path, AssetFileStamps.PathComparer))
-            {
-                _created.Add(path);
-            }
-        }
-
-        private void CreateDirectory(string path)
-        {
-            var missing = new Stack<string>();
-            for (var directory = path; !string.IsNullOrEmpty(directory) && !Directory.Exists(directory); directory = Path.GetDirectoryName(directory))
-            {
-                missing.Push(directory);
-            }
-
-            while (missing.Count > 0)
-            {
-                var directory = missing.Pop();
-                Directory.CreateDirectory(directory);
-                _directories.Add(directory);
-            }
-        }
-
-        public void Undo()
-        {
-            foreach (var (from, to) in Enumerable.Reverse(_moves))
-            {
-                Try(() => Directory.Move(to, from), to);
-            }
-
-            foreach (var path in Enumerable.Reverse(_created))
-            {
-                Try(() => File.Delete(path), path);
-            }
-
-            foreach (var (path, bytes) in _before)
-            {
-                Try(() => File.WriteAllBytes(path, bytes), path);
-            }
-
-            foreach (var directory in Enumerable.Reverse(_directories))
-            {
-                Try(() =>
-                {
-                    if (Directory.Exists(directory) && !Directory.EnumerateFileSystemEntries(directory).Any())
-                    {
-                        Directory.Delete(directory);
-                    }
-                }, directory);
-            }
-        }
-
-        private static void Try(Action undo, string path)
-        {
-            try
-            {
-                undo();
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                Log.WriteLine($"Couldn't put {path} back: {exception.Message}", Log.LogType.Error);
-            }
+            journal.WriteBytes(to, File.ReadAllBytes(from));
         }
     }
 

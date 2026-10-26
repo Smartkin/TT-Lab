@@ -477,6 +477,98 @@ public sealed class LegacyConversionTests : IDisposable
         public IReadOnlySet<string> LinksKeptByHistory(IReadOnlySet<string> links) => new HashSet<string>();
     }
 
+    // The project's game packages unpacked from a made-up disc (the Xbox version's empty, without its disc), the project opened again in legacy
+    // mode with its file naming the disc's folder (or a folder that's gone), and the rat it has changed in place
+    private GameObject UnpackFromDiscAndChangeInPlace(FakeDisc disc, string discFolder)
+    {
+        _project.WriteRetail();
+        Manager.UnpackRetail(new RetailUnpack
+        {
+            Destination = ProjectFolder, Versions = [GamePlatform.PS2, GamePlatform.Xbox], DiscFolders = new Dictionary<GamePlatform, string> { [GamePlatform.PS2] = disc.Folder }
+        });
+        _project.Project.DiscContentPathPS2 = discFolder;
+        var rat = _project.Reopen().AssetManager.GetAllAssetsOf<GameObject>().Single();
+        ((IAsset)rat).GetData<GameObjectData>().ExitPointCount = 5;
+        rat.Save();
+        LegacyWrites.Flush();
+        return rat;
+    }
+
+    private static FakeDisc RatsDisc()
+    {
+        var rat = new Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.PS2AnyObject { Name = "RAT", FloatProperties = [1], IntProperties = [0, 255] };
+        rat.SetID(0x54);
+        return new FakeDisc(GamePlatform.PS2).AddChunk("Levels\\Earth\\Hub\\Beach.rm2", rat);
+    }
+
+    // The game's packages are unpacked again from the project's game files, the folder its file names, into the build folder without copying
+    // the disc there
+    [Fact]
+    public async Task TheGamesPackagesAreUnpackedAgainFromTheProjectsGameFiles()
+    {
+        LegacyConversion.Unpack = _unpack;
+        using var disc = RatsDisc();
+        var rat = UnpackFromDiscAndChangeInPlace(disc, disc.Folder);
+        var unpacked = RetailFiles(_project.AssetsPath);
+        Manager.AskLegacySwitchOff = _ => Task.FromResult(LegacySwitchOff.Convert);
+        Manager.AskForRetailDiscs = _ => throw new InvalidOperationException("The project's game files are there");
+        var freshDisc = new List<string>();
+        LegacyConversion.Step = step =>
+        {
+            if (step == "written")
+            {
+                freshDisc.AddRange(Directory.GetFileSystemEntries(Fresh, "*", SearchOption.AllDirectories)
+                    .Where(entry => Path.GetRelativePath(Fresh, entry).StartsWith("disc", StringComparison.Ordinal) && File.Exists(entry)));
+                Assert.True(Directory.Exists(Path.Combine(Fresh, "assets", RetailPackages.Ps2)));
+            }
+        };
+
+        var (switchedOff, lines) = await Logged(() => LegacyConversion.TurnOffAsync(Manager));
+
+        Assert.True(switchedOff, string.Join("\n", lines));
+        Assert.Empty(freshDisc);
+        var project = Opened;
+        Assert.False(project.LegacyMode);
+        Assert.NotEqual(unpacked[RetailPackages.Ps2], RetailFiles(_project.AssetsPath)[RetailPackages.Ps2]);
+        Assert.True((await RetailManifest.VerifyAsync(project, RetailPackages.Ps2)).IsUnchanged);
+        var reopened = project.AssetManager.GetAsset<GameObject>(rat.URI);
+        Assert.Equal(["AssetData.ExitPointCount"], project.Overrides.ProjectOverrideOf(reopened)!.Override.Delta.Set.Keys);
+        Assert.Equal((byte)5, ((IAsset)reopened).GetData<GameObjectData>().ExitPointCount);
+        Assert.False(Directory.Exists(Fresh));
+    }
+
+    // Game files the project's file names that aren't there any more are asked for: given, they're unpacked; not given, legacy mode stays on and
+    // nothing changes
+    [Fact]
+    public async Task GameFilesThatArentThereAreAskedFor()
+    {
+        LegacyConversion.Unpack = _unpack;
+        using var disc = RatsDisc();
+        var rat = UnpackFromDiscAndChangeInPlace(disc, Path.Combine(_project.Root, "gone"));
+        var retail = RetailFiles(_project.AssetsPath);
+        Manager.AskLegacySwitchOff = _ => Task.FromResult(LegacySwitchOff.Convert);
+        var asked = new List<RetailDiscsRequest>();
+        Manager.AskForRetailDiscs = request =>
+        {
+            asked.Add(request);
+            return Task.FromResult<IReadOnlyDictionary<GamePlatform, string>?>(null);
+        };
+
+        Assert.False(await LegacyConversion.TurnOffAsync(Manager));
+
+        var request = Assert.Single(asked);
+        Assert.Empty(request.Found);
+        Assert.Contains(request.Check.Versions, version => version is { Platform: GamePlatform.PS2, Missing: true, Required: true });
+        Assert.True(Opened.LegacyMode);
+        Assert.Equal(retail, RetailFiles(_project.AssetsPath));
+        Assert.False(Directory.Exists(Fresh));
+
+        Manager.AskForRetailDiscs = _ => Task.FromResult<IReadOnlyDictionary<GamePlatform, string>?>(new Dictionary<GamePlatform, string> { [GamePlatform.PS2] = disc.Folder });
+        Assert.True(await LegacyConversion.TurnOffAsync(Manager));
+        Assert.False(Opened.LegacyMode);
+        Assert.True(Opened.Overrides.HasProjectOverride(Opened.AssetManager.GetAsset(rat.URI)));
+    }
+
     // Nothing written in place: legacy mode goes off without asking or unpacking anything
     [Fact]
     public async Task NothingWrittenSwitchesOffWithoutAsking()
