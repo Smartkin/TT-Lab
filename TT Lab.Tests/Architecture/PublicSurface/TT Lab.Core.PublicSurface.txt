@@ -1,0 +1,554 @@
+# Plugin API 1, oldest core part 1, oldest editor part 1
+public abstract class TT_Lab.AssetData.AbstractAssetData : System.IDisposable, TT_Lab.AssetData.IDocumentModel
+protected TT_Lab.AssetData.AbstractAssetData.ctor(TT_Lab.Assets.IAsset)
+protected abstract void TT_Lab.AssetData.AbstractAssetData.Dispose(bool)
+public void TT_Lab.AssetData.AbstractAssetData.Dispose()
+public virtual bool TT_Lab.AssetData.AbstractAssetData.Disposed { get; }
+public string TT_Lab.AssetData.AbstractAssetData.DocumentName { get; }
+public abstract Twinsanity.TwinsanityInterchange.Interfaces.ITwinItem TT_Lab.AssetData.AbstractAssetData.Export(TT_Lab.Assets.Factory.ITwinItemFactory)
+public TT_Lab.Assets.IAsset TT_Lab.AssetData.AbstractAssetData.GetOwner()
+public abstract void TT_Lab.AssetData.AbstractAssetData.Import(TT_Lab.Assets.LabURI, string, int?)
+public void TT_Lab.AssetData.AbstractAssetData.Load(string, Newtonsoft.Json.JsonSerializerSettings = null)
+protected virtual void TT_Lab.AssetData.AbstractAssetData.LoadInternal(string, Newtonsoft.Json.JsonSerializerSettings = null)
+protected virtual void TT_Lab.AssetData.AbstractAssetData.OnRead()
+protected virtual void TT_Lab.AssetData.AbstractAssetData.SaveInternal(string, Newtonsoft.Json.JsonSerializerSettings = null)
+public interface TT_Lab.AssetData.IDocumentModel : System.IDisposable
+public string TT_Lab.AssetData.IDocumentModel.DocumentName { get; }
+public virtual void TT_Lab.AssetData.IDocumentModel.Save()
+public class TT_Lab.Assets.AssetManager
+public bool TT_Lab.Assets.AssetManager.DoesAssetExist(TT_Lab.Assets.LabURI)
+public T TT_Lab.Assets.AssetManager.FindByName<T>(TT_Lab.Assets.IAsset, string) where T : class, TT_Lab.Assets.IAsset
+public static TT_Lab.Assets.AssetManager TT_Lab.Assets.AssetManager.Get()
+public System.Collections.Immutable.ImmutableList<TT_Lab.Assets.LabURI> TT_Lab.Assets.AssetManager.GetAllAssetUris()
+public System.Collections.Immutable.ImmutableList<TT_Lab.Assets.LabURI> TT_Lab.Assets.AssetManager.GetAllAssetUrisOf(System.Type)
+public System.Collections.Immutable.ImmutableList<TT_Lab.Assets.LabURI> TT_Lab.Assets.AssetManager.GetAllAssetUrisOf<T>() where T : TT_Lab.Assets.IAsset
+public System.Collections.Immutable.ImmutableList<T> TT_Lab.Assets.AssetManager.GetAllAssetsOf<T>() where T : TT_Lab.Assets.IAsset
+public System.Collections.Immutable.ImmutableList<TT_Lab.Assets.IAsset> TT_Lab.Assets.AssetManager.GetAllAssetsOf(System.Type)
+public T TT_Lab.Assets.AssetManager.GetAsset<T>(TT_Lab.Assets.LabURI) where T : TT_Lab.Assets.IAsset
+public T TT_Lab.Assets.AssetManager.GetAsset<T>(TT_Lab.Assets.LabURI, TT_Lab.Assets.IAsset, uint) where T : TT_Lab.Assets.IAsset
+public TT_Lab.Assets.IAsset TT_Lab.Assets.AssetManager.GetAsset(TT_Lab.Assets.LabURI)
+public T TT_Lab.Assets.AssetManager.GetAssetData<T>(TT_Lab.Assets.LabURI) where T : TT_Lab.AssetData.AbstractAssetData
+public T TT_Lab.Assets.AssetManager.GetAssetData<T>(TT_Lab.Assets.LabURI, TT_Lab.Assets.IAsset, uint) where T : TT_Lab.AssetData.AbstractAssetData
+public TT_Lab.AssetData.AbstractAssetData TT_Lab.Assets.AssetManager.GetAssetData(TT_Lab.Assets.LabURI)
+public System.Collections.Immutable.ImmutableList<TT_Lab.Assets.IAsset> TT_Lab.Assets.AssetManager.GetAssets()
+public System.Collections.Immutable.ImmutableList<T> TT_Lab.Assets.AssetManager.GetAssetsInScopeOf<T>(TT_Lab.Assets.IAsset) where T : TT_Lab.Assets.IAsset
+public System.Collections.Immutable.ImmutableList<T> TT_Lab.Assets.AssetManager.GetRelatedAssetsOf<T>(TT_Lab.Assets.LabURI) where T : TT_Lab.Assets.IAsset
+public TT_Lab.Assets.LabURI TT_Lab.Assets.AssetManager.GetUriByTwinId<T>(TT_Lab.Assets.IAsset, uint, int? = null) where T : TT_Lab.Assets.IAsset
+public bool TT_Lab.Assets.AssetManager.IsOwnOrDependency(TT_Lab.Assets.LabURI, TT_Lab.Assets.LabURI)
+public bool TT_Lab.Assets.AssetManager.IsRelated(TT_Lab.Assets.LabURI, TT_Lab.Assets.LabURI)
+public enum TT_Lab.Assets.Factory.AssetCreationStatus : int
+public TT_Lab.Assets.Factory.AssetCreationStatus.Failed = 1
+public TT_Lab.Assets.Factory.AssetCreationStatus.Success = 0
+public sealed class TT_Lab.Assets.Factory.ChunkBuild
+public TT_Lab.Assets.LevelChunk TT_Lab.Assets.Factory.ChunkBuild.Chunk { get; }
+public TT_Lab.Assets.Factory.ITwinItemFactory TT_Lab.Assets.Factory.ChunkBuild.Factory { get; }
+public bool TT_Lab.Assets.Factory.ChunkBuild.IsDefault { get; }
+public TT_Lab.Project.Project.GamePlatform TT_Lab.Assets.Factory.ChunkBuild.Platform { get; }
+public Twinsanity.TwinsanityInterchange.Interfaces.ITwinSection TT_Lab.Assets.Factory.ChunkBuild.Resources { get; }
+public Twinsanity.TwinsanityInterchange.Interfaces.ITwinSection TT_Lab.Assets.Factory.ChunkBuild.Scenery { get; }
+public enum TT_Lab.Assets.Factory.ChunkFile : int
+public TT_Lab.Assets.Factory.ChunkFile.Resources = 0
+public TT_Lab.Assets.Factory.ChunkFile.Scenery = 1
+public readonly record struct TT_Lab.Assets.Factory.ChunkSlot : System.IEquatable<TT_Lab.Assets.Factory.ChunkSlot>
+public TT_Lab.Assets.Factory.ChunkSlot.ctor(TT_Lab.Assets.Factory.ChunkFile, uint[], uint)
+public void TT_Lab.Assets.Factory.ChunkSlot.Deconstruct(out TT_Lab.Assets.Factory.ChunkFile, out uint[], out uint)
+public bool TT_Lab.Assets.Factory.ChunkSlot.Equals(TT_Lab.Assets.Factory.ChunkSlot)
+public override bool TT_Lab.Assets.Factory.ChunkSlot.Equals(object)
+public TT_Lab.Assets.Factory.ChunkFile TT_Lab.Assets.Factory.ChunkSlot.File { get; init; }
+public override int TT_Lab.Assets.Factory.ChunkSlot.GetHashCode()
+public uint TT_Lab.Assets.Factory.ChunkSlot.Item { get; init; }
+public static TT_Lab.Assets.Factory.ChunkSlot TT_Lab.Assets.Factory.ChunkSlot.SceneryUnused(uint)
+public uint[] TT_Lab.Assets.Factory.ChunkSlot.Sections { get; init; }
+public override string TT_Lab.Assets.Factory.ChunkSlot.ToString()
+public static bool TT_Lab.Assets.Factory.ChunkSlot.op_Equality(TT_Lab.Assets.Factory.ChunkSlot, TT_Lab.Assets.Factory.ChunkSlot)
+public static bool TT_Lab.Assets.Factory.ChunkSlot.op_Inequality(TT_Lab.Assets.Factory.ChunkSlot, TT_Lab.Assets.Factory.ChunkSlot)
+public static class TT_Lab.Assets.Factory.ChunkSlots
+public static void TT_Lab.Assets.Factory.ChunkSlots.Put(TT_Lab.Assets.Factory.ChunkBuild, TT_Lab.Assets.IAsset, TT_Lab.Assets.Factory.ChunkSlot, Twinsanity.TwinsanityInterchange.Interfaces.ITwinItem)
+public interface TT_Lab.Assets.Factory.ITwinItemFactory
+public TT_Lab.Assets.Factory.ChunkBuild TT_Lab.Assets.Factory.ITwinItemFactory.Chunk { get; }
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout.ITwinAIPath TT_Lab.Assets.Factory.ITwinItemFactory.GenerateAIPath(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout.ITwinAIPosition TT_Lab.Assets.Factory.ITwinItemFactory.GenerateAIPosition(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.ITwinAnimation TT_Lab.Assets.Factory.ITwinItemFactory.GenerateAnimation(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout.ITwinCamera TT_Lab.Assets.Factory.ITwinItemFactory.GenerateCamera(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.ITwinCollision TT_Lab.Assets.Factory.ITwinItemFactory.GenerateCollision(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.ITwinDefaultParticle TT_Lab.Assets.Factory.ITwinItemFactory.GenerateDefaultParticle(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.SM.ITwinDynamicScenery TT_Lab.Assets.Factory.ITwinItemFactory.GenerateDynamicScenery(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.ITwinPSF TT_Lab.Assets.Factory.ITwinItemFactory.GenerateFont(System.Collections.Generic.List<Twinsanity.TwinsanityInterchange.Interfaces.ITwinPTC>, System.Collections.Generic.List<Twinsanity.TwinsanityInterchange.Common.VectorCharacterData>, int)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout.ITwinInstance TT_Lab.Assets.Factory.ITwinItemFactory.GenerateInstance(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.ITwinLOD TT_Lab.Assets.Factory.ITwinItemFactory.GenerateLOD(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.SM.ITwinLink TT_Lab.Assets.Factory.ITwinItemFactory.GenerateLink(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.ITwinMaterial TT_Lab.Assets.Factory.ITwinItemFactory.GenerateMaterial(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.ITwinMesh TT_Lab.Assets.Factory.ITwinItemFactory.GenerateMesh(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.ITwinOGI TT_Lab.Assets.Factory.ITwinItemFactory.GenerateOGI(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.ITwinObject TT_Lab.Assets.Factory.ITwinItemFactory.GenerateObject(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.ITwinPSM TT_Lab.Assets.Factory.ITwinItemFactory.GeneratePSM(System.Collections.Generic.List<Twinsanity.TwinsanityInterchange.Interfaces.ITwinPTC>)
+public Twinsanity.TwinsanityInterchange.Interfaces.ITwinPTC TT_Lab.Assets.Factory.ITwinItemFactory.GeneratePTC(uint, uint, Twinsanity.TwinsanityInterchange.Interfaces.Items.ITwinTexture, Twinsanity.TwinsanityInterchange.Interfaces.Items.ITwinMaterial)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.ITwinParticle TT_Lab.Assets.Factory.ITwinItemFactory.GenerateParticle(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout.ITwinPath TT_Lab.Assets.Factory.ITwinItemFactory.GeneratePath(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout.ITwinPosition TT_Lab.Assets.Factory.ITwinItemFactory.GeneratePosition(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.ITwinRigidModel TT_Lab.Assets.Factory.ITwinItemFactory.GenerateRigidModel(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.SM.ITwinScenery TT_Lab.Assets.Factory.ITwinItemFactory.GenerateScenery(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.ITwinSkydome TT_Lab.Assets.Factory.ITwinItemFactory.GenerateSkydome(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.ITwinSound TT_Lab.Assets.Factory.ITwinItemFactory.GenerateSound()
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout.ITwinSurface TT_Lab.Assets.Factory.ITwinItemFactory.GenerateSurface(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout.ITwinTemplate TT_Lab.Assets.Factory.ITwinItemFactory.GenerateTemplate(System.IO.Stream)
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.ITwinTexture TT_Lab.Assets.Factory.ITwinItemFactory.GenerateTexture()
+public Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout.ITwinTrigger TT_Lab.Assets.Factory.ITwinItemFactory.GenerateTrigger(System.IO.Stream)
+public TT_Lab.Assets.Package TT_Lab.Assets.Factory.ITwinItemFactory.GlobalPackage { get; }
+public TT_Lab.Project.Project.GamePlatform TT_Lab.Assets.Factory.ITwinItemFactory.Platform { get; }
+public TT_Lab.Project.Build.BuildRun TT_Lab.Assets.Factory.ITwinItemFactory.Run { get; }
+public class TT_Lab.Assets.Folder : TT_Lab.Assets.SerializableAsset, System.IDisposable, TT_Lab.AssetData.IDocumentModel, TT_Lab.Assets.IAsset
+public TT_Lab.Assets.Folder.ctor()
+public System.Collections.Generic.List<TT_Lab.Assets.LabURI> TT_Lab.Assets.Folder.Children { get; set; }
+public T TT_Lab.Assets.Folder.FindAndGetChild<T>(string) where T : TT_Lab.Assets.IAsset
+public TT_Lab.Assets.LabURI TT_Lab.Assets.Folder.FindChild(string)
+public TT_Lab.Assets.LabURI TT_Lab.Assets.Folder.FindChild<T>(string) where T : TT_Lab.Assets.IAsset
+public override TT_Lab.AssetData.AbstractAssetData TT_Lab.Assets.Folder.GetData()
+public string TT_Lab.Assets.Folder.GetPath()
+public override string TT_Lab.Assets.Folder.IconPath { get; }
+public TT_Lab.Assets.LabURI TT_Lab.Assets.Folder.Parent { get; set; }
+public override void TT_Lab.Assets.Folder.ResolveChunkResources(TT_Lab.Assets.Factory.ITwinItemFactory, Twinsanity.TwinsanityInterchange.Interfaces.ITwinSection)
+public override uint TT_Lab.Assets.Folder.Section { get; }
+public override void TT_Lab.Assets.Folder.Serialize(TT_Lab.Assets.SerializationFlags = 0)
+public interface TT_Lab.Assets.IAsset : System.IDisposable, TT_Lab.AssetData.IDocumentModel
+public string TT_Lab.Assets.IAsset.AdditionalPath { get; set; }
+public string TT_Lab.Assets.IAsset.Alias { get; set; }
+public string TT_Lab.Assets.IAsset.Chunk { get; }
+public Twinsanity.TwinsanityInterchange.Interfaces.ITwinItem TT_Lab.Assets.IAsset.Export(TT_Lab.Assets.Factory.ITwinItemFactory)
+public string TT_Lab.Assets.IAsset.ExportFileName { get; }
+public void TT_Lab.Assets.IAsset.ExportToFile(TT_Lab.Assets.Factory.ITwinItemFactory, string)
+public uint TT_Lab.Assets.IAsset.ExportTwinID { get; }
+public string TT_Lab.Assets.IAsset.FullDataPath { get; }
+public virtual T TT_Lab.Assets.IAsset.GetData<T>() where T : TT_Lab.AssetData.AbstractAssetData
+public uint TT_Lab.Assets.IAsset.ID { get; set; }
+public string TT_Lab.Assets.IAsset.IconPath { get; }
+public string TT_Lab.Assets.IAsset.InvariantName { get; set; }
+public bool TT_Lab.Assets.IAsset.IsLoaded { get; }
+public int? TT_Lab.Assets.IAsset.LayoutID { get; set; }
+public string TT_Lab.Assets.IAsset.Name { get; }
+public TT_Lab.Assets.LabURI TT_Lab.Assets.IAsset.Package { get; set; }
+public void TT_Lab.Assets.IAsset.ResolveChunkResources(TT_Lab.Assets.Factory.ITwinItemFactory, Twinsanity.TwinsanityInterchange.Interfaces.ITwinSection)
+public uint TT_Lab.Assets.IAsset.Section { get; }
+public void TT_Lab.Assets.IAsset.Serialize(TT_Lab.Assets.SerializationFlags = 0)
+public void TT_Lab.Assets.IAsset.SetData(TT_Lab.AssetData.AbstractAssetData)
+public bool TT_Lab.Assets.IAsset.SkipExport { get; set; }
+public bool TT_Lab.Assets.IAsset.SupportsViewport { get; }
+public System.Type TT_Lab.Assets.IAsset.Type { get; }
+public TT_Lab.Assets.LabURI TT_Lab.Assets.IAsset.URI { get; set; }
+public string TT_Lab.Assets.IAsset.Variation { get; set; }
+public abstract class TT_Lab.Assets.Importing.AssetExporter
+protected TT_Lab.Assets.Importing.AssetExporter.ctor()
+public abstract bool TT_Lab.Assets.Importing.AssetExporter.AppliesTo(TT_Lab.Assets.IAsset)
+public abstract System.Threading.Tasks.Task TT_Lab.Assets.Importing.AssetExporter.ExportAsync(TT_Lab.Assets.IAsset, string, System.Threading.CancellationToken)
+public abstract string TT_Lab.Assets.Importing.AssetExporter.Extension { get; }
+public abstract string TT_Lab.Assets.Importing.AssetExporter.Id { get; }
+public abstract string TT_Lab.Assets.Importing.AssetExporter.Name { get; }
+public static class TT_Lab.Assets.Importing.AssetExporters
+public static void TT_Lab.Assets.Importing.AssetExporters.Register(TT_Lab.Assets.Importing.AssetExporter)
+public abstract class TT_Lab.Assets.Importing.AssetImporter
+protected TT_Lab.Assets.Importing.AssetImporter.ctor()
+public abstract System.Type TT_Lab.Assets.Importing.AssetImporter.AssetType { get; }
+public virtual bool TT_Lab.Assets.Importing.AssetImporter.CanCreate { get; }
+public virtual bool TT_Lab.Assets.Importing.AssetImporter.CanReplace { get; }
+public virtual System.Threading.Tasks.Task TT_Lab.Assets.Importing.AssetImporter.CreateAsync(TT_Lab.Assets.Importing.ImportCreation, System.Threading.CancellationToken)
+public abstract System.Collections.Generic.IReadOnlyList<string> TT_Lab.Assets.Importing.AssetImporter.Extensions { get; }
+public abstract string TT_Lab.Assets.Importing.AssetImporter.Id { get; }
+public abstract string TT_Lab.Assets.Importing.AssetImporter.Name { get; }
+public virtual System.Threading.Tasks.Task TT_Lab.Assets.Importing.AssetImporter.ReplaceAsync(TT_Lab.Assets.IAsset, string, System.Threading.CancellationToken)
+public static class TT_Lab.Assets.Importing.AssetImporters
+public static void TT_Lab.Assets.Importing.AssetImporters.Register(TT_Lab.Assets.Importing.AssetImporter)
+public sealed record TT_Lab.Assets.Importing.ImportCreation : System.IEquatable<TT_Lab.Assets.Importing.ImportCreation>
+public TT_Lab.Assets.Importing.ImportCreation.ctor(TT_Lab.Assets.IAsset, string)
+public TT_Lab.Assets.Importing.ImportCreation TT_Lab.Assets.Importing.ImportCreation.<Clone>$()
+public TT_Lab.Assets.IAsset TT_Lab.Assets.Importing.ImportCreation.Asset { get; init; }
+public void TT_Lab.Assets.Importing.ImportCreation.Deconstruct(out TT_Lab.Assets.IAsset, out string)
+public bool TT_Lab.Assets.Importing.ImportCreation.Equals(TT_Lab.Assets.Importing.ImportCreation)
+public override bool TT_Lab.Assets.Importing.ImportCreation.Equals(object)
+public string TT_Lab.Assets.Importing.ImportCreation.File { get; init; }
+public TT_Lab.Assets.Folder TT_Lab.Assets.Importing.ImportCreation.Folder { get; init; }
+public override int TT_Lab.Assets.Importing.ImportCreation.GetHashCode()
+public override string TT_Lab.Assets.Importing.ImportCreation.ToString()
+public static bool TT_Lab.Assets.Importing.ImportCreation.op_Equality(TT_Lab.Assets.Importing.ImportCreation, TT_Lab.Assets.Importing.ImportCreation)
+public static bool TT_Lab.Assets.Importing.ImportCreation.op_Inequality(TT_Lab.Assets.Importing.ImportCreation, TT_Lab.Assets.Importing.ImportCreation)
+public class TT_Lab.Assets.LabURI : System.IComparable, System.IEquatable<TT_Lab.Assets.LabURI>
+public TT_Lab.Assets.LabURI.ctor()
+public TT_Lab.Assets.LabURI.ctor(string, bool = false)
+public int TT_Lab.Assets.LabURI.CompareTo(object)
+public static TT_Lab.Assets.LabURI TT_Lab.Assets.LabURI.Empty { get; }
+public bool TT_Lab.Assets.LabURI.Equals(TT_Lab.Assets.LabURI)
+public override bool TT_Lab.Assets.LabURI.Equals(object)
+public override int TT_Lab.Assets.LabURI.GetHashCode()
+public string TT_Lab.Assets.LabURI.GetPackageName()
+public override string TT_Lab.Assets.LabURI.ToString()
+public static bool TT_Lab.Assets.LabURI.op_Equality(TT_Lab.Assets.LabURI, TT_Lab.Assets.LabURI)
+public static TT_Lab.Assets.LabURI TT_Lab.Assets.LabURI.op_Explicit(string)
+public static string TT_Lab.Assets.LabURI.op_Implicit(TT_Lab.Assets.LabURI)
+public static bool TT_Lab.Assets.LabURI.op_Inequality(TT_Lab.Assets.LabURI, TT_Lab.Assets.LabURI)
+public class TT_Lab.Assets.LevelChunk : TT_Lab.Assets.SerializableAsset, System.IDisposable, TT_Lab.AssetData.IDocumentModel, TT_Lab.Assets.IAsset
+public TT_Lab.Assets.LevelChunk.ctor()
+public System.Collections.Generic.List<TT_Lab.Assets.LabURI> TT_Lab.Assets.LevelChunk.ChunkResources { get; set; }
+public override void TT_Lab.Assets.LevelChunk.Dispose()
+public string TT_Lab.Assets.LevelChunk.GetChunkPath()
+public override TT_Lab.AssetData.AbstractAssetData TT_Lab.Assets.LevelChunk.GetData()
+public override string TT_Lab.Assets.LevelChunk.IconPath { get; }
+public bool TT_Lab.Assets.LevelChunk.IsGlobalDefaultChunk { get; }
+public override void TT_Lab.Assets.LevelChunk.Save()
+public override uint TT_Lab.Assets.LevelChunk.Section { get; }
+public override void TT_Lab.Assets.LevelChunk.Serialize(TT_Lab.Assets.SerializationFlags = 0)
+public TT_Lab.Assets.LabURI TT_Lab.Assets.LevelChunk.Skydome { get; set; }
+public class TT_Lab.Assets.Package : TT_Lab.Assets.SerializableAsset, System.IDisposable, TT_Lab.AssetData.IDocumentModel, TT_Lab.Assets.IAsset
+public TT_Lab.Assets.Package.ctor()
+public System.Collections.Generic.List<TT_Lab.Assets.LabURI> TT_Lab.Assets.Package.Dependencies { get; }
+public bool TT_Lab.Assets.Package.Enabled { get; set; }
+public override TT_Lab.AssetData.AbstractAssetData TT_Lab.Assets.Package.GetData()
+public TT_Lab.Assets.Folder TT_Lab.Assets.Package.GetPackageFolder()
+public override string TT_Lab.Assets.Package.IconPath { get; }
+public override uint TT_Lab.Assets.Package.Section { get; }
+public override void TT_Lab.Assets.Package.Serialize(TT_Lab.Assets.SerializationFlags = 0)
+public abstract class TT_Lab.Assets.Raw.RawItemFormat
+protected TT_Lab.Assets.Raw.RawItemFormat.ctor()
+public abstract object TT_Lab.Assets.Raw.RawItemFormat.Decode(System.ReadOnlySpan<byte>, TT_Lab.Project.Project.GamePlatform)
+public abstract byte[] TT_Lab.Assets.Raw.RawItemFormat.Encode(object, TT_Lab.Project.Project.GamePlatform)
+public abstract string TT_Lab.Assets.Raw.RawItemFormat.Id { get; }
+public abstract string TT_Lab.Assets.Raw.RawItemFormat.Name { get; }
+public abstract bool TT_Lab.Assets.Raw.RawItemFormat.Reads(TT_Lab.Assets.Factory.ChunkSlot, TT_Lab.Project.Project.GamePlatform)
+public static class TT_Lab.Assets.Raw.RawItemFormats
+public static void TT_Lab.Assets.Raw.RawItemFormats.Register(TT_Lab.Assets.Raw.RawItemFormat)
+public abstract class TT_Lab.Assets.SerializableAsset : System.IDisposable, TT_Lab.AssetData.IDocumentModel, TT_Lab.Assets.IAsset
+protected TT_Lab.Assets.SerializableAsset.ctor()
+public string TT_Lab.Assets.SerializableAsset.AdditionalPath { get; set; }
+public string TT_Lab.Assets.SerializableAsset.Alias { get; set; }
+public TT_Lab.AssetData.AbstractAssetData TT_Lab.Assets.SerializableAsset.AssetData { get; set; }
+public string TT_Lab.Assets.SerializableAsset.Chunk { get; set; }
+protected virtual string TT_Lab.Assets.SerializableAsset.DataExt { get; }
+protected string TT_Lab.Assets.SerializableAsset.DataLoadPath { get; }
+public virtual void TT_Lab.Assets.SerializableAsset.Dispose()
+public string TT_Lab.Assets.SerializableAsset.DocumentName { get; }
+public virtual Twinsanity.TwinsanityInterchange.Interfaces.ITwinItem TT_Lab.Assets.SerializableAsset.Export(TT_Lab.Assets.Factory.ITwinItemFactory)
+public string TT_Lab.Assets.SerializableAsset.ExportFileName { get; }
+public virtual void TT_Lab.Assets.SerializableAsset.ExportToFile(TT_Lab.Assets.Factory.ITwinItemFactory, string)
+public uint TT_Lab.Assets.SerializableAsset.ExportTwinID { get; }
+public string TT_Lab.Assets.SerializableAsset.FullDataPath { get; }
+public abstract TT_Lab.AssetData.AbstractAssetData TT_Lab.Assets.SerializableAsset.GetData()
+public uint TT_Lab.Assets.SerializableAsset.ID { get; set; }
+public virtual string TT_Lab.Assets.SerializableAsset.IconPath { get; }
+public string TT_Lab.Assets.SerializableAsset.InvariantName { get; set; }
+public bool TT_Lab.Assets.SerializableAsset.IsLoaded { get; }
+public int? TT_Lab.Assets.SerializableAsset.LayoutID { get; set; }
+public string TT_Lab.Assets.SerializableAsset.Name { get; }
+public TT_Lab.Assets.LabURI TT_Lab.Assets.SerializableAsset.Package { get; set; }
+public virtual void TT_Lab.Assets.SerializableAsset.ResolveChunkResources(TT_Lab.Assets.Factory.ITwinItemFactory, Twinsanity.TwinsanityInterchange.Interfaces.ITwinSection)
+public virtual void TT_Lab.Assets.SerializableAsset.Save()
+public abstract uint TT_Lab.Assets.SerializableAsset.Section { get; }
+public virtual void TT_Lab.Assets.SerializableAsset.Serialize(TT_Lab.Assets.SerializationFlags = 0)
+public virtual void TT_Lab.Assets.SerializableAsset.SetData(TT_Lab.AssetData.AbstractAssetData)
+public bool TT_Lab.Assets.SerializableAsset.SkipExport { get; set; }
+public virtual bool TT_Lab.Assets.SerializableAsset.SupportsViewport { get; }
+protected virtual string TT_Lab.Assets.SerializableAsset.TwinDataExt { get; }
+public System.Type TT_Lab.Assets.SerializableAsset.Type { get; set; }
+public TT_Lab.Assets.LabURI TT_Lab.Assets.SerializableAsset.URI { get; set; }
+public string TT_Lab.Assets.SerializableAsset.Variation { get; set; }
+public enum TT_Lab.Assets.SerializationFlags : int
+public TT_Lab.Assets.SerializationFlags.FixReferences = 4
+public TT_Lab.Assets.SerializationFlags.None = 0
+public TT_Lab.Assets.SerializationFlags.PreserveData = 8
+public TT_Lab.Assets.SerializationFlags.SaveData = 2
+public TT_Lab.Assets.SerializationFlags.SetDirectoryToAssets = 1
+public sealed class TT_Lab.Assets.TypeKeyAliasAttribute : System.Attribute
+public TT_Lab.Assets.TypeKeyAliasAttribute.ctor(string)
+public string TT_Lab.Assets.TypeKeyAliasAttribute.Key { get; }
+public static class TT_Lab.Assets.TypeKeys
+public static string TT_Lab.Assets.TypeKeys.KeyOf(System.Type)
+public static System.Type TT_Lab.Assets.TypeKeys.Resolve(string)
+public enum TT_Lab.Attributes.DeletedReferenceAction : int
+public TT_Lab.Attributes.DeletedReferenceAction.Clear = 1
+public TT_Lab.Attributes.DeletedReferenceAction.Remove = 2
+public TT_Lab.Attributes.DeletedReferenceAction.ReplaceWithPlaceholder = 0
+public class TT_Lab.Attributes.EditableAttribute : System.Attribute
+public TT_Lab.Attributes.EditableAttribute.ctor()
+public string TT_Lab.Attributes.EditableAttribute.Caption { get; init; }
+public string TT_Lab.Attributes.EditableAttribute.Editor { get; init; }
+public string TT_Lab.Attributes.EditableAttribute.Hint { get; init; }
+public bool TT_Lab.Attributes.EditableAttribute.IsComputed { get; init; }
+public bool TT_Lab.Attributes.EditableAttribute.IsConstructible { get; init; }
+public bool TT_Lab.Attributes.EditableAttribute.IsCopiedWhole { get; init; }
+public int TT_Lab.Attributes.EditableAttribute.MaxLinkGraphDepth { get; init; }
+public TT_Lab.Attributes.EditorOrientation TT_Lab.Attributes.EditableAttribute.Orientation { get; init; }
+public static class TT_Lab.Attributes.EditorKeys
+public const string TT_Lab.Attributes.EditorKeys.ActivatedShaders = "ActivatedShaders"
+public const string TT_Lab.Attributes.EditorKeys.Angle = "Angle"
+public const string TT_Lab.Attributes.EditorKeys.Behaviour = "Behaviour"
+public const string TT_Lab.Attributes.EditorKeys.ChunkResources = "ChunkResources"
+public const string TT_Lab.Attributes.EditorKeys.Code = "Code"
+public const string TT_Lab.Attributes.EditorKeys.DefaultParticleSystem = "DefaultParticleSystem"
+public const string TT_Lab.Attributes.EditorKeys.Fog = "Fog"
+public const string TT_Lab.Attributes.EditorKeys.Font = "Font"
+public const string TT_Lab.Attributes.EditorKeys.Layout = "Layout"
+public const string TT_Lab.Attributes.EditorKeys.LightColor = "LightColor"
+public const string TT_Lab.Attributes.EditorKeys.ObjectSubType = "ObjectSubType"
+public const string TT_Lab.Attributes.EditorKeys.OgiAnimation = "OgiAnimation"
+public const string TT_Lab.Attributes.EditorKeys.OgiAnimations = "OgiAnimations"
+public const string TT_Lab.Attributes.EditorKeys.ParticleBlendMode = "ParticleBlendMode"
+public const string TT_Lab.Attributes.EditorKeys.ParticleCurve = "ParticleCurve"
+public const string TT_Lab.Attributes.EditorKeys.ParticleDrawList = "ParticleDrawList"
+public const string TT_Lab.Attributes.EditorKeys.ParticleGradient = "ParticleGradient"
+public const string TT_Lab.Attributes.EditorKeys.ParticleSystem = "ParticleSystem"
+public const string TT_Lab.Attributes.EditorKeys.ParticleSystemName = "ParticleSystemName"
+public const string TT_Lab.Attributes.EditorKeys.ParticleTexture = "ParticleTexture"
+public const string TT_Lab.Attributes.EditorKeys.Psm = "Psm"
+public const string TT_Lab.Attributes.EditorKeys.RenderBucket = "RenderBucket"
+public const string TT_Lab.Attributes.EditorKeys.SampleRate = "SampleRate"
+public const string TT_Lab.Attributes.EditorKeys.SaveIconAnimation = "SaveIconAnimation"
+public const string TT_Lab.Attributes.EditorKeys.ShaderAnimation = "ShaderAnimation"
+public const string TT_Lab.Attributes.EditorKeys.SoundEffect = "SoundEffect"
+public const string TT_Lab.Attributes.EditorKeys.SplineSample = "SplineSample"
+public const string TT_Lab.Attributes.EditorKeys.TextFile = "TextFile"
+public const string TT_Lab.Attributes.EditorKeys.Texture = "Texture"
+public const string TT_Lab.Attributes.EditorKeys.TriggerMessageRunner = "TriggerMessageRunner"
+public enum TT_Lab.Attributes.EditorOrientation : int
+public TT_Lab.Attributes.EditorOrientation.Bottom = 3
+public TT_Lab.Attributes.EditorOrientation.Left = 0
+public TT_Lab.Attributes.EditorOrientation.Right = 2
+public TT_Lab.Attributes.EditorOrientation.Top = 1
+public class TT_Lab.Attributes.EditorParamAttribute : System.Attribute
+public TT_Lab.Attributes.EditorParamAttribute.ctor(string, object)
+public string TT_Lab.Attributes.EditorParamAttribute.Param { get; }
+public object TT_Lab.Attributes.EditorParamAttribute.Value { get; }
+public class TT_Lab.Attributes.EditorParamWrappers.EditorCaptionInAttribute : TT_Lab.Attributes.EditorParamWrappers.EditorParamWrapperBaseAttribute
+public TT_Lab.Attributes.EditorParamWrappers.EditorCaptionInAttribute.ctor(string, string = null, string = null)
+public string TT_Lab.Attributes.EditorParamWrappers.EditorCaptionInAttribute.Caption { get; }
+public string TT_Lab.Attributes.EditorParamWrappers.EditorCaptionInAttribute.EditorName { get; }
+public string TT_Lab.Attributes.EditorParamWrappers.EditorCaptionInAttribute.Hint { get; }
+public class TT_Lab.Attributes.EditorParamWrappers.EditorCollectionItemPrefixAttribute : TT_Lab.Attributes.EditorParamWrappers.EditorParamWrapperBaseAttribute
+public TT_Lab.Attributes.EditorParamWrappers.EditorCollectionItemPrefixAttribute.ctor(string)
+public string TT_Lab.Attributes.EditorParamWrappers.EditorCollectionItemPrefixAttribute.Caption { get; }
+public class TT_Lab.Attributes.EditorParamWrappers.EditorHiddenAttribute : TT_Lab.Attributes.EditorParamWrappers.EditorParamWrapperBaseAttribute
+public TT_Lab.Attributes.EditorParamWrappers.EditorHiddenAttribute.ctor()
+public class TT_Lab.Attributes.EditorParamWrappers.EditorHiddenInAttribute : TT_Lab.Attributes.EditorParamWrappers.EditorParamWrapperBaseAttribute
+public TT_Lab.Attributes.EditorParamWrappers.EditorHiddenInAttribute.ctor(string, bool = true)
+public string TT_Lab.Attributes.EditorParamWrappers.EditorHiddenInAttribute.EditorName { get; }
+public bool TT_Lab.Attributes.EditorParamWrappers.EditorHiddenInAttribute.PartialComparison { get; }
+public class TT_Lab.Attributes.EditorParamWrappers.EditorHiddenWhenAttribute : TT_Lab.Attributes.EditorParamWrappers.EditorParamWrapperBaseAttribute
+public TT_Lab.Attributes.EditorParamWrappers.EditorHiddenWhenAttribute.ctor(string)
+public string TT_Lab.Attributes.EditorParamWrappers.EditorHiddenWhenAttribute.ConditionMember { get; }
+public abstract class TT_Lab.Attributes.EditorParamWrappers.EditorParamWrapperBaseAttribute : System.Attribute
+protected TT_Lab.Attributes.EditorParamWrappers.EditorParamWrapperBaseAttribute.ctor()
+public class TT_Lab.Attributes.EditorParamWrappers.EditorReadOnlyAttribute : TT_Lab.Attributes.EditorParamWrappers.EditorParamWrapperBaseAttribute
+public TT_Lab.Attributes.EditorParamWrappers.EditorReadOnlyAttribute.ctor()
+public static class TT_Lab.Attributes.EditorParams
+public const string TT_Lab.Attributes.EditorParams.AgentLabCommandsOnly = "CODE_EDITOR_AGENT_LAB_COMMANDS_ONLY"
+public const string TT_Lab.Attributes.EditorParams.BrowseExcludeOwnerChunk = "URI_LINK_FIELD_BROWSE_EXCLUDE_OWNER_CHUNK"
+public const string TT_Lab.Attributes.EditorParams.BrowseExcludeWhen = "URI_LINK_FIELD_BROWSE_EXCLUDE_WHEN"
+public const string TT_Lab.Attributes.EditorParams.BrowseScope = "URI_LINK_FIELD_BROWSE_SCOPE"
+public const string TT_Lab.Attributes.EditorParams.BrowseType = "URI_LINK_FIELD_BROWSE_TYPE_NAME"
+public const string TT_Lab.Attributes.EditorParams.ElementEditor = "DOCUMENT_COLLECTION_ELEMENT_EDITOR"
+public const string TT_Lab.Attributes.EditorParams.ExplicitOrder = "DOCUMENT_MODEL_EXPLICIT_ORDER"
+public const string TT_Lab.Attributes.EditorParams.IncludeEmpty = "URI_LINK_FIELD_BROWSE_INCLUDE_EMPTY"
+public const string TT_Lab.Attributes.EditorParams.Inline = "DOCUMENT_MODEL_INLINE"
+public const string TT_Lab.Attributes.EditorParams.IsCollectionEditable = "DOCUMENT_COLLECTION_IS_EDITABLE"
+public const string TT_Lab.Attributes.EditorParams.ItemCaptionField = "DOCUMENT_COLLECTION_ITEM_CAPTION_FIELD"
+public const string TT_Lab.Attributes.EditorParams.ItemCaptionPrefix = "DOCUMENT_COLLECTION_FIELD_ITEM_CAPTION_PREFIX"
+public const string TT_Lab.Attributes.EditorParams.ItemIndexAsChars = "DOCUMENT_COLLECTION_ITEM_INDEX_AS_CHARS"
+public const string TT_Lab.Attributes.EditorParams.MaxCount = "DOCUMENT_COLLECTION_MAX_COUNT"
+public const string TT_Lab.Attributes.EditorParams.OpenInInspector = "URI_LINK_FIELD_OPEN_IN_INSPECTOR"
+public const string TT_Lab.Attributes.EditorParams.TextFieldAsciiOnly = "TEXT_FIELD_ASCII_ONLY"
+public const string TT_Lab.Attributes.EditorParams.TextFieldConverter = "TEXT_FIELD_CONVERTER_TYPE_NAME"
+public const string TT_Lab.Attributes.EditorParams.TextFieldNumberRange = "TEXT_FIELD_NUMBER_RANGE"
+public const string TT_Lab.Attributes.EditorParams.TextFieldStringLength = "TEXT_FIELD_STRING_LENGTH"
+public const string TT_Lab.Attributes.EditorParams.ValidateAgentLabCode = "CODE_EDITOR_VALIDATE_AGENT_LAB_CODE"
+public enum TT_Lab.Attributes.LinkScope : int
+public TT_Lab.Attributes.LinkScope.Chunk = 2
+public TT_Lab.Attributes.LinkScope.Document = 1
+public TT_Lab.Attributes.LinkScope.Project = 0
+public enum TT_Lab.Attributes.ListOverride : int
+public TT_Lab.Attributes.ListOverride.ByKey = 1
+public TT_Lab.Attributes.ListOverride.ByUri = 0
+public sealed class TT_Lab.Attributes.NoChunkOverridesAttribute : System.Attribute
+public TT_Lab.Attributes.NoChunkOverridesAttribute.ctor()
+public class TT_Lab.Attributes.OnReferenceDeletedAttribute : System.Attribute
+public TT_Lab.Attributes.OnReferenceDeletedAttribute.ctor(TT_Lab.Attributes.DeletedReferenceAction)
+public TT_Lab.Attributes.DeletedReferenceAction TT_Lab.Attributes.OnReferenceDeletedAttribute.Action { get; }
+public sealed class TT_Lab.Attributes.OverrideListAttribute : System.Attribute
+public TT_Lab.Attributes.OverrideListAttribute.ctor(TT_Lab.Attributes.ListOverride)
+public string TT_Lab.Attributes.OverrideListAttribute.Key { get; set; }
+public TT_Lab.Attributes.ListOverride TT_Lab.Attributes.OverrideListAttribute.Kind { get; }
+public bool TT_Lab.Attributes.OverrideListAttribute.Ordered { get; set; }
+public abstract class TT_Lab.Attributes.ReadRule<TOwner> where TOwner : class
+protected TT_Lab.Attributes.ReadRule.ctor()
+protected abstract bool TT_Lab.Attributes.ReadRule.IsRead(TOwner)
+protected virtual bool TT_Lab.Attributes.ReadRule.IsRead(TOwner, object)
+public System.Type TT_Lab.Attributes.ReadRule.OwnerType { get; }
+public sealed class TT_Lab.Attributes.ReadWhenAttribute : System.Attribute
+public TT_Lab.Attributes.ReadWhenAttribute.ctor(System.Type, string)
+public string TT_Lab.Attributes.ReadWhenAttribute.LinkedField { get; }
+public System.Type TT_Lab.Attributes.ReadWhenAttribute.Rule { get; }
+public class TT_Lab.Attributes.ReferencesAssetsAttribute : System.Attribute
+public TT_Lab.Attributes.ReferencesAssetsAttribute.ctor()
+public class TT_Lab.Attributes.SupportsViewportAttribute : System.Attribute
+public TT_Lab.Attributes.SupportsViewportAttribute.ctor()
+public static class TT_Lab.Log
+public static void TT_Lab.Log.WriteLine(string, TT_Lab.Log.LogType = 0)
+public enum TT_Lab.Log.LogType : int
+public TT_Lab.Log.LogType.Debug = 3
+public TT_Lab.Log.LogType.Error = 2
+public TT_Lab.Log.LogType.Info = 0
+public TT_Lab.Log.LogType.Trace = 4
+public TT_Lab.Log.LogType.Warning = 1
+public sealed class TT_Lab.Plugins.CorePluginContext
+public string TT_Lab.Plugins.CorePluginContext.DataFolder { get; }
+public void TT_Lab.Plugins.CorePluginContext.Log(string, TT_Lab.Log.LogType = 0)
+public TT_Lab.Plugins.PluginInfo TT_Lab.Plugins.CorePluginContext.Plugin { get; }
+public event System.Action<TT_Lab.Project.IProject> TT_Lab.Plugins.CorePluginContext.ProjectClosing
+public event System.Action<TT_Lab.Project.IProject> TT_Lab.Plugins.CorePluginContext.ProjectOpened
+public TT_Lab.Plugins.PluginSettings TT_Lab.Plugins.CorePluginContext.Settings { get; }
+public interface TT_Lab.Plugins.ICorePlugin
+public void TT_Lab.Plugins.ICorePlugin.Register(TT_Lab.Plugins.CorePluginContext)
+public static class TT_Lab.Plugins.PluginApi
+public const int TT_Lab.Plugins.PluginApi.OldestCore = 1
+public const int TT_Lab.Plugins.PluginApi.OldestEditor = 1
+public const int TT_Lab.Plugins.PluginApi.Version = 1
+public sealed record TT_Lab.Plugins.PluginInfo : System.IEquatable<TT_Lab.Plugins.PluginInfo>
+public TT_Lab.Plugins.PluginInfo.ctor(string, string, string, int, string, TT_Lab.Plugins.PluginSource)
+public TT_Lab.Plugins.PluginInfo TT_Lab.Plugins.PluginInfo.<Clone>$()
+public void TT_Lab.Plugins.PluginInfo.Deconstruct(out string, out string, out string, out int, out string, out TT_Lab.Plugins.PluginSource)
+public bool TT_Lab.Plugins.PluginInfo.Equals(TT_Lab.Plugins.PluginInfo)
+public override bool TT_Lab.Plugins.PluginInfo.Equals(object)
+public string TT_Lab.Plugins.PluginInfo.Folder { get; init; }
+public override int TT_Lab.Plugins.PluginInfo.GetHashCode()
+public string TT_Lab.Plugins.PluginInfo.Id { get; init; }
+public string TT_Lab.Plugins.PluginInfo.Name { get; init; }
+public int TT_Lab.Plugins.PluginInfo.PluginApi { get; init; }
+public TT_Lab.Plugins.PluginSource TT_Lab.Plugins.PluginInfo.Source { get; init; }
+public override string TT_Lab.Plugins.PluginInfo.ToString()
+public string TT_Lab.Plugins.PluginInfo.Version { get; init; }
+public static bool TT_Lab.Plugins.PluginInfo.op_Equality(TT_Lab.Plugins.PluginInfo, TT_Lab.Plugins.PluginInfo)
+public static bool TT_Lab.Plugins.PluginInfo.op_Inequality(TT_Lab.Plugins.PluginInfo, TT_Lab.Plugins.PluginInfo)
+public sealed class TT_Lab.Plugins.PluginSettings
+public T TT_Lab.Plugins.PluginSettings.Get<T>(string, T = null)
+public void TT_Lab.Plugins.PluginSettings.Set<T>(string, T)
+public enum TT_Lab.Plugins.PluginSource : int
+public TT_Lab.Plugins.PluginSource.Development = 1
+public TT_Lab.Plugins.PluginSource.Installed = 0
+public TT_Lab.Plugins.PluginSource.Mod = 2
+public sealed class TT_Lab.Project.Build.BuildRun
+public System.Threading.CancellationToken TT_Lab.Project.Build.BuildRun.CancellationToken { get; }
+public TT_Lab.Assets.LevelChunk TT_Lab.Project.Build.BuildRun.Chunk { get; }
+public string TT_Lab.Project.Build.BuildRun.FilesFolder { get; }
+public TT_Lab.Project.Project.GamePlatform TT_Lab.Project.Build.BuildRun.Platform { get; }
+public TT_Lab.Project.IProject TT_Lab.Project.Build.BuildRun.Project { get; }
+public abstract class TT_Lab.Project.Build.BuildStep
+protected TT_Lab.Project.Build.BuildStep.ctor()
+public virtual string TT_Lab.Project.Build.BuildStep.ChunkFingerprint(TT_Lab.Assets.LevelChunk, TT_Lab.Project.Project.GamePlatform)
+public virtual void TT_Lab.Project.Build.BuildStep.ChunkResolved(TT_Lab.Assets.Factory.ChunkBuild)
+public virtual void TT_Lab.Project.Build.BuildStep.FilesWritten(TT_Lab.Project.Build.BuildRun)
+public virtual void TT_Lab.Project.Build.BuildStep.Finished(TT_Lab.Project.Build.BuildRun, bool)
+public abstract string TT_Lab.Project.Build.BuildStep.Id { get; }
+public virtual void TT_Lab.Project.Build.BuildStep.ImageStaging(TT_Lab.Project.Build.ImageRun)
+public abstract string TT_Lab.Project.Build.BuildStep.Name { get; }
+public virtual int TT_Lab.Project.Build.BuildStep.Order { get; }
+public virtual void TT_Lab.Project.Build.BuildStep.Starting(TT_Lab.Project.Build.BuildRun)
+public static class TT_Lab.Project.Build.BuildSteps
+public static void TT_Lab.Project.Build.BuildSteps.Register(TT_Lab.Project.Build.BuildStep)
+public sealed class TT_Lab.Project.Build.ImageRun
+public TT_Lab.Project.Project.GamePlatform TT_Lab.Project.Build.ImageRun.Platform { get; }
+public TT_Lab.Project.IProject TT_Lab.Project.Build.ImageRun.Project { get; }
+public void TT_Lab.Project.Build.ImageRun.ReplaceFile(string, string)
+public string TT_Lab.Project.Build.ImageRun.StagingFolder { get; }
+public void TT_Lab.Project.Build.ImageRun.WriteFile(string, System.Action<System.IO.Stream>)
+public interface TT_Lab.Project.IProject
+public TT_Lab.Assets.AssetManager TT_Lab.Project.IProject.AssetManager { get; }
+public TT_Lab.Assets.Package TT_Lab.Project.IProject.BasePackage { get; }
+public string TT_Lab.Project.IProject.DiscContentPathPS2 { get; }
+public string TT_Lab.Project.IProject.DiscContentPathXbox { get; }
+public TT_Lab.Assets.Package TT_Lab.Project.IProject.GlobalPackagePS2 { get; }
+public TT_Lab.Assets.Package TT_Lab.Project.IProject.GlobalPackageXbox { get; }
+public bool TT_Lab.Project.IProject.IsComposed { get; }
+public System.DateTime TT_Lab.Project.IProject.LastModified { get; }
+public bool TT_Lab.Project.IProject.LegacyMode { get; }
+public string TT_Lab.Project.IProject.Name { get; }
+public string TT_Lab.Project.IProject.Path { get; }
+public string TT_Lab.Project.IProject.ProjectPath { get; }
+public TT_Lab.Assets.Package TT_Lab.Project.IProject.Ps2Package { get; }
+public System.Guid TT_Lab.Project.IProject.UUID { get; }
+public string TT_Lab.Project.IProject.Version { get; }
+public TT_Lab.Project.Project.GamePlatform TT_Lab.Project.IProject.VersionOf(TT_Lab.Assets.IAsset)
+public TT_Lab.Assets.Package TT_Lab.Project.IProject.XboxPackage { get; }
+public interface TT_Lab.Project.Links.ILinkExtractor
+public void TT_Lab.Project.Links.ILinkExtractor.Extract(TT_Lab.Project.Links.LinkHolder, TT_Lab.Project.Links.LinkSink)
+public System.Collections.Generic.IEnumerable<TT_Lab.Project.Links.LinkLocation> TT_Lab.Project.Links.ILinkExtractor.Locate(TT_Lab.Project.Links.LinkHolder)
+public bool TT_Lab.Project.Links.ILinkExtractor.Reads(TT_Lab.Project.Links.LinkHolder)
+public interface TT_Lab.Project.Links.ILinkRewriter
+public byte[] TT_Lab.Project.Links.ILinkRewriter.Remap(TT_Lab.Project.Links.LinkHolder, string, byte[], System.Func<string, string>)
+public byte[] TT_Lab.Project.Links.ILinkRewriter.Rewrite(TT_Lab.Project.Links.LinkHolder, string, byte[], System.Collections.Generic.IReadOnlyList<TT_Lab.Project.Links.LinkRewrite>)
+public static class TT_Lab.Project.Links.LinkExtractors
+public const string TT_Lab.Project.Links.LinkExtractors.Data = "data"
+public const string TT_Lab.Project.Links.LinkExtractors.Metadata = "metadata"
+public const string TT_Lab.Project.Links.LinkExtractors.Model = "model"
+public const string TT_Lab.Project.Links.LinkExtractors.ObjectPack = "object-pack"
+public const string TT_Lab.Project.Links.LinkExtractors.Override = "override"
+public const string TT_Lab.Project.Links.LinkExtractors.Prefab = "prefab"
+public const string TT_Lab.Project.Links.LinkExtractors.Profile = "profile"
+public static void TT_Lab.Project.Links.LinkExtractors.Register(string, TT_Lab.Project.Links.ILinkExtractor)
+public const string TT_Lab.Project.Links.LinkExtractors.Script = "script"
+public const string TT_Lab.Project.Links.LinkExtractors.ScriptChild = "script-child"
+public const string TT_Lab.Project.Links.LinkExtractors.ScriptObject = "script-object"
+public const string TT_Lab.Project.Links.LinkExtractors.ScriptParticle = "script-particle"
+public const string TT_Lab.Project.Links.LinkExtractors.ScriptSurface = "script-surface"
+public sealed class TT_Lab.Project.Links.LinkHolder
+public TT_Lab.Assets.IAsset TT_Lab.Project.Links.LinkHolder.Asset { get; }
+public string TT_Lab.Project.Links.LinkHolder.DataFile { get; }
+public string TT_Lab.Project.Links.LinkHolder.File { get; }
+public string TT_Lab.Project.Links.LinkHolder.FullPathOf(string)
+public string TT_Lab.Project.Links.LinkHolder.Key { get; }
+public string TT_Lab.Project.Links.LinkHolder.PrimaryFile { get; }
+public string TT_Lab.Project.Links.LinkHolder.ProjectPath { get; }
+public string TT_Lab.Project.Links.LinkHolder.RelativePathOf(string)
+public override string TT_Lab.Project.Links.LinkHolder.ToString()
+public sealed record TT_Lab.Project.Links.LinkLocation : System.IEquatable<TT_Lab.Project.Links.LinkLocation>
+public TT_Lab.Project.Links.LinkLocation.ctor(string, string, string, Twinsanity.AgentLab.Syntax.TextSpan?, string, bool = false)
+public TT_Lab.Project.Links.LinkLocation TT_Lab.Project.Links.LinkLocation.<Clone>$()
+public void TT_Lab.Project.Links.LinkLocation.Deconstruct(out string, out string, out string, out Twinsanity.AgentLab.Syntax.TextSpan?, out string, out bool)
+public bool TT_Lab.Project.Links.LinkLocation.Equals(TT_Lab.Project.Links.LinkLocation)
+public override bool TT_Lab.Project.Links.LinkLocation.Equals(object)
+public string TT_Lab.Project.Links.LinkLocation.File { get; init; }
+public override int TT_Lab.Project.Links.LinkLocation.GetHashCode()
+public bool TT_Lab.Project.Links.LinkLocation.InString { get; init; }
+public bool TT_Lab.Project.Links.LinkLocation.IsName { get; init; }
+public string TT_Lab.Project.Links.LinkLocation.Kind { get; init; }
+public string TT_Lab.Project.Links.LinkLocation.Path { get; init; }
+public Twinsanity.AgentLab.Syntax.TextSpan? TT_Lab.Project.Links.LinkLocation.Span { get; init; }
+public Twinsanity.AgentLab.AgentLabReferenceSpec TT_Lab.Project.Links.LinkLocation.Spec { get; init; }
+public string TT_Lab.Project.Links.LinkLocation.SubKey { get; init; }
+public string TT_Lab.Project.Links.LinkLocation.Text { get; init; }
+public override string TT_Lab.Project.Links.LinkLocation.ToString()
+public static bool TT_Lab.Project.Links.LinkLocation.op_Equality(TT_Lab.Project.Links.LinkLocation, TT_Lab.Project.Links.LinkLocation)
+public static bool TT_Lab.Project.Links.LinkLocation.op_Inequality(TT_Lab.Project.Links.LinkLocation, TT_Lab.Project.Links.LinkLocation)
+public sealed record TT_Lab.Project.Links.LinkRewrite : System.IEquatable<TT_Lab.Project.Links.LinkRewrite>
+public TT_Lab.Project.Links.LinkRewrite.ctor(TT_Lab.Project.Links.LinkLocation, string)
+public TT_Lab.Project.Links.LinkRewrite TT_Lab.Project.Links.LinkRewrite.<Clone>$()
+public void TT_Lab.Project.Links.LinkRewrite.Deconstruct(out TT_Lab.Project.Links.LinkLocation, out string)
+public bool TT_Lab.Project.Links.LinkRewrite.Equals(TT_Lab.Project.Links.LinkRewrite)
+public override bool TT_Lab.Project.Links.LinkRewrite.Equals(object)
+public override int TT_Lab.Project.Links.LinkRewrite.GetHashCode()
+public TT_Lab.Project.Links.LinkLocation TT_Lab.Project.Links.LinkRewrite.Location { get; init; }
+public override string TT_Lab.Project.Links.LinkRewrite.ToString()
+public string TT_Lab.Project.Links.LinkRewrite.Written { get; init; }
+public static bool TT_Lab.Project.Links.LinkRewrite.op_Equality(TT_Lab.Project.Links.LinkRewrite, TT_Lab.Project.Links.LinkRewrite)
+public static bool TT_Lab.Project.Links.LinkRewrite.op_Inequality(TT_Lab.Project.Links.LinkRewrite, TT_Lab.Project.Links.LinkRewrite)
+public sealed class TT_Lab.Project.Links.LinkSink
+public void TT_Lab.Project.Links.LinkSink.File(string)
+public void TT_Lab.Project.Links.LinkSink.Link(string)
+public void TT_Lab.Project.Links.LinkSink.Link(string, string)
+public void TT_Lab.Project.Links.LinkSink.Partial()
+public class TT_Lab.Project.Project : TT_Lab.Project.IProject
+public enum TT_Lab.Project.Project.GamePlatform : int
+public TT_Lab.Project.Project.GamePlatform.PS2 = 0
+public TT_Lab.Project.Project.GamePlatform.Xbox = 1
+public static class TT_Lab.Project.ProjectContext
+public static TT_Lab.Project.IProject TT_Lab.Project.ProjectContext.Current { get; }
+public sealed class TT_Lab.Util.EmbeddedFiles
+public TT_Lab.Util.EmbeddedFiles.ctor(System.Reflection.Assembly)
+public bool TT_Lab.Util.EmbeddedFiles.Contains(string)
+public System.Collections.Generic.IEnumerable<string> TT_Lab.Util.EmbeddedFiles.GetFilesIn(string)
+public string TT_Lab.Util.EmbeddedFiles.LoadTextFile(string)
+public System.IO.Stream TT_Lab.Util.EmbeddedFiles.Open(string)
