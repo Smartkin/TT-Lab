@@ -734,17 +734,17 @@ namespace TT_Lab.AssetData.Code
                     soundAsset.ResolveChunkResources(factory, codeSection.GetItem<ITwinSection>(soundAsset.Section));
                 }
 
-                // The objects they spawn are in the chunk, a crate's extra life or health, and the ones their scripts name
+                // The objects they spawn are in the chunk, a crate's extra life or health, and the ones their scripts make instances of
                 var spawned = new ScriptChunkResources(factory, codeSection, Owner.URI, resolvesBehaviours: false, mergesReferences: false);
                 spawned.AddObjects(ObjectSlots);
-                spawned.AddReferences(GetPackReferences(factory));
+                spawned.AddReferences(GetPackReferences(factory), Owner);
                 spawned.AddBehaviours(behaviours);
                 spawned.Run();
                 return base.ResolveChunkResources(factory, section, id, layoutId);
             }
 
-            // The objects of its slots and what they refer to, then its behaviours with the graphs they run, then the objects its scripts name
-            // with what they refer to, until nothing new turns up
+            // The objects of its slots and what they refer to, then its behaviours with the graphs they run, then the objects its scripts make
+            // instances of with what they refer to, until nothing new turns up
             var work = new ScriptChunkResources(factory, codeSection, Owner.URI, resolvesBehaviours: true, mergesReferences: true);
             work.AddObjects(ObjectSlots, keepsOwner: true);
             work.ResolveObjects();
@@ -753,7 +753,7 @@ namespace TT_Lab.AssetData.Code
             ScriptChunkResources.AddNew(work.Animations, _animationExportIds.Where(animation => animation != ModelSlot.NoAnimation));
             ScriptChunkResources.AddNew(work.Sounds, SoundSlots.Where(sound => sound != LabURI.Empty));
             work.AddBehaviours(behaviours);
-            work.AddReferences(GetPackReferences(factory));
+            work.AddReferences(GetPackReferences(factory), Owner);
             work.Run();
 
             foreach (var sequence in work.Sequences)

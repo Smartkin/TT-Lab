@@ -163,7 +163,7 @@ public class InstanceTemplateData : AbstractAssetData
             assetManager.GetAssetData<BehaviourGraphData>(behaviour).AddStarter(factory, behavioursSection, assetManager.GetAsset(behaviour).ExportTwinID);
         }
 
-        // The graphs its graphs run and the objects their scripts name
+        // The graphs its graphs run and the objects their scripts make instances of
         var scripts = new ScriptChunkResources(factory, codeSection, ObjectId, resolvesBehaviours: true, mergesReferences: false);
         scripts.AddBehaviours(BehaviourStarters);
         scripts.Run();
