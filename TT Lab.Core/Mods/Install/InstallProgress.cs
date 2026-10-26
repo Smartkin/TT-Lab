@@ -18,9 +18,14 @@ public enum InstallPhase
     Release,
 
     /// <summary>
-    /// The mods extracted, once per version and package, and their files checked
+    /// The mods extracted, once per version and package, and their files checked (once their plugins are loaded)
     /// </summary>
     Mods,
+
+    /// <summary>
+    /// The core parts of the plugins the mods carry loaded, the ones the player allowed to run
+    /// </summary>
+    Plugins,
 
     /// <summary>
     /// The game's packages and the mods' put together into a project
@@ -61,6 +66,7 @@ public sealed record InstallProgress(InstallPhase Phase, string Step, double? Fr
         InstallPhase.Plan => "Checking the mods",
         InstallPhase.Release => "Preparing the game's files",
         InstallPhase.Mods => "Extracting the mods",
+        InstallPhase.Plugins => "Loading the mods' plugins",
         InstallPhase.Compose => "Putting the mods together",
         InstallPhase.Checks => "Checking what the mods change",
         InstallPhase.Build => "Building the game's files",

@@ -18,11 +18,11 @@ using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
 namespace TT_Lab.Tests.Plugins;
 
-// The core parts of plugins mods carry: what an export takes of a loaded plugin (ModProviders.PluginParts), what opening a project needing
-// them does (the user asked once per part, a part allowed copied into the plugins folder, checked and loaded from the copy, a plugin of the
-// plugins folder meeting the need used without asking), adding a mod of another version of one loaded and a shared project's missing mod's
-// part loaded before its files are checked. Each test's plugins are staged under IDs of their own: a plugin loaded stays loaded for the
-// process
+// The core parts of plugins mods carry: what an export takes of a loaded plugin (ModProviders.PluginParts) and carries, what opening a project
+// needing them does (the user asked once per part, a part allowed copied into the plugins folder, checked and loaded from the copy, a plugin
+// of the plugins folder meeting the need used without asking), adding a mod of another version of one loaded, a shared project's missing
+// mod's part loaded before its files are checked, and what an install loads of them. Each test's plugins are staged under IDs of their own:
+// a plugin loaded stays loaded for the process
 [Collection(PluginCollection.Name)]
 public sealed class CarriedPluginsTests(LoadedTestPlugin plugin) : IDisposable
 {
@@ -412,6 +412,110 @@ public sealed class CarriedPluginsTests(LoadedTestPlugin plugin) : IDisposable
             }
 
             RegisterAgain(taken);
+        }
+    }
+
+    // An export carries the core part of a plugin the project needs as Find gives it, the editor part left out, which the mod's manifest
+    // names by its SHA-256, and what's extracted of it is that part
+    [Fact]
+    public async Task AnExportCarriesThePluginsCorePartWithoutItsEditorPart()
+    {
+        var folder = TestPlugins.Stage(_root.Path, "tests.exported", manifest =>
+        {
+            TestPlugins.Entry("QuietCore")(manifest);
+            manifest["Editor"] = new JObject { ["Assembly"] = "editor/Exported.Editor.dll", ["Entry"] = "Exported.Editor.Entry" };
+        });
+        TestPlugins.WriteAssembly(Path.Combine(folder, "editor", "Exported.Editor.dll"), "Exported.Editor", new Version(1, 0, 0, 0), types: ["Exported.Editor.Entry"]);
+        Assert.Equal(PluginState.Loaded, TestPlugins.Load(_root.Path, "tests.exported").State);
+        ProjectPlugins.Mark(Project.Project, "tests.exported", true);
+        Project.WriteRetail();
+        RetailManifest.Write(Project.Project, RetailPackages.Names);
+        var plan = await ModExporter.PlanAsync(Project.Project, new ModInfo { Id = "smartkin.carrier", Name = "Carrier", Version = "1.0.0", Authors = ["Smartkin"] });
+        Assert.True(plan.CanExport, string.Join("; ", plan.Errors));
+
+        var result = await ModExporter.WriteAsync(plan, Path.Combine(_sources.Path, "carrier.ttmod"));
+
+        using var package = ModPackage.Open(result.Path);
+        var carried = Assert.Single(package.Manifest.Plugins);
+        var part = ModProviders.PluginParts!.Find("tests.exported", "1.0.0")!;
+        Assert.Equal(new ModPlugin("tests.exported", "1.0.0", PluginApi.Version, "plugins/tests.exported", part.Sha256), carried);
+        var entries = package.Entries.Where(entry => entry.StartsWith("plugins/", StringComparison.Ordinal)).ToList();
+        Assert.Contains("plugins/tests.exported/plugin.json", entries);
+        Assert.Contains("plugins/tests.exported/core/TestPlugin.Core.dll", entries);
+        Assert.DoesNotContain(entries, entry => entry.Contains("/editor/", StringComparison.Ordinal));
+        Assert.Null(JObject.Parse(Encoding.UTF8.GetString(package.ReadEntry("plugins/tests.exported/plugin.json", 1 << 20)))["Editor"]);
+        var extracted = Path.Combine(_sources.Path, "extracted");
+        package.ExtractTo(extracted);
+        Assert.Null(CarriedParts.WhyNotCarried(Path.Combine(extracted, "plugins", "tests.exported"), carried, out _));
+    }
+
+    // An install loads the newest part the mods carry (the last mod carrying it in the load order's), once the player allowed it, before
+    // the mods' files are checked: a mod's note is of a type only that part has. Not allowed, nothing is installed
+    [Fact]
+    public async Task AnInstallLoadsTheNewestPartTheModsCarry()
+    {
+        using var release = FakeRelease.Make();
+        var data = Path.Combine(_sources.Path, "Data");
+        var library = Path.Combine(_sources.Path, "Library");
+        var older = Source("tests.installed", "1.0.0", Path.Combine(_sources.Path, "older"));
+        var newer = Source("tests.installed", "1.2.0", Path.Combine(_sources.Path, "newer"));
+        ModPlugin? newest = null;
+        using (var author = new TestProject(legacy: false))
+        {
+            author.WriteRetail();
+            author.Manager.UnpackRetail(new RetailUnpack
+            {
+                Destination = author.Project.ProjectPath, Versions = [release.Platform], DiscFolders = new Dictionary<GamePlatform, string> { [release.Platform] = release.Folder },
+                Releases = [release.Record]
+            });
+            author.Reopen();
+            var first = new TestMod(author, "a.base") { Releases = [release.Record] };
+            CarriedPlugins.Carry(first, older);
+            var second = new TestMod(author, "b.top") { Releases = [release.Record], Dependencies = [new ModDependency("a.base", "^1.0.0")] };
+            newest = CarriedPlugins.Carry(second, newer);
+            var note = author.Add((SerializableAsset)Activator.CreateInstance(plugin.Core.CoreAssembly!.GetType("TestPlugin.Core.TestNote")!)!, "Crab note", 0x10,
+                second.Package());
+            note.SetData((AbstractAssetData)Activator.CreateInstance(plugin.Core.CoreAssembly.GetType("TestPlugin.Core.TestNoteData")!, (IAsset)note)!);
+            TestMod.InstallAll(first, second);
+            first.Pack(Path.Combine(library, "a.base.ttmod"));
+            second.Pack(Path.Combine(library, "b.top.ttmod"));
+        }
+
+        var plan = InstallPlan.Resolve(new InstallRequest
+        {
+            Library = ModLibrary.Read(library), Enabled = ["b.top"], Disc = new DiscIdentity(release.Detected, release.Record.DiscSha256)
+        });
+        Assert.Null(plan.WhyNotReady);
+        var planned = Assert.Single(plan.Plugins);
+        Assert.Equal(("1.2.0", "b.top"), (planned.Version.ToString(), planned.Carrier));
+        var consents = new PluginConsentStore(Path.Combine(_sources.Path, "consents.json"));
+        var installer = new ModInstaller { MakePs2Image = (_, image) => File.WriteAllBytes(image, [0]) };
+        ModInstallRequest Request() => new() { Plan = plan, Disc = release.Folder, Output = Path.Combine(_sources.Path, "Out", "Modded.iso"), DataFolder = data, Consents = consents };
+
+        var refusal = await Assert.ThrowsAsync<ModInstallException>(() => installer.RunAsync(Request()));
+        Assert.Equal(InstallPhase.Plugins, refusal.Phase);
+        Assert.Equal("The plugin tests.installed 1.2.0 that Mod b.top carries isn't allowed to run", refusal.Message);
+        Assert.Null(PluginLoader.Find("tests.installed"));
+
+        var taken = TakeTestNoteTypesBack();
+        try
+        {
+            consents.Allow(CarriedParts.ConsentOf(newest!, ["Mod b.top"]));
+            await installer.RunAsync(Request());
+
+            var loaded = PluginLoader.Find("tests.installed")!;
+            Assert.Equal(("1.2.0", PluginSource.Mod), (loaded.Manifest!.Version, loaded.Source));
+            Assert.Equal(CarriedParts.FolderOf(Path.Combine(data, "plugins"), newest!), loaded.Folder);
+        }
+        finally
+        {
+            if (PluginLoader.Find("tests.installed") is { } copy)
+            {
+                TestPlugins.Unload(copy);
+            }
+
+            RegisterAgain(taken);
+            ProjectContext.Reset();
         }
     }
 }

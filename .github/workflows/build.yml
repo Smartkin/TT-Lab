@@ -98,13 +98,14 @@ jobs:
       - name: Publish ModManager
         run: dotnet publish "TT Lab.ModManager/TT Lab.ModManager.csproj" -c Release -r ${{ matrix.runtime }} -o publish-modmanager
 
-      # The published executable loads its native libraries and writes a PS2 ISO and an Xbox image it reads back, without a display. Piped:
-      # the Windows executable is a GUI one, its output only reaches a pipe
+      # The published executable loads its native libraries and writes a PS2 ISO and an Xbox image it reads back, without a display, and loads
+      # the core part of the tests' plugin (built by the test step) the way it loads what mods carry. Piped: the Windows executable is a GUI
+      # one, its output only reaches a pipe
       - name: ModManager self-test
         run: |
           executable="publish-modmanager/TT Lab ModManager"
           if [ "${{ runner.os }}" = "Windows" ]; then executable="$executable.exe"; fi
-          "./$executable" --self-test | cat
+          "./$executable" --self-test --plugins "Plugins/Tests/TestPlugin.Core/bin/Release/net8.0/plugin" | cat
 
       - name: Upload build
         uses: actions/upload-artifact@v7

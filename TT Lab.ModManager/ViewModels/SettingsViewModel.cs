@@ -6,13 +6,15 @@ using System.Linq;
 using System.Threading.Tasks;
 using TT_Lab.ModManager.Services;
 using TT_Lab.Mods.Install;
+using TT_Lab.Plugins;
 using TT_Lab.Util;
 
 namespace TT_Lab.ModManager.ViewModels;
 
 // The Settings window: the library folder, the data folder (the release caches and extracted mods, the user's ModManager folder when empty)
 // with each release's cache, its size and Clear, PCSX2's executable or Flatpak and its arguments (the core's Pcsx2Path and Pcsx2Arguments,
-// which Play goes by) and the memory an install's build keeps within (the core's BuildMemoryBudget). Taken with Apply, the window's OK
+// which Play goes by), the memory an install's build keeps within (the core's BuildMemoryBudget) and the plugins of mods allowed to run, each
+// to forget. Taken with Apply, the window's OK (Clear and Forget at once)
 public sealed class SettingsViewModel : ViewModelBase
 {
     private readonly IDialogs _dialogs;
@@ -34,7 +36,17 @@ public sealed class SettingsViewModel : ViewModelBase
         BrowseLibrary = new Command(async () => LibraryFolder = await _dialogs.PickFolderAsync("The library of mods", LibraryFolder) ?? LibraryFolder);
         BrowseData = new Command(async () => DataFolder = await _dialogs.PickFolderAsync("The ModManager's data folder", DataFolderShown) ?? DataFolder);
         CachesRead = ReadCachesAsync();
+        _consents = ReadConsents();
     }
+
+    // The plugins mods carry that the player allowed to run, each forgotten at once (Forget): the next install of a mod carrying it asks again
+    public IReadOnlyList<ConsentRow> Consents
+    {
+        get => _consents;
+        private set => Set(ref _consents, value);
+    }
+
+    private IReadOnlyList<ConsentRow> _consents;
 
     // The release caches of the data folder in use (one changed here takes its caches along only once it's applied)
     public IReadOnlyList<CacheRow> Caches
@@ -130,6 +142,15 @@ public sealed class SettingsViewModel : ViewModelBase
         return true;
     }
 
+    private IReadOnlyList<ConsentRow> ReadConsents()
+    {
+        return ModManagerSettings.Consents.Allowed.Select(allowed => new ConsentRow(allowed, row =>
+        {
+            ModManagerSettings.Consents.Forget(row.Id);
+            Consents = ReadConsents();
+        })).ToList();
+    }
+
     private async Task ReadCachesAsync()
     {
         var cache = new RetailCache(ModManagerSettings.DataFolderPath);
@@ -156,6 +177,27 @@ public sealed class SettingsViewModel : ViewModelBase
             Problem = null;
         }
     }
+}
+
+// A plugin of mods the player allowed to run: its ID, version and the mods that carried it, and Forget, after which the next install of a mod
+// carrying it asks again (every version of the plugin)
+public sealed class ConsentRow : ViewModelBase
+{
+    public ConsentRow(AllowedPlugin allowed, Action<ConsentRow> forget)
+    {
+        Id = allowed.Id;
+        Name = $"{allowed.Id} {allowed.Version}" + (allowed.CarriedBy.Count > 0 ? $", carried by {string.Join(" and ", allowed.CarriedBy)}" : string.Empty);
+        Hash = allowed.CorePartSha256;
+        Forget = new Command(() => forget(this));
+    }
+
+    public string Id { get; }
+
+    public string Name { get; }
+
+    public string Hash { get; }
+
+    public Command Forget { get; }
 }
 
 // A release's cache of the data folder: its release, the room it takes, and Clear, which deletes it (the next install makes it again)

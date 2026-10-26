@@ -1,11 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using TT_Lab.ModManager.Services;
 using TT_Lab.Mods.Install;
+using TT_Lab.Plugins;
 
 namespace TT_Lab.ModManager.ViewModels;
 
@@ -142,11 +145,19 @@ public sealed class InstallViewModel : ViewModelBase
     private async Task InstallAsync()
     {
         var plan = _model.Plan;
-        var request = new ModInstallRequest { Plan = plan, Disc = _disc.Input, Output = _disc.Output, DataFolder = ModManagerSettings.DataFolderPath };
-        using var running = new CancellationTokenSource();
-        _running = running;
         Result = null;
         Failed = false;
+        var consents = ModManagerSettings.Consents;
+        if (await AskPluginConsentsAsync(plan, consents) is { } declined)
+        {
+            Result = declined;
+            Failed = true;
+            return;
+        }
+
+        var request = new ModInstallRequest { Plan = plan, Disc = _disc.Input, Output = _disc.Output, DataFolder = ModManagerSettings.DataFolderPath, Consents = consents };
+        using var running = new CancellationTokenSource();
+        _running = running;
         Show(new InstallProgress(InstallPhase.Plan, "Checking the mods"));
         Refresh();
         try
@@ -172,6 +183,54 @@ public sealed class InstallViewModel : ViewModelBase
             Refresh();
         }
     }
+
+    // The plugins the plan's mods carry run on the player's computer: each part not allowed yet is asked about first, an answer allowing it
+    // remembered. One not allowed turns the mods carrying it off (and the enabled ones depending on them), so the plan changes and nothing is
+    // installed: what's said instead. None when every part may run
+    private async Task<string?> AskPluginConsentsAsync(InstallPlan plan, PluginConsentStore consents)
+    {
+        var off = new List<string>();
+        var declined = new List<string>();
+        foreach (var plugin in plan.Plugins)
+        {
+            var consent = CarriedParts.ConsentOf(plugin.Part, plugin.CarriedBy.Select(id => plan.Find(id)?.Manifest.Name ?? id).ToList());
+            if (consents.IsAllowed(consent))
+            {
+                continue;
+            }
+
+            if (await _dialogs.AskPluginConsentAsync(consent))
+            {
+                consents.Allow(consent);
+                continue;
+            }
+
+            declined.Add($"{plugin.Id} {plugin.Version}");
+            off.AddRange(plugin.CarriedBy);
+            Log.WriteLine($"The plugin {plugin.Id} {plugin.Version} wasn't allowed to run, the mods carrying it are turned off: {string.Join(", ", plugin.CarriedBy)}", Log.LogType.Warning);
+        }
+
+        if (off.Count == 0)
+        {
+            return null;
+        }
+
+        string NameOf(string id) => plan.Find(id)?.Manifest.Name ?? id;
+        var names = off.Distinct(StringComparer.Ordinal).Select(NameOf).ToList();
+        var dependents = off.SelectMany(_model.DependentsOf).Where(id => !off.Contains(id)).Distinct(StringComparer.Ordinal).ToList();
+        _model.Disable(off.Concat(dependents).Distinct(StringComparer.Ordinal).ToList());
+        var told = $"{Join(names)} {(names.Count > 1 ? "are" : "is")} off: {(declined.Count > 1 ? "the plugins" : "the plugin")} {Join(declined)} " +
+                   $"{(declined.Count > 1 ? "weren't" : "wasn't")} allowed to run";
+        if (dependents.Count > 0)
+        {
+            told += $", and so {(dependents.Count > 1 ? "are" : "is")} {Join(dependents.Select(NameOf).ToList())}, which {(dependents.Count > 1 ? "depend" : "depends")} on " +
+                    (names.Count > 1 ? "them" : "it");
+        }
+
+        return told + ". Build Image makes the image without them";
+    }
+
+    private static string Join(IReadOnlyList<string> names) => names.Count <= 1 ? string.Concat(names) : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 
     // The executable picked is the settings' from then on, like one chosen in the settings
     private async Task PlayImageAsync()

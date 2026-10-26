@@ -195,15 +195,22 @@ public sealed class InstallPlanTests
         Assert.Equal(["a.one", "b.two"], problem.Mods);
     }
 
-    // Until the ModManager loads plugins, asking first, a mod carrying one can't be installed
+    // Mods carrying plugins install (the player allowed to run them first), but not mods carrying another major of a plugin: an install loads
+    // its newest version, which runs nothing of an older major
     [Fact]
-    public void AModCarryingPluginsIsRefusedForNow()
+    public void ModsCarryingPluginsInstallButNotOfAnotherMajor()
     {
-        var plan = Plan(Library(Mod("a.one", plugins: [Plugin("x.water", "1.0.0")]), Mod("b.two")), ["a.one", "b.two"]);
+        var library = Library(Mod("a.one", plugins: [Plugin("x.water", "1.0.0")]), Mod("b.two", plugins: [Plugin("x.water", "1.4.0")]), Mod("c.three", plugins: [Plugin("x.water", "2.0.0")]));
 
-        var problem = Assert.Single(plan.Problems);
-        Assert.Equal("a.one carries plugins (x.water 1.0.0), which this ModManager can't load yet", problem.Message);
-        Assert.Equal(["a.one"], problem.Mods);
+        var plan = Plan(library, ["a.one", "b.two"]);
+
+        Assert.Empty(plan.Problems);
+        Assert.Equal("x.water 1.4.0 b.two", plan.Plugins.Select(plugin => $"{plugin.Id} {plugin.Version} {plugin.Carrier}").Single());
+        var majors = Plan(library, ["a.one", "b.two", "c.three"]);
+        var problem = Assert.Single(majors.Problems);
+        Assert.Equal("a.one carries 1.0.0 and b.two carries 1.4.0 of the plugin x.water, and c.three 2.0.0: an install loads one version of a plugin, the newest, which " +
+                     "doesn't run what an older major's mods need", problem.Message);
+        Assert.Equal(["a.one", "b.two", "c.three"], problem.Mods.Order());
     }
 
     [Fact]
