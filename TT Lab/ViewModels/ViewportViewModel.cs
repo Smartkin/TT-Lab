@@ -915,6 +915,15 @@ public partial class ViewportViewModel : ReactiveObject
     /// </summary>
     internal void DeleteResources(IReadOnlyList<PropertyNode> properties)
     {
+        // What the game finds by its place in the chunk stays (the default chunk's collision surfaces, ChunkTakeOut.WhyStays)
+        var staying = properties.Select(property => (Property: property, Why: property.GetValue() is LabURI uri && AssetManager.Get().DoesAssetExist(uri)
+            ? ChunkTakeOut.WhyStays(AssetManager.Get().GetAsset(uri)) : null)).Where(stays => stays.Why != null).ToList();
+        foreach (var (_, why) in staying)
+        {
+            Log.WriteLine($"Can't take it out of the chunk: {why}", Log.LogType.Warning);
+        }
+
+        properties = properties.Where(property => staying.All(stays => stays.Property != property)).ToList();
         if (_document == null || properties.Count == 0)
         {
             return;

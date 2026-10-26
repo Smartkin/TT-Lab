@@ -373,6 +373,12 @@ public sealed partial class ChunkResourcesTreeViewModel(DocumentViewModel docume
             return;
         }
 
+        if (WhyStays(row) is { } stays)
+        {
+            Log.WriteLine($"Can't take it out of the chunk: {stays}", Log.LogType.Warning);
+            return;
+        }
+
         if (Viewport != null)
         {
             Viewport.DeleteResources([element]);
@@ -386,6 +392,9 @@ public sealed partial class ChunkResourcesTreeViewModel(DocumentViewModel docume
     // Instances of layouts, the chunk's own resources its scene makes, and what the chunk lists without having it
     public static bool CanDelete(ChunkResourceRow row) => row.Kind == ChunkResourceRowKind.Missing
                                                           || (row.Kind == ChunkResourceRowKind.Resource && (row.Layout != null || IsMadeByTheScene(row)));
+
+    // What the game finds by its place in the chunk stays in it (the default chunk's collision surfaces)
+    private static string? WhyStays(ChunkResourceRow row) => row.Uri is { } uri && AssetManager.Get().DoesAssetExist(uri) ? ChunkTakeOut.WhyStays(AssetManager.Get().GetAsset(uri)) : null;
 
     // A chunk's own resource of a kind its scene makes (AssetCreationPlace.Chunk): it's taken out like it's put in, not duplicated (copies are
     // of layouts' instances)
@@ -498,7 +507,8 @@ public sealed partial class ChunkResourcesTreeViewModel(DocumentViewModel docume
                     entries.Add(ViewportMenuEntry.Separator);
                     entries.Add(new ViewportMenuEntry("Rename (F2)", () => BeginRename(row)));
                     entries.Add(new ViewportMenuEntry("Duplicate", () => Duplicate(row), Viewport != null));
-                    entries.Add(new ViewportMenuEntry("Delete (Del)", () => Delete(row)));
+                    var stays = WhyStays(row);
+                    entries.Add(new ViewportMenuEntry("Delete (Del)", () => Delete(row), stays == null) { Reason = stays });
                 }
                 else if (IsMadeByTheScene(row))
                 {

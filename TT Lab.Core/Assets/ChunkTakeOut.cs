@@ -83,10 +83,9 @@ public static class ChunkTakeOut
             return $"{asset.Alias} isn't one of a chunk's instances";
         }
 
-        // The game finds the default chunk's surfaces by their IDs, which have to go without gaps (CollisionSurfaceData.CheckPlace)
-        if (asset is CollisionSurface && chunk.IsGlobalDefaultChunk)
+        if (WhyStays(asset) is { } stays)
         {
-            return $"{asset.Alias} is one of the default chunk's collision surfaces, which every chunk's collision finds by its ID";
+            return stays;
         }
 
         if (!chunk.ChunkResources.Contains(asset.URI))
@@ -95,6 +94,18 @@ public static class ChunkTakeOut
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Why the asset stays in its chunk whatever takes it out (the tree's Delete, the chunk's scene, its Chunk Resources panel), none when it
+    /// can go: the game finds the default chunk's collision surfaces by their IDs, which have to go without gaps
+    /// (CollisionSurfaceData.CheckPlace)
+    /// </summary>
+    public static string? WhyStays(IAsset asset)
+    {
+        return asset is CollisionSurface && LevelChunk.Owning(asset) is { IsGlobalDefaultChunk: true }
+            ? $"{asset.Alias} is one of the default chunk's collision surfaces, which every chunk's collision finds by its ID"
+            : null;
     }
 
     /// <summary>
