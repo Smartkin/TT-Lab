@@ -35,12 +35,12 @@ public class AgentLabCodeCompletionTests
 
     private sealed class Fixture : IDisposable
     {
-        public Fixture(string script = Script, Func<IEnumerable<AgentLabCompletionItem>>? behaviours = null)
+        public Fixture(string script = Script, Func<AgentLabReferenceKind, IEnumerable<AgentLabCompletionItem>>? references = null)
         {
             Editor = new TextEditor { Document = new TextDocument(script.Replace("|", string.Empty)) };
             Window = new Window { Content = Editor, Width = 800, Height = 600 };
             Window.Show();
-            Completion = new AgentLabCodeCompletion(Editor, "ActionDefinitionsPs2.lab", false, behaviours);
+            Completion = new AgentLabCodeCompletion(Editor, "ActionDefinitionsPs2.lab", false, references);
             Editor.TextArea.Focus();
             Editor.CaretOffset = script.IndexOf('|');
         }
@@ -292,12 +292,43 @@ public class AgentLabCodeCompletionTests
             new AgentLabCompletionItem("COM_A", AgentLabCompletionKind.Behaviour, "behaviour COM_A"),
             new AgentLabCompletionItem("COM_B", AgentLabCompletionKind.Behaviour, "behaviour COM_B")
         };
-        using var fixture = new Fixture("behaviour TEST {\n   state State_0|\n}\n", () => behaviours);
+        using var fixture = new Fixture("behaviour TEST {\n   state State_0|\n}\n", kind => kind == AgentLabReferenceKind.Behaviour ? behaviours : []);
         fixture.Type("(");
         Assert.NotNull(fixture.Completion.CompletionWindow);
         Assert.Equal(["COM_A", "COM_B"], fixture.Suggestions);
         fixture.Type("COM_B");
         Assert.Equal("COM_B", fixture.Completion.CompletionWindow!.CompletionList.SelectedItem!.Text);
+    }
+
+    // A call's parameter referring to something (a condition's object) opens the list of what it takes on its parenthesis, other calls'
+    // don't; a name a script can't write bare goes in quoted
+    [AvaloniaFact]
+    public void ACallsReferenceParameterSuggestsWhatItTakes()
+    {
+        var objects = new[]
+        {
+            new AgentLabCompletionItem("CRATE", AgentLabCompletionKind.Object, "object CRATE"),
+            new AgentLabCompletionItem("my crate", AgentLabCompletionKind.Object, "object my crate", "\"my crate\"")
+        };
+        var asked = new List<AgentLabReferenceKind>();
+        IEnumerable<AgentLabCompletionItem> References(AgentLabReferenceKind kind)
+        {
+            asked.Add(kind);
+            return kind == AgentLabReferenceKind.Object ? objects : [];
+        }
+
+        using var fixture = new Fixture(Script.Replace("         |\n", "      }\n      if FocusActorEquals| > 0.5 {\n"), References);
+        fixture.Type("(");
+        Assert.NotNull(fixture.Completion.CompletionWindow);
+        Assert.Equal(["CRATE", "my crate"], fixture.Suggestions);
+        Assert.Equal([AgentLabReferenceKind.Object], asked);
+        fixture.Completion.CompletionWindow!.CompletionList.SelectedItem = fixture.Completion.CompletionWindow.CompletionList.CompletionData[1];
+        fixture.Completion.CompletionWindow.CompletionList.RequestInsertion(EventArgs.Empty);
+        Assert.Contains("if FocusActorEquals(\"my crate\" > 0.5 {", fixture.Editor.Text);
+
+        using var plain = new Fixture(Script.Replace("         |\n", "         DestroyMe|\n"), References);
+        plain.Type("(");
+        Assert.Null(plain.Completion.CompletionWindow);
     }
 
     // Ctrl+click and F12 on the behaviour a state names open it
@@ -307,9 +338,9 @@ public class AgentLabCodeCompletionTests
         var editor = new TextEditor { Document = new TextDocument("behaviour A {\n   state S(COM_X) {\n   }\n}\n") };
         var window = new Window { Content = editor, Width = 800, Height = 600 };
         window.Show();
-        var target = new BehaviourGraph();
-        var opened = new List<IAsset>();
-        using var navigation = new AgentLabNavigation(editor, reference => reference == "COM_X" ? target : null, opened.Add);
+        var target = new ScriptTarget(AgentLabReferenceKind.Behaviour, new BehaviourGraph(), null, 0x10);
+        var opened = new List<ScriptTarget>();
+        using var navigation = new AgentLabNavigation(editor, "ActionDefinitionsPs2.lab", reference => reference.Reference == "COM_X" ? target : null, opened.Add);
         Dispatcher.UIThread.RunJobs();
         var offset = editor.Text.IndexOf("COM_X", StringComparison.Ordinal) + 2;
         var textView = editor.TextArea.TextView;
@@ -340,7 +371,7 @@ public class AgentLabCodeCompletionTests
         var editor = new TextEditor { Document = new TextDocument(script) };
         var window = new Window { Content = editor, Width = 800, Height = 600 };
         window.Show();
-        using var navigation = new AgentLabNavigation(editor, _ => null, _ => { });
+        using var navigation = new AgentLabNavigation(editor, "ActionDefinitionsPs2.lab", _ => null, _ => { });
         using var hints = new AgentLabHoverHints(editor, "ActionDefinitionsPs2.lab");
         Dispatcher.UIThread.RunJobs();
         var executed = script.IndexOf("execute T", StringComparison.Ordinal) + "execute ".Length;

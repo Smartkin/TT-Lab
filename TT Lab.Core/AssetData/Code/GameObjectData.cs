@@ -746,7 +746,7 @@ namespace TT_Lab.AssetData.Code
             // The objects of its slots and what they refer to, then its behaviours with the graphs they run, then the objects its scripts name
             // with what they refer to, until nothing new turns up
             var work = new ScriptChunkResources(factory, codeSection, Owner.URI, resolvesBehaviours: true, mergesReferences: true);
-            work.AddObjects(ObjectSlots);
+            work.AddObjects(ObjectSlots, keepsOwner: true);
             work.ResolveObjects();
             ScriptChunkResources.AddNew(work.Ogis, OGISlots.Where(ogi => ogi != LabURI.Empty));
             _animationExportIds = ModelSlots.Select(slot => ResolveAnimation(slot)).ToList();

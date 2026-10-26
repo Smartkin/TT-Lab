@@ -53,13 +53,13 @@ public class AgentLabSnippetContextTests
     // A one line editor of a part of the script, the caret where the text has its |
     private sealed class Field : IDisposable
     {
-        public Field(AgentLabTextContext context, string text, Func<IEnumerable<AgentLabCompletionItem>>? behaviours = null)
+        public Field(AgentLabTextContext context, string text, Func<AgentLabReferenceKind, IEnumerable<AgentLabCompletionItem>>? references = null)
         {
             var caret = text.IndexOf('|');
             Editor = new TextEditor { Document = new TextDocument(text.Replace("|", string.Empty)) };
             Window = new Window { Content = Editor, Width = 800, Height = 200 };
             Window.Show();
-            Completion = new AgentLabCodeCompletion(Editor, Definitions, false, behaviours, context);
+            Completion = new AgentLabCodeCompletion(Editor, Definitions, false, references, context);
             Editor.TextArea.Focus();
             Editor.CaretOffset = caret < 0 ? Editor.Document.TextLength : caret;
         }
@@ -240,10 +240,10 @@ public class AgentLabSnippetContextTests
         var reference = Hover(AgentLabTextContext.OfParameter(script, script.Behaviour!.FindState("Chase")!.Bodies[0].Condition!), "CRASH", 2)!;
         Assert.Equal(AgentLabReferenceKind.Object, reference.Reference!.Kind);
         Assert.Equal("CRASH", reference.Reference.Reference);
-        Assert.Equal("Runs res://COM_X", Hover(AgentLabTextContext.Of(script, idle.Child), "COM_X", 2, name => $"Runs res://{name}")!.Description);
+        Assert.Equal("Runs res://COM_X", Hover(AgentLabTextContext.Of(script, idle.Child), "COM_X", 2, child => $"Runs res://{child.Reference}")!.Description);
         Assert.Null(Hover(AgentLabTextContext.Of(script, command), command.Text, command.Text.Length - 1));
 
-        static AgentLabHover? Hover(AgentLabTextContext context, string text, int offset, Func<string, string>? describe = null)
+        static AgentLabHover? Hover(AgentLabTextContext context, string text, int offset, Func<AgentLabReference, string>? describe = null)
         {
             var editor = new TextEditor { Document = new TextDocument(text) };
             var window = new Window { Content = editor, Width = 800, Height = 200 };
@@ -261,13 +261,14 @@ public class AgentLabSnippetContextTests
         var script = Parsed;
         var idle = script.Behaviour!.FindState("Idle")!;
         var chase = script.Behaviour!.FindState("Chase")!;
-        var target = new BehaviourGraph();
-        var opened = new List<IAsset>();
+        var target = new ScriptTarget(AgentLabReferenceKind.Behaviour, new BehaviourGraph(), null, 0x10);
+        var opened = new List<ScriptTarget>();
 
         // The behaviour a child's field names opens, by Ctrl+click or F12 like in the code
         using (var field = new Field(AgentLabTextContext.Of(script, idle.Child), "COM_X"))
         {
-            using var navigation = new AgentLabNavigation(field.Editor, name => name == "COM_X" ? target : null, opened.Add, AgentLabTextContext.Of(script, idle.Child));
+            using var navigation = new AgentLabNavigation(field.Editor, Definitions, reference => reference.Reference == "COM_X" ? target : null, opened.Add,
+                AgentLabTextContext.Of(script, idle.Child));
             field.Editor.CaretOffset = 2;
             field.Window.KeyPressQwerty(PhysicalKey.F12, RawInputModifiers.None);
             Assert.Equal([target], opened);
@@ -279,7 +280,7 @@ public class AgentLabSnippetContextTests
         var executed = text.IndexOf("execute Chase", StringComparison.Ordinal) + "execute ".Length;
         using (var field = new Field(AgentLabTextContext.Around(Script, both), text))
         {
-            using var navigation = new AgentLabNavigation(field.Editor, _ => null, _ => { }, AgentLabTextContext.Around(Script, both));
+            using var navigation = new AgentLabNavigation(field.Editor, Definitions, _ => null, _ => { }, AgentLabTextContext.Around(Script, both));
             using var hints = new AgentLabHoverHints(field.Editor, Definitions, null, AgentLabTextContext.Around(Script, both));
             Assert.EndsWith("Ctrl+click or F12 goes to it", hints.GetHover(executed + 1)!.Description);
             Assert.True(navigation.GoToDefinition(executed + 1));
@@ -291,7 +292,7 @@ public class AgentLabSnippetContextTests
         var idleExecuted = idleText.IndexOf("execute Chase", StringComparison.Ordinal) + "execute ".Length;
         using (var field = new Field(AgentLabTextContext.Around(Script, idle.Span), idleText))
         {
-            using var navigation = new AgentLabNavigation(field.Editor, _ => null, _ => { }, AgentLabTextContext.Around(Script, idle.Span));
+            using var navigation = new AgentLabNavigation(field.Editor, Definitions, _ => null, _ => { }, AgentLabTextContext.Around(Script, idle.Span));
             using var hints = new AgentLabHoverHints(field.Editor, Definitions, null, AgentLabTextContext.Around(Script, idle.Span));
             Assert.False(navigation.GoToDefinition(idleExecuted + 1));
             Assert.Equal(0, field.Editor.SelectionLength);

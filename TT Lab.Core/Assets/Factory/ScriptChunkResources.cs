@@ -73,11 +73,14 @@ internal sealed class ScriptChunkResources
 
     public List<LabURI> Sounds { get; } = [];
 
-    public void AddObjects(IEnumerable<LabURI> objects)
+    /// <param name="objects">The objects</param>
+    /// <param name="keepsOwner">Whether the owner is one of them too: an object listing its resources lists itself when one of its own
+    /// slots names it, like it did before scripts brought objects in</param>
+    public void AddObjects(IEnumerable<LabURI> objects, bool keepsOwner = false)
     {
         foreach (var uri in objects)
         {
-            if (uri == LabURI.Empty || uri == _owner || Objects.Contains(uri))
+            if (uri == LabURI.Empty || (uri == _owner && !keepsOwner) || Objects.Contains(uri))
             {
                 continue;
             }

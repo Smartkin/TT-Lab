@@ -62,7 +62,7 @@
         { "match": "\\b(if|else|completion|execute|window|weight|threshold|restart|const)\\b", "name": "keyword.control.agentlab" },
         { "match": "\\b(bool|int|sint|float|tfloat|tint|tangle|string|action|condition)\\b", "name": "storage.type.primitive.agentlab" },
         { "match": "\\b(Prop|Raw|Float|Int|Angle)(?=\\()", "name": "support.function.agentlab" },
-        { "match": "\\b(true|false)\\b", "name": "constant.language.agentlab" }
+        { "match": "\\b(true|false|none|any)\\b", "name": "constant.language.agentlab" }
       ]
     },
     "numbers": {

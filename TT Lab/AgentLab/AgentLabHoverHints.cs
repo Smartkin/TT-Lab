@@ -12,19 +12,24 @@ namespace TT_Lab.AgentLab;
 
 /// <summary>
 /// Tooltip with what the word under the pointer is: a keyword, an attribute, an action or condition with its parameters, a
-/// field of a packed argument, an enum value or something the script declares
+/// field of a packed argument, an enum value, something the script declares or what a reference finds
 /// </summary>
 public sealed class AgentLabHoverHints : IDisposable
 {
     private readonly TextEditor _editor;
-    private readonly Func<string, string>? _describeBehaviour;
+    private readonly Func<AgentLabReference, string>? _describe;
     private string? _shownWord;
 
-    public AgentLabHoverHints(TextEditor editor, string actionDefinitionsFile, Func<string, string>? describeBehaviour = null, AgentLabTextContext? context = null)
+    /// <param name="editor">The editor of the script or a part of it</param>
+    /// <param name="actionDefinitionsFile">The definitions the hints come from</param>
+    /// <param name="describe">What a reference finds (a behaviour, an object, a collision surface, a particle system) or why it finds
+    /// nothing, which only the editor knows: null leaves the definitions' words of its place</param>
+    /// <param name="context">The script the editor's text is a part of, null for the whole script</param>
+    public AgentLabHoverHints(TextEditor editor, string actionDefinitionsFile, Func<AgentLabReference, string>? describe = null, AgentLabTextContext? context = null)
     {
         _editor = editor;
         ActionDefinitionsFile = actionDefinitionsFile;
-        _describeBehaviour = describeBehaviour;
+        _describe = describe;
         Context = context;
         ToolTip.SetPlacement(_editor.TextArea, PlacementMode.Pointer);
         ToolTip.SetShowDelay(_editor.TextArea, 0);
@@ -62,13 +67,13 @@ public sealed class AgentLabHoverHints : IDisposable
             return new AgentLabHover(hover.Title, $"{hover.Description}, Ctrl+click or F12 goes to it");
         }
 
-        if (hover is not { IsBehaviourReference: true } || _describeBehaviour == null || AgentLabCompletion.GetBehaviourReference(script, at) is not { } reference)
+        if (hover?.Reference is not { } reference || _describe == null)
         {
             return hover;
         }
 
-        // The editor knows the project, so the hint says where the behaviour is or that there's none
-        return new AgentLabHover(hover.Title, _describeBehaviour(reference.Reference), true);
+        // The editor knows the project, so the hint says what the reference finds or why it finds nothing
+        return new AgentLabHover(hover.Title, _describe(reference), reference);
     }
 
     private void OnPointerHover(object? sender, PointerEventArgs e)

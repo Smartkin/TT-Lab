@@ -66,6 +66,18 @@ public class AgentLabGrammarTests
         Assert.Contains(tokens, token => token.Text == "text" && token.Scope.StartsWith("string.quoted.double"));
     }
 
+    // What a reference place reads as nothing and as every one, words of the language like true and false
+    [Fact]
+    public void NoneAndAnyAreHighlightedAsWordsOfTheLanguage()
+    {
+        var tokens = Tokenize("         SendUserMessage({}, {object = none}, 0, 0);", "         AddTrail({}, {}, any, {}, {}, {}, {}, {}, {}, 0);");
+
+        Assert.Contains(("none", "constant.language.agentlab"), tokens);
+        Assert.Contains(("any", "constant.language.agentlab"), tokens);
+        // A name containing them is still a name
+        Assert.DoesNotContain(Tokenize("         Teleport(nonesuch);"), token => token.Scope == "constant.language.agentlab");
+    }
+
     [Fact]
     public void AttributesAreHighlighted()
     {

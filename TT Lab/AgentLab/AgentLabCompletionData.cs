@@ -28,7 +28,10 @@ public sealed class AgentLabCompletionData(AgentLabCompletionItem item) : ICompl
         [AgentLabCompletionKind.EnumValue] = ("E", new SolidColorBrush(Color.Parse("#B5CEA8"))),
         [AgentLabCompletionKind.Field] = ("F", new SolidColorBrush(Color.Parse("#9CDCFE"))),
         [AgentLabCompletionKind.Literal] = ("L", new SolidColorBrush(Color.Parse("#CE9178"))),
-        [AgentLabCompletionKind.Behaviour] = ("B", new SolidColorBrush(Color.Parse("#4EC9B0")))
+        [AgentLabCompletionKind.Behaviour] = ("B", new SolidColorBrush(Color.Parse("#4EC9B0"))),
+        [AgentLabCompletionKind.Object] = ("O", new SolidColorBrush(Color.Parse("#4EC9B0"))),
+        [AgentLabCompletionKind.CollisionSurface] = ("G", new SolidColorBrush(Color.Parse("#B5CEA8"))),
+        [AgentLabCompletionKind.ParticleSystem] = ("X", new SolidColorBrush(Color.Parse("#D7BA7D")))
     };
     private static readonly (string Badge, IBrush Brush) DefaultBadge = ("?", Brushes.Gray);
 
@@ -47,9 +50,10 @@ public sealed class AgentLabCompletionData(AgentLabCompletionItem item) : ICompl
 
     public double Priority => 0;
 
+    // A reference a script can't write bare goes in quoted (a name that isn't an identifier, a URI)
     public void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs)
     {
-        textArea.Document.Replace(completionSegment, item.Text);
+        textArea.Document.Replace(completionSegment, item.InsertText);
     }
 
     private Control CreateContent()

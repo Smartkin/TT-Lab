@@ -2,26 +2,34 @@ using System;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using AvaloniaEdit;
-using TT_Lab.Assets;
+using TT_Lab.Assets.Code;
 using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.AgentLab;
 
 /// <summary>
-/// Ctrl+click or F12 on the behaviour a state names opens that behaviour, on a state or control packet the script names (execute,
-/// [StartFrom], [ControlPacket]) goes to its declaration
+/// Ctrl+click or F12 on a reference opens what it finds: the behaviour a state runs, the object, collision surface or particle system a
+/// command's argument or a condition's parameter refers to. On a state or control packet the script names (execute, [StartFrom],
+/// [ControlPacket]) it goes to its declaration
 /// </summary>
 public sealed class AgentLabNavigation : IDisposable
 {
     private readonly TextEditor _editor;
-    private readonly Func<string, IAsset?> _resolve;
-    private readonly Action<IAsset> _open;
+    private readonly Func<AgentLabReference, ScriptTarget?> _find;
+    private readonly Action<ScriptTarget> _open;
 
-    public AgentLabNavigation(TextEditor editor, Func<string, IAsset?> resolve, Action<IAsset> open, AgentLabTextContext? context = null)
+    /// <param name="editor">The editor of the script or a part of it</param>
+    /// <param name="actionDefinitionsFile">The definitions that say where the script refers to something</param>
+    /// <param name="find">What a reference finds, which only the editor knows, null for nothing</param>
+    /// <param name="open">Opens what a reference found</param>
+    /// <param name="context">The script the editor's text is a part of, null for the whole script</param>
+    public AgentLabNavigation(TextEditor editor, string actionDefinitionsFile, Func<AgentLabReference, ScriptTarget?> find, Action<ScriptTarget> open,
+        AgentLabTextContext? context = null)
     {
         _editor = editor;
-        _resolve = resolve;
+        ActionDefinitionsFile = actionDefinitionsFile;
+        _find = find;
         _open = open;
         Context = context;
         _editor.TextArea.TextView.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
@@ -32,6 +40,9 @@ public sealed class AgentLabNavigation : IDisposable
     // declaration in the editor's text can be gone to
     public AgentLabTextContext? Context { get; set; }
 
+    // The definitions the references are found by, others once the project's change (its engine's AgentLab additions)
+    public string ActionDefinitionsFile { get; set; }
+
     public void Dispose()
     {
         _editor.TextArea.TextView.RemoveHandler(InputElement.PointerPressedEvent, OnPointerPressed);
@@ -39,8 +50,8 @@ public sealed class AgentLabNavigation : IDisposable
     }
 
     /// <summary>
-    /// Selects the declaration of the state or packet named at the offset or opens the behaviour referred to there, false when there's
-    /// none or it can't be found
+    /// Selects the declaration of the state or packet named at the offset or opens what the reference there finds, false when there's
+    /// none or it finds nothing
     /// </summary>
     public bool GoToDefinition(int offset)
     {
@@ -60,19 +71,12 @@ public sealed class AgentLabNavigation : IDisposable
             return true;
         }
 
-        var reference = AgentLabCompletion.GetBehaviourReference(script, at);
-        if (reference == null)
+        if (AgentLabCompletion.GetReference(script, at, ActionDefinitionsFile) is not { } reference || _find(reference) is not { } target)
         {
             return false;
         }
 
-        var asset = _resolve(reference.Reference);
-        if (asset == null)
-        {
-            return false;
-        }
-
-        _open(asset);
+        _open(target);
         return true;
     }
 
