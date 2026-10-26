@@ -42,8 +42,8 @@ public sealed class ChunkResolution
     internal bool? IsTheDiscsChunk { get; set; }
 
     /// <summary>
-    /// The project's legacy mode, once it decided whether what the chunk's objects make is where the game arranged it: the chunk's file
-    /// depends on it (<see cref="ReferenceValues"/>)
+    /// The project's legacy mode, once it decided whether what the chunk's objects make comes in where the game arranged it otherwise: the
+    /// chunk's file depends on it (<see cref="ReferenceValues"/>)
     /// </summary>
     internal bool? LegacyMode { get; set; }
 

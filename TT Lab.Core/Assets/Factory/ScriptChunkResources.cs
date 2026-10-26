@@ -21,7 +21,7 @@ namespace TT_Lab.Assets.Factory;
 /// instances of, its behaviours stay in the startup chunk; a template's graphs come with what they run. The objects come in the order the
 /// game's resolution of an object had them, the ones the scripts make instances of after them in the order they're found, and an object
 /// already in the lists isn't added again. What the game makes instances of where the disc had it stays as the game arranged it
-/// (<see cref="MakesWhatTheGameArranged"/>)
+/// (<see cref="AddSpawned"/>)
 /// </remarks>
 internal sealed class ScriptChunkResources
 {
@@ -31,6 +31,7 @@ internal sealed class ScriptChunkResources
     private readonly ITwinSection _behavioursSection;
     private readonly LabURI? _owner;
     private readonly bool _ownerAsOnTheDisc;
+    private readonly bool _legacy = ProjectContext.Current?.LegacyMode == true;
     private readonly List<LabURI> _pendingObjects = [];
     private readonly Stack<LabURI> _pendingBehaviours = new();
     private readonly HashSet<LabURI> _knownBehaviours = [];
@@ -118,38 +119,48 @@ internal sealed class ScriptChunkResources
     /// <param name="script">Whose script it is: a graph, a command sequence, an object for its commands</param>
     public void AddReferences(ScriptReferenceSet references, IAsset script)
     {
-        if (!MakesWhatTheGameArranged(script))
-        {
-            AddObjects(references.SpawnedObjects);
-        }
-
+        AddSpawned(references.SpawnedObjects, script);
         AddBehaviours(references.Graphs);
     }
 
     /// <summary>
-    /// Whether the objects the owner's script makes instances of are where the game arranged them: the owner is an object the disc had in the
-    /// chunk being built (its item versions, <see cref="ITwinItemFactory.ChunkVersions"/>), and the chunk with everything in it, the owner
+    /// The objects the owner's script makes instances of, but where they're as the game arranged them: the owner is an object the disc had in
+    /// the chunk being built (its item versions, <see cref="ITwinItemFactory.ChunkVersions"/>), and the chunk with everything in it, the owner
     /// and the script are the game's as the disc had them. The game's own spawning relies on what the game put in its slots, in the chunks it
     /// loads along and in the default chunk, or happens only where the object is there (coreent's blast door makes its lock for instances of
     /// other subtypes alone), and its objects list none of it. What the project and mods made or changed, the chunk's own values of what it
-    /// shares and what's in it included, and the game's objects in a chunk the disc didn't have them in, bring it in
+    /// shares and what's in it included, and the game's objects in a chunk the disc didn't have them in, bring it in. In legacy mode the
+    /// game's packages are written in place and what the disc had can't be told (what's recorded of it doesn't say whether a script or a
+    /// blueprint's layout was written): everything comes in. The chunk's file depends on the mode only where the arrangement keeps out what
+    /// would come in, and only such a chunk's entry of the build cache keeps it (<see cref="ChunkResolution.LegacyMode"/>): every chunk with
+    /// an object of the disc did, and switching the mode built 129 of the PAL version's 135 levels again for the 7 it changes
     /// </summary>
-    private bool MakesWhatTheGameArranged(IAsset script) => _ownerAsOnTheDisc && IsAsOnTheDisc(script);
-
-    // An object the disc had in the chunk being built, it and the chunk with everything in it as the disc had them, out of legacy mode
-    private static bool IsTheDiscsObjectOfTheChunk(ITwinItemFactory factory, IAsset gameObject)
+    private void AddSpawned(IReadOnlyList<LabURI> spawned, IAsset script)
     {
-        if (factory.ChunkVersions == null || !factory.ChunkVersions.TryGetValue((typeof(GameObject), gameObject.ID), out var version) || version != gameObject.URI ||
-            !IsAsOnTheDisc(gameObject) || !(factory.Resolution.IsTheDiscsChunk ??= IsTheDiscsChunk(factory.Chunk?.Chunk)))
+        if (_ownerAsOnTheDisc && IsAsOnTheDisc(script))
         {
-            return false;
+            if (spawned.Any(IsNew))
+            {
+                _factory.Resolution.LegacyMode = _legacy;
+            }
+
+            if (!_legacy)
+            {
+                return;
+            }
         }
 
-        // In legacy mode the game's packages are written in place and what the disc had can't be told (what's recorded of it doesn't say
-        // whether a script or a blueprint's layout was written), so the chunk's file depends on the mode
-        var legacy = ProjectContext.Current?.LegacyMode == true;
-        factory.Resolution.LegacyMode = legacy;
-        return !legacy;
+        AddObjects(spawned);
+    }
+
+    // Whether AddObjects would take the object in: neither none, the owner nor one it has
+    private bool IsNew(LabURI uri) => uri != LabURI.Empty && uri != _owner && !Objects.Contains(uri);
+
+    // An object the disc had in the chunk being built, it and the chunk with everything in it as the disc had them
+    private static bool IsTheDiscsObjectOfTheChunk(ITwinItemFactory factory, IAsset gameObject)
+    {
+        return factory.ChunkVersions != null && factory.ChunkVersions.TryGetValue((typeof(GameObject), gameObject.ID), out var version) && version == gameObject.URI &&
+               IsAsOnTheDisc(gameObject) && (factory.Resolution.IsTheDiscsChunk ??= IsTheDiscsChunk(factory.Chunk?.Chunk));
     }
 
     // The chunk being built and everything in it as the disc had them: the chunk's own values of what it shares are its metadata
@@ -177,8 +188,8 @@ internal sealed class ScriptChunkResources
     }
 
     /// <summary>
-    /// The build cache's key of the project's legacy mode in a chunk whose objects the disc had there made what the game arranged, or would
-    /// have out of legacy mode (<see cref="ChunkResolution.ReferenceValues"/>)
+    /// The build cache's key of the project's legacy mode in a chunk where the game's arrangement keeps out what the disc's objects make, or
+    /// would out of legacy mode (<see cref="ChunkResolution.ReferenceValues"/>)
     /// </summary>
     internal const string LegacyModeKey = "ref:legacy";
 
@@ -246,10 +257,7 @@ internal sealed class ScriptChunkResources
                 {
                     Sequences.Add(sequence.URI);
                     var references = Known(sequence) ?? ((IAsset)sequence).GetData<BehaviourCommandsSequenceData>().GetReferences(_factory);
-                    if (!MakesWhatTheGameArranged(sequence))
-                    {
-                        AddObjects(references.SpawnedObjects);
-                    }
+                    AddSpawned(references.SpawnedObjects, sequence);
                 }
 
                 continue;
