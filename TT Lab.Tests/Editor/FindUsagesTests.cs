@@ -21,6 +21,7 @@ using TT_Lab.ServiceProviders;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Descs;
+using TT_Lab.ViewModels.Editors.Instance;
 using TT_Lab.ViewModels.ResourceTree;
 using TT_Lab.ViewModels.Usages;
 using TT_Lab.Views.Editors;
@@ -388,6 +389,69 @@ public sealed class FindUsagesTests : IDisposable
             await _panel.RefreshAsync();
             Assert.Equal("Usages of particle system SPLASH", _panel.Heading);
             Assert.Equal(new Dictionary<string, string[]> { [saved.URI.ToString()] = ["WATER_SPLASH", "1"], [renamed.URI.ToString()] = ["SPLASH"] }, Shown());
+        }
+        finally
+        {
+            document.Close();
+        }
+    }
+
+    // The particles' editor and the default chunk's scene share the particles' data: the systems are kept as a save by either wrote them,
+    // whichever made the change. Renamed in one and saved by the other, the system is looked for by its name and index as they're saved now,
+    // the scripts writing its index included (they were kept by the name it had before, which the saved file doesn't have)
+    [AvaloniaFact]
+    public async Task ASaveByTheOtherEditorOfTheParticlesKeepsTheirSystemsAsItWroteThem()
+    {
+        var particles = AddDefaultParticles("CRATE_BREAK", "WATER_SPLASH");
+        var byIndex = AddGraph("COM_INDEX", 0x901, Particle("1"));
+        await StartIndex();
+        var renaming = Open(particles);
+        var saving = Open(particles);
+        try
+        {
+            renaming.PropertyGraph.Find("Root.AssetData.ParticleSystems[1].Name")!.SetValue("SPLASH");
+            saving.Save();
+
+            var data = ((IAsset)particles).GetData<DefaultParticleData>();
+            Assert.Equal(("SPLASH", 1), ParticleSystemLinks.SavedPlaceOf(data, data.ParticleSystems[1]));
+            Assert.Equal(["#1", "SPLASH"], UsagesCommands.KeysOf(data, data.ParticleSystems[1]).Order(StringComparer.Ordinal));
+            await FindUsagesOfSystem(renaming, 1, "SPLASH", 1);
+            Assert.Equal(new Dictionary<string, string[]> { [byIndex.URI.ToString()] = ["1"] }, Shown());
+        }
+        finally
+        {
+            renaming.Close();
+            saving.Close();
+        }
+    }
+
+    // A system renamed to another system's saved name, in a chain of renames or a swap, isn't looked for by that name: the scripts naming it
+    // were written against the other system, which saving the renames names them after. They were listed under both
+    [AvaloniaFact]
+    public async Task ASystemRenamedToAnotherSystemsSavedNameIsntLookedForByIt()
+    {
+        var particles = AddDefaultParticles("CRATE_BREAK", "WATER_SPLASH");
+        var crate = AddGraph("COM_CRATE", 0x901, Particle("CRATE_BREAK"));
+        var splash = AddGraph("COM_SPLASH", 0x902, Particle("WATER_SPLASH"));
+        await StartIndex();
+        var document = Open(particles);
+        try
+        {
+            var data = ((IAsset)particles).GetData<DefaultParticleData>();
+            IEnumerable<string> Keys(int index) => UsagesCommands.KeysOf(data, data.ParticleSystems[index]).Order(StringComparer.Ordinal);
+            document.PropertyGraph.Find("Root.AssetData.ParticleSystems[1].Name")!.SetValue("SPLASH");
+            document.PropertyGraph.Find("Root.AssetData.ParticleSystems[0].Name")!.SetValue("WATER_SPLASH");
+            Assert.Equal(["#0", "CRATE_BREAK"], Keys(0));
+            Assert.Equal(["#1", "SPLASH", "WATER_SPLASH"], Keys(1));
+            await FindUsagesOfSystem(document, 0, "WATER_SPLASH", 1);
+            Assert.Equal(new Dictionary<string, string[]> { [crate.URI.ToString()] = ["CRATE_BREAK"] }, Shown());
+
+            // The two names swapped
+            document.PropertyGraph.Find("Root.AssetData.ParticleSystems[1].Name")!.SetValue("CRATE_BREAK");
+            Assert.Equal(["#0", "CRATE_BREAK"], Keys(0));
+            Assert.Equal(["#1", "WATER_SPLASH"], Keys(1));
+            await FindUsagesOfSystem(document, 1, "CRATE_BREAK", 1);
+            Assert.Equal(new Dictionary<string, string[]> { [splash.URI.ToString()] = ["WATER_SPLASH"] }, Shown());
         }
         finally
         {

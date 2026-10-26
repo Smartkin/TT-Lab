@@ -63,23 +63,36 @@ internal sealed class UsagesCommands : ICommandSet
     }
 
     // The keys of the default chunk's system, which the link index keeps the scripts' references by (LinkLocation.SubKey): its name now while
-    // no other system has it, and what its particles' saved file has at its saved place (SavedKeysOf; ParticleSystemLinks.SavedPlaceOf: the
-    // systems kept as they were saved, the default chunk's four XXX told apart by where they were, not by where they are). A system put in
-    // since has no saved name or place, one taken out since no name now
+    // no other system has it, now or in its particles' saved file, and what the saved file has at its saved place (SavedKeysOf;
+    // ParticleSystemLinks.SavedPlaceOf: the systems kept as they were saved, the default chunk's four XXX told apart by where they were, not by
+    // where they are). A system put in since has no saved name or place, one taken out since no name now. Renamed to another system's saved
+    // name (a swap, a chain of renames), the scripts naming that name were written against the other one, which saving the renames names them
+    // after: they were listed under both
     internal static IReadOnlySet<string> KeysOf(DefaultParticleData data, ParticleSystem system)
     {
         var keys = new HashSet<string>(StringComparer.Ordinal);
-        if (data.ParticleSystems.Any(other => ReferenceEquals(other, system)) && data.ParticleSystems.Count(other => other.Name == system.Name) == 1)
+        var particles = data.GetOwner() as DefaultParticles;
+        var place = particles == null ? null : ParticleSystemLinks.SavedPlaceOf(data, system);
+        if (data.ParticleSystems.Any(other => ReferenceEquals(other, system)) && data.ParticleSystems.Count(other => other.Name == system.Name) == 1
+            && (particles == null || !IsAnothersSavedName(particles, place, system.Name)))
         {
             keys.Add(system.Name);
         }
 
-        if (data.GetOwner() is DefaultParticles particles && ParticleSystemLinks.SavedPlaceOf(data, system) is { } place)
+        if (particles != null && place is { } saved)
         {
-            keys.UnionWith(SavedKeysOf(particles, place));
+            keys.UnionWith(SavedKeysOf(particles, saved));
         }
 
         return keys;
+    }
+
+    // Whether the particles' saved file has the name at another place than the system's saved place (one put in since has none there)
+    private static bool IsAnothersSavedName(DefaultParticles particles, (string Name, int Index)? place, string name)
+    {
+        var saved = DefaultParticleSystems.Saved(particles);
+        var own = place is { } at ? ParticleSystemLinks.PlaceAmong(saved.Names, at.Name, at.Index) : -1;
+        return saved.IndexesOf(name).Any(index => index != own);
     }
 
     // What the particles' saved file has at a system's saved place: its name while no other system there has it, and '#' and its place
