@@ -40,6 +40,11 @@ public static class TypeKeys
     /// </summary>
     public static event Action<Assembly>? Registered;
 
+    /// <summary>
+    /// An assembly's types were taken back (a plugin that failed or was unloaded): what goes by the types TT Lab knows looks again
+    /// </summary>
+    public static event Action<Assembly>? Revoked;
+
     // A name a type of an assembly registered before has, its key or an alias, stays that type's: a plugin can't take the place of TT
     // Lab's types, nor of the names they had before they got renamed. Within an assembly a type's key comes before another type's alias.
     // Names in TT Lab's namespaces (TT_Lab., Twinsanity.) are TT Lab's alone, another assembly's are left out: a plugin's type taking a name
@@ -90,6 +95,7 @@ public static class TypeKeys
         }
 
         ExtensionLedger.Release(Registry, assembly);
+        Revoked?.Invoke(assembly);
     }
 
     internal static bool IsRegistered(Assembly assembly)

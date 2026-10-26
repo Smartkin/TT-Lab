@@ -16,6 +16,7 @@ public sealed class AvaloniaDialogs(Window owner) : IDialogs
 {
     private static readonly FilePickerFileType DiscImages = new("Disc images") { Patterns = ["*.iso", "*.ISO"] };
     private static readonly FilePickerFileType Mods = new("TT Lab mods") { Patterns = ["*.ttmod", "*.TTMOD"] };
+    private static readonly FilePickerFileType Programs = new("Programs") { Patterns = ["*.exe"] };
 
     public async Task<string?> PickDiscImageAsync()
     {
@@ -59,6 +60,16 @@ public sealed class AvaloniaDialogs(Window owner) : IDialogs
     {
         var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Mods to add", AllowMultiple = true, FileTypeFilter = [Mods] });
         return files.Select(file => file.TryGetLocalPath()).OfType<string>().ToList();
+    }
+
+    // Linux's executables have no extension of their own (pcsx2-qt, an AppImage)
+    public async Task<string?> PickPcsx2Async()
+    {
+        var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "PCSX2's executable", AllowMultiple = false, FileTypeFilter = OperatingSystem.IsWindows() ? [Programs, FilePickerFileTypes.All] : [FilePickerFileTypes.All]
+        });
+        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
     }
 
     public Task<bool> ConfirmAsync(string title, string message, string yes, string no) => MessageWindow.AskAsync(owner, title, message, yes, no);

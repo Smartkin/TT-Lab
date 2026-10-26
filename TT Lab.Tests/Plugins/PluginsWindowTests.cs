@@ -76,6 +76,43 @@ public sealed class PluginsWindowTests(LoadedEditorPlugin plugin) : IDisposable
         Assert.Equal(string.Empty, newer.Adds);
     }
 
+    // With a project open a row says why the project needs the plugin, and marking it as needed records it in the project's file at once
+    [AvaloniaFact]
+    public void ARowSaysWhyTheOpenProjectNeedsItAndMarksIt()
+    {
+        using var project = new TestProject();
+        var window = Window(plugin.Catalog);
+        var row = window.Rows.Single(row => row.Id == TestPlugins.CoreId);
+        Assert.True(row.HasProject);
+        Assert.False(row.HasNeededText);
+        Assert.False(row.IsMarkedNeeded);
+        Assert.True(row.CanMarkNeeded);
+
+        row.MarkNeededCommand.Execute().Subscribe();
+
+        row = window.Rows.Single(row => row.Id == TestPlugins.CoreId);
+        Assert.True(row.IsMarkedNeeded);
+        Assert.Equal("Needed by Test: the project marks it as needed", row.NeededText);
+        Assert.Contains(project.Project.Plugins, recorded => recorded is { Id: TestPlugins.CoreId, Explicit: true });
+        Assert.Contains("\"Plugins\"", File.ReadAllText(project.ProjectFile));
+        Assert.Equal("Test needs Test plugin, it doesn't open without it", window.Summary);
+        row.MarkNeededCommand.Execute().Subscribe();
+        row = window.Rows.Single(row => row.Id == TestPlugins.CoreId);
+        Assert.False(row.IsMarkedNeeded);
+        Assert.False(row.HasNeededText);
+        Assert.Empty(project.Project.Plugins);
+    }
+
+    [AvaloniaFact]
+    public void WithoutAProjectNothingIsMarked()
+    {
+        var row = Window(plugin.Catalog).Rows.Single(row => row.Id == TestPlugins.CoreId);
+
+        Assert.False(row.HasProject);
+        Assert.False(row.CanMarkNeeded);
+        Assert.False(row.HasNeededText);
+    }
+
     // Enabling and disabling are the next start's, so is a plugin installed now
     [AvaloniaFact]
     public void InstallingEnablingAndDisablingWaitForARestart()

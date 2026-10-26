@@ -10,8 +10,8 @@ namespace TT_Lab.Assets;
 /// <summary>
 /// The kinds of files assets keep their data in, what TT Lab follows other programs writing (the project's watcher): every asset type's
 /// data file's extension (a type's own <c>DataExt</c>, read off one of it made with its constructor without parameters) and its sidecars'
-/// (<see cref="IAsset.SidecarExtensions"/>), and the project's override files. Worked out again when a plugin registers its types
-/// (<see cref="TypeKeys.Registered"/>)
+/// (<see cref="IAsset.SidecarExtensions"/>), and the project's override files. Worked out again when a plugin registers its types and when
+/// they're taken back (<see cref="TypeKeys.Registered"/>, <see cref="TypeKeys.Revoked"/>)
 /// </summary>
 public static class AssetFileKinds
 {
@@ -22,6 +22,7 @@ public static class AssetFileKinds
     static AssetFileKinds()
     {
         TypeKeys.Registered += _ => _extensions = null;
+        TypeKeys.Revoked += _ => _extensions = null;
     }
 
     /// <summary>

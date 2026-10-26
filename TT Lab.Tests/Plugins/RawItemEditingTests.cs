@@ -48,13 +48,18 @@ public sealed class RawItemEditingTests(LoadedEditorPlugin plugin) : IDisposable
         var text = document.PropertyGraph.Find("Root.AssetData.Decoded.Text")!;
         Assert.Equal("Under the palm", text.GetValue());
         Assert.Equal("Scenery item 3", document.PropertyGraph.Find("Root.Location")!.GetValue());
+        var writtenBack = Assert.IsType<BoolFieldViewModel>(EditorDescRegistry.GetDesc(document, document.PropertyGraph.Find("Root.WrittenBack")!).Construct());
+        writtenBack.Activator.Activate();
+        Assert.False(writtenBack.CurrentValue);
 
         text.SetValue("Behind the crate");
         document.Save();
 
         Assert.True(note.WrittenBack);
         Assert.Equal("Behind the crate", File.ReadAllText(note.FullDataPath));
-        Assert.True(document.PropertyGraph.Find("Root.WrittenBack") is { } writtenBack && (bool)writtenBack.GetValue()!);
+        // The save set it, its editor shows it
+        Assert.True(writtenBack.CurrentValue);
+        Assert.False(document.IsDirty);
 
         var otherDocument = new DocumentViewModel(other);
         otherDocument.Initialize();

@@ -59,6 +59,9 @@ public sealed class TestMod
 
     public EngineManifest? Engine { get; set; }
 
+    // The plugins its manifest says it carries (their parts aren't written, nothing loads them)
+    public IReadOnlyList<ModPlugin> Plugins { get; set; } = [];
+
     // The package's entries outside its packages (the engine's files), written into the mod's folder and packed with it
     public Dictionary<string, byte[]> Entries { get; } = new(StringComparer.Ordinal);
 
@@ -73,6 +76,7 @@ public sealed class TestMod
         Packages = Packages,
         Releases = Releases,
         Dependencies = Dependencies,
+        Plugins = Plugins,
         Engine = Engine
     };
 
@@ -170,6 +174,35 @@ public sealed class TestMod
         }
 
         return path;
+    }
+
+    /// <summary>
+    /// A mod package of the mod made up in the project (<see cref="Install"/>, its folder changed first when asked, then <see cref="Pack"/>), and
+    /// the mod taken out of the project again: its folder, its assets, its place in the project's file and its own package's dependencies. What
+    /// a test adds to the project then, once the project is opened again
+    /// </summary>
+    public string PackAndTakeOut(string path, Action<string>? change = null)
+    {
+        Install();
+        change?.Invoke(Root);
+        var package = Pack(path);
+        Directory.Delete(Root, true);
+        var project = _project.Project;
+        project.Mods = project.Mods.Where(listed => listed.Id != Id).ToList();
+        var packages = Packages.Select(name => new LabURI($"res://{name}")).ToHashSet();
+        foreach (var asset in project.AssetManager.GetAssets().Where(asset => packages.Contains(asset.Package) || packages.Contains(asset.URI)).ToList())
+        {
+            project.AssetManager.RemoveAsset(asset);
+        }
+
+        foreach (var name in packages)
+        {
+            project.BasePackage.RemoveDependency(name);
+        }
+
+        project.BasePackage.Serialize();
+        project.WriteProjectFile();
+        return package;
     }
 
     private void WriteOverrides(string root)

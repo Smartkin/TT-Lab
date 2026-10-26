@@ -28,7 +28,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         Library = new LibraryViewModel(Model, dialogs);
         LoadOrder = new LoadOrderViewModel(Model);
         Log = new LogViewModel();
-        Install = new InstallViewModel(Model, Disc, installer ?? new CoreInstaller(), launcher ?? new Pcsx2Launcher());
+        Install = new InstallViewModel(Model, Disc, installer ?? new CoreInstaller(), launcher ?? new Pcsx2Launcher(), dialogs);
         Conflicts = new ConflictsViewModel();
         Install.Installed += (result, plan) => Conflicts.Show(result.Conflicts, plan);
         Install.Refused += (refusal, plan) =>

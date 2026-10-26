@@ -238,6 +238,16 @@ public sealed class LibraryTests : IDisposable
 
         public Task<IReadOnlyList<string>> PickModsAsync() => Task.FromResult(Mods);
 
+        public string? Pcsx2 { get; set; }
+
+        public int Pcsx2Asked { get; private set; }
+
+        public Task<string?> PickPcsx2Async()
+        {
+            Pcsx2Asked++;
+            return Task.FromResult(Pcsx2);
+        }
+
         public Task<bool> ConfirmAsync(string title, string message, string yes, string no)
         {
             Asked.Add(message);

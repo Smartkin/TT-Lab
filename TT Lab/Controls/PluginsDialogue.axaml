@@ -21,6 +21,7 @@
                                     <TextBlock Text="{Binding Details}" TextWrapping="Wrap" Opacity="0.75"/>
                                     <TextBlock Text="{Binding Reason}" TextWrapping="Wrap" Foreground="Firebrick" IsVisible="{Binding HasReason}"/>
                                     <TextBlock Text="{Binding Adds}" TextWrapping="Wrap" Opacity="0.75" IsVisible="{Binding Adds, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                    <TextBlock Text="{Binding NeededText}" TextWrapping="Wrap" IsVisible="{Binding HasNeededText}"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" HorizontalAlignment="Right" Spacing="4">
                                     <TextBlock Text="{Binding StateText}" HorizontalAlignment="Right"/>
@@ -28,6 +29,9 @@
                                         <Button Content="{Binding ToggleText}" Command="{Binding ToggleCommand}" MinWidth="70"/>
                                         <Button Content="Uninstall" Command="{Binding UninstallCommand}" IsVisible="{Binding CanUninstall}" MinWidth="70"/>
                                     </StackPanel>
+                                    <CheckBox Content="Needed by this project" HorizontalAlignment="Right" IsChecked="{Binding IsMarkedNeeded, Mode=OneWay}"
+                                              Command="{Binding MarkNeededCommand}" IsEnabled="{Binding CanMarkNeeded}" IsVisible="{Binding HasProject}"
+                                              ToolTip.Tip="{Binding MarkNeededHint}"/>
                                 </StackPanel>
                             </Grid>
                         </DataTemplate>

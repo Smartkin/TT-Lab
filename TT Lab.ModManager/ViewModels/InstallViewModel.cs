@@ -10,13 +10,15 @@ using TT_Lab.Mods.Install;
 namespace TT_Lab.ModManager.ViewModels;
 
 // The disc bar's install: Build Image runs the plan the model has on the disc into the image the disc bar names (ModInstaller), its phase and
-// progress shown, Cancel stops it leaving the last image as it was, and Play boots a PS2 image in PCSX2 once it's there
+// progress shown, Cancel stops it leaving the last image as it was, and Play boots a PS2 image in PCSX2 once it's there, asking for PCSX2's
+// executable when neither the settings nor the computer have one
 public sealed class InstallViewModel : ViewModelBase
 {
     private readonly ModManagerModel _model;
     private readonly DiscViewModel _disc;
     private readonly IInstaller _installer;
     private readonly IGameLauncher _launcher;
+    private readonly IDialogs _dialogs;
     private CancellationTokenSource? _running;
     private string _phase = string.Empty;
     private string _step = string.Empty;
@@ -25,15 +27,16 @@ public sealed class InstallViewModel : ViewModelBase
     private string? _result;
     private bool _failed;
 
-    public InstallViewModel(ModManagerModel model, DiscViewModel disc, IInstaller installer, IGameLauncher launcher)
+    public InstallViewModel(ModManagerModel model, DiscViewModel disc, IInstaller installer, IGameLauncher launcher, IDialogs dialogs)
     {
         _model = model;
         _disc = disc;
         _installer = installer;
         _launcher = launcher;
+        _dialogs = dialogs;
         Install = new Command(InstallAsync, () => WhyNotInstall == null);
         Cancel = new Command(() => _running?.Cancel(), () => IsInstalling);
-        Play = new Command(PlayImage, () => WhyNotPlay == null);
+        Play = new Command(PlayImageAsync, () => WhyNotPlay == null);
         _model.Changed += Refresh;
         _disc.PropertyChanged += OnDiscChanged;
     }
@@ -170,8 +173,23 @@ public sealed class InstallViewModel : ViewModelBase
         }
     }
 
-    private void PlayImage()
+    // The executable picked is the settings' from then on, like one chosen in the settings
+    private async Task PlayImageAsync()
     {
+        if (!_launcher.IsFound)
+        {
+            var picked = await _dialogs.PickPcsx2Async();
+            if (string.IsNullOrEmpty(picked))
+            {
+                Result = "Play needs PCSX2: install it, or choose its executable";
+                Failed = true;
+                return;
+            }
+
+            Preferences.SetPreference(Preferences.Pcsx2Path, picked);
+            ModManagerSettings.Save();
+        }
+
         try
         {
             _launcher.Play(_disc.Output);

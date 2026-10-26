@@ -247,6 +247,62 @@ public static class ModFiles
         return uri.StartsWith(AssetLinks.UriPrefix, StringComparison.Ordinal) && packages.Contains(new LabURI(uri).GetPackageName());
     }
 
+    /// <summary>
+    /// The chunks a checked mod's folder makes (the chunks of its packages, not what they add to other packages' chunks) with the package
+    /// each is of and its path, read off their files the way <see cref="Validate"/> reads them; a file that doesn't read is none
+    /// </summary>
+    internal static IReadOnlyList<(string Package, string Path, string Name)> ChunksIn(string folder, ModManifest manifest)
+    {
+        var chunks = new List<(string, string, string)>();
+        foreach (var package in manifest.Packages)
+        {
+            // Chunks are made in their package's levels folder and the folders under it (Folder.GetPathInLevels)
+            var levels = Path.Combine(folder, AssetsFolder, package, "levels");
+            if (!Directory.Exists(levels))
+            {
+                continue;
+            }
+
+            foreach (var file in Directory.EnumerateFiles(levels, "*" + JsonExtension, SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+            {
+                try
+                {
+                    var header = Header.Read(file);
+                    if (header.Extends == null && !string.IsNullOrEmpty(header.AdditionalPath) && TypeKeys.ResolveAsset(header.Type) == typeof(LevelChunk))
+                    {
+                        chunks.Add((package, header.AdditionalPath, header.InvariantName ?? Path.GetFileNameWithoutExtension(file)));
+                    }
+                }
+                catch (Exception exception) when (exception is JsonException or IOException or InvalidDataException)
+                {
+                    // Validate tells of a file that doesn't read
+                }
+            }
+        }
+
+        return chunks;
+    }
+
+    /// <summary>
+    /// The first package a mod's package depends on as its package file has it, which is the version of the game it was made on: none
+    /// without one
+    /// </summary>
+    internal static string? FirstDependencyOf(string folder, string package)
+    {
+        try
+        {
+            var json = AssetFiles.ParseObject(File.ReadAllText(Path.Combine(folder, AssetsFolder, package, $"{package}.json")));
+            return json.Properties().FirstOrDefault(property => property.Name.Equals(nameof(Package.Dependencies), StringComparison.OrdinalIgnoreCase))?.Value is
+                Newtonsoft.Json.Linq.JArray { Count: > 0 } dependencies && dependencies[0] is Newtonsoft.Json.Linq.JObject first && first["_uri"]?.ToString() is { } uri
+                ? new LabURI(uri).GetPackageName()
+                : null;
+        }
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     private static string Relative(string folder, string path) => Path.GetRelativePath(folder, path).Replace('\\', '/');
 
     private sealed class Problems

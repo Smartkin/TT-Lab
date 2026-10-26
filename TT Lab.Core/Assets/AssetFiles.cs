@@ -37,7 +37,7 @@ public static class AssetFiles
     {
         var json = File.ReadAllText(path);
         var header = JsonConvert.DeserializeObject<Header>(json);
-        type ??= TypeKeys.ResolveAsset(header?.Type) ?? throw new ProjectException(header?.Type == null ? "it names no asset type" : $"unknown asset type {header.Type}");
+        type ??= TypeKeys.ResolveAsset(header?.Type) ?? throw (header?.Type == null ? new ProjectException("it names no asset type") : new UnknownAssetTypeException(header.Type));
         var layers = store is { IsEmpty: false } && header?.URI is { } uri ? store.LayersOf(uri, type) : [];
         return Read(json, type, store, layers);
     }

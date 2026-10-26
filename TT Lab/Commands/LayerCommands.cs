@@ -3,7 +3,8 @@ using System.Threading.Tasks;
 namespace TT_Lab.Commands;
 
 // Putting back the game's values the project's overrides of its assets have instead, through the document so that undo takes it back: a
-// value (and what's in it) of a game's asset or of a chunk's view of a shared one, and every value of a game's asset from its header
+// value (and what's in it) of a game's asset or of a chunk's view of a shared one, and every value of a game's asset from its header. Where a
+// mod's layer has the value below the project's (a mod's asset, or a game's asset a mod overrides) it's "Revert to <mod>"
 internal sealed class LayerCommands : ICommandSet
 {
     private const string LayersGroup = "Layers";
@@ -14,8 +15,9 @@ internal sealed class LayerCommands : ICommandSet
         {
             Group = LayersGroup,
             Order = 300,
-            ToolTip = "Puts the game's value back, one step of the history",
+            ToolTip = "Puts the game's value back, or the mod's whose layer has it, one step of the history",
             AppliesTo = context => context.Node.CanRevertToRetail,
+            HeaderOf = context => context.Node.RevertHeader,
             WhyDisabled = context => context.Node.WhyNotRevertToRetail(),
             Run = context =>
             {
@@ -27,9 +29,9 @@ internal sealed class LayerCommands : ICommandSet
         {
             Group = LayersGroup,
             Order = 310,
-            ToolTip = "Puts the game's values of everything the asset's editors show back, one step of the history",
+            ToolTip = "Puts back the values the game and its mods have of everything the asset's editors show, one step of the history",
             AppliesTo = context => context.Node.CanRevertAssetToRetail,
-            HeaderOf = context => $"Revert {context.Node.LayeredAsset!.Alias} to retail",
+            HeaderOf = context => context.Node.RevertAssetHeader,
             WhyDisabled = context => context.Node.WhyNotRevertAssetToRetail(),
             Run = context =>
             {

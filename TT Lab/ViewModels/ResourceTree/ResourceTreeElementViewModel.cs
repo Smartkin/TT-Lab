@@ -525,6 +525,14 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
     /// </summary>
     public virtual bool ShowsLock => false;
 
+    // The mod of the project the asset is in a package of, none for the game's and the project's own
+    private LoadedMod? Mod => ProjectContext.Current?.ModOf(_asset.Package);
+
+    /// <summary>
+    /// What the lock says: Mod on a mod's package, Read-only on the game's
+    /// </summary>
+    public string LockText => Mod != null ? "Mod" : "Read-only";
+
     /// <summary>
     /// The project's override of the asset has something of its own: values, a data file of other bytes, a chunk's own values
     /// </summary>
@@ -546,7 +554,14 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
             var lines = new List<string>();
             if (IsReadOnlyPackageAsset)
             {
-                lines.Add($"Retail (read-only): edits become overrides in {project}");
+                lines.Add(Mod is { } mod
+                    ? $"Mod {mod.Manifest.Name} {mod.Manifest.Version} (read-only): edits become overrides in {project}"
+                    : $"Retail (read-only): edits become overrides in {project}");
+            }
+
+            if (ModsChanging(MarkedAsset) is { Count: > 0 } mods)
+            {
+                lines.Add($"Changed by {string.Join(" and ", mods)}");
             }
 
             if (OverrideMarks.Of(MarkedAsset) is var kinds and not OverrideKinds.None)
@@ -563,11 +578,24 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         }
     }
 
+    // The mods whose layers override the asset, by their names
+    private static IReadOnlyList<string> ModsChanging(IAsset asset)
+    {
+        if (ProjectContext.Current is not { LoadedMods.Count: > 0 } project)
+        {
+            return [];
+        }
+
+        return project.Overrides.DeltasOf(asset.URI).Where(layer => !layer.Layer.IsWritable)
+            .Select(layer => project.LoadedMods.FirstOrDefault(mod => mod.Id == layer.Layer.Name)?.Manifest.Name ?? layer.Layer.Name).Distinct().ToList();
+    }
+
     // What the project's overrides make of the row changed (OverrideStore.LayerChanged, through the tree's controller)
     internal virtual void RefreshMarks()
     {
         NotifyOfPropertyChange(nameof(IsReadOnlyPackageAsset));
         NotifyOfPropertyChange(nameof(ShowsLock));
+        NotifyOfPropertyChange(nameof(LockText));
         NotifyOfPropertyChange(nameof(IsOverridden));
         NotifyOfPropertyChange(nameof(IsTakenOut));
         NotifyOfPropertyChange(nameof(IsEnabled));

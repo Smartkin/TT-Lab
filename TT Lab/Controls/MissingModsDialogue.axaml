@@ -1,0 +1,36 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:mods="clr-namespace:TT_Lab.ViewModels.Mods"
+        xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
+        x:DataType="mods:MissingModsViewModel"
+        mc:Ignorable="d" d:DesignWidth="620" d:DesignHeight="260"
+        x:Class="TT_Lab.Controls.MissingModsDialogue"
+        Title="The project's mods are missing"
+        MinWidth="520" MaxWidth="820" SizeToContent="WidthAndHeight" CanResize="False" ShowInTaskbar="False" Topmost="True" WindowStartupLocation="CenterOwner">
+    <controls:GroupBox>
+        <StackPanel Margin="10" Spacing="8">
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" MaxWidth="780"/>
+            <ItemsControl x:Name="Mods" ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="mods:MissingModRow">
+                        <StackPanel Spacing="3" Margin="0,0,0,8">
+                            <TextBlock Text="{Binding Title}" FontWeight="Bold"/>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Browse..." Margin="6,0,0,0" Padding="8,3" Click="Browse_OnClick"/>
+                                <TextBox Text="{Binding Path}" MinWidth="420"/>
+                            </DockPanel>
+                            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Foreground="Gray" MaxWidth="780"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="Use" Content="Use These" MinWidth="90" Margin="5" Padding="8,3" HorizontalContentAlignment="Center" IsDefault="True"
+                        IsEnabled="{Binding CanUse}" Click="Use_OnClick"/>
+                <Button Content="Cancel" MinWidth="90" Margin="5" Padding="8,3" HorizontalContentAlignment="Center" IsCancel="True" Click="Cancel_OnClick"/>
+            </StackPanel>
+        </StackPanel>
+    </controls:GroupBox>
+</Window>

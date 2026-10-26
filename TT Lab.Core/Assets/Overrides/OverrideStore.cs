@@ -562,13 +562,26 @@ public sealed class OverrideStore
     /// changes it, a value in it or the value it's in, or for a value of the data the layer whose data file the data is. None when it's the
     /// asset's own file's
     /// </summary>
-    public OverrideLayer? SetterOf(IAsset asset, string path)
+    public OverrideLayer? SetterOf(IAsset asset, string path) => SetterOf(asset, path, false);
+
+    /// <summary>
+    /// The topmost layer below the project's own that has the value (<see cref="SetterOf(IAsset, string)"/>): whose value putting the
+    /// layers' value back gives, a mod's, none for the asset's own file's
+    /// </summary>
+    public OverrideLayer? SetterBelowProject(IAsset asset, string path) => SetterOf(asset, path, true);
+
+    private OverrideLayer? SetterOf(IAsset asset, string path, bool belowProject)
     {
         var layers = LayersOf(asset);
         var isData = AssetOverrides.IsDataPath(path);
         for (var i = layers.Count - 1; i >= 0; i--)
         {
             var layer = layers[i];
+            if (belowProject && layer.Layer.IsWritable)
+            {
+                continue;
+            }
+
             if (Changes(layer.Metadata, path) || Changes(layer.Data, path) || (isData && layer.ReplacementPath != null))
             {
                 return layer.Layer;

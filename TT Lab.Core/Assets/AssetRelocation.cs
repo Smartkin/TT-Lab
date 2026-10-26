@@ -201,7 +201,7 @@ public static partial class AssetRelocation
     private static string? ReadOnlyReason(IAsset item)
     {
         var package = item is Folder folder ? folder.Package : item.Package;
-        return PackageAccess.IsReadOnly(package) ? $"it's in the game's package {package!.GetPackageName()}, which is read-only" : null;
+        return PackageAccess.IsReadOnly(package) ? $"it's in {PackageAccess.Describe(package!)}, which is read-only" : null;
     }
 
     private static string? WhyFolderStays(Folder folder)

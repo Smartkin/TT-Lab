@@ -88,6 +88,9 @@ public sealed class TestEditor : IEditorPlugin
         AssetCreationEntries.Register(AssetCreationPlace.Normal, "Test Note", typeof(TestNote), MakeNote);
         AssetCreationEntries.Register(AssetCreationPlace.Chunk, "Test Note", typeof(TestNote), MakeNote, viewportOrder: 75);
         DockPanels.Register<TestPanelViewModel>(new DockPanelInfo(Panel, "Test Panel", DockArea.Bottom));
+        // The core part's mark is shown with every property, its stamp following its label through a change of the editor part's
+        DocumentMetadataCache.Register(typeof(NoteMark), true);
+        ForeignPropertyAttributes.Register(typeof(NoteMark), nameof(NoteMark.Stamp), new EditorLinkedFieldAttribute(typeof(StampChange), nameof(NoteMark.Label)));
         context.Services.AddSingleton<TestService>();
         // TT Lab's own, which stays TT Lab's
         ShellMenus.Add(new MenuCommand("tt-lab.tools.plugins", ShellMenus.Tools, "Not TT Lab's") { Run = _ => Task.CompletedTask });
@@ -130,6 +133,21 @@ public sealed class TestNoteFields : LinkedFieldSet<TestNoteData>
         public void DataChanged(PropertyNode listeningNode, PropertyNode changedNode)
         {
         }
+    }
+}
+
+// The label's length, a label saying "throw" makes it throw: what a plugin's linked field change throwing costs
+public sealed class StampChange : IFieldChange
+{
+    public void DataChanged(PropertyNode listeningNode, PropertyNode changedNode)
+    {
+        var label = (string?)changedNode.GetValue() ?? string.Empty;
+        if (label == "throw")
+        {
+            throw new InvalidOperationException("The label says throw");
+        }
+
+        listeningNode.SetValue(label.Length);
     }
 }
 

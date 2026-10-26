@@ -92,6 +92,14 @@ public class Project : IProject
 
     internal const string ModsFolder = "mods";
 
+    // The plugins the project needs as its file records them (ProjectPlugins): the plugins of its assets' types, the ones marked as needed,
+    // each at the newest version it was written with. Worked out again of the open project's assets whenever its file is written
+    [JsonProperty]
+    public IReadOnlyList<ProjectPlugin> Plugins { get; internal set; } = [];
+
+    // Assets are saved in parallel, the first of a plugin's type writes the project's file; marking a plugin changes what it records under it
+    internal object ProjectFileLock { get; } = new();
+
     // What the project is put together of when it has no folder of its own (ProjectManager.OpenComposed), none for a project's
     [JsonIgnore]
     internal ProjectComposition? Composition { get; private set; }
@@ -269,20 +277,29 @@ public class Project : IProject
     }
 
     /// <summary>
-    /// Writes the project's file, not its assets
+    /// Writes the project's file, not its assets. The open project's records the plugins of its assets and the asset written (which a new
+    /// asset is before it's the project's) and its marked ones (ProjectPlugins); a project's file read alone keeps what it has
     /// </summary>
-    internal void WriteProjectFile()
+    internal void WriteProjectFile(IAsset? written = null)
     {
         if (IsComposed)
         {
             throw new InvalidOperationException("A project put together of other folders has no file of its own");
         }
 
-        LastModified = DateTime.Now;
-        var json = JsonConvert.SerializeObject(this, Formatting.Indented);
-        using System.IO.FileStream fs = new(System.IO.Path.Combine(ProjectPath, Name + ".tson"), System.IO.FileMode.Create, System.IO.FileAccess.Write);
-        using System.IO.BinaryWriter writer = new(fs);
-        writer.Write(json.ToCharArray());
+        lock (ProjectFileLock)
+        {
+            if (ReferenceEquals(ProjectContext.Current, this))
+            {
+                Plugins = ProjectPlugins.Recompute(this, written);
+            }
+
+            LastModified = DateTime.Now;
+            var json = JsonConvert.SerializeObject(this, Formatting.Indented);
+            using System.IO.FileStream fs = new(System.IO.Path.Combine(ProjectPath, Name + ".tson"), System.IO.FileMode.Create, System.IO.FileAccess.Write);
+            using System.IO.BinaryWriter writer = new(fs);
+            writer.Write(json.ToCharArray());
+        }
     }
 
     public void Serialize(Func<IAsset, bool>? isWritten = null) => Serialize(isWritten, true, null);

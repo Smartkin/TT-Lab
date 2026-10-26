@@ -52,6 +52,8 @@ public sealed class InstallTests : IDisposable
 
         public string? Refusal { get; set; }
 
+        public bool IsFound { get; set; } = true;
+
         public void Play(string image)
         {
             if (Refusal != null)
@@ -173,6 +175,44 @@ public sealed class InstallTests : IDisposable
         main.Disc.Platform = "Xbox";
         Assert.Contains("PCSX2 plays the PS2 version's images", main.Install.WhyNotPlay);
         Assert.False(main.Install.Play.CanExecute(null));
+    }
+
+    // Without a PCSX2 the settings or the computer have, Play asks for its executable, which the settings keep; cancelled, nothing plays
+    [AvaloniaFact]
+    public async Task PlayAsksForPcsx2WhenNoneIsFound()
+    {
+        var main = Ready();
+        Directory.CreateDirectory(Path.GetDirectoryName(main.Disc.Output)!);
+        File.WriteAllText(main.Disc.Output, "image");
+        _launcher.IsFound = false;
+        var before = Preferences.GetPreference<string>(Preferences.Pcsx2Path);
+        try
+        {
+            await main.Install.Play.ExecuteAsync();
+            Assert.Equal(1, _dialogs.Pcsx2Asked);
+            Assert.Empty(_launcher.Played);
+            Assert.Equal("Play needs PCSX2: install it, or choose its executable", main.Install.Result);
+            Assert.True(main.Install.Failed);
+
+            var pcsx2 = Path.Combine(_environment.Root, "pcsx2-qt");
+            _dialogs.Pcsx2 = pcsx2;
+            await main.Install.Play.ExecuteAsync();
+
+            Assert.Equal(2, _dialogs.Pcsx2Asked);
+            Assert.Equal(pcsx2, Preferences.GetPreference<string>(Preferences.Pcsx2Path));
+            Assert.Contains("pcsx2-qt", File.ReadAllText(Preferences.FilePath));
+            Assert.Equal([main.Disc.Output], _launcher.Played);
+            Assert.False(main.Install.Failed);
+
+            // Found, nothing's asked
+            _launcher.IsFound = true;
+            await main.Install.Play.ExecuteAsync();
+            Assert.Equal(2, _dialogs.Pcsx2Asked);
+        }
+        finally
+        {
+            Preferences.SetPreference(Preferences.Pcsx2Path, before);
+        }
     }
 
     // Before an install the tab lists the assets two mods change by their packages, after one each value and its winner, and what blocks them

@@ -42,6 +42,11 @@ public sealed class AvaloniaProjectHostTests
                 Show($"{title}: {message}");
                 return Task.CompletedTask;
             },
+            ShowMissingModsQuestion = request =>
+            {
+                Show($"The mods {request.ProjectName} lacks");
+                return Task.FromResult<IReadOnlyList<string>?>(["a.first-1.0.0.ttmod"]);
+            },
         };
         var request = new RetailDiscsRequest(new RetailAssets.Check("Mod", [new RetailAssets.Version(GamePlatform.PS2, true, true)], null),
             new Dictionary<GamePlatform, string>());
@@ -49,19 +54,21 @@ public sealed class AvaloniaProjectHostTests
 
         Assert.True(await Task.Run(() => host.AskToMigrateAsync("Migrate Mod?")));
         Assert.Same(folders, await Task.Run(() => host.AskForRetailDiscsAsync(request)));
+        var mods = new MissingModsRequest("Mod", "/projects/Mod", [new ProjectMod("a.first", "1.0.0", new string('c', 64))]);
+        Assert.Equal(["a.first-1.0.0.ttmod"], await Task.Run(() => host.AskForModsAsync(mods)));
         await Task.Run(() =>
         {
             host.TellMigrated("Mod was migrated");
             host.ReportError("Can't open the project", "Mod.tson couldn't be read");
         });
-        for (var waited = 0; waited < 5000 && Shown() < 4; waited += 20)
+        for (var waited = 0; waited < 5000 && Shown() < 5; waited += 20)
         {
             await Task.Delay(20);
         }
 
         lock (shown)
         {
-            Assert.Equal(["Migrate Mod?", "The game's files for Mod", "Project migrated: Mod was migrated", "Can't open the project: Mod.tson couldn't be read"],
+            Assert.Equal(["Migrate Mod?", "The game's files for Mod", "The mods Mod lacks", "Project migrated: Mod was migrated", "Can't open the project: Mod.tson couldn't be read"],
                 shown.Select(dialogue => dialogue.What));
             Assert.All(shown, dialogue => Assert.True(dialogue.OnTheUiThread, dialogue.What));
         }

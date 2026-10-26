@@ -1,0 +1,85 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:mods="clr-namespace:TT_Lab.ViewModels.Mods"
+        xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
+        x:DataType="mods:ProjectModsViewModel"
+        mc:Ignorable="d" d:DesignWidth="720" d:DesignHeight="500"
+        x:Class="TT_Lab.Controls.ProjectModsDialogue"
+        Title="Mods" Width="720" Height="500" MinWidth="500" MinHeight="320" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <controls:GroupBox>
+        <Grid Margin="8" RowDefinitions="Auto,*,Auto,Auto">
+            <TextBlock Grid.Row="0" Margin="0,0,0,8" TextWrapping="Wrap" Opacity="0.75" Text="{Binding Intro}"/>
+            <TabControl Grid.Row="1" x:Name="Tabs">
+                <TabItem Header="Mods" x:Name="ModsTab">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <ListBox Grid.Column="0" x:Name="Mods" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate DataType="mods:ProjectModRow">
+                                    <StackPanel Margin="0,2">
+                                        <TextBlock Text="{Binding Title}" FontWeight="Bold"/>
+                                        <TextBlock Text="{Binding Details}" TextWrapping="Wrap" Opacity="0.75"/>
+                                        <TextBlock Text="{Binding Description}" TextWrapping="Wrap" IsVisible="{Binding HasDescription}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel Grid.Column="1" Margin="8,0,0,0" Spacing="4" MinWidth="120">
+                            <Button Content="Add mods..." Command="{Binding AddCommand}" HorizontalAlignment="Stretch"
+                                    ToolTip.Tip="Mod packages (.ttmod) of the project's release: the project depends on them in the order of their dependencies"/>
+                            <Button Content="Update..." Command="{Binding UpdateCommand}" HorizontalAlignment="Stretch"
+                                    ToolTip.Tip="Another version of the mod picked, in its place"/>
+                            <Button Content="Remove..." Command="{Binding RemoveCommand}" HorizontalAlignment="Stretch"
+                                    ToolTip.Tip="Takes the mod picked out of the project, with the project's overrides of its assets when told"/>
+                            <Button Content="Move up" Command="{Binding MoveUpCommand}" HorizontalAlignment="Stretch" Margin="0,8,0,0"/>
+                            <Button Content="Move down" Command="{Binding MoveDownCommand}" HorizontalAlignment="Stretch"/>
+                            <Button Content="Apply order" Command="{Binding ApplyOrderCommand}" HorizontalAlignment="Stretch"
+                                    ToolTip.Tip="Puts the mods in the order shown: a later mod's value of something two mods set wins"/>
+                        </StackPanel>
+                    </Grid>
+                </TabItem>
+                <TabItem Header="Conflicts" x:Name="ConflictsTab">
+                    <Grid RowDefinitions="Auto,*">
+                        <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                            <Button DockPanel.Dock="Right" Content="Look again" Command="{Binding FindConflictsCommand}" Margin="8,0,0,0"/>
+                            <TextBlock Text="{Binding ConflictsStatus}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Spacing="4">
+                                <ItemsControl ItemsSource="{Binding Blocking}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="x:String">
+                                            <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="Firebrick"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <ItemsControl ItemsSource="{Binding Conflicts}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="mods:ModConflictRow">
+                                            <Grid ColumnDefinitions="110,*" Margin="0,0,0,4">
+                                                <TextBlock Grid.Column="0" Text="{Binding Kind}" FontWeight="Bold"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Description}" TextWrapping="Wrap"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </TabItem>
+            </TabControl>
+            <ItemsControl Grid.Row="2" x:Name="Problems" Margin="0,6,0,0" ItemsSource="{Binding Problems}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="x:String">
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="Firebrick"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <DockPanel Grid.Row="3" Margin="0,6,0,0">
+                <Button DockPanel.Dock="Right" Content="Close" MinWidth="80" Command="{Binding CloseCommand}" IsCancel="True" IsDefault="True"/>
+                <TextBlock x:Name="Summary" Text="{Binding Summary}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Grid>
+    </controls:GroupBox>
+</Window>
