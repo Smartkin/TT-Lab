@@ -242,9 +242,11 @@ public class CollisionSurfaceData : AbstractAssetData
             throw new InvalidOperationException($"{Owner.Alias} is collision surface {index + 1} of its chunk, the game takes at most {MaxSurfaces}");
         }
 
-        if (index != Owner.ID)
+        // A later layer's surface of an earlier layer's ID is built with the one the build gives it
+        var id = Mods.IdRemap.BuildIdOf(Owner);
+        if (index != id)
         {
-            throw new InvalidOperationException($"{Owner.Alias} has ID {Owner.ID} but is the chunk's surface {index}: the collision finds surfaces by their ID, which has to be their place among the chunk's. Make a surface to fill the gap");
+            throw new InvalidOperationException($"{Owner.Alias} has ID {id} but is the chunk's surface {index}: the collision finds surfaces by their ID, which has to be their place among the chunk's. Make a surface to fill the gap");
         }
     }
 

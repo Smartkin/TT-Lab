@@ -10,6 +10,8 @@ using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 using Splat;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Code;
+using TT_Lab.Assets.Instance;
 using TT_Lab.Project.Links;
 using TT_Lab.Util;
 
@@ -44,14 +46,29 @@ public sealed partial class UsagesViewModel : Document
     // What the panel shows the usages of, none before it's asked
     public LabURI? Target { get; private set; }
 
+    // What of the target the usages shown name (a default chunk's particle system by its name and its index), none for every usage
+    private IReadOnlySet<string>? _subKeys;
+    private string? _subject;
+
     // Lists what links to the asset, the search before it given up. The index may be being built, the panel says how far it is
-    public async Task FindAsync(LabURI target)
+    public Task FindAsync(LabURI target) => FindAsync(target, null, null);
+
+    // Lists the scripts and command packs naming one of the default chunk's particle systems, by its name or written as its index (the
+    // usages of its particles of the system's sub-keys)
+    public Task FindParticleSystemAsync(LabURI particles, string name, int index)
+    {
+        return FindAsync(particles, new HashSet<string>(StringComparer.Ordinal) { name, $"{ScriptLinks.IndexPrefix}{index}" }, $"particle system {name}");
+    }
+
+    private async Task FindAsync(LabURI target, IReadOnlySet<string>? subKeys, string? subject)
     {
         _search?.Cancel();
         var search = new CancellationTokenSource();
         _search = search;
         Target = target;
-        Heading = $"Usages of {UsageCaptions.NameOf(target)}";
+        _subKeys = subKeys;
+        _subject = subject;
+        Heading = $"Usages of {subject ?? UsageCaptions.NameOf(target)}";
         Holders.Clear();
         if (LinkIndex.Current is not { } index)
         {
@@ -78,13 +95,17 @@ public sealed partial class UsagesViewModel : Document
         index.ProgressChanged += Progressed;
         try
         {
-            var usages = await index.UsagesOf([target], search.Token);
+            var usages = (await index.UsagesOf([target], search.Token)).Where(usage => subKeys == null || usage.Location.SubKey is { } key && subKeys.Contains(key)).ToList();
+            // What a script that doesn't parse refers to in its commands isn't known, a behaviour it runs is
+            var partial = AssetManager.Get().DoesAssetExist(target) && AssetManager.Get().GetAsset(target) is GameObject or CollisionSurface or DefaultParticles
+                ? await index.PartialHoldersAsync(cancel: search.Token)
+                : [];
             if (_search != search)
             {
                 return;
             }
 
-            Show(usages);
+            Show(usages, partial.Count);
         }
         catch (OperationCanceledException) when (_search != search || search.IsCancellationRequested)
         {
@@ -104,10 +125,11 @@ public sealed partial class UsagesViewModel : Document
     }
 
     // The usages of what was looked for last, looked for again
-    public Task RefreshAsync() => Target is { } target ? FindAsync(target) : Task.CompletedTask;
+    public Task RefreshAsync() => Target is { } target ? FindAsync(target, _subKeys, _subject) : Task.CompletedTask;
 
-    private void Show(IReadOnlyList<LinkUsage> usages)
+    private void Show(IReadOnlyList<LinkUsage> usages, int partialScripts)
     {
+        var scripts = new ScriptLines();
         foreach (var holder in usages.GroupBy(usage => usage.Holder).OrderBy(group => group.Key, StringComparer.Ordinal))
         {
             var asset = LinkHolder.AssetOf(holder.Key);
@@ -120,14 +142,21 @@ public sealed partial class UsagesViewModel : Document
                 Detail = detail,
                 Icon = asset != null ? AssetIcons.Of(asset) : null,
             };
-            row.Locations.AddRange(holder.Select(usage => new UsageRow { Holder = row, Usage = usage, Caption = UsageCaptions.Of(usage, asset), Detail = UsageCaptions.DetailOf(usage) }));
+            row.Locations.AddRange(holder.Select(usage => new UsageRow
+            {
+                Holder = row, Usage = usage, Caption = UsageCaptions.Of(usage, asset, scripts), Detail = UsageCaptions.DetailOf(usage, asset, scripts)
+            }));
             Holders.Add(row);
         }
 
-        var name = Target is { } target ? UsageCaptions.NameOf(target) : "It";
+        var name = _subject ?? (Target is { } target ? UsageCaptions.NameOf(target) : "It");
         Status = usages.Count == 0
             ? $"Nothing links to {name}"
             : $"{(usages.Count == 1 ? "1 link" : $"{usages.Count} links")} in {(Holders.Count == 1 ? "1 asset or file" : $"{Holders.Count} assets and files")}";
+        if (partialScripts > 0)
+        {
+            Status += $". {(partialScripts == 1 ? "1 script doesn't" : $"{partialScripts} scripts don't")} parse: what {(partialScripts == 1 ? "its" : "their")} commands refer to isn't known";
+        }
     }
 
     // The link's holder opened where it keeps the link

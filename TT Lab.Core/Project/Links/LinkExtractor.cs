@@ -138,7 +138,26 @@ public sealed class LinkHolder
 /// what's taken from the asset itself</param>
 /// <param name="Text">The URI or name as it's written</param>
 /// <param name="IsName">A name the holder's scope finds the target by</param>
-public sealed record LinkLocation(string Kind, string? File, string? Path, TextSpan? Span, string Text, bool IsName = false);
+public sealed record LinkLocation(string Kind, string? File, string? Path, TextSpan? Span, string Text, bool IsName = false)
+{
+    /// <summary>
+    /// What the link names of its target besides the target, the name the index keeps it by: a particle system of the default chunk's
+    /// particles by its name, or <c>#</c> and its index for one written as its number. None for a link to an asset itself
+    /// </summary>
+    public string? SubKey { get; init; }
+
+    /// <summary>
+    /// The span is within the string at the path of the file's JSON, not the file's text: a reference in an object's command pack, of its
+    /// data or of a chunk's own values
+    /// </summary>
+    public bool InString { get; init; }
+
+    /// <summary>
+    /// What the place of a script's reference refers to: its kind, the values the game reads as none and any and whether it masks an object's
+    /// ID, which values a name can compile to there. None for a link of anything but a script's reference
+    /// </summary>
+    public Twinsanity.AgentLab.AgentLabReferenceSpec? Spec { get; init; }
+}
 
 /// <summary>
 /// What an extractor finds in a holder: the links as written, the names and the files it read them from
@@ -149,6 +168,7 @@ public sealed class LinkSink
     internal readonly List<(string Raw, string Kind)> Links = [];
     internal readonly List<(string Name, string Kind)> Names = [];
     internal readonly List<LinkStamp> Stamps = [];
+    internal bool IsPartial;
 
     internal LinkSink(LinkHolder holder)
     {
@@ -166,11 +186,51 @@ public sealed class LinkSink
     }
 
     /// <summary>
-    /// A name the extractor's <see cref="ILinkExtractor.ResolveName"/> finds the target of from the holder
+    /// A link of one of the kinds the extractor gives besides its own (<see cref="ILinkExtractor.SourceKinds"/>)
+    /// </summary>
+    public void Link(string uri, string kind)
+    {
+        Links.Add((uri, kind));
+    }
+
+    /// <summary>
+    /// A name the extractor's <see cref="ILinkExtractor.ResolveName(LinkHolder, string, string, LinkNameCache)"/> finds the target of from
+    /// the holder
     /// </summary>
     public void Name(string name)
     {
         Names.Add((name, Kind));
+    }
+
+    /// <summary>
+    /// A name of one of the kinds the extractor gives besides its own (<see cref="ILinkExtractor.SourceKinds"/>), which the extractor
+    /// registered for the kind or giving it first resolves
+    /// </summary>
+    public void Name(string name, string kind)
+    {
+        Names.Add((name, kind));
+    }
+
+    /// <summary>
+    /// The holder's links are only some of what it has: a script that doesn't parse has its children and URIs alone, its commands'
+    /// references aren't known
+    /// </summary>
+    public void Partial()
+    {
+        IsPartial = true;
+    }
+
+    /// <summary>
+    /// A value the links are read with besides the files (the definitions a script is read with): when it's another, the holder is read
+    /// again (<see cref="LinkStamp.RegisterValue"/> says what it is now)
+    /// </summary>
+    public void Value(string name, string value)
+    {
+        var stamp = LinkStamp.OfValue(name, value);
+        if (!Stamps.Exists(existing => existing.Key == stamp.Key))
+        {
+            Stamps.Add(stamp);
+        }
     }
 
     /// <summary>
@@ -234,9 +294,21 @@ public interface ILinkExtractor
     IEnumerable<string> FileHolders(string projectPath) => [];
 
     /// <summary>
+    /// The kinds of the links and names the extractor gives besides its own, the kind of what's written where (a script's references by what
+    /// they name): it resolves their names unless an extractor registered for the kind or registered before it gives the kind too
+    /// </summary>
+    IReadOnlyCollection<string> SourceKinds => [];
+
+    /// <summary>
     /// The URI of what a name the extractor gave finds from the holder, none when nothing does or several do
     /// </summary>
     string? ResolveName(LinkHolder holder, string name, LinkNameCache cache) => null;
+
+    /// <summary>
+    /// The URI of what a name of the kind (the extractor's own or one of its <see cref="SourceKinds"/>) finds from the holder, none when
+    /// nothing does or several do
+    /// </summary>
+    string? ResolveName(LinkHolder holder, string name, string kind, LinkNameCache cache) => ResolveName(holder, name, cache);
 
     /// <summary>
     /// The names an asset can be found by, whose targets change when it's added, taken out or saved (a behaviour graph's)
@@ -245,15 +317,45 @@ public interface ILinkExtractor
 }
 
 /// <summary>
-/// A file a holder's links were read from as it was then: its length and when it was written, -1 for a file that wasn't there
+/// A file a holder's links were read from as it was then: its length and when it was written, -1 for a file that wasn't there. Or a value they
+/// were read with (<see cref="LinkSink.Value"/>): its key "$" and the value's name, its length -2 and a hash of the value in its ticks
 /// </summary>
 /// <param name="Key">"@" the holder's primary file (an asset's metadata, the file itself), "#" an asset's data file, "%" the project's override
-/// of a game's asset, there or not (<see cref="LinkHolder.OverrideFile"/>), else the path in the project's folder</param>
+/// of a game's asset, there or not (<see cref="LinkHolder.OverrideFile"/>), "$" and a value's name, else the path in the project's folder</param>
 public readonly record struct LinkStamp(string Key, long Length, long Ticks)
 {
     public const string Primary = "@";
     public const string Data = "#";
     public const string Override = "%";
+    public const string ValuePrefix = "$";
+    private const long ValueLength = -2;
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Func<LinkHolder, string?>> Values = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// What a value of the name is now for a holder (none: the holder has none), which a stamp of it holds while it's the same
+    /// </summary>
+    public static void RegisterValue(string name, Func<LinkHolder, string?> current)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentNullException.ThrowIfNull(current);
+        Values[name] = current;
+    }
+
+    public static LinkStamp OfValue(string name, string? value) => new(ValuePrefix + name, ValueLength, HashOf(value));
+
+    public bool IsValue => Key.StartsWith(ValuePrefix, StringComparison.Ordinal);
+
+    // The first 8 bytes of the value's SHA-256, 0 for none
+    private static long HashOf(string? value)
+    {
+        if (value == null)
+        {
+            return 0;
+        }
+
+        return BitConverter.ToInt64(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value)), 0);
+    }
 
     public static LinkStamp? Of(LinkHolder holder, string fullPath)
     {
@@ -311,10 +413,15 @@ public readonly record struct LinkStamp(string Key, long Length, long Ticks)
     }
 
     /// <summary>
-    /// Whether the file is still as it was
+    /// Whether the file is still as it was, a value still the same
     /// </summary>
     public bool Holds(LinkHolder holder)
     {
+        if (IsValue)
+        {
+            return Values.TryGetValue(Key[ValuePrefix.Length..], out var current) && Length == ValueLength && HashOf(current(holder)) == Ticks;
+        }
+
         var path = FullPathFor(holder);
         if (path.Length == 0)
         {

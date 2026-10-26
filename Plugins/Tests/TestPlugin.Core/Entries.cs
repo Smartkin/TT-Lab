@@ -36,6 +36,8 @@ public sealed class GoodCore : ICorePlugin
         DependencySays = DependencyInfo.Describe();
         context.Settings.Set("loads", context.Settings.Get<int>("loads") + 1);
         LinkExtractors.Register($"{context.Plugin.Id}/notes", new NothingExtractor());
+        LinkExtractors.Register($"{context.Plugin.Id}/links", new LinkListExtractor($"{context.Plugin.Id}/links"));
+        LinkExtractors.Register($"{context.Plugin.Id}/frozen", new FrozenListExtractor($"{context.Plugin.Id}/frozen"));
         BuildSteps.Register(new NotesStep(context.Plugin.Id));
         AssetImporters.Register(new NoteTextImporter(context.Plugin.Id));
         AssetExporters.Register(new NoteTextExporter(context.Plugin.Id));

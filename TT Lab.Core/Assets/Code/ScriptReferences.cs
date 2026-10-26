@@ -12,6 +12,7 @@ using TT_Lab.Assets.Instance;
 using TT_Lab.Project;
 using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.Syntax;
+using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
 namespace TT_Lab.Assets.Code;
@@ -194,11 +195,17 @@ public static class ScriptReferences
         {
             var systems = DefaultParticleSystems.Of(VersionOf(requester));
             var index = target.SystemIndex ?? (int)target.Value;
-            return systems?.UniqueNameOf(index) is { } name && CanBeWritten(name) ? AgentLabFormat.Reference(name) : index.ToString(CultureInfo.InvariantCulture);
+            return systems?.UniqueNameOf(index) is { } name && AgentLabFormat.CanBeReference(name) ? AgentLabFormat.Reference(name) : index.ToString(CultureInfo.InvariantCulture);
         }
 
-        return AgentLabFormat.Reference(asUri ? target.Asset.URI.ToString() : NameOrUri(AssetManager.Get(), requester, target.Kind, target.Asset, target.Asset));
+        return AgentLabFormat.Reference(asUri ? target.Asset.URI.ToString() : ReferenceTo(requester, target.Kind, target.Asset));
     }
+
+    /// <summary>
+    /// How the requester's script refers to an asset of the kind (a behaviour, an object, a collision surface), before it's quoted: its name
+    /// when that finds it from there and a script can write it, else its URI
+    /// </summary>
+    public static string ReferenceTo(IAsset requester, AgentLabReferenceKind kind, IAsset asset) => NameOrUri(AssetManager.Get(), requester, kind, asset, asset);
 
     /// <summary>
     /// A suggestion for everything the requester's scripts can refer to of the kind: what a name finds by its name, what several have the
@@ -218,7 +225,7 @@ public static class ScriptReferences
             return Enumerable.Range(0, systems.Count)
                 .Select(index => (Index: index, Name: systems.Names[index]))
                 .OrderBy(system => system.Name, StringComparer.OrdinalIgnoreCase).ThenBy(system => system.Index)
-                .Select(system => systems.UniqueNameOf(system.Index) is { } name && CanBeWritten(name)
+                .Select(system => systems.UniqueNameOf(system.Index) is { } name && AgentLabFormat.CanBeReference(name)
                     ? new AgentLabCompletionItem(name, completionKind, $"particle system {name} of the default chunk, index {system.Index}", AgentLabFormat.Reference(name))
                     : new AgentLabCompletionItem(system.Name, completionKind, $"particle system {system.Name} of the default chunk, index {system.Index}: the name repeats, it's written as the index",
                         system.Index.ToString(CultureInfo.InvariantCulture)))
@@ -231,7 +238,7 @@ public static class ScriptReferences
         foreach (var (name, _) in index.ByName.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
         {
             var matches = Candidates(index, requester, name, out var all);
-            if (matches.Count == 1 && CanBeWritten(name))
+            if (matches.Count == 1 && AgentLabFormat.CanBeReference(name))
             {
                 items.Add(new AgentLabCompletionItem(name, completionKind, DescriptionOf(assets, kind, matches[0]), AgentLabFormat.Reference(name)));
                 continue;
@@ -322,7 +329,7 @@ public static class ScriptReferences
             var target = site.Form switch
             {
                 AgentLabReferenceForm.Name or AgentLabReferenceForm.String => Lookup(holder, site.Kind, site.Text, site.IsName).Target,
-                AgentLabReferenceForm.Number => TryParseNumber(site.Text, out var number) ? TargetOf(holder, site.Kind, number) : null,
+                AgentLabReferenceForm.Number => AgentLabReferenceDef.TryParseValue(site.Text, out var number) ? TargetOf(holder, site.Kind, number) : null,
                 _ => null
             };
             if (target != null)
@@ -345,24 +352,6 @@ public static class ScriptReferences
         }
 
         return assets.DoesAssetExist(package) ? assets.GetAsset(package).Name : package.GetPackageName();
-    }
-
-    /// <summary>
-    /// A number as a script writes it in a reference place: decimal (a sign for a whole word), hex as 0x
-    /// </summary>
-    public static bool TryParseNumber(string text, out long value)
-    {
-        var negative = text.StartsWith('-');
-        var digits = negative ? text[1..] : text;
-        var parsed = digits.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
-            ? long.TryParse(digits[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out value)
-            : long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out value);
-        if (parsed && negative)
-        {
-            value = -value;
-        }
-
-        return parsed;
     }
 
     /// <summary>
@@ -448,7 +437,7 @@ public static class ScriptReferences
                 return new NameAnswer(null, false);
             }
 
-            return new NameAnswer(systems.UniqueNameOf(value) is { } name && CanBeWritten(name) ? name : null, true);
+            return new NameAnswer(systems.UniqueNameOf(value) is { } name && AgentLabFormat.CanBeReference(name) ? name : null, true);
         }
 
         if (value is < 0 or > UInt32.MaxValue)
@@ -462,10 +451,11 @@ public static class ScriptReferences
             return new NameAnswer(null, kind == AgentLabReferenceKind.Behaviour && IsLinearBehaviour(assets, requester, value));
         }
 
-        // A chunk's variant is merged into the asset of no variation once the disc's assets are written, its name and URI go then: what a
-        // script finds of it is named by the asset's, which has its ID
+        // A chunk's variant of an object is merged into the object of no variation once the disc's assets are written, its name and URI go
+        // then: what a script finds of it is named by that object's, which has its ID. A chunk's behaviour of other code is never merged (only
+        // values are): it's the chunk's own, named by its own name or URI
         var named = found;
-        if (kind != AgentLabReferenceKind.CollisionSurface && !assets.HasNoVariation(found))
+        if (kind == AgentLabReferenceKind.Object && !assets.HasNoVariation(found))
         {
             named = IndexOf(assets, requester, kind).ById[(UInt32)value].FirstOrDefault(assets.HasNoVariation) ?? found;
         }
@@ -582,7 +572,7 @@ public static class ScriptReferences
     private static string NameOrUri(AssetManager assets, IAsset? requester, AgentLabReferenceKind kind, IAsset named, IAsset found)
     {
         var name = named.InvariantName;
-        if (CanBeWritten(name))
+        if (AgentLabFormat.CanBeReference(name))
         {
             var matches = Candidates(IndexOf(assets, requester, kind), requester, name, out _);
             if (matches.Count == 1 && (ReferenceEquals(matches[0], named) || ReferenceEquals(matches[0], found)))
@@ -675,9 +665,6 @@ public static class ScriptReferences
     {
         return requester != null && ProjectContext.Current is TT_Lab.Project.Project project ? project.VersionOf(requester) : GamePlatform.PS2;
     }
-
-    // A name a script can write: a string can't hold both quote characters
-    private static bool CanBeWritten(string name) => !(name.Contains('"') && name.Contains('\''));
 
     private static Type TypeOf(AgentLabReferenceKind kind)
     {

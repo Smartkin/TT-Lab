@@ -70,7 +70,7 @@ public static class ScriptDecompiler
                 .Where(site => site.Form == AgentLabReferenceForm.Number).ToList();
             foreach (var reference in unresolved)
             {
-                var site = sites.FirstOrDefault(site => site.Kind == reference.Kind && ScriptReferences.TryParseNumber(site.Text, out var number) && number == reference.Value);
+                var site = sites.FirstOrDefault(site => site.Kind == reference.Kind && AgentLabReferenceDef.TryParseValue(site.Text, out var number) && number == reference.Value);
                 if (site != null)
                 {
                     sites.Remove(site);

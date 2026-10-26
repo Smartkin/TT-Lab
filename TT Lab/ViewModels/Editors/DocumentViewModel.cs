@@ -208,6 +208,19 @@ public partial class DocumentViewModel : ReactiveObject
     // Every document, whose editors show what the project's overrides have of the game's assets
     private static readonly List<WeakReference<DocumentViewModel>> OpenDocuments = [];
 
+    /// <summary>
+    /// The chunk's open document, none while no editor has it open: its views keep the chunk's own values of what it shares until it's saved
+    /// </summary>
+    internal static DocumentViewModel? OpenDocumentOf(LevelChunk chunk)
+    {
+        lock (OpenChunkDocuments)
+        {
+            OpenChunkDocuments.RemoveAll(reference => !reference.TryGetTarget(out _));
+            return OpenChunkDocuments.Select(reference => reference.TryGetTarget(out var document) ? document : null)
+                .FirstOrDefault(document => ReferenceEquals(document?.PropertyGraph.Overrides?.Chunk, chunk));
+        }
+    }
+
     [ThreadStatic]
     private static bool _isSaving;
 

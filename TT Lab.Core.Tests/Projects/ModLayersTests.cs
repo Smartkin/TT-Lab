@@ -23,7 +23,7 @@ namespace TT_Lab.Tests.Projects;
 
 // A project reads the game's assets with the layers of the mods it depends on, in their order, then its own: a mod's values over the game's,
 // the project's over the mods', what it edits of a mod's assets its own overrides. The mods' files are checked before anything of them is
-// read, what mods do to each other's values is listed and IDs two mods give their assets refused
+// read, what mods do to each other's values is listed and so are the IDs builds give the assets of one ID of a later mod
 [Collection(ProjectCollection.Name)]
 public sealed class ModLayersTests : IDisposable
 {
@@ -192,10 +192,10 @@ public sealed class ModLayersTests : IDisposable
         Assert.False(report.Blocks);
     }
 
-    // Two mods made apart can give their new assets one ID, which the game finds them by: listed, and the build refuses them naming both.
-    // What the project's own packages share with the game's is no mod's doing and builds as it did
+    // Two mods made apart can give their new assets one ID, which the game finds them by: listed, the later mod's given another ID by builds
+    // (ModIdsTests), nothing blocking them. What the project's own packages share with the game's is no mod's doing and builds as it did
     [Fact]
-    public void AnIdTwoModsGiveTheirObjectsIsRefused()
+    public void AnIdTwoModsGiveTheirObjectsIsGivenAnotherByBuilds()
     {
         AddObject("Rat", 0x54, _project.Project.Ps2Package);
         AddObject("Own rat", 0x54, _project.Project.BasePackage);
@@ -211,10 +211,12 @@ public sealed class ModLayersTests : IDisposable
         var collision = Assert.Single(ModIds.FindCollisions(_project.Project));
         Assert.Equal(("object", GamePlatform.PS2, 0x500u), (collision.Kind, collision.Version, collision.Id));
         Assert.Equal(["Mod a.first", "Mod b.second"], collision.Assets.Select(asset => asset.Layer));
-        var refusal = Assert.Throws<BuildException>(() => _project.Project.BuildFiles(GamePlatform.PS2, CancellationToken.None));
-        Assert.Contains("Mod a.first's Crab", refusal.Message);
-        Assert.Contains("Mod b.second's Lobster", refusal.Message);
-        Assert.Single(ModConflicts.Compute(_project.Project).Ids);
+        var report = ModConflicts.Compute(_project.Project);
+        Assert.Single(report.Ids);
+        Assert.False(report.Blocks);
+        var given = Assert.Single(report.NewIds);
+        Assert.Equal(("Lobster", "Crab", 0x500u), (given.Asset.Name, given.Keeper.Name, given.Id));
+        Assert.Equal("Mod b.second's object Lobster is built with the ID 1: Mod a.first's Crab has its ID 500", given.Description);
     }
 
     // Two mods' chunks of a version at one path: the build would write one of them, an install refuses them

@@ -17,7 +17,8 @@ namespace TT_Lab.Project;
 // all: a blueprint's layout never changes what's built (OverrideFile.GameHash). Assets whose data is loaded when the build starts can have unsaved changes so they always count as
 // changed. The tool's own fingerprint covers TT Lab's code and definition files and the plugins the project needs (their IDs, versions and
 // core parts' module version IDs), so updating TT Lab or one of them invalidates every output. Values an output depends on besides assets are
-// recorded by their keys (a build step's step:<id> <chunk>, TrackValues) and compared with what they are now
+// recorded by their keys (a build step's step:<id> <chunk>, TrackValues) and compared with what they are now. An asset a build gives another ID
+// than its own (Mods.IdRemap) has it in its fingerprint
 public sealed class BuildCache
 {
     private const int CacheVersion = 1;
@@ -308,6 +309,12 @@ public sealed class BuildCache
         {
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             hash.AppendData(Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(asset)));
+            // The ID the build gives a later layer's asset of an earlier layer's ID, which what refers to it is written with (M12)
+            if (Mods.IdRemap.Current?.IdOf(asset) is { } given)
+            {
+                hash.AppendData(Encoding.UTF8.GetBytes($"id:{given}"));
+            }
+
             var dataPath = asset is Folder or Package ? null : asset.FullDataPath;
             if (dataPath != null && File.Exists(dataPath))
             {

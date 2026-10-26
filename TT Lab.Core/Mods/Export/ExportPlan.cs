@@ -41,8 +41,10 @@ public enum ExportFileKind
     Script,
     // An override file: its values and keys renamed, its sidecars' changes as they are
     Override,
-    // Copied as it is: pictures, sounds, texts, plugins' and raw items' formats
-    Copy
+    // Copied as it is: pictures, sounds, texts, raw items' formats, plugins' formats without links
+    Copy,
+    // A file of a plugin's format its links are in: their URIs renamed by the plugin's extractor's rewriter (ILinkRewriter)
+    PluginFormat
 }
 
 // A file of the project the export writes into the mod: where it goes in the package, where it is, how it's written, the version of the game

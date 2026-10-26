@@ -692,6 +692,29 @@ public sealed class AssetRelocationTests : IDisposable
         Assert.NotEqual(helper.ID, copies["COM_HELPER (2)"].ID);
     }
 
+    // Copies of an object and of what names it link to each other: a script's condition and an object's command pack name the copy, quoted
+    // since its name isn't an identifier, the originals keep naming the original
+    [Fact]
+    public async Task CopiesOfAFolderNameTheCopiedObjectsInTheirScriptsAndPacks()
+    {
+        _project.BuildProjectTree(Path.Combine(Global.Name, "Characters"));
+        var characters = _project.GetFolder(Global, "Characters");
+        AddObject(characters, "REIMU");
+        var watching = "behaviour COM_WATCH {\n   state S() {\n      if FocusActorEquals(REIMU) > 0.5 {\n         execute S;\n      }\n   }\n}\n";
+        var watcher = AddGraph(characters, "COM_WATCH", watching);
+        const string pack = "SendUserMessage({}, {object = REIMU}, 0, 0);\n";
+        var shell = Create<GameObject>(characters, "SHELL", asset => new GameObjectData(asset) { Name = "SHELL", BehaviourPack = pack });
+
+        _answers["Duplicate"] = 1;
+        var copy = Assert.IsType<Folder>(await AssetRelocation.DuplicateAsync(characters));
+
+        var copies = copy.Children.Select(_project.AssetManager.GetAsset).ToDictionary(asset => asset.Alias);
+        Assert.Equal(watching.Replace("FocusActorEquals(REIMU)", "FocusActorEquals(\"REIMU (2)\")"), File.ReadAllText(copies["COM_WATCH (2)"].FullDataPath));
+        Assert.Equal(pack.Replace("object = REIMU", "object = \"REIMU (2)\""), Data<GameObjectData>(copies["SHELL (2)"]).BehaviourPack);
+        Assert.Equal(watching, File.ReadAllText(watcher.FullDataPath));
+        Assert.Equal(pack, Data<GameObjectData>(shell).BehaviourPack);
+    }
+
     // Copies are made of what's saved: duplicating names the open editors with unsaved changes to what it copies (asked of TT Lab's
     // editors through the core's editor host)
     [AvaloniaFact]
@@ -893,7 +916,7 @@ public sealed class AssetRelocationTests : IDisposable
         Assert.Contains("state One(COM_C)", BehaviourScriptLinks.Replace(script, [(references[0], "COM_C")]));
     }
 
-    private static List<BehaviourScriptLinks.Reference> BehaviourScripts(string script) => BehaviourScriptLinks.Find(script);
+    private static List<BehaviourScriptLinks.Reference> BehaviourScripts(string script) => BehaviourScriptLinks.Find(script, null).References.ToList();
 
     [Fact]
     public void CopiesAreNamedLikeWindowsNamesThem()

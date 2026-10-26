@@ -293,6 +293,170 @@ public sealed class ReplaceTests : IDisposable
         Assert.Empty(await _index.HoldersOf([child.URI]));
     }
 
+    private static string Message(string reference) => $"SendUserMessage({{}}, {{object = {reference}}}, 0, 0);";
+
+    private static string Watching(string name, string watched, string messaged) =>
+        $"behaviour {name} {{\n   state S() {{\n      if FocusActorEquals({watched}) > 0.5 {{\n         {Message(messaged)}\n         execute S;\n      }}\n   }}\n}}\n";
+
+    private GameObject AddPackObject(string name, Package package, string pack)
+    {
+        var gameObject = _project.Add(new GameObject(), name, _nextId++, package);
+        gameObject.SetData(new GameObjectData(gameObject) { Name = name, BehaviourPack = pack });
+        return Write(gameObject);
+    }
+
+    // What scripts and command packs name (Q35) is replaced where it's written: a graph's condition by the name finding the replacement and
+    // its message by its URI, an object's command pack in its data's string, a chunk's own value of a pack in its metadata, the rest of
+    // every file as it was; undone, every byte is back
+    [Fact]
+    public async Task ScriptsAndCommandPacksGetTheReplacementWhereTheyNameIt()
+    {
+        var mod = AddPackage("Mod", Ps2);
+        var wumpa = AddObject("WUMPA");
+        var apple = AddObject("APPLE");
+        var script = _project.Add(new BehaviourGraph(), "COM_WATCH", _nextId++, mod);
+        script.Serialize();
+        var text = Watching("COM_WATCH", "WUMPA", $"\"{wumpa.URI}\"");
+        File.WriteAllText(script.FullDataPath, text);
+        var pack = Message("WUMPA") + "\n";
+        var shell = AddPackObject("SHELL", mod, pack);
+        var chunk = new LevelChunk(mod.URI, "mod") { AdditionalPath = "levels/mod" };
+        chunk.Overrides.Add(new AssetOverride { Asset = shell.URI, Values = { [ScriptHolders.ChunkPackKey] = Message("WUMPA") } });
+        chunk.RegenerateUri();
+        _project.AssetManager.AddAsset(chunk);
+        chunk.Serialize();
+        var shellData = File.ReadAllText(shell.FullDataPath);
+        await StartIndex();
+        var files = Files();
+
+        var plan = await Plan(wumpa, apple);
+        Assert.Equal(4, plan.Usages.Count);
+        Assert.All(plan.Usages, usage => Assert.True(usage.IsAllowed, usage.Reason));
+        Assert.Equal(new[] { "APPLE", "APPLE", "APPLE", apple.URI.ToString() }.Order(), plan.Usages.Select(usage => usage.Written!).Order());
+        await ReplaceExecutor.RunAsync(plan, plan.Usages);
+
+        Assert.Equal(Watching("COM_WATCH", "APPLE", $"\"{apple.URI}\""), File.ReadAllText(script.FullDataPath));
+        Assert.Equal(shellData.Replace("object = WUMPA", "object = APPLE"), File.ReadAllText(shell.FullDataPath));
+        Assert.Equal(Message("APPLE") + "\n", ((IAsset)shell).GetData<GameObjectData>().BehaviourPack);
+        Assert.Equal(Message("APPLE"), (string?)chunk.Overrides[0].Values[ScriptHolders.ChunkPackKey]);
+        Assert.Contains(Message("APPLE"), File.ReadAllText(Path.Combine(chunk.FullPath, $"{chunk.Name}.json")));
+        Assert.Equal(new[] { chunk.URI.ToString(), script.URI.ToString(), shell.URI.ToString() }.Order(), (await _index!.HoldersOf([apple.URI])).Select(link => link.Holder).Distinct().Order());
+        Assert.Empty(await _index.HoldersOf([wumpa.URI]));
+
+        Assert.True(await ReplaceJournal.UndoAsync(_project.Project));
+        Assert.Equal(files, Files());
+        Assert.Equal(Message("WUMPA"), (string?)chunk.Overrides[0].Values[ScriptHolders.ChunkPackKey]);
+    }
+
+    // The game's script, object and chunk get what their scripts name in the project's overrides of them: a script as the override's data
+    // file, a command pack and a chunk's own value of one as values of the overrides; their own files stay, and undone the overrides go
+    [Fact]
+    public async Task TheGamesScriptsAndPacksGetTheReplacementInTheirOverrides()
+    {
+        ReadOnly();
+        var wumpa = AddObject("WUMPA");
+        var apple = AddObject("APPLE");
+        var script = _project.Add(new BehaviourGraph(), "COM_WATCH", _nextId++, Ps2);
+        using (RetailWrites.AllowAll())
+        {
+            script.Serialize();
+        }
+
+        File.WriteAllText(script.FullDataPath, Watching("COM_WATCH", "WUMPA", "WUMPA"));
+        var shell = AddPackObject("SHELL", Ps2, Message("WUMPA") + "\n");
+        var chunk = new LevelChunk(Ps2.URI, "beach") { AdditionalPath = "levels/beach" };
+        chunk.Overrides.Add(new AssetOverride { Asset = shell.URI, Values = { [ScriptHolders.ChunkPackKey] = Message("WUMPA") } });
+        chunk.RegenerateUri();
+        _project.AssetManager.AddAsset(chunk);
+        Write(chunk);
+        await StartIndex();
+        var files = Files();
+        var retail = files.Where(file => file.Key.Contains(Path.Combine("assets", "PS2"))).ToDictionary();
+
+        var plan = await Plan(wumpa, apple);
+        Assert.Equal(4, plan.Usages.Count);
+        Assert.All(plan.Usages, usage => Assert.True(usage.IsAllowed, usage.Reason));
+        await ReplaceExecutor.RunAsync(plan, plan.Usages);
+
+        Assert.Equal(retail, Files().Where(file => file.Key.Contains(Path.Combine("assets", "PS2"))).ToDictionary());
+        var store = _project.Project.Overrides;
+        Assert.Equal(Watching("COM_WATCH", "APPLE", "APPLE"), File.ReadAllText(store.ProjectOverrideOf(script)!.ReplacementPath!));
+        Assert.Equal(Message("APPLE") + "\n", (string?)store.ProjectOverrideOf(shell)!.Override.Delta.Set[$"{AssetOverrides.DataProperty}.{nameof(GameObjectData.BehaviourPack)}"]);
+        Assert.Equal(Message("APPLE") + "\n", ((IAsset)shell).GetData<GameObjectData>().BehaviourPack);
+        Assert.True(store.HasProjectOverride(chunk));
+        Assert.Equal(Message("APPLE"), (string?)chunk.Overrides[0].Values[ScriptHolders.ChunkPackKey]);
+
+        Assert.True(await ReplaceJournal.UndoAsync(_project.Project));
+        Assert.Equal(files, Files());
+        Assert.False(store.HasProjectOverride(chunk));
+        Assert.Equal(Message("WUMPA"), (string?)chunk.Overrides[0].Values[ScriptHolders.ChunkPackKey]);
+    }
+
+    // A reference compiles to the ID the build gives what it names, which its place has to take as one: an object of the ID SendUserMessage
+    // reads as none is left there with the reason, a condition taking it gets it. An object's data linking to the target and its command pack
+    // naming it get the replacement in one go, the pack's string found again once the data's links are written
+    [Fact]
+    public async Task APlaceOfAScriptTakesOnlyTheIdsItReadsAsObjects()
+    {
+        var mod = AddPackage("Mod", Ps2);
+        var wumpa = AddObject("WUMPA", mod);
+        // Of a longer name: the pack gets longer, its links after it move
+        var apple = AddObject("BIG_APPLE", mod);
+        _nextId = 0xFF;
+        var nothing = AddObject("NOTHING", mod);
+        var script = _project.Add(new BehaviourGraph(), "COM_WATCH", _nextId++, mod);
+        script.Serialize();
+        File.WriteAllText(script.FullDataPath, Watching("COM_WATCH", "WUMPA", "WUMPA"));
+        var shell = AddPackObject("SHELL", mod, Message("WUMPA") + "\n");
+        // Its pack before its links: the pack's edit moves what comes after it
+        File.WriteAllText(shell.FullDataPath, Newtonsoft.Json.JsonConvert.SerializeObject(new { Name = "SHELL", BehaviourPack = Message("WUMPA") + "\n",
+            ObjectSlots = new[] { new { _uri = wumpa.URI.ToString() } } }, Newtonsoft.Json.Formatting.Indented));
+        var shellData = File.ReadAllText(shell.FullDataPath);
+        await StartIndex();
+
+        var plan = await Plan(wumpa, nothing);
+        var left = plan.Usages.Where(usage => !usage.IsAllowed).ToList();
+        Assert.Equal(2, left.Count);
+        Assert.All(left, usage => Assert.Contains("has the ID 0xFF, which the place reads as none", usage.Reason));
+        Assert.Equal(new[] { "NOTHING", nothing.URI.ToString() }.Order(), plan.Usages.Where(usage => usage.IsAllowed).Select(usage => usage.Written!).Order());
+
+        var toApple = await Plan(wumpa, apple);
+        Assert.All(toApple.Usages, usage => Assert.True(usage.IsAllowed, usage.Reason));
+        await ReplaceExecutor.RunAsync(toApple, toApple.Usages.Where(usage => usage.Holder == shell.URI.ToString()));
+
+        Assert.Equal(shellData.Replace("object = WUMPA", "object = BIG_APPLE").Replace(wumpa.URI.ToString(), apple.URI.ToString()), File.ReadAllText(shell.FullDataPath));
+    }
+
+    // A reference nobody can tell the kind of (a URI in a script that doesn't parse) and a default chunk's particle system named by a script
+    // are left: what replaces them can't be told, a renamed system takes its scripts along
+    [Fact]
+    public async Task ScriptReferencesOfNoKindAndParticleSystemsAreLeft()
+    {
+        var wumpa = AddObject("WUMPA");
+        var apple = AddObject("APPLE");
+        var global = _project.Project.GlobalPackagePS2;
+        var particles = _project.Add(new DefaultParticles(), "Default Particles", _nextId++, global);
+        var data = new DefaultParticleData(particles);
+        data.ParticleSystems.Add(new TT_Lab.AssetData.Instance.Particle.ParticleSystem { Name = "SPLASH" });
+        particles.SetData(data);
+        Write(particles);
+        var other = Write(_project.Add(new DefaultParticles(), "Other Particles", _nextId++, global));
+        var broken = _project.Add(new BehaviourGraph(), "COM_BROKEN", _nextId++, Ps2);
+        broken.Serialize();
+        File.WriteAllText(broken.FullDataPath, $"behaviour COM_BROKEN {{\n   state S() {{\n      {Message($"\"{wumpa.URI}\"")}\n      @\n   }}\n}}\n");
+        var splashing = _project.Add(new BehaviourGraph(), "COM_SPLASHING", _nextId++, Ps2);
+        splashing.Serialize();
+        File.WriteAllText(splashing.FullDataPath, "behaviour COM_SPLASHING {\n   state S() {\n      else {\n         DoParticle({system = SPLASH}, {}, 0.0, 0.0, 0.0, 0.0);\n      }\n   }\n}\n");
+        await StartIndex();
+
+        var unknown = Assert.Single((await Plan(wumpa, apple)).Usages);
+        Assert.Equal(ReplaceSkip.Unsupported, unknown.Skip);
+        Assert.Contains("can't be told", unknown.Reason);
+        var system = Assert.Single((await Plan(particles, other)).Usages, usage => usage.Holder == splashing.URI.ToString());
+        Assert.Equal(ReplaceSkip.Unsupported, system.Skip);
+        Assert.Contains("renaming a system", system.Reason);
+    }
+
     // The project's files that aren't assets get the replacement where their links are, the rest of their bytes as they were: a prefab's
     // JSON and the model file next to it, a build profile's chunks. Undoing the replace puts back what it wrote
     [Fact]

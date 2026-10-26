@@ -22,11 +22,12 @@ namespace TT_Lab.Mods.Export;
 // the assets a mod no longer has); an ID, name, version or range that isn't one, a range not taking the version the project has; editors with
 // unsaved changes; a version of the game without a release record, a mod of other releases than the project's; links of the exported files to
 // what the mod won't have (an asset of a package left out, one the project doesn't have, a package of nothing, a name left of a package the
-// export renames; not what assets keep in their parameters, which model Blender made a material for); IDs of the project's new assets the mods
-// it depends on have, chunks at a path one of theirs has; plugins whose core parts can't go in; the engine's changes; entries the package can't
-// have (longer than 200 characters among them); a package named like the mod's. Warnings: a version that isn't past the last exported one,
-// data files skipped as identical, packages' own overrides left out, packages left out or empty, versions with something exported that the mod
-// names no release for, references naming what the mod won't have
+// export renames; not what assets keep in their parameters, which model Blender made a material for); chunks at a path one of the mods it
+// depends on has; plugins whose core parts can't go in; the engine's changes; entries the package can't have (longer than 200 characters among
+// them); a package named like the mod's; links of a plugin's format the plugin can't rewrite into the mod's names. Warnings: a version that
+// isn't past the last exported one, data files skipped as identical, packages' own overrides left out, packages left out or empty, versions
+// with something exported that the mod names no release for, references naming what the mod won't have (not the parts a model file is made
+// into), the project's new assets of an ID one of the mods' has (builds give them other IDs)
 public static class ExportGate
 {
     // So many links in a message, the rest counted
@@ -51,6 +52,7 @@ public static class ExportGate
         CheckPlugins(plan, problems);
         CheckEntries(plan, problems);
         CheckCollisions(plan, problems, cancel);
+        CheckPluginFormats(plan, problems);
         problems.AddRange(await CheckLinksAsync(plan, cancel).ConfigureAwait(false));
         AddWarnings(plan, problems, info);
         return problems;
@@ -216,8 +218,8 @@ public static class ExportGate
         }
     }
 
-    // IDs of the project's new assets that assets of the mods it depends on have, chunks of its own at a path one of theirs has: the game
-    // tells them apart by their IDs and paths alone (ModConflicts, the mods design's 3.6)
+    // Chunks of its own at a path one of the mods it depends on has: the game tells them apart by their paths alone (ModConflicts, the mods
+    // design's 3.6). Its new assets of an ID one of theirs has are told: builds give them other IDs (M12), the mod keeps their own
     private static void CheckCollisions(ExportPlan plan, List<ExportProblem> problems, CancellationToken cancel)
     {
         if (plan.Project is not TT_Lab.Project.Project project || project.LoadedMods.Count == 0)
@@ -227,14 +229,27 @@ public static class ExportGate
 
         var report = ModConflicts.Compute(project, null, cancel);
         bool IsOwn(LayerAsset asset) => asset.Mod == null && !RetailPackages.IsRetail(asset.Asset);
-        foreach (var collision in report.Ids.Where(collision => collision.Assets.Any(IsOwn)))
+        foreach (var given in report.NewIds.Where(given => IsOwn(given.Asset)))
         {
-            problems.Add(ExportProblem.Error($"{collision.Description}: give the project's one another ID"));
+            problems.Add(ExportProblem.Warning($"{given.Description} (the mod keeps its own ID, installs give it another)"));
         }
 
         foreach (var collision in report.ChunkPaths.Where(collision => collision.Chunks.Any(IsOwn)))
         {
             problems.Add(ExportProblem.Error($"{collision.Description}: the build writes one of them"));
+        }
+    }
+
+    // The files of a plugin's format the export renames the links of (ILinkRewriter): a plugin without a rewriter would leave the project's
+    // packages' names in what the mod has
+    private static void CheckPluginFormats(ExportPlan plan, List<ExportProblem> problems)
+    {
+        var project = plan.Project;
+        var left = plan.ExportedAssets.Concat(plan.OverriddenAssets).Distinct().Where(project.AssetManager.DoesAssetExist)
+            .SelectMany(uri => PluginLinks.Unwritable(LinkHolder.Of(project.AssetManager.GetAsset(uri), project.ProjectPath, project.Overrides), plan.Renamer.Rename)).ToList();
+        if (left.Count > 0)
+        {
+            problems.Add(ExportProblem.Error($"Links the mod would have under the project's packages' names: {Named(left)}"));
         }
     }
 
@@ -306,21 +321,39 @@ public static class ExportGate
                                              Named(distinct.Select(link => $"{NameOf(project, link.Holder)} links to {link.Target}, {link.Why}").ToList())));
         }
 
-        // References are worked out of the data, an internal asset's comes back once its owner's data is read
+        // References are worked out of the data: the parts a model file is made into are the project's only while their owner's data is read
         var dangling = new List<string>();
         foreach (var uri in plan.ExportedAssets)
         {
             var asset = project.AssetManager.GetAsset(uri);
-            dangling.AddRange(asset.References.Where(reference => WhyBroken(plan, reference.ToString(), false) != null)
-                .Select(reference => $"{asset.Alias}'s references name {reference}"));
+            foreach (var reference in asset.References.Where(reference => !IsInternalPart(project, asset, reference)))
+            {
+                if (WhyBroken(plan, reference.ToString(), false) is { } why)
+                {
+                    dangling.Add($"{asset.Alias}'s references name {reference}, {why}");
+                }
+            }
         }
 
         if (dangling.Count > 0)
         {
-            problems.Add(ExportProblem.Warning($"{Counted(dangling.Count, "reference", "references")} name what the mod won't have: {Named(dangling)}"));
+            problems.Add(ExportProblem.Warning($"{Counted(dangling.Count, "reference", "references")} {(dangling.Count == 1 ? "names" : "name")} what the mod won't have: " +
+                                               Named(dangling)));
         }
 
         return problems;
+    }
+
+    // One of the parts the holder's model file is made into (its rigid models, skin, blend skin, meshes, collision, dynamic scenery), assets of
+    // the holder's package while its data is read and gone with it: the mod carries the file, whose own links are checked with the files'
+    private static bool IsInternalPart(IProject project, IAsset holder, LabURI reference)
+    {
+        if (project.AssetManager.DoesAssetExist(reference))
+        {
+            return project.AssetManager.GetAsset(reference).IsInternal;
+        }
+
+        return AssetLinks.IsModelFile(holder.Data) && reference.GetPackageName() == holder.Package.GetPackageName();
     }
 
     // The index keeps what a holder links to, not where: the links found to a URI their holder keeps among its parameters are looked up where
@@ -406,17 +439,19 @@ public static class ExportGate
         return $"of a package the project doesn't have ({package})";
     }
 
-    // The URIs a file names as it is in the project, the references of its script by what they find: a metadata file's References and
-    // parameters apart, an override's changes of the parameters too
+    // The URIs a file names as it is in the project, the references of its scripts and command packs by what they find: a metadata file's
+    // References and parameters apart, an override's changes of the parameters too
     private static IEnumerable<string> LinksOf(ExportPlan plan, ExportFile file)
     {
         try
         {
+            var requester = file.LayeredOwner ?? file.Asset;
             switch (file.Kind)
             {
                 case ExportFileKind.Metadata:
                 case ExportFileKind.PackageFile:
-                    var metadata = AssetFiles.ParseObject(File.ReadAllText(file.Source));
+                    var text = File.ReadAllText(file.Source);
+                    var metadata = AssetFiles.ParseObject(text);
                     metadata.Remove(nameof(IAsset.References));
                     metadata.Remove(nameof(IAsset.Parameters));
                     if (file.Kind == ExportFileKind.PackageFile)
@@ -424,11 +459,13 @@ public static class ExportGate
                         metadata.Remove(nameof(Package.Dependencies));
                     }
 
-                    return UrisIn(metadata).ToList();
+                    return UrisIn(metadata).Concat(PackLinksOf(text, requester)).ToList();
                 case ExportFileKind.Json:
-                    return AssetLinks.UrisIn(AssetLinks.ReadText(file.Source).Text).ToList();
+                    var json = AssetLinks.ReadText(file.Source).Text;
+                    return AssetLinks.UrisIn(json).Concat(PackLinksOf(json, requester)).ToList();
                 case ExportFileKind.Override:
-                    var changes = AssetFiles.ParseObject(AssetLinks.ReadText(file.Source).Text);
+                    var overrideText = AssetLinks.ReadText(file.Source).Text;
+                    var changes = AssetFiles.ParseObject(overrideText);
                     // An override file's sections of values and lists are keyed by their paths in the asset's document
                     foreach (var section in new[] { "Set", "Lists" })
                     {
@@ -438,25 +475,11 @@ public static class ExportGate
                         }
                     }
 
-                    return UrisIn(changes).ToList();
+                    return UrisIn(changes).Concat(PackLinksOf(overrideText, requester)).ToList();
                 case ExportFileKind.Model:
                     return AssetLinks.UrisInModelBytes(File.ReadAllBytes(file.Source));
                 case ExportFileKind.Script:
-                    var requester = file.LayeredOwner ?? file.Asset;
-                    var uris = new List<string>();
-                    foreach (var reference in BehaviourScriptLinks.Find(AssetLinks.ReadText(file.Source).Text))
-                    {
-                        if (BehaviourReferences.IsUri(reference.Text))
-                        {
-                            uris.Add(reference.Text);
-                        }
-                        else if (reference.IsChild && BehaviourReferences.Find(requester, reference.Text) is { } graph)
-                        {
-                            uris.Add(graph.URI.ToString());
-                        }
-                    }
-
-                    return uris;
+                    return requester == null ? [] : ScriptLinksOf(AssetLinks.ReadText(file.Source).Text, requester, false);
                 default:
                     return [];
             }
@@ -465,6 +488,39 @@ public static class ExportGate
         {
             return [];
         }
+    }
+
+    // What a script refers to of the project's: its URIs, and what its names find from the asset it's of (not the default chunk's particle
+    // systems, named among its particles)
+    private static List<string> ScriptLinksOf(string script, IAsset requester, bool commandsOnly)
+    {
+        var uris = new List<string>();
+        foreach (var reference in BehaviourScriptLinks.Find(script, TT_Lab.Project.Project.GetActionDefinitionsFile(requester), commandsOnly).References)
+        {
+            if (reference.IsUri)
+            {
+                uris.Add(reference.Text);
+            }
+            else if (reference is { IsName: true, Kind: { } kind } && kind != Twinsanity.AgentLab.AgentLabReferenceKind.ParticleSystem
+                     && ScriptReferences.Lookup(requester, kind, reference.Text, true).Target is { } target)
+            {
+                uris.Add(target.Asset.URI.ToString());
+            }
+        }
+
+        return uris;
+    }
+
+    // What the command packs a JSON text keeps refer to (an object's data, a chunk's own values, an override's changes of them)
+    private static IEnumerable<string> PackLinksOf(string json, IAsset? requester)
+    {
+        if (requester == null)
+        {
+            return [];
+        }
+
+        return PackageRenamer.PackPaths(json).Select(path => JsonLinkSpots.StringAt(json, path)?.Value).OfType<string>()
+            .SelectMany(pack => ScriptLinksOf(pack, requester, true)).ToList();
     }
 
     private static IEnumerable<string> UrisIn(JToken token)

@@ -318,6 +318,23 @@ public sealed class ScriptReferenceTests : IDisposable
         Assert.Same(crate, ScriptReferences.Lookup(chunksScript, AgentLabReferenceKind.Object, "CRATE_12", true).Target!.Asset);
     }
 
+    // A chunk's behaviour of other code under an ID another behaviour has stays the chunk's own (creation merges values, never code), so a
+    // child running it is named by its own name, or by its URI where the name finds another: named by the other one, the chunk's build put
+    // the other's code at the ID (retail has three such behaviours on PAL and on Xbox, no retail script runs one)
+    [Fact]
+    public void AChunksBehaviourOfOtherCodeIsNamedByItsOwnName()
+    {
+        const string beach = "levels_earth_beach";
+        _project.Add(new BehaviourGraph(), "COM_PIRATE_MISSILE_INIT", 0x51, Project.Ps2Package);
+        var variant = _project.Add(new BehaviourGraph { Variation = beach }, "COM_FURNITURE_WAKE", 0x51, Project.Ps2Package);
+        var chunksScript = _project.Add(new BehaviourGraph { Variation = beach }, "COM_BEACH", 0x31, Project.Ps2Package);
+
+        Assert.Same(variant, ScriptReferences.TargetOf(chunksScript, AgentLabReferenceKind.Behaviour, 0x51)!.Asset);
+        Assert.Equal("COM_FURNITURE_WAKE", ScriptReferences.NameOf(chunksScript, AgentLabReferenceKind.Behaviour, 0x51));
+        Assert.Equal("COM_PIRATE_MISSILE_INIT", ScriptReferences.NameOf(_level, AgentLabReferenceKind.Behaviour, 0x51));
+        Assert.Same(variant, ScriptReferences.Lookup(chunksScript, AgentLabReferenceKind.Behaviour, "COM_FURNITURE_WAKE", true).Target!.Asset);
+    }
+
     // What's kept in the project's package (what it added to the game's chunks, its overrides of the game's scripts) sees what the
     // project's package has: a game's script the project overrides names an object the project made
     [Fact]

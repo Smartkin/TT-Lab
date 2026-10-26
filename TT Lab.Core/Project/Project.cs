@@ -1059,8 +1059,8 @@ public class Project : IProject
     {
         var chunk = AssetManager.GetAsset<LevelChunk>(chunkUri);
         var platform = VersionOf(chunk);
-        // Assets of different mods with one ID can't be told apart by the game (until M12 gives them IDs of their own)
-        ModIds.CheckBuildable(this, platform);
+        // The game tells assets apart by their IDs: a later layer's of an ID an earlier layer's has is built with another (M12)
+        using var givenIds = ModIds.Remap(this, platform).Use();
         var factory = itemFactory ?? CreateFactory(platform);
         factory.GlobalPackage = GetGlobalPackage(platform);
         var archivesPath = GetBuildFilesPath(platform);
@@ -1419,8 +1419,15 @@ public class Project : IProject
         }
 
         ct.ThrowIfCancellationRequested();
-        // Assets of different mods with one ID can't be told apart by the game (until M12 gives them IDs of their own)
-        ModIds.CheckBuildable(this, platform);
+        // The game tells assets apart by their IDs: a later layer's of an ID an earlier layer's has is built with another (M12), what refers
+        // to it following
+        var remap = ModIds.Remap(this, platform);
+        using var givenIds = remap.Use();
+        foreach (var given in remap.Given)
+        {
+            Log.WriteLine(given.Description);
+        }
+
         var excludedChunks = profile?.ExcludedChunkUris() ?? [];
         if (profile != null)
         {
@@ -1551,6 +1558,7 @@ public class Project : IProject
     /// </summary>
     internal void PackStartupAndLanguage(GamePlatform platform, ITwinItemFactory factory)
     {
+        using var givenIds = ModIds.Remap(this, platform).Use();
         var globalPackage = GetGlobalPackage(platform);
         factory.GlobalPackage = globalPackage;
         var filesPath = GetBuildFilesPath(platform);

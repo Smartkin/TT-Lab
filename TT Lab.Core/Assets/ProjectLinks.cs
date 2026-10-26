@@ -59,6 +59,10 @@ internal sealed class Linking
 
     public HashSet<IAsset> ModelFiles { get; } = [];
 
+    /// <summary>
+    /// In their scripts: a behaviour graph's or command sequence's, a game object's command pack, a chunk's own values of objects' packs
+    /// (<see cref="ScriptHolders"/>)
+    /// </summary>
     public HashSet<IAsset> Scripts { get; } = [];
 
     /// <summary>
@@ -124,7 +128,7 @@ internal sealed class Linking
             {
                 switch (link.Kind)
                 {
-                    case LinkExtractors.Script when asset is BehaviourGraph:
+                    case var kind when LinkExtractors.IsScriptKind(kind) && ScriptHolders.HoldsScripts(asset):
                         linking.Scripts.Add(asset);
                         break;
                     case LinkExtractors.Model:

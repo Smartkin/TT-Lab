@@ -187,6 +187,8 @@ public sealed class EngineModTests : IDisposable
         Assert.Contains("Moon has no engine/source.patch, which its engine changes name", EngineInstall.Verify("Moon", section, entry => Open(staging, entry)));
     }
 
+    // Engine sources without changes of their own export no section and aren't built for it; a file a patch can't have (binary) is refused
+    // before anything's built, by the gate too, so the export isn't offered
     [Fact]
     public async Task AnEngineFolderWithoutChangesHasNoSectionAndOneThatCantGoInIsRefused()
     {
@@ -199,6 +201,21 @@ public sealed class EngineModTests : IDisposable
         Assert.Null(export.WhyNotExportable(project.Project));
         Assert.Null(await export.CreateAsync(project.Project, staging, null, CancellationToken.None));
         Assert.Empty(Directory.EnumerateFileSystemEntries(staging));
+        Assert.Equal(0, BuildRuns(engine));
+
+        var binary = Path.Combine(folder.Root, "src", "game", "moon.bin");
+        File.WriteAllBytes(binary, [0x4D, 0x4F, 0x4F, 0x4E, 0x00, 0x01]);
+        const string Refusal = "The project's engine changes can't go into the mod: src/game/moon.bin is a binary file, engine patches only have text files";
+        Assert.Equal(Refusal, export.WhyNotExportable(project.Project));
+        Assert.Equal(Refusal, (await Assert.ThrowsAsync<EngineSetupException>(() => export.CreateAsync(project.Project, staging, null, CancellationToken.None))).Message);
+        var plan = await ModExporter.PlanAsync(project.Project, new ModInfo { Id = "smartkin.moon", Name = "Moon", Version = "1.0.0", Authors = ["Smartkin"] });
+        Assert.Contains(plan.Errors, error => error.Message == Refusal);
+        Assert.Equal(0, BuildRuns(engine));
+        File.Delete(binary);
+
+        // Engine changes install on the PS2 version alone
+        var xbox = await ModExporter.PlanAsync(project.Project, new ModInfo { Id = "smartkin.moon", Name = "Moon", Version = "1.0.0", Authors = ["Smartkin"], Platforms = [GamePlatform.Xbox] });
+        Assert.Contains(xbox.Errors, error => error.Message == "The project's engine changes install on the PS2 version's PAL 1.01 release: tick the PS2 version");
 
         // Additions that don't merge, a setup that didn't finish and an engine that doesn't build keep the changes out
         File.WriteAllText(folder.AgentLabPath, "{ \"CommandMap\": { \"645\": { \"Name\": \"TakeOver\" } } }");
@@ -298,7 +315,9 @@ public sealed class EngineModTests : IDisposable
         Assert.Equal(EngineSetupState.Complete, info.Setup);
         var export = new EngineExport();
         Assert.Null(export.WhyNotExportable(project));
+        var builds = BuildRuns(engine);
         Assert.Null(await export.CreateAsync(project, Staging("own"), null, CancellationToken.None));
+        Assert.Equal(builds, BuildRuns(engine));
         Assert.Equal(definitions, project.AgentLab.DefinitionsFor(GamePlatform.PS2));
         await Assert.ThrowsAsync<EngineSetupException>(() => EngineFolder.CreateFromModAsync(project, EngineMods.FolderOf(project, EngineMods.ModOf(project)!), null, CancellationToken.None));
 

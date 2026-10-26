@@ -607,12 +607,14 @@ public static partial class AssetRelocation
 
     private static bool HasJsonData(IAsset asset) => asset.Data.EndsWith(".data", StringComparison.OrdinalIgnoreCase);
 
-    // The assets an asset links to: what it keeps in itself, what its data file has (its JSON, its model file's, the behaviours its
-    // script names), a game's asset's data with the values of its overrides. Internal assets and links to nothing are left out
+    // The assets an asset links to: what it keeps in itself, what its data file has (its JSON, its model file's), what its scripts refer to
+    // (a graph's or sequence's, an object's command pack, a chunk's own values of packs: the objects and behaviours they name and every URI,
+    // not the default chunk's surfaces and particle systems, which no package can lack), a game's asset's data with the values of its
+    // overrides. Internal assets and links to nothing are left out
     private static IEnumerable<IAsset> DependenciesOf(IAsset asset)
     {
         var uris = new HashSet<LabURI>(AssetLinks.MetadataLinks(asset));
-        var graphs = new List<IAsset>();
+        var dependencies = new List<IAsset>();
         var dataPath = asset is Folder or Package or LevelChunk or DiscFile ? null : asset.FullDataPath;
         if (dataPath != null && File.Exists(dataPath))
         {
@@ -626,11 +628,11 @@ public static partial class AssetRelocation
                 var json = store.DataValuesOf(asset).Count > 0 ? store.EffectiveDataDocument(asset)!.ToString() : AssetLinks.ReadText(dataPath).Text;
                 uris.UnionWith(AssetLinks.UrisIn(json).Select(uri => new LabURI(uri)));
             }
-            else if (asset is BehaviourGraph)
-            {
-                graphs.AddRange(BehaviourScriptLinks.Find(AssetLinks.ReadText(dataPath).Text)
-                    .Select(reference => BehaviourReferences.Find(asset, reference.Text)).OfType<BehaviourGraph>());
-            }
+        }
+
+        foreach (var script in ScriptHolders.Read(asset))
+        {
+            uris.UnionWith(ScriptHolders.TargetsOf(script).Where(target => Assets.DoesAssetExist(target) && Assets.GetAsset(target) is not (CollisionSurface or DefaultParticles)));
         }
 
         foreach (var uri in uris)
@@ -643,11 +645,11 @@ public static partial class AssetRelocation
             var linked = Assets.GetAsset(uri);
             if (!linked.IsInternal && linked is not (Folder or DiscFile))
             {
-                graphs.Add(linked);
+                dependencies.Add(linked);
             }
         }
 
-        return graphs.Where(linked => linked != asset).Distinct();
+        return dependencies.Where(linked => linked != asset).Distinct();
     }
 
     // Unloading the data of an asset lets go of the internal assets it made, they're made again when it's loaded

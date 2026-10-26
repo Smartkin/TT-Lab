@@ -12,7 +12,8 @@ public sealed record ConflictLine(string Text, bool IsBlocking);
 
 // The Conflicts tab. Until an install has put the mods the plan has together on the disc, the assets two or more of them change, worked out
 // from their packages' entries (their overrides' places); once one has (ModConflicts), every value two mods set and whose applies, the data
-// they replace, the changes passed over, and what keeps them from being installed together: chunks at one path, assets of one ID
+// they replace, the changes passed over, the assets of one ID the install gave new IDs, and what keeps them from being installed together:
+// chunks at one path
 public sealed class ConflictsViewModel : ViewModelBase
 {
     private const string OverridesFolder = "assets/";
@@ -55,13 +56,15 @@ public sealed class ConflictsViewModel : ViewModelBase
         ShowTouched(plan);
     }
 
+    // What keeps them from being installed together first, then what they set over each other's and the assets of one ID given new ones
     private void ShowReport(ModConflictReport report)
     {
-        var lines = report.Blocking.Select(line => new ConflictLine(line, true)).Concat(report.Conflicts.Select(conflict => new ConflictLine(conflict.Description, false))).ToList();
+        var lines = report.Blocking.Select(line => new ConflictLine(line, true)).Concat(report.Conflicts.Select(conflict => new ConflictLine(conflict.Description, false)))
+            .Concat(report.NewIds.Select(given => new ConflictLine(given.Description, false))).ToList();
         Lines = lines;
         Summary = report.Blocks
             ? "These mods can't be installed together:"
-            : report.Conflicts.Count == 0 ? "The mods change nothing of each other's." : "What the mods do to each other, the last in the load order winning:";
+            : report.Conflicts.Count == 0 && report.NewIds.Count == 0 ? "The mods change nothing of each other's." : "What the mods do to each other, the last in the load order winning:";
     }
 
     // The assets more than one mod overrides, by their places in the packages: where they set the same values the later one's apply

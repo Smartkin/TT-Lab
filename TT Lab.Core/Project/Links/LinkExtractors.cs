@@ -19,6 +19,54 @@ public static class LinkExtractors
     public const string Prefab = "prefab";
     public const string Profile = "profile";
     public const string Override = "override";
+    public const string ObjectPack = "object-pack";
+
+    // What a script's reference names (Q35), the kinds of the script's and the object packs' links and names: a reference of a script that
+    // doesn't parse, a URI of no reference's place, is the script extractor's own kind
+    public const string ScriptChild = "script-child";
+    public const string ScriptObject = "script-object";
+    public const string ScriptSurface = "script-surface";
+    public const string ScriptParticle = "script-particle";
+
+    /// <summary>
+    /// The kinds of what scripts and command packs refer to
+    /// </summary>
+    public static IReadOnlyList<string> ScriptKinds { get; } = [ScriptChild, ScriptObject, ScriptSurface, ScriptParticle];
+
+    /// <summary>
+    /// Whether links of the kind are in scripts or command packs: their own kind's, a reference's of no known kind
+    /// </summary>
+    public static bool IsScriptKind(string kind) => kind == Script || ScriptKinds.Contains(kind);
+
+    /// <summary>
+    /// The kind of a script's reference of what it names, the script extractor's own for none
+    /// </summary>
+    public static string KindOf(Twinsanity.AgentLab.AgentLabReferenceKind? reference)
+    {
+        return reference switch
+        {
+            Twinsanity.AgentLab.AgentLabReferenceKind.Behaviour => ScriptChild,
+            Twinsanity.AgentLab.AgentLabReferenceKind.Object => ScriptObject,
+            Twinsanity.AgentLab.AgentLabReferenceKind.CollisionSurface => ScriptSurface,
+            Twinsanity.AgentLab.AgentLabReferenceKind.ParticleSystem => ScriptParticle,
+            _ => Script
+        };
+    }
+
+    /// <summary>
+    /// What a script's reference of the kind names, none for a kind of no reference
+    /// </summary>
+    public static Twinsanity.AgentLab.AgentLabReferenceKind? ReferenceKindOf(string kind)
+    {
+        return kind switch
+        {
+            ScriptChild => Twinsanity.AgentLab.AgentLabReferenceKind.Behaviour,
+            ScriptObject => Twinsanity.AgentLab.AgentLabReferenceKind.Object,
+            ScriptSurface => Twinsanity.AgentLab.AgentLabReferenceKind.CollisionSurface,
+            ScriptParticle => Twinsanity.AgentLab.AgentLabReferenceKind.ParticleSystem,
+            _ => null
+        };
+    }
 
     // Copy on write, the index reads them on its own thread
     private static ImmutableList<KeyValuePair<string, ILinkExtractor>> _registered = ImmutableList<KeyValuePair<string, ILinkExtractor>>.Empty;
@@ -32,6 +80,7 @@ public static class LinkExtractors
         Register(Data, new JsonDataLinkExtractor());
         Register(Model, new ModelFileLinkExtractor());
         Register(Script, new ScriptLinkExtractor());
+        Register(ObjectPack, new ObjectPackLinkExtractor());
         Register(Prefab, new PrefabLinkExtractor());
         Register(Profile, new ProfileLinkExtractor());
         Register(Override, new OverrideLinkExtractor());
@@ -68,15 +117,35 @@ public static class LinkExtractors
 
     public static ILinkExtractor? Of(string kind) => _registered.FirstOrDefault(entry => entry.Key == kind).Value;
 
-    // What the extractors are, which the index's file has to have been made by: every kind and its extractor's type, with its assembly's
-    // version when that isn't the core's (a plugin's)
+    /// <summary>
+    /// What resolves the names of the kind: the extractor registered for it, else the first giving it besides its own
+    /// (<see cref="ILinkExtractor.SourceKinds"/>)
+    /// </summary>
+    public static ILinkExtractor? ResolverOf(string kind)
+    {
+        var registered = _registered;
+        return registered.FirstOrDefault(entry => entry.Key == kind).Value ?? registered.FirstOrDefault(entry => SourceKindsOf(entry.Value).Contains(kind)).Value;
+    }
+
+    // A plugin's extractor failing to say its kinds gives none
+    private static IReadOnlyCollection<string> SourceKindsOf(ILinkExtractor extractor)
+    {
+        try
+        {
+            return extractor.SourceKinds;
+        }
+        catch (Exception exception)
+        {
+            Log.WriteLine($"{extractor.GetType().FullName} couldn't tell the kinds of its links: {exception.Message}", Log.LogType.Debug);
+            return [];
+        }
+    }
+
+    // What the extractors are, which the index's file has to have been made by: every kind and its extractor's type, and the plugins owning
+    // some by their IDs, versions and builds (PluginFingerprints.OfExtractors)
     internal static string Fingerprint()
     {
-        var core = typeof(LinkExtractors).Assembly;
-        return string.Join(";", _registered.Select(entry =>
-        {
-            var type = entry.Value.GetType();
-            return type.Assembly == core ? $"{entry.Key}={type.FullName}" : $"{entry.Key}={type.FullName}@{type.Assembly.ManifestModule.ModuleVersionId:N}";
-        }));
+        var extractors = string.Join(";", _registered.Select(entry => $"{entry.Key}={entry.Value.GetType().FullName}"));
+        return PluginFingerprints.OfExtractors() is { Length: > 0 } plugins ? $"{extractors}|{plugins}" : extractors;
     }
 }

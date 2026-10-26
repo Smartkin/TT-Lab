@@ -247,7 +247,7 @@ public sealed class LinkIndexTests : IDisposable
         await ReadyIndex();
 
         var named = Assert.Single(await LinksTo(child.URI));
-        Assert.Equal((script.URI.ToString(), LinkExtractors.Script, LinkFlags.Name, "COM_CHILD"), (named.Holder, named.Kind, named.Flags, named.Via));
+        Assert.Equal((script.URI.ToString(), LinkExtractors.ScriptChild, LinkFlags.Name, "COM_CHILD"), (named.Holder, named.Kind, named.Flags, named.Via));
         Assert.Equal([script.URI.ToString()], (await LinksTo(global.URI)).Select(link => link.Holder));
         var linked = Assert.Single(await LinksTo(byUri.URI));
         Assert.Equal(LinkFlags.None, linked.Flags);

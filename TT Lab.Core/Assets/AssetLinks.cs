@@ -78,6 +78,35 @@ internal static class AssetLinks
     // The strings starting with the URI prefix: where their opening quote is, past their closing one, and their text
     internal static IEnumerable<(int Start, int End, string Value)> UriStrings(string json)
     {
+        foreach (var (start, end, escaped) in Literals(json))
+        {
+            var length = end - start - 2;
+            if (length < UriPrefix.Length || string.CompareOrdinal(json, start + 1, UriPrefix, 0, UriPrefix.Length) != 0)
+            {
+                continue;
+            }
+
+            var value = escaped ? Unescape(json.Substring(start, end - start)) : json.Substring(start + 1, length);
+            if (value != null)
+            {
+                yield return (start, end, value);
+            }
+        }
+    }
+
+    // Every string literal of the JSON, property names included, in the order they're written: where its opening quote is, past its closing
+    // one, and its text (none for one whose escapes don't read)
+    internal static IEnumerable<(int Start, int End, string? Value)> StringLiterals(string json)
+    {
+        foreach (var (start, end, escaped) in Literals(json))
+        {
+            yield return (start, end, escaped ? Unescape(json.Substring(start, end - start)) : json.Substring(start + 1, end - start - 2));
+        }
+    }
+
+    // Where each string literal of the JSON is (its opening quote, past its closing one) and whether it has escapes
+    private static IEnumerable<(int Start, int End, bool Escaped)> Literals(string json)
+    {
         var position = 0;
         while (position < json.Length)
         {
@@ -105,18 +134,7 @@ internal static class AssetLinks
                 yield break;
             }
 
-            var end = ++position;
-            var length = end - start - 2;
-            if (length < UriPrefix.Length || string.CompareOrdinal(json, start + 1, UriPrefix, 0, UriPrefix.Length) != 0)
-            {
-                continue;
-            }
-
-            var value = escaped ? Unescape(json.Substring(start, end - start)) : json.Substring(start + 1, length);
-            if (value != null)
-            {
-                yield return (start, end, value);
-            }
+            yield return (start, ++position, escaped);
         }
     }
 

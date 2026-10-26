@@ -10,6 +10,7 @@ using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Overrides;
+using TT_Lab.Blueprints;
 using TT_Lab.Hosting;
 using TT_Lab.Mods;
 using TT_Lab.Mods.Export;
@@ -77,6 +78,10 @@ public sealed class ModExportTests : IDisposable
         graph.SetData(new BehaviourGraphData(graph) { Graph = script });
         return graph;
     }
+
+    private const string Walk = "behaviour COM_WALK\n{\n   state Idle()\n   {\n   }\n\n   state Fall()\n   {\n   }\n}\n";
+
+    private static BehaviourGraphData Graph(IAsset graph) => graph.GetData<BehaviourGraphData>();
 
     // The project written the way unpacking writes the game's packages, with their records, which an export checks them against
     private void WriteGame()
@@ -269,6 +274,31 @@ public sealed class ModExportTests : IDisposable
         Assert.Contains("state Next(COM_GAME_HELPER)", script);
     }
 
+    // Command packs are renamed like scripts: a user object's pack gets the new URIs and keeps its names, a game object's pack the project
+    // overrides takes the place of the game's and names what isn't the game's by its renamed URI (decision 19), the game's by name
+    [Fact]
+    public async Task CommandPacksAreRenamedLikeScripts()
+    {
+        static string Message(string reference) => $"SendUserMessage({{}}, {{object = {reference}}}, 0, 0);\n";
+
+        var objects = AddUsersPackage("Objects");
+        var lobster = AddObject("Lobster", 0x22, objects);
+        AddObject("Shell", 0x23, objects, data => data.BehaviourPack = Message($"\"{lobster.URI}\"") + Message("Lobster"));
+        AddObject("Gull", 0x11);
+        var crab = AddObject("Crab", 0x10);
+        WriteGame();
+        ((IAsset)crab).GetData<GameObjectData>().BehaviourPack = Message("Lobster") + Message("Gull");
+        crab.Save();
+
+        using var package = ModPackage.Open(await ExportAsync());
+
+        var shell = JObject.Parse(Text(package, $"assets/{Id}.Objects/GameObject/Shell.data"));
+        Assert.Equal(Message($"\"res://{Id}.Objects/GameObject/Lobster\"") + Message("Lobster"), (string?)shell[nameof(GameObjectData.BehaviourPack)]);
+        var crabOverride = OverrideFile.Parse(Text(package, $"assets/{Id}/Global PS2/GameObject/Crab.override"));
+        Assert.Equal(Message($"\"res://{Id}.Objects/GameObject/Lobster\"") + Message("Gull"),
+            (string?)crabOverride.Delta.Set[$"{AssetOverrides.DataProperty}.{nameof(GameObjectData.BehaviourPack)}"]);
+    }
+
     // A data file that's what it replaces goes without its override's data (and the override without anything else isn't written), and a
     // package's own override (whether it's enabled) is the author's setting
     [Fact]
@@ -381,16 +411,23 @@ public sealed class ModExportTests : IDisposable
         Assert.Contains("2 overrides", orphans.Message);
     }
 
-    // The export is made of what's saved
+    // The export is made of what's saved: an editor with unsaved changes of the game's assets (which would be the project's overrides) or of
+    // what's exported refuses it, one of a package left out doesn't
     [Fact]
     public async Task UnsavedEditorsAreRefused()
     {
+        var helpers = AddUsersPackage("Helpers");
+        var crab = AddObject("Crab", 0x10);
+        var helper = AddObject("Helper", 0x23, helpers);
         WriteGame();
-        EditorHost.Current = new UnsavedEditors(["Crab"]);
+        EditorHost.Current = new UnsavedEditors(new Dictionary<string, LabURI> { ["Crab"] = crab.URI, ["Helper"] = helper.URI });
+        var info = Info();
+        info.ExcludedPackages = ["Helpers"];
 
-        var plan = await PlanAsync();
+        var plan = await PlanAsync(info);
 
-        Assert.Contains(plan.Errors, error => error.Message.Contains("unsaved changes") && error.Message.Contains("Crab"));
+        var unsaved = Assert.Single(plan.Errors, error => error.Message.Contains("unsaved changes"));
+        Assert.Equal("Editors have unsaved changes (Crab): save them first, the mod is made of what's saved", unsaved.Message);
     }
 
     // A version the mod names needs the project's release of it, a mod the project depends on the project's releases
@@ -511,9 +548,10 @@ public sealed class ModExportTests : IDisposable
         return material;
     }
 
-    // The game tells objects apart by their IDs alone: a new one of the project with a mod's object's ID is refused
+    // The game tells objects apart by their IDs alone: a new one of the project with a mod's object's ID is exported with it and told, builds
+    // and installs give it another (M12)
     [Fact]
-    public async Task IdsOfTheModsItDependsOnAreRefused()
+    public async Task IdsOfTheModsItDependsOnAreGivenOthersByBuilds()
     {
         var mod = new TestMod(_project, "m.base");
         AddObject("Crab", 0x40, mod.Package());
@@ -525,7 +563,104 @@ public sealed class ModExportTests : IDisposable
 
         var plan = await PlanAsync();
 
-        Assert.Contains(plan.Errors, error => error.Message.Contains("40") && error.Message.Contains("Lobster") && error.Message.Contains("Crab"));
+        Assert.True(plan.CanExport, string.Join("; ", plan.Errors));
+        Assert.Contains(plan.Warnings, warning => warning.Message.StartsWith("Test's object Lobster is built with the ID 1: Mod m.base's Crab has its ID 40", StringComparison.Ordinal));
+    }
+
+    // A chunk of the project's at a path a mod it depends on has a chunk at: the game tells chunks apart by their paths alone (in any case and
+    // with either separator), the build would write one of them
+    [Fact]
+    public async Task AChunkAtThePathOfAModsChunkIsRefused()
+    {
+        var mod = new TestMod(_project, "m.base");
+        _project.Add(new LevelChunk { AdditionalPath = "levels/mods/crabland" }, "crabland", 0, mod.Package());
+        var objects = AddUsersPackage("Objects");
+        _project.Add(new LevelChunk { AdditionalPath = "levels\\MODS\\crabland" }, "crabland", 0, objects);
+        _project.Add(new LevelChunk { AdditionalPath = "levels/mods/lobsterland" }, "lobsterland", 0, objects);
+        mod.Install();
+        RetailManifest.Write(Project, RetailPackages.Names);
+        _project.Reopen();
+
+        var plan = await PlanAsync();
+
+        var refusal = Assert.Single(plan.Errors, error => error.Message.Contains("are chunks of"));
+        Assert.EndsWith("are chunks of PS2 at levels/mods/crabland: the build writes one of them", refusal.Message);
+    }
+
+    // The references an asset's data names that the mod won't have are told; the parts a model file is made into (its rigid models, skin,
+    // meshes) aren't: they're assets of the project only while its data is read, and the mod carries the file
+    [Fact]
+    public async Task ReferencesToWhatTheModWontHaveAreToldButNotAModelsParts()
+    {
+        var objects = AddUsersPackage("Objects");
+        var lobster = AddObject("Lobster", 0x22, objects);
+        WriteGame();
+        var model = new OGI { Package = objects.URI, InvariantName = "Shell", Alias = "Shell", Variation = string.Empty, ID = 0x30 };
+        model.RegenerateUri();
+        model.References = [new LabURI($"{objects.URI}/RigidModel/Shell_Body_1A2B3C4D"), new LabURI($"{objects.URI}/Skin/Skin_Shell_5E6F7A8B")];
+        Directory.CreateDirectory(model.FullPath);
+        File.WriteAllText(Path.Combine(model.FullPath, "Shell.json"), Newtonsoft.Json.JsonConvert.SerializeObject(model, Newtonsoft.Json.Formatting.Indented));
+        File.WriteAllBytes(model.FullDataPath, ModelFile("{}", Binary));
+        Project.AssetManager.AddAsset(model);
+        var gone = new LabURI($"{objects.URI}/GameObject/Gone");
+        lobster.References.Add(gone);
+
+        var plan = await PlanAsync();
+
+        Assert.True(plan.CanExport, string.Join("; ", plan.Errors));
+        var told = Assert.Single(plan.Warnings, warning => warning.Message.Contains("what the mod won't have"));
+        Assert.Equal($"1 reference names what the mod won't have: Lobster's references name {gone}, which the project doesn't have", told.Message);
+    }
+
+    // An override's changes of a game's graph's layout (its Sidecars section) go into the mod as they are, a new graph's layout (.blab) with
+    // its graph
+    [Fact]
+    public async Task LayoutsGoIntoTheModWithTheirGraphs()
+    {
+        var objects = AddUsersPackage("Objects");
+        var lobster = AddGraph("COM_LOBSTER", 0x23, Walk.Replace("COM_WALK", "COM_LOBSTER"), objects);
+        Graph(lobster).Blueprint = BehaviourGraphData.LayoutOf(Graph(lobster).Graph);
+        var walk = AddGraph("COM_WALK", 0x11, Walk);
+        Graph(walk).Blueprint = BehaviourGraphData.LayoutOf(Walk);
+        WriteGame();
+        Graph(walk).Blueprint = Graph(walk).Blueprint!.WithState("Fall", new BlueprintPoint(1200, 600));
+        walk.Save();
+        var own = Project.Overrides.ProjectOverrideOf(walk)!.Override;
+        Assert.True(own.Delta.IsEmpty);
+
+        using var package = ModPackage.Open(await ExportAsync());
+
+        var exported = OverrideFile.Parse(Text(package, $"assets/{Id}/Global PS2/BehaviourGraph/COM_WALK.override"));
+        Assert.True(exported.Delta.IsEmpty);
+        Assert.Null(exported.Data);
+        Assert.Equal([BlueprintLayoutFile.Extension], exported.Sidecars.Keys);
+        Assert.Equal(own.Sidecars[BlueprintLayoutFile.Extension].ToJson().ToString(), exported.Sidecars[BlueprintLayoutFile.Extension].ToJson().ToString());
+        Assert.Equal(File.ReadAllText(Path.ChangeExtension(lobster.FullDataPath, BlueprintLayoutFile.Extension)),
+            Text(package, $"assets/{Id}.Objects/BehaviourGraph/COM_LOBSTER{BlueprintLayoutFile.Extension}"));
+    }
+
+    // What the export doesn't rename (an override's changes of a layout, kept as they are) refuses writing a mod naming the project's
+    // packages: nothing is written
+    [Fact]
+    public async Task ANameOfTheProjectsPackagesLeftInWhatsWrittenRefusesIt()
+    {
+        var objects = AddUsersPackage("Objects");
+        var lobster = AddObject("Lobster", 0x22, objects);
+        var walk = AddGraph("COM_WALK", 0x11, Walk);
+        Graph(walk).Blueprint = BehaviourGraphData.LayoutOf(Walk);
+        WriteGame();
+        Graph(walk).Blueprint = Graph(walk).Blueprint! with { Comments = [new BlueprintComment("note", lobster.URI.ToString(), 0, 0, 200)] };
+        walk.Save();
+        var plan = await PlanAsync();
+        Assert.True(plan.CanExport, string.Join("; ", plan.Errors));
+        var output = Path.Combine(_out, "mod.ttmod");
+
+        var refusal = await Assert.ThrowsAsync<ModExportException>(() => ModExporter.WriteAsync(plan, output));
+
+        Assert.Equal($"Names of the project's packages are left in what the mod would have: assets/{Id}/Global PS2/BehaviourGraph/COM_WALK.override has {lobster.URI}",
+            refusal.Message);
+        Assert.False(File.Exists(output));
+        Assert.False(File.Exists(output + ".part"));
     }
 
     // A project needing a plugin TT Lab hasn't loaded has no core part of it to carry: it can't be exported, which names the plugin
@@ -603,7 +738,8 @@ public sealed class ModExportTests : IDisposable
         return data.ToArray();
     }
 
-    private sealed class UnsavedEditors(IReadOnlyList<string> names) : IEditorHost
+    // Editors with unsaved changes by their names, and the asset each edits
+    private sealed class UnsavedEditors(IReadOnlyDictionary<string, LabURI> editors) : IEditorHost
     {
         public Task<bool> CloseEditorsReferencing(IReadOnlySet<LabURI> assets) => Task.FromResult(true);
 
@@ -615,7 +751,7 @@ public sealed class ModExportTests : IDisposable
         {
         }
 
-        public IReadOnlyList<string> UnsavedEditorsReferencing(IReadOnlySet<LabURI> assets) => names;
+        public IReadOnlyList<string> UnsavedEditorsReferencing(IReadOnlySet<LabURI> assets) => editors.Where(editor => assets.Contains(editor.Value)).Select(editor => editor.Key).ToList();
 
         public bool? TryEdit(LabURI asset, string nodePath, Func<object?, object?> change) => null;
 

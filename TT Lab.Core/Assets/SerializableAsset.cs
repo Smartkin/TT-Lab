@@ -73,10 +73,10 @@ public abstract class SerializableAsset : IAsset
     public Dictionary<String, List<UInt32>>? RetailPartIds { get; set; }
     // Assets identified by their data's hash have the ID of the chunk's view when the chunk being built has values of its own, and the
     // game's while they're made of what the disc's item was. The layout elements of the chunk being built are numbered the way the game
-    // finds them
+    // finds them, and a later layer's asset of an ID an earlier layer's has gets the one the build gives it (Mods.IdRemap)
     public UInt32 ExportTwinID => SetIdFromDataHash && OverriddenAsset == null && Factory.ChunkOverrides.Current?.GetView(this) is { } view
         ? view.ExportTwinID
-        : SetIdFromDataHash ? Factory.RetailIds.IdOf(this) ?? GetDataHash() : Factory.LayoutIndexes.Current?.IndexOf(this) ?? ID;
+        : SetIdFromDataHash ? Factory.RetailIds.IdOf(this) ?? GetDataHash() : Factory.LayoutIndexes.Current?.IndexOf(this) ?? Mods.IdRemap.BuildIdOf(this);
 
     // Its game ID kept while it's made of what the disc's item was. The parts of OGIs, sceneries and skies are made again of their
     // owners' model files and found in their owners' RetailPartIds, and the build gives Default.rm2's meshes theirs (PostResolveResources)

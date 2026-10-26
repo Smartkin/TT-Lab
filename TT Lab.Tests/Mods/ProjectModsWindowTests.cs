@@ -76,12 +76,23 @@ public sealed class ProjectModsWindowTests : IDisposable
         Assert.True(await _project.Manager.OpenProjectAsync(folder));
     }
 
+    // An object of a mod, of the ID another mod's has
+    private void AddClam(TestMod mod)
+    {
+        var clam = _project.Add(new GameObject(), $"Clam of {mod.Id}", 0x600, mod.Package());
+        clam.SetData(new GameObjectData(clam) { Name = "CLAM", IntProperties = [0, 255] });
+    }
+
     [AvaloniaFact]
     public async Task TheWindowAddsOrdersAndRemovesModsAndListsWhatTheyDoToEachOther()
     {
         var crab = AddCrab();
-        var first = Pack(new TestMod(_project, "a.first").Override(crab.URI, typeof(GameObject), ExitPoints(4)));
-        var second = Pack(new TestMod(_project, "b.second").Override(crab.URI, typeof(GameObject), ExitPoints(5)));
+        var firstMod = new TestMod(_project, "a.first").Override(crab.URI, typeof(GameObject), ExitPoints(4));
+        AddClam(firstMod);
+        var first = Pack(firstMod);
+        var secondMod = new TestMod(_project, "b.second").Override(crab.URI, typeof(GameObject), ExitPoints(5));
+        AddClam(secondMod);
+        var second = Pack(secondMod);
         await OpenAgainAsync();
         var window = new ProjectModsViewModel(_project.Manager) { PickPackages = () => Task.FromResult<IReadOnlyList<string>>([first, second]) };
         Assert.Empty(window.Rows);
@@ -96,9 +107,8 @@ public sealed class ProjectModsWindowTests : IDisposable
         Assert.Equal(["a.first", "b.second"], Opened.Mods.Select(mod => mod.Id));
 
         await window.FindConflictsAsync();
-        var conflict = Assert.Single(window.Conflicts);
-        Assert.Equal("Set by two", conflict.Kind);
-        Assert.Equal("Mod b.second sets AssetData.ExitPointCount of Crab, which Mod a.first set to another value: Mod b.second's applies", conflict.Description);
+        Assert.Equal([new ModConflictRow("Set by two", "Mod b.second sets AssetData.ExitPointCount of Crab, which Mod a.first set to another value: Mod b.second's applies"),
+            new ModConflictRow("New ID", "Mod b.second's object Clam of b.second is built with the ID 1: Mod a.first's Clam of a.first has its ID 600")], window.Conflicts);
         Assert.Empty(window.Blocking);
 
         window.Selected = window.Rows[1];
@@ -110,7 +120,8 @@ public sealed class ProjectModsWindowTests : IDisposable
         Assert.False(window.IsOrderChanged);
         Assert.Equal(["b.second", "a.first"], Opened.Mods.Select(mod => mod.Id));
         await window.FindConflictsAsync();
-        Assert.EndsWith("Mod a.first's applies", Assert.Single(window.Conflicts).Description);
+        Assert.EndsWith("Mod a.first's applies", window.Conflicts[0].Description);
+        Assert.Equal("Mod a.first's object Clam of a.first is built with the ID 1: Mod b.second's Clam of b.second has its ID 600", window.Conflicts[1].Description);
 
         window.Selected = window.Rows.Single(row => row.Id == "a.first");
         await window.RemoveAsync();

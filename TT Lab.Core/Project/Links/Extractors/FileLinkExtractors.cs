@@ -2,11 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using TT_Lab.AssetData.Instance.Particle;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
+using TT_Lab.Assets.Instance;
 using TT_Lab.Project.Build;
 using TT_Lab.Project.Prefabs;
 using Twinsanity.AgentLab.Syntax;
+using Path = System.IO.Path;
 
 namespace TT_Lab.Project.Links;
 
@@ -74,11 +77,21 @@ internal sealed class ModelFileLinkExtractor : ILinkExtractor
     }
 }
 
-// The behaviours a script names: a state's child by its name, which the script's scope finds (BehaviourReferences; a name that isn't an
-// identifier is quoted), and every string that's a URI (a child written as its URI, the old GlobalObjectId = "res://...")
+// What a behaviour graph's or command sequence's script refers to (Q35, BehaviourScriptLinks.Find with the script's definitions): the names its
+// scope finds (a state's child, the objects, collision surfaces and particle systems of its commands and conditions, a name that isn't an
+// identifier quoted) as names of the reference's kind (ScriptLinks), its URIs as links of that kind, a particle system written as its number
+// as the name '#' and its index; a script that doesn't parse has its children and URIs alone (the lexer's) and is partial. The definitions it's
+// read with are a value of its stamps: other definitions (an engine's additions) read it again
 internal sealed class ScriptLinkExtractor : ILinkExtractor
 {
     private const string ScriptExtension = ".lab";
+
+    static ScriptLinkExtractor()
+    {
+        LinkStamp.RegisterValue(ScriptLinks.DefinitionsValue, holder => holder.Asset is { } asset ? TT_Lab.Project.Project.GetActionDefinitionsFile(asset) : null);
+    }
+
+    public IReadOnlyCollection<string> SourceKinds => LinkExtractors.ScriptKinds;
 
     public bool Reads(LinkHolder holder) => holder.Asset is { } asset && asset.Data.EndsWith(ScriptExtension, StringComparison.OrdinalIgnoreCase);
 
@@ -86,63 +99,159 @@ internal sealed class ScriptLinkExtractor : ILinkExtractor
     {
         var path = holder.DataFile!;
         sink.File(path);
-        if (!File.Exists(path))
+        sink.Value(ScriptLinks.DefinitionsValue, TT_Lab.Project.Project.GetActionDefinitionsFile(holder.Asset!));
+        foreach (var script in ScriptHolders.Read(holder.Asset!, AssetLinks.SharedReading))
         {
-            return;
-        }
-
-        foreach (var reference in BehaviourScriptLinks.Find(FileLinks.ReadText(path)))
-        {
-            if (IsName(reference))
-            {
-                sink.Name(reference.Text);
-            }
-            else if (BehaviourReferences.IsUri(reference.Text))
-            {
-                sink.Link(reference.Text);
-            }
+            ScriptLinks.Extract(script, sink);
         }
     }
-
-    // A child the compiler looks up by name (BehaviourReferences.Find), a URI by its URI
-    private static bool IsName(BehaviourScriptLinks.Reference reference) => reference.IsChild && !BehaviourReferences.IsUri(reference.Text);
 
     public IEnumerable<LinkLocation> Locate(LinkHolder holder)
     {
-        var path = holder.DataFile!;
-        if (!File.Exists(path))
-        {
-            return [];
-        }
-
-        var file = holder.RelativePathOf(path);
-        return BehaviourScriptLinks.Find(FileLinks.ReadText(path))
-            .Where(reference => IsName(reference) || BehaviourReferences.IsUri(reference.Text))
-            .Select(reference => new LinkLocation(LinkExtractors.Script, file, null, TextSpan.FromBounds(reference.Start, reference.End), reference.Text, IsName(reference)))
-            .ToList();
+        return ScriptHolders.Read(holder.Asset!, AssetLinks.SharedReading).SelectMany(script => ScriptLinks.Locate(holder, script)).ToList();
     }
 
-    // What a name finds is what the requester's scope has of the name (AssetManager.FindByName): every graph of the scope is listed once per
-    // scope, a name only one graph of it has finds that one, the rest is left to the lookup itself
-    public string? ResolveName(LinkHolder holder, string name, LinkNameCache cache)
+    public string? ResolveName(LinkHolder holder, string name, string kind, LinkNameCache cache) => ScriptLinks.Resolve(holder, name, kind, cache);
+
+    public IEnumerable<string> NamesOf(IAsset asset) => ScriptLinks.NamesOf(asset);
+}
+
+// What game objects' command packs refer to, like scripts (ScriptLinks): an object's own pack as its data has it (a game's object with its
+// layers' values), and the packs a chunk keeps values of its own of (a level's version of a global object's), whose names the chunk's scope
+// finds. Their places are the JSON path of the string in the file and a span in the string
+internal sealed class ObjectPackLinkExtractor : ILinkExtractor
+{
+    public IReadOnlyCollection<string> SourceKinds => LinkExtractors.ScriptKinds;
+
+    public bool Reads(LinkHolder holder) => holder.Asset is GameObject or LevelChunk;
+
+    // What has no pack (most objects, every chunk without own values of one) isn't read again for other definitions
+    public void Extract(LinkHolder holder, LinkSink sink)
     {
-        if (holder.Asset is not { } requester)
+        var asset = holder.Asset!;
+        if (asset is GameObject)
         {
-            return null;
+            sink.File(holder.DataFile!);
         }
 
-        var scope = cache.GetOrAdd((nameof(BehaviourGraph), AssetManager.Get().ScopeKeyOf(requester)), () =>
-            AssetManager.Get().GetAssetsInScopeOf<BehaviourGraph>(requester).GroupBy(graph => graph.InvariantName, StringComparer.Ordinal)
-                .ToDictionary(graphs => graphs.Key, graphs => graphs.ToList(), StringComparer.Ordinal));
-        if (!scope.TryGetValue(name, out var graphs))
+        var scripts = ScriptHolders.Read(asset, AssetLinks.SharedReading);
+        if (scripts.Count > 0)
         {
-            return null;
+            sink.Value(ScriptLinks.DefinitionsValue, TT_Lab.Project.Project.GetActionDefinitionsFile(asset));
         }
 
-        return graphs.Count == 1 ? graphs[0].URI.ToString() : BehaviourReferences.Find(requester, name)?.URI.ToString();
+        foreach (var script in scripts)
+        {
+            ScriptLinks.Extract(script, sink);
+        }
     }
 
-    public IEnumerable<string> NamesOf(IAsset asset) => asset is BehaviourGraph graph ? [graph.InvariantName] : [];
+    public IEnumerable<LinkLocation> Locate(LinkHolder holder)
+    {
+        return ScriptHolders.Read(holder.Asset!, AssetLinks.SharedReading).SelectMany(script => ScriptLinks.Locate(holder, script)).ToList();
+    }
+
+    public string? ResolveName(LinkHolder holder, string name, string kind, LinkNameCache cache) => ScriptLinks.Resolve(holder, name, kind, cache);
+}
+
+// What scripts' and packs' extractors share: a reference's link or name, where it is, and what a name finds from its holder
+internal static class ScriptLinks
+{
+    public const string DefinitionsValue = "definitions";
+    public const string IndexPrefix = "#";
+
+    public static void Extract(ScriptText script, LinkSink sink)
+    {
+        var links = script.Find();
+        if (links.IsPartial)
+        {
+            sink.Partial();
+        }
+
+        foreach (var reference in links.References)
+        {
+            var kind = LinkExtractors.KindOf(reference.Kind);
+            if (reference.IsUri)
+            {
+                sink.Link(reference.Text, kind);
+            }
+            else if (NameOf(reference) is { } name)
+            {
+                sink.Name(name, kind);
+            }
+        }
+    }
+
+    public static IEnumerable<LinkLocation> Locate(LinkHolder holder, ScriptText script)
+    {
+        var file = script.Place == ScriptPlace.ChunkPack ? holder.RelativePathOf(holder.PrimaryFile) : holder.RelativePathOf(script.Holder.FullDataPath);
+        var inString = script.Place != ScriptPlace.File;
+        foreach (var reference in script.Find().References)
+        {
+            var name = reference.IsUri ? null : NameOf(reference);
+            if (!reference.IsUri && name == null)
+            {
+                continue;
+            }
+
+            yield return new LinkLocation(LinkExtractors.KindOf(reference.Kind), file, inString ? script.Path : null, reference.Span, reference.Text, name != null)
+            {
+                SubKey = reference.Kind == Twinsanity.AgentLab.AgentLabReferenceKind.ParticleSystem ? name : null,
+                InString = inString,
+                Spec = reference.Spec
+            };
+        }
+    }
+
+    // What a reference names by and the index keeps it under: a name or a string that isn't a URI, a particle system's number as '#' and the
+    // number; none for none and any, and for numbers of what's found by its ID (no name of it is written)
+    public static string? NameOf(BehaviourScriptLinks.Reference reference)
+    {
+        if (reference.IsName && reference.Kind != null)
+        {
+            return reference.Text;
+        }
+
+        return reference.Form == Twinsanity.AgentLab.AgentLabReferenceForm.Number && reference.Kind == Twinsanity.AgentLab.AgentLabReferenceKind.ParticleSystem
+               && Twinsanity.TwinsanityInterchange.Common.AgentLab.AgentLabReferenceDef.TryParseValue(reference.Text, out var index)
+            ? IndexPrefix + index.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : null;
+    }
+
+    // What a name finds from the holder's scope (ScriptReferences, which keeps an index per scope): a particle system's name or index the
+    // default chunk's particles of the holder's version
+    public static string? Resolve(LinkHolder holder, string name, string kind, LinkNameCache cache)
+    {
+        if (holder.Asset is not { } requester || LinkExtractors.ReferenceKindOf(kind) is not { } reference)
+        {
+            return null;
+        }
+
+        if (reference == Twinsanity.AgentLab.AgentLabReferenceKind.ParticleSystem && name.StartsWith(IndexPrefix, StringComparison.Ordinal))
+        {
+            return long.TryParse(name.AsSpan(IndexPrefix.Length), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var index)
+                ? ScriptReferences.TargetOf(requester, reference, index)?.Asset.URI.ToString()
+                : null;
+        }
+
+        return ScriptReferences.Lookup(requester, reference, name, true).Target?.Asset.URI.ToString();
+    }
+
+    // The names what's added, taken out or saved is found by: a behaviour's, an object's and a collision surface's own, the default chunk's
+    // particles' systems by their names and indexes
+    public static IEnumerable<string> NamesOf(IAsset asset)
+    {
+        switch (asset)
+        {
+            case BehaviourGraph or GameObject or CollisionSurface:
+                return [asset.InvariantName];
+            case DefaultParticles particles when DefaultParticleSystems.Of(particles) is { } systems:
+                return systems.Names.Distinct(StringComparer.Ordinal)
+                    .Concat(Enumerable.Range(0, systems.Count).Select(index => IndexPrefix + index.ToString(System.Globalization.CultureInfo.InvariantCulture))).ToList();
+            default:
+                return [];
+        }
+    }
 }
 
 // The links of the project's prefabs (prefabs/**/*.json): the package, the data and a group's instances' data, and the model file of a
