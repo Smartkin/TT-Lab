@@ -1,4 +1,3 @@
-using System.Globalization;
 using TT_Lab.AssetData.Code.Behaviour;
 using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.AgentLabObjectDescs.PS2;
@@ -452,7 +451,7 @@ public class BehaviourEditsTests
         var text = AgentLabDecompiler.Decompile(graph, new DecompilerGraphResolver(new DefaultStarterResolver(starter, null))).ReplaceLineEndings("\n");
         var script = AgentLabScript.Parse(text);
         var child = script.Behaviour!.FindState("State_0")!.Child;
-        Assert.Equal(("7", true), (child.Reference, child.IsName));
+        Assert.Equal(("7", true, AgentLabReferenceForm.Number), (child.Reference, child.IsName, child.Form));
 
         var named = Edit(text, s => BehaviourEdits.SetChild(s, "State_0", "COM_X"));
         Assert.Contains("state State_0(COM_X) {", named);
@@ -860,11 +859,12 @@ public class BehaviourEditsTests
         Assert.Equal(text, Edit(changed, inverse));
     }
 
-    // The child as it's written: a number by its index, a name or URI by the writing rule, none for empty parentheses
+    // The child as it's written, by its form: a number by its index, a name or URI by the writing rule ("153" in quotes is the behaviour named
+    // 153), none for empty parentheses
     private static ScriptChange SetChildAsWritten(AgentLabScript script, string state, ChildBehaviourSyntax child)
     {
-        return child.IsName && int.TryParse(child.Reference, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var index)
-            ? BehaviourEdits.SetChild(script, state, index)
+        return child.Form == AgentLabReferenceForm.Number && AgentLabReferenceDef.TryParseValue(child.Reference, out var index)
+            ? BehaviourEdits.SetChild(script, state, (int)index)
             : BehaviourEdits.SetChild(script, state, child.Reference);
     }
 
