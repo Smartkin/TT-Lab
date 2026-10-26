@@ -19,8 +19,9 @@ namespace TT_Lab.Tests.Build;
 
 // A graph's starter has the ID before the graph's but for two of the game's (AltEarth's 0xBFE of 0xBED, labext's 0xF6C of 0xF65), which the
 // builds dropped: a graph of such a starter is built with it, its first assigner running the graph, and what names its starter names it
-// (slots, trigger messages, an object's list, an instance's spawn script). A level's instance runs a spawn script of the default chunk from
-// there: no level of the game has the crates' outline its crates spawn with, docamok1 and docamok2 got it
+// (slots, trigger messages, an object's list, an instance's spawn script). An instance's spawn script comes in like an object's behaviours,
+// with its starter, the graphs it runs and what they make, but a level's instance runs one of the default chunk from there: no level of the
+// game has the crates' outline its crates spawn with, docamok1 and docamok2 got it
 [Collection(ProjectCollection.Name)]
 public sealed class GraphStarterBuildTests : IDisposable
 {
@@ -34,9 +35,6 @@ public sealed class GraphStarterBuildTests : IDisposable
 
     private TT_Lab.Project.Project Project => _project.Project;
 
-    private static string Script(string name) =>
-        $"behaviour {name} {{\n   starter {{\n      assigner = {{\n         AssignType = ME;\n      }}\n   }}\n   state S() {{\n   }}\n}}\n";
-
     // A graph of a starter whose state runs the child and makes what the commands make
     private static string Script(string name, string child, string commands) =>
         $"behaviour {name} {{\n   starter {{\n      assigner = {{\n         AssignType = ME;\n      }}\n   }}\n   state S({child}) {{\n" +
@@ -45,7 +43,7 @@ public sealed class GraphStarterBuildTests : IDisposable
     private BehaviourGraph AddGraph(string name, UInt32 id, Package package, UInt32? starterId = null, string? script = null)
     {
         var graph = _project.Add(new BehaviourGraph { StarterId = starterId }, name, id, package);
-        graph.SetData(new BehaviourGraphData(graph) { Graph = script ?? Script(name) });
+        graph.SetData(new BehaviourGraphData(graph) { Graph = script ?? Script(name, "", "") });
         // Building lets go of the data of what it resolved and reads it again when it needs it
         graph.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData);
         return graph;

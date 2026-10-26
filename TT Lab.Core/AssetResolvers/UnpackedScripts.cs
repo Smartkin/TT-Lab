@@ -32,9 +32,10 @@ public sealed class UnpackedScripts
         var starters = new List<(TwinBehaviourStarter, String)>();
         for (var i = 0; i < behaviours.GetItemsAmount(); ++i)
         {
-            if (behaviours.GetItem(i) is TwinBehaviourStarter starter && GraphOf(starter) is { } graph && behaviours.ContainsItem(graph))
+            if (behaviours.GetItem(i) is TwinBehaviourStarter starter && GraphOf(starter) is { } graph && behaviours.ContainsItem(graph)
+                && behaviours.GetItem<ITwinItem>(graph) is ITwinBehaviourGraph started)
             {
-                starters.Add((starter, behaviours.GetItem<ITwinBehaviourGraph>(graph).GetName()));
+                starters.Add((starter, started.GetName()));
             }
         }
 
