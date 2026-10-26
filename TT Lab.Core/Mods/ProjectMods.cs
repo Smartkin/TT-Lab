@@ -305,11 +305,12 @@ public static class ProjectMods
     /// them in its file, the project not open yet: a package of another mod is left out, one of another version than the file lists is an
     /// update (the host confirmed it). Everything given is checked the way the Mods window checks an update before anything is extracted or
     /// written: a package that doesn't read, a mod still missing, what the project would refuse to open with (a mod this TT Lab doesn't read,
-    /// an update of another release than the project's, versions the other mods don't take, a circle, the ID the project's own mod is exported
-    /// as, an engine mod the project's engine sources aren't built on or that breaks the chain, plugins neither TT Lab nor the mods have a part
-    /// of that loads), files TT Lab doesn't read and chunks at a path the project or another mod has. The plugins the mods carry that TT Lab
-    /// hasn't loaded are asked about before anything is extracted and loaded before the mods' files are checked, which can be of their types. A
-    /// <see cref="ProjectException"/> naming every problem then, and the project asks again when it's opened next
+    /// versions the other mods don't take, a circle, plugins neither TT Lab nor the mods have a part of that loads, and of an update another
+    /// release than the project's, the ID the project's own mod is exported as, engine changes the project's engine sources aren't built on or
+    /// breaking the chain: the version listed was in the project with them), files TT Lab doesn't read and chunks at a path the project or
+    /// another mod has. The plugins the mods carry that TT Lab hasn't loaded are asked about before anything is extracted and loaded before the
+    /// mods' files are checked, which can be of their types. A <see cref="ProjectException"/> naming every problem then, and the project asks
+    /// again when it's opened next
     /// </summary>
     internal static async Task ProvideMissingAsync(ProjectManager manager, Project.Project stored, IReadOnlyList<string> files, IReadOnlyCollection<ProjectMod> missing)
     {
@@ -365,9 +366,10 @@ public static class ProjectMods
         // An update can depend on other mods than the version it replaces, the order goes by them like the Mods window's
         var after = Arrange(listed, stored.Mods.Select(mod => mod.Id).ToList(), problems);
         RefuseGiven(stored, problems);
-        // A version of the mod the project listed went with its releases, an update is checked like the Mods window checks it (a project made
-        // before its releases were recorded gets them once it opens); the versions listed are the chain of engine mods it had
-        problems.AddRange(Check(stored, after!, listed.Where(mod => !updated.Contains(mod.Entry.Id)).ToList(), given.Keys.ToHashSet(StringComparer.Ordinal),
+        // A version of the mod the project listed went with its releases, its engine sources (built on the last of its engine mods, not on the
+        // ones under it) and its own mod's ID, an update is checked like the Mods window checks it (a project made before its releases were
+        // recorded gets them once it opens); the versions listed are the chain of engine mods it had
+        problems.AddRange(Check(stored, after!, listed.Where(mod => !updated.Contains(mod.Entry.Id)).ToList(), given.Keys.ToHashSet(StringComparer.Ordinal), updated,
             stored.Releases.Count > 0 ? updated : new HashSet<string>(StringComparer.Ordinal)));
         RefuseGiven(stored, problems);
 
@@ -460,12 +462,14 @@ public static class ProjectMods
         return arranged.Select(manifest => mods.First(mod => mod.Manifest.Id == manifest.Id)).ToList();
     }
 
-    // What the project would refuse to open with, the mods changed checked like a new package is (the releases of the ones asked, the changed
-    // ones' when none are)
+    // What the project would refuse to open with, the mods changed checked like a new package is: what TT Lab reads of them and the plugins
+    // they need, and of the ones updated (the changed ones when none are said) the project's own mod's ID, its engine sources and the releases
+    // (of the ones asked when they're said)
     private static List<string> Check(Project.Project project, IReadOnlyList<PlannedMod> after, IReadOnlyList<PlannedMod> before, IReadOnlySet<string> changed,
-        IReadOnlySet<string>? releasesChecked = null)
+        IReadOnlySet<string>? updated = null, IReadOnlySet<string>? releasesChecked = null)
     {
         var problems = new List<string>();
+        updated ??= changed;
         var ownId = OwnModId(project.ProjectPath);
         var carriers = after.Select(mod => CarrierOf(project.ProjectPath, mod)).ToList();
         // Mods carrying a plugin's versions of two majors are told once, not as each mod's need; ones that were there before the change are told
@@ -481,17 +485,17 @@ public static class ProjectMods
                 problems.Add(incompatible);
             }
 
-            if (manifest.Id == ownId)
+            if (updated.Contains(mod.Entry.Id) && manifest.Id == ownId)
             {
                 problems.Add($"{manifest.Name} is {manifest.Id}, the ID the project's own mod is exported as");
             }
 
-            if ((releasesChecked ?? changed).Contains(mod.Entry.Id))
+            if ((releasesChecked ?? updated).Contains(mod.Entry.Id))
             {
                 problems.AddRange(ReleaseProblems(manifest, project.Releases));
             }
 
-            if (EngineProblem(project, manifest) is { } engine)
+            if (updated.Contains(mod.Entry.Id) && EngineProblem(project, manifest) is { } engine)
             {
                 problems.Add(engine);
             }

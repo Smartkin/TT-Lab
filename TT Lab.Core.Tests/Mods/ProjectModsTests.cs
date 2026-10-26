@@ -7,6 +7,7 @@ using TT_Lab.Hosting;
 using TT_Lab.Mods;
 using TT_Lab.Project;
 using TT_Lab.Tests.Support;
+using TT_Lab.Tools.Engine;
 using TT_Lab.Util;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 using Path = System.IO.Path;
@@ -484,6 +485,82 @@ public sealed class ProjectModsTests : IDisposable
         };
         Assert.True(await Manager.OpenProjectAsync(folder));
         Assert.Equal(2, asked.Count);
+        Assert.Equal(["a.first", "b.second"], Opened.Mods.Select(mod => mod.Id));
+        Assert.Equal(["a.first", "b.second"], Directory.GetFileSystemEntries(Path.Combine(folder, "mods")).Select(Path.GetFileName).Order());
+    }
+
+    // A shared project's missing mod given in the version its file lists was in the project with its engine sources and the ID its own mod is
+    // exported as, which only an update is checked against: an update of the base of the engine mods the sources are built on (engine.json's
+    // BasedOn is the chain's last) is refused, the version listed opens, and so does a mod of the project's own mod's ID
+    [Fact]
+    public async Task AMissingModOfTheVersionListedIsntCheckedAgainstWhatTheProjectHadWithIt()
+    {
+        var first = new TestMod(_project, "a.first") { Engine = PlanMods.Engine('1') };
+        var second = new TestMod(_project, "b.second")
+        {
+            Dependencies = [new ModDependency("a.first", "^1.0.0")],
+            Engine = PlanMods.Engine('2', new EngineBase("a.first", "1.0.0", TestMods.Hash('1')))
+        };
+        foreach (var mod in new[] { first, second })
+        {
+            foreach (var file in mod.Engine!.Files)
+            {
+                mod.Entries[file] = "made up"u8.ToArray();
+            }
+        }
+
+        TestMod.InstallAll(first, second);
+        _project.Project.WriteProjectFile();
+        first.Version = "1.1.0";
+        File.WriteAllBytes(Path.Combine(first.Root, ModManifest.FileName), first.Manifest.ToBytes());
+        var update = first.Pack(Path.Combine(_elsewhere, "a.first-1.1.0.ttmod"));
+        first.Version = "1.0.0";
+        File.WriteAllBytes(Path.Combine(first.Root, ModManifest.FileName), first.Manifest.ToBytes());
+        var listed = first.Pack(Path.Combine(_elsewhere, "a.first-1.0.0.ttmod"));
+        Directory.Delete(first.Root, true);
+        var folder = _project.Project.ProjectPath;
+        var engine = Path.Combine(folder, EngineFolder.FolderName);
+        Directory.CreateDirectory(engine);
+        new EngineInfo
+        {
+            BaseCommit = second.Engine.BaseCommit,
+            RetailExecutable = second.Engine.RetailExecutable,
+            BasedOn = new EngineBase("b.second", "1.0.0", second.Engine.SourcePatch.Sha256),
+            Setup = EngineSetupState.Complete
+        }.Write(Path.Combine(engine, EngineInfo.FileName));
+        Directory.CreateDirectory(Path.Combine(folder, "mod"));
+        File.WriteAllText(Path.Combine(folder, "mod", "mod.json"), "{\"Id\": \"a.first\"}");
+        Manager.CloseProject();
+        var errors = new List<string>();
+        void Listen(string line, Log.LogType type)
+        {
+            if (type == Log.LogType.Error)
+            {
+                lock (errors)
+                {
+                    errors.Add(line);
+                }
+            }
+        }
+
+        Manager.AskForMods = _ => Task.FromResult<IReadOnlyList<string>?>([update]);
+        Log.LineWritten += Listen;
+        try
+        {
+            Assert.False(await Manager.OpenProjectAsync(folder));
+        }
+        finally
+        {
+            Log.LineWritten -= Listen;
+        }
+
+        Assert.Contains(errors, error => error.Contains("Mod a.first has engine changes, and the project has engine sources of its own") &&
+                                         error.Contains("Mod a.first is a.first, the ID the project's own mod is exported as"));
+        Assert.Equal(["b.second"], Directory.GetFileSystemEntries(Path.Combine(folder, "mods")).Select(Path.GetFileName));
+
+        Manager.AskForMods = _ => Task.FromResult<IReadOnlyList<string>?>([listed]);
+        Assert.True(await Manager.OpenProjectAsync(folder));
+
         Assert.Equal(["a.first", "b.second"], Opened.Mods.Select(mod => mod.Id));
         Assert.Equal(["a.first", "b.second"], Directory.GetFileSystemEntries(Path.Combine(folder, "mods")).Select(Path.GetFileName).Order());
     }
