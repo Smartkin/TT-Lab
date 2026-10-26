@@ -11,7 +11,9 @@ using TT_Lab.Assets.Overrides;
 using TT_Lab.Assets.Replace;
 using TT_Lab.Hosting;
 using TT_Lab.Project;
+using TT_Lab.Project.Build;
 using TT_Lab.Project.Links;
+using TT_Lab.Project.Prefabs;
 using TT_Lab.Tests.Support;
 using TT_Lab.Util;
 using Path = System.IO.Path;
@@ -95,9 +97,10 @@ public sealed class ReplaceTests : IDisposable
         return package;
     }
 
+    // Its JSON padded to 4 bytes with spaces, the way TT Lab writes model files
     private static byte[] ModelFile(string json)
     {
-        var bytes = Encoding.UTF8.GetBytes(json);
+        var bytes = Encoding.UTF8.GetBytes(json + new string(' ', -Encoding.UTF8.GetByteCount(json) & 3));
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
         {
@@ -199,6 +202,159 @@ public sealed class ReplaceTests : IDisposable
         Assert.Contains(otherMaterial.URI.ToString(), ModelJson(File.ReadAllBytes(hatOverride.ReplacementPath!)));
         Assert.Equal(hatOverride.ReplacementPath, Path.GetFullPath(hat.FullDataPath));
         Assert.Contains("state Start(COM_OTHER)", File.ReadAllText(store.ProjectOverrideOf(script)!.ReplacementPath!));
+    }
+
+    private const string OwnSlot = "AssetData.ObjectSlots[0]";
+
+    // A chunk of the project's own packages is written in place: its resources and its own values of what it shares get the replacement in
+    // its metadata file, the rest of the file as it was, and the chunk reads it back; what isn't ticked keeps its link
+    [Fact]
+    public async Task AUsersChunkGetsTheReplacementInItsResourcesAndOwnValues()
+    {
+        var mod = AddPackage("Mod", Ps2);
+        var wumpa = AddObject("Wumpa");
+        var apple = AddObject("Apple");
+        var crate = AddObject("Crate", null, wumpa.URI);
+        var first = AddInstance("First", "levels/mod", mod);
+        var second = AddInstance("Second", "levels/mod", mod);
+        var chunk = new LevelChunk(mod.URI, "mod") { AdditionalPath = "levels/mod", ChunkResources = [first.URI] };
+        chunk.Overrides.Add(new AssetOverride { Asset = crate.URI, Values = { [OwnSlot] = new JObject { ["_uri"] = wumpa.URI.ToString() } } });
+        chunk.RegenerateUri();
+        _project.AssetManager.AddAsset(chunk);
+        chunk.Serialize();
+        var file = Path.Combine(chunk.FullPath, $"{chunk.Name}.json");
+        await StartIndex();
+
+        var resources = await Plan(first, second);
+        var resource = Assert.Single(resources.Usages);
+        Assert.True(resource.IsAllowed, resource.Reason);
+        var expected = AssetFiles.ParseObject(File.ReadAllText(file));
+        expected[nameof(LevelChunk.ChunkResources)]![0]!["_uri"] = second.URI.ToString();
+        await ReplaceExecutor.RunAsync(resources, resources.Usages);
+        Assert.True(JToken.DeepEquals(expected, AssetFiles.ParseObject(File.ReadAllText(file))));
+        Assert.Equal([second.URI], chunk.ChunkResources);
+
+        var slots = await Plan(wumpa, apple);
+        Assert.Equal(2, slots.Usages.Count);
+        var own = slots.Usages.Single(usage => usage.Holder == chunk.URI.ToString());
+        Assert.True(own.IsAllowed, own.Reason);
+        expected[nameof(LevelChunk.Overrides)]![0]![nameof(AssetOverride.Values)]![OwnSlot]!["_uri"] = apple.URI.ToString();
+        await ReplaceExecutor.RunAsync(slots, [own]);
+
+        Assert.True(JToken.DeepEquals(expected, AssetFiles.ParseObject(File.ReadAllText(file))));
+        Assert.Equal(apple.URI.ToString(), (string?)chunk.Overrides[0].Values[OwnSlot]["_uri"]);
+        Assert.Equal([wumpa.URI], SlotsIn(crate.FullDataPath));
+        Assert.Contains(chunk.URI.ToString(), (await _index!.HoldersOf([apple.URI])).Select(link => link.Holder));
+    }
+
+    // A model file and a script of the project's own packages get the replacement where their links are, the rest of their bytes as they
+    // were, and their references follow: what's written over goes once nothing else of the asset links to it, the replacement comes in
+    [Fact]
+    public async Task AUsersModelFileAndScriptGetTheReplacementInPlace()
+    {
+        var mod = AddPackage("Mod", Ps2);
+        var hat = Write(_project.Add(new Material(), "Hat", _nextId++, Ps2));
+        var cap = Write(_project.Add(new Material(), "Cap", _nextId++, Ps2));
+        var model = _project.Add(new OGI(), "Hat Model", _nextId++, mod);
+        model.References.Add(hat.URI);
+        model.Serialize();
+        string ModelJsonOf(LabURI first, LabURI second) => $$"""{"materials":[{"uri":"{{first}}","name":"Hat"},{"uri":"{{second}}","name":"Hat Again"}],"images":[]}""";
+        File.WriteAllBytes(model.FullDataPath, ModelFile(ModelJsonOf(hat.URI, hat.URI)));
+        var child = Write(_project.Add(new BehaviourGraph(), "COM_CHILD", _nextId++, Ps2));
+        var other = Write(_project.Add(new BehaviourGraph(), "COM_OTHER", _nextId++, Ps2));
+        var script = _project.Add(new BehaviourGraph(), "COM_SCRIPT", _nextId++, mod);
+        script.References.Add(child.URI);
+        script.Serialize();
+        const string text = "behaviour COM_SCRIPT\n{\n   state Start(COM_CHILD)\n   {\n   }\n}\n";
+        File.WriteAllText(script.FullDataPath, text);
+        await StartIndex();
+
+        // The model's first link alone: it still links to what's replaced through its second
+        var materials = await Plan(hat, cap);
+        var links = materials.Usages.Where(usage => usage.Holder == model.URI.ToString()).ToList();
+        Assert.Equal(2, links.Count);
+        Assert.All(links, link => Assert.True(link.IsAllowed, link.Reason));
+        await ReplaceExecutor.RunAsync(materials, [links.MinBy(link => link.Usage.Location.Span!.Value.Start)!]);
+        Assert.Equal(ModelFile(ModelJsonOf(cap.URI, hat.URI)), File.ReadAllBytes(model.FullDataPath));
+        Assert.Equal([hat.URI, cap.URI], model.References);
+
+        var rest = await Plan(hat, cap);
+        await ReplaceExecutor.RunAsync(rest, rest.Usages);
+        Assert.Equal(ModelFile(ModelJsonOf(cap.URI, cap.URI)), File.ReadAllBytes(model.FullDataPath));
+        Assert.Equal([cap.URI], model.References);
+
+        var scripts = await Plan(child, other);
+        var named = Assert.Single(scripts.Usages);
+        Assert.Equal("COM_OTHER", named.Written);
+        await ReplaceExecutor.RunAsync(scripts, scripts.Usages);
+        Assert.Equal(text.Replace("Start(COM_CHILD)", "Start(COM_OTHER)"), File.ReadAllText(script.FullDataPath));
+        Assert.Equal([other.URI], script.References);
+        Assert.Equal([script.URI.ToString()], (await _index!.HoldersOf([other.URI])).Select(link => link.Holder));
+        Assert.Empty(await _index.HoldersOf([child.URI]));
+    }
+
+    // The project's files that aren't assets get the replacement where their links are, the rest of their bytes as they were: a prefab's
+    // JSON and the model file next to it, a build profile's chunks. Undoing the replace puts back what it wrote
+    [Fact]
+    public async Task PrefabsAndProfilesGetTheReplacementInTheirFiles()
+    {
+        var wumpa = AddObject("Wumpa");
+        var apple = AddObject("Apple");
+        var hat = Write(_project.Add(new Material(), "Hat", _nextId++, Ps2));
+        var cap = Write(_project.Add(new Material(), "Cap", _nextId++, Ps2));
+        var levelA = AddChunk("a");
+        var levelB = AddChunk("b");
+        string ModelJsonOf(LabURI material) => $$"""{"materials":[{"uri":"{{material}}","name":"Hat"}],"images":[]}""";
+        new PrefabLibrary(_project.Project).Save(new Prefab
+        {
+            Name = "Wumpa",
+            Kind = PrefabKind.Instance,
+            Platform = "PS2",
+            Package = Ps2.URI.ToString(),
+            AssetType = typeof(ObjectInstance).FullName!,
+            Folder = "Things",
+            Data = JObject.Parse($$"""{"ObjectId":{"_uri":"{{wumpa.URI}}"},"Name":"Wumpa"}"""),
+            Model = ModelFile(ModelJsonOf(hat.URI)),
+        });
+        new BuildProfileLibrary(_project.Project).Save(new BuildProfile { Name = "Small", ExcludedChunks = [levelA.URI.ToString()] });
+        var prefab = Path.Combine(_project.Project.ProjectPath, "prefabs", "Things", "Wumpa.json");
+        var prefabModel = Path.ChangeExtension(prefab, ".tlm");
+        var profile = Path.Combine(_project.Project.ProjectPath, "profiles", "Small.json");
+        var prefabText = File.ReadAllText(prefab);
+        var profileText = File.ReadAllText(profile);
+        await StartIndex();
+
+        var objects = await Plan(wumpa, apple);
+        var inPrefab = Assert.Single(objects.Usages);
+        Assert.Equal(("file:prefabs/Things/Wumpa.json", true), (inPrefab.Holder, inPrefab.IsAllowed));
+        await ReplaceExecutor.RunAsync(objects, objects.Usages);
+        Assert.Equal(prefabText.Replace($"\"{wumpa.URI}\"", $"\"{apple.URI}\""), File.ReadAllText(prefab));
+        Assert.Equal(["file:prefabs/Things/Wumpa.json"], (await _index!.HoldersOf([apple.URI])).Select(link => link.Holder));
+
+        var materials = await Plan(hat, cap);
+        var inModel = Assert.Single(materials.Usages);
+        Assert.Equal(("prefabs/Things/Wumpa.tlm", true), (inModel.Usage.Location.File, inModel.IsAllowed));
+        await ReplaceExecutor.RunAsync(materials, materials.Usages);
+        Assert.Equal(ModelFile(ModelJsonOf(cap.URI)), File.ReadAllBytes(prefabModel));
+
+        var files = Files();
+        var chunks = await Plan(levelA, levelB);
+        var inProfile = Assert.Single(chunks.Usages);
+        Assert.Equal(("file:profiles/Small.json", true), (inProfile.Holder, inProfile.IsAllowed));
+        await ReplaceExecutor.RunAsync(chunks, chunks.Usages);
+        Assert.Equal(profileText.Replace($"\"{levelA.URI}\"", $"\"{levelB.URI}\""), File.ReadAllText(profile));
+
+        Assert.True(await ReplaceJournal.UndoAsync(_project.Project));
+        Assert.Equal(files, Files());
+        Assert.Equal(["file:profiles/Small.json"], (await _index.HoldersOf([levelA.URI])).Select(link => link.Holder));
+    }
+
+    private LevelChunk AddChunk(string name)
+    {
+        var chunk = new LevelChunk(Ps2.URI, name) { AdditionalPath = $"levels/{name}" };
+        chunk.RegenerateUri();
+        _project.AssetManager.AddAsset(chunk);
+        return Write(chunk);
     }
 
     // A command sequence's pack linked through its alias is replaced with the replacement's pack of the same key, a pack it hasn't got is left
@@ -309,9 +465,9 @@ public sealed class ReplaceTests : IDisposable
         }
     }
 
-    private ObjectInstance AddInstance(string name, string chunk)
+    private ObjectInstance AddInstance(string name, string chunk, Package? package = null)
     {
-        var instance = _project.Add(new ObjectInstance { Chunk = chunk, AdditionalPath = chunk, LayoutID = 0 }, name, _nextId++, Ps2);
+        var instance = _project.Add(new ObjectInstance { Chunk = chunk, AdditionalPath = chunk, LayoutID = 0 }, name, _nextId++, package ?? Ps2);
         instance.SetData(new ObjectInstanceData(instance));
         return Write(instance);
     }
