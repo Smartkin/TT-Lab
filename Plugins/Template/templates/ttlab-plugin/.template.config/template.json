@@ -1,0 +1,108 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "TT Lab",
+  "classifications": [ "TT Lab", "Plugin" ],
+  "identity": "TTLab.Templates.Plugin",
+  "name": "TT Lab plugin",
+  "description": "A plugin of TT Lab, the Crash Twinsanity modding toolkit: a core part, an editor part or both, built against TT Lab's plugin SDK",
+  "shortName": "ttlab-plugin",
+  "sourceName": "MyPlugin",
+  "preferNameDirectory": true,
+  "tags": {
+    "language": "C#",
+    "type": "solution"
+  },
+  "forms": {
+    "asTyped": {
+      "identifier": "identity"
+    }
+  },
+  "symbols": {
+    "displayName": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "asTyped",
+      "replaces": "TTLAB_PLUGIN_NAME"
+    },
+    "id": {
+      "type": "parameter",
+      "datatype": "text",
+      "isRequired": true,
+      "replaces": "TTLAB_PLUGIN_ID",
+      "description": "The plugin's ID: your name and the plugin's with a dot between them, lowercase letters, digits, '-' and '_' (smartkin.notes)"
+    },
+    "parts": {
+      "type": "parameter",
+      "datatype": "choice",
+      "defaultValue": "both",
+      "description": "The plugin's parts",
+      "choices": [
+        {
+          "choice": "both",
+          "description": "A core part and an editor part"
+        },
+        {
+          "choice": "core",
+          "description": "A core part alone, what TT Lab and the ModManager load: asset types, build steps, importers and exporters"
+        },
+        {
+          "choice": "editor",
+          "description": "An editor part alone, what TT Lab's editor loads: commands, panels, editors"
+        }
+      ]
+    },
+    "HasCore": {
+      "type": "computed",
+      "value": "(parts == \"both\" || parts == \"core\")"
+    },
+    "HasEditor": {
+      "type": "computed",
+      "value": "(parts == \"both\" || parts == \"editor\")"
+    },
+    "sdkVersion": {
+      "type": "generated",
+      "generator": "constant",
+      "parameters": {
+        "value": "TTLAB_PACKED_VERSION"
+      },
+      "replaces": "TTLAB_SDK_VERSION"
+    }
+  },
+  "guids": [
+    "D317F01E-4CF6-4D1C-B85E-E37D75D57ABF",
+    "028F2560-161B-4B2B-BD7F-1BA90206488C"
+  ],
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "condition": "(!HasCore)",
+          "exclude": [ "MyPlugin.Core/**" ]
+        },
+        {
+          "condition": "(!HasEditor)",
+          "exclude": [ "MyPlugin.Editor/**" ]
+        },
+        {
+          "condition": "(HasEditor)",
+          "exclude": [ "MyPlugin.Core/Properties/**" ]
+        },
+        {
+          "condition": "(parts == \"both\")",
+          "exclude": [ "MyPlugin.core.sln", "MyPlugin.editor.sln" ],
+          "rename": { "MyPlugin.both.sln": "MyPlugin.sln" }
+        },
+        {
+          "condition": "(parts == \"core\")",
+          "exclude": [ "MyPlugin.both.sln", "MyPlugin.editor.sln" ],
+          "rename": { "MyPlugin.core.sln": "MyPlugin.sln" }
+        },
+        {
+          "condition": "(parts == \"editor\")",
+          "exclude": [ "MyPlugin.both.sln", "MyPlugin.core.sln" ],
+          "rename": { "MyPlugin.editor.sln": "MyPlugin.sln" }
+        }
+      ]
+    }
+  ]
+}

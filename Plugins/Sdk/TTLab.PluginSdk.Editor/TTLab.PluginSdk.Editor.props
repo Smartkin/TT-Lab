@@ -1,0 +1,6 @@
+<Project>
+    <!-- A project referencing TTLab.PluginSdk.Editor is a plugin's editor part -->
+    <PropertyGroup>
+        <TtLabPluginPart Condition="'$(TtLabPluginPart)' == ''">Editor</TtLabPluginPart>
+    </PropertyGroup>
+</Project>

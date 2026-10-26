@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- TTLab.Templates (`dotnet pack -c Release`, CI's TT-Lab-Templates): the template ttlab-plugin of `dotnet new` (templates/ttlab-plugin;
+         its name, its ID and its parts, both, core or editor, given as options) makes a plugin's projects, built against the plugin SDK of
+         this TT Lab: its version goes into the template's template.json as it's packed -->
+    <Import Project="..\Sdk\TtLab.Versions.props" />
+
+    <PropertyGroup>
+        <PackageType>Template</PackageType>
+        <PackageId>TTLab.Templates</PackageId>
+        <Version>$(TtLabVersion)</Version>
+        <Title>TT Lab templates</Title>
+        <Authors>TT Lab</Authors>
+        <Description>dotnet new ttlab-plugin: the projects of a TT Lab plugin, built against TT Lab's plugin SDK</Description>
+        <PackageTags>TT Lab;Crash Twinsanity;plugin;dotnet-new;templates</PackageTags>
+        <TargetFramework>net8.0</TargetFramework>
+        <IncludeContentInPack>true</IncludeContentInPack>
+        <IncludeBuildOutput>false</IncludeBuildOutput>
+        <ContentTargetFolders>content</ContentTargetFolders>
+        <NoDefaultExcludes>true</NoDefaultExcludes>
+        <EnableDefaultItems>false</EnableDefaultItems>
+        <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+        <NoWarn>$(NoWarn);NU5128</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Content Include="templates\**\*" Exclude="templates\**\bin\**;templates\**\obj\**;templates\ttlab-plugin\.template.config\template.json" />
+        <Content Include="$(BaseIntermediateOutputPath)template.json" PackagePath="content/templates/ttlab-plugin/.template.config/template.json" />
+    </ItemGroup>
+
+    <!-- The text as it is (WriteLinesToFile took its backslashes for a path's and turned them around) -->
+    <UsingTask TaskName="WriteTtLabTemplateJson" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+        <ParameterGroup>
+            <Source ParameterType="System.String" Required="true" />
+            <Destination ParameterType="System.String" Required="true" />
+            <SdkVersion ParameterType="System.String" Required="true" />
+        </ParameterGroup>
+        <Task>
+            <Using Namespace="System.IO" />
+            <Code Type="Fragment" Language="cs"><![CDATA[
+var text = File.ReadAllText(Source).Replace("TTLAB_PACKED_VERSION", SdkVersion);
+Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(Destination)));
+if (!File.Exists(Destination) || File.ReadAllText(Destination) != text)
+{
+    File.WriteAllText(Destination, text);
+}
+]]></Code>
+        </Task>
+    </UsingTask>
+
+    <Target Name="TtLabTemplateJson" AfterTargets="Build">
+        <Error Condition="'$(TtLabVersion)' == ''" Text="TT Lab's version wasn't found in its sources (Plugins/Sdk/TtLab.Versions.props)" />
+        <WriteTtLabTemplateJson Source="$(MSBuildProjectDirectory)/templates/ttlab-plugin/.template.config/template.json" Destination="$(BaseIntermediateOutputPath)template.json"
+                                SdkVersion="$(TtLabVersion)" />
+    </Target>
+
+</Project>

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The plugin's editor part, what TT Lab's editor loads: TT Lab's editor and its UI libraries (Avalonia, ReactiveUI, Dock). Its build's
+       plugin/ folder is the whole plugin -->
+  <PropertyGroup>
+    <TtLabPluginEntry>MyPlugin.MyPluginEditor</TtLabPluginEntry>
+    <RootNamespace>MyPlugin</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="TTLab.PluginSdk.Editor" Version="$(TtLabSdkVersion)" />
+  </ItemGroup>
+<!--#if (HasCore) -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\TTLAB_PLUGIN_NAME.Core\TTLAB_PLUGIN_NAME.Core.csproj" />
+  </ItemGroup>
+<!--#endif -->
+
+</Project>

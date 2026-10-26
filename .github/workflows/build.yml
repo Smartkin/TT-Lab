@@ -93,19 +93,58 @@ jobs:
       - name: Fetch the decomp
         run: python scripts/fetch_tools.py --decomp --out publish/tools
 
+      # The published single file checks and loads the sample plugin (Plugins/Sample, built by the test step) the way TT Lab loads its plugins
+      # as it starts, the core part's entry run and the editor part's entry type found, without a display. Piped: the Windows executable is a
+      # GUI one, its output only reaches a pipe
+      - name: Plugin self-test
+        run: |
+          executable="publish/TT Lab"
+          if [ "${{ runner.os }}" = "Windows" ]; then executable="$executable.exe"; fi
+          "./$executable" --self-test-plugins "Plugins/Sample/TtLab.Samples.Notes.Editor/bin/Release/net8.0/plugin" | cat
+
       # The ModManager, which players run without TT Lab or .NET: one self-contained executable (TT Lab.ModManager.csproj), the native
       # libraries next to it
       - name: Publish ModManager
         run: dotnet publish "TT Lab.ModManager/TT Lab.ModManager.csproj" -c Release -r ${{ matrix.runtime }} -o publish-modmanager
 
       # The published executable loads its native libraries and writes a PS2 ISO and an Xbox image it reads back, without a display, and loads
-      # the core part of the tests' plugin (built by the test step) the way it loads what mods carry. Piped: the Windows executable is a GUI
-      # one, its output only reaches a pipe
+      # the core parts of the tests' plugin and the sample (built by the test step) the way it loads what mods carry. Piped: the Windows
+      # executable is a GUI one, its output only reaches a pipe
       - name: ModManager self-test
         run: |
           executable="publish-modmanager/TT Lab ModManager"
           if [ "${{ runner.os }}" = "Windows" ]; then executable="$executable.exe"; fi
-          "./$executable" --self-test --plugins "Plugins/Tests/TestPlugin.Core/bin/Release/net8.0/plugin" | cat
+          mkdir -p selftest-plugins
+          cp -r "Plugins/Tests/TestPlugin.Core/bin/Release/net8.0/plugin" selftest-plugins/tests.core
+          cp -r "Plugins/Sample/TtLab.Samples.Notes.Editor/bin/Release/net8.0/plugin" selftest-plugins/smartkin.notes
+          "./$executable" --self-test --plugins selftest-plugins | cat
+
+      # The plugin SDK (TTLab.PluginSdk.Core and .Editor: TT Lab's reference assemblies, its packages at its versions without their runtime
+      # assets, the plugin build's MSBuild files and the assemblies TT Lab has), the template (dotnet new ttlab-plugin) and the sample's zip,
+      # of what the test step built
+      - name: Pack the plugin SDK and template
+        run: |
+          dotnet pack "Plugins/Sdk/TTLab.PluginSdk.Core/TTLab.PluginSdk.Core.csproj" -c Release -o packages
+          dotnet pack "Plugins/Sdk/TTLab.PluginSdk.Editor/TTLab.PluginSdk.Editor.csproj" -c Release -o packages
+          dotnet pack "Plugins/Template/TTLab.Templates.csproj" -c Release -o packages
+          dotnet build "Plugins/Sample/TtLab.Samples.Notes.Editor/TtLab.Samples.Notes.Editor.csproj" -c Release -t:PackTtLabPlugin
+
+      # A plugin made of the template and built offline against the packed SDK: its sources are the SDK's packages and the ones the test step
+      # restored, into a packages folder of its own (the cached one could have an SDK of the same version from an earlier run); then loaded by
+      # the published TT Lab like the sample
+      - name: Template smoke test
+        run: |
+          restored=$(dotnet nuget locals global-packages --list | tr -d '\r' | sed 's/^global-packages: //')
+          restored="${restored%[\\/]}"
+          hive="$RUNNER_TEMP/templates"
+          smoke="$RUNNER_TEMP/smoke"
+          dotnet new install packages/TTLab.Templates.*.nupkg --debug:custom-hive "$hive"
+          dotnet new ttlab-plugin -n Smoke --id ci.smoke -o "$smoke" --debug:custom-hive "$hive"
+          cp packages/TTLab.PluginSdk.*.nupkg "$smoke/sdk/"
+          NUGET_PACKAGES="$RUNNER_TEMP/smoke-packages" dotnet build "$smoke/Smoke.sln" -c Release --source "$smoke/sdk" --source "$restored"
+          executable="publish/TT Lab"
+          if [ "${{ runner.os }}" = "Windows" ]; then executable="$executable.exe"; fi
+          "./$executable" --self-test-plugins "$smoke/Smoke.Editor/bin/Release/net8.0/plugin" | cat
 
       - name: Upload build
         uses: actions/upload-artifact@v7
@@ -119,4 +158,30 @@ jobs:
         with:
           name: TT-Lab-ModManager-${{ matrix.runtime }}
           path: publish-modmanager
+          if-no-files-found: error
+
+      # The plugin SDK, the template and the sample plugin once, of the Linux runner's build: a plugin built against either runner's runs on
+      # both (TT Lab's reference assembly only differs in a type of its Linux rendering no plugin uses)
+      - name: Upload plugin SDK
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: TT-Lab-PluginSdk
+          path: packages/TTLab.PluginSdk.*.nupkg
+          if-no-files-found: error
+
+      - name: Upload templates
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: TT-Lab-Templates
+          path: packages/TTLab.Templates.*.nupkg
+          if-no-files-found: error
+
+      - name: Upload sample plugin
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: TT-Lab-Sample-Plugin
+          path: Plugins/Sample/TtLab.Samples.Notes.Editor/bin/Release/net8.0/smartkin.notes-*.zip
           if-no-files-found: error
