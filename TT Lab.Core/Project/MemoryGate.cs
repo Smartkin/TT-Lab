@@ -10,10 +10,13 @@ namespace TT_Lab.Project;
 /// Parallel work (building a chunk, reading a chunk, importing or writing an asset) allocates a lot that's garbage once it's done, which
 /// the GC lets pile up far past the budget while there's memory to spare. The gate starts more work only while there's room for it and
 /// collects whenever TT Lab gets over the budget. One piece of work always runs, whatever the working set: what TT Lab holds (a project's
-/// assets, the items of a disc being unpacked) can take more than the budget, and no collection brings that down. Collections give the
-/// memory they free back to the system (a forced one kept it committed, the working set never came down and the gate collected every
-/// second for minutes). One runs at a time, the next no sooner than nine times as long as the last one took after it ended, and
-/// collections that neither make room nor free a sixteenth of the budget are put off twice as long each time, up to 64 s
+/// assets, the items of a disc being unpacked) can take more than the budget, and no collection brings that down. The work running grows
+/// by one piece at a time, once a piece finished or a second after it last grew: work just started hasn't allocated yet, and every chunk
+/// waiting started on one reading of the working set, at a build's start and whenever a collection made room (a build at 1500 MB went to
+/// 2.2 to 3.3 GB again and again). Without room the work running comes down to what runs. Collections give the memory they free
+/// back to the system (a forced one kept it committed, the working set never came down and the gate collected every second for minutes).
+/// One runs at a time, the next no sooner than nine times as long as the last one took after it ended, and collections that neither make
+/// room nor free a sixteenth of the budget are put off twice as long each time, up to 64 s
 /// </remarks>
 public sealed class MemoryGate : IDisposable
 {
@@ -34,6 +37,8 @@ public sealed class MemoryGate : IDisposable
     private const int CheckMilliseconds = 250;
     // Collections free memory without any work finishing, so the room gets checked again every now and then
     private const int WaitMilliseconds = 1000;
+    // What a piece of work allocates shows in the working set by then, more starts beside it once it has
+    private const long GrowMilliseconds = 1000;
     private const long FirstInterval = 1000;
     private const long LongestInterval = 64_000;
     // A collection stops every thread: the time after it is at least this many times as long, a tenth of the time at most goes to them
@@ -48,6 +53,10 @@ public sealed class MemoryGate : IDisposable
     private readonly object _watchLock = new();
     private int _running;
     private int _waiting;
+    // How many pieces may run: what runs whenever there's no room, one more at a time while there is
+    private int _limit = 1;
+    private long _lastGrowth;
+    private bool _finishedSinceGrowth;
     private int _collecting;
     private bool _disposed;
     // Written by the one collection running, the next one's time read by everyone
@@ -64,6 +73,7 @@ public sealed class MemoryGate : IDisposable
         _startShare = startShare;
         _probe = probe;
         _nextCollection = probe.Milliseconds;
+        _lastGrowth = probe.Milliseconds;
         if (watches)
         {
             // A thread of its own: the pool's timers ran while a collection took longer than their period, and hundreds of them waited in
@@ -81,16 +91,17 @@ public sealed class MemoryGate : IDisposable
     {
         lock (_lock)
         {
-            if (_running > 0 && !HasRoom)
+            if (!MayStart())
             {
                 _waiting++;
                 MostWaiting = Math.Max(MostWaiting, _waiting);
                 try
                 {
-                    while (_running > 0 && !HasRoom)
+                    do
                     {
                         Monitor.Wait(_lock, WaitMilliseconds);
                     }
+                    while (!MayStart());
                 }
                 finally
                 {
@@ -113,6 +124,7 @@ public sealed class MemoryGate : IDisposable
         lock (_lock)
         {
             _running--;
+            _finishedSinceGrowth = true;
             Monitor.PulseAll(_lock);
         }
     }
@@ -126,8 +138,57 @@ public sealed class MemoryGate : IDisposable
         }
     }
 
-    // The watchdog's check: a collection when TT Lab gets close to the budget and one is due
-    internal bool Check() => TryCollect(CollectShare);
+    // The watchdog's check: a collection when TT Lab gets close to the budget and one is due, the work waiting looks at the room again
+    internal bool Check()
+    {
+        if (TryCollect(CollectShare))
+        {
+            return true;
+        }
+
+        if (Volatile.Read(ref _waiting) > 0)
+        {
+            lock (_lock)
+            {
+                Monitor.PulseAll(_lock);
+            }
+        }
+
+        return false;
+    }
+
+    // Under the lock. A piece of work starting while nothing runs starts the work running over from one, a piece finishing gives its place
+    // to the next while there's room, and the work running grows by one once a piece finished or a second passed since it last grew
+    private bool MayStart()
+    {
+        if (_running == 0)
+        {
+            _limit = 1;
+            return true;
+        }
+
+        if (!HasRoom)
+        {
+            _limit = _running;
+            return false;
+        }
+
+        if (_running < _limit)
+        {
+            return true;
+        }
+
+        var now = _probe.Milliseconds;
+        if (!_finishedSinceGrowth && now - _lastGrowth < GrowMilliseconds)
+        {
+            return false;
+        }
+
+        _limit = _running + 1;
+        _lastGrowth = now;
+        _finishedSinceGrowth = false;
+        return true;
+    }
 
     private void Watch()
     {

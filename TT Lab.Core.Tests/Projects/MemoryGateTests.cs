@@ -2,9 +2,10 @@ using TT_Lab.Project;
 
 namespace TT_Lab.Tests.Projects;
 
-// The gate keeps builds and creation within the memory budget without stopping them: work goes on one at a time when there's no room,
-// collections run one at a time and are put off while they free little. A creation stalled for good with hundreds of collections running at
-// once, and builds crawled under a collection every second while TT Lab held more than the budget's share
+// The gate keeps builds and creation within the memory budget without stopping them: work goes on one at a time when there's no room, the
+// work running grows by one at a time while there is, collections run one at a time and are put off while they free little. A creation
+// stalled for good with hundreds of collections running at once, builds crawled under a collection every second while TT Lab held more than
+// the budget's share, and every chunk waiting started at once when a collection made room
 public sealed class MemoryGateTests
 {
     // Start share 0.6, collect share 0.8
@@ -44,17 +45,180 @@ public sealed class MemoryGateTests
 
     private static async Task<bool> EntersWithin(Task entering, int milliseconds) => await Task.WhenAny(entering, Task.Delay(milliseconds)) == entering;
 
+    private static async Task<bool> Eventually(Func<bool> condition)
+    {
+        for (var tries = 0; tries < 500 && !condition(); tries++)
+        {
+            await Task.Delay(10);
+        }
+
+        return condition();
+    }
+
+    // Pieces of work that wait at the gate and count themselves in
+    private sealed class Waiters
+    {
+        private int _entered;
+
+        public Waiters(MemoryGate gate, int count)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                _ = Task.Run(() =>
+                {
+                    gate.Enter();
+                    Interlocked.Increment(ref _entered);
+                });
+            }
+        }
+
+        public int Entered => Volatile.Read(ref _entered);
+
+        // What enters does right away, the gate wakes the work waiting when it's told to
+        public async Task<bool> StayAt(int entered)
+        {
+            await Task.Delay(200);
+            return Entered == entered;
+        }
+
+        // The rest let in with room, a second at a time, so no task stays waiting after the test
+        public async Task LetIn(MemoryGate gate, FakeProbe probe, int count)
+        {
+            probe.WorkingSet = 0;
+            for (var tries = 0; tries < 500 && Entered < count; tries++)
+            {
+                probe.Milliseconds += 1000;
+                gate.Check();
+                await Task.Delay(10);
+            }
+
+            Assert.Equal(count, Entered);
+        }
+    }
+
+    // Every chunk waiting started on the one reading of the working set a collection made room in, before any of them had allocated: a build
+    // at 1500 MB went to 2.2 to 3.3 GB again and again. More work starts one piece at a time, a second after the last while there's room
     [Fact]
-    public void WorkStartsTogetherWhileThereIsRoom()
+    public async Task ACollectionMakingRoomLetsOnePieceIn()
+    {
+        var probe = new FakeProbe { WorkingSet = 900 };
+        using var gate = Gate(probe);
+        gate.Enter();
+        var waiters = new Waiters(gate, 4);
+        Assert.True(await Eventually(() => gate.MostWaiting == 4));
+
+        // The piece running has run a while
+        probe.Milliseconds = 5000;
+        probe.Collecting = () => probe.WorkingSet = 100;
+        Assert.True(gate.Check());
+        Assert.True(await Eventually(() => waiters.Entered == 1));
+        Assert.True(await waiters.StayAt(1));
+
+        probe.Milliseconds = 5999;
+        Assert.False(gate.Check());
+        Assert.True(await waiters.StayAt(1));
+        probe.Milliseconds = 6000;
+        Assert.False(gate.Check());
+        Assert.True(await Eventually(() => waiters.Entered == 2));
+        Assert.True(await waiters.StayAt(2));
+
+        // None without room, however long the work runs
+        probe.WorkingSet = 700;
+        probe.Milliseconds = 60_000;
+        Assert.False(gate.Check());
+        Assert.True(await waiters.StayAt(2));
+
+        await waiters.LetIn(gate, probe, 4);
+    }
+
+    // At a build's start every worker started a chunk at once
+    [Fact]
+    public async Task WorkStartsOnePieceAtATimeWithRoom()
     {
         var probe = new FakeProbe { WorkingSet = 100 };
         using var gate = Gate(probe);
+        gate.Enter();
+        var waiters = new Waiters(gate, 3);
+        Assert.True(await Eventually(() => gate.MostWaiting == 3));
+        Assert.Equal(0, waiters.Entered);
 
-        gate.Enter();
-        gate.Enter();
-        gate.Enter();
+        probe.Milliseconds = 1000;
+        Assert.False(gate.Check());
+        Assert.True(await Eventually(() => waiters.Entered == 1));
+        Assert.True(await waiters.StayAt(1));
 
+        await waiters.LetIn(gate, probe, 3);
+    }
+
+    // Small work (an asset written) finishes thousands of times a second: each piece finishing lets the next one start and one more beside
+    // it, a second apart they would be one or two at a time
+    [Fact]
+    public async Task APieceFinishingLetsOneMoreStartBesideTheOthers()
+    {
+        var probe = new FakeProbe { WorkingSet = 100 };
+        using var gate = Gate(probe);
+        gate.Enter();
+        var waiters = new Waiters(gate, 4);
+        Assert.True(await Eventually(() => gate.MostWaiting == 4));
+
+        gate.Exit();
+        Assert.True(await Eventually(() => waiters.Entered == 2));
+        Assert.True(await waiters.StayAt(2));
+
+        // One of the two finishes: its place and one more
+        gate.Exit();
+        Assert.True(await Eventually(() => waiters.Entered == 4));
+    }
+
+    // Pieces that finished without room give their places to nobody: once there's room again the work running grows from what runs
+    [Fact]
+    public async Task WithoutRoomTheWorkRunningComesDownToWhatRuns()
+    {
+        var probe = new FakeProbe { WorkingSet = 100 };
+        using var gate = Gate(probe);
+        gate.Enter();
+        probe.Milliseconds = 1000;
+        gate.Enter();
+        probe.Milliseconds = 2000;
+        gate.Enter();
         Assert.Equal(0, gate.MostWaiting);
+
+        probe.WorkingSet = 700;
+        gate.Exit();
+        gate.Exit();
+        var waiters = new Waiters(gate, 3);
+        Assert.True(await Eventually(() => gate.MostWaiting == 3));
+
+        probe.WorkingSet = 100;
+        Assert.False(gate.Check());
+        Assert.True(await Eventually(() => waiters.Entered == 1));
+        Assert.True(await waiters.StayAt(1));
+
+        await waiters.LetIn(gate, probe, 3);
+    }
+
+    // Work starting again once every piece finished (a creation's next phase) grows from one again, not straight back to what ran before
+    [Fact]
+    public async Task WorkStartingOverAfterAllFinishedGrowsAgain()
+    {
+        var probe = new FakeProbe { WorkingSet = 100 };
+        using var gate = Gate(probe);
+        gate.Enter();
+        probe.Milliseconds = 1000;
+        gate.Enter();
+        probe.Milliseconds = 2000;
+        gate.Enter();
+        gate.Exit();
+        gate.Exit();
+        gate.Exit();
+
+        gate.Enter();
+        var waiters = new Waiters(gate, 3);
+        Assert.True(await Eventually(() => gate.MostWaiting == 2));
+        Assert.True(await Eventually(() => waiters.Entered == 1));
+        Assert.True(await waiters.StayAt(1));
+
+        await waiters.LetIn(gate, probe, 3);
     }
 
     // What TT Lab holds can be more than the budget, which no collection brings down
@@ -120,6 +284,7 @@ public sealed class MemoryGateTests
         var waiting = Task.Run(gate.Enter);
         Assert.False(await EntersWithin(waiting, 200));
 
+        probe.Milliseconds = 1000;
         probe.Collecting = () => probe.WorkingSet = 100;
         Assert.True(gate.Check());
 
