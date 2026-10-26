@@ -1074,9 +1074,11 @@ public class Project : IProject
     public void PackAssetsPS2(BuildProfile? profile = null)
     {
         var total = Stopwatch.StartNew();
+        // The engine first: its compile errors stop the build before the chunks and the long packing
+        var replacements = Tools.Engine.EngineExecutable.For(this);
         if (PackAssets(GamePlatform.PS2, profile))
         {
-            CreatePs2ArchivesAndIso();
+            CreatePs2Image(replacements);
         }
 
         Log.WriteLine($"The PS2 build took {total.Elapsed}");
@@ -1336,17 +1338,49 @@ public class Project : IProject
     public string GetPs2StagingPath() => System.IO.Path.Combine(ProjectPath, "build", "ps2", "disc");
 
     /// <summary>
-    /// Packs the last build's files into the PS2 version's archive and makes its image, staged in <see cref="GetPs2StagingPath"/>
+    /// Packs the last build's files into the PS2 version's archive and makes its image, staged in <see cref="GetPs2StagingPath"/>: with
+    /// engine sources the engine is built first and its executable goes on the disc
     /// </summary>
     public void CreatePs2ArchivesAndIso()
     {
-        if (string.IsNullOrEmpty(DiscContentPathPS2) || !System.IO.Directory.Exists(DiscContentPathPS2))
+        if (!HasPs2DiscContent())
         {
-            Log.WriteLine("The PS2 disc content wasn't found, the image can't be made", Log.LogType.Error);
             return;
         }
 
-        WritePs2Image(DiscContentPathPS2, GetBuildFilesPath(GamePlatform.PS2), GetPs2StagingPath(), System.IO.Path.Combine(ProjectPath, "build", "image", $"{Name}.iso"));
+        // Before the engine's build, which takes its time
+        var archivesFolder = GetBuildFilesPath(GamePlatform.PS2);
+        if (!System.IO.Directory.Exists(archivesFolder))
+        {
+            throw NoBuiltFiles(archivesFolder);
+        }
+
+        CreatePs2Image(Tools.Engine.EngineExecutable.For(this));
+    }
+
+    private void CreatePs2Image(IReadOnlyDictionary<string, string> replacements)
+    {
+        if (HasPs2DiscContent())
+        {
+            WritePs2Image(DiscContentPathPS2, GetBuildFilesPath(GamePlatform.PS2), GetPs2StagingPath(), System.IO.Path.Combine(ProjectPath, "build", "image", $"{Name}.iso"),
+                replacements);
+        }
+    }
+
+    private static System.IO.DirectoryNotFoundException NoBuiltFiles(string archivesFolder)
+    {
+        return new System.IO.DirectoryNotFoundException($"There are no built files in {archivesFolder} to pack, the PS2 version has to be built first");
+    }
+
+    private bool HasPs2DiscContent()
+    {
+        if (!string.IsNullOrEmpty(DiscContentPathPS2) && System.IO.Directory.Exists(DiscContentPathPS2))
+        {
+            return true;
+        }
+
+        Log.WriteLine("The PS2 disc content wasn't found, the image can't be made", Log.LogType.Error);
+        return false;
     }
 
     // The folders a PS2 archive (Crash6/Crash.BH and BD) is read from, the newest first: the one the last build made, in its staging folder,
@@ -1369,7 +1403,7 @@ public class Project : IProject
     {
         if (!System.IO.Directory.Exists(archivesFolder))
         {
-            throw new System.IO.DirectoryNotFoundException($"There are no built files in {archivesFolder} to pack, the PS2 version has to be built first");
+            throw NoBuiltFiles(archivesFolder);
         }
 
         var phaseTimer = Stopwatch.StartNew();
