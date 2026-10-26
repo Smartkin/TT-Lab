@@ -26,7 +26,6 @@ namespace TT_Lab.AgentLab;
 public sealed class AgentLabCodeCompletion : IDisposable
 {
     private readonly TextEditor _editor;
-    private readonly string _actionDefinitionsFile;
     private readonly bool _commandsOnly;
     private readonly Func<IEnumerable<AgentLabCompletionItem>>? _behaviours;
     private CompletionWindow? _completionWindow;
@@ -39,7 +38,7 @@ public sealed class AgentLabCodeCompletion : IDisposable
         AgentLabTextContext? context = null)
     {
         _editor = editor;
-        _actionDefinitionsFile = actionDefinitionsFile;
+        ActionDefinitionsFile = actionDefinitionsFile;
         _commandsOnly = commandsOnly;
         _behaviours = behaviours;
         Context = context;
@@ -55,6 +54,9 @@ public sealed class AgentLabCodeCompletion : IDisposable
     // The script the editor's text is a part of, null when it's the whole script: what's suggested and the parameters shown are the
     // script's at the caret's place in it
     public AgentLabTextContext? Context { get; set; }
+
+    // The definitions suggested from, others once the project's change (its engine's AgentLab additions)
+    public string ActionDefinitionsFile { get; set; }
 
     public void Dispose()
     {
@@ -181,7 +183,7 @@ public sealed class AgentLabCodeCompletion : IDisposable
         var document = _editor.Document;
         var caret = _editor.CaretOffset;
         var (script, offset) = AtCaret();
-        var result = AgentLabCompletion.GetCompletions(script, offset, _actionDefinitionsFile, _commandsOnly, _behaviours);
+        var result = AgentLabCompletion.GetCompletions(script, offset, ActionDefinitionsFile, _commandsOnly, _behaviours);
         var items = Context == null ? result.Items : result.Items.Where(Context.Offers).ToList();
         if (items.Count == 0 || !shouldShow(items))
         {
@@ -259,7 +261,7 @@ public sealed class AgentLabCodeCompletion : IDisposable
     private void UpdateSignature(bool open)
     {
         var (script, offset) = AtCaret();
-        var signature = AgentLabCompletion.GetSignature(script, offset, _actionDefinitionsFile);
+        var signature = AgentLabCompletion.GetSignature(script, offset, ActionDefinitionsFile);
         if (signature == null)
         {
             _signatureWindow?.Close();

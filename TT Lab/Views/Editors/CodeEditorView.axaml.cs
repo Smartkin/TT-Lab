@@ -53,6 +53,11 @@ public partial class CodeEditorView : DocumentBaseView<CodeEditorViewModel>
     // Keeps state of its own about what it shows
     public override bool CanBeRecycled => false;
 
+    // An AgentLab script's suggestions and hover hints while it's shown
+    internal AgentLabCodeCompletion? Completion { get; private set; }
+
+    internal AgentLabHoverHints? Hints { get; private set; }
+
     public CodeEditorView()
     {
         InitializeComponent();
@@ -84,8 +89,15 @@ public partial class CodeEditorView : DocumentBaseView<CodeEditorViewModel>
             var definitions = ViewModel.ActionDefinitionsFile;
             // the first completion parses the definitions, better done now than on the first keystroke
             Task.Run(() => AgentLabCompletion.Warm(definitions));
-            new AgentLabCodeCompletion(Editor, definitions, ViewModel.IsAgentLabCommandList, ViewModel.GetBehaviourSuggestions).DisposeWith(disposables);
-            new AgentLabHoverHints(Editor, definitions, DescribeBehaviour).DisposeWith(disposables);
+            var completion = Completion = new AgentLabCodeCompletion(Editor, definitions, ViewModel.IsAgentLabCommandList, ViewModel.GetBehaviourSuggestions).DisposeWith(disposables);
+            var hints = Hints = new AgentLabHoverHints(Editor, definitions, DescribeBehaviour).DisposeWith(disposables);
+            // The script is checked with other definitions once the project's change (its engine's AgentLab additions), so are completion and hover
+            this.WhenAnyValue(view => view.ViewModel!.ActionDefinitionsFile).Skip(1).Subscribe(changed =>
+            {
+                completion.ActionDefinitionsFile = changed;
+                hints.ActionDefinitionsFile = changed;
+                Task.Run(() => AgentLabCompletion.Warm(changed));
+            }).DisposeWith(disposables);
             new AgentLabNavigation(Editor, ViewModel.FindBehaviour, OpenAsset).DisposeWith(disposables);
         }
 

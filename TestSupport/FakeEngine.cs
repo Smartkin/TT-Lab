@@ -40,6 +40,32 @@ public sealed class FakeEngine : IDisposable
 
     public const string Requirements = "splat64[mips]==0.50.0\nspimdisasm==1.42.4\nrabbitizer==1.16.2\nninja\n";
 
+    // engine/agentlab.json of two commands at free indexes (a packed word with an unread field and an unread word; a field and a word referring
+    // to an object and a particle system), the game's deleted command 0 taken under its old name, a condition at a free index and the game's
+    // deleted condition 15 referring to an object
+    public const string AgentLabAdditions = """
+        {
+          // Engine-added commands and conditions (AgentLabDefsPS2.json's format)
+          "CommandMap": {
+            "700": { "Name": "SetMoonGravity", "Arguments": ["single", "hex", "int32"], "ArgumentNames": ["gravity", "flags", "unused2"],
+                     "ArgumentFields": { "1": [ { "Name": "instant", "Bit": 0, "Width": 1, "Type": "bool" },
+                                                { "Name": "kind", "Bit": 1, "Width": 3, "Type": "int" },
+                                                { "Name": "unused4", "Bit": 4, "Width": 28, "Type": "int", "Unread": true } ] },
+                     "Unread": [2], "Description": "The gravity the node's physics uses" },
+            "701": { "Name": "SpawnMoonRock", "Arguments": ["hex", "int32"], "ArgumentNames": ["what", "dust"],
+                     "ArgumentFields": { "0": [ { "Name": "object", "Bit": 0, "Width": 16, "Type": "int", "Reference": { "Kind": "object", "None": "0xFFFF" } },
+                                                { "Name": "count", "Bit": 16, "Width": 16, "Type": "int" } ] },
+                     "ArgumentReferences": { "1": { "Kind": "particle", "None": "0xFFFF" } },
+                     "Description": "Spawns moon rocks" },
+            "0": { "Name": "MakeInert", "Description": "The game's deleted slot, taken" }
+          },
+          "Conditions": {
+            "700": { "Name": "IsOnTheMoon", "Parameter": "area", "Description": "area: the moon's area" },
+            "15": { "Name": "SeesObject", "Parameter": "objectId", "ParameterReference": { "Kind": "object" }, "Description": "objectId: the object seen" }
+          }
+        }
+        """;
+
     public const string LockText = "# A made-up lock\nninja==1.13.2 \\\n    --hash=sha256:09de9ab04f7352f51570c73fd4913acb1e6c24be0a72cd8b80243d4d3ed04925\n";
 
     private readonly IDisposable _options;

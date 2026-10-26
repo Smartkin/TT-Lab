@@ -96,6 +96,11 @@ public class Project : IProject
 
     public OverrideStore Overrides { get; }
 
+    private ProjectAgentLab? _agentLab;
+
+    // The AgentLab definitions of the project's scripts, the PS2 version's with what its engine sources add
+    internal ProjectAgentLab AgentLab => LazyInitializer.EnsureInitialized(ref _agentLab, () => new ProjectAgentLab(this));
+
     public Project()
     {
         LastModified = DateTime.Now;
@@ -849,6 +854,8 @@ public class Project : IProject
         var cache = BuildCache.Load(ProjectPath, AssetManager);
         cache.AnimationIds = factory.AnimationIds;
         BuildSteps.Track(cache, run.Steps, run.Platform, AssetManager);
+        // A PS2 chunk is built again once the definitions its scripts compile with are others
+        cache.TrackValues(ProjectAgentLab.CachePrefix, platform => platform == nameof(GamePlatform.PS2) ? AgentLab.DefinitionsHash(GamePlatform.PS2) : null);
         return cache;
     }
 
@@ -901,12 +908,17 @@ public class Project : IProject
     }
 
     /// <summary>
-    /// Behaviour commands of the version of the game the asset belongs to
+    /// Behaviour commands of the version of the game the asset belongs to, the PS2 version's with what the open project's engine sources add
+    /// (<see cref="ProjectAgentLab"/>): the only way editors and builds get them
     /// </summary>
     public static string GetActionDefinitionsFile(IAsset? asset)
     {
-        var project = ProjectContext.Current as Project;
-        return asset != null && project != null && project.VersionOf(asset) == GamePlatform.Xbox ? "ActionDefinitionsXbox.lab" : "ActionDefinitionsPs2.lab";
+        if (ProjectContext.Current is not Project project)
+        {
+            return ProjectAgentLab.GamePs2;
+        }
+
+        return project.AgentLab.DefinitionsFor(asset != null ? project.VersionOf(asset) : GamePlatform.PS2);
     }
 
     private Package GetGlobalPackage(GamePlatform platform) => platform == GamePlatform.Xbox ? GlobalPackageXbox : GlobalPackagePS2;
@@ -927,7 +939,7 @@ public class Project : IProject
         var animationIds = AnimationIds.Load(ProjectPath, platform, AssetManager.GetAllAssetsOf<OGI>());
         return platform == GamePlatform.Xbox
             ? new XboxItemFactory { GlobalPackage = GlobalPackageXbox, AnimationIds = animationIds }
-            : new PS2ItemFactory { GlobalPackage = GlobalPackagePS2, AnimationIds = animationIds };
+            : new PS2ItemFactory { GlobalPackage = GlobalPackagePS2, AnimationIds = animationIds, ActionDefinitions = AgentLab.DefinitionsFor(GamePlatform.PS2) };
     }
 
     // The PS2 version's files get packed into its archive, the Xbox version's are written as they're on the disc
@@ -1024,9 +1036,21 @@ public class Project : IProject
             }
         }
 
-        cache.Record($"chunk:{chunk.URI}", accessedAssets.Keys, outputs, factory.LinkedChunks, factory.Resolution.Animations,
-            BuildSteps.Fingerprints(steps, chunk, factory.Platform));
+        cache.Record($"chunk:{chunk.URI}", accessedAssets.Keys, outputs, factory.LinkedChunks, factory.Resolution.Animations, ChunkValues(steps, chunk, factory));
         Log.WriteLine($"Finished writing {chunk.Alias}");
+    }
+
+    // What a chunk's file depends on besides assets: the build steps' fingerprints of it and, for the PS2 version's, the AgentLab definitions
+    // its scripts compiled with
+    private static Dictionary<string, string> ChunkValues(IReadOnlyList<BuildStep> steps, LevelChunk chunk, ITwinItemFactory factory)
+    {
+        var values = new Dictionary<string, string>(BuildSteps.Fingerprints(steps, chunk, factory.Platform), StringComparer.Ordinal);
+        if (factory is PS2ItemFactory ps2 && factory.Platform == GamePlatform.PS2)
+        {
+            values[ProjectAgentLab.CachePrefix + nameof(GamePlatform.PS2)] = ProjectAgentLab.HashOf(ps2.DefinitionsName);
+        }
+
+        return values;
     }
 
     private void ResolveChunkResource(ITwinItemFactory factory, LevelChunk chunk, IAsset asset, ITwinSection rm2, ITwinSection sm2, bool isDefault,
