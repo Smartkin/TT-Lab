@@ -15,7 +15,7 @@ using Path = System.IO.Path;
 namespace TT_Lab.Tests.Build;
 
 // A PS2 chunk's file keeps the AgentLab definitions its scripts compiled with (the build cache's agentlab:PS2): it's built again once the
-// engine's additions change them, an Xbox chunk never is
+// engine's additions change what scripts compile to, not when only their descriptions change, an Xbox chunk never is
 [Collection(ProjectCollection.Name)]
 public sealed class EngineDefinitionsBuildTests : IDisposable
 {
@@ -113,7 +113,10 @@ public sealed class EngineDefinitionsBuildTests : IDisposable
         Assert.Equal(["ps2beach"], Build(ps2, xbox));
         Assert.Empty(Build(ps2, xbox));
 
+        // A description only shows in hovers: every PS2 chunk was built again for one (the engine check: 135 chunks, 680 s)
         File.WriteAllText(AdditionsPath, FakeEngine.AgentLabAdditions.Replace("Spawns moon rocks", "Spawns rocks of the moon"));
+        Assert.Empty(Build(ps2, xbox));
+        File.WriteAllText(AdditionsPath, FakeEngine.AgentLabAdditions.Replace("SetMoonGravity", "SetLunarGravity"));
         Assert.Equal(["ps2beach"], Build(ps2, xbox));
 
         // Additions that don't merge are the game's definitions, which the chunk was first built with

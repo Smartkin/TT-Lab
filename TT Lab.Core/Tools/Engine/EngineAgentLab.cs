@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -66,6 +67,9 @@ public static class EngineAgentLab
     public const string Source = "AgentLabDefsPS2.json and engine/agentlab.json";
 
     private const int MostConditionIndex = 0xFFFF;
+
+    // The build keys of the definitions Register registered, by their names: registrations stay for as long as the program runs
+    private static readonly ConcurrentDictionary<string, string> Keys = new(StringComparer.Ordinal);
 
     private static readonly HashSet<string> ArgumentTypes = new(StringComparer.OrdinalIgnoreCase) { "single", "float", "int32", "hex", "tfloat", "tint", "tangle" };
     private static readonly HashSet<string> IntTypes = new(StringComparer.OrdinalIgnoreCase) { "int32", "hex" };
@@ -285,10 +289,49 @@ public static class EngineAgentLab
     }
 
     // The merged definitions registered for the compiler, completion and hover (ActionDefinitionsPs2.lab#<hash>, the same name for the same
-    // definitions); an InvalidDataException when the compiler can't read them, which the checks didn't catch
+    // definitions) with their build key (KeyOf); an InvalidDataException when the compiler can't read them, which the checks didn't catch
     public static string Register(AgentLabDefs merged)
     {
-        return AgentLabDefinitionFiles.Register(LabDefinitionsWriter.Actions(merged, Source), LabDefinitionsWriter.Conditions(merged, Source));
+        var name = AgentLabDefinitionFiles.Register(LabDefinitionsWriter.Actions(merged, Source), LabDefinitionsWriter.Conditions(merged, Source));
+        Keys.GetOrAdd(name, _ => BuildKey(merged));
+        return name;
+    }
+
+    // The build cache's key of the definitions of a name (agentlab:PS2, ProjectAgentLab.DefinitionsHash): empty for the game's own, BuildKey's
+    // for what Register registered, else the name's own hash (definitions registered otherwise)
+    public static string KeyOf(string definitionsName)
+    {
+        var hash = definitionsName.IndexOf('#');
+        if (hash < 0)
+        {
+            return string.Empty;
+        }
+
+        return Keys.TryGetValue(definitionsName, out var key) ? key : definitionsName[(hash + 1)..];
+    }
+
+    // What the bytes scripts compile to depend on of merged definitions, 12 hex digits of SHA-256: the definitions the compiler reads without
+    // the descriptions, which only hovers show, and the names and packed layouts from before, which only make errors. Keyed by the registered
+    // name, a command's description changed built every PS2 chunk again (the engine check: 135 chunks, 680 s)
+    public static string BuildKey(AgentLabDefs merged)
+    {
+        // A copy of everything, the game's entries are TwinTech's one instance
+        var compiled = System.Text.Json.JsonSerializer.Deserialize<AgentLabDefs>(System.Text.Json.JsonSerializer.Serialize(merged))!;
+        foreach (var command in compiled.CommandMap?.Values.OfType<AgentLabCommandDef>() ?? [])
+        {
+            command.Description = null;
+            command.OldNames = null;
+            command.OldFields = null;
+        }
+
+        foreach (var condition in compiled.Conditions?.Values.OfType<AgentLabConditionDef>() ?? [])
+        {
+            condition.Description = null;
+            condition.OldNames = null;
+        }
+
+        var text = LabDefinitionsWriter.Actions(compiled, Source) + LabDefinitionsWriter.Conditions(compiled, Source);
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)), 0, 6).ToLowerInvariant();
     }
 
     private static void CheckArguments(List<EngineAgentLabProblem> problems, EngineAgentLabCommand command)

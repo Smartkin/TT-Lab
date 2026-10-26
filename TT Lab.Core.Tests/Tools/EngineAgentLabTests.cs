@@ -264,7 +264,8 @@ public sealed class EngineAgentLabTests
         var first = agentLab.DefinitionsFor(GamePlatform.PS2);
         var changes = new ConcurrentQueue<string>();
         agentLab.DefinitionsChanged += () => changes.Enqueue(agentLab.DefinitionsFor(GamePlatform.PS2));
-        Assert.Equal(ProjectAgentLab.HashOf(first), agentLab.DefinitionsHash(GamePlatform.PS2));
+        Assert.Equal(EngineAgentLab.BuildKey(Merged(Additions).Definitions!), agentLab.DefinitionsHash(GamePlatform.PS2));
+        Assert.Equal(EngineAgentLab.KeyOf(first), agentLab.DefinitionsHash(GamePlatform.PS2));
         Assert.Equal(12, agentLab.DefinitionsHash(GamePlatform.PS2).Length);
         Assert.Equal(string.Empty, agentLab.DefinitionsHash(GamePlatform.Xbox));
 
@@ -308,6 +309,31 @@ public sealed class EngineAgentLabTests
         File.Delete(project.AdditionsPath);
         await WaitUntilAsync(() => changes.Count == 4);
         Assert.Equal(ProjectAgentLab.GamePs2, changes.Last());
+    }
+
+    // The build cache's key goes by what scripts compile to: a command's or condition's description changed (the engine check built every PS2
+    // chunk again for one) gives other definitions of the same key, a name, an argument's type, a field's or a reference's other
+    [Fact]
+    public void TheBuildKeyGoesByWhatScriptsCompileTo()
+    {
+        string KeyOf(string json) => EngineAgentLab.BuildKey(Merged(json).Definitions!);
+        var gameDescription = Game.CommandMap["1"].Description;
+        var key = KeyOf(Additions);
+
+        Assert.Matches("^[0-9a-f]{12}$", key);
+        var described = Additions.Replace("Spawns moon rocks", "Spawns rocks of the moon").Replace("area: the moon's area", "area: where on the moon");
+        Assert.Equal(key, KeyOf(described));
+        Assert.NotEqual(EngineAgentLab.Register(Merged(Additions).Definitions!), EngineAgentLab.Register(Merged(described).Definitions!));
+        Assert.NotEqual(key, KeyOf(Additions.Replace("SetMoonGravity", "SetLunarGravity")));
+        Assert.NotEqual(key, KeyOf(Additions.Replace("[\"single\", \"hex\", \"int32\"]", "[\"int32\", \"hex\", \"int32\"]")));
+        Assert.NotEqual(key, KeyOf(Additions.Replace("\"Name\": \"kind\", \"Bit\": 1, \"Width\": 3, \"Type\": \"int\"", "\"Name\": \"kind\", \"Bit\": 1, \"Width\": 3, \"Type\": \"sint\"")));
+        Assert.NotEqual(key, KeyOf(Additions.Replace("{ \"Kind\": \"particle\", \"None\": \"0xFFFF\" }", "{ \"Kind\": \"particle\" }")));
+        Assert.NotEqual(key, KeyOf(Additions.Replace("\"Name\": \"IsOnTheMoon\", \"Parameter\": \"area\", ", "\"Name\": \"IsOnTheMoon\", ")));
+        // Registered, the definitions' name has the key; the game's own have none, and the game's entries keep their descriptions
+        Assert.Equal(key, EngineAgentLab.KeyOf(EngineAgentLab.Register(Merged(described).Definitions!)));
+        Assert.Equal(string.Empty, EngineAgentLab.KeyOf(ProjectAgentLab.GamePs2));
+        Assert.False(string.IsNullOrEmpty(gameDescription));
+        Assert.Equal(gameDescription, Game.CommandMap["1"].Description);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

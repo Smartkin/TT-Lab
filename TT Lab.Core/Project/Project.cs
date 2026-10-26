@@ -1303,7 +1303,7 @@ public class Project : IProject
         var values = new Dictionary<string, string>(BuildSteps.Fingerprints(steps, chunk, factory.Platform), StringComparer.Ordinal);
         if (factory is PS2ItemFactory ps2 && factory.Platform == GamePlatform.PS2)
         {
-            values[ProjectAgentLab.CachePrefix + nameof(GamePlatform.PS2)] = ProjectAgentLab.HashOf(ps2.DefinitionsName);
+            values[ProjectAgentLab.CachePrefix + nameof(GamePlatform.PS2)] = Tools.Engine.EngineAgentLab.KeyOf(ps2.DefinitionsName);
         }
 
         foreach (var (key, value) in factory.Resolution.ReferenceValues())
