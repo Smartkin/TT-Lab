@@ -610,6 +610,15 @@ public abstract class SerializableAsset : IAsset
     }
 
     /// <summary>
+    /// Whether the chunk being built has the asset as its own version of its item (its item versions, <see cref="Factory.ITwinItemFactory.ChunkVersions"/>):
+    /// an object or a sound the disc had in the chunk, a startup object a level had a version of its own of
+    /// </summary>
+    internal static bool IsChunksOwnVersion(Factory.ITwinItemFactory factory, IAsset asset)
+    {
+        return factory.ChunkVersions != null && factory.ChunkVersions.TryGetValue((asset.GetType(), asset.ID), out var version) && version == asset.URI;
+    }
+
+    /// <summary>
     /// The chunk being built's own version of the item when it differs from this one
     /// </summary>
     protected IAsset? ChunkVersionOf(Factory.ITwinItemFactory factory)

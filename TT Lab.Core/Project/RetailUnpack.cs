@@ -13,7 +13,7 @@ public sealed class RetailUnpack
     /// What unpacking writes. Unpacking a disc again gives the same files, unpacked with another version of TT Lab only while this is the
     /// same: a change of what unpacking writes bumps it, and unpacks kept of an older one are made again
     /// </summary>
-    public const int FormatVersion = 8;
+    public const int FormatVersion = 9;
 
     /// <summary>
     /// The folder unpacked into, a project's folder: the packages go into its assets folder, the game's files copied into its disc folder

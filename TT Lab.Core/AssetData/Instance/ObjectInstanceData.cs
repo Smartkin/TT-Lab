@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using TT_Lab.AssetData.Code;
+using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.AssetData.Code.Object;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
@@ -185,7 +186,8 @@ public class ObjectInstanceData : AbstractAssetData
         }
         ObjectId = assetManager.GetUriByTwinId<GameObject>(Owner, instance.ObjectId);
         RefListIndex = instance.RefListIndex;
-        SpawnScript = assetManager.GetUriByTwinId<BehaviourGraph>(Owner, instance.SpawnScriptId + 1U);
+        // A starter, of the graph its ID was the unpack's starter of (two of the game's aren't the one before their graph's)
+        SpawnScript = instance.SpawnScriptId == UInt16.MaxValue ? LabURI.Empty : BehaviourGraph.GraphOfStarter(Owner, instance.SpawnScriptId);
         StateFlags = instance.StateFlags;
         TaggedProperties = instance.TaggedProperties.Select(bits => new TaggedProperty(bits)).ToList();
         FloatProperties = CloneUtils.CloneList(instance.FloatProperties);
@@ -329,7 +331,7 @@ public class ObjectInstanceData : AbstractAssetData
 
         writer.Write(RefListIndex);
 
-        writer.Write(SpawnScript == LabURI.Empty ? UInt16.MaxValue : (UInt16)(assetManager.GetAsset(SpawnScript).ExportTwinID - 1));
+        writer.Write(SpawnScript == LabURI.Empty ? UInt16.MaxValue : (UInt16)BehaviourGraph.StarterIdOf(assetManager.GetAsset(SpawnScript)));
         writer.Write((Byte)taggedProperties.Count);
         writer.Write((Byte)floatProperties.Count);
         writer.Write((Byte)intProperties.Count);
@@ -376,12 +378,30 @@ public class ObjectInstanceData : AbstractAssetData
         assetManager.GetAsset(ObjectId).ResolveChunkResources(factory, objectsSection);
         if (SpawnScript != LabURI.Empty)
         {
-            assetManager.GetAsset(SpawnScript).ResolveChunkResources(factory, behavioursSection);
+            ResolveSpawnScript(factory, codeSection, behavioursSection);
         }
 
         // Positions, paths and instances don't need to be resolved because they are gonna be resolved by themselves anyway
 
         return base.ResolveChunkResources(factory, section, id, layoutId);
+    }
+
+    // The instance names its spawn script's starter, which comes into the chunk with its graph, the graphs that one runs and the objects
+    // their scripts make, the way an object's behaviours come in. A graph of the version's global package is the default chunk's, which the
+    // game always has loaded, and brings only what it makes, like a startup object's copy: no level of the game has the crates' outline its
+    // crates spawn with (starter 0x28), docamok1's and docamok2's crates of layout 0 brought it in
+    private void ResolveSpawnScript(ITwinItemFactory factory, ITwinSection codeSection, ITwinSection behavioursSection)
+    {
+        var assetManager = AssetManager.Get();
+        var graph = assetManager.GetAsset(SpawnScript);
+        var isTheDefaultChunks = !factory.IsDefaultResolution && graph.Package == factory.GlobalPackage?.URI;
+        var scripts = new ScriptChunkResources(factory, codeSection, ObjectId, resolvesBehaviours: !isTheDefaultChunks, mergesReferences: false);
+        scripts.AddBehaviours([SpawnScript]);
+        scripts.Run();
+        if (!isTheDefaultChunks)
+        {
+            assetManager.GetAssetData<BehaviourGraphData>(SpawnScript).AddStarter(factory, behavioursSection, graph);
+        }
     }
 
     /// <summary>

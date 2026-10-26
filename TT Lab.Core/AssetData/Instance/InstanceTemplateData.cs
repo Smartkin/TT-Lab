@@ -93,7 +93,7 @@ public class InstanceTemplateData : AbstractAssetData
         // Templates refer to the starters of the graphs
         foreach (var behaviourId in template.BehaviourStarters)
         {
-            BehaviourStarters.Add(AssetManager.Get().GetUriByTwinId<BehaviourGraph>(Owner, behaviourId + 1U));
+            BehaviourStarters.Add(BehaviourGraph.GraphOfStarter(Owner, behaviourId));
         }
         InstanceStateFlags = template.InstanceStateFlags;
         TaggedProperties = template.TaggedProperties.Select(bits => new TaggedProperty(bits)).ToList();
@@ -121,7 +121,7 @@ public class InstanceTemplateData : AbstractAssetData
         writer.Write(10U);
         foreach (var s in BehaviourStarters)
         {
-            writer.Write((UInt16)(assetManager.GetAsset(s).ExportTwinID - 1));
+            writer.Write((UInt16)BehaviourGraph.StarterIdOf(assetManager.GetAsset(s)));
         }
         writer.Write(objectData.ExitPointCount);
         writer.Write(objectData.JointIdCount);
@@ -160,7 +160,7 @@ public class InstanceTemplateData : AbstractAssetData
         foreach (var behaviour in BehaviourStarters)
         {
             assetManager.GetAsset(behaviour).ResolveChunkResources(factory, behavioursSection);
-            assetManager.GetAssetData<BehaviourGraphData>(behaviour).AddStarter(factory, behavioursSection, assetManager.GetAsset(behaviour).ExportTwinID);
+            assetManager.GetAssetData<BehaviourGraphData>(behaviour).AddStarter(factory, behavioursSection, assetManager.GetAsset(behaviour));
         }
 
         // The graphs its graphs run and the objects their scripts make instances of

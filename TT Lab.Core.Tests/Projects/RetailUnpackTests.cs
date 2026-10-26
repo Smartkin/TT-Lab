@@ -5,7 +5,6 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Project;
 using TT_Lab.Tests.Support;
-using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code;
 using Twinsanity.TwinsanityInterchange.Implementations.Xbox.Items.RMX.Code;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
@@ -86,8 +85,7 @@ public sealed class RetailUnpackTests : IDisposable
     private static LabURI RatOf(string? variantsChunk = null)
     {
         var rat = Rat<PS2AnyObject>(1);
-        var asset = new GameObject(RetailPackages.UriOf(GamePlatform.PS2, false), variantsChunk != null, variantsChunk ?? string.Empty, rat.GetID(), rat.GetName(), rat,
-            new Dictionary<string, TwinBehaviourStarter>());
+        var asset = new GameObject(RetailPackages.UriOf(GamePlatform.PS2, false), variantsChunk != null, variantsChunk ?? string.Empty, rat.GetID(), rat.GetName(), rat, null);
         asset.RegenerateLinks();
         return asset.URI;
     }

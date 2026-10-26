@@ -215,19 +215,27 @@ public class BehaviourGraphData : AbstractAssetData, ISidecarData
         return factory.Resolution.Take(Owner.URI, GetCompiledBehaviour(factory));
     }
 
-    // The game only has a graph's starter in the chunks with objects referencing it, so the objects put it there
-    public void AddStarter(ITwinItemFactory factory, ITwinSection section, UInt32 graphId)
+    // The game only has a graph's starter in the chunks with objects referencing it, so the objects put it there. It has the ID before the
+    // graph's but for two of the game's (BehaviourGraph.StarterId)
+    public void AddStarter(ITwinItemFactory factory, ITwinSection section, IAsset graph)
     {
         var compiledBehaviour = GetCompiledBehaviour(factory);
-        if (!compiledBehaviour.Contains<TwinBehaviourStarter>() || section.ContainsItem(graphId - 1))
+        var starterId = BehaviourGraph.StarterIdOf(graph);
+        if (!compiledBehaviour.Contains<TwinBehaviourStarter>() || section.ContainsItem(starterId))
         {
             return;
         }
 
         var starter = compiledBehaviour.Get<TwinBehaviourStarter>();
-        starter.SetID(graphId - 1);
-        // Writes the ID into the starter's header
+        starter.SetID(starterId);
+        // Compile writes the ID into the starter's header and gives its first assigner the ID two past it, the graph's ID plus one for a
+        // starter of the ID before its graph's: the graph it runs, which the game's two starters of other IDs have there too
         starter.Compile();
+        if (starter.Assigners.Count > 0)
+        {
+            starter.Assigners[0].Behaviour = (Int32)graph.ExportTwinID + 1;
+        }
+
         section.AddItem(starter);
     }
 

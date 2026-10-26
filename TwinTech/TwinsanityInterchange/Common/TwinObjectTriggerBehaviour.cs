@@ -10,7 +10,7 @@ namespace Twinsanity.TwinsanityInterchange.Common
     {
         public UInt16 MessageID { get; set; }
         /// <summary>
-        /// The behaviour starter's ID (the one before its graph's)
+        /// The behaviour starter's ID (the one before its graph's, but for two of the game's starters)
         /// </summary>
         public UInt16 Starter { get; set; }
         /// <summary>
