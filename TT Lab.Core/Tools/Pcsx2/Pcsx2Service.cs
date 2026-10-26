@@ -692,8 +692,8 @@ public sealed class Pcsx2Service : IDisposable
     }
 
     // The game loads the start chunk with the chunks it links. The links are read in a data scope of their own: data loaded when a build
-    // starts counts as changed unless an open editor shows it without an unsaved change of it (BuildCache), and the start chunk was built again
-    // on every Play and Reload
+    // starts counts as changed unless an open editor shows it without an edit its files don't have (BuildCache), and the start chunk was built
+    // again on every Play and Reload
     internal static List<LevelChunk> ChunkWithLinks(LevelChunk chunk)
     {
         var assetManager = AssetManager.Get();

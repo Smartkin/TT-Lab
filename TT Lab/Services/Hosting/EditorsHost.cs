@@ -57,15 +57,12 @@ internal sealed class EditorsHost : IEditorHost
         return Tools.Blender.LinkedDocuments.Documents().Where(document => !tabs.Contains(document));
     }
 
-    // What a tab's document or scene shows, or a linked Blender's document of no tab reads, that no open document has unsaved changes of
-    public IReadOnlySet<LabURI> ShownAsSaved(IReadOnlySet<LabURI> loaded)
+    // What a tab's document or scene shows, or a linked Blender's document of no tab reads
+    public IReadOnlySet<LabURI> Showing(IReadOnlySet<LabURI> loaded)
     {
         var tabs = Editors?.AllTabs ?? [];
-        var headless = HeadlessDocuments().ToList();
-        var documents = tabs.Select(tab => tab.Document).OfType<DocumentViewModel>().Concat(headless).ToList();
-        var unsaved = documents.SelectMany(document => document.UnsavedAssets).ToHashSet();
         var shown = tabs.SelectMany(tab => tab.GetReferencedAssets()).ToHashSet();
-        foreach (var document in headless)
+        foreach (var document in HeadlessDocuments())
         {
             if (document.DocumentModel is IAsset asset)
             {
@@ -76,7 +73,7 @@ internal sealed class EditorsHost : IEditorHost
         }
 
         // A scene draws textures and materials its document doesn't read (TabbedEditorViewModel.Shows)
-        return loaded.Where(uri => !unsaved.Contains(uri) && (shown.Contains(uri) || tabs.Any(tab => tab.Viewport?.HasRead(uri) == true))).ToHashSet();
+        return loaded.Where(uri => shown.Contains(uri) || tabs.Any(tab => tab.Viewport?.HasRead(uri) == true)).ToHashSet();
     }
 
     public bool? TryEdit(LabURI asset, string nodePath, Func<object?, object?> change)

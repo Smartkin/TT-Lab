@@ -5,6 +5,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using Newtonsoft.Json;
+using TT_Lab.AssetData;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Overrides;
@@ -15,7 +16,8 @@ namespace TT_Lab.Project;
 // An asset's fingerprint is its metadata plus its data file's contents and its overrides' files (a game's asset's values and data the
 // project's package has, OverrideStore), an override file without its sidecars' changes (one of nothing else not at all) and no sidecar at
 // all: a blueprint's layout never changes what's built (OverrideFile.GameHash). Assets whose data is loaded when the build starts can have
-// unsaved changes so they count as changed, but for what open editors show without an unsaved change of it (VolatileAssets). The tool's own
+// unsaved changes so they count as changed, but for what open editors show of their files (LoadedData), which counts as changed again once
+// it's edited or let go of while the build runs. The tool's own
 // fingerprint covers TT Lab's code and definition files and the plugins the project needs (their IDs, versions and core parts' module
 // version IDs), so updating TT Lab or one of them invalidates every output. Values an output depends on besides assets are
 // recorded by their keys (a build step's step:<id> <chunk>, TrackValues) and compared with what they are now. An asset a build gives another ID
@@ -32,6 +34,8 @@ public sealed class BuildCache
     private readonly Assets.Overrides.OverrideStore? _overrides;
     private readonly Manifest _manifest;
     private readonly HashSet<LabURI> _volatileAssets;
+    // Loaded data counted as its files, with the edits it had then (LoadedData)
+    private readonly Dictionary<LabURI, (AbstractAssetData Data, long Edits)> _asFiles;
     private readonly Dictionary<LabURI, string> _fingerprints = new();
     private readonly Dictionary<string, Func<string, string?>> _values = new(StringComparer.Ordinal);
     // Chunks build in parallel and record what they read when they're done
@@ -65,7 +69,7 @@ public sealed class BuildCache
         _assetManager = assetManager;
         _overrides = overrides;
         _manifest = manifest;
-        _volatileAssets = VolatileAssets(assetManager);
+        (_volatileAssets, _asFiles) = LoadedData(assetManager);
 
         var toolFingerprint = ComputeToolFingerprint(assetManager);
         if (_manifest.Version == CacheVersion && _manifest.ToolFingerprint == toolFingerprint)
@@ -84,21 +88,42 @@ public sealed class BuildCache
         }
     }
 
-    // Loaded data can have changes that aren't saved, which the build reads: it counts as changed. What the open editors show without an
-    // unsaved change of it has what its files have (a chunk's scene open for Play loads every resource of the chunk, and the start chunk was
-    // built again on every Play and Reload). Data no editor shows (whatever loaded it may have changed it) and an asset never saved count as
-    // changed whatever the editors say
-    private static HashSet<LabURI> VolatileAssets(AssetManager assetManager)
+    // Loaded data can have edits its files don't have, which the build reads: it counts as changed (volatile). What the open editors show has
+    // what its files have while it has no edit since it was read or saved, an undone one included (another editor sharing the data can have
+    // saved the edit before), and its data file is the one TT Lab read or wrote (another program's write isn't read yet): a chunk's scene open
+    // for Play loads every resource of the chunk, and the start chunk was built again on every Play and Reload. Data no editor shows (whatever
+    // loaded it can have changed it) and an asset never saved count as changed whatever the editors say. The edits are taken first, one made
+    // later is made while the build runs (GetFingerprint)
+    private static (HashSet<LabURI> Volatile, Dictionary<LabURI, (AbstractAssetData Data, long Edits)> AsFiles) LoadedData(AssetManager assetManager)
     {
         var loaded = assetManager.GetAssets().Where(asset => asset.IsLoaded && !asset.IsInternal).ToList();
-        if (loaded.Count == 0 || Hosting.EditorHost.Current is not { } editors)
+        var asFiles = new Dictionary<LabURI, (AbstractAssetData Data, long Edits)>();
+        if (loaded.Count > 0 && Hosting.EditorHost.Current is { } editors)
         {
-            return loaded.Select(asset => asset.URI).ToHashSet();
+            foreach (var asset in loaded)
+            {
+                if (asset is SerializableAsset { IsUnsaved: false, LoadedData: { Disposed: false } data } && data.Edits is var edits && !data.HasUnsavedEdits
+                    && AssetFileStamps.IsAsRecorded(asset.FullDataPath))
+                {
+                    asFiles[asset.URI] = (data, edits);
+                }
+            }
+
+            var shown = asFiles.Count == 0 ? new HashSet<LabURI>() : Hosting.MainThread.Current.Invoke(() => editors.Showing(asFiles.Keys.ToHashSet()));
+            foreach (var uri in asFiles.Keys.Where(uri => !shown.Contains(uri)).ToList())
+            {
+                asFiles.Remove(uri);
+            }
         }
 
-        var withFiles = loaded.Where(asset => asset is not SerializableAsset { IsUnsaved: true }).Select(asset => asset.URI).ToHashSet();
-        var asSaved = Hosting.MainThread.Current.Invoke(() => editors.ShownAsSaved(withFiles));
-        return loaded.Select(asset => asset.URI).Where(uri => !withFiles.Contains(uri) || !asSaved.Contains(uri)).ToHashSet();
+        return (loaded.Select(asset => asset.URI).Where(uri => !asFiles.ContainsKey(uri)).ToHashSet(), asFiles);
+    }
+
+    // Data counted as its files is still the asset's and has no edit made since the build started: what the build read of it is what they have
+    private bool IsStillAsFiles(IAsset asset)
+    {
+        return !_asFiles.TryGetValue(asset.URI, out var loaded)
+               || asset is SerializableAsset { LoadedData: { } data } && ReferenceEquals(data, loaded.Data) && data.Edits == loaded.Edits;
     }
 
     // The overrides are the open project's unless others are given
@@ -315,6 +340,15 @@ public sealed class BuildCache
     private string GetFingerprint(IAsset asset)
     {
         asset = GetFingerprintedAsset(asset);
+        // Edited or let go of while the build runs (an instance dragged in the open scene, the scene closed), it counts as changed from then on:
+        // what the build read of it can be what no file has, and recorded by its files a chunk was kept with it once the edit was undone
+        if (!IsStillAsFiles(asset))
+        {
+            _asFiles.Remove(asset.URI);
+            _volatileAssets.Add(asset.URI);
+            _fingerprints.Remove(asset.URI);
+        }
+
         if (_fingerprints.TryGetValue(asset.URI, out var fingerprint))
         {
             return fingerprint;

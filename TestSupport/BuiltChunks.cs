@@ -38,11 +38,11 @@ public static class BuiltChunks
 
     /// <summary>
     /// The aliases of the chunks Play built, its build of the chunks with the version's default chunk and startup files
-    /// (Pcsx2Service.BuildChunks)
+    /// (Pcsx2Service.BuildChunks): of the chunks, or of the ones watched (the default chunk among them)
     /// </summary>
-    public static List<string> Playing(TT_Lab.Project.Project project, IReadOnlyList<LevelChunk> chunks)
+    public static List<string> Playing(TT_Lab.Project.Project project, IReadOnlyList<LevelChunk> chunks, IReadOnlyCollection<LevelChunk>? watched = null)
     {
-        return Of(chunks, () => Pcsx2Service.BuildChunks(project, chunks));
+        return Of(watched ?? chunks, () => Pcsx2Service.BuildChunks(project, chunks));
     }
 
     /// <summary>

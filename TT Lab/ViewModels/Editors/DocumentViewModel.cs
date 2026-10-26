@@ -123,6 +123,9 @@ public partial class DocumentViewModel : ReactiveObject
         {
             if (GetOwningAsset(change.Node) is { } asset)
             {
+                // Its loaded data has an edit its files don't have, the data a chunk's view shares with its asset too: a build reads it as
+                // no files' until it's saved (BuildCache)
+                (asset as SerializableAsset)?.NoteEdited();
                 _changedAssets.Add(asset);
                 if (asset is SerializableAsset { OverriddenAsset: not null } view)
                 {
@@ -703,27 +706,6 @@ public partial class DocumentViewModel : ReactiveObject
     /// </summary>
     internal bool HasChangesIn(IReadOnlySet<LabURI> assets) =>
         _changedAssets.Any(asset => assets.Contains(asset.URI) || asset is SerializableAsset { OverriddenAsset: { } shared } && assets.Contains(shared.URI));
-
-    /// <summary>
-    /// The assets its unsaved changes are in, a chunk's views standing for theirs and internal assets for their owners: none while it's where
-    /// it was saved
-    /// </summary>
-    internal IEnumerable<LabURI> UnsavedAssets => IsDirty ? _changedAssets.Select(UriOfChanged) : [];
-
-    private static LabURI UriOfChanged(IAsset asset)
-    {
-        if (asset is SerializableAsset { OverriddenAsset: { } shared })
-        {
-            return shared.URI;
-        }
-
-        while (asset is { IsInternal: true, InternalOwner: { } owner })
-        {
-            asset = owner;
-        }
-
-        return asset.URI;
-    }
 
     internal Carried Carry(IReadOnlySet<LabURI> reread, string reloaded)
     {
