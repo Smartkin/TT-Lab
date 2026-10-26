@@ -437,14 +437,15 @@ public static class AssetOverrides
     /// </remarks>
     public static SerializableAsset CreateView(IAsset asset, IReadOnlyDictionary<string, JToken> values)
     {
+        var data = asset.GetData<AbstractAssetData>();
+        var readable = Readable(asset, data, values);
         var metadata = JObject.FromObject(asset);
-        Apply(metadata, values.Where(value => !IsDataPath(value.Key)));
+        Apply(metadata, readable.Where(value => !IsDataPath(value.Key)));
         var view = (SerializableAsset)Activator.CreateInstance(asset.GetType())!;
         JsonConvert.PopulateObject(metadata.ToString(Formatting.None), view);
         view.OverriddenAsset = asset;
         view.HashSalt = asset.HashSalt;
 
-        var data = asset.GetData<AbstractAssetData>();
         if (!CanOverrideData(data.GetType()))
         {
             view.SetViewData(data);
@@ -452,7 +453,7 @@ public static class AssetOverrides
         }
 
         var document = new JObject { [DataProperty] = JObject.FromObject(data) };
-        Apply(document, values.Where(value => IsDataPath(value.Key)));
+        Apply(document, readable.Where(value => IsDataPath(value.Key)));
         var viewData = (AbstractAssetData)Activator.CreateInstance(data.GetType(), view)!;
         using (var reader = document[DataProperty]!.CreateReader())
         {
@@ -461,5 +462,35 @@ public static class AssetOverrides
 
         view.SetViewData(viewData);
         return view;
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> ToldValues = new(StringComparer.Ordinal);
+
+    // A chunk's values are anyone's text (a mod's layer of the chunk, the chunk's file): one that isn't a link where the asset's types have a
+    // link (a plain string, which LabURI would be made of and asserts the prefix of, ending a Debug build: ListRules.HasBadLink) is left out of
+    // the view, told once. The override files' own values are checked as they're read (OverrideStore), these are the shared asset's values
+    // nested in the chunk's
+    private static IReadOnlyCollection<KeyValuePair<string, JToken>> Readable(IAsset asset, AbstractAssetData data, IReadOnlyDictionary<string, JToken> values)
+    {
+        if (values.Count == 0)
+        {
+            return values;
+        }
+
+        var rules = Overrides.ListRules.For(asset, data);
+        var readable = new List<KeyValuePair<string, JToken>>(values.Count);
+        foreach (var value in values)
+        {
+            if (!Overrides.ListRules.HasBadLink(value.Value, rules.TypeAt(value.Key)))
+            {
+                readable.Add(value);
+            }
+            else if (ToldValues.TryAdd($"{Project.ProjectContext.Current?.ProjectPath}|{asset.URI}|{value.Key}", 0))
+            {
+                Log.WriteLine($"A chunk's own value of {asset.Alias} at {value.Key} isn't a link to an asset where {asset.Alias} has one, it's left out", Log.LogType.Warning);
+            }
+        }
+
+        return readable;
     }
 }

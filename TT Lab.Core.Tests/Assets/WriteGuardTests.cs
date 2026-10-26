@@ -419,4 +419,32 @@ public sealed class WriteGuardTests : IDisposable
         Assert.Contains(lines, line => line.Line.Contains("left out") && line.Line.Contains("Skydome") && line.Line.Contains("an element added to ChunkResources"));
         Assert.Contains(lines, line => line.Line.Contains("left out") && line.Line.Contains("AssetData.BehaviourSlots") && !line.Line.Contains("AssetData.Name"));
     }
+
+    // A chunk's own values of what it shares are anyone's text too (a mod's layer of the chunk, the chunk's file), nested in the chunk's: what
+    // isn't a link where the asset has one is left out of the chunk's view of it and told once, the chunk's other values kept
+    [Fact]
+    public void AChunksValueThatIsntALinkWhereTheAssetHasOneIsLeftOutOfItsView()
+    {
+        Open(legacy: true);
+        var graph = AddGraph("COM_CRAB", 0x11);
+        var crab = AddCrab(graph.URI);
+        var values = new Dictionary<string, JToken>(StringComparer.Ordinal)
+        {
+            ["AssetData.BehaviourSlots[0]"] = "not a link",
+            ["AssetData.ObjectSlots"] = new JArray("res://Global PS2/GameObject/Plain"),
+            ["AssetData.Name"] = "HERMIT",
+        };
+
+        SerializableAsset? view = null;
+        var lines = Logged(() => view = AssetOverrides.CreateView(crab, values));
+
+        var viewData = ((IAsset)view!).GetData<GameObjectData>();
+        Assert.Equal("HERMIT", viewData.Name);
+        Assert.Equal([graph.URI], viewData.BehaviourSlots);
+        Assert.Empty(viewData.ObjectSlots);
+        Assert.Contains(lines, line => line is { Type: Log.LogType.Warning } && line.Line.Contains("AssetData.BehaviourSlots[0]") && line.Line.Contains("left out"));
+        Assert.Contains(lines, line => line.Line.Contains("AssetData.ObjectSlots") && line.Line.Contains("left out"));
+        Assert.DoesNotContain(lines, line => line.Line.Contains("AssetData.Name"));
+        Assert.Empty(Logged(() => AssetOverrides.CreateView(crab, values)));
+    }
 }
