@@ -415,6 +415,40 @@ public sealed class CarriedPluginsTests(LoadedTestPlugin plugin) : IDisposable
         }
     }
 
+    // A shared project's missing mod carrying an older part of a plugin than the one the project's file records: the project's need is weighed
+    // first, so the part isn't asked about or run (the project wouldn't open with it), and the project is refused naming the plugin before
+    // anything is extracted
+    [Fact]
+    public async Task AMissingModsPartOlderThanTheProjectNeedsIsntAskedAbout()
+    {
+        var mod = new TestMod(Project, "a.older");
+        CarriedPlugins.Carry(mod, Source("tests.carryolder"));
+        mod.Install();
+        Project.Project.Plugins = [new ProjectPlugin("tests.carryolder", "Carried older", "1.2.0", true)];
+        Project.Project.WriteProjectFile();
+        var package = mod.Pack(Path.Combine(_sources.Path, "a.older.ttmod"));
+        Directory.Delete(mod.Root, true);
+        Project.Manager.CloseProject();
+        try
+        {
+            var refused = await OpenAsync(true, manager => manager.AskForMods = _ => Task.FromResult<IReadOnlyList<string>?>([package]));
+
+            Assert.NotNull(refused);
+            Assert.Contains("Test needs plugins TT Lab hasn't loaded: Carried older (tests.carryolder 1.2.0; the project marks it as needed and the mod Mod a.older " +
+                            "carries it): it isn't installed, and the mod Mod a.older carries 1.0.0, which doesn't meet the project's 1.2.0", refused);
+            Assert.Empty(_asked);
+            Assert.Null(PluginLoader.Find("tests.carryolder"));
+            Assert.False(Directory.Exists(mod.Root));
+        }
+        finally
+        {
+            if (PluginLoader.Find("tests.carryolder") is { } copy)
+            {
+                TestPlugins.Unload(copy);
+            }
+        }
+    }
+
     // An export carries the core part of a plugin the project needs as Find gives it, the editor part left out, which the mod's manifest
     // names by its SHA-256, and what's extracted of it is that part
     [Fact]

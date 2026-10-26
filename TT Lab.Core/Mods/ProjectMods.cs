@@ -308,9 +308,10 @@ public static class ProjectMods
     /// versions the other mods don't take, a circle, plugins neither TT Lab nor the mods have a part of that loads, and of an update another
     /// release than the project's, the ID the project's own mod is exported as, engine changes the project's engine sources aren't built on or
     /// breaking the chain: the version listed was in the project with them), files TT Lab doesn't read and chunks at a path the project or
-    /// another mod has. The plugins the mods carry that TT Lab hasn't loaded are asked about before anything is extracted and loaded before the
-    /// mods' files are checked, which can be of their types. A <see cref="ProjectException"/> naming every problem then, and the project asks
-    /// again when it's opened next
+    /// another mod has. The plugins the project needs (its file's and the mods') that TT Lab hasn't loaded and the mods carry a part meeting are
+    /// asked about before anything is extracted and loaded before the mods' files are checked, which can be of their types; one nothing meets
+    /// refuses the project the way opening it would. A <see cref="ProjectException"/> naming every problem then, and the project asks again
+    /// when it's opened next
     /// </summary>
     internal static async Task ProvideMissingAsync(ProjectManager manager, Project.Project stored, IReadOnlyList<string> files, IReadOnlyCollection<ProjectMod> missing)
     {
@@ -368,12 +369,21 @@ public static class ProjectMods
         RefuseGiven(stored, problems);
         // A version of the mod the project listed went with its releases, its engine sources (built on the last of its engine mods, not on the
         // ones under it) and its own mod's ID, an update is checked like the Mods window checks it (a project made before its releases were
-        // recorded gets them once it opens); the versions listed are the chain of engine mods it had
+        // recorded gets them once it opens). What the project had is the versions listed, an update's of no manifest here
         problems.AddRange(Check(stored, after!, listed.Where(mod => !updated.Contains(mod.Entry.Id)).ToList(), given.Keys.ToHashSet(StringComparer.Ordinal), updated,
-            stored.Releases.Count > 0 ? updated : new HashSet<string>(StringComparer.Ordinal)));
+            stored.Releases.Count > 0 ? updated : new HashSet<string>(StringComparer.Ordinal), updated));
         RefuseGiven(stored, problems);
 
-        var carried = CarriedBy(folder, after!);
+        // The project's own needs weighed with the mods' (what its file records of its assets' plugins and of the ones it marks): a part a mod
+        // carries of an older version than the project needs isn't asked about or run, and what nothing meets refuses the project the way its
+        // opening does once the mods are there, before anything is extracted
+        var carriers = after!.Select(mod => CarrierOf(folder, mod)).ToList();
+        if (ProjectPlugins.WhyNotOpenable(stored, carriers, manager.Catalog) is { } unmet)
+        {
+            throw new ProjectException(unmet);
+        }
+
+        var carried = ProjectPlugins.CarriedFor(ProjectPlugins.NeedsOf(stored, carriers), carriers);
         if (await manager.AskPluginConsentsAsync(stored.Name, carried, ProjectManager.AskedAgainWhenOpened) is { } declined)
         {
             throw new ProjectException($"The mods given for {stored.Name} can't be used: {declined}");
@@ -464,9 +474,10 @@ public static class ProjectMods
 
     // What the project would refuse to open with, the mods changed checked like a new package is: what TT Lab reads of them and the plugins
     // they need, and of the ones updated (the changed ones when none are said) the project's own mod's ID, its engine sources and the releases
-    // (of the ones asked when they're said)
+    // (of the ones asked when they're said). Before are the project's mods but the ones whose version before has no manifest here (a shared
+    // project's missing mods given in another version): a refusal of the engine chain naming one of those is the change's
     private static List<string> Check(Project.Project project, IReadOnlyList<PlannedMod> after, IReadOnlyList<PlannedMod> before, IReadOnlySet<string> changed,
-        IReadOnlySet<string>? updated = null, IReadOnlySet<string>? releasesChecked = null)
+        IReadOnlySet<string>? updated = null, IReadOnlySet<string>? releasesChecked = null, IReadOnlySet<string>? unknownBefore = null)
     {
         var problems = new List<string>();
         updated ??= changed;
@@ -510,9 +521,10 @@ public static class ProjectMods
 
         var manifests = after.Select(mod => mod.Manifest).ToList();
         problems.AddRange(ModLayers.Problems(manifests, OwnPackages(project.ProjectPath)));
-        // An install uses one chain of engine mods (EngineChain): a change can't break it, mods that were refused before are told elsewhere
+        // An install uses one chain of engine mods (EngineChain): a change can't break it, mods that were refused before are told elsewhere. A
+        // refusal about a mod whose version before is unknown is the change's: the mods built on it are on no chain without it
         var engines = EngineChain.Choose(manifests);
-        if (engines.IsRefused && !EngineChain.Choose(before.Select(mod => mod.Manifest).ToList()).IsRefused)
+        if (engines.IsRefused && (engines.Mods.Any(id => unknownBefore?.Contains(id) == true) || !EngineChain.Choose(before.Select(mod => mod.Manifest).ToList()).IsRefused))
         {
             problems.Add(engines.Refusal!);
         }
