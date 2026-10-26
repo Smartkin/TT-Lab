@@ -20,7 +20,7 @@ public sealed class ProjectAgentLab : IDisposable
 {
     public const string GamePs2 = "ActionDefinitionsPs2.lab";
     public const string GameXbox = "ActionDefinitionsXbox.lab";
-    // The build cache's key of the definitions a chunk was built with, agentlab:PS2 (BuildCache.TrackValues)
+    // The build cache's key of the definitions a chunk was built with, agentlab:PS2 (BuildCache.TrackValues, EngineAgentLab.KeyOf)
     public const string CachePrefix = "agentlab:";
 
     private readonly IProject _project;
@@ -76,14 +76,9 @@ public sealed class ProjectAgentLab : IDisposable
         return Refresh(false);
     }
 
-    // What tells the definitions apart for the build cache: the registered name's hash, empty for the game's own
-    public string DefinitionsHash(GamePlatform platform) => HashOf(DefinitionsFor(platform));
-
-    public static string HashOf(string definitionsName)
-    {
-        var hash = definitionsName.IndexOf('#');
-        return hash < 0 ? string.Empty : definitionsName[(hash + 1)..];
-    }
+    // What tells the definitions apart for the build cache: what scripts compile to with them (EngineAgentLab.KeyOf), empty for the game's own.
+    // Additions of other descriptions are other definitions (another name, which hovers read) of the same key
+    public string DefinitionsHash(GamePlatform platform) => EngineAgentLab.KeyOf(DefinitionsFor(platform));
 
     public void Dispose()
     {

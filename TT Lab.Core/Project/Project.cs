@@ -768,7 +768,8 @@ public class Project : IProject
         Log.WriteLine("Creating behaviour starter map...");
         var resourceFiles = files.Where(file => file.Path.ToLower().EndsWith(resourceExtension)).ToList();
         var chunkStarters = new List<TwinBehaviourStarter>[resourceFiles.Count];
-        Parallel.For(0, resourceFiles.Count, i =>
+        // Bounded like the writes: reads waiting at the gate made the pool add threads
+        Parallel.For(0, resourceFiles.Count, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, i =>
         {
             gate.Enter();
             try
@@ -1302,7 +1303,7 @@ public class Project : IProject
         var values = new Dictionary<string, string>(BuildSteps.Fingerprints(steps, chunk, factory.Platform), StringComparer.Ordinal);
         if (factory is PS2ItemFactory ps2 && factory.Platform == GamePlatform.PS2)
         {
-            values[ProjectAgentLab.CachePrefix + nameof(GamePlatform.PS2)] = ProjectAgentLab.HashOf(ps2.DefinitionsName);
+            values[ProjectAgentLab.CachePrefix + nameof(GamePlatform.PS2)] = Tools.Engine.EngineAgentLab.KeyOf(ps2.DefinitionsName);
         }
 
         foreach (var (key, value) in factory.Resolution.ReferenceValues())
