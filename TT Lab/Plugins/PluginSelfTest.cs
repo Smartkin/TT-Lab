@@ -23,9 +23,11 @@ internal static class PluginSelfTest
         }
 
         var missing = ReferencedAssemblies.NotLoading();
-        output.WriteLine(missing.Count == 0
+        var references = missing.Count == 0
             ? "Every assembly TT Lab.Core and TwinTech reference loads"
-            : $"Assemblies TT Lab.Core and TwinTech reference don't load: {string.Join("; ", missing)}");
+            : $"Assemblies TT Lab.Core and TwinTech reference don't load: {string.Join("; ", missing)}";
+        output.WriteLine(references);
+        Log.WriteLine(references, missing.Count == 0 ? Log.LogType.Info : Log.LogType.Error);
 
         // The plugins' data goes into a folder of its own, not the user's
         var root = Path.Combine(Path.GetTempPath(), $"tt-lab-self-test-{Guid.NewGuid():N}");

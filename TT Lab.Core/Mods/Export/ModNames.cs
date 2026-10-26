@@ -20,9 +20,7 @@ internal static class ModNames
     private static readonly ConditionalWeakTable<AssetManager, object> Watched = new();
     private static int _version;
 
-    // The names of the open project's mod, none when it names nothing
-    public static PackageRenamer? Current => Of(ProjectContext.Current);
-
+    // The names of the project's mod, none when it names nothing
     public static PackageRenamer? Of(IProject? project)
     {
         if (project == null || project.IsComposed)

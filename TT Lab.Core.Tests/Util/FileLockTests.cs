@@ -138,7 +138,6 @@ public sealed class FileLockTests : IDisposable
         await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(60));
         Assert.Equal(0, child.ExitCode);
     }
-
 }
 
 // The other process of FileLockTests: told the lock file, it takes the lock, says whether it got it and, to hold it, keeps it until a line

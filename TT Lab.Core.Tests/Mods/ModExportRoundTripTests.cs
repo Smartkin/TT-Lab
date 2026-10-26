@@ -128,8 +128,8 @@ public sealed class ModExportRoundTripTests : IDisposable
     }
 
     // A level chunk of the package (a new chunk's ground), its scenery placing a mesh drawn with a material of the package, which links a
-    // picture of it, and with the materials given; written. The material
-    private static Material AddChunkWithMesh(TestProject project, Package package, string path, params LabURI[] otherMaterials)
+    // picture of it, and with the material given; written, the package's material given back
+    private static Material AddChunkWithMesh(TestProject project, Package package, string path, LabURI? otherMaterial = null)
     {
         var floor = project.AssetManager.GetAllAssetsOf<CollisionSurface>().Single(surface => RetailPackages.IsRetail(surface.Package));
         var chunk = new TestChunks(project, GamePlatform.PS2).MakeLevel(path, package, floor);
@@ -143,7 +143,7 @@ public sealed class ModExportRoundTripTests : IDisposable
         // The model has two parts
         var model = new TestAssets(project).AddModel($"{package.Name} Ground Model");
         var mesh = project.Add(new Mesh(), $"{package.Name} Ground Mesh", 0, package);
-        mesh.SetData(new MeshData(mesh) { Model = model.URI, Materials = [material.URI, otherMaterials.FirstOrDefault() ?? material.URI] });
+        mesh.SetData(new MeshData(mesh) { Model = model.URI, Materials = [material.URI, otherMaterial ?? material.URI] });
         var scenery = project.AssetManager.GetAsset<Scenery>(chunk.ChunkResources[0]);
         var data = ((IAsset)scenery).GetData<SceneryData>();
         (data.BoundsMin, data.BoundsMax) = (new System.Numerics.Vector3(-100), new System.Numerics.Vector3(100));
@@ -190,9 +190,9 @@ public sealed class ModExportRoundTripTests : IDisposable
         return (TT_Lab.Project.Project)project.Manager.OpenedProject!;
     }
 
-    // TT Lab makes a new material's, texture's or sky's ID of its data and a part's of its model's data and its materials' IDs, which the export
-    // renames the URIs in: they're made of the data as the mod has it (ModNames), so the mod's new graphics have the IDs its author's build
-    // gives them in a player's build, a new chunk's material and the mesh drawn with it
+    // TT Lab makes a new material's, texture's or sky's ID of its data, the URIs of which the export renames, and a part's of its model's data
+    // and its materials' hashes: they're made of the data as the mod has it (ModNames), so the mod's new graphics have the IDs its author's
+    // build gives them in a player's build, a new chunk's material and the mesh drawn with it
     [Fact]
     public async Task AModsNewGraphicsHaveTheIdsItsAuthorsBuildGivesThem()
     {

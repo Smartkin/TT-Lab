@@ -32,7 +32,7 @@
     <!-- The core's native PS2ImageMaker libraries, copied into the build's runtimes folders and next to a published executable -->
     <Import Project="..\NativeLibs.targets" />
 
-    <!-- TT Lab.Core's packages published with it like TT Lab's (Publish.targets) -->
+    <!-- TT Lab.Core's packages published with it, which a publish leaves out otherwise, like TT Lab's (Publish.targets) -->
     <Import Project="..\Publish.targets" />
 
     <ItemGroup>
