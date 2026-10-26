@@ -71,18 +71,21 @@ public sealed class AssetDeletionTests : IDisposable
         Assert.True(_project.AssetManager.DoesAssetExist(chunk.URI));
     }
 
+    // What links to an asset is what the project's link index finds in the files: a link a placeholder can't stand in for keeps it
     [Fact]
     public async Task AssetsWithoutPlaceholdersCantBeDeletedWhileRequired()
     {
-        var skin = _project.Add(new Skin(), "Body", 0x1);
-        var ogi = _project.Add(new OGI(), "Skeleton", 0x1);
-        ogi.SetData(new OGIData(ogi) { Skin = skin.URI });
-        ogi.References.Add(skin.URI);
+        var start = _project.Add(new AiPosition { Chunk = "levels/test", AdditionalPath = "levels/test", LayoutID = 6 }, "Start", 0x1);
+        start.SetData(new AiPositionData(start));
+        start.Serialize(SerializationFlags.SaveData);
+        var path = _project.Add(new AiPath { Chunk = "levels/test", AdditionalPath = "levels/test", LayoutID = 6 }, "Path", 0x1);
+        path.SetData(new AiPathData(path) { PathBegin = start.URI, PathEnd = start.URI });
+        path.Serialize(SerializationFlags.SaveData | SerializationFlags.FixReferences);
 
-        Assert.False(await AssetDeletion.DeleteAsync(skin));
+        Assert.False(await AssetDeletion.DeleteAsync(start));
 
-        Assert.True(_project.AssetManager.DoesAssetExist(skin.URI));
-        Assert.Equal(skin.URI, ((IAsset)ogi).GetData<OGIData>().Skin);
+        Assert.True(_project.AssetManager.DoesAssetExist(start.URI));
+        Assert.Equal(start.URI, ((IAsset)path).GetData<AiPathData>().PathBegin);
     }
 
     [Fact]

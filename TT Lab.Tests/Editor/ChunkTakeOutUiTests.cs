@@ -1,4 +1,6 @@
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using TT_Lab.AssetData;
 using TT_Lab.Tests.Commands;
 using TT_Lab.AssetData.Instance;
@@ -7,6 +9,7 @@ using TT_Lab.Assets.Instance;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Editors;
+using TT_Lab.ViewModels.Editors.Descs;
 using TT_Lab.ViewModels.ResourceTree;
 using Path = System.IO.Path;
 
@@ -54,6 +57,47 @@ public sealed class ChunkTakeOutUiTests : IDisposable
         Assert.Contains("disabled", await CreateItem(_project.GetFolder(_project.Project.Ps2Package, "Texture").GetResourceTreeElement()));
         Assert.Contains("make it in one of your packages", await CreateItem(_project.GetFolder(_project.Project.Ps2Package, "Texture").GetResourceTreeElement()));
         Assert.DoesNotContain("disabled", await CreateItem(_project.GetFolder(_project.Project.BasePackage, "Texture").GetResourceTreeElement()));
+    }
+
+    // The game finds the default chunk's collision surfaces by their IDs: neither its scene nor its Chunk Resources panel takes one out, the
+    // panel's Delete says why
+    [AvaloniaFact]
+    public void TheDefaultChunksSurfacesStayInItsSceneAndPanel()
+    {
+        var global = _project.Project.GlobalPackagePS2;
+        var defaultChunk = _project.Add(new LevelChunk { AdditionalPath = "startup" }, "default", 0, global);
+        var surface = _project.Add(new CollisionSurface { Chunk = "startup", AdditionalPath = "startup", LayoutID = ChunkLayouts.CollisionSurfaces }, "Wood", 0, global);
+        surface.SetData(new CollisionSurfaceData(surface));
+        defaultChunk.ChunkResources.Add(surface.URI);
+        var crab = _project.Add(new ObjectInstance { Chunk = "startup", AdditionalPath = "startup", LayoutID = 0 }, "Crab 0", 0, global);
+        crab.SetData(new ObjectInstanceData(crab));
+        defaultChunk.ChunkResources.Add(crab.URI);
+        var (document, viewport) = Open(defaultChunk);
+        var resources = document.PropertyGraph.Root.Find(nameof(LevelChunk.ChunkResources))!;
+        Assert.Contains("default chunk's collision surfaces", ChunkTakeOut.WhyStays(surface));
+        Assert.Null(ChunkTakeOut.WhyStays(crab));
+
+        viewport.DeleteResources([resources.Children[0], resources.Children[1]]);
+
+        Assert.Equal([surface.URI], defaultChunk.ChunkResources);
+        // The panel's rows are made as it's shown
+        var tree = Assert.IsType<ChunkResourcesTreeViewModel>(EditorDescRegistry.GetDesc(document, resources).Construct());
+        var window = new Window { Content = new ContentControl { Content = tree }, Width = 400, Height = 700 };
+        window.Show();
+        for (var i = 0; i < 200 && !Rows(tree.Folders).Any(row => row.Uri == surface.URI); i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        var row = Rows(tree.Folders).Single(row => row.Uri == surface.URI);
+        var delete = tree.GetMenu(row).Single(entry => entry.Header.StartsWith("Delete", StringComparison.Ordinal));
+        Assert.False(delete.IsEnabled);
+        Assert.Contains("default chunk's collision surfaces", delete.Reason);
+        tree.Delete(row);
+        Assert.Equal([surface.URI], defaultChunk.ChunkResources);
+        window.Close();
+
+        static IEnumerable<ChunkResourceRow> Rows(IEnumerable<ChunkResourceRow> rows) => rows.SelectMany(row => Rows(row.Children).Prepend(row));
     }
 
     [AvaloniaFact]

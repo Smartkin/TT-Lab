@@ -143,8 +143,15 @@ internal static class AssetLinks
         return (Encoding.UTF8.GetString(bytes, bom ? 3 : 0, length - (bom ? 3 : 0)), bom);
     }
 
-    public static void WriteText(string path, string text, bool bom)
+    /// <param name="journal">What keeps the file as it was first, to be taken back (<see cref="FileJournal"/>)</param>
+    public static void WriteText(string path, string text, bool bom, FileJournal? journal = null)
     {
+        if (journal != null)
+        {
+            journal.WriteText(path, text, bom);
+            return;
+        }
+
         using (WriteGuard.Check(path))
         {
             File.WriteAllText(path, text, new UTF8Encoding(bom));
@@ -154,10 +161,29 @@ internal static class AssetLinks
         Project.Links.LinkIndex.Written(path);
     }
 
+    /// <param name="journal">What keeps the file as it was first, to be taken back (<see cref="FileJournal"/>)</param>
+    public static void WriteBytes(string path, Byte[] bytes, FileJournal? journal = null)
+    {
+        if (journal != null)
+        {
+            journal.WriteBytes(path, bytes);
+            return;
+        }
+
+        using (WriteGuard.Check(path))
+        {
+            File.WriteAllBytes(path, bytes);
+        }
+
+        AssetFileStamps.Record(path);
+        Project.Links.LinkIndex.Written(path);
+    }
+
     /// <summary>
-    /// Gives a JSON file the URIs the map has, written to the destination (its own place when there's none). Whether anything changed
+    /// Gives a JSON file the URIs the map has, written to the destination (its own place when there's none) through the journal when there's
+    /// one. Whether anything changed
     /// </summary>
-    public static bool RemapJsonFile(string path, IReadOnlyDictionary<string, string> map, string? destination = null)
+    public static bool RemapJsonFile(string path, IReadOnlyDictionary<string, string> map, string? destination = null, FileJournal? journal = null)
     {
         var (text, bom) = ReadText(path);
         var remapped = Remap(text, map, QuoteNewtonsoft);
@@ -165,14 +191,22 @@ internal static class AssetLinks
         {
             if (destination != null)
             {
-                Copy(path, destination);
+                Copy(path, destination, journal);
             }
 
             return false;
         }
 
-        WriteText(destination ?? path, remapped, bom);
+        WriteText(destination ?? path, remapped, bom, journal);
         return true;
+    }
+
+    /// <summary>
+    /// Gives a model file's JSON or a JSON file the URIs the map has, in place: whether anything changed
+    /// </summary>
+    public static bool RemapFile(string path, IReadOnlyDictionary<string, string> map, FileJournal? journal = null)
+    {
+        return IsModelFile(path) ? RemapModelFile(path, map, journal: journal) : RemapJsonFile(path, map, journal: journal);
     }
 
     /// <summary>
@@ -301,28 +335,22 @@ internal static class AssetLinks
 
     /// <summary>
     /// Gives a TT Lab model file's JSON the URIs the map has, its binary data stays as it is. Written to the destination (its own place
-    /// when there's none), whether anything changed
+    /// when there's none) through the journal when there's one, whether anything changed
     /// </summary>
-    public static bool RemapModelFile(string path, IReadOnlyDictionary<string, string> map, string? destination = null)
+    public static bool RemapModelFile(string path, IReadOnlyDictionary<string, string> map, string? destination = null, FileJournal? journal = null)
     {
         var remapped = EditModelJson(File.ReadAllBytes(path), json => Remap(json, map, QuoteSystemText));
         if (remapped == null)
         {
             if (destination != null)
             {
-                Copy(path, destination);
+                Copy(path, destination, journal);
             }
 
             return false;
         }
 
-        using (WriteGuard.Check(destination ?? path))
-        {
-            File.WriteAllBytes(destination ?? path, remapped);
-        }
-
-        AssetFileStamps.Record(destination ?? path);
-        Project.Links.LinkIndex.Written(destination ?? path);
+        WriteBytes(destination ?? path, remapped, journal);
         return true;
     }
 
@@ -358,9 +386,45 @@ internal static class AssetLinks
         return stream.ToArray();
     }
 
-    // A copy's file as it is, nothing of it to give other URIs
-    private static void Copy(string path, string destination)
+    /// <summary>
+    /// A TT Lab model file's bytes with the materials the map has (by their URIs) named in their place as plain project materials, the name the
+    /// file gave them kept: what Blender made of them (their Blender IDs, settings and pictures) goes with them, or Blender's changes would go
+    /// into what's put in their place. None when it names none of them or isn't a model file
+    /// </summary>
+    public static Byte[]? ReplaceModelMaterials(Byte[] bytes, IReadOnlyDictionary<string, string> map)
     {
+        return EditModelJson(bytes, json =>
+        {
+            if (System.Text.Json.Nodes.JsonNode.Parse(json) is not System.Text.Json.Nodes.JsonObject root
+                || root["materials"] is not System.Text.Json.Nodes.JsonArray materials)
+            {
+                return null;
+            }
+
+            var changed = false;
+            for (var i = 0; i < materials.Count; i++)
+            {
+                if (materials[i] is System.Text.Json.Nodes.JsonObject material && material["uri"] is System.Text.Json.Nodes.JsonValue value
+                                                                              && value.TryGetValue<string>(out var uri) && map.TryGetValue(uri, out var replacement))
+                {
+                    materials[i] = new System.Text.Json.Nodes.JsonObject { ["uri"] = replacement, ["name"] = material["name"]?.DeepClone() };
+                    changed = true;
+                }
+            }
+
+            return changed ? root.ToJsonString() : null;
+        });
+    }
+
+    // A copy's file as it is, nothing of it to give other URIs
+    private static void Copy(string path, string destination, FileJournal? journal)
+    {
+        if (journal != null)
+        {
+            journal.WriteBytes(destination, File.ReadAllBytes(path));
+            return;
+        }
+
         using (WriteGuard.Check(destination))
         {
             File.Copy(path, destination);
@@ -488,11 +552,14 @@ internal static class AssetLinks
     }
 
     /// <summary>
-    /// Gives the links the asset keeps in itself the URIs the map has, whether any changed
+    /// Gives the links the asset keeps in itself the URIs the map has, whether any changed: what it references, its parameters that are URIs
+    /// (a Blender material's model), a chunk's resources, versions, sky and own values (the assets they're of and the URIs in their values,
+    /// keys included), a folder's children and parent, a package's dependencies
     /// </summary>
     public static bool RemapMetadata(IAsset asset, IReadOnlyDictionary<LabURI, LabURI> map)
     {
         var changed = RemapList(asset.References, map);
+        changed |= RemapParameters(asset.Parameters, map);
         switch (asset)
         {
             case LevelChunk chunk:
@@ -557,6 +624,31 @@ internal static class AssetLinks
         return changed;
     }
 
+    // The parameters that are URIs, the way the link index finds them
+    private static bool RemapParameters(Dictionary<string, object?> parameters, IReadOnlyDictionary<LabURI, LabURI> map)
+    {
+        var changed = false;
+        foreach (var (key, value) in parameters.ToList())
+        {
+            switch (value)
+            {
+                case string text when text.StartsWith(UriPrefix, StringComparison.Ordinal) && map.TryGetValue(new LabURI(text), out var replacement):
+                    parameters[key] = replacement.ToString();
+                    changed = true;
+                    break;
+                case LabURI uri when map.TryGetValue(uri, out var replacement):
+                    parameters[key] = replacement;
+                    changed = true;
+                    break;
+                case JToken token:
+                    changed |= RemapToken(token, map);
+                    break;
+            }
+        }
+
+        return changed;
+    }
+
     private static bool RemapToken(JToken token, IReadOnlyDictionary<LabURI, LabURI> map)
     {
         var changed = false;
@@ -568,6 +660,21 @@ internal static class AssetLinks
                 value.Value = replacement.ToString();
                 changed = true;
             }
+        }
+
+        // Keys that are URIs (a dictionary keyed by what it links to) are renamed where they are, unless their object has the new one too. The
+        // deepest first: a property takes a copy of its value
+        var properties = token is JContainer container ? container.DescendantsAndSelf().OfType<JProperty>().Reverse().ToList() : [];
+        foreach (var property in properties)
+        {
+            if (!property.Name.StartsWith(UriPrefix, StringComparison.Ordinal) || !map.TryGetValue(new LabURI(property.Name), out var replacement)
+                || property.Parent is not JObject keyed || keyed.ContainsKey(replacement.ToString()))
+            {
+                continue;
+            }
+
+            property.Replace(new JProperty(replacement.ToString(), property.Value));
+            changed = true;
         }
 
         return changed;

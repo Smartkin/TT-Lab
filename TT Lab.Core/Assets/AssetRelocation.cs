@@ -9,8 +9,6 @@ using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Assets.Overrides;
 using TT_Lab.Project;
-using TT_Lab.Project.Build;
-using TT_Lab.Project.Prefabs;
 using TT_Lab.Util;
 
 using Path = System.IO.Path;
@@ -604,62 +602,6 @@ public static partial class AssetRelocation
     }
 
     private static string Counted(int count, string what) => count == 1 ? $"1 {what}" : $"{count} {what}s";
-
-    // The project's own files that keep links: the prefabs and the build profiles
-    private static List<string> LinkingFiles(IReadOnlySet<string> uris)
-    {
-        var project = OpenedProject!;
-        var files = new List<string>();
-        foreach (var (folder, pattern) in new[] { (PrefabLibrary.FolderName, "*"), (BuildProfileLibrary.FolderName, "*.json") })
-        {
-            var directory = Path.Combine(project.ProjectPath, folder);
-            if (!Directory.Exists(directory))
-            {
-                continue;
-            }
-
-            foreach (var file in Directory.EnumerateFiles(directory, pattern, SearchOption.AllDirectories))
-            {
-                try
-                {
-                    var found = AssetLinks.IsModelFile(file) ? AssetLinks.UrisInModelFile(file)
-                        : file.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? AssetLinks.UrisIn(AssetLinks.ReadText(file).Text) : [];
-                    if (found.Any(uris.Contains))
-                    {
-                        files.Add(file);
-                    }
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                {
-                    Log.WriteLine($"Couldn't read {file}: {exception.Message}", Log.LogType.Warning);
-                }
-            }
-        }
-
-        return files;
-    }
-
-    private static void RemapLinkingFiles(IEnumerable<string> files, IReadOnlyDictionary<string, string> map)
-    {
-        foreach (var file in files)
-        {
-            try
-            {
-                if (AssetLinks.IsModelFile(file))
-                {
-                    AssetLinks.RemapModelFile(file, map);
-                }
-                else
-                {
-                    AssetLinks.RemapJsonFile(file, map);
-                }
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                Log.WriteLine($"Couldn't give {file} the new links: {exception.Message}", Log.LogType.Error);
-            }
-        }
-    }
 
     private static bool IsModelFile(IAsset asset) => AssetLinks.IsModelFile(asset.Data);
 

@@ -232,4 +232,55 @@ public sealed class LinkIndexOverrideTests : IDisposable
         Assert.Equal([crate.URI.ToString()], await HoldersOf(newModel));
         Assert.Equal([barrel.URI.ToString()], await HoldersOf(oldModel));
     }
+
+    // An override pulled while the project was closed into a folder of its place named in another case (Startup and startup: the store's scan
+    // finds it there) is read again too
+    [Fact]
+    public async Task AnOverrideInAFolderNamedInAnotherCaseIsRead()
+    {
+        var oldModel = AddRetail(new OGI(), "Old");
+        var newModel = AddRetail(new OGI(), "New");
+        var crate = AddRetail(new GameObject(), "Crate");
+        File.WriteAllText(crate.FullDataPath, $$"""{"Model":{{Link(oldModel.URI)}}}""");
+        WriteRetail();
+        var index = await ReadyIndex();
+        await index.SaveAsync();
+        index.Stop();
+
+        var path = OverridePath(crate.URI);
+        var folder = Path.GetDirectoryName(path)!;
+        var otherCase = Path.Combine(Path.GetDirectoryName(folder)!, Path.GetFileName(folder).ToLowerInvariant());
+        Assert.NotEqual(folder, otherCase);
+        Directory.CreateDirectory(otherCase);
+        new OverrideFile { Asset = crate.URI, Type = TypeKeys.KeyOf(typeof(GameObject)), Delta = SetData("Model", newModel.URI) }.Write(Path.Combine(otherCase, Path.GetFileName(path)));
+        _project.Reopen();
+        await ReadyIndex();
+
+        Assert.Equal([crate.URI.ToString()], await HoldersOf(newModel));
+        Assert.Empty(await HoldersOf(oldModel));
+    }
+
+    // A game's asset's holder has the project's override where the store found it, in a folder named in another case too, and without one
+    // the place its URI gives, the file system not asked about the folders on the way there (on Linux a folder of the place named in another
+    // case would answer): most of the game's assets have no override, and DirectoryCase looks for a folder that isn't there again every time
+    [Fact]
+    public void AHoldersOverrideIsTheStoresElseItsPlaceByItsUri()
+    {
+        var newModel = AddRetail(new OGI(), "New");
+        var crate = AddRetail(new GameObject(), "Crate");
+        var barrel = AddRetail(new GameObject(), "Barrel");
+        WriteRetail();
+        var path = OverridePath(crate.URI);
+        var folder = Path.GetDirectoryName(path)!;
+        var otherCase = Path.Combine(Path.GetDirectoryName(folder)!, Path.GetFileName(folder).ToLowerInvariant());
+        Assert.NotEqual(folder, otherCase);
+        Directory.CreateDirectory(otherCase);
+        var moved = Path.Combine(otherCase, Path.GetFileName(path));
+        new OverrideFile { Asset = crate.URI, Type = TypeKeys.KeyOf(typeof(GameObject)), Delta = SetData("Model", newModel.URI) }.Write(moved);
+        _project.Reopen();
+
+        var projectPath = _project.Project.ProjectPath;
+        Assert.Equal(Path.GetFullPath(moved), Path.GetFullPath(LinkHolder.Of(Get<GameObject>(crate), projectPath, Store).OverrideFile!));
+        Assert.Equal(OverridePath(barrel.URI), LinkHolder.Of(Get<GameObject>(barrel), projectPath, Store).OverrideFile);
+    }
 }

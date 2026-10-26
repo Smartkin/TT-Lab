@@ -574,7 +574,8 @@ public sealed class TlmAssetTests : IDisposable
             ((IAsset)model).GetData<RigidModelData>();
         }
 
-        await Settle(() => _project.AssetManager.DoesAssetExist(wood));
+        // Deleting asks the project's link index what links to each, the texture goes once the material's gone
+        await Settle(() => _project.AssetManager.DoesAssetExist(wood) || _project.AssetManager.DoesAssetExist(woodTexture));
 
         Assert.False(_project.AssetManager.DoesAssetExist(wood));
         Assert.False(_project.AssetManager.DoesAssetExist(woodTexture));
