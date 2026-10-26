@@ -4,15 +4,20 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Logging;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using TT_Lab.AssetData.Code.Behaviour;
+using TT_Lab.Assets;
+using TT_Lab.Assets.Code;
+using TT_Lab.Commands;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Behaviour;
 using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 using TT_Lab.Views.Editors.Behaviour;
 using TT_Lab.Views.Editors.Behaviour.Blueprint;
+using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.Syntax;
 using static TT_Lab.Tests.Support.BlueprintEditors;
 
@@ -49,16 +54,37 @@ public sealed class BlueprintNodeEditorTests : IDisposable
         "}\n";
 
     private readonly BlueprintEditors _editors = new();
+    private readonly Action<IAsset?, ScriptTarget> _open = BlueprintViewModel.Open;
+    // What the blueprint opened of what its references found
+    private readonly List<ScriptTarget> _opened = [];
 
-    public void Dispose() => _editors.Dispose();
+    public BlueprintNodeEditorTests()
+    {
+        BlueprintViewModel.Open = (_, target) => _opened.Add(target);
+    }
+
+    public void Dispose()
+    {
+        BlueprintViewModel.Open = _open;
+        _editors.Dispose();
+    }
 
     private (DocumentViewModel Document, BehaviourScriptSession Session, BehaviourEditorView View, BlueprintViewModel Canvas) Show(string script = Script)
     {
         var (document, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        return Show(document, editor);
+    }
+
+    private (DocumentViewModel Document, BehaviourScriptSession Session, BehaviourEditorView View, BlueprintViewModel Canvas) Show(DocumentViewModel document,
+        BehaviourEditorViewModel editor)
+    {
         var view = _editors.Show(editor, BehaviourEditorMode.Blueprint);
         WaitFor(() => editor.Session!.Diagnostics != null);
         return (document, editor.Session!, view, editor.Blueprint!);
     }
+
+    // An object the scripts refer to, CRATE_0x12 of the PS2 package
+    private GameObject AddCrate() => _editors.Project.Add(new GameObject(), "CRATE", 0x12, _editors.Project.Project.Ps2Package);
 
     private static BodyRowView RowView(BehaviourEditorView view, BodyRowViewModel row) => Within<BodyRowView>(view, row.Card, rowView => rowView.DataContext == row);
 
@@ -99,6 +125,7 @@ public sealed class BlueprintNodeEditorTests : IDisposable
             Key.Y => PhysicalKey.Y,
             Key.Space => PhysicalKey.Space,
             Key.Tab => PhysicalKey.Tab,
+            Key.F12 => PhysicalKey.F12,
             _ => throw new ArgumentOutOfRangeException(nameof(key))
         };
         _editors.Window.KeyPress(key, modifiers, physical, null);
@@ -320,7 +347,7 @@ public sealed class BlueprintNodeEditorTests : IDisposable
     {
         var (document, session, view, canvas) = Show();
         var undone = 0;
-        _editors.Window.KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Z, KeyModifiers.Control), Command = new Run(() => undone++) });
+        _editors.Window.KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Z, KeyModifiers.Control), Command = new RunCommand(() => undone++) });
         var row = canvas.CardOf("Idle")!.Rows[0];
         var list = row.EditCommands()!;
         var lines = Flyout<CommandListView>(view, row);
@@ -451,6 +478,185 @@ public sealed class BlueprintNodeEditorTests : IDisposable
         Assert.StartsWith("action DoAnimation(", line.Hints!.GetHover(3)!.Title);
     }
 
+    // The middle of a character of a card's line, in the window
+    private Point PlaceOf(CodeLine line, int index)
+    {
+        Render();
+        var left = line.TextLayout.HitTestTextPosition(index);
+        var right = line.TextLayout.HitTestTextPosition(index + 1);
+        return line.TranslatePoint(new Point((left.X + right.X) / 2 + line.Padding.Left, left.Center.Y + line.Padding.Top), _editors.Window)!.Value;
+    }
+
+    private void Hover(CodeLine line, int index)
+    {
+        _editors.Window.MouseMove(PlaceOf(line, index));
+        Render();
+    }
+
+    private void CtrlClick(CodeLine line, int index)
+    {
+        var place = PlaceOf(line, index);
+        _editors.Window.MouseDown(place, MouseButton.Left, RawInputModifiers.Control);
+        _editors.Window.MouseUp(place, MouseButton.Left, RawInputModifiers.Control);
+        Render();
+    }
+
+    // A command's field suggests, describes and opens what its place refers to the way the code editor does: an object of a packed field
+    [AvaloniaFact]
+    public void ACommandsFieldSuggestsDescribesAndOpensWhatItRefersTo()
+    {
+        var crate = AddCrate();
+        var (document, session, view, canvas) = Show();
+        var row = canvas.CardOf("Idle")!.Rows[0];
+        row.EditCommands();
+        var line = Flyout<CommandListView>(view, row).NewCommandLine.Field;
+        line.FocusText();
+        line.Editor.Text = "SendUserMessage({}, {object = ";
+        line.Editor.CaretOffset = line.Editor.Text.Length;
+        Type(line, "CR");
+
+        Assert.Contains("CRATE", Suggestions(line));
+        Assert.DoesNotContain("NextKey", Suggestions(line));
+        Press(Key.Enter);
+        Type(line, "}, 0, 0);");
+        Assert.Equal("SendUserMessage({}, {object = CRATE}, 0, 0);", line.Editor.Text);
+
+        var at = line.Editor.Text.IndexOf("CRATE", StringComparison.Ordinal) + 2;
+        Assert.StartsWith("object CRATE of PS2, ID 0x12", line.Hints!.GetHover(at)!.Description);
+        Assert.True(line.Navigation!.GoToDefinition(at));
+        line.Editor.CaretOffset = at;
+        Press(Key.F12);
+        Assert.Equal([crate, crate], _opened.Select(target => target.Asset));
+
+        Press(Key.Enter);
+        Assert.Equal(["Added 1 command to body 0 of Idle"], StepNames(document.History));
+        Assert.Contains("         SendUserMessage({}, {object = CRATE}, 0, 0);\n         execute Walk;\n", session.Text);
+    }
+
+    // A condition's parameter that refers to something is a line of script inside the condition's call (if Cond( ... ) > t {): what it refers
+    // to is suggested, described and opened there, and it commits with the head, a number nothing has a warning told amber
+    [AvaloniaFact]
+    public void AConditionsReferenceParameterIsALineOfScriptInItsCall()
+    {
+        var crate = AddCrate();
+        var (document, session, view, canvas) = Show(Script.Replace("if IsCollidable() > 0.5", "if FocusActorEquals(CRATE) > 0.5"));
+        var row = canvas.CardOf("Idle")!.Rows[0];
+        var editor = row.EditCondition()!;
+        var parameter = FieldOf(Flyout<ConditionEditorView>(view, row), "ParameterField");
+        Assert.True(editor.ShowsParameter);
+        Assert.True(parameter.IsEffectivelyVisible);
+        Assert.Equal("CRATE", parameter.Editor.Text);
+        Assert.EndsWith("      if FocusActorEquals(", editor.Parameter.Context!.Prefix);
+        Assert.StartsWith(") > 0.5 {\n", editor.Parameter.Context.Suffix);
+
+        Assert.StartsWith("object CRATE of PS2, ID 0x12", parameter.Hints!.GetHover(2)!.Description);
+        Assert.True(parameter.Navigation!.GoToDefinition(2));
+        Assert.Same(crate, Assert.Single(_opened).Asset);
+
+        parameter.FocusText();
+        parameter.Editor.SelectAll();
+        Type(parameter, "C");
+        Assert.Contains("CRATE", Suggestions(parameter));
+        Assert.DoesNotContain("IsCollidable", Suggestions(parameter));
+        Press(Key.Escape);
+        Assert.NotNull(row.Editor);
+
+        parameter.Editor.Text = "99";
+        Press(Key.Enter);
+        Assert.Equal(["Changed the condition of body 0 of Idle"], StepNames(document.History));
+        Assert.Contains("      if FocusActorEquals(99) > 0.5 {\n", session.Text);
+        WaitFor(() => editor.Parameter.IsWarning, "The parameter doesn't tell its warning");
+        Assert.Contains("No object has the ID 99", editor.Parameter.Message);
+        Assert.Equal(Colors.Goldenrod, Assert.IsAssignableFrom<ISolidColorBrush>(parameter.MessageText.Foreground).Color);
+        WaitFor(() => row.HasWarnings, "The row's head isn't marked");
+        Assert.False(row.HasErrors);
+    }
+
+    // On a card's lines a reference is described while the pointer is over it, and Ctrl+click opens it: a command's and a body's head's
+    [AvaloniaFact]
+    public void ReferencesOnACardsLinesAreDescribedAndOpened()
+    {
+        var crate = AddCrate();
+        var (_, _, view, canvas) = Show(Script.Replace("if IsCollidable() > 0.5", "if FocusActorEquals(CRATE) > 0.5")
+            .Replace("         ClearTrail();\n", "         SendUserMessage({}, {object = CRATE}, 0, 0);\n"));
+        var row = canvas.CardOf("Idle")!.Rows[0];
+        var command = row.Commands[1];
+        var line = Within<CodeLine>(view, row.Card, code => code.DataContext == command);
+        var crateInLine = command.Code.Text.IndexOf("CRATE", StringComparison.Ordinal) + 1;
+
+        Hover(line, crateInLine);
+        Assert.Contains("object CRATE of PS2, ID 0x12", ToolTip.GetTip(line)?.ToString());
+        Hover(line, 2);
+        var tip = ToolTip.GetTip(line)?.ToString();
+        Assert.Contains("SendUserMessage", tip);
+        Assert.DoesNotContain("object CRATE of PS2", tip);
+        CtrlClick(line, crateInLine);
+        Assert.Same(crate, Assert.Single(_opened).Asset);
+        // Nothing else on the line opens anything
+        CtrlClick(line, 2);
+        Assert.Single(_opened);
+
+        var head = Within<CodeLine>(view, row.Card, code => code.Name == "HeadText" && code.DataContext == row);
+        var crateInHead = row.Head.Text.IndexOf("CRATE", StringComparison.Ordinal) + 1;
+        Hover(head, crateInHead);
+        Assert.Contains("object CRATE of PS2, ID 0x12", ToolTip.GetTip(head)?.ToString());
+        CtrlClick(head, crateInHead);
+        Assert.Equal([crate, crate], _opened.Select(target => target.Asset));
+    }
+
+    // A reference's warning (a number nothing has) is an amber mark on the card's line and said amber under its field
+    [AvaloniaFact]
+    public void AReferencesWarningIsAmber()
+    {
+        var (_, _, view, canvas) = Show(Script.Replace("         ClearTrail();\n", "         SendUserMessage({}, {object = 99}, 0, 0);\n"));
+        var row = canvas.CardOf("Idle")!.Rows[0];
+        var command = row.Commands[1];
+        WaitFor(() => command.HasWarnings, "The command line isn't marked");
+        Assert.False(command.HasErrors);
+        Assert.Contains("No object has the ID 99", command.Problems);
+        var mark = Within<Border>(view, row.Card, border => border.Classes.Contains("blueprintMark") && border.DataContext == command);
+        WaitFor(() => mark.BorderBrush is ISolidColorBrush { Color: var color } && color == Colors.Goldenrod, "The mark isn't amber");
+
+        var list = row.EditCommands(1)!;
+        var field = Flyout<CommandListView>(view, row).GetVisualDescendants().OfType<CommandEditorView>().Single(line => line.DataContext == list.Commands[1]).Field;
+        WaitFor(() => list.Commands[1].IsWarning, "The command's field doesn't tell its warning");
+        Assert.Contains("No object has the ID 99", list.Commands[1].Message);
+        Assert.True(field.MessageText.IsVisible);
+        Assert.Equal(Colors.Goldenrod, Assert.IsAssignableFrom<ISolidColorBrush>(field.MessageText.Foreground).Color);
+    }
+
+    // The child behaviour picker offers what the code editor suggests in a state's parentheses: the behaviours of the graph's scope of its
+    // version, a name several of them have by each one's URI; Ctrl+click on a card's child opens what it finds
+    [AvaloniaFact]
+    public void TheChildPickerOffersTheGraphsScopeAndCtrlClickOpensTheChild()
+    {
+        var project = _editors.Project.Project;
+        _editors.AddGraph("COM_LOOK", BehaviourGraphData.Template, package: project.Ps2Package);
+        var twin = _editors.AddGraph("COM_TWIN", BehaviourGraphData.Template, package: project.Ps2Package);
+        _editors.AddGraph("COM_TWIN", BehaviourGraphData.Template, package: project.GlobalPackagePS2);
+        _editors.AddGraph("COM_XBOX", BehaviourGraphData.Template, package: project.XboxPackage);
+        var script = Script.Replace("   state Walk() {", "   state Walk(COM_LOOK) {");
+        var (document, editor) = _editors.Open(_editors.AddGraph("COM_MAIN", script, BehaviourGraphData.LayoutOf(script), project.BasePackage));
+        var (_, session, view, canvas) = Show(document, editor);
+        var walk = canvas.CardOf("Walk")!;
+
+        var choices = walk.ChildChoices();
+        Assert.Contains(choices, choice => choice is { Name: "COM_LOOK", Kind: ChildChoiceKind.Behaviour, Written: "COM_LOOK" });
+        var twins = choices.Where(choice => choice.Name == "COM_TWIN").ToList();
+        Assert.Equal(2, twins.Count);
+        Assert.All(twins, choice => Assert.StartsWith("res://", choice.Written));
+        Assert.DoesNotContain(choices, choice => choice.Name == "COM_XBOX");
+
+        walk.SetChild(twins.Single(choice => choice.Written == twin.URI.ToString()));
+        Assert.Contains($"   state Walk(\"{twin.URI}\") {{\n", session.Text);
+        Assert.Equal($"Made Walk run {twin.URI}", document.History.Current.Description);
+
+        _editors.Click(Within<Border>(view, walk, chip => chip.Name == "ChildChip"), MouseButton.Left, RawInputModifiers.Control);
+        var opened = Assert.Single(_opened);
+        Assert.Same(twin, opened.Asset);
+        Assert.Equal(AgentLabReferenceKind.Behaviour, opened.Kind);
+    }
+
     // The editors shown (the condition's with its parameter, the commands' as lines and as text) log no binding warnings
     [AvaloniaFact]
     public void TheEditorsShowWithoutBindingErrors()
@@ -480,18 +686,5 @@ public sealed class BlueprintNodeEditorTests : IDisposable
         }
 
         Assert.Empty(errors.Lines);
-    }
-
-    private sealed class Run(Action run) : System.Windows.Input.ICommand
-    {
-        public event EventHandler? CanExecuteChanged
-        {
-            add { }
-            remove { }
-        }
-
-        public bool CanExecute(object? parameter) => true;
-
-        public void Execute(object? parameter) => run();
     }
 }

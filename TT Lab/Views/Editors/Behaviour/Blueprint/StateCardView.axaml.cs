@@ -174,11 +174,21 @@ public partial class StateCardView : UserControl
             return;
         }
 
-        if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Source is Visual source && (source == ChildChip || source.GetVisualAncestors().Contains(ChildChip)))
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
-            card.Canvas.OpenChild(card);
-            e.Handled = true;
-            return;
+            if (e.Source is Visual source && (source == ChildChip || source.GetVisualAncestors().Contains(ChildChip)))
+            {
+                card.Canvas.OpenChild(card);
+                e.Handled = true;
+                return;
+            }
+
+            // A reference on a line of the card's code opens what it finds, the line found by where the pointer is
+            if (ReferenceLineAt(e) is { } at && at.Line.OpenAt(at.Index))
+            {
+                e.Handled = true;
+                return;
+            }
         }
 
         // A double click on the name renames the state: Nodify's container takes the pointer as it's pressed, so the gestures raise
@@ -196,5 +206,13 @@ public partial class StateCardView : UserControl
         }
 
         card.Canvas.PickCard(card);
+    }
+
+    // The line of the card's code under the pointer whose references it finds (a body's head, a command) and the place of what it shows there
+    private (IReferenceLine Line, int Index)? ReferenceLineAt(PointerEventArgs e)
+    {
+        var code = this.GetVisualDescendants().OfType<CodeLine>()
+            .FirstOrDefault(line => line.DataContext is IReferenceLine && line.IsEffectivelyVisible && new Rect(line.Bounds.Size).Contains(e.GetPosition(line)));
+        return code is { DataContext: IReferenceLine line } && code.IndexAt(e.GetPosition(code)) is { } index ? (line, index) : null;
     }
 }

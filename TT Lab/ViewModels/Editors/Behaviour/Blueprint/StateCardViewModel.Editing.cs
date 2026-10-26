@@ -19,8 +19,12 @@ public enum ChildChoiceKind
     Slot
 }
 
-public sealed record ChildChoice(string Name, ChildChoiceKind Kind, string? Description)
+// What a picker offers: a behaviour by the name it's shown by and what the state's parentheses get for it (its name, or its URI where the name
+// finds more than one), an object slot by its name, or none
+public sealed record ChildChoice(string Name, ChildChoiceKind Kind, string? Description, string? Reference = null)
 {
+    public string Written => Reference ?? Name;
+
     public override string ToString() => Kind == ChildChoiceKind.Slot ? $"Slot {Name}" : Name;
 }
 
@@ -151,14 +155,16 @@ public sealed partial class StateCardViewModel
     public void SetSkipFirstBody(bool skip) => Edit(state => script => BehaviourEdits.SetSkipFirstBody(script, state, skip));
 
     /// <summary>
-    /// What the child behaviour picker offers: no child, the behaviours the graph's scripts can name and the object's behaviour slots
+    /// What the child behaviour picker offers: no child, the behaviours the graph's scripts can name (what the code editor suggests in a state's
+    /// parentheses) and the object's behaviour slots
     /// </summary>
     public IReadOnlyList<ChildChoice> ChildChoices()
     {
         var choices = new List<ChildChoice> { new("None", ChildChoiceKind.None, "Runs no child behaviour") };
         if (Canvas.Asset is { } asset)
         {
-            choices.AddRange(BehaviourReferences.GetCompletionItems(asset).Select(item => new ChildChoice(item.Text, ChildChoiceKind.Behaviour, item.Description)));
+            choices.AddRange(ScriptReferences.GetCompletionItems(asset, AgentLabReferenceKind.Behaviour)
+                .Select(item => new ChildChoice(item.Text, ChildChoiceKind.Behaviour, item.Description, WrittenOf(item))));
         }
 
         choices.AddRange(Enum.GetNames<ITwinBehaviourState.ObjectBehaviourSlots>()
@@ -179,13 +185,21 @@ public sealed partial class StateCardViewModel
                 Edit(state => script => BehaviourEdits.SetObjectSlot(script, state, choice.Name));
                 break;
             default:
-                if (!RunsBehaviour(choice.Name))
+                if (!RunsBehaviour(choice.Written))
                 {
-                    Edit(state => script => BehaviourEdits.SetChild(script, state, choice.Name));
+                    Edit(state => script => BehaviourEdits.SetChild(script, state, choice.Written));
                 }
 
                 break;
         }
+    }
+
+    // What a suggestion writes without its quotes (a URI, a name that isn't an identifier), null for its text
+    private static string? WrittenOf(AgentLabCompletionItem item)
+    {
+        return item.InsertText != item.Text && AgentLabFragment.Parse(FragmentKind.BehaviourReference, item.InsertText).Reference is { Form: AgentLabReferenceForm.String } quoted
+            ? quoted.Reference
+            : null;
     }
 
     // The behaviour the state runs already, by its name or a string: picked again, a string keeps its quotes

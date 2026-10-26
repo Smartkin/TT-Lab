@@ -331,6 +331,32 @@ public class AgentLabCodeCompletionTests
         Assert.Null(plain.Completion.CompletionWindow);
     }
 
+    // What the project's references are is made anew for every list (ScriptReferences): the rows of what shows the same are kept once, every
+    // list of a reference place added a row per reference in scope until the editor closed
+    [AvaloniaFact]
+    public void ReferencesMadeAnewForEveryListKeepTheirRows()
+    {
+        IEnumerable<AgentLabCompletionItem> References(AgentLabReferenceKind kind) => kind == AgentLabReferenceKind.Object
+            ? Enumerable.Range(0, 40).Select(index => new AgentLabCompletionItem($"OBJECT_{index}", AgentLabCompletionKind.Object, $"object OBJECT_{index}")).ToList()
+            : [];
+
+        using var fixture = new Fixture(Script.Replace("         |\n", "      }\n      if FocusActorEquals| > 0.5 {\n"), References);
+        fixture.Type("(");
+        Assert.Contains("OBJECT_39", fixture.Suggestions);
+        var rows = fixture.Completion.RowCount;
+        var shown = fixture.Suggestions.Count;
+
+        for (var list = 0; list < 3; list++)
+        {
+            fixture.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Assert.Null(fixture.Completion.CompletionWindow);
+            fixture.Window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.Control);
+            Assert.NotNull(fixture.Completion.CompletionWindow);
+            Assert.Equal(shown, fixture.Suggestions.Count);
+            Assert.Equal(rows, fixture.Completion.RowCount);
+        }
+    }
+
     // Ctrl+click and F12 on the behaviour a state names open it
     [AvaloniaFact]
     public void CtrlClickOnAStatesBehaviourOpensIt()

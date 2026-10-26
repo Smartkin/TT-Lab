@@ -13,10 +13,12 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
 /// <summary>
 /// A body's row of its state's card: its head, its window, weight and restart, its first commands and the pin wired to the card its
-/// <c>execute</c> goes to (a jump to its own state is a loop on the row)
+/// <c>execute</c> goes to (a jump to its own state is a loop on the row). Its head's references are described and opened like a command
+/// line's (<see cref="IReferenceLine"/>)
 /// </summary>
-public sealed partial class BodyRowViewModel : ReactiveObject
+public sealed partial class BodyRowViewModel : ReactiveObject, IReferenceLine
 {
+    private readonly PointedReference _pointed = new();
     private LazyTip? _headTip;
     private bool _isSelected;
 
@@ -143,7 +145,7 @@ public sealed partial class BodyRowViewModel : ReactiveObject
         Index = body.Index;
         Kind = body.Kind;
         var head = script.Text.Substring(body.HeadSpan.Start, body.HeadSpan.Length);
-        if (head != Head.Text)
+        if (head != Head.Source)
         {
             Head = ColoredCode.Of(head);
         }
@@ -185,6 +187,7 @@ public sealed partial class BodyRowViewModel : ReactiveObject
         }
 
         More = body.Commands.Count > shown ? $"+{body.Commands.Count - shown} more" : null;
+        _pointed.Forget();
         ResetTip();
         Editor?.Follow();
     }
@@ -198,9 +201,21 @@ public sealed partial class BodyRowViewModel : ReactiveObject
             Commands[i].Retarget(body.Commands[i]);
         }
 
+        _pointed.Forget();
         ResetTip();
         Editor?.Follow();
     }
+
+    // The pointer over the head
+    public void PointAt(int? shown)
+    {
+        if (Syntax != null && _pointed.Point(Card, Syntax.HeadSpan.Start, Head, shown))
+        {
+            ResetTip();
+        }
+    }
+
+    public bool OpenAt(int shown) => Syntax != null && PointedReference.Open(Card, Syntax.HeadSpan.Start, Head, shown);
 
     internal void ShowProblems(IReadOnlyList<(string Message, bool IsError)>? problems)
     {
@@ -236,8 +251,12 @@ public sealed partial class BodyRowViewModel : ReactiveObject
             lines.Add(Problems);
         }
 
-        if (Syntax?.Condition is { } condition && Card.Script is { } script &&
-            AgentLabCompletion.GetHover(script.Text, condition.NameSpan.Start, Card.Canvas.Definitions) is { } hover)
+        if (_pointed.Describe(Card) is { } reference)
+        {
+            lines.AddRange(reference);
+        }
+        else if (Syntax?.Condition is { } condition && Card.Script is { } script &&
+                 AgentLabCompletion.GetHover(script.Text, condition.NameSpan.Start, Card.Canvas.Definitions) is { } hover)
         {
             lines.Add(hover.Title);
             if (!string.IsNullOrEmpty(hover.Description))

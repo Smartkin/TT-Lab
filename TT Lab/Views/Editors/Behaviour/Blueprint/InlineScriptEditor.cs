@@ -1,7 +1,6 @@
 using System;
 using System.ComponentModel;
 using System.Linq;
-using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -16,6 +15,7 @@ using AvaloniaEdit;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Rendering;
 using TT_Lab.AgentLab;
+using TT_Lab.Commands;
 using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
 namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
@@ -101,9 +101,9 @@ public sealed class InlineScriptEditor : UserControl
         _editor.TextArea.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         _editor.TextArea.LostFocus += OnLostFocus;
         this.GetObservable(IsKeyboardFocusWithinProperty).Subscribe(focused => _frame.BorderBrush = focused ? FocusBorder : FieldBorder);
-        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Z, KeyModifiers.Control), Command = new KeyCommand(Undo) });
-        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Y, KeyModifiers.Control), Command = new KeyCommand(Redo) });
-        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Z, KeyModifiers.Control | KeyModifiers.Shift), Command = new KeyCommand(Redo) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Z, KeyModifiers.Control), Command = new RunCommand(Undo) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Y, KeyModifiers.Control), Command = new RunCommand(Redo) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Z, KeyModifiers.Control | KeyModifiers.Shift), Command = new RunCommand(Redo) });
     }
 
     internal TextEditor Editor => _editor;
@@ -412,19 +412,5 @@ public sealed class InlineScriptEditor : UserControl
 
             context.DrawGeometry(null, Wave, geometry);
         }
-    }
-
-    // A key binding's command of an action that can always run
-    private sealed class KeyCommand(Action run) : ICommand
-    {
-        public event EventHandler? CanExecuteChanged
-        {
-            add { }
-            remove { }
-        }
-
-        public bool CanExecute(object? parameter) => true;
-
-        public void Execute(object? parameter) => run();
     }
 }
