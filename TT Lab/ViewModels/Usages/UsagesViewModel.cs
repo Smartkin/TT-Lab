@@ -46,28 +46,33 @@ public sealed partial class UsagesViewModel : Document
     // What the panel shows the usages of, none before it's asked
     public LabURI? Target { get; private set; }
 
-    // What of the target the usages shown name (a default chunk's particle system by its name and its index), none for every usage
-    private IReadOnlySet<string>? _subKeys;
+    // What of the target the usages shown name (a default chunk's particle system by its names and its index) and what it's called, worked
+    // out again by every search: Find again after a save that renamed the scripts and moved the system looks for what they write now. None
+    // for every usage
+    private Func<IReadOnlySet<string>>? _subKeysOf;
+    private Func<string>? _subjectOf;
     private string? _subject;
 
     // Lists what links to the asset, the search before it given up. The index may be being built, the panel says how far it is
     public Task FindAsync(LabURI target) => FindAsync(target, null, null);
 
-    // Lists the scripts and command packs naming one of the default chunk's particle systems, by its name or written as its index (the
-    // usages of its particles of the system's sub-keys: the name and '#' and the index the scripts write, UsagesCommands.SavedKeysOf)
-    public Task FindParticleSystemAsync(LabURI particles, string name, IReadOnlySet<string> keys)
+    // Lists the scripts and command packs naming one of the default chunk's particle systems, by its name or written as its index: the usages
+    // of its particles of the system's keys (UsagesCommands.KeysOf)
+    public Task FindParticleSystemAsync(LabURI particles, Func<string> name, Func<IReadOnlySet<string>> keys)
     {
-        return FindAsync(particles, keys, $"particle system {name}");
+        return FindAsync(particles, keys, () => $"particle system {name()}");
     }
 
-    private async Task FindAsync(LabURI target, IReadOnlySet<string>? subKeys, string? subject)
+    private async Task FindAsync(LabURI target, Func<IReadOnlySet<string>>? subKeysOf, Func<string>? subjectOf)
     {
         _search?.Cancel();
         var search = new CancellationTokenSource();
         _search = search;
         Target = target;
-        _subKeys = subKeys;
-        _subject = subject;
+        _subKeysOf = subKeysOf;
+        _subjectOf = subjectOf;
+        var subKeys = subKeysOf?.Invoke();
+        var subject = _subject = subjectOf?.Invoke();
         Heading = $"Usages of {subject ?? UsageCaptions.NameOf(target)}";
         Holders.Clear();
         if (LinkIndex.Current is not { } index)
@@ -125,7 +130,7 @@ public sealed partial class UsagesViewModel : Document
     }
 
     // The usages of what was looked for last, looked for again
-    public Task RefreshAsync() => Target is { } target ? FindAsync(target, _subKeys, _subject) : Task.CompletedTask;
+    public Task RefreshAsync() => Target is { } target ? FindAsync(target, _subKeysOf, _subjectOf) : Task.CompletedTask;
 
     private void Show(IReadOnlyList<LinkUsage> usages, int partialScripts)
     {

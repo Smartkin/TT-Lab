@@ -561,8 +561,8 @@ public sealed class LinkIndex
         var renamed = new List<LinkModel.Holder>();
         foreach (var (key, force) in rechecks)
         {
-            // What names a holder read again finds it again: its names can be others now (a default chunk's particles saved with a system
-            // renamed)
+            // What names a holder read again finds it again: its names can be others now (a default chunk's particles saved with fewer
+            // systems, an index past them finding none)
             if (CheckHolder(key, force, cache) && _model.Find(key) is { } target)
             {
                 renamed.AddRange(_model.NamingTarget(target));

@@ -265,8 +265,8 @@ internal sealed class LinkModel
     public List<Holder> Naming(int name) => _byName.TryGetValue(name, out var holders) ? holders.Select(key => _holders[key]).ToList() : [];
 
     /// <summary>
-    /// The holders whose names find the target: the ones to find again once it changes (a default chunk's particles saved with a system of
-    /// another name)
+    /// The holders whose names find the target: the ones to find again once it changes (a default chunk's particles saved with fewer
+    /// systems)
     /// </summary>
     public List<Holder> NamingTarget(int target) => Linking(target).Where(holder => holder.Names.Any(name => name.Target == target)).ToList();
 

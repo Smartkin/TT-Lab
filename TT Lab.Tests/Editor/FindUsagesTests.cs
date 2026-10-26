@@ -238,23 +238,16 @@ public sealed class FindUsagesTests : IDisposable
         }
     }
 
-    // Renamed and moved in its document without saving, a default system's usages are still the scripts naming it: they name it the way the
-    // particles' saved file has it, by its name and its index there, which the index keeps their references by
+    // A default system's usages are the references of its keys: its name in its particles' saved file and its index there, which the scripts
+    // were written against, and the name its document gave it without saving, which a script written since names it by. Renamed and moved in
+    // its document, the scripts naming its saved name, its name now and its saved index; once it's saved (the save renaming the scripts), Find
+    // again looks for its name and index as they're saved now: the scripts writing its old index name another system
     [AvaloniaFact]
-    public async Task AnUnsavedRenameOrMoveOfADefaultSystemFindsWhatNamesItSaved()
+    public async Task ADefaultSystemsUsagesFollowItsNamesAndIndexBeforeAndAfterItsSaved()
     {
-        _project.BuildProjectTree(Path.Combine(Global.Name, "GameObject"));
-        _project.Add(new LevelChunk { AdditionalPath = "startup/default" }, "default", package: Global).Serialize();
-        var particles = _project.Add(new DefaultParticles(), "Default Particles", 0x900, Global);
-        var data = new DefaultParticleData(particles);
-        data.ParticleSystems.AddRange(new[] { "CRATE_BREAK", "WATER_SPLASH" }.Select(name => new ParticleSystem { Name = name }));
-        particles.SetData(data);
-        particles.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
-        const string splash = "DoParticle({system = WATER_SPLASH}, {}, 0.0, 0.0, 0.0, 0.0);";
-        const string byIndex = "DoParticle({system = 1}, {}, 0.0, 0.0, 0.0, 0.0);";
-        var script = _project.Add(new BehaviourGraph(), "COM_SPLASH", 0x901, Global);
-        script.SetData(new BehaviourGraphData(script) { Graph = $"behaviour COM_SPLASH {{\n   state S() {{\n      else {{\n         {splash}\n         {byIndex}\n      }}\n   }}\n}}\n" });
-        script.Serialize(SerializationFlags.SaveData);
+        var particles = AddDefaultParticles("CRATE_BREAK", "WATER_SPLASH");
+        var saved = AddGraph("COM_SAVED", 0x901, Particle("WATER_SPLASH"), Particle("1"));
+        var later = AddGraph("COM_LATER", 0x902, Particle("2"));
         await StartIndex();
         var document = new DocumentViewModel(particles);
         document.Initialize();
@@ -262,22 +255,92 @@ public sealed class FindUsagesTests : IDisposable
         {
             document.PropertyGraph.Find("Root.AssetData.ParticleSystems")!.InsertElement(0, new ParticleSystem { Name = "FIRST" });
             document.PropertyGraph.Find("Root.AssetData.ParticleSystems[2].Name")!.SetValue("SPLASH");
-            var system = EditorDescRegistry.GetDesc(document, document.PropertyGraph.Find("Root.AssetData.ParticleSystems[2]")!).Construct();
-            system.Activator.Activate();
-            var find = PropertyMenu.Items(system, null).OfType<MenuItem>().Single(item => Equals(item.Header, "Find usages of SPLASH"));
-            find.Command!.Execute(null);
-            await WaitUntil(() => _panel.Holders.Count == 1 && !_panel.IsSearching);
-            // One put in since has no saved place, what names it names its name now
-            Assert.Equal(["FIRST"], UsagesCommands.SavedKeysOf(document, document.PropertyGraph.Find("Root.AssetData.ParticleSystems[0]")!));
+            var now = AddGraph("COM_NOW", 0x903, Particle("SPLASH"));
+            await FindUsagesOfSystem(document, 2, "SPLASH", 2);
+            Assert.Equal("Usages of particle system SPLASH", _panel.Heading);
+            Assert.Equal(new Dictionary<string, string[]> { [saved.URI.ToString()] = ["WATER_SPLASH", "1"], [now.URI.ToString()] = ["SPLASH"] }, Shown());
+
+            document.Save();
+            await WaitUntil(() => File.ReadAllText(saved.FullDataPath).Contains("system = SPLASH"));
+            await _panel.RefreshAsync();
+            Assert.Equal(new Dictionary<string, string[]> { [saved.URI.ToString()] = ["SPLASH"], [now.URI.ToString()] = ["SPLASH"], [later.URI.ToString()] = ["2"] }, Shown());
         }
         finally
         {
             document.Close();
         }
-
-        Assert.Equal("Usages of particle system SPLASH", _panel.Heading);
-        Assert.Equal([splash, byIndex], Assert.Single(_panel.Holders).Locations.Select(location => location.Detail));
     }
+
+    // Of the systems of one name (the default chunk's four XXX), which scripts write by their indexes, a system is looked for by the index it
+    // was saved at, whatever was taken out before it since; one put in since by its name alone (what a script written since names it by), one
+    // taken out since by where it was saved
+    [AvaloniaFact]
+    public async Task ASystemIsLookedForByWhereItWasSavedAmongTheSystemsOfItsName()
+    {
+        var particles = AddDefaultParticles("XXX", "SPARK", "XXX", "XXX", "XXX");
+        var script = AddGraph("COM_XXX", 0x901, Particle("2"), Particle("3"));
+        var fire = AddGraph("COM_FIRE", 0x902, Particle("FIRE"), Particle("4"));
+        await StartIndex();
+        var document = new DocumentViewModel(particles);
+        document.Initialize();
+        try
+        {
+            var systems = document.PropertyGraph.Find("Root.AssetData.ParticleSystems")!;
+            var first = (ParticleSystem)systems.Children[0].GetValue()!;
+            systems.RemoveElement(systems.Children[0]);
+            systems.InsertElement(4, new ParticleSystem { Name = "FIRE" });
+            await FindUsagesOfSystem(document, 2, "XXX", 1);
+            Assert.Equal(new Dictionary<string, string[]> { [script.URI.ToString()] = ["3"] }, Shown());
+
+            var data = ((IAsset)particles).GetData<DefaultParticleData>();
+            Assert.Equal(["#3"], UsagesCommands.KeysOf(data, data.ParticleSystems[2]).Order(StringComparer.Ordinal));
+            Assert.Equal(["#1", "SPARK"], UsagesCommands.KeysOf(data, data.ParticleSystems[0]).Order(StringComparer.Ordinal));
+            Assert.Equal(["FIRE"], UsagesCommands.KeysOf(data, data.ParticleSystems[4]).Order(StringComparer.Ordinal));
+            Assert.Equal(["#0"], UsagesCommands.KeysOf(data, first).Order(StringComparer.Ordinal));
+            await _panel.FindParticleSystemAsync(particles.URI, () => "FIRE", () => UsagesCommands.KeysOf(data, data.ParticleSystems[4]));
+            Assert.Equal(new Dictionary<string, string[]> { [fire.URI.ToString()] = ["FIRE"] }, Shown());
+        }
+        finally
+        {
+            document.Close();
+        }
+    }
+
+    private DefaultParticles AddDefaultParticles(params string[] systems)
+    {
+        _project.BuildProjectTree(Path.Combine(Global.Name, "GameObject"));
+        _project.Add(new LevelChunk { AdditionalPath = "startup/default" }, "default", package: Global).Serialize();
+        var particles = _project.Add(new DefaultParticles(), "Default Particles", 0x900, Global);
+        var data = new DefaultParticleData(particles);
+        data.ParticleSystems.AddRange(systems.Select(name => new ParticleSystem { Name = name }));
+        particles.SetData(data);
+        particles.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+        return particles;
+    }
+
+    private static string Particle(string system) => $"DoParticle({{system = {system}}}, {{}}, 0.0, 0.0, 0.0, 0.0);";
+
+    private BehaviourGraph AddGraph(string name, UInt32 id, params string[] commands)
+    {
+        var graph = _project.Add(new BehaviourGraph(), name, id, Global);
+        var body = string.Concat(commands.Select(command => $"         {command}\n"));
+        graph.SetData(new BehaviourGraphData(graph) { Graph = $"behaviour {name} {{\n   state S() {{\n      else {{\n{body}      }}\n   }}\n}}\n" });
+        graph.Serialize(SerializationFlags.SaveData);
+        return graph;
+    }
+
+    // The menu of the system of the index has Find usages of its name, which shows the holders' usages
+    private async Task FindUsagesOfSystem(DocumentViewModel document, int index, string name, int holders)
+    {
+        var system = EditorDescRegistry.GetDesc(document, document.PropertyGraph.Find($"Root.AssetData.ParticleSystems[{index}]")!).Construct();
+        system.Activator.Activate();
+        PropertyMenu.Items(system, null).OfType<MenuItem>().Single(item => Equals(item.Header, $"Find usages of {name}")).Command!.Execute(null);
+        await WaitUntil(() => _panel.Holders.Count == holders && !_panel.IsSearching);
+    }
+
+    // What the panel shows: each holder's references as they're written
+    private Dictionary<string, string[]> Shown() =>
+        _panel.Holders.ToDictionary(holder => holder.Key, holder => holder.Locations.Select(location => location.Usage.Location.Text).ToArray());
 
     private static DocumentNodeViewModel? Highlighted(DocumentNodeViewModel node)
     {

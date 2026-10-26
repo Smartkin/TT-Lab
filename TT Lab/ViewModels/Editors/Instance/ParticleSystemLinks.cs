@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using System.IO;
 using Splat;
@@ -34,6 +35,16 @@ internal sealed class ParticleSystemLinks
     private readonly Dictionary<ParticleSystem, (string Name, int Index, IAsset Owner)> _removed = new(ReferenceEqualityComparer.Instance);
     // The default chunk's systems put in since the document was last saved: nothing saved names them
     private readonly HashSet<ParticleSystem> _added = new(ReferenceEqualityComparer.Instance);
+    // The default chunk's particles whose systems the document changed since it was last saved, whose saved systems its save lets go of
+    private readonly HashSet<DefaultParticleData> _changedSystems = new(ReferenceEqualityComparer.Instance);
+
+    // The default chunk's particles' systems with their names as their saved file has them, kept at the first change of their names or list
+    // since they were saved, whichever document made it (the particles' editor and the default chunk's scene show the same data), until a
+    // document saves them: what scripts naming them or writing their indexes were written against, the default chunk's four XXX told apart
+    // by their places. Data read again or discarded is other data
+    private static readonly ConditionalWeakTable<DefaultParticleData, SavedSystem[]> SavedSystems = new();
+
+    private readonly record struct SavedSystem(ParticleSystem System, string Name);
 
     public ParticleSystemLinks(PropertyGraph.PropertyGraph graph)
     {
@@ -42,17 +53,19 @@ internal sealed class ParticleSystemLinks
     }
 
     /// <summary>
-    /// The name a default chunk's system had when the document was last saved, what the scripts naming it were written against: its name
-    /// before a rename since, none for one put in since
+    /// The name and the place a default chunk's system has in its particles' saved file, what the scripts naming it or writing its index were
+    /// written against: none for one put in since they were saved
     /// </summary>
-    public string? SavedNameOf(ParticleSystem system)
+    public static (string Name, int Index)? SavedPlaceOf(DefaultParticleData data, ParticleSystem system)
     {
-        if (_added.Contains(system))
+        if (SavedSystems.TryGetValue(data, out var saved))
         {
-            return null;
+            var index = Array.FindIndex(saved, entry => ReferenceEquals(entry.System, system));
+            return index < 0 ? null : (saved[index].Name, index);
         }
 
-        return _renamed.TryGetValue(system, out var renamed) ? renamed.Saved : system.Name;
+        var place = data.ParticleSystems.FindIndex(other => ReferenceEquals(other, system));
+        return place < 0 ? null : (system.Name, place);
     }
 
     // The renames of the document made again over the same data, its systems are the same objects
@@ -69,10 +82,12 @@ internal sealed class ParticleSystemLinks
         }
 
         _added.UnionWith(other._added);
+        _changedSystems.UnionWith(other._changedSystems);
     }
 
     private void OnChanged(PropertyChange change)
     {
+        KeepSavedSystems(change);
         if (change.IsConsequence)
         {
             return;
@@ -100,6 +115,49 @@ internal sealed class ParticleSystemLinks
         {
             _removed.TryAdd(taken, (taken.Name, change.Index, data.GetOwner()));
         }
+    }
+
+    // The first change of a default chunk's particles' systems since they were saved keeps them as they were before it, an undo's too
+    private void KeepSavedSystems(PropertyChange change)
+    {
+        var data = change switch
+        {
+            { Kind: PropertyChangeKind.Value, Node: { Target: ParticleSystem, Metadata.PropertyInfo.Name: nameof(ParticleSystem.Name) } } => DataNodeOf(change.Node)?.GetValue(),
+            { Kind: PropertyChangeKind.Insert, NewValue: ParticleSystem } or { Kind: PropertyChangeKind.Remove, OldValue: ParticleSystem } => change.Node.Parent?.GetValue(),
+            _ => null
+        };
+        if (data is not DefaultParticleData particles)
+        {
+            return;
+        }
+
+        _changedSystems.Add(particles);
+        if (SavedSystems.TryGetValue(particles, out _))
+        {
+            return;
+        }
+
+        var saved = particles.ParticleSystems.Select(system => new SavedSystem(system, system.Name)).ToList();
+        switch (change.Kind)
+        {
+            case PropertyChangeKind.Insert:
+                saved.RemoveAt(change.Index);
+                break;
+            case PropertyChangeKind.Remove:
+                var taken = (ParticleSystem)change.OldValue!;
+                saved.Insert(change.Index, new SavedSystem(taken, taken.Name));
+                break;
+            default:
+                var renamed = saved.FindIndex(entry => ReferenceEquals(entry.System, change.Node.Target));
+                if (renamed >= 0)
+                {
+                    saved[renamed] = saved[renamed] with { Name = change.OldValue as string ?? string.Empty };
+                }
+
+                break;
+        }
+
+        SavedSystems.AddOrUpdate(particles, saved.ToArray());
     }
 
     private void Renamed(PropertyNode node, ParticleSystem system, string from, string to)
@@ -196,6 +254,12 @@ internal sealed class ParticleSystemLinks
         _renamed.Clear();
         _removed.Clear();
         _added.Clear();
+        foreach (var data in _changedSystems)
+        {
+            SavedSystems.Remove(data);
+        }
+
+        _changedSystems.Clear();
         foreach (var (defaults, renames) in renamed)
         {
             _ = RenameEverywhereAsync(defaults, renames);

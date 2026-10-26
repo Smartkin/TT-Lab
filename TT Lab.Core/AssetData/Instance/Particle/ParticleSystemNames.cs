@@ -136,8 +136,8 @@ public static partial class ParticleSystemNames
 
     /// <summary>
     /// The particles' systems' names in their order as its file and the project's overrides of it have them, whatever its loaded data has
-    /// that isn't saved: what the scripts naming them were written against, which the link index finds them by. Data that was never saved
-    /// (no file) is all there is of them
+    /// that isn't saved: what the scripts naming them or writing their indexes were written against. Data that was never saved (no file) is
+    /// all there is of them
     /// </summary>
     internal static IReadOnlyList<string> SavedSystemNamesOf(SerializableAsset asset)
     {
