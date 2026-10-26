@@ -1,5 +1,6 @@
 using TT_Lab.AssetData.Code.Behaviour;
 using Twinsanity.AgentLab;
+using Twinsanity.AgentLab.Syntax;
 using Twinsanity.AgentLab.AgentLabObjectDescs.PS2;
 using Twinsanity.AgentLab.Resolvers.Compiler;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
@@ -31,5 +32,21 @@ public class BehaviourGraphTemplateTests
         Assert.Equal(TwinBehaviourCondition.ElseConditionIndex, graph.ScriptStates[0].Bodies[1].Condition.ConditionIndex);
         Assert.Equal(0.2f, graph.ScriptStates[0].Bodies[0].Condition.TimeWindow);
         Assert.Equal(20, result.Get<TwinBehaviourStarter>().Priority);
+    }
+
+    // Each level of the template is one indent past the one it's in, the 4 spaces the edits of its script take for its indent: its top level
+    // was a space deeper than the others
+    [Fact]
+    public void TheTemplatesLevelsAreAnIndentApart()
+    {
+        var lines = BehaviourGraphData.Template.Split('\n').Select(line => line.TrimEnd('\r')).ToList();
+
+        Assert.Equal("    ", AgentLabScript.Parse(BehaviourGraphData.Template).IndentUnit);
+        Assert.Contains("    starter {", lines);
+        Assert.Contains("        assigner = {", lines);
+        Assert.Contains(lines, line => line.StartsWith("    state StartingState() {", StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.StartsWith("        if IsCollidable() > 0.5 {", StringComparison.Ordinal));
+        Assert.Contains("            execute NextState;", lines);
+        Assert.All(lines, line => Assert.Equal(0, (line.Length - line.TrimStart(' ').Length) % 4));
     }
 }

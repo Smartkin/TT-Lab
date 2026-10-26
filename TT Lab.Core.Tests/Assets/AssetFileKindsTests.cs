@@ -5,8 +5,8 @@ using TT_Lab.Assets;
 
 namespace TT_Lab.Tests.Assets;
 
-// The files assets keep their data in, which the project's watcher hands hot reloading: every asset type's data file's kind and the
-// project's overrides, a plugin's kinds once it registers its types
+// The files assets keep their data in, which the project's watcher hands hot reloading: every asset type's data file's kind and its
+// sidecars' (a graph's blueprint layout), the project's overrides, a plugin's kinds once it registers its types
 public sealed class AssetFileKindsTests
 {
     // What a plugin's kind of asset derives from, its data files its own kind
@@ -20,7 +20,7 @@ public sealed class AssetFileKindsTests
     [Fact]
     public void AssetsDataFilesAndOverridesAreDataFiles()
     {
-        foreach (var extension in new[] { ".data", ".tlm", ".lab", ".png", ".wav", ".txt", ".override" })
+        foreach (var extension in new[] { ".data", ".tlm", ".lab", ".blab", ".png", ".wav", ".txt", ".override" })
         {
             Assert.Contains(extension, AssetFileKinds.Extensions);
         }

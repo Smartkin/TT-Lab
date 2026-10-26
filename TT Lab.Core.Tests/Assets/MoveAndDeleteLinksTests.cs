@@ -10,6 +10,7 @@ using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Assets.Overrides;
+using TT_Lab.Blueprints;
 using TT_Lab.Project;
 using TT_Lab.Project.Build;
 using TT_Lab.Project.Links;
@@ -296,6 +297,11 @@ public sealed class MoveAndDeleteLinksTests : IDisposable
         ReadOnly();
         var mine = AddPackage("Mine", Global);
         var walk = AddGraph("COM_WALK", mine);
+        // Its blueprint's layout moves with it, and back
+        ((IAsset)walk).GetData<BehaviourGraphData>().Blueprint = BlueprintLayout.Empty.WithState("Waiting", new BlueprintPoint(0, 0));
+        Save(walk);
+        var layout = Path.ChangeExtension(walk.FullDataPath, BlueprintLayoutFile.Extension);
+        Assert.True(File.Exists(layout));
         var crate = AddObject("Crate", mine, data => data.BehaviourSlots = [walk.URI]);
         var user = AddGraph("COM_USER", mine, $"\"{walk.URI}\"");
         var crab = AddObject("Crab", Global);
@@ -350,6 +356,8 @@ public sealed class MoveAndDeleteLinksTests : IDisposable
         // Nothing in the way, everything gets the new link
         AssetRelocation.BeforeRewrite = null;
         Assert.True(await AssetRelocation.MoveAsync(walk, scripts), Said);
+        Assert.False(File.Exists(layout));
+        Assert.True(File.Exists(Path.ChangeExtension(walk.FullDataPath, BlueprintLayoutFile.Extension)));
         Assert.Equal([walk.URI], SlotsOf(crate, nameof(GameObjectData.BehaviourSlots)));
         Assert.Contains(walk.URI.ToString(), File.ReadAllText(user.FullDataPath));
         Assert.Contains(walk.URI.ToString(), File.ReadAllText(overridePath));

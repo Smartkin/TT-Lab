@@ -3,11 +3,13 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using TT_Lab.AssetData.Code;
+using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Assets.Overrides;
+using TT_Lab.Blueprints;
 using TT_Lab.Commands;
 using TT_Lab.Project;
 using TT_Lab.Tests.Commands;
@@ -133,6 +135,29 @@ public sealed class ProjectTreeOverrideTests : IDisposable
         Pump();
         Assert.False(row.IsOverridden);
         Assert.False(File.Exists(OverrideStore.PathOf(Project.Overrides.Layers.Single(layer => layer.IsWritable), crab.URI)));
+    }
+
+    // A game's graph whose blueprint layout alone the project moved is overridden all the same, its row's tip says it's the layout
+    // (decision 10 of the blueprints' plan)
+    [AvaloniaFact]
+    public void ALayoutOnlyOverrideIsTheBlueprintLayout()
+    {
+        var walk = _project.Add(new BehaviourGraph(), "COM_WALK", 0x11);
+        walk.SetData(new BehaviourGraphData(walk)
+        {
+            Graph = "behaviour COM_WALK {\n   state Idle() {\n   }\n}\n", Blueprint = BlueprintLayout.Empty.WithState("Idle", new BlueprintPoint(0, 0))
+        });
+        WriteRetail();
+        var row = walk.GetResourceTreeElement();
+        Assert.False(row.IsOverridden);
+
+        var data = ((IAsset)walk).GetData<BehaviourGraphData>();
+        data.Blueprint = data.Blueprint!.WithState("Idle", new BlueprintPoint(40, 0));
+        walk.Save();
+        Pump();
+
+        Assert.True(row.IsOverridden);
+        Assert.Contains("Overridden in Test: blueprint layout", row.RowTip);
     }
 
     // What's taken out of a game's chunk is listed in a group under the chunk's row, grayed, and put back from its row

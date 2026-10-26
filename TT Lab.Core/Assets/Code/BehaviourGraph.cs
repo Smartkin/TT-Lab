@@ -1,6 +1,8 @@
 ﻿using System;
+using System.Collections.Generic;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Code.Behaviour;
+using TT_Lab.Blueprints;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 
@@ -8,9 +10,14 @@ namespace TT_Lab.Assets.Code;
 
 public sealed class BehaviourGraph : Behaviour
 {
+    // The blueprint's layout next to the script
+    private static readonly String[] Sidecars = [BlueprintLayoutFile.Extension];
+
     private int _starterId = -1;
 
     protected override String DataExt => ".lab";
+
+    public override IReadOnlyList<String> SidecarExtensions => Sidecars;
 
     public BehaviourGraph() { }
 

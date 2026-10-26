@@ -2,6 +2,7 @@ TT_Lab.AssetData.Code.Behaviour.BehaviourCommandsSequenceData (type) desc=- orie
 TT_Lab.AssetData.Code.Behaviour.BehaviourCommandsSequenceData.Code editable desc=CodeEditorDesc orientation=Top caption="Behaviour Commands Sequence Editor" params={CODE_EDITOR_VALIDATE_AGENT_LAB_CODE=true}
 TT_Lab.AssetData.Code.Behaviour.BehaviourGraphData (type) desc=- orientation=Left
 TT_Lab.AssetData.Code.Behaviour.BehaviourGraphData.Graph editable desc=CodeEditorDesc orientation=Top caption="Behaviour Graph Editor" params={CODE_EDITOR_VALIDATE_AGENT_LAB_CODE=true}
+TT_Lab.AssetData.Code.Behaviour.BehaviourGraphData.Blueprint editable desc=- orientation=Left constructible whole constructors=[BlueprintLayout] wrappers=[EditorHidden]
 TT_Lab.AssetData.Code.GameObjectData (type) desc=- orientation=Left
 TT_Lab.AssetData.Code.GameObjectData.Type editable desc=- orientation=Left hint=7ff2c87b reactors={Type:[TypeChange]}
 TT_Lab.AssetData.Code.GameObjectData.SubType editable desc=ObjectSubTypeEditorDesc orientation=Left caption="Sub type" hint=33043fe6
