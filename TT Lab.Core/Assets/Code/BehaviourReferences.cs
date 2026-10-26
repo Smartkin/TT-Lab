@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Twinsanity.AgentLab;
+using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.Assets.Code;
 
@@ -37,7 +38,7 @@ public static class BehaviourReferences
     public static string ReferenceTo(IAsset requester, BehaviourGraph graph)
     {
         var name = graph.InvariantName;
-        return !(name.Contains('"') && name.Contains('\'')) && Find(requester, name) == graph ? name : graph.URI;
+        return AgentLabFormat.CanBeReference(name) && Find(requester, name) == graph ? name : graph.URI;
     }
 
     /// <summary>

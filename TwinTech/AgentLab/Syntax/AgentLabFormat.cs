@@ -155,6 +155,20 @@ public static class AgentLabFormat
     }
 
     /// <summary>
+    /// Whether a script can refer to something by the name or URI (<see cref="Reference"/>): it hasn't both quote characters, which no
+    /// string can hold
+    /// </summary>
+    public static bool CanBeReference(string nameOrUri)
+    {
+        if (nameOrUri == null)
+        {
+            throw new ArgumentNullException(nameof(nameOrUri));
+        }
+
+        return !(nameOrUri.Contains('"') && nameOrUri.Contains('\''));
+    }
+
+    /// <summary>
     /// What a state's halfword holds when the state runs no child behaviour
     /// </summary>
     public const int NoChild = -1;
@@ -202,7 +216,7 @@ public static class AgentLabFormat
             return AnyValue;
         }
 
-        if (name == null || !IsNamed(spec, value) || (name.Contains('"') && name.Contains('\'')))
+        if (name == null || !IsNamed(spec, value) || !CanBeReference(name))
         {
             return ReferenceNumber(value);
         }
