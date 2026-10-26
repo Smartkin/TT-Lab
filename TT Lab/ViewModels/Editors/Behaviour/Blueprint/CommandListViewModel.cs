@@ -99,7 +99,10 @@ public sealed partial class CommandListViewModel : ReactiveObject, IBodyEditor
         this.RaisePropertyChanged(nameof(IsEditingAsText));
     }
 
-    // Each command's editor by its index, as many as the body has
+    // Each command's editor goes with its command wherever the change of the script put it (CommandAlignment), and so does what's typed in it,
+    // which a commit then puts in that command's place: a command dragged or taken out above a line, or the document's undo, kept it at its
+    // index over another command. The editors of commands gone go, new commands get one; only a dragged command's editor leaves its place in
+    // the list, so the line being typed in keeps its view and the focus
     public void Follow()
     {
         if (_closed)
@@ -107,22 +110,48 @@ public sealed partial class CommandListViewModel : ReactiveObject, IBodyEditor
             return;
         }
 
-        var count = Row.Syntax?.Commands.Count ?? 0;
-        while (Commands.Count > count)
+        var editors = Commands.ToList();
+        var commands = Row.Syntax?.Commands ?? [];
+        var (before, moved) = CommandAlignment.Align(editors.Select(editor => editor.CommittedText).ToList(), commands.Select(command => command.Text).ToList());
+        var kept = before.Where(index => index >= 0).ToHashSet();
+        for (var i = editors.Count - 1; i >= 0; i--)
         {
-            var gone = Commands[^1];
-            Commands.RemoveAt(Commands.Count - 1);
-            Forget(gone);
+            if (!kept.Contains(i))
+            {
+                Commands.RemoveAt(i);
+                Forget(editors[i]);
+            }
         }
 
-        foreach (var command in Commands)
+        for (var at = 0; at < before.Length; at++)
         {
-            command.Follow();
+            if (moved[at])
+            {
+                Commands.Remove(editors[before[at]]);
+            }
         }
 
-        while (Commands.Count < count)
+        // What's left is in the commands' order: the dragged editors and new ones go in at their places
+        for (var at = 0; at < before.Length; at++)
         {
-            Commands.Add(Watched(new CommandEditorViewModel(this, Commands.Count)));
+            if (before[at] < 0)
+            {
+                Commands.Insert(at, Watched(new CommandEditorViewModel(this, at)));
+            }
+            else if (moved[at])
+            {
+                Commands.Insert(at, editors[before[at]]);
+            }
+        }
+
+        for (var at = 0; at < before.Length; at++)
+        {
+            if (before[at] >= 0)
+            {
+                var editor = editors[before[at]];
+                editor.Index = at;
+                editor.Follow();
+            }
         }
 
         NewCommand.Follow();

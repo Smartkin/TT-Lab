@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Logging;
 using Avalonia.Media;
+using Avalonia.Themes.Simple;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using TT_Lab.AssetData.Code.Behaviour;
@@ -444,6 +445,94 @@ public sealed class BlueprintNodeEditorTests : IDisposable
         Assert.False(list.CommitText());
         Assert.True(list.IsEditingAsText);
         Assert.Equal(3, StepNames(document.History).Count);
+    }
+
+    // A command's handle pressed, moved below another line and let go of
+    private static void DragBelow(CommandEditorView line, CommandEditorView below)
+    {
+        Render();
+        var root = TopLevel.GetTopLevel(line)!;
+        var from = line.Handle.TranslatePoint(new Point(line.Handle.Bounds.Width / 2, line.Handle.Bounds.Height / 2), root)!.Value;
+        var to = below.TranslatePoint(new Point(line.Handle.Bounds.Width / 2, below.Bounds.Height - 2), root)!.Value;
+        root.MouseDown(from, MouseButton.Left);
+        root.MouseMove(from + (to - from) / 2);
+        root.MouseMove(to);
+        root.MouseUp(to, MouseButton.Left);
+        Render();
+    }
+
+    // What's typed on a command's line stays with its command while the commands move under it, and committing it changes that command:
+    // another command dragged (its handle takes no focus), one above taken out while what's typed doesn't read yet, the document's undo from
+    // another line. The focus on a line that goes moves to the line in its place
+    [AvaloniaFact]
+    public void WhatsTypedOnACommandsLineStaysWithItsCommand()
+    {
+        var (document, _, view, canvas) = Show(Script.Replace("         NextKey();\n         ClearTrail();\n",
+            "         NextKey();\n         ClearTrail();\n         StopMoving();\n         ClearFocus();\n"));
+        // The card is at the canvas's corner, its row's flyout (wider than the card, under its middle) past the window's edge; and the app's
+        // flyouts are the Simple theme's (App.axaml has it after Fluent), Fluent's are at most 456 wide and cut the list's handles off
+        view.Blueprint.Editor.ViewportLocation = new Point(-300, -120);
+        _editors.Window.Styles.Add(new SimpleTheme());
+        Render();
+        var row = canvas.CardOf("Idle")!.Rows[0];
+        var list = row.EditCommands()!;
+        var lines = Flyout<CommandListView>(view, row);
+        CommandEditorView LineOf(string command) => lines.GetVisualDescendants().OfType<CommandEditorView>()
+            .Single(line => line.DataContext is CommandEditorViewModel { IsNew: false } editor && editor.CommittedText == command);
+        string[] Commands() => row.Syntax!.Commands.Select(command => command.Text).ToArray();
+        void Focus(InlineScriptEditor field)
+        {
+            field.FocusText();
+            WaitFor(() => field.Editor.TextArea.IsKeyboardFocusWithin, "The line doesn't take the focus");
+        }
+
+        var stopMoving = LineOf("StopMoving();").Field;
+        Focus(stopMoving);
+        stopMoving.Editor.SelectAll();
+        Type(stopMoving, "ClearWobble();");
+        DragBelow(LineOf("NextKey();"), LineOf("ClearFocus();"));
+        Assert.Equal(["ClearTrail();", "StopMoving();", "ClearFocus();", "NextKey();"], Commands());
+        Assert.True(stopMoving.Editor.TextArea.IsKeyboardFocusWithin);
+        Assert.Equal("ClearWobble();", stopMoving.Editor.Text);
+        Press(Key.Enter);
+        Assert.Equal(["ClearTrail();", "ClearWobble();", "ClearFocus();", "NextKey();"], Commands());
+
+        var clearFocus = LineOf("ClearFocus();").Field;
+        var typed = Assert.IsType<CommandEditorViewModel>(clearFocus.Field);
+        Focus(clearFocus);
+        clearFocus.Editor.SelectAll();
+        Type(clearFocus, "StopMoving(");
+        ClickIn(LineOf("ClearTrail();").RemoveButton);
+        Assert.Equal(["ClearWobble();", "ClearFocus();", "NextKey();"], Commands());
+        Assert.Equal(1, typed.Index);
+        Assert.Equal("ClearFocus();", typed.CommittedText);
+        Assert.Equal("StopMoving(", clearFocus.Editor.Text);
+        WaitFor(() => LineOf("ClearWobble();").Field.Editor.TextArea.IsKeyboardFocusWithin, "The focus isn't on the line in the place of the one taken out");
+
+        var newLine = lines.NewCommandLine.Field;
+        Focus(newLine);
+        Press(Key.Z, RawInputModifiers.Control);
+        Assert.Equal(["ClearTrail();", "ClearWobble();", "ClearFocus();", "NextKey();"], Commands());
+        Assert.Equal(2, typed.Index);
+        Assert.Equal("StopMoving(", clearFocus.Editor.Text);
+        Type(clearFocus, ");");
+        Press(Key.Enter);
+        Assert.Equal(["ClearTrail();", "ClearWobble();", "StopMoving();", "NextKey();"], Commands());
+        Assert.Same(typed, list.Commands[2]);
+
+        // A line emptied and committed takes its command out, and the focus goes to the line now in its place
+        var clearWobble = LineOf("ClearWobble();").Field;
+        Focus(clearWobble);
+        clearWobble.Editor.Text = string.Empty;
+        Press(Key.Enter);
+        Assert.Equal(["ClearTrail();", "StopMoving();", "NextKey();"], Commands());
+        WaitFor(() => LineOf("StopMoving();").Field.Editor.TextArea.IsKeyboardFocusWithin, "The focus isn't on the line in the place of the one emptied");
+        Assert.Equal([
+            "Moved command 0 of body 0 of Idle to 3",
+            "Changed command 1 of body 0 of Idle",
+            "Changed command 2 of body 0 of Idle",
+            "Removed command 1 of body 0 of Idle"
+        ], StepNames(document.History));
     }
 
     // A field's place is the script's: a command's packed fields, the literal helpers and its parameters' signature are the code editor's

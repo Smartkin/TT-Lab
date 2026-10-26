@@ -20,8 +20,8 @@ public sealed class CommandEditorViewModel : ScriptFieldViewModel
 
     public CommandListViewModel List { get; }
 
-    // The command's index in its body, -1 for the line a new one is typed on
-    public int Index { get; }
+    // The command's index in its body, -1 for the line a new one is typed on: the list moves the editor with its command
+    public int Index { get; internal set; }
 
     public bool IsNew => Index < 0;
 
