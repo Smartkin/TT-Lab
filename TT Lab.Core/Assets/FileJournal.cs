@@ -182,7 +182,8 @@ internal sealed class FileJournal
 
     /// <summary>
     /// Keeps what saving the asset writes before it's saved: its metadata file, where its folder is whatever its case, and with the data its
-    /// data file; for a game's asset saved into the project's override of it, the override's file and data file (<see cref="KeepOverrideOf"/>)
+    /// data file and sidecars; for a game's asset saved into the project's override of it, the override's file and data file
+    /// (<see cref="KeepOverrideOf"/>)
     /// </summary>
     public void KeepSaveOf(IAsset asset, bool withData)
     {
@@ -197,6 +198,10 @@ internal sealed class FileJournal
         if (withData)
         {
             Overwrite(Path.Combine(folder, asset.Data));
+            foreach (var extension in asset.SidecarExtensions)
+            {
+                Overwrite(Path.Combine(folder, $"{asset.Name}{extension}"));
+            }
         }
     }
 

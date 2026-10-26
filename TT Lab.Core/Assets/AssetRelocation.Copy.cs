@@ -4,6 +4,9 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using TT_Lab.AssetData;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Instance;
@@ -459,6 +462,36 @@ public static partial class AssetRelocation
                     File.Copy(data, copyData);
                 }
             }
+        }
+
+        // Its sidecars as its layers make them, a layout keeps the copy's states where the original's are. One that doesn't read is copied as
+        // it is, like the original's data keeps it
+        foreach (var sidecarExtension in original.SidecarExtensions)
+        {
+            var copySidecar = Path.Combine(directory, copy.Name + sidecarExtension);
+            JObject? sidecar;
+            try
+            {
+                sidecar = store.EffectiveSidecar(original, sidecarExtension);
+            }
+            catch (JsonException)
+            {
+                journal.Created(copySidecar);
+                using (WriteGuard.Check(copySidecar))
+                {
+                    File.Copy(Path.Combine(original.FullPath, $"{original.Name}{sidecarExtension}"), copySidecar);
+                }
+
+                continue;
+            }
+
+            if (sidecar == null)
+            {
+                continue;
+            }
+
+            journal.Created(copySidecar);
+            AssetLinks.WriteText(copySidecar, SidecarFiles.ToText(sidecar), false);
         }
 
         var json = AssetFiles.EffectiveMetadataText(Path.Combine(original.FullPath, $"{original.Name}.json"), store, original.GetType());

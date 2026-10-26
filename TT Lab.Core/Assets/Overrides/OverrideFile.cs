@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -8,8 +11,9 @@ using Newtonsoft.Json.Linq;
 namespace TT_Lab.Assets.Overrides;
 
 /// <summary>
-/// A layer's override of one asset, <c>&lt;Name&gt;.override</c>: its <see cref="OverrideDelta"/>, and the data file next to it that takes
-/// the place of data that isn't JSON
+/// A layer's override of one asset, <c>&lt;Name&gt;.override</c>: its <see cref="OverrideDelta"/>, the data file next to it that takes
+/// the place of data that isn't JSON, and the deltas of the asset's sidecars by their extensions (<see cref="IAsset.SidecarExtensions"/>),
+/// which never count for the build (<see cref="GameHash"/>)
 /// </summary>
 /// <remarks>
 /// Written indented with a line feed after every line, the delta's maps in the ordinal order of their keys and values in the order the
@@ -23,6 +27,7 @@ public sealed class OverrideFile
     public const int CurrentFormat = 1;
     public const string Extension = ".override";
 
+    private const string SidecarsSection = "Sidecars";
     private static readonly UTF8Encoding Utf8 = new(false);
 
     public int Format { get; init; } = CurrentFormat;
@@ -41,7 +46,13 @@ public sealed class OverrideFile
 
     public OverrideReplacement? Data { get; set; }
 
-    public bool IsEmpty => Delta.IsEmpty && Data == null;
+    /// <summary>
+    /// What the layer changes in the asset's sidecars, by their extensions with their dots: deltas of their JSON like <see cref="Delta"/> is
+    /// of the asset's document. An empty one is none, never written
+    /// </summary>
+    public SortedDictionary<string, OverrideDelta> Sidecars { get; init; } = new(StringComparer.Ordinal);
+
+    public bool IsEmpty => Delta.IsEmpty && Data == null && Sidecars.Values.All(sidecar => sidecar.IsEmpty);
 
     public JObject ToJson()
     {
@@ -55,6 +66,12 @@ public sealed class OverrideFile
         if (Data != null)
         {
             json["Data"] = new JObject { ["File"] = Data.File, ["BaseSha256"] = Data.BaseSha256 };
+        }
+
+        var sidecars = Sidecars.Where(sidecar => !sidecar.Value.IsEmpty).ToList();
+        if (sidecars.Count > 0)
+        {
+            json[SidecarsSection] = new JObject(sidecars.Select(sidecar => new JProperty(sidecar.Key, sidecar.Value.ToJson())));
         }
 
         return json;
@@ -126,17 +143,70 @@ public sealed class OverrideFile
             data = new OverrideReplacement((string)file!, (string)hash!);
         }
 
+        var sidecars = new SortedDictionary<string, OverrideDelta>(StringComparer.Ordinal);
+        if (json[SidecarsSection] is { } sidecarSection)
+        {
+            if (sidecarSection is not JObject sidecarObject)
+            {
+                throw new InvalidDataException($"The override of {asset}'s {SidecarsSection} isn't an object of its sidecars' changes by their extensions");
+            }
+
+            foreach (var (extension, sidecar) in sidecarObject)
+            {
+                if (!IsExtension(extension) || sidecar is not JObject sidecarDelta)
+                {
+                    throw new InvalidDataException($"The override of {asset} has a sidecar {extension}, which isn't a file's extension with its changes");
+                }
+
+                if (OverrideDelta.FromJson(sidecarDelta) is { IsEmpty: false } delta)
+                {
+                    sidecars[extension] = delta;
+                }
+            }
+        }
+
         return new OverrideFile
         {
             Format = (int)number,
             Asset = new LabURI(asset),
             Type = (string)type!,
             Delta = OverrideDelta.FromJson(json),
-            Data = data
+            Data = data,
+            Sidecars = sidecars
         };
     }
 
+    // A dot and what a file's name can end with on every system
+    private static bool IsExtension(string extension)
+    {
+        return extension.Length > 1 && extension[0] == '.' && extension.IndexOfAny([.. Path.GetInvalidFileNameChars(), '/', '\\', ':', '*', '?', '"', '<', '>', '|']) < 0 &&
+               extension.IndexOf('.', 1) < 0;
+    }
+
     public static OverrideFile Read(string path) => Parse(File.ReadAllText(path, Encoding.UTF8));
+
+    /// <summary>
+    /// The SHA-256 of the override file without its sidecars' changes: what the build reads of it, so a layout moved changes nothing a build
+    /// goes by (<see cref="Project.BuildCache"/>). A file that isn't an override file is hashed as it is
+    /// </summary>
+    public static string GameHash(string path)
+    {
+        var bytes = File.ReadAllBytes(path);
+        try
+        {
+            var file = Parse(Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF'));
+            if (file.Sidecars.Count > 0)
+            {
+                bytes = Utf8.GetBytes(new OverrideFile { Format = file.Format, Asset = file.Asset, Type = file.Type, Delta = file.Delta, Data = file.Data }.ToText());
+            }
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidDataException)
+        {
+            // Anyone's text, hashed as it is
+        }
+
+        return Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+    }
 
     /// <summary>
     /// Writes it to a file of its own and moves that into place, the folder has to be there (made through <c>DirectoryCase</c>)

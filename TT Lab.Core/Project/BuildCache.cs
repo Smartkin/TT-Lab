@@ -7,12 +7,14 @@ using System.Text;
 using Newtonsoft.Json;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
+using TT_Lab.Assets.Overrides;
 
 namespace TT_Lab.Project;
 
 // Remembers which assets every build output was made from, so outputs whose assets didn't change are reused by the next build.
 // An asset's fingerprint is its metadata plus its data file's contents and its overrides' files (a game's asset's values and data the
-// project's package has, OverrideStore). Assets whose data is loaded when the build starts can have unsaved changes so they always count as
+// project's package has, OverrideStore), an override file without its sidecars' changes and no sidecar at all: a blueprint's layout never
+// changes what's built (OverrideFile.GameHash). Assets whose data is loaded when the build starts can have unsaved changes so they always count as
 // changed. The tool's own fingerprint covers TT Lab's code and definition files and the plugins the project needs (their IDs, versions and
 // core parts' module version IDs), so updating TT Lab or one of them invalidates every output. Values an output depends on besides assets are
 // recorded by their keys (a build step's step:<id> <chunk>, TrackValues) and compared with what they are now
@@ -308,7 +310,7 @@ public sealed class BuildCache
             // What the project's overrides change of a game's asset, its values and a file in place of its data
             foreach (var file in _overrides?.FilesOf(asset) ?? [])
             {
-                hash.AppendData(Encoding.UTF8.GetBytes(File.Exists(file) ? GetFileHash(file) : "-"));
+                hash.AppendData(Encoding.UTF8.GetBytes(!File.Exists(file) ? "-" : IsOverrideFile(file) ? GetFileHash(file, OverrideFile.GameHash) : GetFileHash(file)));
             }
 
             fingerprint = Convert.ToHexString(hash.GetHashAndReset());
@@ -318,25 +320,38 @@ public sealed class BuildCache
         return fingerprint;
     }
 
-    private string GetFileHash(string path)
+    private string GetFileHash(string path) => GetFileHash(path, null);
+
+    // A hash of what a build reads of the file, all of it unless it's given how, kept by its length and write time (another kind of hash of a
+    // file under another key)
+    private string GetFileHash(string path, Func<string, string>? hashOf)
     {
         var info = new FileInfo(path);
-        var key = Path.GetFullPath(path);
+        var key = hashOf == null ? Path.GetFullPath(path) : $"{GameHashPrefix}{Path.GetFullPath(path)}";
         if (_manifest.FileHashes.TryGetValue(key, out var cached) && cached.Length == info.Length && cached.LastWriteTicks == info.LastWriteTimeUtc.Ticks)
         {
             return cached.Hash;
         }
 
-        using var stream = File.OpenRead(path);
-        var fileHash = new FileHash
+        string hash;
+        if (hashOf != null)
         {
-            Length = info.Length,
-            LastWriteTicks = info.LastWriteTimeUtc.Ticks,
-            Hash = Convert.ToHexString(SHA256.HashData(stream))
-        };
+            hash = hashOf(path);
+        }
+        else
+        {
+            using var stream = File.OpenRead(path);
+            hash = Convert.ToHexString(SHA256.HashData(stream));
+        }
+
+        var fileHash = new FileHash { Length = info.Length, LastWriteTicks = info.LastWriteTimeUtc.Ticks, Hash = hash };
         _manifest.FileHashes[key] = fileHash;
         return fileHash.Hash;
     }
+
+    private const string GameHashPrefix = "game:";
+
+    private static bool IsOverrideFile(string path) => path.EndsWith(OverrideFile.Extension, StringComparison.OrdinalIgnoreCase);
 
     private string GetRelativePath(string path) => Path.GetRelativePath(_projectPath, path);
 

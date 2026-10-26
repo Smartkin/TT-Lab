@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Newtonsoft.Json.Linq;
@@ -12,7 +13,8 @@ namespace TT_Lab.Assets.Overrides;
 /// <summary>
 /// Saves the game's assets into the project's overrides of them rather than their own files (<see cref="Takes"/>): what the asset and the
 /// data it saves differ in from the layers below (<see cref="OverrideStore.Baseline"/>), data that isn't JSON as a replacement next to the
-/// override while its bytes aren't the ones below
+/// override while its bytes aren't the ones below, and what the data's sidecars differ in from theirs
+/// (<see cref="OverrideStore.SidecarBaseline"/>)
 /// </summary>
 /// <remarks>
 /// An override that changes nothing goes, with the folders that leaves empty, and one the file has already isn't written again. What's
@@ -104,12 +106,13 @@ public static class OverrideWriter
         var data = asset.IsLoaded && flags.HasFlag(SerializationFlags.SaveData) ? asset.AssetData : null;
         var jsonData = data != null && AssetOverrides.CanOverrideData(data.GetType()) ? data : null;
         return Write(project, store, asset, OverrideDocuments.Package(asset, jsonData), ListRules.For(asset, jsonData), jsonData != null,
-            data != null && jsonData == null ? path => data.SaveTo(path) : null);
+            data != null && jsonData == null ? path => data.SaveTo(path) : null, data as ISidecarData);
     }
 
-    // The document the asset is now, its data in it when it's JSON and saved, the data that isn't JSON written by what's given
+    // The document the asset is now, its data in it when it's JSON and saved, the data that isn't JSON written by what's given, the sidecars of
+    // the data saved
     private static bool Write(IProject project, OverrideStore store, SerializableAsset asset, JObject current, ListRules rules, bool hasJsonData,
-        Action<string>? writeData)
+        Action<string>? writeData, ISidecarData? sidecarData = null)
     {
         var layer = store.Layers.Last(each => each.IsWritable);
         var layers = store.LayersOf(asset.URI, asset.GetType());
@@ -147,7 +150,7 @@ public static class OverrideWriter
             (replacement, writtenReplacement) = SaveReplacement(asset, writeData, belowData, path, own?.ReplacementPath, replacement);
         }
 
-        var file = new OverrideFile { Asset = asset.URI, Type = TypeKeys.KeyOf(asset.GetType()), Delta = delta, Data = replacement };
+        var file = new OverrideFile { Asset = asset.URI, Type = TypeKeys.KeyOf(asset.GetType()), Delta = delta, Data = replacement, Sidecars = SidecarsOf(store, asset, own, sidecarData) };
         var overrideChanged = false;
         if (file.IsEmpty)
         {
@@ -183,6 +186,33 @@ public static class OverrideWriter
 
         DeleteEmptyFolders(Path.GetDirectoryName(path)!, layer.Root);
         return overrideChanged || writtenReplacement != null || droppedReplacement != null;
+    }
+
+    // The sidecars' deltas of the data saved against the layers below, the override's own (all it has, of extensions this TT Lab doesn't know
+    // too) where the data has none of its own or isn't saved
+    private static SortedDictionary<string, OverrideDelta> SidecarsOf(OverrideStore store, IAsset asset, LayerOverride? own, ISidecarData? data)
+    {
+        var sidecars = new SortedDictionary<string, OverrideDelta>(own?.Override.Sidecars ?? new SortedDictionary<string, OverrideDelta>(), StringComparer.Ordinal);
+        foreach (var extension in data?.SidecarExtensions ?? [])
+        {
+            if (data!.WriteSidecar(extension) is not { } sidecar)
+            {
+                continue;
+            }
+
+            var root = data.SidecarRoot(extension);
+            var delta = LayerDiff.Of(store.SidecarBaseline(asset, extension, root) ?? new JObject(), sidecar, ListRules.For(root));
+            if (delta.IsEmpty)
+            {
+                sidecars.Remove(extension);
+            }
+            else
+            {
+                sidecars[extension] = delta;
+            }
+        }
+
+        return sidecars;
     }
 
     // The project's override goes into its layer's folder where the asset's URI puts it: a URI climbing out of its folders ("..") would write
@@ -317,7 +347,8 @@ public static class OverrideWriter
                 Asset = asset.URI,
                 Type = TypeKeys.KeyOf(asset.GetType()),
                 Delta = own?.Override.Delta ?? new OverrideDelta(),
-                Data = new OverrideReplacement(Path.GetFileName(target), FileListing.Sha256OfFile(below))
+                Data = new OverrideReplacement(Path.GetFileName(target), FileListing.Sha256OfFile(below)),
+                Sidecars = own?.Override.Sidecars ?? new SortedDictionary<string, OverrideDelta>(StringComparer.Ordinal)
             };
             file.Write(path);
             AssetFileStamps.Record(path);
@@ -356,6 +387,36 @@ public static class OverrideWriter
             DeleteEmptyFolders(Path.GetDirectoryName(over.FilePath)!, over.Layer.Root);
         }
 
+        return true;
+    }
+
+    /// <summary>
+    /// Takes the project's changes of the asset's sidecar of the extension out of its override, deleted with the folders that leaves empty
+    /// once it changes nothing else, and reads the store's index again: whether it had any
+    /// </summary>
+    internal static bool DropSidecar(OverrideStore store, IAsset asset, string extension)
+    {
+        var own = store.LayersOf(asset.URI, asset.GetType()).LastOrDefault(over => over.Layer.IsWritable);
+        if (own == null || !own.Override.Sidecars.ContainsKey(extension))
+        {
+            return false;
+        }
+
+        var sidecars = new SortedDictionary<string, OverrideDelta>(own.Override.Sidecars, StringComparer.Ordinal);
+        sidecars.Remove(extension);
+        var file = new OverrideFile { Asset = own.Override.Asset, Type = own.Override.Type, Delta = own.Override.Delta, Data = own.Override.Data, Sidecars = sidecars };
+        if (file.IsEmpty)
+        {
+            Delete(own.FilePath);
+        }
+        else
+        {
+            file.Write(own.FilePath);
+            AssetFileStamps.Record(own.FilePath);
+        }
+
+        store.Refresh([own.FilePath]);
+        DeleteEmptyFolders(Path.GetDirectoryName(own.FilePath)!, own.Layer.Root);
         return true;
     }
 

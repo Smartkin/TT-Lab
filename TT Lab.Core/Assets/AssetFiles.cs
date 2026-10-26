@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Serialization;
@@ -186,6 +187,62 @@ public static class AssetFiles
 
             return null;
         });
+    }
+
+    /// <summary>
+    /// The asset's own files in its package's folder that are there: its metadata file, its data file and its sidecars
+    /// (<see cref="IAsset.SidecarExtensions"/>). A data file of an override taking the place of its own is the override's, not one of these
+    /// </summary>
+    public static IReadOnlyList<string> OwnFiles(IAsset asset)
+    {
+        if (asset is not SerializableAsset own || own.IsInternal || asset is Folder)
+        {
+            return [];
+        }
+
+        // A composed project's packages are outside its folder, their paths rooted already
+        string[] files =
+        [
+            Path.Combine(own.FullPath, $"{own.Name}.json"),
+            Path.Combine(ProjectContext.Current?.ProjectPath ?? string.Empty, own.RetailDataLoadPath),
+            ..own.SidecarExtensions.Select(own.SidecarPath)
+        ];
+        return files.Where(File.Exists).ToList();
+    }
+
+    /// <summary>
+    /// The type whose properties the asset's sidecar of the extension is of (<see cref="ISidecarData.SidecarRoot"/>), which tells layers how its
+    /// lists are kept: its loaded data's, else asked of its data class made the way loading makes it, none when its data keeps no such
+    /// sidecar
+    /// </summary>
+    internal static Type? SidecarRootOf(IAsset asset, string extension)
+    {
+        if (asset is SerializableAsset { IsLoaded: true, AssetData: ISidecarData loaded })
+        {
+            return loaded.SidecarExtensions.Contains(extension) ? loaded.SidecarRoot(extension) : null;
+        }
+
+        return DataTypeOf(asset) is { } dataType ? SidecarRoots.GetOrAdd((dataType, extension), key => RootOfClass(key.Data, key.Extension, asset)) : null;
+    }
+
+    private static readonly ConcurrentDictionary<(Type Data, string Extension), Type?> SidecarRoots = new();
+
+    private static Type? RootOfClass(Type dataType, string extension, IAsset asset)
+    {
+        if (!typeof(ISidecarData).IsAssignableFrom(dataType))
+        {
+            return null;
+        }
+
+        try
+        {
+            var data = (ISidecarData)Activator.CreateInstance(dataType, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, [asset], null)!;
+            return data.SidecarExtensions.Contains(extension) ? data.SidecarRoot(extension) : null;
+        }
+        catch (Exception exception) when (exception is MissingMethodException or AmbiguousMatchException or TargetInvocationException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

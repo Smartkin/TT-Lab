@@ -346,9 +346,10 @@ public static class BlenderAssets
             var assetManager = AssetManager.Get();
             var left = kind.Where(asset => assetManager.DoesAssetExist(asset.URI) && editors?.IsShown(asset.URI) != true).ToList();
             var used = UsersOf(left, owner);
+            // What a prefab or a script still names stays without asking, the cleanup is what a Blender sync does on its own
             foreach (var asset in left.Where(asset => !used(asset)))
             {
-                if (await AssetDeletion.DeleteAsync(asset))
+                if (await AssetDeletion.DeleteAsync(asset, unlessNamed: true))
                 {
                     Log.WriteLine($"Deleted {asset.Alias} made in Blender, {owner.Alias} doesn't draw it any more");
                 }

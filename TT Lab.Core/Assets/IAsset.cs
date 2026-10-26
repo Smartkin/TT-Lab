@@ -147,7 +147,13 @@ public interface IAsset : IDocumentModel
     /// Path to asset's data
     /// </summary>
     String Data { get; }
-    
+
+    /// <summary>
+    /// The extensions (with their dots) of the JSON files the asset keeps next to its data file, its sidecars (a behaviour graph's blueprint
+    /// layout, .blab): they move, are copied and are deleted with it, and never count for the build. None for most assets
+    /// </summary>
+    IReadOnlyList<String> SidecarExtensions { get; }
+
     public bool MarkedForDeletion { get; }
     
     /// <summary>

@@ -35,7 +35,7 @@ public sealed record OverrideLayer(string Name, LabURI Package, string Root, boo
 public sealed class LayerOverride
 {
     internal LayerOverride(OverrideLayer layer, string filePath, OverrideFile @override, OverrideDelta applicable, string? replacementPath,
-        string? replacementLoadPath)
+        string? replacementLoadPath, IReadOnlyDictionary<string, OverrideDelta>? sidecars = null)
     {
         Layer = layer;
         FilePath = filePath;
@@ -43,6 +43,7 @@ public sealed class LayerOverride
         (Metadata, Data) = applicable.SplitData();
         ReplacementPath = replacementPath;
         ReplacementLoadPath = replacementLoadPath;
+        Sidecars = sidecars ?? new Dictionary<string, OverrideDelta>();
     }
 
     public OverrideLayer Layer { get; }
@@ -68,6 +69,11 @@ public sealed class LayerOverride
     /// The data file that takes the place of the data below, none when the layer has none of its own
     /// </summary>
     public string? ReplacementPath { get; }
+
+    /// <summary>
+    /// What it changes in the asset's sidecars by their extensions, the ones the asset's type keeps (<see cref="IAsset.SidecarExtensions"/>)
+    /// </summary>
+    public IReadOnlyDictionary<string, OverrideDelta> Sidecars { get; }
 
     // Relative to the project's folder, like an asset's own data file
     internal string? ReplacementLoadPath { get; }
@@ -294,7 +300,33 @@ public sealed class OverrideStore
         }
 
         return new LayerOverride(layer, file, @override, Applicable(file, @override), replacement,
-            replacement == null ? null : Path.GetRelativePath(_project.ProjectPath, replacement));
+            replacement == null ? null : Path.GetRelativePath(_project.ProjectPath, replacement), ApplicableSidecars(file, @override));
+    }
+
+    // The sidecars' changes of the extensions the asset's type keeps, the others told and left out. Their paths are the sidecar's own JSON's,
+    // which has no links
+    private IReadOnlyDictionary<string, OverrideDelta> ApplicableSidecars(string file, OverrideFile @override)
+    {
+        if (@override.Sidecars.Count == 0)
+        {
+            return new Dictionary<string, OverrideDelta>();
+        }
+
+        var kept = TypeKeys.ResolveAsset(@override.Type) is { } assetType ? AssetFileKinds.SidecarExtensionsOf(assetType) : [];
+        var applicable = new Dictionary<string, OverrideDelta>(StringComparer.Ordinal);
+        foreach (var (extension, delta) in @override.Sidecars)
+        {
+            if (kept.Contains(extension))
+            {
+                applicable[extension] = delta;
+            }
+            else
+            {
+                Tell($"sidecar|{file}|{extension}", $"{file} changes {@override.Asset}'s {extension} file, which an asset of its type doesn't have: it's left out");
+            }
+        }
+
+        return applicable;
     }
 
     // What no override changes is left out of what's applied and told: what makes the asset an asset of its package, which the package's
@@ -624,6 +656,59 @@ public sealed class OverrideStore
         var document = new JObject { [AssetOverrides.DataProperty] = data };
         Apply(document, asset.URI, ListRules.For(asset.GetType(), dataType), layers.Select(layer => (layer.Layer, layer.Data)));
         return document[AssetOverrides.DataProperty]!;
+    }
+
+    /// <summary>
+    /// The asset's sidecar of the extension (<see cref="IAsset.SidecarExtensions"/>) as its own file and the layers below the project's make
+    /// it, what the project's override of it is worked out against: none when it has no file and no layer below changes it. The root is the
+    /// type its JSON is of (<see cref="ISidecarData.SidecarRoot"/>), which tells what its lists are kept by, its data's when none is given.
+    /// A file that isn't a JSON object is a <see cref="JsonException"/>
+    /// </summary>
+    public JObject? SidecarBaseline(IAsset asset, string extension, Type? root = null) => Sidecar(asset, extension, root, LayersOf(asset).Where(layer => !layer.Layer.IsWritable));
+
+    /// <summary>
+    /// The asset's sidecar of the extension as its own file and every layer make it, what its data reads (<see cref="AbstractAssetData.Load"/>):
+    /// none when it has no file and no layer changes it
+    /// </summary>
+    public JObject? EffectiveSidecar(IAsset asset, string extension, Type? root = null) => Sidecar(asset, extension, root, LayersOf(asset));
+
+    /// <summary>
+    /// Whether the project's own layer changes the asset's sidecar of the extension, or any of its sidecars without one
+    /// </summary>
+    public bool HasSidecarDelta(IAsset asset, string? extension = null)
+    {
+        return ProjectOverrideOf(asset) is { } own && (extension == null ? own.Sidecars.Count > 0 : own.Sidecars.ContainsKey(extension));
+    }
+
+    // What a layer can't do is told once, like the asset's values (the layers below changed: an element it changes isn't there any more)
+    private JObject? Sidecar(IAsset asset, string extension, Type? root, IEnumerable<LayerOverride> layers)
+    {
+        if (asset is not SerializableAsset own)
+        {
+            return null;
+        }
+
+        var sidecar = SidecarFiles.Read(own.SidecarPath(extension));
+        var changes = layers.Where(layer => layer.Sidecars.ContainsKey(extension)).ToList();
+        if (changes.Count == 0)
+        {
+            return sidecar;
+        }
+
+        sidecar ??= new JObject();
+        var rules = (root ?? AssetFiles.SidecarRootOf(asset, extension)) is { } type ? ListRules.For(type) : ListRules.None;
+        var conflicts = new OverrideConflicts();
+        foreach (var layer in changes)
+        {
+            LayerApply.ApplySidecar(sidecar, layer.Sidecars[extension], rules, conflicts, layer.Layer.Name);
+        }
+
+        foreach (var conflict in conflicts.Found)
+        {
+            Tell($"conflict|{asset.URI}|{extension}|{conflict}", $"The override of {asset.URI}'s {extension} file: {conflict}");
+        }
+
+        return sidecar;
     }
 
     /// <summary>
@@ -959,6 +1044,48 @@ public sealed class OverrideStore
             if (asset is SerializableAsset serializable)
             {
                 serializable.ReadSaved();
+            }
+        }
+
+        if (editors?.IsShown(asset.URI) != true)
+        {
+            asset.UnloadData();
+        }
+
+        TellLayerChanged([asset]);
+        if (editors != null)
+        {
+            MainThread.Current.Post(() => _ = editors.ShowChangedAssets([asset]));
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Takes the project's changes of the asset's sidecar of the extension out of its override, which goes once it changes nothing else: the
+    /// editors showing the asset close first, asking about their unsaved changes like for taking the whole override away
+    /// (<see cref="RevertAsync"/>), then its data is let go of so what reads it next reads the sidecar the layers below make. False when the
+    /// project's override doesn't change the sidecar or closing the editors was cancelled, which leaves everything as it was
+    /// </summary>
+    public async Task<bool> RevertSidecarAsync(IAsset asset, string extension)
+    {
+        if (!HasSidecarDelta(asset, extension))
+        {
+            return false;
+        }
+
+        var editors = EditorHost.Current;
+        if (editors != null && !await editors.CloseEditorsReferencing(new HashSet<LabURI> { asset.URI }))
+        {
+            Log.WriteLine($"Putting back {asset.Alias}'s {extension} file was cancelled.");
+            return false;
+        }
+
+        lock (WriteLockOf(asset.URI))
+        {
+            if (!OverrideWriter.DropSidecar(this, asset, extension))
+            {
+                return false;
             }
         }
 

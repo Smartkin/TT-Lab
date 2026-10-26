@@ -328,6 +328,11 @@ public static class LegacyConversion
             {
                 plan.Copies.Add((data, Path.Combine(copy.FullPath, copy.Data)));
             }
+
+            foreach (var extension in stray.SidecarExtensions.Where(extension => File.Exists(stray.SidecarPath(extension))))
+            {
+                plan.Copies.Add((stray.SidecarPath(extension), Path.Combine(copy.FullPath, $"{copy.Name}{extension}")));
+            }
         }
 
         plan.Overrides = overrides.Count;
@@ -408,7 +413,7 @@ public static class LegacyConversion
             }
         }
 
-        var file = new OverrideFile { Asset = asset.URI, Type = TypeKeys.KeyOf(asset.GetType()), Delta = delta, Data = replacement };
+        var file = new OverrideFile { Asset = asset.URI, Type = TypeKeys.KeyOf(asset.GetType()), Delta = delta, Data = replacement, Sidecars = SidecarsOf(project, store, asset, fresh) };
         if (!file.IsEmpty)
         {
             return (path, file);
@@ -420,6 +425,29 @@ public static class LegacyConversion
         }
 
         return null;
+    }
+
+    // The asset's sidecars as the project has them, the file in place with the project's override's changes, against the fresh unpack's,
+    // diffed like JSON data: none of one the project has no file or changes of
+    private static SortedDictionary<string, OverrideDelta> SidecarsOf(Project project, OverrideStore store, SerializableAsset asset, string fresh)
+    {
+        var sidecars = new SortedDictionary<string, OverrideDelta>(StringComparer.Ordinal);
+        foreach (var extension in asset.SidecarExtensions)
+        {
+            if (store.EffectiveSidecar(asset, extension) is not { } current)
+            {
+                continue;
+            }
+
+            var root = AssetFiles.SidecarRootOf(asset, extension);
+            var below = SidecarFiles.Read(FreshPathOf(project, fresh, asset.SidecarPath(extension))) ?? new Newtonsoft.Json.Linq.JObject();
+            if (LayerDiff.Of(below, current, root == null ? ListRules.None : ListRules.For(root)) is { IsEmpty: false } delta)
+            {
+                sidecars[extension] = delta;
+            }
+        }
+
+        return sidecars;
     }
 
     // The project's files that link to what moves (by the URIs the map has): its own packages' assets, overrides and model files, and its
@@ -593,7 +621,8 @@ public static class LegacyConversion
                 continue;
             }
 
-            if (wanted.Contains(InPackage(folder, MetadataPathOf(asset))) || wanted.Contains(InPackage(folder, Path.Combine(project.ProjectPath, asset.RetailDataLoadPath))))
+            if (wanted.Contains(InPackage(folder, MetadataPathOf(asset))) || wanted.Contains(InPackage(folder, Path.Combine(project.ProjectPath, asset.RetailDataLoadPath))) ||
+                asset.SidecarExtensions.Any(extension => wanted.Contains(InPackage(folder, asset.SidecarPath(extension)))))
             {
                 yield return asset;
             }

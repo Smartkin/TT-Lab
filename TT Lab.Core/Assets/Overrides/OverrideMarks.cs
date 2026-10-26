@@ -26,6 +26,10 @@ public enum OverrideKinds
     /// A chunk's own values of the assets it shares
     /// </summary>
     ChunkValues = 0x4,
+    /// <summary>
+    /// Changes of its sidecars: a behaviour graph's blueprint layout, an override of its own (decision 10 of the blueprints' plan)
+    /// </summary>
+    Layout = 0x8,
 }
 
 /// <summary>
@@ -65,15 +69,20 @@ public static class OverrideMarks
             kinds |= OverrideKinds.DataFile;
         }
 
+        if (own.Sidecars.Count > 0)
+        {
+            kinds |= OverrideKinds.Layout;
+        }
+
         return kinds;
     }
 
     /// <summary>
-    /// What the kinds are in words: "values, data file and chunk's own values"
+    /// What the kinds are in words: "values, data file, chunk's own values and blueprint layout"
     /// </summary>
     public static string Describe(OverrideKinds kinds)
     {
-        var parts = new[] { (OverrideKinds.Values, "values"), (OverrideKinds.DataFile, "data file"), (OverrideKinds.ChunkValues, "chunk's own values") }
+        var parts = new[] { (OverrideKinds.Values, "values"), (OverrideKinds.DataFile, "data file"), (OverrideKinds.ChunkValues, "chunk's own values"), (OverrideKinds.Layout, "blueprint layout") }
             .Where(kind => kinds.HasFlag(kind.Item1)).Select(kind => kind.Item2).ToList();
         return parts.Count <= 1 ? string.Join(string.Empty, parts) : $"{string.Join(", ", parts[..^1])} and {parts[^1]}";
     }
