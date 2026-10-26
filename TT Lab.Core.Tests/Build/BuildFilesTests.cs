@@ -1,8 +1,10 @@
 using TT_Lab.AssetData.Global;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Project;
 using TT_Lab.Tests.Support;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Enumerations;
@@ -38,6 +40,34 @@ public sealed class BuildFilesTests : IDisposable
     public void Dispose() => _project.Dispose();
 
     private TT_Lab.Project.Project Project => _project.Project;
+
+    // The IDs given to the animations of chunks the project doesn't have (an install's of other mods) are let go of by a build of what it has,
+    // so the IDs the next animations get don't depend on what was built before; a chunk built alone (Play's) keeps them, the build folder can
+    // still have those chunks
+    [Fact]
+    public void ABuildOfWhatTheProjectHasLetsGoOfTheAnimationIdsOfChunksItHasnt()
+    {
+        Project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+        var ids = AnimationIds.Load(Project.ProjectPath, GamePlatform.PS2, []);
+        var dance = ids.KeyOf([9, 9, 9]);
+        var id = ids.IdOf(dance, 7, "Gone's dance").ToString("X");
+        var cache = BuildCache.Load(Project.ProjectPath, _project.AssetManager);
+        cache.AnimationIds = ids;
+        var output = Path.Combine(Project.ProjectPath, "build", "archives", "Levels", "mods", "gone.rm2");
+        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+        File.WriteAllText(output, "another install's chunk");
+        cache.Record("chunk:res://Mod/levels/mods/gone", [], [output], animations: new Dictionary<string, UInt32> { [dance] = Convert.ToUInt32(id, 16) });
+        cache.Save();
+        ids.Save();
+        bool StillGiven() => AnimationIds.Load(Project.ProjectPath, GamePlatform.PS2, []).StillGives(dance, id);
+
+        Project.PackChunk(_project.AssetManager.GetAllAssetsOf<LevelChunk>().Single().URI);
+        Assert.True(StillGiven());
+
+        Project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+        Assert.False(StillGiven());
+        Assert.False(File.Exists(output));
+    }
 
     [Fact]
     public void TheVersionsFilesAreWhatItsImageIsMadeOf()

@@ -58,8 +58,18 @@ public sealed class Pcsx2Session : IGameSession
     /// </summary>
     public event Action? Exited;
 
-    // PCSX2 started on the executable, its game settings and patches written already (Pcsx2Service writes them)
+    // PCSX2 started on the executable with the game settings and patches the session drives the game by (HostFs, PINE on TT Lab's slot, the
+    // level select of the PAL release), written first: what boots a project's dev folder outside Play (the round trip harness)
     public static Pcsx2Session Launch(Pcsx2Install install, GameRelease release, string executable, string discImage, string startChunk,
+        IReadOnlyList<string>? extraArguments = null)
+    {
+        install.WriteGameSettings(release);
+        install.WritePatches(release);
+        return Start(install, release, executable, discImage, startChunk, extraArguments);
+    }
+
+    // PCSX2 started, its game settings and patches written already: Pcsx2Service writes them before its seam starts the session
+    internal static Pcsx2Session Start(Pcsx2Install install, GameRelease release, string executable, string discImage, string startChunk,
         IReadOnlyList<string>? extraArguments = null)
     {
         var process = Process.Start(install.StartInfo(executable, discImage, extraArguments)) ?? throw new IOException("PCSX2 didn't start");

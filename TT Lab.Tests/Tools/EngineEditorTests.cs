@@ -298,6 +298,38 @@ public sealed class EngineEditorTests : IDisposable
         Assert.False(EngineFolder.Of(project.Project).Exists);
     }
 
+    // engine.json that doesn't read (a newer format, a merge's conflict markers) isn't a setup that didn't finish: Add says why, the folder opens
+    // to fix it and nothing offers to remove it with its C++ changes (chunk 7b's low)
+    [AvaloniaFact]
+    public async Task AnEngineJsonThatDoesntReadIsNeverRemoved()
+    {
+        using var engine = new FakeEngine();
+        engine.MakeOwnToolchain();
+        engine.MakeOwnPython();
+        using var project = new TestProject(legacy: false);
+        project.Project.DiscContentPathPS2 = engine.MakeDisc();
+        var folder = await EngineSetup.AddAsync(project.Project, null, CancellationToken.None);
+        File.WriteAllText(folder.InfoPath, "<<<<<<< HEAD\n" + File.ReadAllText(folder.InfoPath));
+        using var shell = new TestShell(project.Manager, project.Tree);
+        var context = new CommandContext(shell.Shell);
+        var add = ShellMenus.All.Single(entry => entry.Id == "tt-lab.project.add-engine-sources");
+        var open = ShellMenus.All.Single(entry => entry.Id == "tt-lab.project.open-engine-sources");
+        var remove = ShellMenus.All.Single(entry => entry.Id == "tt-lab.project.remove-engine-sources");
+
+        Assert.Equal("Add Engine Sources...", add.HeaderOf!(context));
+        Assert.Contains("doesn't read", add.WhyDisabled!(context));
+        Assert.Null(open.WhyDisabled!(context));
+        Assert.Contains("doesn't read", remove.WhyDisabled!(context));
+        EngineCommands.Ask = (_, _, _) => Task.FromResult<int?>(0);
+        await remove.Run(context);
+        Assert.True(folder.Exists);
+
+        // Without engine.json at all it's a setup that stopped before writing it, which Remove takes away
+        File.Delete(folder.InfoPath);
+        Assert.Equal("Finish Adding Engine Sources...", add.HeaderOf!(context));
+        Assert.Null(remove.WhyDisabled!(context));
+    }
+
     // Build > Cancel Engine Build is offered while a build runs and stops it
     [AvaloniaFact]
     public async Task CancelEngineBuildStopsTheBuildThatRuns()

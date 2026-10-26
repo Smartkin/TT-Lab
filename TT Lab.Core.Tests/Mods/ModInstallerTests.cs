@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Overrides;
 using TT_Lab.Discs;
@@ -7,6 +8,7 @@ using TT_Lab.Mods.Install;
 using TT_Lab.Patching;
 using TT_Lab.Project;
 using TT_Lab.Tests.Support;
+using Twinsanity.AgentLab;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives;
 using CollisionSurface = TT_Lab.Assets.Instance.CollisionSurface;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
@@ -146,6 +148,8 @@ public sealed class ModInstallerTests : IDisposable
         Assert.Equal(disc, TestFolders.Files(release.Folder));
         var cached = new RetailCache(Data).FolderOf(release.Record);
         var cache = TestFolders.Files(Path.Combine(cached, "disc"));
+        // The cache's disc is the player's
+        Assert.Equal(disc, cache);
         var retail = TestFolders.Files(Path.Combine(cached, "retail"));
         Assert.False(Directory.Exists(Path.Combine(cached, "stage")));
         Assert.True(await RetailCache.VerifyAsync(new CachedRelease(cached, release.Record)));
@@ -216,7 +220,41 @@ public sealed class ModInstallerTests : IDisposable
         Assert.NotNull(image.Find("default.xbe"));
     }
 
-    // An engine mod's patch is applied to the game's executable and checked, the patched one goes in its place
+    // An engine of a.base's: its retail executable's record, the executable the patch makes of it and the patch, agentlab.json when there are
+    // additions, built on another engine mod's changes when told
+    private static EngineManifest EngineOf(FakeRelease release, byte[] retail, byte[] built, byte[] patch, char sourcePatch, EngineBase? basedOn = null,
+        byte[]? agentLab = null)
+    {
+        return new EngineManifest
+        {
+            BaseCommit = new string('4', 40),
+            BaseTreeSha256 = new string('d', 64),
+            Release = release.Record.Id,
+            RetailExecutable = new EngineRetailExecutable(release.Record.Executable, retail.Length, Convert.ToHexString(SHA1.HashData(retail)).ToLowerInvariant(),
+                release.Record.ExecutableSha256),
+            Executable = new EngineBuiltExecutable(built.Length, Hex(SHA256.HashData(built))),
+            SourcePatch = new EngineSourcePatch(EngineManifest.SourcePatchFile, Hex(SHA256.HashData(SourcePatchOf(sourcePatch))), 1),
+            BinaryPatch = new EngineBinaryPatch(EngineManifest.BinaryPatchFileOf(release.Record.Executable), EngineManifest.BinaryPatchFormat, Hex(SHA256.HashData(patch))),
+            AgentLab = agentLab == null ? null : new EngineFile(EngineManifest.AgentLabFile, Hex(SHA256.HashData(agentLab))),
+            BasedOn = basedOn
+        };
+    }
+
+    private static byte[] SourcePatchOf(char which) => Encoding.UTF8.GetBytes($"patch {which}");
+
+    private static void GiveEngine(TestMod mod, FakeRelease release, EngineManifest engine, byte[] patch, char sourcePatch, byte[]? agentLab = null)
+    {
+        mod.Engine = engine;
+        mod.Entries[EngineManifest.SourcePatchFile] = SourcePatchOf(sourcePatch);
+        mod.Entries[EngineManifest.BinaryPatchFileOf(release.Record.Executable)] = patch;
+        if (agentLab != null)
+        {
+            mod.Entries[EngineManifest.AgentLabFile] = agentLab;
+        }
+    }
+
+    // An engine mod's patch is applied to the game's executable and checked, the patched one goes in its place; the commands and conditions it
+    // adds are the composed project's, its scripts compile with them
     [Fact]
     public async Task AnEngineModsExecutableTakesTheGamesPlace()
     {
@@ -226,30 +264,104 @@ public sealed class ModInstallerTests : IDisposable
         patched[100] ^= 0x5A;
         patched = [..patched, 1, 2, 3, 4];
         var patch = BinaryPatch.Create(retail, patched);
-        MakeMods(release, (_, first, _) =>
-        {
-            first.Engine = new EngineManifest
-            {
-                BaseCommit = new string('4', 40),
-                BaseTreeSha256 = new string('d', 64),
-                Release = release.Record.Id,
-                RetailExecutable = new EngineRetailExecutable(release.Record.Executable, retail.Length, Convert.ToHexString(SHA1.HashData(retail)).ToLowerInvariant(),
-                    release.Record.ExecutableSha256),
-                Executable = new EngineBuiltExecutable(patched.Length, Hex(SHA256.HashData(patched))),
-                SourcePatch = new EngineSourcePatch(EngineManifest.SourcePatchFile, Hex(SHA256.HashData("patch"u8)), 1),
-                BinaryPatch = new EngineBinaryPatch(EngineManifest.BinaryPatchFileOf(release.Record.Executable), EngineManifest.BinaryPatchFormat, Hex(SHA256.HashData(patch)))
-            };
-            first.Entries[EngineManifest.SourcePatchFile] = "patch"u8.ToArray();
-            first.Entries[EngineManifest.BinaryPatchFileOf(release.Record.Executable)] = patch;
-        });
+        var additions = Encoding.UTF8.GetBytes(FakeEngine.AgentLabAdditions);
+        MakeMods(release, (_, first, _) => GiveEngine(first, release, EngineOf(release, retail, patched, patch, '1', agentLab: additions), patch, '1', additions));
         var plan = Plan(release, "b.top");
         Assert.Equal("a.base", plan.Engine.Mod?.Id);
+        Assert.Empty(plan.Problems);
+
+        await new ModInstaller { MakePs2Image = MakeIso }.RunAsync(Request(release, plan));
+
+        using (var image = DiscSource.Open(Output))
+        {
+            Assert.Equal(patched, Read(image, release.Record.Executable));
+        }
+
+        Assert.Equal(retail, File.ReadAllBytes(Path.Combine(release.Folder, release.Record.Executable)));
+
+        // What the install builds with: the release's packages and the mods put together, the engine mod's commands in its definitions
+        var manifests = plan.Mods.Select(mod => mod.Manifest).ToList();
+        var store = new ModStore(Data);
+        var mods = plan.Mods.Select(mod => store.Ensure(mod.Source, ModLayers.DependencyPackages(mod.Manifest, manifests))).ToList();
+        var manager = new ProjectManager();
+        // Opening the composed project goes into its folder, the cache's, which the test deletes
+        var directory = Directory.GetCurrentDirectory();
+        try
+        {
+            var project = InstallProject.Open(manager, new CachedRelease(new RetailCache(Data).FolderOf(release.Record), release.Record), mods);
+            var definitions = project.AgentLab.DefinitionsFor(GamePlatform.PS2);
+            Assert.NotEqual(ProjectAgentLab.GamePs2, definitions);
+            Assert.False(AgentLabCompiler.Check(EngineScript, definitions).IsError);
+            Assert.True(AgentLabCompiler.Check(EngineScript, ProjectAgentLab.GamePs2).IsError);
+        }
+        finally
+        {
+            manager.CloseProject();
+            Directory.SetCurrentDirectory(directory);
+        }
+    }
+
+    private const string EngineScript =
+        "behaviour TEST_BEHAVIOUR {\n" +
+        "   state State_0() {\n" +
+        "      if IsOnTheMoon(3) > 0.5 {\n" +
+        "         SetMoonGravity(0.5, {instant = true, kind = 3});\n" +
+        "      }\n" +
+        "   }\n" +
+        "}\n";
+
+    // Of a chain of engine mods the last one's patch is used, its changes including the ones it's built on
+    [Fact]
+    public async Task TheLastEngineModOfAChainIsUsed()
+    {
+        using var release = FakeRelease.Make();
+        var retail = File.ReadAllBytes(Path.Combine(release.Folder, release.Record.Executable));
+        byte[] Changed(int at)
+        {
+            var bytes = retail.ToArray();
+            bytes[at] ^= 0x5A;
+            return bytes;
+        }
+
+        var builtOnA = Changed(100);
+        var builtOnB = Changed(100);
+        builtOnB[200] ^= 0x33;
+        var patchA = BinaryPatch.Create(retail, builtOnA);
+        var patchB = BinaryPatch.Create(retail, builtOnB);
+        MakeMods(release, (_, first, second) =>
+        {
+            GiveEngine(first, release, EngineOf(release, retail, builtOnA, patchA, 'a'), patchA, 'a');
+            GiveEngine(second, release, EngineOf(release, retail, builtOnB, patchB, 'b', new EngineBase("a.base", "1.0.0", Hex(SHA256.HashData(SourcePatchOf('a'))))), patchB, 'b');
+        });
+        var plan = Plan(release, "b.top");
+        Assert.Equal(["a.base", "b.top"], plan.Engine.Chain.Select(mod => mod.Id));
 
         await new ModInstaller { MakePs2Image = MakeIso }.RunAsync(Request(release, plan));
 
         using var image = DiscSource.Open(Output);
-        Assert.Equal(patched, Read(image, release.Record.Executable));
-        Assert.Equal(retail, File.ReadAllBytes(Path.Combine(release.Folder, release.Record.Executable)));
+        Assert.Equal(builtOnB, Read(image, release.Record.Executable));
+    }
+
+    // A binary patch making another executable than its manifest names is refused before anything is put together of it, the image as it was
+    [Fact]
+    public async Task AnEnginePatchOfAnotherExecutableIsRefused()
+    {
+        using var release = FakeRelease.Make();
+        var retail = File.ReadAllBytes(Path.Combine(release.Folder, release.Record.Executable));
+        var named = retail.ToArray();
+        named[100] ^= 0x5A;
+        var other = retail.ToArray();
+        other[300] ^= 0x11;
+        var patch = BinaryPatch.Create(retail, other);
+        MakeMods(release, (_, first, _) => GiveEngine(first, release, EngineOf(release, retail, named, patch, '1'), patch, '1'));
+        Directory.CreateDirectory(Path.GetDirectoryName(Output)!);
+        File.WriteAllText(Output, "the last image");
+
+        var refusal = await Assert.ThrowsAsync<ModInstallException>(() => new ModInstaller { MakePs2Image = MakeIso }.RunAsync(Request(release, Plan(release, "b.top"))));
+
+        Assert.Equal(InstallPhase.Image, refusal.Phase);
+        Assert.Contains("makes another executable than the one its manifest names", refusal.Message);
+        Assert.Equal("the last image", File.ReadAllText(Output));
     }
 
     // Cancelled while it builds, the image the last install made stays as it was

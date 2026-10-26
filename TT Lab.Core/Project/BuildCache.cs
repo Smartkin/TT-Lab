@@ -258,13 +258,15 @@ public sealed class BuildCache
     }
 
     /// <summary>
-    /// The keys of the animations every output the cache knows has (<see cref="Assets.Factory.AnimationIds.KeyOf"/>)
+    /// The keys of the animations every output the cache knows has (<see cref="Assets.Factory.AnimationIds.KeyOf"/>), or the outputs of the
+    /// entries given (a build that takes out what the project no longer has: an install's chunks of other mods)
     /// </summary>
-    public IReadOnlyCollection<string> RecordedAnimations()
+    public IReadOnlyCollection<string> RecordedAnimations(IReadOnlySet<string>? entries = null)
     {
         lock (_lock)
         {
-            return _manifest.Entries.Values.SelectMany(entry => entry.Dependencies.Keys).Where(AnimationIds.IsKey).ToHashSet();
+            return _manifest.Entries.Where(entry => entries == null || entries.Contains(entry.Key)).SelectMany(entry => entry.Value.Dependencies.Keys)
+                .Where(AnimationIds.IsKey).ToHashSet();
         }
     }
 

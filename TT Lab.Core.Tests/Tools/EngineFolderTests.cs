@@ -50,6 +50,29 @@ public sealed class EngineFolderTests
         return lines;
     }
 
+    // engine.json that doesn't read is said, never taken for a setup that didn't finish; a folder without one is
+    [Fact]
+    public async Task AnEngineJsonThatDoesntReadIsNoUnfinishedSetup()
+    {
+        var (engine, project) = Setup();
+        using (engine)
+        using (project)
+        {
+            var folder = await EngineSetup.AddAsync(project.Project, null, CancellationToken.None);
+            Assert.Null(folder.UnreadableInfo);
+            File.WriteAllText(folder.InfoPath, "{ \"Format\": 9 }");
+
+            Assert.False(folder.IsComplete);
+            Assert.False(folder.IsUnfinished);
+            Assert.Contains("doesn't read", folder.UnreadableInfo);
+            Assert.Contains("The engine sources stay as they are until it reads again", EngineFolder.WhyNotAddable(project.Project));
+
+            File.Delete(folder.InfoPath);
+            Assert.Null(folder.UnreadableInfo);
+            Assert.True(folder.IsUnfinished);
+        }
+    }
+
     [Fact]
     public void OnlyThePal101RetailExecutableGetsEngineSources()
     {

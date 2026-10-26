@@ -3,12 +3,11 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using TT_Lab.Discs;
-using TT_Lab.Patching;
 using TT_Lab.Project;
+using TT_Lab.Tools.Engine.Mods;
 using TT_Lab.Tools.Install;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
@@ -274,8 +273,8 @@ public sealed class ModInstaller(ProjectManager? manager = null)
         }
     }
 
-    // The engine mod's executable in place of the disc's (the last of the chain's patch applied to the game's), checked before and after:
-    // none without an engine mod
+    // The engine mod's executable in place of the disc's (the last of the chain's patch applied to the game's, EngineInstall): the mod's files
+    // checked against its section first and the patched executable after, written into the install's build folder: none without an engine mod
     private static IReadOnlyDictionary<string, string>? EngineExecutable(InstallPlan plan, IReadOnlyList<LoadedMod> mods, CachedRelease release)
     {
         if (plan.Engine.Mod is not { Engine: { } engine } mod)
@@ -284,42 +283,31 @@ public sealed class ModInstaller(ProjectManager? manager = null)
         }
 
         var folder = mods.Single(loaded => loaded.Id == mod.Id).Root;
-        var retailPath = DiscStaging.PathFor(release.DiscFolder, engine.RetailExecutable.Name);
-        var retail = File.ReadAllBytes(retailPath);
-        if (!Sha256Is(retail, engine.RetailExecutable.Sha256))
+        var problems = EngineInstall.Verify(mod.Name, engine, entry => File.Exists(EngineMods.FileOf(folder, entry)) ? File.OpenRead(EngineMods.FileOf(folder, entry)) : null);
+        if (problems.Count > 0)
         {
-            throw new ModInstallException(InstallPhase.Image, $"{mod.Name}'s engine changes are made on another {engine.RetailExecutable.Name} than the disc's");
+            throw new ModInstallException(InstallPhase.Image, string.Join("; ", problems));
         }
 
-        var patch = File.ReadAllBytes(Path.Combine(folder, engine.BinaryPatch.File.Replace('/', Path.DirectorySeparatorChar)));
-        if (!Sha256Is(patch, engine.BinaryPatch.Sha256))
-        {
-            throw new ModInstallException(InstallPhase.Image, $"{mod.Name}'s {engine.BinaryPatch.File} isn't the one its manifest names");
-        }
-
+        var retail = File.ReadAllBytes(DiscStaging.PathFor(release.DiscFolder, engine.RetailExecutable.Name));
         byte[] built;
         try
         {
-            built = BinaryPatch.Apply(retail, patch);
+            using var patch = File.OpenRead(EngineMods.FileOf(folder, engine.BinaryPatch.File));
+            built = EngineInstall.BuildExecutable(mod.Name, engine, patch, retail);
         }
         catch (InvalidDataException exception)
         {
-            throw new ModInstallException(InstallPhase.Image, $"{mod.Name}'s engine patch can't be applied: {exception.Message}", exception);
+            throw new ModInstallException(InstallPhase.Image, exception.Message, exception);
         }
 
-        if (built.Length != engine.Executable.Size || !Sha256Is(built, engine.Executable.Sha256))
-        {
-            throw new ModInstallException(InstallPhase.Image, $"{mod.Name}'s engine patch makes another executable than the one it was built of");
-        }
-
-        var executable = Path.Combine(release.InstallFolder, "engine", engine.RetailExecutable.Name);
+        // In the build folder: a folder named engine is a project's engine sources
+        var executable = Path.Combine(release.InstallFolder, "build", "engine", engine.RetailExecutable.Name);
         Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
         File.WriteAllBytes(executable, built);
         Log.WriteLine($"{mod.Name}'s engine: {engine.RetailExecutable.Name} patched");
         return new Dictionary<string, string> { [engine.RetailExecutable.Name] = executable };
     }
-
-    private static bool Sha256Is(byte[] bytes, string sha256) => string.Equals(Convert.ToHexString(SHA256.HashData(bytes)), sha256, StringComparison.OrdinalIgnoreCase);
 
     private static void EmptyFolder(string folder)
     {

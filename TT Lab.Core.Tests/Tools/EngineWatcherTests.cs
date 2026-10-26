@@ -75,6 +75,11 @@ public sealed class EngineWatcherTests : IDisposable
     [InlineData("configure.py", EngineChanges.Sources)]
     [InlineData("tools/split.py", EngineChanges.Sources)]
     [InlineData("tools/fix_asm.py", EngineChanges.Sources)]
+    [InlineData("retired.txt", EngineChanges.Sources)]
+    [InlineData("fragments.txt", EngineChanges.Sources)]
+    [InlineData("ps2sdk.txt", EngineChanges.Sources)]
+    [InlineData("tools/make_ld.py", EngineChanges.Sources)]
+    [InlineData("tools/ps2_crc.py", EngineChanges.Sources)]
     [InlineData("agentlab.json", EngineChanges.AgentLab)]
     [InlineData("build/SLES_525.68.elf", EngineChanges.None)]
     [InlineData("build/tt-lab/state.json", EngineChanges.None)]
@@ -122,28 +127,35 @@ public sealed class EngineWatcherTests : IDisposable
         }));
     }
 
+    // The writes come 50 ms apart and the settle time is 2 s: a loaded test host stalled for more than the 1 s it was between two of them, and the
+    // changes were told twice
     [Fact]
     public async Task ChangesInARowAreToldOnceTheyStop()
     {
         MakeEngine();
-        using var watcher = new EngineWatcher(_project, EngineChanges.Sources | EngineChanges.AgentLab, TimeSpan.FromSeconds(1));
+        var settle = TimeSpan.FromSeconds(2);
+        using var watcher = new EngineWatcher(_project, EngineChanges.Sources | EngineChanges.AgentLab, settle);
         var told = new ConcurrentQueue<EngineChanges>();
         watcher.Changed += told.Enqueue;
 
         for (var write = 0; write < 5; write++)
         {
             File.AppendAllText(Path.Combine(Engine, "src", "game", "a.cpp"), "// more\n");
+            if (write == 2)
+            {
+                Write(Path.Combine(Engine, "agentlab.json"), "{}");
+            }
+
             await Task.Delay(50);
         }
 
-        Write(Path.Combine(Engine, "agentlab.json"), "{}");
         var waited = System.Diagnostics.Stopwatch.StartNew();
-        while (told.IsEmpty && waited.Elapsed < TimeSpan.FromSeconds(10))
+        while (told.IsEmpty && waited.Elapsed < TimeSpan.FromSeconds(15))
         {
             await Task.Delay(20);
         }
 
-        await Task.Delay(1500);
+        await Task.Delay(settle + TimeSpan.FromMilliseconds(500));
         Assert.Equal([EngineChanges.Sources | EngineChanges.AgentLab], told);
     }
 
@@ -173,18 +185,20 @@ public sealed class EngineWatcherTests : IDisposable
         Assert.Equal(EngineChanges.None, await ToldAsync(watcher, () => Directory.CreateDirectory(Path.Combine(_project, "engines"))));
     }
 
+    // Disposed well within the settle time of the change it saw (a loaded test host took the 300 ms it had before for 50)
     [Fact]
     public async Task ADisposedWatcherTellsNothing()
     {
         MakeEngine();
-        var watcher = new EngineWatcher(_project, EngineChanges.Sources, TimeSpan.FromMilliseconds(300));
+        var settle = TimeSpan.FromSeconds(2);
+        var watcher = new EngineWatcher(_project, EngineChanges.Sources, settle);
         var told = new ConcurrentQueue<EngineChanges>();
         watcher.Changed += told.Enqueue;
 
         File.AppendAllText(Path.Combine(Engine, "src", "game", "a.cpp"), "int b;\n");
-        await Task.Delay(50);
+        await Task.Delay(100);
         watcher.Dispose();
-        await Task.Delay(600);
+        await Task.Delay(settle + TimeSpan.FromMilliseconds(500));
 
         Assert.Empty(told);
     }
