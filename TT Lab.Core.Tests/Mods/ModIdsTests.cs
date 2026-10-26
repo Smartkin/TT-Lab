@@ -42,7 +42,7 @@ public sealed class ModIdsTests : IDisposable
 
     private void Place(LevelChunk chunk, GameObject gameObject, UInt32 id)
     {
-        var instance = _project.Add(new ObjectInstance { Chunk = chunk.AdditionalPath, LayoutID = 0 }, $"Instance {id}", id, Project.Ps2Package);
+        var instance = _project.Add(new ObjectInstance { Chunk = chunk.AdditionalPath!, LayoutID = 0 }, $"Instance {id}", id, Project.Ps2Package);
         instance.SetData(new ObjectInstanceData(instance) { ObjectId = gameObject.URI });
         chunk.ChunkResources.Add(instance.URI);
     }

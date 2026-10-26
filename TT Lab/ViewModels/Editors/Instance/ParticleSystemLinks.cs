@@ -361,7 +361,7 @@ internal sealed class ParticleSystemLinks
 
         PropertyNode? Find(PropertyNode node)
         {
-            if (ReferenceEquals(node.Target, data) && node.Metadata.PropertyInfo.Name == property)
+            if (ReferenceEquals(node.Target, data) && node.Metadata?.PropertyInfo.Name == property)
             {
                 return node;
             }

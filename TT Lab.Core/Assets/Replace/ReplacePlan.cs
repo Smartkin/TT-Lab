@@ -321,9 +321,12 @@ public sealed class ReplacePlan
             return $"{asset.Alias} has the ID {id}, which the place reads as {(IsSame(spec.None) ? "none" : "any")}";
         }
 
-        return spec.Kind == Twinsanity.AgentLab.AgentLabReferenceKind.Object
-            ? $"{asset.Alias} has the ID {id}, past 0x7FFF: the game tells objects apart by their IDs' low 15 bits"
-            : $"{asset.Alias} has the ID {id}, which a state's child behaviour can't hold";
+        return spec.Kind switch
+        {
+            Twinsanity.AgentLab.AgentLabReferenceKind.Object => $"{asset.Alias} has the ID {id}, past 0x7FFF: the game tells objects apart by their IDs' low 15 bits",
+            Twinsanity.AgentLab.AgentLabReferenceKind.Behaviour => $"{asset.Alias} has the ID {id}, which a state's child behaviour can't hold",
+            _ => $"{asset.Alias} has the ID {id}, which the place can't hold"
+        };
     }
 
     private static ReplaceUsage Skipped(ReplaceUsage usage, ReplaceSkip skip, string reason, LinkChecks check = LinkChecks.None) =>
