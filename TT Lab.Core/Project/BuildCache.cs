@@ -13,8 +13,8 @@ namespace TT_Lab.Project;
 
 // Remembers which assets every build output was made from, so outputs whose assets didn't change are reused by the next build.
 // An asset's fingerprint is its metadata plus its data file's contents and its overrides' files (a game's asset's values and data the
-// project's package has, OverrideStore), an override file without its sidecars' changes and no sidecar at all: a blueprint's layout never
-// changes what's built (OverrideFile.GameHash). Assets whose data is loaded when the build starts can have unsaved changes so they always count as
+// project's package has, OverrideStore), an override file without its sidecars' changes (one of nothing else not at all) and no sidecar at
+// all: a blueprint's layout never changes what's built (OverrideFile.GameHash). Assets whose data is loaded when the build starts can have unsaved changes so they always count as
 // changed. The tool's own fingerprint covers TT Lab's code and definition files and the plugins the project needs (their IDs, versions and
 // core parts' module version IDs), so updating TT Lab or one of them invalidates every output. Values an output depends on besides assets are
 // recorded by their keys (a build step's step:<id> <chunk>, TrackValues) and compared with what they are now
@@ -74,6 +74,11 @@ public sealed class BuildCache
         _manifest.Version = CacheVersion;
         _manifest.ToolFingerprint = toolFingerprint;
         _manifest.Entries.Clear();
+        // What a build reads of an override file is TT Lab's code's to say, another TT Lab hashes them again
+        foreach (var key in _manifest.FileHashes.Keys.Where(key => key.StartsWith(GameHashPrefix, StringComparison.Ordinal)).ToList())
+        {
+            _manifest.FileHashes.Remove(key);
+        }
     }
 
     // The overrides are the open project's unless others are given
@@ -307,10 +312,15 @@ public sealed class BuildCache
                 hash.AppendData(Encoding.UTF8.GetBytes(GetFileHash(dataPath)));
             }
 
-            // What the project's overrides change of a game's asset, its values and a file in place of its data
+            // What the project's overrides change of a game's asset, its values and a file in place of its data. An override of nothing but
+            // sidecars has no game hash: made or taken away, it changes nothing the build reads
             foreach (var file in _overrides?.FilesOf(asset) ?? [])
             {
-                hash.AppendData(Encoding.UTF8.GetBytes(!File.Exists(file) ? "-" : IsOverrideFile(file) ? GetFileHash(file, OverrideFile.GameHash) : GetFileHash(file)));
+                var fileHash = !File.Exists(file) ? "-" : IsOverrideFile(file) ? GetFileHash(file, OverrideFile.GameHash) : GetFileHash(file);
+                if (fileHash.Length > 0)
+                {
+                    hash.AppendData(Encoding.UTF8.GetBytes(fileHash));
+                }
             }
 
             fingerprint = Convert.ToHexString(hash.GetHashAndReset());

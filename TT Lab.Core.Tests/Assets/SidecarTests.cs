@@ -496,6 +496,42 @@ public sealed class SidecarTests : IDisposable
         Assert.False(LoadCache().IsUpToDate(key, [output]));
     }
 
+    // An override of nothing but a sidecar is no layer of the asset for the build, made from nothing or taken away
+    [Fact]
+    public async Task AnOverrideOfALayoutAloneComingAndGoingKeepsTheBuildCache()
+    {
+        Open(legacy: false);
+        var game = AddSide("Game", 1, Layout(("A", 1)));
+        Project.WriteRetail();
+        game.UnloadData();
+        var output = Path.Combine(Project.Project.ProjectPath, "build", "archives", "hub.rm2");
+        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+        File.WriteAllText(output, "built");
+        const string key = "chunk:res://Test/levels/hub";
+        var cache = LoadCache();
+        cache.Record(key, [game], [output]);
+        cache.Save();
+
+        Data(game).Layout = Layout(("A", 3));
+        game.Save();
+        game.UnloadData();
+        var written = OverrideFile.Read(OverridePath(game));
+        Assert.True(written.Delta.IsEmpty);
+        Assert.Null(written.Data);
+        Assert.Empty(OverrideFile.GameHash(OverridePath(game)));
+        Assert.True(LoadCache().IsUpToDate(key, [output]));
+
+        Assert.True(await Store.RevertSidecarAsync(game, SideAsset.Extension));
+        Assert.False(File.Exists(OverridePath(game)));
+        Assert.True(LoadCache().IsUpToDate(key, [output]));
+
+        // An override of values made from nothing does count
+        Data(game).Value = 9;
+        game.Save();
+        game.UnloadData();
+        Assert.False(LoadCache().IsUpToDate(key, [output]));
+    }
+
     // The game's manifest lists the sidecars unpacking wrote, a sidecar changed in place is a changed file of the package
     [Fact]
     public async Task TheGamesManifestListsItsSidecars()

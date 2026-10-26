@@ -187,7 +187,8 @@ public sealed class OverrideFile
 
     /// <summary>
     /// The SHA-256 of the override file without its sidecars' changes: what the build reads of it, so a layout moved changes nothing a build
-    /// goes by (<see cref="Project.BuildCache"/>). A file that isn't an override file is hashed as it is
+    /// goes by (<see cref="Project.BuildCache"/>). Empty for an override of nothing but sidecars, which the build reads nothing of: made or
+    /// taken away, it's no layer of the asset for the build. A file that isn't an override file is hashed as it is
     /// </summary>
     public static string GameHash(string path)
     {
@@ -195,6 +196,11 @@ public sealed class OverrideFile
         try
         {
             var file = Parse(Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF'));
+            if (file.Delta.IsEmpty && file.Data == null)
+            {
+                return string.Empty;
+            }
+
             if (file.Sidecars.Count > 0)
             {
                 bytes = Utf8.GetBytes(new OverrideFile { Format = file.Format, Asset = file.Asset, Type = file.Type, Delta = file.Delta, Data = file.Data }.ToText());
