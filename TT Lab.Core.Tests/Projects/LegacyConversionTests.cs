@@ -234,6 +234,32 @@ public sealed class LegacyConversionTests : IDisposable
     }
 
     [Fact]
+    public async Task TheDiscsMusicAndVideosDontKeepLegacyModeOn()
+    {
+        // The tree lists them as rows of no package, the project opened again as well
+        var music = Path.Combine(ProjectFolder, "disc", "ps2", "Crash6");
+        Directory.CreateDirectory(music);
+        File.WriteAllBytes(Path.Combine(music, "Music.mh"), [1]);
+        File.WriteAllBytes(Path.Combine(music, "Music.mb"), [2]);
+        File.WriteAllBytes(Path.Combine(music, "Intro.pss"), [3]);
+        foreach (var file in DiscFile.ListIn(ProjectFolder, new DirectoryInfo(music)))
+        {
+            _project.AssetManager.AddAsset(file);
+        }
+
+        UnpackAndChangeInPlace();
+        Manager.AskLegacySwitchOff = _ => Task.FromResult(LegacySwitchOff.Convert);
+
+        Assert.True(await LegacyConversion.TurnOffAsync(Manager));
+
+        var project = Opened;
+        Assert.False(project.LegacyMode);
+        Assert.Equal(2, project.AssetManager.GetAssets().OfType<DiscFile>().Count());
+        Assert.Equal((byte)4, ((IAsset)project.AssetManager.GetAsset<GameObject>(_crab.URI)).GetData<GameObjectData>().ExitPointCount);
+        Assert.Equal(RetailFiles(_unpacked), RetailFiles(_project.AssetsPath));
+    }
+
+    [Fact]
     public async Task WhatWasWrittenInPlaceCanGo()
     {
         UnpackAndChangeInPlace();

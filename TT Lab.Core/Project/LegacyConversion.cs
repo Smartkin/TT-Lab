@@ -588,7 +588,8 @@ public static class LegacyConversion
         var folder = PackageFolder(project.ProjectPath, package);
         foreach (var asset in project.AssetManager.GetAssets().OfType<SerializableAsset>())
         {
-            if (asset.IsInternal || asset.Package.GetPackageName() != package)
+            // The disc's music and videos are rows of no package: switching legacy mode off threw in every project with a disc folder
+            if (asset.IsInternal || asset is DiscFile || asset.Package.GetPackageName() != package)
             {
                 continue;
             }
