@@ -474,6 +474,16 @@ public class Project : IProject
         System.IO.Directory.SetCurrentDirectory(location);
         MakeOpened(pr, manager);
         var assets = pr.ReadAssets();
+        // An unpack of one version has its packages alone (the ModManager's cache of a release): the other version's are there in memory,
+        // empty and off
+        foreach (var name in RetailPackages.Names.Where(name => !assets.ContainsKey(new LabURI($"res://{name}"))))
+        {
+            var empty = new Package(name) { Enabled = false };
+            empty.RegenerateLinks();
+            pr.AssetManager.AddAsset(empty);
+            assets[empty.URI] = empty;
+        }
+
         var install = new Package(ProjectComposition.InstallPackageName);
         install.RegenerateLinks();
         foreach (var (platform, global) in new[] { (GamePlatform.PS2, true), (GamePlatform.Xbox, true), (GamePlatform.PS2, false), (GamePlatform.Xbox, false) })

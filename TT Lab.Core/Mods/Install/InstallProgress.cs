@@ -1,0 +1,76 @@
+using System;
+
+namespace TT_Lab.Mods.Install;
+
+/// <summary>
+/// The phases of an install, in the order they come (<see cref="ModInstaller"/>)
+/// </summary>
+public enum InstallPhase
+{
+    /// <summary>
+    /// The plan checked: the mods, the disc, free space
+    /// </summary>
+    Plan,
+
+    /// <summary>
+    /// The release's cache: the disc's files copied and the game's packages unpacked of them, once per release
+    /// </summary>
+    Release,
+
+    /// <summary>
+    /// The mods extracted, once per version and package, and their files checked
+    /// </summary>
+    Mods,
+
+    /// <summary>
+    /// The game's packages and the mods' put together into a project
+    /// </summary>
+    Compose,
+
+    /// <summary>
+    /// What the mods do to each other, and what keeps them from being installed together
+    /// </summary>
+    Checks,
+
+    /// <summary>
+    /// The game's files built, the ones nothing changed in since the last install kept
+    /// </summary>
+    Build,
+
+    /// <summary>
+    /// The disc put together of the game's files and the built ones, and its image written
+    /// </summary>
+    Image,
+
+    /// <summary>
+    /// The image is made
+    /// </summary>
+    Done
+}
+
+/// <summary>
+/// How an install goes: its phase, what it's doing and how far it got in the phase (0 to 1, none when it can't tell)
+/// </summary>
+public sealed record InstallProgress(InstallPhase Phase, string Step, double? Fraction = null)
+{
+    /// <summary>
+    /// How the phase is told to the player
+    /// </summary>
+    public static string NameOf(InstallPhase phase) => phase switch
+    {
+        InstallPhase.Plan => "Checking the mods",
+        InstallPhase.Release => "Preparing the game's files",
+        InstallPhase.Mods => "Extracting the mods",
+        InstallPhase.Compose => "Putting the mods together",
+        InstallPhase.Checks => "Checking what the mods change",
+        InstallPhase.Build => "Building the game's files",
+        InstallPhase.Image => "Making the image",
+        _ => "Done"
+    };
+}
+
+// Reports on the thread reporting, in order: Progress<T> posts each report to the thread pool, where they come in any order
+internal sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
+{
+    public void Report(T value) => report(value);
+}

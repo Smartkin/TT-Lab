@@ -58,6 +58,11 @@ public sealed class TestMod
     // The SHA-256 the project's file lists the mod's package by
     public string Sha256 { get; set; } = new('c', 64);
 
+    public EngineManifest? Engine { get; set; }
+
+    // The package's entries outside its packages (the engine's files), written into the mod's folder and packed with it
+    public Dictionary<string, byte[]> Entries { get; } = new(StringComparer.Ordinal);
+
     public ModManifest Manifest => new()
     {
         Id = Id,
@@ -68,7 +73,8 @@ public sealed class TestMod
         NewAssetVariation = NewAssetVariation,
         Packages = Packages,
         Releases = Releases,
-        Dependencies = Dependencies
+        Dependencies = Dependencies,
+        Engine = Engine
     };
 
     /// <summary>
@@ -132,6 +138,13 @@ public sealed class TestMod
         }
 
         WriteOverrides(root);
+        foreach (var (entry, content) in Entries)
+        {
+            var file = Path.Combine(root, entry.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllBytes(file, content);
+        }
+
         File.WriteAllBytes(Path.Combine(root, ModManifest.FileName), Manifest.ToBytes());
         _project.Project.Mods = [.._project.Project.Mods, new ProjectMod(Id, Version, Sha256)];
     }
@@ -145,9 +158,13 @@ public sealed class TestMod
         using (var file = File.Create(path))
         using (var writer = new ModPackageWriter(file, Manifest))
         {
-            foreach (var entry in Directory.EnumerateFiles(Path.Combine(Root, "assets"), "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+            foreach (var entry in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
             {
-                writer.AddFile(Path.GetRelativePath(Root, entry).Replace('\\', '/'), entry);
+                var name = Path.GetRelativePath(Root, entry).Replace('\\', '/');
+                if (name != ModManifest.FileName)
+                {
+                    writer.AddFile(name, entry);
+                }
             }
 
             writer.Finish();
