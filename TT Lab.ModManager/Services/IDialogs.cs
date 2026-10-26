@@ -19,6 +19,9 @@ public interface IDialogs
     // Mod packages (.ttmod) to add to the library
     Task<IReadOnlyList<string>> PickModsAsync();
 
+    // PCSX2's executable, none when cancelled
+    Task<string?> PickPcsx2Async();
+
     Task<bool> ConfirmAsync(string title, string message, string yes, string no);
 
     // The settings edited, whether they were taken

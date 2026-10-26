@@ -140,6 +140,13 @@ public sealed class ProjectPluginsTests(LoadedTestPlugin plugin) : IDisposable
         _project.Project.Plugins = [new ProjectPlugin(TestPlugins.CoreId, "Test plugin", "0.9.0")];
         note.Serialize(SerializationFlags.SaveData);
         Assert.Equal("1.0.0", Assert.Single(Recorded()).Version);
+
+        // Not a version (a file edited by hand): the plugin loaded meets it, and the file gets the loaded one's
+        Record(new ProjectPlugin(TestPlugins.CoreId, "Test plugin", "next"));
+        Assert.Null(ProjectPlugins.WhyNotOpenable(TT_Lab.Project.Project.ReadProjectFile(_project.ProjectFile), plugin.Catalog));
+        _project.Project.Plugins = [new ProjectPlugin(TestPlugins.CoreId, "Test plugin", "next")];
+        _project.Project.WriteProjectFile();
+        Assert.Equal("1.0.0", Assert.Single(Recorded()).Version);
     }
 
     // Before any asset file is read (the project has one no type reads), the plugins it needs that TT Lab hasn't loaded refuse it, each named

@@ -48,6 +48,16 @@ public class PropertyGraph
         Followed?.Invoke(asset);
     }
 
+    /// <summary>
+    /// What saving the asset set of its own values (a raw item written back once its bytes changed): its nodes show it, the document's own
+    /// asset's at the root included. Nothing the history hears of, the save did it
+    /// </summary>
+    internal void FollowSaved(TT_Lab.Assets.IAsset asset, IReadOnlyList<string> paths)
+    {
+        var nodes = DataNodesOf(asset);
+        ShowAgain(ReferenceEquals(Root.Target, asset) ? [Root, ..nodes] : nodes, paths);
+    }
+
     // An asset is under each of its links, an object under every instance of it: changed under one of them, its nodes under the others
     // show the change. Their links led to what the asset linked before
     private void ShowUnderOtherLinks(PropertyNode changed)

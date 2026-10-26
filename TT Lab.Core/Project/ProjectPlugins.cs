@@ -88,20 +88,24 @@ public static class ProjectPlugins
             throw new InvalidOperationException("A project put together of other folders has no file to record its plugins in");
         }
 
-        var plugins = own.Plugins.Where(plugin => plugin.Id != id).ToList();
-        var recorded = own.Plugins.FirstOrDefault(plugin => plugin.Id == id);
-        if (needed)
+        var loaded = needed ? PluginLoader.Find(id) ?? throw new InvalidOperationException($"{id} isn't a plugin TT Lab loaded") : null;
+        // An asset saved meanwhile works the list out again under the lock: the mark goes in under it too
+        lock (own.ProjectFileLock)
         {
-            var loaded = PluginLoader.Find(id) ?? throw new InvalidOperationException($"{id} isn't a plugin TT Lab loaded");
-            plugins.Add(new ProjectPlugin(id, loaded.Name, Newer(recorded?.Version, loaded.Manifest?.Version), true));
-        }
-        else if (recorded != null)
-        {
-            plugins.Add(recorded with { Explicit = false });
-        }
+            var plugins = own.Plugins.Where(plugin => plugin.Id != id).ToList();
+            var recorded = own.Plugins.FirstOrDefault(plugin => plugin.Id == id);
+            if (loaded != null)
+            {
+                plugins.Add(new ProjectPlugin(id, loaded.Name, Newer(recorded?.Version, loaded.Manifest?.Version), true));
+            }
+            else if (recorded != null)
+            {
+                plugins.Add(recorded with { Explicit = false });
+            }
 
-        own.Plugins = plugins;
-        own.WriteProjectFile();
+            own.Plugins = plugins;
+            own.WriteProjectFile();
+        }
     }
 
     /// <summary>
@@ -264,10 +268,16 @@ public static class ProjectPlugins
         };
     }
 
-    // A loaded version meets a need of the same major that isn't newer than it (npm's ^)
+    // A loaded version meets a need of the same major that isn't newer than it (npm's ^). A need of no version (a project's file edited by
+    // hand) has nothing to compare: the plugin loaded meets it
     private static bool Satisfies(string loaded, string needed)
     {
-        return SemVer.TryParse(loaded, out var have) && SemVer.TryParse(needed, out var need) && VersionRange.Caret(need).Contains(have);
+        if (!SemVer.TryParse(needed, out var need))
+        {
+            return true;
+        }
+
+        return SemVer.TryParse(loaded, out var have) && VersionRange.Caret(need).Contains(have);
     }
 
     private static bool IsOlder(string version, string than)
@@ -275,12 +285,12 @@ public static class ProjectPlugins
         return SemVer.TryParse(version, out var first) && SemVer.TryParse(than, out var second) && first.CompareTo(second) < 0;
     }
 
-    // The newer of a version recorded and one loaded, the recorded one when either doesn't read: a recorded version never goes down
+    // The newer of a version recorded and one loaded: a recorded version never goes down, one that isn't a version is the loaded one's
     private static string Newer(string? recorded, string? loaded)
     {
-        if (recorded == null)
+        if (recorded == null || (loaded != null && !SemVer.TryParse(recorded, out _)))
         {
-            return loaded ?? string.Empty;
+            return loaded ?? recorded ?? string.Empty;
         }
 
         return loaded != null && IsOlder(recorded, loaded) ? loaded : recorded;

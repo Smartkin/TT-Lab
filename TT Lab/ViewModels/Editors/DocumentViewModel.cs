@@ -740,6 +740,9 @@ public partial class DocumentViewModel : ReactiveObject
     {
         var wasSaving = _isSaving;
         _isSaving = true;
+        // A raw item whose bytes changed is written back from its save on (RawItem.Serialize sets it), which its editors show once it's saved
+        var notWrittenBack = (DocumentModel is IAsset model ? _changedAssets.Append(model) : _changedAssets).OfType<Assets.Raw.RawItem>()
+            .Where(item => !item.WrittenBack).Distinct().ToList();
         try
         {
             // What the chunk's views of shared assets differ in becomes the chunk's overrides, which get saved with the chunk
@@ -770,6 +773,11 @@ public partial class DocumentViewModel : ReactiveObject
         }
 
         _changedAssets.Clear();
+        foreach (var item in notWrittenBack.Where(item => item.WrittenBack))
+        {
+            PropertyGraph.FollowSaved(item, [$".{nameof(Assets.Raw.RawItem.WrittenBack)}"]);
+        }
+
         History.MarkSaved();
         IsDirty = false;
         _particleSystemLinks.Saved();

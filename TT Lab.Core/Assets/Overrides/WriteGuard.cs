@@ -185,7 +185,7 @@ public static class WriteGuard
 
         if (Told.TryAdd($"{owner.URI}|{Path.GetFullPath(path)}", 0))
         {
-            Log.WriteLine($"{owner.Alias}'s model file in the game's package {owner.Package.GetPackageName()} has what Blender made in it, changed outside TT Lab: " +
+            Log.WriteLine($"{owner.Alias}'s model file in {PackageAccess.Describe(owner.Package)} has what Blender made in it, changed outside TT Lab: " +
                           $"it's read as it is and not written back ({path})", Log.LogType.Warning);
         }
 

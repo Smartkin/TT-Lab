@@ -61,6 +61,12 @@ public sealed class TestNoteData : AbstractAssetData
     [Editable]
     public Int32 Color { get; set; }
 
+    // Read while the note has text, by the plugin's own rule
+    [JsonProperty]
+    [Editable]
+    [ReadWhen(typeof(ShadeRead), nameof(Text))]
+    public Int32 Shade { get; set; }
+
     protected override void Dispose(bool disposing)
     {
     }
@@ -70,4 +76,19 @@ public sealed class TestNoteData : AbstractAssetData
     }
 
     public override ITwinItem Export(ITwinItemFactory factory) => new BaseTwinItem(Encoding.UTF8.GetBytes(Text));
+}
+
+// A read rule of the plugin's: a note saying "throw" makes it throw, what a plugin's rule throwing costs
+public sealed class ShadeRead : ReadRule<TestNoteData>
+{
+    protected override Boolean IsRead(TestNoteData owner) => owner.Text == "throw" ? throw new InvalidOperationException("The note says throw") : owner.Text.Length > 0;
+}
+
+// A type of the core part the editor part shows every property of, giving it attributes the core part can't name (ForeignPropertyAttributes):
+// its stamp follows its label
+public sealed class NoteMark
+{
+    public string Label { get; set; } = string.Empty;
+
+    public Int32 Stamp { get; set; }
 }

@@ -97,8 +97,8 @@ public class Project : IProject
     [JsonProperty]
     public IReadOnlyList<ProjectPlugin> Plugins { get; internal set; } = [];
 
-    // Assets are saved in parallel, the first of a plugin's type writes the project's file
-    private readonly object _projectFileLock = new();
+    // Assets are saved in parallel, the first of a plugin's type writes the project's file; marking a plugin changes what it records under it
+    internal object ProjectFileLock { get; } = new();
 
     // What the project is put together of when it has no folder of its own (ProjectManager.OpenComposed), none for a project's
     [JsonIgnore]
@@ -287,7 +287,7 @@ public class Project : IProject
             throw new InvalidOperationException("A project put together of other folders has no file of its own");
         }
 
-        lock (_projectFileLock)
+        lock (ProjectFileLock)
         {
             if (ReferenceEquals(ProjectContext.Current, this))
             {

@@ -85,6 +85,7 @@ public sealed class ModPackagesTests : IDisposable
         Assert.Contains(folder.URI, assets.Children);
         Assert.True(project.AssetManager.DoesAssetExist(crabUri));
         Assert.Contains("the mod Mod a.b's package a.b, which is read-only", AssetPlacement.WhyNotIn(objects));
+        Assert.Equal("it's in the mod Mod a.b's package a.b, which is read-only", AssetRelocation.WhyNotMovable(project.AssetManager.GetAsset(crabUri)));
         Assert.Throws<ReadOnlyPackageException>(() => folder.Delete());
         Assert.True(Directory.Exists(Path.Combine(mod.Root, "assets", "a.b")));
     }
