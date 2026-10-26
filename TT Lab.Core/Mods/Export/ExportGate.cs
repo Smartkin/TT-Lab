@@ -26,8 +26,8 @@ namespace TT_Lab.Mods.Export;
 // depends on has; plugins whose core parts can't go in; the engine's changes; entries the package can't have (longer than 200 characters among
 // them); a package named like the mod's; links of a plugin's format the plugin can't rewrite into the mod's names. Warnings: a version that
 // isn't past the last exported one, data files skipped as identical, packages' own overrides left out, packages left out or empty, versions
-// with something exported that the mod names no release for, references naming what the mod won't have, the project's new assets of an ID
-// one of the mods' has (builds give them other IDs)
+// with something exported that the mod names no release for, references naming what the mod won't have (not the parts a model file is made
+// into), the project's new assets of an ID one of the mods' has (builds give them other IDs)
 public static class ExportGate
 {
     // So many links in a message, the rest counted
@@ -321,21 +321,39 @@ public static class ExportGate
                                              Named(distinct.Select(link => $"{NameOf(project, link.Holder)} links to {link.Target}, {link.Why}").ToList())));
         }
 
-        // References are worked out of the data, an internal asset's comes back once its owner's data is read
+        // References are worked out of the data: the parts a model file is made into are the project's only while their owner's data is read
         var dangling = new List<string>();
         foreach (var uri in plan.ExportedAssets)
         {
             var asset = project.AssetManager.GetAsset(uri);
-            dangling.AddRange(asset.References.Where(reference => WhyBroken(plan, reference.ToString(), false) != null)
-                .Select(reference => $"{asset.Alias}'s references name {reference}"));
+            foreach (var reference in asset.References.Where(reference => !IsInternalPart(project, asset, reference)))
+            {
+                if (WhyBroken(plan, reference.ToString(), false) is { } why)
+                {
+                    dangling.Add($"{asset.Alias}'s references name {reference}, {why}");
+                }
+            }
         }
 
         if (dangling.Count > 0)
         {
-            problems.Add(ExportProblem.Warning($"{Counted(dangling.Count, "reference", "references")} name what the mod won't have: {Named(dangling)}"));
+            problems.Add(ExportProblem.Warning($"{Counted(dangling.Count, "reference", "references")} {(dangling.Count == 1 ? "names" : "name")} what the mod won't have: " +
+                                               Named(dangling)));
         }
 
         return problems;
+    }
+
+    // One of the parts the holder's model file is made into (its rigid models, skin, blend skin, meshes, collision, dynamic scenery), assets of
+    // the holder's package while its data is read and gone with it: the mod carries the file, whose own links are checked with the files'
+    private static bool IsInternalPart(IProject project, IAsset holder, LabURI reference)
+    {
+        if (project.AssetManager.DoesAssetExist(reference))
+        {
+            return project.AssetManager.GetAsset(reference).IsInternal;
+        }
+
+        return AssetLinks.IsModelFile(holder.Data) && reference.GetPackageName() == holder.Package.GetPackageName();
     }
 
     // The index keeps what a holder links to, not where: the links found to a URI their holder keeps among its parameters are looked up where

@@ -16,11 +16,12 @@ using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
 namespace TT_Lab.Tools.Engine.Mods;
 
-// The project's engine changes as a mod carries them (the decomp design's 5.3 and 5.5): Export Mod's ModProviders.EngineChanges. The normal
-// target built first (ninja does nothing when nothing changed), the source patch of the engine folder against the pristine tree of its base
-// commit (cumulative: an engine made of another engine mod's changes has them in its patch, BasedOn names it), the binary patch of the built
+// The project's engine changes as a mod carries them (the decomp design's 5.3 and 5.5): Export Mod's ModProviders.EngineChanges. The source
+// patch of the engine folder against the pristine tree of its base commit (cumulative: an engine made of another engine mod's changes has them
+// in its patch, BasedOn names it), then the normal target built (ninja does nothing when nothing changed) and the binary patch of the built
 // executable against the project's own retail one (checked to give the executable back), and engine/agentlab.json as it is. An engine folder
-// without changes of its own (none, or the engine mod's it's made of alone) exports no engine section
+// without changes of its own (none, or the engine mod's it's made of alone) exports no engine section and builds nothing; a file a patch
+// can't have (binary, not UTF-8) is refused before anything's done, by WhyNotExportable
 public sealed class EngineExport : IEngineChanges
 {
     private static readonly UTF8Encoding Utf8 = new(false);
@@ -71,6 +72,12 @@ public sealed class EngineExport : IEngineChanges
             return reason;
         }
 
+        // The pristine tree is only at hand once it was fetched (adding the engine sources did): without it every file has to be text
+        if (SourcePatch.WhyNotText(folder.Root, IgnoreRules.Of(folder.Root), EngineTools.FindTree(EngineTools.Options, info.BaseCommit, null)) is { } binary)
+        {
+            return $"The project's engine changes can't go into the mod: {binary}";
+        }
+
         if (File.Exists(folder.AgentLabPath))
         {
             var merged = EngineAgentLab.Merge(PS2BehaviourGraph.GetAgentLabDefs(), EngineAgentLab.Load(folder.AgentLabPath));
@@ -99,19 +106,6 @@ public sealed class EngineExport : IEngineChanges
         }
 
         var info = folder.ReadInfo()!;
-        progress?.Report("Building the engine");
-        var built = await EngineBuild.RunAsync(folder, EngineTarget.Normal, cancellationToken).ConfigureAwait(false);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (built.Cancelled)
-        {
-            throw new OperationCanceledException("The engine's build was cancelled");
-        }
-
-        if (!built.Succeeded || built.ExecutablePath is not { } executable)
-        {
-            throw new EngineSetupException("The engine didn't build, the mod isn't exported: its errors are in the Log");
-        }
-
         progress?.Report($"Getting the decomp's sources of {Short(info.BaseCommit)}");
         var pristine = await EngineTools.PristineTreeAsync(info.BaseCommit, info.BaseTreeSha256, cancellationToken).ConfigureAwait(false);
         progress?.Report("Making the engine's source patch");
@@ -137,6 +131,19 @@ public sealed class EngineExport : IEngineChanges
         {
             Log.WriteLine($"The project's engine sources are {basedOn.Id} {basedOn.Version}'s alone: the mod has no engine changes of its own, {basedOn.Id}'s are installed with it");
             return null;
+        }
+
+        progress?.Report("Building the engine");
+        var built = await EngineBuild.RunAsync(folder, EngineTarget.Normal, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (built.Cancelled)
+        {
+            throw new OperationCanceledException("The engine's build was cancelled");
+        }
+
+        if (!built.Succeeded || built.ExecutablePath is not { } executable)
+        {
+            throw new EngineSetupException("The engine didn't build, the mod isn't exported: its errors are in the Log");
         }
 
         progress?.Report("Making the engine's binary patch");

@@ -79,6 +79,33 @@ public static class SourcePatch
         return patch.ToString();
     }
 
+    // Why a patch can't be made of the folder for a file of it that isn't text (binary, not UTF-8), none when every file is: what an export
+    // finds before it builds anything. A file the pristine tree at hand has the same bytes of isn't a change, one it has and the folder hasn't is
+    public static string? WhyNotText(string engineRoot, IgnoreRules ignore, string? pristineRoot)
+    {
+        var pristine = pristineRoot != null && Directory.Exists(pristineRoot) ? Files(pristineRoot, ignore) : new Dictionary<string, string>();
+        var engine = Files(engineRoot, ignore);
+        foreach (var path in engine.Keys.Union(pristine.Keys).Order(StringComparer.Ordinal))
+        {
+            var file = engine.TryGetValue(path, out var engineFile) ? engineFile : pristine[path];
+            if (engineFile != null && pristine.TryGetValue(path, out var pristineFile) && SameBytes(engineFile, pristineFile))
+            {
+                continue;
+            }
+
+            try
+            {
+                ReadText(file, path);
+            }
+            catch (SourcePatchException exception)
+            {
+                return exception.Message;
+            }
+        }
+
+        return null;
+    }
+
     public static IReadOnlyList<SourcePatchFile> Summary(string patch)
     {
         return Parse(patch).Select(file => new SourcePatchFile(file.Path, file.Change, file.Hunks.Sum(hunk => hunk.Lines.Count(line => line.Op == '+')),
