@@ -23,6 +23,7 @@ public sealed class PluginCatalog
     private readonly IReadOnlyList<string> _developmentFolders;
     private readonly PluginApiRange _api;
     private readonly bool _checksEditors;
+    private readonly object _carriedLock = new();
     private List<PluginEntry> _plugins = [];
 
     internal PluginCatalog(string root, IReadOnlyList<string> developmentFolders, PluginApiRange api, bool checksEditors)
@@ -48,6 +49,9 @@ public sealed class PluginCatalog
     public IReadOnlyList<string> DevelopmentFolders => _developmentFolders;
 
     public IReadOnlyList<PluginEntry> Plugins => _plugins;
+
+    // The plugin API whose plugins it loads
+    internal PluginApiRange Api => _api;
 
     // What's disabled and uninstalled now, which may differ from what this start went by
     internal PluginsFile Settings => PluginsFile.Read(Root);
@@ -80,7 +84,20 @@ public sealed class PluginCatalog
             Check(entry, settings, kept);
         }
 
-        _plugins = found;
+        // The parts of mods loaded since the start stay listed: they're loaded
+        lock (_carriedLock)
+        {
+            _plugins = [..found, .._plugins.Where(entry => entry is { Source: PluginSource.Mod, State: PluginState.Loaded })];
+        }
+    }
+
+    // A mod's core part loaded from its copy (CarriedParts), listed in place of an earlier entry of the ID that's a mod's
+    internal void AddCarried(PluginEntry entry)
+    {
+        lock (_carriedLock)
+        {
+            _plugins = [.._plugins.Where(other => other.Source != PluginSource.Mod || other.Id != entry.Id), entry];
+        }
     }
 
     // Loads the core parts of what passed the checks, in the order of the IDs

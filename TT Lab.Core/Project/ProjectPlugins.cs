@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
+using System.Threading.Tasks;
 using TT_Lab.Assets;
 using TT_Lab.Mods;
 using TT_Lab.Plugins;
@@ -21,6 +22,22 @@ public sealed record ProjectPlugin(string Id, string Name, string Version, bool 
 /// carries it
 /// </summary>
 public sealed record PluginNeed(string Id, string Name, string Version, string Why);
+
+/// <summary>
+/// A mod the plugins a project needs are looked for in: its name, the folder it's read from (its folder in the project's mods folder, or the
+/// one it's extracted into before it goes there), its manifest, whose <c>Plugins</c> are the core parts it carries, and whether its files are
+/// there yet (a package not extracted yet has its parts checked once they are, when they're loaded)
+/// </summary>
+public sealed record CarryingMod(string Name, string Folder, ModManifest Manifest, bool IsExtracted = true);
+
+/// <summary>
+/// A need no loaded plugin meets that a mod's carried core part does once the user allows it to run: the part of the newest version meeting
+/// it, the mod it's taken from (the last carrying that version) and every mod carrying that version by name
+/// </summary>
+internal sealed record CarriedNeed(PluginNeed Need, ModPlugin Part, CarryingMod Carrier, IReadOnlyList<string> CarriedBy)
+{
+    public PluginConsent Consent => CarriedParts.ConsentOf(Part, CarriedBy);
+}
 
 /// <summary>
 /// The plugins a project needs (the plugins design's section 5): the owners of its assets' types, the plugins its mods carry (their
@@ -89,6 +106,11 @@ public static class ProjectPlugins
         }
 
         var loaded = needed ? PluginLoader.Find(id) ?? throw new InvalidOperationException($"{id} isn't a plugin TT Lab loaded") : null;
+        if (loaded is { HasCore: false })
+        {
+            throw new InvalidOperationException($"{loaded.Name} has no core part: a project needs the core parts of its plugins, which its mods carry and its builds run");
+        }
+
         // An asset saved meanwhile works the list out again under the lock: the mark goes in under it too
         lock (own.ProjectFileLock)
         {
@@ -119,7 +141,7 @@ public static class ProjectPlugins
             return null;
         }
 
-        var needs = NeedsOf(own, false).ToDictionary(need => need.Id, StringComparer.Ordinal);
+        var needs = NeedsOf(own, CarryingModsOf(own), false).ToDictionary(need => need.Id, StringComparer.Ordinal);
         foreach (var owner in PluginNeeds.OwnersOfTypes(own.AssetManager.GetAssets().Select(asset => asset.GetType())))
         {
             Add(needs, new PluginNeed(owner.Id, owner.Name, owner.Manifest!.Version, HasAssets));
@@ -132,13 +154,19 @@ public static class ProjectPlugins
     /// What the project needs, from its file and its mods' manifests: what its file records, the plugins its mods carry, one need per plugin
     /// at the newest version any of them asks for
     /// </summary>
-    public static IReadOnlyList<PluginNeed> NeedsOf(Project project) => NeedsOf(project, true);
+    public static IReadOnlyList<PluginNeed> NeedsOf(Project project) => NeedsOf(project, CarryingModsOf(project), true);
+
+    /// <summary>
+    /// What the project needs with the mods given in place of the ones it has (a change of its mods): what its file records and the plugins
+    /// those mods carry
+    /// </summary>
+    internal static IReadOnlyList<PluginNeed> NeedsOf(Project project, IReadOnlyList<CarryingMod> mods) => NeedsOf(project, mods, true);
 
     /// <summary>
     /// What the open project needs besides the plugins of the assets it has: the marked ones and the mods'. What the file records for the
     /// assets is what the assets were when it was written
     /// </summary>
-    internal static IReadOnlyList<PluginNeed> BeyondAssets(Project project) => NeedsOf(project, false);
+    internal static IReadOnlyList<PluginNeed> BeyondAssets(Project project) => NeedsOf(project, CarryingModsOf(project), false);
 
     /// <summary>
     /// What tells why a plugin a project needs isn't loaded: the catalog of the manager that opened the open project, else the process's
@@ -147,7 +175,7 @@ public static class ProjectPlugins
 
     private const string HasAssets = "the project has assets of its types";
 
-    private static IReadOnlyList<PluginNeed> NeedsOf(Project project, bool withAssets)
+    private static IReadOnlyList<PluginNeed> NeedsOf(Project project, IReadOnlyList<CarryingMod> mods, bool withAssets)
     {
         var needs = new Dictionary<string, PluginNeed>(StringComparer.Ordinal);
         foreach (var plugin in project.Plugins.Where(plugin => withAssets || plugin.Explicit))
@@ -155,12 +183,31 @@ public static class ProjectPlugins
             Add(needs, new PluginNeed(plugin.Id, plugin.Name, plugin.Version, plugin.Explicit ? "the project marks it as needed" : HasAssets));
         }
 
-        foreach (var mod in ModsOf(project))
+        foreach (var mod in mods)
         {
-            foreach (var plugin in mod.Plugins)
+            foreach (var need in NeedsOf(mod.Manifest))
             {
-                Add(needs, new PluginNeed(plugin.Id, plugin.Id, plugin.Version, $"the mod {mod.Name} carries it"));
+                Add(needs, need);
             }
+        }
+
+        return needs.Values.OrderBy(need => need.Id, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>
+    /// What a mod needs: the plugins it carries
+    /// </summary>
+    internal static IEnumerable<PluginNeed> NeedsOf(ModManifest mod) => mod.Plugins.Select(plugin => new PluginNeed(plugin.Id, plugin.Id, plugin.Version, $"the mod {mod.Name} carries it"));
+
+    /// <summary>
+    /// What mods need: the plugins they carry, one need per plugin at the newest version any of them carries
+    /// </summary>
+    internal static IReadOnlyList<PluginNeed> NeedsOf(IReadOnlyList<CarryingMod> mods)
+    {
+        var needs = new Dictionary<string, PluginNeed>(StringComparer.Ordinal);
+        foreach (var need in mods.SelectMany(mod => NeedsOf(mod.Manifest)))
+        {
+            Add(needs, need);
         }
 
         return needs.Values.OrderBy(need => need.Id, StringComparer.Ordinal).ToList();
@@ -173,17 +220,19 @@ public static class ProjectPlugins
     /// </summary>
     public static string? WhyNotOpenable(Project project, PluginCatalog? catalog = null)
     {
-        var problems = Problems(NeedsOf(project), catalog ?? PluginCatalog.Current);
+        var mods = CarryingModsOf(project);
+        var problems = Problems(NeedsOf(project, mods), catalog ?? PluginCatalog.Current, mods);
         return problems.Count == 0
             ? null
             : $"{project.Name} needs plugins TT Lab hasn't loaded: {string.Join("; ", problems)}. Tools > Plugins installs, enables and updates plugins, which load as TT Lab starts";
     }
 
     /// <summary>
-    /// Why each need isn't met, none for the ones a loaded plugin meets. A mod carrying a satisfying core part meets its need once TT Lab
-    /// loads mods' parts after asking (P9 and M10): until then it's a plugin like any other
+    /// Why each need isn't met, none for the ones a loaded plugin meets or a mod given carries a core part of that loads once it's allowed to
+    /// run (<see cref="CarriedFor"/>): no copy of the plugin loaded, a part of a version meeting the need that's the one its mod's manifest
+    /// names, of a plugin API this TT Lab loads
     /// </summary>
-    public static IReadOnlyList<string> Problems(IReadOnlyList<PluginNeed> needs, PluginCatalog? catalog)
+    public static IReadOnlyList<string> Problems(IReadOnlyList<PluginNeed> needs, PluginCatalog? catalog, IReadOnlyList<CarryingMod>? mods = null)
     {
         var problems = new List<string>();
         foreach (var need in needs)
@@ -194,11 +243,171 @@ public static class ProjectPlugins
                 continue;
             }
 
+            var carried = CarriedPartFor(need, mods ?? [], out var whyNotCarried);
+            if (carried != null && loaded == null)
+            {
+                continue;
+            }
+
             var name = loaded?.Name ?? catalog?.Find(need.Id)?.Manifest?.Name ?? need.Name;
-            problems.Add($"{name} ({need.Id} {need.Version}; {need.Why}): {WhyNotMet(need, loaded, catalog)}");
+            problems.Add($"{name} ({need.Id} {need.Version}; {need.Why}): {WhyNotMet(need, loaded, catalog, carried, whyNotCarried)}");
         }
 
         return problems;
+    }
+
+    /// <summary>
+    /// The needs no copy of the plugin loaded meets that a mod given carries a core part of, which loads once the user allows it
+    /// (<see cref="AskConsentsAsync"/>, <see cref="LoadCarried"/>)
+    /// </summary>
+    internal static IReadOnlyList<CarriedNeed> CarriedFor(IReadOnlyList<PluginNeed> needs, IReadOnlyList<CarryingMod> mods)
+    {
+        return needs.Where(need => PluginLoader.Find(need.Id) == null).Select(need => CarriedPartFor(need, mods, out _)).OfType<CarriedNeed>().ToList();
+    }
+
+    /// <summary>
+    /// Asks for each carried part the user hasn't allowed to run yet whether it may, the answers allowing it remembered, until one isn't
+    /// allowed: why that one doesn't load (the need and the mods carrying it), none when every part may run
+    /// </summary>
+    internal static async Task<string?> AskConsentsAsync(IReadOnlyList<CarriedNeed> carried, PluginConsentStore consents, Func<PluginConsent, Task<bool>> ask)
+    {
+        foreach (var part in carried)
+        {
+            var consent = part.Consent;
+            if (consents.IsAllowed(consent))
+            {
+                continue;
+            }
+
+            if (!await ask(consent).ConfigureAwait(false))
+            {
+                Log.WriteLine($"The plugin {part.Part.Id} {part.Part.Version} that {string.Join(" and ", part.CarriedBy)} {Carries(part.CarriedBy)} wasn't allowed to run", Log.LogType.Warning);
+                return $"{part.Need.Name} ({part.Need.Id} {part.Need.Version}; {part.Need.Why}): running the part {string.Join(" and ", part.CarriedBy)} {Carries(part.CarriedBy)} wasn't allowed";
+            }
+
+            consents.Allow(consent);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Loads the carried parts the user allowed to run from their mods' folders (copied and checked first, <see cref="CarriedParts.Prepare"/>):
+    /// why each that didn't load didn't
+    /// </summary>
+    internal static IReadOnlyList<string> LoadCarried(IReadOnlyList<CarriedNeed> carried, PluginCatalog catalog)
+    {
+        var problems = new List<string>();
+        foreach (var part in carried)
+        {
+            var entry = CarriedParts.Prepare(catalog, part.Carrier.Folder, part.Part, part.CarriedBy);
+            if (entry.State != PluginState.Loaded)
+            {
+                problems.Add($"{part.Need.Name} ({part.Need.Id} {part.Need.Version}; {part.Need.Why}): the part {part.Carrier.Name} carries didn't load: {entry.Reason}");
+            }
+        }
+
+        return problems;
+    }
+
+    /// <summary>
+    /// The mods the project's file lists that its mods folder has, read from their folders (the open project's as it read them): a missing
+    /// one is asked for before, one that doesn't read refused when the project's mods are read
+    /// </summary>
+    internal static IReadOnlyList<CarryingMod> CarryingModsOf(Project project)
+    {
+        if (project.LoadedMods.Count > 0)
+        {
+            return project.LoadedMods.Select(mod => new CarryingMod(mod.Manifest.Name, Path.Combine(project.ProjectPath, mod.Root), mod.Manifest)).ToList();
+        }
+
+        var mods = new List<CarryingMod>();
+        foreach (var mod in project.Mods)
+        {
+            var folder = ProjectModFolders.FolderOf(project.ProjectPath, mod.Id);
+            try
+            {
+                var manifest = Project.ReadModManifest(folder, mod);
+                mods.Add(new CarryingMod(manifest.Name, folder, manifest));
+            }
+            catch (ProjectException)
+            {
+            }
+        }
+
+        return mods;
+    }
+
+    // The part of the newest version meeting the need the mods carry, of the last of them carrying that version, the part the mod's manifest
+    // names and of a plugin API this TT Lab loads; none, with why when a mod carries the plugin, when none does
+    private static CarriedNeed? CarriedPartFor(PluginNeed need, IReadOnlyList<CarryingMod> mods, out string? whyNot)
+    {
+        whyNot = null;
+        var candidates = new List<(CarryingMod Mod, ModPlugin Part, SemVer Version)>();
+        foreach (var mod in mods)
+        {
+            foreach (var part in mod.Manifest.Plugins.Where(plugin => plugin.Id == need.Id))
+            {
+                if (!SemVer.TryParse(part.Version, out var version) || !Satisfies(part.Version, need.Version))
+                {
+                    whyNot ??= $"the mod {mod.Name} carries {part.Version}, which doesn't meet the project's {need.Version}";
+                    continue;
+                }
+
+                if (PluginApiRange.Current.WhyNotCore(part.PluginApi) is { } api)
+                {
+                    whyNot ??= $"the part the mod {mod.Name} carries isn't loaded: {api}";
+                    continue;
+                }
+
+                var source = Path.Combine(mod.Folder, part.Folder.Replace('/', Path.DirectorySeparatorChar));
+                if (mod.IsExtracted && CarriedParts.WhyNotCarried(source, part, out _) is { } broken)
+                {
+                    whyNot ??= $"the mod {mod.Name} carries it, but {broken}";
+                    continue;
+                }
+
+                candidates.Add((mod, part, version));
+            }
+        }
+
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+
+        var newest = candidates.Max(candidate => candidate.Version)!;
+        var carriers = candidates.Where(candidate => candidate.Version.CompareTo(newest) == 0).ToList();
+        var taken = carriers[^1];
+        whyNot = null;
+        return new CarriedNeed(need, taken.Part, taken.Mod, carriers.Select(candidate => candidate.Mod.Name).Distinct().ToList());
+    }
+
+    private static string Carries(IReadOnlyList<string> mods) => mods.Count > 1 ? "carry" : "carries";
+
+    /// <summary>
+    /// The plugins mods carry of versions no one version meets, by plugin ID with why: TT Lab, like an install, loads one version of a
+    /// plugin, the newest, which a mod carrying an older one of its major takes (a minor version reads what the ones before it wrote) and one
+    /// of an older major doesn't
+    /// </summary>
+    internal static IReadOnlyDictionary<string, string> MajorConflicts(IEnumerable<ModManifest> mods)
+    {
+        var conflicts = new Dictionary<string, string>(StringComparer.Ordinal);
+        var carried = mods.SelectMany(mod => mod.Plugins.Select(plugin => (Mod: mod, Plugin: plugin, Version: SemVer.TryParse(plugin.Version, out var version) ? version : null)))
+            .Where(entry => entry.Version != null).GroupBy(entry => entry.Plugin.Id, StringComparer.Ordinal);
+        foreach (var plugin in carried)
+        {
+            var newest = plugin.Max(entry => entry.Version)!;
+            var older = plugin.Where(entry => !VersionRange.Caret(entry.Version!).Contains(newest)).ToList();
+            if (older.Count > 0)
+            {
+                var newer = plugin.Last(entry => entry.Version!.CompareTo(newest) == 0);
+                conflicts[plugin.Key] = $"{string.Join(" and ", older.Select(entry => $"{entry.Mod.Name} carries {entry.Version}"))} of the plugin {plugin.Key}, and " +
+                                        $"{newer.Mod.Name} {newest}: TT Lab loads one version of a plugin, the newest, which doesn't open what an older major's mods made";
+            }
+        }
+
+        return conflicts;
     }
 
     /// <summary>
@@ -238,10 +447,25 @@ public static class ProjectPlugins
         return $": the plugin {plugin.Name} ({plugin.Id} {plugin.Manifest?.Version}) defines it, and {why} (Tools > Plugins)";
     }
 
-    private static string WhyNotMet(PluginNeed need, PluginEntry? loaded, PluginCatalog? catalog)
+    private static string WhyNotMet(PluginNeed need, PluginEntry? loaded, PluginCatalog? catalog, CarriedNeed? carried, string? whyNotCarried)
     {
         if (loaded is { State: PluginState.Loaded, Manifest: { } manifest })
         {
+            // The mod's part can't take the place of the copy loaded in this process. One of the plugins folder is loaded before any a mod
+            // carries, which a project then needs no consent for
+            if (carried != null)
+            {
+                var (where, what) = loaded.Source switch
+                {
+                    PluginSource.Mod => ($"from the part {string.Join(" and ", loaded.CarriedBy)} {Carries(loaded.CarriedBy)}",
+                        $"install {need.Id} {carried.Part.Version} or newer in the plugins folder (Tools > Plugins) and restart TT Lab"),
+                    PluginSource.Development => ("from a development folder", $"update it or take its folder out of {PluginLocations.DevelopmentVariable} and restart TT Lab"),
+                    _ => ("from the plugins folder", "update, disable or uninstall the plugin of the plugins folder and restart TT Lab"),
+                };
+                return $"{manifest.Version} is loaded {where}, the mod {carried.Carrier.Name} carries {carried.Part.Version}, and a program loads one copy of a plugin " +
+                       $"until it starts again: {what}";
+            }
+
             if (!IsOlder(manifest.Version, need.Version))
             {
                 return $"{manifest.Version} is loaded, a version of another major than the project's {need.Version}: a plugin's new major doesn't open projects of the old one";
@@ -252,9 +476,10 @@ public static class ProjectPlugins
                 : $"{manifest.Version} is loaded, older than the project's {need.Version}: update the plugin and restart TT Lab, which loads one version of a plugin a start";
         }
 
+        var notCarried = whyNotCarried == null ? string.Empty : $", and {whyNotCarried}";
         if ((catalog?.Find(need.Id) ?? loaded) is not { } found)
         {
-            return "it isn't installed";
+            return $"it isn't installed{notCarried}";
         }
 
         var version = found.Manifest?.Version is { } installed && IsOlder(installed, need.Version) ? $" (and {installed} is older than the project's {need.Version})" : string.Empty;
@@ -265,12 +490,12 @@ public static class ProjectPlugins
             PluginState.Skipped => $"it isn't loaded: {found.Reason}",
             _ when !found.HasCore => "it has no core part",
             _ => $"it isn't loaded{version}",
-        };
+        } + notCarried;
     }
 
     // A loaded version meets a need of the same major that isn't newer than it (npm's ^). A need of no version (a project's file edited by
     // hand) has nothing to compare: the plugin loaded meets it
-    private static bool Satisfies(string loaded, string needed)
+    internal static bool Satisfies(string loaded, string needed)
     {
         if (!SemVer.TryParse(needed, out var need))
         {
@@ -307,36 +532,6 @@ public static class ProjectPlugins
 
         var why = known.Why.Contains(need.Why, StringComparison.Ordinal) ? known.Why : $"{known.Why} and {need.Why}";
         needs[need.Id] = (IsOlder(known.Version, need.Version) ? need : known) with { Name = known.Name, Why = why };
-    }
-
-    // The manifests of the mods the project's file lists that its mods folder has: a missing one is asked for before, one that doesn't read
-    // refused when the project's mods are read
-    private static IEnumerable<ModManifest> ModsOf(Project project)
-    {
-        if (project.LoadedMods.Count > 0)
-        {
-            foreach (var mod in project.LoadedMods)
-            {
-                yield return mod.Manifest;
-            }
-
-            yield break;
-        }
-
-        foreach (var mod in project.Mods)
-        {
-            ModManifest manifest;
-            try
-            {
-                manifest = Project.ReadModManifest(ProjectModFolders.FolderOf(project.ProjectPath, mod.Id), mod);
-            }
-            catch (ProjectException)
-            {
-                continue;
-            }
-
-            yield return manifest;
-        }
     }
 
     // Whether the assembly has a type of the full name (a nested type's name after its declaring type's and a '+', the way TypeKeys names it)

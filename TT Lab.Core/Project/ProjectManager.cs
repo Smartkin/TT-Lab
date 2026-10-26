@@ -53,6 +53,7 @@ namespace TT_Lab.Project
             AskToMigrate = _host.AskToMigrateAsync;
             AskForRetailDiscs = _host.AskForRetailDiscsAsync;
             AskForMods = _host.AskForModsAsync;
+            AskPluginConsent = _host.AskPluginConsentAsync;
             TellMigrated = _host.TellMigrated;
         }
 
@@ -377,7 +378,7 @@ namespace TT_Lab.Project
                 }
 
                 // Once the mods' manifests are there, before any asset file is read or the game's packages unpacked
-                CheckPlugins(projectFile);
+                await CheckPluginsAsync(projectFile);
                 if (!await UnpackRetailAssetsIfMissingAsync(projectFile))
                 {
                     return;
@@ -420,14 +421,69 @@ namespace TT_Lab.Project
 
         private Plugins.PluginCatalog? Catalog => PluginCatalog ?? Plugins.PluginCatalog.Current;
 
-        // A project needing plugins this process hasn't loaded doesn't open, naming each with why (ProjectPlugins)
-        private void CheckPlugins(string projectFile)
+        private Plugins.PluginCatalog? _ownCatalog;
+
+        // Where the core parts mods carry are copied and loaded through: the catalog's, the user's plugins folder in a program that loaded none
+        private Plugins.PluginCatalog CarriedCatalog => Catalog ?? LazyInitializer.EnsureInitialized(ref _ownCatalog, () => Plugins.PluginCatalog.ForUser());
+
+        /// <summary>
+        /// Asks whether a plugin's core part a mod carries may run, the host's question (the headless host never allows one), tests answer it
+        /// themselves
+        /// </summary>
+        internal Func<PluginConsent, Task<bool>> AskPluginConsent { get; set; }
+
+        /// <summary>
+        /// The consents remembered to run the core parts of the plugins mods carry, the plugins folder's (consents.json), tests give their own
+        /// </summary>
+        internal Plugins.PluginConsentStore? PluginConsents { get; set; }
+
+        private Plugins.PluginConsentStore Consents => PluginConsents ?? new Plugins.PluginConsentStore(Path.Combine(CarriedCatalog.Root, Plugins.PluginConsentStore.FileName));
+
+        // A project needing plugins this process hasn't loaded doesn't open, naming each with why (ProjectPlugins); what its mods carry of them
+        // loads once the user allows it to run, asked once per part (the plugin's ID, version and the part's SHA-256)
+        private async Task CheckPluginsAsync(string projectFile)
         {
             var stored = Project.ReadProjectFile(projectFile);
-            if (stored.Version == Project.CURRENT_VERSION && ProjectPlugins.WhyNotOpenable(stored, Catalog) is { } why)
+            if (stored.Version != Project.CURRENT_VERSION)
+            {
+                return;
+            }
+
+            if (ProjectPlugins.WhyNotOpenable(stored, Catalog) is { } why)
             {
                 throw new ProjectException(why);
             }
+
+            var mods = ProjectPlugins.CarryingModsOf(stored);
+            var carried = ProjectPlugins.CarriedFor(ProjectPlugins.NeedsOf(stored, mods), mods);
+            if ((await AskPluginConsentsAsync(stored.Name, carried, AskedAgainWhenOpened).ConfigureAwait(false) ?? LoadCarriedPlugins(stored.Name, carried)) is { } refused)
+            {
+                throw new ProjectException(refused);
+            }
+        }
+
+        // What a part not allowed to run says of the next time
+        internal const string AskedAgainWhenOpened = "opening the project again asks again";
+
+        /// <summary>
+        /// Asks whether the carried parts the user hasn't allowed yet may run (<see cref="ProjectPlugins.AskConsentsAsync"/>): why one doesn't
+        /// load, with what asks again, none when every one may
+        /// </summary>
+        internal async Task<string?> AskPluginConsentsAsync(string projectName, IReadOnlyList<CarriedNeed> carried, string askedAgain)
+        {
+            return carried.Count > 0 && await ProjectPlugins.AskConsentsAsync(carried, Consents, AskPluginConsent).ConfigureAwait(false) is { } declined
+                ? $"{projectName} needs plugins its mods carry: {declined}, {askedAgain}"
+                : null;
+        }
+
+        /// <summary>
+        /// Loads the carried parts the user allowed to run (<see cref="ProjectPlugins.LoadCarried"/>): why the ones that didn't load didn't,
+        /// none when they all did
+        /// </summary>
+        internal string? LoadCarriedPlugins(string projectName, IReadOnlyList<CarriedNeed> carried)
+        {
+            var failed = ProjectPlugins.LoadCarried(carried, CarriedCatalog);
+            return failed.Count == 0 ? null : $"{projectName} needs plugins its mods carry, which didn't load: {string.Join("; ", failed)}";
         }
 
         // An asset file of a type TT Lab doesn't make assets of, told with the plugin TT Lab found that defines it: a project's file that
@@ -490,7 +546,7 @@ namespace TT_Lab.Project
         // A project shared without its mods (their folders, which a repository may leave out) gets the files of the mods it doesn't have
         // asked for and extracted into its mods folder. A file has to be one of those mods', a file of another version is the update the
         // host confirmed, which the project's file then lists. Everything given is checked before anything is extracted or written
-        // (ProjectMods.ProvideMissing): a version the other mods don't take was extracted and listed before, and the project failed to open
+        // (ProjectMods.ProvideMissingAsync): a version the other mods don't take was extracted and listed before, and the project failed to open
         // without ever asking again. False when they aren't given
         private async Task<bool> ProvideMissingModsAsync(string projectFile)
         {
@@ -513,7 +569,7 @@ namespace TT_Lab.Project
                 return false;
             }
 
-            ProjectMods.ProvideMissing(stored, answer, missing);
+            await ProjectMods.ProvideMissingAsync(this, stored, answer, missing);
             return true;
         }
 

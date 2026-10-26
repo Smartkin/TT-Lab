@@ -157,7 +157,7 @@ public sealed partial class ProjectModsViewModel : ReactiveObject
 
         await RunAsync(async () =>
         {
-            var packages = Read(files);
+            var packages = await ReadAsync(files);
             if (packages == null)
             {
                 return;
@@ -177,7 +177,7 @@ public sealed partial class ProjectModsViewModel : ReactiveObject
 
         await RunAsync(async () =>
         {
-            if (Read([file]) is not [var package])
+            if (await ReadAsync([file]) is not [var package])
             {
                 return;
             }
@@ -340,22 +340,27 @@ public sealed partial class ProjectModsViewModel : ReactiveObject
         IsOrderChanged = Project is { } project && !_order.SequenceEqual(project.Mods.Select(mod => mod.Id));
     }
 
-    // The packages read, none when one doesn't read, which is said
-    private List<ModPackageFile>? Read(IReadOnlyList<string> files)
+    // The packages read (off the UI thread: every package is hashed whole), none when one doesn't read, which is said
+    private async Task<List<ModPackageFile>?> ReadAsync(IReadOnlyList<string> files)
     {
-        var packages = new List<ModPackageFile>();
-        var problems = new List<string>();
-        foreach (var file in files)
+        var (packages, problems) = await Task.Run(() =>
         {
-            try
+            var read = new List<ModPackageFile>();
+            var refused = new List<string>();
+            foreach (var file in files)
             {
-                packages.Add(ModPackageFile.Read(file));
+                try
+                {
+                    read.Add(ModPackageFile.Read(file));
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    refused.Add(exception.Message);
+                }
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                problems.Add(exception.Message);
-            }
-        }
+
+            return (read, refused);
+        });
 
         if (problems.Count == 0)
         {

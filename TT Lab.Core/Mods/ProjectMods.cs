@@ -303,11 +303,15 @@ public static class ProjectMods
     /// <summary>
     /// Extracts the packages given for the mods a shared project's mods folder lacks (<see cref="IProjectHost.AskForModsAsync"/>) and lists
     /// them in its file, the project not open yet: a package of another mod is left out, one of another version than the file lists is an
-    /// update (the host confirmed it). Nothing is extracted or written while any of them is refused: one that doesn't read, one this TT Lab
-    /// doesn't read, a mod still missing, an update of another release than the project's, versions the other mods don't take, a mod whose
-    /// files TT Lab doesn't read. A <see cref="ProjectException"/> naming every problem then, and the project asks again when it's opened next
+    /// update (the host confirmed it). Everything given is checked the way the Mods window checks an update before anything is extracted or
+    /// written: a package that doesn't read, a mod still missing, what the project would refuse to open with (a mod this TT Lab doesn't read,
+    /// an update of another release than the project's, versions the other mods don't take, a circle, the ID the project's own mod is exported
+    /// as, an engine mod the project's engine sources aren't built on or that breaks the chain, plugins neither TT Lab nor the mods have a part
+    /// of that loads), files TT Lab doesn't read and chunks at a path the project or another mod has. The plugins the mods carry that TT Lab
+    /// hasn't loaded are asked about before anything is extracted and loaded before the mods' files are checked, which can be of their types. A
+    /// <see cref="ProjectException"/> naming every problem then, and the project asks again when it's opened next
     /// </summary>
-    internal static void ProvideMissing(Project.Project stored, IReadOnlyList<string> files, IReadOnlyCollection<ProjectMod> missing)
+    internal static async Task ProvideMissingAsync(ProjectManager manager, Project.Project stored, IReadOnlyList<string> files, IReadOnlyCollection<ProjectMod> missing)
     {
         var problems = new List<string>();
         var given = new Dictionary<string, ModPackageFile>(StringComparer.Ordinal);
@@ -338,16 +342,16 @@ public static class ProjectMods
         }
 
         var folder = stored.ProjectPath;
-        var after = new List<PlannedMod>();
+        var listed = new List<PlannedMod>();
         foreach (var mod in stored.Mods)
         {
             if (given.TryGetValue(mod.Id, out var package))
             {
-                after.Add(PlannedOf(package));
+                listed.Add(PlannedOf(package));
             }
             else if (ProjectModFolders.Has(folder, mod.Id))
             {
-                after.Add(new PlannedMod(mod, Project.Project.ReadModManifest(ProjectModFolders.FolderOf(folder, mod.Id), mod), null));
+                listed.Add(new PlannedMod(mod, Project.Project.ReadModManifest(ProjectModFolders.FolderOf(folder, mod.Id), mod), null));
             }
             else
             {
@@ -355,48 +359,43 @@ public static class ProjectMods
             }
         }
 
-        if (problems.Count == 0)
+        RefuseGiven(stored, problems);
+        var updated = listed.Where(mod => mod.Source != null && stored.Mods.First(entry => entry.Id == mod.Entry.Id).Version != mod.Manifest.Version)
+            .Select(mod => mod.Entry.Id).ToHashSet(StringComparer.Ordinal);
+        // An update can depend on other mods than the version it replaces, the order goes by them like the Mods window's
+        var after = Arrange(listed, stored.Mods.Select(mod => mod.Id).ToList(), problems);
+        RefuseGiven(stored, problems);
+        // A version of the mod the project listed went with its releases, an update is checked like the Mods window checks it (a project made
+        // before its releases were recorded gets them once it opens); the versions listed are the chain of engine mods it had
+        problems.AddRange(Check(stored, after!, listed.Where(mod => !updated.Contains(mod.Entry.Id)).ToList(), given.Keys.ToHashSet(StringComparer.Ordinal),
+            stored.Releases.Count > 0 ? updated : new HashSet<string>(StringComparer.Ordinal)));
+        RefuseGiven(stored, problems);
+
+        var carried = CarriedBy(folder, after!);
+        if (await manager.AskPluginConsentsAsync(stored.Name, carried, ProjectManager.AskedAgainWhenOpened) is { } declined)
         {
-            var updated = after.Where(mod => mod.Source != null && stored.Mods.First(listed => listed.Id == mod.Entry.Id).Version != mod.Manifest.Version)
-                .Select(mod => mod.Entry.Id).ToHashSet(StringComparer.Ordinal);
-            foreach (var mod in after.Where(mod => mod.Source != null))
-            {
-                if (mod.Manifest.WhyNotCompatible() is { } incompatible)
-                {
-                    problems.Add(incompatible);
-                }
-
-                // A version of the mod the project listed went with its releases, an update is checked like the Mods window checks it. A
-                // project made before its releases were recorded gets them once it opens
-                if (updated.Contains(mod.Entry.Id) && stored.Releases.Count > 0)
-                {
-                    problems.AddRange(ReleaseProblems(mod.Manifest, stored.Releases));
-                }
-            }
-
-            problems.AddRange(ModLayers.Problems(after.Select(mod => mod.Manifest).ToList(), OwnPackages(folder)));
-        }
-
-        if (problems.Count > 0)
-        {
-            throw new ProjectException($"The mods given for {stored.Name} can't be used: {string.Join("; ", problems)}");
+            throw new ProjectException($"The mods given for {stored.Name} can't be used: {declined}");
         }
 
         var staged = new List<(PlannedMod Mod, string Folder)>();
         try
         {
-            foreach (var mod in after.Where(mod => mod.Source != null))
+            foreach (var mod in after!.Where(mod => mod.Source != null))
             {
                 staged.Add((mod, Stage(folder, mod.Source!, CancellationToken.None)));
             }
 
-            problems.AddRange(CheckStaged(null, after, staged, []));
-            if (problems.Count > 0)
+            if (manager.LoadCarriedPlugins(stored.Name, carried) is { } failed)
             {
-                throw new ProjectException($"The mods given for {stored.Name} can't be used: {string.Join("; ", problems)}");
+                problems.Add(failed);
+            }
+            else
+            {
+                problems.AddRange(CheckStaged(after!, staged, StoredPlacesOf(stored, after!, staged)));
             }
 
-            Commit(folder, stored.Name, stored.Mods.Select(mod => mod.Id).ToList(), after, staged, [], [], new FileJournal());
+            RefuseGiven(stored, problems);
+            Commit(folder, stored.Name, stored.Mods.Select(mod => mod.Id).ToList(), after!, staged, [], [], new FileJournal());
             DeleteAside(folder, staged.Select(mod => mod.Mod.Entry.Id));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ToolInstallException)
@@ -408,13 +407,35 @@ public static class ProjectMods
             DeleteStaged(staged);
         }
 
-        foreach (var mod in after.Where(mod => mod.Source != null))
+        foreach (var mod in after!.Where(mod => mod.Source != null))
         {
-            var listed = stored.Mods.First(entry => entry.Id == mod.Entry.Id);
-            Log.WriteLine(listed.Version == mod.Manifest.Version
+            var listedVersion = stored.Mods.First(entry => entry.Id == mod.Entry.Id).Version;
+            Log.WriteLine(listedVersion == mod.Manifest.Version
                 ? $"Extracted {mod.Manifest.Name} {mod.Manifest.Version} into the mods folder of {stored.Name}"
-                : $"Extracted {mod.Manifest.Name} {mod.Manifest.Version} into the mods folder of {stored.Name} in place of {listed.Version}, which it had");
+                : $"Extracted {mod.Manifest.Name} {mod.Manifest.Version} into the mods folder of {stored.Name} in place of {listedVersion}, which it had");
         }
+    }
+
+    // What's given for a shared project's missing mods can't be used, every reason said
+    private static void RefuseGiven(Project.Project stored, IReadOnlyList<string> problems)
+    {
+        if (problems.Count > 0)
+        {
+            throw new ProjectException($"The mods given for {stored.Name} can't be used: {string.Join("; ", problems)}");
+        }
+    }
+
+    // A mod of a change as the plugins it carries are looked for in: its folder in the project's mods folder, a package given the folder it's
+    // extracted into, whose parts are checked once they're there
+    private static CarryingMod CarrierOf(string projectFolder, PlannedMod mod) => mod.Source == null
+        ? new CarryingMod(mod.Manifest.Name, ProjectModFolders.FolderOf(projectFolder, mod.Entry.Id), mod.Manifest)
+        : new CarryingMod(mod.Manifest.Name, StagingFolderOf(projectFolder, mod.Entry.Id), mod.Manifest, IsExtracted: false);
+
+    // The plugins the mods after a change carry that TT Lab hasn't loaded, of the parts they carry: what's asked about, then loaded
+    private static IReadOnlyList<CarriedNeed> CarriedBy(string projectFolder, IReadOnlyList<PlannedMod> after)
+    {
+        var carriers = after.Select(mod => CarrierOf(projectFolder, mod)).ToList();
+        return ProjectPlugins.CarriedFor(ProjectPlugins.NeedsOf(carriers), carriers);
     }
 
     // The project's mods as they are, their folders kept
@@ -439,11 +460,19 @@ public static class ProjectMods
         return arranged.Select(manifest => mods.First(mod => mod.Manifest.Id == manifest.Id)).ToList();
     }
 
-    // What the project would refuse to open with, the mods changed checked like a new package is
-    private static List<string> Check(Project.Project project, IReadOnlyList<PlannedMod> after, IReadOnlyList<PlannedMod> before, IReadOnlySet<string> changed)
+    // What the project would refuse to open with, the mods changed checked like a new package is (the releases of the ones asked, the changed
+    // ones' when none are)
+    private static List<string> Check(Project.Project project, IReadOnlyList<PlannedMod> after, IReadOnlyList<PlannedMod> before, IReadOnlySet<string> changed,
+        IReadOnlySet<string>? releasesChecked = null)
     {
         var problems = new List<string>();
         var ownId = OwnModId(project.ProjectPath);
+        var carriers = after.Select(mod => CarrierOf(project.ProjectPath, mod)).ToList();
+        // Mods carrying a plugin's versions of two majors are told once, not as each mod's need; ones that were there before the change are told
+        // elsewhere, like the engine chain
+        var conflicts = ProjectPlugins.MajorConflicts(after.Select(mod => mod.Manifest));
+        var conflictedBefore = ProjectPlugins.MajorConflicts(before.Select(mod => mod.Manifest));
+        problems.AddRange(conflicts.Where(conflict => !conflictedBefore.ContainsKey(conflict.Key)).Select(conflict => conflict.Value));
         foreach (var mod in after.Where(mod => changed.Contains(mod.Entry.Id)))
         {
             var manifest = mod.Manifest;
@@ -457,18 +486,21 @@ public static class ProjectMods
                 problems.Add($"{manifest.Name} is {manifest.Id}, the ID the project's own mod is exported as");
             }
 
-            problems.AddRange(ReleaseProblems(manifest, project.Releases));
+            if ((releasesChecked ?? changed).Contains(mod.Entry.Id))
+            {
+                problems.AddRange(ReleaseProblems(manifest, project.Releases));
+            }
+
             if (EngineProblem(project, manifest) is { } engine)
             {
                 problems.Add(engine);
             }
 
-            // The project wouldn't open needing a plugin TT Lab hasn't loaded: until mods' carried parts load (P9, M10), only installed ones do
-            var plugins = ProjectPlugins.Problems(manifest.Plugins.Select(plugin => new PluginNeed(plugin.Id, plugin.Id, plugin.Version, $"the mod {manifest.Name} carries it")).ToList(),
-                ProjectPlugins.CurrentCatalog);
+            // The project wouldn't open needing a plugin neither TT Lab nor the mods have a part of that loads (once it's allowed to run)
+            var plugins = ProjectPlugins.Problems(ProjectPlugins.NeedsOf(manifest).Where(need => !conflicts.ContainsKey(need.Id)).ToList(), ProjectPlugins.CurrentCatalog, carriers);
             if (plugins.Count > 0)
             {
-                problems.Add($"{manifest.Name} needs plugins TT Lab hasn't loaded: {string.Join("; ", plugins)} (Tools > Plugins installs plugins, which load as TT Lab starts)");
+                problems.Add($"{manifest.Name} needs plugins TT Lab can't load: {string.Join("; ", plugins)} (Tools > Plugins installs plugins, which load as TT Lab starts)");
             }
         }
 
@@ -598,9 +630,11 @@ public static class ProjectMods
     }
 
     // Extracts the mod's package next to its place in the mods folder, in place of what an earlier try left there
+    private static string StagingFolderOf(string projectFolder, string id) => Path.Combine(projectFolder, Project.Project.ModsFolder, AddingPrefix + id);
+
     private static string Stage(string projectFolder, ModPackageFile package, CancellationToken cancel)
     {
-        var staging = Path.Combine(projectFolder, Project.Project.ModsFolder, AddingPrefix + package.Manifest.Id);
+        var staging = StagingFolderOf(projectFolder, package.Manifest.Id);
         if (Directory.Exists(staging))
         {
             ToolFolders.DeleteTree(staging);
@@ -618,10 +652,13 @@ public static class ProjectMods
         return staging;
     }
 
+    // Where the chunks the project and its mods have are, by version and path, with what each is (its layer's name and its own), and the
+    // version of the game a package is of: what the mods given are checked against
+    private sealed record ChunkPlaces(Dictionary<(GamePlatform Version, string Path), string> Paths, Func<string, GamePlatform> VersionOf);
+
     // What the extracted mods' files have that TT Lab doesn't read (ModFiles), and chunks of theirs at the path of one the project or another
-    // mod has in the version (the build writes one of them): the project's when it's open
-    private static List<string> CheckStaged(Project.Project? project, IReadOnlyList<PlannedMod> after, IReadOnlyList<(PlannedMod Mod, string Folder)> staged,
-        IReadOnlyCollection<string> replaced)
+    // mod has in the version (the build writes one of them)
+    private static List<string> CheckStaged(IReadOnlyList<PlannedMod> after, IReadOnlyList<(PlannedMod Mod, string Folder)> staged, ChunkPlaces places)
     {
         var problems = new List<string>();
         var manifests = after.Select(mod => mod.Manifest).ToList();
@@ -631,13 +668,31 @@ public static class ProjectMods
                 .Select(problem => $"{mod.Manifest.Name}: {problem}"));
         }
 
-        if (project == null || problems.Count > 0)
+        if (problems.Count > 0)
         {
             return problems;
         }
 
-        var stagedPackages = staged.SelectMany(mod => mod.Mod.Manifest.Packages.Select(package => (Package: package, mod.Folder))).ToDictionary(pair => pair.Package, pair => pair.Folder,
-            StringComparer.Ordinal);
+        var paths = new Dictionary<(GamePlatform Version, string Path), string>(places.Paths);
+        foreach (var (mod, folder) in staged)
+        {
+            foreach (var (package, path, name) in ModFiles.ChunksIn(folder, mod.Manifest))
+            {
+                var key = (places.VersionOf(package), Normalized(path));
+                if (!paths.TryAdd(key, $"{mod.Manifest.Name}'s {name}"))
+                {
+                    problems.Add($"{mod.Manifest.Name}'s chunk {name} is at {path} of the {key.Item1} version, like {paths[key]}: the build writes one of them");
+                }
+            }
+        }
+
+        return problems;
+    }
+
+    // The open project's chunks but the ones of the mods replaced or removed, its packages' versions, a package extracted next to its place
+    // the version its first dependency is
+    private static ChunkPlaces PlacesOf(Project.Project project, IReadOnlyCollection<string> replaced, IReadOnlyList<(PlannedMod Mod, string Folder)> staged)
+    {
         var paths = new Dictionary<(GamePlatform Version, string Path), string>();
         foreach (var chunk in project.AssetManager.GetAllAssetsOf<LevelChunk>().Where(chunk => !string.IsNullOrEmpty(chunk.AdditionalPath)))
         {
@@ -649,23 +704,62 @@ public static class ProjectMods
             paths.TryAdd((project.VersionOf(chunk), Normalized(chunk.AdditionalPath!)), $"{ModIds.Of(project, chunk).Layer}'s {chunk.Alias}");
         }
 
-        foreach (var (mod, folder) in staged)
+        var roots = staged.SelectMany(mod => mod.Mod.Manifest.Packages.Select(package => (Package: package, mod.Folder))).ToDictionary(pair => pair.Package, pair => pair.Folder,
+            StringComparer.Ordinal);
+        return new ChunkPlaces(paths, package => VersionOfPackage(package, roots, other => project.GetPlatform(new LabURI($"{AssetLinks.UriPrefix}{other}"))));
+    }
+
+    // The chunks of a project not open yet, read off its packages' files and the files of the mods it keeps: the game's and its own packages'
+    // in its assets folder (the game's when they're unpacked), the kept mods' in their folders, every package's version its first dependency's
+    private static ChunkPlaces StoredPlacesOf(Project.Project stored, IReadOnlyList<PlannedMod> after, IReadOnlyList<(PlannedMod Mod, string Folder)> staged)
+    {
+        var folder = stored.ProjectPath;
+        var roots = new Dictionary<string, string>(StringComparer.Ordinal);
+        var own = OwnPackages(folder);
+        foreach (var package in own)
         {
-            foreach (var (package, path, name) in ModFiles.ChunksIn(folder, mod.Manifest))
+            roots.TryAdd(package, folder);
+        }
+
+        var kept = after.Where(mod => mod.Source == null).ToList();
+        foreach (var mod in kept)
+        {
+            foreach (var package in mod.Manifest.Packages)
             {
-                var key = (VersionOfStaged(project, package, stagedPackages), Normalized(path));
-                if (!paths.TryAdd(key, $"{mod.Manifest.Name}'s {name}"))
-                {
-                    problems.Add($"{mod.Manifest.Name}'s chunk {name} is at {path} of the {key.Item1} version, like {paths[key]}: the build writes one of them");
-                }
+                roots.TryAdd(package, ProjectModFolders.FolderOf(folder, mod.Entry.Id));
             }
         }
 
-        return problems;
+        foreach (var (mod, stagedFolder) in staged)
+        {
+            foreach (var package in mod.Manifest.Packages)
+            {
+                roots[package] = stagedFolder;
+            }
+        }
+
+        GamePlatform VersionOf(string package) => VersionOfPackage(package, roots, _ => GamePlatform.PS2);
+        var paths = new Dictionary<(GamePlatform Version, string Path), string>();
+        foreach (var (package, path, name) in ModFiles.ChunksIn(folder, own))
+        {
+            var layer = RetailPackages.IsRetail(new LabURI($"{AssetLinks.UriPrefix}{package}")) ? "the game" : stored.Name;
+            paths.TryAdd((VersionOf(package), Normalized(path)), $"{layer}'s {name}");
+        }
+
+        foreach (var mod in kept)
+        {
+            foreach (var (package, path, name) in ModFiles.ChunksIn(ProjectModFolders.FolderOf(folder, mod.Entry.Id), mod.Manifest))
+            {
+                paths.TryAdd((VersionOf(package), Normalized(path)), $"{mod.Manifest.Name}'s {name}");
+            }
+        }
+
+        return new ChunkPlaces(paths, VersionOf);
     }
 
-    // A package extracted next to its place is the version its first dependency is, down to the game's packages or the project's
-    private static GamePlatform VersionOfStaged(Project.Project project, string package, IReadOnlyDictionary<string, string> staged)
+    // A package is the version its first dependency is, down to the game's packages: read off the package files of the folders given (a
+    // package's folder is <root>/assets/<package>), the others' asked of what knows them
+    private static GamePlatform VersionOfPackage(string package, IReadOnlyDictionary<string, string> roots, Func<string, GamePlatform> elsewhere)
     {
         var visited = new HashSet<string>(StringComparer.Ordinal);
         var current = package;
@@ -676,12 +770,12 @@ public static class ProjectMods
                 return platform;
             }
 
-            if (!staged.TryGetValue(current, out var folder))
+            if (!roots.TryGetValue(current, out var root))
             {
-                return project.GetPlatform(new LabURI($"{AssetLinks.UriPrefix}{current}"));
+                return elsewhere(current);
             }
 
-            current = ModFiles.FirstDependencyOf(folder, current);
+            current = ModFiles.FirstDependencyOf(root, current);
         }
 
         return GamePlatform.PS2;
@@ -690,49 +784,72 @@ public static class ProjectMods
     // Chunk paths compared like the game's file system compares them, without case or separators
     private static string Normalized(string path) => path.Replace('\\', '/').ToLowerInvariant();
 
-    // Checks, extracts and checks again before the project closes, then puts the folders in place and writes the project's file and its own
-    // package's while it's closed, and opens it again: what can't be done is taken back, so is a change the project doesn't open with
+    // Asks about the plugins the mods carry, extracts the packages, loads those plugins (the mods' files can be of their types) and checks
+    // the files before anything closes, then closes the editors (their unsaved changes asked about: nothing refuses the change any more), puts
+    // the folders in place and writes the project's file and its own package's while the project is closed, and opens it again: what can't be
+    // done is taken back, so is a change the project doesn't open with
     private static async Task<ModsChange> ApplyAsync(ProjectManager manager, Project.Project project, string title, IReadOnlyList<PlannedMod> before,
         IReadOnlyList<PlannedMod> after, IReadOnlyList<string> aside, IReadOnlyList<string> ownFiles, CancellationToken cancel)
     {
-        // Asked before the progress shows, which takes the window's input
-        if (!await manager.CloseEditorsAsync())
-        {
-            return ModsChange.GivenUp;
-        }
-
         var folder = project.ProjectPath;
         var name = project.Name;
-        using var progress = manager.ShowProgress(title);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancel, progress.CancellationToken);
-        var staged = new List<(PlannedMod Mod, string Folder)>();
-        try
+        // Asked before the progress shows, which takes the window's input
+        var carried = CarriedBy(folder, after);
+        if (await manager.AskPluginConsentsAsync(name, carried, "making the change again asks again") is { } declined)
         {
-            foreach (var mod in after.Where(mod => mod.Source != null))
-            {
-                progress.Report($"Extracting {mod.Manifest.Name} {mod.Manifest.Version}");
-                staged.Add((mod, await Task.Run(() => Stage(folder, mod.Source!, linked.Token), linked.Token)));
-            }
+            return ModsChange.Refused([declined]);
+        }
 
-            progress.Report("Checking the mods' files");
-            var problems = await Task.Run(() => CheckStaged(project, after, staged, aside), linked.Token);
-            if (problems.Count > 0)
+        var staged = new List<(PlannedMod Mod, string Folder)>();
+        using (var checking = manager.ShowProgress(title))
+        {
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancel, checking.CancellationToken);
+            try
             {
-                DeleteStaged(staged);
-                return ModsChange.Refused(problems);
+                foreach (var mod in after.Where(mod => mod.Source != null))
+                {
+                    checking.Report($"Extracting {mod.Manifest.Name} {mod.Manifest.Version}");
+                    staged.Add((mod, await Task.Run(() => Stage(folder, mod.Source!, linked.Token), linked.Token)));
+                }
+
+                if (carried.Count > 0)
+                {
+                    checking.Report("Loading the plugins the mods carry");
+                    if (await Task.Run(() => manager.LoadCarriedPlugins(name, carried), linked.Token) is { } failed)
+                    {
+                        await DeleteStagedAsync(staged);
+                        return ModsChange.Refused([failed]);
+                    }
+                }
+
+                checking.Report("Checking the mods' files");
+                var problems = await Task.Run(() => CheckStaged(after, staged, PlacesOf(project, aside, staged)), linked.Token);
+                if (problems.Count > 0)
+                {
+                    await DeleteStagedAsync(staged);
+                    return ModsChange.Refused(problems);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                await DeleteStagedAsync(staged);
+                return ModsChange.GivenUp;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ToolInstallException)
+            {
+                await DeleteStagedAsync(staged);
+                return ModsChange.Refused([exception.Message]);
             }
         }
-        catch (OperationCanceledException)
+
+        // Asked once nothing refuses the change: discarded edits were lost for a change that didn't happen
+        if (!await manager.CloseEditorsAsync())
         {
-            DeleteStaged(staged);
+            await DeleteStagedAsync(staged);
             return ModsChange.GivenUp;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ToolInstallException)
-        {
-            DeleteStaged(staged);
-            return ModsChange.Refused([exception.Message]);
-        }
 
+        using var progress = manager.ShowProgress(title);
         var journal = new FileJournal();
         var beforeIds = before.Select(mod => mod.Entry.Id).ToList();
         try
@@ -744,13 +861,13 @@ public static class ProjectMods
                     return Task.CompletedTask;
                 }, CancellationToken.None))
             {
-                DeleteStaged(staged);
+                await DeleteStagedAsync(staged);
                 return ModsChange.GivenUp;
             }
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            DeleteStaged(staged);
+            await DeleteStagedAsync(staged);
             Log.WriteLine($"{title} failed: {exception.Message}", Log.LogType.Error);
             Log.WriteLine(exception.ToString(), Log.LogType.Debug);
             return ModsChange.Refused([$"The change couldn't be made, the project is as it was: {exception.Message}"]);
@@ -761,12 +878,13 @@ public static class ProjectMods
         {
             progress.Report("Opening the project as it was");
             journal.Rollback();
-            DeleteStaged(staged);
+            await DeleteStagedAsync(staged);
             await manager.OpenProjectAsync(folder);
             return ModsChange.Refused(["The project didn't open with the change, which is taken back: the Log says why"]);
         }
 
-        DeleteAside(folder, aside.Concat(staged.Select(mod => mod.Mod.Entry.Id)));
+        // Whole folders: off the thread the change was asked on (the UI's)
+        await Task.Run(() => DeleteAside(folder, aside.Concat(staged.Select(mod => mod.Mod.Entry.Id))));
         Log.WriteLine($"{title}: done");
         return ModsChange.Succeeded;
     }
@@ -864,6 +982,9 @@ public static class ProjectMods
 
     // The folder of the project's own package keeping its overrides of a package's assets and what it added to its chunks
     private static string OwnFolderOf(string folder, string projectName, string package) => Path.Combine(folder, "assets", projectName, package);
+
+    // Off the thread the change was asked on (the UI's): a mod's folder is a whole package
+    private static Task DeleteStagedAsync(IReadOnlyList<(PlannedMod Mod, string Folder)> staged) => staged.Count == 0 ? Task.CompletedTask : Task.Run(() => DeleteStaged(staged));
 
     private static void DeleteStaged(IEnumerable<(PlannedMod Mod, string Folder)> staged)
     {

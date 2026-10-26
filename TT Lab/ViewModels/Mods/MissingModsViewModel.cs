@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 using TT_Lab.Hosting;
@@ -23,11 +24,16 @@ public sealed partial class MissingModRow : ReactiveObject
     [Reactive(SetModifier = AccessModifier.Private)]
     private bool _isReady;
 
+    private int _reading;
+
     internal MissingModRow(ProjectMod mod)
     {
         Mod = mod;
-        this.WhenAnyValue(row => row.Path).Subscribe(_ => Check());
+        this.WhenAnyValue(row => row.Path).Subscribe(_ => Checked = CheckAsync());
     }
+
+    // The check of the path given last, done once its package is read
+    internal Task Checked { get; private set; } = Task.CompletedTask;
 
     public ProjectMod Mod { get; }
 
@@ -39,24 +45,38 @@ public sealed partial class MissingModRow : ReactiveObject
     // Another version of the mod than the project lists
     public bool IsUpdate => IsReady && Package!.Manifest.Version != Mod.Version;
 
-    private void Check()
+    // The package is read off the UI thread (it's hashed whole); what a path given meanwhile reads is what's shown
+    private async Task CheckAsync()
     {
+        var reading = ++_reading;
         Package = null;
         IsReady = false;
+        this.RaisePropertyChanged(nameof(IsUpdate));
         if (string.IsNullOrWhiteSpace(Path))
         {
             Status = "Not given";
             return;
         }
 
+        Status = "Reading the package...";
+        var path = Path.Trim();
         ModPackageFile package;
         try
         {
-            package = ModPackageFile.Read(Path.Trim());
+            package = await Task.Run(() => ModPackageFile.Read(path));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            Status = exception.Message;
+            if (reading == _reading)
+            {
+                Status = exception.Message;
+            }
+
+            return;
+        }
+
+        if (reading != _reading)
+        {
             return;
         }
 
@@ -77,7 +97,7 @@ public sealed partial class MissingModRow : ReactiveObject
 
 // What the opening of a shared project missing mods asks for (IProjectHost.AskForModsAsync): the package of every mod its mods folder
 // lacks, each checked to be that mod's, another version than the project lists being an update the user confirms. The opening checks what's
-// given again before it extracts anything (ProjectMods.ProvideMissing)
+// given again before it extracts anything (ProjectMods.ProvideMissingAsync)
 public sealed partial class MissingModsViewModel : ReactiveObject
 {
     [Reactive(SetModifier = AccessModifier.Private)]

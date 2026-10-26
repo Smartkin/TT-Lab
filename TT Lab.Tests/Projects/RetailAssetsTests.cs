@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Avalonia.Headless.XUnit;
 using Splat;
 using TT_Lab.Hosting;
+using TT_Lab.Mods;
 using TT_Lab.Project;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels;
@@ -131,6 +132,8 @@ public sealed class RetailAssetsTests : IDisposable
         public IProgressSession ShowProgress(string title) => new LoggedProgress(title);
 
         public Task<IReadOnlyList<string>?> AskForModsAsync(MissingModsRequest request) => Task.FromResult<IReadOnlyList<string>?>(null);
+
+        public Task<bool> AskPluginConsentAsync(PluginConsent consent) => Task.FromResult(false);
     }
 
     [Fact]
