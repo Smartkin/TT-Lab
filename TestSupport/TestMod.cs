@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Overrides;
 using TT_Lab.Discs;
@@ -172,8 +171,6 @@ public sealed class TestMod
 
         return path;
     }
-
-    public static string Sha256Of(string file) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file))).ToLowerInvariant();
 
     private void WriteOverrides(string root)
     {

@@ -13,7 +13,7 @@ using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
 namespace TT_Lab.ModManager.Tests;
 
-// Make Image runs the installer with the plan, the disc and the image of the disc bar, its phases, failures and cancel shown; the Conflicts
+// Build Image runs the installer with the plan, the disc and the image of the disc bar, its phases, failures and cancel shown; the Conflicts
 // tab tells what the mods touch before and what they do to each other after an install; Play boots a PS2 image once it's there
 [Collection(ModManagerCollection.Name)]
 public sealed class InstallTests : IDisposable
@@ -139,9 +139,9 @@ public sealed class InstallTests : IDisposable
         Assert.False(main.Install.IsInstalling);
     }
 
-    // Make Image says why it's off: the plan's reason, or no image to write
+    // Build Image says why it's off: the plan's reason, or no image to write
     [AvaloniaFact]
-    public void MakeImageSaysWhyItsOff()
+    public void BuildImageSaysWhyItsOff()
     {
         var main = Ready();
         main.Model.SetDisc(null);
@@ -228,13 +228,20 @@ public sealed class InstallTests : IDisposable
 
         var settings = new SettingsViewModel(_dialogs);
         await settings.CachesRead;
+        var window = new SettingsWindow { DataContext = settings };
+        window.Show();
+        Pump();
 
         var row = Assert.Single(settings.Caches);
         Assert.Equal(("PS2 PAL 1.01", "3.0 MB"), (row.Name, row.Size));
+        Assert.True(window.FindControl<TextBlock>("CachesHeader")!.IsVisible);
         await row.Clear.ExecuteAsync();
+        Pump();
         Assert.Empty(settings.Caches);
+        Assert.False(window.FindControl<TextBlock>("CachesHeader")!.IsVisible);
         Assert.Empty(cache.List());
         Assert.False(Directory.Exists(Path.Combine(folder, "disc")));
+        window.Close();
     }
 
     // The window binds the install's controls, the rows show their versions
@@ -247,7 +254,7 @@ public sealed class InstallTests : IDisposable
         window.Show();
         Pump();
 
-        Assert.True(window.FindControl<Button>("MakeImage")!.IsEffectivelyEnabled);
+        Assert.True(window.FindControl<Button>("BuildImage")!.IsEffectivelyEnabled);
         Assert.False(window.FindControl<Button>("Play")!.IsEffectivelyEnabled);
         Assert.False(window.FindControl<Button>("CancelInstall")!.IsVisible);
         var row = window.FindControl<ListBox>("Library")!.GetRealizedContainers().OfType<ListBoxItem>().Single();

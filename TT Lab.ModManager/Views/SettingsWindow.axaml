@@ -18,7 +18,7 @@
             <TextBox x:Name="DataFolder" Text="{Binding DataFolder}" Watermark="{Binding DataFolderShown}" />
         </DockPanel>
 
-        <TextBlock Text="The game's files of each release, unpacked by the first install on it" IsVisible="{Binding Caches.Count}" />
+        <TextBlock x:Name="CachesHeader" Text="The game's files of each release, unpacked by the first install on it" IsVisible="{Binding Caches.Count}" />
         <ItemsControl x:Name="Caches" ItemsSource="{Binding Caches}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:CacheRow">

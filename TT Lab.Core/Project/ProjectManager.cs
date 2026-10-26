@@ -500,7 +500,7 @@ namespace TT_Lab.Project
                 {
                     extracted = ProjectModFolders.Extract(stored.ProjectPath, file);
                 }
-                catch (IOException exception)
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or TT_Lab.Tools.Install.ToolInstallException)
                 {
                     throw new ProjectException($"{file} couldn't be extracted into the project's mods folder: {exception.Message}", exception);
                 }

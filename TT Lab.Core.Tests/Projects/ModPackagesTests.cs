@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using TT_Lab.AssetData.Code;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
@@ -41,12 +40,6 @@ public sealed class ModPackagesTests : IDisposable
         mod.Install();
         _project.Reopen();
         return (mod, crab.URI);
-    }
-
-    private static SortedDictionary<string, string> Files(string folder)
-    {
-        return new SortedDictionary<string, string>(Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
-            .ToDictionary(file => Path.GetRelativePath(folder, file), file => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)))), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -105,7 +98,7 @@ public sealed class ModPackagesTests : IDisposable
         var (mod, crabUri) = InstallCrabMod();
         var project = _project.Project;
         project.LegacyMode = legacy;
-        var files = Files(mod.Root);
+        var files = TestFolders.Files(mod.Root);
         var crab = project.AssetManager.GetAsset<GameObject>(crabUri);
 
         Assert.Throws<ReadOnlyPackageException>(() => WriteGuard.Check(Path.Combine(mod.Root, "manifest.json")));
@@ -120,7 +113,7 @@ public sealed class ModPackagesTests : IDisposable
             Assert.False(WriteGuard.CanWrite(crab.FullDataPath));
         }
 
-        Assert.Equal(files, Files(mod.Root));
+        Assert.Equal(files, TestFolders.Files(mod.Root));
         Assert.True(project.AssetManager.DoesAssetExist(crabUri));
     }
 
@@ -158,7 +151,7 @@ public sealed class ModPackagesTests : IDisposable
             CopyFolder(Path.Combine(_project.AssetsPath, package), Path.Combine(retail, "assets", package));
         }
 
-        var unpacked = Files(retail);
+        var unpacked = TestFolders.Files(retail);
         var location = Path.Combine(_elsewhere, "Install");
 
         var project = (TT_Lab.Project.Project)_project.Manager.OpenComposed(new ProjectComposition { Location = location, RetailRoot = retail });
@@ -174,7 +167,7 @@ public sealed class ModPackagesTests : IDisposable
         Assert.True(File.Exists(Path.Combine(files, "Startup", "Default.rm2")));
         Assert.Throws<InvalidOperationException>(() => project.Serialize());
         Assert.Throws<ReadOnlyPackageException>(() => WriteGuard.Check(Path.Combine(retail, "assets", RetailPackages.GlobalPs2, "x.json")));
-        Assert.Equal(unpacked, Files(retail));
+        Assert.Equal(unpacked, TestFolders.Files(retail));
         Assert.False(Directory.Exists(Path.Combine(location, "assets")));
     }
 

@@ -50,11 +50,17 @@ public static class ModIds
     ];
 
     /// <summary>
-    /// Every ID of a kind and version the project's assets of different layers share
+    /// Every ID of a kind and version the project's assets of different layers share where one of them is a mod's: what the project's own
+    /// packages share with the game's is no mod's doing (TT Lab gives its new assets IDs nothing has), a project without mods has none
     /// </summary>
     public static IReadOnlyList<IdCollision> FindCollisions(TT_Lab.Project.Project project)
     {
         var collisions = new List<IdCollision>();
+        if (project.LoadedMods.Count == 0)
+        {
+            return collisions;
+        }
+
         var assets = project.AssetManager;
         foreach (var kind in Kinds.GroupBy(kind => kind.Kind))
         {
@@ -62,7 +68,7 @@ public static class ModIds
             foreach (var group in ofKind.GroupBy(asset => (Version: project.VersionOf(asset), asset.ID)).OrderBy(group => group.Key.Version).ThenBy(group => group.Key.ID))
             {
                 var holders = group.Select(asset => Of(project, asset)).ToList();
-                if (holders.Select(holder => holder.Layer).Distinct(StringComparer.Ordinal).Count() > 1)
+                if (holders.Any(holder => holder.Mod != null) && holders.Select(holder => holder.Layer).Distinct(StringComparer.Ordinal).Count() > 1)
                 {
                     collisions.Add(new IdCollision(kind.Key, group.Key.Version, group.Key.ID, holders.OrderBy(holder => holder.Asset.ToString(), StringComparer.Ordinal).ToList()));
                 }

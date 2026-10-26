@@ -242,7 +242,7 @@ public static class ModFiles
                 switch (property)
                 {
                     case "Type":
-                        type = reader.Value as string;
+                        type = TextOf(reader);
                         break;
                     case "URI":
                         uri = LinkOf(reader);
@@ -260,6 +260,18 @@ public static class ModFiles
             }
 
             return new Header(type, uri, package, extends);
+        }
+
+        // A text value, none for any other (passed over whole: an object's properties aren't the asset's)
+        private static string? TextOf(JsonTextReader reader)
+        {
+            if (reader.TokenType == JsonToken.String)
+            {
+                return (string)reader.Value!;
+            }
+
+            reader.Skip();
+            return null;
         }
 
         // A URI as assets keep them, {"_uri": "res://..."}, or as plain text

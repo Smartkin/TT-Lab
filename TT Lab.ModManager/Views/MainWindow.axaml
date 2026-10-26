@@ -33,7 +33,7 @@
                 <DockPanel Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="5" Margin="0,10,0,0">
                     <Button DockPanel.Dock="Right" Content="Settings..." Command="{Binding OpenSettings}" Margin="12,0,0,0" />
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-                        <Button x:Name="MakeImage" Content="Make image" Command="{Binding Install.Install}" Classes="accent"
+                        <Button x:Name="BuildImage" Content="Build image" Command="{Binding Install.Install}" Classes="accent"
                                 ToolTip.Tip="{Binding Install.WhyNotInstall, TargetNullValue='Installs the mods on the disc into the image'}" />
                         <Button x:Name="CancelInstall" Content="Cancel" Command="{Binding Install.Cancel}" IsVisible="{Binding Install.IsInstalling}" />
                         <Button x:Name="Play" Content="Play in PCSX2" Command="{Binding Install.Play}"

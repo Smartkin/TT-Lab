@@ -9,7 +9,7 @@ using TT_Lab.Mods.Install;
 
 namespace TT_Lab.ModManager.ViewModels;
 
-// The disc bar's install: Make Image runs the plan the model has on the disc into the image the disc bar names (ModInstaller), its phase and
+// The disc bar's install: Build Image runs the plan the model has on the disc into the image the disc bar names (ModInstaller), its phase and
 // progress shown, Cancel stops it leaving the last image as it was, and Play boots a PS2 image in PCSX2 once it's there
 public sealed class InstallViewModel : ViewModelBase
 {
@@ -85,7 +85,7 @@ public sealed class InstallViewModel : ViewModelBase
         private set => Set(ref _failed, value);
     }
 
-    // Why Make Image is off: an install running, the plan's reason, no image to write
+    // Why Build Image is off: an install running, the plan's reason, no image to write or one over the disc
     public string? WhyNotInstall
     {
         get
@@ -100,7 +100,7 @@ public sealed class InstallViewModel : ViewModelBase
                 return why;
             }
 
-            return string.IsNullOrWhiteSpace(_disc.Output) ? "Choose where the image goes" : null;
+            return string.IsNullOrWhiteSpace(_disc.Output) ? "Choose where the image goes" : ModInstallRequest.WhyNotOutput(_disc.Input, _disc.Output);
         }
     }
 

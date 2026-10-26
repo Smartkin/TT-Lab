@@ -8,7 +8,7 @@ using TT_Lab.ModManager.Services;
 
 namespace TT_Lab.ModManager.ViewModels;
 
-// The main window: the disc bar with the install (Make Image, Cancel, Play), the library, the load order and the Details, Conflicts and Log
+// The main window: the disc bar with the install (Build Image, Cancel, Play), the library, the load order and the Details, Conflicts and Log
 // tabs, all of the one model (ModManagerModel) and its install plan, whose state is said under the disc bar. The library folder is watched,
 // mods put there or taken out show up on their own
 public sealed class MainViewModel : ViewModelBase, IDisposable

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Security.Cryptography;
 using System.Threading;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -72,12 +71,7 @@ public sealed class ModStore(string dataFolder)
             return kept;
         }
 
-        string sha256;
-        using (var stream = file.OpenRead())
-        {
-            sha256 = Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
-        }
-
+        var sha256 = FileListing.Sha256OfFile(mod.Path);
         known[key] = new JObject { ["Length"] = file.Length, ["Written"] = file.LastWriteTimeUtc.Ticks, ["Sha256"] = sha256 };
         Directory.CreateDirectory(Path.GetDirectoryName(hashes)!);
         File.WriteAllText(hashes, known.ToString(Formatting.Indented));

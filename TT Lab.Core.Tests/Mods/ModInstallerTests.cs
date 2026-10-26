@@ -8,6 +8,7 @@ using TT_Lab.Patching;
 using TT_Lab.Project;
 using TT_Lab.Tests.Support;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives;
+using CollisionSurface = TT_Lab.Assets.Instance.CollisionSurface;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
 namespace TT_Lab.Tests.Mods;
@@ -89,12 +90,6 @@ public sealed class ModInstallerTests : IDisposable
         File.WriteAllBytes(image, TinyIso.Make(files).Bytes);
     }
 
-    private static SortedDictionary<string, string> Files(string folder)
-    {
-        return new SortedDictionary<string, string>(Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
-            .ToDictionary(file => Path.GetRelativePath(folder, file), file => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)))), StringComparer.Ordinal);
-    }
-
     private static Dictionary<string, DateTime> WriteTimes(string folder)
     {
         return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).ToDictionary(file => file, File.GetLastWriteTimeUtc);
@@ -127,7 +122,7 @@ public sealed class ModInstallerTests : IDisposable
     {
         using var release = FakeRelease.Make();
         MakeMods(release);
-        var disc = Files(release.Folder);
+        var disc = TestFolders.Files(release.Folder);
         var plan = Plan(release, "b.top");
         Assert.Null(plan.WhyNotReady);
         var phases = new Phases();
@@ -148,10 +143,10 @@ public sealed class ModInstallerTests : IDisposable
             phases.Reports.Select(report => report.Phase).Distinct());
         var replaced = Assert.Single(result.Conflicts.Conflicts);
         Assert.Equal((ModConflictKind.Replaced, "Mod b.top"), (replaced.Kind, replaced.Winner));
-        Assert.Equal(disc, Files(release.Folder));
+        Assert.Equal(disc, TestFolders.Files(release.Folder));
         var cached = new RetailCache(Data).FolderOf(release.Record);
-        var cache = Files(Path.Combine(cached, "disc"));
-        var retail = Files(Path.Combine(cached, "retail"));
+        var cache = TestFolders.Files(Path.Combine(cached, "disc"));
+        var retail = TestFolders.Files(Path.Combine(cached, "retail"));
         Assert.False(Directory.Exists(Path.Combine(cached, "stage")));
         Assert.True(await RetailCache.VerifyAsync(new CachedRelease(cached, release.Record)));
         var built = WriteTimes(Path.Combine(cached, "install", "build", "archives"));
@@ -159,9 +154,9 @@ public sealed class ModInstallerTests : IDisposable
         await installer.RunAsync(Request(release, plan));
 
         Assert.Equal(built, WriteTimes(Path.Combine(cached, "install", "build", "archives")));
-        Assert.Equal(cache, Files(Path.Combine(cached, "disc")));
-        Assert.Equal(retail, Files(Path.Combine(cached, "retail")));
-        Assert.Equal(disc, Files(release.Folder));
+        Assert.Equal(cache, TestFolders.Files(Path.Combine(cached, "disc")));
+        Assert.Equal(retail, TestFolders.Files(Path.Combine(cached, "retail")));
+        Assert.Equal(disc, TestFolders.Files(release.Folder));
         Assert.Null(ProjectContext.Current);
         // The settings list the cache and clear it, the next install makes it again
         var listed = Assert.Single(new RetailCache(Data).List());
@@ -171,7 +166,23 @@ public sealed class ModInstallerTests : IDisposable
         await new RetailCache(Data).ClearAsync(cached);
         Assert.Empty(new RetailCache(Data).List());
         await installer.RunAsync(Request(release, plan));
-        Assert.Equal(retail.Keys, Files(Path.Combine(cached, "retail")).Keys);
+        Assert.Equal(retail.Keys, TestFolders.Files(Path.Combine(cached, "retail")).Keys);
+    }
+
+    // A mod's own level is built into the image like the game's: its chunk read from the mod's folder, its collision on the game's surface
+    [Fact]
+    public async Task AModsOwnLevelIsBuiltIntoTheImage()
+    {
+        using var release = FakeRelease.Make();
+        MakeMods(release, (author, first, _) =>
+            new TestChunks(author, release.Platform).MakeLevel("levels/mods/crabland", first.Package(), author.AssetManager.GetAllAssetsOf<CollisionSurface>().Single()));
+
+        await new ModInstaller { MakePs2Image = MakeIso }.RunAsync(Request(release, Plan(release, "b.top")));
+
+        using var image = DiscSource.Open(Output);
+        FromArchive(image, "Language\\English\\Text.txt", out var paths);
+        Assert.Contains(paths, path => path.Equals("Levels\\mods\\crabland.rm2", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(paths, path => path.Equals("Levels\\earth\\beach.rm2", StringComparison.OrdinalIgnoreCase));
     }
 
     // On the Xbox version the built files take the place of the disc's in the image
@@ -259,6 +270,25 @@ public sealed class ModInstallerTests : IDisposable
         Assert.Contains("z.gone", refusal.Message);
         Assert.False(Directory.Exists(Path.Combine(Data, "releases")));
         Assert.False(File.Exists(Output));
+    }
+
+    // The image is never written over the disc it's made of or into its folder
+    [Fact]
+    public async Task TheImageNeverGoesOverTheDisc()
+    {
+        using var release = FakeRelease.Make();
+        MakeMods(release);
+        var plan = Plan(release, "b.top");
+        var into = Path.Combine(release.Folder, "Modded.iso");
+
+        var refusal = await Assert.ThrowsAsync<ModInstallException>(() => new ModInstaller().RunAsync(new ModInstallRequest { Plan = plan, Disc = release.Folder, Output = into, DataFolder = Data }));
+
+        Assert.Equal((InstallPhase.Plan, "The image can't be written into the folder of the game's files it's made of"), (refusal.Phase, refusal.Message));
+        Assert.False(File.Exists(into));
+        Assert.False(Directory.Exists(Path.Combine(Data, "releases")));
+        var image = Path.Combine(_root, "Game.iso");
+        Assert.Equal("The image can't be written over the game's disc it's made of", ModInstallRequest.WhyNotOutput(image, Path.Combine(_root, ".", "Game.iso")));
+        Assert.Null(ModInstallRequest.WhyNotOutput(image, Output));
     }
 
     private static string Hex(byte[] hash) => Convert.ToHexString(hash).ToLowerInvariant();

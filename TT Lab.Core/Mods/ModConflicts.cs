@@ -92,18 +92,18 @@ public static class ModConflicts
                 continue;
             }
 
-            conflicts.AddRange(Of(assets.GetAsset(uri), layers, names));
+            conflicts.AddRange(Of(project, assets.GetAsset(uri), layers, names));
         }
 
         progress?.Report(1);
         return new ModConflictReport(conflicts, ChunkPathCollisions(project), ModIds.FindCollisions(project));
     }
 
-    private static IEnumerable<ModConflict> Of(IAsset asset, IReadOnlyList<LayerOverride> layers, IReadOnlyDictionary<string, string> names)
+    private static IEnumerable<ModConflict> Of(TT_Lab.Project.Project project, IAsset asset, IReadOnlyList<LayerOverride> layers, IReadOnlyDictionary<string, string> names)
     {
         string Name(string layer) => names.GetValueOrDefault(layer, layer);
 
-        var document = Document(asset, out var dataType);
+        var document = Document(project, asset, out var dataType);
         var rules = ListRules.For(asset.GetType(), dataType);
         var found = new OverrideConflicts();
         foreach (var layer in layers)
@@ -138,13 +138,13 @@ public static class ModConflicts
     }
 
     // The asset's own metadata file, and its data file's JSON when its data is kept as JSON the default way (what layers have values of)
-    private static JObject Document(IAsset asset, out Type? dataType)
+    private static JObject Document(TT_Lab.Project.Project project, IAsset asset, out Type? dataType)
     {
         var document = AssetFiles.ParseObject(File.ReadAllText(Path.Combine(asset.FullPath, $"{asset.Name}.json")));
         dataType = AssetFiles.DataTypeOf(asset);
         if (dataType != null && AssetOverrides.CanOverrideData(dataType) && asset is SerializableAsset serializable)
         {
-            var data = Path.Combine(TT_Lab.Project.ProjectContext.Current!.ProjectPath, serializable.RetailDataLoadPath);
+            var data = Path.Combine(project.ProjectPath, serializable.RetailDataLoadPath);
             if (File.Exists(data))
             {
                 document[AssetOverrides.DataProperty] = AssetFiles.ReadJson(data);

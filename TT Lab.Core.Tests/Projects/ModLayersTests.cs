@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData.Code;
@@ -15,6 +14,7 @@ using TT_Lab.Mods;
 using TT_Lab.Project;
 using TT_Lab.Project.Build;
 using TT_Lab.Tests.Support;
+using TT_Lab.Util;
 using Twinsanity.TwinsanityInterchange.Common.CameraSubtypes;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 using Path = System.IO.Path;
@@ -69,12 +69,6 @@ public sealed class ModLayersTests : IDisposable
         return graph;
     }
 
-    private static SortedDictionary<string, string> Files(string folder)
-    {
-        return new SortedDictionary<string, string>(Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
-            .ToDictionary(file => Path.GetRelativePath(folder, file), file => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)))), StringComparer.Ordinal);
-    }
-
     private OverrideLayer OwnLayer => _project.Project.Overrides.Layers.Single(layer => layer.IsWritable);
 
     private T Opened<T>(IAsset asset) where T : IAsset => _project.Project.AssetManager.GetAsset<T>(asset.URI);
@@ -88,7 +82,7 @@ public sealed class ModLayersTests : IDisposable
         var mod = new TestMod(_project, "a.b").Override(rat.URI, typeof(GameObject), Values(("Alias", "Mod rat"), ("AssetData.Name", "MOD RAT")));
         mod.Install();
         _project.Reopen();
-        var modFiles = Files(mod.Root);
+        var modFiles = TestFolders.Files(mod.Root);
 
         var opened = Opened<GameObject>(rat);
         Assert.Equal(["a.b", "Test"], _project.Project.Overrides.Layers.Select(layer => layer.Name));
@@ -103,7 +97,7 @@ public sealed class ModLayersTests : IDisposable
         var own = OverrideStore.PathOf(OwnLayer, rat.URI);
         Assert.StartsWith(Path.Combine(_project.AssetsPath, "Test") + Path.DirectorySeparatorChar, own);
         Assert.Equal(["Alias"], OverrideFile.Read(own).Delta.Set.Keys);
-        Assert.Equal(modFiles, Files(mod.Root));
+        Assert.Equal(modFiles, TestFolders.Files(mod.Root));
         _project.Reopen();
         opened = Opened<GameObject>(rat);
         Assert.Equal("Project rat", opened.Alias);
@@ -125,7 +119,7 @@ public sealed class ModLayersTests : IDisposable
         var chunk = _project.Add(new LevelChunk { AdditionalPath = Crabland, ChunkResources = [instance.URI] }, "crabland", 0, mod.Package());
         mod.Install();
         _project.Reopen();
-        var modFiles = Files(mod.Root);
+        var modFiles = TestFolders.Files(mod.Root);
 
         var opened = Opened<GameObject>(crab);
         ((IAsset)opened).GetData<GameObjectData>().Name = "PROJECT CRAB";
@@ -137,7 +131,7 @@ public sealed class ModLayersTests : IDisposable
         Assert.True(File.Exists(OverrideStore.PathOf(OwnLayer, crab.URI)));
         Assert.StartsWith(Path.Combine(_project.AssetsPath, "Test", "a.b") + Path.DirectorySeparatorChar, OverrideStore.PathOf(OwnLayer, chunk.URI));
         Assert.True(File.Exists(OverrideStore.PathOf(OwnLayer, chunk.URI)));
-        Assert.Equal(modFiles, Files(mod.Root));
+        Assert.Equal(modFiles, TestFolders.Files(mod.Root));
         _project.Reopen();
         Assert.Equal("PROJECT CRAB", ((IAsset)Opened<GameObject>(crab)).GetData<GameObjectData>().Name);
         Assert.DoesNotContain(instance.URI, Opened<LevelChunk>(chunk).ChunkResources);
@@ -198,10 +192,14 @@ public sealed class ModLayersTests : IDisposable
         Assert.False(report.Blocks);
     }
 
-    // Two mods made apart can give their new assets one ID, which the game finds them by: listed, and the build refuses them naming both
+    // Two mods made apart can give their new assets one ID, which the game finds them by: listed, and the build refuses them naming both.
+    // What the project's own packages share with the game's is no mod's doing and builds as it did
     [Fact]
     public void AnIdTwoModsGiveTheirObjectsIsRefused()
     {
+        AddObject("Rat", 0x54, _project.Project.Ps2Package);
+        AddObject("Own rat", 0x54, _project.Project.BasePackage);
+        Assert.Empty(ModIds.FindCollisions(_project.Project));
         var first = new TestMod(_project, "a.first");
         var second = new TestMod(_project, "b.second");
         AddObject("Crab", 0x500, first.Package());
@@ -286,6 +284,10 @@ public sealed class ModLayersTests : IDisposable
         Assert.DoesNotContain(ModFiles.Validate(root, manifest, ["c.d"], "a.b"), problem => problem.Contains("extends"));
         Write(Path.Combine(objects, "Stray.json"), AssetJson("res://a.b.Objects/GameObject/Stray", "res://a.b.Objects", type: "System.Diagnostics.Process"));
         Assert.Contains(Validate(), problem => problem.Contains("names the asset type System.Diagnostics.Process, which isn't one TT Lab makes assets of"));
+        // A type that isn't text is none, whatever is inside it
+        Write(Path.Combine(objects, "Stray.json"), $"{{\"Type\":{{\"Type\":\"{TypeKeys.KeyOf(typeof(GameObject))}\"}},\"URI\":{{\"_uri\":\"res://a.b.Objects/GameObject/Stray\"}}," +
+                                                   "\"Package\":{\"_uri\":\"res://a.b.Objects\"}}");
+        Assert.Contains(Validate(), problem => problem.Contains("Stray.json names no asset type"));
         File.Delete(Path.Combine(root, objects, "Stray.json"));
 
         var overrideFile = OverrideStore.PathOf(new OverrideLayer("a.b", new LabURI("res://a.b"), Path.Combine(root, "assets", "a.b"), false), rat.URI);
@@ -365,10 +367,10 @@ public sealed class ModLayersTests : IDisposable
         Assert.True(await manager.OpenProjectAsync(folder));
 
         var project = (TT_Lab.Project.Project)manager.OpenedProject!;
-        Assert.Equal([new ProjectMod("a.b", "1.1.0", TestMod.Sha256Of(package))], project.Mods);
+        Assert.Equal([new ProjectMod("a.b", "1.1.0", FileListing.Sha256OfFile(package))], project.Mods);
         Assert.True(File.Exists(Path.Combine(folder, "mods", "a.b", ModManifest.FileName)));
         Assert.Contains(project.AssetManager.GetAllAssetsOf<GameObject>(), crab => crab.Package == new LabURI("res://a.b"));
-        Assert.False(Directory.Exists(Path.Combine(folder, "mods", ".adding-a.b")));
+        Assert.Equal(["a.b"], Directory.GetFileSystemEntries(Path.Combine(folder, "mods")).Select(Path.GetFileName));
     }
 
     // Asset data names no types but TwinTech's camera subtypes, whoever wrote its file

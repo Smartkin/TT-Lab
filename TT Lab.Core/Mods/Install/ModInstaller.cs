@@ -27,6 +27,30 @@ public sealed class ModInstallRequest
     public required string Output { get; init; }
 
     public required string DataFolder { get; init; }
+
+    /// <summary>
+    /// Why the image can't be written where it's asked for, none when it can: over the game's disc it's made of or into the folder of its
+    /// files (nothing an install reads is written)
+    /// </summary>
+    public static string? WhyNotOutput(string disc, string output)
+    {
+        if (string.IsNullOrWhiteSpace(disc) || string.IsNullOrWhiteSpace(output))
+        {
+            return null;
+        }
+
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var image = Path.GetFullPath(output);
+        var source = Path.TrimEndingDirectorySeparator(Path.GetFullPath(disc));
+        if (string.Equals(image, source, comparison))
+        {
+            return "The image can't be written over the game's disc it's made of";
+        }
+
+        return Directory.Exists(source) && image.StartsWith(source + Path.DirectorySeparatorChar, comparison)
+            ? "The image can't be written into the folder of the game's files it's made of"
+            : null;
+    }
 }
 
 /// <summary>
@@ -82,6 +106,8 @@ public sealed class ModInstaller(ProjectManager? manager = null)
         var directory = Directory.GetCurrentDirectory();
         var phase = InstallPhase.Plan;
         CachedRelease? release = null;
+        // Held until the stage is emptied: another install of the release stages into the same folder
+        IDisposable? held = null;
         void Report(InstallPhase next, string step, double? fraction = null)
         {
             phase = next;
@@ -92,7 +118,7 @@ public sealed class ModInstaller(ProjectManager? manager = null)
         {
             Report(InstallPhase.Plan, "Checking the mods");
             var plan = request.Plan;
-            if (plan.WhyNotReady is { } whyNot)
+            if ((plan.WhyNotReady ?? ModInstallRequest.WhyNotOutput(request.Disc, request.Output)) is { } whyNot)
             {
                 throw new ModInstallException(InstallPhase.Plan, whyNot);
             }
@@ -105,7 +131,7 @@ public sealed class ModInstaller(ProjectManager? manager = null)
             Log.WriteLine($"Installing {Mods(plan)} on {record.Name} into {request.Output}");
 
             Report(InstallPhase.Release, $"Preparing the game's files of {record.Name}");
-            using var held = await cache.LockAsync(record, progress, cancel).ConfigureAwait(false);
+            held = await cache.LockAsync(record, progress, cancel).ConfigureAwait(false);
             release = cache.Ensure(disc, record, _manager, progress, cancel);
 
             Report(InstallPhase.Mods, "Extracting the mods");
@@ -184,6 +210,7 @@ public sealed class ModInstaller(ProjectManager? manager = null)
                 EmptyFolder(release.StageFolder);
             }
 
+            held?.Dispose();
             if (Directory.Exists(directory))
             {
                 Directory.SetCurrentDirectory(directory);
