@@ -197,7 +197,6 @@ public static class EngineAgentLab
         }
 
         var ownNames = new Dictionary<string, string>(StringComparer.Ordinal);
-        var commandIndexes = new HashSet<int>();
         foreach (var command in additions.Commands)
         {
             var at = command.Token;
@@ -215,16 +214,10 @@ public static class EngineAgentLab
                 problems.Add(Located(at, $"Index {command.Index} has a size in the game's table, a command of the game's is there"));
             }
 
-            if (!commandIndexes.Add(command.Index))
-            {
-                problems.Add(Located(at, $"Command {command.Index} is added twice"));
-            }
-
             CheckName(problems, at, definition.Name, gameNames, ownNames, $"command {command.Index}");
             CheckArguments(problems, command);
         }
 
-        var conditionIndexes = new HashSet<int>();
         foreach (var condition in additions.Conditions)
         {
             var at = condition.Token;
@@ -236,11 +229,6 @@ public static class EngineAgentLab
             else if (gameConditions.TryGetValue(Key(condition.Index), out var gameCondition) && gameCondition != null && !gameCondition.Deleted)
             {
                 problems.Add(Located(at, $"Index {condition.Index} is {gameCondition.Name}'s"));
-            }
-
-            if (!conditionIndexes.Add(condition.Index))
-            {
-                problems.Add(Located(at, $"Condition {condition.Index} is added twice"));
             }
 
             CheckName(problems, at, definition.Name, gameNames, ownNames, $"condition {condition.Index}");

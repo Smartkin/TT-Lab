@@ -95,10 +95,11 @@ public sealed class EngineCodeEditorTests : IDisposable
 
         view.Editor.TextArea.Focus();
         view.Editor.CaretOffset = Script.IndexOf("SetMoonGravity", StringComparison.Ordinal);
-        _window!.KeyTextInput("S");
-        _window.KeyTextInput("e");
-        _window.KeyTextInput("t");
-        _window.KeyTextInput("M");
+        foreach (var character in "SetM")
+        {
+            _window!.KeyTextInput(character.ToString());
+        }
+
         WaitFor(() => view.Completion.CompletionWindow != null);
         Assert.Contains("SetMoonGravity", view.Completion.CompletionWindow!.CompletionList.CompletionData.Select(data => data.Text));
     }

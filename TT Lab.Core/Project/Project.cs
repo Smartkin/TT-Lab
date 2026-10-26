@@ -1396,6 +1396,7 @@ public class Project : IProject
         return new System.IO.DirectoryNotFoundException($"There are no built files in {archivesFolder} to pack, the PS2 version has to be built first");
     }
 
+    [System.Diagnostics.CodeAnalysis.MemberNotNullWhen(true, nameof(DiscContentPathPS2))]
     private bool HasPs2DiscContent()
     {
         if (!string.IsNullOrEmpty(DiscContentPathPS2) && System.IO.Directory.Exists(DiscContentPathPS2))
