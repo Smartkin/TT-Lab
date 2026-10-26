@@ -8,6 +8,15 @@
     <Application.DataTemplates>
         <util:ViewLocator/>
     </Application.DataTemplates>
+
+    <!-- Nodify's controls, the behaviour editor's blueprint canvas -->
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://Nodify/Theme.axaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
     
     <Application.Styles>
         <FluentTheme />

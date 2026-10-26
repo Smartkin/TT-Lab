@@ -36,6 +36,8 @@ public static class UiPreferences
     // Both (ViewModels/Editors/Behaviour)
     public static readonly string BehaviourEditorMode = Register("BehaviourEditorMode", "Both");
     public static readonly string BehaviourEditorSplit = Register("BehaviourEditorSplit", 0.5);
+    // Whether the blueprint's canvas shows its minimap
+    public static readonly string BlueprintMinimap = Register("BlueprintMinimap", true);
 
     private static string Register(string key, object value)
     {

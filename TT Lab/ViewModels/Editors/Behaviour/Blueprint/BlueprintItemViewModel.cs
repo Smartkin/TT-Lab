@@ -1,0 +1,52 @@
+using Avalonia;
+using ReactiveUI;
+using ReactiveUI.SourceGenerators;
+
+namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
+
+/// <summary>
+/// A card, frame or note on a blueprint's canvas: where its top left corner is, what the layout keeps (Nodify's container moves it, and
+/// the drag's end writes it into the layout), how big it is and whether it's picked
+/// </summary>
+public abstract partial class BlueprintItemViewModel : ReactiveObject
+{
+    private bool _isSelected;
+
+    protected BlueprintItemViewModel(BlueprintViewModel canvas)
+    {
+        Canvas = canvas;
+    }
+
+    public BlueprintViewModel Canvas { get; }
+
+    [Reactive]
+    private Point _location;
+
+    // A card's and a note's as the metrics work them out, a frame's its own
+    [Reactive]
+    private Size _size;
+
+    // Not while the script doesn't parse: nothing is dragged or edited then
+    [Reactive]
+    private bool _isEditable = true;
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (_isSelected == value)
+            {
+                return;
+            }
+
+            this.RaiseAndSetIfChanged(ref _isSelected, value);
+            if (value)
+            {
+                Canvas.OnItemSelected(this);
+            }
+        }
+    }
+
+    public Rect Bounds => new(Location, Size);
+}

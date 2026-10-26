@@ -362,6 +362,13 @@ public partial class DocumentViewModel : ReactiveObject
             OpenDocuments.RemoveAll(reference => !reference.TryGetTarget(out var document) || document == this);
         }
 
+        // The side pane's editors are no composite's: a behaviour graph's script session followed the project's definitions until the
+        // project closed
+        foreach (var editor in SideEditors)
+        {
+            editor.Close();
+        }
+
         _viewsToFollow.Clear();
         History.Close();
     }

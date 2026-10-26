@@ -1,0 +1,215 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:nodify="https://miroiu.github.io/nodify"
+             xmlns:blueprint="clr-namespace:TT_Lab.ViewModels.Editors.Behaviour.Blueprint"
+             xmlns:views="clr-namespace:TT_Lab.Views.Editors.Behaviour.Blueprint"
+             x:DataType="blueprint:BlueprintViewModel"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
+             Focusable="True"
+             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.BlueprintView">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+D0" Command="{Binding FitCommand}"/>
+        <KeyBinding Gesture="Ctrl+NumPad0" Command="{Binding FitCommand}"/>
+        <KeyBinding Gesture="Home" Command="{Binding HomeCommand}"/>
+    </UserControl.KeyBindings>
+    <!-- The cards' looks: styles here reach every card, row and line once instead of every card's own -->
+    <UserControl.Styles>
+        <Style Selector="Border.blueprintCard">
+            <Setter Property="Background" Value="#FF26262E"/>
+            <Setter Property="CornerRadius" Value="3"/>
+        </Style>
+        <Style Selector="Border.blueprintCard.highlighted">
+            <Setter Property="Background" Value="#FF2F3248"/>
+        </Style>
+        <Style Selector="TextBlock.blueprintTitle">
+            <Setter Property="Foreground" Value="#FFE6E6EC"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="TextBlock.blueprintText">
+            <Setter Property="Foreground" Value="#FFD4D4D8"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="TextBlock.blueprintDim">
+            <Setter Property="Foreground" Value="#FF8C8C99"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="TextBlock.blueprintDescription">
+            <Setter Property="Foreground" Value="#FF7E9A6E"/>
+            <Setter Property="FontStyle" Value="Italic"/>
+            <Setter Property="LineHeight" Value="16"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="Border.blueprintStart">
+            <Setter Property="Background" Value="#FF2E6B3A"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="7,1"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.blueprintStart > TextBlock">
+            <Setter Property="Foreground" Value="#FFE6F4E8"/>
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+        <Style Selector="Border.blueprintChip">
+            <Setter Property="Background" Value="#FF3A3A48"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="7,1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.blueprintChip.child">
+            <Setter Property="Background" Value="#FF34465F"/>
+        </Style>
+        <Style Selector="Border.blueprintChip > TextBlock">
+            <Setter Property="Foreground" Value="#FFD4D4D8"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="Border.blueprintRow">
+            <Setter Property="Background" Value="#FF30303A"/>
+            <Setter Property="CornerRadius" Value="2"/>
+        </Style>
+        <Style Selector="Border.blueprintRow.highlighted">
+            <Setter Property="Background" Value="#FF3A3D58"/>
+        </Style>
+        <Style Selector="Border.blueprintRow.picked">
+            <Setter Property="Background" Value="#FF3F4C68"/>
+        </Style>
+        <Style Selector="TextBlock.blueprintHandle">
+            <Setter Property="Foreground" Value="#FF6A6A78"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.blueprintLoop">
+            <Setter Property="Foreground" Value="#FF8C8C99"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.blueprintLoop.restarts">
+            <Setter Property="Foreground" Value="#FF6E9BD6"/>
+        </Style>
+        <Style Selector="Border.blueprintValue">
+            <Setter Property="Background" Value="#FF2A2A33"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Padding" Value="5,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.blueprintValue > TextBlock">
+            <Setter Property="Foreground" Value="#FFB5CEA8"/>
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+        <Style Selector="Border.blueprintValue.unwritten > TextBlock">
+            <Setter Property="Foreground" Value="#FF6A6A78"/>
+        </Style>
+        <Style Selector="views|CodeLine">
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style Selector="Border.blueprintMark">
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="Border.blueprintMark.warning">
+            <Setter Property="BorderBrush" Value="Goldenrod"/>
+            <Setter Property="BorderThickness" Value="1.5"/>
+        </Style>
+        <Style Selector="Border.blueprintMark.error">
+            <Setter Property="BorderBrush" Value="IndianRed"/>
+            <Setter Property="BorderThickness" Value="1.5"/>
+        </Style>
+        <Style Selector="Border.blueprintNote">
+            <Setter Property="Background" Value="#FF4A4530"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Padding" Value="6"/>
+        </Style>
+    </UserControl.Styles>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="#FF22222A" Padding="6,3">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+                    <Button x:Name="Fit" Content="Fit" Command="{Binding FitCommand}" Padding="8,2" ToolTip.Tip="Frames every card (Ctrl+0)"/>
+                    <Button x:Name="Home" Content="Home" Command="{Binding HomeCommand}" Padding="8,2" ToolTip.Tip="Goes to the state the behaviour starts in (Home)"/>
+                    <ToggleButton x:Name="Map" Content="Map" IsChecked="{Binding ShowsMinimap}" Padding="8,2" ToolTip.Tip="Shows the minimap"/>
+                </StackPanel>
+                <TextBlock x:Name="Status" Text="{Binding Status}" VerticalAlignment="Center" Foreground="#FFB0B0B8" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </Border>
+        <Border x:Name="Banner" DockPanel.Dock="Top" Background="#FF5A2C2C" Padding="8,4"
+                IsVisible="{Binding Banner, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <DockPanel>
+                <Button x:Name="ShowInCode" DockPanel.Dock="Right" Content="Show in code" Command="{Binding ShowInCodeCommand}" Padding="8,2" Margin="8,0,0,0"
+                        VerticalAlignment="Center" ToolTip.Tip="Shows the code with its caret at the error"/>
+                <TextBlock x:Name="BannerText" Text="{Binding Banner}" TextWrapping="Wrap" Foreground="#FFF0D8D8" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
+        <Border x:Name="Problems" DockPanel.Dock="Top" Background="#FF3E2E22" Padding="8,3"
+                IsVisible="{Binding Problems, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Text="{Binding Problems}" TextWrapping="Wrap" Foreground="#FFE8C8A8" MaxHeight="60" TextTrimming="CharacterEllipsis"/>
+        </Border>
+        <Grid>
+            <nodify:NodifyEditor x:Name="Editor"
+                                 ItemsSource="{Binding Items}"
+                                 Connections="{Binding Connections}"
+                                 PendingConnection="{Binding PendingConnection}"
+                                 ItemsDragCompletedCommand="{Binding ItemsDragCompletedCommand}"
+                                 MinViewportZoom="0.1" MaxViewportZoom="2">
+                <nodify:NodifyEditor.DataTemplates>
+                    <DataTemplate DataType="blueprint:StateCardViewModel">
+                        <views:StateCardView/>
+                    </DataTemplate>
+                    <DataTemplate DataType="blueprint:GroupFrameViewModel">
+                        <nodify:GroupingNode Header="{Binding Title}" ActualSize="{Binding Size, Mode=TwoWay}" CanResize="{Binding IsEditable}"/>
+                    </DataTemplate>
+                    <DataTemplate DataType="blueprint:CanvasNoteViewModel">
+                        <Border Classes="blueprintNote" Width="{Binding Width}">
+                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="#FFEDE6C8"/>
+                        </Border>
+                    </DataTemplate>
+                </nodify:NodifyEditor.DataTemplates>
+                <nodify:NodifyEditor.ItemContainerTheme>
+                    <ControlTheme TargetType="nodify:ItemContainer" BasedOn="{StaticResource {x:Type nodify:ItemContainer}}" x:DataType="blueprint:BlueprintItemViewModel">
+                        <Setter Property="Location" Value="{Binding Location, Mode=TwoWay}"/>
+                        <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+                        <Setter Property="IsDraggable" Value="{Binding IsEditable}"/>
+                    </ControlTheme>
+                </nodify:NodifyEditor.ItemContainerTheme>
+                <nodify:NodifyEditor.ConnectionTemplate>
+                    <DataTemplate x:DataType="blueprint:ConnectionViewModel">
+                        <nodify:Connection Source="{Binding Source.OutputAnchor}" Target="{Binding Target.InputAnchor}"
+                                           Stroke="#FF6E9BD6" Fill="#FF6E9BD6" StrokeThickness="2" ArrowEnds="End" Direction="Forward"/>
+                    </DataTemplate>
+                </nodify:NodifyEditor.ConnectionTemplate>
+                <nodify:NodifyEditor.PendingConnectionTemplate>
+                    <DataTemplate x:DataType="blueprint:PendingConnectionViewModel">
+                        <nodify:PendingConnection Source="{Binding Source, Mode=OneWayToSource}" Target="{Binding Target, Mode=OneWayToSource}"
+                                                  EnablePreview="True" AllowOnlyConnectors="False"/>
+                    </DataTemplate>
+                </nodify:NodifyEditor.PendingConnectionTemplate>
+            </nodify:NodifyEditor>
+            <TextBlock x:Name="Empty" Text="{Binding EmptyText}" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Foreground="#FF9090A0" TextWrapping="Wrap" IsVisible="{Binding EmptyText, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+            <nodify:Minimap x:Name="Minimap" ItemsSource="{Binding Items}" Width="180" Height="120" Margin="8"
+                            HorizontalAlignment="Right" VerticalAlignment="Bottom" IsVisible="{Binding ShowsMinimap}"
+                            ViewportLocation="{Binding #Editor.ViewportLocation, Mode=TwoWay}" ViewportSize="{Binding #Editor.ViewportSize}">
+                <nodify:Minimap.ItemTemplate>
+                    <DataTemplate x:DataType="blueprint:BlueprintItemViewModel">
+                        <Border Background="#806E9BD6"/>
+                    </DataTemplate>
+                </nodify:Minimap.ItemTemplate>
+                <nodify:Minimap.ItemContainerTheme>
+                    <ControlTheme TargetType="nodify:MinimapItem" BasedOn="{StaticResource {x:Type nodify:MinimapItem}}" x:DataType="blueprint:BlueprintItemViewModel">
+                        <Setter Property="Location" Value="{Binding Location}"/>
+                        <Setter Property="Width" Value="{Binding Size.Width}"/>
+                        <Setter Property="Height" Value="{Binding Size.Height}"/>
+                    </ControlTheme>
+                </nodify:Minimap.ItemContainerTheme>
+            </nodify:Minimap>
+        </Grid>
+    </DockPanel>
+</UserControl>

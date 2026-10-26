@@ -1,11 +1,9 @@
 using System;
-using System.Collections.Generic;
 using System.Reactive.Disposables;
-using System.Reactive.Disposables.Fluent;
 using ReactiveUI;
-using ReactiveUI.SourceGenerators;
+using TT_Lab.Assets;
+using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
-using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.ViewModels.Editors.Behaviour;
 
@@ -22,14 +20,12 @@ public enum BehaviourEditorMode
 /// sharing the document's session of the script (<see cref="BehaviourScriptSession"/>); inline in an inspector (a graph under a link) the
 /// code alone, checked by itself
 /// </summary>
-public partial class BehaviourEditorViewModel : DocumentDataViewModel<string>
+public class BehaviourEditorViewModel : DocumentDataViewModel<string>
 {
     private BehaviourScriptSession? _session;
+    private BlueprintViewModel? _blueprint;
     private BehaviourEditorMode _mode = ModeOf(Preferences.GetPreference<string>(UiPreferences.BehaviourEditorMode));
     private double _split = SplitOf(Preferences.GetPreference<double>(UiPreferences.BehaviourEditorSplit));
-
-    [Reactive(SetModifier = AccessModifier.Private)]
-    private string _blueprintStatus = string.Empty;
 
     public BehaviourEditorViewModel(DocumentViewModel document, PropertyNode graph) : base(document, graph)
     {
@@ -104,6 +100,13 @@ public partial class BehaviourEditorViewModel : DocumentDataViewModel<string>
     /// </summary>
     public BehaviourScriptSession? Session => IsInSidePane ? _session ??= new BehaviourScriptSession(Document, Property) : null;
 
+    /// <summary>
+    /// The script's blueprint, of the document's session: in the side pane only
+    /// </summary>
+    public BlueprintViewModel? Blueprint => Session is { } session
+        ? _blueprint ??= new BlueprintViewModel(session, Document, DocumentViewModel.GetOwningAsset(Property) ?? Document.DocumentModel as IAsset)
+        : null;
+
     public bool ShowsCode => !IsInSidePane || Mode != BehaviourEditorMode.Blueprint;
 
     public bool ShowsBlueprint => IsInSidePane && Mode != BehaviourEditorMode.Code;
@@ -139,45 +142,12 @@ public partial class BehaviourEditorViewModel : DocumentDataViewModel<string>
     // Neither half shrinks to nothing
     private static double SplitOf(double split) => double.IsFinite(split) ? Math.Clamp(split, 0.1, 0.9) : 0.5;
 
-    protected override void OnActivated(CompositeDisposable disposables)
-    {
-        base.OnActivated(disposables);
-        if (Session is not { } session)
-        {
-            return;
-        }
-
-        void Show(AgentLabScript? before, AgentLabScript after, IReadOnlyDictionary<string, string> renames) => ShowStatus();
-        session.ModelChanged += Show;
-        Disposable.Create(() => session.ModelChanged -= Show).DisposeWith(disposables);
-        ShowStatus();
-    }
-
-    // What the blueprint's half says until the blueprint takes its place: a script that doesn't parse locks it on the last one that did
-    private void ShowStatus()
-    {
-        if (Session is not { } session)
-        {
-            return;
-        }
-
-        var script = session.Current ?? session.EnsureCurrent();
-        if (script.Error is { } error)
-        {
-            BlueprintStatus = $"Line {error.Line}, column {error.Column}: {error.Message}. The blueprint shows the script as it last parsed.";
-            return;
-        }
-
-        BlueprintStatus = script.Behaviour is { } behaviour
-            ? $"{behaviour.Name}: {behaviour.States.Count} state{(behaviour.States.Count == 1 ? string.Empty : "s")}"
-            : "Not a behaviour, the blueprint shows behaviours";
-    }
-
     public override bool CanClose() => Code.CanClose();
 
     protected override void OnClosed(CompositeDisposable disposables)
     {
         base.OnClosed(disposables);
+        _blueprint?.Dispose();
         _session?.Dispose();
     }
 }
