@@ -86,6 +86,10 @@ public abstract partial class DocumentNodeViewModel
             {
                 hints.Add(LayerHint(layers, target.Asset, target.Path));
             }
+            else if (SetByMod() is { } mod)
+            {
+                hints.Add($"Set by {mod.Manifest.Name}");
+            }
 
             return hints.Count == 0 ? null : string.Join("; ", hints);
         }
@@ -99,12 +103,75 @@ public abstract partial class DocumentNodeViewModel
             return $"Overridden in {project}";
         }
 
-        if (layers.BaselineValue(asset, path) is { } retail)
+        if (layers.BaselineValue(asset, path) is { } below)
         {
-            return $"Overridden in {project}; retail: {Describe(retail)}";
+            return $"Overridden in {project}; {ModBelow(asset, path)?.Manifest.Name ?? "retail"}: {Describe(below)}";
         }
 
         return path == AssetOverrides.DataProperty ? $"Its data is a file of {project}'s own" : $"Added in {project}";
+    }
+
+    // The mod whose layer sets the value the project doesn't have of its own, none for a value of the asset's own file (a mod's asset's
+    // values are the mod's, its row says so)
+    private LoadedMod? SetByMod()
+    {
+        if (ProjectContext.Current is not { LoadedMods.Count: > 0 } project || Document.PropertyGraph.Layers is not { } layers ||
+            GetLayerTarget() is not { Path.Length: > 0 } target || !layers.IsLayered(target.Asset))
+        {
+            return null;
+        }
+
+        return project.Overrides.SetterOf(target.Asset, target.Path) is { IsWritable: false } layer ? project.LoadedMods.FirstOrDefault(mod => mod.Id == layer.Name) : null;
+    }
+
+    // The mod whose value is below the project's at the path of the asset's document: the one whose layer sets it, else the mod the asset is
+    // one of. None for the game's own value
+    private static LoadedMod? ModBelow(IAsset asset, string path)
+    {
+        if (ProjectContext.Current is not { } project)
+        {
+            return null;
+        }
+
+        return project.Overrides.SetterBelowProject(asset, path) is { } layer ? project.LoadedMods.FirstOrDefault(mod => mod.Id == layer.Name) : project.ModOf(asset.Package);
+    }
+
+    // What putting the value below the project's back puts back, retail or a mod's value, as the menu and the history name it
+    private string Below()
+    {
+        if (GetLayerTarget() is { Path.Length: > 0 } target && Document.PropertyGraph.Layers?.IsLayered(target.Asset) == true)
+        {
+            return ModBelow(target.Asset, target.Path)?.Manifest.Name ?? "retail";
+        }
+
+        return GetOverrideTarget() is { View.OverriddenAsset: { } shared } view ? ModBelow(shared, view.Path)?.Manifest.Name ?? "retail" : "retail";
+    }
+
+    /// <summary>
+    /// What "Revert to retail" is called here: the value it puts back is the game's, or the mod's whose layer sets it ("Revert to &lt;mod&gt;")
+    /// </summary>
+    public string RevertHeader => $"Revert to {Below()}";
+
+    /// <summary>
+    /// What reverting every value of the game's asset at the editor's top is called: back to the game's, to the mod's (the one mod whose layer
+    /// overrides it, or whose asset it is), or to what its mods make it
+    /// </summary>
+    public string RevertAssetHeader => LayeredAsset is { } asset ? $"Revert {asset.Alias} to {AssetBelow(asset)}" : "Revert every value to retail";
+
+    private static string AssetBelow(IAsset asset)
+    {
+        if (ProjectContext.Current is not { } project)
+        {
+            return "retail";
+        }
+
+        var mods = project.Overrides.DeltasOf(asset.URI).Where(layer => !layer.Layer.IsWritable).Select(layer => layer.Layer.Name).Distinct().ToList();
+        return mods.Count switch
+        {
+            > 1 => "its mods' values",
+            1 => project.LoadedMods.FirstOrDefault(mod => mod.Id == mods[0])?.Manifest.Name ?? mods[0],
+            _ => project.ModOf(asset.Package)?.Manifest.Name ?? "retail",
+        };
     }
 
     private static string ProjectName => ProjectContext.Current?.Name ?? "the project";
@@ -198,7 +265,7 @@ public abstract partial class DocumentNodeViewModel
             return;
         }
 
-        using (Document.History.BeginGroup($"Reverted {UndoHistory.NameOf(Property)} to retail"))
+        using (Document.History.BeginGroup($"Reverted {UndoHistory.NameOf(Property)} to {Below()}"))
         {
             Revert(Property, baseline);
         }
@@ -240,7 +307,7 @@ public abstract partial class DocumentNodeViewModel
             return;
         }
 
-        using (Document.History.BeginGroup($"Reverted {asset.Alias} to retail"))
+        using (Document.History.BeginGroup($"Reverted {asset.Alias} to {AssetBelow(asset)}"))
         {
             // A value set can set others after it (an object's type fits its lists to it), which go back again: of the game's asset made
             // anew, what's put in of the last one is the document's now. What has no editor's node stays the project's

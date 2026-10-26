@@ -453,7 +453,9 @@ namespace TT_Lab.Project
 
         // A project shared without its mods (their folders, which a repository may leave out) gets the files of the mods it doesn't have
         // asked for and extracted into its mods folder. A file has to be one of those mods', a file of another version is the update the
-        // host confirmed, which the project's file then lists. False when they aren't given
+        // host confirmed, which the project's file then lists. Everything given is checked before anything is extracted or written
+        // (ProjectMods.ProvideMissing): a version the other mods don't take was extracted and listed before, and the project failed to open
+        // without ever asking again. False when they aren't given
         private async Task<bool> ProvideMissingModsAsync(string projectFile)
         {
             var stored = Project.ReadProjectFile(projectFile);
@@ -475,50 +477,7 @@ namespace TT_Lab.Project
                 return false;
             }
 
-            var mods = stored.Mods.ToList();
-            foreach (var file in answer)
-            {
-                ModManifest manifest;
-                try
-                {
-                    manifest = ModPackage.ReadManifest(file);
-                }
-                catch (IOException exception)
-                {
-                    throw new ProjectException(exception.Message, exception);
-                }
-
-                var index = mods.FindIndex(mod => mod.Id == manifest.Id);
-                if (index < 0 || missing.All(mod => mod.Id != manifest.Id))
-                {
-                    Log.WriteLine($"{file} is the mod {manifest.Id}, which isn't one of the mods {stored.Name} doesn't have, it's left out", Log.LogType.Warning);
-                    continue;
-                }
-
-                ProjectMod extracted;
-                try
-                {
-                    extracted = ProjectModFolders.Extract(stored.ProjectPath, file);
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or TT_Lab.Tools.Install.ToolInstallException)
-                {
-                    throw new ProjectException($"{file} couldn't be extracted into the project's mods folder: {exception.Message}", exception);
-                }
-
-                Log.WriteLine(extracted.Version == mods[index].Version
-                    ? $"Extracted {manifest.Name} {extracted.Version} into the mods folder of {stored.Name}"
-                    : $"Extracted {manifest.Name} {extracted.Version} into the mods folder of {stored.Name} in place of {mods[index].Version}, which it had");
-                mods[index] = extracted;
-            }
-
-            var stillMissing = mods.Where(mod => !ProjectModFolders.Has(stored.ProjectPath, mod.Id)).ToList();
-            if (stillMissing.Count > 0)
-            {
-                throw new ProjectException($"{stored.Name} depends on mods whose files weren't given: {string.Join(", ", stillMissing.Select(mod => $"{mod.Id} {mod.Version}"))}");
-            }
-
-            stored.Mods = mods;
-            stored.WriteProjectFile();
+            ProjectMods.ProvideMissing(stored, answer, missing);
             return true;
         }
 

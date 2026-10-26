@@ -172,6 +172,35 @@ public sealed class TestMod
         return path;
     }
 
+    /// <summary>
+    /// A mod package of the mod made up in the project (<see cref="Install"/>, its folder changed first when asked, then <see cref="Pack"/>), and
+    /// the mod taken out of the project again: its folder, its assets, its place in the project's file and its own package's dependencies. What
+    /// a test adds to the project then, once the project is opened again
+    /// </summary>
+    public string PackAndTakeOut(string path, Action<string>? change = null)
+    {
+        Install();
+        change?.Invoke(Root);
+        var package = Pack(path);
+        Directory.Delete(Root, true);
+        var project = _project.Project;
+        project.Mods = project.Mods.Where(listed => listed.Id != Id).ToList();
+        var packages = Packages.Select(name => new LabURI($"res://{name}")).ToHashSet();
+        foreach (var asset in project.AssetManager.GetAssets().Where(asset => packages.Contains(asset.Package) || packages.Contains(asset.URI)).ToList())
+        {
+            project.AssetManager.RemoveAsset(asset);
+        }
+
+        foreach (var name in packages)
+        {
+            project.BasePackage.RemoveDependency(name);
+        }
+
+        project.BasePackage.Serialize();
+        project.WriteProjectFile();
+        return package;
+    }
+
     private void WriteOverrides(string root)
     {
         var layer = new OverrideLayer(Id, new LabURI($"res://{Id}"), Path.Combine(root, "assets", Id), false);

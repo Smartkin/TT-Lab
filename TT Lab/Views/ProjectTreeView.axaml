@@ -103,10 +103,10 @@
                                 ToolTip.Tip="Linked to Blender: what Blender changes of it shows here at once, saving the blend file saves it">
                             <TextBlock Text="Blender" FontSize="10" Foreground="White"/>
                         </Border>
-                        <!-- The game's packages read-only, what the project's overrides have of their own: the inspector's blue -->
+                        <!-- The game's and the mods' packages read-only, what the project's overrides have of their own: the inspector's blue -->
                         <Border x:Name="ReadOnlyBadge" IsVisible="{Binding ShowsLock}" Background="#5A5A5A" CornerRadius="3" Margin="6,0,0,0" Padding="4,0" VerticalAlignment="Center"
                                 ToolTip.Tip="{Binding RowTip}">
-                            <TextBlock Text="Read-only" FontSize="10" Foreground="White"/>
+                            <TextBlock Text="{Binding LockText}" FontSize="10" Foreground="White"/>
                         </Border>
                         <Border x:Name="OverriddenBadge" IsVisible="{Binding IsOverridden}" Background="#FF6FB4FF" CornerRadius="3" Margin="6,0,0,0" Padding="4,0" VerticalAlignment="Center"
                                 ToolTip.Tip="{Binding RowTip}">
