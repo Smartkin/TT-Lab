@@ -172,7 +172,9 @@ public sealed partial class StateCardViewModel : BlueprintItemViewModel
 
         while (Rows.Count > state.Bodies.Count)
         {
+            var gone = Rows[^1];
             Rows.RemoveAt(Rows.Count - 1);
+            Canvas.ForgetRow(gone);
         }
 
         Size = new Size(BlueprintMetrics.CardWidth, BlueprintMetrics.CardHeight(state));

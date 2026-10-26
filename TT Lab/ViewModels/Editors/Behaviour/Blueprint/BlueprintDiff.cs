@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.Syntax;
@@ -89,15 +90,9 @@ internal static class BlueprintDiff
             }
         }
 
-        // Rows of cards that went
-        for (var i = canvas.Connections.Count - 1; i >= 0; i--)
-        {
-            var connection = canvas.Connections[i];
-            if (connection.Source.Connection != connection || canvas.CardOf(connection.Source.Card.Name) != connection.Source.Card)
-            {
-                canvas.Connections.RemoveAt(i);
-            }
-        }
+        // A row no card shows took its wire with it (BlueprintViewModel.ForgetRow)
+        Debug.Assert(canvas.Connections.All(connection => connection.Source.Connection == connection && connection.Source.Card.Rows.Contains(connection.Source) &&
+            canvas.CardOf(connection.Source.Card.Name) == connection.Source.Card), "A wire of a row no card shows");
     }
 
     // What's wrong with the script on the cards, rows and commands showing the places of the diagnostics, all of them; what's in no state

@@ -91,6 +91,10 @@ public sealed class BlueprintStructureEditTests : IDisposable
         return names;
     }
 
+    // The wires by the rows and cards they join, sorted
+    private static IReadOnlyList<string> Wires(BlueprintViewModel canvas) =>
+        canvas.Connections.Select(connection => connection.ToString()).Order(StringComparer.Ordinal).ToList();
+
     private static void UndoAll(UndoHistory history)
     {
         while (history.CanUndo)
@@ -194,6 +198,31 @@ public sealed class BlueprintStructureEditTests : IDisposable
     }
 
     private static TextBlock TitleOf(BehaviourEditorView view, StateCardViewModel card) => Within<TextBlock>(view, card, text => text.Name == "Title");
+
+    // The card's child behaviour picker, opened through its menu
+    private ChildBehaviourPicker OpenChildPicker(BehaviourEditorView view, StateCardViewModel card)
+    {
+        Choose(RightClick(view, TitleOf(view, card)), "Child behaviour...");
+        var flyout = Within<StateCardView>(view, card).ChildFlyout!;
+        Assert.True(flyout.IsOpen);
+        return (ChildBehaviourPicker)flyout.Content!;
+    }
+
+    // Enter in the card's picker: what it has is picked and it closes
+    private static void PressEnter(BehaviourEditorView view, StateCardViewModel card, ChildBehaviourPicker picker)
+    {
+        picker.Box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+        Render();
+        Assert.False(Within<StateCardView>(view, card).ChildFlyout!.IsOpen);
+        Assert.False(card.IsPickingChild);
+    }
+
+    private void PickChild(BehaviourEditorView view, StateCardViewModel card, string text)
+    {
+        var picker = OpenChildPicker(view, card);
+        picker.Box.Text = text;
+        PressEnter(view, card, picker);
+    }
 
     private static CodeLine HeadOf(BehaviourEditorView view, BodyRowViewModel row) =>
         Within<CodeLine>(view, row.Card, line => line.Name == "HeadText" && line.DataContext == row);
@@ -400,8 +429,14 @@ public sealed class BlueprintStructureEditTests : IDisposable
         Choose(RightClick(view, command), "Make it the 'completion' body");
         Assert.Equal("completion", idle.Rows[0].Head.Text);
 
+        // The body taken out takes its row's wire with it, and the row isn't the picked one any more
+        Editors.Click(HeadOf(view, idle.Rows[1]));
+        Assert.Same(idle.Rows[1], canvas.PickedRow);
+        Assert.Equal(["Idle[1] → Done", "Walk[0] → Idle"], Wires(canvas));
         Choose(RightClick(view, HeadOf(view, idle.Rows[1])), "Remove body");
         Assert.Single(idle.Rows);
+        Assert.Null(canvas.PickedRow);
+        Assert.Equal(["Walk[0] → Idle"], Wires(canvas));
 
         Assert.Equal([
             "Body 0 of Idle goes to Done",
@@ -417,12 +452,14 @@ public sealed class BlueprintStructureEditTests : IDisposable
         UndoAll(document.History);
         Assert.Equal(Walk, session.Text);
         Assert.Equal(["if IsCollidable() > 0.5", "else"], idle.Rows.Select(row => row.Head.Text));
+        Assert.Equal(["Idle[0] → Walk", "Walk[0] → Idle"], Wires(canvas));
         for (var step = 0; step < 5; step++)
         {
             document.History.Redo();
         }
 
         Assert.Equal("completion", Assert.Single(idle.Rows).Head.Text);
+        Assert.Equal(["Walk[0] → Idle"], Wires(canvas));
     }
 
     // A row's handle dragged past another row's middle moves its body there, one step; the card stays where it is
@@ -533,21 +570,9 @@ public sealed class BlueprintStructureEditTests : IDisposable
         var (document, session, view, canvas) = Show(Walk);
         var walk = canvas.Cards[1];
 
-        void Pick(string text)
-        {
-            Choose(RightClick(view, TitleOf(view, walk)), "Child behaviour...");
-            var flyout = Within<StateCardView>(view, walk).ChildFlyout!;
-            Assert.True(flyout.IsOpen);
-            var picker = (ChildBehaviourPicker)flyout.Content!;
-            picker.Box.Text = text;
-            picker.Box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
-            Render();
-            Assert.False(flyout.IsOpen);
-            Assert.False(walk.IsPickingChild);
-        }
+        void Pick(string text) => PickChild(view, walk, text);
 
-        Choose(RightClick(view, TitleOf(view, walk)), "Child behaviour...");
-        var choices = ((ChildBehaviourPicker)Within<StateCardView>(view, walk).ChildFlyout!.Content!).Box.ItemsSource!.Cast<ChildChoice>().ToList();
+        var choices = OpenChildPicker(view, walk).Box.ItemsSource!.Cast<ChildChoice>().ToList();
         Assert.Equal("None", choices[0].Name);
         Assert.Contains(choices, choice => choice is { Name: "COM_LOOK", Kind: ChildChoiceKind.Behaviour });
         Assert.Contains(choices, choice => choice.Kind == ChildChoiceKind.Slot && choice.ToString() == "Slot OnSpawn" && choice.Description != null);
@@ -580,6 +605,33 @@ public sealed class BlueprintStructureEditTests : IDisposable
         document.History.Redo();
         document.History.Redo();
         Assert.Equal(Walk, session.Text);
+    }
+
+    // A child written as a string: the picker opens on what's between its quotes and leaves it written as it is when it's picked as it opened
+    // or from the list, and a string typed with its quotes is the name or URI between them
+    [AvaloniaFact]
+    public void TheChildBehaviourPickerTakesAStringWithoutItsQuotes()
+    {
+        string uri = Editors.AddGraph("COM_LOOK", BehaviourGraphData.Template).URI;
+        var script = Walk.Replace("   state Walk() {", $"   state Walk(\"{uri}\") {{").Replace("   state Done() {", "   state Done(\"COM_LOOK\") {");
+        var (document, session, view, canvas) = Show(script);
+        var (walk, done) = (canvas.Cards[1], canvas.Cards[2]);
+        Assert.Equal($"\"{uri}\"", walk.Child);
+
+        var picker = OpenChildPicker(view, walk);
+        Assert.Equal(uri, picker.Box.Text);
+        PressEnter(view, walk, picker);
+        picker = OpenChildPicker(view, done);
+        Assert.Equal("COM_LOOK", picker.Box.Text);
+        PressEnter(view, done, picker);
+        Assert.Equal(script, session.Text);
+        Assert.Empty(StepNames(document.History));
+
+        PickChild(view, walk, "'COM_LOOK'");
+        Assert.Contains("   state Walk(COM_LOOK) {\n", session.Text);
+        PickChild(view, walk, $" \"{uri}\" ");
+        Assert.Equal(script, session.Text);
+        Assert.Equal(["Made Walk run COM_LOOK", $"Made Walk run {uri}"], StepNames(document.History));
     }
 
     // A card's control packet: one of its own for a state that shares it, its editor's settings and data, and taking it off, each a step the

@@ -179,19 +179,40 @@ public sealed partial class StateCardViewModel
                 Edit(state => script => BehaviourEdits.SetObjectSlot(script, state, choice.Name));
                 break;
             default:
-                Edit(state => script => BehaviourEdits.SetChild(script, state, choice.Name));
+                if (!RunsBehaviour(choice.Name))
+                {
+                    Edit(state => script => BehaviourEdits.SetChild(script, state, choice.Name));
+                }
+
                 break;
         }
     }
 
+    // The behaviour the state runs already, by its name or a string: picked again, a string keeps its quotes
+    private bool RunsBehaviour(string name) =>
+        !IsObjectSlot && Syntax?.Child is { Form: AgentLabReferenceForm.Name or AgentLabReferenceForm.String } child && child.Reference == name;
+
+    // The child as the picker opens on it: the object slot as it's offered, the behaviour's name, URI or number without a string's quotes,
+    // None for none
+    public string ChildPickerText => IsObjectSlot ? Child ?? "None" : Syntax?.Child.Reference ?? "None";
+
     /// <summary>
-    /// The child typed into the picker: a behaviour's name or URI, an object slot's name, nothing for none, and a number, which is written
-    /// as one the way the decompiler writes a child nothing names
+    /// The child typed into the picker: a behaviour's name or URI (a string as scripts write it is what's between its quotes), an object
+    /// slot's name, nothing for none, and a number, which is written as one the way the decompiler writes a child nothing names. The child
+    /// the picker opened on changes nothing
     /// </summary>
     public void SetChild(string text)
     {
         text = text.Trim();
-        if (text.Length == 0 || text == "None")
+        if (text == ChildPickerText)
+        {
+            IsPickingChild = false;
+        }
+        else if (AgentLabFragment.Parse(FragmentKind.BehaviourReference, text).Reference is { Form: AgentLabReferenceForm.String } quoted)
+        {
+            SetChild(new ChildChoice(quoted.Reference, ChildChoiceKind.Behaviour, null));
+        }
+        else if (text.Length == 0 || text == "None")
         {
             SetChild(new ChildChoice("None", ChildChoiceKind.None, null));
         }

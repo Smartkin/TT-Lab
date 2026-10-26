@@ -32,7 +32,7 @@ public partial class ChildBehaviourPicker : UserControl
 
         var choices = card.ChildChoices();
         Box.ItemsSource = choices;
-        Box.Text = card.IsObjectSlot ? card.Child : card.Child ?? "None";
+        Box.Text = card.ChildPickerText;
     }
 
     protected override void OnLoaded(RoutedEventArgs e)

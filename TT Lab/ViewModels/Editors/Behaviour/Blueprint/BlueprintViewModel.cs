@@ -255,18 +255,32 @@ public sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
     {
         Items.Remove(card);
         _cards.Remove(card);
-        foreach (var row in card.Rows.Where(row => row.Connection != null))
+        foreach (var row in card.Rows)
         {
-            Connections.Remove(row.Connection!);
-            row.Connection = null;
+            ForgetRow(row);
         }
 
         if (_highlightedCard == card)
         {
             _highlightedCard = null;
         }
+    }
 
-        if (_pickedRow?.Card == card)
+    // A row no card shows any more (its card gone, its body taken out): its wire goes with it and it's neither highlighted nor picked
+    internal void ForgetRow(BodyRowViewModel row)
+    {
+        if (row.Connection != null)
+        {
+            Connections.Remove(row.Connection);
+            row.Connection = null;
+        }
+
+        if (_highlightedRow == row)
+        {
+            _highlightedRow = null;
+        }
+
+        if (_pickedRow == row)
         {
             _pickedRow = null;
         }
