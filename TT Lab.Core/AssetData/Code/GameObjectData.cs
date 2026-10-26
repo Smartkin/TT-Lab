@@ -17,6 +17,7 @@ using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
+using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 
 namespace TT_Lab.AssetData.Code
 {
@@ -412,7 +413,8 @@ namespace TT_Lab.AssetData.Code
             TaggedProperties = gameObject.TaggedProperties.Select(bits => new TaggedProperty(bits)).ToList();
             FloatProperties = CloneUtils.CloneList(gameObject.FloatProperties);
             IntProperties = CloneUtils.CloneList(gameObject.IntProperties);
-            BehaviourPack = AgentLabDecompiler.Decompile(gameObject.BehaviourPack);
+            // The object's commands refer to what the object finds
+            BehaviourPack = ScriptDecompiler.Decompile(Owner, gameObject.BehaviourPack);
         }
 
         public override ITwinItem Export(ITwinItemFactory factory)
@@ -624,17 +626,26 @@ namespace TT_Lab.AssetData.Code
                 }
             }
 
-            using var packStream = new MemoryStream();
-            using var packWriter = new StreamWriter(packStream);
-            packWriter.Write(BehaviourPack);
-            packWriter.Flush();
-            packStream.Position = 0;
-            var commandPack = factory.GenerateBehaviourCommandPack(packStream);
-            commandPack.Write(writer);
+            GetCompiledPack(factory).ItemOf<ITwinBehaviourCommandPack>(Owner).Write(writer);
 
             writer.Flush();
             ms.Position = 0;
             return factory.GenerateObject(ms);
+        }
+
+        // The chunks of a build share the compile of an object's commands, like a behaviour graph's. A chunk's view of the object with commands
+        // of its own has its own
+        public AgentLabCompiler.CompilerResult GetCompiledPack(ITwinItemFactory factory)
+        {
+            return factory.CompiledScripts.GetOrAdd((Owner.URI, (Int32)Owner.ID, BehaviourPack), _ =>
+            {
+                using var packStream = new MemoryStream();
+                using var packWriter = new StreamWriter(packStream);
+                packWriter.Write(BehaviourPack);
+                packWriter.Flush();
+                packStream.Position = 0;
+                return factory.GenerateBehaviourCommandPack(packStream, Owner);
+            });
         }
 
         // A startup object in a level is a copy of the startup chunk's unless the level had a version of its own
@@ -663,9 +674,9 @@ namespace TT_Lab.AssetData.Code
                     continue;
                 }
 
-                var (referencedObjects, referencedGraphs) = assetManager.GetAssetData<BehaviourGraphData>(uri).GetReferences(factory);
-                objects.AddRange(referencedObjects);
-                foreach (var graph in referencedGraphs)
+                var references = assetManager.GetAssetData<BehaviourGraphData>(uri).GetReferences(factory);
+                objects.AddRange(references.Objects);
+                foreach (var graph in references.Graphs)
                 {
                     pending.Push(graph);
                 }

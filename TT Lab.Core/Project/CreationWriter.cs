@@ -5,7 +5,9 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
+using TT_Lab.Assets.Instance;
 using TT_Lab.Util;
 
 namespace TT_Lab.Project;
@@ -52,6 +54,18 @@ internal sealed class CreationWriter(AssetManager assetManager, MemoryGate gate)
 
         Log.WriteLine("Importing and writing assets...");
         var start = DateTime.Now;
+        // What the scripts refer to of nothing is told once they're all decompiled
+        using var unresolved = ScriptDecompiler.Collect();
+        // Scripts name the default chunk's particle systems by the names its file has, which is written first
+        var defaults = assetManager.GetAssets().OfType<DefaultParticles>().Where(asset => !asset.IsInternal && !IsWritten(asset)).ToList();
+        foreach (var particles in defaults)
+        {
+            if (Import(particles))
+            {
+                Write(particles);
+            }
+        }
+
         var assets = assetManager.GetAssets().Where(asset => !asset.IsInternal && asset is not Package && !IsWritten(asset)).ToList();
         Parallel.ForEach(assets, asset =>
         {
@@ -85,7 +99,7 @@ internal sealed class CreationWriter(AssetManager assetManager, MemoryGate gate)
             assetsToImport = assetManager.GetAssetsToImport();
         }
 
-        Log.WriteLine($"Imported and wrote {assets.Count} assets in {DateTime.Now - start}");
+        Log.WriteLine($"Imported and wrote {defaults.Count + assets.Count} assets in {DateTime.Now - start}");
     }
 
     /// <summary>

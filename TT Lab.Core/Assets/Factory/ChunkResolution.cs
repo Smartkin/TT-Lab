@@ -23,9 +23,9 @@ public sealed class ChunkResolution
     public Dictionary<LabURI, GameObject.ReferencedResourceUris> ObjectReferences { get; } = new();
 
     /// <summary>
-    /// The objects and graphs the code of the graphs resolved into the chunk refers to
+    /// What the code of the graphs resolved into the chunk refers to
     /// </summary>
-    public Dictionary<LabURI, (IReadOnlyList<LabURI> Objects, IReadOnlyList<LabURI> Graphs)> GraphReferences { get; } = new();
+    public Dictionary<LabURI, ScriptReferenceSet> GraphReferences { get; } = new();
 
     /// <summary>
     /// The IDs the animations put into the chunk got, by their keys (<see cref="AnimationIds.KeyOf"/>), for the build cache

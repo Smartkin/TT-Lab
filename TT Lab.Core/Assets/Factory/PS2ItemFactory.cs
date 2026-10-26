@@ -113,7 +113,7 @@ namespace TT_Lab.Assets.Factory
             return animation;
         }
 
-        public ITwinBehaviourCommandsSequence GenerateBehaviourCommandsSequence(Stream stream)
+        public AgentLabCompiler.CompilerResult GenerateBehaviourCommandsSequence(Stream stream, IAsset? requester = null)
         {
             using var reader = new StreamReader(stream);
             var script = reader.ReadToEnd();
@@ -123,10 +123,9 @@ namespace TT_Lab.Assets.Factory
                 CommandPack = NewCommandPackDesc(),
                 Command = NewCommandDesc(),
                 ActionDefinitionsFile = ActionDefinitionsFile,
-                Resolver = new LabCompilerResolver(new DefaultGraphResolver())
+                Resolver = new LabCompilerResolver(new DefaultGraphResolver(), requester)
             };
-            var compilerResult = AgentLabCompiler.Compile(script, compilerOptions);
-            return compilerResult.Get<ITwinBehaviourCommandsSequence>();
+            return AgentLabCompiler.Compile(script, compilerOptions);
         }
 
         public AgentLabCompiler.CompilerResult GenerateBehaviourGraph(Stream stream, IAsset? requester = null)
@@ -148,7 +147,7 @@ namespace TT_Lab.Assets.Factory
             return AgentLabCompiler.Compile(script, compilerOptions);
         }
 
-        public ITwinBehaviourCommandPack GenerateBehaviourCommandPack(Stream stream)
+        public AgentLabCompiler.CompilerResult GenerateBehaviourCommandPack(Stream stream, IAsset? requester = null)
         {
             using var reader = new StreamReader(stream);
             var script = reader.ReadToEnd();
@@ -157,9 +156,9 @@ namespace TT_Lab.Assets.Factory
                 Command = NewCommandDesc(),
                 CommandPack = NewCommandPackDesc(),
                 ActionDefinitionsFile = ActionDefinitionsFile,
-                Resolver = new LabCompilerResolver(new DefaultGraphResolver())
+                Resolver = new LabCompilerResolver(new DefaultGraphResolver(), requester)
             };
-            return AgentLabCompiler.CompileCommands(script, compilerOptions).Get<ITwinBehaviourCommandPack>();
+            return AgentLabCompiler.CompileCommands(script, compilerOptions);
         }
 
         public string ChunkPath { get; set; }
@@ -167,6 +166,7 @@ namespace TT_Lab.Assets.Factory
         public ChunkOverrides? Overrides { get; set; }
         public ChunkResolution Resolution { get; } = new();
         public ConcurrentDictionary<(LabURI Graph, Int32 Id, String Script), AgentLabCompiler.CompilerResult> CompiledBehaviours { get; protected init; } = new();
+        public ConcurrentDictionary<(LabURI Holder, Int32 Id, String Script), AgentLabCompiler.CompilerResult> CompiledScripts { get; protected init; } = new();
         public AnimationIds AnimationIds { get; init; } = AnimationIds.ForOneBuild();
         public ConcurrentDictionary<string, byte> Warned { get; protected init; } = new();
         public IReadOnlySet<LabURI> ExcludedChunks { get; set; } = new HashSet<LabURI>();
@@ -179,8 +179,8 @@ namespace TT_Lab.Assets.Factory
         {
             return new PS2ItemFactory
             {
-                GlobalPackage = GlobalPackage, CompiledBehaviours = CompiledBehaviours, AnimationIds = AnimationIds, Warned = Warned, ExcludedChunks = ExcludedChunks,
-                Run = Run, ActionDefinitions = ActionDefinitions
+                GlobalPackage = GlobalPackage, CompiledBehaviours = CompiledBehaviours, CompiledScripts = CompiledScripts, AnimationIds = AnimationIds, Warned = Warned,
+                ExcludedChunks = ExcludedChunks, Run = Run, ActionDefinitions = ActionDefinitions
             };
         }
 

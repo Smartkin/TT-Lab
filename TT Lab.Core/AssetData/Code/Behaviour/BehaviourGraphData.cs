@@ -5,14 +5,11 @@ using System.Collections.Generic;
 using System.IO;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
-using TT_Lab.Assets.Code.Resolvers.Compiler;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Attributes;
 using TT_Lab.Attributes.EditorParamWrappers;
 using TT_Lab.Blueprints;
 using Twinsanity.AgentLab;
-using Twinsanity.AgentLab.Resolvers.Decompiler;
-using Twinsanity.AgentLab.Resolvers.Interfaces.Decompiler;
 using Twinsanity.AgentLab.Syntax;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Interfaces;
@@ -54,7 +51,9 @@ public class BehaviourGraphData : AbstractAssetData, ISidecarData
                                                            // Commands come from the action definitions (Ctrl+Space lists them with their parameters). Some arguments are
                                                            // several fields the game packs into one value, written in braces: any order, {} for none. A field left out is 0, one
                                                            // referring to an object, a collision surface or a particle system its none (else its any). What the game never reads isn't
-                                                           // written at all
+                                                           // written at all. An object, a collision surface or a particle system of the default chunk is written by its name
+                                                           // (in quotes when it isn't one word), a URI in quotes when its name finds something else, a number, or none or any where
+                                                           // the place has them: Ctrl+Space lists what can be named there, Ctrl+click or F12 opens it
                                                            DoAnimation({slotCount = 1, blendTimeGiven = true}, 0.2, 0.0, 0.0, 0.0, {slots0 = 0, slots1 = 255, slots2 = 255, slots3 = 255});
                                                            // tfloat, tint and tangle arguments (like the blend time above) take a literal or Prop(n), the instance's float, int
                                                            // or angle property n, read when the command runs. Their low 3 bits hold the tag, so a literal keeps 21 bits of precision
@@ -158,36 +157,10 @@ public class BehaviourGraphData : AbstractAssetData, ISidecarData
 
     public override void Import(LabURI package, String? variant, Int32? layoutId)
     {
-        var graph = GetTwinItem<ITwinBehaviourGraph>();
-        // An assigner's index is an instance's RefListIndex, not an object, so nothing gets resolved for it
-        var resolver = new DefaultGraphResolver(new DefaultStarterResolver(_starter, null), new ImportedChildren(Owner));
-        Graph = AgentLabDecompiler.Decompile(graph, resolver);
+        // The references by the names the graph finds them by, by their URIs otherwise, a value nothing has as its number
+        Graph = ScriptDecompiler.Decompile(Owner, GetTwinItem<ITwinBehaviourGraph>(), _starter);
         // Written with the script: every graph of the game has its .blab
         Blueprint = LayoutOf(Graph);
-    }
-
-    // The behaviours a graph's states run as written by TT Lab: by its name when the name finds it from the graph, by its URI otherwise,
-    // its number when the graph's scope has no behaviour of the ID. Objects, collision surfaces and particle systems are numbers until
-    // TT Lab names them too
-    private sealed class ImportedChildren : IReferenceNameResolver
-    {
-        private readonly IAsset _graph;
-
-        public ImportedChildren(IAsset graph)
-        {
-            _graph = graph;
-        }
-
-        public string? NameOf(AgentLabReferenceKind kind, long value)
-        {
-            if (kind != AgentLabReferenceKind.Behaviour)
-            {
-                return null;
-            }
-
-            var uri = AssetManager.Get().GetUriByTwinId<BehaviourGraph>(_graph, (uint)value);
-            return uri == LabURI.Empty ? null : BehaviourReferences.ReferenceTo(_graph, AssetManager.Get().GetAsset<BehaviourGraph>(uri));
-        }
     }
 
     // A build compiles a behaviour for every chunk using it and again when writing objects' slots. Compiling only depends on the
@@ -222,7 +195,7 @@ public class BehaviourGraphData : AbstractAssetData, ISidecarData
             return null;
         }
 
-        var item = compiledBehaviour.Get<ITwinBehaviourGraph>();
+        var item = compiledBehaviour.ItemOf<ITwinBehaviourGraph>(Owner);
         item.SetID(id);
         section.AddItem(item);
         return item;
@@ -230,16 +203,16 @@ public class BehaviourGraphData : AbstractAssetData, ISidecarData
 
     public override ITwinItem Export(ITwinItemFactory factory)
     {
-        return GetCompiledBehaviour(factory).Get<ITwinBehaviourGraph>();
+        return GetCompiledBehaviour(factory).ItemOf<ITwinBehaviourGraph>(Owner);
     }
 
     /// <summary>
-    /// The objects and graphs the graph's code refers to: the graphs its states run (scripts name no objects yet)
+    /// What the graph's script refers to by names and strings: the graphs its states run, the objects, collision surfaces and particle
+    /// systems of its commands and conditions
     /// </summary>
-    public (IReadOnlyList<LabURI> Objects, IReadOnlyList<LabURI> Graphs) GetReferences(ITwinItemFactory factory)
+    public ScriptReferenceSet GetReferences(ITwinItemFactory factory)
     {
-        var resolver = (LabCompilerResolver)GetCompiledBehaviour(factory).CompilerOptions.Resolver;
-        return ([], resolver.ResolvedGraphs);
+        return ScriptCompiles.ReferencesOf(GetCompiledBehaviour(factory));
     }
 
     // The game only has a graph's starter in the chunks with objects referencing it, so the objects put it there

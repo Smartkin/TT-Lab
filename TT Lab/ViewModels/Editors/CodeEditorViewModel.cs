@@ -9,7 +9,7 @@ using ReactiveUI.SourceGenerators;
 using ReactiveUI.Validation.Extensions;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
-using TT_Lab.Assets.Code.Resolvers.Compiler;
+using TT_Lab.Assets.Code.Resolvers;
 using TT_Lab.Attributes;
 using TT_Lab.ViewModels.Editors.Behaviour;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
@@ -149,7 +149,7 @@ public partial class CodeEditorViewModel(DocumentViewModel document, PropertyNod
         Disposable.Create(() => agentLab.DefinitionsChanged -= OnDefinitionsChanged).DisposeWith(disposables);
     }
 
-    private static IReferenceResolver? References(IAsset? asset) => asset == null ? null : new LabStateGraphResolver(asset);
+    private static IReferenceResolver? References(IAsset? asset) => asset == null ? null : new LabReferenceResolver(asset);
 
     // The document's history and other editors of the value change it from outside the editor
     protected override void OnCurrentValueChanged()

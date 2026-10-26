@@ -120,6 +120,28 @@ public static partial class ParticleSystemNames
         return ReadNames(asset);
     }
 
+    /// <summary>
+    /// The particles' systems' names in their order: the loaded data's, else what its file and the project's overrides of it have (a file
+    /// that isn't there has none)
+    /// </summary>
+    internal static IReadOnlyList<string> SystemNamesOf(SerializableAsset asset)
+    {
+        if (asset.IsLoaded && asset.AssetData is ParticleData data)
+        {
+            return data.ParticleSystems.Select(system => system.Name).ToList();
+        }
+
+        try
+        {
+            return ReadNames(asset);
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            Log.WriteLine($"The particle systems of {asset.Alias} couldn't be read: {ex.Message}", Log.LogType.Warning);
+            return [];
+        }
+    }
+
     // A game's particles overridden in the project have the names their override gives (OverrideStore)
     private static string[] ReadNames(SerializableAsset asset)
     {

@@ -9,7 +9,7 @@ using System.Threading;
 using ReactiveUI;
 using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.Assets;
-using TT_Lab.Assets.Code.Resolvers.Compiler;
+using TT_Lab.Assets.Code.Resolvers;
 using TT_Lab.Blueprints;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 using Twinsanity.AgentLab;
@@ -266,7 +266,7 @@ public sealed class BehaviourScriptSession : IDisposable
     private AgentLabDiagnostics Diagnose(string text, string definitions)
     {
         Interlocked.Increment(ref _diagnoses);
-        return AgentLabCompiler.Diagnose(text, definitions, _asset == null ? null : new LabStateGraphResolver(_asset));
+        return AgentLabCompiler.Diagnose(text, definitions, _asset == null ? null : new LabReferenceResolver(_asset));
     }
 
     private void Check(string text)

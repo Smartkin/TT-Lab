@@ -37,6 +37,11 @@ namespace TT_Lab.Assets.Factory
         /// </summary>
         public ConcurrentDictionary<(LabURI Graph, Int32 Id, String Script), AgentLabCompiler.CompilerResult> CompiledBehaviours { get; }
         /// <summary>
+        /// Objects' command packs and command sequences compiled by this build, shared by the factories of its chunks like the behaviours:
+        /// by the asset whose script it is, its ID and the script
+        /// </summary>
+        public ConcurrentDictionary<(LabURI Holder, Int32 Id, String Script), AgentLabCompiler.CompilerResult> CompiledScripts { get; }
+        /// <summary>
         /// The IDs the build gives animations, shared by the factories of its chunks
         /// </summary>
         public AnimationIds AnimationIds { get; }
@@ -84,8 +89,14 @@ namespace TT_Lab.Assets.Factory
         /// Compiles a graph's script (its ID, then the text). The requester's package tells which behaviours the script's states can name
         /// </summary>
         AgentLabCompiler.CompilerResult GenerateBehaviourGraph(Stream stream, IAsset? requester = null);
-        ITwinBehaviourCommandsSequence GenerateBehaviourCommandsSequence(Stream stream);
-        ITwinBehaviourCommandPack GenerateBehaviourCommandPack(Stream stream);
+        /// <summary>
+        /// Compiles a command sequence's script, its references looked up for the requester, the sequence's asset
+        /// </summary>
+        AgentLabCompiler.CompilerResult GenerateBehaviourCommandsSequence(Stream stream, IAsset? requester = null);
+        /// <summary>
+        /// Compiles an object's command pack, its references looked up for the requester, the object
+        /// </summary>
+        AgentLabCompiler.CompilerResult GenerateBehaviourCommandPack(Stream stream, IAsset? requester = null);
         ITwinObject GenerateObject(Stream stream);
         ITwinOGI GenerateOGI(Stream stream);
         ITwinSound GenerateSound();
