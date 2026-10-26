@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -98,8 +99,9 @@ public static class ChunkTakeOut
 
     /// <summary>
     /// Takes the instances out of their chunks and fixes what links to them the way deleting them would (<see cref="DeletedReferenceFixer"/>):
-    /// the editors showing what changes close first, asking about their unsaved changes, then the chunks and the assets linking to them are
-    /// saved (the game's into the project's overrides). It can't be undone, like deleting. False when nothing was taken out
+    /// the editors showing what changes close first, asking about their unsaved changes, then the chunks and the assets the project's link
+    /// index finds linking to them are saved (the game's into the project's overrides). It can't be undone, like deleting. False when nothing
+    /// was taken out
     /// </summary>
     public static async Task<bool> TakeOutAsync(IReadOnlyCollection<IAsset> instances)
     {
@@ -115,13 +117,62 @@ public static class ChunkTakeOut
             return false;
         }
 
-        var assetManager = AssetManager.Get();
         var removed = instances.Select(instance => instance.URI).ToHashSet();
-        // The chunks are among them: they list the instances
-        var dependents = assetManager.GetAssets().Where(asset => !asset.IsInternal && !removed.Contains(asset.URI) && asset.IsReferencingAny(removed)).ToList();
+        if (await DependentsAsync(instances, removed, names) is not { } dependents)
+        {
+            return false;
+        }
+
+        var editors = EditorHost.Current;
+        if (editors != null && !await editors.CloseEditorsReferencing(removed.Concat(dependents.Keys.Select(dependent => dependent.URI)).ToHashSet()))
+        {
+            Log.WriteLine($"Taking {names} out was cancelled.");
+            return false;
+        }
+
+        // What closing the editors saved is part of it now
+        if (await DependentsAsync(instances, removed, names) is not { } again)
+        {
+            return false;
+        }
+
         var byUri = instances.ToDictionary(instance => instance.URI);
-        var placeholders = new Dictionary<IAsset, Dictionary<LabURI, LabURI>>();
-        foreach (var dependent in dependents)
+        foreach (var (dependent, required) in again)
+        {
+            var own = required.ToDictionary(uri => uri, uri => PlaceholderAssets.GetOrCreateFor(byUri[uri], dependent));
+            dependent.FixDeletedReferences(new DeletedReferenceFixer(removed, own));
+            dependent.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData | SerializationFlags.FixReferences);
+        }
+
+        Log.WriteLine($"Took {names} out of {string.Join(", ", instances.Select(LevelChunk.Owning).OfType<LevelChunk>().Distinct().Select(chunk => chunk.Alias))} " +
+                      $"and fixed the links to {(instances.Count == 1 ? "it" : "them")} in {again.Count} assets");
+        if (editors != null)
+        {
+            MainThread.Current.Post(() => _ = editors.ShowChangedAssets(instances.Concat(again.Keys).ToList()));
+        }
+
+        return true;
+    }
+
+    // What the project's link index finds linking to the instances in itself or its JSON data (the chunks among them, which list the
+    // instances), with the instances it needs placeholders of: none once it's said why they can't go
+    private static async Task<Dictionary<IAsset, IReadOnlySet<LabURI>>?> DependentsAsync(IReadOnlyCollection<IAsset> instances, IReadOnlySet<LabURI> removed, string names)
+    {
+        Linking linking;
+        try
+        {
+            linking = await ProjectLinks.HoldersAsync(removed, asset => removed.Contains(asset.URI));
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            Log.WriteLine(exception.ToString(), Log.LogType.Debug);
+            Log.WriteLine($"Can't take {names} out, what links to {(instances.Count == 1 ? "it" : "them")} couldn't be found: {exception.Message}", Log.LogType.Error);
+            return null;
+        }
+
+        var byUri = instances.ToDictionary(instance => instance.URI);
+        var dependents = new Dictionary<IAsset, IReadOnlySet<LabURI>>();
+        foreach (var dependent in linking.Metadata)
         {
             var finder = new DeletedReferenceFixer(removed);
             dependent.FixDeletedReferences(finder);
@@ -129,39 +180,13 @@ public static class ChunkTakeOut
             {
                 Log.WriteLine($"Can't take {names} out: {dependent.Alias} requires {lacking.Alias} and there is no placeholder {lacking.Type.Name} that could replace it.",
                     Log.LogType.Error);
-                return false;
+                return null;
             }
 
-            placeholders[dependent] = finder.RequiredPlaceholders.ToDictionary(uri => uri, _ => LabURI.Empty);
+            dependents[dependent] = finder.RequiredPlaceholders;
         }
 
-        var editors = EditorHost.Current;
-        if (editors != null && !await editors.CloseEditorsReferencing(removed.Concat(dependents.Select(dependent => dependent.URI)).ToHashSet()))
-        {
-            Log.WriteLine($"Taking {names} out was cancelled.");
-            return false;
-        }
-
-        foreach (var dependent in dependents)
-        {
-            var own = placeholders[dependent];
-            foreach (var uri in own.Keys.ToList())
-            {
-                own[uri] = PlaceholderAssets.GetOrCreateFor(byUri[uri], dependent);
-            }
-
-            dependent.FixDeletedReferences(new DeletedReferenceFixer(removed, own));
-            dependent.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData | SerializationFlags.FixReferences);
-        }
-
-        Log.WriteLine($"Took {names} out of {string.Join(", ", instances.Select(LevelChunk.Owning).OfType<LevelChunk>().Distinct().Select(chunk => chunk.Alias))} " +
-                      $"and fixed the links to {(instances.Count == 1 ? "it" : "them")} in {dependents.Count} assets");
-        if (editors != null)
-        {
-            MainThread.Current.Post(() => _ = editors.ShowChangedAssets(instances.Concat(dependents).ToList()));
-        }
-
-        return true;
+        return dependents;
     }
 
     /// <summary>

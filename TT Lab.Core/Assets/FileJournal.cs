@@ -140,6 +140,61 @@ internal sealed class FileJournal
     private static byte[] Encode(string text, bool bom) => new UTF8Encoding(bom).GetPreamble().Concat(new UTF8Encoding(false).GetBytes(text)).ToArray();
 
     /// <summary>
+    /// Deletes the file the way TT Lab deletes its own, what it was kept first
+    /// </summary>
+    public void Delete(string path)
+    {
+        Overwrite(path);
+        if (!File.Exists(path))
+        {
+            return;
+        }
+
+        using (WriteGuard.Check(path))
+        {
+            File.Delete(path);
+        }
+
+        AssetFileStamps.RecordDeleted(path);
+        LinkIndex.Written(path);
+    }
+
+    /// <summary>
+    /// Keeps what saving the asset writes before it's saved: its metadata file, where its folder is whatever its case, and with the data its
+    /// data file; for a game's asset saved into the project's override of it, the override's file and data file (<see cref="KeepOverrideOf"/>)
+    /// </summary>
+    public void KeepSaveOf(IAsset asset, bool withData)
+    {
+        if (OverrideWriter.Takes(asset))
+        {
+            KeepOverrideOf(asset);
+            return;
+        }
+
+        var folder = DirectoryCase.Resolve(asset.FullPath);
+        Overwrite(Path.Combine(folder, $"{asset.Name}.json"));
+        if (withData)
+        {
+            Overwrite(Path.Combine(folder, asset.Data));
+        }
+    }
+
+    /// <summary>
+    /// Keeps the project's override of the game's asset and its data file before the writer writes them, there or not, in the folder the
+    /// writer writes them in (a folder named in another case when there's one), the folder made through the journal
+    /// </summary>
+    public void KeepOverrideOf(IAsset asset)
+    {
+        var store = ProjectContext.Current?.Overrides ?? throw new InvalidOperationException($"{asset.Alias}'s override can't be kept without a project");
+        var own = store.ProjectOverrideOf(asset);
+        var path = own?.FilePath ?? OverrideStore.PathOf(store.Layers.Last(layer => layer.IsWritable), asset.URI);
+        path = Path.Combine(DirectoryCase.Resolve(Path.GetDirectoryName(path)!), Path.GetFileName(path));
+        CreateDirectory(Path.GetDirectoryName(path)!);
+        Overwrite(path);
+        Overwrite(own?.ReplacementPath ?? Path.Combine(Path.GetDirectoryName(path)!, asset.Data));
+    }
+
+    /// <summary>
     /// Every path the journal took a file to or wrote, what it holds now: what a later change of them is told by
     /// </summary>
     public void Seal()

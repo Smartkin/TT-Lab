@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using TT_Lab.Assets.Code;
 using TT_Lab.AssetData.Code.Behaviour;
@@ -10,6 +11,7 @@ using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Overrides;
 using TT_Lab.Hosting;
 using TT_Lab.Project;
+using TT_Lab.Project.Links;
 
 using Path = System.IO.Path;
 
@@ -33,17 +35,6 @@ public static partial class AssetRelocation
         public List<Folder> Folders { get; init; } = [];
     }
 
-    // Who links to what moves, by where they keep the links
-    internal sealed class Linking
-    {
-        // In themselves, made from their data: their data files have the links as well
-        public HashSet<IAsset> Metadata { get; } = [];
-        public HashSet<IAsset> ModelFiles { get; } = [];
-        public HashSet<IAsset> Scripts { get; } = [];
-
-        public List<IAsset> All => Metadata.Concat(ModelFiles).Concat(Scripts).Distinct().ToList();
-    }
-
     // A behaviour graph's script with the references that matter and what each found before anything moved
     internal sealed record Script(BehaviourGraph Graph, string Text, bool Bom, List<(BehaviourScriptLinks.Reference Reference, BehaviourGraph? Before)> References);
 
@@ -62,7 +53,8 @@ public static partial class AssetRelocation
         public Dictionary<LabURI, LabURI> Map { get; } = new();
         // What comes along from packages the target package can't link to
         public List<IAsset> Brought { get; } = [];
-        public Linking Linking { get; } = new();
+        // Who links to what moves, through the project's link index
+        public Linking Linking { get; set; } = new();
         public List<(Package Package, Package Dependency)> NewDependencies { get; } = [];
         // Prefabs and build profiles
         public List<string> LinkingFiles { get; set; } = [];
@@ -71,9 +63,10 @@ public static partial class AssetRelocation
     }
 
     /// <summary>
-    /// What moving the tree's item into the folder takes, the errors say why it can't
+    /// What moving the tree's item into the folder takes, the errors say why it can't. What links to what moves is found through the
+    /// project's link index
     /// </summary>
-    internal static MovePlan PlanMove(IAsset item, Folder target, string? newName = null)
+    internal static async Task<MovePlan> PlanMoveAsync(IAsset item, Folder target, string? newName = null, CancellationToken cancel = default)
     {
         item = RowItem(item);
         var plan = new MovePlan { Item = item, Target = target, Package = target.Package, IsRename = newName != null && item is Folder folder && folder.Parent == target.URI };
@@ -108,8 +101,7 @@ public static partial class AssetRelocation
             return plan;
         }
 
-        FindLinking(plan);
-        plan.LinkingFiles = LinkingFiles(plan.Map.Keys.Select(uri => uri.ToString()).ToHashSet());
+        await FindLinkingAsync(plan, cancel);
         return plan;
     }
 
@@ -270,41 +262,26 @@ public static partial class AssetRelocation
                                                                           && string.Equals(NormalizePath(chunk.AdditionalPath), path, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static void FindLinking(MovePlan plan)
+    // Who links to what moves and where, through the project's link index: what links to its URIs (a command sequence's through its pack
+    // aliases and a graph's by its name too), the prefabs and build profiles among them, and the scripts that name a graph that moves, whatever
+    // the name finds now: once it's moved the name can find it or another graph of the name. Then the scripts of the packages a new dependency
+    // gives what moves, whose names can find other graphs too
+    private static async Task FindLinkingAsync(MovePlan plan, CancellationToken cancel)
     {
-        var oldUris = plan.Map.Keys.ToHashSet();
-        var oldStrings = oldUris.Select(uri => uri.ToString()).ToHashSet();
-        foreach (var asset in Assets.GetAssets())
-        {
-            if (asset.IsInternal || plan.Moved.ContainsKey(asset) || asset is Folder or DiscFile or Package)
-            {
-                continue;
-            }
-
-            if (AssetLinks.MetadataLinks(asset).Any(oldUris.Contains))
-            {
-                plan.Linking.Metadata.Add(asset);
-            }
-
-            if (IsModelFile(asset) && File.Exists(asset.FullDataPath) && AssetLinks.UrisInModelFile(asset.FullDataPath).Any(oldStrings.Contains))
-            {
-                plan.Linking.ModelFiles.Add(asset);
-            }
-        }
-
+        var index = await ProjectLinks.IndexAsync(cancel);
+        var oldStrings = plan.Map.Keys.Select(uri => uri.ToString()).ToHashSet(StringComparer.Ordinal);
+        plan.Linking = Linking.Of(await index.HoldersOf(plan.Map.Keys, cancel), plan.Moved.ContainsKey);
+        plan.LinkingFiles = plan.Linking.FilePaths(OpenedProject!.ProjectPath);
         var movedGraphs = plan.Moved.Keys.OfType<BehaviourGraph>().ToHashSet();
         var movedNames = movedGraphs.Select(graph => graph.InvariantName).ToHashSet();
-        var scripts = movedGraphs.Count > 0 ? ReadScripts(Assets.GetAllAssetsOf<BehaviourGraph>().Distinct()) : null;
-        if (scripts != null)
+        var scripted = new HashSet<BehaviourGraph>(movedGraphs.Concat(plan.Linking.Scripts.Cast<BehaviourGraph>()));
+        foreach (var name in movedNames)
         {
-            foreach (var (graph, _, _, references) in scripts.Where(script => !plan.Moved.ContainsKey(script.Graph)))
+            foreach (var link in await index.HoldersOfName(name, cancel: cancel))
             {
-                var links = references.Any(entry => oldStrings.Contains(entry.Reference.Text)
-                                                    || entry.Reference is { IsChild: true, IsName: true } && movedNames.Contains(entry.Reference.Text)
-                                                                                                         && BehaviourReferences.Find(graph, entry.Reference.Text) is { } found && movedGraphs.Contains(found));
-                if (links)
+                if (LinkHolder.AssetOf(link.Holder) is BehaviourGraph { IsInternal: false } graph)
                 {
-                    plan.Linking.Scripts.Add(graph);
+                    scripted.Add(graph);
                 }
             }
         }
@@ -313,17 +290,8 @@ public static partial class AssetRelocation
         AddDependencies(plan);
         // A package's scripts name behaviours in its scope, which grows with a dependency
         var widened = plan.NewDependencies.Select(dependency => dependency.Package.URI).ToHashSet();
-        if (scripts == null && widened.Count > 0)
-        {
-            scripts = ReadScripts(Assets.GetAllAssetsOf<BehaviourGraph>().Distinct().Where(graph => widened.Contains(graph.Package)));
-        }
-
-        if (scripts == null)
-        {
-            return;
-        }
-
-        foreach (var script in scripts)
+        scripted.UnionWith(Assets.GetAllAssetsOf<BehaviourGraph>().Where(graph => widened.Contains(graph.Package)));
+        foreach (var script in ReadScripts(scripted))
         {
             var everything = plan.Moved.ContainsKey(script.Graph) || widened.Contains(script.Graph.Package);
             var references = script.References.Where(entry => everything || oldStrings.Contains(entry.Reference.Text) || entry.Reference.IsName && movedNames.Contains(entry.Reference.Text))
@@ -421,35 +389,79 @@ public static partial class AssetRelocation
     private static HashSet<LabURI> Affected(MovePlan plan)
     {
         var affected = plan.Map.Keys.ToHashSet();
-        affected.UnionWith(plan.Linking.All.Select(asset => asset.URI));
+        affected.UnionWith(plan.Linking.Everything.Select(asset => asset.URI));
         affected.UnionWith(plan.Scripts.Select(script => script.Graph.URI));
         return affected;
     }
 
+    /// <summary>
+    /// Told what's about to be written, before each asset whose metadata the move gives new links (its URI) and each prefab's or build
+    /// profile's file (its path) is: tests make it fail
+    /// </summary>
+    internal static Action<string>? BeforeRewrite { get; set; }
+
+    // The files move and what links to what moves gets the new URIs through one journal: anything failing on the way puts every file back and
+    // what the move changed in memory with them
     private static void ExecuteMove(MovePlan plan)
     {
         var timer = Stopwatch.StartNew();
-        foreach (var (package, dependency) in plan.NewDependencies)
-        {
-            PackageDependencies.Add(package, dependency);
-            Log.WriteLine($"{package.Name} depends on {dependency.Name} now");
-        }
-
-        Release(plan.Moved.Keys.Concat(plan.Linking.All).Concat(plan.Scripts.Select(script => script.Graph)));
+        var rewritten = plan.Moved.Keys.Concat(plan.Linking.Everything).Concat(plan.Scripts.Select(script => script.Graph)).Distinct().ToList();
+        Release(rewritten);
+        var before = new MovedState(plan, rewritten.Concat(plan.NewDependencies.Select(added => (IAsset)added.Package)));
         var journal = new FileJournal();
         try
         {
+            foreach (var (package, dependency) in plan.NewDependencies)
+            {
+                journal.KeepSaveOf(package, false);
+                PackageDependencies.Add(package, dependency);
+                Log.WriteLine($"{package.Name} depends on {dependency.Name} now");
+            }
+
             foreach (var unit in plan.Units)
             {
                 MoveFiles(plan, unit, journal);
             }
+
+            Rebind(plan);
+            before.Rebound = true;
+            Rewrite(plan, rewritten, journal);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ReadOnlyPackageException)
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             journal.Rollback();
-            throw new IOException($"The files of {plan.Item.Alias} couldn't be moved, they're where they were: {exception.Message}", exception);
+            before.Restore(journal);
+            throw new IOException($"{plan.Item.Alias} couldn't be moved, its files and what links to it are as they were: {exception.Message}", exception);
         }
 
+        MoveFolders(plan);
+        foreach (var folder in Assets.GetAllAssetsOf<Folder>())
+        {
+            AssetLinks.RemapMetadata(folder, plan.Map);
+        }
+
+        foreach (var (chunk, oldPath) in plan.Chunks)
+        {
+            try
+            {
+                LevelSelect.MoveChunk(chunk, oldPath);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ReadOnlyPackageException)
+            {
+                Log.WriteLine($"The level select keeps {chunk.Alias} at {oldPath}, it couldn't be written: {exception.Message}", Log.LogType.Warning);
+            }
+        }
+
+        ProjectFolders.TellMoved(plan.Units.Select(unit => (unit.Item, unit.Target!)).ToList());
+        EditorHost.Current?.FollowMovedAssets(plan.Map);
+        Relocated?.Invoke();
+        Log.WriteLine($"{(plan.IsRename ? $"Renamed {LastSegment(plan.Units[0].OldDirectory)} to {plan.Item.Alias}" : $"Moved {plan.Item.Alias} into {plan.Target.Alias}")} in {timer.Elapsed}: {Counted(plan.Moved.Count, "asset")} moved{(plan.Brought.Count > 0 ? $" ({plan.Brought.Count} came along)" : string.Empty)}, "
+                      + $"links given to {Counted(plan.Linking.Everything.Count + plan.Scripts.Count(script => !plan.Linking.Scripts.Contains(script.Graph) && !plan.Moved.ContainsKey(script.Graph)), "asset")} and {Counted(plan.LinkingFiles.Count, "file")}");
+    }
+
+    // The moved assets under their new URIs, a command sequence's pack aliases too
+    private static void Rebind(MovePlan plan)
+    {
         foreach (var (asset, _) in plan.Moved)
         {
             foreach (var (packLink, _) in PackLinks(asset, asset.Package, asset.ID))
@@ -473,42 +485,113 @@ public static partial class AssetRelocation
                 }
             }
         }
+    }
 
-        MoveFolders(plan);
-        foreach (var asset in Assets.GetAssets())
+    // What links to what moved gets the new URIs where it keeps them, every file through the journal: the assets' metadata (what moved is
+    // written where it went), their data files, scripts, prefabs and build profiles
+    private static void Rewrite(MovePlan plan, IReadOnlyList<IAsset> rewritten, FileJournal journal)
+    {
+        foreach (var asset in rewritten)
         {
-            if (asset.IsInternal)
+            if (asset is Folder or DiscFile || !AssetLinks.RemapMetadata(asset, plan.Map) && !plan.Moved.ContainsKey(asset))
             {
                 continue;
             }
 
-            var changed = AssetLinks.RemapMetadata(asset, plan.Map);
-            if (asset is Folder or DiscFile || !changed && !plan.Moved.ContainsKey(asset))
-            {
-                continue;
-            }
-
+            BeforeRewrite?.Invoke(asset.URI.ToString());
+            journal.KeepSaveOf(asset, false);
             asset.Serialize();
         }
 
         var map = plan.Map.ToDictionary(pair => pair.Key.ToString(), pair => pair.Value.ToString());
         foreach (var asset in plan.Moved.Keys.Concat(plan.Linking.Metadata).Concat(plan.Linking.ModelFiles).Distinct())
         {
-            RemapDataFile(asset, map);
+            RemapDataFile(asset, map, journal);
         }
 
-        RewriteScripts(plan.Scripts, plan.Map, graph => graph, graph => graph);
-        foreach (var (chunk, oldPath) in plan.Chunks)
+        RewriteScripts(plan.Scripts, plan.Map, graph => graph, graph => graph, journal);
+        foreach (var file in plan.LinkingFiles)
         {
-            LevelSelect.MoveChunk(chunk, oldPath);
+            BeforeRewrite?.Invoke(file);
+            AssetLinks.RemapFile(file, map, journal);
+        }
+    }
+
+    // What moving changes of the project in memory before what links to what moves is written, put back when that fails once the journal put
+    // the files back: the moved assets' places and URIs, their pack aliases, the metadata of everything given new links and the packages
+    // given dependencies (an editor showing one takes it again)
+    private sealed class MovedState
+    {
+        private readonly MovePlan _plan;
+        private readonly List<(IAsset Asset, string Metadata, string? GlobalPath)> _assets = [];
+
+        public MovedState(MovePlan plan, IEnumerable<IAsset> changing)
+        {
+            _plan = plan;
+            foreach (var asset in changing.Distinct())
+            {
+                _assets.Add((asset, Newtonsoft.Json.JsonConvert.SerializeObject(asset), (asset as GlobalAsset)?.GlobalPath));
+            }
         }
 
-        RemapLinkingFiles(plan.LinkingFiles, map);
-        ProjectFolders.TellMoved(plan.Units.Select(unit => (unit.Item, unit.Target!)).ToList());
-        EditorHost.Current?.FollowMovedAssets(plan.Map);
-        Relocated?.Invoke();
-        Log.WriteLine($"{(plan.IsRename ? $"Renamed {LastSegment(plan.Units[0].OldDirectory)} to {plan.Item.Alias}" : $"Moved {plan.Item.Alias} into {plan.Target.Alias}")} in {timer.Elapsed}: {Counted(plan.Moved.Count, "asset")} moved{(plan.Brought.Count > 0 ? $" ({plan.Brought.Count} came along)" : string.Empty)}, "
-                      + $"links given to {Counted(plan.Linking.All.Count + plan.Scripts.Count(script => !plan.Linking.Scripts.Contains(script.Graph)), "asset")} and {Counted(plan.LinkingFiles.Count, "file")}");
+        // The moved assets have their new URIs in the asset manager
+        public bool Rebound { get; set; }
+
+        public void Restore(FileJournal journal)
+        {
+            if (Rebound)
+            {
+                foreach (var asset in _plan.Moved.Keys)
+                {
+                    foreach (var alias in (asset as BehaviourCommandsSequence)?.BehaviourGraphLinks.Values.ToList() ?? [])
+                    {
+                        Assets.RemoveUri(alias);
+                    }
+
+                    Assets.RemoveAsset(asset);
+                }
+            }
+
+            foreach (var (asset, metadata, globalPath) in _assets)
+            {
+                var saved = (IAsset)Activator.CreateInstance(asset.GetType())!;
+                saved.Deserialize(metadata);
+                AssetFiles.CopySerialized(saved, asset);
+                if (asset is GlobalAsset global)
+                {
+                    global.GlobalPath = globalPath!;
+                }
+            }
+
+            if (Rebound)
+            {
+                foreach (var asset in _plan.Moved.Keys)
+                {
+                    Assets.AddAsset(asset.URI, asset);
+                    foreach (var alias in (asset as BehaviourCommandsSequence)?.BehaviourGraphLinks.Values.ToList() ?? [])
+                    {
+                        Assets.TryAddAsset(alias, asset);
+                    }
+                }
+            }
+
+            OpenedProject!.Overrides.Refresh(journal.Paths.Where(path => path.EndsWith(OverrideFile.Extension, StringComparison.OrdinalIgnoreCase)));
+            foreach (var (asset, _, _) in _assets)
+            {
+                if (asset.IsLoaded)
+                {
+                    asset.UnloadData();
+                }
+
+                LinkIndex.Saved(asset);
+            }
+
+            var packages = _plan.NewDependencies.Select(added => (IAsset)added.Package).Distinct().ToList();
+            if (packages.Count > 0 && EditorHost.Current is { } editors)
+            {
+                MainThread.Current.Post(() => _ = editors.ShowChangedAssets(packages));
+            }
+        }
     }
 
     private static void MoveFiles(MovePlan plan, Unit unit, FileJournal journal)
@@ -585,46 +668,39 @@ public static partial class AssetRelocation
 
     private static string LastSegment(string path) => path[(path.LastIndexOf('/') + 1)..];
 
-    private static void RemapDataFile(IAsset asset, IReadOnlyDictionary<string, string> map)
+    private static void RemapDataFile(IAsset asset, IReadOnlyDictionary<string, string> map, FileJournal journal)
     {
         if (asset is Folder or Package or LevelChunk or DiscFile)
         {
             return;
         }
 
-        try
+        // The game's asset keeps its links to what the project made in the project's override of it and the data file next to it
+        if (OverrideWriter.Takes(asset))
         {
-            // The game's asset keeps its links to what the project made in the project's override of it and the data file next to it
-            if (OverrideWriter.Takes(asset))
-            {
-                RemapOverride(asset, map);
-                return;
-            }
-
-            var path = asset.FullDataPath;
-            if (!File.Exists(path))
-            {
-                return;
-            }
-
-            if (IsModelFile(asset))
-            {
-                AssetLinks.RemapModelFile(path, map);
-            }
-            else if (HasJsonData(asset))
-            {
-                AssetLinks.RemapJsonFile(path, map);
-            }
+            RemapOverride(asset, map, journal);
+            return;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ReadOnlyPackageException)
+
+        var path = asset.FullDataPath;
+        if (!File.Exists(path))
         {
-            Log.WriteLine($"Couldn't give {asset.Alias}'s data file the new links: {exception.Message}", Log.LogType.Error);
+            return;
+        }
+
+        if (IsModelFile(asset))
+        {
+            AssetLinks.RemapModelFile(path, map, journal: journal);
+        }
+        else if (HasJsonData(asset))
+        {
+            AssetLinks.RemapJsonFile(path, map, journal: journal);
         }
     }
 
     // The project's override of the game's asset as text, what its values link to, and the data file of the override: the game's files are
     // read-only and have no links to what the project made. The store reads it again and what shows the asset follows
-    private static void RemapOverride(IAsset asset, IReadOnlyDictionary<string, string> map)
+    private static void RemapOverride(IAsset asset, IReadOnlyDictionary<string, string> map, FileJournal journal)
     {
         var store = OpenedProject!.Overrides;
         bool changed;
@@ -636,10 +712,11 @@ public static partial class AssetRelocation
                 return;
             }
 
-            changed = AssetLinks.RemapJsonFile(own.FilePath, map);
+            changed = AssetLinks.RemapJsonFile(own.FilePath, map, journal: journal);
             if (own.ReplacementPath is { } replacement && File.Exists(replacement))
             {
-                changed |= IsModelFile(asset) ? AssetLinks.RemapModelFile(replacement, map) : HasJsonData(asset) && AssetLinks.RemapJsonFile(replacement, map);
+                changed |= IsModelFile(asset) ? AssetLinks.RemapModelFile(replacement, map, journal: journal)
+                    : HasJsonData(asset) && AssetLinks.RemapJsonFile(replacement, map, journal: journal);
             }
 
             if (changed)
@@ -672,9 +749,10 @@ public static partial class AssetRelocation
     }
 
     // The scripts' references to what moved or got copied: a URI string gets the new URI, a name that finds something else from where its
-    // script is now names what it found before (by its URI when its name can't). Copies name the copies of what's copied with them
+    // script is now names what it found before (by its URI when its name can't). Copies name the copies of what's copied with them. Written
+    // through the journal a script that can't be written fails what writes it, else it's told and the others written
     private static void RewriteScripts(IEnumerable<Script> scripts, IReadOnlyDictionary<LabURI, LabURI> map, Func<BehaviourGraph, BehaviourGraph> requesterOf,
-        Func<BehaviourGraph, BehaviourGraph> targetOf)
+        Func<BehaviourGraph, BehaviourGraph> targetOf, FileJournal? journal = null)
     {
         foreach (var script in scripts)
         {
@@ -722,14 +800,15 @@ public static partial class AssetRelocation
                 // A game's script the project has no data file of yet: its text goes into the project's override of it
                 if (!WriteGuard.CanWrite(path) && OverrideWriter.Takes(requester))
                 {
+                    journal?.KeepSaveOf(requester, true);
                     ((IAsset)requester).GetData<BehaviourGraphData>().Graph = text;
                     requester.Serialize(SerializationFlags.SaveData);
                     continue;
                 }
 
-                AssetLinks.WriteText(path, text, script.Bom);
+                AssetLinks.WriteText(path, text, script.Bom, journal);
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ReadOnlyPackageException)
+            catch (Exception exception) when (journal == null && exception is IOException or UnauthorizedAccessException or ReadOnlyPackageException)
             {
                 Log.WriteLine($"Couldn't give {requester.Alias}'s script the new links: {exception.Message}", Log.LogType.Error);
             }
@@ -772,8 +851,7 @@ public static partial class AssetRelocation
             return false;
         }
 
-        var plan = PlanMove(item, target, newName);
-        if (!await Confirm(plan))
+        if (await PlanOrTellAsync(item, target, newName) is not { } plan || !await Confirm(plan))
         {
             return false;
         }
@@ -787,7 +865,11 @@ public static partial class AssetRelocation
         }
 
         // What closing the editors saved or let go of is part of it now
-        var again = PlanMove(item, target, newName);
+        if (await PlanOrTellAsync(item, target, newName) is not { } again)
+        {
+            return false;
+        }
+
         if (again.Errors.Count > 0 || again.Brought.Any(asset => !plan.Brought.Contains(asset))
                                    || again.NewDependencies.Any(added => !plan.NewDependencies.Any(asked => asked.Package == added.Package)))
         {
@@ -807,6 +889,21 @@ public static partial class AssetRelocation
         }
 
         return true;
+    }
+
+    // What moving takes, none once it's said why: what links to what moves couldn't be found (the link index failed)
+    private static async Task<MovePlan?> PlanOrTellAsync(IAsset item, Folder target, string? newName)
+    {
+        try
+        {
+            return await PlanMoveAsync(item, target, newName);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            Log.WriteLine(exception.ToString(), Log.LogType.Debug);
+            await Ask("Can't move", $"What links to {item.Alias} couldn't be found: {exception.Message}", []);
+            return null;
+        }
     }
 
     // Says what can't be, what has to come along and the packages that need another dependency, then what moving takes

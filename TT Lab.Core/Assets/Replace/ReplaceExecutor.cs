@@ -88,7 +88,7 @@ public static class ReplaceExecutor
                 var remaining = again.Usages.Where(usage => usage.Holder == group.Key && !written.Contains(usage.Key)).ToList();
                 if (OverrideWriter.Takes(asset))
                 {
-                    WriteOverride(project, (SerializableAsset)asset, group.ToList(), journal);
+                    WriteOverride((SerializableAsset)asset, group.ToList(), journal);
                 }
                 else
                 {
@@ -231,9 +231,8 @@ public static class ReplaceExecutor
 
     // A game's asset gets the links in the project's override of it: its metadata and JSON data as the document the override is worked out
     // of, a model file or script as the override's data file made of the data it has now. The override's files kept in the journal first
-    private static void WriteOverride(IProject project, SerializableAsset asset, List<ReplaceUsage> usages, FileJournal journal)
+    private static void WriteOverride(SerializableAsset asset, List<ReplaceUsage> usages, FileJournal journal)
     {
-        var store = project.Overrides;
         var dataUsages = usages.Where(usage => usage.Usage.Location.Kind == LinkExtractors.Data).ToList();
         var data = dataUsages.Count > 0 ? asset.GetData() : null;
         var document = OverrideDocuments.Package(asset, data);
@@ -257,13 +256,7 @@ public static class ReplaceExecutor
                 : System.Text.Encoding.UTF8.GetBytes(EditScript(AssetLinks.ReadText(source).Text, fileUsages));
         }
 
-        var own = store.ProjectOverrideOf(asset);
-        var overridePath = own?.FilePath ?? OverrideStore.PathOf(store.Layers.Last(layer => layer.IsWritable), asset.URI);
-        // Where the writer writes it, in a folder named in another case when there's one
-        overridePath = Path.Combine(TT_Lab.Util.DirectoryCase.Resolve(Path.GetDirectoryName(overridePath)!), Path.GetFileName(overridePath));
-        journal.CreateDirectory(Path.GetDirectoryName(overridePath)!);
-        journal.Overwrite(overridePath);
-        journal.Overwrite(own?.ReplacementPath ?? Path.Combine(Path.GetDirectoryName(overridePath)!, asset.Data));
+        journal.KeepOverrideOf(asset);
         OverrideWriter.SaveEdited(asset, document, bytes);
         asset.ReadSaved();
         if (asset.IsLoaded)
