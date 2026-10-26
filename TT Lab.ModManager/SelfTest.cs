@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text;
 using System.Threading;
 using SkiaSharp;
@@ -11,11 +10,12 @@ using TT_Lab.Libraries;
 using TT_Lab.Mods;
 using TT_Lab.Mods.Install;
 using TT_Lab.Plugins;
+using TT_Lab.Util;
 
 namespace TT_Lab.ModManager;
 
 // --self-test, what CI runs on the published executable of each system without a display: every assembly the core and TwinTech reference (a
-// publish left the core's packages out once, TT Lab.ModManager.csproj), the native libraries players' machines have to load (SkiaSharp and
+// publish left the core's packages out once, Publish.targets), the native libraries players' machines have to load (SkiaSharp and
 // HarfBuzzSharp, which Avalonia draws with, and PS2ImageMaker), a tiny PS2 ISO and an Xbox (XDVDFS) image written and read back with the
 // core's readers, and with --plugins <folder> the core part of every plugin there (a plugin's folder or a folder of them) loaded the way an
 // install loads what mods carry: put into a mod's folder, checked by its SHA-256, copied and loaded from the copy. 0 when everything works, 1
@@ -53,23 +53,8 @@ internal static class SelfTest
                 File.WriteAllBytes(file, content);
             }
 
-            failed += Check(output, "every assembly TT Lab.Core and TwinTech reference loads", () =>
-            {
-                var missing = new List<string>();
-                foreach (var name in new[] { typeof(DiscSource).Assembly, typeof(Twinsanity.Libraries.ADPCM).Assembly }.SelectMany(assembly => assembly.GetReferencedAssemblies()))
-                {
-                    try
-                    {
-                        Assembly.Load(name);
-                    }
-                    catch (Exception exception) when (exception is FileNotFoundException or FileLoadException or BadImageFormatException)
-                    {
-                        missing.Add($"{name.Name}: {exception.Message.Trim()}");
-                    }
-                }
-
-                return missing.Count == 0 ? null : string.Join("; ", missing);
-            });
+            failed += Check(output, "every assembly TT Lab.Core and TwinTech reference loads",
+                () => ReferencedAssemblies.NotLoading() is { Count: > 0 } missing ? string.Join("; ", missing) : null);
             failed += Check(output, "SkiaSharp draws and encodes a PNG", () =>
             {
                 using var bitmap = new SKBitmap(8, 8);

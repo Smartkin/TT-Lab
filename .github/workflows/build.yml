@@ -61,13 +61,15 @@ jobs:
       - name: Test scripts
         run: python -m unittest discover -s scripts/tests -v
 
-      # Every test project of the solution (TT Lab.Tests, TT Lab.Core.Tests), a results file each: one file name for all of them kept the last
-      # project's results alone. The online tests install the engine's real pins when asked (EngineToolsOnlineTests), the only check of the
-      # Windows toolchain and its DLLs from here
+      # Every test project of the solution (TT Lab.Tests, TT Lab.Core.Tests, TT Lab.ModManager.Tests), a results file each: one file name for all
+      # of them kept the last project's results alone. The online tests install the engine's real pins when asked (EngineToolsOnlineTests), the
+      # only check of the Windows toolchain and its DLLs from here. A test running 20 minutes is taken for a hang (the slowest take about a
+      # minute, the online install a few; a hang ran until the job's six hours were out): the test host is stopped, a mini dump of it and the
+      # blame's sequence file naming the test in TestResults
       - name: Test
         env:
           TT_LAB_ONLINE_TESTS: ${{ inputs.online-tests && '1' || '' }}
-        run: dotnet test "TT Lab.sln" -c Release --logger "trx;LogFilePrefix=results" --logger "console;verbosity=normal" --results-directory TestResults
+        run: dotnet test "TT Lab.sln" -c Release --blame-hang-timeout 20m --blame-hang-dump-type mini --logger "trx;LogFilePrefix=results" --logger "console;verbosity=normal" --results-directory TestResults
 
       - name: Upload test results
         if: always()
@@ -93,9 +95,10 @@ jobs:
       - name: Fetch the decomp
         run: python scripts/fetch_tools.py --decomp --out publish/tools
 
-      # The published single file checks and loads the sample plugin (Plugins/Sample, built by the test step) the way TT Lab loads its plugins
-      # as it starts, the core part's entry run and the editor part's entry type found, without a display. Piped: the Windows executable is a
-      # GUI one, its output only reaches a pipe
+      # The published single file loads every assembly TT Lab.Core and TwinTech reference (what a publish can leave out, Publish.targets), then
+      # checks and loads the sample plugin (Plugins/Sample, built by the test step) the way TT Lab loads its plugins as it starts, the core part's
+      # entry run and the editor part's entry type found, without a display. Piped: the Windows executable is a GUI one, its output only reaches
+      # a pipe
       - name: Plugin self-test
         run: |
           executable="publish/TT Lab"
@@ -120,8 +123,8 @@ jobs:
           "./$executable" --self-test --plugins selftest-plugins | cat
 
       # The plugin SDK (TTLab.PluginSdk.Core and .Editor: TT Lab's reference assemblies, its packages at its versions without their runtime
-      # assets, the plugin build's MSBuild files and the assemblies TT Lab has), the template (dotnet new ttlab-plugin) and the sample's zip,
-      # of what the test step built
+      # assets, the plugin build's MSBuild files and the assemblies TT Lab's publish has), the template (dotnet new ttlab-plugin) and the
+      # sample's zip, of what the test step built
       - name: Pack the plugin SDK and template
         run: |
           dotnet pack "Plugins/Sdk/TTLab.PluginSdk.Core/TTLab.PluginSdk.Core.csproj" -c Release -o packages

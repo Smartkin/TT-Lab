@@ -24,6 +24,7 @@ public sealed class PackageRenamer
 {
     private readonly Dictionary<string, string> _names;
     private readonly HashSet<string> _dropped;
+    private string? _key;
 
     // By the packages' names, what they're named in the mod; the packages left out, whose links package files drop
     public PackageRenamer(IReadOnlyDictionary<string, string> names, IEnumerable<string>? leftOut = null)
@@ -44,9 +45,31 @@ public sealed class PackageRenamer
         return new PackageRenamer(names, leftOut);
     }
 
+    // What the mod the info describes names the project's packages: its own package and the user packages (UserPackagesOf) but the ones it
+    // leaves out
+    public static PackageRenamer Of(IProject project, ModInfo info) => Of(project, info, UserPackagesOf(project));
+
+    internal static PackageRenamer Of(IProject project, ModInfo info, IReadOnlyList<Package> userPackages)
+    {
+        var excluded = info.ExcludedPackages.ToHashSet(StringComparer.Ordinal);
+        return For(info.Id, project.BasePackage.Name, userPackages.Where(package => !excluded.Contains(package.Name)).Select(package => package.Name),
+            userPackages.Where(package => excluded.Contains(package.Name)).Select(package => package.Name));
+    }
+
+    // The project's packages besides its own that aren't the game's or a mod's, by their names
+    internal static List<Package> UserPackagesOf(IProject project)
+    {
+        return project.AssetManager.GetAllAssetsOf<Package>()
+            .Where(package => !RetailPackages.IsRetail(package.URI) && package.URI != project.BasePackage.URI && project.ModOf(package.URI) == null)
+            .OrderBy(package => package.Name, StringComparer.Ordinal).ToList();
+    }
+
     public IReadOnlyDictionary<string, string> Names => _names;
 
     public IReadOnlySet<string> LeftOut => _dropped;
+
+    // What it names, the same text for renamers naming the same packages the same: the names a data hash was made with (ModNames)
+    public string Key => _key ??= string.Join("\n", _names.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"{pair.Key}={pair.Value}"));
 
     // The URI with its package renamed, none for a URI of a package the export doesn't rename
     public string? Rename(string uri)

@@ -143,6 +143,8 @@ public sealed class ModInfo
         var folder = FolderOf(projectFolder);
         Directory.CreateDirectory(folder);
         WriteAtomically(PathOf(projectFolder), StrictJson.Bytes(json));
+        // The IDs of the project's new graphics are made of their data as the mod names it
+        ModNames.Forget();
         var preview = PreviewPathOf(projectFolder);
         if (Preview != null)
         {

@@ -3,7 +3,8 @@
     <!-- TTLab.PluginSdk.Core, what a plugin's core part builds against (`dotnet pack -c Release`, CI's TT-Lab-PluginSdk): TT Lab.Core's and
          TwinTech's reference assemblies with their documentation, TT Lab.Core's packages at TT Lab's versions without their runtime and native
          assets (TT Lab has them), and the plugin's build in buildTransitive/: TTLab.Plugin.props and .targets with the plugin API this TT Lab
-         has (TTLab.PluginSdk.Core.props) and SharedAssemblies.txt, the assemblies TT Lab's publish has, which a plugin's folders leave out -->
+         has (TTLab.PluginSdk.Core.props) and SharedAssemblies.txt, the assemblies TT Lab's publish has (TtLabSharedAssemblies), which a
+         plugin's folders leave out -->
     <Import Project="..\TtLab.Versions.props" />
 
     <PropertyGroup>
@@ -11,8 +12,6 @@
         <PackageId>TTLab.PluginSdk.Core</PackageId>
         <Version>$(TtLabVersion)</Version>
         <Description>Builds a TT Lab plugin's core part, what TT Lab and the ModManager load: TT Lab.Core's and TwinTech's reference assemblies and packages, and the plugin's folder (plugin.json, core/, editor/) and zip</Description>
-        <!-- What TT Lab's build copies is what its publish has: the names SharedAssemblies.txt lists -->
-        <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     </PropertyGroup>
 
     <ItemGroup>
@@ -23,13 +22,17 @@
 
     <Import Project="..\Packing.targets" />
 
-    <!-- The assemblies TT Lab's publish has, of what TT Lab's build copies: written for the package and never copied next to this project -->
+    <!-- The assemblies TT Lab's publish has (its PublishedAssemblies, Publish.targets: worked out of its publish's list, nothing built or
+         published), written for the package; nothing of TT Lab's is copied next to this project -->
     <Target Name="TtLabSharedAssemblies" AfterTargets="ResolveReferences">
+        <MSBuild Projects="$(TtLabSourceRoot)TT Lab/TT Lab.csproj" Targets="PublishedAssemblies" Properties="Configuration=$(Configuration);BuildProjectReferences=false">
+            <Output TaskParameter="TargetOutputs" ItemName="_TtLabSharedFile" />
+        </MSBuild>
         <ItemGroup>
-            <_TtLabSharedFile Include="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll' and '%(ReferenceCopyLocalPaths.AssetType)' != 'native'" />
             <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)" />
         </ItemGroup>
 
+        <Error Condition="@(_TtLabSharedFile->Count()) == 0" Text="TT Lab's publish has no assemblies, SharedAssemblies.txt can't be written" />
         <WriteTtLabSortedLines File="$(IntermediateOutputPath)SharedAssemblies.txt" Lines="@(_TtLabSharedFile->'%(Filename)')" />
     </Target>
 

@@ -39,6 +39,8 @@
 
     <!-- The core's native PS2ImageMaker libraries, copied into the build's runtimes folders and next to a published executable -->
     <Import Project="..\NativeLibs.targets" />
+    <!-- The packages only TT Lab.Core references (Microsoft.Msagl, the blueprints' layout) published with TT Lab, and what its publish has -->
+    <Import Project="..\Publish.targets" />
 
     <!-- Copying BlenderTools\dist next to TT Lab leaves the zips an earlier build put there, and the add-on of the highest version among
          them is taken for the one TT Lab comes with (BlenderAddonInstaller.BundledZip): only the ones dist has stay -->
