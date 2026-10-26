@@ -325,8 +325,8 @@ public sealed partial class PluginsViewModel : ReactiveObject
         Reload();
     }
 
-    // Forgets every plugin of a mod allowed to run, the next project or mod needing one asks again; the copies of their parts no start of TT
-    // Lab loaded go
+    // Forgets every plugin of a mod allowed to run, the next project or mod needing one asks again; the copies of their parts no program has
+    // loaded go
     internal async Task ForgetConsentsAsync()
     {
         var allowed = Consents.Allowed;

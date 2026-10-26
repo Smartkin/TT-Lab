@@ -280,6 +280,39 @@ public sealed class CarriedPluginsTests(LoadedTestPlugin plugin) : IDisposable
         Assert.Single(_asked);
     }
 
+    // A copy a program has loaded holds its marker open, which keeps every program's cleanup of the copies (Forget consent) from deleting it:
+    // on Linux its files went from under the program that loaded it. What no program holds goes
+    [Fact]
+    public async Task ACopyAProgramHasLoadedIsntDeleted()
+    {
+        var carried = InstallCarrier("a.carrier", Source("tests.carryheld"));
+        Assert.Null(await OpenAsync(true));
+        var copy = CarriedParts.FolderOf(_root.Path, carried);
+        // As another program would have it loaded: held, of an ID this one doesn't have loaded
+        TestPlugins.Unload(PluginLoader.Find("tests.carryheld")!);
+        var copies = Path.Combine(_root.Path, PluginCatalog.CarriedFolder, "tests.carryheld");
+        var unloaded = Path.Combine(copies, "0.9.0-aaaaaaaaaaaa");
+        var other = Path.Combine(copies, "0.8.0-bbbbbbbbbbbb");
+        foreach (var folder in new[] { unloaded, other })
+        {
+            Directory.CreateDirectory(folder);
+            await File.WriteAllTextAsync(Path.Combine(folder, PluginManifest.FileName), "{}");
+        }
+
+        // Another program's hold of a copy, the way loading it holds it
+        using (new FileStream(Path.Combine(other, CarriedParts.HeldMarker), FileMode.OpenOrCreate, FileAccess.Read, FileShare.ReadWrite))
+        {
+            Assert.Equal(1, CarriedParts.DeleteUnloadedCopies(_root.Path));
+            Assert.False(Directory.Exists(unloaded));
+            Assert.True(File.Exists(Path.Combine(other, PluginManifest.FileName)));
+        }
+
+        Assert.Equal(1, CarriedParts.DeleteUnloadedCopies(_root.Path));
+        Assert.False(Directory.Exists(other));
+        Assert.True(File.Exists(Path.Combine(copy, PluginManifest.FileName)));
+        Assert.True(File.Exists(Path.Combine(copy, PluginManifest.CoreFolder, "TestPlugin.Core.dll")));
+    }
+
     // The files a mod carries have to be the part its manifest names: another part isn't asked about, nor run
     [Fact]
     public async Task APartThatIsntTheOneItsModNamesDoesntRun()

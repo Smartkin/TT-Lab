@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -11,11 +12,20 @@ namespace TT_Lab.Plugins;
 // allowed them (PluginConsentStore, by the plugin's ID, version and the part's SHA-256): Prepare checks the part against the SHA-256 its mod's
 // manifest gives, copies it into the plugins folder's .carried/<id>/<version>-<sha12>/ (nothing but the core part's plugin.json and core/),
 // checks the copy again and loads it from there like any plugin, its source Mod. Code never loads from a project's folder or the ModManager's
-// extracted mods, only from the copy checked
+// extracted mods, only from the copy checked. A copy loaded keeps its marker (.loaded) open for the process's life, which keeps every program
+// from deleting it: on Linux a loaded copy's files went from under the program that loaded it, whose later loads from core/ failed and whose
+// Export Mod carried the part without its files
 public static class CarriedParts
 {
     // Two TT Labs (or a TT Lab and the ModManager of one data folder) copying the same part wait for each other
     private static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(30);
+
+    // A copy's marker, which the programs having it loaded hold open
+    internal const string HeldMarker = ".loaded";
+
+    // The markers of the copies this process loaded, held open for its life (a plugin isn't unloaded)
+    private static readonly ConcurrentDictionary<string, FileStream> Held =
+        new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
     // Where a mod's part of the plugin is copied to
     public static string FolderOf(string root, ModPlugin plugin) =>
@@ -78,8 +88,24 @@ public static class CarriedParts
             return Refused(entry, plugin, carriedBy, whyNotLoaded);
         }
 
+        // Held from before it's claimed, under the plugin's lock: no program deletes it from then on
+        bool isNewlyHeld;
+        try
+        {
+            isNewlyHeld = Hold(destination);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Refused(entry, plugin, carriedBy, $"its copy in {destination} couldn't be kept from being deleted while it's loaded: {exception.Message}");
+        }
+
         if (!PluginLoader.Claim(entry, out var other))
         {
+            if (isNewlyHeld)
+            {
+                Release(destination);
+            }
+
             return Refused(entry, plugin, carriedBy, $"another copy of it is loaded, from {other!.Folder}");
         }
 
@@ -93,8 +119,8 @@ public static class CarriedParts
         return entry;
     }
 
-    // Deletes the copies of mods' parts in the plugins folder this process hasn't loaded (a loaded one's files are kept open on Windows):
-    // how many went. One that can't be deleted (another TT Lab loaded it) stays
+    // Deletes the copies of mods' parts in the plugins folder no program has loaded (this one, another TT Lab, a ModManager of the folder: their
+    // markers held): how many went. One that can't be deleted stays
     public static int DeleteUnloadedCopies(string root)
     {
         var carried = Path.Combine(root, PluginCatalog.CarriedFolder);
@@ -103,7 +129,6 @@ public static class CarriedParts
             return 0;
         }
 
-        var loaded = PluginLoader.All.Where(entry => entry.Source == PluginSource.Mod).Select(entry => entry.Folder).ToList();
         var deleted = 0;
         foreach (var plugin in Directory.EnumerateDirectories(carried).ToList())
         {
@@ -116,13 +141,13 @@ public static class CarriedParts
 
             foreach (var copy in Directory.EnumerateDirectories(plugin).ToList())
             {
-                if (loaded.Any(folder => Same(folder, copy)))
-                {
-                    continue;
-                }
-
                 try
                 {
+                    if (IsHeld(copy))
+                    {
+                        continue;
+                    }
+
                     PluginPackage.DeleteTree(copy);
                     deleted++;
                 }
@@ -223,8 +248,50 @@ public static class CarriedParts
             throw new InvalidDataException($"the copy isn't the part: {whyNot}");
         }
 
+        // What's there isn't the part, but a program having it loaded keeps it
+        if (Directory.Exists(destination) && IsHeld(destination))
+        {
+            PluginPackage.DeleteTree(copying);
+            throw new IOException($"another program has what's in {destination} loaded");
+        }
+
         PluginPackage.DeleteTree(destination);
         Directory.Move(copying, destination);
+    }
+
+    // Holds the copy's marker open for reading and shared, which on Linux is a shared lock of the file no program's exclusive one gets past:
+    // true when this call took the hold
+    private static bool Hold(string copy)
+    {
+        var folder = Path.GetFullPath(copy);
+        if (Held.ContainsKey(folder))
+        {
+            return false;
+        }
+
+        var marker = new FileStream(Path.Combine(folder, HeldMarker), FileMode.OpenOrCreate, FileAccess.Read, FileShare.ReadWrite);
+        if (Held.TryAdd(folder, marker))
+        {
+            return true;
+        }
+
+        marker.Dispose();
+        return false;
+    }
+
+    private static void Release(string copy)
+    {
+        if (Held.TryRemove(Path.GetFullPath(copy), out var marker))
+        {
+            marker.Dispose();
+        }
+    }
+
+    // Whether a program has the copy loaded, this one too: its marker held, which an exclusive open doesn't get then
+    private static bool IsHeld(string copy)
+    {
+        using var probe = FileLock.TryAcquire(Path.Combine(copy, HeldMarker));
+        return probe == null;
     }
 
     // What copying or deleting a plugin's copies holds, next to them
