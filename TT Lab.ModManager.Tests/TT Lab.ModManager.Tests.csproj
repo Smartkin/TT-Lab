@@ -25,6 +25,14 @@
         <ProjectReference Include="..\TwinTech\TwinTech.csproj" />
     </ItemGroup>
 
+    <!-- The tests' plugin, built before the tests and never referenced: its plugin/ layout is staged next to the tests, the self-test loads its
+         core part -->
+    <ItemGroup>
+        <ProjectReference Include="..\Plugins\Tests\TestPlugin.Core\TestPlugin.Core.csproj" ReferenceOutputAssembly="false" OutputItemType="TestPluginProject" />
+    </ItemGroup>
+
+    <Import Project="..\TestSupport\TestPlugins.targets" />
+
     <!-- The helpers the test projects share, of TT Lab.Core and TwinTech alone -->
     <ItemGroup>
         <Compile Include="..\TestSupport\**\*.cs" LinkBase="TestSupport" />

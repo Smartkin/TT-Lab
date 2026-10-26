@@ -138,7 +138,7 @@ public sealed class PluginPackage
     }
 
     // A folder copied file by file, links refused: a plugin's folder of links could lead anywhere
-    private static void CopyFolder(string source, string destination)
+    internal static void CopyFolder(string source, string destination)
     {
         Directory.CreateDirectory(destination);
         foreach (var entry in new DirectoryInfo(source).EnumerateFileSystemInfos())

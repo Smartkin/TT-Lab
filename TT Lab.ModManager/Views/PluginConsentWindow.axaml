@@ -1,0 +1,15 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="TT_Lab.ModManager.Views.PluginConsentWindow"
+        Title="Run a mod's plugin?"
+        Width="520" SizeToContent="Height" CanResize="False" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="14" Spacing="10">
+        <TextBlock x:Name="Message" TextWrapping="Wrap" />
+        <SelectableTextBlock x:Name="Hash" TextWrapping="Wrap" Opacity="0.75" FontFamily="monospace" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button x:Name="Allow" Content="Allow" MinWidth="90" HorizontalContentAlignment="Center" />
+            <!-- The default and the way out: Enter and Escape run nothing -->
+            <Button x:Name="DontAllow" Content="Don't Allow" IsDefault="True" IsCancel="True" MinWidth="90" HorizontalContentAlignment="Center" />
+        </StackPanel>
+    </StackPanel>
+</Window>

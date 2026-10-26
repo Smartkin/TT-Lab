@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using TT_Lab.Mods;
 using TT_Lab.Project;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
@@ -39,6 +40,11 @@ public interface IProjectHost
     // the files given, null when none were and the project doesn't open. A file of another version of a mod than the project lists is taken
     // as an update, the host's to confirm before it gives it
     Task<IReadOnlyList<string>?> AskForModsAsync(MissingModsRequest request);
+
+    // Whether the core part of a plugin mods carry may run on this computer (the plugin's ID and version, the SHA-256 of the part, the mods
+    // carrying it): a plugin runs code with TT Lab's rights. An answer allowing it is remembered for that part, one that doesn't keeps the
+    // project from opening (or the mods from being added), asked again the next time
+    Task<bool> AskPluginConsentAsync(PluginConsent consent);
 }
 
 // The mods a project depends on whose files its mods folder doesn't have, in the order of its file, and the project's folder
@@ -69,8 +75,9 @@ public interface IProgressSession : IDisposable
 // which aren't enough
 public sealed record RetailDiscsRequest(RetailAssets.Check Check, IReadOnlyDictionary<GamePlatform, string> Found);
 
-// A program with nobody to ask: older projects aren't migrated and the game's files and missing mods aren't asked for, so none of them
-// opens. What TT Lab shows is in the log already: the manager logs why a project doesn't open, the migration what it did and every note
+// A program with nobody to ask: older projects aren't migrated, the game's files and missing mods aren't asked for and the plugins mods carry
+// don't run but where a consent is remembered, so none of them opens. What TT Lab shows is in the log already: the manager logs why a project
+// doesn't open, the migration what it did and every note
 public sealed class HeadlessProjectHost : IProjectHost
 {
     public Task<bool> AskToMigrateAsync(string question) => Task.FromResult(false);
@@ -98,6 +105,8 @@ public sealed class HeadlessProjectHost : IProjectHost
     public IProgressSession ShowProgress(string title) => new LoggedProgress(title);
 
     public Task<IReadOnlyList<string>?> AskForModsAsync(MissingModsRequest request) => Task.FromResult<IReadOnlyList<string>?>(null);
+
+    public Task<bool> AskPluginConsentAsync(PluginConsent consent) => Task.FromResult(false);
 }
 
 // A long operation's steps in the log, nothing cancels it

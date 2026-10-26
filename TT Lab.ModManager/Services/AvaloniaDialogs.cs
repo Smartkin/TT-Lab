@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using TT_Lab.ModManager.ViewModels;
 using TT_Lab.ModManager.Views;
+using TT_Lab.Mods;
 
 namespace TT_Lab.ModManager.Services;
 
@@ -73,6 +74,8 @@ public sealed class AvaloniaDialogs(Window owner) : IDialogs
     }
 
     public Task<bool> ConfirmAsync(string title, string message, string yes, string no) => MessageWindow.AskAsync(owner, title, message, yes, no);
+
+    public Task<bool> AskPluginConsentAsync(PluginConsent consent) => PluginConsentWindow.AskAsync(owner, consent);
 
     public async Task<bool> EditSettingsAsync(SettingsViewModel settings)
     {

@@ -528,16 +528,16 @@ public sealed class ModExportTests : IDisposable
         Assert.Contains(plan.Errors, error => error.Message.Contains("40") && error.Message.Contains("Lobster") && error.Message.Contains("Crab"));
     }
 
-    // Until the plugins' catalog gives their core parts, a project needing a plugin can't be exported and is told why
+    // A project needing a plugin TT Lab hasn't loaded has no core part of it to carry: it can't be exported, which names the plugin
     [Fact]
-    public async Task AProjectNeedingPluginsIsToldWhy()
+    public async Task AProjectNeedingAPluginTtLabHasntLoadedIsToldWhy()
     {
         WriteGame();
         Project.Plugins = [new ProjectPlugin("someone.water", "Water", "1.1.0")];
 
         var plan = await PlanAsync();
 
-        Assert.Contains(plan.Errors, error => error.Message.Contains("Water 1.1.0") && error.Message.Contains("plugins"));
+        Assert.Contains(plan.Errors, error => error.Message == "The project needs the plugin someone.water 1.1.0, whose core part TT Lab doesn't have to put into the mod");
     }
 
     // An entry past 200 characters can't be extracted on Windows

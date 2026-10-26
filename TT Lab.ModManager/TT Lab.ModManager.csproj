@@ -32,6 +32,20 @@
     <!-- The core's native PS2ImageMaker libraries, copied into the build's runtimes folders and next to a published executable -->
     <Import Project="..\NativeLibs.targets" />
 
+    <!-- As soon as a package reference isn't published (Publish="false": the ILLink tasks EnableSingleFileAnalyzer brings in, Avalonia's
+         diagnostics in Release), the SDK leaves out of a publish the packages only a project reference brings in, TT Lab.Core's
+         (Newtonsoft.Json, SharpHash, GlmSharp, geometry3Sharp, Microsoft.Msagl, System.Text.Json), and the published executable couldn't load
+         them. Their files are published again; the packages that aren't published stay out -->
+    <Target Name="PublishTheProjectReferencesPackages" AfterTargets="ResolvePackageAssets">
+        <ItemGroup>
+            <_LeftOutOfPublish Include="@(RuntimeCopyLocalItems->'%(NuGetPackageId)')" File="%(RuntimeCopyLocalItems.Identity)"
+                               Condition="'%(RuntimeCopyLocalItems.CopyToPublishDirectory)' == 'false'" />
+            <_PublishedAgain Include="@(_LeftOutOfPublish)" Exclude="@(_ExcludeFromPublishPackageReference)" />
+            <RuntimeCopyLocalItems Remove="@(_PublishedAgain->'%(File)')" />
+            <RuntimeCopyLocalItems Include="@(_PublishedAgain->'%(File)')" CopyToPublishDirectory="true" />
+        </ItemGroup>
+    </Target>
+
     <ItemGroup>
         <PackageReference Include="Avalonia" Version="11.3.12" />
         <PackageReference Include="Avalonia.Desktop" Version="11.3.12" />

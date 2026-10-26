@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using TT_Lab.Discs;
+using TT_Lab.Plugins;
 using TT_Lab.Project;
 using TT_Lab.Tools.Engine.Mods;
 using TT_Lab.Tools.Install;
@@ -26,6 +27,12 @@ public sealed class ModInstallRequest
     public required string Output { get; init; }
 
     public required string DataFolder { get; init; }
+
+    /// <summary>
+    /// What the player allowed of the plugins the mods carry: a plugin of the plan (the newest version any of its mods carries) runs only
+    /// when it's allowed, none allowing none
+    /// </summary>
+    public PluginConsentStore? Consents { get; init; }
 
     /// <summary>
     /// Why the image can't be written where it's asked for, none when it can: over the game's disc it's made of or into the folder of its
@@ -141,7 +148,20 @@ public sealed class ModInstaller(ProjectManager? manager = null)
             {
                 cancel.ThrowIfCancellationRequested();
                 Report(InstallPhase.Mods, $"Extracting {mod.Manifest.Name} {mod.Version}", (double)index / Math.Max(1, plan.Mods.Count));
-                mods.Add(store.Ensure(mod.Source, ModLayers.DependencyPackages(mod.Manifest, manifests), cancel));
+                mods.Add(store.Extract(mod.Source, cancel));
+            }
+
+            // Before the mods' files are checked: they can be of the plugins' types
+            if (plan.Plugins.Count > 0)
+            {
+                Report(InstallPhase.Plugins, "Loading the plugins the mods carry");
+                LoadPlugins(plan, mods, request);
+            }
+
+            Report(InstallPhase.Mods, "Checking the mods' files");
+            foreach (var (mod, loaded) in plan.Mods.Zip(mods))
+            {
+                ModStore.Check(loaded, ModLayers.DependencyPackages(mod.Manifest, manifests), mod.Source.Path);
             }
 
             Report(InstallPhase.Compose, "Putting the game's files and the mods together");
@@ -216,6 +236,34 @@ public sealed class ModInstaller(ProjectManager? manager = null)
             }
         }
     }
+
+    // The plugins the mods carry (the plan's: the newest version of each and the mod whose part is taken) loaded from the mods' extracted
+    // folders through the ModManager's plugins folder (copied, checked and loaded from there, CarriedParts), each once the player allowed it:
+    // one not allowed or that doesn't load refuses the install. A copy of a plugin loaded by an earlier install stays (one a process)
+    private static void LoadPlugins(InstallPlan plan, IReadOnlyList<LoadedMod> mods, ModInstallRequest request)
+    {
+        var catalog = PluginsOf(request.DataFolder);
+        foreach (var plugin in plan.Plugins)
+        {
+            var carriedBy = plugin.CarriedBy.Select(id => plan.Find(id)?.Manifest.Name ?? id).ToList();
+            var names = string.Join(" and ", carriedBy);
+            if (request.Consents?.IsAllowed(CarriedParts.ConsentOf(plugin.Part, carriedBy)) != true)
+            {
+                throw new ModInstallException(InstallPhase.Plugins, $"The plugin {plugin.Id} {plugin.Version} that {names} {(carriedBy.Count > 1 ? "carry" : "carries")} isn't allowed to run");
+            }
+
+            var entry = CarriedParts.Prepare(catalog, mods.Single(mod => mod.Id == plugin.Carrier).Root, plugin.Part, carriedBy);
+            if (entry.State != PluginState.Loaded)
+            {
+                throw new ModInstallException(InstallPhase.Plugins, $"The plugin {plugin.Id} {plugin.Version} that {names} {(carriedBy.Count > 1 ? "carry" : "carries")} didn't load: {entry.Reason}");
+            }
+        }
+    }
+
+    // The plugins the ModManager loads, mods' parts alone: their copies and data in the data folder's plugins folder
+    internal static PluginCatalog PluginsOf(string dataFolder) => new(Path.Combine(dataFolder, PluginsFolder), [], PluginApiRange.Current, checksEditors: false);
+
+    internal const string PluginsFolder = "plugins";
 
     private static string Mods(InstallPlan plan)
     {

@@ -71,7 +71,7 @@ public sealed partial class PluginRow : ReactiveObject
     public string Source => Entry?.Source switch
     {
         PluginSource.Development => "development folder",
-        PluginSource.Mod => "carried by a mod",
+        PluginSource.Mod => Entry.CarriedBy.Count == 0 ? "carried by a mod" : $"carried by {string.Join(" and ", Entry.CarriedBy)}",
         _ => "installed",
     };
 
@@ -108,6 +108,9 @@ public sealed partial class PluginRow : ReactiveObject
 
     public bool CanUninstall => Entry?.Source is null or PluginSource.Installed;
 
+    // Enabling and disabling are what loads as TT Lab starts: a part a mod carries loads when a project needs it, once it's allowed to run
+    public bool CanToggle => Entry?.Source != PluginSource.Mod;
+
     public string ToggleText => IsDisabled ? "Enable" : "Disable";
 
     public ReactiveCommand<Unit, Unit> ToggleCommand { get; }
@@ -117,7 +120,9 @@ public sealed partial class PluginRow : ReactiveObject
     public bool HasNeededText => !string.IsNullOrEmpty(NeededText);
 
     // The project's mark of a plugin it has no assets of (one whose build steps or formats it uses), which opening it then needs
-    public string MarkNeededHint => "The open project records it as needed, it doesn't open without it, whether it has assets of the plugin's types or not";
+    public string MarkNeededHint => Entry is { HasCore: false } && !IsMarkedNeeded
+        ? "It has no core part: a project needs the core parts of its plugins, which its mods carry and its builds run"
+        : "The open project records it as needed, it doesn't open without it, whether it has assets of the plugin's types or not";
 
     public ReactiveCommand<Unit, Unit> MarkNeededCommand { get; }
 
@@ -128,9 +133,11 @@ public sealed partial class PluginRow : ReactiveObject
         var why = project == null ? null : ProjectPlugins.WhyNeeded(project, Id);
         NeededText = why == null ? string.Empty : $"Needed by {project!.Name}: {why}";
         IsMarkedNeeded = project is TT_Lab.Project.Project own && own.Plugins.Any(plugin => plugin.Id == Id && plugin.Explicit);
-        // An open project's marked plugins are loaded: it doesn't open otherwise
-        CanMarkNeeded = project is { IsComposed: false } && (Entry?.State == PluginState.Loaded || IsMarkedNeeded);
+        // An open project's marked plugins are loaded: it doesn't open otherwise. A project needs core parts, which its mods carry and its
+        // builds run, an editor part alone is TT Lab's
+        CanMarkNeeded = project is { IsComposed: false } && (Entry is { State: PluginState.Loaded, HasCore: true } || IsMarkedNeeded);
         this.RaisePropertyChanged(nameof(HasNeededText));
+        this.RaisePropertyChanged(nameof(MarkNeededHint));
 
         var disabledAtStart = Entry?.State == PluginState.Disabled;
         IsDisabled = settings.IsDisabled(Id);
@@ -188,6 +195,12 @@ public sealed partial class PluginsViewModel : ReactiveObject
     [Reactive(SetModifier = AccessModifier.Private)]
     private bool _needsRestart;
 
+    [Reactive(SetModifier = AccessModifier.Private)]
+    private string _consentsText = string.Empty;
+
+    [Reactive(SetModifier = AccessModifier.Private)]
+    private bool _hasConsents;
+
     public PluginsViewModel() : this(PluginCatalog.Current ?? Discovered())
     {
     }
@@ -203,8 +216,12 @@ public sealed partial class PluginsViewModel : ReactiveObject
             Tools.ExternalTools.ShowInFileManager(_catalog.Root);
         });
         CloseCommand = ReactiveCommand.Create(() => CloseRequested?.Invoke());
+        ForgetConsentsCommand = ReactiveCommand.CreateFromTask(ForgetConsentsAsync);
         Reload();
     }
+
+    // What the user allowed of the plugins mods carry, in the plugins folder like the plugins: what Forget forgets
+    internal PluginConsentStore Consents => new(Path.Combine(_catalog.Root, PluginConsentStore.FileName));
 
     // The open project, whose needs the rows say and whose marks they change
     internal IProject? Project => ProjectContext.Current;
@@ -234,6 +251,10 @@ public sealed partial class PluginsViewModel : ReactiveObject
     public ReactiveCommand<Unit, Unit> OpenFolderCommand { get; }
 
     public ReactiveCommand<Unit, Unit> CloseCommand { get; }
+
+    public ReactiveCommand<Unit, Unit> ForgetConsentsCommand { get; }
+
+    public string ForgetConsentsHint => "The plugins mods carry that were allowed to run are asked about again, the copies of their parts that aren't loaded are deleted";
 
     // Shows what's to be installed and that it runs code here before anything of it is copied
     internal async Task InstallAsync(string? source)
@@ -304,6 +325,37 @@ public sealed partial class PluginsViewModel : ReactiveObject
         Reload();
     }
 
+    // Forgets every plugin of a mod allowed to run, the next project or mod needing one asks again; the copies of their parts no start of TT
+    // Lab loaded go
+    internal async Task ForgetConsentsAsync()
+    {
+        var allowed = Consents.Allowed;
+        if (allowed.Count == 0)
+        {
+            return;
+        }
+
+        var listed = string.Join("\n", allowed.Select(consent => $"• {consent.Id} {consent.Version}{(consent.CarriedBy.Count > 0 ? $", carried by {string.Join(" and ", consent.CarriedBy)}" : string.Empty)}"));
+        if (!await Confirm("Forget", $"Forget that these plugins of mods may run? A project or mod needing one asks again.\n{listed}"))
+        {
+            return;
+        }
+
+        try
+        {
+            Consents.Forget();
+            var deleted = await Task.Run(() => CarriedParts.DeleteUnloadedCopies(_catalog.Root));
+            Summary = $"{allowed.Count} {(allowed.Count == 1 ? "plugin of a mod is" : "plugins of mods are")} asked about again" +
+                      (deleted > 0 ? $", {deleted} {(deleted == 1 ? "copy" : "copies")} of their parts deleted" : string.Empty);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or TimeoutException)
+        {
+            Summary = $"The consents couldn't be forgotten: {exception.Message}";
+        }
+
+        Reload();
+    }
+
     // The row's folder: a copy named otherwise than its ID goes on its own, the plugin of the ID stays
     internal async Task UninstallAsync(PluginRow row)
     {
@@ -358,6 +410,11 @@ public sealed partial class PluginsViewModel : ReactiveObject
         }
 
         NeedsRestart = Rows.Any(row => row.WaitsForRestart);
+        var consents = Consents.Allowed.Count;
+        HasConsents = consents > 0;
+        ConsentsText = consents == 0
+            ? "No plugin a mod carries is allowed to run yet: a project or mod needing one asks first"
+            : $"{consents} {(consents == 1 ? "plugin a mod carries is" : "plugins mods carry are")} allowed to run";
         if (string.IsNullOrEmpty(Summary))
         {
             Summary = Rows.Count == 0 ? "No plugin is installed" : $"{Rows.Count(row => row.Entry?.State == PluginState.Loaded)} of {Rows.Count} plugins loaded";

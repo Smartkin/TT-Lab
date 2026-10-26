@@ -1,0 +1,22 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
+        mc:Ignorable="d" d:DesignWidth="560" d:DesignHeight="200"
+        x:Class="TT_Lab.Controls.PluginConsentDialogue"
+        Title="Run a mod's plugin?"
+        MinHeight="160" MinWidth="360" MaxWidth="700" SizeToContent="WidthAndHeight" CanResize="False" ShowInTaskbar="False" Topmost="True" WindowStartupLocation="CenterOwner">
+    <controls:GroupBox>
+        <Grid RowDefinitions="*,Auto,Auto">
+            <TextBlock Grid.Row="0" x:Name="Message" TextWrapping="Wrap" Margin="10" VerticalAlignment="Center"/>
+            <SelectableTextBlock Grid.Row="1" x:Name="Hash" TextWrapping="Wrap" Margin="10,0,10,6" Opacity="0.75" FontFamily="monospace"/>
+            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="5">
+                <Button x:Name="AllowButton" Content="Allow" MinWidth="90" Margin="5" Padding="8,3" HorizontalContentAlignment="Center" Click="Allow_OnClick"/>
+                <!-- The default and the way out: Enter and Escape run nothing -->
+                <Button x:Name="DontAllowButton" Content="Don't Allow" MinWidth="90" Margin="5" Padding="8,3" HorizontalContentAlignment="Center" IsDefault="True" IsCancel="True"
+                        Click="DontAllow_OnClick"/>
+            </StackPanel>
+        </Grid>
+    </controls:GroupBox>
+</Window>

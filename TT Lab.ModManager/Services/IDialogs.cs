@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using TT_Lab.ModManager.ViewModels;
+using TT_Lab.Mods;
 
 namespace TT_Lab.ModManager.Services;
 
@@ -23,6 +24,9 @@ public interface IDialogs
     Task<string?> PickPcsx2Async();
 
     Task<bool> ConfirmAsync(string title, string message, string yes, string no);
+
+    // Whether the core part of a plugin the mods carry may run on the player's computer: true allows it
+    Task<bool> AskPluginConsentAsync(PluginConsent consent);
 
     // The settings edited, whether they were taken
     Task<bool> EditSettingsAsync(SettingsViewModel settings);

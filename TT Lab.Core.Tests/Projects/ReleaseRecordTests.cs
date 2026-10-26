@@ -312,5 +312,7 @@ public sealed class ReleaseRecordTests : IDisposable
         public IProgressSession ShowProgress(string title) => new LoggedProgress(title);
 
         public Task<IReadOnlyList<string>?> AskForModsAsync(MissingModsRequest request) => Task.FromResult<IReadOnlyList<string>?>(null);
+
+        public Task<bool> AskPluginConsentAsync(PluginConsent consent) => Task.FromResult(false);
     }
 }

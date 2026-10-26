@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 
@@ -29,6 +30,9 @@ public sealed class PluginEntry
     public string Folder { get; }
 
     public PluginSource Source { get; }
+
+    // The mods carrying it by name, for a part of a mod's (Source Mod)
+    public IReadOnlyList<string> CarriedBy { get; internal set; } = [];
 
     // None when its plugin.json doesn't read
     public PluginManifest? Manifest { get; internal set; }

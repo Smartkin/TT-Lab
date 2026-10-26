@@ -161,10 +161,14 @@ public sealed class ProjectModsWindowTests : IDisposable
         Assert.False(question.CanUse);
         Assert.Equal("Not given", row.Status);
 
+        // A package is read off the UI thread, it's hashed whole
         row.Path = other;
+        Assert.Equal("Reading the package...", row.Status);
+        await row.Checked;
         Assert.Equal("It's Mod c.other (c.other), not a.first", row.Status);
         Assert.False(question.CanUse);
         row.Path = firstPackage;
+        await row.Checked;
         Assert.Equal("The package of Mod a.first 1.0.0", row.Status);
         Assert.True(question.CanUse);
         Assert.False(row.IsUpdate);
@@ -172,6 +176,7 @@ public sealed class ProjectModsWindowTests : IDisposable
         Assert.Empty(_asked);
 
         row.Path = update;
+        await row.Checked;
         Assert.True(row.IsUpdate);
         Assert.Equal("Mod a.first 1.1.0, taken as an update of 1.0.0, which the project lists", row.Status);
         Assert.Equal([update], await MissingModsDialogue.ConfirmAsync(question));

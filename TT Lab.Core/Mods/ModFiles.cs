@@ -251,10 +251,15 @@ public static class ModFiles
     /// The chunks a checked mod's folder makes (the chunks of its packages, not what they add to other packages' chunks) with the package
     /// each is of and its path, read off their files the way <see cref="Validate"/> reads them; a file that doesn't read is none
     /// </summary>
-    internal static IReadOnlyList<(string Package, string Path, string Name)> ChunksIn(string folder, ModManifest manifest)
+    internal static IReadOnlyList<(string Package, string Path, string Name)> ChunksIn(string folder, ModManifest manifest) => ChunksIn(folder, manifest.Packages);
+
+    /// <summary>
+    /// The chunks of the packages a folder has in its assets folder (a mod's, a project's), read the same way
+    /// </summary>
+    internal static IReadOnlyList<(string Package, string Path, string Name)> ChunksIn(string folder, IEnumerable<string> packages)
     {
         var chunks = new List<(string, string, string)>();
-        foreach (var package in manifest.Packages)
+        foreach (var package in packages)
         {
             // Chunks are made in their package's levels folder and the folders under it (Folder.GetPathInLevels)
             var levels = Path.Combine(folder, AssetsFolder, package, "levels");

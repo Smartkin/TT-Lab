@@ -256,6 +256,17 @@ public sealed class LibraryTests : IDisposable
 
         public Task<bool> EditSettingsAsync(SettingsViewModel settings) => Task.FromResult(false);
 
+        // What the plugins' questions answer, and what they asked
+        public bool AllowsPlugins { get; set; }
+
+        public List<PluginConsent> PluginsAsked { get; } = [];
+
+        public Task<bool> AskPluginConsentAsync(PluginConsent consent)
+        {
+            PluginsAsked.Add(consent);
+            return Task.FromResult(AllowsPlugins);
+        }
+
         public void OpenFolder(string folder)
         {
         }

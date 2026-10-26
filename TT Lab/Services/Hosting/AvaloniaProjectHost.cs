@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Avalonia.Threading;
 using TT_Lab.Controls;
 using TT_Lab.Hosting;
+using TT_Lab.Mods;
 using TT_Lab.Project;
 using TT_Lab.Util;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
@@ -77,6 +78,10 @@ internal sealed class AvaloniaProjectHost : IProjectHost
 
     // The packages of the mods a shared project lacks, each checked to be its mod's and another version confirmed as an update
     public Task<IReadOnlyList<string>?> AskForModsAsync(MissingModsRequest request) => Dispatcher.UIThread.InvokeAsync(() => ShowMissingModsQuestion(request));
+
+    internal Func<PluginConsent, Task<bool>> ShowPluginConsentQuestion { get; init; } = PluginConsentDialogue.Ask;
+
+    public Task<bool> AskPluginConsentAsync(PluginConsent consent) => Dispatcher.UIThread.InvokeAsync(() => ShowPluginConsentQuestion(consent));
 
     private static async Task<LegacySwitchOff> AskLegacySwitchOff(int written)
     {

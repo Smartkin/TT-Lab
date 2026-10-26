@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
+using TT_Lab.Plugins;
 using TT_Lab.Util;
 
 namespace TT_Lab.ModManager;
@@ -34,6 +35,10 @@ public static class ModManagerSettings
     public static readonly string Fingerprints = Register("Fingerprints", new Dictionary<string, string>());
 
     public static string DefaultLibraryFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "TT Lab Mods");
+
+    // The plugins mods carry that the player allowed to run (by the plugin's ID, version and the part's SHA-256), the ModManager's own: TT
+    // Lab's consents are a modder's, in TT Lab's plugins folder. In the user's ModManager folder whatever the data folder is
+    public static PluginConsentStore Consents => new(Path.Combine(UserFolders.ModManagerData, PluginConsentStore.FileName));
 
     // The data folder the settings name, the user's ModManager folder when they name none
     public static string DataFolderPath

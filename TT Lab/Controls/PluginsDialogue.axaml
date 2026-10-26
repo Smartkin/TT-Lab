@@ -9,7 +9,7 @@
         x:Class="TT_Lab.Controls.PluginsDialogue"
         Title="Plugins" Width="680" Height="460" MinWidth="480" MinHeight="300" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
     <controls:GroupBox>
-        <Grid Margin="8" RowDefinitions="Auto,*,Auto,Auto,Auto">
+        <Grid Margin="8" RowDefinitions="Auto,*,Auto,Auto,Auto,Auto">
             <TextBlock Grid.Row="0" Margin="0,0,0,8" TextWrapping="Wrap" Opacity="0.75" Text="{Binding Folder}"/>
             <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
                 <ItemsControl x:Name="Plugins" ItemsSource="{Binding Rows}">
@@ -26,7 +26,7 @@
                                 <StackPanel Grid.Column="1" HorizontalAlignment="Right" Spacing="4">
                                     <TextBlock Text="{Binding StateText}" HorizontalAlignment="Right"/>
                                     <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
-                                        <Button Content="{Binding ToggleText}" Command="{Binding ToggleCommand}" MinWidth="70"/>
+                                        <Button Content="{Binding ToggleText}" Command="{Binding ToggleCommand}" IsVisible="{Binding CanToggle}" MinWidth="70"/>
                                         <Button Content="Uninstall" Command="{Binding UninstallCommand}" IsVisible="{Binding CanUninstall}" MinWidth="70"/>
                                     </StackPanel>
                                     <CheckBox Content="Needed by this project" HorizontalAlignment="Right" IsChecked="{Binding IsMarkedNeeded, Mode=OneWay}"
@@ -40,7 +40,12 @@
             </ScrollViewer>
             <TextBlock Grid.Row="2" x:Name="RestartNotice" Margin="0,6,0,0" TextWrapping="Wrap" FontWeight="Bold" Text="{Binding RestartNotice}" IsVisible="{Binding NeedsRestart}"/>
             <TextBlock Grid.Row="3" x:Name="Summary" Margin="0,4,0,0" TextWrapping="Wrap" Text="{Binding Summary}"/>
-            <DockPanel Grid.Row="4" Margin="0,6,0,0" LastChildFill="False">
+            <DockPanel Grid.Row="4" Margin="0,6,0,0">
+                <Button DockPanel.Dock="Right" x:Name="ForgetConsents" Content="Forget..." Command="{Binding ForgetConsentsCommand}" IsEnabled="{Binding HasConsents}"
+                        ToolTip.Tip="{Binding ForgetConsentsHint}" Margin="6,0,0,0"/>
+                <TextBlock Text="{Binding ConsentsText}" TextWrapping="Wrap" Opacity="0.75" VerticalAlignment="Center"/>
+            </DockPanel>
+            <DockPanel Grid.Row="5" Margin="0,6,0,0" LastChildFill="False">
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="5">
                     <Button Content="Install from file..." Command="{Binding InstallFileCommand}" ToolTip.Tip="A plugin's zip, its plugin.json at its root or in its one top folder"/>
                     <Button Content="Install a folder..." Command="{Binding InstallFolderCommand}" ToolTip.Tip="A plugin's folder, its plugin.json in it"/>

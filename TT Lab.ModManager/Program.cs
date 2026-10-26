@@ -13,9 +13,9 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        if (args.Contains("--self-test"))
+        if (args.Contains(SelfTest.Switch))
         {
-            return SelfTest.Run(Console.Out);
+            return SelfTest.Run(Console.Out, SelfTest.PluginsOf(args));
         }
 
         StartLog();

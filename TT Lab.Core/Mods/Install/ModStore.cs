@@ -29,6 +29,17 @@ public sealed class ModStore(string dataFolder)
     /// <param name="dependencyPackages">The packages of the mods it depends on, of the install, directly or through others</param>
     public LoadedMod Ensure(LibraryMod mod, IReadOnlyCollection<string> dependencyPackages, CancellationToken cancel = default)
     {
+        var loaded = Extract(mod, cancel);
+        Check(loaded, dependencyPackages, mod.Path);
+        return loaded;
+    }
+
+    /// <summary>
+    /// The library's mod's folder of its package extracted, made when there's none of its version and package, its files not checked yet:
+    /// what an install loads the plugins it carries from before its files, which can be of their types, are checked (<see cref="Check"/>)
+    /// </summary>
+    public LoadedMod Extract(LibraryMod mod, CancellationToken cancel = default)
+    {
         var manifest = mod.Manifest ?? throw new InvalidDataException($"{mod.Path} isn't a mod package TT Lab reads: {mod.Problem}");
         using var held = FileLock.Acquire(Path.Combine(ModsFolder, LockFile), Timeout.InfiniteTimeSpan, cancel);
         var sha256 = Sha256Of(mod, manifest.Id);
@@ -49,14 +60,24 @@ public sealed class ModStore(string dataFolder)
             package.ExtractTo(folder, cancel);
         }
 
-        // The ID the folder is of, what it extends and overrides of the mods it depends on: checked again with the mods it's installed with
-        var problems = ModFiles.Validate(folder, manifest, dependencyPackages, manifest.Id);
+        return new LoadedMod(manifest, folder, sha256);
+    }
+
+    /// <summary>
+    /// Refuses (<see cref="InvalidDataException"/>) an extracted mod whose files aren't a mod TT Lab reads: the ID the folder is of, what it
+    /// extends and overrides of the mods it depends on, checked again with the mods it's installed with
+    /// </summary>
+    /// <param name="dependencyPackages">The packages of the mods it depends on, of the install, directly or through others</param>
+    /// <param name="packagePath">The mod package it was extracted from, which the refusal names</param>
+    public static void Check(LoadedMod mod, IReadOnlyCollection<string> dependencyPackages, string? packagePath = null)
+    {
+        var manifest = mod.Manifest;
+        var problems = ModFiles.Validate(mod.Root, manifest, dependencyPackages, manifest.Id);
         if (problems.Count > 0)
         {
-            throw new InvalidDataException($"{manifest.Name} {manifest.Version} ({Path.GetFileName(mod.Path)}) isn't a mod TT Lab reads: {string.Join("; ", problems)}");
+            var source = packagePath == null ? string.Empty : $" ({Path.GetFileName(packagePath)})";
+            throw new InvalidDataException($"{manifest.Name} {manifest.Version}{source} isn't a mod TT Lab reads: {string.Join("; ", problems)}");
         }
-
-        return new LoadedMod(manifest, folder, sha256);
     }
 
     // The package's SHA-256, the one worked out of the file before while its length and write time are what they were

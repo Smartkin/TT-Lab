@@ -147,7 +147,6 @@ public sealed class InstallPlan
             var engine = EngineChain.Choose(arranged);
             CheckEngine(engine);
             var plugins = ChoosePlugins(mods);
-            CheckPlugins(mods);
             if (_enabled.Count == 0)
             {
                 Warning("No mods are enabled: the image is the game as it is", []);
@@ -351,17 +350,9 @@ public sealed class InstallPlan
             }
         }
 
-        // Until ModManager loads the plugins mods carry, asking before it runs their code (M10), a mod carrying one can't be installed
-        private void CheckPlugins(IReadOnlyList<PlannedMod> mods)
-        {
-            foreach (var mod in mods.Where(mod => mod.Manifest.Plugins.Count > 0))
-            {
-                Problem($"{mod.Manifest.Name} carries plugins ({string.Join(", ", mod.Manifest.Plugins.Select(plugin => $"{plugin.Id} {plugin.Version}"))}), " +
-                        "which this ModManager can't load yet", [mod.Id]);
-            }
-        }
-
-        // Of every plugin the mods carry, the newest version, the last carrier's part in the load order
+        // Of every plugin the mods carry, the newest version, the last carrier's part in the load order. An install loads one version of a
+        // plugin, which the mods carrying older ones of its major take (a plugin's minor versions read what the ones before them wrote), not
+        // the ones of another major
         private List<PlannedPlugin> ChoosePlugins(IReadOnlyList<PlannedMod> mods)
         {
             var plugins = new List<PlannedPlugin>();
@@ -378,6 +369,13 @@ public sealed class InstallPlan
                 {
                     Warning($"{Names(carriers.Select(entry => entry.Mod.Manifest.Name))} carry other parts of the plugin {group.Key} {newest}: {last.Mod.Manifest.Name}'s is used",
                         carriers.Select(entry => entry.Mod.Id).ToList());
+                }
+
+                var otherMajors = group.Where(entry => !VersionRange.Caret(entry.Version!).Contains(newest)).ToList();
+                if (otherMajors.Count > 0)
+                {
+                    Problem($"{Names(otherMajors.Select(entry => $"{entry.Mod.Manifest.Name} carries {entry.Version}"))} of the plugin {group.Key}, and {last.Mod.Manifest.Name} {newest}: " +
+                            "an install loads one version of a plugin, the newest, which doesn't run what an older major's mods need", group.Select(entry => entry.Mod.Id).ToList());
                 }
 
                 plugins.Add(new PlannedPlugin(group.Key, newest, last.Plugin, last.Mod.Id, carriers.Select(entry => entry.Mod.Id).ToList()));

@@ -9,6 +9,7 @@ public static class ModProviders
     static ModProviders()
     {
         EngineChanges = new EngineExport();
+        PluginParts = new Plugins.PluginParts();
     }
 
     public static IModPluginParts? PluginParts { get; internal set; }

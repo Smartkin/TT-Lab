@@ -31,6 +31,18 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
 
+        <TextBlock x:Name="ConsentsHeader" Text="Plugins of mods allowed to run on this computer" IsVisible="{Binding Consents.Count}" />
+        <ItemsControl x:Name="Consents" ItemsSource="{Binding Consents}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ConsentRow">
+                    <DockPanel Margin="0,2">
+                        <Button DockPanel.Dock="Right" Content="Forget" Command="{Binding Forget}" ToolTip.Tip="The next install of a mod carrying it asks again" />
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap" ToolTip.Tip="{Binding Hash}" />
+                    </DockPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
         <TextBlock Text="PCSX2: its executable, or its Flatpak's ID, found on its own when empty" />
         <TextBox x:Name="Pcsx2Path" Text="{Binding Pcsx2Path}" />
 
