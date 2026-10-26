@@ -121,6 +121,27 @@ internal sealed class BlueprintEditors : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
+    // Until the view is loaded, which activates it, then its first frame: each time the jobs a frame waits for and a render, never the work
+    // left for when the UI thread is idle (Background priority, below Input: a blueprint's cards the canvas doesn't show), which Render does
+    public static void RenderFirstFrame(Control view)
+    {
+        var watch = Stopwatch.StartNew();
+        while (!view.IsLoaded)
+        {
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), "The view never loaded");
+            RenderBeforeIdleWork();
+        }
+
+        RenderBeforeIdleWork();
+    }
+
+    private static void RenderBeforeIdleWork()
+    {
+        Dispatcher.UIThread.RunJobs(DispatcherPriority.Input);
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs(DispatcherPriority.Input);
+    }
+
     public static void WaitFor(Func<bool> condition, string what = "It never happened")
     {
         var watch = Stopwatch.StartNew();

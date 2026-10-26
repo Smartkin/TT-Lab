@@ -436,21 +436,25 @@ public sealed class BlueprintViewTests : IDisposable
         Assert.False(condition.IsPickingCondition);
     }
 
-    // The largest graph's blueprint shows within the bound the design gives a headless run (300 ms in the app), its first layout making only
-    // the cards the canvas shows, and an edit's round trip (the edit, the script set, its model, the cards diffed) within its own (30 ms in
-    // the app)
+    // The largest graph's blueprint shows within the bound the design gives a headless run (300 ms to the first frame in the app): the
+    // window's first layout, which makes only the cards the canvas shows, the view loaded, which activates it, and its first frame, the
+    // other cards made once the UI thread is idle after it (RenderFirstFrame leaves that work, which a plain Render does too). And an edit's
+    // round trip (the edit, the script set, its model, the cards diffed) within its own (30 ms in the app)
     [AvaloniaFact]
     public void TheLargestGraphShowsAndEditsQuickly()
     {
         var script = Largest();
         var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
         var watch = Stopwatch.StartNew();
-        var firstLayout = _editors.ShowFirstLayout(editor, BehaviourEditorMode.Blueprint, 1600, 1000);
+        var view = _editors.ShowFirstLayout(editor, BehaviourEditorMode.Blueprint, 1600, 1000);
+        var madeFirst = Cards(view).Count(card => card.IsMade);
+        RenderFirstFrame(view);
         var shown = watch.Elapsed;
         Assert.Equal(59, editor.Blueprint!.Cards.Count);
         Assert.True(shown < TimeSpan.FromSeconds(3), $"The blueprint of 59 states took {shown.TotalMilliseconds} ms to show");
-        Assert.InRange(Cards(firstLayout).Count(card => card.IsMade), 1, 30);
-        WaitFor(() => firstLayout.IsLoaded && Cards(firstLayout).All(card => card.IsMade));
+        Assert.InRange(madeFirst, 1, 30);
+        Assert.Contains(Cards(view), card => !card.IsMade);
+        WaitFor(() => Cards(view).All(card => card.IsMade));
 
         var card = editor.Blueprint.CardOf("State_30")!;
         var row = card.Rows[0];
