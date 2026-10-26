@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Splat;
+using TT_Lab.AssetData;
 using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.AssetData.Instance;
@@ -297,7 +298,7 @@ public sealed class FindUsagesTests : IDisposable
             Assert.Equal(["#1", "SPARK"], UsagesCommands.KeysOf(data, data.ParticleSystems[0]).Order(StringComparer.Ordinal));
             Assert.Equal(["FIRE"], UsagesCommands.KeysOf(data, data.ParticleSystems[4]).Order(StringComparer.Ordinal));
             Assert.Equal(["#0"], UsagesCommands.KeysOf(data, first).Order(StringComparer.Ordinal));
-            await _panel.FindParticleSystemAsync(particles.URI, () => "FIRE", () => UsagesCommands.KeysOf(data, data.ParticleSystems[4]));
+            await _panel.FindParticleSystemAsync(particles.URI, () => ("FIRE", UsagesCommands.KeysOf(data, data.ParticleSystems[4])));
             Assert.Equal(new Dictionary<string, string[]> { [fire.URI.ToString()] = ["FIRE"] }, Shown());
         }
         finally
@@ -306,10 +307,117 @@ public sealed class FindUsagesTests : IDisposable
         }
     }
 
+    // Find again after the particles' changes were discarded (their data disposed, its lists emptied) looks for the system as it was saved:
+    // by its saved name and index whether its names and list changed or only another of its values did, never by a name the discarded
+    // changes gave it, and in the particles' data read since by its names there; a system they put in is gone with them, looked for by what
+    // it was looked for by last
+    [AvaloniaFact]
+    public async Task FindAgainLooksForASystemOfDiscardedChangesAsItWasSaved()
+    {
+        var particles = AddDefaultParticles("CRATE_BREAK", "WATER_SPLASH");
+        var saved = AddGraph("COM_SAVED", 0x901, Particle("WATER_SPLASH"), Particle("1"));
+        var renamed = AddGraph("COM_RENAMED", 0x902, Particle("SPLASH"));
+        var fire = AddGraph("COM_FIRE", 0x903, Particle("FIRE"));
+        await StartIndex();
+        var document = Open(particles);
+        document.PropertyGraph.Find("Root.AssetData.ParticleSystems[1].GenRate")!.SetValue((Int16)5);
+        await FindUsagesOfSystem(document, 1, "WATER_SPLASH", 1);
+        Discard(document, particles);
+        await _panel.RefreshAsync();
+        Assert.Equal("Usages of particle system WATER_SPLASH", _panel.Heading);
+        Assert.Equal(new Dictionary<string, string[]> { [saved.URI.ToString()] = ["WATER_SPLASH", "1"] }, Shown());
+
+        document = Open(particles);
+        document.PropertyGraph.Find("Root.AssetData.ParticleSystems[1].Name")!.SetValue("SPLASH");
+        await _panel.RefreshAsync();
+        Assert.Equal("Usages of particle system SPLASH", _panel.Heading);
+        Assert.Equal(new Dictionary<string, string[]> { [saved.URI.ToString()] = ["WATER_SPLASH", "1"], [renamed.URI.ToString()] = ["SPLASH"] }, Shown());
+        Discard(document, particles);
+        await _panel.RefreshAsync();
+        Assert.Equal("Usages of particle system WATER_SPLASH", _panel.Heading);
+        Assert.Equal(new Dictionary<string, string[]> { [saved.URI.ToString()] = ["WATER_SPLASH", "1"] }, Shown());
+
+        document = Open(particles);
+        document.PropertyGraph.Find("Root.AssetData.ParticleSystems")!.InsertElement(2, new ParticleSystem { Name = "FIRE" });
+        await FindUsagesOfSystem(document, 2, "FIRE", 1);
+        Discard(document, particles);
+        await _panel.RefreshAsync();
+        Assert.Equal("Usages of particle system FIRE", _panel.Heading);
+        Assert.Equal(new Dictionary<string, string[]> { [fire.URI.ToString()] = ["FIRE"] }, Shown());
+    }
+
+    // Saved since it was looked for (the save renaming the scripts and moving it), then another of its values changed and discarded: Find
+    // again looks for the name and the place it was saved with last
+    [AvaloniaFact]
+    public async Task FindAgainLooksForASystemSavedAndThenDiscardedAsItWasSavedLast()
+    {
+        var particles = AddDefaultParticles("CRATE_BREAK", "WATER_SPLASH");
+        var saved = AddGraph("COM_SAVED", 0x901, Particle("WATER_SPLASH"), Particle("1"));
+        var later = AddGraph("COM_LATER", 0x902, Particle("2"));
+        await StartIndex();
+        var document = Open(particles);
+        await FindUsagesOfSystem(document, 1, "WATER_SPLASH", 1);
+        document.PropertyGraph.Find("Root.AssetData.ParticleSystems")!.InsertElement(0, new ParticleSystem { Name = "FIRST" });
+        document.PropertyGraph.Find("Root.AssetData.ParticleSystems[2].Name")!.SetValue("SPLASH");
+        document.Save();
+        await WaitUntil(() => File.ReadAllText(saved.FullDataPath).Contains("system = SPLASH"));
+        document.PropertyGraph.Find("Root.AssetData.ParticleSystems[2].GenRate")!.SetValue((Int16)5);
+        Discard(document, particles);
+        await _panel.RefreshAsync();
+        Assert.Equal("Usages of particle system SPLASH", _panel.Heading);
+        Assert.Equal(new Dictionary<string, string[]> { [saved.URI.ToString()] = ["SPLASH"], [later.URI.ToString()] = ["2"] }, Shown());
+    }
+
+    // Its editors closed and its data let go of (EditorsViewModel.ReleaseUnusedAssetData) and read again, Find again looks for the system the
+    // data read since has where it was saved, by its names there: a name given it since without saving too
+    [AvaloniaFact]
+    public async Task FindAgainFollowsASystemIntoItsParticlesReadAgain()
+    {
+        var particles = AddDefaultParticles("CRATE_BREAK", "WATER_SPLASH");
+        var saved = AddGraph("COM_SAVED", 0x901, Particle("WATER_SPLASH"), Particle("1"));
+        var renamed = AddGraph("COM_RENAMED", 0x902, Particle("SPLASH"));
+        await StartIndex();
+        var document = Open(particles);
+        await FindUsagesOfSystem(document, 1, "WATER_SPLASH", 1);
+        document.Close();
+        particles.UnloadData();
+        document = Open(particles);
+        try
+        {
+            document.PropertyGraph.Find("Root.AssetData.ParticleSystems[1].Name")!.SetValue("SPLASH");
+            await _panel.RefreshAsync();
+            Assert.Equal("Usages of particle system SPLASH", _panel.Heading);
+            Assert.Equal(new Dictionary<string, string[]> { [saved.URI.ToString()] = ["WATER_SPLASH", "1"], [renamed.URI.ToString()] = ["SPLASH"] }, Shown());
+        }
+        finally
+        {
+            document.Close();
+        }
+    }
+
+    // Its data loaded as opening its tab loads it, read from its file once it was let go of
+    private static DocumentViewModel Open(IAsset asset)
+    {
+        asset.GetData<AbstractAssetData>();
+        var document = new DocumentViewModel(asset);
+        document.Initialize();
+        return document;
+    }
+
+    // What closing its tab without saving does when no other editor uses the asset (TabbedEditorViewModel.RevertToSaved): its metadata read
+    // again and its data disposed
+    private static void Discard(DocumentViewModel document, SerializableAsset asset)
+    {
+        asset.ReadSaved();
+        asset.Dispose();
+        document.Close();
+    }
+
     private DefaultParticles AddDefaultParticles(params string[] systems)
     {
         _project.Add(new LevelChunk { AdditionalPath = "startup/default" }, "default", package: Global).Serialize();
-        var particles = _project.Add(new DefaultParticles(), "Default Particles", 0x900, Global);
+        // In the default chunk's folder, where their data is read from again once it's let go of
+        var particles = _project.Add(new DefaultParticles { Chunk = "startup/default" }, "Default Particles", 0x900, Global);
         var data = new DefaultParticleData(particles);
         data.ParticleSystems.AddRange(systems.Select(name => new ParticleSystem { Name = name }));
         particles.SetData(data);

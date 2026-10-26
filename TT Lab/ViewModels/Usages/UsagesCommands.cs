@@ -53,19 +53,19 @@ internal sealed class UsagesCommands : ICommandSet
             HeaderOf = context => $"Find usages of {DefaultSystemOf(context.Property)!.Value.System.Name}",
             Run = context =>
             {
-                var (system, data) = DefaultSystemOf(context.Property)!.Value;
+                var (system, data, particles) = DefaultSystemOf(context.Property)!.Value;
                 context.ShowPanel(UsagesViewModel.PanelId);
                 return context.Services.GetService(typeof(UsagesViewModel)) is UsagesViewModel panel
-                    ? panel.FindParticleSystemAsync(data.GetOwner().URI, () => system.Name, () => KeysOf(data, system))
+                    ? panel.FindParticleSystemAsync(particles.URI, new SystemSearch(particles, data, system).LookUp)
                     : Task.CompletedTask;
             },
         });
     }
 
     // The keys of the default chunk's system, which the link index keeps the scripts' references by (LinkLocation.SubKey): its name now while
-    // no other system has it, its name in its particles' saved file while no other system there has it, and '#' and its place in the saved
-    // file (ParticleSystemLinks.SavedPlaceOf: the systems kept as they were saved, the default chunk's four XXX told apart by where they were,
-    // not by where they are). A system put in since has no saved name or place, one taken out since no name now
+    // no other system has it, and what its particles' saved file has at its saved place (SavedKeysOf; ParticleSystemLinks.SavedPlaceOf: the
+    // systems kept as they were saved, the default chunk's four XXX told apart by where they were, not by where they are). A system put in
+    // since has no saved name or place, one taken out since no name now
     internal static IReadOnlySet<string> KeysOf(DefaultParticleData data, ParticleSystem system)
     {
         var keys = new HashSet<string>(StringComparer.Ordinal);
@@ -74,37 +74,88 @@ internal sealed class UsagesCommands : ICommandSet
             keys.Add(system.Name);
         }
 
-        if (ParticleSystemLinks.SavedPlaceOf(data, system) is not var (name, index) || data.GetOwner() is not DefaultParticles particles)
+        if (data.GetOwner() is DefaultParticles particles && ParticleSystemLinks.SavedPlaceOf(data, system) is { } place)
         {
-            return keys;
-        }
-
-        var saved = DefaultParticleSystems.Saved(particles);
-        var places = saved.IndexesOf(name);
-        if (places.Count == 1)
-        {
-            keys.Add(name);
-        }
-
-        // Where the saved file has it, or its name's only place there when the file changed past what was kept of it
-        var place = index < saved.Count && saved.Names[index] == name ? index : places.Count == 1 ? places[0] : -1;
-        if (place >= 0)
-        {
-            keys.Add(FormattableString.Invariant($"{ScriptLinks.IndexPrefix}{place}"));
+            keys.UnionWith(SavedKeysOf(particles, place));
         }
 
         return keys;
     }
 
-    // The default chunk's particle system an element of its particles' list of systems is, with the particles' data
-    internal static (ParticleSystem System, DefaultParticleData Data)? DefaultSystemOf(PropertyNode node)
+    // What the particles' saved file has at a system's saved place: its name while no other system there has it, and '#' and its place
+    // (where the file has the name, else the name's only place there when the file changed past what was kept of it)
+    private static IEnumerable<string> SavedKeysOf(DefaultParticles particles, (string Name, int Index) place)
     {
-        if (node.GetValue() is not ParticleSystem system || node.Parent?.Parent?.GetValue() is not DefaultParticleData data)
+        var saved = DefaultParticleSystems.Saved(particles);
+        if (saved.IndexesOf(place.Name).Count == 1)
+        {
+            yield return place.Name;
+        }
+
+        if (ParticleSystemLinks.PlaceAmong(saved.Names, place.Name, place.Index) is var found and >= 0)
+        {
+            yield return FormattableString.Invariant($"{ScriptLinks.IndexPrefix}{found}");
+        }
+    }
+
+    // The default chunk's particle system an element of its particles' list of systems is, with the particles and their data
+    internal static (ParticleSystem System, DefaultParticleData Data, DefaultParticles Particles)? DefaultSystemOf(PropertyNode node)
+    {
+        if (node.GetValue() is not ParticleSystem system || node.Parent?.Parent?.GetValue() is not DefaultParticleData data
+            || data.GetOwner() is not DefaultParticles particles)
         {
             return null;
         }
 
-        return data.ParticleSystems.Any(other => ReferenceEquals(other, system)) ? (system, data) : null;
+        return data.ParticleSystems.Any(other => ReferenceEquals(other, system)) ? (system, data, particles) : null;
+    }
+
+    // What the Usages panel looks for of a default system, again at every Find again: the system by its keys while the particles' data it's
+    // in is theirs. Once the data is let go of (its changes discarded, which empties its lists, or the editors closed and the data read again)
+    // by its saved place as that data has it (ParticleSystemLinks.SavedPlaceOf, the place it was last looked for at for data whose systems
+    // never changed): the system saved there in the particles' data read since, else what their saved file has there; a system put in since
+    // and gone with its data by the keys it was last looked for by
+    private sealed class SystemSearch(DefaultParticles particles, DefaultParticleData data, ParticleSystem system)
+    {
+        private DefaultParticleData _data = data;
+        private ParticleSystem _system = system;
+        private (string Name, int Index)? _saved;
+        private IReadOnlySet<string> _keys = new HashSet<string>();
+
+        public (string Name, IReadOnlySet<string> Keys) LookUp()
+        {
+            Follow();
+            if (IsTheirs(_data))
+            {
+                _saved = ParticleSystemLinks.SavedPlaceOf(_data, _system);
+                _keys = KeysOf(_data, _system);
+                return (_system.Name, _keys);
+            }
+
+            _saved = ParticleSystemLinks.SavedPlaceOf(_data, _system) ?? _saved;
+            if (_saved is { } saved)
+            {
+                _keys = SavedKeysOf(particles, saved).ToHashSet(StringComparer.Ordinal);
+            }
+
+            return (_saved?.Name ?? _system.Name, _keys);
+        }
+
+        // The data let go of, its system's saved place in the particles' data read since
+        private void Follow()
+        {
+            if (IsTheirs(_data) || particles.LoadedData is not DefaultParticleData read || read.Disposed
+                || (ParticleSystemLinks.SavedPlaceOf(_data, _system) ?? _saved) is not var (name, index)
+                || ParticleSystemLinks.SystemSavedAt(read, name, index) is not { } found)
+            {
+                return;
+            }
+
+            _data = read;
+            _system = found;
+        }
+
+        private bool IsTheirs(DefaultParticleData candidate) => ReferenceEquals(particles.LoadedData, candidate) && !candidate.Disposed;
     }
 
     // What a row or an editor stands for when usages of it are looked for: a chunk's folder its chunk. Folders, disc files, packages and

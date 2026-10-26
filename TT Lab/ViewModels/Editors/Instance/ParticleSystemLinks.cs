@@ -35,13 +35,14 @@ internal sealed class ParticleSystemLinks
     private readonly Dictionary<ParticleSystem, (string Name, int Index, IAsset Owner)> _removed = new(ReferenceEqualityComparer.Instance);
     // The default chunk's systems put in since the document was last saved: nothing saved names them
     private readonly HashSet<ParticleSystem> _added = new(ReferenceEqualityComparer.Instance);
-    // The default chunk's particles whose systems the document changed since it was last saved, whose saved systems its save lets go of
+    // The default chunk's particles whose systems the document changed since it was last saved, whose saved systems its save keeps as saved
     private readonly HashSet<DefaultParticleData> _changedSystems = new(ReferenceEqualityComparer.Instance);
 
-    // The default chunk's particles' systems with their names as their saved file has them, kept at the first change of their names or list
-    // since they were saved, whichever document made it (the particles' editor and the default chunk's scene show the same data), until a
-    // document saves them: what scripts naming them or writing their indexes were written against, the default chunk's four XXX told apart
-    // by their places. Data read again or discarded is other data
+    // The default chunk's particles' systems with their names as their saved file has them, kept at the first change of their names or list,
+    // whichever document made it (the particles' editor and the default chunk's scene show the same data), and kept as a document that
+    // changed them saved them: what scripts naming them or writing their indexes were written against, the default chunk's four XXX told apart
+    // by their places. Kept with the data, so its systems' saved places outlive the data being discarded (its lists emptied) or let go of,
+    // which Find again looks for a system by. Data read again is other data
     private static readonly ConditionalWeakTable<DefaultParticleData, SavedSystem[]> SavedSystems = new();
 
     private readonly record struct SavedSystem(ParticleSystem System, string Name);
@@ -54,19 +55,64 @@ internal sealed class ParticleSystemLinks
 
     /// <summary>
     /// The name and the place a default chunk's system has in its particles' saved file, what the scripts naming it or writing its index were
-    /// written against: none for one put in since they were saved
+    /// written against: none for one put in since they were saved, nor for one of data discarded whose systems' names and list never changed
+    /// (its list emptied, the place it had is the one it was saved at)
     /// </summary>
     public static (string Name, int Index)? SavedPlaceOf(DefaultParticleData data, ParticleSystem system)
     {
-        if (SavedSystems.TryGetValue(data, out var saved))
+        var saved = SavedSystemsOf(data);
+        var index = Array.FindIndex(saved, entry => ReferenceEquals(entry.System, system));
+        return index < 0 ? null : (saved[index].Name, index);
+    }
+
+    /// <summary>
+    /// The system the particles' saved file has under the name at the place, or at the name's only place there when the file changed past it
+    /// (<see cref="PlaceAmong"/>): what a system saved there is in data read since. None for neither
+    /// </summary>
+    public static ParticleSystem? SystemSavedAt(DefaultParticleData data, string name, int index)
+    {
+        var saved = SavedSystemsOf(data);
+        var place = PlaceAmong(saved.Select(entry => entry.Name).ToList(), name, index);
+        return place < 0 ? null : saved[place].System;
+    }
+
+    /// <summary>
+    /// Where the system saved under the name at the index is among the names: that index while the name is there, else the name's only place
+    /// among them (the names changed past it), -1 for neither
+    /// </summary>
+    public static int PlaceAmong(IReadOnlyList<string> names, string name, int index)
+    {
+        if (index >= 0 && index < names.Count && names[index] == name)
         {
-            var index = Array.FindIndex(saved, entry => ReferenceEquals(entry.System, system));
-            return index < 0 ? null : (saved[index].Name, index);
+            return index;
         }
 
-        var place = data.ParticleSystems.FindIndex(other => ReferenceEquals(other, system));
-        return place < 0 ? null : (system.Name, place);
+        var only = -1;
+        for (var place = 0; place < names.Count; place++)
+        {
+            if (names[place] != name)
+            {
+                continue;
+            }
+
+            if (only >= 0)
+            {
+                return -1;
+            }
+
+            only = place;
+        }
+
+        return only;
     }
+
+    // The data's systems as their saved file has them: what was kept of them, else they are (their names and list never changed)
+    private static SavedSystem[] SavedSystemsOf(DefaultParticleData data)
+    {
+        return SavedSystems.TryGetValue(data, out var saved) ? saved : SystemsOf(data);
+    }
+
+    private static SavedSystem[] SystemsOf(DefaultParticleData data) => data.ParticleSystems.Select(system => new SavedSystem(system, system.Name)).ToArray();
 
     // The renames of the document made again over the same data, its systems are the same objects
     public void TakeOver(ParticleSystemLinks other)
@@ -117,7 +163,8 @@ internal sealed class ParticleSystemLinks
         }
     }
 
-    // The first change of a default chunk's particles' systems since they were saved keeps them as they were before it, an undo's too
+    // The first change of a default chunk's particles' systems keeps them as they were before it, an undo's too: as they were saved, which
+    // what's kept stays from then on (a save keeps them as it saved them)
     private void KeepSavedSystems(PropertyChange change)
     {
         var data = change switch
@@ -137,7 +184,7 @@ internal sealed class ParticleSystemLinks
             return;
         }
 
-        var saved = particles.ParticleSystems.Select(system => new SavedSystem(system, system.Name)).ToList();
+        var saved = SystemsOf(particles).ToList();
         switch (change.Kind)
         {
             case PropertyChangeKind.Insert:
@@ -256,7 +303,7 @@ internal sealed class ParticleSystemLinks
         _added.Clear();
         foreach (var data in _changedSystems)
         {
-            SavedSystems.Remove(data);
+            SavedSystems.AddOrUpdate(data, SystemsOf(data));
         }
 
         _changedSystems.Clear();
