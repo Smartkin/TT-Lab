@@ -231,19 +231,24 @@ public sealed class InstallTests : IDisposable
         _main.Model.SetDisc(new DiscIdentity(Pal, TestEnvironment.Pal.DiscSha256));
         _main.Disc.Output = Path.Combine(_environment.Root, "Modded.iso");
         var uri = new LabURI("res://PS2/GameObject/Rat");
+        // Assets of one ID the install gave new IDs are told after the values
+        var crab = new LayerAsset("a.one", "a.one", new LabURI("res://a.one/GameObject/Crab"), "Crab");
+        var lobster = new LayerAsset("b.two", "b.two", new LabURI("res://b.two/GameObject/Lobster"), "Lobster");
+        var given = new GivenId("object", GamePlatform.PS2, 0x500, 1, lobster, crab);
         var report = new ModConflictReport(
             [new ModConflict(uri, "Rat", "AssetData.ExitPointCount", ["a.one", "b.two"], "b.two", ModConflictKind.SameValue, "b.two sets AssetData.ExitPointCount of Rat, which a.one set to another value: b.two's applies")],
-            [], []);
+            [], [new IdCollision("object", GamePlatform.PS2, 0x500, [crab, lobster])], [given]);
         _installer.Run = (request, _, _) => Task.FromResult(new ModInstallResult(request.Output, TestEnvironment.Pal, report, TimeSpan.Zero));
         await _main.Install.Install.ExecuteAsync();
 
-        Assert.Equal([new ConflictLine("b.two sets AssetData.ExitPointCount of Rat, which a.one set to another value: b.two's applies", false)], _main.Conflicts.Lines);
+        Assert.Equal([new ConflictLine("b.two sets AssetData.ExitPointCount of Rat, which a.one set to another value: b.two's applies", false),
+            new ConflictLine("b.two's object Lobster is built with the ID 1: a.one's Crab has its ID 500", false)], _main.Conflicts.Lines);
         Assert.StartsWith("What the mods do to each other", _main.Conflicts.Summary);
 
         // Refused for what keeps them from being installed together: told first, blocking
-        var collision = new IdCollision("object", GamePlatform.PS2, 0x500,
-            [new LayerAsset("a.one", "a.one", new LabURI("res://a.one/GameObject/Crab"), "Crab"), new LayerAsset("b.two", "b.two", new LabURI("res://b.two/GameObject/Lobster"), "Lobster")]);
-        var blocked = new ModConflictReport([], [], [collision]);
+        var collision = new ChunkPathCollision(GamePlatform.PS2, "levels/mods/crabland",
+            [new LayerAsset("a.one", "a.one", new LabURI("res://a.one/levels/mods/crabland/crabland"), "crabland"), new LayerAsset("b.two", "b.two", new LabURI("res://b.two/levels/mods/crabland/crabland"), "crabland")]);
+        var blocked = new ModConflictReport([], [collision], []);
         _installer.Run = (_, _, _) => Task.FromException<ModInstallResult>(new ModInstallException(InstallPhase.Checks, "The mods can't be installed together") { Conflicts = blocked });
         await _main.Install.Install.ExecuteAsync();
 

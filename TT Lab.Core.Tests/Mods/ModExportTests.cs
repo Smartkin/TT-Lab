@@ -536,9 +536,10 @@ public sealed class ModExportTests : IDisposable
         return material;
     }
 
-    // The game tells objects apart by their IDs alone: a new one of the project with a mod's object's ID is refused
+    // The game tells objects apart by their IDs alone: a new one of the project with a mod's object's ID is exported with it and told, builds
+    // and installs give it another (M12)
     [Fact]
-    public async Task IdsOfTheModsItDependsOnAreRefused()
+    public async Task IdsOfTheModsItDependsOnAreGivenOthersByBuilds()
     {
         var mod = new TestMod(_project, "m.base");
         AddObject("Crab", 0x40, mod.Package());
@@ -550,7 +551,8 @@ public sealed class ModExportTests : IDisposable
 
         var plan = await PlanAsync();
 
-        Assert.Contains(plan.Errors, error => error.Message.Contains("40") && error.Message.Contains("Lobster") && error.Message.Contains("Crab"));
+        Assert.True(plan.CanExport, string.Join("; ", plan.Errors));
+        Assert.Contains(plan.Warnings, warning => warning.Message.StartsWith("Test's object Lobster is built with the ID 1: Mod m.base's Crab has its ID 40", StringComparison.Ordinal));
     }
 
     // Until the plugins' catalog gives their core parts, a project needing a plugin can't be exported and is told why

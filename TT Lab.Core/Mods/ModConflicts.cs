@@ -45,10 +45,12 @@ public sealed record ChunkPathCollision(GamePlatform Version, string Path, IRead
 }
 
 /// <summary>
-/// What the mods of a project do to each other: values they set differently, data they replace, changes passed over, and what keeps them from
-/// being installed together, chunks at one path and assets of one ID (<see cref="ModIds"/>)
+/// What the mods of a project do to each other: values they set differently, data they replace, changes passed over, the assets of one ID of
+/// different layers (<see cref="ModIds"/>) with the IDs builds give the later layers' (<see cref="NewIds"/>), and what keeps them from being
+/// installed together, chunks at one path
 /// </summary>
-public sealed class ModConflictReport(IReadOnlyList<ModConflict> conflicts, IReadOnlyList<ChunkPathCollision> chunkPaths, IReadOnlyList<IdCollision> ids)
+public sealed class ModConflictReport(IReadOnlyList<ModConflict> conflicts, IReadOnlyList<ChunkPathCollision> chunkPaths, IReadOnlyList<IdCollision> ids,
+    IReadOnlyList<GivenId>? newIds = null)
 {
     public IReadOnlyList<ModConflict> Conflicts { get; } = conflicts;
 
@@ -57,20 +59,25 @@ public sealed class ModConflictReport(IReadOnlyList<ModConflict> conflicts, IRea
     public IReadOnlyList<IdCollision> Ids { get; } = ids;
 
     /// <summary>
+    /// The IDs builds give the later layers' assets of an ID an earlier layer's has
+    /// </summary>
+    public IReadOnlyList<GivenId> NewIds { get; } = newIds ?? [];
+
+    /// <summary>
     /// Whether the mods can't be built together
     /// </summary>
-    public bool Blocks => ChunkPaths.Count > 0 || Ids.Count > 0;
+    public bool Blocks => ChunkPaths.Count > 0;
 
     /// <summary>
     /// Why the mods can't be built together, a line each
     /// </summary>
-    public IReadOnlyList<string> Blocking => ChunkPaths.Select(collision => collision.Description).Concat(Ids.Select(collision => collision.Description)).ToList();
+    public IReadOnlyList<string> Blocking => ChunkPaths.Select(collision => collision.Description).ToList();
 }
 
 /// <summary>
 /// The conflicts of a project's mods (shared by TT Lab's Mods window and the ModManager): every asset two or more mods' layers change is put
 /// together from its own files the way its layers are applied, what one mod sets over another's value or can't do after the mods before it
-/// told, and the data files mods replace compared
+/// told, and the data files mods replace compared; the IDs builds give the later layers' assets of one ID, and chunks at one path
 /// </summary>
 public static class ModConflicts
 {
@@ -96,7 +103,8 @@ public static class ModConflicts
         }
 
         progress?.Report(1);
-        return new ModConflictReport(conflicts, ChunkPathCollisions(project), ModIds.FindCollisions(project));
+        var ids = ModIds.FindCollisions(project);
+        return new ModConflictReport(conflicts, ChunkPathCollisions(project), ids, ModIds.NewIds(project, ids));
     }
 
     private static IEnumerable<ModConflict> Of(TT_Lab.Project.Project project, IAsset asset, IReadOnlyList<LayerOverride> layers, IReadOnlyDictionary<string, string> names)

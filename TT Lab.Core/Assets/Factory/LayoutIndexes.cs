@@ -34,7 +34,7 @@ public sealed class LayoutIndexes
         _chunk = chunk;
         var kinds = resources.Where(asset => asset.LayoutID is >= 0 and < LayoutCount)
             .GroupBy(asset => (Layout: asset.LayoutID!.Value, asset.Section))
-            .ToDictionary(kind => kind.Key, kind => kind.OrderBy(asset => asset.ID).ToList());
+            .ToDictionary(kind => kind.Key, kind => kind.OrderBy(Mods.IdRemap.BuildIdOf).ToList());
         foreach (var ((layout, _), elements) in kinds)
         {
             for (var index = 0; index < elements.Count; index++)

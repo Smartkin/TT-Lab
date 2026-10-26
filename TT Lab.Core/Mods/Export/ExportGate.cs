@@ -22,11 +22,11 @@ namespace TT_Lab.Mods.Export;
 // the assets a mod no longer has); an ID, name, version or range that isn't one, a range not taking the version the project has; editors with
 // unsaved changes; a version of the game without a release record, a mod of other releases than the project's; links of the exported files to
 // what the mod won't have (an asset of a package left out, one the project doesn't have, a package of nothing, a name left of a package the
-// export renames; not what assets keep in their parameters, which model Blender made a material for); IDs of the project's new assets the mods
-// it depends on have, chunks at a path one of theirs has; plugins whose core parts can't go in; the engine's changes; entries the package can't
-// have (longer than 200 characters among them); a package named like the mod's. Warnings: a version that isn't past the last exported one,
-// data files skipped as identical, packages' own overrides left out, packages left out or empty, versions with something exported that the mod
-// names no release for, references naming what the mod won't have
+// export renames; not what assets keep in their parameters, which model Blender made a material for); chunks at a path one of the mods it
+// depends on has; plugins whose core parts can't go in; the engine's changes; entries the package can't have (longer than 200 characters among
+// them); a package named like the mod's. Warnings: a version that isn't past the last exported one, data files skipped as identical,
+// packages' own overrides left out, packages left out or empty, versions with something exported that the mod names no release for,
+// references naming what the mod won't have, the project's new assets of an ID one of the mods' has (builds give them other IDs)
 public static class ExportGate
 {
     // So many links in a message, the rest counted
@@ -216,8 +216,8 @@ public static class ExportGate
         }
     }
 
-    // IDs of the project's new assets that assets of the mods it depends on have, chunks of its own at a path one of theirs has: the game
-    // tells them apart by their IDs and paths alone (ModConflicts, the mods design's 3.6)
+    // Chunks of its own at a path one of the mods it depends on has: the game tells them apart by their paths alone (ModConflicts, the mods
+    // design's 3.6). Its new assets of an ID one of theirs has are told: builds give them other IDs (M12), the mod keeps their own
     private static void CheckCollisions(ExportPlan plan, List<ExportProblem> problems, CancellationToken cancel)
     {
         if (plan.Project is not TT_Lab.Project.Project project || project.LoadedMods.Count == 0)
@@ -227,9 +227,9 @@ public static class ExportGate
 
         var report = ModConflicts.Compute(project, null, cancel);
         bool IsOwn(LayerAsset asset) => asset.Mod == null && !RetailPackages.IsRetail(asset.Asset);
-        foreach (var collision in report.Ids.Where(collision => collision.Assets.Any(IsOwn)))
+        foreach (var given in report.NewIds.Where(given => IsOwn(given.Asset)))
         {
-            problems.Add(ExportProblem.Error($"{collision.Description}: give the project's one another ID"));
+            problems.Add(ExportProblem.Warning($"{given.Description} (the mod keeps its own ID, installs give it another)"));
         }
 
         foreach (var collision in report.ChunkPaths.Where(collision => collision.Chunks.Any(IsOwn)))

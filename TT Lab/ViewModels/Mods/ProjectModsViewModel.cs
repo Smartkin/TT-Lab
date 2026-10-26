@@ -295,9 +295,16 @@ public sealed partial class ProjectModsViewModel : ReactiveObject
                 Conflicts.Add(new ModConflictRow(KindOf(conflict.Kind), conflict.Description));
             }
 
-            ConflictsStatus = report.Conflicts.Count == 0 && report.Blocking.Count == 0
+            // The game tells assets apart by their IDs: builds give a later layer's of an earlier layer's ID another
+            foreach (var given in report.NewIds)
+            {
+                Conflicts.Add(new ModConflictRow(GivenNewId, given.Description));
+            }
+
+            ConflictsStatus = report.Conflicts.Count == 0 && report.NewIds.Count == 0 && report.Blocking.Count == 0
                 ? "The mods don't set each other's values, nothing keeps them from being built together"
                 : $"{Count(report.Conflicts.Count, "value")} the mods set differently or pass over" +
+                  (report.NewIds.Count > 0 ? $", {Count(report.NewIds.Count, "asset")} given new IDs" : string.Empty) +
                   (report.Blocking.Count > 0 ? $", {Count(report.Blocking.Count, "thing")} keeping them from being built together" : string.Empty);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
@@ -410,6 +417,9 @@ public sealed partial class ProjectModsViewModel : ReactiveObject
 
         Summary = "Nothing changed: " + (problems.Count == 1 ? "see why below" : $"see the {problems.Count} reasons below");
     }
+
+    // The kind of the rows of assets builds give new IDs
+    internal const string GivenNewId = "New ID";
 
     private static string KindOf(ModConflictKind kind) => kind switch
     {
