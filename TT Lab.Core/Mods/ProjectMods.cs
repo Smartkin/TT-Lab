@@ -462,6 +462,14 @@ public static class ProjectMods
             {
                 problems.Add(engine);
             }
+
+            // The project wouldn't open needing a plugin TT Lab hasn't loaded: until mods' carried parts load (P9, M10), only installed ones do
+            var plugins = ProjectPlugins.Problems(manifest.Plugins.Select(plugin => new PluginNeed(plugin.Id, plugin.Id, plugin.Version, $"the mod {manifest.Name} carries it")).ToList(),
+                ProjectPlugins.CurrentCatalog);
+            if (plugins.Count > 0)
+            {
+                problems.Add($"{manifest.Name} needs plugins TT Lab hasn't loaded: {string.Join("; ", plugins)} (Tools > Plugins installs plugins, which load as TT Lab starts)");
+            }
         }
 
         var manifests = after.Select(mod => mod.Manifest).ToList();

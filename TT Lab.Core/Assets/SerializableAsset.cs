@@ -237,6 +237,9 @@ public abstract class SerializableAsset : IAsset
             return;
         }
 
+        // The project records the plugin of an asset's type the first time one is written
+        ProjectPlugins.Note(this);
+
         // The game's assets save into the project's overrides of them while their packages are read-only
         if (OverrideWriter.Takes(this))
         {

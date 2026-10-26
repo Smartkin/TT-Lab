@@ -69,7 +69,7 @@ public static class BuildSteps
     // The steps a build of the project runs, in their order
     internal static IReadOnlyList<BuildStep> For(IProject project)
     {
-        var needed = PluginNeeds.Of(project.AssetManager).Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
+        var needed = PluginNeeds.Of(project).Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
         return _steps.Select(step => (Step: step, Owner: OwnerOf(step)))
             .Where(step => step.Owner == null || needed.Contains(step.Owner.Id))
             .OrderBy(step => step.Step.Order)

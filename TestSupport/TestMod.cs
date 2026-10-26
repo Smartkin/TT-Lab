@@ -59,6 +59,9 @@ public sealed class TestMod
 
     public EngineManifest? Engine { get; set; }
 
+    // The plugins its manifest says it carries (their parts aren't written, nothing loads them)
+    public IReadOnlyList<ModPlugin> Plugins { get; set; } = [];
+
     // The package's entries outside its packages (the engine's files), written into the mod's folder and packed with it
     public Dictionary<string, byte[]> Entries { get; } = new(StringComparer.Ordinal);
 
@@ -73,6 +76,7 @@ public sealed class TestMod
         Packages = Packages,
         Releases = Releases,
         Dependencies = Dependencies,
+        Plugins = Plugins,
         Engine = Engine
     };
 

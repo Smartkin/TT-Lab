@@ -9,17 +9,30 @@ using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 using TT_Lab.Assets;
 using TT_Lab.Plugins;
+using TT_Lab.Project;
 
 namespace TT_Lab.ViewModels.Plugins;
 
-// A plugin of the Plugins window: what it is, where it's from, its parts, whether it's loaded or why not, what it adds, and enabling,
-// disabling and uninstalling it for the next start
+// A plugin of the Plugins window: what it is, where it's from, its parts, whether it's loaded or why not, what it adds, whether the open
+// project needs it and why, marking it as needed by the project, and enabling, disabling and uninstalling it for the next start
 public sealed partial class PluginRow : ReactiveObject
 {
     private readonly PluginsViewModel _window;
 
     [Reactive(SetModifier = AccessModifier.Private)]
     private string _stateText = string.Empty;
+
+    [Reactive(SetModifier = AccessModifier.Private)]
+    private string _neededText = string.Empty;
+
+    [Reactive(SetModifier = AccessModifier.Private)]
+    private bool _isMarkedNeeded;
+
+    [Reactive(SetModifier = AccessModifier.Private)]
+    private bool _canMarkNeeded;
+
+    [Reactive(SetModifier = AccessModifier.Private)]
+    private bool _hasProject;
 
     [Reactive(SetModifier = AccessModifier.Private)]
     private bool _isDisabled;
@@ -36,6 +49,7 @@ public sealed partial class PluginRow : ReactiveObject
         Manifest = manifest ?? entry?.Manifest;
         ToggleCommand = ReactiveCommand.Create(() => _window.SetDisabled(this, !IsDisabled));
         UninstallCommand = ReactiveCommand.CreateFromTask(() => _window.UninstallAsync(this));
+        MarkNeededCommand = ReactiveCommand.Create(() => _window.SetNeeded(this, !IsMarkedNeeded));
     }
 
     public string Id { get; }
@@ -100,8 +114,24 @@ public sealed partial class PluginRow : ReactiveObject
 
     public ReactiveCommand<Unit, Unit> UninstallCommand { get; }
 
+    public bool HasNeededText => !string.IsNullOrEmpty(NeededText);
+
+    // The project's mark of a plugin it has no assets of (one whose build steps or formats it uses), which opening it then needs
+    public string MarkNeededHint => "The open project records it as needed, it doesn't open without it, whether it has assets of the plugin's types or not";
+
+    public ReactiveCommand<Unit, Unit> MarkNeededCommand { get; }
+
     internal void Refresh(PluginsFile settings, bool pending, bool installedSinceStart, bool uninstalled)
     {
+        var project = _window.Project;
+        HasProject = project != null;
+        var why = project == null ? null : ProjectPlugins.WhyNeeded(project, Id);
+        NeededText = why == null ? string.Empty : $"Needed by {project!.Name}: {why}";
+        IsMarkedNeeded = project is TT_Lab.Project.Project own && own.Plugins.Any(plugin => plugin.Id == Id && plugin.Explicit);
+        // An open project's marked plugins are loaded: it doesn't open otherwise
+        CanMarkNeeded = project is { IsComposed: false } && (Entry?.State == PluginState.Loaded || IsMarkedNeeded);
+        this.RaisePropertyChanged(nameof(HasNeededText));
+
         var disabledAtStart = Entry?.State == PluginState.Disabled;
         IsDisabled = settings.IsDisabled(Id);
         WaitsForRestart = pending || installedSinceStart || uninstalled || (Entry != null && IsDisabled != disabledAtStart);
@@ -176,6 +206,9 @@ public sealed partial class PluginsViewModel : ReactiveObject
         Reload();
     }
 
+    // The open project, whose needs the rows say and whose marks they change
+    internal IProject? Project => ProjectContext.Current;
+
     // The zip and the folder to install, which the dialogue picks with its window and tests give
     internal Func<Task<string?>> PickFile { get; set; } = () => Task.FromResult<string?>(null);
 
@@ -238,6 +271,27 @@ public sealed partial class PluginsViewModel : ReactiveObject
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             Summary = $"{manifest.Name} couldn't be installed: {exception.Message}";
+        }
+
+        Reload();
+    }
+
+    // Writes the open project's file at once: what it needs is the project's, not the next start's
+    internal void SetNeeded(PluginRow row, bool needed)
+    {
+        if (Project is not { } project)
+        {
+            return;
+        }
+
+        try
+        {
+            ProjectPlugins.Mark(project, row.Id, needed);
+            Summary = needed ? $"{project.Name} needs {row.Name}, it doesn't open without it" : $"{project.Name} doesn't mark {row.Name} as needed any more";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Summary = $"{project.Name}'s file couldn't record it: {exception.Message}";
         }
 
         Reload();

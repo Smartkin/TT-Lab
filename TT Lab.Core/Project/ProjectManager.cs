@@ -376,6 +376,8 @@ namespace TT_Lab.Project
                     return;
                 }
 
+                // Once the mods' manifests are there, before any asset file is read or the game's packages unpacked
+                CheckPlugins(projectFile);
                 if (!await UnpackRetailAssetsIfMissingAsync(projectFile))
                 {
                     return;
@@ -395,18 +397,52 @@ namespace TT_Lab.Project
             }
             catch (ProjectException ex)
             {
-                ReportOpeningError(ex.Message);
+                ReportOpeningError(ex.Message + ExplainedUnknownType(ex));
             }
             catch (Exception ex)
             {
                 Log.WriteLine(ex.ToString(), Log.LogType.Debug);
                 // The assets are read in parallel, an unreadable file comes wrapped
-                ReportOpeningError((ex is AggregateException aggregate ? aggregate.Flatten().InnerExceptions[0] : ex).Message);
+                var failure = ex is AggregateException aggregate ? aggregate.Flatten().InnerExceptions[0] : ex;
+                ReportOpeningError(failure.Message + ExplainedUnknownType(failure));
             }
             finally
             {
                 IsOpeningProject = false;
             }
+        }
+
+        /// <summary>
+        /// What TT Lab found of the plugins, which says why one a project needs isn't loaded: the process's (TT Lab's at start-up), tests give
+        /// their own
+        /// </summary>
+        internal Plugins.PluginCatalog? PluginCatalog { get; set; }
+
+        private Plugins.PluginCatalog? Catalog => PluginCatalog ?? Plugins.PluginCatalog.Current;
+
+        // A project needing plugins this process hasn't loaded doesn't open, naming each with why (ProjectPlugins)
+        private void CheckPlugins(string projectFile)
+        {
+            var stored = Project.ReadProjectFile(projectFile);
+            if (stored.Version == Project.CURRENT_VERSION && ProjectPlugins.WhyNotOpenable(stored, Catalog) is { } why)
+            {
+                throw new ProjectException(why);
+            }
+        }
+
+        // An asset file of a type TT Lab doesn't make assets of, told with the plugin TT Lab found that defines it: a project's file that
+        // doesn't record the plugin (its assets copied in), which the needs' check passed
+        private string ExplainedUnknownType(Exception exception)
+        {
+            for (var inner = exception; inner != null; inner = inner.InnerException)
+            {
+                if (inner is UnknownAssetTypeException unknown)
+                {
+                    return ProjectPlugins.Explained(unknown, Catalog);
+                }
+            }
+
+            return string.Empty;
         }
 
         /// <summary>
