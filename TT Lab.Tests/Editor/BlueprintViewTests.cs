@@ -405,6 +405,30 @@ public sealed class BlueprintViewTests : IDisposable
         }
     }
 
+    // A picker asked of a card the canvas hasn't made yet opens once its view is made: the view is made in the change asking for it, which it
+    // never heard, so the picker never opened and the card went on asking for it
+    [AvaloniaFact]
+    public void APickerAskedOfACardNotMadeYetOpens()
+    {
+        var script = Largest();
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var view = _editors.ShowFirstLayout(editor, BehaviourEditorMode.Blueprint);
+        var (child, condition) = (editor.Blueprint!.Cards[^1], editor.Blueprint.Cards[^2]);
+        Assert.False(Cards(view).Single(card => card.Card == child).IsMade);
+        Assert.False(Cards(view).Single(card => card.Card == condition).IsMade);
+
+        child.IsPickingChild = true;
+        condition.IsPickingCondition = true;
+
+        WaitFor(() => Within<StateCardView>(view, child).ChildFlyout is { IsOpen: true }, "The child behaviour picker never opened");
+        WaitFor(() => Within<StateCardView>(view, condition).ConditionFlyout is { IsOpen: true }, "The condition picker never opened");
+        Within<StateCardView>(view, child).ChildFlyout!.Hide();
+        Within<StateCardView>(view, condition).ConditionFlyout!.Hide();
+        Render();
+        Assert.False(child.IsPickingChild);
+        Assert.False(condition.IsPickingCondition);
+    }
+
     // The largest graph's blueprint shows within the bound the design gives a headless run (300 ms in the app), its first layout making only
     // the cards the canvas shows, and an edit's round trip (the edit, the script set, its model, the cards diffed) within its own (30 ms in
     // the app)
