@@ -202,8 +202,8 @@ public static class ChunkTakeOut
 
     /// <summary>
     /// Puts an instance taken out of its chunk back among its resources: one of the game's where the game's chunk has it among the instances
-    /// it keeps (so the project's override of the chunk has nothing left of it), another at the end. The chunk's editors close first, asking
-    /// about their unsaved changes, and the chunk is saved. False when it wasn't put back
+    /// it keeps, ahead of what the project added (so the project's override of the chunk has nothing left of it), another at the end. The
+    /// chunk's editors close first, asking about their unsaved changes, and the chunk is saved. False when it wasn't put back
     /// </summary>
     public static async Task<bool> PutBackAsync(IAsset instance)
     {
@@ -231,7 +231,9 @@ public static class ChunkTakeOut
         return true;
     }
 
-    // Where the layers below the project's have it, after what they have before it: else the end
+    // Where the layers below the project's have it: before the first of what they have after it that's listed, else right after the last of
+    // what they have before it, ahead of what the project appended (the list stays the one below with some taken out and others appended,
+    // which the chunk's override keeps as operations, LayerDiff). One the layers below haven't got goes at the end
     private static int PlaceOf(LevelChunk chunk, LabURI uri)
     {
         if (!PackageAccess.IsLayered(chunk) || ProjectContext.Current is not { } project)
@@ -249,6 +251,12 @@ public static class ChunkTakeOut
 
         var after = below.Skip(index + 1).ToHashSet();
         var place = chunk.ChunkResources.FindIndex(resource => after.Contains(resource.ToString()));
-        return place < 0 ? chunk.ChunkResources.Count : place;
+        if (place >= 0)
+        {
+            return place;
+        }
+
+        var before = below.Take(index).ToHashSet();
+        return chunk.ChunkResources.FindLastIndex(resource => before.Contains(resource.ToString())) + 1;
     }
 }

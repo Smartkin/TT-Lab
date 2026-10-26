@@ -233,6 +233,35 @@ public sealed class ChunkTakeOutTests : IDisposable
         Assert.Equal([first.URI, second.URI, third.URI, added.URI], beach.ChunkResources);
     }
 
+    // The game's last instance put back after the project added others goes ahead of them, after the game's one before it: the chunk's
+    // override stays the game's list with additions appended, not the whole list
+    [Fact]
+    public async Task TheGamesLastInstanceIsPutBackAheadOfWhatWasAdded()
+    {
+        var first = AddCrab("Crab 0", 0);
+        var second = AddCrab("Crab 1", 1);
+        var beach = AddChunk(Beach, "beach", Project.Ps2Package, first, second);
+        WriteRetail();
+        Assert.True(await ChunkTakeOut.TakeOutAsync([second]));
+        var added = MakeIn(beach, "Crab 2");
+        beach.ChunkResources.Add(added.URI);
+        beach.Save();
+
+        Assert.True(await ChunkTakeOut.PutBackAsync(second));
+
+        Assert.Equal([first.URI, second.URI, added.URI], beach.ChunkResources);
+        var resources = OverrideFile.Read(OverridePath(beach)).Delta;
+        Assert.DoesNotContain(nameof(LevelChunk.ChunkResources), resources.Set.Keys);
+        var list = resources.Lists[nameof(LevelChunk.ChunkResources)];
+        Assert.Empty(list.Remove);
+        Assert.Equal([added.URI], list.Add.Select(element => new LabURI((string)element["_uri"]!)));
+
+        // With none of the game's left before it either it goes first
+        Assert.True(await ChunkTakeOut.TakeOutAsync([first, second]));
+        Assert.True(await ChunkTakeOut.PutBackAsync(second));
+        Assert.Equal([second.URI, added.URI], beach.ChunkResources);
+    }
+
     // A placeholder a game's holder links to in place of what's deleted is the project's, under the game's package's name
     [Fact]
     public async Task AGamesHolderGetsTheProjectsPlaceholder()
