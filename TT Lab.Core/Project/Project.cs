@@ -1854,29 +1854,11 @@ public class Project : IProject
     // Writes the PS2 image of a folder: PS2ImageMaker's native packer, which tests stand in for (their output has no native libraries)
     internal Action<string, string> MakePs2Image { get; set; } = MakePs2ImageNatively;
 
-    // The native packer has one packing and its progress for the whole process
-    private static readonly object Ps2ImagePacking = new();
-
+    // An image growing past what the folder's files make stops with an error (Ps2ImagePacker)
     private static void MakePs2ImageNatively(string folder, string imagePath)
     {
-        lock (Ps2ImagePacking)
-        {
-            // Its progress starts over (StartPacking clears what the last packing left): whatever finished is this packing's, however
-            // late its thread starts or quickly it's done
-            var progress = Ps2ImageMaker.StartPacking(folder, imagePath);
-            var reported = new ProgressTenths();
-            while (!progress.Finished && progress.ProgressS != Ps2ImageMaker.ProgressState.Failed)
-            {
-                Thread.Sleep(TimeSpan.FromSeconds(0.5));
-                progress = Ps2ImageMaker.PollProgress();
-                reported.Report(progress.ProgressPercentage);
-            }
-
-            if (progress.ProgressS == Ps2ImageMaker.ProgressState.Failed)
-            {
-                throw new System.IO.IOException($"PS2ImageMaker couldn't make the image of {folder}" + (string.IsNullOrEmpty(progress.File) ? "" : $", it stopped at {progress.File}"));
-            }
-        }
+        var reported = new ProgressTenths();
+        Ps2ImagePacker.Native.Pack(folder, imagePath, progress => reported.Report(progress));
     }
 
     // Every tenth of the way is enough to see it moving
