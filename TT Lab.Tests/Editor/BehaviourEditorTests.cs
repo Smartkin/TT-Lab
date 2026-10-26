@@ -86,12 +86,19 @@ public sealed class BehaviourEditorTests : IDisposable
 
     private BehaviourEditorView Show(BehaviourEditorViewModel editor)
     {
+        var view = ShowFirstLayout(editor);
+        // Shown once it's loaded, which activates it
+        WaitFor(() => view.IsLoaded);
+        return view;
+    }
+
+    // The editor in a window as the window's first layout pass leaves it
+    private BehaviourEditorView ShowFirstLayout(BehaviourEditorViewModel editor)
+    {
+        _window?.Close();
         _window = new Window { Content = new ContentControl { Content = editor }, Width = 900, Height = 900 };
         _window.Show();
-        BehaviourEditorView? view = null;
-        // Shown once it's loaded, which activates it
-        WaitFor(() => (view = _window.GetVisualDescendants().OfType<BehaviourEditorView>().FirstOrDefault()) is { IsLoaded: true });
-        return view!;
+        return _window.GetVisualDescendants().OfType<BehaviourEditorView>().Single();
     }
 
     // The editor's code view once its completion is set up and the session checked the script the first time
@@ -158,6 +165,41 @@ public sealed class BehaviourEditorTests : IDisposable
         Assert.False(inline.ShowsBlueprint);
         Assert.Null(inline.Session);
         Assert.Null(inline.Code.Session);
+    }
+
+    // The view is laid out for its mode from its first layout pass, before it's loaded and activated: in Code mode the blueprint's canvas
+    // lays no card out (that pass made and measured the card of every state) until the blueprint shows; the code's view is made in every
+    // mode, of no height until the view is loaded where it isn't shown, and gets the script's text
+    [AvaloniaFact]
+    public void TheModeIsLaidOutFromTheFirstLayoutPass()
+    {
+        Preferences.SetPreference(UiPreferences.BehaviourEditorMode, "Code");
+        var script = BlueprintEditors.Largest(20);
+        var (_, editor) = Open(BehaviourGraphData.LayoutOf(script), script);
+        var view = ShowFirstLayout(editor);
+
+        Assert.False(view.IsLoaded);
+        Assert.False(view.BlueprintHalf.IsVisible);
+        Assert.Empty(BlueprintEditors.Containers(view));
+        Assert.NotNull(view.CodeEditor);
+        WaitFor(() => view.IsLoaded && view.CodeEditor!.Document.Text == script);
+        Assert.Empty(BlueprintEditors.Containers(view));
+        Assert.Equal(20, editor.Blueprint!.Cards.Count);
+
+        editor.Mode = BehaviourEditorMode.Blueprint;
+        WaitFor(() => BlueprintEditors.Containers(view).Count() == 20);
+        Assert.False(view.CodeHalf.IsVisible);
+
+        Preferences.SetPreference(UiPreferences.BehaviourEditorMode, "Blueprint");
+        (_, editor) = Open(BehaviourGraphData.LayoutOf(script), script);
+        view = ShowFirstLayout(editor);
+        Assert.True(view.BlueprintHalf.IsVisible);
+        Assert.True(view.CodeHalf.IsVisible);
+        Assert.Equal(new GridLength(0), view.Halves.RowDefinitions[2].Height);
+        Assert.NotNull(view.CodeEditor);
+        Assert.Equal(20, BlueprintEditors.Containers(view).Count());
+        WaitFor(() => view.IsLoaded && view.CodeEditor!.Document.Text == script);
+        Assert.False(view.CodeHalf.IsVisible);
     }
 
     // F2 on an execute's target opens the rename box, which says why a name taken can't be the state's; Enter renames the state in the

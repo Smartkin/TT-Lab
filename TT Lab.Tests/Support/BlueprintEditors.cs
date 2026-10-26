@@ -15,6 +15,7 @@ using TT_Lab.Blueprints;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Behaviour;
 using TT_Lab.Views.Editors.Behaviour;
+using TT_Lab.Views.Editors.Behaviour.Blueprint;
 using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.Tests.Support;
@@ -151,20 +152,31 @@ internal sealed class BlueprintEditors : IDisposable
         return (document, Assert.IsType<BehaviourEditorViewModel>(Assert.Single(document.SideEditors)));
     }
 
-    // The editor in a window, its view once it's loaded and its canvas's cards are laid out
+    // The editor in a window, its view once it's loaded and its canvas's cards are laid out, every card's view made (the ones the canvas doesn't
+    // show are made while the UI thread is idle)
     public BehaviourEditorView Show(BehaviourEditorViewModel editor, BehaviourEditorMode mode = BehaviourEditorMode.Both, int width = 1200, int height = 900)
+    {
+        var view = ShowFirstLayout(editor, mode, width, height);
+        WaitFor(() => view.IsLoaded);
+        WaitFor(() => Containers(view).Count() == editor.Blueprint!.Items.Count && Containers(view).All(container => container.Bounds.Height > 0));
+        WaitFor(() => Cards(view).All(card => card.IsMade));
+        return view;
+    }
+
+    // The editor in a window as the window's first layout pass leaves it
+    public BehaviourEditorView ShowFirstLayout(BehaviourEditorViewModel editor, BehaviourEditorMode mode, int width = 1200, int height = 900)
     {
         editor.Mode = mode;
         _window?.Close();
         _window = new Window { Content = new ContentControl { Content = editor }, Width = width, Height = height };
         _window.Show();
-        BehaviourEditorView? view = null;
-        WaitFor(() => (view = _window.GetVisualDescendants().OfType<BehaviourEditorView>().FirstOrDefault()) is { IsLoaded: true });
-        WaitFor(() => Containers(view!).Count() == editor.Blueprint!.Items.Count && Containers(view!).All(container => container.Bounds.Height > 0));
-        return view!;
+        return _window.GetVisualDescendants().OfType<BehaviourEditorView>().Single();
     }
 
     public static IEnumerable<ItemContainer> Containers(Visual view) => view.GetVisualDescendants().OfType<ItemContainer>();
+
+    // The cards on the canvas, their views made or not yet
+    public static IEnumerable<LazyCard> Cards(Visual view) => view.GetVisualDescendants().OfType<LazyCard>();
 
     public static ItemContainer ContainerOf(Visual view, object item) => Containers(view).Single(container => container.DataContext == item);
 
