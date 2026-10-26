@@ -360,19 +360,66 @@ public sealed class BlueprintViewTests : IDisposable
         Assert.Empty(errors.Lines);
     }
 
-    // The largest graph's blueprint shows within the bound the design gives a headless run (300 ms in the app), and an edit's round trip
-    // (the edit, the script set, its model, the cards diffed) within its own (30 ms in the app)
+    // A card's view is made once the canvas shows the card, the others a few at a time while the UI thread is idle: making every card of
+    // the largest graph took most of the time opening it. Until then a card is as big as the metrics make it, its anchors where its
+    // connectors put them once it's made
+    [AvaloniaFact]
+    public void CardsAreMadeOnceTheCanvasShowsThem()
+    {
+        var script = Largest();
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var view = _editors.ShowFirstLayout(editor, BehaviourEditorMode.Blueprint);
+        var canvas = editor.Blueprint!;
+        var shown = new Rect(view.Blueprint.Editor.ViewportLocation, view.Blueprint.Editor.ViewportSize);
+        var made = Cards(view).Where(card => card.IsMade).Select(card => card.Card!).ToList();
+
+        Assert.Equal(59, Cards(view).Count());
+        Assert.InRange(made.Count, 1, 20);
+        Assert.All(canvas.Cards, card => Assert.Equal(card.Bounds.Intersects(shown), made.Contains(card)));
+        Assert.All(Cards(view).Where(card => !card.IsMade), card => Assert.Equal(card.Card!.Size, card.Bounds.Size));
+        var estimated = canvas.Cards.ToDictionary(card => card, LazyCard.AnchorsOf);
+        AssertAnchors(estimated);
+
+        WaitFor(() => Cards(view).All(card => card.IsMade));
+        AssertAnchors(estimated);
+        var model = AgentLabScript.Parse(script);
+        Assert.All(canvas.Cards, card => Assert.Equal(BlueprintMetrics.CardHeight(model.Behaviour!.FindState(card.Name)!), Within<StateCardView>(view, card).Bounds.Height));
+
+        // A card moved while its view isn't made takes its anchors along, the connectors' are the same once it's made
+        var far = canvas.Cards.Last();
+        view = _editors.ShowFirstLayout(editor, BehaviourEditorMode.Blueprint);
+        Assert.False(Cards(view).Single(card => card.Card == far).IsMade);
+        far.Location += new Vector(40, 30);
+        estimated = canvas.Cards.ToDictionary(card => card, LazyCard.AnchorsOf);
+        AssertAnchors(estimated);
+        WaitFor(() => Cards(view).All(card => card.IsMade));
+        AssertAnchors(estimated);
+
+        static void AssertAnchors(Dictionary<StateCardViewModel, (Point Input, IReadOnlyList<Point> Pins)> anchors)
+        {
+            foreach (var (card, (input, pins)) in anchors)
+            {
+                Assert.Equal(input, card.InputAnchor);
+                Assert.Equal(pins, card.Rows.Select(row => row.OutputAnchor));
+            }
+        }
+    }
+
+    // The largest graph's blueprint shows within the bound the design gives a headless run (300 ms in the app), its first layout making only
+    // the cards the canvas shows, and an edit's round trip (the edit, the script set, its model, the cards diffed) within its own (30 ms in
+    // the app)
     [AvaloniaFact]
     public void TheLargestGraphShowsAndEditsQuickly()
     {
         var script = Largest();
         var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
         var watch = Stopwatch.StartNew();
-        _editors.Show(editor, BehaviourEditorMode.Blueprint, 1600, 1000);
-        Render();
+        var firstLayout = _editors.ShowFirstLayout(editor, BehaviourEditorMode.Blueprint, 1600, 1000);
         var shown = watch.Elapsed;
         Assert.Equal(59, editor.Blueprint!.Cards.Count);
         Assert.True(shown < TimeSpan.FromSeconds(3), $"The blueprint of 59 states took {shown.TotalMilliseconds} ms to show");
+        Assert.InRange(Cards(firstLayout).Count(card => card.IsMade), 1, 30);
+        WaitFor(() => firstLayout.IsLoaded && Cards(firstLayout).All(card => card.IsMade));
 
         var card = editor.Blueprint.CardOf("State_30")!;
         var row = card.Rows[0];

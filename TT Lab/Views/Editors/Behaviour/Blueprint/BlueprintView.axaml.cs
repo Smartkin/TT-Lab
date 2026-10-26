@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nodify;
 using TT_Lab.Controls;
@@ -18,11 +20,18 @@ namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 /// </summary>
 public partial class BlueprintView : UserControl
 {
+    // How long the cards made while the UI thread is idle take at a time, the frame after it measuring them
+    private static readonly TimeSpan IdleMaking = TimeSpan.FromMilliseconds(4);
+
+    // The cards whose views aren't made yet (LazyCard)
+    private readonly List<LazyCard> _unmade = [];
     private BlueprintViewModel? _canvas;
+    private bool _makingLater;
 
     public BlueprintView()
     {
         InitializeComponent();
+        Editor.ViewportUpdated += (_, _) => MakeShownCards();
         Minimap.Zoom += OnMinimapZoom;
         PriorityBox.KeyDown += OnPriorityKeyDown;
         PriorityBox.LostFocus += (_, _) => CommitPriority(PriorityBox);
@@ -58,6 +67,96 @@ public partial class BlueprintView : UserControl
             _canvas.BringIntoViewRequested += OnBringIntoViewRequested;
         }
     }
+
+    /// <summary>
+    /// A card whose view isn't made: made now when the canvas shows it, else once the UI thread is idle
+    /// </summary>
+    internal void Track(LazyCard card)
+    {
+        if (card.IsMade)
+        {
+            return;
+        }
+
+        if (!_unmade.Contains(card))
+        {
+            _unmade.Add(card);
+        }
+
+        if (ShownArea() is { } shown && card.Card is { } model && model.Bounds.Intersects(shown))
+        {
+            card.Make();
+            return;
+        }
+
+        MakeLater();
+    }
+
+    internal void Forget(LazyCard card) => _unmade.Remove(card);
+
+    // What the canvas shows, in its own coordinates: none until it's laid out
+    private Rect? ShownArea()
+    {
+        var size = Editor.ViewportSize;
+        return size.Width > 0 && size.Height > 0 ? new Rect(Editor.ViewportLocation, size) : null;
+    }
+
+    // The cards coming into what the canvas shows are made right away: told while the canvas is laid out, they're laid out in the same pass
+    private void MakeShownCards()
+    {
+        if (_unmade.Count == 0 || ShownArea() is not { } shown)
+        {
+            return;
+        }
+
+        foreach (var card in _unmade.ToList())
+        {
+            if (card.Card is { } model && model.Bounds.Intersects(shown))
+            {
+                card.Make();
+            }
+        }
+    }
+
+    private void MakeLater()
+    {
+        if (_makingLater || _unmade.Count == 0)
+        {
+            return;
+        }
+
+        _makingLater = true;
+        Dispatcher.UIThread.Post(MakeIdleCards, DispatcherPriority.Background);
+    }
+
+    // The cards nearest to what the canvas shows first, a few at a time, so the frames in between stay short. One without its card yet is
+    // tracked again once it has it
+    private void MakeIdleCards()
+    {
+        _makingLater = false;
+        if (VisualRoot == null)
+        {
+            return;
+        }
+
+        _unmade.RemoveAll(card => card.Card == null);
+        var middle = ShownArea()?.Center ?? default;
+        var watch = Stopwatch.StartNew();
+        while (_unmade.Count > 0)
+        {
+            var nearest = _unmade.MinBy(card => DistanceSquared(card.Card!.Bounds.Center, middle))!;
+            nearest.Make();
+            _unmade.Remove(nearest);
+            if (watch.Elapsed >= IdleMaking)
+            {
+                break;
+            }
+        }
+
+        MakeLater();
+    }
+
+    private static double DistanceSquared(Point from, Point to) => (from.X - to.X) * (from.X - to.X) + (from.Y - to.Y) * (from.Y - to.Y);
 
     private void OnFitRequested() => Editor.FitToScreen();
 

@@ -188,8 +188,9 @@
                                  RemoveConnectionCommand="{Binding DisconnectCommand}"
                                  MinViewportZoom="0.1" MaxViewportZoom="2">
                 <nodify:NodifyEditor.DataTemplates>
+                    <!-- A card's view is made once the canvas shows it, or the UI thread is idle -->
                     <DataTemplate DataType="blueprint:StateCardViewModel">
-                        <views:StateCardView/>
+                        <views:LazyCard/>
                     </DataTemplate>
                     <DataTemplate DataType="blueprint:GroupFrameViewModel">
                         <views:GroupFrameView/>
