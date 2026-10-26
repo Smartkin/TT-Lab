@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Reactive;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using Dock.Model.ReactiveUI.Controls;
 using ReactiveUI;
@@ -41,13 +42,13 @@ public sealed class NotesPanelViewModel : Document
     public void Refresh()
     {
         Follow();
-        Notes.Clear();
         if (ProjectContext.Current is not { } project)
         {
-            Status = "No project is open";
+            Clear();
             return;
         }
 
+        Notes.Clear();
         foreach (var note in project.AssetManager.GetAllAssetsOf<Note>().OrderBy(note => note.Chunk, StringComparer.Ordinal).ThenBy(note => note.Alias, StringComparer.Ordinal))
         {
             var data = (NoteData)note.GetData();
@@ -55,6 +56,12 @@ public sealed class NotesPanelViewModel : Document
         }
 
         Status = Notes.Count == 1 ? "1 note" : $"{Notes.Count} notes";
+    }
+
+    private void Clear()
+    {
+        Notes.Clear();
+        Status = "No project is open";
     }
 
     public void Open(NoteRow row)
@@ -72,7 +79,8 @@ public sealed class NotesPanelViewModel : Document
 
         _followed = manager;
         manager.ProjectReady += _ => Dispatcher.UIThread.Post(Refresh);
-        manager.ProjectClosing += () => Dispatcher.UIThread.Post(Refresh);
+        // The project is still the open one while it closes
+        manager.ProjectClosing += () => Dispatcher.UIThread.Post(Clear);
     }
 }
 
@@ -80,5 +88,5 @@ public sealed record NoteRow(Note Note, string Where, string FirstLine, UInt32 C
 {
     public string Name => Note.Alias;
 
-    public IBrush Brush { get; } = new SolidColorBrush(NoteColorFieldViewModel.ToShown(Color));
+    public IBrush Brush { get; } = new ImmutableSolidColorBrush(NoteColorFieldViewModel.ToShown(Color));
 }

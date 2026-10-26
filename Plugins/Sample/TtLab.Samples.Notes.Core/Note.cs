@@ -58,7 +58,7 @@ public sealed class Note : SerializableAsset
 [ReferencesAssets]
 public sealed class NoteData : AbstractAssetData
 {
-    // The color's editor, which the editor part registers: the core part names it, it can't use TT Lab's editor
+    // The color's editor by its key, which the editor part registers: the core part can't name a type of TT Lab's editor
     public const string ColorEditor = NotesCore.PluginId + "/color";
 
     public const UInt32 DefaultColor = 0xF7D354;

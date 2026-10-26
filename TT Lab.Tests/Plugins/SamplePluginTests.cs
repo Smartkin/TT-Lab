@@ -1,6 +1,11 @@
 using System.Text;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
+using TT_Lab.AssetData;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Raw;
@@ -8,6 +13,7 @@ using TT_Lab.Plugins;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Editors;
+using TT_Lab.ViewModels.Editors.Descs;
 using TT_Lab.ViewModels.ResourceTree;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2;
@@ -59,6 +65,54 @@ public sealed class SamplePluginTests(LoadedSamplePlugin sample) : IClassFixture
         }, registries);
         Assert.Same(sample.CoreType("NotesTextFormat"), RawItemFormats.Find("smartkin.notes/notes-text")!.GetType());
     }
+
+    // The note's color is edited with the sample's editor (the key NoteData.Color names) and its view, a picked color one step to undo; the
+    // Notes panel lists the project's notes with their chunks
+    [AvaloniaFact]
+    public void ANotesColorHasTheSamplesEditorAndThePanelListsTheNotes()
+    {
+        using var project = new TestProject();
+        var (_, levels) = new TestChunks(project, GamePlatform.PS2).Make("beach");
+        var note = (SerializableAsset)Activator.CreateInstance(sample.CoreType("Note"))!;
+        note.Chunk = levels["beach"].AdditionalPath!;
+        project.Add(note, "Palm note", package: project.Project.Ps2Package);
+        var data = (AbstractAssetData)Activator.CreateInstance(sample.CoreType("NoteData"), (IAsset)note)!;
+        data.GetType().GetProperty("Text")!.SetValue(data, "Under the palm\nand the crab");
+        note.SetData(data);
+        levels["beach"].ChunkResources.Add(note.URI);
+        var document = new DocumentViewModel(note);
+        document.Initialize();
+        var color = document.PropertyGraph.Find("Root.AssetData.Color")!;
+        var field = EditorDescRegistry.GetDesc(document, color).Construct();
+        var window = new Window { Content = new ContentControl { Content = field }, Width = 400, Height = 300 };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Same(sample.EditorType("NoteColorFieldViewModel"), field.GetType());
+            var picker = window.GetVisualDescendants().OfType<ColorPicker>().Single();
+            Assert.Equal(Color.FromRgb(0xF7, 0xD3, 0x54), picker.Color);
+
+            picker.Color = Color.FromRgb(0x12, 0x34, 0x56);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(0x123456u, color.GetValue());
+            document.Undo();
+            Assert.Equal(0xF7D354u, color.GetValue());
+        }
+        finally
+        {
+            window.Close();
+            document.Close();
+        }
+
+        var panel = Activator.CreateInstance(sample.EditorType("NotesPanelViewModel"))!;
+        var row = Assert.Single(((System.Collections.IEnumerable)panel.GetType().GetProperty("Notes")!.GetValue(panel)!).Cast<object>());
+        Assert.Equal(("Palm note", "levels/earth/beach", "Under the palm"),
+            ((string)Property(row, "Name"), (string)Property(row, "Where"), (string)Property(row, "FirstLine")));
+        Assert.Equal("1 note", Property(panel, "Status"));
+    }
+
+    private static object Property(object owner, string name) => owner.GetType().GetProperty(name)!.GetValue(owner)!;
 
     [AvaloniaFact]
     public async Task ANoteMadeInAChunksSceneIsBuiltIntoItsScenery()
@@ -149,6 +203,8 @@ public sealed class LoadedSamplePlugin : IDisposable
     public PluginEntry Entry { get; }
 
     public Type CoreType(string name) => Entry.CoreAssembly!.GetType($"TtLab.Samples.Notes.{name}")!;
+
+    public Type EditorType(string name) => Entry.EditorAssembly!.GetType($"TtLab.Samples.Notes.{name}")!;
 
     public void Dispose()
     {
