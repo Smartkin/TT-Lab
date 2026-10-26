@@ -37,10 +37,15 @@ public sealed class GraphStarterBuildTests : IDisposable
     private static string Script(string name) =>
         $"behaviour {name} {{\n   starter {{\n      assigner = {{\n         AssignType = ME;\n      }}\n   }}\n   state S() {{\n   }}\n}}\n";
 
-    private BehaviourGraph AddGraph(string name, UInt32 id, Package package, UInt32? starterId = null)
+    // A graph of a starter whose state runs the child and makes what the commands make
+    private static string Script(string name, string child, string commands) =>
+        $"behaviour {name} {{\n   starter {{\n      assigner = {{\n         AssignType = ME;\n      }}\n   }}\n   state S({child}) {{\n" +
+        $"      if IsCollidable() > 0.5 {{\n{commands}         execute S;\n      }}\n   }}\n}}\n";
+
+    private BehaviourGraph AddGraph(string name, UInt32 id, Package package, UInt32? starterId = null, string? script = null)
     {
         var graph = _project.Add(new BehaviourGraph { StarterId = starterId }, name, id, package);
-        graph.SetData(new BehaviourGraphData(graph) { Graph = Script(name) });
+        graph.SetData(new BehaviourGraphData(graph) { Graph = script ?? Script(name) });
         // Building lets go of the data of what it resolved and reads it again when it needs it
         graph.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData);
         return graph;
@@ -111,6 +116,26 @@ public sealed class GraphStarterBuildTests : IDisposable
         Assert.Equal((UInt16)0x44, BuiltInstance(root).SpawnScriptId);
     }
 
+    // An instance's spawn script comes in like an object's behaviours: with its starter, which the instance names, the graph it runs and what
+    // its script makes
+    [Fact]
+    public void AnInstancesSpawnScriptComesInWithItsStarterAndWhatItRunsAndMakes()
+    {
+        var made = AddObject("MADE", 0x52, data => new GameObjectData(data) { FloatProperties = [1], IntProperties = [0, 255] });
+        AddGraph("COM_CHILD", 0x45, Project.Ps2Package, script: Script("COM_CHILD", "", "         CreateCrateContents({first = MADE}, {});\n"));
+        var spawn = AddGraph("COM_SPAWN", 0x47, Project.Ps2Package, script: Script("COM_SPAWN", "COM_CHILD", ""));
+        var holder = AddObject("HOLDER", 0x70, data => new GameObjectData(data) { FloatProperties = [1], IntProperties = [0, 255] });
+        var instance = AddInstance(holder, spawn);
+        var (factory, root) = NewChunk();
+
+        instance.ResolveChunkResources(factory, root);
+
+        // The child runs without its starter
+        Assert.Equal([0x45, 0x46, 0x47], Ids(Code(root, Constants.CODE_BEHAVIOURS_SECTION)));
+        Assert.Equal([made.ID, holder.ID], Ids(Code(root, Constants.CODE_GAME_OBJECTS_SECTION)));
+        Assert.Equal((UInt16)0x46, BuiltInstance(root).SpawnScriptId);
+    }
+
     // The game's crates spawn with the default chunk's outline (starter 0x28), which no level has of its own: a level's instance names it there
     [Fact]
     public void ALevelsInstanceRunsTheDefaultChunksSpawnScriptFromThere()
@@ -125,9 +150,9 @@ public sealed class GraphStarterBuildTests : IDisposable
         Assert.Empty(Ids(Code(root, Constants.CODE_BEHAVIOURS_SECTION)));
         Assert.Equal((UInt16)0x28, BuiltInstance(root).SpawnScriptId);
 
-        // The default chunk's own instance has it in the chunk
+        // The default chunk's own instance has it in the chunk with its starter
         (factory, root) = NewChunk(isDefault: true);
         instance.ResolveChunkResources(factory, root);
-        Assert.Contains(0x29U, Ids(Code(root, Constants.CODE_BEHAVIOURS_SECTION)));
+        Assert.Equal([0x28, 0x29], Ids(Code(root, Constants.CODE_BEHAVIOURS_SECTION)));
     }
 }

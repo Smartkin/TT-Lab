@@ -656,8 +656,7 @@ namespace TT_Lab.AssetData.Code
         // A startup object in a level is a copy of the startup chunk's unless the level had a version of its own
         private Boolean ListsResources(ITwinItemFactory factory)
         {
-            var isChunksOwn = factory.ChunkVersions != null && factory.ChunkVersions.TryGetValue((typeof(GameObject), Owner.ID), out var version) && version == Owner.URI;
-            return ReferencesResources && (factory.IsDefaultResolution || Owner.Package != factory.GlobalPackage?.URI || isChunksOwn);
+            return ReferencesResources && (factory.IsDefaultResolution || Owner.Package != factory.GlobalPackage?.URI || SerializableAsset.IsChunksOwnVersion(factory, Owner));
         }
 
         private Boolean ReferencesStarter(LabURI graph, ITwinItemFactory factory)

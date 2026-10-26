@@ -159,8 +159,8 @@ internal sealed class ScriptChunkResources
     // An object the disc had in the chunk being built, it and the chunk with everything in it as the disc had them
     private static bool IsTheDiscsObjectOfTheChunk(ITwinItemFactory factory, IAsset gameObject)
     {
-        return factory.ChunkVersions != null && factory.ChunkVersions.TryGetValue((typeof(GameObject), gameObject.ID), out var version) && version == gameObject.URI &&
-               IsAsOnTheDisc(gameObject) && (factory.Resolution.IsTheDiscsChunk ??= IsTheDiscsChunk(factory.Chunk?.Chunk));
+        return SerializableAsset.IsChunksOwnVersion(factory, gameObject) && IsAsOnTheDisc(gameObject) &&
+               (factory.Resolution.IsTheDiscsChunk ??= IsTheDiscsChunk(factory.Chunk?.Chunk));
     }
 
     // The chunk being built and everything in it as the disc had them: the chunk's own values of what it shares are its metadata

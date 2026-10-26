@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using TT_Lab.AssetData.Code;
+using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.AssetData.Code.Object;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
@@ -375,16 +376,32 @@ public class ObjectInstanceData : AbstractAssetData
         }
 
         assetManager.GetAsset(ObjectId).ResolveChunkResources(factory, objectsSection);
-        // A graph of the version's global package is the default chunk's, which the game always has loaded: no level of the game has the
-        // crates' outline its crates spawn with (starter 0x28), docamok1's and docamok2's crates of layout 0 got it
-        if (SpawnScript != LabURI.Empty && (factory.IsDefaultResolution || assetManager.GetAsset(SpawnScript).Package != factory.GlobalPackage?.URI))
+        if (SpawnScript != LabURI.Empty)
         {
-            assetManager.GetAsset(SpawnScript).ResolveChunkResources(factory, behavioursSection);
+            ResolveSpawnScript(factory, codeSection, behavioursSection);
         }
 
         // Positions, paths and instances don't need to be resolved because they are gonna be resolved by themselves anyway
 
         return base.ResolveChunkResources(factory, section, id, layoutId);
+    }
+
+    // The instance names its spawn script's starter, which comes into the chunk with its graph, the graphs that one runs and the objects
+    // their scripts make, the way an object's behaviours come in. A graph of the version's global package is the default chunk's, which the
+    // game always has loaded, and brings only what it makes, like a startup object's copy: no level of the game has the crates' outline its
+    // crates spawn with (starter 0x28), docamok1's and docamok2's crates of layout 0 brought it in
+    private void ResolveSpawnScript(ITwinItemFactory factory, ITwinSection codeSection, ITwinSection behavioursSection)
+    {
+        var assetManager = AssetManager.Get();
+        var graph = assetManager.GetAsset(SpawnScript);
+        var isTheDefaultChunks = !factory.IsDefaultResolution && graph.Package == factory.GlobalPackage?.URI;
+        var scripts = new ScriptChunkResources(factory, codeSection, ObjectId, resolvesBehaviours: !isTheDefaultChunks, mergesReferences: false);
+        scripts.AddBehaviours([SpawnScript]);
+        scripts.Run();
+        if (!isTheDefaultChunks)
+        {
+            assetManager.GetAssetData<BehaviourGraphData>(SpawnScript).AddStarter(factory, behavioursSection, graph);
+        }
     }
 
     /// <summary>

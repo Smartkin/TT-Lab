@@ -403,35 +403,23 @@ public static class ScriptReferences
     /// </summary>
     internal static void TrackValues(BuildCache cache)
     {
-        cache.TrackValues(SurfaceKeyPrefix, CurrentSurfaceValue);
+        cache.TrackValues(SurfaceKeyPrefix, CurrentIdOf<CollisionSurface>);
         cache.TrackValues(ParticleKeyPrefix, CurrentParticleValue);
-        cache.TrackValues(ObjectKeyPrefix, CurrentObjectValue);
+        cache.TrackValues(ObjectKeyPrefix, CurrentIdOf<GameObject>);
         cache.TrackValues(Factory.ScriptChunkResources.LegacyModeKey, _ => Factory.ScriptChunkResources.CurrentLegacyModeValue());
     }
 
     /// <summary>
-    /// What a value key of a collision surface's URI is now: its ID, none once it's gone
+    /// What a value key of a collision surface's or an object's URI is now: its ID as builds write it, none once it's gone (or the URI is
+    /// another kind's)
     /// </summary>
-    internal static string? CurrentSurfaceValue(string uri)
+    internal static string? CurrentIdOf<T>(string uri) where T : IAsset
     {
         var assets = AssetManager.Get();
         using (assets.Unrecorded())
         {
             var labUri = new LabURI(uri);
-            return assets.DoesAssetExist(labUri) && assets.GetAsset(labUri) is CollisionSurface surface ? surface.ExportTwinID.ToString(CultureInfo.InvariantCulture) : null;
-        }
-    }
-
-    /// <summary>
-    /// What a value key of an object's URI is now: its ID as builds write it, none once it's gone
-    /// </summary>
-    internal static string? CurrentObjectValue(string uri)
-    {
-        var assets = AssetManager.Get();
-        using (assets.Unrecorded())
-        {
-            var labUri = new LabURI(uri);
-            return assets.DoesAssetExist(labUri) && assets.GetAsset(labUri) is GameObject gameObject ? gameObject.ExportTwinID.ToString(CultureInfo.InvariantCulture) : null;
+            return assets.DoesAssetExist(labUri) && assets.GetAsset(labUri) is T asset ? asset.ExportTwinID.ToString(CultureInfo.InvariantCulture) : null;
         }
     }
 
