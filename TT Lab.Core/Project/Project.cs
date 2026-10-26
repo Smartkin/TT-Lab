@@ -123,7 +123,9 @@ public class Project : IProject
             : System.IO.Path.Combine("assets", name);
     }
 
-    // The manifests of the mods the project's file lists, read from their folders: a mod whose folder has none fails the opening naming it
+    // The manifests of the mods the project's file lists, read from their folders, and the mods checked before anything of them is read: a
+    // mod whose folder has no manifest, has another version than the file lists or files TT Lab doesn't read (ModFiles), and mods whose
+    // layers can't apply in their order (ModLayers) fail the opening naming them
     internal void LoadMods()
     {
         var loaded = new List<LoadedMod>();
@@ -131,6 +133,26 @@ public class Project : IProject
         {
             var root = System.IO.Path.Combine(ModsFolder, mod.Id);
             loaded.Add(new LoadedMod(ReadModManifest(System.IO.Path.Combine(ProjectPath, root), mod), root, mod.Sha256));
+        }
+
+        var manifests = loaded.Select(mod => mod.Manifest).ToList();
+        var assets = System.IO.Path.Combine(ProjectPath, "assets");
+        var own = System.IO.Directory.Exists(assets) ? System.IO.Directory.GetDirectories(assets).Select(System.IO.Path.GetFileName).OfType<string>().ToList() : [];
+        var problems = ModLayers.Problems(manifests, own).ToList();
+        foreach (var (mod, listed) in loaded.Zip(Mods))
+        {
+            if (mod.Manifest.Version != listed.Version)
+            {
+                problems.Add($"The project depends on {listed.Id} {listed.Version}, its mods folder has {mod.Manifest.Version}");
+            }
+
+            problems.AddRange(ModFiles.Validate(System.IO.Path.Combine(ProjectPath, mod.Root), mod.Manifest, ModLayers.DependencyPackages(mod.Manifest, manifests), listed.Id)
+                .Select(problem => $"{mod.Manifest.Name}: {problem}"));
+        }
+
+        if (problems.Count > 0)
+        {
+            throw new ProjectException($"The project's mods can't be used: {string.Join("; ", problems)}");
         }
 
         UseMods(loaded);
@@ -442,6 +464,12 @@ public class Project : IProject
             Mods = composition.Mods.Select(mod => new ProjectMod(mod.Id, mod.Manifest.Version, mod.Sha256)).ToList(),
             Releases = composition.Releases
         };
+        // The mods' files were checked once as they were extracted (ModStore), their order is checked here
+        if (ModLayers.Problems(composition.Mods.Select(mod => mod.Manifest).ToList(), []) is { Count: > 0 } problems)
+        {
+            throw new ProjectException($"The mods can't be put together: {string.Join("; ", problems)}");
+        }
+
         pr.UseMods(composition.Mods);
         System.IO.Directory.SetCurrentDirectory(location);
         MakeOpened(pr, manager);
@@ -999,6 +1027,8 @@ public class Project : IProject
     {
         var chunk = AssetManager.GetAsset<LevelChunk>(chunkUri);
         var platform = VersionOf(chunk);
+        // Assets of different mods with one ID can't be told apart by the game (until M12 gives them IDs of their own)
+        ModIds.CheckBuildable(this, platform);
         var factory = itemFactory ?? CreateFactory(platform);
         factory.GlobalPackage = GetGlobalPackage(platform);
         var archivesPath = GetBuildFilesPath(platform);
@@ -1060,6 +1090,7 @@ public class Project : IProject
     {
         VersionOf = GetPlatform,
         NewAssetVariation = () => BasePackage?.ID.ToString(),
+        ModVariationOf = package => ModOf(package)?.Manifest.NewAssetVariation,
         ExtendedScopeOf = asset => BasePackage != null && !RetailWrites.AreAllowed && (asset.Extends != null || PackageAccess.SavesIntoOverride(asset, this))
             ? BasePackage.URI
             : null,
@@ -1326,6 +1357,8 @@ public class Project : IProject
         }
 
         ct.ThrowIfCancellationRequested();
+        // Assets of different mods with one ID can't be told apart by the game (until M12 gives them IDs of their own)
+        ModIds.CheckBuildable(this, platform);
         var excludedChunks = profile?.ExcludedChunkUris() ?? [];
         if (profile != null)
         {

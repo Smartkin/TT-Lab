@@ -17,9 +17,16 @@ namespace TT_Lab.Assets.Overrides;
 
 /// <summary>
 /// A layer of overrides of the game's assets: the folder its override files are in, each where its asset is in its package, the package
-/// the layer is of and whether TT Lab writes it (the project's own package) or only reads it
+/// the layer is of and whether TT Lab writes it (the project's own package) or only reads it (a mod's, <see cref="Mods.ModLayers"/>)
 /// </summary>
-public sealed record OverrideLayer(string Name, LabURI Package, string Root, bool IsWritable);
+public sealed record OverrideLayer(string Name, LabURI Package, string Root, bool IsWritable)
+{
+    /// <summary>
+    /// The mods' packages whose assets the layer overrides past the game's: a mod's layer the ones of the mods it depends on, none for the
+    /// project's own, which overrides every mod's
+    /// </summary>
+    public IReadOnlySet<string>? ModPackages { get; init; }
+}
 
 /// <summary>
 /// A layer's override of one asset: its file, what it changes in the asset's metadata and in its data, and the data file next to it that
@@ -84,14 +91,16 @@ public sealed class OverrideValuesException(string overrideFile, string message,
 }
 
 /// <summary>
-/// The overrides of the game's assets the project has (its own package's override files, the project layer) by the assets they override
+/// The overrides of the game's assets and of its mods' the project has by the assets they override: the mods' layers, read-only, then its
+/// own package's override files, the project layer (<see cref="Mods.ModLayers"/>)
 /// </summary>
 /// <remarks>
 /// Opening the project reads every override file before the assets (<see cref="Scan"/>), and the assets' metadata
 /// (<see cref="AssetFiles.ReadMetadata(string, OverrideStore?, Type?)"/>) and data (<see cref="AbstractAssetData.Load"/>) are read with their
 /// layers' values put in: the assets the project has and their loaded data are the effective ones, and a replacement data file takes the
 /// place of the asset's own (<see cref="SerializableAsset.FullDataPath"/>). An override applies to the project's asset of its URI and type: a
-/// file of an asset the project doesn't have, of another type than its asset or of an asset that isn't one of the game's is an orphan, kept,
+/// file of an asset the project doesn't have, of another type than its asset or of an asset its layer doesn't override (the project's
+/// layer the game's and every mod's assets, a mod's the game's and the ones of the mods it depends on) is an orphan, kept,
 /// told and applied to nothing (an asset of its URI and type the project reads later takes its values, as opening the project again would
 /// give them). What a file has that no override changes (what makes the asset an asset of its package, links to no asset) is told and left
 /// out. Thread-safe: the index is replaced whole and read without a lock, the baselines are kept under a lock of their own
@@ -126,6 +135,11 @@ public sealed class OverrideStore
     /// The layers have no overrides
     /// </summary>
     public bool IsEmpty => _index.Count == 0;
+
+    /// <summary>
+    /// The assets the layers have overrides of, whether the project has them or not
+    /// </summary>
+    internal IReadOnlyCollection<LabURI> LayeredAssets => _index.Keys.ToList();
 
     /// <summary>
     /// The override files applied to nothing: of assets the project doesn't have, of another type than their asset, or of assets that
@@ -163,12 +177,9 @@ public sealed class OverrideStore
         AnyLayerChanged?.Invoke(this, assets);
     }
 
-    // The project's own package's folder, a package named after the project
-    private IReadOnlyList<OverrideLayer> MakeLayers()
-    {
-        var root = DirectoryCase.Resolve(Path.Combine(_project.ProjectPath, "assets", _project.Name));
-        return [new OverrideLayer(_project.Name, new LabURI($"{AssetLinks.UriPrefix}{_project.Name}"), root, true)];
-    }
+    // The mods' layers in the project's order, then the project's own package's folder (a package named after the project), which a composed
+    // project doesn't have
+    private IReadOnlyList<OverrideLayer> MakeLayers() => Mods.ModLayers.Of(_project);
 
     /// <summary>
     /// The place of a layer's override file of the asset: where the asset's files are in its package, under the layer's folder
@@ -181,8 +192,17 @@ public sealed class OverrideStore
         return Path.Combine(layer.Root, asset.GetPackageName(), folder, $"{name}{OverrideFile.Extension}");
     }
 
-    // Only the game's packages are layered: an override of an asset of the project's own packages has nothing below it
-    private static bool IsLayered(LabURI asset) => RetailPackages.IsRetail(asset);
+    // The game's packages and the mods' are layered: an override of an asset of the project's own packages has nothing below it. A mod's layer
+    // only overrides the assets of the mods it depends on, which come before it
+    private bool CanOverride(OverrideLayer layer, LabURI asset)
+    {
+        if (RetailPackages.IsRetail(asset))
+        {
+            return true;
+        }
+
+        return _project.ModOf(asset) != null && (layer.ModPackages == null || layer.ModPackages.Contains(asset.GetPackageName()));
+    }
 
     /// <summary>
     /// Reads every layer's override files into the index, before the project's assets are read. A file that isn't an override file fails
@@ -246,9 +266,11 @@ public sealed class OverrideStore
     // The file of a layer's override of one of the game's assets, none for another asset
     private LayerOverride? Entry(OverrideLayer layer, string file, OverrideFile @override)
     {
-        if (!IsLayered(@override.Asset))
+        if (!CanOverride(layer, @override.Asset))
         {
-            Tell($"unlayered|{file}", $"{file} overrides {@override.Asset}, which isn't an asset of the game's packages: it's kept and not applied");
+            Tell($"unlayered|{file}", layer.IsWritable
+                ? $"{file} overrides {@override.Asset}, which isn't an asset of the game's packages or of a mod's: it's kept and not applied"
+                : $"{file} overrides {@override.Asset}, which isn't an asset of the game's packages or of a mod {layer.Name} depends on: it's not applied");
             return null;
         }
 
@@ -502,6 +524,29 @@ public sealed class OverrideStore
     /// The project's own layer's override of the asset, none when it has none
     /// </summary>
     public LayerOverride? ProjectOverrideOf(IAsset asset) => LayersOf(asset).LastOrDefault(@override => @override.Layer.IsWritable);
+
+    /// <summary>
+    /// The topmost layer that has the value at the path of the asset's document (<see cref="OverrideDocuments.Package"/>): whose override
+    /// changes it, a value in it or the value it's in, or for a value of the data the layer whose data file the data is. None when it's the
+    /// asset's own file's
+    /// </summary>
+    public OverrideLayer? SetterOf(IAsset asset, string path)
+    {
+        var layers = LayersOf(asset);
+        var isData = AssetOverrides.IsDataPath(path);
+        for (var i = layers.Count - 1; i >= 0; i--)
+        {
+            var layer = layers[i];
+            if (Changes(layer.Metadata, path) || Changes(layer.Data, path) || (isData && layer.ReplacementPath != null))
+            {
+                return layer.Layer;
+            }
+        }
+
+        return null;
+
+        static bool Changes(OverrideDelta delta, string path) => delta.Set.Keys.Concat(delta.Unset).Concat(delta.Lists.Keys).Any(changed => JsonPaths.Overlap(path, changed));
+    }
 
     /// <summary>
     /// The data file that takes the place of the asset's: the replacement of the topmost layer with one, none when no layer has one

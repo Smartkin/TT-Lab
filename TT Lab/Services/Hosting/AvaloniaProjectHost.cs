@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using TT_Lab.Controls;
@@ -72,6 +73,16 @@ internal sealed class AvaloniaProjectHost : IProjectHost
     public Task<LegacySwitchOff> AskLegacySwitchOffAsync(int written) => Dispatcher.UIThread.InvokeAsync(() => ShowLegacySwitchOffQuestion(written));
 
     public IProgressSession ShowProgress(string title) => Dispatcher.UIThread.Invoke(() => ShowProgressDialogue(title));
+
+    // Until the Mods window asks for the files (M7b), a project missing its mods says which and doesn't open
+    public Task<IReadOnlyList<string>?> AskForModsAsync(MissingModsRequest request)
+    {
+        var mods = string.Join(", ", request.Missing.Select(mod => $"{mod.Id} {mod.Version}"));
+        Dispatcher.UIThread.Post(() => ShowMessage("The project's mods are missing",
+            $"{request.ProjectName} depends on mods whose files aren't in its mods folder: {mods}. Extract their packages into {System.IO.Path.Combine(request.ProjectFolder, "mods")} " +
+            "(a folder named after each mod's ID) and open it again."));
+        return Task.FromResult<IReadOnlyList<string>?>(null);
+    }
 
     private static async Task<LegacySwitchOff> AskLegacySwitchOff(int written)
     {

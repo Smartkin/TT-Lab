@@ -107,6 +107,11 @@ namespace TT_Lab.Project
         System.Collections.Generic.IReadOnlyList<ProjectMod> Mods { get; }
 
         /// <summary>
+        /// The mods' manifests and folders as the project read them, in the order of <see cref="Mods"/>
+        /// </summary>
+        System.Collections.Generic.IReadOnlyList<LoadedMod> LoadedMods { get; }
+
+        /// <summary>
         /// Whether the project is put together of folders elsewhere (<see cref="ProjectComposition"/>, the ModManager's install): every
         /// package of it is read-only
         /// </summary>

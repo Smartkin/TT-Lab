@@ -96,7 +96,33 @@ public sealed class TestMod
     /// </summary>
     public string Install()
     {
-        _project.WriteRetail();
+        InstallAll(this);
+        return Root;
+    }
+
+    /// <summary>
+    /// Installs the mods the way <see cref="Install"/> does, the project written once before any of them moves: until the project is opened
+    /// again its assets of a mod moved are still where they were written, and writing the project again wrote them back there
+    /// </summary>
+    public static void InstallAll(params TestMod[] mods)
+    {
+        if (mods.Length == 0)
+        {
+            return;
+        }
+
+        var project = mods[0]._project;
+        project.WriteRetail();
+        foreach (var mod in mods)
+        {
+            mod.MoveIntoModsFolder();
+        }
+
+        project.Project.BasePackage.Serialize();
+    }
+
+    private void MoveIntoModsFolder()
+    {
         var root = Root;
         foreach (var package in Packages)
         {
@@ -108,8 +134,6 @@ public sealed class TestMod
         WriteOverrides(root);
         File.WriteAllBytes(Path.Combine(root, ModManifest.FileName), Manifest.ToBytes());
         _project.Project.Mods = [.._project.Project.Mods, new ProjectMod(Id, Version, Sha256)];
-        _project.Project.BasePackage.Serialize();
-        return root;
     }
 
     /// <summary>

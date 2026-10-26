@@ -12,6 +12,7 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Overrides;
 using TT_Lab.Hosting;
+using TT_Lab.Mods;
 using TT_Lab.Project.Migration;
 using TT_Lab.Util;
 
@@ -51,6 +52,7 @@ namespace TT_Lab.Project
             _host = host ?? new HeadlessProjectHost();
             AskToMigrate = _host.AskToMigrateAsync;
             AskForRetailDiscs = _host.AskForRetailDiscsAsync;
+            AskForMods = _host.AskForModsAsync;
             TellMigrated = _host.TellMigrated;
         }
 
@@ -368,6 +370,12 @@ namespace TT_Lab.Project
                     return;
                 }
 
+                // Before the game's packages: the versions of the game the mods install on are needed of them too
+                if (!await ProvideMissingModsAsync(projectFile))
+                {
+                    return;
+                }
+
                 if (!await UnpackRetailAssetsIfMissingAsync(projectFile))
                 {
                     return;
@@ -436,6 +444,83 @@ namespace TT_Lab.Project
         /// it themselves
         /// </summary>
         internal Func<RetailDiscsRequest, Task<IReadOnlyDictionary<Project.GamePlatform, string>?>> AskForRetailDiscs { get; set; }
+
+        /// <summary>
+        /// Asks for the mod packages of the mods a project depends on whose files aren't in its mods folder, the host's question, tests answer
+        /// it themselves
+        /// </summary>
+        internal Func<MissingModsRequest, Task<IReadOnlyList<string>?>> AskForMods { get; set; }
+
+        // A project shared without its mods (their folders, which a repository may leave out) gets the files of the mods it doesn't have
+        // asked for and extracted into its mods folder. A file has to be one of those mods', a file of another version is the update the
+        // host confirmed, which the project's file then lists. False when they aren't given
+        private async Task<bool> ProvideMissingModsAsync(string projectFile)
+        {
+            var stored = Project.ReadProjectFile(projectFile);
+            if (stored.Version != Project.CURRENT_VERSION)
+            {
+                return true;
+            }
+
+            var missing = stored.Mods.Where(mod => !ProjectModFolders.Has(stored.ProjectPath, mod.Id)).ToList();
+            if (missing.Count == 0)
+            {
+                return true;
+            }
+
+            var answer = await AskForMods(new MissingModsRequest(stored.Name, stored.ProjectPath, missing)).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+            if (answer == null)
+            {
+                Log.WriteLine($"Didn't open {stored.Name}, its mods folder doesn't have {string.Join(", ", missing.Select(mod => $"{mod.Id} {mod.Version}"))}", Log.LogType.Warning);
+                return false;
+            }
+
+            var mods = stored.Mods.ToList();
+            foreach (var file in answer)
+            {
+                ModManifest manifest;
+                try
+                {
+                    manifest = ModPackage.ReadManifest(file);
+                }
+                catch (IOException exception)
+                {
+                    throw new ProjectException(exception.Message, exception);
+                }
+
+                var index = mods.FindIndex(mod => mod.Id == manifest.Id);
+                if (index < 0 || missing.All(mod => mod.Id != manifest.Id))
+                {
+                    Log.WriteLine($"{file} is the mod {manifest.Id}, which isn't one of the mods {stored.Name} doesn't have, it's left out", Log.LogType.Warning);
+                    continue;
+                }
+
+                ProjectMod extracted;
+                try
+                {
+                    extracted = ProjectModFolders.Extract(stored.ProjectPath, file);
+                }
+                catch (IOException exception)
+                {
+                    throw new ProjectException($"{file} couldn't be extracted into the project's mods folder: {exception.Message}", exception);
+                }
+
+                Log.WriteLine(extracted.Version == mods[index].Version
+                    ? $"Extracted {manifest.Name} {extracted.Version} into the mods folder of {stored.Name}"
+                    : $"Extracted {manifest.Name} {extracted.Version} into the mods folder of {stored.Name} in place of {mods[index].Version}, which it had");
+                mods[index] = extracted;
+            }
+
+            var stillMissing = mods.Where(mod => !ProjectModFolders.Has(stored.ProjectPath, mod.Id)).ToList();
+            if (stillMissing.Count > 0)
+            {
+                throw new ProjectException($"{stored.Name} depends on mods whose files weren't given: {string.Join(", ", stillMissing.Select(mod => $"{mod.Id} {mod.Version}"))}");
+            }
+
+            stored.Mods = mods;
+            stored.WriteProjectFile();
+            return true;
+        }
 
         /// <summary>
         /// Where the preferences have each version's game files, tests give their own
