@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -8,8 +9,8 @@ using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 
 /// <summary>
-/// What a state runs as its child: one of the behaviours the graph's scripts can name (BehaviourReferences' suggestions), one of the
-/// object's behaviour slots or none, picked from a list filtered by what's typed, or typed as it is (a name, a URI, a number)
+/// What a state runs as its child: one of the behaviours the graph's scripts can name (ScriptReferences' suggestions, the code editor's), one
+/// of the object's behaviour slots or none, picked from a list filtered by what's typed, or typed as it is (a name, a URI, a number)
 /// </summary>
 public partial class ChildBehaviourPicker : UserControl
 {
@@ -50,7 +51,8 @@ public partial class ChildBehaviourPicker : UserControl
         }
     }
 
-    // The choice of the text typed when the list has one of it, the text as it is otherwise
+    // The choice picked, else the one choice of the text typed (a name several behaviours have is offered by each one's URI), the text as it
+    // is otherwise
     internal void Commit()
     {
         if (Card is not { } card)
@@ -59,9 +61,10 @@ public partial class ChildBehaviourPicker : UserControl
         }
 
         var text = Box.Text?.Trim() ?? string.Empty;
+        var matches = (Box.ItemsSource as IEnumerable<ChildChoice>)?.Where(item => item.ToString() == text).Take(2).ToList() ?? [];
         var choice = Box.SelectedItem is ChildChoice selected && selected.ToString() == text
             ? selected
-            : (Box.ItemsSource as System.Collections.Generic.IEnumerable<ChildChoice>)?.FirstOrDefault(item => item.ToString() == text);
+            : matches.Count == 1 ? matches[0] : null;
         if (choice != null)
         {
             card.SetChild(choice);

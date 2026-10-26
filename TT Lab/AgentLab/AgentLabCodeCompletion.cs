@@ -30,8 +30,9 @@ public sealed class AgentLabCodeCompletion : IDisposable
     private readonly Func<AgentLabReferenceKind, IEnumerable<AgentLabCompletionItem>>? _references;
     private CompletionWindow? _completionWindow;
     private OverloadInsightWindow? _signatureWindow;
-    // The library hands out the same item objects every time, so their rows are made once
-    private readonly Dictionary<AgentLabCompletionItem, AgentLabCompletionData> _rows = new(ReferenceEqualityComparer.Instance);
+    // A row per suggestion as it shows and writes, made once: the library hands out the same items every time, but a project's references
+    // are made anew for every list (ScriptReferences), and rows kept by the item grew by every reference in scope with each list
+    private readonly Dictionary<RowKey, AgentLabCompletionData> _rows = new();
     private static readonly char[] LineEnds = ['\n', '\r'];
 
     /// <param name="editor">The editor of the script or a part of it</param>
@@ -56,6 +57,9 @@ public sealed class AgentLabCodeCompletion : IDisposable
 
     internal CompletionWindow? CompletionWindow => _completionWindow;
     internal OverloadInsightWindow? SignatureWindow => _signatureWindow;
+
+    // How many rows of suggestions the editor keeps, which the tests count
+    internal int RowCount => _rows.Count;
 
     // The script the editor's text is a part of, null when it's the whole script: what's suggested and the parameters shown are the
     // script's at the caret's place in it
@@ -243,14 +247,19 @@ public sealed class AgentLabCodeCompletion : IDisposable
 
         // The list box only counts its items when they change while it's shown, and the arrow keys never go past that count.
         // Filling the list before showing it left the count at zero until something got typed
+        var listed = new HashSet<AgentLabCompletionData>(ReferenceEqualityComparer.Instance);
         foreach (var item in items)
         {
-            if (!_rows.TryGetValue(item, out var row))
+            var key = new RowKey(item.Text, item.Kind, item.Description, item.InsertText);
+            if (!_rows.TryGetValue(key, out var row))
             {
-                _rows[item] = row = new AgentLabCompletionData(item);
+                _rows[key] = row = new AgentLabCompletionData(item);
             }
 
-            window.CompletionList.CompletionData.Add(row);
+            if (listed.Add(row))
+            {
+                window.CompletionList.CompletionData.Add(row);
+            }
         }
 
         window.CompletionList.SelectItem(document.GetText(start, caret - start));
@@ -311,6 +320,9 @@ public sealed class AgentLabCodeCompletion : IDisposable
 
         _signatureWindow.Provider = new SignatureProvider(signature);
     }
+
+    // What a suggestion's row shows and writes
+    private readonly record struct RowKey(string Text, AgentLabCompletionKind Kind, string Description, string InsertText);
 
     private sealed class SignatureProvider(AgentLabSignature signature) : IOverloadProvider
     {

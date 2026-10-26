@@ -9,10 +9,11 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
 /// <summary>
 /// A command of a body's row, coloured by its tokens; its tooltip is what hovering the command's name in the code says, worked out once
-/// it's shown
+/// it's shown, or over a reference what the reference finds (Ctrl+click opens it)
 /// </summary>
-public sealed partial class CommandLineViewModel : ReactiveObject
+public sealed partial class CommandLineViewModel : ReactiveObject, IReferenceLine
 {
+    private readonly PointedReference _pointed = new();
     private LazyTip? _tip;
 
     public CommandLineViewModel(BodyRowViewModel row)
@@ -41,19 +42,31 @@ public sealed partial class CommandLineViewModel : ReactiveObject
     internal void Show(CommandSyntax command)
     {
         Syntax = command;
-        if (command.Text != Code.Text)
+        if (command.Text != Code.Source)
         {
             Code = ColoredCode.Of(command.Text);
         }
 
+        _pointed.Forget();
         ResetTip();
     }
 
     internal void Retarget(CommandSyntax command)
     {
         Syntax = command;
+        _pointed.Forget();
         ResetTip();
     }
+
+    public void PointAt(int? shown)
+    {
+        if (Syntax != null && _pointed.Point(Row.Card, Syntax.Span.Start, Code, shown))
+        {
+            ResetTip();
+        }
+    }
+
+    public bool OpenAt(int shown) => Syntax != null && PointedReference.Open(Row.Card, Syntax.Span.Start, Code, shown);
 
     internal void ShowProblems(IReadOnlyList<(string Message, bool IsError)>? problems)
     {
@@ -89,7 +102,11 @@ public sealed partial class CommandLineViewModel : ReactiveObject
             lines.Add(Problems);
         }
 
-        if (Syntax != null && Row.Card.Script is { } script && AgentLabCompletion.GetHover(script.Text, Syntax.NameSpan.Start, Row.Card.Canvas.Definitions) is { } hover)
+        if (_pointed.Describe(Row.Card) is { } reference)
+        {
+            lines.AddRange(reference);
+        }
+        else if (Syntax != null && Row.Card.Script is { } script && AgentLabCompletion.GetHover(script.Text, Syntax.NameSpan.Start, Row.Card.Canvas.Definitions) is { } hover)
         {
             lines.Add(hover.Title);
             if (!string.IsNullOrEmpty(hover.Description))

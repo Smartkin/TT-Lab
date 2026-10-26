@@ -496,6 +496,61 @@ public static partial class BehaviourEdits
     }
 
     /// <summary>
+    /// Puts commands in the place of all of the body's commands: the text from its first command to its last (what's between them
+    /// included) replaced by the commands, laid out the way <see cref="ReplaceCommand"/> lays them out, so the comment lines above its first
+    /// command and what's after its last on its line stay. A body without commands gets them the way <see cref="InsertCommands"/> puts them
+    /// in, and a text of no commands takes the body's commands out with their lines (<see cref="RemoveCommand"/>)
+    /// </summary>
+    /// <exception cref="AgentLabEditException">The text isn't commands</exception>
+    public static ScriptChange ReplaceCommands(AgentLabScript script, string state, int body, string commands)
+    {
+        var editing = new Editing(script);
+        var target = editing.Body(state, body);
+        // Nothing written is no commands, which no fragment of commands reads as
+        var written = commands.Trim().Length == 0 ? (Lines: new List<string>(), Count: 0, Commented: false) : CommandLines(commands);
+        var description = $"Changed the commands of body {body} of {state}";
+        if (target.Commands.Count == 0)
+        {
+            return written.Lines.Count == 0 ? editing.Finish(description) : InsertCommands(script, state, body, 0, commands);
+        }
+
+        // The grammar has a body's values before its commands and its execute after them: from the first command to the last is commands
+        if (written.Lines.Count == 0)
+        {
+            for (var index = target.Commands.Count - 1; index >= 0; index--)
+            {
+                var lines = editing.Lines;
+                var current = StatementsOf(editing.Body(state, body));
+                var removal = editing.NewEdits();
+                Remove(removal, lines, ItemsOf(lines, current.Select(statement => statement.Span)), current.FindIndex(statement => statement.Command == index));
+                editing.Apply(removal);
+            }
+
+            return editing.Finish(description);
+        }
+
+        // A comment would take in what's after the commands on their line
+        if (written.Lines.Count == 1 && !written.Commented)
+        {
+            var edits = editing.NewEdits();
+            edits.Replace(TextSpan.FromBounds(target.Commands[0].Span.Start, target.Commands[^1].Span.End), written.Lines[0]);
+            editing.Apply(edits);
+            return editing.Finish(description);
+        }
+
+        editing.EnsureLineBased(e => BehaviourBlock(e.Behaviour), e => StateBlock(e.State(state)), e => BodyBlock(e.Body(state, body)));
+        var laidOut = editing.Body(state, body).Commands;
+        var layout = editing.Lines;
+        // The first line in the first command's place, the others on lines of their own after it at its indent
+        var rest = Indented(written.Lines.Skip(1), layout.Indent(layout.Of(laidOut[0].Span.Start)), layout);
+        var replacement = editing.NewEdits();
+        replacement.Replace(TextSpan.FromBounds(laidOut[0].Span.Start, laidOut[^1].Span.End),
+            written.Lines[0] + (rest.Length == 0 ? string.Empty : layout.NewLine + rest[..^layout.NewLine.Length]));
+        editing.Apply(replacement);
+        return editing.Finish(description);
+    }
+
+    /// <summary>
     /// Takes the body's command of the index out
     /// </summary>
     public static ScriptChange RemoveCommand(AgentLabScript script, string state, int body, int index)

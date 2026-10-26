@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
@@ -47,6 +48,39 @@ public class CodeLine : TextBlock
     }
 
     public static IBrush BrushOf(CodeColor color) => Brushes[(int)color];
+
+    /// <summary>
+    /// The place of what the line shows under a point of it (the character the point is over), none off its text
+    /// </summary>
+    internal int? IndexAt(Point point)
+    {
+        if (Code == null)
+        {
+            return null;
+        }
+
+        var hit = TextLayout.HitTestPoint(new Point(point.X - Padding.Left, point.Y - Padding.Top));
+        return hit.IsInside ? hit.CharacterHit.FirstCharacterIndex : null;
+    }
+
+    // A line whose references the pointer finds (a command's, a body's head) hears where the pointer is on it, which its tooltip follows
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (DataContext is IReferenceLine line)
+        {
+            line.PointAt(IndexAt(e.GetPosition(this)));
+        }
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        if (DataContext is IReferenceLine line)
+        {
+            line.PointAt(null);
+        }
+    }
 
     private void ShowCode()
     {

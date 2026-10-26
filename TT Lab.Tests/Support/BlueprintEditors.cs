@@ -183,6 +183,30 @@ internal sealed class BlueprintEditors : IDisposable
         Render();
     }
 
+    // Two clicks in a row at the control's middle, a double click to the gestures
+    public void DoubleClick(Visual control)
+    {
+        Render();
+        var place = Middle(control);
+        Window.MouseDown(place, MouseButton.Left);
+        Window.MouseUp(place, MouseButton.Left);
+        Render();
+        Window.MouseDown(place, MouseButton.Left);
+        Window.MouseUp(place, MouseButton.Left);
+        Render();
+    }
+
+    // A click on a control of a popup (a flyout's), through the top level it's in
+    public static void ClickIn(Control control)
+    {
+        Render();
+        var root = TopLevel.GetTopLevel(control) ?? throw new InvalidOperationException($"{control} isn't shown");
+        var place = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), root)!.Value;
+        root.MouseDown(place, MouseButton.Left);
+        root.MouseUp(place, MouseButton.Left);
+        Render();
+    }
+
     // Pressed on the control, moved in two steps (past Nodify's threshold) and let go of the given way from where it started
     public void Drag(Visual control, Vector by)
     {

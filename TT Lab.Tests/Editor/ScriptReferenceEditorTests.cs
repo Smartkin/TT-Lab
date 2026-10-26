@@ -5,16 +5,19 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Splat;
 using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.AssetData.Instance.Particle;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Project.Messages;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Behaviour;
 using TT_Lab.ViewModels.Editors.Descs;
+using TT_Lab.ViewModels.Interfaces;
 using TT_Lab.Views.Editors;
 using Twinsanity.AgentLab;
 
@@ -44,6 +47,7 @@ public sealed class ScriptReferenceEditorTests : IDisposable
     private readonly GameObject _crate;
     private readonly CollisionSurface _water;
     private readonly DefaultParticles _particles;
+    private readonly LevelChunk _defaultChunk;
     private Window? _window;
 
     public ScriptReferenceEditorTests()
@@ -51,7 +55,7 @@ public sealed class ScriptReferenceEditorTests : IDisposable
         var project = _project.Project;
         _child = _project.Add(new BehaviourGraph(), "COM_CHILD", 0x11, project.Ps2Package);
         _crate = _project.Add(new GameObject(), "CRATE", 0x12, project.Ps2Package);
-        _project.Add(new LevelChunk { AdditionalPath = "startup/default" }, "default", package: project.GlobalPackagePS2);
+        _defaultChunk = _project.Add(new LevelChunk { AdditionalPath = "startup/default" }, "default", package: project.GlobalPackagePS2);
         _project.Add(new CollisionSurface { Chunk = "startup/default", LayoutID = 7 }, "SURF_DEFAULT_0", 0, project.GlobalPackagePS2);
         _water = _project.Add(new CollisionSurface { Chunk = "startup/default", LayoutID = 7 }, "SURF_WATER_1", 1, project.GlobalPackagePS2);
         _particles = _project.Add(new DefaultParticles(), "Default Particles", package: project.GlobalPackagePS2);
@@ -151,6 +155,29 @@ public sealed class ScriptReferenceEditorTests : IDisposable
         Assert.Same(_crate, opened[^1].Asset);
     }
 
+    // What opens what a reference found, the code editor's (and the blueprint's fields'): an asset in its editor through the shell, a default
+    // particle system in the default chunk's inspector, which opens the default chunk
+    [AvaloniaFact]
+    public void WhatAReferenceFindsOpensInItsEditorADefaultSystemInTheDefaultChunk()
+    {
+        var shell = new Shell();
+        Locator.CurrentMutable.RegisterConstant<ILabManager>(shell);
+        try
+        {
+            using var editors = new TestEditors(false);
+            var (_, view) = Show();
+
+            Assert.True(view.Navigation!.GoToDefinition(At("CRATE")));
+            Assert.True(view.Navigation.GoToDefinition(At("COM_CHILD")));
+            Assert.True(view.Navigation.GoToDefinition(At("SPARKS")));
+            Assert.Equal([_crate, _child, _defaultChunk], shell.Opened);
+        }
+        finally
+        {
+            Locator.CurrentMutable.UnregisterAll<ILabManager>();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]
@@ -180,5 +207,35 @@ public sealed class ScriptReferenceEditorTests : IDisposable
         WaitFor(() => !editor.CodeStatus.IsError && editor.WarningText == string.Empty);
         Assert.True(editor.CanClose());
         WaitFor(() => !view.CodeWarning.IsVisible);
+    }
+
+    // The shell, what it's asked to open
+    private sealed class Shell : ILabManager
+    {
+        public List<IAsset> Opened { get; } = [];
+
+        public Task HandleAsync(ProjectManagerMessage message, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public void SaveProject()
+        {
+        }
+
+        public void OpenEditor(IAsset asset) => Opened.Add(asset);
+
+        public void BuildPs2()
+        {
+        }
+
+        public void BuildPs2Iso()
+        {
+        }
+
+        public void BuildXbox()
+        {
+        }
+
+        public void BuildXboxImage()
+        {
+        }
     }
 }

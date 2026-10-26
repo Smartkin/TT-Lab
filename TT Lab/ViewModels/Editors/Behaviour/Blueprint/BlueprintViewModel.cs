@@ -6,11 +6,8 @@ using System.Reactive;
 using Avalonia;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
-using Splat;
 using TT_Lab.Assets;
-using TT_Lab.Assets.Code;
 using TT_Lab.Blueprints;
-using TT_Lab.ViewModels.Interfaces;
 using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.Syntax;
 
@@ -208,20 +205,19 @@ public sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
     public BodyRowViewModel? PickedRow => _pickedRow;
 
     /// <summary>
-    /// Opens the behaviour the card's state runs as its child, when it's a name or URI of one in the graph's scope
+    /// Opens the behaviour the card's state runs as its child (a name, a string or a number finding one), what Ctrl+click on it in the code
+    /// opens
     /// </summary>
     public void OpenChild(StateCardViewModel card)
     {
-        if (card.IsObjectSlot || card.Syntax?.Child.Reference is not { } reference || BehaviourReferences.Find(Asset, reference) is not { } graph)
+        if (card.IsObjectSlot || card.Script is not { } script || card.Syntax?.Child is not { Reference: not null } child ||
+            AgentLabCompletion.GetReference(script.Text, child.Span.Start, Definitions) is not { } reference || FindReference(reference) is not { } target)
         {
             return;
         }
 
-        OpenAsset(graph);
+        OpenTarget(target);
     }
-
-    // What opening an asset does, which the tests see
-    internal static Action<IAsset> OpenAsset { get; set; } = asset => Locator.Current.GetService<ILabManager>()?.OpenEditor(asset);
 
     public void Dispose()
     {
@@ -231,6 +227,7 @@ public sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
         }
 
         _disposed = true;
+        CloseEditor();
         _session.ModelChanged -= OnModelChanged;
         _session.DiagnosticsChanged -= OnDiagnosticsChanged;
         _session.LayoutChanged -= OnLayoutChanged;
@@ -266,9 +263,16 @@ public sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
         }
     }
 
-    // A row no card shows any more (its card gone, its body taken out): its wire goes with it and it's neither highlighted nor picked
+    // A row no card shows any more (its card gone, its body taken out): its wire and its editor go with it and it's neither highlighted nor
+    // picked
     internal void ForgetRow(BodyRowViewModel row)
     {
+        row.CloseEditor(false);
+        if (_editing == row)
+        {
+            _editing = null;
+        }
+
         if (row.Connection != null)
         {
             Connections.Remove(row.Connection);
@@ -397,6 +401,7 @@ public sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
 
         var elsewhere = BlueprintDiff.Mark(this, _shown, diagnostics);
         Problems = elsewhere.Count == 0 ? null : string.Join("\n", elsewhere);
+        RecheckEditor();
     }
 
     private void Lock(AgentLabSyntaxError error)
@@ -409,6 +414,7 @@ public sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
         }
 
         IsReadOnly = true;
+        CloseEditor();
         SetEditable(false);
     }
 

@@ -18,7 +18,9 @@ public enum CodeColor
     Error
 }
 
-public readonly record struct CodeRun(string Text, CodeColor Color);
+// A run of a line as shown, Start where it is in the code it was made of: a token's, or for a space shown in the place of what's between two
+// tokens (whitespace, ends of lines, comments) the end of the first
+public readonly record struct CodeRun(string Text, CodeColor Color, int Start = 0, bool IsSpace = false);
 
 /// <summary>
 /// A line of AgentLab code coloured by its tokens, what a card's body heads and command lines show: the whitespace, ends of lines and
@@ -31,13 +33,17 @@ public sealed class ColoredCode : IEquatable<ColoredCode>
         "if", "else", "completion", "execute", "true", "false", "none", "any", "window", "weight", "threshold", "restart"
     };
 
-    private ColoredCode(string text, IReadOnlyList<CodeRun> runs)
+    private ColoredCode(string source, string text, IReadOnlyList<CodeRun> runs)
     {
+        Source = source;
         Text = text;
         Runs = runs;
     }
 
-    public static ColoredCode Empty { get; } = new(string.Empty, []);
+    public static ColoredCode Empty { get; } = new(string.Empty, string.Empty, []);
+
+    // The code the line is made of, which its runs' places are in
+    public string Source { get; }
 
     // The line as shown
     public string Text { get; }
@@ -66,7 +72,7 @@ public sealed class ColoredCode : IEquatable<ColoredCode>
 
             if (i > 0 && (tokens.LeadingTrivia(i).Length > 0 || tokens.TrailingTrivia(i - 1).Length > 0))
             {
-                runs.Add(new CodeRun(" ", CodeColor.Plain));
+                runs.Add(new CodeRun(" ", CodeColor.Plain, list[i - 1].End, true));
                 text.Append(' ');
             }
 
@@ -82,11 +88,32 @@ public sealed class ColoredCode : IEquatable<ColoredCode>
             }
 
             var color = ColorOf(token, word, i, list, tokens, braces);
-            runs.Add(new CodeRun(word, color));
+            runs.Add(new CodeRun(word, color, token.Start));
             text.Append(word);
         }
 
-        return new ColoredCode(text.ToString(), runs);
+        return new ColoredCode(code, text.ToString(), runs);
+    }
+
+    /// <summary>
+    /// The token at a place of the line as it's shown: its run's index and where the place is in the code the line was made of; none on a space
+    /// shown between tokens or past the line's end
+    /// </summary>
+    public (int Run, int Offset)? TokenAt(int shown)
+    {
+        var at = 0;
+        for (var i = 0; i < Runs.Count; i++)
+        {
+            var run = Runs[i];
+            if (shown >= at && shown < at + run.Text.Length)
+            {
+                return run.IsSpace ? null : (i, run.Start + shown - at);
+            }
+
+            at += run.Text.Length;
+        }
+
+        return null;
     }
 
     private static CodeColor ColorOf(AgentLabToken token, string word, int index, IReadOnlyList<AgentLabToken> list, AgentLabTokenList tokens, int braces)
@@ -121,11 +148,12 @@ public sealed class ColoredCode : IEquatable<ColoredCode>
         return braces > 0 && next == "=" ? CodeColor.Field : CodeColor.Name;
     }
 
-    public bool Equals(ColoredCode? other) => other != null && other.Text == Text;
+    // By the code it's made of: the same line shown of other whitespace has its tokens elsewhere
+    public bool Equals(ColoredCode? other) => other != null && other.Source == Source;
 
     public override bool Equals(object? obj) => obj is ColoredCode other && Equals(other);
 
-    public override int GetHashCode() => Text.GetHashCode();
+    public override int GetHashCode() => Source.GetHashCode();
 
     public override string ToString() => Text;
 }

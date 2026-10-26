@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -12,10 +13,12 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
 /// <summary>
 /// A body's row of its state's card: its head, its window, weight and restart, its first commands and the pin wired to the card its
-/// <c>execute</c> goes to (a jump to its own state is a loop on the row)
+/// <c>execute</c> goes to (a jump to its own state is a loop on the row). Its head's references are described and opened like a command
+/// line's (<see cref="IReferenceLine"/>)
 /// </summary>
-public sealed partial class BodyRowViewModel : ReactiveObject
+public sealed partial class BodyRowViewModel : ReactiveObject, IReferenceLine
 {
+    private readonly PointedReference _pointed = new();
     private LazyTip? _headTip;
     private bool _isSelected;
 
@@ -77,10 +80,53 @@ public sealed partial class BodyRowViewModel : ReactiveObject
 
     public ObservableCollection<CommandLineViewModel> Commands { get; } = [];
 
+    // The node editor open on the row (its condition and values, or its commands), made when it's opened
+    [Reactive(SetModifier = AccessModifier.Private)]
+    private IBodyEditor? _editor;
+
     public bool IsSelected
     {
         get => _isSelected;
         set => this.RaiseAndSetIfChanged(ref _isSelected, value);
+    }
+
+    /// <summary>
+    /// Opens the editor of the body's head and values, the value given getting the focus first; none while the blueprint is read-only
+    /// </summary>
+    public ConditionEditorViewModel? EditCondition(BodyValue? focus = null) => Open(() => new ConditionEditorViewModel(this, focus));
+
+    /// <summary>
+    /// Opens the editor of the body's commands, the command of the index getting the focus first (the new command's line for none)
+    /// </summary>
+    public CommandListViewModel? EditCommands(int? focus = null) => Open(() => new CommandListViewModel(this, focus));
+
+    /// <summary>
+    /// Closes the row's editor: what's typed in it and reads committed when it was left, dropped otherwise (Escape, the row or its script gone)
+    /// </summary>
+    public void CloseEditor(bool commit)
+    {
+        if (Editor is not { } editor)
+        {
+            return;
+        }
+
+        Editor = null;
+        editor.Close(commit);
+    }
+
+    private T? Open<T>(Func<T> make) where T : class, IBodyEditor
+    {
+        if (!Card.IsEditable || Syntax == null)
+        {
+            Card.Canvas.Notice = BlueprintViewModel.ReadOnlyNotice;
+            return null;
+        }
+
+        CloseEditor(true);
+        Card.Canvas.EditorOpened(this);
+        var editor = make();
+        Editor = editor;
+        return editor;
     }
 
     // The head's hover hint and what's wrong with the body, worked out once it's shown
@@ -99,7 +145,7 @@ public sealed partial class BodyRowViewModel : ReactiveObject
         Index = body.Index;
         Kind = body.Kind;
         var head = script.Text.Substring(body.HeadSpan.Start, body.HeadSpan.Length);
-        if (head != Head.Text)
+        if (head != Head.Source)
         {
             Head = ColoredCode.Of(head);
         }
@@ -141,7 +187,9 @@ public sealed partial class BodyRowViewModel : ReactiveObject
         }
 
         More = body.Commands.Count > shown ? $"+{body.Commands.Count - shown} more" : null;
+        _pointed.Forget();
         ResetTip();
+        Editor?.Follow();
     }
 
     // The same text in a new model: only its spans move
@@ -153,8 +201,21 @@ public sealed partial class BodyRowViewModel : ReactiveObject
             Commands[i].Retarget(body.Commands[i]);
         }
 
+        _pointed.Forget();
         ResetTip();
+        Editor?.Follow();
     }
+
+    // The pointer over the head
+    public void PointAt(int? shown)
+    {
+        if (Syntax != null && _pointed.Point(Card, Syntax.HeadSpan.Start, Head, shown))
+        {
+            ResetTip();
+        }
+    }
+
+    public bool OpenAt(int shown) => Syntax != null && PointedReference.Open(Card, Syntax.HeadSpan.Start, Head, shown);
 
     internal void ShowProblems(IReadOnlyList<(string Message, bool IsError)>? problems)
     {
@@ -190,8 +251,12 @@ public sealed partial class BodyRowViewModel : ReactiveObject
             lines.Add(Problems);
         }
 
-        if (Syntax?.Condition is { } condition && Card.Script is { } script &&
-            AgentLabCompletion.GetHover(script.Text, condition.NameSpan.Start, Card.Canvas.Definitions) is { } hover)
+        if (_pointed.Describe(Card) is { } reference)
+        {
+            lines.AddRange(reference);
+        }
+        else if (Syntax?.Condition is { } condition && Card.Script is { } script &&
+                 AgentLabCompletion.GetHover(script.Text, condition.NameSpan.Start, Card.Canvas.Definitions) is { } hover)
         {
             lines.Add(hover.Title);
             if (!string.IsNullOrEmpty(hover.Description))
