@@ -81,6 +81,20 @@ namespace TT_Lab.AssetData.Code.Behaviour
             });
         }
 
+        /// <summary>
+        /// What the library's commands refer to by names and strings, the chunk being built's (<see cref="ChunkResolution.Take"/>)
+        /// </summary>
+        public ScriptReferenceSet GetReferences(ITwinItemFactory factory)
+        {
+            return factory.Resolution.Take(Owner.URI, GetCompiledSequence(factory));
+        }
+
+        public override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, UInt32 id, Int32? layoutId = null)
+        {
+            GetReferences(factory);
+            return base.ResolveChunkResources(factory, section, id, layoutId);
+        }
+
         public override ITwinItem Export(ITwinItemFactory factory)
         {
             return GetCompiledSequence(factory).ItemOf<ITwinBehaviourCommandsSequence>(Owner);

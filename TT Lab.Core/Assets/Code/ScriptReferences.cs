@@ -382,6 +382,15 @@ public static class ScriptReferences
     }
 
     /// <summary>
+    /// Makes the cache take the value keys of what scripts named (<see cref="CacheValueOf"/>) for what they are now
+    /// </summary>
+    internal static void TrackValues(BuildCache cache)
+    {
+        cache.TrackValues(SurfaceKeyPrefix, CurrentSurfaceValue);
+        cache.TrackValues(ParticleKeyPrefix, CurrentParticleValue);
+    }
+
+    /// <summary>
     /// What a value key of a collision surface's URI is now: its ID, none once it's gone
     /// </summary>
     internal static string? CurrentSurfaceValue(string uri)

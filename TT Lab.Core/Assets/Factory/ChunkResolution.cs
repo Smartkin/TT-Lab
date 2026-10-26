@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using TT_Lab.Assets.Code;
+using Twinsanity.AgentLab;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.Assets.Factory;
@@ -23,14 +25,52 @@ public sealed class ChunkResolution
     public Dictionary<LabURI, GameObject.ReferencedResourceUris> ObjectReferences { get; } = new();
 
     /// <summary>
-    /// What the code of the graphs resolved into the chunk refers to
+    /// What the scripts the chunk compiled refer to (graphs', command sequences', objects' command packs'), by the asset whose script it is
     /// </summary>
-    public Dictionary<LabURI, ScriptReferenceSet> GraphReferences { get; } = new();
+    public Dictionary<LabURI, ScriptReferenceSet> ScriptReferences { get; } = new();
 
     /// <summary>
     /// The IDs the animations put into the chunk got, by their keys (<see cref="AnimationIds.KeyOf"/>), for the build cache
     /// </summary>
     public Dictionary<string, UInt32> Animations { get; } = new();
+
+    /// <summary>
+    /// What a script's compile found, the chunk's from then on: the objects and graphs it named are read again for the chunk (a compile the
+    /// build shared with another chunk looked them up for that one), so the chunk's file depends on them
+    /// </summary>
+    public ScriptReferenceSet Take(LabURI holder, AgentLabCompiler.CompilerResult compile)
+    {
+        var references = ScriptCompiles.ReferencesOf(compile);
+        ScriptReferences[holder] = references;
+        var assets = AssetManager.Get();
+        foreach (var target in references.Targets.Where(target => target.Kind is AgentLabReferenceKind.Object or AgentLabReferenceKind.Behaviour))
+        {
+            if (assets.DoesAssetExist(target.Asset.URI))
+            {
+                assets.GetAsset(target.Asset.URI);
+            }
+        }
+
+        return references;
+    }
+
+    /// <summary>
+    /// The build cache's values of what the chunk's scripts named that its file depends on by a value (<see cref="Code.ScriptReferences.CacheValueOf"/>):
+    /// collision surfaces' IDs and default particle systems' indexes
+    /// </summary>
+    public IReadOnlyDictionary<string, string> ReferenceValues()
+    {
+        var values = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var target in ScriptReferences.Values.SelectMany(references => references.Targets))
+        {
+            if (Code.ScriptReferences.CacheValueOf(target) is { } value)
+            {
+                values[value.Key] = value.Value;
+            }
+        }
+
+        return values;
+    }
 
     /// <summary>
     /// Starts resolving the asset into the section

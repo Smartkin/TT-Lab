@@ -162,6 +162,11 @@ public class InstanceTemplateData : AbstractAssetData
             assetManager.GetAsset(behaviour).ResolveChunkResources(factory, behavioursSection);
             assetManager.GetAssetData<BehaviourGraphData>(behaviour).AddStarter(factory, behavioursSection, assetManager.GetAsset(behaviour).ExportTwinID);
         }
+
+        // The graphs its graphs run and the objects their scripts name
+        var scripts = new ScriptChunkResources(factory, codeSection, ObjectId, resolvesBehaviours: true, mergesReferences: false);
+        scripts.AddBehaviours(BehaviourStarters);
+        scripts.Run();
         return base.ResolveChunkResources(factory, section, id, layoutId);
     }
 }

@@ -1107,6 +1107,8 @@ public class Project : IProject
         BuildSteps.Track(cache, run.Steps, run.Platform, AssetManager);
         // A PS2 chunk is built again once the definitions its scripts compile with are others
         cache.TrackValues(ProjectAgentLab.CachePrefix, platform => platform == nameof(GamePlatform.PS2) ? AgentLab.DefinitionsHash(GamePlatform.PS2) : null);
+        // And once a collision surface or default particle system its scripts name compiles to another value
+        ScriptReferences.TrackValues(cache);
         return cache;
     }
 
@@ -1293,14 +1295,19 @@ public class Project : IProject
         Log.WriteLine($"Finished writing {chunk.Alias}");
     }
 
-    // What a chunk's file depends on besides assets: the build steps' fingerprints of it and, for the PS2 version's, the AgentLab definitions
-    // its scripts compiled with
+    // What a chunk's file depends on besides assets: the build steps' fingerprints of it, for the PS2 version's the AgentLab definitions
+    // its scripts compiled with, and the values of the collision surfaces and default particle systems its scripts name
     private static Dictionary<string, string> ChunkValues(IReadOnlyList<BuildStep> steps, LevelChunk chunk, ITwinItemFactory factory)
     {
         var values = new Dictionary<string, string>(BuildSteps.Fingerprints(steps, chunk, factory.Platform), StringComparer.Ordinal);
         if (factory is PS2ItemFactory ps2 && factory.Platform == GamePlatform.PS2)
         {
             values[ProjectAgentLab.CachePrefix + nameof(GamePlatform.PS2)] = ProjectAgentLab.HashOf(ps2.DefinitionsName);
+        }
+
+        foreach (var (key, value) in factory.Resolution.ReferenceValues())
+        {
+            values[key] = value;
         }
 
         return values;

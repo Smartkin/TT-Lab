@@ -189,7 +189,7 @@ public class BehaviourGraphData : AbstractAssetData, ISidecarData
     {
         _graphId = (int)id;
         var compiledBehaviour = GetCompiledBehaviour(factory);
-        factory.Resolution.GraphReferences[Owner.URI] = GetReferences(factory);
+        GetReferences(factory);
         if (section.ContainsItem(id))
         {
             return null;
@@ -207,12 +207,12 @@ public class BehaviourGraphData : AbstractAssetData, ISidecarData
     }
 
     /// <summary>
-    /// What the graph's script refers to by names and strings: the graphs its states run, the objects, collision surfaces and particle
-    /// systems of its commands and conditions
+    /// What the graph's script refers to by names and strings, the chunk being built's (<see cref="ChunkResolution.Take"/>): the graphs its
+    /// states run, the objects, collision surfaces and particle systems of its commands and conditions
     /// </summary>
     public ScriptReferenceSet GetReferences(ITwinItemFactory factory)
     {
-        return ScriptCompiles.ReferencesOf(GetCompiledBehaviour(factory));
+        return factory.Resolution.Take(Owner.URI, GetCompiledBehaviour(factory));
     }
 
     // The game only has a graph's starter in the chunks with objects referencing it, so the objects put it there
