@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -533,6 +534,85 @@ public sealed class BlueprintNodeEditorTests : IDisposable
             "Changed command 2 of body 0 of Idle",
             "Removed command 1 of body 0 of Idle"
         ], StepNames(document.History));
+    }
+
+    // A line without a command (the new command's empty line, a line emptied to take its command out) is at no place of the script: what's
+    // wrong with the body's last command, or with the one after the emptied line, is said under that command's own line only
+    [AvaloniaFact]
+    public void ALineWithoutACommandSaysNothingOfTheOthers()
+    {
+        var (_, _, view, canvas) = Show(Script.Replace("         ClearTrail();\n", "         NoSuchCommand();\n"));
+        var row = canvas.CardOf("Idle")!.Rows[0];
+        var list = row.EditCommands()!;
+        Flyout<CommandListView>(view, row);
+        WaitFor(() => list.Commands[1].Message?.Contains("NoSuchCommand") == true, "The command's line doesn't say what's wrong with it");
+
+        Assert.Null(CheckedAgain(list.NewCommand));
+        list.Commands[0].Text = string.Empty;
+        Assert.Null(CheckedAgain(list.Commands[0]));
+        Assert.Contains("NoSuchCommand", list.Commands[1].Message);
+    }
+
+    // What's said under a field once its check ran again
+    private static string? CheckedAgain(ScriptFieldViewModel field)
+    {
+        var told = false;
+        void Told(object? sender, PropertyChangedEventArgs e) => told |= e.PropertyName == nameof(ScriptFieldViewModel.Message);
+        field.PropertyChanged += Told;
+        try
+        {
+            field.Recheck();
+            WaitFor(() => told, "The field isn't checked again");
+        }
+        finally
+        {
+            field.PropertyChanged -= Told;
+        }
+
+        return field.Message;
+    }
+
+    // A row and the editor open on it go with its body: an undo from inside the editor that moves the card's bodies leaves the editor on its
+    // body, what's typed in it kept and its flyout open, whether the undo moves its row or the others (rows kept by their index showed it
+    // another body); the canvas's own move takes the rows along too
+    [AvaloniaTheory]
+    [InlineData("IsCollidable")]
+    [InlineData("IsVisible")]
+    public void ARowsEditorStaysWithItsBodyThroughAnUndoMovingIt(string condition)
+    {
+        var (document, _, view, canvas) = Show(Script.Replace("         execute Walk;\n      }\n",
+            "         execute Walk;\n      }\n      if IsVisible() > 0.5 {\n         StopMoving();\n         execute Idle;\n      }\n"));
+        var card = canvas.CardOf("Idle")!;
+        var collidable = card.Rows[0];
+        var visible = card.Rows[1];
+        card.MoveBody(0, 1);
+        Assert.Equal([visible, collidable], card.Rows.Take(2));
+        Assert.Equal((1, "IsCollidable"), (collidable.Index, collidable.Syntax!.Condition!.Name));
+        Render();
+        var row = condition == "IsCollidable" ? collidable : visible;
+        var editor = row.EditCondition(BodyValue.Window)!;
+        var shown = Flyout<ConditionEditorView>(view, row);
+        var window = FieldOf(shown, "WindowField");
+        WaitFor(() => window.Editor.TextArea.IsKeyboardFocusWithin, "The window isn't focused");
+        var committed = editor.Window.CommittedText;
+        // What doesn't read stays typed when the focus leaves
+        window.Editor.SelectAll();
+        Type(window, "0.2x");
+        var threshold = FieldOf(shown, "ThresholdField");
+        threshold.FocusText();
+        WaitFor(() => threshold.Editor.TextArea.IsKeyboardFocusWithin, "The threshold isn't focused");
+
+        // Nothing typed in the threshold: the document's undo, which puts the moved body back
+        Press(Key.Z, RawInputModifiers.Control);
+
+        Assert.Empty(StepNames(document.History));
+        Assert.Equal([collidable, visible], card.Rows.Take(2));
+        Assert.Equal(condition, row.Syntax!.Condition!.Name);
+        Assert.Same(editor, row.Editor);
+        Assert.Same(row, canvas.EditingRow);
+        Assert.Equal((condition, "0.2x", committed), (editor.Name.Text, editor.Window.Text, editor.Window.CommittedText));
+        Assert.Same(editor, Flyout<ConditionEditorView>(view, row).DataContext);
+        Assert.Null(RowView(view, row == collidable ? visible : collidable).EditorFlyout);
     }
 
     // A field's place is the script's: a command's packed fields, the literal helpers and its parameters' signature are the code editor's
