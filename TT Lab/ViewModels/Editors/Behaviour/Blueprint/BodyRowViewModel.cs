@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -77,10 +78,53 @@ public sealed partial class BodyRowViewModel : ReactiveObject
 
     public ObservableCollection<CommandLineViewModel> Commands { get; } = [];
 
+    // The node editor open on the row (its condition and values, or its commands), made when it's opened
+    [Reactive(SetModifier = AccessModifier.Private)]
+    private IBodyEditor? _editor;
+
     public bool IsSelected
     {
         get => _isSelected;
         set => this.RaiseAndSetIfChanged(ref _isSelected, value);
+    }
+
+    /// <summary>
+    /// Opens the editor of the body's head and values, the value given getting the focus first; none while the blueprint is read-only
+    /// </summary>
+    public ConditionEditorViewModel? EditCondition(BodyValue? focus = null) => Open(() => new ConditionEditorViewModel(this, focus));
+
+    /// <summary>
+    /// Opens the editor of the body's commands, the command of the index getting the focus first (the new command's line for none)
+    /// </summary>
+    public CommandListViewModel? EditCommands(int? focus = null) => Open(() => new CommandListViewModel(this, focus));
+
+    /// <summary>
+    /// Closes the row's editor: what's typed in it and reads committed when it was left, dropped otherwise (Escape, the row or its script gone)
+    /// </summary>
+    public void CloseEditor(bool commit)
+    {
+        if (Editor is not { } editor)
+        {
+            return;
+        }
+
+        Editor = null;
+        editor.Close(commit);
+    }
+
+    private T? Open<T>(Func<T> make) where T : class, IBodyEditor
+    {
+        if (!Card.IsEditable || Syntax == null)
+        {
+            Card.Canvas.Notice = BlueprintViewModel.ReadOnlyNotice;
+            return null;
+        }
+
+        CloseEditor(true);
+        Card.Canvas.EditorOpened(this);
+        var editor = make();
+        Editor = editor;
+        return editor;
     }
 
     // The head's hover hint and what's wrong with the body, worked out once it's shown
@@ -142,6 +186,7 @@ public sealed partial class BodyRowViewModel : ReactiveObject
 
         More = body.Commands.Count > shown ? $"+{body.Commands.Count - shown} more" : null;
         ResetTip();
+        Editor?.Follow();
     }
 
     // The same text in a new model: only its spans move
@@ -154,6 +199,7 @@ public sealed partial class BodyRowViewModel : ReactiveObject
         }
 
         ResetTip();
+        Editor?.Follow();
     }
 
     internal void ShowProblems(IReadOnlyList<(string Message, bool IsError)>? problems)

@@ -321,6 +321,15 @@ public sealed partial class StateCardViewModel
         targets.Add(new BlueprintMenuItem("Nowhere", () => SetExecute(index, null)) { IsChecked = row.Target == null, ToolTip = "The body goes to no state" });
         var menu = new List<BlueprintMenuItem?>
         {
+            new("Edit condition and values...", () => row.EditCondition())
+            {
+                ToolTip = "The body's kind, condition, threshold, window, weight and restart (a double click on its head)"
+            },
+            new("Edit commands...", () => row.EditCommands())
+            {
+                ToolTip = "The body's commands one by one or as text (a double click on them)"
+            },
+            null,
             new("Execute") { Children = targets, ToolTip = "The state the body goes to" },
             new("Restart", () => SetRestart(index, !row.Restarts))
             {

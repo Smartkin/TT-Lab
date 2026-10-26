@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:blueprint="clr-namespace:TT_Lab.ViewModels.Editors.Behaviour.Blueprint"
+             xmlns:views="clr-namespace:TT_Lab.Views.Editors.Behaviour.Blueprint"
+             x:DataType="blueprint:CommandEditorViewModel"
+             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.CommandEditorView">
+    <!-- A command's line: its handle drags it to another place, its X takes it out -->
+    <Grid ColumnDefinitions="14,*,Auto">
+        <Border x:Name="Handle" Grid.Column="0" Background="Transparent" Cursor="SizeNorthSouth" IsVisible="{Binding !IsNew}" VerticalAlignment="Top"
+                Height="22" ToolTip.Tip="Drag it up or down to move the command among the body's">
+            <TextBlock Text="⋮" Foreground="#FF6A6A78" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <views:InlineScriptEditor x:Name="Field" Grid.Column="1"/>
+        <Button x:Name="RemoveButton" Grid.Column="2" Content="×" Padding="6,0" MinHeight="0" Margin="4,1,0,0" VerticalAlignment="Top"
+                IsVisible="{Binding !IsNew}" ToolTip.Tip="Takes the command out of the body"/>
+        <Border x:Name="DropBefore" Grid.ColumnSpan="3" Classes="commandDrop" VerticalAlignment="Top" Margin="14,-2,0,0" IsVisible="False"/>
+        <Border x:Name="DropAfter" Grid.ColumnSpan="3" Classes="commandDrop" VerticalAlignment="Bottom" Margin="14,0,0,-2" IsVisible="False"/>
+    </Grid>
+</UserControl>

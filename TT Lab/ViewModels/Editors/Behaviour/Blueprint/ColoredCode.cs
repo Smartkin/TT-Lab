@@ -18,7 +18,8 @@ public enum CodeColor
     Error
 }
 
-public readonly record struct CodeRun(string Text, CodeColor Color);
+// A run of a line as shown, Start where it is in the code it was made of (the whitespace and comments a space shows are at their start)
+public readonly record struct CodeRun(string Text, CodeColor Color, int Start = 0);
 
 /// <summary>
 /// A line of AgentLab code coloured by its tokens, what a card's body heads and command lines show: the whitespace, ends of lines and
@@ -66,7 +67,7 @@ public sealed class ColoredCode : IEquatable<ColoredCode>
 
             if (i > 0 && (tokens.LeadingTrivia(i).Length > 0 || tokens.TrailingTrivia(i - 1).Length > 0))
             {
-                runs.Add(new CodeRun(" ", CodeColor.Plain));
+                runs.Add(new CodeRun(" ", CodeColor.Plain, list[i - 1].End));
                 text.Append(' ');
             }
 
@@ -82,7 +83,7 @@ public sealed class ColoredCode : IEquatable<ColoredCode>
             }
 
             var color = ColorOf(token, word, i, list, tokens, braces);
-            runs.Add(new CodeRun(word, color));
+            runs.Add(new CodeRun(word, color, token.Start));
             text.Append(word);
         }
 

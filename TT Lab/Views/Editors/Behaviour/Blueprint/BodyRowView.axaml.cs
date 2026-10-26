@@ -1,16 +1,22 @@
+using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
+using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 
 public partial class BodyRowView : UserControl
 {
     private bool _dragging;
+    private BodyRowViewModel? _row;
 
     public BodyRowView()
     {
@@ -20,9 +26,98 @@ public partial class BodyRowView : UserControl
         Handle.PointerMoved += OnHandleMoved;
         Handle.PointerReleased += OnHandleReleased;
         Handle.PointerCaptureLost += (_, _) => EndDrag();
+        // A double click edits what's clicked: the head and values in the condition's editor, the commands in their list. Nodify's container
+        // takes the pointer as it's pressed, so the gestures raise DoubleTapped on it and not on what's clicked: the press's click count tells
+        AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Bubble, true);
     }
 
+    // The flyout of the row's editor while it's open
+    internal Flyout? EditorFlyout { get; private set; }
+
     private BodyRowViewModel? Model => DataContext as BodyRowViewModel;
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (_row != null)
+        {
+            _row.PropertyChanged -= OnRowChanged;
+        }
+
+        _row = Model;
+        if (_row != null)
+        {
+            _row.PropertyChanged += OnRowChanged;
+        }
+
+        ShowEditor();
+    }
+
+    private void OnRowChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(BodyRowViewModel.Editor))
+        {
+            ShowEditor();
+        }
+    }
+
+    // What's under the pointer goes by where it is, not by the press's source: the row's own border takes presses of parts whose picture
+    // is being drawn anew (the row picked by the first click)
+    private void OnPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.ClickCount != 2 || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Model is not { } row)
+        {
+            return;
+        }
+
+        bool In(Visual part) => part.IsEffectivelyVisible && new Rect(part.Bounds.Size).Contains(e.GetPosition(part));
+        var line = Commands.GetVisualDescendants().OfType<CodeLine>().FirstOrDefault(In)?.DataContext as CommandLineViewModel;
+        Action? edit = In(HeadText) ? () => row.EditCondition()
+            : In(WindowChip) ? () => row.EditCondition(BodyValue.Window)
+            : In(WeightChip) ? () => row.EditCondition(BodyValue.Weight)
+            : In(Values) ? () => row.EditCondition()
+            : line != null ? () => row.EditCommands(row.Commands.IndexOf(line) is >= 0 and var at ? at : null)
+            : In(MoreText) ? () => row.EditCommands()
+            : null;
+        // Once the press is done with, the flyout taking the focus after it
+        if (edit != null)
+        {
+            Dispatcher.UIThread.Post(edit);
+        }
+    }
+
+    // The flyout of the row's editor opened and closed with it; closed by a click elsewhere, the editor commits what's typed and reads
+    private void ShowEditor()
+    {
+        var editor = Model?.Editor;
+        if (EditorFlyout is { } open && (editor == null || ((Control)open.Content!).DataContext != editor))
+        {
+            EditorFlyout = null;
+            open.Hide();
+        }
+
+        if (editor == null || EditorFlyout != null || VisualRoot == null)
+        {
+            return;
+        }
+
+        Control content = editor is CommandListViewModel list ? new CommandListView { DataContext = list } : new ConditionEditorView { DataContext = editor };
+        var flyout = new Flyout { Content = content, Placement = PlacementMode.Bottom };
+        flyout.Closed += (_, _) =>
+        {
+            if (EditorFlyout == flyout)
+            {
+                EditorFlyout = null;
+            }
+
+            if (editor.Row.Editor == editor)
+            {
+                editor.Row.CloseEditor(true);
+            }
+        };
+        EditorFlyout = flyout;
+        flyout.ShowAt(editor is CommandListViewModel && Commands.IsVisible && editor.Row.Commands.Count > 0 ? Commands : Head);
+    }
 
     private void OnHandlePressed(object? sender, PointerPressedEventArgs e)
     {

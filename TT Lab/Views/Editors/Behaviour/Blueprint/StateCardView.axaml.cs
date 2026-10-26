@@ -23,7 +23,6 @@ public partial class StateCardView : UserControl
         InitializeComponent();
         // Before Nodify's container takes the press for picking and dragging the card, which it still gets
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Bubble, true);
-        Title.DoubleTapped += (_, _) => _card?.StartRenaming();
         RenameBox.AddHandler(KeyDownEvent, OnRenameKeyDown, RoutingStrategies.Tunnel);
         // Clicking away renames the state like Enter does, a name it can't have is left
         RenameBox.LostFocus += (_, _) =>
@@ -179,6 +178,14 @@ public partial class StateCardView : UserControl
         {
             card.Canvas.OpenChild(card);
             e.Handled = true;
+            return;
+        }
+
+        // A double click on the name renames the state: Nodify's container takes the pointer as it's pressed, so the gestures raise
+        // DoubleTapped on it, never on the title (by where the pointer is, the card's border taking the presses of parts drawn anew)
+        if (e.ClickCount == 2 && Title.IsEffectivelyVisible && new Rect(Title.Bounds.Size).Contains(e.GetPosition(Title)))
+        {
+            Dispatcher.UIThread.Post(card.StartRenaming);
             return;
         }
 

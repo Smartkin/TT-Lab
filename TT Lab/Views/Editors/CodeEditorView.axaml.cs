@@ -19,13 +19,9 @@ using ReactiveUI;
 using ReactiveUI.Validation.Extensions;
 using TextMateSharp.Grammars;
 using Avalonia.Threading;
-using Splat;
 using TT_Lab.AgentLab;
 using TT_Lab.Assets.Code;
-using TT_Lab.Assets.Instance;
 using TT_Lab.ViewModels.Editors;
-using TT_Lab.ViewModels.Editors.Instance;
-using TT_Lab.ViewModels.Interfaces;
 using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.Views.Editors;
@@ -48,6 +44,9 @@ public partial class CodeEditorView : DocumentBaseView<CodeEditorViewModel>
                    ?? installedFonts.FirstOrDefault(font => font.Contains("Mono", StringComparison.OrdinalIgnoreCase));
         return name != null ? new FontFamily(name) : FontFamily.Default;
     });
+
+    // The code's font, a blueprint's fields' too
+    internal static FontFamily Monospace => MonospaceFont.Value;
 
     private readonly ErrorLineRenderer _errorLineRenderer = new();
     private int _caretAfterChange;
@@ -249,20 +248,7 @@ public partial class CodeEditorView : DocumentBaseView<CodeEditorViewModel>
     }
 
     // A default particle system in the default chunk's inspector, anything else in its editor
-    private void OpenTarget(ScriptTarget target)
-    {
-        if (target.Kind == AgentLabReferenceKind.ParticleSystem)
-        {
-            if (target.Asset is DefaultParticles defaults && ViewModel?.Asset is { } owner && target.SystemIndex is { } index)
-            {
-                ParticleSystemFieldViewModel.ShowDefaultSystem(owner, defaults, index);
-            }
-
-            return;
-        }
-
-        Locator.Current.GetService<ILabManager>()!.OpenEditor(target.Asset);
-    }
+    private void OpenTarget(ScriptTarget target) => ScriptTargets.Open(ViewModel?.Asset, target);
 
     private sealed class ErrorLineRenderer : IBackgroundRenderer
     {

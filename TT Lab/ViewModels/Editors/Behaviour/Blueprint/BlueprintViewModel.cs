@@ -231,6 +231,7 @@ public sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
         }
 
         _disposed = true;
+        CloseEditor();
         _session.ModelChanged -= OnModelChanged;
         _session.DiagnosticsChanged -= OnDiagnosticsChanged;
         _session.LayoutChanged -= OnLayoutChanged;
@@ -266,9 +267,16 @@ public sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
         }
     }
 
-    // A row no card shows any more (its card gone, its body taken out): its wire goes with it and it's neither highlighted nor picked
+    // A row no card shows any more (its card gone, its body taken out): its wire and its editor go with it and it's neither highlighted nor
+    // picked
     internal void ForgetRow(BodyRowViewModel row)
     {
+        row.CloseEditor(false);
+        if (_editing == row)
+        {
+            _editing = null;
+        }
+
         if (row.Connection != null)
         {
             Connections.Remove(row.Connection);
@@ -397,6 +405,7 @@ public sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
 
         var elsewhere = BlueprintDiff.Mark(this, _shown, diagnostics);
         Problems = elsewhere.Count == 0 ? null : string.Join("\n", elsewhere);
+        RecheckEditor();
     }
 
     private void Lock(AgentLabSyntaxError error)
@@ -409,6 +418,7 @@ public sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
         }
 
         IsReadOnly = true;
+        CloseEditor();
         SetEditable(false);
     }
 

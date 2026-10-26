@@ -336,6 +336,40 @@ public class BehaviourEditsTests
             Edit("behaviour A {\n   state S() {\n      else { NextKey(); }\n   }\n}\n", script => BehaviourEdits.ReplaceCommand(script, "S", 0, 0, "SetKey({index = 1,\nblendTimeGiven = true});")));
     }
 
+    // A body's commands edited as one text: what's from its first command to its last goes, the commands written take its place on lines
+    // of their own; the comments above the first and after the last on its line stay, nothing written takes them all out
+    [Fact]
+    public void ABodysCommandsAreReplacedAsOneText()
+    {
+        const string walkCommands = "         SetKey({index = 1});\n         NextKey();\n";
+        var change = BehaviourEdits.ReplaceCommands(AgentLabScript.Parse(Base), "Walk", 0, "ClearTrail();");
+        Assert.Equal(Replaced(Base, walkCommands, "         ClearTrail();\n"), Changed(change));
+        Assert.Equal("Changed the commands of body 0 of Walk", change.Description);
+        Assert.Equal(Replaced(Base, walkCommands, "         NextKey();\n         // then\n         ClearTrail(); // last\n"),
+            Edit(Base, script => BehaviourEdits.ReplaceCommands(script, "Walk", 0, "NextKey();\n   // then\nClearTrail(); // last")));
+        // The text taken back as it was is the script again
+        Assert.Equal(Base, Edit(Base, script => BehaviourEdits.ReplaceCommands(script, "Walk", 0, "SetKey({index = 1});\n         NextKey();")));
+
+        const string commented = "behaviour A {\n   state S() {\n      else {\n         // first\n         NextKey(); // one\n         ClearTrail(); // two\n         execute S;\n      }\n   }\n}\n";
+        Assert.Equal(Replaced(commented, "         NextKey(); // one\n         ClearTrail(); // two\n", "         StopMoving(); // two\n"),
+            Edit(commented, script => BehaviourEdits.ReplaceCommands(script, "S", 0, "StopMoving();")));
+        Assert.Equal(Replaced(commented, "         // first\n         NextKey(); // one\n         ClearTrail(); // two\n", ""),
+            Edit(commented, script => BehaviourEdits.ReplaceCommands(script, "S", 0, "  ")));
+
+        // A body of none gets them the way they're put in, the script's end of line taken
+        var crlf = Base.Replace("\n", "\r\n");
+        Assert.Equal(Replaced(crlf, "      completion {\r\n", "      completion {\r\n         NextKey();\r\n         ClearTrail();\r\n"),
+            Edit(crlf, script => BehaviourEdits.ReplaceCommands(script, "Idle", 0, "NextKey(); ClearTrail();")));
+        Assert.True(BehaviourEdits.ReplaceCommands(AgentLabScript.Parse(Base), "Idle", 0, "").IsEmpty);
+        // A single line block takes lines of its own for commands written over lines
+        Assert.Equal("behaviour A {\n   state S() {\n      else {\n         NextKey();\n         ClearTrail();\n      }\n   }\n}\n",
+            Edit("behaviour A {\n   state S() {\n      else { StopMoving(); StopMoving(); }\n   }\n}\n", script => BehaviourEdits.ReplaceCommands(script, "S", 0, "NextKey();\nClearTrail();")));
+
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.ReplaceCommands(AgentLabScript.Parse(Base), "Walk", 0, "NextKey("));
+        // Only comments are no commands
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.ReplaceCommands(AgentLabScript.Parse(Base), "Walk", 0, "// none"));
+    }
+
     // A comment between a keyword and the name or brace after it is trivia like any other: the keyword is still the token before them
     [Fact]
     public void CommentsAfterAKeywordStayWithIt()

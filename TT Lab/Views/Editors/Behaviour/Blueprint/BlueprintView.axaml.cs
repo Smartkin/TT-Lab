@@ -149,6 +149,14 @@ public partial class BlueprintView : UserControl
             return;
         }
 
+        // Enter edits the head and values of the row picked
+        if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None } && _canvas.PickedRow is { } pickedRow)
+        {
+            pickedRow.EditCondition();
+            e.Handled = true;
+            return;
+        }
+
         var command = (e.Key, e.KeyModifiers) switch
         {
             (Key.D0 or Key.NumPad0, KeyModifiers.Control) => _canvas.FitCommand,

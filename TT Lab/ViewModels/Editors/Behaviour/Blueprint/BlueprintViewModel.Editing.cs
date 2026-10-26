@@ -22,7 +22,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 // nothing; while the script doesn't parse nothing is edited
 public sealed partial class BlueprintViewModel
 {
-    private const string ReadOnlyNotice = "The script doesn't parse: the blueprint is read-only until it does";
+    internal const string ReadOnlyNotice = "The script doesn't parse: the blueprint is read-only until it does";
     private const string FrameTitle = "Frame";
     private const string NoteText = "Note";
     private const int FrameMargin = 24;

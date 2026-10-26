@@ -5,7 +5,8 @@
              xmlns:views="clr-namespace:TT_Lab.Views.Editors.Behaviour.Blueprint"
              x:DataType="blueprint:BodyRowViewModel"
              x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.BodyRowView">
-    <!-- BlueprintMetrics' row: a head of 24, values of 20, a command line of 18 each and 3 above and below -->
+    <!-- BlueprintMetrics' row: a head of 24, values of 20, a command line of 18 each and 3 above and below. A double click on the head or the
+         values edits them, on the commands edits those (the row's editors, a flyout each) -->
     <Grid>
         <Border x:Name="Row" Classes="blueprintRow" Classes.picked="{Binding IsSelected}" Classes.highlighted="{Binding IsHighlighted}" Margin="6,0" Padding="0,3">
             <StackPanel>
@@ -22,12 +23,12 @@
                                       Anchor="{Binding OutputAnchor, Mode=OneWayToSource}"
                                       ToolTip.Tip="The state the body goes to: drag it onto a card"/>
                 </Grid>
-                <StackPanel Height="20" Orientation="Horizontal" Spacing="4" Margin="14,0,0,0">
-                    <Border Classes="blueprintValue" IsVisible="{Binding Window, Converter={x:Static ObjectConverters.IsNotNull}}"
+                <StackPanel x:Name="Values" Height="20" Orientation="Horizontal" Spacing="4" Margin="14,0,0,0" Background="Transparent">
+                    <Border x:Name="WindowChip" Classes="blueprintValue" IsVisible="{Binding Window, Converter={x:Static ObjectConverters.IsNotNull}}"
                             ToolTip.Tip="The time window in seconds the event conditions read">
                         <TextBlock Text="{Binding Window}"/>
                     </Border>
-                    <Border Classes="blueprintValue" Classes.unwritten="{Binding IsWeightDefault}"
+                    <Border x:Name="WeightChip" Classes="blueprintValue" Classes.unwritten="{Binding IsWeightDefault}"
                             ToolTip.Tip="What the passing body's result past its threshold is weighed by, 1 / threshold while it isn't written">
                         <TextBlock Text="{Binding Weight}"/>
                     </Border>
@@ -46,7 +47,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Height="18" Margin="14,0,0,0" Text="{Binding More}" Classes="blueprintDim"
+                <TextBlock x:Name="MoreText" Height="18" Margin="14,0,0,0" Text="{Binding More}" Classes="blueprintDim"
                            IsVisible="{Binding More, Converter={x:Static ObjectConverters.IsNotNull}}"/>
             </StackPanel>
         </Border>

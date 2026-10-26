@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:blueprint="clr-namespace:TT_Lab.ViewModels.Editors.Behaviour.Blueprint"
+             xmlns:views="clr-namespace:TT_Lab.Views.Editors.Behaviour.Blueprint"
+             x:DataType="blueprint:CommandListViewModel"
+             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.CommandListView">
+    <!-- A body's commands: a line each committing on Enter, the last line a new one, or all of them as one text -->
+    <UserControl.Styles>
+        <Style Selector="Border.commandDrop">
+            <Setter Property="Height" Value="2"/>
+            <Setter Property="Background" Value="#FF6E9BD6"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+        </Style>
+    </UserControl.Styles>
+    <StackPanel Width="480" Spacing="4">
+        <DockPanel>
+            <Button x:Name="AsTextButton" DockPanel.Dock="Right" Content="Edit as text" Padding="8,1" MinHeight="0"
+                    IsVisible="{Binding !IsEditingAsText}" ToolTip.Tip="The commands as lines of one text, to write many at once"/>
+            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </DockPanel>
+        <StackPanel x:Name="Lines" IsVisible="{Binding !IsEditingAsText}" Spacing="2">
+            <ItemsControl x:Name="Commands" ItemsSource="{Binding Commands}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="blueprint:CommandEditorViewModel">
+                        <views:CommandEditorView/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <views:CommandEditorView x:Name="NewCommandLine" DataContext="{Binding NewCommand}"/>
+        </StackPanel>
+        <StackPanel x:Name="Text" IsVisible="{Binding IsEditingAsText}" Spacing="4">
+            <views:InlineScriptEditor x:Name="TextField" DataContext="{Binding AsText}"/>
+            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                <Button x:Name="CommitTextButton" Content="Commit" Padding="10,1" MinHeight="0" ToolTip.Tip="Puts the commands in the body's (Ctrl+Enter)"/>
+                <Button x:Name="BackButton" Content="Back to the list" Padding="10,1" MinHeight="0" ToolTip.Tip="Drops what's typed (Escape)"/>
+            </StackPanel>
+        </StackPanel>
+    </StackPanel>
+</UserControl>
