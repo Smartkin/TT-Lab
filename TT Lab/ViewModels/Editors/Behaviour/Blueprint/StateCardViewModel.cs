@@ -121,6 +121,7 @@ public sealed partial class StateCardViewModel : BlueprintItemViewModel
 
         IsStart = behaviour.StartState == state;
         ShowPacket(behaviour, state);
+        ShowPacketEditor(behaviour);
     }
 
     // The bodies by index: a row of an index takes the body of it, rows past the bodies go

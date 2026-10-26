@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nodify;
+using TT_Lab.AssetData;
 using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
@@ -141,8 +142,10 @@ internal sealed class BlueprintEditors : IDisposable
     public (DocumentViewModel Document, BehaviourEditorViewModel Editor) Open(string script, BlueprintLayout? layout = null) =>
         Open(AddGraph($"COM_GRAPH_{_nextId}", script, layout));
 
+    // Its data loaded first, as a tab loads it before making its document
     public (DocumentViewModel Document, BehaviourEditorViewModel Editor) Open(IAsset graph)
     {
+        graph.GetData<AbstractAssetData>();
         var document = new DocumentViewModel(graph);
         document.Initialize();
         return (document, Assert.IsType<BehaviourEditorViewModel>(Assert.Single(document.SideEditors)));

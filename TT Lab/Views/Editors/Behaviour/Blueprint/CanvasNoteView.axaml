@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:blueprint="clr-namespace:TT_Lab.ViewModels.Editors.Behaviour.Blueprint"
+             x:DataType="blueprint:CanvasNoteViewModel"
+             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.CanvasNoteView">
+    <Border Classes="blueprintNote" Width="{Binding Width}">
+        <Grid>
+            <TextBlock x:Name="Text" Text="{Binding Text}" TextWrapping="Wrap" Foreground="#FFEDE6C8" IsVisible="{Binding !IsEditing}"
+                       ToolTip.Tip="A note: double click or F2 edits it"/>
+            <TextBox x:Name="EditBox" Text="{Binding EditText}" IsVisible="{Binding IsEditing}" AcceptsReturn="True" TextWrapping="Wrap"
+                     MinHeight="0" Padding="4,2" ToolTip.Tip="Ctrl+Enter or a click elsewhere keeps the text, Escape leaves it as it was"/>
+        </Grid>
+    </Border>
+</UserControl>

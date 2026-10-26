@@ -10,7 +10,10 @@
         <Border x:Name="Row" Classes="blueprintRow" Classes.picked="{Binding IsSelected}" Classes.highlighted="{Binding IsHighlighted}" Margin="6,0" Padding="0,3">
             <StackPanel>
                 <Grid x:Name="Head" Height="24" ColumnDefinitions="14,*,Auto,Auto,Auto">
-                    <TextBlock x:Name="Handle" Grid.Column="0" Text="⋮" Classes="blueprintHandle"/>
+                    <Border x:Name="Handle" Grid.Column="0" Background="Transparent" Cursor="SizeNorthSouth"
+                            ToolTip.Tip="Drag it up or down to move the body among the state's bodies">
+                        <TextBlock Text="⋮" Classes="blueprintHandle"/>
+                    </Border>
                     <views:CodeLine x:Name="HeadText" Grid.Column="1" Code="{Binding Head}" ToolTip.Tip="{Binding HeadTip}"/>
                     <TextBlock Grid.Column="2" Text="{Binding TargetText}" Classes="blueprintDim" Margin="4,0" MaxWidth="110"/>
                     <TextBlock x:Name="Loop" Grid.Column="3" Text="⟲" Classes="blueprintLoop" Classes.restarts="{Binding Restarts}" IsVisible="{Binding IsSelfLoop}"
@@ -48,5 +51,8 @@
             </StackPanel>
         </Border>
         <Border Classes="blueprintMark" Classes.error="{Binding HasErrors}" Classes.warning="{Binding HasWarnings}" Margin="6,0"/>
+        <!-- Where a body dragged by its handle goes -->
+        <Border x:Name="DropBefore" Classes="blueprintDrop" VerticalAlignment="Top" Margin="6,-3,6,0" IsVisible="False"/>
+        <Border x:Name="DropAfter" Classes="blueprintDrop" VerticalAlignment="Bottom" Margin="6,0,6,-3" IsVisible="False"/>
     </Grid>
 </UserControl>

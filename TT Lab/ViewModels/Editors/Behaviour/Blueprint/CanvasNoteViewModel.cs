@@ -28,6 +28,37 @@ public sealed partial class CanvasNoteViewModel : BlueprintItemViewModel
     [Reactive]
     private double _width;
 
+    // The text is being typed over: leaving it keeps what's typed, Escape leaves it as it was
+    [Reactive]
+    private bool _isEditing;
+
+    [Reactive]
+    private string _editText = string.Empty;
+
+    public void StartEditing()
+    {
+        if (!IsEditable)
+        {
+            return;
+        }
+
+        EditText = Text;
+        IsEditing = true;
+    }
+
+    public void CancelEditing() => IsEditing = false;
+
+    public void CommitEditing()
+    {
+        if (!IsEditing)
+        {
+            return;
+        }
+
+        IsEditing = false;
+        Canvas.EditNote(this, EditText);
+    }
+
     internal void Show(BlueprintComment comment)
     {
         Text = comment.Text;

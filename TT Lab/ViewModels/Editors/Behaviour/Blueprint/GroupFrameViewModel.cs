@@ -1,4 +1,6 @@
+using System.Reactive;
 using Avalonia;
+using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 using TT_Lab.Blueprints;
 
@@ -19,6 +21,42 @@ public sealed partial class GroupFrameViewModel : BlueprintItemViewModel
 
     [Reactive]
     private string _title = string.Empty;
+
+    // The title is being typed over: Enter renames the frame, Escape leaves it
+    [Reactive]
+    private bool _isRenaming;
+
+    [Reactive]
+    private string _renameText = string.Empty;
+
+    private ReactiveCommand<object?, Unit>? _resizedCommand;
+
+    // Nodify's resize of it ended, handing its size
+    public ReactiveCommand<object?, Unit> ResizedCommand => _resizedCommand ??= ReactiveCommand.Create<object?>(_ => Canvas.ResizeFrame(this));
+
+    public void StartRenaming()
+    {
+        if (!IsEditable)
+        {
+            return;
+        }
+
+        RenameText = Title;
+        IsRenaming = true;
+    }
+
+    public void CancelRenaming() => IsRenaming = false;
+
+    public void CommitRenaming()
+    {
+        if (!IsRenaming)
+        {
+            return;
+        }
+
+        IsRenaming = false;
+        Canvas.RenameFrame(this, RenameText.Trim());
+    }
 
     internal void Show(BlueprintGroup group)
     {

@@ -9,11 +9,6 @@
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
              Focusable="True"
              x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.BlueprintView">
-    <UserControl.KeyBindings>
-        <KeyBinding Gesture="Ctrl+D0" Command="{Binding FitCommand}"/>
-        <KeyBinding Gesture="Ctrl+NumPad0" Command="{Binding FitCommand}"/>
-        <KeyBinding Gesture="Home" Command="{Binding HomeCommand}"/>
-    </UserControl.KeyBindings>
     <!-- The cards' looks: styles here reach every card, row and line once instead of every card's own -->
     <UserControl.Styles>
         <Style Selector="Border.blueprintCard">
@@ -123,6 +118,17 @@
             <Setter Property="BorderBrush" Value="IndianRed"/>
             <Setter Property="BorderThickness" Value="1.5"/>
         </Style>
+        <Style Selector="Border.blueprintDrop">
+            <Setter Property="Height" Value="2"/>
+            <Setter Property="Background" Value="#FF6E9BD6"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+        </Style>
+        <Style Selector="Border.blueprintRow.dragged">
+            <Setter Property="Opacity" Value="0.55"/>
+        </Style>
+        <Style Selector="TextBox.invalid">
+            <Setter Property="BorderBrush" Value="IndianRed"/>
+        </Style>
         <Style Selector="Border.blueprintNote">
             <Setter Property="Background" Value="#FF4A4530"/>
             <Setter Property="CornerRadius" Value="3"/>
@@ -133,6 +139,18 @@
         <Border DockPanel.Dock="Top" Background="#FF22222A" Padding="6,3">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="Priority" VerticalAlignment="Center" Foreground="#FFB0B0B8"/>
+                    <TextBox x:Name="PriorityBox" Text="{Binding Priority, Mode=OneWay}" Width="48" MinHeight="0" Padding="4,1" VerticalAlignment="Center"
+                             IsEnabled="{Binding !IsReadOnly}"
+                             ToolTip.Tip="[Priority(n)]: the starter's priority, a behaviour started with a higher one takes over a running one. Nothing takes it off (Enter)"/>
+                    <TextBlock Text="Graph" VerticalAlignment="Center" Foreground="#FFB0B0B8"/>
+                    <TextBox x:Name="GraphPriorityBox" Text="{Binding GraphPriority, Mode=OneWay}" Width="48" MinHeight="0" Padding="4,1" VerticalAlignment="Center"
+                             IsEnabled="{Binding !IsReadOnly}"
+                             ToolTip.Tip="[GraphPriority(n)]: the graph's own priority next to its starter's. Nothing takes it off (Enter)"/>
+                    <Button x:Name="ArrangeButton" Content="Arrange" Command="{Binding AutoArrangeCommand}" Padding="8,2" IsEnabled="{Binding !IsReadOnly}"
+                            ToolTip.Tip="Lays every card out anew the way unpacking lays graphs out"/>
+                    <Button x:Name="ResetLayout" Content="Reset layout" Command="{Binding ResetLayoutCommand}" Padding="8,2" IsVisible="{Binding CanResetLayout}"
+                            IsEnabled="{Binding !IsReadOnly}" ToolTip.Tip="Puts the cards, frames and notes back where the game's graph has them"/>
                     <Button x:Name="Fit" Content="Fit" Command="{Binding FitCommand}" Padding="8,2" ToolTip.Tip="Frames every card (Ctrl+0)"/>
                     <Button x:Name="Home" Content="Home" Command="{Binding HomeCommand}" Padding="8,2" ToolTip.Tip="Goes to the state the behaviour starts in (Home)"/>
                     <ToggleButton x:Name="Map" Content="Map" IsChecked="{Binding ShowsMinimap}" Padding="8,2" ToolTip.Tip="Shows the minimap"/>
@@ -148,6 +166,13 @@
                 <TextBlock x:Name="BannerText" Text="{Binding Banner}" TextWrapping="Wrap" Foreground="#FFF0D8D8" VerticalAlignment="Center"/>
             </DockPanel>
         </Border>
+        <Border x:Name="Notice" DockPanel.Dock="Top" Background="#FF4A4126" Padding="8,3"
+                IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <DockPanel>
+                <Button x:Name="CloseNotice" DockPanel.Dock="Right" Content="×" Padding="6,0" Click="OnCloseNotice" ToolTip.Tip="Closes the notice"/>
+                <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" Foreground="#FFF0E2B8" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
         <Border x:Name="Problems" DockPanel.Dock="Top" Background="#FF3E2E22" Padding="8,3"
                 IsVisible="{Binding Problems, Converter={x:Static ObjectConverters.IsNotNull}}">
             <TextBlock Text="{Binding Problems}" TextWrapping="Wrap" Foreground="#FFE8C8A8" MaxHeight="60" TextTrimming="CharacterEllipsis"/>
@@ -158,18 +183,19 @@
                                  Connections="{Binding Connections}"
                                  PendingConnection="{Binding PendingConnection}"
                                  ItemsDragCompletedCommand="{Binding ItemsDragCompletedCommand}"
+                                 ConnectionCompletedCommand="{Binding ConnectCommand}"
+                                 DisconnectConnectorCommand="{Binding DisconnectCommand}"
+                                 RemoveConnectionCommand="{Binding DisconnectCommand}"
                                  MinViewportZoom="0.1" MaxViewportZoom="2">
                 <nodify:NodifyEditor.DataTemplates>
                     <DataTemplate DataType="blueprint:StateCardViewModel">
                         <views:StateCardView/>
                     </DataTemplate>
                     <DataTemplate DataType="blueprint:GroupFrameViewModel">
-                        <nodify:GroupingNode Header="{Binding Title}" ActualSize="{Binding Size, Mode=TwoWay}" CanResize="{Binding IsEditable}"/>
+                        <views:GroupFrameView/>
                     </DataTemplate>
                     <DataTemplate DataType="blueprint:CanvasNoteViewModel">
-                        <Border Classes="blueprintNote" Width="{Binding Width}">
-                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="#FFEDE6C8"/>
-                        </Border>
+                        <views:CanvasNoteView/>
                     </DataTemplate>
                 </nodify:NodifyEditor.DataTemplates>
                 <nodify:NodifyEditor.ItemContainerTheme>

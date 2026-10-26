@@ -5,7 +5,7 @@
              xmlns:views="clr-namespace:TT_Lab.Views.Editors.Behaviour.Blueprint"
              x:DataType="blueprint:StateCardViewModel"
              x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.StateCardView">
-    <!-- Every height is BlueprintMetrics', so the layout's places fit the card -->
+    <!-- Every height is BlueprintMetrics', so the layout's places fit the card (until its packet's editor is expanded) -->
     <Grid>
         <Border x:Name="Card" Classes="blueprintCard" Classes.highlighted="{Binding IsHighlighted}" Width="300" Padding="0,8">
             <StackPanel>
@@ -13,7 +13,11 @@
                     <nodify:Connector x:Name="Input" Grid.Column="0" Margin="8,0,6,0" IsConnected="True" IsEnabled="{Binding IsEditable}"
                                       Anchor="{Binding InputAnchor, Mode=OneWayToSource}"
                                       ToolTip.Tip="Where the bodies jumping to the state are wired to"/>
-                    <TextBlock x:Name="Title" Grid.Column="1" Text="{Binding Name}" Classes="blueprintTitle" ToolTip.Tip="{Binding Problems}"/>
+                    <TextBlock x:Name="Title" Grid.Column="1" Text="{Binding Name}" Classes="blueprintTitle" ToolTip.Tip="{Binding Problems}"
+                               IsVisible="{Binding !IsRenaming}"/>
+                    <TextBox x:Name="RenameBox" Grid.Column="1" Text="{Binding RenameText}" IsVisible="{Binding IsRenaming}" MinHeight="0" Padding="4,1"
+                             VerticalAlignment="Center" Classes.invalid="{Binding RenameError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                             ToolTip.Tip="Enter renames the state everywhere the script names it, Escape leaves it"/>
                     <Border Grid.Column="2" Classes="blueprintStart" IsVisible="{Binding IsStart}" ToolTip.Tip="The behaviour starts in this state">
                         <TextBlock Text="Start"/>
                     </Border>
@@ -34,10 +38,19 @@
                 </StackPanel>
                 <DockPanel x:Name="PacketLine" Height="24" Margin="8,0" IsVisible="{Binding Packet, Converter={x:Static ObjectConverters.IsNotNull}}"
                            ToolTip.Tip="{Binding PacketHint}" Background="Transparent">
-                    <TextBlock Text="Packet " Classes="blueprintDim"/>
+                    <ToggleButton x:Name="PacketToggle" IsChecked="{Binding IsPacketExpanded}" Content="Packet" Padding="5,0" MinHeight="0" Margin="0,0,6,0"
+                                  VerticalAlignment="Center" IsEnabled="{Binding IsEditable}"
+                                  ToolTip.Tip="Shows the control packet's settings and data to edit"/>
                     <TextBlock Text="{Binding PacketSharedWith}" DockPanel.Dock="Right" Classes="blueprintDim" MaxWidth="150"/>
                     <TextBlock Text="{Binding Packet}" Classes="blueprintText"/>
                 </DockPanel>
+                <ContentControl x:Name="PacketEditor" Content="{Binding PacketEditor}" IsVisible="{Binding PacketEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <ContentControl.ContentTemplate>
+                        <DataTemplate x:DataType="blueprint:PacketEditorViewModel">
+                            <views:PacketEditorView/>
+                        </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                </ContentControl>
                 <TextBlock x:Name="Description" Margin="8,0" Classes="blueprintDescription" Text="{Binding Description}" Height="{Binding DescriptionHeight}"
                            IsVisible="{Binding Description, Converter={x:Static ObjectConverters.IsNotNull}}"/>
                 <Border Height="24" Margin="8,0" IsVisible="{Binding EndsBehaviour}">
@@ -59,5 +72,10 @@
             </StackPanel>
         </Border>
         <Border Classes="blueprintMark" Classes.error="{Binding HasErrors}" Classes.warning="{Binding HasWarnings}"/>
+        <!-- Why the name typed can't be the state's, over the card: it keeps its size -->
+        <Border x:Name="RenameErrorBox" VerticalAlignment="Top" Margin="8,40,8,0" Padding="6,3" CornerRadius="3" Background="#FF5A2C2C"
+                IsVisible="{Binding RenameError, Converter={x:Static ObjectConverters.IsNotNull}}" IsHitTestVisible="False">
+            <TextBlock x:Name="RenameErrorText" Text="{Binding RenameError}" TextWrapping="Wrap" Foreground="#FFF0D8D8" FontSize="11"/>
+        </Border>
     </Grid>
 </UserControl>

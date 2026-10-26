@@ -304,12 +304,18 @@ public sealed class BlueprintViewTests : IDisposable
         Assert.Equal(from, ContainerOf(view, walk).Location);
     }
 
-    // Showing the blueprint, switching modes and locking it log no binding warnings
+    // Showing the blueprint (its frames, notes, a packet's editor, the child behaviour picker and a card's name being typed), switching modes
+    // and locking it log no binding warnings
     [AvaloniaFact]
     public void TheBlueprintShowsWithoutBindingErrors()
     {
         var script = Guard();
-        var (document, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var layout = BehaviourGraphData.LayoutOf(script) with
+        {
+            Groups = [new BlueprintGroup("frame", "Patrol", -40, -60, 420, 320)],
+            Comments = [new BlueprintComment("note", "Watch the gate", 900, 0, 220)]
+        };
+        var (document, editor) = _editors.Open(script, layout);
         var sink = Logger.Sink;
         var window = new Window { Width = 1200, Height = 900 };
         var errors = new BindingErrors(window);
@@ -318,7 +324,21 @@ public sealed class BlueprintViewTests : IDisposable
         {
             window.Content = new ContentControl { Content = editor };
             window.Show();
-            WaitFor(() => window.GetVisualDescendants().OfType<ItemContainer>().Count() == 3);
+            WaitFor(() => window.GetVisualDescendants().OfType<ItemContainer>().Count() == 5);
+            var idle = editor.Blueprint!.CardOf("Idle")!;
+            idle.IsPacketExpanded = true;
+            idle.StartRenaming();
+            Render();
+            WaitFor(() => window.GetVisualDescendants().OfType<PacketEditorView>().Any());
+            idle.CancelRenaming();
+            idle.IsPickingChild = true;
+            Render();
+            idle.IsPickingChild = false;
+            editor.Blueprint.Frames[0].StartRenaming();
+            editor.Blueprint.Notes[0].StartEditing();
+            Render();
+            editor.Blueprint.Notes[0].CancelEditing();
+            editor.Blueprint.Frames[0].CancelRenaming();
             editor.Mode = BehaviourEditorMode.Blueprint;
             Render();
             Type(document, script.Replace("execute Done;", "execute Done"));

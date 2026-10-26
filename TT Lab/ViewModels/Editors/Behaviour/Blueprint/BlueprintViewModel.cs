@@ -362,6 +362,7 @@ public sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
         }
 
         ShowLayout();
+        ShowPriorities();
         if (_diagnosedText == script.Text && _session.Diagnostics is { } diagnostics)
         {
             ShowDiagnostics(diagnostics);

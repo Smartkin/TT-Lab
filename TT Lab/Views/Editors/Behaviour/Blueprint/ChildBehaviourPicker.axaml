@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:blueprint="clr-namespace:TT_Lab.ViewModels.Editors.Behaviour.Blueprint"
+             x:DataType="blueprint:StateCardViewModel"
+             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.ChildBehaviourPicker">
+    <StackPanel Spacing="6" Width="340">
+        <TextBlock Text="{Binding Name, StringFormat='What {0} runs as its child behaviour'}" TextWrapping="Wrap"/>
+        <AutoCompleteBox x:Name="Box" FilterMode="ContainsOrdinal" MinimumPrefixLength="0" MaxDropDownHeight="280"
+                         Watermark="A behaviour, an object slot, or None"
+                         ToolTip.Tip="The behaviours the graph's scripts can name, the object's behaviour slots and None. A number is the behaviour of that ID, written as one">
+            <AutoCompleteBox.ItemTemplate>
+                <DataTemplate x:DataType="blueprint:ChildChoice">
+                    <StackPanel>
+                        <TextBlock Text="{Binding}"/>
+                        <TextBlock Text="{Binding Description}" Foreground="#FF8C8C99" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="320"
+                                   IsVisible="{Binding Description, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                    </StackPanel>
+                </DataTemplate>
+            </AutoCompleteBox.ItemTemplate>
+        </AutoCompleteBox>
+        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+            <Button x:Name="Pick" Content="Pick" Padding="10,2"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>
