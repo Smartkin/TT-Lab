@@ -13,7 +13,7 @@ namespace TT_Lab.Project;
 /// assets, the items of a disc being unpacked) can take more than the budget, and no collection brings that down. Collections give the
 /// memory they free back to the system (a forced one kept it committed, the working set never came down and the gate collected every
 /// second for minutes). One runs at a time, the next no sooner than nine times as long as the last one took after it ended, and
-/// collections that neither make room nor free a sixteenth of the budget are put off twice as long each time, up to a minute
+/// collections that neither make room nor free a sixteenth of the budget are put off twice as long each time, up to 64 s
 /// </remarks>
 public sealed class MemoryGate : IDisposable
 {
@@ -50,7 +50,7 @@ public sealed class MemoryGate : IDisposable
     private int _waiting;
     private int _collecting;
     private bool _disposed;
-    // Written by the one collection running, read by everyone
+    // Written by the one collection running, the next one's time read by everyone
     private long _interval = FirstInterval;
     private long _nextCollection;
 
@@ -71,8 +71,6 @@ public sealed class MemoryGate : IDisposable
             new Thread(Watch) { IsBackground = true, Name = "Memory gate" }.Start();
         }
     }
-
-    internal int Collections { get; private set; }
 
     // How many waited at once at most
     internal int MostWaiting { get; private set; }
@@ -185,7 +183,6 @@ public sealed class MemoryGate : IDisposable
             _interval = useful ? FirstInterval : Math.Min(_interval * 2, LongestInterval);
             var next = Math.Max(_interval, (ended - started) * IdleFactor);
             Interlocked.Exchange(ref _nextCollection, ended + next);
-            Collections++;
             Log.WriteLine($"The memory gate collected in {ended - started} ms: {Megabytes(before)} to {Megabytes(after)} MB of a {Megabytes(_budgetBytes)} MB budget, " +
                           $"the next collection in {next / 1000.0:0.#} s at the earliest", Log.LogType.Debug);
         }
