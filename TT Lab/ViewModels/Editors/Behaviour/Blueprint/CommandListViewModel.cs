@@ -110,50 +110,13 @@ public sealed partial class CommandListViewModel : ReactiveObject, IBodyEditor
             return;
         }
 
-        var editors = Commands.ToList();
         var commands = Row.Syntax?.Commands ?? [];
-        var (before, moved) = CommandAlignment.Align(editors.Select(editor => editor.CommittedText).ToList(), commands.Select(command => command.Text).ToList());
-        var kept = before.Where(index => index >= 0).ToHashSet();
-        for (var i = editors.Count - 1; i >= 0; i--)
+        var alignment = CommandAlignment.Align(Commands.Select(editor => editor.CommittedText).ToList(), commands.Select(command => command.Text).ToList());
+        CommandAlignment.Apply(Commands, alignment, at => Watched(new CommandEditorViewModel(this, at)), Forget, (editor, at) =>
         {
-            if (!kept.Contains(i))
-            {
-                Commands.RemoveAt(i);
-                Forget(editors[i]);
-            }
-        }
-
-        for (var at = 0; at < before.Length; at++)
-        {
-            if (moved[at])
-            {
-                Commands.Remove(editors[before[at]]);
-            }
-        }
-
-        // What's left is in the commands' order: the dragged editors and new ones go in at their places
-        for (var at = 0; at < before.Length; at++)
-        {
-            if (before[at] < 0)
-            {
-                Commands.Insert(at, Watched(new CommandEditorViewModel(this, at)));
-            }
-            else if (moved[at])
-            {
-                Commands.Insert(at, editors[before[at]]);
-            }
-        }
-
-        for (var at = 0; at < before.Length; at++)
-        {
-            if (before[at] >= 0)
-            {
-                var editor = editors[before[at]];
-                editor.Index = at;
-                editor.Follow();
-            }
-        }
-
+            editor.Index = at;
+            editor.Follow();
+        });
         NewCommand.Follow();
         AsText?.Follow();
         this.RaisePropertyChanged(nameof(Title));

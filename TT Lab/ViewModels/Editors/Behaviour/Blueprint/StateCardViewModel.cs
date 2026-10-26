@@ -164,50 +164,14 @@ public sealed partial class StateCardViewModel : BlueprintItemViewModel
     // editor's row another body. The rows of bodies gone go, new bodies get one; only a moved body's row leaves its place in the card
     private void ShowRows(AgentLabScript script, StateSyntax state)
     {
-        var rows = Rows.ToList();
         var bodies = state.Bodies;
-        var (before, moved) = CommandAlignment.Align(rows.Select(row => row.ShownText).ToList(),
-            bodies.Select(body => script.Text.Substring(body.Span.Start, body.Span.Length)).ToList());
-        var kept = before.Where(index => index >= 0).ToHashSet();
-        for (var i = rows.Count - 1; i >= 0; i--)
+        var alignment = CommandAlignment.Align(Rows.Select(row => row.ShownText).ToList(), bodies.Select(body => script.Text.Substring(body.Span.Start, body.Span.Length)).ToList());
+        CommandAlignment.Apply(Rows, alignment, at =>
         {
-            if (!kept.Contains(i))
-            {
-                Rows.RemoveAt(i);
-                Canvas.ForgetRow(rows[i]);
-            }
-        }
-
-        for (var at = 0; at < before.Length; at++)
-        {
-            if (moved[at])
-            {
-                Rows.Remove(rows[before[at]]);
-            }
-        }
-
-        // What's left is in the bodies' order: the moved rows and new ones go in at their places
-        for (var at = 0; at < before.Length; at++)
-        {
-            if (before[at] < 0)
-            {
-                var row = new BodyRowViewModel(this);
-                row.Show(script, bodies[at]);
-                Rows.Insert(at, row);
-            }
-            else if (moved[at])
-            {
-                Rows.Insert(at, rows[before[at]]);
-            }
-        }
-
-        for (var at = 0; at < before.Length; at++)
-        {
-            if (before[at] >= 0)
-            {
-                Rows[at].Show(script, bodies[at]);
-            }
-        }
+            var row = new BodyRowViewModel(this);
+            row.Show(script, bodies[at]);
+            return row;
+        }, Canvas.ForgetRow, (row, at) => row.Show(script, bodies[at]));
     }
 
     private void ShowPacket(BehaviourSyntax behaviour, StateSyntax state)

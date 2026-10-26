@@ -63,21 +63,24 @@ public sealed class DefaultParticleSystems
     /// The version's default chunk's systems, none without a project or one of its default particles. Looked up without the build
     /// recording the particles as what it read: a build keeps the index a name had instead (<see cref="Assets.Code.ScriptReferences"/>)
     /// </summary>
-    public static DefaultParticleSystems? Of(GamePlatform version)
+    public static DefaultParticleSystems? Of(GamePlatform version) => AssetOf(version) is { } asset ? Of(asset) : null;
+
+    /// <summary>
+    /// The version's default chunk's particles, which its scripts' particle systems are of, without reading their systems: none without a
+    /// project or one of them
+    /// </summary>
+    public static DefaultParticles? AssetOf(GamePlatform version)
     {
         if (ProjectContext.Current is not TT_Lab.Project.Project project)
         {
             return null;
         }
 
-        DefaultParticles? asset;
         using (project.AssetManager.Unrecorded())
         {
-            asset = ParticleSystemNames.ParticleAssets(project, version).OfType<DefaultParticles>()
+            return ParticleSystemNames.ParticleAssets(project, version).OfType<DefaultParticles>()
                 .OrderBy(particles => particles.URI.ToString(), StringComparer.Ordinal).FirstOrDefault();
         }
-
-        return asset == null ? null : Of(asset);
     }
 
     /// <summary>
@@ -87,7 +90,7 @@ public sealed class DefaultParticleSystems
 
     /// <summary>
     /// The systems of the default chunk's particles as their saved file has them, whatever the loaded data has that isn't saved: what the
-    /// scripts naming them were written against, which the link index finds them by
+    /// scripts naming them or writing their indexes were written against (the link index takes the indexes within them)
     /// </summary>
     public static DefaultParticleSystems Saved(DefaultParticles asset) => new(asset, ParticleSystemNames.SavedSystemNamesOf(asset));
 }

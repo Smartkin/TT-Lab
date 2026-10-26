@@ -46,29 +46,41 @@ public sealed partial class UsagesViewModel : Document
     // What the panel shows the usages of, none before it's asked
     public LabURI? Target { get; private set; }
 
-    // What of the target the usages shown name (a default chunk's particle system by its name and its index), none for every usage
-    private IReadOnlySet<string>? _subKeys;
+    // What of the target the usages shown name (a default chunk's particle system by its names and its index) and what it's called, worked
+    // out again by every search: Find again after a save that renamed the scripts and moved the system looks for what they write now, after
+    // its changes were discarded for what it was saved as. None for every usage
+    private Func<(string Subject, IReadOnlySet<string> SubKeys)>? _lookFor;
     private string? _subject;
 
     // Lists what links to the asset, the search before it given up. The index may be being built, the panel says how far it is
-    public Task FindAsync(LabURI target) => FindAsync(target, null, null);
+    public Task FindAsync(LabURI target) => FindAsync(target, null);
 
-    // Lists the scripts and command packs naming one of the default chunk's particle systems, by its name or written as its index (the
-    // usages of its particles of the system's sub-keys: the name and '#' and the index the scripts write, UsagesCommands.SavedKeysOf)
-    public Task FindParticleSystemAsync(LabURI particles, string name, IReadOnlySet<string> keys)
+    // Lists the scripts and command packs naming one of the default chunk's particle systems, by its name or written as its index: the usages
+    // of its particles of the system's keys, its name and keys worked out by every search (UsagesCommands' search of it)
+    public Task FindParticleSystemAsync(LabURI particles, Func<(string Name, IReadOnlySet<string> Keys)> system)
     {
-        return FindAsync(particles, keys, $"particle system {name}");
+        return FindAsync(particles, () =>
+        {
+            var (name, keys) = system();
+            return ($"particle system {name}", keys);
+        });
     }
 
-    private async Task FindAsync(LabURI target, IReadOnlySet<string>? subKeys, string? subject)
+    private async Task FindAsync(LabURI target, Func<(string Subject, IReadOnlySet<string> SubKeys)>? lookFor)
     {
         _search?.Cancel();
         var search = new CancellationTokenSource();
         _search = search;
         Target = target;
-        _subKeys = subKeys;
-        _subject = subject;
-        Heading = $"Usages of {subject ?? UsageCaptions.NameOf(target)}";
+        _lookFor = lookFor;
+        _subject = null;
+        IReadOnlySet<string>? subKeys = null;
+        if (lookFor != null)
+        {
+            (_subject, subKeys) = lookFor();
+        }
+
+        Heading = $"Usages of {_subject ?? UsageCaptions.NameOf(target)}";
         Holders.Clear();
         if (LinkIndex.Current is not { } index)
         {
@@ -125,7 +137,7 @@ public sealed partial class UsagesViewModel : Document
     }
 
     // The usages of what was looked for last, looked for again
-    public Task RefreshAsync() => Target is { } target ? FindAsync(target, _subKeys, _subject) : Task.CompletedTask;
+    public Task RefreshAsync() => Target is { } target ? FindAsync(target, _lookFor) : Task.CompletedTask;
 
     private void Show(IReadOnlyList<LinkUsage> usages, int partialScripts)
     {

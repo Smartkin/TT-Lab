@@ -156,7 +156,8 @@ public sealed class ScriptLinkIndexTests : IDisposable
     }
 
     // A name is found again when what it could find changes: an object of another package once the script's package depends on it, a
-    // default chunk's particle system renamed and saved
+    // default chunk's particle system's index once the particles are saved with fewer systems. A system's name links the particles whatever
+    // system it finds, renamed and saved too (its scripts are renamed with it, ParticleSystemLinks)
     [Fact]
     public async Task NamesAreFoundAgainWhenWhatTheyCouldFindChanges()
     {
@@ -172,7 +173,8 @@ public sealed class ScriptLinkIndexTests : IDisposable
         _project.AssetManager.AddAsset(theirs);
         theirs.Serialize();
         var theirObject = Add(new GameObject(), "THEIR_OBJECT", null, theirs);
-        var script = AddScript("COM_MINE", $"behaviour COM_MINE {{\n   state S() {{\n      if FocusActorEquals(THEIR_OBJECT) > 0.5 {{\n         {Particle("WATER_SPLASH")}\n      }}\n   }}\n}}\n", mine);
+        var script = AddScript("COM_MINE", $"behaviour COM_MINE {{\n   state S() {{\n      if FocusActorEquals(THEIR_OBJECT) > 0.5 {{\n         {Particle("WATER_SPLASH")}\n" +
+                                           $"         {Particle("3")}\n      }}\n   }}\n}}\n", mine);
         await ReadyIndex();
         Assert.Empty(await LinksTo(theirObject));
         Assert.Null(Assert.Single(await _index!.HoldersOfName("THEIR_OBJECT")).Target);
@@ -181,16 +183,37 @@ public sealed class ScriptLinkIndexTests : IDisposable
         mine.Serialize();
         Assert.Equal([(script.URI.ToString(), LinkFlags.Name)], (await LinksTo(theirObject)).Select(link => (link.Holder, link.Flags)));
 
-        Assert.Equal([script.URI.ToString()], (await LinksTo(_particles)).Select(link => link.Holder));
-        ((IAsset)_particles).GetData<DefaultParticleData>().ParticleSystems[3].Name = "SPLASH";
+        Assert.Equal(["#3", "WATER_SPLASH"], (await LinksTo(_particles)).Where(link => link.Holder == script.URI.ToString()).Select(link => link.Via!).Order(StringComparer.Ordinal));
+        var systems = ((IAsset)_particles).GetData<DefaultParticleData>().ParticleSystems;
+        systems[3].Name = "SPLASH";
+        systems.RemoveAt(0);
         _particles.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
-        for (var wait = 0; wait < 300 && (await _index.HoldersOfName("WATER_SPLASH")).Any(link => link.Target != null); wait++)
+        for (var wait = 0; wait < 300 && (await _index.HoldersOfName("#3")).Any(link => link.Target != null); wait++)
         {
             await Task.Delay(20);
         }
 
-        Assert.Null(Assert.Single(await _index.HoldersOfName("WATER_SPLASH")).Target);
-        Assert.Empty(await LinksTo(_particles));
+        Assert.Null(Assert.Single(await _index.HoldersOfName("#3")).Target);
+        Assert.Equal(_particles.URI, Assert.Single(await _index.HoldersOfName("WATER_SPLASH")).Target);
+        Assert.Equal([(script.URI.ToString(), "WATER_SPLASH")], (await LinksTo(_particles)).Select(link => (link.Holder, link.Via!)));
+    }
+
+    // A default particle system's reference links the default chunk's particles of its holder's version by its sub-key, the name it's written
+    // by (a name only a document's unsaved data has finds no system in their file) or '#' and its number within the systems of their saved
+    // file: past them it's a level's system. Find usages of a system looks for its keys among them
+    [Fact]
+    public async Task AParticleSystemsReferenceLinksItsDefaultParticlesByWhatItsWrittenAs()
+    {
+        var script = AddScript("COM_SPLASH", Behaviour("COM_SPLASH", string.Empty, $"         {Particle("SPLASH")}\n         {Particle("3")}\n         {Particle("4")}\n"));
+        var data = ((IAsset)_particles).GetData<DefaultParticleData>();
+        _particles.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+        data.ParticleSystems[3].Name = "SPLASH";
+        data.ParticleSystems.Add(new ParticleSystem { Name = "FIRE" });
+        await ReadyIndex();
+
+        Assert.Equal(["#3", "SPLASH"], (await UsagesOf(_particles)).Where(usage => usage.Holder == script.URI.ToString()).Select(usage => usage.Location.SubKey!)
+            .Order(StringComparer.Ordinal));
+        Assert.Null(Assert.Single(await _index!.HoldersOfName("#4")).Target);
     }
 
     // The definitions a script and a pack are read with are a stamp of theirs: other definitions read them again

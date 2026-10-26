@@ -219,7 +219,7 @@ internal static class ScriptLinks
     }
 
     // What a name finds from the holder's scope (ScriptReferences, which keeps an index per scope): a particle system's name or index the
-    // default chunk's particles of the holder's version
+    // default chunk's particles of the holder's version (ResolveParticleSystem)
     public static string? Resolve(LinkHolder holder, string name, string kind, LinkNameCache cache)
     {
         if (holder.Asset is not { } requester || LinkExtractors.ReferenceKindOf(kind) is not { } reference)
@@ -232,9 +232,10 @@ internal static class ScriptLinks
             : ScriptReferences.Lookup(requester, reference, name, true).Target?.Asset.URI.ToString();
     }
 
-    // The default chunk's particles as their saved file has them (DefaultParticleSystems.Saved): what the scripts were written against.
-    // ScriptReferences goes by the loaded data, and with a document's unsaved rename of a system its scripts' references, which the save
-    // renames, found nothing and were no usages of it (Find usages on a default particle system). A name of one system, an index within them
+    // A particle system's reference links to the default chunk's particles of its holder's version under its sub-key (the name as written, or
+    // '#' and the number), whatever system that finds: Find usages of a system looks for its keys (UsagesCommands.KeysOf), so a name only a
+    // document's unsaved data has is a usage too, which a resolution by the saved file's names left out (the index hears of saves alone). A
+    // number past the saved file's systems is a level's system (the game plays whichever loaded there), found again once a save changes that
     private static string? ResolveParticleSystem(IAsset requester, string name, LinkNameCache cache)
     {
         if (ProjectContext.Current is not TT_Lab.Project.Project project)
@@ -243,17 +244,16 @@ internal static class ScriptLinks
         }
 
         var version = project.VersionOf(requester);
-        if (cache.GetOrAdd((nameof(DefaultParticleSystems.Saved), version), () => new SavedParticleSystems(DefaultParticleSystems.Of(version) is { } current
-                ? DefaultParticleSystems.Saved(current.Asset)
+        if (cache.GetOrAdd((nameof(DefaultParticleSystems.Saved), version), () => new SavedParticleSystems(DefaultParticleSystems.AssetOf(version) is { } particles
+                ? DefaultParticleSystems.Saved(particles)
                 : null)).Systems is not { } saved)
         {
             return null;
         }
 
-        var found = name.StartsWith(IndexPrefix, StringComparison.Ordinal)
-            ? long.TryParse(name.AsSpan(IndexPrefix.Length), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var index)
-              && index < saved.Count
-            : saved.IndexesOf(name).Count == 1;
+        var found = !name.StartsWith(IndexPrefix, StringComparison.Ordinal)
+                    || long.TryParse(name.AsSpan(IndexPrefix.Length), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var index)
+                    && index < saved.Count;
         return found ? saved.Asset.URI.ToString() : null;
     }
 
