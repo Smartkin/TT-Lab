@@ -196,13 +196,22 @@ internal sealed class ParticleSystemLinks
     private static async Task RenameEverywhereAsync(IAsset defaults, IReadOnlyDictionary<string, string> renames)
     {
         await RenameInOtherChunksAsync(defaults, renames);
-        await RenameInScriptsAsync(defaults, renames);
+        try
+        {
+            await RenameInScriptsAsync(defaults, renames);
+        }
+        catch (Exception ex)
+        {
+            Log.WriteLine($"Renaming the particle systems in scripts failed: {ex.Message}", Log.LogType.Error);
+        }
     }
 
     /// <summary>
     /// The scripts and command packs of the default chunk's version naming its renamed systems by their old names name them by the new ones
-    /// (by their index when the new name repeats), found through the link index's names: an open editor's through its document, the rest's
-    /// files off the UI thread the way their assets keep them, logged when done. How many references were renamed
+    /// (by their index when the new name repeats), found through the link index's names. What's in memory is renamed on the UI thread: a
+    /// script an open editor shows in the text its document has, its unsaved edits kept, and the chunks' own packs, an open chunk's in its
+    /// document's views of the objects (the document's to save and undo). The files of the rest are written off the UI thread the way their
+    /// assets keep them, and the editors showing them follow. Logged when done. How many references were renamed
     /// </summary>
     internal static async Task<int> RenameInScriptsAsync(IAsset defaults, IReadOnlyDictionary<string, string> renames)
     {
@@ -254,67 +263,71 @@ internal sealed class ParticleSystemLinks
             }
         }
 
-        var renamed = 0;
-        var skipped = new List<string>();
-        // What's loaded goes through its editors' documents on the UI thread, the rest is written in the background
-        foreach (var holder in holders.Where(holder => holder.IsLoaded).ToList())
+        // Told apart before anything's renamed: writing a loaded holder's file lets go of its data, and it would be renamed again with the rest
+        var inMemory = holders.Where(holder => holder.IsLoaded || holder is LevelChunk).ToList();
+        var onDisk = holders.Except(inMemory).ToList();
+        var rename = new ScriptRename(written, $"Renamed the default particle systems {string.Join(", ", renames.Select(pair => $"{pair.Key} to {pair.Value}"))}");
+        foreach (var holder in inMemory)
         {
-            foreach (var script in ScriptHolders.Read(holder))
+            if (holder is LevelChunk chunk)
             {
-                if (RenamedText(script, written) is not var (text, count))
-                {
-                    continue;
-                }
-
-                if (!SetThroughDocument(holder, script, text))
-                {
-                    if (script.Place == ScriptPlace.ChunkPack)
-                    {
-                        skipped.Add(ScriptHolders.Describe(holder));
-                        continue;
-                    }
-
-                    ScriptHolders.Write(script, text);
-                }
-
-                renamed += count;
+                RenameChunkPacks(chunk, rename);
+            }
+            else
+            {
+                RenameLoadedScript(holder, rename);
             }
         }
 
-        var unloaded = holders.Where(holder => !holder.IsLoaded).ToList();
-        renamed += await Task.Run(() =>
+        var onDiskRename = new ScriptRename(written, rename.Step);
+        await Task.Run(() =>
         {
-            var count = 0;
-            foreach (var holder in unloaded)
+            foreach (var holder in onDisk)
             {
-                foreach (var script in ScriptHolders.Read(holder))
-                {
-                    if (RenamedText(script, written) is not var (text, references))
-                    {
-                        continue;
-                    }
-
-                    try
-                    {
-                        ScriptHolders.Write(script, text);
-                        count += references;
-                    }
-                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ReadOnlyPackageException)
-                    {
-                        Log.WriteLine($"{ScriptHolders.Describe(holder)} couldn't name the renamed particle systems: {exception.Message}", Log.LogType.Warning);
-                    }
-                }
+                RenameScriptFiles(holder, onDiskRename);
             }
-
-            return count;
         });
-        Log.WriteLine($"Renamed the default chunk's particle systems in {renamed} references of {holders.Count} scripts and command packs");
-        foreach (var holder in skipped.Distinct())
+        rename.Take(onDiskRename);
+        // The open chunks' views of what was written take its new packs where they have none of their own: a pack edited there went into the
+        // chunk's values with the old names otherwise
+        var changed = rename.Changed.Distinct().ToList();
+        if (changed.Count > 0)
         {
-            Log.WriteLine($"{holder} keep the old names of the renamed particle systems: the chunk is open in an editor, rename them there", Log.LogType.Warning);
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                foreach (var holder in changed)
+                {
+                    DocumentViewModel.TellChanged(holder);
+                }
+            });
         }
 
-        return renamed;
+        Log.WriteLine($"Renamed the default chunk's particle systems in {rename.Renamed} references of {holders.Count} scripts and command packs");
+        foreach (var holder in rename.Skipped.Distinct())
+        {
+            Log.WriteLine($"{holder} keep the old names of the renamed particle systems: the chunk's open editor doesn't show their objects, rename them there",
+                Log.LogType.Warning);
+        }
+
+        return rename.Renamed;
+    }
+
+    // What a pass of renaming in scripts writes for the old names, the step it is in open documents, how many references it renamed, the
+    // holders whose files it wrote and the open chunks it left as they were
+    private sealed class ScriptRename(IReadOnlyDictionary<string, string> written, string step)
+    {
+        public IReadOnlyDictionary<string, string> Written => written;
+        public string Step => step;
+        public int Renamed { get; set; }
+        public List<IAsset> Changed { get; } = [];
+        public List<string> Skipped { get; } = [];
+
+        public void Take(ScriptRename other)
+        {
+            Renamed += other.Renamed;
+            Changed.AddRange(other.Changed);
+            Skipped.AddRange(other.Skipped);
+        }
     }
 
     // The script with its references naming the old names written as the new ones, and how many, none when it names none of them
@@ -326,56 +339,163 @@ internal sealed class ParticleSystemLinks
         return replacements.Count == 0 ? null : (BehaviourScriptLinks.Replace(script.Text, replacements), replacements.Count);
     }
 
-    // The script's node of an open document of the holder's data, set there: the document's change to save and undo. False when no
-    // document shows the holder's own data
-    private static bool SetThroughDocument(IAsset holder, ScriptText script, string text)
+    // A loaded holder's script as an open editor's document has it, its unsaved edits kept, renamed there; without one its files'
+    private static void RenameLoadedScript(IAsset holder, ScriptRename rename)
     {
-        if (holder is not SerializableAsset { AssetData: { } data } || Locator.Current.GetService<EditorsViewModel>() is not { } editors)
+        if (ScriptNodeOf(holder) is not var (document, node))
         {
-            return false;
+            RenameScriptFiles(holder, rename);
+            return;
         }
 
-        var property = script.Place switch
+        var shown = new ScriptText(holder, holder is GameObject ? ScriptPlace.Pack : ScriptPlace.File, node.GetValue() as string ?? string.Empty);
+        SetInDocument(document, node, shown, rename);
+    }
+
+    // The holder's scripts as its files keep them, written the way its asset keeps them
+    private static void RenameScriptFiles(IAsset holder, ScriptRename rename)
+    {
+        foreach (var script in ScriptHolders.Read(holder))
         {
-            ScriptPlace.Pack => ScriptHolders.PackProperty,
-            ScriptPlace.File when holder is BehaviourGraph => nameof(AssetData.Code.Behaviour.BehaviourGraphData.Graph),
-            ScriptPlace.File => nameof(AssetData.Code.Behaviour.BehaviourCommandsSequenceData.Code),
+            RenameAndWrite(script, rename);
+        }
+    }
+
+    // A chunk's own packs are kept with its metadata, in memory. An open chunk's are its document's views of the objects until it's saved,
+    // which writes them over the chunk's values (and writes what else it has unsaved): renamed there with the edits they have, one its document
+    // has no view of (or a chunk whose editor is still loading) left with the old names and told. The others are written with the chunk
+    private static void RenameChunkPacks(LevelChunk chunk, ScriptRename rename)
+    {
+        var document = DocumentViewModel.OpenDocumentOf(chunk);
+        var isOpen = document != null || Locator.Current.GetService<EditorsViewModel>()?.AllTabs.Any(tab => tab.EditableResource == chunk.URI) == true;
+        foreach (var script in ScriptHolders.Read(chunk))
+        {
+            if (!isOpen)
+            {
+                RenameAndWrite(script, rename);
+            }
+            else if (document != null && ViewPackNode(document, script) is { } node)
+            {
+                SetInDocument(document, node, script with { Text = node.GetValue() as string ?? string.Empty }, rename);
+            }
+            else if (RenamedText(script, rename.Written) != null)
+            {
+                rename.Skipped.Add(ScriptHolders.Describe(chunk));
+            }
+        }
+    }
+
+    // What the open chunks' views follow is told written, a chunk's own values are no view's
+    private static void RenameAndWrite(ScriptText script, ScriptRename rename)
+    {
+        if (RenamedText(script, rename.Written) is not var (text, count) || !TryWrite(script, text))
+        {
+            return;
+        }
+
+        rename.Renamed += count;
+        if (script.Place != ScriptPlace.ChunkPack)
+        {
+            rename.Changed.Add(script.Holder);
+        }
+    }
+
+    // The rename is a step of the document's own, never a part of the typing before it
+    private static void SetInDocument(DocumentViewModel document, PropertyNode node, ScriptText shown, ScriptRename rename)
+    {
+        if (RenamedText(shown, rename.Written) is not var (text, count))
+        {
+            return;
+        }
+
+        document.History.CloseStep();
+        using (document.History.BeginGroup(rename.Step))
+        {
+            node.SetValue(text);
+        }
+
+        rename.Renamed += count;
+    }
+
+    private static bool TryWrite(ScriptText script, string text)
+    {
+        try
+        {
+            ScriptHolders.Write(script, text);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ReadOnlyPackageException)
+        {
+            Log.WriteLine($"{ScriptHolders.Describe(script.Holder)} couldn't name the renamed particle systems: {exception.Message}", Log.LogType.Warning);
+            return false;
+        }
+    }
+
+    // The node of the holder's script in an open editor's document: its own data's, which a chunk's view of a behaviour shares too
+    private static (DocumentViewModel Document, PropertyNode Node)? ScriptNodeOf(IAsset holder)
+    {
+        if (holder is not SerializableAsset { AssetData: { } data })
+        {
+            return null;
+        }
+
+        var property = holder switch
+        {
+            GameObject => ScriptHolders.PackProperty,
+            BehaviourGraph => nameof(AssetData.Code.Behaviour.BehaviourGraphData.Graph),
+            BehaviourCommandsSequence => nameof(AssetData.Code.Behaviour.BehaviourCommandsSequenceData.Code),
             _ => null
         };
         if (property == null)
         {
-            return false;
-        }
-
-        var documents = editors.ScenesEditorsViewModel.Tabs.Concat(editors.ResourcesEditorsViewModel.Tabs).Select(tab => tab.Document).OfType<DocumentViewModel>();
-        foreach (var document in documents)
-        {
-            if (Find(document.PropertyGraph.Root) is { } node)
-            {
-                node.SetValue(text);
-                return true;
-            }
-        }
-
-        return false;
-
-        PropertyNode? Find(PropertyNode node)
-        {
-            if (ReferenceEquals(node.Target, data) && node.Metadata?.PropertyInfo.Name == property)
-            {
-                return node;
-            }
-
-            foreach (var child in node.Children)
-            {
-                if (Find(child) is { } found)
-                {
-                    return found;
-                }
-            }
-
             return null;
         }
+
+        foreach (var document in OpenDocuments())
+        {
+            if (FindNode(document.PropertyGraph.Root, data, property) is { } node)
+            {
+                return (document, node);
+            }
+        }
+
+        return null;
+    }
+
+    // The node of the open chunk's view of the object a chunk's own pack is of
+    private static PropertyNode? ViewPackNode(DocumentViewModel document, ScriptText script)
+    {
+        var assets = AssetManager.Get();
+        if (document.PropertyGraph.Overrides is not { } session || script.Object is not { } uri || !assets.DoesAssetExist(uri)
+            || session.ViewOf(assets.GetAsset(uri)) is not { AssetData: { } view })
+        {
+            return null;
+        }
+
+        return FindNode(document.PropertyGraph.Root, view, ScriptHolders.PackProperty);
+    }
+
+    private static IEnumerable<DocumentViewModel> OpenDocuments()
+    {
+        return Locator.Current.GetService<EditorsViewModel>()?.AllTabs.Select(tab => tab.Document).OfType<DocumentViewModel>() ?? [];
+    }
+
+    private static PropertyNode? FindNode(PropertyNode node, object target, string property)
+    {
+        if (ReferenceEquals(node.Target, target) && node.Metadata?.PropertyInfo.Name == property)
+        {
+            return node;
+        }
+
+        foreach (var child in node.Children)
+        {
+            if (FindNode(child, target, property) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -553,14 +673,8 @@ internal sealed class ParticleSystemLinks
     private static Dictionary<ParticleSystemInstance, PropertyNode> FindEmitterNameNodes(ParticleData data)
     {
         var nodes = new Dictionary<ParticleSystemInstance, PropertyNode>(ReferenceEqualityComparer.Instance);
-        if (Locator.Current.GetService<EditorsViewModel>() is not { } editors)
-        {
-            return nodes;
-        }
-
         var emitters = data.ParticleInstances.ToHashSet(ReferenceEqualityComparer.Instance);
-        var documents = editors.ScenesEditorsViewModel.Tabs.Concat(editors.ResourcesEditorsViewModel.Tabs).Select(tab => tab.Document).OfType<DocumentViewModel>();
-        foreach (var document in documents)
+        foreach (var document in OpenDocuments())
         {
             Collect(document.PropertyGraph.Root);
             if (nodes.Count > 0)

@@ -8,12 +8,15 @@ using TT_Lab.AssetData.Instance;
 using TT_Lab.AssetData.Instance.Particle;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
+using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Project.Links;
+using TT_Lab.ServiceProviders;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Descs;
 using TT_Lab.ViewModels.Editors.Instance;
+using Path = System.IO.Path;
 
 namespace TT_Lab.Tests.Editor;
 
@@ -252,10 +255,9 @@ public sealed class ParticleSystemNameTests : IDisposable
         var shell = _project.Add(new GameObject(), "SHELL", 0x102, _project.Project.Ps2Package);
         shell.SetData(new GameObjectData(shell) { Name = "SHELL", BehaviourPack = Pack });
         Unload(shell);
-        var index = LinkIndex.Start(_project.Manager, _project.Project, new LinkIndexOptions { Debounce = TimeSpan.FromMilliseconds(20), MostDelay = TimeSpan.FromMilliseconds(200), Persist = false });
+        var index = await StartIndex();
         try
         {
-            await index.Ready.WaitAsync(TimeSpan.FromSeconds(30));
             var document = new DocumentViewModel(defaults);
             document.Initialize();
             document.PropertyGraph.Find("Root.AssetData.ParticleSystems[0].Name")!.SetValue("BLAZE");
@@ -273,6 +275,164 @@ public sealed class ParticleSystemNameTests : IDisposable
             // SPARK taken out, the script writing SMOKE's index refers to what comes after it
             ((IAsset)defaults).GetData<DefaultParticleData>().ParticleSystems.RemoveAt(1);
             Assert.Equal(1, await ParticleSystemLinks.TellScriptsOfRemovedAsync(defaults, [("SPARK", 1)]));
+        }
+        finally
+        {
+            index.Stop();
+        }
+    }
+
+    private const string Spark = "DoParticle({system = SPARK}, {}, 0.0, 0.0, 0.0, 0.0);\n";
+
+    private static readonly Dictionary<string, string> FireToBlaze = new() { ["FIRE"] = "BLAZE" };
+
+    private async Task<LinkIndex> StartIndex()
+    {
+        var index = LinkIndex.Start(_project.Manager, _project.Project, new LinkIndexOptions { Debounce = TimeSpan.FromMilliseconds(20), MostDelay = TimeSpan.FromMilliseconds(200), Persist = false });
+        await index.Ready.WaitAsync(TimeSpan.FromSeconds(30));
+        return index;
+    }
+
+    // An open editor's script is renamed in the text its document has, its unsaved edits kept: a step of its own the document saves and
+    // undoes, the files left as they are until it's saved (the saved text set over the document's took the edits away)
+    [AvaloniaFact]
+    public async Task AnOpenEditorsScriptIsRenamedWithItsUnsavedEdits()
+    {
+        var defaults = AddDefaults("FIRE", "SPARK");
+        defaults.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+        var script = _project.Add(new BehaviourGraph(), "COM_SPLASH", 0x101, _project.Project.Ps2Package);
+        script.SetData(new BehaviourGraphData(script) { Graph = Splashes });
+        Unload(script);
+        var shell = _project.Add(new GameObject(), "SHELL", 0x102, _project.Project.Ps2Package);
+        shell.SetData(new GameObjectData(shell) { Name = "SHELL", BehaviourPack = Pack });
+        Unload(shell);
+        var index = await StartIndex();
+        try
+        {
+            using var editors = new TestEditors(showsPanel: false);
+            var scriptTab = await editors.Open(script);
+            var shellTab = await editors.Open(shell);
+            var graph = scriptTab.Document!.PropertyGraph.Find("Root.AssetData.Graph")!;
+            var pack = shellTab.Document!.PropertyGraph.Find("Root.AssetData.BehaviourPack")!;
+            var typed = Splashes.Replace("   state S() {\n", "   // Typed in the editor\n   state S() {\n");
+            graph.SetValue(typed);
+            pack.SetValue(Pack + Spark);
+            ((IAsset)defaults).GetData<DefaultParticleData>().ParticleSystems[0].Name = "BLAZE";
+
+            Assert.Equal(2, await ParticleSystemLinks.RenameInScriptsAsync(defaults, FireToBlaze));
+
+            Assert.Equal(typed.Replace("system = FIRE", "system = BLAZE"), graph.GetValue());
+            Assert.Equal((Pack + Spark).Replace("system = FIRE", "system = BLAZE"), pack.GetValue());
+            Assert.Equal(Splashes, File.ReadAllText(script.FullDataPath));
+            Assert.DoesNotContain("system = BLAZE", File.ReadAllText(shell.FullDataPath));
+            shellTab.Document.Undo();
+            Assert.Equal(Pack + Spark, pack.GetValue());
+            shellTab.Document.Redo();
+            shellTab.Document.Save();
+            Assert.Equal((Pack + Spark).Replace("system = FIRE", "system = BLAZE"), ((IAsset)shell).GetData<GameObjectData>().BehaviourPack);
+            Assert.Contains("system = BLAZE", File.ReadAllText(shell.FullDataPath));
+        }
+        finally
+        {
+            index.Stop();
+        }
+    }
+
+    // A holder loaded without an editor showing it is written once: names swapped stay swapped (its file written first let go of its data,
+    // and the files of what wasn't loaded renamed it back)
+    [AvaloniaFact]
+    public async Task SwappedNamesAreWrittenOnce()
+    {
+        var defaults = AddDefaults("FIRE", "SPARK");
+        defaults.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+        var shell = _project.Add(new GameObject(), "SHELL", 0x102, _project.Project.Ps2Package);
+        shell.SetData(new GameObjectData(shell) { Name = "SHELL", BehaviourPack = Pack });
+        shell.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+        var index = await StartIndex();
+        try
+        {
+            var systems = ((IAsset)defaults).GetData<DefaultParticleData>().ParticleSystems;
+            (systems[0].Name, systems[1].Name) = ("SPARK", "FIRE");
+
+            Assert.Equal(1, await ParticleSystemLinks.RenameInScriptsAsync(defaults, new Dictionary<string, string> { ["FIRE"] = "SPARK", ["SPARK"] = "FIRE" }));
+
+            Assert.Equal(Pack.Replace("system = FIRE", "system = SPARK"), ((IAsset)shell).GetData<GameObjectData>().BehaviourPack);
+        }
+        finally
+        {
+            index.Stop();
+        }
+    }
+
+    private const string CrashPack = "Root.ChunkResources[3][data].AssetData.ObjectId[data].AssetData.BehaviourPack";
+
+    private LevelChunk CreateChunk(string name)
+    {
+        var folder = _project.GetFolder(_project.Project.GlobalPackagePS2, "levels");
+        return (LevelChunk)AssetFactory.CreateAsset(typeof(LevelChunk), folder, name, string.Empty,
+            TwinIdGeneratorServiceProvider.GetGenerator<LevelChunk>(), asset => AssetDataFactory.CreateChunkData(folder, asset))!;
+    }
+
+    private static string FileOf(LevelChunk chunk) => Path.Combine(chunk.FullPath, $"{chunk.Name}.json");
+
+    // A chunk's own packs are kept with its metadata, in memory: a chunk nobody has open is written with them renamed. An open chunk's are
+    // its document's views of the objects until it's saved, which wrote them over a rename written behind it: they're renamed there with the
+    // edits they have, and the chunk isn't written with what its document has unsaved. A chunk without a value of its own follows the
+    // object's pack written
+    [AvaloniaFact]
+    public async Task AChunksOwnPacksAreRenamedWhereItKeepsThem()
+    {
+        var package = _project.Project.GlobalPackagePS2;
+        _project.BuildProjectTree(Path.Combine(package.Name, "levels"), Path.Combine(package.Name, "Graphics"));
+        var defaults = AddDefaults("FIRE", "SPARK");
+        defaults.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+        var surface = new CollisionSurface { Chunk = "default" };
+        surface.Parameters.Add(CollisionSurface.EditorColorParameter, CollisionSurface.DefaultColors[0]);
+        _project.Add(surface, "Surface", 0x0);
+        var crash = _project.Add(new GameObject(), "Crash", 0x0);
+        var crashPack = "DoParticle({system = FIRE}, {}, 1.0, 0.0, 0.0, 0.0);\n";
+        crash.SetData(new GameObjectData(crash) { Name = "Crash", BehaviourPack = crashPack });
+        crash.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+        var hub = CreateChunk("hub");
+        var beach = CreateChunk("beach");
+        var cave = CreateChunk("cave");
+        foreach (var chunk in new[] { hub, beach })
+        {
+            chunk.Overrides.Add(new AssetOverride { Asset = crash.URI, Values = { [ScriptHolders.ChunkPackKey] = Pack } });
+            chunk.Serialize();
+        }
+
+        var index = await StartIndex();
+        try
+        {
+            var beachDocument = new DocumentViewModel(beach);
+            beachDocument.Initialize();
+            var beachPack = beachDocument.PropertyGraph.Find(CrashPack)!;
+            beachPack.SetValue(Pack + Spark);
+            var caveDocument = new DocumentViewModel(cave);
+            caveDocument.Initialize();
+            var cavePack = caveDocument.PropertyGraph.Find(CrashPack)!;
+            Assert.Equal(crashPack, cavePack.GetValue());
+            ((IAsset)defaults).GetData<DefaultParticleData>().ParticleSystems[0].Name = "BLAZE";
+
+            Assert.Equal(3, await ParticleSystemLinks.RenameInScriptsAsync(defaults, FireToBlaze));
+
+            var blaze = Pack.Replace("system = FIRE", "system = BLAZE");
+            Assert.Equal(blaze, (string?)Assert.Single(hub.Overrides).Values[ScriptHolders.ChunkPackKey]);
+            Assert.Contains("system = BLAZE", File.ReadAllText(FileOf(hub)));
+            Assert.Equal(blaze + Spark, beachPack.GetValue());
+            Assert.True(beachDocument.IsDirty);
+            Assert.Equal(Pack, (string?)Assert.Single(beach.Overrides).Values[ScriptHolders.ChunkPackKey]);
+            Assert.DoesNotContain("system = BLAZE", File.ReadAllText(FileOf(beach)));
+            var crashBlaze = crashPack.Replace("system = FIRE", "system = BLAZE");
+            await TestEditors.WaitUntil(() => cavePack.GetValue() as string == crashBlaze);
+            Assert.Equal(crashBlaze, cavePack.GetValue());
+            Assert.Equal(blaze + Spark, beachPack.GetValue());
+
+            beachDocument.Save();
+
+            Assert.Equal(blaze + Spark, (string?)Assert.Single(beach.Overrides).Values[ScriptHolders.ChunkPackKey]);
+            Assert.Contains("system = BLAZE", File.ReadAllText(FileOf(beach)));
         }
         finally
         {
