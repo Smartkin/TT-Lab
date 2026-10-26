@@ -370,32 +370,7 @@ public sealed class ScriptReferenceBuildTests : IDisposable
     }
 
     // Which of the chunks were built and not kept as the last build left them
-    private List<string> Build(params LevelChunk[] chunks)
-    {
-        var kept = new ConcurrentQueue<string>();
-        void Listen(string line, Log.LogType type)
-        {
-            foreach (var chunk in chunks.Where(chunk => line.EndsWith($"{chunk.Alias} didn't change since the last build, keeping it", StringComparison.Ordinal)))
-            {
-                kept.Enqueue(chunk.Alias);
-            }
-        }
-
-        Log.LineWritten += Listen;
-        try
-        {
-            foreach (var chunk in chunks)
-            {
-                Project.PackChunk(chunk.URI);
-            }
-        }
-        finally
-        {
-            Log.LineWritten -= Listen;
-        }
-
-        return chunks.Select(chunk => chunk.Alias).Except(kept).ToList();
-    }
+    private List<string> Build(params LevelChunk[] chunks) => BuiltChunks.Packing(Project, chunks);
 
     // A level whose object's graph plays the default particle system and sets the surface, the default chunk's
     private (LevelChunk Beach, DefaultParticles Defaults, CollisionSurface Water, BehaviourGraph Graph) MakeLevel(string system, string surface)
