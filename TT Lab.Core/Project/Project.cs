@@ -768,7 +768,8 @@ public class Project : IProject
         Log.WriteLine("Creating behaviour starter map...");
         var resourceFiles = files.Where(file => file.Path.ToLower().EndsWith(resourceExtension)).ToList();
         var chunkStarters = new List<TwinBehaviourStarter>[resourceFiles.Count];
-        Parallel.For(0, resourceFiles.Count, i =>
+        // Bounded like the writes: reads waiting at the gate made the pool add threads
+        Parallel.For(0, resourceFiles.Count, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, i =>
         {
             gate.Enter();
             try
