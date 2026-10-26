@@ -17,6 +17,7 @@ using TT_Lab.Mods.Install;
 using TT_Lab.Project;
 using TT_Lab.Tools;
 using TT_Lab.Tools.Engine;
+using TT_Lab.Tools.Engine.Mods;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
 namespace TT_Lab.ViewModels.Mods;
@@ -544,7 +545,9 @@ public sealed partial class ExportModViewModel : ReactiveObject
     {
         if (EngineFolder.OfProject(_project) is not { } folder)
         {
-            Engine.Add("No engine sources: the mod has no engine changes");
+            Engine.Add(EngineMods.ModOf(_project) is { } engineMod
+                ? $"No engine sources: the mod has no engine changes of its own, {engineMod.Manifest.Name} {engineMod.Manifest.Version}'s are installed with it"
+                : "No engine sources: the mod has no engine changes");
             return;
         }
 
@@ -556,9 +559,9 @@ public sealed partial class ExportModViewModel : ReactiveObject
 
         Engine.Add($"Made on {info.Repository}'s commit {info.BaseCommit[..Math.Min(8, info.BaseCommit.Length)]}" +
                    (info.BasedOn is { } basedOn ? $", on {basedOn.Id} {basedOn.Version}'s engine changes" : string.Empty));
-        var executable = folder.ExecutablePath(EngineTarget.Normal);
-        Engine.Add(File.Exists(executable)
-            ? $"Last built {File.GetLastWriteTime(executable):g}: the export builds the engine again first, its patches are made of that build"
+        Engine.Add(EngineExport.LastBuild(folder) is { } build
+            ? $"Last built {build.Built.ToLocalTime():g}, {(build.SourcesChanged ? "the sources changed since" : "nothing changed since")}: the export builds " +
+              "the engine first, its patches are made of that build"
             : "Not built yet: the export builds the engine first, its patches are made of that build");
     }
 

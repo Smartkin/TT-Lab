@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using TT_Lab.Project;
 using TT_Lab.Tools.Install;
 using TT_Lab.Tools.Pcsx2;
@@ -48,10 +50,11 @@ public sealed class EngineFolder
 
     public static EngineFolder Of(IProject project) => new(Path.Combine(project.ProjectPath, FolderName), project.DiscContentPathPS2);
 
-    // The project's engine sources when it has the folder, none otherwise
+    // The project's engine sources when it has the folder, none otherwise (a composed project, the ModManager's install, has none: its folder is
+    // the install's)
     public static EngineFolder? OfProject(IProject? project)
     {
-        if (project == null)
+        if (project == null || project.IsComposed)
         {
             return null;
         }
@@ -127,6 +130,12 @@ public sealed class EngineFolder
 
         var executable = DiscPath.Find(disc, RetailExecutables.PalName)!;
         return RetailExecutables.WhyNotPal(executable) is { } reason ? $"The disc's {reason}: engine sources are split from it" : null;
+    }
+
+    // The project's engine sources made of an engine mod's changes (its folder, the package extracted): EngineSetup.AddFromModAsync
+    public static Task<EngineFolder> CreateFromModAsync(IProject project, string modFolder, IProgress<string>? progress, CancellationToken cancellationToken)
+    {
+        return EngineSetup.AddFromModAsync(project, modFolder, progress, cancellationToken);
     }
 
     // Takes the folder away, read-only files and all

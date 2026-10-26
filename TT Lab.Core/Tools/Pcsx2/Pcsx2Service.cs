@@ -17,6 +17,7 @@ using TT_Lab.Assets.Global;
 using TT_Lab.Hosting;
 using TT_Lab.Project;
 using TT_Lab.Tools.Engine;
+using TT_Lab.Tools.Engine.Mods;
 using TT_Lab.Util;
 using ChunkLinks = TT_Lab.Assets.Instance.ChunkLinks;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
@@ -182,6 +183,11 @@ public sealed class Pcsx2Service : IDisposable
                 else
                 {
                     release = GameRelease.Detect(project.DiscContentPathPS2!);
+                    if (EngineMods.ModOf(project) is { } engineMod)
+                    {
+                        Log.WriteLine($"{chunk.Alias} plays on the game's own engine: {engineMod.Manifest.Name}'s engine changes are only on Build ISO's disc, Project > Add " +
+                                      "Engine Sources makes engine sources of them, which Play builds", Log.LogType.Warning);
+                    }
                 }
 
                 preparation.Token.ThrowIfCancellationRequested();

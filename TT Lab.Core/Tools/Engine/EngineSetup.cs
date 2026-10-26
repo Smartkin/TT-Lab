@@ -1,26 +1,32 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using TT_Lab.Discs;
+using TT_Lab.Mods;
 using TT_Lab.Project;
+using TT_Lab.Tools.Engine.Mods;
+using TT_Lab.Tools.Engine.Patches;
 using TT_Lab.Tools.Install;
 
 namespace TT_Lab.Tools.Engine;
 
-// Project > Add Engine Sources: the pinned commit's tree (EngineTools.PristineTreeAsync) copied byte for byte into <project>/engine, engine.json
-// written as Splitting, then the rest Finish does again after a failure or cancel: the disc's own SLES_525.68 copied in and checked, the
-// decomp's split run (tools/split.py: make_splat, splat twice, fix_asm and configure.py), the editor files and the stamps written, and
-// engine.json Complete last. Nothing of the game is downloaded. The folder is never renamed once it's split: build/splat.yaml and
-// include/include_asm.h hold its absolute path
+// Project > Add Engine Sources: the pinned commit's tree (EngineTools.PristineTreeAsync) copied byte for byte into <project>/engine (a project
+// depending on an engine mod gets the tree of that mod's commit with the mod's source patch applied, AddFromModAsync), engine.json written as
+// Splitting, then the rest Finish does again after a failure or cancel: the disc's own SLES_525.68 copied in and checked, the decomp's split
+// run (tools/split.py: make_splat, splat twice, fix_asm and configure.py), the editor files and the stamps written, and engine.json Complete
+// last. Nothing of the game is downloaded. The folder is never renamed once it's split: build/splat.yaml and include/include_asm.h hold its
+// absolute path
 public static class EngineSetup
 {
     // The split's lines the Log gets when it fails, the rest is in the session log
     private const int FailureLines = 20;
 
+    // A project depending on an engine mod gets that mod's engine sources (AddFromModAsync of the chain's last), else the pinned commit's tree
     public static async Task<EngineFolder> AddAsync(IProject project, IProgress<string>? progress, CancellationToken cancellationToken)
     {
         if (EngineFolder.WhyNotAddable(project) is { } reason)
@@ -28,13 +34,18 @@ public static class EngineSetup
             throw new EngineSetupException(reason);
         }
 
-        progress?.Report("Looking for the engine's tools");
-        var resolution = await EngineTools.ResolveAsync(cancellationToken);
-        if (!resolution.IsReady)
+        var choice = EngineMods.ChoiceOf(project);
+        if (choice.Refusal is { } refusal)
         {
-            throw new EngineToolsMissingException(resolution.Problems);
+            throw new EngineSetupException($"The project's mods have no one engine to make its engine sources of: {refusal}");
         }
 
+        if (EngineMods.ModOf(project) is { } mod)
+        {
+            return await AddFromModAsync(project, EngineMods.FolderOf(project, mod), progress, cancellationToken);
+        }
+
+        await ResolveToolsAsync(progress, cancellationToken);
         var (commit, treeSha256) = EngineTools.SourcesCommit();
         progress?.Report($"Getting the decomp's sources of {Short(commit)}");
         var pristine = await EngineTools.PristineTreeAsync(commit, treeSha256, cancellationToken);
@@ -53,6 +64,78 @@ public static class EngineSetup
             ContractVersion = pin?.ContractVersion ?? ContractVersionOf(folder),
             Release = DiscRelease.Ps2Pal101,
             RetailExecutable = RetailExecutables.Of(folder.DiscExecutable!) with { Name = RetailExecutables.PalName },
+            Setup = EngineSetupState.Splitting
+        }.Write(folder.InfoPath);
+        return await FinishAsync(project, progress, cancellationToken);
+    }
+
+    // An engine mod's engine sources (the decomp design's 5.4): the pristine tree of the commit its changes are made on (checked by its tree hash),
+    // its source patch applied to it, the folder moved into place with engine.json naming the mod as what it's built on (BasedOn: its ID,
+    // version and source patch), then FinishAsync's split. The mod's files are checked against its manifest first, and its changes have to be
+    // made on the project's own retail executable
+    public static async Task<EngineFolder> AddFromModAsync(IProject project, string modFolder, IProgress<string>? progress, CancellationToken cancellationToken)
+    {
+        if (EngineFolder.WhyNotAddable(project) is { } reason)
+        {
+            throw new EngineSetupException(reason);
+        }
+
+        ModManifest manifest;
+        try
+        {
+            using var stream = File.OpenRead(Path.Combine(modFolder, ModManifest.FileName));
+            manifest = ModManifest.Read(stream);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            throw new EngineSetupException($"{modFolder} isn't a mod TT Lab reads: {exception.Message}", exception);
+        }
+
+        if (manifest.Engine is not { } engine)
+        {
+            throw new EngineSetupException($"{manifest.Name} {manifest.Version} has no engine changes to make engine sources of");
+        }
+
+        var folder = EngineFolder.Of(project);
+        var retail = RetailExecutables.Of(folder.DiscExecutable!);
+        if (engine.Release != DiscRelease.Ps2Pal101 || !string.Equals(engine.RetailExecutable.Sha256, retail.Sha256, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new EngineSetupException($"{manifest.Name}'s engine changes are made on another {RetailExecutables.PalName} than the project's disc's");
+        }
+
+        var problems = EngineInstall.Verify(manifest.Name, engine, entry => File.Exists(EngineMods.FileOf(modFolder, entry)) ? File.OpenRead(EngineMods.FileOf(modFolder, entry)) : null);
+        if (problems.Count > 0)
+        {
+            throw new EngineSetupException(string.Join("; ", problems));
+        }
+
+        await ResolveToolsAsync(progress, cancellationToken);
+        progress?.Report($"Getting the decomp's sources of {Short(engine.BaseCommit)}");
+        var pristine = await EngineTools.PristineTreeAsync(engine.BaseCommit, engine.BaseTreeSha256, cancellationToken);
+        var patch = await File.ReadAllTextAsync(EngineMods.FileOf(modFolder, engine.SourcePatch.File), new UTF8Encoding(false, true), cancellationToken);
+        progress?.Report($"Copying the sources into the project with {manifest.Name}'s engine changes");
+        Log.WriteLine($"Copying the decomp's {Short(engine.BaseCommit)} from {pristine} into {folder.Root} with {manifest.Name} {manifest.Version}'s engine changes");
+        CopyTree(pristine, folder.Root, cancellationToken, copying =>
+        {
+            try
+            {
+                SourcePatch.Apply(patch, copying, IgnoreRules.Of(copying));
+            }
+            catch (SourcePatchException exception)
+            {
+                throw new EngineSetupException($"{manifest.Name}'s engine changes don't apply to the decomp's {Short(engine.BaseCommit)}: {exception.Message}", exception);
+            }
+        });
+
+        new EngineInfo
+        {
+            Repository = engine.Repository,
+            BaseCommit = engine.BaseCommit,
+            BaseTreeSha256 = engine.BaseTreeSha256,
+            ContractVersion = engine.ContractVersion,
+            Release = engine.Release,
+            RetailExecutable = retail with { Name = RetailExecutables.PalName },
+            BasedOn = new EngineBase(manifest.Id, manifest.Version, engine.SourcePatch.Sha256),
             Setup = EngineSetupState.Splitting
         }.Write(folder.InfoPath);
         return await FinishAsync(project, progress, cancellationToken);
@@ -155,9 +238,19 @@ public static class EngineSetup
         }
     }
 
-    // A copy of every file of the tree, the bytes as they are, made next to the destination and moved into place: nothing is left of one that
-    // failed or was cancelled
-    private static void CopyTree(string source, string destination, CancellationToken cancellationToken)
+    private static async Task ResolveToolsAsync(IProgress<string>? progress, CancellationToken cancellationToken)
+    {
+        progress?.Report("Looking for the engine's tools");
+        var resolution = await EngineTools.ResolveAsync(cancellationToken);
+        if (!resolution.IsReady)
+        {
+            throw new EngineToolsMissingException(resolution.Problems);
+        }
+    }
+
+    // A copy of every file of the tree, the bytes as they are, made next to the destination (and changed there, an engine mod's patch applied)
+    // and moved into place: nothing is left of one that failed or was cancelled
+    private static void CopyTree(string source, string destination, CancellationToken cancellationToken, Action<string>? change = null)
     {
         var copying = destination + ".tt-lab-adding";
         ToolFolders.DeleteTree(copying);
@@ -172,6 +265,8 @@ public static class EngineSetup
             }
 
             Directory.CreateDirectory(copying);
+            change?.Invoke(copying);
+            cancellationToken.ThrowIfCancellationRequested();
             Directory.Move(copying, destination);
         }
         catch

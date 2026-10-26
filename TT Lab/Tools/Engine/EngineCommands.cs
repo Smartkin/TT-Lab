@@ -7,6 +7,7 @@ using Splat;
 using TT_Lab.Commands;
 using TT_Lab.Controls;
 using TT_Lab.Project;
+using TT_Lab.Tools.Engine.Mods;
 
 namespace TT_Lab.Tools.Engine;
 
@@ -40,7 +41,9 @@ internal sealed class EngineCommands : ICommandSet
                 null => string.Empty,
                 _ when Volatile.Read(ref _settingUp) > 0 => "The engine sources are being added",
                 { } project when IsUnfinished(context) => null,
-                { } project => EngineFolder.WhyNotAddable(project)
+                { } project => EngineFolder.WhyNotAddable(project) ?? (EngineMods.ChoiceOf(project).Refusal is { } refusal
+                    ? $"The project's mods have no one engine to make its engine sources of: {refusal}"
+                    : null)
             },
             Run = AddAsync
         });
@@ -136,8 +139,12 @@ internal sealed class EngineCommands : ICommandSet
         if (!finishing)
         {
             var folder = EngineFolder.Of(project);
-            var commit = EngineTools.SourcesCommit().Commit;
-            if (await Ask(title, $"TT Lab copies the decomp's sources at {commit[..Math.Min(12, commit.Length)]} into {folder.Root} and splits this project's own " +
+            var engineMod = EngineMods.ModOf(project);
+            var commit = engineMod?.Manifest.Engine?.BaseCommit ?? EngineTools.SourcesCommit().Commit;
+            var whose = engineMod == null
+                ? string.Empty
+                : $" with {engineMod.Manifest.Name} {engineMod.Manifest.Version}'s engine changes, which the project's own are made on";
+            if (await Ask(title, $"TT Lab copies the decomp's sources at {commit[..Math.Min(12, commit.Length)]}{whose} into {folder.Root} and splits this project's own " +
                                  $"{RetailExecutables.PalName} into the asm they build with: nothing of the game is downloaded. It takes a few minutes and about " +
                                  "200 MB with the builds.\n\nBuild ISO and Play then build the game's engine of them, Project > Open Engine Sources opens them in " +
                                  "your code editor and their changes are the project's engine changes.", [title]) != 0)

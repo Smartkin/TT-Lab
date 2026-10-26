@@ -3,16 +3,19 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using TT_Lab.Tools.Engine;
+using TT_Lab.Tools.Engine.Mods;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
 namespace TT_Lab.Project;
 
 // The AgentLab definitions a project's scripts are checked, completed and built with (the decomp design's 6.4): the PS2 version's with what
-// the project's engine sources add (engine/agentlab.json, EngineAgentLab: merged and registered under a name of their text's hash), the game's
-// own without them or when they have problems (logged when a text of the file is read, each located in it, the same text never read twice in
-// a row); the Xbox version's always the game's own. The file is read again by its stamp (length, write time) whenever the definitions are asked for and once a watcher sees it
-// change, DefinitionsChanged telling that the PS2 version's are others now. One per project (Project.AgentLab), let go of with it
+// the project's engine sources add (engine/agentlab.json, EngineAgentLab: merged and registered under a name of their text's hash), or without
+// engine sources what the engine mod its mods choose adds (EngineMods, its own engine/agentlab.json: the ModManager's installs compile with it
+// too), the game's own without either or when they have problems (logged when a text of the file is read, each located in it, the same text
+// never read twice in a row); the Xbox version's always the game's own. The file is read again by its stamp (path, length, write time)
+// whenever the definitions are asked for and once a watcher sees it change, DefinitionsChanged telling that the PS2 version's are others now.
+// One per project (Project.AgentLab), let go of with it
 public sealed class ProjectAgentLab : IDisposable
 {
     public const string GamePs2 = "ActionDefinitionsPs2.lab";
@@ -23,7 +26,7 @@ public sealed class ProjectAgentLab : IDisposable
     private readonly IProject _project;
     private readonly object _lock = new();
     private string _ps2 = GamePs2;
-    private (long Length, DateTime Written)? _stamp;
+    private (string Path, long Length, DateTime Written)? _stamp;
     // The text the definitions were made of last, none for no file
     private string? _sha256;
     private EngineWatcher? _watcher;
@@ -38,6 +41,24 @@ public sealed class ProjectAgentLab : IDisposable
     private string ProjectPath => Path.GetFullPath(_project.ProjectPath);
 
     public string AdditionsPath => Path.Combine(ProjectPath, EngineFolder.FolderName, EngineFolder.AgentLabFile);
+
+    // Where the additions are read from and how the Log names the file: the engine folder's agentlab.json while the project has engine sources
+    // (a composed project has none), else the agentlab.json of the engine mod its mods choose (the chain's last, whose changes include the ones
+    // it's built on), none without either
+    internal (string Path, string Shown)? SourceOfAdditions()
+    {
+        if (!_project.IsComposed && Directory.Exists(Path.Combine(ProjectPath, EngineFolder.FolderName)))
+        {
+            return (AdditionsPath, $"{EngineFolder.FolderName}/{EngineFolder.AgentLabFile}");
+        }
+
+        if (EngineMods.ModOf(_project) is { Manifest.Engine.AgentLab: { } agentLab } mod)
+        {
+            return (EngineMods.FileOf(EngineMods.FolderOf(_project, mod), agentLab.File), $"{mod.Manifest.Name}'s {agentLab.File}");
+        }
+
+        return null;
+    }
 
     // The PS2 version's definitions became others (the file was changed, made or deleted), raised on the thread that found it: the watcher's or
     // one asking for them
@@ -94,16 +115,16 @@ public sealed class ProjectAgentLab : IDisposable
         bool changed;
         lock (_lock)
         {
-            var path = AdditionsPath;
-            var info = new FileInfo(path);
-            (long, DateTime)? stamp = info.Exists ? (info.Length, info.LastWriteTimeUtc) : null;
+            var source = SourceOfAdditions();
+            var info = source == null ? null : new FileInfo(source.Value.Path);
+            (string, long, DateTime)? stamp = info is { Exists: true } ? (info.FullName, info.Length, info.LastWriteTimeUtc) : null;
             if (_stamp == stamp && !changedOnDisk)
             {
                 return _ps2;
             }
 
             _stamp = stamp;
-            name = stamp == null ? Forget() : Read(path, told);
+            name = stamp == null ? Forget() : Read(source!.Value.Path, source.Value.Shown, told);
             changed = name != _ps2;
             _ps2 = name;
         }
@@ -128,7 +149,7 @@ public sealed class ProjectAgentLab : IDisposable
             {
                 Log.WriteLine(name == GamePs2
                     ? "The PS2 version's scripts are checked and built with the game's commands and conditions"
-                    : "The PS2 version's scripts are checked and built with the commands and conditions engine/agentlab.json adds");
+                    : $"The PS2 version's scripts are checked and built with the commands and conditions {SourceOfAdditions()?.Shown ?? EngineFolder.AgentLabFile} adds");
             }
 
             DefinitionsChanged?.Invoke();
@@ -143,7 +164,7 @@ public sealed class ProjectAgentLab : IDisposable
         return GamePs2;
     }
 
-    private string Read(string path, List<(string Text, Log.LogType Type, Log.SourceLocation? Location)> told)
+    private string Read(string path, string shown, List<(string Text, Log.LogType Type, Log.SourceLocation? Location)> told)
     {
         var additions = EngineAgentLab.Load(path);
         if (additions.Sha256.Length > 0 && additions.Sha256 == _sha256)
@@ -177,7 +198,6 @@ public sealed class ProjectAgentLab : IDisposable
             return name;
         }
 
-        var shown = $"{EngineFolder.FolderName}/{EngineFolder.AgentLabFile}";
         foreach (var problem in problems)
         {
             var place = problem.Line > 0 ? $"{shown}:{problem.Line}:{problem.Column}" : shown;
@@ -194,7 +214,8 @@ public sealed class ProjectAgentLab : IDisposable
     {
         lock (_lock)
         {
-            if (_watcher != null || _disposed || !Directory.Exists(ProjectPath))
+            // A composed project's mods never change while it's open
+            if (_watcher != null || _disposed || _project.IsComposed || !Directory.Exists(ProjectPath))
             {
                 return;
             }
