@@ -89,11 +89,13 @@ internal static class UsageNavigation
     }
 
     // The node of the link in the editor of its holder (its root the holder's own), as far down as the editor has nodes of the path: the
-    // metadata's from the root, the data's from its node. A model file's or script's link has no node of its own, its holder's root is it
+    // metadata's from the root, the data's from its node, an object's command pack's reference its pack's, a chunk's own value's in the
+    // chunk's metadata. A model file's or script file's link has no node of its own, its holder's root is it
     internal static PropertyNode? NodeAt(PropertyNode root, IAsset holder, LinkLocation location)
     {
-        var isData = location.Kind == LinkExtractors.Data;
-        if (!isData && location.Kind != LinkExtractors.Metadata)
+        var inPack = LinkExtractors.IsScriptKind(location.Kind) && location.InString;
+        var isData = location.Kind == LinkExtractors.Data || inPack && holder is not LevelChunk;
+        if (!isData && location.Kind != LinkExtractors.Metadata && !inPack)
         {
             return root;
         }

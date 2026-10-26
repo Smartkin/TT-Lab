@@ -8,7 +8,11 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Splat;
 using TT_Lab.AssetData.Code;
+using TT_Lab.AssetData.Code.Behaviour;
+using TT_Lab.AssetData.Instance;
+using TT_Lab.AssetData.Instance.Particle;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Instance;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Project.Links;
@@ -169,6 +173,69 @@ public sealed class FindUsagesTests : IDisposable
         DocumentNodeViewModel? highlighted = null;
         await WaitUntil(() => (highlighted = Highlighted(tab.Document!.Root)) != null);
         Assert.Equal("Root.AssetData.ObjectSlots[1]", highlighted!.Property.Path);
+    }
+
+    // A default particle system's menu lists the scripts and command packs naming it or writing its index, each by its line (the line's text
+    // its detail), and nothing else of its particles'; that what a script that doesn't parse refers to in its commands isn't known is said
+    [AvaloniaFact]
+    public async Task ADefaultParticleSystemsUsagesAreTheScriptsNamingIt()
+    {
+        _project.BuildProjectTree(Path.Combine(Global.Name, "GameObject"));
+        _project.Add(new LevelChunk { AdditionalPath = "startup/default" }, "default", package: Global).Serialize();
+        var particles = _project.Add(new DefaultParticles(), "Default Particles", 0x900, Global);
+        var data = new DefaultParticleData(particles);
+        data.ParticleSystems.AddRange(new[] { "CRATE_BREAK", "WATER_SPLASH" }.Select(name => new ParticleSystem { Name = name }));
+        particles.SetData(data);
+        particles.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+        const string splash = "DoParticle({system = WATER_SPLASH}, {}, 0.0, 0.0, 0.0, 0.0);";
+        var script = _project.Add(new BehaviourGraph(), "COM_SPLASH", 0x901, Global);
+        script.SetData(new BehaviourGraphData(script)
+        {
+            Graph = $"behaviour COM_SPLASH {{\n   state S() {{\n      else {{\n         {splash}\n         DoParticle({{system = 1}}, {{}}, 0.0, 0.0, 0.0, 0.0);\n" +
+                    "         DoParticle({system = CRATE_BREAK}, {}, 0.0, 0.0, 0.0, 0.0);\n      }\n   }\n}\n"
+        });
+        script.Serialize(SerializationFlags.SaveData);
+        var shell = AddObject("Shell");
+        ((IAsset)shell).GetData<GameObjectData>().BehaviourPack = splash + "\n";
+        shell.Serialize(SerializationFlags.SaveData);
+        var broken = _project.Add(new BehaviourGraph(), "COM_BROKEN", 0x903, Global);
+        broken.SetData(new BehaviourGraphData(broken) { Graph = "behaviour COM_BROKEN {\n   state S() {\n      @\n   }\n}\n" });
+        broken.Serialize(SerializationFlags.SaveData);
+        await StartIndex();
+        var document = new DocumentViewModel(particles);
+        document.Initialize();
+        try
+        {
+            var system = EditorDescRegistry.GetDesc(document, document.PropertyGraph.Find("Root.AssetData.ParticleSystems[1]")!).Construct();
+            system.Activator.Activate();
+            var find = PropertyMenu.Items(system, null).OfType<MenuItem>().Single(item => Equals(item.Header, "Find usages of WATER_SPLASH"));
+            find.Command!.Execute(null);
+            await WaitUntil(() => _panel.Holders.Count == 2 && !_panel.IsSearching);
+        }
+        finally
+        {
+            document.Close();
+        }
+
+        Assert.Equal("Usages of particle system WATER_SPLASH", _panel.Heading);
+        var inScript = _panel.Holders.Single(holder => holder.Key == script.URI.ToString()).Locations;
+        Assert.Equal([("Line 4 › Particle system WATER_SPLASH", splash), ("Line 5 › Particle system 1, by its index", "DoParticle({system = 1}, {}, 0.0, 0.0, 0.0, 0.0);")],
+            inScript.Select(location => (location.Caption, location.Detail)));
+        var inPack = Assert.Single(_panel.Holders.Single(holder => holder.Key == shell.URI.ToString()).Locations);
+        Assert.Equal(("Object's AgentLab Commands › Line 1 › Particle system WATER_SPLASH", splash), (inPack.Caption, inPack.Detail));
+        Assert.EndsWith("1 script doesn't parse: what its commands refer to isn't known", _panel.Status);
+        // Opened, the object's pack is where its reference is
+        ((IAsset)shell).GetData<GameObjectData>();
+        var shellDocument = new DocumentViewModel(shell);
+        shellDocument.Initialize();
+        try
+        {
+            Assert.Equal("Root.AssetData.BehaviourPack", UsageNavigation.NodeAt(shellDocument.PropertyGraph.Root, shell, inPack.Usage.Location)!.Path);
+        }
+        finally
+        {
+            shellDocument.Close();
+        }
     }
 
     private static DocumentNodeViewModel? Highlighted(DocumentNodeViewModel node)

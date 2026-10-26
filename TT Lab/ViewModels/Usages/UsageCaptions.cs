@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Overrides;
 using TT_Lab.Attributes;
 using TT_Lab.Controls;
@@ -13,12 +14,15 @@ using TT_Lab.ViewModels.Editors.Descs;
 namespace TT_Lab.ViewModels.Usages;
 
 // Where a holder keeps a link, the way the inspector names it: an asset's metadata and data by their properties' captions down to the link
-// (LinkPlaces), a chunk's own values by the asset they're of, a script by its line, files by their JSON
+// (LinkPlaces), a chunk's own values by the asset they're of, a script's or command pack's reference by its line and what it names (the line's
+// text its detail), files by their JSON
 internal static class UsageCaptions
 {
     private const string Between = " › ";
+    // So much of a script's line its detail shows
+    private const int LongestLine = 120;
 
-    public static string Of(LinkUsage usage, IAsset? holder)
+    public static string Of(LinkUsage usage, IAsset? holder, ScriptLines? scripts = null)
     {
         var location = usage.Location;
         return location.Kind switch
@@ -26,7 +30,7 @@ internal static class UsageCaptions
             LinkExtractors.Metadata when holder != null => Metadata(holder, location.Path),
             LinkExtractors.Data when holder != null => Of(AssetFiles.DataTypeOf(holder), location.Path),
             LinkExtractors.Model => $"Model file{Between}{Of(null, location.Path)}",
-            LinkExtractors.Script => Script(usage, holder),
+            var kind when LinkExtractors.IsScriptKind(kind) => Script(usage, holder, scripts ?? new ScriptLines()),
             _ => Of(null, location.Path) is { Length: > 0 } path ? path : location.Text,
         };
     }
@@ -84,25 +88,43 @@ internal static class UsageCaptions
         return Of(AssetFiles.DataTypeOf(asset), data);
     }
 
-    // The line of the script the reference is on, its file read once more
-    private static string Script(LinkUsage usage, IAsset? holder)
+    // A script's reference by where its script is (an object's command pack, a chunk's own value of one), the line it's on there and what it
+    // names as it's written
+    private static string Script(LinkUsage usage, IAsset? holder, ScriptLines scripts)
     {
-        var what = usage.Location.IsName ? $"State's behaviour {usage.Location.Text}" : "Behaviour by its URI";
-        if (holder == null || usage.Location.Span is not { } span)
+        var location = usage.Location;
+        var parts = new List<string>();
+        if (location.InString && holder != null)
         {
-            return what;
+            parts.Add(holder is LevelChunk ? Metadata(holder, location.Path) : Of(AssetFiles.DataTypeOf(holder), location.Path));
         }
 
-        try
+        if (scripts.LineOf(holder, location) is { } line)
         {
-            var text = AssetLinks.ReadText(holder.FullDataPath, AssetLinks.SharedReading).Text;
-            var line = 1 + text.AsSpan(0, Math.Min(span.Start, text.Length)).Count('\n');
-            return $"Line {line}{Between}{what}";
+            parts.Add($"Line {line.Number}");
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+
+        parts.Add(WhatScriptNames(location));
+        return string.Join(Between, parts);
+    }
+
+    // What a reference names and how: a name or a number as it's written, a URI by saying so
+    private static string WhatScriptNames(LinkLocation location)
+    {
+        var noun = LinkExtractors.ReferenceKindOf(location.Kind) switch
         {
-            return what;
+            Twinsanity.AgentLab.AgentLabReferenceKind.Behaviour => "State's behaviour",
+            Twinsanity.AgentLab.AgentLabReferenceKind.Object => "Object",
+            Twinsanity.AgentLab.AgentLabReferenceKind.CollisionSurface => "Collision surface",
+            Twinsanity.AgentLab.AgentLabReferenceKind.ParticleSystem => "Particle system",
+            _ => "Asset"
+        };
+        if (!location.IsName)
+        {
+            return $"{noun} by its URI";
         }
+
+        return location.SubKey is { } key && key.StartsWith(ScriptLinks.IndexPrefix, StringComparison.Ordinal) ? $"{noun} {location.Text}, by its index" : $"{noun} {location.Text}";
     }
 
     public static string NameOf(LabURI uri)
@@ -111,9 +133,14 @@ internal static class UsageCaptions
         return assets.DoesAssetExist(uri) ? assets.GetAsset(uri).Alias : uri.ToString();
     }
 
-    // How the link is written when it isn't what's looked for's URI
-    public static string? DetailOf(LinkUsage usage)
+    // How the link is written when it isn't what's looked for's URI, a script's line as it's written
+    public static string? DetailOf(LinkUsage usage, IAsset? holder = null, ScriptLines? scripts = null)
     {
+        if (LinkExtractors.IsScriptKind(usage.Location.Kind) && (scripts ?? new ScriptLines()).LineOf(holder, usage.Location) is { } line)
+        {
+            return line.Text.Length > LongestLine ? $"{line.Text[..LongestLine]}…" : line.Text;
+        }
+
         if (usage.Flags.HasFlag(LinkFlags.PackAlias))
         {
             return "through a behaviour pack of it";
@@ -134,5 +161,51 @@ internal static class UsageCaptions
 
         var where = LevelChunk.Owning(asset) is { } chunk ? $"in {chunk.Alias}" : asset.Package.GetPackageName();
         return (asset.Alias, $"{ReplaceLinksDialogue.KindName(asset.GetType())}, {where}");
+    }
+}
+
+// The scripts of holders the usages read for their references' lines, each read once: a script's file, an object's command pack, a chunk's own
+// value of one (ScriptHolders)
+internal sealed class ScriptLines
+{
+    private readonly Dictionary<(IAsset Holder, string? Path, bool InString), string?> _texts = new();
+
+    // The line of the script the reference is on (from 1) and its text without its indent, none when its script can't be read
+    public (int Number, string Text)? LineOf(IAsset? holder, LinkLocation location)
+    {
+        if (holder == null || location.Span is not { } span || TextOf(holder, location) is not { } text)
+        {
+            return null;
+        }
+
+        var start = Math.Min(span.Start, text.Length);
+        var number = 1 + text.AsSpan(0, start).Count('\n');
+        var lineStart = start == 0 ? 0 : text.LastIndexOf('\n', start - 1) + 1;
+        var lineEnd = text.IndexOf('\n', start);
+        return (number, text[lineStart..(lineEnd < 0 ? text.Length : lineEnd)].Trim());
+    }
+
+    private string? TextOf(IAsset holder, LinkLocation location)
+    {
+        var key = (holder, location.InString ? location.Path : null, location.InString);
+        if (_texts.TryGetValue(key, out var known))
+        {
+            return known;
+        }
+
+        string? text;
+        try
+        {
+            text = location.InString
+                ? ScriptHolders.Read(holder, AssetLinks.SharedReading).FirstOrDefault(script => script.Path == location.Path)?.Text
+                : AssetLinks.ReadText(holder.FullDataPath, AssetLinks.SharedReading).Text;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            text = null;
+        }
+
+        _texts[key] = text;
+        return text;
     }
 }

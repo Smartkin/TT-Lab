@@ -1,16 +1,20 @@
 using System.Threading.Tasks;
+using TT_Lab.AssetData.Instance;
+using TT_Lab.AssetData.Instance.Particle;
 using TT_Lab.Assets;
 using TT_Lab.Commands;
+using TT_Lab.ViewModels.Editors.PropertyGraph;
 using TT_Lab.ViewModels.Panels;
 
 namespace TT_Lab.ViewModels.Usages;
 
 // Find usages: the Usages panel, and the entries looking for what links to an asset in the project tree's rows, the Chunk Resources rows, the
-// asset header's More menu and the menu of a link to one
+// asset header's More menu and the menu of a link to one, and for the scripts naming a default particle system in the menu of the system
 internal sealed class UsagesCommands : ICommandSet
 {
     public const string FindId = "tt-lab.usages.find";
     public const string FindLinkedId = "tt-lab.usages.find-linked";
+    public const string FindParticleSystemId = "tt-lab.usages.find-particle-system";
     public const string LinksGroup = "Links";
 
     public void Register()
@@ -33,6 +37,33 @@ internal sealed class UsagesCommands : ICommandSet
             HeaderOf = context => $"Find usages of {LinkedBy(context.Property.GetValue())!.Alias}",
             Run = context => FindAsync(context, LinkedBy(context.Property.GetValue())!.URI),
         });
+        // A system of the default chunk's particles list, which scripts name or write the index of (Q35)
+        PropertyCommands.Add(new PropertyCommand(FindParticleSystemId, "Find usages")
+        {
+            Group = LinksGroup,
+            Order = 410,
+            ToolTip = "Lists the scripts and command packs naming the particle system or writing its index in the Usages panel",
+            AppliesTo = context => DefaultSystemOf(context.Property) != null,
+            HeaderOf = context => $"Find usages of {DefaultSystemOf(context.Property)!.Value.System.Name}",
+            Run = context =>
+            {
+                var (system, index, particles) = DefaultSystemOf(context.Property)!.Value;
+                context.ShowPanel(UsagesViewModel.PanelId);
+                return context.Services.GetService(typeof(UsagesViewModel)) is UsagesViewModel panel ? panel.FindParticleSystemAsync(particles.URI, system.Name, index) : Task.CompletedTask;
+            },
+        });
+    }
+
+    // The default chunk's particle system an element of its particles' list of systems is, with its index there and the particles
+    internal static (ParticleSystem System, int Index, IAsset Particles)? DefaultSystemOf(PropertyNode node)
+    {
+        if (node.GetValue() is not ParticleSystem system || node.Parent?.Parent?.GetValue() is not DefaultParticleData data)
+        {
+            return null;
+        }
+
+        var index = data.ParticleSystems.FindIndex(other => ReferenceEquals(other, system));
+        return index < 0 ? null : (system, index, data.GetOwner());
     }
 
     // What a row or an editor stands for when usages of it are looked for: a chunk's folder its chunk. Folders, disc files, packages and
