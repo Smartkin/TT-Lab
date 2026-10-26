@@ -125,6 +125,11 @@
       <InternalsVisibleTo Include="TT Lab.Tests" />
     </ItemGroup>
 
+    <!-- Avalonia's D-Bus connection let go of once the lifetime is over, the workaround the ModManager compiles too -->
+    <ItemGroup>
+      <Compile Include="..\Shared\DBusShutdown.cs" Link="Util\DBusShutdown.cs" />
+    </ItemGroup>
+
     <ItemGroup>
       <EmbeddedResource Include="AgentLab/agentlab.tmLanguage.json" LogicalName="TT_Lab.AgentLab.agentlab.tmLanguage.json" />
       <AvaloniaResource Include="Images/AfroGod.png" />

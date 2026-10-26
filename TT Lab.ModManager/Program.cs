@@ -21,7 +21,7 @@ internal static class Program
         StartLog();
         ModManagerSettings.Load();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
-        // Once the windows are gone, before the process ends (TT Lab's Util/DBusShutdown)
+        // Once the windows are gone, before the process ends (Shared/DBusShutdown, TT Lab's too)
         TT_Lab.Util.DBusShutdown.Disconnect();
         return 0;
     }

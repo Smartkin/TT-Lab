@@ -54,9 +54,9 @@
         <InternalsVisibleTo Include="TT Lab.ModManager.Tests" />
     </ItemGroup>
 
-    <!-- Avalonia's D-Bus connection let go of once the lifetime is over, TT Lab's workaround compiled from its source: an assembly of TT Lab
-         would bring the editor along -->
+    <!-- Avalonia's D-Bus connection let go of once the lifetime is over, the workaround TT Lab compiles too, from the shared folder: an
+         assembly of TT Lab would bring the editor along -->
     <ItemGroup>
-        <Compile Include="..\TT Lab\Util\DBusShutdown.cs" Link="Util\DBusShutdown.cs" />
+        <Compile Include="..\Shared\DBusShutdown.cs" Link="Util\DBusShutdown.cs" />
     </ItemGroup>
 </Project>
