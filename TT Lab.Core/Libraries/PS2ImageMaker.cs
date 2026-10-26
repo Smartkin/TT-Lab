@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
 
@@ -87,7 +88,8 @@ public static partial class Ps2ImageMaker
 // PS2ImageMaker's packing of a folder, polled until it's done, one at a time: the library has one packing and one progress for the process.
 // An image growing past what the folder's files make is the packer running away (the library before its tt-lab-2.0.0 branch, the Windows one
 // still, wrote zero sectors past the image's end until the memory ran out when a count of them was left unset), which stops with an error.
-// Its thread can't be stopped and keeps the library's progress, so no other packing starts until TT Lab is closed
+// Its thread can't be stopped and keeps the library's progress, so no other packing starts until the program is closed, which the error says
+// to do right away
 internal sealed class Ps2ImagePacker
 {
     private const long SectorSize = 2048;
@@ -116,8 +118,8 @@ internal sealed class Ps2ImagePacker
         {
             if (_ranAway != null)
             {
-                throw new IOException($"PS2ImageMaker is still writing {_ranAway}, the image it ran away with: TT Lab has to be closed " +
-                                      "before it makes another image");
+                throw new IOException($"PS2ImageMaker is still writing {_ranAway}, the image it ran away with: close {ProgramName} now, it makes " +
+                                      "no other image until then");
             }
 
             var most = MostImageBytes(folder);
@@ -135,13 +137,16 @@ internal sealed class Ps2ImagePacker
                 }
 
                 var stopped = progress.Finished || progress.ProgressS == Ps2ImageMaker.ProgressState.Failed;
-                if (!stopped)
+                if (stopped)
                 {
-                    _ranAway = imagePath;
+                    throw new IOException($"PS2ImageMaker's image of {folder} is {written} bytes, more than its files make ({most} at most): it wrote past the image's end");
                 }
 
-                throw new IOException($"PS2ImageMaker's image of {folder} is {written} bytes, more than its files make ({most} at most): " +
-                                      (stopped ? "it wrote past the image's end" : "it ran away, and goes on writing it until TT Lab is closed"));
+                // Its thread fills the memory and the disk while the program runs
+                _ranAway = imagePath;
+                throw new IOException($"PS2ImageMaker ran away with the image of {folder}: {written} bytes, more than its files make ({most} at most), and it goes on " +
+                                      $"writing {imagePath} and taking more memory until {ProgramName} is closed. Close {ProgramName} now: the image wasn't made, " +
+                                      "the last one is left as it was");
             }
 
             if (progress.ProgressS == Ps2ImageMaker.ProgressState.Failed)
@@ -169,4 +174,7 @@ internal sealed class Ps2ImagePacker
         var file = new FileInfo(path);
         return file.Exists ? file.Length : 0;
     }
+
+    // What the user closes: TT Lab or the ModManager, which packs images the same way
+    private static string ProgramName => Assembly.GetEntryAssembly()?.GetName().Name is { } name && name.StartsWith("TT Lab", StringComparison.Ordinal) ? name : "TT Lab";
 }
