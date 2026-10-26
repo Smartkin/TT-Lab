@@ -111,6 +111,13 @@ public sealed class BlueprintViewTests : IDisposable
         Assert.Equal(walk.InputAnchor, wire.Target);
         Assert.True(ifRow.OutputAnchor.X > ContainerOf(view, idle).Location.X + 250);
         Assert.True(walk.InputAnchor.X < ContainerOf(view, walk).Location.X + 40);
+        // A card not made yet puts them where its connectors do, below whatever its head shows
+        Assert.All(canvas.Cards, card =>
+        {
+            var (input, pins) = LazyCard.AnchorsOf(card);
+            Assert.Equal(card.InputAnchor, input);
+            Assert.Equal(card.Rows.Select(row => row.OutputAnchor), pins);
+        });
 
         // Hovering a command says what hovering its name in the code says
         Assert.Contains("NextKey", ifRow.Commands[0].Tip.ToString());

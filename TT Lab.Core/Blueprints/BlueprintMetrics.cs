@@ -45,25 +45,32 @@ public static class BlueprintMetrics
         return RowHeadHeight + RowChipsHeight + CommandLines(body.Commands.Count) * CommandLineHeight + RowPadding;
     }
 
-    public static int CardHeight(StateSyntax state)
+    // From a card's top to its first row: its padding, header, chips, control packet, description and "Ends the behaviour"
+    public static int RowsTop(StateSyntax state)
     {
-        var height = CardPadding + HeaderHeight;
+        var top = CardPadding + HeaderHeight;
         if (state.Child.Reference != null || state.ObjectSlot != null || state.Interrupting != null || state.SkipFirstBody != null)
         {
-            height += ChipLineHeight;
+            top += ChipLineHeight;
         }
 
         if (state.ControlPacket != null)
         {
-            height += PacketLineHeight;
+            top += PacketLineHeight;
         }
 
-        height += Math.Min(state.LeadingComments.Count, MaxDescriptionLines) * DescriptionLineHeight;
+        top += Math.Min(state.LeadingComments.Count, MaxDescriptionLines) * DescriptionLineHeight;
         if (state.Bodies.Count == 0)
         {
-            height += EndsLineHeight;
+            top += EndsLineHeight;
         }
 
+        return top;
+    }
+
+    public static int CardHeight(StateSyntax state)
+    {
+        var height = RowsTop(state);
         for (var i = 0; i < state.Bodies.Count; i++)
         {
             height += (i > 0 ? RowSpacing : 0) + RowHeight(state.Bodies[i]);

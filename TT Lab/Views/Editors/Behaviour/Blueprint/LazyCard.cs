@@ -46,24 +46,22 @@ public sealed class LazyCard : Decorator
     {
         var corner = card.Location + new Vector(Border, Border);
         var input = corner + new Vector(InputMargin + ThumbRadius, BlueprintMetrics.CardPadding + BlueprintMetrics.HeaderHeight / 2.0);
-        var top = BlueprintMetrics.CardPadding + BlueprintMetrics.HeaderHeight + (card.HasChips ? BlueprintMetrics.ChipLineHeight : 0)
-                  + (card.Packet != null ? BlueprintMetrics.PacketLineHeight : 0) + card.DescriptionHeight + (card.EndsBehaviour ? BlueprintMetrics.EndsLineHeight : 0);
+        // A card has rows once it shows its state, each row its body
+        if (card.Syntax is not { } state)
+        {
+            return (input, []);
+        }
+
+        var top = BlueprintMetrics.RowsTop(state);
         var pins = new List<Point>(card.Rows.Count);
         foreach (var row in card.Rows)
         {
             pins.Add(corner + new Vector(BlueprintMetrics.CardWidth - RowMargin - PinMargin - ThumbRadius,
                 top + BlueprintMetrics.RowPadding / 2.0 + BlueprintMetrics.RowHeadHeight / 2.0));
-            top += RowHeight(row) + BlueprintMetrics.RowSpacing;
+            top += BlueprintMetrics.RowHeight(row.Syntax!) + BlueprintMetrics.RowSpacing;
         }
 
         return (input, pins);
-    }
-
-    // The metrics' height of the row's body: its head, values, the commands shown and "+N more"
-    private static int RowHeight(BodyRowViewModel row)
-    {
-        var lines = row.Commands.Count + (row.More != null ? 1 : 0);
-        return BlueprintMetrics.RowHeadHeight + BlueprintMetrics.RowChipsHeight + lines * BlueprintMetrics.CommandLineHeight + BlueprintMetrics.RowPadding;
     }
 
     /// <summary>
