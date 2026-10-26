@@ -71,6 +71,18 @@ public sealed class ProjectModsTests : IDisposable
 
     private static ModPackageFile Read(string package) => ModPackageFile.Read(package);
 
+    // A package of the user's, which the project's own package depends on like on every package made in the project
+    private void AddUsersPackage(string name)
+    {
+        var package = new Package(name);
+        package.RegenerateLinks();
+        package.AddDependency(RetailPackages.UriOf(GamePlatform.PS2, false));
+        Opened.AssetManager.AddAsset(package);
+        package.Serialize();
+        Opened.BasePackage.AddDependency(package.URI);
+        Opened.BasePackage.Serialize();
+    }
+
     [Fact]
     public async Task AModWithoutItsDependencyIsRefusedNamingIt()
     {
@@ -132,6 +144,55 @@ public sealed class ProjectModsTests : IDisposable
         Assert.DoesNotContain(OwnDependencies(), dependency => dependency.StartsWith("res://a.first"));
         Assert.Empty(InModsFolder());
         Assert.DoesNotContain(Opened.AssetManager.GetAllAssetsOf<GameObject>(), crab => crab.Alias == "Crab");
+    }
+
+    // A package of the user's may be named like a mod's, its ID and a name after a dot: a change of the mods takes the mods' packages out of
+    // the project's own package's dependencies and puts them at the end again, the user's stays where it is
+    [Fact]
+    public async Task AUsersPackageNamedLikeAModsStaysADependencyOfTheProject()
+    {
+        var mod = new TestMod(_project, "a.first");
+        AddObject("Crab", 0x10, mod.Package());
+        var package = Pack(mod);
+        AddUsersPackage("a.first.Fixes");
+        await OpenAgainAsync();
+        var users = OwnDependencies();
+        Assert.Contains("res://a.first.Fixes", users);
+
+        Assert.True((await ProjectMods.AddAsync(Manager, [Read(package)])).Done);
+        Assert.Equal([..users, "res://a.first"], OwnDependencies());
+
+        Assert.True((await ProjectMods.RemoveAsync(Manager, "a.first", false)).Done);
+        Assert.Equal(users, OwnDependencies());
+    }
+
+    // A shared project's missing mod given in another version than its file lists: the packages of the version listed, whose manifest
+    // nothing has any more, leave the project's own package's dependencies, the user's package named like them stays
+    [Fact]
+    public async Task AMissingModGivenInAnotherVersionTakesTheOldVersionsPackagesOutOfTheDependencies()
+    {
+        var newer = new TestMod(_project, "a.first") { Version = "1.1.0" };
+        AddObject("Crab", 0x10, newer.Package());
+        var package = Pack(newer);
+        var listed = new TestMod(_project, "a.first", "More");
+        AddObject("Crab", 0x10, listed.Package());
+        AddObject("Lobster", 0x11, listed.Package("More"));
+        AddUsersPackage("a.first.Fixes");
+        TestMod.InstallAll(listed);
+        _project.Project.WriteProjectFile();
+        Directory.Delete(listed.Root, true);
+        Assert.Contains("res://a.first.More", OwnDependencies());
+        var folder = Folder;
+        Manager.CloseProject();
+        Manager.AskForMods = _ => Task.FromResult<IReadOnlyList<string>?>([package]);
+
+        Assert.True(await Manager.OpenProjectAsync(folder));
+
+        Assert.Equal([new ProjectMod("a.first", "1.1.0", FileListing.Sha256OfFile(package))], Opened.Mods);
+        var dependencies = OwnDependencies();
+        Assert.Contains("res://a.first.Fixes", dependencies);
+        Assert.DoesNotContain("res://a.first.More", dependencies);
+        Assert.Equal("res://a.first", dependencies[^1]);
     }
 
     // A package of the user's depending on the mod or assets of the user's linking to its assets keep it; the project's own overrides of

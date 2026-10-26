@@ -837,14 +837,19 @@ public static class ProjectMods
     }
 
     // The project's own package depends on the mods' packages: the packages of the mods before and after the change taken out of its
-    // dependencies (a mod's packages are its ID and the ID with a name after a dot), then the ones of the mods after it put at their end
+    // dependencies, then the ones of the mods after it put at their end. A mod's packages are its ID and the ID with a name after a dot, which
+    // also takes out an earlier version's whose manifest isn't known (a shared project's missing mod given in another version), but never one
+    // of the project's own packages, the folders of its assets folder, which ModLayers keeps every mod's package from being named like: a
+    // package of the user's may be named smartkin.beach.fixes next to the mod smartkin.beach
     private static void WriteDependencies(string folder, string projectName, IReadOnlyCollection<string> ids, IReadOnlyList<string> packages, FileJournal journal)
     {
         var file = Path.Combine(folder, "assets", projectName, $"{projectName}.json");
         var json = AssetFiles.ParseObject(File.ReadAllText(file));
         var dependencies = json[nameof(Package.Dependencies)] as JArray ?? [];
-        var kept = dependencies.Where(dependency => dependency is JObject link && link["_uri"]?.ToString() is { } uri &&
-                                                    !ids.Any(id => IsPackageOf(new LabURI(uri).GetPackageName(), id))).ToList();
+        var own = OwnPackages(folder).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool IsModsPackage(string package) => !own.Contains(package) && ids.Any(id => IsPackageOf(package, id));
+        var kept = dependencies.Where(dependency => dependency is JObject link && link["_uri"]?.ToString() is { } uri && !IsModsPackage(new LabURI(uri).GetPackageName()))
+            .ToList();
         var written = new JArray(kept.Select(dependency => dependency.DeepClone()).Concat(packages.Select(package => new JObject { ["_uri"] = $"{AssetLinks.UriPrefix}{package}" })));
         if (JToken.DeepEquals(written, dependencies))
         {
