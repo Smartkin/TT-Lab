@@ -201,18 +201,40 @@ public static class ChunkTakeOut
     }
 
     /// <summary>
-    /// Puts an instance taken out of its chunk back among its resources: one of the game's where the game's chunk has it among the instances
-    /// it keeps, ahead of what the project added (so the project's override of the chunk has nothing left of it), another at the end. The
-    /// chunk's editors close first, asking about their unsaved changes, and the chunk is saved. False when it wasn't put back
+    /// Why the instance can't be put back into its chunk, none when it can: it isn't taken out of one, or one the chunk lists has its ID among
+    /// the chunk's elements of its kind and layout (one made where it was deleted in legacy mode, which frees an ID, is the project's
+    /// addition of that ID once legacy mode is off): a build makes one item of an ID in a layout's section and leaves the other out
     /// </summary>
-    public static async Task<bool> PutBackAsync(IAsset instance)
+    public static string? WhyNotPutBack(IAsset instance)
     {
         if (!IsTakenOut(instance) || LevelChunk.Owning(instance) is not { } chunk)
         {
-            Log.WriteLine($"{instance.Alias} isn't taken out of a chunk", Log.LogType.Warning);
+            return $"{instance.Alias} isn't taken out of a chunk";
+        }
+
+        var assets = AssetManager.Get();
+        var holder = chunk.ChunkResources.Where(assets.DoesAssetExist).Select(assets.GetAsset)
+            .FirstOrDefault(listed => listed.Section == instance.Section && listed.LayoutID == instance.LayoutID && listed.ID == instance.ID);
+        return holder == null
+            ? null
+            : $"{holder.Alias} has its ID ({instance.ID}) in {chunk.Alias}'s layout {instance.LayoutID}, a chunk builds one of them: delete {holder.Alias} first";
+    }
+
+    /// <summary>
+    /// Puts an instance taken out of its chunk back among its resources: one of the game's where the game's chunk has it among the instances
+    /// it keeps, ahead of what the project added (so the project's override of the chunk has nothing left of it), another at the end. The
+    /// chunk's editors close first, asking about their unsaved changes, and the chunk is saved. False when it wasn't put back, said why
+    /// (<see cref="WhyNotPutBack"/>)
+    /// </summary>
+    public static async Task<bool> PutBackAsync(IAsset instance)
+    {
+        if (WhyNotPutBack(instance) is { } why)
+        {
+            Log.WriteLine($"{instance.Alias} isn't put back: {why}", Log.LogType.Warning);
             return false;
         }
 
+        var chunk = LevelChunk.Owning(instance)!;
         var editors = EditorHost.Current;
         if (editors != null && !await editors.CloseEditorsReferencing(new HashSet<LabURI> { chunk.URI }))
         {

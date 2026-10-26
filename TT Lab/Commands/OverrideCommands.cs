@@ -37,6 +37,7 @@ internal sealed class OverrideCommands : ICommandSet
             Places = AssetCommandPlaces.ProjectTree,
             ToolTip = "Puts the instance among its chunk's resources again, a game's instance where the game has it",
             AppliesTo = context => ChunkTakeOut.IsTakenOut(context.Asset),
+            WhyDisabled = context => ChunkTakeOut.WhyNotPutBack(context.Asset),
             HeaderOf = context => LevelChunk.Owning(context.Asset) is { } chunk ? $"Put back into {chunk.Alias}" : "Put back",
             Run = context => ChunkTakeOut.PutBackAsync(context.Asset),
         });
