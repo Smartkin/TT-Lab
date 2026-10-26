@@ -12,8 +12,10 @@
                                                       of its requirements.txt (uv pip compile --universal --generate-hashes); the pin it
                                                       replaces goes into KnownCommits
 
---uv-exe names the uv --python and --decomp run, uv on the PATH otherwise. After the toolchain's pin changes, run the decomp design's real
-checks 2 and 5 on Linux and the online tests on Windows CI before a release.
+--python and --decomp run the pinned uv (the one --uv just pinned, else the pins'): --uv-exe or uv on the PATH when it's that version, else the
+pinned release's archive for this system, downloaded into a temporary folder and checked by its size and SHA-256. The Pythons a uv lists and
+the locks it writes go by its version, and TT Lab installs with the pinned one. After the toolchain's pin changes, run the decomp design's
+real checks 2 and 5 on Linux and the online tests on Windows CI before a release.
 """
 import argparse
 import hashlib
@@ -24,9 +26,11 @@ import re
 import shutil
 import subprocess
 import sys
+import stat
 import tarfile
 import tempfile
 import urllib.request
+import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fetch_tools  # noqa: E402
@@ -90,6 +94,53 @@ def pin_uv(pins, version, opener=urllib.request.urlopen):
     pins["Uv"]["Version"] = version
     pins["Uv"]["Assets"] = assets
     return f"uv {version}: " + ", ".join(f"{asset['Name']} {asset['Size']} B {asset['Sha256']}" for asset in assets.values())
+
+
+def uv_version(uv, run=subprocess.run):
+    """The version uv --version prints ("uv 0.13.1 (...)"), None when it doesn't run or says something else"""
+    try:
+        output = run([uv, "--version"], capture_output=True, text=True, check=True, env=uv_environment()).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    match = re.match(r"uv (\S+)", output.strip())
+    return match.group(1) if match else None
+
+
+def pinned_uv(pins, uv, folder, run=subprocess.run, opener=urllib.request.urlopen, windows=os.name == "nt"):
+    """The uv of the pins: the one given when it's of the pinned version, else the pinned release's archive for this system downloaded into the
+    folder, checked by its size and SHA-256 like TT Lab's installer checks it, and its uv taken out"""
+    version = pins["Uv"]["Version"]
+    if uv and uv_version(uv, run) == version:
+        return uv
+
+    asset = pins["Uv"]["Assets"]["Windows" if windows else "Linux"]
+    print(f"{uv} isn't uv {version}, the pinned one: downloading {asset['Url']}")
+    request = urllib.request.Request(asset["Url"], headers={"User-Agent": "TT-Lab-update-pins"})
+    try:
+        with opener(request) as response:
+            data = response.read(asset["Size"] + 1)
+    except OSError as error:
+        raise PinError(f"The pinned uv couldn't be downloaded from {asset['Url']}: {error}") from error
+    if len(data) != asset["Size"] or hashlib.sha256(data).hexdigest() != asset["Sha256"].lower():
+        raise PinError(f"{asset['Url']} isn't the {asset['Name']} the pins name: its size or SHA-256 is another")
+
+    name = "uv.exe" if windows else "uv"
+    if asset["Name"].endswith(".zip"):
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            members = [member for member in archive.namelist() if member.rsplit("/", 1)[-1] == name]
+            content = archive.read(members[0]) if members else None
+    else:
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
+            members = [member for member in archive.getmembers() if member.isfile() and member.name.rsplit("/", 1)[-1] == name]
+            content = archive.extractfile(members[0]).read() if members else None
+    if content is None:
+        raise PinError(f"{asset['Name']} has no {name}")
+
+    path = os.path.join(folder, name)
+    with open(path, "wb") as file:
+        file.write(content)
+    os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    return path
 
 
 def uv_environment():
@@ -194,7 +245,8 @@ def main(argv=None):
     parser.add_argument("--python", metavar="VERSION", help="pin this Python (an exact version uv installs)")
     parser.add_argument("--decomp", metavar="CLONE", help="pin a commit of this decomp clone")
     parser.add_argument("--commit", default="tt-lab", help="the clone's commit to pin, its tt-lab branch by default")
-    parser.add_argument("--uv-exe", default=shutil.which("uv") or "uv", help="the uv that runs for --python and --decomp")
+    parser.add_argument("--uv-exe", default=shutil.which("uv") or "uv",
+                        help="the uv that runs for --python and --decomp while it's the pinned version, which is downloaded otherwise")
     args = parser.parse_args(argv)
     if not (args.ps2dev or args.uv or args.python or args.decomp):
         parser.error("nothing to pin: give --ps2dev, --uv, --python or --decomp")
@@ -206,14 +258,17 @@ def main(argv=None):
             summary.append(pin_ps2dev(pins, args.ps2dev))
         if args.uv:
             summary.append(pin_uv(pins, args.uv))
-        if args.python:
-            summary.append(pin_python(pins, args.python, args.uv_exe))
-        if args.decomp:
-            new, lock = pin_decomp(pins, args.decomp, args.commit, args.uv_exe)
-            with open(LOCK_PATH, "wb") as file:
-                file.write(lock)
-            summary.append(f"The decomp's {new['Commit']}: contract version {new['ContractVersion']}, {new['Files']} files, {new['Bytes']} bytes, "
-                           f"tree hash {new['TreeSha256']}; lock {pins['Requirements']['Sha256']}")
+        if args.python or args.decomp:
+            with tempfile.TemporaryDirectory() as folder:
+                uv = pinned_uv(pins, args.uv_exe, folder)
+                if args.python:
+                    summary.append(pin_python(pins, args.python, uv))
+                if args.decomp:
+                    new, lock = pin_decomp(pins, args.decomp, args.commit, uv)
+                    with open(LOCK_PATH, "wb") as file:
+                        file.write(lock)
+                    summary.append(f"The decomp's {new['Commit']}: contract version {new['ContractVersion']}, {new['Files']} files, {new['Bytes']} bytes, "
+                                   f"tree hash {new['TreeSha256']}; lock {pins['Requirements']['Sha256']}")
     except PinError as error:
         print(error, file=sys.stderr)
         return 1
