@@ -9,7 +9,6 @@ using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Project;
 using TT_Lab.Tests.Support;
-using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Common.Particles;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code;
@@ -104,7 +103,7 @@ public sealed class ScriptImportTests : IDisposable
 
         var pack = Compiled<ITwinBehaviourCommandPack>(new PS2ItemFactory().GenerateBehaviourCommandPack(new MemoryStream(Encoding.UTF8.GetBytes(Commands))));
         var shell = _project.Add(new GameObject(), "SHELL", 0x40, Project.Ps2Package);
-        var objectData = new GameObjectData(shell, new PS2AnyObject { Name = "SHELL", BehaviourPack = pack }, new Dictionary<string, TwinBehaviourStarter>());
+        var objectData = new GameObjectData(shell, new PS2AnyObject { Name = "SHELL", BehaviourPack = pack }, null);
         objectData.Import(shell.Package, null, null);
         Assert.Contains("SendUserMessage({}, {object = CRATE}, 0, 0);", objectData.BehaviourPack);
         Assert.Contains("DoParticle({system = SMOKE}, {}, 0.0, 0.0, 0.0, 0.0);", objectData.BehaviourPack);

@@ -1,5 +1,7 @@
-﻿using System;
+﻿using Newtonsoft.Json;
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.Blueprints;
@@ -13,6 +15,7 @@ public sealed class BehaviourGraph : Behaviour
     // The blueprint's layout next to the script
     private static readonly String[] Sidecars = [BlueprintLayoutFile.Extension];
 
+    // The ID of the starter the graph was unpacked with, the one its objects' slots and messages name
     private int _starterId = -1;
 
     protected override String DataExt => ".lab";
@@ -27,18 +30,56 @@ public sealed class BehaviourGraph : Behaviour
         if (starter != null)
         {
             _starterId = (int)starter.GetID();
+            if (starter.GetID() != id - 1)
+            {
+                StarterId = starter.GetID();
+            }
         }
         RegenerateUri();
     }
 
-    public int MapStarterIdToSelf(int starterId)
-    {
-        if (_starterId == starterId)
-        {
-            return (int)ID;
-        }
+    /// <summary>
+    /// The ID of the graph's starter where it isn't the one before the graph's: two of the game's starters have another (AltEarth's 0xBFE of
+    /// COM_GENERIC_FURNITURE_WAKE_CONTACT_RESPONSE, 0xBED, and labext's 0xF6C of COM_DOOR_CORTEX_LAB_DEFAULT, 0xF65), which their chunks'
+    /// objects name. None for every other graph, a copy of an ID of its own included
+    /// </summary>
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public UInt32? StarterId { get; set; }
 
-        return -1;
+    /// <summary>
+    /// The ID the graph's starter is built with: the game's (<see cref="StarterId"/>) while the graph is built with its own ID, else the one
+    /// before the graph's
+    /// </summary>
+    public UInt32 StarterExportID
+    {
+        get
+        {
+            var graphId = ExportTwinID;
+            return StarterId is { } starterId && graphId == ID ? starterId : graphId - 1;
+        }
+    }
+
+    /// <summary>
+    /// The ID of the starter of the graph a slot, a trigger message, an instance's spawn script or a template's starter links to
+    /// </summary>
+    public static UInt32 StarterIdOf(IAsset graph) => graph is BehaviourGraph behaviourGraph ? behaviourGraph.StarterExportID : graph.ExportTwinID - 1;
+
+    /// <summary>
+    /// The graph whose starter the unpack found with the ID, among the graphs related to the requester's package: what an object of a chunk
+    /// without the starter, an instance's spawn script and a template's starter name. None when no graph has it
+    /// </summary>
+    public static BehaviourGraph? OfStarter(IAsset requester, UInt32 starterId)
+    {
+        return AssetManager.Get().GetRelatedAssetsOf<BehaviourGraph>(requester.HomePackage()).FirstOrDefault(graph => graph._starterId == starterId);
+    }
+
+    /// <summary>
+    /// The graph a starter of the ID starts, read the way unpacking reads the game's files: the one whose starter the unpack found with the
+    /// ID (<see cref="OfStarter"/>), else the related graph of the ID after it
+    /// </summary>
+    public static LabURI GraphOfStarter(IAsset requester, UInt32 starterId)
+    {
+        return OfStarter(requester, starterId)?.URI ?? AssetManager.Get().GetUriByTwinId<BehaviourGraph>(requester, starterId + 1);
     }
 
     public override AbstractAssetData GetData()

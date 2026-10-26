@@ -185,7 +185,8 @@ public class ObjectInstanceData : AbstractAssetData
         }
         ObjectId = assetManager.GetUriByTwinId<GameObject>(Owner, instance.ObjectId);
         RefListIndex = instance.RefListIndex;
-        SpawnScript = assetManager.GetUriByTwinId<BehaviourGraph>(Owner, instance.SpawnScriptId + 1U);
+        // A starter, of the graph its ID was the unpack's starter of (two of the game's aren't the one before their graph's)
+        SpawnScript = instance.SpawnScriptId == UInt16.MaxValue ? LabURI.Empty : BehaviourGraph.GraphOfStarter(Owner, instance.SpawnScriptId);
         StateFlags = instance.StateFlags;
         TaggedProperties = instance.TaggedProperties.Select(bits => new TaggedProperty(bits)).ToList();
         FloatProperties = CloneUtils.CloneList(instance.FloatProperties);
@@ -329,7 +330,7 @@ public class ObjectInstanceData : AbstractAssetData
 
         writer.Write(RefListIndex);
 
-        writer.Write(SpawnScript == LabURI.Empty ? UInt16.MaxValue : (UInt16)(assetManager.GetAsset(SpawnScript).ExportTwinID - 1));
+        writer.Write(SpawnScript == LabURI.Empty ? UInt16.MaxValue : (UInt16)BehaviourGraph.StarterIdOf(assetManager.GetAsset(SpawnScript)));
         writer.Write((Byte)taggedProperties.Count);
         writer.Write((Byte)floatProperties.Count);
         writer.Write((Byte)intProperties.Count);
@@ -374,7 +375,9 @@ public class ObjectInstanceData : AbstractAssetData
         }
 
         assetManager.GetAsset(ObjectId).ResolveChunkResources(factory, objectsSection);
-        if (SpawnScript != LabURI.Empty)
+        // A graph of the version's global package is the default chunk's, which the game always has loaded: no level of the game has the
+        // crates' outline its crates spawn with (starter 0x28), docamok1's and docamok2's crates of layout 0 got it
+        if (SpawnScript != LabURI.Empty && (factory.IsDefaultResolution || assetManager.GetAsset(SpawnScript).Package != factory.GlobalPackage?.URI))
         {
             assetManager.GetAsset(SpawnScript).ResolveChunkResources(factory, behavioursSection);
         }
