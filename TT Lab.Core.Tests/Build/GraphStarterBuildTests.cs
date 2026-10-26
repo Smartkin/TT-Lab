@@ -19,9 +19,9 @@ namespace TT_Lab.Tests.Build;
 
 // A graph's starter has the ID before the graph's but for two of the game's (AltEarth's 0xBFE of 0xBED, labext's 0xF6C of 0xF65), which the
 // builds dropped: a graph of such a starter is built with it, its first assigner running the graph, and what names its starter names it
-// (slots, trigger messages, an object's list, an instance's spawn script). An instance's spawn script comes in like an object's behaviours,
-// with its starter, the graphs it runs and what they make, but a level's instance runs one of the default chunk from there: no level of the
-// game has the crates' outline its crates spawn with, docamok1 and docamok2 got it
+// (slots, trigger messages, an object's list, an instance's spawn script). An instance's spawn script and a template's graphs come in like an
+// object's behaviours, with their starters, the graphs they run and what they make, but a level's instance or template leaves one of the
+// default chunk there: no level of the game has the crates' outline its crates spawn with, docamok1 and docamok2 got it
 [Collection(ProjectCollection.Name)]
 public sealed class GraphStarterBuildTests : IDisposable
 {
@@ -49,9 +49,9 @@ public sealed class GraphStarterBuildTests : IDisposable
         return graph;
     }
 
-    private GameObject AddObject(string name, UInt32 id, Func<GameObject, GameObjectData> data)
+    private GameObject AddObject(string name, UInt32 id, Func<GameObject, GameObjectData> data, Package? package = null)
     {
-        var gameObject = _project.Add(new GameObject(), name, id, Project.Ps2Package);
+        var gameObject = _project.Add(new GameObject(), name, id, package ?? Project.Ps2Package);
         gameObject.SetData(data(gameObject));
         gameObject.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData);
         return gameObject;
@@ -73,7 +73,10 @@ public sealed class GraphStarterBuildTests : IDisposable
 
     private static ITwinSection Code(ITwinSection root, int id) => root.GetItem<ITwinSection>(Constants.LEVEL_CODE_SECTION).GetItem<ITwinSection>((UInt32)id);
 
-    private static List<UInt32> Ids(ITwinSection section) => Enumerable.Range(0, section.GetItemsAmount()).Select(i => section.GetItem(i).GetID()).Order().ToList();
+    // The section's items' IDs in the order they're written
+    private static List<UInt32> InOrder(ITwinSection section) => Enumerable.Range(0, section.GetItemsAmount()).Select(i => section.GetItem(i).GetID()).ToList();
+
+    private static List<UInt32> Ids(ITwinSection section) => InOrder(section).Order().ToList();
 
     private static ITwinInstance BuiltInstance(ITwinSection root) => root.GetItem<ITwinSection>(0).GetItem<ITwinSection>(Constants.LAYOUT_INSTANCES_SECTION).GetItem<ITwinInstance>(0);
 
@@ -167,8 +170,8 @@ public sealed class GraphStarterBuildTests : IDisposable
 
         instance.ResolveChunkResources(factory, root);
 
-        // The child runs without its starter
-        Assert.Equal([0x45, 0x46, 0x47], Ids(Code(root, Constants.CODE_BEHAVIOURS_SECTION)));
+        // The graph and its starter, then the graph it runs, without its starter: the way a template's graphs come in
+        Assert.Equal([0x47, 0x46, 0x45], InOrder(Code(root, Constants.CODE_BEHAVIOURS_SECTION)));
         Assert.Equal([made.ID, holder.ID], Ids(Code(root, Constants.CODE_GAME_OBJECTS_SECTION)));
         Assert.Equal((UInt16)0x46, BuiltInstance(root).SpawnScriptId);
     }
@@ -190,6 +193,33 @@ public sealed class GraphStarterBuildTests : IDisposable
         // The default chunk's own instance has it in the chunk with its starter
         (factory, root) = NewChunk(isDefault: true);
         instance.ResolveChunkResources(factory, root);
+        Assert.Equal([0x28, 0x29], Ids(Code(root, Constants.CODE_BEHAVIOURS_SECTION)));
+    }
+
+    // A level's template leaves a graph of the default chunk there too, it only brings what the graph makes: naming the crates' outline it
+    // brought the outline and its starter into the level (only the default chunk has templates on the discs)
+    [Fact]
+    public void ALevelsTemplateLeavesTheDefaultChunksGraphsThere()
+    {
+        var health = AddObject("HEALTH", 0x52, data => new GameObjectData(data) { FloatProperties = [1], IntProperties = [0, 255] }, Project.GlobalPackagePS2);
+        var outline = AddGraph("COM_GENERIC_CRATE_OUTLINE", 0x29, Project.GlobalPackagePS2,
+            script: Script("COM_GENERIC_CRATE_OUTLINE", "", "         CreateCrateContents({first = HEALTH}, {});\n"));
+        var crate = AddObject("IRONCRATE", 0xF, data => new GameObjectData(data) { FloatProperties = [1], IntProperties = [0, 255] });
+        var template = _project.Add(new InstanceTemplate { Chunk = "levels/test", LayoutID = 0 }, "IRONCRATE", 0x1, Project.Ps2Package);
+        template.SetData(new InstanceTemplateData(template) { TemplateName = "IRONCRATE", ObjectId = crate.URI, BehaviourStarters = [outline.URI] });
+        template.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData);
+
+        var (factory, root) = NewChunk();
+        template.ResolveChunkResources(factory, root);
+
+        Assert.Empty(Ids(Code(root, Constants.CODE_BEHAVIOURS_SECTION)));
+        Assert.Equal([crate.ID, health.ID], Ids(Code(root, Constants.CODE_GAME_OBJECTS_SECTION)));
+        var built = root.GetItem<ITwinSection>(0).GetItem<ITwinSection>(Constants.LAYOUT_TEMPLATES_SECTION).GetItem<ITwinTemplate>(0x1);
+        Assert.Equal(new UInt16[] { 0x28 }, built.BehaviourStarters);
+
+        // The default chunk's own template has it in the chunk with its starter
+        (factory, root) = NewChunk(isDefault: true);
+        template.ResolveChunkResources(factory, root);
         Assert.Equal([0x28, 0x29], Ids(Code(root, Constants.CODE_BEHAVIOURS_SECTION)));
     }
 }
