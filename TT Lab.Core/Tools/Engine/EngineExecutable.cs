@@ -24,7 +24,7 @@ public static class EngineExecutable
     private const string EndSymbol = "_end";
 
     // The files to put in place of the disc's (a path on the disc to the file): the engine's executable as SLES_525.68, built now, for a
-    // project with engine sources, none otherwise
+    // project with engine sources, the disc's patched into the engine mod's for one depending on an engine mod, none otherwise
     public static async Task<IReadOnlyDictionary<string, string>> ForAsync(IProject project, CancellationToken ct = default)
     {
         if (EngineFolder.OfProject(project) is not { } folder)
