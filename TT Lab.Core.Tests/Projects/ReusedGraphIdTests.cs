@@ -85,8 +85,7 @@ public sealed class ReusedGraphIdTests : IDisposable
 
         var starter = result.Get<TwinBehaviourStarter>();
         starter.SetID(starterId.Value);
-        starter.Compile();
-        starter.Assigners[0].Behaviour = (Int32)id + 1;
+        starter.Compile(id);
         return [starter, graph];
     }
 

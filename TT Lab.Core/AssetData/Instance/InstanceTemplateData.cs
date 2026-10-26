@@ -160,7 +160,7 @@ public class InstanceTemplateData : AbstractAssetData
         foreach (var behaviour in BehaviourStarters)
         {
             assetManager.GetAsset(behaviour).ResolveChunkResources(factory, behavioursSection);
-            assetManager.GetAssetData<BehaviourGraphData>(behaviour).AddStarter(factory, behavioursSection, assetManager.GetAsset(behaviour));
+            assetManager.GetAssetData<BehaviourGraphData>(behaviour).AddStarter(factory, behavioursSection);
         }
 
         // The graphs its graphs run and the objects their scripts make instances of

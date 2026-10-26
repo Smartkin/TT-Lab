@@ -50,19 +50,21 @@ public sealed class BehaviourGraph : Behaviour
     /// The ID the graph's starter is built with: the game's (<see cref="StarterId"/>) while the graph is built with its own ID, else the one
     /// before the graph's
     /// </summary>
-    public UInt32 StarterExportID
-    {
-        get
-        {
-            var graphId = ExportTwinID;
-            return StarterId is { } starterId && graphId == ID ? starterId : graphId - 1;
-        }
-    }
+    public UInt32 StarterExportID => StarterIdOf(this, ExportTwinID);
 
     /// <summary>
     /// The ID of the starter of the graph a slot, a trigger message, an instance's spawn script or a template's starter links to
     /// </summary>
-    public static UInt32 StarterIdOf(IAsset graph) => graph is BehaviourGraph behaviourGraph ? behaviourGraph.StarterExportID : graph.ExportTwinID - 1;
+    public static UInt32 StarterIdOf(IAsset graph) => StarterIdOf(graph, graph.ExportTwinID);
+
+    /// <summary>
+    /// The ID of the graph's starter when the graph is built with the ID: the game's (<see cref="StarterId"/>) while it's the graph's own,
+    /// else the one before it
+    /// </summary>
+    public static UInt32 StarterIdOf(IAsset graph, UInt32 graphId)
+    {
+        return graph is BehaviourGraph { StarterId: { } starterId } && graphId == graph.ID ? starterId : graphId - 1;
+    }
 
     /// <summary>
     /// The graph whose starter the unpack found with the ID, among the graphs related to the requester's package: what an object of a chunk

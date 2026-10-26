@@ -77,6 +77,15 @@ public sealed class GraphStarterBuildTests : IDisposable
 
     private static ITwinInstance BuiltInstance(ITwinSection root) => root.GetItem<ITwinSection>(0).GetItem<ITwinSection>(Constants.LAYOUT_INSTANCES_SECTION).GetItem<ITwinInstance>(0);
 
+    private static byte[] Bytes(ITwinSerializable item)
+    {
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        item.Write(writer);
+        writer.Flush();
+        return stream.ToArray();
+    }
+
     [Fact]
     public void AStarterOfTheGamesOtherIdIsBuiltWithItAndNamedByIt()
     {
@@ -112,6 +121,36 @@ public sealed class GraphStarterBuildTests : IDisposable
         Assert.Equal([0x44, 0x45], Ids(Code(root, Constants.CODE_BEHAVIOURS_SECTION)));
         Assert.Equal(new UInt16[] { 0x44 }, Code(root, Constants.CODE_GAME_OBJECTS_SECTION).GetItem<ITwinObject>(SphereId).BehaviourSlots);
         Assert.Equal((UInt16)0x44, BuiltInstance(root).SpawnScriptId);
+    }
+
+    // The chunks of a build share a graph's compile and its starter: the compile gives the starter its ID and the graph it runs, and nothing
+    // changes it once it's shared. Given them by every chunk putting it in, the game's starters of other IDs ran the graph two past their own
+    // for a moment, which a chunk written meanwhile got
+    [Fact]
+    public void AStarterHasItsValuesFromTheCompileOnAndNothingChangesThem()
+    {
+        var furniture = AddGraph("COM_FURNITURE", FurnitureId, Project.Ps2Package, FurnitureStarter);
+        var data = ((IAsset)furniture).GetData<BehaviourGraphData>();
+        var build = new PS2ItemFactory { GlobalPackage = Project.GlobalPackagePS2 };
+
+        var starter = data.GetCompiledBehaviour(build).Get<TwinBehaviourStarter>();
+
+        Assert.Equal(FurnitureStarter, starter.GetID());
+        var compiled = Bytes(starter);
+        Assert.Equal((UInt16)FurnitureStarter, BitConverter.ToUInt16(compiled, 0));
+        Assert.Equal((Int32)FurnitureId + 1, BitConverter.ToInt32(compiled, 8));
+
+        // What a chunk putting it in did to it would show: a value it's given once it's shared stays
+        starter.Assigners[0].Behaviour = 0x7777;
+        foreach (var chunk in new[] { build.ForChunk(), build.ForChunk() })
+        {
+            var behaviours = Code(chunk.GenerateRM(), Constants.CODE_BEHAVIOURS_SECTION);
+            data.AddStarter(chunk, behaviours);
+            Assert.Same(starter, behaviours.GetItem<TwinBehaviourStarter>(FurnitureStarter));
+        }
+
+        Assert.Equal(0x7777, starter.Assigners[0].Behaviour);
+        Assert.Equal(compiled[..8], Bytes(starter)[..8]);
     }
 
     // An instance's spawn script comes in like an object's behaviours: with its starter, which the instance names, the graph it runs and what

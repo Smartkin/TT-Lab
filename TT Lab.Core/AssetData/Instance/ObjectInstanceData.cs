@@ -400,7 +400,7 @@ public class ObjectInstanceData : AbstractAssetData
         scripts.Run();
         if (!isTheDefaultChunks)
         {
-            assetManager.GetAssetData<BehaviourGraphData>(SpawnScript).AddStarter(factory, behavioursSection, graph);
+            assetManager.GetAssetData<BehaviourGraphData>(SpawnScript).AddStarter(factory, behavioursSection);
         }
     }
 
