@@ -115,13 +115,10 @@ public static class ModExporter
     {
         var assets = project.AssetManager;
         var basePackage = project.BasePackage;
-        var userPackages = assets.GetAllAssetsOf<Package>()
-            .Where(package => !RetailPackages.IsRetail(package.URI) && package.URI != basePackage.URI && project.ModOf(package.URI) == null)
-            .OrderBy(package => package.Name, StringComparer.Ordinal).ToList();
-        var excluded = info.ExcludedPackages.ToHashSet(StringComparer.Ordinal);
-        var exported = userPackages.Where(package => !excluded.Contains(package.Name)).ToList();
-        var leftOut = userPackages.Where(package => excluded.Contains(package.Name)).Select(package => package.Name).ToList();
-        var renamer = PackageRenamer.For(info.Id, basePackage.Name, exported.Select(package => package.Name), leftOut);
+        var userPackages = PackageRenamer.UserPackagesOf(project);
+        var renamer = PackageRenamer.Of(project, info, userPackages);
+        var exported = userPackages.Where(package => !renamer.LeftOut.Contains(package.Name)).ToList();
+        var leftOut = userPackages.Where(package => renamer.LeftOut.Contains(package.Name)).Select(package => package.Name).ToList();
         var plan = new ExportPlan(project, info, renamer)
         {
             Packages = [info.Id, ..exported.Select(package => $"{info.Id}.{package.Name}")],
@@ -502,42 +499,74 @@ public static class ModExporter
                 Note(left, file, AssetLinks.UrisIn(renamed).Concat(PackageRenamer.UrisInPacks(renamed)), renamer);
                 return Encode(renamed, bom);
             }
-            case ExportFileKind.Json:
-            {
-                var bytes = File.ReadAllBytes(file.Source);
-                if (!IsJsonText(bytes, out var text, out var bom))
-                {
-                    return bytes;
-                }
-
-                var renamed = renamer.RenameJson(text, file.Asset);
-                Note(left, file, AssetLinks.UrisIn(renamed).Concat(PackageRenamer.UrisInPacks(renamed)), renamer);
-                return Encode(renamed, bom);
-            }
-            case ExportFileKind.Model:
-            {
-                var renamed = renamer.RenameModel(File.ReadAllBytes(file.Source));
-                Note(left, file, AssetLinks.UrisInModelBytes(renamed), renamer);
-                return renamed;
-            }
-            case ExportFileKind.Script:
-            {
-                var (text, bom) = AssetLinks.ReadText(file.Source);
-                var renamed = renamer.RenameScript(text, file.Asset, file.LayeredOwner) ?? text;
-                Note(left, file, BehaviourScriptLinks.FindLexically(renamed).Where(reference => reference.IsUri).Select(reference => reference.Text), renamer);
-                return Encode(renamed, bom);
-            }
             case ExportFileKind.Override:
             {
                 var renamed = renamer.RenameOverride(OverrideFile.Read(file.Source), file.DropsData).ToText();
                 Note(left, file, AssetLinks.UrisIn(renamed).Concat(PackageRenamer.UrisInPacks(renamed)), renamer);
                 return Utf8.GetBytes(renamed);
             }
-            case ExportFileKind.PluginFormat:
-                return renamer.RenamePluginFile(LinkHolder.Of(file.Asset!, plan.Project.ProjectPath, plan.Project.Overrides), file.Source);
             default:
-                return File.ReadAllBytes(file.Source);
+            {
+                var renamed = Renamed(renamer, plan.Project, file.Kind, file.Source, file.Asset, file.LayeredOwner);
+                Note(left, file, UrisOf(file.Kind, renamed), renamer);
+                return renamed;
+            }
         }
+    }
+
+    // An asset's own file as the mod has it (its data, a sidecar, the project's override's data file in place of another's asset's): JSON and
+    // model files with their URIs renamed, a script with its references (a layered owner's names of what isn't the game's written as URIs), a
+    // file of a plugin's format by the plugin's rewriters, the rest as it is
+    private static byte[] Renamed(PackageRenamer renamer, IProject project, ExportFileKind kind, string path, IAsset? asset, IAsset? layeredOwner)
+    {
+        switch (kind)
+        {
+            case ExportFileKind.Json:
+            {
+                var bytes = File.ReadAllBytes(path);
+                return IsJsonText(bytes, out var text, out var bom) ? Encode(renamer.RenameJson(text, asset), bom) : bytes;
+            }
+            case ExportFileKind.Model:
+                return renamer.RenameModel(File.ReadAllBytes(path));
+            case ExportFileKind.Script:
+            {
+                var (text, bom) = AssetLinks.ReadText(path);
+                return Encode(renamer.RenameScript(text, asset, layeredOwner) ?? text, bom);
+            }
+            case ExportFileKind.PluginFormat:
+                return renamer.RenamePluginFile(LinkHolder.Of(asset!, project.ProjectPath, project.Overrides), path);
+            default:
+                return File.ReadAllBytes(path);
+        }
+    }
+
+    // The URIs of a file as the mod has it, which the export checks it renamed: a JSON file's strings and the command packs it keeps, a model
+    // file's JSON's, a script's strings
+    private static IEnumerable<string> UrisOf(ExportFileKind kind, byte[] renamed)
+    {
+        switch (kind)
+        {
+            case ExportFileKind.Json:
+                return IsJsonText(renamed, out var json, out _) ? AssetLinks.UrisIn(json).Concat(PackageRenamer.UrisInPacks(json)) : [];
+            case ExportFileKind.Model:
+                return AssetLinks.UrisInModelBytes(renamed);
+            case ExportFileKind.Script:
+            {
+                var bom = renamed is [0xEF, 0xBB, 0xBF, ..];
+                var script = Utf8.GetString(renamed, bom ? 3 : 0, renamed.Length - (bom ? 3 : 0));
+                return BehaviourScriptLinks.FindLexically(script).Where(reference => reference.IsUri).Select(reference => reference.Text);
+            }
+            default:
+                return [];
+        }
+    }
+
+    // The asset's data file as its mod has it, what the IDs of graphics made of their data are worked out of (ModNames): the asset's own data
+    // file the way the export writes it, or the project's override's data file in place of another's asset's
+    internal static byte[] DataAsExported(PackageRenamer renamer, IProject project, IAsset asset, string path)
+    {
+        var replaces = project.Overrides.ProjectOverrideOf(asset)?.ReplacementPath != null;
+        return Renamed(renamer, project, replaces ? KindOf(path) : KindOf(project, asset, path), path, asset, replaces ? asset : null);
     }
 
     private static void Note(List<string> left, ExportFile file, IEnumerable<string> uris, PackageRenamer renamer)

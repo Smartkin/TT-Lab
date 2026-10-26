@@ -30,6 +30,7 @@ public abstract class SerializableAsset : IAsset
     protected virtual String DataExt => ".data";
     protected virtual String TwinDataExt => "bin";
     protected virtual Boolean SetIdFromDataHash => false;
+    internal Boolean IdIsDataHash => SetIdFromDataHash;
 
     // The folders of the URI can be named in another case on the disk, a project made on Windows has one startup folder for both of its
     // names (DirectoryCase). A package's folder is the project's (IProject.PackageRoot): a mod's package is in its mod's folder, a composed
@@ -144,8 +145,7 @@ public abstract class SerializableAsset : IAsset
     public List<LabURI> References { get; set; } = [];
     public String Variation { get; set; }
 
-    private bool _hasHashCache = false;
-    private UInt32 _hashCache = 0U;
+    private DataHash? _dataHash;
 
     protected SerializableAsset()
     {
@@ -197,23 +197,35 @@ public abstract class SerializableAsset : IAsset
         RegenerateUri();
     }
 
+    // The ID made of the asset's data (the CRC32 of its file, or of its loaded data's text and the salt) as the project's mod has the data: the
+    // URIs of the packages an export names after the mod renamed (Mods.Export.ModNames), so a player's build of the mod gives its graphics the
+    // IDs its author's build gives them. Worked out again once the mod names its packages otherwise
     public UInt32 GetDataHash()
     {
-        if (_hasHashCache)
+        var project = ProjectContext.Current;
+        var names = Mods.Export.ModNames.Of(project);
+        if (_dataHash is { } known && known.Names == names?.Key)
         {
-            return _hashCache;
+            return known.Value;
         }
-        
-        var hashResult = 0U;
+
+        // The salt of a part of a picture is its URI (PTCData)
+        var salt = names?.Rename(HashSalt) ?? HashSalt;
+        UInt32 hashResult;
         if (IsLoaded && AssetData != null)
         {
-            hashResult = HashOf(AssetData.GetStringified() + HashSalt);
+            hashResult = HashOf(AssetData.GetStringified() + salt);
         }
         // Data with values of an override of the game's asset is what loading it makes of its file, not the file
-        else if (ProjectContext.Current?.Overrides.DataValuesOf(this) is { Count: > 0 })
+        else if (project?.Overrides.DataValuesOf(this) is { Count: > 0 })
         {
-            hashResult = HashOf(GetData().GetStringified() + HashSalt);
+            hashResult = HashOf(GetData().GetStringified() + salt);
             DisposeData();
+        }
+        else if (names != null && Mods.Export.ModNames.Renames(names, project!, this))
+        {
+            var exported = Mods.Export.ModExporter.DataAsExported(names, project!, this, FullDataPath);
+            hashResult = SharpHash.Base.HashFactory.Checksum.CreateCRC(CRCStandard.CRC32).ComputeBytes(exported).GetUInt32();
         }
         else
         {
@@ -221,11 +233,12 @@ public abstract class SerializableAsset : IAsset
             hashResult = SharpHash.Base.HashFactory.Checksum.CreateCRC(CRCStandard.CRC32).ComputeStream(fs).GetUInt32();
         }
 
-        _hashCache = hashResult;
-        _hasHashCache = true;
-
+        _dataHash = new DataHash(hashResult, names?.Key);
         return hashResult;
     }
+
+    // A data hash and the names of the mod it was made with
+    private sealed record DataHash(UInt32 Value, string? Names);
 
     // The CRC32 of the text's UTF-8 bytes: the ID the build gives loaded data of the text (GetStringified and the salt), and the ID of a
     // package, chunk or file of the game outside of chunks of its URI

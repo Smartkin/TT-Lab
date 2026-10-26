@@ -1,9 +1,14 @@
+using TT_Lab.AssetData.Graphics;
+using TT_Lab.AssetData.Graphics.Shaders;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Global;
+using TT_Lab.Assets.Graphics;
+using TT_Lab.Mods.Export;
 using TT_Lab.Project;
 using TT_Lab.Tests.Support;
+using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.Tests.Build;
 
@@ -168,6 +173,46 @@ public sealed class BuildCacheTests : IDisposable
 
         File.WriteAllText(owner.FullDataPath, "Changed model");
         Assert.False(Load().IsUpToDate(Key, [_output]));
+    }
+
+    // A graphics asset of the project's own is built with the ID of its data as the project's mod has it, its links named after the mod
+    // (ModNames): what was built of it is built again once the mod names them otherwise, what was built of the game's isn't
+    [Fact]
+    public void OutputOfTheProjectsGraphicsIsRebuiltOnceItsModNamesThemOtherwise()
+    {
+        var own = _project.Project.BasePackage;
+        var texture = _project.Add(new Texture(), "Ground", 0, own);
+        texture.SetData(TextureData.CreateSolidColor(texture, 16, 0xFF507030u));
+        texture.Serialize(SerializationFlags.SaveData);
+        var material = AddMaterial("Ground", texture.URI, own);
+        var games = AddMaterial("lambert2", LabURI.Empty, _project.Project.GlobalPackagePS2);
+        const string game = "chunk:res://Global PS2/levels/beach";
+        var unnamed = ((IAsset)material).GetDataHash();
+        var cache = Load();
+        cache.Record(Key, [material], [_output]);
+        cache.Record(game, [games], [_output]);
+        cache.Save();
+
+        new ModInfo { Id = "smartkin.ground", Name = "Ground" }.Write(_project.Project.ProjectPath);
+
+        Assert.False(Load().IsUpToDate(Key, [_output]));
+        Assert.True(Load().IsUpToDate(game, [_output]));
+        Assert.NotEqual(unnamed, ((IAsset)material).GetDataHash());
+        // Its file as the mod has it, which links the picture by the mod's URI of it
+        Assert.Equal(SerializableAsset.HashOf(File.ReadAllText(material.FullDataPath).Replace("\"res://Test/", "\"res://smartkin.ground/")), ((IAsset)material).GetDataHash());
+
+        RecordAndSave(material);
+        Assert.True(Load().IsUpToDate(Key, [_output]));
+        new ModInfo { Id = "smartkin.mud", Name = "Ground" }.Write(_project.Project.ProjectPath);
+        Assert.False(Load().IsUpToDate(Key, [_output]));
+    }
+
+    private Material AddMaterial(string name, LabURI texture, Package package)
+    {
+        var material = _project.Add(new Material(), name, 0, package);
+        material.SetData(new MaterialData(material) { Name = name, RenderBucket = 2, Shaders = [new LabShader { ShaderType = TwinShader.Type.StandardUnlit, TextureId = texture }] });
+        material.Serialize(SerializationFlags.SaveData);
+        return material;
     }
 
     [Fact]

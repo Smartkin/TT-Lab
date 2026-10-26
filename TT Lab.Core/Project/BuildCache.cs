@@ -18,7 +18,8 @@ namespace TT_Lab.Project;
 // changed. The tool's own fingerprint covers TT Lab's code and definition files and the plugins the project needs (their IDs, versions and
 // core parts' module version IDs), so updating TT Lab or one of them invalidates every output. Values an output depends on besides assets are
 // recorded by their keys (a build step's step:<id> <chunk>, TrackValues) and compared with what they are now. An asset a build gives another ID
-// than its own (Mods.IdRemap) has it in its fingerprint
+// than its own (Mods.IdRemap) has it in its fingerprint, one whose ID is made of its data the names of the project's mod it's made with
+// (Mods.Export.ModNames)
 public sealed class BuildCache
 {
     private const int CacheVersion = 1;
@@ -313,6 +314,13 @@ public sealed class BuildCache
             if (Mods.IdRemap.Current?.IdOf(asset) is { } given)
             {
                 hash.AppendData(Encoding.UTF8.GetBytes($"id:{given}"));
+            }
+
+            // What an ID made of the asset's data is made of: the data as the project's mod names it (Mods.Export.ModNames)
+            if (asset is SerializableAsset { IdIsDataHash: true } && ProjectContext.Current is { } project && Mods.Export.ModNames.Of(project) is { } names
+                && Mods.Export.ModNames.Renames(names, project, asset))
+            {
+                hash.AppendData(Encoding.UTF8.GetBytes($"names:{names.Key}"));
             }
 
             var dataPath = asset is Folder or Package ? null : asset.FullDataPath;
