@@ -131,6 +131,21 @@ public static partial class ParticleSystemNames
             return data.ParticleSystems.Select(system => system.Name).ToList();
         }
 
+        return SavedSystemNamesOf(asset);
+    }
+
+    /// <summary>
+    /// The particles' systems' names in their order as its file and the project's overrides of it have them, whatever its loaded data has
+    /// that isn't saved: what the scripts naming them were written against, which the link index finds them by. Data that was never saved
+    /// (no file) is all there is of them
+    /// </summary>
+    internal static IReadOnlyList<string> SavedSystemNamesOf(SerializableAsset asset)
+    {
+        if (asset.IsLoaded && asset.AssetData is ParticleData data && !File.Exists(asset.FullDataPath))
+        {
+            return data.ParticleSystems.Select(system => system.Name).ToList();
+        }
+
         try
         {
             return ReadNames(asset);

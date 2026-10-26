@@ -77,6 +77,12 @@ public partial class DocumentViewModel : ReactiveObject
 
     private readonly ParticleSystemLinks _particleSystemLinks;
 
+    /// <summary>
+    /// The name a default chunk's system of the document had when the document was last saved, none for one put in since
+    /// (<see cref="ParticleSystemLinks.SavedNameOf"/>)
+    /// </summary>
+    internal string? SavedNameOf(AssetData.Instance.Particle.ParticleSystem system) => _particleSystemLinks.SavedNameOf(system);
+
     [Reactive]
     private bool _isReady;
 

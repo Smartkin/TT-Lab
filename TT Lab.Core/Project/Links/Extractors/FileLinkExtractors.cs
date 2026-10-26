@@ -227,15 +227,38 @@ internal static class ScriptLinks
             return null;
         }
 
-        if (reference == Twinsanity.AgentLab.AgentLabReferenceKind.ParticleSystem && name.StartsWith(IndexPrefix, StringComparison.Ordinal))
+        return reference == Twinsanity.AgentLab.AgentLabReferenceKind.ParticleSystem
+            ? ResolveParticleSystem(requester, name, cache)
+            : ScriptReferences.Lookup(requester, reference, name, true).Target?.Asset.URI.ToString();
+    }
+
+    // The default chunk's particles as their saved file has them (DefaultParticleSystems.Saved): what the scripts were written against.
+    // ScriptReferences goes by the loaded data, and with a document's unsaved rename of a system its scripts' references, which the save
+    // renames, found nothing and were no usages of it (Find usages on a default particle system). A name of one system, an index within them
+    private static string? ResolveParticleSystem(IAsset requester, string name, LinkNameCache cache)
+    {
+        if (ProjectContext.Current is not TT_Lab.Project.Project project)
         {
-            return long.TryParse(name.AsSpan(IndexPrefix.Length), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var index)
-                ? ScriptReferences.TargetOf(requester, reference, index)?.Asset.URI.ToString()
-                : null;
+            return null;
         }
 
-        return ScriptReferences.Lookup(requester, reference, name, true).Target?.Asset.URI.ToString();
+        var version = project.VersionOf(requester);
+        if (cache.GetOrAdd((nameof(DefaultParticleSystems.Saved), version), () => new SavedParticleSystems(DefaultParticleSystems.Of(version) is { } current
+                ? DefaultParticleSystems.Saved(current.Asset)
+                : null)).Systems is not { } saved)
+        {
+            return null;
+        }
+
+        var found = name.StartsWith(IndexPrefix, StringComparison.Ordinal)
+            ? long.TryParse(name.AsSpan(IndexPrefix.Length), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var index)
+              && index < saved.Count
+            : saved.IndexesOf(name).Count == 1;
+        return found ? saved.Asset.URI.ToString() : null;
     }
+
+    // A version's saved default particle systems in a batch's cache, none when the project has none
+    private sealed record SavedParticleSystems(DefaultParticleSystems? Systems);
 
     // The names what's added, taken out or saved is found by: a behaviour's, an object's and a collision surface's own, the default chunk's
     // particles' systems by their names and indexes

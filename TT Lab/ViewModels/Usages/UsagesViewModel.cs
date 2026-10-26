@@ -54,10 +54,10 @@ public sealed partial class UsagesViewModel : Document
     public Task FindAsync(LabURI target) => FindAsync(target, null, null);
 
     // Lists the scripts and command packs naming one of the default chunk's particle systems, by its name or written as its index (the
-    // usages of its particles of the system's sub-keys)
-    public Task FindParticleSystemAsync(LabURI particles, string name, int index)
+    // usages of its particles of the system's sub-keys: the name and '#' and the index the scripts write, UsagesCommands.SavedKeysOf)
+    public Task FindParticleSystemAsync(LabURI particles, string name, IReadOnlySet<string> keys)
     {
-        return FindAsync(particles, new HashSet<string>(StringComparer.Ordinal) { name, $"{ScriptLinks.IndexPrefix}{index}" }, $"particle system {name}");
+        return FindAsync(particles, keys, $"particle system {name}");
     }
 
     private async Task FindAsync(LabURI target, IReadOnlySet<string>? subKeys, string? subject)

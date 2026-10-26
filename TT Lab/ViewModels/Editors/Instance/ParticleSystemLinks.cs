@@ -41,6 +41,20 @@ internal sealed class ParticleSystemLinks
         graph.Changed += OnChanged;
     }
 
+    /// <summary>
+    /// The name a default chunk's system had when the document was last saved, what the scripts naming it were written against: its name
+    /// before a rename since, none for one put in since
+    /// </summary>
+    public string? SavedNameOf(ParticleSystem system)
+    {
+        if (_added.Contains(system))
+        {
+            return null;
+        }
+
+        return _renamed.TryGetValue(system, out var renamed) ? renamed.Saved : system.Name;
+    }
+
     // The renames of the document made again over the same data, its systems are the same objects
     public void TakeOver(ParticleSystemLinks other)
     {

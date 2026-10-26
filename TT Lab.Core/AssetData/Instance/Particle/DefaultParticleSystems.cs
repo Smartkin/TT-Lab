@@ -84,4 +84,10 @@ public sealed class DefaultParticleSystems
     /// The systems of the default chunk's particles
     /// </summary>
     public static DefaultParticleSystems Of(DefaultParticles asset) => new(asset, ParticleSystemNames.SystemNamesOf(asset));
+
+    /// <summary>
+    /// The systems of the default chunk's particles as their saved file has them, whatever the loaded data has that isn't saved: what the
+    /// scripts naming them were written against, which the link index finds them by
+    /// </summary>
+    public static DefaultParticleSystems Saved(DefaultParticles asset) => new(asset, ParticleSystemNames.SavedSystemNamesOf(asset));
 }
