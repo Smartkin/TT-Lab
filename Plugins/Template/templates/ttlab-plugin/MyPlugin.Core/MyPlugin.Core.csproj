@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The plugin's core part, what TT Lab and the ModManager load: TT Lab.Core and TwinTech, never TT Lab's editor or a UI library -->
+  <PropertyGroup>
+    <TtLabPluginEntry>MyPlugin.MyPluginCore</TtLabPluginEntry>
+    <RootNamespace>MyPlugin</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="TTLab.PluginSdk.Core" Version="$(TtLabSdkVersion)" />
+  </ItemGroup>
+
+</Project>

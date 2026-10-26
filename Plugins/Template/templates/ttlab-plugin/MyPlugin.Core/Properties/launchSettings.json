@@ -1,0 +1,11 @@
+{
+  "profiles": {
+    "TT Lab": {
+      "commandName": "Executable",
+      "executablePath": "%TT_LAB_EXECUTABLE%",
+      "environmentVariables": {
+        "TT_LAB_PLUGIN_DEV": "$(TargetDir)plugin"
+      }
+    }
+  }
+}

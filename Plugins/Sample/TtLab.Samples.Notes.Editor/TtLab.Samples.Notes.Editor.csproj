@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- The sample's editor part: what it adds to TT Lab's editor. Its plugin/ layout is the whole plugin, its core part's with it -->
+    <PropertyGroup>
+        <TtLabPluginPart>Editor</TtLabPluginPart>
+        <TtLabPluginEntry>TtLab.Samples.Notes.NotesEditor</TtLabPluginEntry>
+        <RootNamespace>TtLab.Samples.Notes</RootNamespace>
+        <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- Its views' compiled XAML and generated names (TT Lab's project doesn't pass Avalonia's build on), the assemblies TT Lab's -->
+        <PackageReference Include="Avalonia" Version="11.3.12" ExcludeAssets="runtime;native" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\TT Lab\TT Lab.csproj" Private="false" ExcludeAssets="runtime;native" />
+        <ProjectReference Include="..\..\..\TT Lab.Core\TT Lab.Core.csproj" Private="false" ExcludeAssets="runtime;native" />
+        <ProjectReference Include="..\..\..\TwinTech\TwinTech.csproj" Private="false" ExcludeAssets="runtime;native" />
+        <ProjectReference Include="..\TtLab.Samples.Notes.Core\TtLab.Samples.Notes.Core.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <AvaloniaResource Include="Assets/note.png" />
+    </ItemGroup>
+
+</Project>

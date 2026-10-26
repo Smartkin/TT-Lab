@@ -1,0 +1,70 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- TTLab.PluginSdk.Core, what a plugin's core part builds against (`dotnet pack -c Release`, CI's TT-Lab-PluginSdk): TT Lab.Core's and
+         TwinTech's reference assemblies with their documentation, TT Lab.Core's packages at TT Lab's versions without their runtime and native
+         assets (TT Lab has them), and the plugin's build in buildTransitive/: TTLab.Plugin.props and .targets with the plugin API this TT Lab
+         has (TTLab.PluginSdk.Core.props) and SharedAssemblies.txt, the assemblies TT Lab's publish has, which a plugin's folders leave out -->
+    <Import Project="..\TtLab.Versions.props" />
+
+    <PropertyGroup>
+        <TargetFramework>net8.0</TargetFramework>
+        <PackageId>TTLab.PluginSdk.Core</PackageId>
+        <Version>$(TtLabVersion)</Version>
+        <Description>Builds a TT Lab plugin's core part, what TT Lab and the ModManager load: TT Lab.Core's and TwinTech's reference assemblies and packages, and the plugin's folder (plugin.json, core/, editor/) and zip</Description>
+        <!-- What TT Lab's build copies is what its publish has: the names SharedAssemblies.txt lists -->
+        <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\TT Lab\TT Lab.csproj" PrivateAssets="all" />
+        <ProjectReference Include="..\..\..\TT Lab.Core\TT Lab.Core.csproj" PrivateAssets="all" />
+        <ProjectReference Include="..\..\..\TwinTech\TwinTech.csproj" PrivateAssets="all" />
+    </ItemGroup>
+
+    <Import Project="..\Packing.targets" />
+
+    <!-- The assemblies TT Lab's publish has, of what TT Lab's build copies: written for the package and never copied next to this project -->
+    <Target Name="TtLabSharedAssemblies" AfterTargets="ResolveReferences">
+        <ItemGroup>
+            <_TtLabSharedFile Include="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll' and '%(ReferenceCopyLocalPaths.AssetType)' != 'native'" />
+            <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)" />
+        </ItemGroup>
+
+        <WriteTtLabSortedLines File="$(IntermediateOutputPath)SharedAssemblies.txt" Lines="@(_TtLabSharedFile->'%(Filename)')" />
+    </Target>
+
+    <Target Name="TtLabSdkContents">
+        <!-- TT Lab.Core's packages at its versions, those it keeps to itself left out -->
+        <MSBuild Projects="$(TtLabSourceRoot)TT Lab.Core/TT Lab.Core.csproj" Targets="CollectPackageReferences" Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="_TtLabCorePackage" />
+        </MSBuild>
+
+        <PropertyGroup>
+            <_TtLabSdkProps>
+&lt;Project&gt;
+    &lt;!-- The plugin API the SDK's TT Lab has, which plugins built against it are built for --&gt;
+    &lt;PropertyGroup&gt;
+        &lt;TtLabSdkPluginApi&gt;$(TtLabPluginApiVersion)&lt;/TtLabSdkPluginApi&gt;
+    &lt;/PropertyGroup&gt;
+
+    &lt;Import Project="%24(MSBuildThisFileDirectory)TTLab.Plugin.props" /&gt;
+&lt;/Project&gt;
+</_TtLabSdkProps>
+        </PropertyGroup>
+        <WriteLinesToFile File="$(IntermediateOutputPath)TTLab.PluginSdk.Core.props" Lines="$(_TtLabSdkProps)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+
+        <ItemGroup>
+            <_TtLabReference Include="@(_ResolvedProjectReferencePaths->WithMetadataValue('Filename', 'TT Lab.Core'));@(_ResolvedProjectReferencePaths->WithMetadataValue('Filename', 'TwinTech'))" />
+            <_TtLabDocumentation Include="@(_TtLabReference->'%(RootDir)%(Directory)%(Filename).xml')" />
+            <TtLabSdkFile Include="@(_TtLabReference->'%(ReferenceAssembly)')" PackagePath="ref/net8.0" />
+            <TtLabSdkFile Include="@(_TtLabDocumentation)" Condition="Exists('%(_TtLabDocumentation.FullPath)')" PackagePath="ref/net8.0" />
+            <TtLabSdkFile Include="..\build\TTLab.Plugin.props;..\build\TTLab.Plugin.targets;TTLab.PluginSdk.Core.targets" PackagePath="buildTransitive" />
+            <TtLabSdkFile Include="$(IntermediateOutputPath)TTLab.PluginSdk.Core.props;$(IntermediateOutputPath)SharedAssemblies.txt" PackagePath="buildTransitive" />
+            <TtLabSdkDependency Include="@(_TtLabCorePackage)" Condition="'%(_TtLabCorePackage.PrivateAssets)' != 'all'" Version="[%(_TtLabCorePackage.Version)]"
+                                ExcludeAssets="Runtime,Native" />
+        </ItemGroup>
+
+        <Error Condition="@(_TtLabReference->Count()) != 2" Text="TT Lab.Core's and TwinTech's builds weren't found among the project's references" />
+    </Target>
+
+</Project>

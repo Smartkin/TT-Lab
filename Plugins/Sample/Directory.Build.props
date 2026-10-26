@@ -1,0 +1,19 @@
+<Project>
+    <!-- The sample plugin's settings, both parts': plugin.json is written of them (a plugin made of the template has them in its own
+         Directory.Build.props). Built in TT Lab's repository against its projects, with the SDK's MSBuild files (InRepo.props) -->
+    <Import Project="..\Sdk\InRepo.props" />
+
+    <PropertyGroup>
+        <TtLabPluginId>smartkin.notes</TtLabPluginId>
+        <TtLabPluginName>Notes</TtLabPluginName>
+        <TtLabPluginAuthors>Smartkin</TtLabPluginAuthors>
+        <TtLabPluginDescription>Notes placed in chunks</TtLabPluginDescription>
+        <Version>1.0.0</Version>
+        <TargetFramework>net8.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <IsPackable>false</IsPackable>
+        <!-- TT Lab's projects are referenced each with Private="false": the SDK would add what they reference as references of its own -->
+        <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+    </PropertyGroup>
+</Project>

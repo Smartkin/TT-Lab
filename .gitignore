@@ -16,6 +16,8 @@ EmbeddedRendererBindGen/EmbeddedRenderer/build/
 *.userosscache
 *.sln.docstates
 launchSettings.json
+# The plugin template's launch profiles start TT Lab with the plugin it makes
+!Plugins/Template/templates/**/launchSettings.json
 
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs

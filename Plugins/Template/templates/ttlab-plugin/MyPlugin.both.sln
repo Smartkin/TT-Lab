@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TTLAB_PLUGIN_NAME.Core", "TTLAB_PLUGIN_NAME.Core\TTLAB_PLUGIN_NAME.Core.csproj", "{D317F01E-4CF6-4D1C-B85E-E37D75D57ABF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TTLAB_PLUGIN_NAME.Editor", "TTLAB_PLUGIN_NAME.Editor\TTLAB_PLUGIN_NAME.Editor.csproj", "{028F2560-161B-4B2B-BD7F-1BA90206488C}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{D317F01E-4CF6-4D1C-B85E-E37D75D57ABF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D317F01E-4CF6-4D1C-B85E-E37D75D57ABF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D317F01E-4CF6-4D1C-B85E-E37D75D57ABF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D317F01E-4CF6-4D1C-B85E-E37D75D57ABF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{028F2560-161B-4B2B-BD7F-1BA90206488C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{028F2560-161B-4B2B-BD7F-1BA90206488C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{028F2560-161B-4B2B-BD7F-1BA90206488C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{028F2560-161B-4B2B-BD7F-1BA90206488C}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

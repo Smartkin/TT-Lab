@@ -1,0 +1,13 @@
+<Project>
+    <!-- A plugin built in TT Lab's repository (the sample) against TT Lab's projects instead of the SDK's packages: the SDK's MSBuild files,
+         with the plugin API of the repository's TT Lab. Its ProjectReferences to TT Lab's projects are Private="false"
+         ExcludeAssets="runtime;native", what the packages' dependencies are: nothing of TT Lab's is copied next to the plugin (the packages
+         leave the rest to SharedAssemblies.txt) -->
+    <Import Project="TtLab.Versions.props" />
+
+    <PropertyGroup>
+        <TtLabSdkPluginApi>$(TtLabPluginApiVersion)</TtLabSdkPluginApi>
+    </PropertyGroup>
+
+    <Import Project="build/TTLab.Plugin.props" />
+</Project>

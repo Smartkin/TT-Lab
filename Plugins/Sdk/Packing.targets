@@ -1,0 +1,95 @@
+<Project>
+    <!-- The SDK's packages (TTLab.PluginSdk.Core and TTLab.PluginSdk.Editor, CI's TT-Lab-PluginSdk): `dotnet pack` packs a nuspec written of
+         what the project's TtLabSdkContents target gives, the package's files (TtLabSdkFile, with the folder in the package each goes into,
+         PackagePath) and its dependencies (TtLabSdkDependency, with the version and the assets left out of them, ExcludeAssets). Reference
+         assemblies in ref/ and nothing in lib/: plugins build against TT Lab's assemblies and run with the ones TT Lab has -->
+    <PropertyGroup>
+        <IncludeBuildOutput>false</IncludeBuildOutput>
+        <IsPackable>true</IsPackable>
+        <Authors>TT Lab</Authors>
+        <PackageTags>TT Lab;Crash Twinsanity;plugin</PackageTags>
+        <BeforePack>$(BeforePack);TtLabSdkNuspec</BeforePack>
+        <!-- TT Lab's projects are each referenced once, the SDK would add the ones TT Lab references again -->
+        <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+        <!-- The reference assemblies are compile assets alone, which NuGet's check of reference groups takes for missing references -->
+        <NoWarn>$(NoWarn);NU5131</NoWarn>
+        <!-- The dependencies are TT Lab's packages at TT Lab's versions, Caliburn's prereleases among them -->
+        <NoWarn>$(NoWarn);NU5104</NoWarn>
+        <!-- TwinTech is built for x64, the packing projects for any CPU -->
+        <ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>None</ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>
+    </PropertyGroup>
+
+    <UsingTask TaskName="WriteTtLabSdkNuspec" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+        <ParameterGroup>
+            <NuspecFile ParameterType="System.String" Required="true" />
+            <PackageId ParameterType="System.String" Required="true" />
+            <PackageVersion ParameterType="System.String" Required="true" />
+            <Authors ParameterType="System.String" Required="true" />
+            <Description ParameterType="System.String" Required="true" />
+            <Tags ParameterType="System.String" />
+            <Dependencies ParameterType="Microsoft.Build.Framework.ITaskItem[]" />
+            <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+        </ParameterGroup>
+        <Task>
+            <Using Namespace="System.IO" />
+            <Using Namespace="System.Linq" />
+            <Using Namespace="System.Xml.Linq" />
+            <Code Type="Fragment" Language="cs"><![CDATA[
+XNamespace nuspec = "http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd";
+var group = new XElement(nuspec + "group", new XAttribute("targetFramework", "net8.0"));
+foreach (var dependency in (Dependencies ?? new ITaskItem[0]).OrderBy(item => item.ItemSpec, StringComparer.Ordinal))
+{
+    var element = new XElement(nuspec + "dependency", new XAttribute("id", dependency.ItemSpec), new XAttribute("version", dependency.GetMetadata("Version")));
+    if (dependency.GetMetadata("ExcludeAssets") is { Length: > 0 } exclude)
+    {
+        element.Add(new XAttribute("exclude", exclude));
+    }
+
+    group.Add(element);
+}
+
+var metadata = new XElement(nuspec + "metadata",
+    new XElement(nuspec + "id", PackageId),
+    new XElement(nuspec + "version", PackageVersion),
+    new XElement(nuspec + "authors", Authors),
+    new XElement(nuspec + "description", Description),
+    new XElement(nuspec + "tags", Tags ?? string.Empty),
+    new XElement(nuspec + "dependencies", group));
+var files = new XElement(nuspec + "files", Files.OrderBy(item => item.GetMetadata("PackagePath") + "/" + item.GetMetadata("Filename") + item.GetMetadata("Extension"), StringComparer.Ordinal)
+    .Select(item => new XElement(nuspec + "file", new XAttribute("src", item.GetMetadata("FullPath")), new XAttribute("target", item.GetMetadata("PackagePath")))));
+Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(NuspecFile)));
+new XDocument(new XElement(nuspec + "package", metadata, files)).Save(NuspecFile);
+]]></Code>
+        </Task>
+    </UsingTask>
+
+    <!-- Lines written in ordinal order, one of each, only when they change: the assemblies TT Lab has -->
+    <UsingTask TaskName="WriteTtLabSortedLines" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+        <ParameterGroup>
+            <File ParameterType="System.String" Required="true" />
+            <Lines ParameterType="System.String[]" Required="true" />
+        </ParameterGroup>
+        <Task>
+            <Using Namespace="System.IO" />
+            <Using Namespace="System.Linq" />
+            <Code Type="Fragment" Language="cs"><![CDATA[
+var text = string.Concat(Lines.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(line => line, StringComparer.Ordinal).Select(line => line + "\n"));
+Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(File)));
+if (!System.IO.File.Exists(File) || System.IO.File.ReadAllText(File) != text)
+{
+    System.IO.File.WriteAllText(File, text);
+}
+]]></Code>
+        </Task>
+    </UsingTask>
+
+    <Target Name="TtLabSdkNuspec" DependsOnTargets="Build;TtLabSdkContents">
+        <Error Condition="'$(TtLabVersion)' == '' or '$(TtLabPluginApiVersion)' == ''" Text="TT Lab's version or plugin API wasn't found in its sources (TtLab.Versions.props)" />
+        <PropertyGroup>
+            <NuspecFile>$(IntermediateOutputPath)$(PackageId).nuspec</NuspecFile>
+        </PropertyGroup>
+
+        <WriteTtLabSdkNuspec NuspecFile="$(NuspecFile)" PackageId="$(PackageId)" PackageVersion="$(Version)" Authors="$(Authors)" Description="$(Description)"
+                             Tags="$(PackageTags.Replace(';', ' '))" Dependencies="@(TtLabSdkDependency)" Files="@(TtLabSdkFile)" />
+    </Target>
+</Project>

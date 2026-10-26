@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:notes="clr-namespace:TtLab.Samples.Notes"
+             x:DataType="notes:NotesPanelViewModel"
+             x:Class="TtLab.Samples.Notes.NotesPanelView">
+    <DockPanel Margin="4">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+            <Button DockPanel.Dock="Right" Content="Refresh" Command="{Binding RefreshCommand}" />
+            <TextBlock x:Name="Status" VerticalAlignment="Center" Text="{Binding Status}" />
+        </DockPanel>
+        <ListBox x:Name="NoteList" ItemsSource="{Binding Notes}">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="notes:NoteRow">
+                    <DockPanel ToolTip.Tip="Double click to open it">
+                        <Border DockPanel.Dock="Left" Width="12" Height="12" Margin="0,2,6,0" VerticalAlignment="Top" Background="{Binding Brush}" />
+                        <StackPanel>
+                            <TextBlock Text="{Binding Name}" FontWeight="Bold" />
+                            <TextBlock Text="{Binding FirstLine}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Where}" Opacity="0.6" />
+                        </StackPanel>
+                    </DockPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</UserControl>

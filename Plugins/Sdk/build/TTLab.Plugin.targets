@@ -1,0 +1,232 @@
+<Project>
+    <!-- A TT Lab plugin's part laid out after every build in $(OutDir)plugin/, the folder TT Lab loads (TT_LAB_PLUGIN_DEV names it, or Tools >
+         Plugins... installs it): plugin.json written of the project's properties (TTLab.Plugin.props), the part's assembly and its own
+         dependencies in core/ or editor/ without TT Lab's (SharedAssemblies.txt next to this file: the assemblies TT Lab's publish has), and
+         the core part an editor part's project references in core/. What an earlier build laid out and this one didn't is deleted -->
+    <PropertyGroup>
+        <TtLabPluginPart Condition="'$(TtLabPluginPart)' == ''">Core</TtLabPluginPart>
+        <TtLabPluginApi Condition="'$(TtLabPluginApi)' == ''">$(TtLabSdkPluginApi)</TtLabPluginApi>
+        <TtLabPluginName Condition="'$(TtLabPluginName)' == ''">$(TtLabPluginId)</TtLabPluginName>
+        <TtLabSharedAssemblies Condition="'$(TtLabSharedAssemblies)' == ''">$(MSBuildThisFileDirectory)SharedAssemblies.txt</TtLabSharedAssemblies>
+    </PropertyGroup>
+
+    <!-- plugin.json the way TT Lab writes a manifest (PluginManifest.ToBytes: indented, '\n', the keys in its order) -->
+    <UsingTask TaskName="WriteTtLabPluginManifest" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+        <ParameterGroup>
+            <ManifestFile ParameterType="System.String" Required="true" />
+            <PluginId ParameterType="System.String" Required="true" />
+            <PluginName ParameterType="System.String" Required="true" />
+            <PluginVersion ParameterType="System.String" Required="true" />
+            <PluginApi ParameterType="System.Int32" Required="true" />
+            <Authors ParameterType="System.String[]" />
+            <Description ParameterType="System.String" />
+            <Website ParameterType="System.String" />
+            <CoreAssembly ParameterType="System.String" />
+            <CoreEntry ParameterType="System.String" />
+            <EditorAssembly ParameterType="System.String" />
+            <EditorEntry ParameterType="System.String" />
+        </ParameterGroup>
+        <Task>
+            <Using Namespace="System.Collections.Generic" />
+            <Using Namespace="System.IO" />
+            <Using Namespace="System.Text" />
+            <Code Type="Fragment" Language="cs"><![CDATA[
+string Quote(string value)
+{
+    if (string.IsNullOrEmpty(value))
+    {
+        return "null";
+    }
+
+    var quoted = new StringBuilder("\"");
+    foreach (var character in value)
+    {
+        switch (character)
+        {
+            case '"': quoted.Append("\\\""); break;
+            case '\\': quoted.Append("\\\\"); break;
+            case '\n': quoted.Append("\\n"); break;
+            case '\r': quoted.Append("\\r"); break;
+            case '\t': quoted.Append("\\t"); break;
+            case '\b': quoted.Append("\\b"); break;
+            case '\f': quoted.Append("\\f"); break;
+            default:
+                if (character < ' ')
+                {
+                    quoted.Append("\\u").Append(((int)character).ToString("x4"));
+                }
+                else
+                {
+                    quoted.Append(character);
+                }
+
+                break;
+        }
+    }
+
+    return quoted.Append('"').ToString();
+}
+
+var authors = new List<string>();
+foreach (var author in Authors ?? new string[0])
+{
+    if (!string.IsNullOrWhiteSpace(author))
+    {
+        authors.Add(author.Trim());
+    }
+}
+
+var json = new StringBuilder("{\n");
+json.Append("  \"Format\": 1,\n");
+json.Append("  \"Id\": ").Append(Quote(PluginId)).Append(",\n");
+json.Append("  \"Name\": ").Append(Quote(PluginName)).Append(",\n");
+json.Append("  \"Version\": ").Append(Quote(PluginVersion)).Append(",\n");
+json.Append("  \"PluginApi\": ").Append(PluginApi).Append(",\n");
+if (authors.Count == 0)
+{
+    json.Append("  \"Authors\": [],\n");
+}
+else
+{
+    json.Append("  \"Authors\": [\n");
+    for (var i = 0; i < authors.Count; i++)
+    {
+        json.Append("    ").Append(Quote(authors[i])).Append(i + 1 < authors.Count ? ",\n" : "\n");
+    }
+
+    json.Append("  ],\n");
+}
+
+json.Append("  \"Description\": ").Append(Quote(Description)).Append(",\n");
+json.Append("  \"Website\": ").Append(Quote(Website));
+foreach (var (part, assembly, entry) in new[] { ("Core", CoreAssembly, CoreEntry), ("Editor", EditorAssembly, EditorEntry) })
+{
+    if (!string.IsNullOrEmpty(assembly))
+    {
+        json.Append(",\n  \"").Append(part).Append("\": {\n    \"Assembly\": ").Append(Quote(assembly)).Append(",\n    \"Entry\": ").Append(Quote(entry))
+            .Append("\n  }");
+    }
+}
+
+json.Append("\n}\n");
+var text = json.ToString();
+Directory.CreateDirectory(Path.GetDirectoryName(ManifestFile));
+// Written only when it changes, so what watches the folder (TT Lab's development folders) sees no change of a build that changed nothing
+if (!File.Exists(ManifestFile) || File.ReadAllText(ManifestFile) != text)
+{
+    File.WriteAllText(ManifestFile, text, new UTF8Encoding(false));
+}
+]]></Code>
+        </Task>
+    </UsingTask>
+
+    <!-- What a project referencing this one gets with its assembly: an editor part's project finds its core part, its plugin and its entry
+         through its ProjectReference -->
+    <Target Name="_TtLabPluginTargetPath" AfterTargets="GetTargetPathWithTargetPlatformMoniker">
+        <ItemGroup>
+            <TargetPathWithTargetPlatformMoniker TtLabPluginPart="$(TtLabPluginPart)" TtLabPluginId="$(TtLabPluginId)" TtLabPluginEntry="$(TtLabPluginEntry)"
+                                                 TtLabPluginFolder="$(TargetDir)plugin/" />
+        </ItemGroup>
+    </Target>
+
+    <Target Name="_TtLabCheckPlugin" BeforeTargets="CoreCompile">
+        <Error Condition="'$(TtLabPluginId)' == ''"
+               Text="TtLabPluginId isn't set: the plugin's ID, the author's name and the plugin's with a dot between them (smartkin.notes), in the plugin's Directory.Build.props" />
+        <Error Condition="'$(TtLabPluginId)' != '' and !$([System.Text.RegularExpressions.Regex]::IsMatch('$(TtLabPluginId)', '^[a-z0-9_-]+\.[a-z0-9_-]+$'))"
+               Text="TtLabPluginId $(TtLabPluginId) isn't a plugin ID: the author's name and the plugin's with one dot between them, lowercase letters, digits, '-' and '_' (smartkin.notes)" />
+        <Error Condition="'$(TtLabPluginPart)' != 'Core' and '$(TtLabPluginPart)' != 'Editor'" Text="TtLabPluginPart is Core or Editor, not $(TtLabPluginPart)" />
+        <Error Condition="'$(TtLabPluginEntry)' == ''" Text="TtLabPluginEntry isn't set: the full name of the $(TtLabPluginPart) part's entry type" />
+        <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(TtLabPluginApi)', '^[0-9]+$'))"
+               Text="TtLabPluginApi, the plugin API the plugin is built against, isn't a number: '$(TtLabPluginApi)' (TTLab.PluginSdk.Core sets it)" />
+    </Target>
+
+    <Target Name="TtLabPluginLayout" AfterTargets="Build" Condition="'$(TtLabPluginId)' != ''">
+        <PropertyGroup>
+            <_TtLabPluginFolder>$(TargetDir)plugin/</_TtLabPluginFolder>
+            <_TtLabPartFolder>core</_TtLabPartFolder>
+            <_TtLabPartFolder Condition="'$(TtLabPluginPart)' == 'Editor'">editor</_TtLabPartFolder>
+        </PropertyGroup>
+
+        <ReadLinesFromFile File="$(TtLabSharedAssemblies)" Condition="Exists('$(TtLabSharedAssemblies)')">
+            <Output TaskParameter="Lines" ItemName="_TtLabSharedLine" />
+        </ReadLinesFromFile>
+
+        <ItemGroup>
+            <_TtLabShared Include="@(_TtLabSharedLine)" TtLabName="%(_TtLabSharedLine.Identity)" />
+            <!-- The part's assembly and its symbols, and its own dependencies where the build put them (runtimes/<rid>/native/ for native
+                 libraries) but for TT Lab's assemblies and documentation -->
+            <_TtLabPartFile Include="$(TargetPath)" TtLabRelative="$(TargetFileName)" />
+            <_TtLabPartFile Include="$(TargetDir)$(TargetName).pdb" TtLabRelative="$(TargetName).pdb" Condition="Exists('$(TargetDir)$(TargetName).pdb')" />
+            <_TtLabDependency Include="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.Extension)' != '.xml'"
+                              TtLabRelative="%(ReferenceCopyLocalPaths.DestinationSubDirectory)%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)"
+                              TtLabName="%(ReferenceCopyLocalPaths.Filename)" />
+            <_TtLabDependency Remove="@(_TtLabShared)" MatchOnMetadata="TtLabName" MatchOnMetadataOptions="CaseInsensitive" />
+            <!-- An editor part's core part: the project it references that's a core part, laid out by its own build. A project of a name with a
+                 space is resolved twice, the SDK takes it for a transitive reference of its own as well -->
+            <_TtLabReferencedPart Include="@(_ResolvedProjectReferencePaths)" Condition="'$(TtLabPluginPart)' == 'Editor' and '%(_ResolvedProjectReferencePaths.TtLabPluginPart)' == 'Core'" />
+            <_TtLabCorePart Include="@(_TtLabReferencedPart->Distinct())" />
+        </ItemGroup>
+
+        <Error Condition="@(_TtLabCorePart->Count()) &gt; 1" Text="An editor part goes with one core part, $(MSBuildProjectName) references @(_TtLabCorePart->'%(Filename)', ', ')" />
+
+        <PropertyGroup Condition="'@(_TtLabCorePart)' != ''">
+            <_TtLabCoreFolder>@(_TtLabCorePart->'%(TtLabPluginFolder)')core/</_TtLabCoreFolder>
+            <_TtLabCoreAssembly>@(_TtLabCorePart->'core/%(Filename)%(Extension)')</_TtLabCoreAssembly>
+            <_TtLabCoreEntry>@(_TtLabCorePart->'%(TtLabPluginEntry)')</_TtLabCoreEntry>
+            <_TtLabCoreId>@(_TtLabCorePart->'%(TtLabPluginId)')</_TtLabCoreId>
+        </PropertyGroup>
+        <PropertyGroup Condition="'$(TtLabPluginPart)' == 'Core'">
+            <_TtLabCoreAssembly>core/$(TargetFileName)</_TtLabCoreAssembly>
+            <_TtLabCoreEntry>$(TtLabPluginEntry)</_TtLabCoreEntry>
+        </PropertyGroup>
+        <PropertyGroup Condition="'$(TtLabPluginPart)' == 'Editor'">
+            <_TtLabEditorAssembly>editor/$(TargetFileName)</_TtLabEditorAssembly>
+            <_TtLabEditorEntry>$(TtLabPluginEntry)</_TtLabEditorEntry>
+        </PropertyGroup>
+
+        <Error Condition="'$(_TtLabCoreId)' != '' and '$(_TtLabCoreId)' != '$(TtLabPluginId)'"
+               Text="$(MSBuildProjectName) is an editor part of $(TtLabPluginId) and references the core part of $(_TtLabCoreId): a plugin's parts have one TtLabPluginId (its Directory.Build.props)" />
+
+        <ItemGroup Condition="'$(_TtLabCoreFolder)' != ''">
+            <_TtLabCoreFound Include="$(_TtLabCoreFolder)**/*" />
+            <_TtLabCoreFile Include="@(_TtLabCoreFound)" TtLabRelative="%(_TtLabCoreFound.RecursiveDir)%(_TtLabCoreFound.Filename)%(_TtLabCoreFound.Extension)" />
+            <!-- What the editor part's build copied of its core part (its assembly and the core part's own dependencies) is the core part's -->
+            <_TtLabDependency Remove="@(_TtLabCoreFile)" MatchOnMetadata="TtLabRelative" MatchOnMetadataOptions="PathLike" />
+        </ItemGroup>
+
+        <ItemGroup>
+            <_TtLabLayout Include="@(_TtLabPartFile)" TtLabTo="$(_TtLabPartFolder)/%(_TtLabPartFile.TtLabRelative)" />
+            <_TtLabLayout Include="@(_TtLabDependency)" TtLabTo="$(_TtLabPartFolder)/%(_TtLabDependency.TtLabRelative)" />
+            <_TtLabLayout Include="@(_TtLabCoreFile)" TtLabTo="core/%(_TtLabCoreFile.TtLabRelative)" />
+            <_TtLabLayout Include="$(TtLabPluginIcon)" Condition="'$(TtLabPluginIcon)' != ''" TtLabTo="icon.png" />
+        </ItemGroup>
+
+        <Copy SourceFiles="@(_TtLabLayout)" DestinationFiles="@(_TtLabLayout->'$(_TtLabPluginFolder)%(TtLabTo)')" SkipUnchangedFiles="true" />
+        <WriteTtLabPluginManifest ManifestFile="$(_TtLabPluginFolder)plugin.json" PluginId="$(TtLabPluginId)" PluginName="$(TtLabPluginName)" PluginVersion="$(Version)"
+                                  PluginApi="$(TtLabPluginApi)" Authors="$(TtLabPluginAuthors)" Description="$(TtLabPluginDescription)" Website="$(TtLabPluginWebsite)"
+                                  CoreAssembly="$(_TtLabCoreAssembly)" CoreEntry="$(_TtLabCoreEntry)" EditorAssembly="$(_TtLabEditorAssembly)" EditorEntry="$(_TtLabEditorEntry)" />
+
+        <ItemGroup>
+            <_TtLabLaidOut Include="@(_TtLabLayout)" TtLabKey="%(_TtLabLayout.TtLabTo)" />
+            <_TtLabLaidOut Include="plugin.json" TtLabKey="plugin.json" />
+            <_TtLabFound Include="$(_TtLabPluginFolder)**/*" />
+            <_TtLabLeftOver Include="@(_TtLabFound)" TtLabKey="%(_TtLabFound.RecursiveDir)%(_TtLabFound.Filename)%(_TtLabFound.Extension)" />
+            <_TtLabLeftOver Remove="@(_TtLabLaidOut)" MatchOnMetadata="TtLabKey" MatchOnMetadataOptions="PathLike" />
+        </ItemGroup>
+
+        <Delete Files="@(_TtLabLeftOver)" />
+    </Target>
+
+    <!-- The plugin's zip, what Tools > Plugins... installs: the editor part's project makes the whole plugin's, a core part's project its
+         own -->
+    <Target Name="PackTtLabPlugin" DependsOnTargets="Build">
+        <PropertyGroup>
+            <TtLabPluginPackage Condition="'$(TtLabPluginPackage)' == ''">$(TargetDir)$(TtLabPluginId)-$(Version).zip</TtLabPluginPackage>
+            <_TtLabPluginPackage>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(TtLabPluginPackage)'))</_TtLabPluginPackage>
+        </PropertyGroup>
+
+        <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$(_TtLabPluginPackage)'))" />
+        <ZipDirectory SourceDirectory="$(TargetDir)plugin" DestinationFile="$(_TtLabPluginPackage)" Overwrite="true" />
+        <Message Importance="high" Text="$(TtLabPluginName) $(Version): $(_TtLabPluginPackage)" />
+    </Target>
+</Project>

@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- TTLab.PluginSdk.Editor, what a plugin's editor part builds against (`dotnet pack -c Release`, CI's TT-Lab-PluginSdk): TT Lab's reference
+         assembly with its documentation, TTLab.PluginSdk.Core, and TT Lab's Avalonia, ReactiveUI, Splat, Caliburn, Dock and dependency
+         injection packages at its versions without their runtime and native assets (TT Lab has them; Avalonia's build compiles the plugin's
+         views); a project referencing it is an editor part (build/TTLab.PluginSdk.Editor.props) -->
+    <Import Project="..\TtLab.Versions.props" />
+
+    <PropertyGroup>
+        <TargetFramework>net8.0</TargetFramework>
+        <PackageId>TTLab.PluginSdk.Editor</PackageId>
+        <Version>$(TtLabVersion)</Version>
+        <Description>Builds a TT Lab plugin's editor part, what TT Lab's editor loads: TT Lab's reference assembly and its UI packages, with TTLab.PluginSdk.Core</Description>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\TT Lab\TT Lab.csproj" Private="false" PrivateAssets="all" />
+    </ItemGroup>
+
+    <Import Project="..\Packing.targets" />
+
+    <Target Name="TtLabSdkContents">
+        <!-- TT Lab's packages of the families its editor's API is made of, at its versions, those it keeps to itself left out -->
+        <MSBuild Projects="$(TtLabSourceRoot)TT Lab/TT Lab.csproj" Targets="CollectPackageReferences" Properties="Configuration=$(Configuration)">
+            <Output TaskParameter="TargetOutputs" ItemName="_TtLabEditorPackage" />
+        </MSBuild>
+
+        <ItemGroup>
+            <_TtLabReference Include="@(_ResolvedProjectReferencePaths->WithMetadataValue('Filename', 'TT Lab'))" />
+            <_TtLabDocumentation Include="@(_TtLabReference->'%(RootDir)%(Directory)%(Filename).xml')" />
+            <TtLabSdkFile Include="@(_TtLabReference->'%(ReferenceAssembly)')" PackagePath="ref/net8.0" />
+            <TtLabSdkFile Include="@(_TtLabDocumentation)" Condition="Exists('%(_TtLabDocumentation.FullPath)')" PackagePath="ref/net8.0" />
+            <TtLabSdkFile Include="TTLab.PluginSdk.Editor.props" PackagePath="build" />
+            <TtLabSdkDependency Include="TTLab.PluginSdk.Core" Version="[$(Version)]" />
+            <TtLabSdkDependency Include="@(_TtLabEditorPackage)" Version="[%(_TtLabEditorPackage.Version)]" ExcludeAssets="Runtime,Native"
+                                Condition="'%(_TtLabEditorPackage.PrivateAssets)' != 'all' and $([System.Text.RegularExpressions.Regex]::IsMatch('%(_TtLabEditorPackage.Identity)', '^(Avalonia|ReactiveUI|Splat|Caliburn|Dock|Microsoft\.Extensions\.DependencyInjection)(\.|$)'))" />
+        </ItemGroup>
+
+        <Error Condition="@(_TtLabReference->Count()) != 1" Text="TT Lab's build wasn't found among the project's references" />
+    </Target>
+
+</Project>
