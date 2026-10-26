@@ -11,7 +11,7 @@ namespace TT_Lab.Controls;
 
 // Project > Mods...: the project's mods, adding, updating, removing and ordering them, and the Conflicts tab, which looks for what the mods
 // do to each other the first time it's shown
-public partial class ProjectModsDialogue : Window
+internal partial class ProjectModsDialogue : Window
 {
     private static readonly FilePickerFileType ModPackages = new("TT Lab mods") { Patterns = ["*.ttmod", "*.TTMOD"] };
 

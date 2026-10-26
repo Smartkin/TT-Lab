@@ -10,7 +10,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 // The node editors a row opens (BodyRowViewModel.EditCondition, EditCommands): one at a time, closed with its row and while the script doesn't
 // parse, following the canvas's check of the script; and what they, the code editor alike, ask the project of the references the script
 // writes (ScriptReferences, for the graph's asset)
-public sealed partial class BlueprintViewModel
+internal sealed partial class BlueprintViewModel
 {
     private BodyRowViewModel? _editing;
 

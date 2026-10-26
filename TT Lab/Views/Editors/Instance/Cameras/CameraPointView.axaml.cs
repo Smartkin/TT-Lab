@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Editors.Instance.Cameras;
 
 namespace TT_Lab.Views.Editors.Instance.Cameras;
 
-public partial class CameraPointView : BurnBridgeControl<CameraPointViewModel>
+internal partial class CameraPointView : BurnBridgeControl<CameraPointViewModel>
 {
     public CameraPointView()
     {

@@ -20,7 +20,7 @@ using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.ViewModels.Editors;
 
-public enum ChunkResourceRowKind
+internal enum ChunkResourceRowKind
 {
     TypeFolder,
     LayoutFolder,
@@ -29,7 +29,7 @@ public enum ChunkResourceRowKind
     Missing,
 }
 
-public sealed partial class ChunkResourceRow : ReactiveObject
+internal sealed partial class ChunkResourceRow : ReactiveObject
 {
     [Reactive]
     private bool _isExpanded;
@@ -85,7 +85,7 @@ public sealed partial class ChunkResourceRow : ReactiveObject
 /// The chunk's resources laid out like the project tree: a folder for each kind of asset, the layouts of the kinds that have them, and
 /// the assets. Picking one inspects it (and selects it in the scene), a right click on a folder makes a new asset of its kind
 /// </summary>
-public sealed partial class ChunkResourcesTreeViewModel(DocumentViewModel document, PropertyNode node, params DocumentNodeViewModel[] dependencies)
+internal sealed partial class ChunkResourcesTreeViewModel(DocumentViewModel document, PropertyNode node, params DocumentNodeViewModel[] dependencies)
     : DocumentNodeViewModel(document, node, dependencies)
 {
     private static readonly StringComparer NameOrder = StringComparer.OrdinalIgnoreCase;

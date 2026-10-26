@@ -9,7 +9,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 /// <summary>
 /// A frame of the layout: a titled area grouping the cards within it (membership is where they are), moved with them and resized
 /// </summary>
-public sealed partial class GroupFrameViewModel : BlueprintItemViewModel
+internal sealed partial class GroupFrameViewModel : BlueprintItemViewModel
 {
     public GroupFrameViewModel(BlueprintViewModel canvas, BlueprintGroup group) : base(canvas)
     {

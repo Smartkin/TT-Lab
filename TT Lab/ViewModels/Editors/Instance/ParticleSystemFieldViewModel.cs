@@ -15,7 +15,7 @@ using TT_Lab.ViewModels.Interfaces;
 
 namespace TT_Lab.ViewModels.Editors.Instance;
 
-public record ParticleSystemChoice(string Name, bool IsDefault, bool Overrides = false)
+internal record ParticleSystemChoice(string Name, bool IsDefault, bool Overrides = false)
 {
     public string Source => IsDefault ? "Default" : Overrides ? "Chunk (override)" : "Chunk";
 }
@@ -23,7 +23,7 @@ public record ParticleSystemChoice(string Name, bool IsDefault, bool Overrides =
 /// <summary>
 /// Name of the particle system an emitter plays, picked from the chunk's own systems and the default chunk's
 /// </summary>
-public partial class ParticleSystemFieldViewModel(DocumentViewModel document, PropertyNode data, params DocumentNodeViewModel[] dependencies)
+internal partial class ParticleSystemFieldViewModel(DocumentViewModel document, PropertyNode data, params DocumentNodeViewModel[] dependencies)
     : TextFieldViewModel(document, data, dependencies)
 {
     private IReadOnlyList<ParticleSystemChoice> _choices = [];

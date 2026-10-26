@@ -11,7 +11,7 @@ namespace TT_Lab.Rendering.Materials;
 /// own scroll takes over when it has one. The animated scrolls take the shader animation's U and V instead. The environment maps add it to
 /// where they read their picture like to the UVs
 /// </summary>
-public static class ShaderScroll
+internal static class ShaderScroll
 {
     public static vec2 At(TwinShader.XScrollFormula u, TwinShader.YScrollFormula v, vec2 phases, vec2 speeds, double seconds, vec2 animation)
     {

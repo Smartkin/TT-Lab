@@ -9,7 +9,7 @@ namespace TT_Lab.Rendering.Objects;
 /// over each other in the order of the meshes and of their parts, behind everything. Only parts with the sky's shader (type 10) follow
 /// the camera, the game's other programs take the model's matrix from where the sky's drawer never puts one
 /// </summary>
-public sealed class Skydome : Renderable
+internal sealed class Skydome : Renderable
 {
     public Skydome(RenderContext context, SkydomeData skydomeData, MeshService meshService, string name = "SKYDOME") : base(context, name)
     {

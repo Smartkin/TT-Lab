@@ -14,7 +14,7 @@ namespace TT_Lab.ViewModels;
 /// <summary>
 /// A state of the document in its history, the step that led to it
 /// </summary>
-public sealed record HistoryEntry(UndoHistory.Entry Entry, string Description, string Time, double Indent, double Opacity, bool IsCurrent, bool IsSaved)
+internal sealed record HistoryEntry(UndoHistory.Entry Entry, string Description, string Time, double Indent, double Opacity, bool IsCurrent, bool IsSaved)
 {
     public string Marker => IsCurrent ? "●" : string.Empty;
 
@@ -24,7 +24,7 @@ public sealed record HistoryEntry(UndoHistory.Entry Entry, string Description, s
 /// <summary>
 /// The undo tree of the editor last worked in, every editor keeps its own. Picking an entry takes the document there
 /// </summary>
-public partial class HistoryViewModel : Document
+internal partial class HistoryViewModel : Document
 {
     private const double BranchIndent = 14.0;
 

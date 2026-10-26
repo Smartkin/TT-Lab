@@ -6,7 +6,7 @@ using Twinsanity.AgentLab;
 namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
 // What a token of a blueprint's code line is shown as
-public enum CodeColor
+internal enum CodeColor
 {
     Plain,
     Keyword,
@@ -20,13 +20,13 @@ public enum CodeColor
 
 // A run of a line as shown, Start where it is in the code it was made of: a token's, or for a space shown in the place of what's between two
 // tokens (whitespace, ends of lines, comments) the end of the first
-public readonly record struct CodeRun(string Text, CodeColor Color, int Start = 0, bool IsSpace = false);
+internal readonly record struct CodeRun(string Text, CodeColor Color, int Start = 0, bool IsSpace = false);
 
 /// <summary>
 /// A line of AgentLab code coloured by its tokens, what a card's body heads and command lines show: the whitespace, ends of lines and
 /// comments between tokens a space each, so a command written over lines shows on one
 /// </summary>
-public sealed class ColoredCode : IEquatable<ColoredCode>
+internal sealed class ColoredCode : IEquatable<ColoredCode>
 {
     private static readonly HashSet<string> Keywords = new(StringComparer.Ordinal)
     {
@@ -162,7 +162,7 @@ public sealed class ColoredCode : IEquatable<ColoredCode>
 /// A tooltip's text worked out once it's first shown: a card's hover hints ask AgentLabCompletion about the whole script, too much for
 /// every line of every card while the canvas fills
 /// </summary>
-public sealed class LazyTip
+internal sealed class LazyTip
 {
     private readonly Func<string> _make;
     private string? _text;

@@ -7,7 +7,7 @@ namespace TT_Lab.Commands;
 // A feature's shell menu commands, context menu commands and dock panels, registered once before anything reads or adds to the registries:
 // TT Lab's sets are found in its assembly (a class with a constructor without parameters each), so a feature's entries are in its own
 // *Commands.cs file and nothing else gets edited to add one
-public interface ICommandSet
+internal interface ICommandSet
 {
     void Register();
 }

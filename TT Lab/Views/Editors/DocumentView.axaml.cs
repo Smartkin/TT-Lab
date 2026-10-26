@@ -9,7 +9,7 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views.Editors;
 
-public partial class DocumentView : ReactiveUserControl<DocumentViewModel>
+internal partial class DocumentView : ReactiveUserControl<DocumentViewModel>
 {
     public DocumentView()
     {

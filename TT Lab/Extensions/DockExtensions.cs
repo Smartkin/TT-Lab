@@ -4,7 +4,7 @@ using Dock.Model.Core;
 
 namespace TT_Lab.Extensions;
 
-public static class DockExtensions
+internal static class DockExtensions
 {
     public static IEnumerable<(IDock Owner, IDockable Dockable)> EnumerateDockables(this IDock dock)
     {

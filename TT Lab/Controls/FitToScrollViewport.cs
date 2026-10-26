@@ -9,7 +9,7 @@ namespace TT_Lab.Controls;
 
 // Scroll viewers that also scroll sideways measure what's in them without a limit on the width, text in them never wraps and wide
 // rows push out a horizontal scrollbar. This measures its content with the width the outermost of them shows instead
-public class FitToScrollViewport : Decorator
+internal class FitToScrollViewport : Decorator
 {
     private ScrollViewer? _viewer;
     private double _measuredLeft;

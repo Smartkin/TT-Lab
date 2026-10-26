@@ -9,7 +9,7 @@ namespace TT_Lab.ViewModels.Composite
 {
     // The vertexes of a hull are edited here, the planes, axes and edges the game reads get worked out again when they move. The
     // faces stay what they are, Blender is where a hull's shape gets changed
-    public class CollisionHullViewModel : Conductor<Vector4ViewModel>.Collection.OneActive, ISaveableViewModel<TwinCollisionHull>, IHaveChildrenEditors
+    internal class CollisionHullViewModel : Conductor<Vector4ViewModel>.Collection.OneActive, ISaveableViewModel<TwinCollisionHull>, IHaveChildrenEditors
     {
         private readonly BindableCollection<Vector4ViewModel> vertexes = new();
         private readonly TwinCollisionHull hull;

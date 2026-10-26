@@ -11,7 +11,7 @@ using TT_Lab.Assets.Overrides;
 
 namespace TT_Lab.ViewModels.Editors.PropertyGraph;
 
-public static class PropertyGraphBuilder
+internal static class PropertyGraphBuilder
 {
     /// <param name="assetRead">Told about every asset the graph reads the data of, once each, before it's read</param>
     /// <param name="overrides">The views of a chunk's document made again over the same data, with what it edited in them</param>
@@ -323,7 +323,7 @@ public static class PropertyGraphBuilder
     }
 }
 
-public class PropertyGraphTracker
+internal class PropertyGraphTracker
 {
     public ChunkOverrideSession? Overrides { get; init; }
 

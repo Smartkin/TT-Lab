@@ -5,7 +5,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.ViewModels.Composite;
 
-public class BoundingBoxViewModel : Conductor<Vector4ViewModel>.Collection.AllActive, ISaveableViewModel<Vector4[]>, IHaveChildrenEditors
+internal class BoundingBoxViewModel : Conductor<Vector4ViewModel>.Collection.AllActive, ISaveableViewModel<Vector4[]>, IHaveChildrenEditors
 {
     private DirtyTracker dirtyTracker;
     private Vector4ViewModel topLeft;

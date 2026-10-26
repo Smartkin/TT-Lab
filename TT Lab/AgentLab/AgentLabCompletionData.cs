@@ -13,7 +13,7 @@ namespace TT_Lab.AgentLab;
 /// <summary>
 /// Suggestion shown in the behaviour editor's completion list
 /// </summary>
-public sealed class AgentLabCompletionData(AgentLabCompletionItem item) : ICompletionData
+internal sealed class AgentLabCompletionData(AgentLabCompletionItem item) : ICompletionData
 {
     // Colors match the ones the Dark+ theme highlights the same kind of code with
     private static readonly Dictionary<AgentLabCompletionKind, (string Badge, IBrush Brush)> Badges = new()

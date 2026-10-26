@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Editors.Code;
 
 namespace TT_Lab.Views.Editors.Code;
 
-public partial class GameObjectView : BurnBridgeControl<GameObjectViewModel>
+internal partial class GameObjectView : BurnBridgeControl<GameObjectViewModel>
 {
     public GameObjectView()
     {

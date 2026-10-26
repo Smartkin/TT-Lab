@@ -23,7 +23,7 @@ namespace TT_Lab.ViewModels.Editors.PropertyGraph;
 /// rules limit what's pasted: a list's most items, a field's range and length, a sub type its object's type can't have (unless the
 /// paste changes the type too), particle system names, which get a free one
 /// </summary>
-public static class ValuesPaste
+internal static class ValuesPaste
 {
     /// <summary>
     /// Asks the one pasting: a title, what's about to happen and the answers besides cancelling (none for a message to close), the index

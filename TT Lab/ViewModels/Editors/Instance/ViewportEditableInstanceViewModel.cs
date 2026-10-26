@@ -4,7 +4,7 @@ using TT_Lab.ViewModels.Composite;
 
 namespace TT_Lab.ViewModels.Editors.Instance;
 
-public abstract class ViewportEditableInstanceViewModel : InstanceSectionResourceEditorViewModel
+internal abstract class ViewportEditableInstanceViewModel : InstanceSectionResourceEditorViewModel
 {
     public event Action<quat>? Rotated;
     public event Action<vec3>? Translated;

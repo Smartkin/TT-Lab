@@ -5,7 +5,7 @@ namespace TT_Lab.Rendering.Shaders;
 /// <summary>
 /// Uniforms set every frame or every draw, their locations get resolved once when a program gets linked
 /// </summary>
-public enum KnownUniform
+internal enum KnownUniform
 {
     StartProjection,
     StartView,
@@ -42,7 +42,7 @@ public enum KnownUniform
     FollowsCamera,
 }
 
-public static class KnownUniforms
+internal static class KnownUniforms
 {
     private static readonly string[] Names = CreateNames();
 

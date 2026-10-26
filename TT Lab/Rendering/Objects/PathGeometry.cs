@@ -8,7 +8,7 @@ using Twinsanity.TwinsanityInterchange.Common.CameraSubtypes;
 
 namespace TT_Lab.Rendering.Objects;
 
-public static class PathGeometry
+internal static class PathGeometry
 {
     private const int SamplesPerSegment = 8;
     private const float PointMarkerRadius = 4.0f;

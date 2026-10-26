@@ -8,7 +8,7 @@ using System.Runtime.CompilerServices;
 
 namespace TT_Lab.Services.Implementations;
 
-public class DataValidatorService : IDataValidatorService
+internal class DataValidatorService : IDataValidatorService
 {
     private readonly Dictionary<string, List<string>> _propertyErrors = new();
     private readonly Dictionary<string, Func<object, Boolean>> _validators = new();

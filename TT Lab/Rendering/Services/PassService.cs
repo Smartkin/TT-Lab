@@ -8,7 +8,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.Rendering.Services;
 
-public enum PassPriority
+internal enum PassPriority
 {
     Skydome = -10,
     // The scene in the game's order (SceneOrder): the buckets up to the particles', the particles, the buckets after them
@@ -27,7 +27,7 @@ public enum PassPriority
 /// One of a pass's draws: a renderable drawing itself (<see cref="Shader"/> -1) or a shader of a batch's material, the first draw of a
 /// material reading a copy of the frame taking the copy first (<see cref="ScreenCopy"/>)
 /// </summary>
-public readonly record struct PassEntry(Renderable Renderable, int Shader, bool CopiesScreen = false)
+internal readonly record struct PassEntry(Renderable Renderable, int Shader, bool CopiesScreen = false)
 {
     public void Draw(float delta)
     {
@@ -41,7 +41,7 @@ public readonly record struct PassEntry(Renderable Renderable, int Shader, bool 
     }
 }
 
-public class PassService
+internal class PassService
 {
     public const string EVERY_PASS = "EveryPass";
     // Every part of the sky draws in this one pass, blended or not

@@ -9,7 +9,7 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views.Editors;
 
-public partial class EnumFieldView : DocumentBaseView<EnumFieldViewModel>
+internal partial class EnumFieldView : DocumentBaseView<EnumFieldViewModel>
 {
     public EnumFieldView()
     {

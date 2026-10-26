@@ -7,7 +7,7 @@ namespace TT_Lab.Attributes;
 /// When property marked with this attribute is changed then IsDirty will be triggered in the ViewModel containing this property
 /// </summary>
 [AttributeUsage(AttributeTargets.Property)]
-public class MarkDirtyAttribute([CallerMemberName] string propertyName = "") : Attribute
+internal class MarkDirtyAttribute([CallerMemberName] string propertyName = "") : Attribute
 {
     public string MarkTarget { get; private set; } = propertyName;
 }

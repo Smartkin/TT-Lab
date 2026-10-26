@@ -6,11 +6,11 @@ using TT_Lab.ViewModels.Interfaces;
 
 namespace TT_Lab.Command;
 
-public class OpenDialogueCommand : ICommand
+internal class OpenDialogueCommand : ICommand
 {
     public event EventHandler? CanExecuteChanged;
 
-    public class DialogueResult
+    internal class DialogueResult
     {
         public object? Result;
     }

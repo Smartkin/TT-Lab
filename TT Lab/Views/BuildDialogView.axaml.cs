@@ -4,7 +4,7 @@ using TT_Lab.ViewModels;
 
 namespace TT_Lab.Views;
 
-public partial class BuildDialogView : Window
+internal partial class BuildDialogView : Window
 {
     private Action? _close;
 

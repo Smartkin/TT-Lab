@@ -15,7 +15,7 @@ namespace TT_Lab.Rendering.Lighting;
 /// light only taking the place of one it's stronger than. The root tree node's bits pick the lights, the build gives it every light's.
 /// Without lighting nothing lights the objects and the game draws them black
 /// </summary>
-public sealed class SceneLights
+internal sealed class SceneLights
 {
     // Of the attenuation 25 / (d² + 25) of point and spot lights (LightingConstants[3], InitLightingConstants)
     private const float AttenuationDistance = 25.0f;

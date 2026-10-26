@@ -14,7 +14,7 @@ namespace TT_Lab.Tools.Blender;
 /// (unsigned 32 bit little endian), the header (JSON in UTF-8: its type, its id and, for an answer, the re of the message it answers)
 /// and the payload (a model file, a picture). A running TT Lab tells the add-on how to reach it in a discovery file of its state folder
 /// </summary>
-public static class LinkProtocol
+internal static class LinkProtocol
 {
     public const int Version = 2;
     public const int MostHeader = 16 * 1024 * 1024;
@@ -22,7 +22,7 @@ public static class LinkProtocol
     // Before the token is checked a frame is a hello: anyone can connect to the port, and a frame's buffers are made before it's read
     public const int MostHelloHeader = 64 * 1024;
 
-    public sealed record Frame(JsonObject Header, byte[] Payload)
+    internal sealed record Frame(JsonObject Header, byte[] Payload)
     {
         public string Type => Header["type"]?.GetValue<string>() ?? string.Empty;
 

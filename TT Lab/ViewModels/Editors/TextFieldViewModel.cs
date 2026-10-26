@@ -13,7 +13,7 @@ using TT_Lab.ViewModels.Editors.PropertyGraph;
 
 namespace TT_Lab.ViewModels.Editors;
 
-public partial class TextFieldViewModel(DocumentViewModel document, PropertyNode data, params DocumentNodeViewModel[] dependencies) : DocumentDataViewModel<object>(document, data, dependencies)
+internal partial class TextFieldViewModel(DocumentViewModel document, PropertyNode data, params DocumentNodeViewModel[] dependencies) : DocumentDataViewModel<object>(document, data, dependencies)
 {
     [Reactive]
     private string? _text = data.GetValue()?.ToString();
@@ -42,7 +42,7 @@ public partial class TextFieldViewModel(DocumentViewModel document, PropertyNode
         DefaultStringConverters[typeof(Decimal)] = new DecimalConverter();
     }
 
-    protected override void ApplyEditorAttributes()
+    private protected override void ApplyEditorAttributes()
     {
         base.ApplyEditorAttributes();
         
@@ -130,7 +130,7 @@ public partial class TextFieldViewModel(DocumentViewModel document, PropertyNode
             }).DisposeWith(disposables);
     }
 
-    public override Boolean CanClose()
+    internal override Boolean CanClose()
     {
         return _canClose;
     }

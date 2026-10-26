@@ -5,7 +5,7 @@ namespace TT_Lab.Rendering;
 
 // The camera of a viewer of a single model turns around the model's middle. It never goes over the top or under the bottom, so up
 // stays up. Cameras look down their -Z and have no scale
-public sealed class OrbitCamera
+internal sealed class OrbitCamera
 {
     private const float StartPitch = 20.0f;
     private const float MaxSteepness = 0.98f;

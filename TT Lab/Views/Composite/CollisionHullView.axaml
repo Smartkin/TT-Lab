@@ -6,7 +6,7 @@
              xmlns:controls1="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
              x:DataType="viewModels:CollisionHullViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="800"
-             x:Class="TT_Lab.Views.Composite.CollisionHullView">
+             x:Class="TT_Lab.Views.Composite.CollisionHullView" x:ClassModifier="internal">
     <controls1:GroupBox>
         <StackPanel Orientation="Vertical">
             <TextBlock Text="{Binding Summary}" TextWrapping="Wrap"/>

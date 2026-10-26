@@ -12,7 +12,7 @@ using SoundFlow.Structs;
 
 namespace TT_Lab.Services.Implementations;
 
-public class AudioService : IAudioService, IDisposable
+internal class AudioService : IAudioService, IDisposable
 {
     private readonly MiniAudioEngine _audioEngine;
     private readonly AudioPlaybackDevice _audioDevice;

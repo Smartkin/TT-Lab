@@ -7,7 +7,7 @@ namespace TT_Lab.Rendering;
 /// <summary>
 /// Grid on the ground of viewers that show a single model, with cells picked to suit the model's size
 /// </summary>
-public sealed class FloorGrid
+internal sealed class FloorGrid
 {
     private const int CellsPerMajorLine = 10;
     // How many cells there are at least between the center and the farthest part of the model

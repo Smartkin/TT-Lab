@@ -26,7 +26,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour;
 /// away. An edit of the blueprint is a step of the document's history of its own, never part of the typing before it, and a rename typed in
 /// the code takes the layout's card along in the typing's step
 /// </remarks>
-public sealed class BehaviourScriptSession : IDisposable
+internal sealed class BehaviourScriptSession : IDisposable
 {
     private static readonly TimeSpan ParseDelay = TimeSpan.FromMilliseconds(200);
     private static readonly IReadOnlyDictionary<string, string> NoRenames = new Dictionary<string, string>();

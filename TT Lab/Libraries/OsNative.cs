@@ -9,7 +9,7 @@ using Avalonia.Controls;
 
 namespace TT_Lab.Libraries
 {
-    public static partial class OsNative
+    internal static partial class OsNative
     {
         [LibraryImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]

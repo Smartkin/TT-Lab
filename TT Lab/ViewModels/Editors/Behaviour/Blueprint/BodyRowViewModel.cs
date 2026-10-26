@@ -16,7 +16,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 /// <c>execute</c> goes to (a jump to its own state is a loop on the row). Its head's references are described and opened like a command
 /// line's (<see cref="IReferenceLine"/>)
 /// </summary>
-public sealed partial class BodyRowViewModel : ReactiveObject, IReferenceLine
+internal sealed partial class BodyRowViewModel : ReactiveObject, IReferenceLine
 {
     private readonly PointedReference _pointed = new();
     private LazyTip? _headTip;

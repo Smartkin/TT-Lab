@@ -3,7 +3,7 @@ using TT_Lab.ViewModels.Editors.Graphics;
 
 namespace TT_Lab.Views.Editors.Graphics;
 
-public partial class ShaderAnimationEditorView : DocumentBaseView<ShaderAnimationEditorViewModel>
+internal partial class ShaderAnimationEditorView : DocumentBaseView<ShaderAnimationEditorViewModel>
 {
     // Keeps state of its own about what it shows
     public override bool CanBeRecycled => false;

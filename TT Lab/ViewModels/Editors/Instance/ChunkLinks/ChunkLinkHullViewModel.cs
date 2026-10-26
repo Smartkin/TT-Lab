@@ -10,7 +10,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.ViewModels.Editors.Instance.ChunkLinks;
 
-public class ChunkLinkHullViewModel : Conductor<IScreen>, ISaveableViewModel<TwinChunkLinkHull>, IHaveChildrenEditors
+internal class ChunkLinkHullViewModel : Conductor<IScreen>, ISaveableViewModel<TwinChunkLinkHull>, IHaveChildrenEditors
 {
     private Int32 type;
     private readonly CollisionHullViewModel hull;

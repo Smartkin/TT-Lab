@@ -8,7 +8,7 @@ using TT_Lab.Rendering.Shaders;
 
 namespace TT_Lab.Rendering.Objects;
 
-public class BlendSkinnedMesh(RenderContext context, List<ModelBufferBlendSkin> models, TextureBuffer vertexOffsets, vec3 blendShape, int blendShapesAmount, float[] weights) : SkinnedMesh(context, models.Cast<ModelBuffer>().ToList())
+internal class BlendSkinnedMesh(RenderContext context, List<ModelBufferBlendSkin> models, TextureBuffer vertexOffsets, vec3 blendShape, int blendShapesAmount, float[] weights) : SkinnedMesh(context, models.Cast<ModelBuffer>().ToList())
 {
     private const int MaxBlends = 15;
 
@@ -48,7 +48,7 @@ public class BlendSkinnedMesh(RenderContext context, List<ModelBufferBlendSkin> 
     }
 
     // The weights drawn with become the ones given (the blend skin's editor sets them from the UI thread) with the bones' matrices, after the frame
-    protected override void TakeRenderState()
+    private protected override void TakeRenderState()
     {
         for (var i = 0; i < _renderWeights.Length; i++)
         {

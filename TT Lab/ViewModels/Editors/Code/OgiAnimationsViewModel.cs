@@ -17,7 +17,7 @@ namespace TT_Lab.ViewModels.Editors.Code;
 /// <summary>
 /// Plays the OGI's animations on its model in the document's viewport
 /// </summary>
-public partial class OgiAnimationsViewModel : DocumentDataViewModel<List<AnimationData>>
+internal partial class OgiAnimationsViewModel : DocumentDataViewModel<List<AnimationData>>
 {
     private readonly Stopwatch _clock = new();
     private DispatcherTimer? _timer;

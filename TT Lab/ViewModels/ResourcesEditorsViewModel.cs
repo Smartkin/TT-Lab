@@ -3,7 +3,7 @@ using TT_Lab.ViewModels.Composite;
 
 namespace TT_Lab.ViewModels;
 
-public sealed class ResourcesEditorsViewModel() : EditorsViewerViewModel("ResourcesPane", "Resources")
+internal sealed class ResourcesEditorsViewModel() : EditorsViewerViewModel("ResourcesPane", "Resources")
 {
     protected override TabbedEditorViewModel CreateTab(IAsset asset)
     {

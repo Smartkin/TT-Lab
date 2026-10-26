@@ -8,7 +8,7 @@ namespace TT_Lab.Rendering;
 /// placement's matrix, the camera taken into the model's space with the rigid inverse of the matrix. The turn's rows (columns here) are its
 /// side and back of up and the way from the camera, a reflection that puts the model's local +X on the right of the game's screen
 /// </summary>
-public static class BillboardTurn
+internal static class BillboardTurn
 {
     // Bits of the game's constants (models.cpp)
     public const float Epsilon = 2.49999976e-09f;

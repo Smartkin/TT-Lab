@@ -15,7 +15,7 @@ namespace TT_Lab.ViewModels.Editors.PropertyGraph;
 /// and worked out ones too, links as their URIs (the linked asset's values are its own), numbers exactly (floats that aren't finite by
 /// their bits), values copied whole as the JSON their asset keeps them as. A whole asset's are its values but its alias
 /// </summary>
-public sealed class CopiedValues
+internal sealed class CopiedValues
 {
     private const string Marker = "TT Lab values";
     private const int Version = 1;

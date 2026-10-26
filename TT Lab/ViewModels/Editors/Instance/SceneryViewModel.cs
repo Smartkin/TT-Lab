@@ -5,7 +5,7 @@ using TT_Lab.Attributes;
 
 namespace TT_Lab.ViewModels.Editors.Instance;
 
-public class SceneryViewModel : InstanceSectionResourceEditorViewModel
+internal class SceneryViewModel : InstanceSectionResourceEditorViewModel
 {
     private UInt32 _unkUInt;
     private Byte _unusedByte;

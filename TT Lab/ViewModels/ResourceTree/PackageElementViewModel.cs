@@ -2,13 +2,13 @@ using TT_Lab.Assets;
 
 namespace TT_Lab.ViewModels.ResourceTree;
 
-public class PackageElementViewModel : ResourceTreeElementViewModel
+internal class PackageElementViewModel : ResourceTreeElementViewModel
 {
     public PackageElementViewModel(LabURI asset, ResourceTreeElementViewModel? parent = null) : base(asset, parent)
     {
     }
 
-    public override bool IsEnabled => IsPackageEnabled;
+    internal override bool IsEnabled => IsPackageEnabled;
 
     public bool IsPackageEnabled
     {

@@ -4,7 +4,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
         mc:Ignorable="d" d:DesignWidth="500" d:DesignHeight="140"
-        x:Class="TT_Lab.Controls.ChoiceDialogue"
+        x:Class="TT_Lab.Controls.ChoiceDialogue" x:ClassModifier="internal"
         MinHeight="120" MinWidth="320" MaxWidth="700" SizeToContent="WidthAndHeight" CanResize="False" ShowInTaskbar="False" Topmost="True" WindowStartupLocation="CenterOwner">
     <controls:GroupBox>
         <Grid RowDefinitions="*,Auto">

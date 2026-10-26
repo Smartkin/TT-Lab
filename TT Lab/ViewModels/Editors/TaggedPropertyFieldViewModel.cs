@@ -14,7 +14,7 @@ namespace TT_Lab.ViewModels.Editors;
 /// A tagged value typed as text: an int as it is, Float(x), Angle(x) in degrees, Prop(index) or Raw(0x...). A plain literal keeps the
 /// value's type, Int(x), Float(x) and Angle(x) change it
 /// </summary>
-public partial class TaggedPropertyFieldViewModel : DocumentDataViewModel<object>
+internal partial class TaggedPropertyFieldViewModel : DocumentDataViewModel<object>
 {
     [Reactive]
     private string? _text;

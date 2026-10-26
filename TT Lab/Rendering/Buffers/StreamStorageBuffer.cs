@@ -7,7 +7,7 @@ namespace TT_Lab.Rendering.Buffers;
 /// <summary>
 /// Shader storage buffer of fixed size float elements that gets refilled every frame
 /// </summary>
-public sealed class StreamStorageBuffer(RenderContext context, uint binding, int floatsPerElement) : IDisposable
+internal sealed class StreamStorageBuffer(RenderContext context, uint binding, int floatsPerElement) : IDisposable
 {
     private float[] _data = new float[floatsPerElement * 256];
     private uint _handle;

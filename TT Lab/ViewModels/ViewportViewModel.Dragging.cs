@@ -13,7 +13,7 @@ namespace TT_Lab.ViewModels;
 // A gizmo drag is one step of the document's history, however long it takes and however it ends. What would make the dragged objects
 // again waits for the drag to end: made again under it (a model Blender wrote, which an instance being dragged draws), the object got
 // deselected, which stopped the drag and left its step open for good, every later change of the document going into it unseen
-public partial class ViewportViewModel
+internal partial class ViewportViewModel
 {
     private readonly SelectionDrag _drag = new();
 

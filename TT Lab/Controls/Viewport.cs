@@ -12,7 +12,7 @@ namespace TT_Lab.Controls;
 /// <summary>
 /// Shows the frames of a <see cref="ViewportHost"/> and passes it the input while it's attached
 /// </summary>
-public class Viewport : Control, ICustomHitTest
+internal class Viewport : Control, ICustomHitTest
 {
     public static readonly StyledProperty<ViewportHost?> HostProperty =
         AvaloniaProperty.Register<Viewport, ViewportHost?>(nameof(Host));

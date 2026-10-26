@@ -8,7 +8,7 @@
              x:Name="Root"
              x:DataType="controls1:EditableListBox"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Controls.EditableListBox">
+             x:Class="TT_Lab.Controls.EditableListBox" x:ClassModifier="internal">
     <UserControl.Resources>
         <valueConverters:EditableListBoxButtonEnabledConverter x:Key="ButtonEnabledConverter"/>
         <valueConverters:EditableListBoxSizeLimitConverter x:Key="ButtonSizeLimitConverter"/>

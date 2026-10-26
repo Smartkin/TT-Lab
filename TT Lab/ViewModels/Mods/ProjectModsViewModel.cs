@@ -13,7 +13,7 @@ using TT_Lab.Project;
 namespace TT_Lab.ViewModels.Mods;
 
 // A mod of the project as the Mods window lists it: what it is, who made it, what it installs on and what it needs
-public sealed class ProjectModRow
+internal sealed class ProjectModRow
 {
     internal ProjectModRow(LoadedMod mod)
     {
@@ -64,13 +64,13 @@ public sealed class ProjectModRow
 }
 
 // What the project's mods do to each other's values, as the Conflicts tab lists it
-public sealed record ModConflictRow(string Kind, string Description);
+internal sealed record ModConflictRow(string Kind, string Description);
 
 // Project > Mods...: the mods the project depends on in the order their layers apply in. Add takes mod packages (.ttmod), Update another
 // version of the mod picked, Remove takes it out (with the project's overrides of its assets when told), Move up and Move down change the
 // order Apply order puts in place: every change closes the project and opens it again (ProjectMods), what it's refused for listed. The
 // Conflicts tab is what the mods do to each other (ModConflicts)
-public sealed partial class ProjectModsViewModel : ReactiveObject
+internal sealed partial class ProjectModsViewModel : ReactiveObject
 {
     private readonly ProjectManager _manager;
     private List<string> _order = [];

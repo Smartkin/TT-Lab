@@ -24,7 +24,7 @@ namespace TT_Lab.Controls;
 /// the context doesn't belong to them: a control only shows the frames and passes on the input while it's attached. The context
 /// renders into a framebuffer of its own, its window is a hidden 1x1 one only there because SDL makes contexts for windows
 /// </remarks>
-public sealed class ViewportHost : IDisposable
+internal sealed class ViewportHost : IDisposable
 {
     // SDL isn't thread safe and every viewport creates its window and GL context on its own render thread
     private static readonly object SdlLock = new();

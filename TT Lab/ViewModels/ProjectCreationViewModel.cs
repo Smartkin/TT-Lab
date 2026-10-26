@@ -15,7 +15,7 @@ using TT_Lab.Util;
 
 namespace TT_Lab.ViewModels;
 
-public class ProjectCreationViewModel : Screen, INotifyDataErrorInfo
+internal class ProjectCreationViewModel : Screen, INotifyDataErrorInfo
 {
     private string _projectName = "New project";
     private string _projectPath = Preferences.GetPreference<string>(UiPreferences.ProjectsPath);

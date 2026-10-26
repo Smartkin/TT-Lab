@@ -11,7 +11,7 @@ using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
 namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 
-public partial class CommandListView : UserControl
+internal partial class CommandListView : UserControl
 {
     private CommandListViewModel? _list;
     // The command line the focus was on last, whose view goes when its command is dragged or taken out

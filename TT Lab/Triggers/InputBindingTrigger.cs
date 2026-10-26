@@ -9,7 +9,7 @@ using Avalonia.Xaml.Interactivity;
 
 namespace TT_Lab.Triggers
 {
-    public class InputBindingTrigger : Trigger<Control>, ICommand
+    internal class InputBindingTrigger : Trigger<Control>, ICommand
     {
         // public InputBinding InputBinding
         // {

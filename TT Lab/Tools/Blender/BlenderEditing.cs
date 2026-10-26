@@ -23,7 +23,7 @@ namespace TT_Lab.Tools.Blender;
 /// remembered on this computer once Blender saved it (<see cref="BlendFiles"/>). The add-on TT Lab comes with gets installed into the
 /// Blender first when TT Lab didn't install it, after asking
 /// </summary>
-public static class BlenderEditing
+internal static class BlenderEditing
 {
     /// <summary>
     /// What a model without a blend file gets: a new one of the model, or an existing one whose model replaces it

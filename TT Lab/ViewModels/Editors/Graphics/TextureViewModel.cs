@@ -27,7 +27,7 @@ namespace TT_Lab.ViewModels.Editors.Graphics;
 /// The texture's picture and what building makes of it, level by level: a palette texture of a picture with more colors than its palette
 /// holds is quantized, the PS2's palette textures have smaller versions for the distance (the mips), the Xbox's are DXT5 compressed
 /// </summary>
-public class TextureViewModel(DocumentViewModel document, PropertyNode data, params DocumentNodeViewModel[] dependencies)
+internal class TextureViewModel(DocumentViewModel document, PropertyNode data, params DocumentNodeViewModel[] dependencies)
     : DocumentDataViewModel<TextureData>(document, data, dependencies)
 {
     private List<Bitmap> _levels = [];
@@ -175,7 +175,7 @@ public class TextureViewModel(DocumentViewModel document, PropertyNode data, par
     /// </summary>
     internal static class Levels
     {
-        public record Made(List<(UInt32[] Pixels, Int32 Width, Int32 Height)> Pixels, string Description);
+        internal record Made(List<(UInt32[] Pixels, Int32 Width, Int32 Height)> Pixels, string Description);
 
         public static Made Of(UInt32[] pixels, Int32 width, Texture owner, bool xbox)
         {

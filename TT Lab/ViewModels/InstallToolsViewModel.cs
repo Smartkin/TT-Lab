@@ -14,7 +14,7 @@ namespace TT_Lab.ViewModels;
 
 // A tool of Install the tools: whether it's ticked, its state, its sizes and what's said of it (its version, whose it is, why it can't be had).
 // What's missing or outdated starts ticked but what writes into something of the user's own (ToolStatus.AskFirst), the user's own can't be
-public sealed partial class InstallToolRow : ReactiveObject
+internal sealed partial class InstallToolRow : ReactiveObject
 {
     [Reactive]
     private bool _isSelected;
@@ -73,7 +73,7 @@ public sealed partial class InstallToolRow : ReactiveObject
 // Tools > Install the tools: every component Tools.Install has, ticked or not, installed one at a time with the progress and the current
 // step shown, cancelled with Cancel; the log gets every component's outcome like before. What got installed or was up to date is unticked
 // afterwards, so Install again (after a failure) only tries what didn't, never installing a 270 MB toolchain again
-public sealed partial class InstallToolsViewModel : ReactiveObject
+internal sealed partial class InstallToolsViewModel : ReactiveObject
 {
     private readonly Func<IProgress<ToolInstallProgress>?, IReadOnlySet<string>, ToolInstallContext> _contextOf;
     private CancellationTokenSource? _cancel;

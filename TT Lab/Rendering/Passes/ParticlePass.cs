@@ -9,7 +9,7 @@ namespace TT_Lab.Rendering.Passes;
 /// Particles draw over everything else. The emitters queue their particles while the pass goes through them and the pass draws them
 /// all at its end, each blend mode with its own blending in the order the game draws them
 /// </summary>
-public class ParticlePass(RenderContext context, string name, ShaderProgram program) : RenderPass(context, name, program, TwinShader.Type.Particle)
+internal class ParticlePass(RenderContext context, string name, ShaderProgram program) : RenderPass(context, name, program, TwinShader.Type.Particle)
 {
     public override bool StartPass()
     {

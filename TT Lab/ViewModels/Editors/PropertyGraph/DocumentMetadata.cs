@@ -12,7 +12,7 @@ using TT_Lab.ViewModels.Editors.Descs;
 
 namespace TT_Lab.ViewModels.Editors.PropertyGraph;
 
-public record DocumentMetadata : EditorMetadata
+internal record DocumentMetadata : EditorMetadata
 {
     public PropertyMetadata[] Properties { get; }
 
@@ -237,7 +237,7 @@ public record DocumentMetadata : EditorMetadata
         list.Add(reactor);
     }
 
-    public class TypeFactoryNode
+    internal class TypeFactoryNode
     {
         public Type Type { get; init; }
         public Func<object>? Factory { get; set; }

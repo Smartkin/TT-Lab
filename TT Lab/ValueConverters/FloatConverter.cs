@@ -4,7 +4,7 @@ using Avalonia.Data.Converters;
 
 namespace TT_Lab.ValueConverters;
 
-public class FloatConverter : IValueConverter
+internal class FloatConverter : IValueConverter
 {
     private bool leadingDot = false;
     private int leadingZeros = 0;

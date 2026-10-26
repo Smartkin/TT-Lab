@@ -12,7 +12,7 @@ using TT_Lab.ViewModels.Editors.PropertyGraph;
 
 namespace TT_Lab.ViewModels.Editors;
 
-public partial class EnumFieldViewModel : DocumentDataViewModel<object>
+internal partial class EnumFieldViewModel : DocumentDataViewModel<object>
 {
 
     [Reactive]

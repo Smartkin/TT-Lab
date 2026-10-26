@@ -9,7 +9,7 @@ namespace TT_Lab.Tools.Blender;
 /// The assets linked Blenders draw, what the project tree marks: the models they linked, the materials and pictures those draw and what
 /// they made. Only on the UI thread
 /// </summary>
-public static class LinkMarks
+internal static class LinkMarks
 {
     private static HashSet<LabURI> _linked = [];
 

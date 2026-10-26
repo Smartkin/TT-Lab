@@ -10,7 +10,7 @@ namespace TT_Lab.ViewModels.Editors.PropertyGraph;
 
 // A link the inspector lets be edited, of the kind of asset its field takes. What it can be replaced with is what its own link browser
 // offers, its field's rules where it is (its scope, exclusions and the version's assets)
-public sealed class ReplaceableLink
+internal sealed class ReplaceableLink
 {
     private HashSet<LabURI>? _candidates;
 
@@ -38,7 +38,7 @@ public sealed class ReplaceableLink
 }
 
 // A part of the asset with links in it, the way the inspector shows it: an object, a list or one of its elements
-public sealed class LinkBranch(string caption)
+internal sealed class LinkBranch(string caption)
 {
     public string Caption { get; } = caption;
     public List<LinkBranch> Branches { get; } = [];
@@ -48,7 +48,7 @@ public sealed class LinkBranch(string caption)
 }
 
 // The links ticked and what replaces each kind of them, a kind without a replacement keeps its links
-public sealed record LinkReplacementChoice(IReadOnlyList<ReplaceableLink> Links, IReadOnlyDictionary<Type, LabURI> Replacements);
+internal sealed record LinkReplacementChoice(IReadOnlyList<ReplaceableLink> Links, IReadOnlyDictionary<Type, LabURI> Replacements);
 
 internal static class LinkReplacement
 {

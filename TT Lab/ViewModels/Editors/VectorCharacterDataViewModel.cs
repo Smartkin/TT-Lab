@@ -3,7 +3,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.ViewModels.Editors;
 
-public class VectorCharacterDataViewModel : DocumentDataViewModel<VectorCharacterData>
+internal class VectorCharacterDataViewModel : DocumentDataViewModel<VectorCharacterData>
 {
     public Vector2FieldViewModel Uv { get; }
     public Vector2FieldViewModel Size { get; }

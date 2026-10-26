@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views.Editors;
 
-public partial class TaggedPropertyFieldView : DocumentBaseView<TaggedPropertyFieldViewModel>
+internal partial class TaggedPropertyFieldView : DocumentBaseView<TaggedPropertyFieldViewModel>
 {
     public TaggedPropertyFieldView()
     {

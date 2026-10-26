@@ -8,7 +8,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 
 namespace TT_Lab.ViewModels.Editors.Instance.Cameras
 {
-    public class CameraZoneViewModel : BaseCameraViewModel
+    internal class CameraZoneViewModel : BaseCameraViewModel
     {
         private BindableCollection<Vector4ViewModel> cameraBoxVectors;
         private BindableCollection<Vector4ViewModel> targetBoxVectors;

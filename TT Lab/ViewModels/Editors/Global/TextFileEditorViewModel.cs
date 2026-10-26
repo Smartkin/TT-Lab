@@ -19,14 +19,14 @@ namespace TT_Lab.ViewModels.Editors.Global;
 /// <summary>
 /// A font the text can be shown with, none shows it as text
 /// </summary>
-public sealed record TextFileFont(string Name, Font? Font);
+internal sealed record TextFileFont(string Name, Font? Font);
 
-public sealed record TextFileGlyph(char Character, Bitmap? Image, string Tip);
+internal sealed record TextFileGlyph(char Character, Bitmap? Image, string Tip);
 
 /// <summary>
 /// The game's texts shown with one of its fonts, which draw some of the characters as controller buttons
 /// </summary>
-public partial class TextFileEditorViewModel(DocumentViewModel document, PropertyNode text, params DocumentNodeViewModel[] dependencies)
+internal partial class TextFileEditorViewModel(DocumentViewModel document, PropertyNode text, params DocumentNodeViewModel[] dependencies)
     : DocumentDataViewModel<string>(document, text, dependencies)
 {
     private IReadOnlyList<TextFileFont>? _fonts;

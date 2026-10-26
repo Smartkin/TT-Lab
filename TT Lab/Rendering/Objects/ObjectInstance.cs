@@ -15,7 +15,7 @@ using TT_Lab.Util;
 
 namespace TT_Lab.Rendering.Objects;
 
-public sealed class ObjectInstance : EditableObject
+internal sealed class ObjectInstance : EditableObject
 {
     private Renderable _skeleton;
     private readonly TwinSkeletonManager _skeletonManager;
@@ -31,7 +31,7 @@ public sealed class ObjectInstance : EditableObject
         SetupModelBuffer(context, objUri);
     }
 
-    protected override void InitSceneTransform()
+    private protected override void InitSceneTransform()
     {
         Pos = new vec3(_instanceData.Position.X, _instanceData.Position.Y, _instanceData.Position.Z);
         Rot = new vec3(glm.Radians(_instanceData.Rotation.X), glm.Radians(_instanceData.Rotation.Y), glm.Radians(_instanceData.Rotation.Z));

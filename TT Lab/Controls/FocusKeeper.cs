@@ -11,7 +11,7 @@ namespace TT_Lab.Controls;
 /// until a click inside put the focus back. Once a click or a key inside the view (and what it ran) leaves nothing focused, the view
 /// takes the focus: the routes of those were made before anything got taken out, so they still reach it
 /// </summary>
-public static class FocusKeeper
+internal static class FocusKeeper
 {
     public static void KeepFocusIn(InputElement view)
     {

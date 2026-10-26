@@ -8,7 +8,7 @@ using TT_Lab.Rendering.Shaders;
 
 namespace TT_Lab.Rendering.Objects;
 
-public class SkinnedMesh : Mesh
+internal class SkinnedMesh : Mesh
 {
     private const int MaxBones = 64;
 
@@ -35,7 +35,7 @@ public class SkinnedMesh : Mesh
 
     public override bool RequiresIndividualDraw => true;
 
-    protected override void TakeRenderState()
+    private protected override void TakeRenderState()
     {
         if (_bonesChanged)
         {

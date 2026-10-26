@@ -9,7 +9,7 @@ namespace TT_Lab.Rendering.Passes;
 /// starts drawing (<c>WriteScreenCopy</c>, once per material at its place in its bucket) and draws that instead of the material's texture
 /// (<c>MakeScreenCopySettings</c>: clamped, filtered), which <c>MainPass.frag</c> reads as <c>Screen</c>. On the render thread
 /// </summary>
-public sealed class ScreenCopy(RenderContext context) : IDisposable
+internal sealed class ScreenCopy(RenderContext context) : IDisposable
 {
     private const int CopySize = 256;
     private FrameBuffer? _copy;

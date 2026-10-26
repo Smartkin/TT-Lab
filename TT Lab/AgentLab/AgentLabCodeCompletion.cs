@@ -23,7 +23,7 @@ namespace TT_Lab.AgentLab;
 /// (attributes, <c>execute</c>, <c>if</c>, assignments) and on Ctrl+Space. Parameter hints show while the caret is within an
 /// action's or a condition's parentheses and on Ctrl+Shift+Space.
 /// </remarks>
-public sealed class AgentLabCodeCompletion : IDisposable
+internal sealed class AgentLabCodeCompletion : IDisposable
 {
     private readonly TextEditor _editor;
     private readonly bool _commandsOnly;

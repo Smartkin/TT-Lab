@@ -4,7 +4,7 @@ using TT_Lab.Rendering.Scene;
 
 namespace TT_Lab.Rendering.Objects;
 
-public class AiPosition : EditableObject
+internal class AiPosition : EditableObject
 {
     private int _layId;
     private AiPositionData _data;
@@ -20,7 +20,7 @@ public class AiPosition : EditableObject
         _billboard.SetPosition(position);
     }
 
-    protected override void InitSceneTransform()
+    private protected override void InitSceneTransform()
     {
         
     }

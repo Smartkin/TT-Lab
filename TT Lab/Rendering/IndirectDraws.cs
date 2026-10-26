@@ -17,7 +17,7 @@ namespace TT_Lab.Rendering;
 /// materials without a texture) is drawn the way it always was, in its place. Only with bindless textures (<see cref="BindlessTextures"/>):
 /// without them every texture would end a call, and the draws hardly ever share one in a row
 /// </summary>
-public sealed class IndirectDraws(RenderContext context) : IDisposable
+internal sealed class IndirectDraws(RenderContext context) : IDisposable
 {
     private const uint EntriesBinding = 7;
     private static readonly (int, int, int, int) NotMade = (-1, -1, -1, -1);

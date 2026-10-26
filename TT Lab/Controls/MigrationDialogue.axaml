@@ -4,7 +4,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
         mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="160"
-        x:Class="TT_Lab.Controls.MigrationDialogue"
+        x:Class="TT_Lab.Controls.MigrationDialogue" x:ClassModifier="internal"
         x:DataType="x:String"
         Title="Project of an older TT Lab"
         MinHeight="140" MaxWidth="700" SizeToContent="WidthAndHeight" CanResize="False" ShowInTaskbar="False" Topmost="True" WindowStartupLocation="CenterOwner">

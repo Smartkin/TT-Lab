@@ -10,7 +10,7 @@
         xmlns:viewModels="clr-namespace:TT_Lab.ViewModels"
         x:DataType="viewModels:CreateAssetViewModel"
         mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="550"
-        x:Class="TT_Lab.Views.CreateAssetView"
+        x:Class="TT_Lab.Views.CreateAssetView" x:ClassModifier="internal"
         Height="550" Width="400" CanMaximize="False" CanMinimize="True" CanResize="False" WindowStartupLocation="CenterOwner"
         Title="Create Asset...">
     <!-- <Window.Resources> -->

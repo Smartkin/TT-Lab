@@ -11,7 +11,7 @@ namespace TT_Lab.Tests.Support;
 /// The shell with TT Lab's panels as the app has them: its window made when asked and never shown (closing it saves the preferences and the
 /// layout next to the executable). The shell gives the log its panel, disposing it takes the panel back
 /// </summary>
-public sealed class TestShell : IDisposable
+internal sealed class TestShell : IDisposable
 {
     private ShellView? _window;
 

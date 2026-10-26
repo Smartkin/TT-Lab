@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Composite;
 
 namespace TT_Lab.Views.Composite;
 
-public partial class BoundingBoxView : BurnBridgeControl<BoundingBoxViewModel>
+internal partial class BoundingBoxView : BurnBridgeControl<BoundingBoxViewModel>
 {
     public BoundingBoxView()
     {

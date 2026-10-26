@@ -4,7 +4,7 @@ using TT_Lab.ViewModels.Interfaces;
 
 namespace TT_Lab.ViewModels.Editors;
 
-public class DocumentRootViewModel(
+internal class DocumentRootViewModel(
     DocumentViewModel document,
     PropertyNode rootNode,
     params DocumentNodeViewModel[] dependencies)

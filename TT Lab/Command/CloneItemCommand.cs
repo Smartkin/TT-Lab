@@ -4,7 +4,7 @@ using System.Collections.ObjectModel;
 
 namespace TT_Lab.Command
 {
-    public class CloneItemIntoCollectionCommand<T> : ICommand
+    internal class CloneItemIntoCollectionCommand<T> : ICommand
     {
         public event EventHandler? CanExecuteChanged;
 

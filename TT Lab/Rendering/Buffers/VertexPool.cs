@@ -8,7 +8,7 @@ namespace TT_Lab.Rendering.Buffers;
 /// model made every draw switch arrays, which cost the driver more than the draw. Every model's vertexes have the same layout
 /// (<see cref="MeshBuilder.RigidVertexFloats"/> floats), the attributes the vertex arrays of <see cref="MeshBuilder"/> had. On the render thread
 /// </summary>
-public sealed class VertexPool(RenderContext context) : IDisposable
+internal sealed class VertexPool(RenderContext context) : IDisposable
 {
     private const int VertexBytes = MeshBuilder.RigidVertexFloats * sizeof(float);
     private const int FirstCapacity = 1 << 14;

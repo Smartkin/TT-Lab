@@ -5,7 +5,7 @@ using Silk.NET.OpenGL;
 
 namespace TT_Lab.Rendering;
 
-public static class Util
+internal static class Util
 {
     [Pure]
     public static float Clamp(float value, float min, float max)

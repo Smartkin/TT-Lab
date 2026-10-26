@@ -25,7 +25,7 @@ using Twinsanity.Libraries;
 
 namespace TT_Lab.ViewModels.Editors.Code;
 
-public partial class SoundEffectViewModel : DocumentDataViewModel<SoundEffectData>
+internal partial class SoundEffectViewModel : DocumentDataViewModel<SoundEffectData>
 {
     private static bool _reportedNoAudio;
 

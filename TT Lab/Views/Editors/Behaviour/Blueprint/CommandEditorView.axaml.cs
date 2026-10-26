@@ -8,7 +8,7 @@ using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
 namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 
-public partial class CommandEditorView : UserControl
+internal partial class CommandEditorView : UserControl
 {
     private bool _dragging;
 

@@ -8,11 +8,11 @@ namespace TT_Lab.ViewModels.ResourceTree;
 /// <summary>
 /// A disc file's row: double clicking opens it with its twinstudio tool
 /// </summary>
-public class DiscFileElementViewModel(LabURI asset, ResourceTreeElementViewModel? parent = null) : ResourceTreeElementViewModel(asset, parent)
+internal class DiscFileElementViewModel(LabURI asset, ResourceTreeElementViewModel? parent = null) : ResourceTreeElementViewModel(asset, parent)
 {
     internal DiscFile File => GetAsset<DiscFile>();
 
-    public override void CreateEditor()
+    internal override void CreateEditor()
     {
         OpenWithTool();
     }

@@ -10,7 +10,7 @@ namespace TT_Lab.Controls;
 /// Asks something with a few answers and a way out: the index of the answer picked, none when it's cancelled or closed. Without answers
 /// it's a message to close
 /// </summary>
-public partial class ChoiceDialogue : Window
+internal partial class ChoiceDialogue : Window
 {
     private int? _answer;
 

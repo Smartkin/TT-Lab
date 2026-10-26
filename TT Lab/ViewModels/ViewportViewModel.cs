@@ -43,7 +43,7 @@ namespace TT_Lab.ViewModels;
 /// <summary>
 /// Kind of viewport objects that can be shown or hidden from the toolbar
 /// </summary>
-public partial class ViewportLayerToggle : ReactiveObject
+internal partial class ViewportLayerToggle : ReactiveObject
 {
     [Reactive]
     private bool _isShown;
@@ -62,7 +62,7 @@ public partial class ViewportLayerToggle : ReactiveObject
 /// <summary>
 /// Step one kind of transform snaps to, typed in or picked from the presets
 /// </summary>
-public class SnapStep : ReactiveObject
+internal class SnapStep : ReactiveObject
 {
     private float _value;
     private string _text;
@@ -121,7 +121,7 @@ public class SnapStep : ReactiveObject
     }
 }
 
-public partial class ViewportViewModel : ReactiveObject
+internal partial class ViewportViewModel : ReactiveObject
 {
     [Reactive(SetModifier = AccessModifier.Private)]
     private ViewportObject? _selectedObject;
@@ -2266,10 +2266,25 @@ public partial class ViewportViewModel : ReactiveObject
     public bool IsBuildingScene => _renderContext != null && !_renderInit;
 }
 
-public record ViewportContext(RenderContext RenderContext, EditingContext EditingContext, Renderer Renderer)
+// The scene a viewport object provider makes its objects for, which a plugin's provider hands ViewportVisuals: the viewport's render and
+// editing contexts and renderer, TT Lab's own
+public sealed record ViewportContext
 {
+    internal ViewportContext(RenderContext renderContext, EditingContext editingContext, Renderer renderer)
+    {
+        RenderContext = renderContext;
+        EditingContext = editingContext;
+        Renderer = renderer;
+    }
+
+    internal RenderContext RenderContext { get; init; }
+
+    internal EditingContext EditingContext { get; init; }
+
+    internal Renderer Renderer { get; init; }
+
     /// <summary>
     /// Told what's being built while the scene gets made: what, how many are done and how many there are
     /// </summary>
-    public Action<string, int, int>? Progress { get; init; }
+    internal Action<string, int, int>? Progress { get; init; }
 }

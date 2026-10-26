@@ -19,14 +19,14 @@ using RecentProjectList = TT_Lab.ViewModels.RecentProjects;
 
 namespace TT_Lab.ViewModels;
 
-public record RecentlyClosedEditorEntry(string Name, System.Windows.Input.ICommand Reopen);
+internal record RecentlyClosedEditorEntry(string Name, System.Windows.Input.ICommand Reopen);
 
-public record RecentProjectEntry(string Name, string Path, System.Windows.Input.ICommand Open)
+internal record RecentProjectEntry(string Name, string Path, System.Windows.Input.ICommand Open)
 {
     public string Location => System.IO.Path.GetDirectoryName(Path) ?? Path;
 }
 
-public class ShellViewModel : Screen, ILabManager
+internal class ShellViewModel : Screen, ILabManager
 {
     private const string LayoutFileFilterName = "TT Lab Layout Files";
     private static readonly string[] LayoutFileFilters = ["*.json"];

@@ -10,7 +10,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 /// after the body's last (<see cref="BehaviourEdits.InsertCommands"/>). Its completion, hover and navigation are the script's at the command's
 /// place, a body's other statements left out of what's offered
 /// </summary>
-public sealed class CommandEditorViewModel : ScriptFieldViewModel
+internal sealed class CommandEditorViewModel : ScriptFieldViewModel
 {
     public CommandEditorViewModel(CommandListViewModel list, int index) : base(list.Row, FragmentKind.Commands)
     {

@@ -6,7 +6,7 @@ using TT_Lab.ViewModels;
 
 namespace TT_Lab.Views;
 
-public partial class HistoryView : ReactiveUserControl<HistoryViewModel>
+internal partial class HistoryView : ReactiveUserControl<HistoryViewModel>
 {
     public HistoryView()
     {

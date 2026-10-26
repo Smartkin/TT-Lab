@@ -12,9 +12,9 @@ using TT_Lab.ViewModels.Editors.Code;
 
 namespace TT_Lab.Views.Editors.Code;
 
-public class RenderedEventArgs : RoutedEventArgs;
+internal class RenderedEventArgs : RoutedEventArgs;
 
-public partial class SoundEffectView : ReactiveUserControl<SoundEffectViewModel>
+internal partial class SoundEffectView : ReactiveUserControl<SoundEffectViewModel>
 {
     public event EventHandler<RoutedEventArgs>? Rendered
     {

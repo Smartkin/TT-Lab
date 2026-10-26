@@ -15,7 +15,7 @@ using TT_Lab.ViewModels.Composite;
 
 namespace TT_Lab.Views;
 
-public partial class EditorsViewerView : ReactiveUserControl<EditorsViewerViewModel>
+internal partial class EditorsViewerView : ReactiveUserControl<EditorsViewerViewModel>
 {
     public EditorsViewerView()
     {

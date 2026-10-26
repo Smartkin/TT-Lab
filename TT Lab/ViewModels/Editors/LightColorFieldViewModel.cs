@@ -15,7 +15,7 @@ namespace TT_Lab.ViewModels.Editors;
 /// in the intensity, so the picker shows the light's hue at full brightness and a picked color is stored adding up to what the light's
 /// did (1 when it had none), W as it was
 /// </summary>
-public partial class LightColorFieldViewModel : DocumentDataViewModel<Vector4>
+internal partial class LightColorFieldViewModel : DocumentDataViewModel<Vector4>
 {
     [Reactive]
     private Color _shownColor;

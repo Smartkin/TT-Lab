@@ -6,7 +6,7 @@
         xmlns:viewModels="clr-namespace:TT_Lab.ViewModels"
         x:DataType="viewModels:PreferencesViewModel"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-        x:Class="TT_Lab.Views.PreferencesView"
+        x:Class="TT_Lab.Views.PreferencesView" x:ClassModifier="internal"
         Title="Preferences" Height="640" Width="460" WindowStartupLocation="CenterScreen">
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="5" Spacing="5">

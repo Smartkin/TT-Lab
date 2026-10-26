@@ -9,7 +9,7 @@ using MouseButton = Silk.NET.Input.MouseButton;
 
 namespace TT_Lab.Rendering.Input;
 
-public class LabMouse : IMouse, IDisposable
+internal class LabMouse : IMouse, IDisposable
 {
     private Viewport? _renderArea;
     private bool _scrollModified = false;

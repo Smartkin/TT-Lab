@@ -11,7 +11,7 @@ namespace TT_Lab.ViewModels;
 // TT Lab following the project manager: what changes of it goes out as ProjectManagerMessages, a project created goes to the top of the
 // recent projects and the prefabs' pictures start and stop with the project. A singleton App makes as soon as there are services, before
 // anything can open a project
-public sealed class ProjectManagerBridge
+internal sealed class ProjectManagerBridge
 {
     // The window's title, which goes out with ProjectOpened: they always changed together
     public const string ProjectTitle = "ProjectTitle";

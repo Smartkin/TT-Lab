@@ -11,14 +11,14 @@ namespace TT_Lab.Rendering.Services;
 /// the material in turn. The game submits the scenery in its tree's order, the linked chunks' after it, then the instances, the order the
 /// chunk's objects are made in and TT Lab makes their batches in, so the order the batches were made in stands for the game's
 /// </summary>
-public static class SceneOrder
+internal static class SceneOrder
 {
     /// <summary>
     /// What a draw is ordered by: its material's bucket, whether it's drawn directly (skins), its material, the model's rank (the order its
     /// batch was made in), the shader of the material it draws, and the game's model it draws a part of (every placement of a scenery's
     /// mesh is a batch of its own) with the part's place in it
     /// </summary>
-    public readonly record struct Draw(uint Bucket, bool Direct, object Material, long ModelRank, int Shader, int? GameModel = null, int Part = 0);
+    internal readonly record struct Draw(uint Bucket, bool Direct, object Material, long ModelRank, int Shader, int? GameModel = null, int Part = 0);
 
     /// <summary>
     /// The draws' indexes in the order they're drawn

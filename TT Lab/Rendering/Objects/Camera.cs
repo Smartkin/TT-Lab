@@ -10,7 +10,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 
 namespace TT_Lab.Rendering.Objects;
 
-public class Camera : EditableObject
+internal class Camera : EditableObject
 {
     private readonly CameraData _cameraData;
     private readonly Trigger _cameraTrigger;
@@ -23,7 +23,7 @@ public class Camera : EditableObject
         _cameraTrigger.SetInheritDiffuse(false);
     }
 
-    protected override void RenderSelf(float delta)
+    private protected override void RenderSelf(float delta)
     {
         base.RenderSelf(delta);
 
@@ -111,28 +111,28 @@ public class Camera : EditableObject
         }
     }
 
-    public override void Select()
+    internal override void Select()
     {
         _cameraTrigger.Select();
         
         base.Select();
     }
 
-    public override void Deselect()
+    internal override void Deselect()
     {
         _cameraTrigger.Deselect();
         
         base.Deselect();
     }
 
-    protected override void InitSceneTransform()
+    private protected override void InitSceneTransform()
     {
         Pos = _cameraTrigger.GetPosition();
         Rot = _cameraTrigger.GetRotation();
         Scl = _cameraTrigger.GetScale();
     }
 
-    protected override void UpdateSceneTransform()
+    private protected override void UpdateSceneTransform()
     {
         _cameraTrigger.SetPosition(Pos);
         _cameraTrigger.SetRotation(new quat(Rot));

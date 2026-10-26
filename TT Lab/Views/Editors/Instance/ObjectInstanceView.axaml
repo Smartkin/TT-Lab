@@ -11,7 +11,7 @@
              xmlns:assets="clr-namespace:TT_Lab.Assets;assembly=TT Lab.Core"
              x:DataType="viewModels:ObjectInstanceViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Views.Editors.Instance.ObjectInstanceView">
+             x:Class="TT_Lab.Views.Editors.Instance.ObjectInstanceView" x:ClassModifier="internal">
     <UserControl.Resources>
         <valueConverters:PrimitiveWrapperConverterLabUri x:Key="WrapperUriConverter"/>
         <valueConverters:LabUriConverter x:Key="UriConverter"/>

@@ -13,7 +13,7 @@ namespace TT_Lab.ViewModels.Mods;
 
 // A mod a shared project lacks and the package given for it: whether the package is the mod's, of the version the project lists or another
 // one, taken as an update
-public sealed partial class MissingModRow : ReactiveObject
+internal sealed partial class MissingModRow : ReactiveObject
 {
     [Reactive]
     private string _path = string.Empty;
@@ -98,7 +98,7 @@ public sealed partial class MissingModRow : ReactiveObject
 // What the opening of a shared project missing mods asks for (IProjectHost.AskForModsAsync): the package of every mod its mods folder
 // lacks, each checked to be that mod's, another version than the project lists being an update the user confirms. The opening checks what's
 // given again before it extracts anything (ProjectMods.ProvideMissingAsync)
-public sealed partial class MissingModsViewModel : ReactiveObject
+internal sealed partial class MissingModsViewModel : ReactiveObject
 {
     [Reactive(SetModifier = AccessModifier.Private)]
     private bool _canUse;

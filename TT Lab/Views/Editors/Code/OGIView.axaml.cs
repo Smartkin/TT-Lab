@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Editors.Code;
 
 namespace TT_Lab.Views.Editors.Code;
 
-public partial class OGIView : BurnBridgeControl<OGIViewModel>
+internal partial class OGIView : BurnBridgeControl<OGIViewModel>
 {
     public OGIView()
     {

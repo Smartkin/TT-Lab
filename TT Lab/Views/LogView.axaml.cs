@@ -18,7 +18,7 @@ using TT_Lab.ViewModels;
 
 namespace TT_Lab.Views;
 
-public partial class LogView : ReactiveUserControl<LogViewModel>
+internal partial class LogView : ReactiveUserControl<LogViewModel>
 {
     public LogView()
     {

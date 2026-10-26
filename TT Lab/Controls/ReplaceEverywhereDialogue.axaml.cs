@@ -16,13 +16,13 @@ using TT_Lab.Views;
 namespace TT_Lab.Controls;
 
 // What Replace everywhere replaces: the plan made for the replacement picked and the links ticked
-public sealed record ReplaceEverywhereChoice(ReplacePlan Plan, IReadOnlyList<ReplaceUsage> Ticked);
+internal sealed record ReplaceEverywhereChoice(ReplacePlan Plan, IReadOnlyList<ReplaceUsage> Ticked);
 
 // Asks what replaces an asset everywhere and in which of the links to it: a picker of what can replace it (ReplacePlan.Candidates: its kind,
 // its version's for what only its version uses, a command sequence with its packs), then every link to it in a tree of their holders, the
 // ones that can take the replacement ticked and the others with why not. Shift and a click on a link ticks every link written the same way
 // (through the same pack alias). None when cancelled
-public partial class ReplaceEverywhereDialogue : Window
+internal partial class ReplaceEverywhereDialogue : Window
 {
     private readonly LabURI _target = LabURI.Empty;
     private readonly Button? _replace;

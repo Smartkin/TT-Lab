@@ -6,7 +6,7 @@
         xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
         x:DataType="plugins:PluginsViewModel"
         mc:Ignorable="d" d:DesignWidth="680" d:DesignHeight="460"
-        x:Class="TT_Lab.Controls.PluginsDialogue"
+        x:Class="TT_Lab.Controls.PluginsDialogue" x:ClassModifier="internal"
         Title="Plugins" Width="680" Height="460" MinWidth="480" MinHeight="300" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
     <controls:GroupBox>
         <Grid Margin="8" RowDefinitions="Auto,*,Auto,Auto,Auto,Auto">

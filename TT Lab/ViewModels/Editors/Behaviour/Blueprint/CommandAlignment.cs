@@ -11,7 +11,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 // ones, in order (changed in place). A card's rows follow its bodies the same way
 internal static class CommandAlignment
 {
-    public readonly record struct Alignment(int[] Before, bool[] Moved);
+    internal readonly record struct Alignment(int[] Before, bool[] Moved);
 
     // For each command after, the index it had before (-1 for a new one) and whether it left the order of the others (dragged)
     public static Alignment Align(IReadOnlyList<string> before, IReadOnlyList<string> after)

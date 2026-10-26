@@ -7,7 +7,7 @@ namespace TT_Lab.ViewModels;
 
 // The folders of the projects opened last, newest first (the Project menu's Open Recent), kept in the settings and saved as soon as they
 // change: the settings are only saved when TT Lab closes otherwise
-public static class RecentProjects
+internal static class RecentProjects
 {
     private const int MaxRecentProjects = 10;
 

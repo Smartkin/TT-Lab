@@ -13,14 +13,14 @@ namespace TT_Lab.Controls;
 /// <summary>
 /// A track of the timeline: its name, whether it has a key on every frame, its value on every frame and whether it's used (dimmed if not)
 /// </summary>
-public sealed record TimelineTrack(string Name, bool Animated, IReadOnlyList<float> Values, bool Used = true);
+internal sealed record TimelineTrack(string Name, bool Animated, IReadOnlyList<float> Values, bool Used = true);
 
 /// <summary>
 /// A shader animation's frames: a ruler with the playhead, a lane per track with its keys and the selected track's curve. Clicking the ruler or
 /// a lane moves the playhead (and picks the lane's track), dragging the curve's keys changes the values, a static track's whole line at once.
 /// Tracks that aren't used are gray and their keys don't drag. What happens to the values is up to whoever handles the requests
 /// </summary>
-public class ShaderAnimationTimeline : Control
+internal class ShaderAnimationTimeline : Control
 {
     public static readonly StyledProperty<IReadOnlyList<TimelineTrack>?> TracksProperty =
         AvaloniaProperty.Register<ShaderAnimationTimeline, IReadOnlyList<TimelineTrack>?>(nameof(Tracks));

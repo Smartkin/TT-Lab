@@ -3,7 +3,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.Rendering.Passes;
 
-public abstract class RenderPass(RenderContext context, string name, ShaderProgram program, TwinShader.Type type)
+internal abstract class RenderPass(RenderContext context, string name, ShaderProgram program, TwinShader.Type type)
 {
     protected RenderContext Context { get; } = context;
 

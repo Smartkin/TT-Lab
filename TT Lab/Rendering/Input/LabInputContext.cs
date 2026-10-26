@@ -8,7 +8,7 @@ using TT_Lab.Controls;
 
 namespace TT_Lab.Rendering.Input;
 
-public class LabInputContext : IInputContext
+internal class LabInputContext : IInputContext
 {
     private readonly ViewportHost _host;
     private IView? _view;

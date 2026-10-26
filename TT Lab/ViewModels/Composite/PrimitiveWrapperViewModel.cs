@@ -8,7 +8,7 @@ using TT_Lab.ViewModels.Interfaces;
 
 namespace TT_Lab.ViewModels.Composite;
 
-public class PrimitiveWrapperViewModel<T> : PropertyChangedBase, IDirtyMarker, IComparable, IEquatable<PrimitiveWrapperViewModel<T>> where T : IComparable
+internal class PrimitiveWrapperViewModel<T> : PropertyChangedBase, IDirtyMarker, IComparable, IEquatable<PrimitiveWrapperViewModel<T>> where T : IComparable
 {
     private T _value;
     private bool isDirty;

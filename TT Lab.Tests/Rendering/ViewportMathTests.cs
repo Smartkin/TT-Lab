@@ -8,7 +8,7 @@ namespace TT_Lab.Tests.Rendering;
 
 public sealed class ViewportMathTests
 {
-    public static FrameCamera CreateCamera(vec3 eye, vec3 target)
+    internal static FrameCamera CreateCamera(vec3 eye, vec3 target)
     {
         var view = mat4.LookAt(eye, target, vec3.UnitY);
         return new FrameCamera(view.Inverse, mat4.Perspective(glm.Radians(60.0f), 800.0f / 600.0f, 0.05f, 1000.0f), new vec2(800, 600), glm.Radians(60.0f));

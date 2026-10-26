@@ -6,7 +6,7 @@
         xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
         x:DataType="mods:MissingModsViewModel"
         mc:Ignorable="d" d:DesignWidth="620" d:DesignHeight="260"
-        x:Class="TT_Lab.Controls.MissingModsDialogue"
+        x:Class="TT_Lab.Controls.MissingModsDialogue" x:ClassModifier="internal"
         Title="The project's mods are missing"
         MinWidth="520" MaxWidth="820" SizeToContent="WidthAndHeight" CanResize="False" ShowInTaskbar="False" Topmost="True" WindowStartupLocation="CenterOwner">
     <controls:GroupBox>

@@ -6,10 +6,10 @@ using Twinsanity.Libraries;
 
 namespace TT_Lab.Rendering.Shaders;
 
-public class Shader : IDisposable
+internal class Shader : IDisposable
 {
     [Flags]
-    public enum ShaderSwitches : ulong
+    internal enum ShaderSwitches : ulong
     {
         None = 0,
         Skinning = 1 << 0,

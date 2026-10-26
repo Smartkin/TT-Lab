@@ -3,7 +3,7 @@ using TT_Lab.ViewModels.Editors.Global;
 
 namespace TT_Lab.Views.Editors.Global;
 
-public partial class SaveIconAnimationView : DocumentBaseView<SaveIconAnimationViewModel>
+internal partial class SaveIconAnimationView : DocumentBaseView<SaveIconAnimationViewModel>
 {
     // Keeps state of its own about what it shows
     public override bool CanBeRecycled => false;

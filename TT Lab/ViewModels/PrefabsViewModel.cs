@@ -28,7 +28,7 @@ namespace TT_Lab.ViewModels;
 /// <summary>
 /// A prefab of the project as the panel lists it
 /// </summary>
-public sealed class PrefabEntry : ReactiveObject
+internal sealed class PrefabEntry : ReactiveObject
 {
     /// <param name="location">The folder it's in, for a prefab the panel found searching</param>
     public PrefabEntry(Prefab prefab, string details, string? cantPlace, Action place, Action delete, string? location = null)
@@ -105,7 +105,7 @@ public sealed class PrefabEntry : ReactiveObject
 /// A folder of the prefabs as the panel shows it, a tile among the prefabs opened with a double click, renamed in place and deleted after
 /// asking
 /// </summary>
-public sealed partial class PrefabFolderEntry : ReactiveObject
+internal sealed partial class PrefabFolderEntry : ReactiveObject
 {
     private readonly Action<PrefabFolderEntry, string?> _rename;
 
@@ -181,7 +181,7 @@ public sealed partial class PrefabFolderEntry : ReactiveObject
 /// <summary>
 /// A step of the way to the folder the panel shows
 /// </summary>
-public sealed record PrefabCrumb(string Name, string Path, ReactiveCommand<Unit, Unit> OpenCommand)
+internal sealed record PrefabCrumb(string Name, string Path, ReactiveCommand<Unit, Unit> OpenCommand)
 {
     public bool IsFirst => Path.Length == 0;
 }
@@ -190,7 +190,7 @@ public sealed record PrefabCrumb(string Name, string Path, ReactiveCommand<Unit,
 /// The project's prefabs, a panel: saves the selection of the scene being edited and places prefabs into it, dragged into the
 /// viewport or at its cursor. It shows one folder of them at a time, its folders as tiles before its prefabs
 /// </summary>
-public partial class PrefabsViewModel : Document, IHandle<ProjectManagerMessage>
+internal partial class PrefabsViewModel : Document, IHandle<ProjectManagerMessage>
 {
 
     private const string NoSceneHint = "Open a chunk's scene to save its selection as a prefab or to place one";

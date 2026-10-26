@@ -5,7 +5,7 @@
              xmlns:viewmodels="clr-namespace:TT_Lab.ViewModels.Editors"
              x:DataType="viewmodels:LightColorFieldViewModel"
              mc:Ignorable="d" d:DesignWidth="300" d:DesignHeight="30"
-             x:Class="TT_Lab.Views.Editors.LightColorFieldView">
+             x:Class="TT_Lab.Views.Editors.LightColorFieldView" x:ClassModifier="internal">
     <DockPanel>
         <ColorPicker x:Name="Picker" DockPanel.Dock="Left" IsAlphaEnabled="False" IsAlphaVisible="False"
                      ToolTip.Tip="The light's hue at full brightness, its brightness is in the intensity"/>

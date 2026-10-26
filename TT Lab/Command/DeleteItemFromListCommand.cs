@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace TT_Lab.Command
 {
-    public class DeleteItemFromListCommand : ICommand
+    internal class DeleteItemFromListCommand : ICommand
     {
         private class DelItemInfo
         {

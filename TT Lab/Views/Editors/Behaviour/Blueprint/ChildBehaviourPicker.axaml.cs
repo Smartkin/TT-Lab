@@ -12,7 +12,7 @@ namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 /// What a state runs as its child: one of the behaviours the graph's scripts can name (ScriptReferences' suggestions, the code editor's), one
 /// of the object's behaviour slots or none, picked from a list filtered by what's typed, or typed as it is (a name, a URI, a number)
 /// </summary>
-public partial class ChildBehaviourPicker : UserControl
+internal partial class ChildBehaviourPicker : UserControl
 {
     public ChildBehaviourPicker()
     {

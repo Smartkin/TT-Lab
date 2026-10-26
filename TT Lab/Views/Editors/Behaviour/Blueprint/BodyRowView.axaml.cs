@@ -13,7 +13,7 @@ using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 
-public partial class BodyRowView : UserControl
+internal partial class BodyRowView : UserControl
 {
     private bool _dragging;
     private BodyRowViewModel? _row;

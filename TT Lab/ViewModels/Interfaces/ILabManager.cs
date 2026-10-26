@@ -4,7 +4,7 @@ using TT_Lab.Project.Messages;
 
 namespace TT_Lab.ViewModels.Interfaces;
 
-public interface ILabManager : IHandle<ProjectManagerMessage>
+internal interface ILabManager : IHandle<ProjectManagerMessage>
 {
     void SaveProject();
     void OpenEditor(IAsset asset);

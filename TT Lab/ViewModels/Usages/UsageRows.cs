@@ -6,7 +6,7 @@ using TT_Lab.Project.Links;
 namespace TT_Lab.ViewModels.Usages;
 
 // What keeps links to what's looked for: an asset, a prefab or a build profile, with where it keeps them
-public sealed class UsageHolderRow
+internal sealed class UsageHolderRow
 {
     // The holder's key in the link index: an asset's URI, file: and a file's path in the project's folder
     public required string Key { get; init; }
@@ -28,7 +28,7 @@ public sealed class UsageHolderRow
 }
 
 // A link of a holder to what's looked for: where it is, captioned the way the inspector names it
-public sealed class UsageRow
+internal sealed class UsageRow
 {
     public required UsageHolderRow Holder { get; init; }
 

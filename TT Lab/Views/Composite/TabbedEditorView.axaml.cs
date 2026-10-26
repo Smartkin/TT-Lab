@@ -7,7 +7,7 @@ using TT_Lab.ViewModels.Composite;
 
 namespace TT_Lab.Views.Composite;
 
-public partial class TabbedEditorView : ReactiveUserControl<TabbedEditorViewModel>
+internal partial class TabbedEditorView : ReactiveUserControl<TabbedEditorViewModel>
 {
     public TabbedEditorView()
     {

@@ -14,7 +14,7 @@ using Vector4 = Twinsanity.TwinsanityInterchange.Common.Vector4;
 
 namespace TT_Lab.ViewModels.Editors.Instance;
 
-public class TriggerViewModel : ViewportEditableInstanceViewModel
+internal class TriggerViewModel : ViewportEditableInstanceViewModel
 {
     private Vector4ViewModel _position;
     private Vector3ViewModel _rotation;

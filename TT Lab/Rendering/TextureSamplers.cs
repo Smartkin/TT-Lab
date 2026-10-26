@@ -8,7 +8,7 @@ namespace TT_Lab.Rendering;
 /// GL's samplers for the GS's ways of reading a texture (<see cref="GsTextureFiltering"/>): the magnifying filter, the nearest mip filtered
 /// bilinearly past it, and repeated or clamped coordinates. Materials bind one over their texture's own settings, on the render thread
 /// </summary>
-public sealed class TextureSamplers(RenderContext context) : IDisposable
+internal sealed class TextureSamplers(RenderContext context) : IDisposable
 {
     private readonly Dictionary<(bool Linear, bool Clamped), uint> _samplers = [];
 

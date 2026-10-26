@@ -12,7 +12,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 
 namespace TT_Lab.ViewModels.Editors.Instance
 {
-    public class CameraViewModel : ViewportEditableInstanceViewModel
+    internal class CameraViewModel : ViewportEditableInstanceViewModel
     {
         private static readonly Dictionary<ITwinCamera.CameraType, Type> subIdToCamVM = new Dictionary<ITwinCamera.CameraType, Type>();
 

@@ -16,7 +16,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 
 namespace TT_Lab.ViewModels.Editors.Instance;
 
-public sealed class ObjectInstanceViewModel : ViewportEditableInstanceViewModel
+internal sealed class ObjectInstanceViewModel : ViewportEditableInstanceViewModel
 {
     private Enums.Layouts layoutId;
     private BindableCollection<PrimitiveWrapperViewModel<LabURI>> instances = [];

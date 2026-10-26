@@ -8,7 +8,7 @@
         xmlns:valueConverters="clr-namespace:TT_Lab.ValueConverters"
         x:DataType="viewmodels:ResourceBrowserViewModel"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-        x:Class="TT_Lab.Views.ResourceBrowserView"
+        x:Class="TT_Lab.Views.ResourceBrowserView" x:ClassModifier="internal"
         Title="Select Resource To Link...">
     <Window.Resources>
         <valueConverters:LabUriConverter x:Key="UriConverter"/>

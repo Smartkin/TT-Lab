@@ -12,7 +12,7 @@ namespace TT_Lab.Tests.Support;
 /// TT Lab's editors as the app has them, where the core finds them: the core's editor host (CoreWiring's EditorsHost) asks the service locator
 /// for the EditorsViewModel on every call and finds none in a test that doesn't register one. Disposing it takes them out again
 /// </summary>
-public sealed class TestEditors : IDisposable
+internal sealed class TestEditors : IDisposable
 {
     private readonly Window? _window;
 

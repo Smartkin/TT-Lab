@@ -9,7 +9,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 /// in its head, the others as statements where the decompiler writes them), nothing taking a statement out. Empty, it shows what the body
 /// has without one (an else or completion body's 0.5, the weight's 1 / threshold, greyed)
 /// </summary>
-public sealed class ValueFieldViewModel : ScriptFieldViewModel
+internal sealed class ValueFieldViewModel : ScriptFieldViewModel
 {
     public ValueFieldViewModel(BodyRowViewModel row, BodyValue value) : base(row, FragmentKind.Factor)
     {

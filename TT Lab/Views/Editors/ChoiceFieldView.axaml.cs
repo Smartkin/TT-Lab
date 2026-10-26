@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views.Editors;
 
-public partial class ChoiceFieldView : DocumentBaseView<ChoiceFieldViewModel>
+internal partial class ChoiceFieldView : DocumentBaseView<ChoiceFieldViewModel>
 {
     public ChoiceFieldView()
     {

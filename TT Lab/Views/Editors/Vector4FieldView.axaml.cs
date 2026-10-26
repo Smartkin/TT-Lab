@@ -7,7 +7,7 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views.Editors;
 
-public partial class Vector4FieldView : DocumentBaseView<Vector4FieldViewModel>
+internal partial class Vector4FieldView : DocumentBaseView<Vector4FieldViewModel>
 {
     public Vector4FieldView()
     {

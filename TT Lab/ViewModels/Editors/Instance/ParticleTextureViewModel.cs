@@ -19,7 +19,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.ViewModels.Editors.Instance;
 
-public sealed partial class ParticlePageChoice(int index, Bitmap? picture) : ReactiveObject
+internal sealed partial class ParticlePageChoice(int index, Bitmap? picture) : ReactiveObject
 {
     [Reactive]
     private bool _isSelected;
@@ -31,7 +31,7 @@ public sealed partial class ParticlePageChoice(int index, Bitmap? picture) : Rea
 
 // A particle system's picture: the page of the default chunk's particle textures it's on (the system's TexturePage, the node this
 // edits) and the rectangle it takes from it (TextureStart and TextureEnd next to it, which have no editors of their own)
-public sealed partial class ParticleTextureViewModel(DocumentViewModel document, PropertyNode data, params DocumentNodeViewModel[] dependencies)
+internal sealed partial class ParticleTextureViewModel(DocumentViewModel document, PropertyNode data, params DocumentNodeViewModel[] dependencies)
     : DocumentDataViewModel<Int32>(document, data, dependencies)
 {
     [Reactive(SetModifier = AccessModifier.Private)]

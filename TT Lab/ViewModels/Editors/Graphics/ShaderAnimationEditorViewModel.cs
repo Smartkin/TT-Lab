@@ -21,7 +21,7 @@ namespace TT_Lab.ViewModels.Editors.Graphics;
 /// <summary>
 /// A track of the animation at the playhead: whether it has a key on every frame and its value there, typed in
 /// </summary>
-public sealed class ShaderAnimationTrackRow(ShaderAnimationEditorViewModel owner, int index, string name) : ReactiveObject
+internal sealed class ShaderAnimationTrackRow(ShaderAnimationEditorViewModel owner, int index, string name) : ReactiveObject
 {
     private bool _isAnimated;
     private string _valueText = string.Empty;
@@ -89,7 +89,7 @@ public sealed class ShaderAnimationTrackRow(ShaderAnimationEditorViewModel owner
 /// preview plays as well. Tracks the shader doesn't take are grayed out and left as they are. Every edit replaces the shader's animation
 /// with an edited copy (<see cref="ShaderAnimationTracks"/>), so one undo takes a drag or a typed value back
 /// </summary>
-public partial class ShaderAnimationEditorViewModel : DocumentDataViewModel<TwinShaderAnimation>
+internal partial class ShaderAnimationEditorViewModel : DocumentDataViewModel<TwinShaderAnimation>
 {
     [Reactive]
     private int _frame;

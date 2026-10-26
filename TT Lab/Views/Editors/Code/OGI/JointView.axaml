@@ -8,7 +8,7 @@
              xmlns:viewModels="clr-namespace:TT_Lab.ViewModels.Editors.Code.OGI"
              x:DataType="viewModels:JointViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Views.Editors.Code.OGI.JointView">
+             x:Class="TT_Lab.Views.Editors.Code.OGI.JointView" x:ClassModifier="internal">
     <controls1:GroupBox>
         <StackPanel Orientation="Vertical">
             <controls:LabeledTextBox LayoutOrientation="Horizontal" Margin="0, 0, 0, 10" Text="{Binding Id}" HorizontalAlignment="Stretch" TextBoxName="ID"/>

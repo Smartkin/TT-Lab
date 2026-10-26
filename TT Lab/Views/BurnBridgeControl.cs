@@ -9,7 +9,7 @@ using ReactiveUI;
 namespace TT_Lab.Views;
 
 [ExcludeFromViewRegistration]
-public abstract class BurnBridgeControl<TViewModel> : ReactiveUserControl<TViewModel> where TViewModel : class, Caliburn.Micro.IScreen, Caliburn.Micro.IViewAware
+internal abstract class BurnBridgeControl<TViewModel> : ReactiveUserControl<TViewModel> where TViewModel : class, Caliburn.Micro.IScreen, Caliburn.Micro.IViewAware
 {
     protected BurnBridgeControl()
     {

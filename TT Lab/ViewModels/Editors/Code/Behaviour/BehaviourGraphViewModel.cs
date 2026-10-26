@@ -8,7 +8,7 @@ using TT_Lab.ViewModels.Interfaces;
 
 namespace TT_Lab.ViewModels.Editors.Code.Behaviour;
 
-public class BehaviourGraphViewModel : ResourceEditorViewModel
+internal class BehaviourGraphViewModel : ResourceEditorViewModel
 {
     public override void LoadData()
     {

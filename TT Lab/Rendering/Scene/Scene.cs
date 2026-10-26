@@ -4,7 +4,7 @@ using TT_Lab.Rendering.Objects;
 
 namespace TT_Lab.Rendering.Scene;
 
-public class Scene : Renderable
+internal class Scene : Renderable
 {
     public Camera Camera { get; }
     
@@ -18,7 +18,7 @@ public class Scene : Renderable
         Camera.SetResolution(resolution);
     }
 
-    protected override void RenderSelf(float delta)
+    private protected override void RenderSelf(float delta)
     {
         Camera.Render(delta);
     }

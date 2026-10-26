@@ -29,7 +29,7 @@ public sealed record DockPanelInfo(string Id, string Title, DockArea DefaultArea
 // and docks in its default area when it's shown; layouts may have it (DockFactory.ValidateLayout), the default layout only has TT Lab's own
 public static class DockPanels
 {
-    public const string MenuGroup = "Panels";
+    internal const string MenuGroup = "Panels";
 
     private static readonly CommandList<RegisteredPanel> Panels = new(nameof(DockPanels), panel => panel.Info.Id, panel => panel.Info.Title);
 

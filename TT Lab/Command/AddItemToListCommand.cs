@@ -4,7 +4,7 @@ using System.Collections.ObjectModel;
 
 namespace TT_Lab.Command
 {
-    public class AddItemToListCommand<T> : ICommand
+    internal class AddItemToListCommand<T> : ICommand
     {
         private class DelItemInfo
         {

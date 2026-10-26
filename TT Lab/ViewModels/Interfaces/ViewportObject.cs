@@ -98,7 +98,7 @@ public interface IRotationConverter
     object ToData(quat rotation);
 }
 
-public record ViewportObject(EditableObject Render, string DocumentName, PropertyNode Property, object? UserData = null)
+public sealed record ViewportObject(EditableObject Render, string DocumentName, PropertyNode Property, object? UserData = null)
 {
     public PropertyNode? Position { get; init; }
 
@@ -158,7 +158,7 @@ public record ViewportObject(EditableObject Render, string DocumentName, Propert
     /// <summary>
     /// Whether one of the render dependencies links the asset
     /// </summary>
-    public bool Links(LabURI? asset)
+    internal bool Links(LabURI? asset)
     {
         return asset != null && asset != LabURI.Empty && RenderDependencies.Any(dependency => dependency.PropertyType == typeof(LabURI) && dependency.GetValue() is LabURI link && link == asset);
     }
@@ -176,7 +176,7 @@ public record ViewportObject(EditableObject Render, string DocumentName, Propert
     public Func<LabURI, bool>? Draws { get; init; }
 
     // What the inspector doesn't let be edited can't be dragged either, like the load wall of a link that doesn't use it
-    public bool IsTransformSupported(TransformMode mode)
+    internal bool IsTransformSupported(TransformMode mode)
     {
         if (TransformTarget != null)
         {
@@ -198,7 +198,7 @@ public record ViewportObject(EditableObject Render, string DocumentName, Propert
         return node is { IsReadOnly: false };
     }
 
-    public mat4 GetTransformFromData(Matrix4 data)
+    internal mat4 GetTransformFromData(Matrix4 data)
     {
         return TransformConverter?.ToTransform(data) ?? data.ToGlm();
     }
@@ -206,7 +206,7 @@ public record ViewportObject(EditableObject Render, string DocumentName, Propert
     /// <summary>
     /// The value a position node takes for a point: its own kind of vector, a Vector4 keeping its W (a camera's points)
     /// </summary>
-    public static object PositionValue(PropertyNode node, vec3 position)
+    internal static object PositionValue(PropertyNode node, vec3 position)
     {
         if (node.GetValue() is Twinsanity.TwinsanityInterchange.Common.Vector4 previous)
         {
@@ -219,7 +219,7 @@ public record ViewportObject(EditableObject Render, string DocumentName, Propert
     /// <summary>
     /// The value the position node takes for the object standing at a point
     /// </summary>
-    public object PositionData(vec3 position)
+    internal object PositionData(vec3 position)
     {
         return PositionConverter?.ToData(position) ?? PositionValue(Position!, position);
     }
@@ -227,7 +227,7 @@ public record ViewportObject(EditableObject Render, string DocumentName, Propert
     /// <summary>
     /// The value the rotation node takes for the object turned so
     /// </summary>
-    public object RotationData(quat rotation)
+    internal object RotationData(quat rotation)
     {
         if (RotationConverter != null)
         {
@@ -238,7 +238,7 @@ public record ViewportObject(EditableObject Render, string DocumentName, Propert
         return new Twinsanity.TwinsanityInterchange.Common.Vector3(degrees.x, degrees.y, degrees.z);
     }
 
-    public Matrix4 GetDataFromTransform(mat4 transform)
+    internal Matrix4 GetDataFromTransform(mat4 transform)
     {
         return TransformConverter?.ToData(transform) ?? transform.ToTwin();
     }

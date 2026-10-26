@@ -14,7 +14,7 @@ namespace TT_Lab.Rendering.Materials;
 /// holds, so the batches of a material share one, and the entries of scrolling and animated shaders get their UV offset of the frame's
 /// time before the frame is drawn. On the render thread
 /// </summary>
-public sealed class MaterialTable(RenderContext context) : IDisposable
+internal sealed class MaterialTable(RenderContext context) : IDisposable
 {
     // Has to match TwinMaterialEntry in TwinMaterial.glsl: six vec4s
     public const int FloatsPerEntry = 24;

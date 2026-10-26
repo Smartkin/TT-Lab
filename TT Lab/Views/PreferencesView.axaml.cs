@@ -5,7 +5,7 @@ using TT_Lab.ViewModels;
 
 namespace TT_Lab.Views;
 
-public partial class PreferencesView : BurnBridgeWindow<PreferencesViewModel>
+internal partial class PreferencesView : BurnBridgeWindow<PreferencesViewModel>
 {
     public PreferencesView()
     {

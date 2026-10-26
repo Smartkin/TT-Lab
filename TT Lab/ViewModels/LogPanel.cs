@@ -9,13 +9,13 @@ namespace TT_Lab.ViewModels;
 
 // A located line's text in the Log panel (Log.SourceLocation): a link to its file at its line. The panel's document moves it with the text
 // and the trimming of old lines leaves it empty, then it goes
-public sealed class SourceLinkSegment : TextSegment
+internal sealed class SourceLinkSegment : TextSegment
 {
     public required Log.SourceLocation Location { get; init; }
 }
 
 // What the log writes reaches the Log panel through here, the session log has every line
-public static class LogPanel
+internal static class LogPanel
 {
     private const int MaxLines = 500;
     // Lines wait for the panel and go in together, below input and rendering: a dispatcher job and an edit of the panel's text per

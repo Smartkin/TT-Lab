@@ -9,7 +9,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.Rendering.Services;
 
-public class MaterialService
+internal class MaterialService
 {
     private readonly RenderContext _renderContext;
     private readonly MaterialFactory _materialFactory;

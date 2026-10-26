@@ -5,7 +5,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 /// <summary>
 /// A body's <c>execute</c>: a wire from its row's pin to the card of the state it goes to
 /// </summary>
-public sealed class ConnectionViewModel : ReactiveObject
+internal sealed class ConnectionViewModel : ReactiveObject
 {
     public ConnectionViewModel(BodyRowViewModel source, StateCardViewModel target)
     {
@@ -23,7 +23,7 @@ public sealed class ConnectionViewModel : ReactiveObject
 /// <summary>
 /// A wire being dragged out of a pin: Nodify's pending connection tells the pin it started at and the one it's let go over
 /// </summary>
-public sealed class PendingConnectionViewModel : ReactiveObject
+internal sealed class PendingConnectionViewModel : ReactiveObject
 {
     public object? Source { get; set; }
 

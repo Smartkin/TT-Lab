@@ -9,7 +9,7 @@ namespace TT_Lab.Rendering.Objects;
 /// Connection between the two AI positions of an AI path. Their positions are read every frame, so moving either of them moves the line
 /// and the box it's picked by
 /// </summary>
-public class AiPathVisual(RenderContext context, string name) : EditableObject(context, null, name), IPrimitiveRenderable
+internal class AiPathVisual(RenderContext context, string name) : EditableObject(context, null, name), IPrimitiveRenderable
 {
     private static readonly vec4 Color = new(1.0f, 0.86f, 0.25f, 0.9f);
     private static readonly vec4 SelectedLineColor = new(1.0f, 1.0f, 0.75f, 1.0f);
@@ -35,7 +35,7 @@ public class AiPathVisual(RenderContext context, string name) : EditableObject(c
     }
 
     // A thin box along the line, nothing to pick without both ends
-    public override mat4 GetBoundsTransform()
+    internal override mat4 GetBoundsTransform()
     {
         if (!TryGetEnds(out var start, out var finish))
         {

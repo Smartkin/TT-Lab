@@ -8,7 +8,7 @@ using TT_Lab.ViewModels.Editors.PropertyGraph;
 
 namespace TT_Lab.ViewModels.Editors;
 
-public partial class BoolFieldViewModel(
+internal partial class BoolFieldViewModel(
     DocumentViewModel document,
     PropertyNode node,
     params DocumentNodeViewModel[] dependencies) : DocumentDataViewModel<bool>(document, node, dependencies)

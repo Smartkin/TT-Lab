@@ -12,7 +12,7 @@ using Twinsanity.TwinsanityInterchange.Enumerations;
 
 namespace TT_Lab.ViewModels.Editors.Instance
 {
-    public class AiPathViewModel : InstanceSectionResourceEditorViewModel
+    internal class AiPathViewModel : InstanceSectionResourceEditorViewModel
     {
         private BindableCollection<LabURI> positions = new();
         private Enums.Layouts layId;

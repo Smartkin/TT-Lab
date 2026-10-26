@@ -19,7 +19,7 @@ using TT_Lab.ViewModels.Interfaces;
 
 namespace TT_Lab.Views;
 
-public partial class ShellView : BurnBridgeWindow<ShellViewModel>
+internal partial class ShellView : BurnBridgeWindow<ShellViewModel>
 {
     public ShellView() : this(null)
     {

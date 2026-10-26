@@ -10,7 +10,7 @@ using TT_Lab.Rendering.Services;
 
 namespace TT_Lab.ViewModels.Editors.Graphics;
 
-public class SkydomeViewModel : ResourceEditorViewModel
+internal class SkydomeViewModel : ResourceEditorViewModel
 {
     public SkydomeViewModel()
     {

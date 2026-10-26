@@ -22,7 +22,7 @@ using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.ViewModels.Composite;
 
-public abstract partial class TabbedEditorViewModel : Document
+internal abstract partial class TabbedEditorViewModel : Document
 {
     [Reactive]
     private bool _isLoaded;

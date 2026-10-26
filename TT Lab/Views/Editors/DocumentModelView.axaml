@@ -8,7 +8,7 @@
              x:Name="Document"
              x:DataType="viewmodels:DocumentModelViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Views.Editors.DocumentModelView">
+             x:Class="TT_Lab.Views.Editors.DocumentModelView" x:ClassModifier="internal">
     <UserControl.Styles>
         <Style Selector="DockPanel.highlighted">
             <Setter Property="Background" Value="#40FFB21E"/>

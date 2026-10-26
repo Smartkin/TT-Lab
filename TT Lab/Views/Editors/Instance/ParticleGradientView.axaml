@@ -6,7 +6,7 @@
              xmlns:labControls="clr-namespace:TT_Lab.Controls"
              x:DataType="instance:ParticleGradientViewModel"
              mc:Ignorable="d" d:DesignWidth="320" d:DesignHeight="120"
-             x:Class="TT_Lab.Views.Editors.Instance.ParticleGradientView">
+             x:Class="TT_Lab.Views.Editors.Instance.ParticleGradientView" x:ClassModifier="internal">
     <!-- The inspector scrolls sideways, the bar takes the width it has -->
     <labControls:FitToScrollViewport>
         <StackPanel Spacing="4" Margin="0,2">

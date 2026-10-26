@@ -10,7 +10,7 @@ using Action = System.Action;
 
 namespace TT_Lab.Util;
 
-public class DirtyTracker
+internal class DirtyTracker
 {
     private bool _isDirty;
     private readonly Action _onDirtyChanged;

@@ -7,7 +7,7 @@ using Avalonia.Markup.Xaml;
 
 namespace TT_Lab.Controls;
 
-public partial class LabeledTextBox : UserControl
+internal partial class LabeledTextBox : UserControl
 {
     [Description("Name of the textbox displayed above."), Category("Common Properties")]
     public string TextBoxName

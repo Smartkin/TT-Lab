@@ -6,7 +6,7 @@
              xmlns:code="clr-namespace:TT_Lab.ViewModels.Editors.Code.Behaviour"
              x:DataType="code:BehaviourGraphViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Views.Editors.Code.Behaviour.BehaviourGraphView">
+             x:Class="TT_Lab.Views.Editors.Code.Behaviour.BehaviourGraphView" x:ClassModifier="internal">
     <avaloniaEdit:TextEditor Name="Editor"
                              Document="{Binding Code}"
                              HorizontalScrollBarVisibility="Auto"

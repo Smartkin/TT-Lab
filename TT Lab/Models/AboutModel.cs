@@ -2,7 +2,7 @@
 
 namespace TT_Lab.Models;
 
-public class AboutModel
+internal class AboutModel
 {
     public String Description { get; set; } = "TT Lab is an IDE created to allow anyone create modifications for Crash Twinsanity. Specifically PS2 version is the most supported with XBox having experimental support and not very tested. The project is open-source and can be found on GitHub.";
     public String Version { get; set; } = "1.1.0";

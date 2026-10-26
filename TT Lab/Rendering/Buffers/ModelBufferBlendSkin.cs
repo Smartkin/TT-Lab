@@ -5,7 +5,7 @@ using TT_Lab.Rendering.Shaders;
 
 namespace TT_Lab.Rendering.Buffers;
 
-public class ModelBufferBlendSkin(RenderContext context, BlendSkinModelBufferBuild build, MaterialFactory materialFactory, MaterialData material) : ModelBuffer(context, build.Model, materialFactory, material)
+internal class ModelBufferBlendSkin(RenderContext context, BlendSkinModelBufferBuild build, MaterialFactory materialFactory, MaterialData material) : ModelBuffer(context, build.Model, materialFactory, material)
 {
     private readonly RenderContext _context = context;
 

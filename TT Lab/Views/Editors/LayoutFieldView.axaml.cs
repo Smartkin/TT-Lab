@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views.Editors;
 
-public partial class LayoutFieldView : DocumentBaseView<LayoutFieldViewModel>
+internal partial class LayoutFieldView : DocumentBaseView<LayoutFieldViewModel>
 {
     public LayoutFieldView()
     {

@@ -19,7 +19,7 @@ namespace TT_Lab.Tools.Blender;
 /// once it loaded, a level chunk's scenery its chunk's scene's, else one of no tab, kept until the project closes, which a tab opened on the
 /// asset (or its chunk) takes over. What Blender didn't save goes when it drops it. Only on the UI thread
 /// </summary>
-public static class LinkedDocuments
+internal static class LinkedDocuments
 {
     private const string FromBlender = "From Blender: ";
     private static readonly TimeSpan LongestLoading = TimeSpan.FromMinutes(1);
@@ -33,7 +33,7 @@ public static class LinkedDocuments
     /// <summary>
     /// Where an asset's changes go: a document and the node of the asset in it (its root, or a chunk's link to its scenery)
     /// </summary>
-    public sealed record Place(DocumentViewModel Document, PropertyNode Asset)
+    internal sealed record Place(DocumentViewModel Document, PropertyNode Asset)
     {
         public PropertyNode Data => Value(nameof(SerializableAsset.AssetData));
 

@@ -7,7 +7,7 @@ using TT_Lab.ViewModels.Editors.Code.Behaviour;
 
 namespace TT_Lab.Views.Editors.Code.Behaviour;
 
-public partial class BehaviourCommandPackView : BurnBridgeControl<BehaviourCommandPackViewModel>
+internal partial class BehaviourCommandPackView : BurnBridgeControl<BehaviourCommandPackViewModel>
 {
     public BehaviourCommandPackView()
     {

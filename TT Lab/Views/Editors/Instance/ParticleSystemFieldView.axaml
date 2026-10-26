@@ -6,7 +6,7 @@
              xmlns:controls="clr-namespace:TT_Lab.Controls"
              x:DataType="instance:ParticleSystemFieldViewModel"
              mc:Ignorable="d" d:DesignWidth="300" d:DesignHeight="60"
-             x:Class="TT_Lab.Views.Editors.Instance.ParticleSystemFieldView">
+             x:Class="TT_Lab.Views.Editors.Instance.ParticleSystemFieldView" x:ClassModifier="internal">
     <DockPanel>
         <Button x:Name="GoToSystem" DockPanel.Dock="Right" Content="->" Margin="2,0,0,0" VerticalAlignment="Stretch"
                 IsEnabled="{Binding !IsLinkBroken}" ToolTip.Tip="Show the particle system"/>

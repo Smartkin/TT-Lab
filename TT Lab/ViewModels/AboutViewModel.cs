@@ -4,7 +4,7 @@ using TT_Lab.Models;
 
 namespace TT_Lab.ViewModels
 {
-    public class AboutViewModel : Screen
+    internal class AboutViewModel : Screen
     {
         private AboutModel _aboutData = new();
 

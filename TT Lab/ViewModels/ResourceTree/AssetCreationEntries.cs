@@ -47,7 +47,7 @@ public sealed record AssetCreationContext(IAsset Asset, Folder Folder)
 }
 
 // A kind of asset made in a place, offered by its name and made through its creator, which can ask for something first (a wave file)
-public sealed class AssetCreationEntry
+internal sealed class AssetCreationEntry
 {
     internal AssetCreationEntry(AssetCreationPlace place, string displayName, Type assetType, Func<AssetCreationContext, AssetCreationStatus>? creator,
         Func<AssetCreationContext, Task<AssetCreationStatus>>? creatorAsync, int? viewportOrder)
@@ -193,13 +193,13 @@ public static class AssetCreationEntries
     }
 
     // The place's entries in their order
-    public static IReadOnlyList<AssetCreationEntry> In(AssetCreationPlace place) => _entries.Where(entry => entry.Place == place).ToList();
+    internal static IReadOnlyList<AssetCreationEntry> In(AssetCreationPlace place) => _entries.Where(entry => entry.Place == place).ToList();
 
     // What the folder's Create Asset dialogue offers, in its order
-    public static IReadOnlyList<AssetCreationEntry> For(Folder folder) => PlacesOf(folder).SelectMany(In).ToList();
+    internal static IReadOnlyList<AssetCreationEntry> For(Folder folder) => PlacesOf(folder).SelectMany(In).ToList();
 
     // Where the folder makes assets: the project's assets folder packages, every other folder folders and what its kind of folder holds
-    public static IReadOnlyList<AssetCreationPlace> PlacesOf(Folder folder)
+    internal static IReadOnlyList<AssetCreationPlace> PlacesOf(Folder folder)
     {
         // The packages are the project's assets folder's, a package's own assets folder is a folder like the others
         if (folder.Alias == "assets" && folder.Parent == LabURI.Empty)
@@ -211,15 +211,15 @@ public static class AssetCreationEntries
     }
 
     // What a chunk's scene and the folders of its resources make, in the scene's order
-    public static IReadOnlyList<AssetCreationEntry> ViewportEntries =>
+    internal static IReadOnlyList<AssetCreationEntry> ViewportEntries =>
         _entries.Where(entry => entry.ViewportOrder != null).OrderBy(entry => entry.ViewportOrder!.Value).ToList();
 
     // What the scene's menu offers of them, in its order: the default chunk's tables (DefaultOnly) have no place in the world, only the
     // folders of the chunk's resources make them
-    public static IReadOnlyList<AssetCreationEntry> SceneMenuEntries => ViewportEntries.Where(entry => entry.Place != AssetCreationPlace.DefaultOnly).ToList();
+    internal static IReadOnlyList<AssetCreationEntry> SceneMenuEntries => ViewportEntries.Where(entry => entry.Place != AssetCreationPlace.DefaultOnly).ToList();
 
     // The entry a chunk's scene makes the type with, none when it doesn't make it
-    public static AssetCreationEntry? ViewportEntryOf(Type assetType) => ViewportEntries.FirstOrDefault(entry => entry.AssetType == assetType);
+    internal static AssetCreationEntry? ViewportEntryOf(Type assetType) => ViewportEntries.FirstOrDefault(entry => entry.AssetType == assetType);
 
     // The scene makes a layout's instance in a layout and a chunk's own resource without one
     private static bool IsMadeByTheScene(AssetCreationEntry entry) => entry.Place switch

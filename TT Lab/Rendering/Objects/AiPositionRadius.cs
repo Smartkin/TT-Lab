@@ -6,7 +6,7 @@ namespace TT_Lab.Rendering.Objects;
 /// An AI position's radius: a ring on the ground around the position, the whole sphere while the position or its handle is selected,
 /// and the handle on the ring's +X side it's dragged by
 /// </summary>
-public sealed class AiPositionRadiusVisual : Renderable, IPrimitiveRenderable
+internal sealed class AiPositionRadiusVisual : Renderable, IPrimitiveRenderable
 {
     // The handle stays this many pixels wide wherever it is
     private const float HandlePixels = 7.0f;

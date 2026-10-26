@@ -20,7 +20,7 @@ using Twinsanity.TwinsanityInterchange.Enumerations;
 
 namespace TT_Lab.ViewModels;
 
-public class CreateAssetViewModel : Screen, INotifyDataErrorInfo
+internal class CreateAssetViewModel : Screen, INotifyDataErrorInfo
 {
     private string _assetName = "NewAsset";
     private Enums.Layouts _layId = Enums.Layouts.LAYER_1;

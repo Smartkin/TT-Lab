@@ -4,7 +4,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
         mc:Ignorable="d" d:DesignWidth="620" d:DesignHeight="260"
-        x:Class="TT_Lab.Controls.RetailDiscsDialogue"
+        x:Class="TT_Lab.Controls.RetailDiscsDialogue" x:ClassModifier="internal"
         Title="Unpack the game's assets"
         MinWidth="520" MaxWidth="820" SizeToContent="WidthAndHeight" CanResize="False" ShowInTaskbar="False" Topmost="True" WindowStartupLocation="CenterOwner">
     <controls:GroupBox>

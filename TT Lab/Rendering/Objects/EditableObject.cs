@@ -21,21 +21,21 @@ public class EditableObject : Renderable
     // The box's least thickness: a ray never hits a box without volume, and flat models have one (the beach's butterflies have no height)
     private const float MinimumBoxSize = 0.01f;
 
-    public virtual bool IsSelectable { get; init; } = true;
+    internal virtual bool IsSelectable { get; init; } = true;
 
-    protected vec3 Pos = new();
-    protected vec3 Rot = new();
-    protected vec3 Scl;
-    public vec3 Size;
-    public vec3 Offset;
-    protected bool Selected;
+    private protected vec3 Pos = new();
+    private protected vec3 Rot = new();
+    private protected vec3 Scl;
+    internal vec3 Size;
+    internal vec3 Offset;
+    private protected bool Selected;
     private quat _orientation = quat.Identity;
     private readonly Renderable? _visual;
     public bool IsSelected => Selected;
-    public vec4 SelectedColor { get; set; } = new(0.3f, 0.3f, 0.3f, 1.0f);
-    public vec4 UnselectedColor { get; set; } = new(1.0f, 1.0f, 1.0f, 1.0f);
+    internal vec4 SelectedColor { get; set; } = new(0.3f, 0.3f, 0.3f, 1.0f);
+    internal vec4 UnselectedColor { get; set; } = new(1.0f, 1.0f, 1.0f, 1.0f);
 
-    public EditableObject(RenderContext context, Renderable? visual, string name, vec3 offset = new(), vec3 size = new()) : base(context, name)
+    internal EditableObject(RenderContext context, Renderable? visual, string name, vec3 offset = new(), vec3 size = new()) : base(context, name)
     {
         if (size == vec3.Zero)
         {
@@ -53,7 +53,7 @@ public class EditableObject : Renderable
         }
     }
 
-    public void Init()
+    internal void Init()
     {
         InitSceneTransform();
         _orientation = new quat(Rot);
@@ -63,12 +63,12 @@ public class EditableObject : Renderable
         UpdateSceneTransform();
     }
 
-    public quat Orientation => _orientation;
+    internal quat Orientation => _orientation;
 
     /// <summary>
     /// Whether the object's model turns to the camera, a placed model with a billboard's shader (<see cref="BillboardTurn"/>)
     /// </summary>
-    public bool TurnsToCamera => _visual switch
+    internal bool TurnsToCamera => _visual switch
     {
         Mesh mesh => mesh.Turn == InstanceBuffer.BillboardTurn,
         LodVisual lod => lod.Turn == InstanceBuffer.BillboardTurn,
@@ -78,7 +78,7 @@ public class EditableObject : Renderable
     /// <summary>
     /// Where the object's model is drawn seen from a place: its transform, turned to the place when the model turns to the camera
     /// </summary>
-    public mat4 DrawnTransformFrom(vec3 eye)
+    internal mat4 DrawnTransformFrom(vec3 eye)
     {
         var world = WorldTransform;
         return TurnsToCamera ? world * new mat4(BillboardTurn.Of(world, eye)) : world;
@@ -87,7 +87,7 @@ public class EditableObject : Renderable
     /// <summary>
     /// Where the object's box used for picking and outlining its selection is, maps the cube from -1 to 1 onto it
     /// </summary>
-    public virtual mat4 GetBoundsTransform()
+    internal virtual mat4 GetBoundsTransform()
     {
         var halfSize = vec3.Max(vec3.Abs(Size), new vec3(MinimumBoxSize)) * 0.5f;
         // Turned the way the last frame drew it
@@ -95,23 +95,23 @@ public class EditableObject : Renderable
         return drawn * mat4.Translate(Offset + Size * 0.5f) * mat4.Scale(halfSize);
     }
 
-    protected virtual void InitSceneTransform()
+    private protected virtual void InitSceneTransform()
     {
     }
 
-    protected virtual void UpdateSceneTransform()
+    private protected virtual void UpdateSceneTransform()
     {
         ResetLocalTransform();
     }
 
-    public virtual void Select()
+    internal virtual void Select()
     {
         Selected = true;
         Diffuse = SelectedColor;
         HighlightBillboards(true);
     }
 
-    public virtual void Deselect()
+    internal virtual void Deselect()
     {
         Selected = false;
         Diffuse = UnselectedColor;
@@ -152,12 +152,12 @@ public class EditableObject : Renderable
         UpdateSceneTransform();
     }
 
-    public vec3 GetSize()
+    internal vec3 GetSize()
     {
         return Size;
     }
 
-    public vec3 GetOffset()
+    internal vec3 GetOffset()
     {
         return Offset;
     }
@@ -177,7 +177,7 @@ public class EditableObject : Renderable
         return Scl;
     }
 
-    public override void Translate(vec3 translation, bool inLocalSpace = false)
+    internal override void Translate(vec3 translation, bool inLocalSpace = false)
     {
         if (inLocalSpace)
         {
@@ -191,7 +191,7 @@ public class EditableObject : Renderable
         base.Translate(translation, inLocalSpace);
     }
 
-    public override void Rotate(quat rotation, bool inLocalSpace = false)
+    internal override void Rotate(quat rotation, bool inLocalSpace = false)
     {
         _orientation = inLocalSpace ? _orientation * rotation : rotation * _orientation;
         var eulerAngles = rotation.EulerAngles;
@@ -202,7 +202,7 @@ public class EditableObject : Renderable
         base.Rotate(rotation, inLocalSpace);
     }
 
-    public override void Scale(vec3 scale, bool inLocalSpace = false)
+    internal override void Scale(vec3 scale, bool inLocalSpace = false)
     {
         Scl *= scale;
         
@@ -212,7 +212,7 @@ public class EditableObject : Renderable
     /// <summary>
     /// What the viewport shows about the selection in its corner
     /// </summary>
-    public string Describe()
+    internal string Describe()
     {
         // GetRotation doesn't take out the scale first, which skews the angles of anything scaled unevenly
         var rotation = GetRotationQuat().ToEulerDegrees();

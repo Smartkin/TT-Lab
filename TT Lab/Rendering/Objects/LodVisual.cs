@@ -14,7 +14,7 @@ namespace TT_Lab.Rendering.Objects;
 /// only does when its toolbar says so (<see cref="RenderContext.CullsLods"/>): the editor shows every LOD otherwise. Every level is a child,
 /// the one of the distance shown every frame on the render thread before any batch gathers its instances (<see cref="Renderer"/>)
 /// </summary>
-public sealed class LodVisual : Renderable
+internal sealed class LodVisual : Renderable
 {
     private readonly List<Renderable?> _levels = [];
     private readonly int _nearest;

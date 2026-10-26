@@ -6,7 +6,7 @@
              xmlns:viewmodels="clr-namespace:TT_Lab.ViewModels.Editors"
              x:DataType="viewmodels:ChunkEditorViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Views.Editors.ChunkEditorView">
+             x:Class="TT_Lab.Views.Editors.ChunkEditorView" x:ClassModifier="internal">
     <Grid RowDefinitions="217*,5,228*" ColumnDefinitions="40*,5,119*,5,40*">
         <controls:GroupBox Grid.RowSpan="3" Header="Chunk tree">
             <TreeView x:Name="ChunkTreeView" Margin="0"

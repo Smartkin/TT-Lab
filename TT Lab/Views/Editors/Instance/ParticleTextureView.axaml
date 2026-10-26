@@ -6,7 +6,7 @@
              xmlns:labControls="clr-namespace:TT_Lab.Controls"
              x:DataType="instance:ParticleTextureViewModel"
              mc:Ignorable="d" d:DesignWidth="320" d:DesignHeight="420"
-             x:Class="TT_Lab.Views.Editors.Instance.ParticleTextureView">
+             x:Class="TT_Lab.Views.Editors.Instance.ParticleTextureView" x:ClassModifier="internal">
     <UserControl.Styles>
         <Style Selector="Button.page">
             <Setter Property="Padding" Value="2"/>

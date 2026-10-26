@@ -4,7 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Controls.CheckedMenuItem">
+             x:Class="TT_Lab.Controls.CheckedMenuItem" x:ClassModifier="internal">
     <controls:GroupBox>
         <UniformGrid Columns="2">
             <CheckBox IsChecked="True" HorizontalAlignment="Right"></CheckBox>

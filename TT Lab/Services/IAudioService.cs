@@ -5,7 +5,7 @@ using SoundFlow.Structs;
 
 namespace TT_Lab.Services;
 
-public interface IAudioService
+internal interface IAudioService
 {
     SoundPlayer CreateSoundPlayer(MemoryStream audio);
 }

@@ -10,7 +10,7 @@
              xmlns:chunkLinks="clr-namespace:TT_Lab.Views.Editors.Instance.ChunkLinks"
              x:DataType="viewModels:LinkViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Views.Editors.Instance.ChunkLinks.LinkView">
+             x:Class="TT_Lab.Views.Editors.Instance.ChunkLinks.LinkView" x:ClassModifier="internal">
     <ScrollViewer>
         <StackPanel>
             <composite:ResourceBrowserOpener IncludeEmptyResourceInBrowse="False" BrowserName="Linked Chunk" LinkedResource="{Binding Path}" BrowseType="{x:Type assets:LevelChunk}"/>

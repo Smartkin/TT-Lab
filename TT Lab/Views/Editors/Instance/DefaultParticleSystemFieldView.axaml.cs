@@ -4,7 +4,7 @@ using TT_Lab.ViewModels.Editors.Instance;
 
 namespace TT_Lab.Views.Editors.Instance;
 
-public partial class DefaultParticleSystemFieldView : DocumentBaseView<DefaultParticleSystemFieldViewModel>
+internal partial class DefaultParticleSystemFieldView : DocumentBaseView<DefaultParticleSystemFieldViewModel>
 {
     public DefaultParticleSystemFieldView()
     {

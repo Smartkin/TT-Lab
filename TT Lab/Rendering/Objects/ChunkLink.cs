@@ -9,9 +9,9 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.Rendering.Objects;
 
-public class ChunkLink : EditableObject
+internal class ChunkLink : EditableObject
 {
-    public override bool IsSelectable => false;
+    internal override bool IsSelectable => false;
     
     private readonly AssetData.Instance.ChunkLink _chunkLinkData;
 
@@ -22,7 +22,7 @@ public class ChunkLink : EditableObject
         SetupScenery();
     }
 
-    protected override void InitSceneTransform()
+    private protected override void InitSceneTransform()
     {
         Pos = _chunkLinkData.ChunkMatrix.ToGlm().Column3.xyz;
         var angles = _chunkLinkData.ChunkMatrix.ToGlm().ToQuaternion.EulerAngles;

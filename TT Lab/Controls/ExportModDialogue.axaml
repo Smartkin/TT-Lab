@@ -6,7 +6,7 @@
         xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
         x:DataType="mods:ExportModViewModel"
         mc:Ignorable="d" d:DesignWidth="780" d:DesignHeight="700"
-        x:Class="TT_Lab.Controls.ExportModDialogue"
+        x:Class="TT_Lab.Controls.ExportModDialogue" x:ClassModifier="internal"
         Title="Export Mod" Width="780" Height="700" MinWidth="560" MinHeight="460" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
     <controls:GroupBox>
         <Grid Margin="8" RowDefinitions="*,Auto,Auto">

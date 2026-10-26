@@ -14,7 +14,7 @@ namespace TT_Lab.ViewModels.Editors;
 /// <summary>
 /// A whole number, of whatever width the property has, picked from the values the game gives a meaning to
 /// </summary>
-public partial class ChoiceFieldViewModel : DocumentDataViewModel<object>
+internal partial class ChoiceFieldViewModel : DocumentDataViewModel<object>
 {
     private readonly Func<IReadOnlyList<NamedChoice>> _listChoices;
     private readonly Func<int, NamedChoice> _find;

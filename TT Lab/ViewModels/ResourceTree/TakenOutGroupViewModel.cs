@@ -8,7 +8,7 @@ namespace TT_Lab.ViewModels.ResourceTree;
 /// A chunk's row's group of the instances it owns and doesn't list (taken out of it, <see cref="ChunkTakeOut"/>), the only rows of a chunk's
 /// resources the tree has: Put back puts them among the chunk's resources again
 /// </summary>
-public sealed class TakenOutGroupViewModel : ResourceTreeElementViewModel
+internal sealed class TakenOutGroupViewModel : ResourceTreeElementViewModel
 {
     internal TakenOutGroupViewModel(LevelChunk chunk, Folder chunkFolder, IReadOnlyList<IAsset> takenOut, ResourceTreeElementViewModel parent)
         : base(GroupOf(chunk, chunkFolder, takenOut), parent)

@@ -11,7 +11,7 @@ namespace TT_Lab.Rendering.Objects;
 /// What a scenery light shows next to its icon, in its color: a directional light's arrow the way its light goes, a point light's reach
 /// (where its falloff halves its intensity) and a spot light's cones out to it
 /// </summary>
-public sealed class SceneryLightVisual : Renderable, IPrimitiveRenderable
+internal sealed class SceneryLightVisual : Renderable, IPrimitiveRenderable
 {
     private const float ArrowLength = 3.0f;
     // Spot lights without a falloff light everything they shine at, their cones are drawn this long
@@ -128,7 +128,7 @@ public sealed class SceneryLightVisual : Renderable, IPrimitiveRenderable
 /// A light's direction turned by the gizmo: the light's rotation turns +Z to its direction, which keeps its length (the game lights by
 /// it as it is) and its W
 /// </summary>
-public sealed class LightDirectionRotation(PropertyNode direction) : IRotationConverter
+internal sealed class LightDirectionRotation(PropertyNode direction) : IRotationConverter
 {
     public quat ToRotation(object? data)
     {

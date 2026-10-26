@@ -12,7 +12,7 @@
         xmlns:avaloniaEdit="https://github.com/avaloniaui/avaloniaedit"
         x:Name="MainApplication"
         mc:Ignorable="d"
-        x:Class="TT_Lab.Views.ShellView"
+        x:Class="TT_Lab.Views.ShellView" x:ClassModifier="internal"
         x:DataType="viewmodels:ShellViewModel"
         Title="{Binding WindowTitle}" Height="720" Width="1280" MinWidth="854" MinHeight="480">
     <Window.Styles>

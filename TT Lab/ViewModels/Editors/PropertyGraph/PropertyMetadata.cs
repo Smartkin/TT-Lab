@@ -5,7 +5,7 @@ using TT_Lab.Attributes;
 
 namespace TT_Lab.ViewModels.Editors.PropertyGraph;
 
-public record PropertyMetadata : EditorMetadata
+internal record PropertyMetadata : EditorMetadata
 {
     private static readonly Dictionary<string, List<IFieldChange>> NoReactors = [];
 

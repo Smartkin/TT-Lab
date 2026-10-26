@@ -11,7 +11,7 @@ namespace TT_Lab.AgentLab;
 /// <summary>
 /// Registry with the built-in grammars and themes plus the AgentLab grammar
 /// </summary>
-public class AgentLabRegistryOptions(ThemeName theme) : IRegistryOptions
+internal class AgentLabRegistryOptions(ThemeName theme) : IRegistryOptions
 {
     public const string ScopeName = "source.agentlab";
     private const string GrammarResource = "TT_Lab.AgentLab.agentlab.tmLanguage.json";

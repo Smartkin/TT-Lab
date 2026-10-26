@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Composite;
 
 namespace TT_Lab.Views.Composite;
 
-public partial class Matrix4View : BurnBridgeControl<Matrix4ViewModel>
+internal partial class Matrix4View : BurnBridgeControl<Matrix4ViewModel>
 {
     public Matrix4View()
     {

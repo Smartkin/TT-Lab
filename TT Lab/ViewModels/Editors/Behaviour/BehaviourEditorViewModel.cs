@@ -8,7 +8,7 @@ using TT_Lab.ViewModels.Editors.PropertyGraph;
 namespace TT_Lab.ViewModels.Editors.Behaviour;
 
 // What a behaviour graph's editor shows in the document's side pane
-public enum BehaviourEditorMode
+internal enum BehaviourEditorMode
 {
     Code,
     Blueprint,
@@ -20,7 +20,7 @@ public enum BehaviourEditorMode
 /// sharing the document's session of the script (<see cref="BehaviourScriptSession"/>); inline in an inspector (a graph under a link) the
 /// code alone, checked by itself
 /// </summary>
-public class BehaviourEditorViewModel : DocumentDataViewModel<string>
+internal class BehaviourEditorViewModel : DocumentDataViewModel<string>
 {
     private BehaviourScriptSession? _session;
     private BlueprintViewModel? _blueprint;
@@ -142,7 +142,7 @@ public class BehaviourEditorViewModel : DocumentDataViewModel<string>
     // Neither half shrinks to nothing
     private static double SplitOf(double split) => double.IsFinite(split) ? Math.Clamp(split, 0.1, 0.9) : 0.5;
 
-    public override bool CanClose() => Code.CanClose();
+    internal override bool CanClose() => Code.CanClose();
 
     protected override void OnClosed(CompositeDisposable disposables)
     {

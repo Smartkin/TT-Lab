@@ -46,7 +46,7 @@ using Vector2 = System.Numerics.Vector2;
 
 namespace TT_Lab.ViewModels.Editors;
 
-public class ChunkEditorViewModel :
+internal class ChunkEditorViewModel :
     Conductor<IScreen>.Collection.AllActive,
     IEditorViewModel,
     IInputListener,

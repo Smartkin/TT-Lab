@@ -26,7 +26,7 @@ using Twinsanity.TwinsanityInterchange.Enumerations;
 
 namespace TT_Lab.ViewModels;
 
-public sealed record ViewportMenuEntry(string Header, Action? Action = null, bool IsEnabled = true, bool IsSeparator = false)
+internal sealed record ViewportMenuEntry(string Header, Action? Action = null, bool IsEnabled = true, bool IsSeparator = false)
 {
     public static readonly ViewportMenuEntry Separator = new(string.Empty, IsSeparator: true);
 
@@ -40,7 +40,7 @@ public sealed record ViewportMenuEntry(string Header, Action? Action = null, boo
 }
 
 // The menu a right click on the scene opens: instances to make at the cursor, put where the click hit the collision
-public partial class ViewportViewModel
+internal partial class ViewportViewModel
 {
     private const string WumpaName = "WUMPA";
 

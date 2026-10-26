@@ -10,7 +10,7 @@ namespace TT_Lab.Controls;
 /// A sound's waveform with its loop shaded between two handles, the samples after the loop (never played) dimmed and where playback is.
 /// Dragging a handle moves that end of the loop, clicking or dragging anywhere else moves playback there
 /// </summary>
-public class SoundWaveform : Control
+internal class SoundWaveform : Control
 {
     public static readonly StyledProperty<short[]?> SamplesProperty = AvaloniaProperty.Register<SoundWaveform, short[]?>(nameof(Samples));
     public static readonly StyledProperty<int> LoopStartProperty = AvaloniaProperty.Register<SoundWaveform, int>(nameof(LoopStart), -1);

@@ -7,7 +7,7 @@ using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Rendering.Objects.SceneInstances;
 
-public class ChunkLinkInstance : SceneInstance
+internal class ChunkLinkInstance : SceneInstance
 {
     public ChunkLinkInstance(EditingContext editingContext, AssetData.Instance.ChunkLink data, IAsset attachedAsset) : base(editingContext, attachedAsset, data)
     {

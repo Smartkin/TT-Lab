@@ -12,7 +12,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
 // What a child behaviour picker offers
-public enum ChildChoiceKind
+internal enum ChildChoiceKind
 {
     None,
     Behaviour,
@@ -21,7 +21,7 @@ public enum ChildChoiceKind
 
 // What a picker offers: a behaviour by the name it's shown by and what the state's parentheses get for it (its name, or its URI where the name
 // finds more than one), an object slot by its name, or none
-public sealed record ChildChoice(string Name, ChildChoiceKind Kind, string? Description, string? Reference = null)
+internal sealed record ChildChoice(string Name, ChildChoiceKind Kind, string? Description, string? Reference = null)
 {
     public string Written => Reference ?? Name;
 
@@ -29,7 +29,7 @@ public sealed record ChildChoice(string Name, ChildChoiceKind Kind, string? Desc
 }
 
 // A card's edits of its state, its rows' by their index: each one step of the document's history through the canvas (BlueprintViewModel.Edit)
-public sealed partial class StateCardViewModel
+internal sealed partial class StateCardViewModel
 {
     private string _renameText = string.Empty;
 

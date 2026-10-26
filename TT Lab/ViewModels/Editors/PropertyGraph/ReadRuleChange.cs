@@ -6,7 +6,7 @@ namespace TT_Lab.ViewModels.Editors.PropertyGraph;
 // What a read rule of the data ([ReadWhen]) does in the inspector: the field is grayed out while the rule says the game doesn't read it, its
 // node's target the owner and its parent's what the owner is in. A plugin's rule that throws leaves the field as it was, logged once
 // (PluginCallbacks)
-public sealed class ReadRuleChange : IFieldChange
+internal sealed class ReadRuleChange : IFieldChange
 {
     private readonly PluginInfo? _owner;
 

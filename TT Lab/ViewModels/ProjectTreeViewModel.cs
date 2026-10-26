@@ -14,7 +14,7 @@ using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.ViewModels;
 
-public class ProjectTreeViewModel : Document, IHandle<ProjectManagerMessage>
+internal class ProjectTreeViewModel : Document, IHandle<ProjectManagerMessage>
 {
     private const string LocateHint = "Locate the asset of the editor last worked in (Alt+Shift+L): its folders open and its row gets picked, or the row "
                                       + "of what holds it when the tree doesn't list it (the chunk's for what's in a chunk's folder)";

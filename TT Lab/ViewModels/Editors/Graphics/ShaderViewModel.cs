@@ -22,7 +22,7 @@ using Vector4 = Twinsanity.TwinsanityInterchange.Common.Vector4;
 namespace TT_Lab.ViewModels.Editors.Graphics;
 
 [JsonObject(MemberSerialization.Fields)]
-public class ShaderViewModel : Conductor<IScreen>.Collection.AllActive, IHaveParentEditor<MaterialViewModel>, ISaveableViewModel<LabShader>, IHaveChildrenEditors
+internal class ShaderViewModel : Conductor<IScreen>.Collection.AllActive, IHaveParentEditor<MaterialViewModel>, ISaveableViewModel<LabShader>, IHaveChildrenEditors
 {
     private String _name = "Shader";
     private TwinShader.Type _type;

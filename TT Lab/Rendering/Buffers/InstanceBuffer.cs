@@ -12,7 +12,7 @@ namespace TT_Lab.Rendering.Buffers;
 /// every frame took more time than drawing them. Everything else is written every frame after them. Lit meshes also get the light set of
 /// the object they're part of, gathered once per object and frame
 /// </summary>
-public sealed class InstanceBuffer(RenderContext context) : IDisposable
+internal sealed class InstanceBuffer(RenderContext context) : IDisposable
 {
     // Has to match LightSet in ModelLayout.vert: the ambient color, then a direction and a color per slot
     private const int FloatsPerLightSet = 4 * (1 + 2 * LightSet.Slots);

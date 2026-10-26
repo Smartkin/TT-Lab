@@ -20,13 +20,13 @@ namespace TT_Lab.ViewModels.ResourceTree;
 
 // TODO: Currently we can't determine if the folder belongs to a chunk.
 // TODO: Need to fix that for proper context menus
-public class FolderElementViewModel : ResourceTreeElementViewModel
+internal class FolderElementViewModel : ResourceTreeElementViewModel
 {
     public FolderElementViewModel(LabURI asset, ResourceTreeElementViewModel? parent = null) : base(asset, parent)
     {
     }
 
-    public override void Init()
+    internal override void Init()
     {
         base.Init();
 
@@ -43,9 +43,9 @@ public class FolderElementViewModel : ResourceTreeElementViewModel
     // The chunk of a chunk's folder
     internal LevelChunk? Chunk => IsChunkFolder ? ((Folder)Asset).Children.Where(AssetManager.Get().DoesAssetExist).Select(AssetManager.Get().GetAsset).OfType<LevelChunk>().FirstOrDefault() : null;
 
-    protected override IAsset MarkedAsset => Chunk ?? Asset;
+    private protected override IAsset MarkedAsset => Chunk ?? Asset;
 
-    public override bool ShowsLock => IsPackageFolder && IsReadOnlyPackageAsset;
+    internal override bool ShowsLock => IsPackageFolder && IsReadOnlyPackageAsset;
 
     /// <summary>
     /// A chunk's row's group of the instances taken out of it, none while there's none
@@ -83,7 +83,7 @@ public class FolderElementViewModel : ResourceTreeElementViewModel
         SetChildren([TakenOut]);
     }
 
-    public override bool IsEnabled => !GetMark().HasFlag(FolderMark.IsPackage) || IsPackageEnabled;
+    internal override bool IsEnabled => !GetMark().HasFlag(FolderMark.IsPackage) || IsPackageEnabled;
 
     public bool IsPackageEnabled
     {

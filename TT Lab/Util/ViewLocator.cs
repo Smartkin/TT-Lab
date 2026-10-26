@@ -8,7 +8,7 @@ using Splat;
 
 namespace TT_Lab.Util;
 
-public class ViewLocator : IRecyclingDataTemplate, IEnableLogger
+internal class ViewLocator : IRecyclingDataTemplate, IEnableLogger
 {
     // The view type each view model type got, so a view showing another view model of the type can be told apart without resolving it
     private readonly Dictionary<Type, Type> _viewTypes = new();

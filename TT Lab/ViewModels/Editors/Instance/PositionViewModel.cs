@@ -10,7 +10,7 @@ using Twinsanity.TwinsanityInterchange.Enumerations;
 
 namespace TT_Lab.ViewModels.Editors.Instance;
 
-public class PositionViewModel : InstanceSectionResourceEditorViewModel
+internal class PositionViewModel : InstanceSectionResourceEditorViewModel
 {
     private Vector4ViewModel position = new();
     private Enums.Layouts layId;

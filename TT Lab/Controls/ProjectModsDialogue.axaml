@@ -6,7 +6,7 @@
         xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
         x:DataType="mods:ProjectModsViewModel"
         mc:Ignorable="d" d:DesignWidth="720" d:DesignHeight="500"
-        x:Class="TT_Lab.Controls.ProjectModsDialogue"
+        x:Class="TT_Lab.Controls.ProjectModsDialogue" x:ClassModifier="internal"
         Title="Mods" Width="720" Height="500" MinWidth="500" MinHeight="320" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
     <controls:GroupBox>
         <Grid Margin="8" RowDefinitions="Auto,*,Auto,Auto">

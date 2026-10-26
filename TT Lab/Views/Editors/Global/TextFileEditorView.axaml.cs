@@ -13,7 +13,7 @@ using TT_Lab.ViewModels.Editors.Global;
 
 namespace TT_Lab.Views.Editors.Global;
 
-public partial class TextFileEditorView : DocumentBaseView<TextFileEditorViewModel>
+internal partial class TextFileEditorView : DocumentBaseView<TextFileEditorViewModel>
 {
     // Glyphs are as tall as the editor's lines, which are bigger while they're shown so the glyphs stay readable
     private const double TextFontSize = 14.0;

@@ -10,7 +10,7 @@ using static Twinsanity.TwinsanityInterchange.Enumerations.Enums;
 
 namespace TT_Lab.ViewModels.Editors.Instance
 {
-    public class CollisionSurfaceViewModel : InstanceSectionResourceEditorViewModel
+    internal class CollisionSurfaceViewModel : InstanceSectionResourceEditorViewModel
     {
         private Layouts layId;
         private SurfaceType surfId;

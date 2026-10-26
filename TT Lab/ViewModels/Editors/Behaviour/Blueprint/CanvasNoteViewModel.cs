@@ -8,7 +8,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 /// <summary>
 /// A note of the layout: text on the canvas, as wide as the layout says and as tall as its text
 /// </summary>
-public sealed partial class CanvasNoteViewModel : BlueprintItemViewModel
+internal sealed partial class CanvasNoteViewModel : BlueprintItemViewModel
 {
     // About the lines of a note of its width, what the minimap and Fit go by
     private const int LineHeight = 18;

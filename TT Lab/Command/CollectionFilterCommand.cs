@@ -7,7 +7,7 @@ using Caliburn.Micro;
 
 namespace TT_Lab.Command;
 
-public class CollectionFilterCommand : ICommand
+internal class CollectionFilterCommand : ICommand
 {
     private readonly Action<object> _filterAction;
 

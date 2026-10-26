@@ -7,7 +7,7 @@ using Avalonia.Xaml.Interactivity;
 
 namespace TT_Lab.ValueConverters;
 
-public class EditableListBoxButtonEnabledConverter : IMultiValueConverter
+internal class EditableListBoxButtonEnabledConverter : IMultiValueConverter
 {
     public Object Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture)
     {

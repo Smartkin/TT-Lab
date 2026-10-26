@@ -6,7 +6,7 @@ using TT_Lab.ViewModels.Composite;
 
 namespace TT_Lab.Views.Composite;
 
-public partial class Vector3View : BurnBridgeControl<Vector3ViewModel>
+internal partial class Vector3View : BurnBridgeControl<Vector3ViewModel>
 {
     [Description("Whether the fields will be vertical or horizontal"), Category("Common Properties")]
     public bool VerticalLayout

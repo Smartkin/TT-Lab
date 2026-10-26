@@ -7,7 +7,7 @@ namespace TT_Lab.Util;
 /// <summary>
 /// Reads the files embedded in TT Lab (shaders, icons, pictures) by their path in the project, the core's (boat guy) where TT Lab has none
 /// </summary>
-public static class LabResources
+internal static class LabResources
 {
     private static readonly EmbeddedFiles Files = new(typeof(LabResources).Assembly);
 

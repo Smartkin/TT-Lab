@@ -9,7 +9,7 @@ using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Rendering.Objects.SceneInstances;
 
-public sealed class ObjectSceneInstance : SceneInstance
+internal sealed class ObjectSceneInstance : SceneInstance
 {
     private readonly TwinSkeletonManager _skeletonManager;
     private readonly MeshService _meshService;

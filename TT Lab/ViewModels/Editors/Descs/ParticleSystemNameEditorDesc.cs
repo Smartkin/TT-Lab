@@ -2,7 +2,7 @@ using TT_Lab.ViewModels.Editors.Instance;
 
 namespace TT_Lab.ViewModels.Editors.Descs;
 
-public record ParticleSystemNameEditorDesc : EditorDesc
+internal record ParticleSystemNameEditorDesc : EditorDesc
 {
     protected override DocumentNodeViewModel ConstructInternal() => new ParticleSystemNameFieldViewModel(Document, Node);
 }

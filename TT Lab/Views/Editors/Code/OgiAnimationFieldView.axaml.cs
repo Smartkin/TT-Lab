@@ -12,7 +12,7 @@ using TT_Lab.ViewModels.Editors.Code;
 
 namespace TT_Lab.Views.Editors.Code;
 
-public partial class OgiAnimationFieldView : DocumentBaseView<OgiAnimationFieldViewModel>
+internal partial class OgiAnimationFieldView : DocumentBaseView<OgiAnimationFieldViewModel>
 {
     // A slot in a narrow inspector still gets a search its animations' names fit in
     private const double MinSearchWidth = 240;

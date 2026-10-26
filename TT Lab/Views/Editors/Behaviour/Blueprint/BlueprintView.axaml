@@ -8,7 +8,7 @@
              x:DataType="blueprint:BlueprintViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
              Focusable="True"
-             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.BlueprintView">
+             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.BlueprintView" x:ClassModifier="internal">
     <!-- The cards' looks: styles here reach every card, row and line once instead of every card's own -->
     <UserControl.Styles>
         <Style Selector="Border.blueprintCard">

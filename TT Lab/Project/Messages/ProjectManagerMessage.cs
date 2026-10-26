@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 
 namespace TT_Lab.Project.Messages
 {
-    public class ProjectManagerMessage
+    internal class ProjectManagerMessage
     {
         public ProjectManagerMessage([CallerMemberName] string? propName = null)
         {

@@ -6,7 +6,7 @@ using Avalonia.Media.Imaging;
 
 namespace TT_Lab.ValueConverters;
 
-public class BitmapImageConverter : IValueConverter
+internal class BitmapImageConverter : IValueConverter
 {
     public Object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {

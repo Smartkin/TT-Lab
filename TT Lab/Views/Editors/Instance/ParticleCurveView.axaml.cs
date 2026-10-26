@@ -3,7 +3,7 @@ using TT_Lab.ViewModels.Editors.Instance;
 
 namespace TT_Lab.Views.Editors.Instance;
 
-public partial class ParticleCurveView : DocumentBaseView<ParticleCurveViewModel>
+internal partial class ParticleCurveView : DocumentBaseView<ParticleCurveViewModel>
 {
     // Keeps state of its own about what it shows
     public override bool CanBeRecycled => false;

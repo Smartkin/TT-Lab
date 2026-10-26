@@ -3,7 +3,7 @@ using System;
 
 namespace TT_Lab.Util
 {
-    public static class MathExtension
+    internal static class MathExtension
     {
         public static T Clamp<T>(this T val, T min, T max) where T : IComparable<T>
         {

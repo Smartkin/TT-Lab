@@ -6,7 +6,7 @@
              xmlns:viewmodels="clr-namespace:TT_Lab.ViewModels.Editors"
              x:DataType="viewmodels:CodeEditorViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Views.Editors.CodeEditorView">
+             x:Class="TT_Lab.Views.Editors.CodeEditorView" x:ClassModifier="internal">
     <DockPanel LastChildFill="True">
         <!-- Under the error: what the compiler leaves out or can't check -->
         <TextBlock x:Name="CodeWarning" DockPanel.Dock="Bottom" Margin="5,0,5,5" Foreground="Goldenrod" FontSize="14" TextWrapping="Wrap" IsVisible="False"/>

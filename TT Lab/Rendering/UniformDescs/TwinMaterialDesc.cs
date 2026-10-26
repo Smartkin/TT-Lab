@@ -5,7 +5,7 @@ using Twinsanity.TwinsanityInterchange.Common.ShaderAnimation;
 
 namespace TT_Lab.Rendering.UniformDescs;
 
-public struct TwinMaterialDesc()
+internal struct TwinMaterialDesc()
 {
     /// <summary>
     /// Fogged by neither version of the game's fog: what the editor draws

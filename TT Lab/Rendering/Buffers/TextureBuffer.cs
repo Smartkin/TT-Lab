@@ -9,7 +9,7 @@ using Silk.NET.OpenGL;
 
 namespace TT_Lab.Rendering.Buffers;
 
-public unsafe class TextureBuffer : IDisposable
+internal unsafe class TextureBuffer : IDisposable
 {
     private readonly RenderContext _renderContext;
     private uint _textureBuffer;

@@ -2,7 +2,7 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Services.Implementations;
 
-public class ActiveChunkService : IActiveChunkService
+internal class ActiveChunkService : IActiveChunkService
 {
     private ChunkEditorViewModel? _currentChunkEditor;
 

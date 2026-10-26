@@ -18,7 +18,7 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views.Editors;
 
-public partial class DocumentModelView : DocumentBaseView<DocumentModelViewModel>
+internal partial class DocumentModelView : DocumentBaseView<DocumentModelViewModel>
 {
     // Two sheets, the front one over the back one
     private const string CopyIcon = "M5.5,4 V1.5 H14.5 V11.5 H12 M2.5,4.5 H11.5 V14.5 H2.5 Z";

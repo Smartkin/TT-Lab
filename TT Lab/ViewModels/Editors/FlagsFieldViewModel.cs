@@ -12,7 +12,7 @@ using TT_Lab.ViewModels.Editors.PropertyGraph;
 
 namespace TT_Lab.ViewModels.Editors;
 
-public class FlagsFieldViewModel : DocumentCompositeViewModel
+internal class FlagsFieldViewModel : DocumentCompositeViewModel
 {
     public override ReactiveCommand<Unit, Unit>? AddCommand => null;
     

@@ -3,7 +3,7 @@ using Avalonia.Interactivity;
 
 namespace TT_Lab.Controls;
 
-public partial class MessageDialogue : Window
+internal partial class MessageDialogue : Window
 {
     public MessageDialogue()
     {

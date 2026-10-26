@@ -17,7 +17,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 /// shows greyed) and its restart. A field commits on Enter or once it's left, the head's parts as they're typed together; a choice right away,
 /// each one step of the document's history through TwinTech's edits of the body
 /// </summary>
-public sealed partial class ConditionEditorViewModel : ReactiveObject, IBodyEditor
+internal sealed partial class ConditionEditorViewModel : ReactiveObject, IBodyEditor
 {
     private static readonly IReadOnlyList<string> ComparisonChoices = [">", "<"];
     private static readonly string DefaultThreshold = AgentLabFormat.Float(TwinBehaviourCondition.DefaultThreshold);

@@ -14,7 +14,7 @@ using TT_Lab.ViewModels;
 
 namespace TT_Lab.Views;
 
-public partial class ViewportView : ReactiveUserControl<ViewportViewModel>, IPrefabDropTarget, IAssetDropTarget
+internal partial class ViewportView : ReactiveUserControl<ViewportViewModel>, IPrefabDropTarget, IAssetDropTarget
 {
     private const double ClickDistance = 4.0;
     private Point? _rightPress;

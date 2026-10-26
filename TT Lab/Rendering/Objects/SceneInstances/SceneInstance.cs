@@ -14,7 +14,7 @@ using TT_Lab.ViewModels.ResourceTree;
 namespace TT_Lab.Rendering.Objects.SceneInstances;
 
 [Flags]
-public enum SupportedTransforms
+internal enum SupportedTransforms
 {
     None = 0,
     Translate = 1 << TransformMode.TRANSLATE,
@@ -22,7 +22,7 @@ public enum SupportedTransforms
     Scale = 1 << TransformMode.SCALE,
 }
     
-public abstract class SceneInstance : IDisposable
+internal abstract class SceneInstance : IDisposable
 {
     private readonly object? _userData;
         

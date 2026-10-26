@@ -20,7 +20,7 @@ using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.ViewModels;
 
-public abstract class ResourceEditorViewModel : Conductor<IScreen>.Collection.AllActive, IEditorViewModel, IDirtyMarker
+internal abstract class ResourceEditorViewModel : Conductor<IScreen>.Collection.AllActive, IEditorViewModel, IDirtyMarker
 {
     protected readonly DirtyTracker DirtyTracker;
         

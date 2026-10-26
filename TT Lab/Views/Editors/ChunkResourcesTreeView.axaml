@@ -5,7 +5,7 @@
              xmlns:editors="clr-namespace:TT_Lab.ViewModels.Editors"
              x:DataType="editors:ChunkResourcesTreeViewModel"
              mc:Ignorable="d" d:DesignWidth="300" d:DesignHeight="400"
-             x:Class="TT_Lab.Views.Editors.ChunkResourcesTreeView">
+             x:Class="TT_Lab.Views.Editors.ChunkResourcesTreeView" x:ClassModifier="internal">
     <TreeView x:Name="Tree"
               ItemsSource="{Binding Folders}"
               SelectedItem="{Binding SelectedRow, Mode=TwoWay}"

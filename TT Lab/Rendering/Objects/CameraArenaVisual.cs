@@ -8,7 +8,7 @@ namespace TT_Lab.Rendering.Objects;
 /// The cylinder a boss camera stands on around its arena's axis: a circle at the arena's floor and at the height it follows the
 /// target up to, drawn in the arena's space
 /// </summary>
-public sealed class CameraArenaVisual : Renderable, IPrimitiveRenderable
+internal sealed class CameraArenaVisual : Renderable, IPrimitiveRenderable
 {
     private const int Segments = 48;
 

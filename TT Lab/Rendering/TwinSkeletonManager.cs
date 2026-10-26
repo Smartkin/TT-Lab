@@ -14,7 +14,7 @@ namespace TT_Lab.Rendering;
 // A joint that doesn't inherit scale (an animation's independent scaling) still moves with its parent's whole transform, its offset
 // gets scaled with the parent, only its own axes leave out the parent's scale. OGI 393's first animation scales the joint above
 // everything to 0.3 and each part to 0.32, and ends on the bind pose at that size
-public sealed class TwinBone : Node
+internal sealed class TwinBone : Node
 {
     private mat4 inverseBindMatrix = mat4.Identity;
     private mat4 bindingMatrix = mat4.Identity;
@@ -62,7 +62,7 @@ public sealed class TwinBone : Node
         return WorldTransform * inverseBindMatrix;
     }
 
-    protected override mat4 CalculateWorldTransform()
+    private protected override mat4 CalculateWorldTransform()
     {
         var parentRotation = Parent is TwinBone parentBone ? parentBone.worldRotation : Parent?.GetRotationQuat() ?? quat.Identity;
         worldRotation = parentRotation * rotation;
@@ -76,7 +76,7 @@ public sealed class TwinBone : Node
     }
 }
 
-public sealed class TwinSkeleton
+internal sealed class TwinSkeleton
 {
     public Dictionary<int, TwinBone> Bones = [];
 
@@ -94,7 +94,7 @@ public sealed class TwinSkeleton
     private static vec3 PositionOf(Renderable bone) => (bone.WorldTransform * new vec4(0.0f, 0.0f, 0.0f, 1.0f)).xyz;
 }
 
-public class TwinSkeletonManager(RenderContext context)
+internal class TwinSkeletonManager(RenderContext context)
 {
     public TwinSkeleton CreateSceneNodeSkeleton(Renderable parentNode, LabURI ogiData)
     {

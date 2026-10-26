@@ -8,7 +8,7 @@ using Twinsanity.TwinsanityInterchange.Common.DynamicScenery;
 
 namespace TT_Lab.Rendering.Objects;
 
-public class DynamicSceneryMesh : Renderable
+internal class DynamicSceneryMesh : Renderable
 {
     private readonly Mesh _mesh;
     private readonly TwinDynamicSceneryAnimation _animation;
@@ -36,9 +36,9 @@ public class DynamicSceneryMesh : Renderable
 
     public mat4 ModelTransform => _mesh.WorldTransform;
 
-    public override bool DoesUpdates => true;
+    internal override bool DoesUpdates => true;
 
-    protected override void UpdateSelf(float delta)
+    private protected override void UpdateSelf(float delta)
     {
         base.UpdateSelf(delta);
         

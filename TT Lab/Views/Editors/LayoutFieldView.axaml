@@ -4,7 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:instance="clr-namespace:TT_Lab.Assets.Instance;assembly=TT Lab.Core"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Views.Editors.LayoutFieldView">
+             x:Class="TT_Lab.Views.Editors.LayoutFieldView" x:ClassModifier="internal">
     <ComboBox HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" PlaceholderText="None" x:Name="LayoutChoices">
         <ComboBox.ItemTemplate>
             <DataTemplate x:DataType="instance:ChunkLayout">

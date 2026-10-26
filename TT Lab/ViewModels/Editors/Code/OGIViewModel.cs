@@ -15,7 +15,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.ViewModels.Editors.Code;
 
-public class OGIViewModel : ResourceEditorViewModel
+internal class OGIViewModel : ResourceEditorViewModel
 {
     private BoundingBoxViewModel _boundingBox = new();
     private BindableCollection<JointViewModel> _joints = new();

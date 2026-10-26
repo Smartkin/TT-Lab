@@ -17,7 +17,7 @@ namespace TT_Lab.ViewModels.Editors.Global;
 /// Plays the save icon's animation on its preview in the document's viewport, like the OGI editor plays its animations. It starts
 /// playing by itself, the console's browser plays the icon all along
 /// </summary>
-public partial class SaveIconAnimationViewModel : DocumentDataViewModel<PS2SaveIcon>
+internal partial class SaveIconAnimationViewModel : DocumentDataViewModel<PS2SaveIcon>
 {
     private readonly Stopwatch _clock = new();
     private DispatcherTimer? _timer;

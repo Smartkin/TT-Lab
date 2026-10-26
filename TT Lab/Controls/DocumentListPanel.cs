@@ -23,7 +23,7 @@ namespace TT_Lab.Controls;
 /// (<see cref="IScrollAnchorProvider"/>): when rows above what's shown turn out taller or shorter than estimated, the scroll viewer moves by
 /// as much and what's shown stays where it is
 /// </summary>
-public class DocumentListPanel : VirtualizingPanel
+internal class DocumentListPanel : VirtualizingPanel
 {
     // Rows made beyond what's shown, above and below, as a share of the shown height: made a step at a time while the UI thread is idle, so
     // expanding a list and scrolling only wait for the rows coming into sight

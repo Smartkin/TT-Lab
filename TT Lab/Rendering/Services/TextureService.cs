@@ -15,7 +15,7 @@ using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.Graphics;
 
 namespace TT_Lab.Rendering.Services;
 
-public class TextureService
+internal class TextureService
 {
     private readonly RenderContext _renderContext;
     private readonly Dictionary<string, TextureBuffer> _textures = [];

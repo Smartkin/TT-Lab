@@ -101,7 +101,7 @@ public static class EnumMembers
     /// <summary>
     /// What the game does with an enum member: its registered hint, else its <see cref="DescriptionAttribute"/>
     /// </summary>
-    public static string? HintOf(Type type, string member) =>
+    internal static string? HintOf(Type type, string member) =>
         _registered.TryGetValue((type, member), out var registered) && registered.Hint != null
             ? registered.Hint
             : type.GetField(member)?.GetCustomAttribute<DescriptionAttribute>()?.Description;
@@ -109,11 +109,17 @@ public static class EnumMembers
     /// <summary>
     /// Whether the game never reads the flag, its check box is left out
     /// </summary>
-    public static bool IsNeverRead(Type type, string member) =>
+    internal static bool IsNeverRead(Type type, string member) =>
         _registered.TryGetValue((type, member), out var registered) && registered.IsNeverRead is { } mark ? mark : NeverRead.Contains((type, member));
 
     /// <summary>
     /// What the game does with an enum value, for its choice's tooltip
     /// </summary>
-    public static IValueConverter HintConverter { get; } = new FuncValueConverter<object?, string?>(value => value is Enum member ? HintOf(member.GetType(), member.ToString()) : null);
+    internal static IValueConverter HintConverter { get; } = new FuncValueConverter<object?, string?>(value => value is Enum member ? HintOf(member.GetType(), member.ToString()) : null);
+}
+
+// The hint converter as XAML's x:Static takes it, which only finds public members (of a type of any access)
+internal static class EnumMemberHints
+{
+    public static IValueConverter Converter => EnumMembers.HintConverter;
 }

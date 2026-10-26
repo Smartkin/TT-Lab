@@ -14,12 +14,12 @@ namespace TT_Lab.ViewModels.Editors;
 /// <summary>
 /// A sample rate the PS2's pitch stands for (the rate times 4096 over 48000, truncated)
 /// </summary>
-public sealed record SampleRateChoice(int Hertz, UInt16 Pitch, string Label);
+internal sealed record SampleRateChoice(int Hertz, UInt16 Pitch, string Label);
 
 /// <summary>
 /// A sound's pitch picked from the rates sounds come in; a pitch that is none of them stays as its own choice until another is picked
 /// </summary>
-public partial class SampleRateFieldViewModel : DocumentDataViewModel<UInt16>
+internal partial class SampleRateFieldViewModel : DocumentDataViewModel<UInt16>
 {
     public static readonly IReadOnlyList<int> KnownRates = [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000];
 

@@ -60,7 +60,7 @@ public static class EditorDescRegistry
 
     // None for a key nothing registered: its values get the editors of their types. Warned about once, but for a plugin's key (one with a
     // '/'), whose editor part may well not be loaded (a core part a mod carries), told at Debug
-    public static Type? TypeOf(string? key)
+    internal static Type? TypeOf(string? key)
     {
         if (string.IsNullOrEmpty(key))
         {
@@ -98,7 +98,7 @@ public static class EditorDescRegistry
         }
     }
 
-    public static EditorDesc GetDesc(DocumentViewModel document, PropertyNode node)
+    internal static EditorDesc GetDesc(DocumentViewModel document, PropertyNode node)
     {
         // A list's elements can have an editor of their own, the list's is the list's
         if (node.Index != null && node.Metadata is { ContainedTypeConstructor: null, EditorParams: { } parameters }

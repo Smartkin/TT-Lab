@@ -9,7 +9,7 @@
              xmlns:vm="clr-namespace:TT_Lab.ViewModels.Editors.Instance"
              x:DataType="vm:TriggerViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Views.Editors.Instance.TriggerView">
+             x:Class="TT_Lab.Views.Editors.Instance.TriggerView" x:ClassModifier="internal">
     <UserControl.Resources>
         <valueConverters:LabUriConverter x:Key="UriConverter"/>
         <valueConverters:FloatConverter x:Key="FloatConverter"/>

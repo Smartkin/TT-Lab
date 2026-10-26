@@ -13,7 +13,7 @@ using TT_Lab.Rendering.Services;
 namespace TT_Lab.Rendering.Objects;
 
 // Its parts are lit by the lights where it is, as the game gathers them per object instance
-public class OGI : Renderable, IPrimitiveRenderable, ILightAnchor
+internal class OGI : Renderable, IPrimitiveRenderable, ILightAnchor
 {
     private static readonly vec4 HullColor = new(0.25f, 0.9f, 0.7f, 0.85f);
     private static readonly vec4 BoneColor = new(1.0f, 0.82f, 0.25f, 1.0f);

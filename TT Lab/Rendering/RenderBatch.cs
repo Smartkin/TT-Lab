@@ -12,7 +12,7 @@ namespace TT_Lab.Rendering;
 /// <summary>
 /// Renderables that write their instances into the frame's instance buffer before any pass gets rendered
 /// </summary>
-public interface IInstancedRenderable
+internal interface IInstancedRenderable
 {
     void PrepareInstances(InstanceBuffer instances);
 }
@@ -20,7 +20,7 @@ public interface IInstancedRenderable
 /// <summary>
 /// Every mesh using the same model, drawn with a single instanced draw per pass
 /// </summary>
-public class RenderBatch : Renderable, IInstancedRenderable
+internal class RenderBatch : Renderable, IInstancedRenderable
 {
     public event Action? RequestPassSwitch;
 
@@ -278,7 +278,7 @@ public class RenderBatch : Renderable, IInstancedRenderable
         }
     }
 
-    protected override void RenderSelf(float delta)
+    private protected override void RenderSelf(float delta)
     {
         if (_instanceCount == 0 && _individualDraws.Count == 0)
         {

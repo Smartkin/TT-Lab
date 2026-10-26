@@ -16,7 +16,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.ViewModels.Editors.Graphics;
 
-public class SkinModelViewModel : ResourceEditorViewModel
+internal class SkinModelViewModel : ResourceEditorViewModel
 {
     private Int32 _selectedMaterial;
     private String _materialName;

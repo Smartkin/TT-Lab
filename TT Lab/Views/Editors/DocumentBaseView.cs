@@ -46,7 +46,9 @@ public abstract class DocumentBaseView<T> : ReactiveUserControl<T>, IRecyclableV
     /// </summary>
     protected virtual bool RebindsOnRecycle => false;
 
-    public void Recycle(object viewModel)
+    void IRecyclableView.Recycle(object viewModel) => Recycle(viewModel);
+
+    internal void Recycle(object viewModel)
     {
         if (!RebindsOnRecycle || _activation == null)
         {
@@ -82,7 +84,7 @@ public abstract class DocumentBaseView<T> : ReactiveUserControl<T>, IRecyclableV
     /// <summary>
     /// Scrolls to the node once the composite's items are laid out, the item may not have a container yet in a virtualized list
     /// </summary>
-    protected static void BringNodeIntoView(ItemsControl items, IList<DocumentNodeViewModel> nodes, NodeScrollRequest? request)
+    private protected static void BringNodeIntoView(ItemsControl items, IList<DocumentNodeViewModel> nodes, NodeScrollRequest? request)
     {
         if (request == null)
         {

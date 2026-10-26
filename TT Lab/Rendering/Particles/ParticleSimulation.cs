@@ -22,7 +22,7 @@ namespace TT_Lab.Rendering.Particles;
 /// thousandths of a unit, angles in 65536ths of a turn, the jibber's frequencies cycles per life, colors bytes with 128 leaving the
 /// texture as it is, and the curves are sampled at 64 steps of the life
 /// </remarks>
-public sealed class ParticleSimulation
+internal sealed class ParticleSimulation
 {
     public const float FrameTime = 1.0f / 60.0f;
     public const float SizeUnit = 1.0f / 10000.0f;
@@ -35,7 +35,7 @@ public sealed class ParticleSimulation
     private const float MaxDelta = 0.1f;
     private const float Turn = 65536.0f;
 
-    public struct Particle
+    internal struct Particle
     {
         /// <summary>
         /// Where it started from the emitter, in the gravity space

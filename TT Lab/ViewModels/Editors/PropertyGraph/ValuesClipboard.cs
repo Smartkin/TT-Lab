@@ -11,7 +11,7 @@ namespace TT_Lab.ViewModels.Editors.PropertyGraph;
 /// Copied values are the system clipboard's text, the JSON of the values: copying text anywhere else replaces them. Without a window
 /// (the tests) the text stays in TT Lab
 /// </summary>
-public static class ValuesClipboard
+internal static class ValuesClipboard
 {
     private static string? _text;
 

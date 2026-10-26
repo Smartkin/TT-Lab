@@ -5,7 +5,7 @@ using Avalonia.Data.Converters;
 
 namespace TT_Lab.ValueConverters;
 
-public class IsContentVisibleConverter : IMultiValueConverter
+internal class IsContentVisibleConverter : IMultiValueConverter
 {
     public static IsContentVisibleConverter Instance { get; } = new();
     

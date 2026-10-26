@@ -22,42 +22,107 @@ namespace TT_Lab.ViewModels.Editors;
 
 public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IActivatableViewModel, ILifecycleNode
 {
-    public event Action? Closed;
+    internal event Action? Closed;
     
-    [Reactive]
     private string _editorName = string.Empty;
-    [Reactive]
+
+    internal string EditorName
+    {
+        get => _editorName;
+        set => this.RaiseAndSetIfChanged(ref _editorName, value);
+    }
+
     private bool _isEditable = true;
+
+    internal bool IsEditable
+    {
+        get => _isEditable;
+        set => this.RaiseAndSetIfChanged(ref _isEditable, value);
+    }
+
     private string? _hint;
-    [Reactive]
     private Avalonia.Controls.Dock _orientation = Avalonia.Controls.Dock.Left;
-    [Reactive]
+
+    internal Avalonia.Controls.Dock Orientation
+    {
+        get => _orientation;
+        set => this.RaiseAndSetIfChanged(ref _orientation, value);
+    }
+
     private Dictionary<string, object> _editorParameters = new();
-    [Reactive]
+
+    internal Dictionary<string, object> EditorParameters
+    {
+        get => _editorParameters;
+        set => this.RaiseAndSetIfChanged(ref _editorParameters, value);
+    }
+
     private int _dataVersion;
-    [Reactive]
+
+    internal int DataVersion
+    {
+        get => _dataVersion;
+        set => this.RaiseAndSetIfChanged(ref _dataVersion, value);
+    }
+
     private bool _isCaptionVisible = true;
+
+    internal bool IsCaptionVisible
+    {
+        get => _isCaptionVisible;
+        set => this.RaiseAndSetIfChanged(ref _isCaptionVisible, value);
+    }
+
     // Marks what got selected somewhere else, like in the viewport
-    [Reactive]
     private bool _isHighlighted;
+
+    internal bool IsHighlighted
+    {
+        get => _isHighlighted;
+        set => this.RaiseAndSetIfChanged(ref _isHighlighted, value);
+    }
+
     // Shown in the document's side pane, with all the room of it, instead of among the other editors
-    [Reactive]
     private bool _isInSidePane;
+
+    internal bool IsInSidePane
+    {
+        get => _isInSidePane;
+        set => this.RaiseAndSetIfChanged(ref _isInSidePane, value);
+    }
+
     // The top of a document or of the inspector, an asset: its values are the whole asset's, copied and pasted from its header
-    [Reactive]
     private bool _isAssetRoot;
-    [Reactive(SetModifier = AccessModifier.Private)]
+
+    internal bool IsAssetRoot
+    {
+        get => _isAssetRoot;
+        set => this.RaiseAndSetIfChanged(ref _isAssetRoot, value);
+    }
+
     private bool _canPasteValues;
-    [Reactive(SetModifier = AccessModifier.Private)]
+
+    internal bool CanPasteValues
+    {
+        get => _canPasteValues;
+        private set => this.RaiseAndSetIfChanged(ref _canPasteValues, value);
+    }
+
     private string _pasteValuesHint = PasteAssetValuesHint;
 
-    public const string CopyAssetValuesHint = "Copy values: the whole asset's, everything but its name, as JSON on the clipboard";
+    internal string PasteValuesHint
+    {
+        get => _pasteValuesHint;
+        private set => this.RaiseAndSetIfChanged(ref _pasteValuesHint, value);
+    }
+
+    internal const string CopyAssetValuesHint = "Copy values: the whole asset's, everything but its name, as JSON on the clipboard";
     private const string PasteAssetValuesHint = "Paste values: the copied asset's into this one, its name stays";
 
     private string _caption = string.Empty;
 
     // What a linked field makes of the node (its presentation) goes over the editor's own caption and hint
-    public string Caption
+    internal string Caption
     {
         get => Property.Presentation?.Caption ?? _caption;
         set
@@ -72,10 +137,10 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
         }
     }
 
-    public string Title => Caption;
+    internal string Title => Caption;
 
     // What a layer has of its own here is said after the editor's own hint
-    public string? Hint
+    internal string? Hint
     {
         get
         {
@@ -123,7 +188,7 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
     
     public PropertyNode Property { get; }
     
-    protected readonly CompositeDisposable FullDeactivationDisposables = new();
+    private protected readonly CompositeDisposable FullDeactivationDisposables = new();
     protected internal DocumentViewModel Document { get; private set; }
     
     private readonly List<ILifecycleNode> _dependencies = [];
@@ -149,8 +214,13 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
         Document = document;
     }
     
-    public IReadOnlyList<ILifecycleNode> Dependencies => _dependencies;
-    public void Initialize()
+    internal IReadOnlyList<ILifecycleNode> Dependencies => _dependencies;
+
+    IReadOnlyList<ILifecycleNode> ILifecycleNode.Dependencies => Dependencies;
+
+    void ILifecycleNode.Initialize() => Initialize();
+
+    internal void Initialize()
     {
         OnInitialized(FullDeactivationDisposables);
     }
@@ -165,14 +235,14 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
         return (T?)editorParameter;
     }
 
-    public void Close()
+    internal void Close()
     {
         Closed?.Invoke();
         OnClosed(FullDeactivationDisposables);
         FullDeactivationDisposables.Dispose();
     }
 
-    public virtual bool CanClose()
+    internal virtual bool CanClose()
     {
         return true;
     }
@@ -186,7 +256,7 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
     /// <summary>
     /// Whether the chunk has a value of its own here, for editors of an asset it shares with other chunks
     /// </summary>
-    public bool IsOverridden
+    internal bool IsOverridden
     {
         get => _isOverridden;
         private set => this.RaiseAndSetIfChanged(ref _isOverridden, value);
@@ -195,7 +265,7 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
     /// <summary>
     /// Editors of a chunk's view of an asset it shares, what they edit becomes the chunk's own value
     /// </summary>
-    public bool CanOverride => GetOverrideTarget() != null;
+    internal bool CanOverride => GetOverrideTarget() != null;
 
     private (SerializableAsset View, string Path)? GetOverrideTarget()
     {
@@ -238,7 +308,7 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
 
     // Links show that the chunk has values of its own in what they link to, which could go unnoticed otherwise. A game's asset's values the
     // project's override has are its own too
-    protected void UpdateIsOverridden()
+    private protected void UpdateIsOverridden()
     {
         var isChunksOwn = false;
         if (Document.PropertyGraph.Overrides is { } overrides)
@@ -271,7 +341,7 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
     /// <summary>
     /// Puts the shared asset's value back in place of the chunk's own
     /// </summary>
-    public void RevertOverride()
+    internal void RevertOverride()
     {
         if (GetOverrideTarget() is not { } target)
         {
@@ -286,7 +356,7 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
     /// <summary>
     /// Makes the chunk's value the shared asset's, for every chunk without a value of its own there
     /// </summary>
-    public void ApplyOverrideToAsset()
+    internal void ApplyOverrideToAsset()
     {
         if (GetOverrideTarget() is not { } target)
         {
@@ -301,7 +371,7 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
     /// <summary>
     /// Puts its values and everything under them on the clipboard as JSON, an asset's top the whole asset's
     /// </summary>
-    public Task CopyValuesAsync()
+    internal Task CopyValuesAsync()
     {
         return ValuesClipboard.WriteTextAsync(IsAssetRoot ? CopiedValues.OfAsset(Property) : CopiedValues.Of(Property));
     }
@@ -309,18 +379,18 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
     /// <summary>
     /// Why the clipboard's values can't be pasted here, none when they can
     /// </summary>
-    public async Task<string?> WhyValuesCantBePastedAsync()
+    internal async Task<string?> WhyValuesCantBePastedAsync()
     {
         return ValuesPaste.WhyNot(CopiedValues.Read(await ValuesClipboard.ReadTextAsync()), Property, IsAssetRoot, IsReadOnly);
     }
 
-    public Task<bool> PasteValuesAsync()
+    internal Task<bool> PasteValuesAsync()
     {
         return ValuesPaste.PasteAsync(Document, Property, IsAssetRoot, IsReadOnly);
     }
 
     // Replaces the links ticked in a dialogue, one undo step, how many got replaced
-    public Task<int> ReplaceLinksAsync()
+    internal Task<int> ReplaceLinksAsync()
     {
         return LinkReplacement.ReplaceAsync(Document, Property);
     }
@@ -328,7 +398,7 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
     /// <summary>
     /// Looks at the clipboard again for what an asset's header shows
     /// </summary>
-    public async Task RefreshPasteStateAsync()
+    internal async Task RefreshPasteStateAsync()
     {
         var whyNot = await WhyValuesCantBePastedAsync();
         CanPasteValues = whyNot == null;
@@ -402,10 +472,10 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
 
     protected virtual void ApplyValidationRules(CompositeDisposable disposables) { }
     
-    protected virtual void ApplyEditorAttributes() {}
+    private protected virtual void ApplyEditorAttributes() {}
 
     [ObservableAsProperty]
-    public Avalonia.Controls.Dock EditorOrientation => _orientation switch
+    internal Avalonia.Controls.Dock EditorOrientation => _orientation switch
     {
         Avalonia.Controls.Dock.Left => Avalonia.Controls.Dock.Right,
         Avalonia.Controls.Dock.Right => Avalonia.Controls.Dock.Left,

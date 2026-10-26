@@ -9,7 +9,7 @@ using Twinsanity.TwinsanityInterchange.Enumerations;
 
 namespace TT_Lab.ViewModels.ResourceTree;
 
-public class InstanceElementGenericViewModel<T> : InstanceElementViewModel where T : SerializableInstance, new()
+internal class InstanceElementGenericViewModel<T> : InstanceElementViewModel where T : SerializableInstance, new()
 {
     public InstanceElementGenericViewModel(LabURI asset, ResourceTreeElementViewModel? parent = null) : base(asset, parent)
     {

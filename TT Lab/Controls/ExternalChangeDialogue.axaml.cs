@@ -8,7 +8,7 @@ namespace TT_Lab.Controls;
 /// <summary>
 /// Asks whether editors with unsaved changes get made again from files another program changed, closing it keeps them as they are
 /// </summary>
-public partial class ExternalChangeDialogue : Window
+internal partial class ExternalChangeDialogue : Window
 {
     private bool _reload;
 

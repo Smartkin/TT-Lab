@@ -4,7 +4,7 @@ using Silk.NET.OpenGL;
 
 namespace TT_Lab.Rendering.Buffers;
 
-public class FrameBuffer(RenderContext renderContext) : IDisposable
+internal class FrameBuffer(RenderContext renderContext) : IDisposable
 {
     private readonly RenderContext _renderContext = renderContext;
     private readonly TextureBuffer? _textureBuffer;

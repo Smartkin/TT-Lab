@@ -11,7 +11,7 @@ namespace TT_Lab.Rendering.Objects;
 /// object gets the rectangle between them as its transform and the corners' place in that is kept, so moving, turning and scaling the wall
 /// keeps whatever shape it has
 /// </summary>
-public sealed class LoadWallCorners : ITransformConverter
+internal sealed class LoadWallCorners : ITransformConverter
 {
     // Replaced as a whole since the wall gets drawn from them on the render thread
     private vec3[] _local = [new(-1, -1, 0), new(1, -1, 0), new(1, 1, 0), new(-1, 1, 0)];
@@ -86,7 +86,7 @@ public sealed class LoadWallCorners : ITransformConverter
 /// <summary>
 /// Quad of a load wall, a child of the object that's transformed to it
 /// </summary>
-public sealed class LoadWallVisual : Renderable, IPrimitiveRenderable
+internal sealed class LoadWallVisual : Renderable, IPrimitiveRenderable
 {
     private static readonly vec4 Color = new(0.3f, 0.85f, 1.0f, 1.0f);
 

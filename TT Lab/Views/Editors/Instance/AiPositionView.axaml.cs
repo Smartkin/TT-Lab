@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Editors.Instance;
 
 namespace TT_Lab.Views.Editors.Instance;
 
-public partial class AiPositionView : BurnBridgeControl<AiPositionViewModel>
+internal partial class AiPositionView : BurnBridgeControl<AiPositionViewModel>
 {
     public AiPositionView()
     {

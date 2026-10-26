@@ -14,7 +14,7 @@ using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 
-public partial class StateCardView : UserControl
+internal partial class StateCardView : UserControl
 {
     private StateCardViewModel? _card;
 

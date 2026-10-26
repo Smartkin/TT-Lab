@@ -18,7 +18,7 @@ using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Views;
 
-public partial class ProjectTreeView : ReactiveUserControl<ProjectTreeViewModel>, IAssetDropTarget
+internal partial class ProjectTreeView : ReactiveUserControl<ProjectTreeViewModel>, IAssetDropTarget
 {
     private const double DragDistance = 6.0;
     // How many layout passes the folders opened on the way to a located row get to make its container in

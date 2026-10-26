@@ -13,7 +13,7 @@ using TT_Lab.Util;
 namespace TT_Lab.Controls;
 
 // A row of Open Asset's results
-public sealed class QuickOpenResult
+internal sealed class QuickOpenResult
 {
     public required IAsset Asset { get; init; }
     public required string Name { get; init; }
@@ -26,7 +26,7 @@ public sealed class QuickOpenResult
 /// Down pick one of the best matches, Enter or a double click opens it, Escape gives up. The assets are read and searched off the UI thread,
 /// a search starts again on every change of what's typed and drops the one before it
 /// </summary>
-public partial class QuickOpenDialogue : Window
+internal partial class QuickOpenDialogue : Window
 {
     // As many as the list shows, the rest only matches worse
     private const int MostShown = 100;

@@ -15,7 +15,7 @@ namespace TT_Lab.Views;
 /// <summary>
 /// What a prefab dragged from the Prefabs panel can be dropped onto, in any of TT Lab's windows
 /// </summary>
-public interface IPrefabDropTarget
+internal interface IPrefabDropTarget
 {
     /// <summary>
     /// Whether the prefab can go onto the part of it under the pointer
@@ -42,7 +42,7 @@ public interface IPrefabDropTarget
 /// <summary>
 /// What takes assets dragged from the project tree: the scene takes game objects, the project tree's folders the assets they can have
 /// </summary>
-public interface IAssetDropTarget
+internal interface IAssetDropTarget
 {
     /// <summary>
     /// Whether the asset can go onto the part of it under the pointer
@@ -71,7 +71,7 @@ public interface IAssetDropTarget
 /// Avalonia's drag and drop on Linux only tells the window the drag started in (the window manager hands that window every pointer event
 /// while the button is down), so a prefab dragged out of a floating Prefabs panel never reached the viewport
 /// </summary>
-public static class PrefabDropTargets
+internal static class PrefabDropTargets
 {
     // While a control keeps the pointer the window only takes the cursor of what's under the pointer when that's the control itself, never
     // one of its rows or another control: the control's cursor, which its rows inherit, reached the window once, as the drag started over a

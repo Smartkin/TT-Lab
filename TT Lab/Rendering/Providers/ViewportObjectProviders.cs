@@ -66,7 +66,7 @@ public static class ViewportObjectProviders
 
     // Every provider class of the assembly, made with its constructor without parameters; one that can't be made or registered is logged and
     // the rest registered (RegistryEntries). An assembly is searched once
-    public static void RegisterFrom(Assembly assembly)
+    internal static void RegisterFrom(Assembly assembly)
     {
         lock (Registering)
         {
@@ -84,7 +84,7 @@ public static class ViewportObjectProviders
     }
 
     // A plugin's provider that throws is logged once, the model shows nothing
-    public static List<ViewportObject> Of(IDocumentModel model, ViewportContext viewportContext, PropertyNode property)
+    internal static List<ViewportObject> Of(IDocumentModel model, ViewportContext viewportContext, PropertyNode property)
     {
         for (var type = model.GetType(); type != null; type = type.BaseType)
         {

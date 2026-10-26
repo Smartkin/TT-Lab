@@ -5,7 +5,7 @@
         xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
         xmlns:local="clr-namespace:TT_Lab.Controls"
         mc:Ignorable="d" d:DesignWidth="520" d:DesignHeight="560"
-        x:Class="TT_Lab.Controls.FolderPickerDialogue"
+        x:Class="TT_Lab.Controls.FolderPickerDialogue" x:ClassModifier="internal"
         Width="560" Height="600" MinWidth="360" MinHeight="300" ShowInTaskbar="False" Topmost="True" WindowStartupLocation="CenterOwner">
     <controls:GroupBox>
         <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="6">

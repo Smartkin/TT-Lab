@@ -13,7 +13,7 @@ using TT_Lab.ViewModels.Composite;
 
 namespace TT_Lab.ViewModels;
 
-public abstract class EditorsViewerViewModel : Document
+internal abstract class EditorsViewerViewModel : Document
 {
     public event Action<TabbedEditorViewModel>? EditorClosed;
 

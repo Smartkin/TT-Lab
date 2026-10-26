@@ -17,7 +17,7 @@
              xmlns:assets1="clr-namespace:TT_Lab.Assets;assembly=TT Lab.Core"
              x:DataType="code:GameObjectViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Views.Editors.Code.GameObjectView">
+             x:Class="TT_Lab.Views.Editors.Code.GameObjectView" x:ClassModifier="internal">
     <UserControl.Resources>
         <valueConverters:LabUriConverter x:Key="UriConverter"/>
         <valueConverters:PrimitiveWrapperBackConverterLabUri x:Key="WrapperConverterLabUri"/>

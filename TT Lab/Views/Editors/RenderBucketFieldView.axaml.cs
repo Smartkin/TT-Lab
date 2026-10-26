@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views.Editors;
 
-public partial class RenderBucketFieldView : DocumentBaseView<RenderBucketFieldViewModel>
+internal partial class RenderBucketFieldView : DocumentBaseView<RenderBucketFieldViewModel>
 {
     public RenderBucketFieldView()
     {

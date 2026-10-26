@@ -7,11 +7,11 @@ using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Controls;
 
-public partial class DeleteAssetDialogue : Window
+internal partial class DeleteAssetDialogue : Window
 {
     OpenDialogueCommand.DialogueResult result;
 
-    public enum DeleteAnswerResult
+    internal enum DeleteAnswerResult
     {
         Yes,
         No

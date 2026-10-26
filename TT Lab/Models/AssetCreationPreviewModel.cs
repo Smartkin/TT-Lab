@@ -8,7 +8,7 @@ using TT_Lab.Util;
 
 namespace TT_Lab.Models;
 
-public class AssetCreationPreviewModel
+internal class AssetCreationPreviewModel
 {
     private readonly IAsset _asset;
 

@@ -12,7 +12,7 @@ namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 /// A line of a card's code, a run per token in its colour: the cheap way a card shows its heads and commands, editors are made only when
 /// something is edited
 /// </summary>
-public class CodeLine : TextBlock
+internal class CodeLine : TextBlock
 {
     public static readonly StyledProperty<ColoredCode?> CodeProperty = AvaloniaProperty.Register<CodeLine, ColoredCode?>(nameof(Code));
 

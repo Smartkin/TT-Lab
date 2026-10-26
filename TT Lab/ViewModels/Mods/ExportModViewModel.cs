@@ -23,7 +23,7 @@ using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 namespace TT_Lab.ViewModels.Mods;
 
 // A mod the project depends on as Export Mod lists it: the range of its versions the mod takes, checked as it's typed
-public sealed class ExportDependencyRow : ReactiveObject
+internal sealed class ExportDependencyRow : ReactiveObject
 {
     private readonly string _version;
     private string _range;
@@ -72,7 +72,7 @@ public sealed class ExportDependencyRow : ReactiveObject
 }
 
 // A version of the game the mod can install on: ticked, the mod names the project's release of it
-public sealed class ExportPlatformRow : ReactiveObject
+internal sealed class ExportPlatformRow : ReactiveObject
 {
     private bool _isIncluded;
     private bool _hasContent;
@@ -118,7 +118,7 @@ public sealed class ExportPlatformRow : ReactiveObject
 }
 
 // A package of the user's: ticked, it goes into the mod as <id>.<package>
-public sealed class ExportPackageRow : ReactiveObject
+internal sealed class ExportPackageRow : ReactiveObject
 {
     private bool _isIncluded;
 
@@ -141,14 +141,14 @@ public sealed class ExportPackageRow : ReactiveObject
 }
 
 // What Export picked: the plan checked last and where the mod goes
-public sealed record ModExportChoice(ExportPlan Plan, string Output);
+internal sealed record ModExportChoice(ExportPlan Plan, string Output);
 
 // Build > Export Mod... (the mods design's 2.1): what the project exports itself as (mod/mod.json, ModInfo), the mods it depends on with their
 // ranges, the versions it installs on with their releases, the user packages it takes, the plugins and the engine changes it carries, where it
 // goes, and the checks (ExportGate) made again a moment after every edit, the game's packages' check of the first one taken as it is (Check
 // again makes every check). Export closes the dialogue with the plan checked last (ModExportChoice), which RunAsync writes as a busy operation
 // of the project
-public sealed partial class ExportModViewModel : ReactiveObject
+internal sealed partial class ExportModViewModel : ReactiveObject
 {
     // How long after an edit the checks are made again
     internal static TimeSpan CheckDelay { get; set; } = TimeSpan.FromMilliseconds(400);

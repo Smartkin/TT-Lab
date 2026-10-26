@@ -13,7 +13,7 @@ namespace TT_Lab.ViewModels.Editors.Instance;
 /// default chunk's, so a level's system may have a default system's name and is played there in its place. A name another system of the
 /// chunk has shows why and isn't taken
 /// </summary>
-public class ParticleSystemNameFieldViewModel(DocumentViewModel document, PropertyNode data, params DocumentNodeViewModel[] dependencies)
+internal class ParticleSystemNameFieldViewModel(DocumentViewModel document, PropertyNode data, params DocumentNodeViewModel[] dependencies)
     : TextFieldViewModel(document, data, dependencies)
 {
     protected override void ApplyValidationRules(CompositeDisposable disposables)

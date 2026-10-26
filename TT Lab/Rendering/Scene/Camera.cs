@@ -6,7 +6,7 @@ using TT_Lab.Rendering.Shaders;
 
 namespace TT_Lab.Rendering.Scene;
 
-public class Camera(RenderContext context) : Renderable(context, "Scene Camera")
+internal class Camera(RenderContext context) : Renderable(context, "Scene Camera")
 {
     private mat4 _projectionMatrix = mat4.Perspective(glm.Radians(60.0f), 1.0f, 1.0f, 100000.0f);
     private readonly RenderContext _context = context;
@@ -34,12 +34,12 @@ public class Camera(RenderContext context) : Renderable(context, "Scene Camera")
         return new FrameCamera(asRendered ? RenderTransform : WorldTransform, _projectionMatrix, _viewportResolution, glm.Radians(_fov));
     }
 
-    public override (String, int)[] GetPriorityPasses()
+    internal override (String, int)[] GetPriorityPasses()
     {
         return [(PassService.EVERY_PASS, int.MinValue)];
     }
 
-    protected override void RenderSelf(float delta)
+    private protected override void RenderSelf(float delta)
     {
         var program = _context.CurrentPass.Program;
         var camera = _context.FrameCamera;

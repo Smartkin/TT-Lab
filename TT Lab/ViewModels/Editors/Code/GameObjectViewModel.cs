@@ -20,7 +20,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 
 namespace TT_Lab.ViewModels.Editors.Code;
 
-public class GameObjectViewModel : ResourceEditorViewModel
+internal class GameObjectViewModel : ResourceEditorViewModel
 {
     private string _name;
     private ITwinObject.ObjectType _type;

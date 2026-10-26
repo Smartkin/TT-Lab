@@ -17,7 +17,7 @@ using TT_Lab.Views;
 namespace TT_Lab.Controls;
 
 // What replaces the ticked links of one kind of asset, none leaves them as they are
-public sealed class LinkKindChoice : INotifyPropertyChanged
+internal sealed class LinkKindChoice : INotifyPropertyChanged
 {
     private int _ticked;
     private LabURI? _picked;
@@ -63,7 +63,7 @@ public sealed class LinkKindChoice : INotifyPropertyChanged
 // Asks which of an asset's links get replaced and with what: a tree of its links to tick, ticking a part ticks every link in it, and
 // a picker for each kind of asset the ticked links take, offering what every ticked link of the kind takes, so one asset never goes
 // into links of two kinds. None when cancelled
-public partial class ReplaceLinksDialogue : Window
+internal partial class ReplaceLinksDialogue : Window
 {
     private readonly LinkChoice? _root;
     private readonly Dictionary<Type, LinkKindChoice> _kinds = [];

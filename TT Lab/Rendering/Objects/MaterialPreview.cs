@@ -8,7 +8,7 @@ namespace TT_Lab.Rendering.Objects;
 /// The material editor's preview: a sphere drawn with the material the way the game's models are, its shaders, blending, scrolling,
 /// animation and deformation included
 /// </summary>
-public sealed class MaterialPreview : Renderable
+internal sealed class MaterialPreview : Renderable
 {
     private readonly MaterialData _material;
     private Mesh _mesh;

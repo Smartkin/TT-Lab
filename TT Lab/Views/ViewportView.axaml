@@ -14,7 +14,7 @@
              mc:Ignorable="d" d:DesignWidth="300" d:DesignHeight="300"
              MinWidth="300"
              MinHeight="300"
-             x:Class="TT_Lab.Views.ViewportView">
+             x:Class="TT_Lab.Views.ViewportView" x:ClassModifier="internal">
     <UserControl.Styles>
         <Style Selector="Button.tool">
             <Setter Property="Background" Value="Transparent"/>

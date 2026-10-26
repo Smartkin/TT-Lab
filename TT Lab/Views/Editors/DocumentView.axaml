@@ -7,7 +7,7 @@
              x:Name="Document"
              x:DataType="viewmodels:DocumentViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Views.Editors.DocumentView">
+             x:Class="TT_Lab.Views.Editors.DocumentView" x:ClassModifier="internal">
     <!-- The one scroll viewer of a document: every editor under it expands downwards, only custom editors that lay out on their own
          (font pages, animation lists) scroll inside it. Code and text editors get the pane on the right, with all of its height -->
     <Grid>

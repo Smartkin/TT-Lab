@@ -5,7 +5,7 @@ using Silk.NET.Core.Contexts;
 
 namespace TT_Lab.Rendering.Native.Linux;
 
-public class LabLinuxNativeContext : IGlContext
+internal class LabLinuxNativeContext : IGlContext
 {
     public void Dispose()
     {

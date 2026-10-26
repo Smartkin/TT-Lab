@@ -13,7 +13,7 @@ using Twinsanity.TwinsanityInterchange.Enumerations;
 
 namespace TT_Lab.ViewModels.Editors.Instance
 {
-    public class AiPositionViewModel : InstanceSectionResourceEditorViewModel
+    internal class AiPositionViewModel : InstanceSectionResourceEditorViewModel
     {
         private readonly IEventAggregator _eventAggregator;
         private Vector4ViewModel _position = new();

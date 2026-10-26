@@ -9,7 +9,7 @@ namespace TT_Lab.Controls;
 /// inspector a bit further up at every click on one. The dropdown scrolls itself before a request gets out of it, the ones that do stop
 /// at their combo box
 /// </summary>
-public static class ComboBoxDropDowns
+internal static class ComboBoxDropDowns
 {
     private static bool _isRegistered;
 

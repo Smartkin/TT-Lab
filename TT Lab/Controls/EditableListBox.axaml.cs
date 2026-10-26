@@ -10,7 +10,7 @@ using Avalonia.Xaml.Interactions.Core;
 
 namespace TT_Lab.Controls;
 
-public class SelectedItemChangedEventArgs(object sender, RoutedEvent @event, object? selectedItem)
+internal class SelectedItemChangedEventArgs(object sender, RoutedEvent @event, object? selectedItem)
     : RoutedEventArgs(@event, sender)
 {
     public T? GetSelectedItem<T>()
@@ -19,9 +19,9 @@ public class SelectedItemChangedEventArgs(object sender, RoutedEvent @event, obj
     }
 }
 
-public delegate void SelectedItemChangedEventHandler(object sender, SelectedItemChangedEventArgs e);
+internal delegate void SelectedItemChangedEventHandler(object sender, SelectedItemChangedEventArgs e);
 
-public partial class EditableListBox : UserControl
+internal partial class EditableListBox : UserControl
 {
     public event SelectedItemChangedEventHandler SelectedItemChanged
     {

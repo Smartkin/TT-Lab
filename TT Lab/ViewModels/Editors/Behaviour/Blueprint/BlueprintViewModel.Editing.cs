@@ -20,7 +20,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 // The blueprint's edits: each one step of the document's history through the session (Apply for the script and the layout together,
 // ApplyLayout for the layout alone), the script changed by TwinTech's edits. What an edit can't do is said in the canvas's notice and changes
 // nothing; while the script doesn't parse nothing is edited
-public sealed partial class BlueprintViewModel
+internal sealed partial class BlueprintViewModel
 {
     internal const string ReadOnlyNotice = "The script doesn't parse: the blueprint is read-only until it does";
     private const string FrameTitle = "Frame";

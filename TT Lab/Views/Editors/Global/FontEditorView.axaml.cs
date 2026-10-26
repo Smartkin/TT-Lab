@@ -7,7 +7,7 @@ using TT_Lab.ViewModels.Editors.Global;
 
 namespace TT_Lab.Views.Editors.Global;
 
-public partial class FontEditorView : DocumentBaseView<FontEditorViewModel>
+internal partial class FontEditorView : DocumentBaseView<FontEditorViewModel>
 {
     // Keeps state of its own about what it shows
     public override bool CanBeRecycled => false;

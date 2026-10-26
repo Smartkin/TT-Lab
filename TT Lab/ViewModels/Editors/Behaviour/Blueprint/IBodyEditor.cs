@@ -4,7 +4,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 /// A node editor of a body's row, open in a flyout anchored to the row (its condition and values, or its commands): made when it's opened, it
 /// follows the script its row shows and the canvas's check of it
 /// </summary>
-public interface IBodyEditor
+internal interface IBodyEditor
 {
     BodyRowViewModel Row { get; }
 

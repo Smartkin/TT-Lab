@@ -23,7 +23,7 @@ using TT_Lab.ViewModels.Interfaces;
 namespace TT_Lab.ViewModels;
 
 // Prefabs: what the selection can be saved as, and placing one at the cursor or where it got dropped. The Prefabs panel drives it
-public partial class ViewportViewModel
+internal partial class ViewportViewModel
 {
     private const string PrefabsHint = "Select an instance, or a part of a resource like a chunk link or an emitter, to save it as a prefab";
 

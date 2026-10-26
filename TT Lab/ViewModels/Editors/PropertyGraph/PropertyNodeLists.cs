@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace TT_Lab.ViewModels.Editors.PropertyGraph;
 
-public static class PropertyNodeLists
+internal static class PropertyNodeLists
 {
     /// <summary>
     /// The list's node made to hold the values: its elements past them taken out, the others set and the missing ones put in, so the

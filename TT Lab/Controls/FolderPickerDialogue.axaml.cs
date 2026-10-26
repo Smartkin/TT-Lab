@@ -17,7 +17,7 @@ namespace TT_Lab.Controls;
 /// <summary>
 /// A folder of the project tree a <see cref="FolderPickerDialogue"/> shows, and why what's moved can't go into it
 /// </summary>
-public sealed class FolderChoice
+internal sealed class FolderChoice
 {
     public required Folder Folder { get; init; }
     public required string Name { get; init; }
@@ -34,7 +34,7 @@ public sealed class FolderChoice
 /// Asks which folder of the project tree something moves into: the tree's folders, the ones it can't go into grayed with the reason
 /// shown when picked. None when cancelled
 /// </summary>
-public partial class FolderPickerDialogue : Window
+internal partial class FolderPickerDialogue : Window
 {
     private readonly Button? _ok;
     private Folder? _answer;

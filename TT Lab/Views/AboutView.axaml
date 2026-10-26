@@ -6,7 +6,7 @@
         xmlns:viewmodels="clr-namespace:TT_Lab.ViewModels"
         x:DataType="viewmodels:AboutViewModel"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-        x:Class="TT_Lab.Views.AboutView"
+        x:Class="TT_Lab.Views.AboutView" x:ClassModifier="internal"
         Title="About TT Lab"
         Height="450" Width="900" CanResize="False" CanMinimize="True" CanMaximize="False" WindowStartupLocation="CenterOwner">
     <Window.Styles>

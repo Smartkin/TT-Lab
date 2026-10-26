@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Editors.Instance.ChunkLinks;
 
 namespace TT_Lab.Views.Editors.Instance.ChunkLinks;
 
-public partial class LinkView : BurnBridgeControl<LinkViewModel>
+internal partial class LinkView : BurnBridgeControl<LinkViewModel>
 {
     public LinkView()
     {

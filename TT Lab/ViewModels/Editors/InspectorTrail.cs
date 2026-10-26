@@ -8,7 +8,7 @@ namespace TT_Lab.ViewModels.Editors;
 /// <summary>
 /// A node of the inspector's trail as the inspector's header shows it: an asset by its name, an element by its name or index
 /// </summary>
-public sealed record InspectorCrumb(int Index, PropertyNode Node, string Caption, string Hint, bool IsCurrent)
+internal sealed record InspectorCrumb(int Index, PropertyNode Node, string Caption, string Hint, bool IsCurrent)
 {
     public bool HasSeparator => Index > 0;
 
@@ -34,7 +34,7 @@ public sealed record InspectorCrumb(int Index, PropertyNode Node, string Caption
 /// What the inspector went through by following links from what got picked, like a browser's history: the inspected node and the ones
 /// before and after it. Picking something else to inspect starts it over
 /// </summary>
-public sealed class InspectorTrail
+internal sealed class InspectorTrail
 {
     private readonly List<PropertyNode> _nodes = [];
 

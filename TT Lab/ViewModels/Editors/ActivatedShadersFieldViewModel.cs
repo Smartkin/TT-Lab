@@ -12,13 +12,13 @@ using Twinsanity.TwinsanityInterchange.Enumerations;
 
 namespace TT_Lab.ViewModels.Editors;
 
-public sealed record ShaderTypeItem(string Name, bool IsUsed, string? Hint);
+internal sealed record ShaderTypeItem(string Name, bool IsUsed, string? Hint);
 
 /// <summary>
 /// The shader types a material's activated shaders stand for, each ticked when one of the material's shaders has it. The stored bits can't
 /// tell them apart (StandardUnlit and UnlitBillboard share one) and building writes them from the shaders anyway
 /// </summary>
-public partial class ActivatedShadersFieldViewModel : DocumentDataViewModel<object>
+internal partial class ActivatedShadersFieldViewModel : DocumentDataViewModel<object>
 {
     // The types the game gives a bit, then the ones a shader has without one
     private static readonly TwinShader.Type[] TypesWithBits = Enum.GetValues<TwinShader.Type>()

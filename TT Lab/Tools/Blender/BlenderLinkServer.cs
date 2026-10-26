@@ -23,7 +23,7 @@ namespace TT_Lab.Tools.Blender;
 /// folder that only the user can read, written again whenever another project gets opened and deleted when TT Lab quits. Every Blender
 /// linking is a session of its own
 /// </summary>
-public sealed class BlenderLinkServer : IDisposable
+internal sealed class BlenderLinkServer : IDisposable
 {
     private readonly ProjectManager _projects;
     private readonly List<BlenderLinkSession> _sessions = [];

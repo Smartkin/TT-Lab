@@ -26,7 +26,7 @@ using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.Views.Editors;
 
-public partial class CodeEditorView : DocumentBaseView<CodeEditorViewModel>
+internal partial class CodeEditorView : DocumentBaseView<CodeEditorViewModel>
 {
     private static readonly string[] MonospaceFonts =
     [

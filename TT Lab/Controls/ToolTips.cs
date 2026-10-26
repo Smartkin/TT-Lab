@@ -14,7 +14,7 @@ namespace TT_Lab.Controls;
 /// than its window went on past the window's edge where it couldn't be read (the PCSX2 arguments' in the Preferences). Tooltips wrap their
 /// text within a reading width and the width of the window they're in
 /// </summary>
-public static class ToolTips
+internal static class ToolTips
 {
     public const double ReadingWidth = 480;
     // Some of the window on either side, the popup gets placed within the window

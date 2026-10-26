@@ -3,7 +3,7 @@
              xmlns:blueprint="clr-namespace:TT_Lab.ViewModels.Editors.Behaviour.Blueprint"
              xmlns:views="clr-namespace:TT_Lab.Views.Editors.Behaviour.Blueprint"
              x:DataType="blueprint:CommandEditorViewModel"
-             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.CommandEditorView">
+             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.CommandEditorView" x:ClassModifier="internal">
     <!-- A command's line: its handle drags it to another place, its X takes it out -->
     <Grid ColumnDefinitions="14,*,Auto">
         <Border x:Name="Handle" Grid.Column="0" Background="Transparent" Cursor="SizeNorthSouth" IsVisible="{Binding !IsNew}" VerticalAlignment="Top"

@@ -72,7 +72,7 @@ public abstract partial class DocumentNodeViewModel
     /// What the value is of a layer's own, none when it's no layer's: the chunk's own value, the project's override of the game's value
     /// (with the game's), or both
     /// </summary>
-    public string? OverrideHint
+    internal string? OverrideHint
     {
         get
         {
@@ -150,13 +150,13 @@ public abstract partial class DocumentNodeViewModel
     /// <summary>
     /// What "Revert to retail" is called here: the value it puts back is the game's, or the mod's whose layer sets it ("Revert to &lt;mod&gt;")
     /// </summary>
-    public string RevertHeader => $"Revert to {Below()}";
+    internal string RevertHeader => $"Revert to {Below()}";
 
     /// <summary>
     /// What reverting every value of the game's asset at the editor's top is called: back to the game's, to the mod's (the one mod whose layer
     /// overrides it, or whose asset it is), or to what its mods make it
     /// </summary>
-    public string RevertAssetHeader => LayeredAsset is { } asset ? $"Revert {asset.Alias} to {AssetBelow(asset)}" : "Revert every value to retail";
+    internal string RevertAssetHeader => LayeredAsset is { } asset ? $"Revert {asset.Alias} to {AssetBelow(asset)}" : "Revert every value to retail";
 
     private static string AssetBelow(IAsset asset)
     {
@@ -227,13 +227,13 @@ public abstract partial class DocumentNodeViewModel
     /// Whether "Revert to retail" is offered: a value of a game's asset the project overrides, or of a chunk's view of a shared asset the game
     /// gives values. An element the project added is offered grayed out
     /// </summary>
-    public bool CanRevertToRetail => GetRetailValue() is { } retail && (retail.Baseline != null || (retail.Current != null && Property.Index != null));
+    internal bool CanRevertToRetail => GetRetailValue() is { } retail && (retail.Baseline != null || (retail.Current != null && Property.Index != null));
 
     /// <summary>
     /// Why the value can't go back to the game's, none when it can: an element the project added (taken out instead), a value that is the
     /// game's (nothing to say)
     /// </summary>
-    public string? WhyNotRevertToRetail()
+    internal string? WhyNotRevertToRetail()
     {
         if (GetRetailValue() is not { } retail)
         {
@@ -251,7 +251,7 @@ public abstract partial class DocumentNodeViewModel
     /// <summary>
     /// Puts the game's value back, everything under it, one step of the document's history
     /// </summary>
-    public void RevertToRetail()
+    internal void RevertToRetail()
     {
         if (GetRetailValue() is not { Baseline: not null } retail || JsonValuesSame(retail.Baseline, retail.Current))
         {
@@ -274,18 +274,18 @@ public abstract partial class DocumentNodeViewModel
     /// <summary>
     /// Whether the editor is a game's asset's top the project overrides, whose header puts every value of the game's back
     /// </summary>
-    public bool CanRevertAssetToRetail => IsAssetRoot && GetLayerTarget() is { Path.Length: 0 } target && Document.PropertyGraph.Layers!.IsLayered(target.Asset);
+    internal bool CanRevertAssetToRetail => IsAssetRoot && GetLayerTarget() is { Path.Length: 0 } target && Document.PropertyGraph.Layers!.IsLayered(target.Asset);
 
     /// <summary>
     /// The game's asset at the editor's top, the one its values go back to the game's of
     /// </summary>
-    public IAsset? LayeredAsset => CanRevertAssetToRetail ? GetLayerTarget()!.Value.Asset : null;
+    internal IAsset? LayeredAsset => CanRevertAssetToRetail ? GetLayerTarget()!.Value.Asset : null;
 
     /// <summary>
     /// Why the asset's values can't go back to the game's, none when they can: it has none of its own, or only its data's file is the
     /// project's (no values to put back, reverting its override takes the file away)
     /// </summary>
-    public string? WhyNotRevertAssetToRetail()
+    internal string? WhyNotRevertAssetToRetail()
     {
         if (LayeredAsset is not { } asset || Document.PropertyGraph.Layers?.OwnValues(asset) is not { IsEmpty: false } own)
         {
@@ -300,7 +300,7 @@ public abstract partial class DocumentNodeViewModel
     /// <summary>
     /// Puts back the game's values of everything the asset's editors show, one step of the document's history
     /// </summary>
-    public void RevertAssetToRetail()
+    internal void RevertAssetToRetail()
     {
         if (LayeredAsset is not { } asset || Document.PropertyGraph.Layers is not { } layers || layers.OwnValues(asset).IsEmpty)
         {

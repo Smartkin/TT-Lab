@@ -21,7 +21,7 @@ using Shader = TT_Lab.Rendering.Shaders.Shader;
 
 namespace TT_Lab.Rendering;
 
-public class RenderContext : IDisposable
+internal class RenderContext : IDisposable
 {
     public GL Gl
     {

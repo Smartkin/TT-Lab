@@ -1,6 +1,6 @@
 ﻿namespace TT_Lab.Command;
 
-public interface ICommand : System.Windows.Input.ICommand
+internal interface ICommand : System.Windows.Input.ICommand
 {
     /// <summary>
     /// Performs the command

@@ -14,7 +14,7 @@ namespace TT_Lab.ViewModels;
 /// <summary>
 /// A chunk of the project the build dialog lets in or leaves out of a build
 /// </summary>
-public sealed partial class BuildChunkRow(LabURI uri, string name, string package, Project.Project.GamePlatform platform) : ReactiveObject
+internal sealed partial class BuildChunkRow(LabURI uri, string name, string package, Project.Project.GamePlatform platform) : ReactiveObject
 {
     public LabURI Uri { get; } = uri;
 
@@ -31,7 +31,7 @@ public sealed partial class BuildChunkRow(LabURI uri, string name, string packag
 /// <summary>
 /// Picks what to build: a profile with the version of the game and the chunks to leave out, kept in the project's profiles folder
 /// </summary>
-public sealed partial class BuildDialogViewModel : ReactiveObject
+internal sealed partial class BuildDialogViewModel : ReactiveObject
 {
     private readonly BuildProfileLibrary _library;
     private readonly List<BuildChunkRow> _chunks;

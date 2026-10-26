@@ -3,7 +3,7 @@ using GlmSharp;
 
 namespace TT_Lab.Rendering;
 
-public readonly record struct Ray(vec3 Origin, vec3 Direction)
+internal readonly record struct Ray(vec3 Origin, vec3 Direction)
 {
     public vec3 GetPoint(float distance) => Origin + Direction * distance;
 }
@@ -12,7 +12,7 @@ public readonly record struct Ray(vec3 Origin, vec3 Direction)
 /// State of a camera for a single frame. Screen positions are in the viewport control's coordinates, the rendered image gets
 /// mirrored horizontally before it's shown and its origin is at the top left corner unlike GL's
 /// </summary>
-public readonly struct FrameCamera
+internal readonly struct FrameCamera
 {
     public FrameCamera(mat4 cameraTransform, mat4 projection, vec2 viewportSize, float fovY)
     {

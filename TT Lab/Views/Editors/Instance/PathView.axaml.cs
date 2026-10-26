@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Editors.Instance;
 
 namespace TT_Lab.Views.Editors.Instance;
 
-public partial class PathView : BurnBridgeControl<PathViewModel>
+internal partial class PathView : BurnBridgeControl<PathViewModel>
 {
     public PathView()
     {
