@@ -8,9 +8,10 @@ versions have the same). Run it in TwinTech/ after changing the JSON (AgentLabSy
 ~ before a parameter or field marks what the game never reads: scripts don't have it, the compiler writes the NTSC tools' 0xCD
 filler there. ~ before a definition marks a command or condition the game has no class for. The old names and the fields a
 parameter had before are refused with an error naming what they are now. What a field, a whole parameter or a condition's
-parameter refers to follows its int (the JSON's Reference, ArgumentReferences and ParameterReference):
+parameter refers to follows its int (the JSON's Reference, ArgumentReferences and ParameterReference; spawns where the game makes
+an instance of the object, which a build brings into the chunks the script runs in):
 
-    int<object, none = 0xFF, any = 0xFFFF, whole, countedBy = "target.objectCount", hanging = "choice.hangingCount"> name : 16"""
+    int<object, none = 0xFF, any = 0xFFFF, whole, spawns, countedBy = "target.objectCount", hanging = "choice.hangingCount"> name : 16"""
 try:
     import json5 as json
 except ImportError:
@@ -47,6 +48,8 @@ def reference(spec):
         parts.append("any = " + spec['Any'])
     if spec.get('Whole'):
         parts.append("whole")
+    if spec.get('Spawns'):
+        parts.append("spawns")
     if spec.get('CountedBy'):
         parts.append("countedBy = " + quoted(spec['CountedBy']))
     if spec.get('Hanging'):

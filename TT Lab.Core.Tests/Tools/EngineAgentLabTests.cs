@@ -223,6 +223,19 @@ public sealed class EngineAgentLabTests
         Assert.DoesNotContain("B", messages.Split('\n').Select(message => message.Split(' ')[0]));
     }
 
+    // Where an addition makes an instance of the object (Spawns) is read and merged like the game's definitions have it, an object's alone
+    [Fact]
+    public void WhereAnAdditionMakesInstancesIsRead()
+    {
+        var merged = Merged("{ \"CommandMap\": { \"700\": { \"Name\": \"MakeRock\", \"Arguments\": [\"int32\"], \"ArgumentNames\": [\"rock\"], " +
+                            "\"ArgumentReferences\": { \"0\": { \"Kind\": \"object\", \"Spawns\": true } } } } }");
+
+        Assert.Empty(merged.Problems);
+        Assert.True(merged.Definitions!.CommandMap["700"].GetReference(0).ToSpec().Spawns);
+        Assert.Contains("Only an object is spawned, not a surface", Messages(ProblemsOf(
+            "\"700\": { \"Name\": \"A\", \"Arguments\": [\"int32\"], \"ArgumentNames\": [\"floor\"], \"ArgumentReferences\": { \"0\": { \"Kind\": \"surface\", \"Spawns\": true } } }")));
+    }
+
     [Fact]
     public void ACommandOfTheAdditionsCompilesInAPs2ScriptAndNotInAnXboxOne()
     {

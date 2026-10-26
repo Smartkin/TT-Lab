@@ -15,12 +15,14 @@ public readonly record struct UnresolvedReference(AgentLabReferenceKind Kind, lo
 
 /// <summary>
 /// The references of a project's script looked up the project's way for the requester (<see cref="ScriptReferences"/>), compiling and
-/// decompiling: what names and strings found, and the values decompiled as numbers because nothing has them. Compiles in parallel share
-/// it through a cached result, so what it keeps is taken under a lock
+/// decompiling: what names and strings found (the objects found where the game makes instances of them apart too), and the values
+/// decompiled as numbers because nothing has them. Compiles in parallel share it through a cached result, so what it keeps is taken under
+/// a lock
 /// </summary>
 public sealed class LabReferenceResolver : IReferenceResolver, IReferenceNameResolver
 {
     private readonly List<ScriptTarget> _resolved = [];
+    private readonly List<ScriptTarget> _spawned = [];
     private readonly List<UnresolvedReference> _unresolved = [];
 
     /// <param name="requester">The script's asset (an object for its command pack), null to look among everything of no variation</param>
@@ -31,7 +33,12 @@ public sealed class LabReferenceResolver : IReferenceResolver, IReferenceNameRes
 
     public IAsset? Requester { get; }
 
-    public AgentLabReferenceLookup Lookup(AgentLabReferenceKind kind, string text, bool isName)
+    public AgentLabReferenceLookup Lookup(AgentLabReferenceKind kind, string text, bool isName) => Lookup(kind, text, isName, false);
+
+    // The compiler's, which tells the places the game makes an instance of the object in
+    public AgentLabReferenceLookup Lookup(AgentLabReferenceSpec spec, string text, bool isName) => Lookup(spec.Kind, text, isName, spec.Spawns);
+
+    private AgentLabReferenceLookup Lookup(AgentLabReferenceKind kind, string text, bool isName, bool spawns)
     {
         var lookup = ScriptReferences.Lookup(Requester, kind, text, isName);
         if (lookup.Target is not { } target)
@@ -42,6 +49,10 @@ public sealed class LabReferenceResolver : IReferenceResolver, IReferenceNameRes
         lock (_resolved)
         {
             _resolved.Add(target);
+            if (spawns)
+            {
+                _spawned.Add(target);
+            }
         }
 
         return AgentLabReferenceLookup.Found(target.Value, lookup.Warning);
@@ -78,9 +89,18 @@ public sealed class LabReferenceResolver : IReferenceResolver, IReferenceNameRes
     }
 
     /// <summary>
-    /// What the script's names and strings found, each once
+    /// What the script's names and strings found, each once, with the objects found where the game makes instances of them
     /// </summary>
-    public ScriptReferenceSet ReferenceSet => ScriptReferenceSet.Of(Resolved);
+    public ScriptReferenceSet ReferenceSet
+    {
+        get
+        {
+            lock (_resolved)
+            {
+                return ScriptReferenceSet.Of(_resolved.ToArray(), _spawned.ToArray());
+            }
+        }
+    }
 
     /// <summary>
     /// The values the decompiler wrote as numbers because nothing has them, in the order it was asked for them

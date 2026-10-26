@@ -58,9 +58,9 @@ public enum AgentLabReferenceForm
 
 /// <summary>
 /// What a value of a script refers to and how the game reads it: the kind of what it names, the values the game gives a meaning of
-/// their own, whether it compares an object's whole ID and, for a slot of a list, the count the game reads the slots below of.
-/// The definitions declare it after an <c>int</c> (<c>int&lt;object, none = 0xFF&gt;</c>), their JSON keeps it as an
-/// <see cref="AgentLabReferenceDef"/>
+/// their own, whether it compares an object's whole ID, whether it makes an instance of the object and, for a slot of a list, the
+/// count the game reads the slots below of. The definitions declare it after an <c>int</c> (<c>int&lt;object, none = 0xFF&gt;</c>),
+/// their JSON keeps it as an <see cref="AgentLabReferenceDef"/>
 /// </summary>
 public sealed class AgentLabReferenceSpec
 {
@@ -83,14 +83,17 @@ public sealed class AgentLabReferenceSpec
     /// <param name="countedBy">For a slot of a list: the parameter (<c>parameter.field</c> for a packed one's field) holding how many
     /// of the list's slots the game reads</param>
     /// <param name="hanging">For a slot of RequestFocus's hanging list: the parameter or field counting that list</param>
-    /// <exception cref="ArgumentException"><paramref name="none"/> and <paramref name="any"/> are the same value, or a
-    /// hanging list without a list's count</exception>
-    public AgentLabReferenceSpec(AgentLabReferenceKind kind, long? none = null, long? any = null, bool whole = false, string countedBy = null, string hanging = null)
-        : this(kind, none, any, whole, countedBy, hanging, null, null)
+    /// <param name="spawns">The game makes an instance of the object there</param>
+    /// <exception cref="ArgumentException"><paramref name="none"/> and <paramref name="any"/> are the same value, a hanging
+    /// list without a list's count, or what's spawned isn't an object</exception>
+    public AgentLabReferenceSpec(AgentLabReferenceKind kind, long? none = null, long? any = null, bool whole = false, string countedBy = null, string hanging = null,
+        bool spawns = false)
+        : this(kind, none, any, whole, countedBy, hanging, spawns, null, null)
     {
     }
 
-    private AgentLabReferenceSpec(AgentLabReferenceKind kind, long? none, long? any, bool whole, string countedBy, string hanging, string noneText, string anyText)
+    private AgentLabReferenceSpec(AgentLabReferenceKind kind, long? none, long? any, bool whole, string countedBy, string hanging, bool spawns, string noneText,
+        string anyText)
     {
         if (none != null && none == any)
         {
@@ -102,12 +105,18 @@ public sealed class AgentLabReferenceSpec
             throw new ArgumentException("A hanging list's slots are only read while the list's count isn't 0, they need the list's count", nameof(hanging));
         }
 
+        if (spawns && kind != AgentLabReferenceKind.Object)
+        {
+            throw new ArgumentException($"Only an object is spawned, not a {KindName(kind)}", nameof(spawns));
+        }
+
         Kind = kind;
         None = none;
         Any = any;
         Whole = whole;
         CountedBy = countedBy;
         Hanging = hanging;
+        Spawns = spawns;
         _noneText = noneText;
         _anyText = anyText;
     }
@@ -131,6 +140,12 @@ public sealed class AgentLabReferenceSpec
     /// Whether the game compares an object's whole ID, not its low 15 bits
     /// </summary>
     public bool Whole { get; }
+
+    /// <summary>
+    /// Whether the game makes an instance of the object there (SpawnResidentAgent, AttachSpring's end, CreateCrateContents, Shoot): a
+    /// chunk running the script has to have the object, which a build brings into it; the other places only compare an object's ID
+    /// </summary>
+    public bool Spawns { get; }
 
     /// <summary>
     /// What a packed field of the reference is when a script leaves it out of its braces: <see cref="None"/>, else
@@ -169,7 +184,7 @@ public sealed class AgentLabReferenceSpec
     /// What the definitions say: their <see cref="AgentLabReferenceDef"/>'s kind and values
     /// </summary>
     /// <exception cref="InvalidDataException">The kind isn't one the definitions name, a value isn't a number, none and any are
-    /// the same, <c>whole</c> isn't an object's or a hanging list has no list's count</exception>
+    /// the same, <c>whole</c> or <c>spawns</c> isn't an object's or a hanging list has no list's count</exception>
     public static AgentLabReferenceSpec Of(AgentLabReferenceDef definition)
     {
         ArgumentNullException.ThrowIfNull(definition);
@@ -185,10 +200,15 @@ public sealed class AgentLabReferenceSpec
             throw new InvalidDataException($"Only an object's ID is compared whole, not a {definition.Kind}'s");
         }
 
+        if (definition.Spawns && kind != AgentLabReferenceKind.Object)
+        {
+            throw new InvalidDataException($"Only an object is spawned, not a {definition.Kind}");
+        }
+
         try
         {
             return new AgentLabReferenceSpec(kind, none, any, definition.Whole, NullIfEmpty(definition.CountedBy), NullIfEmpty(definition.Hanging),
-                NullIfEmpty(definition.None), NullIfEmpty(definition.Any));
+                definition.Spawns, NullIfEmpty(definition.None), NullIfEmpty(definition.Any));
         }
         catch (ArgumentException exception)
         {
@@ -246,6 +266,7 @@ public sealed class AgentLabReferenceSpec
             None = NoneText,
             Any = AnyText,
             Whole = Whole,
+            Spawns = Spawns,
             CountedBy = CountedBy,
             Hanging = Hanging
         }.ToString();

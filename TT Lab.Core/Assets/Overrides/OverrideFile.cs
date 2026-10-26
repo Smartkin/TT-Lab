@@ -54,6 +54,12 @@ public sealed class OverrideFile
 
     public bool IsEmpty => Delta.IsEmpty && Data == null && Sidecars.Values.All(sidecar => sidecar.IsEmpty);
 
+    /// <summary>
+    /// Whether the build reads anything of it: values of the asset or a data file in place of its data. One of nothing but sidecars' changes
+    /// is no layer of the asset for the build (<see cref="GameHash"/>)
+    /// </summary>
+    public bool ChangesWhatsBuilt => !Delta.IsEmpty || Data != null;
+
     public JObject ToJson()
     {
         var json = new JObject
@@ -196,7 +202,7 @@ public sealed class OverrideFile
         try
         {
             var file = Parse(Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF'));
-            if (file.Delta.IsEmpty && file.Data == null)
+            if (!file.ChangesWhatsBuilt)
             {
                 return string.Empty;
             }

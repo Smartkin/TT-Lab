@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.Assets.Code;
+using TT_Lab.Project;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 
@@ -9,14 +11,17 @@ namespace TT_Lab.Assets.Factory;
 
 /// <summary>
 /// What scripts bring into the chunk being built, worked through until nothing new turns up: the objects given and the ones the scripts of
-/// the behaviours given name (a graph's, the graphs it runs and a command sequence's), each resolved into the chunk with its own references
-/// followed by its own resolution
+/// the behaviours given make instances of (a graph's, the graphs it runs and a command sequence's; <see cref="ScriptReferenceSet.SpawnedObjects"/>),
+/// each resolved into the chunk with its own references followed by its own resolution. The objects scripts name where the game only
+/// compares their IDs stay out: the chunk depends on the IDs of what isn't in it alone (<see cref="ChunkResolution.ReferenceValues"/>)
 /// </summary>
 /// <remarks>
 /// An object listing its resources gets its behaviours resolved into the chunk and takes what every object it brings in refers to into its
-/// own lists (<see cref="MergesReferences"/>); a startup object's copy in a level only brings the objects its commands and behaviours name,
-/// its behaviours stay in the startup chunk; a template's graphs come with what they run. The objects come in the order the game's
-/// resolution of an object had them, the ones the scripts name after them in the order they're found
+/// own lists (<see cref="MergesReferences"/>); a startup object's copy in a level only brings the objects its commands and behaviours make
+/// instances of, its behaviours stay in the startup chunk; a template's graphs come with what they run. The objects come in the order the
+/// game's resolution of an object had them, the ones the scripts make instances of after them in the order they're found, and an object
+/// already in the lists isn't added again. What the game makes instances of where the disc had it stays as the game arranged it
+/// (<see cref="MakesWhatTheGameArranged"/>)
 /// </remarks>
 internal sealed class ScriptChunkResources
 {
@@ -25,6 +30,7 @@ internal sealed class ScriptChunkResources
     private readonly ITwinSection _objectsSection;
     private readonly ITwinSection _behavioursSection;
     private readonly LabURI? _owner;
+    private readonly bool _ownerAsOnTheDisc;
     private readonly List<LabURI> _pendingObjects = [];
     private readonly Stack<LabURI> _pendingBehaviours = new();
     private readonly HashSet<LabURI> _knownBehaviours = [];
@@ -41,6 +47,7 @@ internal sealed class ScriptChunkResources
         _objectsSection = codeSection.GetItem<ITwinSection>(Constants.CODE_GAME_OBJECTS_SECTION);
         _behavioursSection = codeSection.GetItem<ITwinSection>(Constants.CODE_BEHAVIOURS_SECTION);
         _owner = owner;
+        _ownerAsOnTheDisc = owner != null && _assets.DoesAssetExist(owner) && IsTheDiscsObjectOfTheChunk(factory, _assets.GetAsset(owner));
         ResolvesBehaviours = resolvesBehaviours;
         MergesReferences = mergesReferences;
     }
@@ -105,13 +112,82 @@ internal sealed class ScriptChunkResources
     }
 
     /// <summary>
-    /// What a script names: its objects and the graphs it runs
+    /// What a script brings in: the objects it makes instances of (but what the game arranged for them) and the graphs it runs
     /// </summary>
-    public void AddReferences(ScriptReferenceSet references)
+    /// <param name="references">What the script names</param>
+    /// <param name="script">Whose script it is: a graph, a command sequence, an object for its commands</param>
+    public void AddReferences(ScriptReferenceSet references, IAsset script)
     {
-        AddObjects(references.Objects);
+        if (!MakesWhatTheGameArranged(script))
+        {
+            AddObjects(references.SpawnedObjects);
+        }
+
         AddBehaviours(references.Graphs);
     }
+
+    /// <summary>
+    /// Whether the objects the owner's script makes instances of are where the game arranged them: the owner is an object the disc had in the
+    /// chunk being built (its item versions, <see cref="ITwinItemFactory.ChunkVersions"/>), and the chunk with everything in it, the owner
+    /// and the script are the game's as the disc had them. The game's own spawning relies on what the game put in its slots, in the chunks it
+    /// loads along and in the default chunk, or happens only where the object is there (coreent's blast door makes its lock for instances of
+    /// other subtypes alone), and its objects list none of it. What the project and mods made or changed, the chunk's own values of what it
+    /// shares and what's in it included, and the game's objects in a chunk the disc didn't have them in, bring it in
+    /// </summary>
+    private bool MakesWhatTheGameArranged(IAsset script) => _ownerAsOnTheDisc && IsAsOnTheDisc(script);
+
+    // An object the disc had in the chunk being built, it and the chunk with everything in it as the disc had them, out of legacy mode
+    private static bool IsTheDiscsObjectOfTheChunk(ITwinItemFactory factory, IAsset gameObject)
+    {
+        if (factory.ChunkVersions == null || !factory.ChunkVersions.TryGetValue((typeof(GameObject), gameObject.ID), out var version) || version != gameObject.URI ||
+            !IsAsOnTheDisc(gameObject) || !(factory.Resolution.IsTheDiscsChunk ??= IsTheDiscsChunk(factory.Chunk?.Chunk)))
+        {
+            return false;
+        }
+
+        // In legacy mode the game's packages are written in place and what the disc had can't be told (what's recorded of it doesn't say
+        // whether a script or a blueprint's layout was written), so the chunk's file depends on the mode
+        var legacy = ProjectContext.Current?.LegacyMode == true;
+        factory.Resolution.LegacyMode = legacy;
+        return !legacy;
+    }
+
+    // The chunk being built and everything in it as the disc had them: the chunk's own values of what it shares are its metadata
+    private static bool IsTheDiscsChunk(LevelChunk? chunk)
+    {
+        if (chunk == null || !IsAsOnTheDisc(chunk))
+        {
+            return false;
+        }
+
+        var assets = AssetManager.Get();
+        return chunk.ChunkResources.All(uri => assets.DoesAssetExist(uri) && IsAsOnTheDisc(assets.GetAsset(uri)));
+    }
+
+    // Of the game's packages with no layer of the project's or a mod's over it that the build reads (a blueprint's layout is none,
+    // OverrideFile.ChangesWhatsBuilt)
+    private static bool IsAsOnTheDisc(IAsset asset)
+    {
+        if (!RetailPackages.IsRetail(asset.Package))
+        {
+            return false;
+        }
+
+        return ProjectContext.Current is not { } project || !project.Overrides.LayersOf(asset.URI, asset.GetType()).Any(layer => layer.Override.ChangesWhatsBuilt);
+    }
+
+    /// <summary>
+    /// The build cache's key of the project's legacy mode in a chunk whose objects the disc had there made what the game arranged, or would
+    /// have out of legacy mode (<see cref="ChunkResolution.ReferenceValues"/>)
+    /// </summary>
+    internal const string LegacyModeKey = "ref:legacy";
+
+    internal static string LegacyModeValue(bool legacy) => legacy ? "on" : "off";
+
+    /// <summary>
+    /// What <see cref="LegacyModeKey"/> is now: the open project's legacy mode, none without a project
+    /// </summary>
+    internal static string? CurrentLegacyModeValue() => ProjectContext.Current is { } project ? LegacyModeValue(project.LegacyMode) : null;
 
     /// <summary>
     /// Resolves the objects found so far into the chunk, and what they bring in while references are merged
@@ -150,7 +226,7 @@ internal sealed class ScriptChunkResources
 
     /// <summary>
     /// Goes through the behaviours found so far, the last found first: a graph resolved into the chunk when behaviours are, what its script
-    /// names taken in; a command sequence what its commands name
+    /// brings in taken in; a command sequence the objects its commands make instances of
     /// </summary>
     public void ResolveBehaviours()
     {
@@ -169,7 +245,11 @@ internal sealed class ScriptChunkResources
                 if (!Sequences.Contains(sequence.URI))
                 {
                     Sequences.Add(sequence.URI);
-                    AddObjects((Known(sequence) ?? ((IAsset)sequence).GetData<BehaviourCommandsSequenceData>().GetReferences(_factory)).Objects);
+                    var references = Known(sequence) ?? ((IAsset)sequence).GetData<BehaviourCommandsSequenceData>().GetReferences(_factory);
+                    if (!MakesWhatTheGameArranged(sequence))
+                    {
+                        AddObjects(references.SpawnedObjects);
+                    }
                 }
 
                 continue;
@@ -182,7 +262,7 @@ internal sealed class ScriptChunkResources
 
             if (behaviour is BehaviourGraph)
             {
-                AddReferences(Known(behaviour) ?? behaviour.GetData<BehaviourGraphData>().GetReferences(_factory));
+                AddReferences(Known(behaviour) ?? behaviour.GetData<BehaviourGraphData>().GetReferences(_factory), behaviour);
             }
         }
     }

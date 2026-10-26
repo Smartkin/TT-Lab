@@ -50,16 +50,17 @@ public readonly record struct ScriptLookup(ScriptTarget? Target, string? Error, 
 
 /// <summary>
 /// What a script's references name, the targets of each kind in the order they were first looked up: what a build brings into the chunks the
-/// script runs in, and what its file depends on
+/// script runs in (the graphs it runs, the objects it makes instances of), and what its file depends on
 /// </summary>
 public sealed class ScriptReferenceSet
 {
-    public static ScriptReferenceSet Empty { get; } = new([]);
+    public static ScriptReferenceSet Empty { get; } = new([], []);
 
-    private ScriptReferenceSet(IReadOnlyList<ScriptTarget> targets)
+    private ScriptReferenceSet(IReadOnlyList<ScriptTarget> targets, IReadOnlyList<LabURI> spawnedObjects)
     {
         Targets = targets;
         Objects = UrisOf(AgentLabReferenceKind.Object);
+        SpawnedObjects = spawnedObjects;
         Graphs = UrisOf(AgentLabReferenceKind.Behaviour);
         Surfaces = UrisOf(AgentLabReferenceKind.CollisionSurface);
         ParticleSystems = targets.Where(target => target.Kind == AgentLabReferenceKind.ParticleSystem).ToList();
@@ -70,7 +71,17 @@ public sealed class ScriptReferenceSet
     /// </summary>
     public IReadOnlyList<ScriptTarget> Targets { get; }
 
+    /// <summary>
+    /// Every object named
+    /// </summary>
     public IReadOnlyList<LabURI> Objects { get; }
+
+    /// <summary>
+    /// The objects named where the game makes instances of them (the definitions' spawns: SpawnResidentAgent, AttachSpring's end,
+    /// CreateCrateContents, Shoot), in the order first named there: what a chunk running the script needs, which a build brings in where
+    /// the game didn't arrange it (<see cref="TT_Lab.Assets.Factory.ScriptChunkResources"/>). The game only compares the IDs of the others
+    /// </summary>
+    public IReadOnlyList<LabURI> SpawnedObjects { get; }
 
     public IReadOnlyList<LabURI> Graphs { get; }
 
@@ -78,10 +89,18 @@ public sealed class ScriptReferenceSet
 
     public IReadOnlyList<ScriptTarget> ParticleSystems { get; }
 
-    public static ScriptReferenceSet Of(IEnumerable<ScriptTarget> targets)
+    /// <param name="targets">What the references found</param>
+    /// <param name="spawned">What of them was found where the game makes an instance of the object</param>
+    public static ScriptReferenceSet Of(IEnumerable<ScriptTarget> targets, IEnumerable<ScriptTarget>? spawned = null)
     {
         var distinct = targets.DistinctBy(target => (target.Kind, target.Asset.URI, target.SystemIndex)).ToList();
-        return distinct.Count == 0 ? Empty : new ScriptReferenceSet(distinct);
+        if (distinct.Count == 0)
+        {
+            return Empty;
+        }
+
+        var spawnedObjects = (spawned ?? []).Where(target => target.Kind == AgentLabReferenceKind.Object).Select(target => target.Asset.URI).Distinct().ToList();
+        return new ScriptReferenceSet(distinct, spawnedObjects);
     }
 
     private IReadOnlyList<LabURI> UrisOf(AgentLabReferenceKind kind) => Targets.Where(target => target.Kind == kind).Select(target => target.Asset.URI).ToList();
@@ -110,6 +129,12 @@ public static class ScriptReferences
     /// and the name
     /// </summary>
     public const string ParticleKeyPrefix = "ref:particle:";
+
+    /// <summary>
+    /// The build cache's key of an object a chunk's scripts name that isn't in the chunk (one the game only compares, or one it makes
+    /// instances of that the game keeps elsewhere): its ID, after the prefix its URI
+    /// </summary>
+    public const string ObjectKeyPrefix = "ref:object:";
 
     private static readonly ConditionalWeakTable<AssetManager, ScopeIndexes> Indexes = new();
 
@@ -355,14 +380,16 @@ public static class ScriptReferences
     }
 
     /// <summary>
-    /// The build cache's value key of what a script found and its value, none for what's an ordinary dependency (objects and graphs, which
-    /// a chunk's file depends on as assets): a collision surface's ID and a default particle system's index, which only change the file
-    /// when they change
+    /// The build cache's value key of what a script found and its value, none for a graph (an ordinary dependency, which a chunk's file
+    /// depends on as an asset): a collision surface's ID, a default particle system's index and an object's ID, which only change the file
+    /// when they change. An object in the chunk is an ordinary dependency too, whose key the chunk leaves out
+    /// (<see cref="TT_Lab.Assets.Factory.ChunkResolution.ReferenceValues"/>)
     /// </summary>
     internal static KeyValuePair<string, string>? CacheValueOf(ScriptTarget target)
     {
         return target.Kind switch
         {
+            AgentLabReferenceKind.Object => new(ObjectKeyPrefix + target.Asset.URI, target.Value.ToString(CultureInfo.InvariantCulture)),
             AgentLabReferenceKind.CollisionSurface => new(SurfaceKeyPrefix + target.Asset.URI, target.Value.ToString(CultureInfo.InvariantCulture)),
             AgentLabReferenceKind.ParticleSystem when target.SystemName != null => new($"{ParticleKeyPrefix}{target.Asset.URI}:{target.SystemName}",
                 target.Value.ToString(CultureInfo.InvariantCulture)),
@@ -371,12 +398,15 @@ public static class ScriptReferences
     }
 
     /// <summary>
-    /// Makes the cache take the value keys of what scripts named (<see cref="CacheValueOf"/>) for what they are now
+    /// Makes the cache take the value keys of what scripts named (<see cref="CacheValueOf"/>) for what they are now, and the legacy mode
+    /// that decided what the chunk's objects make (<see cref="Factory.ScriptChunkResources.LegacyModeKey"/>)
     /// </summary>
     internal static void TrackValues(BuildCache cache)
     {
         cache.TrackValues(SurfaceKeyPrefix, CurrentSurfaceValue);
         cache.TrackValues(ParticleKeyPrefix, CurrentParticleValue);
+        cache.TrackValues(ObjectKeyPrefix, CurrentObjectValue);
+        cache.TrackValues(Factory.ScriptChunkResources.LegacyModeKey, _ => Factory.ScriptChunkResources.CurrentLegacyModeValue());
     }
 
     /// <summary>
@@ -389,6 +419,19 @@ public static class ScriptReferences
         {
             var labUri = new LabURI(uri);
             return assets.DoesAssetExist(labUri) && assets.GetAsset(labUri) is CollisionSurface surface ? surface.ExportTwinID.ToString(CultureInfo.InvariantCulture) : null;
+        }
+    }
+
+    /// <summary>
+    /// What a value key of an object's URI is now: its ID as builds write it, none once it's gone
+    /// </summary>
+    internal static string? CurrentObjectValue(string uri)
+    {
+        var assets = AssetManager.Get();
+        using (assets.Unrecorded())
+        {
+            var labUri = new LabURI(uri);
+            return assets.DoesAssetExist(labUri) && assets.GetAsset(labUri) is GameObject gameObject ? gameObject.ExportTwinID.ToString(CultureInfo.InvariantCulture) : null;
         }
     }
 
@@ -553,11 +596,12 @@ public static class ScriptReferences
         return ScriptLookup.Found(new ScriptTarget(AgentLabReferenceKind.ParticleSystem, systems.Asset, indexes[0], indexes[0]) { SystemName = text });
     }
 
-    // What a name or URI found. A build depends on the objects and graphs its scripts name like on any asset it reads, a collision surface by
-    // its ID alone (a value key)
+    // What a name or URI found. A build depends on the graphs its scripts name like on any asset it reads, on an object or a collision
+    // surface by its ID alone (a value key): the objects a chunk gets of what its scripts make instances of are read by their resolution
+    // (ScriptChunkResources)
     private static ScriptTarget Found(AssetManager assets, AgentLabReferenceKind kind, IAsset asset)
     {
-        if (kind != AgentLabReferenceKind.CollisionSurface)
+        if (kind == AgentLabReferenceKind.Behaviour)
         {
             assets.GetAsset(asset.URI);
         }

@@ -28,8 +28,8 @@ public class AgentLabDefinitionsTests
     private const string Ps2Actions = "ActionDefinitionsPs2.lab";
     private const string XboxActions = "ActionDefinitionsXbox.lab";
 
-    // Made up, LabActionGenerator.py's output below: a list counted by a field with a hanging slot, whole words, an old field, specs
-    // of nothing and a condition with and without a parameter
+    // Made up, LabActionGenerator.py's output below: a list counted by a field with a hanging slot, whole words (one spawning), an old
+    // field, specs of nothing and a condition with and without a parameter
     private const string MadeUp = """
         {
           // Made up
@@ -52,7 +52,7 @@ public class AgentLabDefinitionsTests
                    "ArgumentFields": { "0": [ { "Name": "value", "Bit": 0, "Width": 32, "Type": "int", "Reference": {} } ] },
                    "ArgumentReferences": { "1": { "Whole": false } } },
             "3": { "Name": "Count", "Arguments": ["int32"], "ArgumentNames": ["object"],
-                   "ArgumentReferences": { "0": { "Kind": "object", "None": "0x7FFF", "Any": "0xFFFFFFFF" } } }
+                   "ArgumentReferences": { "0": { "Kind": "object", "None": "0x7FFF", "Any": "0xFFFFFFFF", "Spawns": true } } }
           },
           "Conditions": {
             "0": { "Name": "IsObject", "Parameter": "objectId", "ParameterReference": { "Kind": "object" }, "Description": "objectId: an object ID" },
@@ -88,7 +88,9 @@ public class AgentLabDefinitionsTests
     // Every place a command or condition reads an object's ID, a collision surface's or a particle system's index: the references
     // design's section 1 with R0's answers (DoParticle's system has no none, the mask's unused and boost trails and the skate's
     // eight trails have their trails' none, the lists are counted). The Xbox's own layouts of 8, 112, 54 and 65 have the object
-    // in the word and bits the PS2's have it in (R0's D4), so they're the Xbox's sites too
+    // in the word and bits the PS2's have it in (R0's D4), so they're the Xbox's sites too. The places the game makes an instance of
+    // the object in spawn: the decomp's callers of CreateInstance, SpawnResidentAgent (8, 112), AttachSpring's end (80),
+    // CreateCrateContents (512) and Shoot (548); every other place compares an object's ID
     private static List<(int Command, int Argument, string? Field, string Reference)> Ps2Sites()
     {
         var sites = new List<(int, int, string?, string)>();
@@ -98,11 +100,11 @@ public class AgentLabDefinitionsTests
             sites.Add((command, 4, "system", "<particle, none = 0xFFFF>"));
         }
 
-        sites.AddRange([(8, 6, "id", "<object>"), (112, 6, "id", "<object>"), (10, 0, "system", "<particle>"), (544, 0, "system", "<particle>")]);
+        sites.AddRange([(8, 6, "id", "<object, spawns>"), (112, 6, "id", "<object, spawns>"), (10, 0, "system", "<particle>"), (544, 0, "system", "<particle>")]);
         sites.AddRange([(54, 1, "object", "<object, none = 0xFF>"), (65, 1, "object", "<object, none = 0xFF>"), (55, 9, "id", "<object, any = 0xFFFF>")]);
-        sites.AddRange([(69, 2, "id", "<object, any = 0xFFFF>"), (80, 9, "object", "<object, none = 0xFFFF>"), (164, 0, "object", "<object, any = 0xFFFF, whole>")]);
-        sites.AddRange([(167, 0, "surface", "<surface>"), (171, 0, "objectId", "<object, none = 0xFF>"), (512, 0, "first", "<object, none = 0xFFFF>")]);
-        sites.AddRange([(512, 0, "second", "<object, none = 0xFFFF>"), (548, 5, "id", "<object>"), (577, 2, "object", "<object, any = 0>")]);
+        sites.AddRange([(69, 2, "id", "<object, any = 0xFFFF>"), (80, 9, "object", "<object, none = 0xFFFF, spawns>"), (164, 0, "object", "<object, any = 0xFFFF, whole>")]);
+        sites.AddRange([(167, 0, "surface", "<surface>"), (171, 0, "objectId", "<object, none = 0xFF>"), (512, 0, "first", "<object, none = 0xFFFF, spawns>")]);
+        sites.AddRange([(512, 0, "second", "<object, none = 0xFFFF, spawns>"), (548, 5, "id", "<object, spawns>"), (577, 2, "object", "<object, any = 0>")]);
         foreach (var command in new[] { 557, 564, 565 })
         {
             for (var slot = 0; slot < 6; slot++)
@@ -238,7 +240,7 @@ public class AgentLabDefinitionsTests
         // (kept like every bit of those layouts, written in hex like their other unused fields), the words around it as they were
         var objects = new[]
         {
-            (8, 6, "int<object> id : 16"), (112, 6, "int<object> id : 16"),
+            (8, 6, "int<object, spawns> id : 16"), (112, 6, "int<object, spawns> id : 16"),
             (54, 1, "int<object, none = 0xFF> object : 16"), (65, 1, "int<object, none = 0xFF> object : 16")
         };
         foreach (var (command, argument, declared) in objects)
@@ -317,7 +319,7 @@ public class AgentLabDefinitionsTests
             "int<object, whole, countedBy = \"counts.objectCount\", hanging = \"counts.hangingCount\"> objects1 : 16 }, int<surface, any = -1> surface) \"Focuses on one of the objects\" : 0;\r\n" +
             "action Emit(emission { int<particle, none = 0xFFFF> system : 16, int<object, none = 0xFF, any = 0> object : 16 }, int old [{ int<object> objectId : 32 }]) : 1;\r\n" +
             "action Nothing(plain { int value : 32 }, int whole) : 2;\r\n" +
-            "action Count(int<object, none = 0x7FFF, any = 0xFFFFFFFF> object) : 3;\r\n",
+            "action Count(int<object, none = 0x7FFF, any = 0xFFFFFFFF, spawns> object) : 3;\r\n",
             LabDefinitionsWriter.Actions(madeUp, "Made-up.json"));
         Assert.Equal(Header +
             "condition IsObject(int<object> objectId) \"objectId: an object ID\" : 0;\r\n" +
@@ -350,7 +352,7 @@ public class AgentLabDefinitionsTests
     public void ReferencesAreReadAsWritten()
     {
         const string definitions = "action A(f { int<object, any = 0xffff, whole, none = 5> id : 16, int<particle, countedBy = \"g\"> system : 16 }, int g, " +
-                                   "int<surface, any = -1> surface, int<object, none = -0x10, any = 0xFFFFFFFF> all) : 0;";
+                                   "int<surface, any = -1> surface, int<object, none = -0x10, any = 0xFFFFFFFF> all, int<object, spawns, none = 0xFFFF> made) : 0;";
 
         var field = ParsedField(definitions, "A", "f", "id");
         var id = field.Reference;
@@ -365,11 +367,18 @@ public class AgentLabDefinitionsTests
         Assert.Null(Member<AgentLabReferenceDef>(ParsedParameter(definitions, "A", "f"), "Reference"));
         var spec = id.ToSpec();
         Assert.Equal((AgentLabReferenceKind.Object, (long?)5, (long?)0xFFFF, true, 0xFFFFFFFFu, 5L), (spec.Kind, spec.None, spec.Any, spec.Whole, spec.Mask, spec.LeftOut));
+        Assert.False(spec.Spawns);
+        var made = Member<AgentLabReferenceDef>(ParsedParameter(definitions, "A", "made"), "Reference")!;
+        Assert.True(made.Spawns);
+        Assert.Equal("<object, none = 0xFFFF, spawns>", made.ToString());
+        Assert.Equal((true, false, 0x7FFFu, 0xFFFFL), (made.ToSpec().Spawns, made.ToSpec().Whole, made.ToSpec().Mask, made.ToSpec().LeftOut));
     }
 
     [Theory]
     [InlineData("action A(int<objects> id) : 0;", "An int refers to an object, a surface or a particle system, not objects", 1, 14)]
-    [InlineData("action A(int<object, nothing = 1> id) : 0;", "A reference takes none, any, whole, countedBy or hanging, not nothing", 1, 22)]
+    [InlineData("action A(int<object, nothing = 1> id) : 0;", "A reference takes none, any, whole, spawns, countedBy or hanging, not nothing", 1, 22)]
+    [InlineData("action A(int<particle, spawns> id) : 0;", "Only an object is spawned, not a particle", 1, 24)]
+    [InlineData("action A(int<object, spawns, spawns> id) : 0;", "The reference's spawns is given twice", 1, 30)]
     [InlineData("action A(int<object, none = 1, none = 2> id) : 0;", "The reference's none is given twice", 1, 32)]
     [InlineData("action A(int<surface, whole> id) : 0;", "Only an object's ID is compared whole, not a surface's", 1, 23)]
     [InlineData("action A(int<object, none = 0xFF, any = 255> id) : 0;", "A reference's none and any can't be the same value, 0xFF", 1, 44)]
@@ -439,6 +448,12 @@ public class AgentLabDefinitionsTests
         Assert.Equal((AgentLabReferenceKind.Object, 0x7FFFu, "<object>"), (condition.Kind, condition.Mask, condition.ToString()));
         Assert.Equal("<object, none = 0xFF, any = 0, whole, countedBy = \"a.b\", hanging = \"c\">",
             new AgentLabReferenceSpec(AgentLabReferenceKind.Object, 0xFF, 0, true, "a.b", "c").ToString());
+        Assert.Equal("<object, none = 0xFFFF, spawns>", new AgentLabReferenceSpec(AgentLabReferenceKind.Object, 0xFFFF, spawns: true).ToString());
+
+        // Only the places the game makes an instance of the object in spawn
+        Assert.Equal([true, true, true, true, true, true], new[] { Spec(8, 6, "id"), Spec(112, 6, "id"), Spec(80, 9, "object"), Spec(512, 0, "first"),
+            Spec(512, 0, "second"), Spec(548, 5, "id") }.Select(spec => spec.Spawns));
+        Assert.Equal([false, false, false, false], new[] { message, counter, hanging, condition }.Select(spec => spec.Spawns));
 
         // A spec read from the definitions is written as they declare it: its numbers as they're written, its counts quoted like
         // the descriptions
@@ -453,6 +468,9 @@ public class AgentLabDefinitionsTests
         Assert.Contains("not object, surface or particle", Assert.Throws<InvalidDataException>(() => new AgentLabReferenceDef { Kind = "objects" }.ToSpec()).Message);
         Assert.Contains("not object, surface or particle", Assert.Throws<InvalidDataException>(() => new AgentLabReferenceDef { Kind = "behaviour" }.ToSpec()).Message);
         Assert.Contains("compared whole", Assert.Throws<InvalidDataException>(() => new AgentLabReferenceDef { Kind = "particle", Whole = true }.ToSpec()).Message);
+        Assert.Equal("Only an object is spawned, not a surface", Assert.Throws<InvalidDataException>(() => new AgentLabReferenceDef { Kind = "surface", Spawns = true }.ToSpec()).Message);
+        Assert.Throws<ArgumentException>(() => new AgentLabReferenceSpec(AgentLabReferenceKind.ParticleSystem, spawns: true));
+        Assert.False(new AgentLabReferenceDef { Spawns = true }.IsEmpty);
         Assert.Contains("not a number", Assert.Throws<InvalidDataException>(() => new AgentLabReferenceDef { Kind = "object", None = "0xZZ" }.ToSpec()).Message);
         Assert.Contains("the same value", Assert.Throws<InvalidDataException>(() => new AgentLabReferenceDef { Kind = "object", None = "1", Any = "0x1" }.ToSpec()).Message);
         Assert.Contains("need the list's count", Assert.Throws<InvalidDataException>(() => new AgentLabReferenceDef { Kind = "object", Hanging = "a" }.ToSpec()).Message);
@@ -543,6 +561,7 @@ public class AgentLabDefinitionsTests
         Assert.False(defaults.Lookup(AgentLabReferenceKind.Object, "12", true).IsFound);
         Assert.False(defaults.Lookup(AgentLabReferenceKind.Behaviour, "res://12", false).IsFound);
         Assert.Null(defaults.CheckNumber(AgentLabReferenceKind.ParticleSystem, 9999));
+        Assert.Equal("CRATE_1 can't be resolved without a project", defaults.Lookup(new AgentLabReferenceSpec(AgentLabReferenceKind.Object, spawns: true), "CRATE_1", true).Error);
         var table = new TableReferenceResolver();
         var resolver = new DefaultCompilerResolver(graphs, table);
         Assert.Same(table, resolver.GetReferenceResolver());
@@ -561,6 +580,7 @@ public class AgentLabDefinitionsTests
             .Add(AgentLabReferenceKind.CollisionSurface, "SURF_DEFAULT_0", 0);
 
         Assert.Equal(1, table.Lookup(AgentLabReferenceKind.Object, "CRATE_1", true).Value);
+        Assert.Equal(1, ((IReferenceResolver)table).Lookup(new AgentLabReferenceSpec(AgentLabReferenceKind.Object, spawns: true), "CRATE_1", true).Value);
         Assert.Equal(1, table.Lookup(AgentLabReferenceKind.Object, "res://PS2/CRATE_1", false).Value);
         Assert.Equal(3, table.Lookup(AgentLabReferenceKind.Object, "res://XBOX/TWICE", false).Value);
         Assert.Equal("TWICE names 2 objects (res://PS2/TWICE, res://XBOX/TWICE): write one's URI", table.Lookup(AgentLabReferenceKind.Object, "TWICE", true).Error);

@@ -250,9 +250,9 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
     /// <summary>
     /// What a word, a packed field or a condition's parameter refers to, as the definitions keep it: the kind of what it names (an
     /// object by its ID, a collision surface by its ID, a particle system by its index), the values the game gives a meaning of their
-    /// own, whether it compares an object's whole ID and, for a slot of a list, the count the game reads the slots below of. The
-    /// numbers are text, hex (<c>0xFF</c>) or decimal (<c>-1</c>), written into the definitions as they are; what the compiler and
-    /// decompiler make of it is its <see cref="ToSpec"/>
+    /// own, whether it compares an object's whole ID, whether the game makes an instance of the object and, for a slot of a list, the
+    /// count the game reads the slots below of. The numbers are text, hex (<c>0xFF</c>) or decimal (<c>-1</c>), written into the
+    /// definitions as they are; what the compiler and decompiler make of it is its <see cref="ToSpec"/>
     /// </summary>
     public class AgentLabReferenceDef
     {
@@ -273,6 +273,12 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
         /// </summary>
         public Boolean Whole { get; set; }
         /// <summary>
+        /// The game makes an instance of the object there (SpawnResidentAgent, AttachSpring's end, CreateCrateContents, Shoot), so the
+        /// object has to be loaded wherever the script runs: a build brings it into the chunks the script is built into. Every other
+        /// place only compares an object's ID
+        /// </summary>
+        public Boolean Spawns { get; set; }
+        /// <summary>
         /// For a slot of a list: the command's parameter holding how many of the list's slots the game reads, <c>parameter.field</c>
         /// for a field of a packed one. The list's slots are the command's references counted by it, in the order of the arguments
         /// and their fields
@@ -288,7 +294,7 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
         /// Whether nothing of it is set, which is no reference
         /// </summary>
         [JsonIgnore]
-        public Boolean IsEmpty => String.IsNullOrEmpty(Kind) && String.IsNullOrEmpty(None) && String.IsNullOrEmpty(Any) && !Whole
+        public Boolean IsEmpty => String.IsNullOrEmpty(Kind) && String.IsNullOrEmpty(None) && String.IsNullOrEmpty(Any) && !Whole && !Spawns
                                   && String.IsNullOrEmpty(CountedBy) && String.IsNullOrEmpty(Hanging);
 
         /// <summary>
@@ -335,8 +341,8 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
 
         /// <summary>
         /// The reference as the definitions declare it after an int, <c>&lt;object, none = 0xFF, whole&gt;</c> (the kind, then
-        /// none, any, whole, countedBy and hanging when they're given, the numbers as they're written, the counts quoted like the
-        /// descriptions), empty for one of nothing: what LabActionGenerator.py and <see cref="LabDefinitionsWriter"/> write
+        /// none, any, whole, spawns, countedBy and hanging when they're given, the numbers as they're written, the counts quoted like
+        /// the descriptions), empty for one of nothing: what LabActionGenerator.py and <see cref="LabDefinitionsWriter"/> write
         /// </summary>
         public override String ToString()
         {
