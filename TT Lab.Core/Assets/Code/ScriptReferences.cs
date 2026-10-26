@@ -398,13 +398,15 @@ public static class ScriptReferences
     }
 
     /// <summary>
-    /// Makes the cache take the value keys of what scripts named (<see cref="CacheValueOf"/>) for what they are now
+    /// Makes the cache take the value keys of what scripts named (<see cref="CacheValueOf"/>) for what they are now, and the legacy mode
+    /// that decided what the chunk's objects make (<see cref="Factory.ScriptChunkResources.LegacyModeKey"/>)
     /// </summary>
     internal static void TrackValues(BuildCache cache)
     {
         cache.TrackValues(SurfaceKeyPrefix, CurrentSurfaceValue);
         cache.TrackValues(ParticleKeyPrefix, CurrentParticleValue);
         cache.TrackValues(ObjectKeyPrefix, CurrentObjectValue);
+        cache.TrackValues(Factory.ScriptChunkResources.LegacyModeKey, _ => Factory.ScriptChunkResources.CurrentLegacyModeValue());
     }
 
     /// <summary>

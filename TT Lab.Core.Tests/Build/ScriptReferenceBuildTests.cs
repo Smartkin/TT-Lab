@@ -8,6 +8,7 @@ using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Assets.Overrides;
+using TT_Lab.Blueprints;
 using TT_Lab.Project;
 using TT_Lab.Tests.Support;
 using TT_Lab.Tools.Engine;
@@ -444,34 +445,59 @@ public sealed class ScriptReferenceBuildTests : IDisposable
 
     private ITwinSection BuiltObjects(string level) => BuiltCode(level).GetItem<ITwinSection>(Constants.CODE_GAME_OBJECTS_SECTION);
 
-    private void Place(LevelChunk chunk, GameObject gameObject)
+    private ObjectInstance Place(LevelChunk chunk, GameObject gameObject)
     {
         var instance = _project.Add(new ObjectInstance { Chunk = chunk.AdditionalPath, LayoutID = 0 }, "Instance 0", 0, Project.Ps2Package);
         instance.SetData(new ObjectInstanceData(instance) { ObjectId = gameObject.URI });
         chunk.ChunkResources.Add(instance.URI);
+        return instance;
     }
 
-    // An object the disc had in a chunk makes what the game arranged for it there while it and its script are the game's as the disc had them:
-    // the build brings nothing in for it and adds nothing to its lists (the game's own objects find what they make in the chunks loaded with
-    // them, or only make it where it's there). In a chunk the disc didn't have it in, with its script written in place in legacy mode or with
-    // an override of the project's, it brings in what it makes
-    [Fact]
-    public void WhatTheDiscsObjectsMakeStaysWhereTheGameArrangedIt()
+    // Made the way unpacking makes the game's assets (WriteRetail): written without being recorded as legacy mode's writes
+    private GameObject GameObjectOfTheDisc(string name, UInt32 id, Func<GameObject, GameObjectData>? data = null)
+    {
+        var gameObject = _project.Add(new GameObject(), name, id, Project.Ps2Package);
+        gameObject.SetData(data?.Invoke(gameObject) ?? new GameObjectData(gameObject));
+        return gameObject;
+    }
+
+    private BehaviourGraph GraphOfTheDisc(string name, UInt32 id, string script)
+    {
+        var graph = _project.Add(new BehaviourGraph(), name, id, Project.Ps2Package);
+        graph.SetData(new BehaviourGraphData(graph) { Graph = script });
+        return graph;
+    }
+
+    // A level of the game where DOOR's graph makes LOCK, which the disc had DOOR in, and one the disc didn't have DOOR in, the game's packages
+    // read-only from then on
+    private (LevelChunk Beach, LevelChunk Cave, GameObject Door, GameObject Lock, BehaviourGraph Graph, ObjectInstance Instance) MakeDoorLevels()
     {
         var chunks = new TestChunks(_project, GamePlatform.PS2);
         var (_, levels) = chunks.Make("beach", "cave");
         var (beach, cave) = (levels["beach"], levels["cave"]);
-        // Made the way unpacking makes the game's assets: written without being recorded as legacy mode's writes
-        var lockObject = _project.Add(new GameObject(), "LOCK", 0x51, Project.Ps2Package);
-        lockObject.SetData(new GameObjectData(lockObject));
-        var graph = _project.Add(new BehaviourGraph(), "COM_DOOR", 0x37, Project.Ps2Package);
-        graph.SetData(new BehaviourGraphData(graph) { Graph = Script("COM_DOOR", "", "0", "         CreateCrateContents({first = LOCK}, {});\n") });
-        var door = _project.Add(new GameObject(), "DOOR", 0x62, Project.Ps2Package);
-        door.SetData(new GameObjectData(door) { BehaviourSlots = [graph.URI] });
-        Place(beach, door);
+        var lockObject = GameObjectOfTheDisc("LOCK", 0x51);
+        var graph = GraphOfTheDisc("COM_DOOR", 0x37, Script("COM_DOOR", "", "0", "         CreateCrateContents({first = LOCK}, {});\n"));
+        var door = GameObjectOfTheDisc("DOOR", 0x62, data => new GameObjectData(data) { BehaviourSlots = [graph.URI] });
+        var instance = Place(beach, door);
         Place(cave, door);
         beach.ItemVersions = [door.URI];
         _project.WriteRetail();
+        Project.LegacyMode = false;
+        return (beach, cave, door, lockObject, graph, instance);
+    }
+
+    private string CacheManifest => Path.Combine(Project.ProjectPath, "build", "cache", "manifest.ttcache");
+
+    private string BeachFile => Path.Combine(Project.ProjectPath, "build", "archives", "Levels", "earth", "beach.rm2");
+
+    // An object the disc had in a chunk makes what the game arranged for it there while the chunk with everything in it, the object and its
+    // script are the game's as the disc had them: the build brings nothing in for it and adds nothing to its lists (the game's own objects
+    // find what they make in the chunks loaded with them, or only make it where it's there). In a chunk the disc didn't have it in, and with
+    // an override of the project's of it or its script, it brings in what it makes
+    [Fact]
+    public void WhatTheDiscsObjectsMakeStaysWhereTheGameArrangedIt()
+    {
+        var (beach, cave, door, lockObject, graph, _) = MakeDoorLevels();
 
         Assert.Equal(["beach", "cave"], Build(beach, cave));
         Assert.False(BuiltObjects("beach").ContainsItem(lockObject.ID));
@@ -479,29 +505,157 @@ public sealed class ScriptReferenceBuildTests : IDisposable
         Assert.True(BuiltObjects("cave").ContainsItem(lockObject.ID));
         Assert.Equal(new UInt16[] { 0x51, 0x62 }, BuiltObjects("cave").GetItem<ITwinObject>(0x62).RefObjects);
 
-        // The door changed by an override of the project's
-        var layer = Project.Overrides.Layers.Single(candidate => candidate.IsWritable);
-        var overridePath = OverrideStore.PathOf(layer, door.URI);
-        Directory.CreateDirectory(Path.GetDirectoryName(overridePath)!);
-        var delta = new OverrideDelta();
-        delta.Set["AssetData.ExitPointCount"] = 7;
-        new OverrideFile { Asset = door.URI, Type = TypeKeys.KeyOf(typeof(GameObject)), Delta = delta }.Write(overridePath);
-        Project.Overrides.Refresh([overridePath]);
+        // The door changed by an override of the project's, then put back
+        var exitPoints = ((IAsset)door).GetData<GameObjectData>().ExitPointCount;
+        ChangeData(door, data => data.ExitPointCount = (Byte)(exitPoints + 7));
+        Assert.True(Project.Overrides.HasProjectOverride(door));
         Assert.Equal(["beach"], Build(beach));
         Assert.True(BuiltObjects("beach").ContainsItem(lockObject.ID));
-        File.Delete(overridePath);
-        Project.Overrides.Refresh([overridePath]);
+        ChangeData(door, data => data.ExitPointCount = exitPoints);
+        Assert.False(Project.Overrides.HasProjectOverride(door));
         Assert.Equal(["beach"], Build(beach));
         Assert.False(BuiltObjects("beach").ContainsItem(lockObject.ID));
 
-        // Its script written in place in legacy mode
+        // Its script changed, an override's data file
         ((IAsset)graph).GetData<BehaviourGraphData>().Graph = Script("COM_DOOR", "", "0", "         CreateCrateContents({first = LOCK, second = LOCK}, {});\n");
         graph.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData);
-        Assert.Contains(graph.URI, LegacyWrites.Of(Project));
+        Assert.NotNull(Project.Overrides.ProjectOverrideOf(graph)!.ReplacementPath);
         Assert.Equal(["beach"], Build(beach));
         Assert.True(BuiltObjects("beach").ContainsItem(lockObject.ID));
         Assert.Equal(new UInt16[] { 0x51, 0x62 }, BuiltObjects("beach").GetItem<ITwinObject>(0x62).RefObjects);
     }
+
+    // A blueprint's layout changes nothing that's built: the project's override of a graph of the game with nothing but its .blab leaves what
+    // the disc's objects make where the game arranged it, the build cache keeps the chunk (OverrideFile.GameHash) and the chunk built again
+    // from nothing is the same file
+    [Fact]
+    public void ABlueprintsLayoutLeavesWhatTheGameArrangedAlone()
+    {
+        var (beach, _, _, lockObject, graph, _) = MakeDoorLevels();
+        Assert.Equal(["beach"], Build(beach));
+        var built = File.ReadAllBytes(BeachFile);
+
+        var data = ((IAsset)graph).GetData<BehaviourGraphData>();
+        data.Blueprint = BehaviourGraphData.LayoutOf(data.Graph);
+        graph.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData);
+
+        var layout = Project.Overrides.ProjectOverrideOf(graph)!.Override;
+        Assert.True(layout.Delta.IsEmpty);
+        Assert.Null(layout.Data);
+        Assert.Equal([BlueprintLayoutFile.Extension], layout.Sidecars.Keys);
+        Assert.False(layout.ChangesWhatsBuilt);
+        Assert.Empty(Build(beach));
+        File.Delete(CacheManifest);
+        Assert.Equal(["beach"], Build(beach));
+        Assert.False(BuiltObjects("beach").ContainsItem(lockObject.ID));
+        Assert.Equal(built, File.ReadAllBytes(BeachFile));
+    }
+
+    // In legacy mode the game's packages are written in place and what the disc had can't be told (a layout written there is recorded like a
+    // script): nothing is where the game arranged it. The chunk's file keeps the mode it was built in, built again when it's switched
+    [Fact]
+    public void InLegacyModeWhatTheDiscsObjectsMakeComesIn()
+    {
+        var (beach, _, _, lockObject, graph, _) = MakeDoorLevels();
+        Assert.Equal(["beach"], Build(beach));
+        Assert.False(BuiltObjects("beach").ContainsItem(lockObject.ID));
+
+        Project.LegacyMode = true;
+        Assert.Equal(["beach"], Build(beach));
+        Assert.True(BuiltObjects("beach").ContainsItem(lockObject.ID));
+        Assert.Equal(new UInt16[] { 0x51, 0x62 }, BuiltObjects("beach").GetItem<ITwinObject>(0x62).RefObjects);
+        var data = ((IAsset)graph).GetData<BehaviourGraphData>();
+        data.Blueprint = BehaviourGraphData.LayoutOf(data.Graph);
+        graph.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData);
+        Assert.Contains(graph.URI, LegacyWrites.Of(Project));
+        Assert.Empty(Build(beach));
+
+        Project.LegacyMode = false;
+        Assert.Equal(["beach"], Build(beach));
+        Assert.False(BuiltObjects("beach").ContainsItem(lockObject.ID));
+    }
+
+    // The chunk's own values of what it shares are its own, which the project's override of the chunk keeps: the door changed in the beach
+    // alone brings in what it makes there, and so does anything in the beach changed (the door's instance moved)
+    [Fact]
+    public void AChunksOwnValuesAndWhatsInItCount()
+    {
+        var (beach, _, door, lockObject, _, instance) = MakeDoorLevels();
+        Assert.Equal(["beach"], Build(beach));
+
+        beach.Overrides = [new AssetOverride { Asset = door.URI, Values = { ["AssetData.ExitPointCount"] = 7 } }];
+        beach.Serialize();
+        Assert.True(Project.Overrides.HasProjectOverride(beach));
+        Assert.False(Project.Overrides.HasProjectOverride(door));
+        Assert.Equal(["beach"], Build(beach));
+        Assert.Equal(7, BuiltObjects("beach").GetItem<ITwinObject>(0x62).ExitPointCount);
+        Assert.True(BuiltObjects("beach").ContainsItem(lockObject.ID));
+        Assert.Equal(new UInt16[] { 0x51, 0x62 }, BuiltObjects("beach").GetItem<ITwinObject>(0x62).RefObjects);
+
+        beach.Overrides = [];
+        beach.Serialize();
+        Assert.False(Project.Overrides.HasProjectOverride(beach));
+        Assert.Equal(["beach"], Build(beach));
+        Assert.False(BuiltObjects("beach").ContainsItem(lockObject.ID));
+
+        ((IAsset)instance).GetData<ObjectInstanceData>().Position = new Vector3(1, 2, 3);
+        instance.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData);
+        Assert.True(Project.Overrides.HasProjectOverride(instance));
+        Assert.Equal(["beach"], Build(beach));
+        Assert.True(BuiltObjects("beach").ContainsItem(lockObject.ID));
+    }
+
+    // A template's graphs make what the game arranged for its object in the chunk the disc had it in, until the project changes the template:
+    // its starters set to another of the game's graphs bring in what that one makes
+    [Fact]
+    public void ATemplatesChangedStartersBringWhatTheyMake()
+    {
+        var chunks = new TestChunks(_project, GamePlatform.PS2);
+        var beach = chunks.Make("beach").Levels["beach"];
+        var lockObject = GameObjectOfTheDisc("LOCK", 0x51);
+        var gateLock = GameObjectOfTheDisc("GATELOCK", 0x52);
+        var doorGraph = GraphOfTheDisc("COM_DOOR", 0x29, StarterScript("COM_DOOR", "LOCK"));
+        var gateGraph = GraphOfTheDisc("COM_GATE", 0x2B, StarterScript("COM_GATE", "GATELOCK"));
+        var door = GameObjectOfTheDisc("DOOR", 0x62);
+        var template = _project.Add(new InstanceTemplate { Chunk = beach.AdditionalPath, LayoutID = 0 }, "DOOR", 0x1, Project.Ps2Package);
+        template.SetData(new InstanceTemplateData(template) { TemplateName = "DOOR", ObjectId = door.URI, BehaviourStarters = [doorGraph.URI] });
+        beach.ChunkResources.Add(template.URI);
+        beach.ItemVersions = [door.URI];
+        _project.WriteRetail();
+        Project.LegacyMode = false;
+
+        Assert.Equal(["beach"], Build(beach));
+        Assert.False(BuiltObjects("beach").ContainsItem(lockObject.ID));
+        Assert.False(BuiltObjects("beach").ContainsItem(gateLock.ID));
+
+        ((IAsset)template).GetData<InstanceTemplateData>().BehaviourStarters = [gateGraph.URI];
+        template.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData);
+        Assert.True(Project.Overrides.HasProjectOverride(template));
+        Assert.Equal(["beach"], Build(beach));
+        Assert.True(BuiltObjects("beach").ContainsItem(gateLock.ID));
+        Assert.False(BuiltObjects("beach").ContainsItem(lockObject.ID));
+    }
+
+    // A graph with a starter whose one state makes the object
+    private static string StarterScript(string name, string made) =>
+        "[StartFrom(S)]\n" +
+        "[Priority(50)]\n" +
+        $"behaviour {name} {{\n" +
+        "   starter {\n" +
+        "      assigner = {\n" +
+        "         AssignType = ME;\n" +
+        "         AssignLocality = ANYWHERE;\n" +
+        "         AssignStatus = ANYSTATE;\n" +
+        "         AssignPreference = ANYHOW;\n" +
+        "      }\n" +
+        "   }\n" +
+        "   state S() {\n" +
+        "      if FocusActorEquals(0) > 0.5 {\n" +
+        $"         CreateCrateContents({{first = {made}}}, {{}});\n" +
+        "         execute S;\n" +
+        "      }\n" +
+        "   }\n" +
+        "}\n";
 
     // What the beach's file has of the graph, written with numbers
     private string WrittenGraph(LevelChunk beach, UInt32 id = 0x31)

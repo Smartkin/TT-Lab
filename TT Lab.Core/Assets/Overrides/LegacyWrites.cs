@@ -87,17 +87,6 @@ public static class LegacyWrites
     }
 
     /// <summary>
-    /// Whether the project wrote the game's asset in place, recorded so far
-    /// </summary>
-    internal static bool Has(IProject project, LabURI asset)
-    {
-        lock (Lock)
-        {
-            return RecordedOf(project).Written.Contains(asset.ToString());
-        }
-    }
-
-    /// <summary>
     /// What the project wrote in place of the game's assets, recorded so far
     /// </summary>
     public static IReadOnlyList<LabURI> Of(IProject project)

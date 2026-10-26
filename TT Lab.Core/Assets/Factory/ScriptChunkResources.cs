@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.Assets.Code;
-using TT_Lab.Assets.Overrides;
 using TT_Lab.Project;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces;
@@ -128,21 +128,44 @@ internal sealed class ScriptChunkResources
 
     /// <summary>
     /// Whether the objects the owner's script makes instances of are where the game arranged them: the owner is an object the disc had in the
-    /// chunk being built (its item versions, <see cref="ITwinItemFactory.ChunkVersions"/>) and both are the game's as the disc had them. The
-    /// game's own spawning relies on what the game put in its slots, in the chunks it loads along and in the default chunk, or happens only
-    /// where the object is there (coreent's blast door makes its lock for instances of other subtypes alone), and its objects list none of
-    /// it. What the project and mods made or changed, and the game's objects in a chunk the disc didn't have them in, bring it in
+    /// chunk being built (its item versions, <see cref="ITwinItemFactory.ChunkVersions"/>), and the chunk with everything in it, the owner
+    /// and the script are the game's as the disc had them. The game's own spawning relies on what the game put in its slots, in the chunks it
+    /// loads along and in the default chunk, or happens only where the object is there (coreent's blast door makes its lock for instances of
+    /// other subtypes alone), and its objects list none of it. What the project and mods made or changed, the chunk's own values of what it
+    /// shares and what's in it included, and the game's objects in a chunk the disc didn't have them in, bring it in
     /// </summary>
     private bool MakesWhatTheGameArranged(IAsset script) => _ownerAsOnTheDisc && IsAsOnTheDisc(script);
 
-    // An object the disc had in the chunk being built, as the disc had it
+    // An object the disc had in the chunk being built, it and the chunk with everything in it as the disc had them, out of legacy mode
     private static bool IsTheDiscsObjectOfTheChunk(ITwinItemFactory factory, IAsset gameObject)
     {
-        return factory.ChunkVersions != null && factory.ChunkVersions.TryGetValue((typeof(GameObject), gameObject.ID), out var version) && version == gameObject.URI
-               && IsAsOnTheDisc(gameObject);
+        if (factory.ChunkVersions == null || !factory.ChunkVersions.TryGetValue((typeof(GameObject), gameObject.ID), out var version) || version != gameObject.URI ||
+            !IsAsOnTheDisc(gameObject) || !(factory.Resolution.IsTheDiscsChunk ??= IsTheDiscsChunk(factory.Chunk?.Chunk)))
+        {
+            return false;
+        }
+
+        // In legacy mode the game's packages are written in place and what the disc had can't be told (what's recorded of it doesn't say
+        // whether a script or a blueprint's layout was written), so the chunk's file depends on the mode
+        var legacy = ProjectContext.Current?.LegacyMode == true;
+        factory.Resolution.LegacyMode = legacy;
+        return !legacy;
     }
 
-    // Of the game's packages with nothing over it: no layer of the project's or a mod's, not written in place in legacy mode
+    // The chunk being built and everything in it as the disc had them: the chunk's own values of what it shares are its metadata
+    private static bool IsTheDiscsChunk(LevelChunk? chunk)
+    {
+        if (chunk == null || !IsAsOnTheDisc(chunk))
+        {
+            return false;
+        }
+
+        var assets = AssetManager.Get();
+        return chunk.ChunkResources.All(uri => assets.DoesAssetExist(uri) && IsAsOnTheDisc(assets.GetAsset(uri)));
+    }
+
+    // Of the game's packages with no layer of the project's or a mod's over it that the build reads (a blueprint's layout is none,
+    // OverrideFile.ChangesWhatsBuilt)
     private static bool IsAsOnTheDisc(IAsset asset)
     {
         if (!RetailPackages.IsRetail(asset.Package))
@@ -150,8 +173,21 @@ internal sealed class ScriptChunkResources
             return false;
         }
 
-        return ProjectContext.Current is not { } project || (project.Overrides.LayersOf(asset.URI, asset.GetType()).Count == 0 && !LegacyWrites.Has(project, asset.URI));
+        return ProjectContext.Current is not { } project || !project.Overrides.LayersOf(asset.URI, asset.GetType()).Any(layer => layer.Override.ChangesWhatsBuilt);
     }
+
+    /// <summary>
+    /// The build cache's key of the project's legacy mode in a chunk whose objects the disc had there made what the game arranged, or would
+    /// have out of legacy mode (<see cref="ChunkResolution.ReferenceValues"/>)
+    /// </summary>
+    internal const string LegacyModeKey = "ref:legacy";
+
+    internal static string LegacyModeValue(bool legacy) => legacy ? "on" : "off";
+
+    /// <summary>
+    /// What <see cref="LegacyModeKey"/> is now: the open project's legacy mode, none without a project
+    /// </summary>
+    internal static string? CurrentLegacyModeValue() => ProjectContext.Current is { } project ? LegacyModeValue(project.LegacyMode) : null;
 
     /// <summary>
     /// Resolves the objects found so far into the chunk, and what they bring in while references are merged

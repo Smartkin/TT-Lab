@@ -36,6 +36,18 @@ public sealed class ChunkResolution
     public Dictionary<string, UInt32> Animations { get; } = new();
 
     /// <summary>
+    /// Whether the chunk being built and everything in it are the game's as the disc had them (<see cref="ScriptChunkResources"/>), worked out
+    /// the first time an object the disc had in the chunk is resolved
+    /// </summary>
+    internal bool? IsTheDiscsChunk { get; set; }
+
+    /// <summary>
+    /// The project's legacy mode, once it decided whether what the chunk's objects make is where the game arranged it: the chunk's file
+    /// depends on it (<see cref="ReferenceValues"/>)
+    /// </summary>
+    internal bool? LegacyMode { get; set; }
+
+    /// <summary>
     /// What a script's compile found, the chunk's from then on: the graphs it runs are read again for the chunk (a compile the build shared
     /// with another chunk looked them up for that one), so the chunk's file depends on them; the objects it makes instances of when they come
     /// into the chunk (their resolution reads them), else like the other objects, collision surfaces and default particle systems it names by
@@ -60,11 +72,16 @@ public sealed class ChunkResolution
     /// <summary>
     /// The build cache's values of what the chunk's scripts named that its file depends on by a value (<see cref="Code.ScriptReferences.CacheValueOf"/>):
     /// collision surfaces' IDs, default particle systems' indexes and the IDs of the objects that aren't in the chunk (an object in it is read
-    /// as an asset)
+    /// as an asset), and the legacy mode that decided what the chunk's objects make (<see cref="LegacyMode"/>)
     /// </summary>
     public IReadOnlyDictionary<string, string> ReferenceValues()
     {
         var values = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        if (LegacyMode is { } legacy)
+        {
+            values[ScriptChunkResources.LegacyModeKey] = ScriptChunkResources.LegacyModeValue(legacy);
+        }
+
         foreach (var target in ScriptReferences.Values.SelectMany(references => references.Targets))
         {
             if (target.Kind == AgentLabReferenceKind.Object && _resolvedUris.Contains(target.Asset.URI))
