@@ -15,6 +15,7 @@ using Splat;
 using TextMateSharp.Grammars;
 using TT_Lab.Commands;
 using TT_Lab.ViewModels;
+using TT_Lab.ViewModels.Editors.Instance;
 using TT_Lab.ViewModels.Interfaces;
 
 namespace TT_Lab.Views;
@@ -63,8 +64,9 @@ internal partial class ShellView : BurnBridgeWindow<ShellViewModel>
             return;
         }
 
-        // Editors with unsaved changes are asked about first, once for all of them, like closing an editor asks about its own
-        if (!_unsavedChangesHandled && ViewModel?.EditorsViewModel.GetUnsavedEditors().Count > 0)
+        // Editors with unsaved changes are asked about first, once for all of them, like closing an editor asks about its own, after what a save
+        // is still followed by (a default particle system's rename in the other chunks and the scripts)
+        if (!_unsavedChangesHandled && (ViewModel?.EditorsViewModel.GetUnsavedEditors().Count > 0 || ParticleSystemLinks.IsFollowing))
         {
             e.Cancel = true;
             AskAboutUnsavedChanges();

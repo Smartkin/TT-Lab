@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using ReactiveUI.Validation.Extensions;
+using Splat;
 using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.AssetData.Instance;
@@ -12,7 +13,9 @@ using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Project.Links;
 using TT_Lab.ServiceProviders;
+using TT_Lab.Controls;
 using TT_Lab.Tests.Support;
+using TT_Lab.ViewModels;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Descs;
 using TT_Lab.ViewModels.Editors.Instance;
@@ -499,6 +502,62 @@ public sealed class ParticleSystemNameTests : IDisposable
         finally
         {
             index.Stop();
+        }
+    }
+
+    // Saved from the question closing the project asks (opening another project and closing TT Lab ask it too), a default system's rename is
+    // followed in the other chunks and the scripts before the project closes, an open editor it renamed in saved too: the follow was posted
+    // to the UI thread, the project closed in the same dispatcher job, and the follow found no project and left them naming a system nothing
+    // had
+    [AvaloniaFact]
+    public async Task ARenameSavedAsTheProjectClosesIsFollowedBeforeItCloses()
+    {
+        var defaults = AddDefaults("FIRE", "SPARK");
+        defaults.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+        var cave = AddChunkParticles("Cave Particles", [], ["FIRE"]);
+        Unload(cave);
+        var beach = AddChunkParticles("Beach Particles", [], ["FIRE"]);
+        Unload(beach);
+        var shell = _project.Add(new GameObject(), "SHELL", 0x102, _project.Project.Ps2Package);
+        shell.SetData(new GameObjectData(shell) { Name = "SHELL", BehaviourPack = Pack });
+        Unload(shell);
+        var (cavePath, beachPath, shellPath) = (cave.FullDataPath, beach.FullDataPath, shell.FullDataPath);
+        var index = await StartIndex();
+        using var app = new TestShell(_project.Manager, _project.Tree);
+        var editors = app.Shell.EditorsViewModel;
+        Locator.CurrentMutable.RegisterConstant(editors);
+        try
+        {
+            var asked = 0;
+            editors.AskAboutUnsavedChanges = _ =>
+            {
+                asked++;
+                return Task.FromResult(UnsavedChangesDialogue.AnswerResult.YES);
+            };
+            // The beach's particles shown and nothing unsaved in them
+            editors.OpenEditor(beach);
+            editors.OpenEditor(defaults);
+            var tabs = app.Resources.Tabs.ToList();
+            await TestEditors.WaitUntil(() => tabs.All(tab => tab.IsLoaded));
+            var renaming = tabs.Single(tab => tab.EditableResource == defaults.URI);
+            renaming.Document!.PropertyGraph.Find("Root.AssetData.ParticleSystems[0].Name")!.SetValue("BLAZE");
+
+            await app.Shell.CloseProject();
+
+            Assert.Equal(1, asked);
+            Assert.False(_project.Manager.ProjectOpened);
+            foreach (var particles in new[] { cavePath, beachPath })
+            {
+                Assert.Contains("\"BLAZE\"", File.ReadAllText(particles));
+                Assert.DoesNotContain("\"FIRE\"", File.ReadAllText(particles));
+            }
+
+            Assert.Contains("system = BLAZE", File.ReadAllText(shellPath));
+        }
+        finally
+        {
+            index.Stop();
+            Locator.CurrentMutable.UnregisterAll<EditorsViewModel>();
         }
     }
 }

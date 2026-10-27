@@ -9,6 +9,7 @@ using TT_Lab.Controls;
 using TT_Lab.Project;
 using TT_Lab.ViewModels.Composite;
 using TT_Lab.ViewModels.Editors;
+using TT_Lab.ViewModels.Editors.Instance;
 
 namespace TT_Lab.ViewModels;
 
@@ -352,6 +353,10 @@ internal class EditorsViewModel
     /// </summary>
     public async Task<bool> SaveOrDiscardUnsavedChanges()
     {
+        // What a save is followed by in the rest of the project (a default particle system's rename in the other chunks' emitters and the
+        // scripts naming it, ParticleSystemLinks) is done before anything closes: an earlier save's before the editors are asked about, with
+        // what it put into them
+        await ParticleSystemLinks.WhenFollowed();
         var unsaved = GetUnsavedEditors();
         if (unsaved.Count == 0)
         {
@@ -369,7 +374,19 @@ internal class EditorsViewModel
             return true;
         }
 
-        foreach (var editor in unsaved)
+        if (!SaveTabs(unsaved))
+        {
+            return false;
+        }
+
+        // The saves' made here after them, saved where it went into an open editor
+        await ParticleSystemLinks.WhenFollowed();
+        return SaveTabs(GetUnsavedEditors());
+    }
+
+    private static bool SaveTabs(IEnumerable<TabbedEditorViewModel> editors)
+    {
+        foreach (var editor in editors)
         {
             try
             {
