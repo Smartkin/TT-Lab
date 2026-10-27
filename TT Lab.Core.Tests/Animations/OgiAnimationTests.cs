@@ -9,6 +9,7 @@ using TT_Lab.Extensions;
 using TT_Lab.Tests.Support;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Sections.RM2.Code;
+using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 
 namespace TT_Lab.Tests.Animations;
@@ -250,23 +251,28 @@ public sealed class OgiAnimationTests : IDisposable
         Assert.True(section.ContainsItem(id.Value));
     }
 
-    // Chunks built later, by Play or by another build, give the animations the IDs the builds before gave them
+    // Chunks built later, by Play or by another build, give the animations the IDs the builds before gave them: copies no OGI has get their
+    // IDs as they ask
     [Fact]
     public void BuildsGiveAnimationsTheIdsTheyGotBefore()
     {
         var ids = LoadIds();
-        var walk = ids.KeyOf([1, 2, 3]);
-        var editedWalk = ids.KeyOf([1, 2, 4]);
+        var walk = ids.KeyOf(_walk);
+        var editedWalk = ids.KeyOf(CreateAnimationData("Walk", _walk.ID, 2, joint => joint == 1, _ => false));
+        var otherWalk = ids.KeyOf(CreateAnimationData("Walk", _walk.ID, 3, joint => joint == 1, _ => false));
         Assert.Equal(_walk.ID, ids.IdOf(walk, _walk.ID, "Walk"));
-        var given = ids.IdOf(editedWalk, _walk.ID, "Edited walk");
+        var edited = ids.IdOf(editedWalk, _walk.ID, "Edited walk");
+        var other = ids.IdOf(otherWalk, _walk.ID, "Other walk");
         ids.Save();
 
         var again = LoadIds();
 
-        // The edited copy comes first this time
-        Assert.Equal(given, again.IdOf(editedWalk, _walk.ID, "Edited walk"));
+        // The copies come the other way round this time
+        Assert.Equal(other, again.IdOf(otherWalk, _walk.ID, "Other walk"));
+        Assert.Equal(edited, again.IdOf(editedWalk, _walk.ID, "Edited walk"));
         Assert.Equal(_walk.ID, again.IdOf(walk, _walk.ID, "Walk"));
-        Assert.True(again.StillGives(editedWalk, given.ToString("X")));
+        Assert.True(again.StillGives(AnimationIds.DependencyOf(editedWalk, _walk.ID), edited.ToString("X")));
+        Assert.NotEqual(edited, other);
     }
 
     // An ID one of the OGIs' animations has by now is that animation's, what got it before gets another and its chunks get built again
@@ -274,21 +280,21 @@ public sealed class OgiAnimationTests : IDisposable
     public void AnIdAnOgisAnimationTakesIsGivenAgain()
     {
         var ids = LoadIds();
-        var walk = ids.KeyOf([1, 2, 3]);
-        var editedWalk = ids.KeyOf([1, 2, 4]);
-        ids.IdOf(walk, _walk.ID, "Walk");
+        var editedWalk = ids.KeyOf(CreateAnimationData("Walk", _walk.ID, 2, joint => joint == 1, _ => false));
+        ids.IdOf(ids.KeyOf(_walk), _walk.ID, "Walk");
         var given = ids.IdOf(editedWalk, _walk.ID, "Edited walk");
         ids.Save();
-        _ogiData.Animations.Add(CreateAnimationData("Dance", given, 1, _ => false, _ => false));
+        var dance = CreateAnimationData("Dance", given, 1, _ => false, _ => false);
+        _ogiData.Animations.Add(dance);
 
         var again = LoadIds();
 
-        Assert.False(again.StillGives(editedWalk, given.ToString("X")));
-        Assert.Equal(given, again.IdOf(again.KeyOf([9]), given, "Dance"));
+        Assert.False(again.StillGives(AnimationIds.DependencyOf(editedWalk, _walk.ID), given.ToString("X")));
+        Assert.Equal(given, again.IdOf(again.KeyOf(dance), given, "Dance"));
         Assert.NotEqual(given, again.IdOf(editedWalk, _walk.ID, "Edited walk"));
     }
 
-    // Nobody has the OGI loaded, the IDs of its animations come from its file
+    // Nobody has the OGI loaded, its animations and the IDs it has them by come from its file
     [Fact]
     public void TheIdsOfOgisNobodyLoadedComeFromTheirFiles()
     {
@@ -297,8 +303,8 @@ public sealed class OgiAnimationTests : IDisposable
 
         var ids = LoadIds();
 
-        // An animation only keeps an ID an OGI's animation has
-        Assert.Equal(_run.ID, ids.IdOf(ids.KeyOf([1]), _run.ID, "Run"));
+        // An animation only keeps an ID an OGI has it by: what the file has the run as is what it's made of
+        Assert.Equal(_run.ID, ids.IdOf(ids.KeyOf(_run), _run.ID, "Run"));
         Assert.NotEqual(0x3U, ids.IdOf(ids.KeyOf([2]), 0x3, "Jump"));
         Assert.False(_ogi.IsLoaded);
     }
@@ -313,13 +319,180 @@ public sealed class OgiAnimationTests : IDisposable
         var keptId = ids.IdOf(kept, 0x8000, "Kept");
         var droppedId = ids.IdOf(dropped, 0x8001, "Dropped");
 
-        ids.KeepOnly([kept]);
+        ids.KeepOnly([AnimationIds.DependencyOf(kept, 0x8000)]);
 
-        Assert.True(ids.StillGives(kept, keptId.ToString("X")));
-        Assert.False(ids.StillGives(dropped, droppedId.ToString("X")));
+        Assert.True(ids.StillGives(AnimationIds.DependencyOf(kept, 0x8000), keptId.ToString("X")));
+        Assert.False(ids.StillGives(AnimationIds.DependencyOf(dropped, 0x8001), droppedId.ToString("X")));
+    }
+
+    // CrashSpin and CrashSpinWithCortex have one spin, by 3 and 0xA8, and the disc's chunks have it by both: the IDs went to whichever OGI's
+    // chunk a build's memory gate started first, and two builds of a project differed in every chunk having the spin
+    [Fact]
+    public void AnAnimationKeepsEveryIdItsOgisHaveItBy()
+    {
+        var spin = AddOgi("CrashSpin", 0x10, CreateAnimationData("Spin", 0x3, 1, _ => false, _ => false));
+        var spinWithCortex = AddOgi("CrashSpinWithCortex", 0x11, CreateAnimationData("Spin", 0xA8, 1, _ => false, _ => false));
+
+        foreach (var order in new[] { new[] { spin, spinWithCortex }, new[] { spinWithCortex, spin } })
+        {
+            var factory = new PS2ItemFactory();
+            var both = new PS2AnyAnimationsSection();
+            foreach (var ogi in order)
+            {
+                var id = ogi.Animations[0].ID;
+                Assert.Equal(id, ogi.ResolveAnimation(factory.ForChunk(), new PS2AnyAnimationsSection(), id));
+                Assert.Equal(id, ogi.ResolveAnimation(factory.ForChunk(), both, id));
+            }
+
+            // Two items of the same bytes, like the disc's
+            Assert.Equal(2, both.GetItemsAmount());
+            Assert.Equal(Bytes(both.GetItem<ITwinAnimation>(0x3)), Bytes(both.GetItem<ITwinAnimation>(0xA8)));
+        }
+    }
+
+    // OGIs with other animations by one ID: the first in a fixed order (the OGI's URI here) keeps it and the other gets the same ID of its
+    // own, whichever chunk asks first
+    [Fact]
+    public void WhoKeepsAnIdOgisHaveOtherAnimationsByIsTheSameInEitherOrder()
+    {
+        var alpha = AddOgi("Alpha", 0x10, CreateAnimationData("Idle", 0x40, 1, _ => false, _ => false));
+        var beta = AddOgi("Beta", 0x11, CreateAnimationData("Idle", 0x40, 2, _ => false, _ => false));
+
+        var given = BothOrders(alpha, beta);
+
+        Assert.Equal((0x40U, AnimationIds.TableSize - 1U), given[0]);
+        Assert.Equal(given[0], given[1]);
+    }
+
+    // Animations made in Blender get their IDs in the fixed order, whichever chunk asks first
+    [Fact]
+    public void NewAnimationsGetTheSameIdsInEitherOrder()
+    {
+        var alpha = AddOgi("Alpha", 0x10, CreateAnimationData("Dance", 0x8000, 1, _ => false, _ => false));
+        var beta = AddOgi("Beta", 0x11, CreateAnimationData("Dance", 0x8000, 2, _ => false, _ => false));
+
+        var given = BothOrders(alpha, beta);
+
+        Assert.Equal((AnimationIds.TableSize - 1U, AnimationIds.TableSize - 2U), given[0]);
+        Assert.Equal(given[0], given[1]);
+    }
+
+    // The game's OGIs keep the IDs they have their animations by, whatever the URIs of the project's OGIs having other animations by them:
+    // only the chunks having the project's animations change
+    [Fact]
+    public void TheGamesAnimationsKeepTheirIds()
+    {
+        // The project's own package's URI comes before the Xbox version's package's
+        var projects = AddOgi("Retargeted", 0x10, CreateAnimationData("Idle", 0x40, 2, _ => false, _ => false), _project.Project.BasePackage);
+        var games = AddOgi("Crash", 0x11, CreateAnimationData("Idle", 0x40, 1, _ => false, _ => false), _project.Project.XboxPackage);
+
+        var given = BothOrders(games, projects);
+
+        Assert.Equal((0x40U, AnimationIds.TableSize - 1U), given[0]);
+        Assert.Equal(given[0], given[1]);
+    }
+
+    // A version's OGIs keep the IDs they have their animations by, whatever the URIs of the other version's OGIs having other animations by
+    // them (its chunks can draw the other version's models)
+    [Fact]
+    public void TheVersionsOwnAnimationsKeepTheirIds()
+    {
+        var xbox = AddOgi("Crash", 0x10, CreateAnimationData("Idle", 0x40, 2, _ => false, _ => false), _project.Project.GlobalPackageXbox);
+        var ps2 = AddOgi("Crash", 0x11, CreateAnimationData("Idle", 0x40, 1, _ => false, _ => false), _project.Project.Ps2Package);
+        var ogis = new[] { _ogi, ps2.GetOwner(), xbox.GetOwner() };
+
+        foreach (var order in new[] { new[] { ps2, xbox }, new[] { xbox, ps2 } })
+        {
+            var ids = AnimationIds.Load(_project.Project.ProjectPath, TT_Lab.Project.Project.GamePlatform.PS2, ogis,
+                ogi => _project.Project.VersionOf(ogi) == TT_Lab.Project.Project.GamePlatform.PS2);
+            var factory = new PS2ItemFactory { AnimationIds = ids };
+            var given = order.ToDictionary(ogi => ogi, ogi => ogi.ResolveAnimation(factory.ForChunk(), new PS2AnyAnimationsSection(), 0x40));
+
+            Assert.Equal(0x40U, given[ps2]);
+            Assert.Equal(AnimationIds.TableSize - 1U, given[xbox]);
+        }
+    }
+
+    // Nobody has the OGIs loaded: what their animations are made of comes from their files, which the data the build loads then has
+    [Fact]
+    public void WhatTheAnimationsOfOgisNobodyLoadedAreComesFromTheirFiles()
+    {
+        var alpha = AddOgi("Alpha", 0x10, CreateAnimationData("Idle", 0x40, 1, _ => false, _ => false));
+        var beta = AddOgi("Beta", 0x11, CreateAnimationData("Idle", 0x40, 2, _ => false, _ => false));
+        alpha.GetOwner().Serialize(SerializationFlags.SaveData);
+        beta.GetOwner().Serialize(SerializationFlags.SaveData);
+        var ids = AnimationIds.Load(_project.Project.ProjectPath, TT_Lab.Project.Project.GamePlatform.PS2, [_ogi, alpha.GetOwner(), beta.GetOwner()]);
+        Assert.False(alpha.GetOwner().IsLoaded);
+        var factory = new PS2ItemFactory { AnimationIds = ids };
+
+        // Beta asks first: had Alpha's file another idle than its data, Beta's would keep the ID
+        var betaId = beta.GetOwner().GetData<OGIData>().ResolveAnimation(factory.ForChunk(), new PS2AnyAnimationsSection(), 0x40);
+        var alphaId = alpha.GetOwner().GetData<OGIData>().ResolveAnimation(factory.ForChunk(), new PS2AnyAnimationsSection(), 0x40);
+
+        Assert.Equal(AnimationIds.TableSize - 1U, betaId);
+        Assert.Equal(0x40U, alphaId);
+    }
+
+    // A file Blender wrote that TT Lab hasn't read since keeps the game's bytes an edited animation was made of: it's read the way TT Lab
+    // reads it, so the edited animation is what keeps the ID
+    [Fact]
+    public void AFileBlenderWroteIsReadTheWayTTLabReadsIt()
+    {
+        var idle = CreateAnimationData("Idle", 0x40, 1, _ => false, _ => false);
+        var alpha = AddOgi("Alpha", 0x10, idle);
+        var beta = AddOgi("Beta", 0x11, CreateAnimationData("Idle", 0x40, 2, _ => false, _ => false));
+        beta.GetOwner().Serialize(SerializationFlags.SaveData);
+        alpha.Animations = [CreateAnimationData("Idle", 0x40, 3, _ => false, _ => false)];
+        var file = alpha.WriteTlm();
+        AnimationJsons(file)[0]["exact"] = file.Write(TlmAnimations.GetExactBytes(idle).AsSpan());
+        file.Json[TlmMaterials.ExportedByKey] = "Twin Tech Tools";
+        var path = alpha.GetOwner().FullDataPath;
+        alpha.GetOwner().Serialize(SerializationFlags.SaveData);
+        file.Save(path);
+        var ids = AnimationIds.Load(_project.Project.ProjectPath, TT_Lab.Project.Project.GamePlatform.PS2, [_ogi, alpha.GetOwner(), beta.GetOwner()]);
+        var factory = new PS2ItemFactory { AnimationIds = ids };
+
+        var betaId = beta.GetOwner().GetData<OGIData>().ResolveAnimation(factory.ForChunk(), new PS2AnyAnimationsSection(), 0x40);
+        var alphaId = alpha.GetOwner().GetData<OGIData>().ResolveAnimation(factory.ForChunk(), new PS2AnyAnimationsSection(), 0x40);
+
+        Assert.Equal(AnimationIds.TableSize - 1U, betaId);
+        Assert.Equal(0x40U, alphaId);
     }
 
     private AnimationIds LoadIds() => AnimationIds.Load(_project.Project.ProjectPath, TT_Lab.Project.Project.GamePlatform.PS2, [_ogi]);
+
+    // An OGI of the project with its data loaded, of the global package unless another is given
+    private OGIData AddOgi(string name, UInt32 id, AnimationData animation, Package? package = null)
+    {
+        var ogi = _project.Add(new OGI(), name, id, package);
+        var data = CreateSkeleton(ogi);
+        data.Animations = [animation];
+        ogi.SetData(data);
+        return data;
+    }
+
+    // The IDs two OGIs' animations get in chunks built one after the other in both orders, a build each, the first OGI's ID first
+    private static List<(UInt32?, UInt32?)> BothOrders(OGIData first, OGIData second)
+    {
+        var given = new List<(UInt32?, UInt32?)>();
+        foreach (var order in new[] { new[] { first, second }, new[] { second, first } })
+        {
+            var factory = new PS2ItemFactory();
+            var ids = order.ToDictionary(ogi => ogi, ogi => ogi.ResolveAnimation(factory.ForChunk(), new PS2AnyAnimationsSection(), ogi.Animations[0].ID));
+            given.Add((ids[first], ids[second]));
+        }
+
+        return given;
+    }
+
+    private static byte[] Bytes(ITwinItem item)
+    {
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        item.Write(writer);
+        writer.Flush();
+        return stream.ToArray();
+    }
 
     [Fact]
     public void MissingAnimationsArentResolved()

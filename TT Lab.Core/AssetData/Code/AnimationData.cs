@@ -306,7 +306,11 @@ internal class AnimationData
         return keyframes;
     }
 
-    public ITwinAnimation Export(ITwinItemFactory factory)
+    /// <summary>
+    /// What the factories make the game's item of (<see cref="ITwinItemFactory.GenerateAnimation"/>): its frames, its rate and the game's
+    /// bytes of its tracks
+    /// </summary>
+    public Byte[] GetItemSource()
     {
         using var ms = new MemoryStream();
         using var writer = new BinaryWriter(ms);
@@ -314,9 +318,13 @@ internal class AnimationData
         writer.Write(DefaultFPS);
         MainAnimation.Write(writer);
         FacialAnimation.Write(writer);
-
         writer.Flush();
-        ms.Position = 0;
+        return ms.ToArray();
+    }
+
+    public ITwinAnimation Export(ITwinItemFactory factory)
+    {
+        using var ms = new MemoryStream(GetItemSource());
         var animation = factory.GenerateAnimation(ms);
         animation.SetID(ID);
         return animation;

@@ -56,10 +56,10 @@ public sealed class BuildFilesTests : IDisposable
         var output = Path.Combine(Project.ProjectPath, "build", "archives", "Levels", "mods", "gone.rm2");
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         File.WriteAllText(output, "another install's chunk");
-        cache.Record("chunk:res://Mod/levels/mods/gone", [], [output], animations: new Dictionary<string, UInt32> { [dance] = Convert.ToUInt32(id, 16) });
+        cache.Record("chunk:res://Mod/levels/mods/gone", [], [output], animations: new Dictionary<string, UInt32> { [AnimationIds.DependencyOf(dance, 7)] = Convert.ToUInt32(id, 16) });
         cache.Save();
         ids.Save();
-        bool StillGiven() => AnimationIds.Load(Project.ProjectPath, GamePlatform.PS2, []).StillGives(dance, id);
+        bool StillGiven() => AnimationIds.Load(Project.ProjectPath, GamePlatform.PS2, []).StillGives(AnimationIds.DependencyOf(dance, 7), id);
 
         Project.PackChunk(_project.AssetManager.GetAllAssetsOf<LevelChunk>().Single().URI);
         Assert.True(StillGiven());

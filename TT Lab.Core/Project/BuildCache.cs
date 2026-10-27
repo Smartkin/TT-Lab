@@ -303,7 +303,7 @@ internal sealed class BuildCache
     }
 
     /// <summary>
-    /// The keys of the animations every output the cache knows has (<see cref="Assets.Factory.AnimationIds.KeyOf"/>), or the outputs of the
+    /// The animations every output the cache knows has (<see cref="Assets.Factory.AnimationIds.DependencyOf"/>), or the outputs of the
     /// entries given (a build that takes out what the project no longer has: an install's chunks of other mods)
     /// </summary>
     public IReadOnlyCollection<string> RecordedAnimations(IReadOnlySet<string>? entries = null)
