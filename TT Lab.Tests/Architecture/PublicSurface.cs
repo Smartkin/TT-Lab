@@ -43,26 +43,56 @@ internal static class PublicSurface
     public static List<string> Of(Assembly assembly) => Entries(assembly).Select(entry => entry.Line).ToList();
 
     // The snapshot's lines with what each is of
-    public static List<SurfaceEntry> Entries(Assembly assembly)
-    {
-        var entries = new List<SurfaceEntry>();
-        foreach (var type in SeenTypes(assembly).OrderBy(type => NameOf(type), StringComparer.Ordinal))
-        {
-            entries.Add(new SurfaceEntry(type, null, Declaration(type)));
-            if (IsDelegate(type))
-            {
-                continue;
-            }
+    public static List<SurfaceEntry> Entries(Assembly assembly) =>
+        SeenTypes(assembly).OrderBy(type => NameOf(type), StringComparer.Ordinal).SelectMany(EntriesOf).ToList();
 
-            entries.AddRange(type.GetMembers(Declared)
-                .Select(member => Describe(type, member) is { } described ? (described.Name, described.Line, Member: member) : default)
-                .Where(member => member.Line != null)
-                .OrderBy(member => member.Name, StringComparer.Ordinal)
-                .ThenBy(member => member.Line, StringComparer.Ordinal)
-                .Select(member => new SurfaceEntry(type, member.Member, member.Line)));
+    // A type's line, then its members'
+    public static List<SurfaceEntry> EntriesOf(Type type)
+    {
+        var entries = new List<SurfaceEntry> { new(type, null, Declaration(type)) };
+        if (IsDelegate(type))
+        {
+            return entries;
         }
 
+        entries.AddRange(type.GetMembers(Declared)
+            .Select(member => Describe(type, member) is { } described ? (described.Name, described.Line, Member: member) : default)
+            .Where(member => member.Line != null)
+            .OrderBy(member => member.Name, StringComparer.Ordinal)
+            .ThenBy(member => member.Line, StringComparer.Ordinal)
+            .Select(member => new SurfaceEntry(type, member.Member, member.Line)));
         return entries;
+    }
+
+    // Whether adding the member to the type breaks the plugins built before it: an abstract member (an interface's without a body, a static
+    // one too) of a type they derive from or implement, which their types don't have
+    public static bool BreaksWhatDerives(Type type, MemberInfo member) => IsAbstract(member) && PluginsDeriveFrom(type);
+
+    private static bool IsAbstract(MemberInfo member) => member switch
+    {
+        MethodInfo method => method.IsAbstract,
+        PropertyInfo property => property.GetMethod?.IsAbstract == true || property.SetMethod?.IsAbstract == true,
+        EventInfo @event => @event.AddMethod?.IsAbstract == true,
+        _ => false,
+    };
+
+    // A class a plugin can derive from (not sealed or static, a constructor it can call, no abstract member it can't override), an interface it
+    // can implement (no abstract member of its own or of one it inherits that it can't see)
+    private static bool PluginsDeriveFrom(Type type)
+    {
+        if (type.IsInterface)
+        {
+            return type.GetInterfaces().Prepend(type).SelectMany(face => face.GetMethods(Declared)).Where(method => method.IsAbstract).All(method => method.IsPublic);
+        }
+
+        if (type.IsSealed || type.IsValueType || IsDelegate(type))
+        {
+            return false;
+        }
+
+        const BindingFlags instance = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        return type.GetConstructors(instance).Any(constructor => constructor.IsPublic || constructor.IsFamily || constructor.IsFamilyOrAssembly) &&
+               type.GetMethods(instance).Where(method => method.IsAbstract).All(method => method.IsPublic || method.IsFamily || method.IsFamilyOrAssembly);
     }
 
     // Every type a plugin sees but Avalonia's XAML loader, which its compiler makes public in every assembly of views (names C# can't write)

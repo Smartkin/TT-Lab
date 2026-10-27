@@ -6,10 +6,12 @@ namespace TT_Lab.Plugins;
 /// <see cref="OldestEditor"/> to <see cref="Version"/>. An editor part out of range leaves its core part loaded
 /// </summary>
 /// <remarks>
-/// Every change of the public surface moves <see cref="Version"/> up. A removed or changed public member of TT Lab.Core or TwinTech (a new
-/// abstract member or interface member without a body is one: it breaks what derives from the type) moves both oldest ones to the new
-/// version, one of TT Lab's alone moves <see cref="OldestEditor"/>, and so does an update of Avalonia, Dock, ReactiveUI or Caliburn that
-/// isn't binary compatible. Assembly versions stay 2.0.0.0 in every 2.x release: the plugin API decides what loads, never a binding.
+/// Every release that changes the public surface moves <see cref="Version"/> up by one. What breaks the plugins built before (a public
+/// member removed or changed, an abstract member added to a type plugins derive from, a member without a body added to an interface) moves
+/// both oldest ones to the new version when it's TT Lab.Core's or TwinTech's, <see cref="OldestEditor"/> alone when it's TT Lab's; an
+/// update of Avalonia, Dock, ReactiveUI or Caliburn that isn't binary compatible moves <see cref="Version"/> and <see cref="OldestEditor"/>
+/// though no line of the surface changes. TT Lab's tests check the numbers against the last release's surface, each at least what the
+/// changes demand. Assembly versions stay 2.0.0.0 in every 2.x release: the plugin API decides what loads, never a binding.
 /// </remarks>
 public static class PluginApi
 {
