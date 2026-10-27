@@ -17,6 +17,60 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 
 namespace TT_Lab.Assets;
 
+/// <summary>
+/// What every asset type derives from, TT Lab's and a plugin's: the asset's metadata (<see cref="IAsset"/>), written into its
+/// <c>&lt;Name&gt;.json</c> by Newtonsoft, and how it gets, saves and builds its data
+/// </summary>
+/// <remarks>
+/// <para>
+/// A plugin's asset type is a class of its core part with a public constructor taking no parameters (TT Lab makes assets of it when it reads
+/// their files, and once to learn its <see cref="DataExt"/>); it gives its <see cref="Section"/> and its <see cref="GetData"/>, and its
+/// <see cref="IconPath"/> and <see cref="Attributes.SupportsViewportAttribute"/> when it wants them. TT Lab registers the plugin's types as it
+/// loads the core part (<see cref="TypeKeys"/>), and a project whose files have assets of the type records the plugin as needed: it won't
+/// open without it.
+/// </para>
+/// <para>
+/// What goes into the game's files: an asset among a chunk's resources is resolved into its chunk
+/// (<see cref="ResolveChunkResources"/>), an asset in a global package's Startup, Extras or Language folder is written as a file of the
+/// game (<see cref="ExportToFile"/>) unless it's <see cref="SkipExport"/>. The tree's rows, icons, creation entries, editors and viewport
+/// objects of a type are its editor part's.
+/// </para>
+/// </remarks>
+/// <example>
+/// The sample plugin's note, which puts its chunk's notes into an item the game never reads:
+/// <code>
+/// public sealed class Note : SerializableAsset
+/// {
+///     // No file of the game in a global folder
+///     public Note()
+///     {
+///         SkipExport = true;
+///     }
+///
+///     // No item of the game's sections
+///     public override uint Section => 0;
+///
+///     public override AbstractAssetData GetData()
+///     {
+///         if (!IsLoaded || AssetData!.Disposed)
+///         {
+///             AssetData = new NoteData(this);
+///             AssetData.Load(DataLoadPath);
+///         }
+///
+///         return AssetData;
+///     }
+///
+///     public override void ResolveChunkResources(ITwinItemFactory factory, ITwinSection section)
+///     {
+///         if (factory.Chunk is { Scenery: not null } chunk)
+///         {
+///             ChunkSlots.Put(chunk, this, ChunkSlot.SceneryUnused(Constants.SCENERY_UNUSED_3_ITEM), GetData().Export(factory));
+///         }
+///     }
+/// }
+/// </code>
+/// </example>
 public abstract class SerializableAsset : IAsset
 {
     private UInt32 _id;
@@ -27,7 +81,15 @@ public abstract class SerializableAsset : IAsset
     private String PathInPackage => Extends == null ? SavePathInPackage : $"{Extends.GetPackageName()}/{SavePathInPackage}";
     private protected virtual String SavePathInPackage => !string.IsNullOrEmpty(FolderInPackage) ? FolderInPackage
         : string.IsNullOrEmpty(AdditionalPath) ? $"{Type.Name}" : $"{AdditionalPath}/{Type.Name}";
+    /// <summary>
+    /// The extension of the asset's data file, with its dot: <c>.data</c> for data kept as JSON (the default). TT Lab hot-reloads, indexes
+    /// and carries in mods the data files of every registered type's extension, read once from an asset made with the type's constructor
+    /// </summary>
     protected virtual String DataExt => ".data";
+
+    /// <summary>
+    /// The extension, without its dot, of the game's file <see cref="ExportToFile"/> writes: <c>bin</c> by default
+    /// </summary>
     protected virtual String TwinDataExt => "bin";
     private protected virtual Boolean SetIdFromDataHash => false;
     internal Boolean IdIsDataHash => SetIdFromDataHash;
@@ -36,17 +98,37 @@ public abstract class SerializableAsset : IAsset
     // names (DirectoryCase). A package's folder is the project's (IProject.PackageRoot): a mod's package is in its mod's folder, a composed
     // project's anywhere
     private protected virtual String LoadPath => InProject(Path.Combine(PackageRootOf(Package), URI.GetFilePathInPackage().Replace('/', Path.DirectorySeparatorChar)));
+    /// <summary>
+    /// The data file <see cref="GetData"/> loads (<see cref="AbstractAssetData.Load"/>), relative to the project's folder: the asset's own in
+    /// its package, or the data file of the project's override taking its place
+    /// </summary>
     // A data file of an override of the game's asset takes the place of the asset's own (OverrideStore), the metadata stays where it is
     protected String DataLoadPath => ProjectContext.Current?.Overrides.ReplacementLoadPath(this) ?? RetailDataLoadPath;
     internal String RetailDataLoadPath => Path.Combine(LoadPath, Data);
 
+    /// <summary>
+    /// The ID of the section of a chunk's files the asset's item goes into (TwinTech's <c>Constants</c>): a plugin's type, no item of TT Lab's
+    /// sections, gives 0 and puts what it has into a chunk through <see cref="Factory.ChunkSlots"/>
+    /// </summary>
     public abstract UInt32 Section { get; }
 
+    /// <inheritdoc/>
     public Type Type { get; set; }
+
+    /// <inheritdoc/>
     public String InvariantName { get; set; }
+
+    /// <inheritdoc/>
     public String Name => string.IsNullOrEmpty(Variation) ? InvariantName : $"{InvariantName}_{Variation}";
 
+    /// <summary>
+    /// The asset's <see cref="Alias"/>
+    /// </summary>
     public string DocumentName => Alias;
+
+    /// <summary>
+    /// Saves the asset with its data, keeping the data loaded and working its references out again: what saving its editor's document does
+    /// </summary>
     public virtual void Save()
     {
         // Open editors keep working on this data after saving, it gets released once no editor uses it anymore
@@ -54,24 +136,40 @@ public abstract class SerializableAsset : IAsset
     }
 
     internal Boolean Raw { get; set; }
+
+    /// <summary>
+    /// The file name of the TT Lab icon the asset is shown with, <c>Common_Node.png</c> unless a type gives another of TT Lab's; a plugin's
+    /// own picture is registered with TT Lab's <c>AssetIcons</c>, which takes the place of this one
+    /// </summary>
     public virtual String IconPath => "Common_Node.png";
+
+    /// <summary>
+    /// Whether the asset's editor shows a viewport: its class has <see cref="SupportsViewportAttribute"/>
+    /// </summary>
     public virtual Boolean SupportsViewport => GetType().GetCustomAttribute<SupportsViewportAttribute>() != null;
     internal String Data => $"{Name}{DataExt}";
     internal virtual IReadOnlyList<String> SidecarExtensions => [];
     internal bool MarkedForDeletion { get; private set; }
+
+    /// <inheritdoc/>
     public String? AdditionalPath { get; set; }
     internal String? FolderInPackage { get; set; }
     internal LabURI? Extends { get; set; }
+
+    /// <inheritdoc/>
     public String FullDataPath => InProjectFolder(DataLoadPath);
     internal String FullPath => InProjectFolder(LoadPath);
 
     // A sidecar is next to the asset's own data file, where its package has it: a data file of the project's override taking that one's place
     // never moves it, the override keeps its changes of the sidecar as a delta
     internal String SidecarPath(String extension) => InProjectFolder(Path.Combine(LoadPath, $"{Name}{extension}"));
+
+    /// <inheritdoc/>
     public UInt32 ID { get; set; }
     internal string HashSalt { get; set; } = string.Empty;
     internal List<UInt32>? RetailFingerprints { get; set; }
     internal Dictionary<String, List<UInt32>>? RetailPartIds { get; set; }
+    /// <inheritdoc/>
     // Assets identified by their data's hash have the ID of the chunk's view when the chunk being built has values of its own, and the
     // game's while they're made of what the disc's item was. The layout elements of the chunk being built are numbered the way the game
     // finds them, and a later layer's asset of an ID an earlier layer's has gets the one the build gives it (Mods.IdRemap)
@@ -102,11 +200,16 @@ public abstract class SerializableAsset : IAsset
     // What building the item reads of the asset besides its data
     private protected virtual string BuildSettings() => string.Empty;
     
+    /// <inheritdoc/>
     [Editable]
     [EditorParam(EditorParams.ExplicitOrder, -5)]
     [EditorParam(EditorParams.TextFieldAsciiOnly, true)]
     public String Alias { get; set; }
-    
+
+    /// <summary>
+    /// The asset's data while it's loaded, null otherwise (<see cref="GetData"/> loads it); setting it is <see cref="SetData"/>. While a
+    /// build's data scope is on the flow it's the scope's data of the asset. The inspector lays the data's properties out after the asset's
+    /// </summary>
     [Editable]
     [EditorParam(EditorParams.ExplicitOrder, Int32.MaxValue)]
     [EditorParam(EditorParams.Inline, true)]
@@ -120,13 +223,20 @@ public abstract class SerializableAsset : IAsset
     // The asset's own data, never a scope's: what its viewport objects are made of
     internal AbstractAssetData? LoadedData => _assetData;
 
+    /// <inheritdoc/>
     public String Chunk { get; set; }
+
+    /// <inheritdoc/>
     [Editable(Editor = EditorKeys.Layout)]
     [EditorParam(EditorParams.ExplicitOrder, -4)]
     public Int32? LayoutID { get; set; }
+
+    /// <inheritdoc/>
     public Boolean IsLoaded => AssetData is { Disposed: false };
     internal bool IsInternal { get; set; } = false;
     internal IAsset? InternalOwner { get; set; }
+
+    /// <inheritdoc/>
     public Boolean SkipExport { get; set; } = false;
 
     internal Dictionary<String, Object?> Parameters { get; set; } = new();
@@ -136,13 +246,18 @@ public abstract class SerializableAsset : IAsset
     /// </summary>
     internal IAsset? OverriddenAsset { get; set; }
 
+    /// <inheritdoc/>
     public LabURI URI { get; set; }
+
+    /// <inheritdoc/>
     public LabURI Package { get; set; }
 
     // Made in TT Lab and not written yet, like an instance placed in a chunk before the chunk gets saved: the project tree keeps it
     // while it has no file
     internal bool IsUnsaved { get; set; }
     internal List<LabURI> References { get; set; } = [];
+
+    /// <inheritdoc/>
     public String Variation { get; set; }
 
     // What IAsset has that plugins don't use is internal there and here (the class's own members, which an explicit implementation hands
@@ -174,6 +289,9 @@ public abstract class SerializableAsset : IAsset
 
     private DataHash? _dataHash;
 
+    /// <summary>
+    /// An asset of the class, its <see cref="Type"/> set; TT Lab gives it the rest as it reads its file or makes it
+    /// </summary>
     protected SerializableAsset()
     {
         Raw = true;
@@ -304,6 +422,7 @@ public abstract class SerializableAsset : IAsset
         return SharpHash.Base.HashFactory.Checksum.CreateCRC(CRCStandard.CRC32).ComputeString(stringified, new UTF8Encoding()).GetUInt32();
     }
 
+    /// <inheritdoc/>
     public virtual void Serialize(SerializationFlags serializationFlags = SerializationFlags.None)
     {
         // Views share the file of the asset they're of
@@ -459,8 +578,13 @@ public abstract class SerializableAsset : IAsset
         }
     }
 
+    /// <summary>
+    /// The asset's data: what <see cref="AssetData"/> has while it's loaded and not disposed, else data of the type's data class made with
+    /// the asset as its owner and loaded from <see cref="DataLoadPath"/>. Called from any thread (see the class's example)
+    /// </summary>
     public abstract AbstractAssetData GetData();
 
+    /// <inheritdoc/>
     public virtual void SetData(AbstractAssetData data)
     {
         if (data is null || data == AssetData)
@@ -512,6 +636,11 @@ public abstract class SerializableAsset : IAsset
         AssetData.NullifyReference();
     }
 
+    /// <summary>
+    /// The game's item of the asset: its data loaded when it isn't, exported (<see cref="AbstractAssetData.Export"/>) and let go of by the
+    /// build. Called on the build's threads
+    /// </summary>
+    /// <param name="factory">The build's factory</param>
     public virtual ITwinItem Export(Factory.ITwinItemFactory factory)
     {
         if (!IsLoaded)
@@ -523,6 +652,12 @@ public abstract class SerializableAsset : IAsset
         return item;
     }
 
+    /// <summary>
+    /// Writes <see cref="Export"/>'s item as the game's file <see cref="ExportFileName"/> in the directory: what the build does with a
+    /// global package's Startup, Extras and Language assets that aren't <see cref="SkipExport"/>. Called on the build's threads
+    /// </summary>
+    /// <param name="factory">The build's factory</param>
+    /// <param name="directory">Where the file goes</param>
     public virtual void ExportToFile(Factory.ITwinItemFactory factory, string directory)
     {
         PreResolveResources();
@@ -534,6 +669,9 @@ public abstract class SerializableAsset : IAsset
         binaryWriter.Close();
     }
 
+    /// <summary>
+    /// The name of the game's file <see cref="ExportToFile"/> writes, <c>&lt;InvariantName&gt;.&lt;TwinDataExt&gt;</c>
+    /// </summary>
     public string ExportFileName => $"{InvariantName}.{TwinDataExt}";
 
     internal virtual void PreResolveResources() { }
@@ -550,6 +688,9 @@ public abstract class SerializableAsset : IAsset
         item?.Compile();
     }
 
+    /// <summary>
+    /// Lets go of the asset's data
+    /// </summary>
     public virtual void Dispose()
     {
         DisposeData();
@@ -600,6 +741,14 @@ public abstract class SerializableAsset : IAsset
         _assetData = null;
     }
 
+    /// <summary>
+    /// Puts the asset into the chunk being built (see <see cref="IAsset.ResolveChunkResources"/>): by default its data's item goes into the
+    /// section once per chunk, with its <see cref="ExportTwinID"/>, the chunk's own values and versions of a shared asset taken. A plugin's
+    /// type that is no item of a section overrides it and puts its items through <see cref="Factory.ChunkSlots.Put"/> (see the class's
+    /// example); look up what it's made of through <see cref="AssetManager"/>, so the build cache knows what the chunk depends on
+    /// </summary>
+    /// <param name="factory">The chunk's factory, <see cref="Factory.ITwinItemFactory.Chunk"/> the chunk being built</param>
+    /// <param name="section">The section of the chunk's resources the asset is resolved into</param>
     public virtual void ResolveChunkResources(Factory.ITwinItemFactory factory, ITwinSection section)
     {
         if (OverrideViewOf(factory) is { } view)

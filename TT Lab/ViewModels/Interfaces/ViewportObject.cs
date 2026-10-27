@@ -13,29 +13,89 @@ using Twinsanity.TwinsanityInterchange.Common;
 namespace TT_Lab.ViewModels.Interfaces;
 
 /// <summary>
-/// What the viewport can show or hide separately
+/// What the viewport can show or hide separately, the layers its toolbar ticks (<see cref="ViewportObject.Category"/>)
 /// </summary>
 public enum ViewportObjectCategory
 {
+    /// <summary>
+    /// Everything else: a plugin's objects unless they're of a layer below
+    /// </summary>
     Other,
+    /// <summary>
+    /// The scenery's placed meshes and LODs
+    /// </summary>
     Scenery,
+    /// <summary>
+    /// The dynamic scenery's models
+    /// </summary>
     DynamicScenery,
+    /// <summary>
+    /// The dynamic scenery's models' boxes
+    /// </summary>
     DynamicSceneryBounds,
+    /// <summary>
+    /// The chunk's collision
+    /// </summary>
     Collision,
+    /// <summary>
+    /// The chunk's sky
+    /// </summary>
     Skydome,
+    /// <summary>
+    /// The sceneries of the chunks it links
+    /// </summary>
     LinkedScenery,
+    /// <summary>
+    /// Object instances
+    /// </summary>
     Instances,
+    /// <summary>
+    /// Triggers
+    /// </summary>
     Triggers,
+    /// <summary>
+    /// Cameras
+    /// </summary>
     Cameras,
+    /// <summary>
+    /// Cameras' points, paths, splines, boxes and arenas
+    /// </summary>
     CameraPaths,
+    /// <summary>
+    /// Positions
+    /// </summary>
     Positions,
+    /// <summary>
+    /// Paths
+    /// </summary>
     Paths,
+    /// <summary>
+    /// AI positions
+    /// </summary>
     AiPositions,
+    /// <summary>
+    /// AI paths
+    /// </summary>
     AiPaths,
+    /// <summary>
+    /// Particle emitters
+    /// </summary>
     Particles,
+    /// <summary>
+    /// Chunk links' load walls
+    /// </summary>
     LoadWalls,
+    /// <summary>
+    /// Chunk links' hulls
+    /// </summary>
     LinkHulls,
+    /// <summary>
+    /// The scenery's lights
+    /// </summary>
     Lights,
+    /// <summary>
+    /// The scenery's root cell
+    /// </summary>
     SceneryBounds,
 }
 
@@ -44,12 +104,19 @@ public enum ViewportObjectCategory
 /// </summary>
 public enum ViewportEditMode
 {
+    /// <summary>
+    /// The instances and the resources' parts, a plugin's objects among them
+    /// </summary>
     Instances,
+    /// <summary>
+    /// The scenery's placed meshes and its collision
+    /// </summary>
     Scenery
 }
 
 /// <summary>
 /// Takes the gizmo's drags of an object itself, for what isn't a transform in the data (the selected triangles of a collision)
+/// (<see cref="ViewportObject.TransformTarget"/>). Called on the UI thread
 /// </summary>
 public interface IViewportTransformTarget
 {
@@ -71,35 +138,74 @@ public interface IViewportTransformTarget
 
 /// <summary>
 /// Turns data kept in a matrix that isn't a transform, like the corners of a load wall, into its object's transform and back
+/// (<see cref="ViewportObject.TransformConverter"/>)
 /// </summary>
 public interface ITransformConverter
 {
+    /// <summary>
+    /// The object's transform of the node's matrix
+    /// </summary>
     mat4 ToTransform(Matrix4 data);
+
+    /// <summary>
+    /// The node's matrix of the object's transform, what a drag sets
+    /// </summary>
     Matrix4 ToData(mat4 transform);
 }
 
 /// <summary>
 /// Turns a value kept in a position node that isn't the object's position, like the radius a handle's distance stands for, into where
-/// the object is and back
+/// the object is and back (<see cref="ViewportObject.PositionConverter"/>)
 /// </summary>
 public interface IPositionConverter
 {
+    /// <summary>
+    /// Where the object is of the node's value
+    /// </summary>
     vec3 ToPosition(object? data);
+
+    /// <summary>
+    /// The node's value of where the object is, what a drag sets
+    /// </summary>
     object ToData(vec3 position);
 }
 
 /// <summary>
 /// Turns a value kept in a rotation node that isn't Euler angles, like the direction a light shines along, into the object's rotation and
-/// back
+/// back (<see cref="ViewportObject.RotationConverter"/>)
 /// </summary>
 public interface IRotationConverter
 {
+    /// <summary>
+    /// The object's rotation of the node's value
+    /// </summary>
     quat ToRotation(object? data);
+
+    /// <summary>
+    /// The node's value of the object's rotation, what a drag sets
+    /// </summary>
     object ToData(quat rotation);
 }
 
+/// <summary>
+/// What a viewport shows of a model, made by its provider (<see cref="Rendering.Providers.ViewportObjectProvider{TModel}"/>): the rendered
+/// object, the document's nodes the gizmo edits (<see cref="Position"/>, <see cref="Rotation"/>, <see cref="Scale"/> or <see cref="Transform"/>),
+/// the layer it's in, and what else its visuals use (<see cref="RenderDependencies"/>, <see cref="Refresh"/>)
+/// </summary>
+/// <remarks>
+/// A drag sets the nodes, a step of the document's history, and a node changed anywhere else (the inspector, undo) moves the object again.
+/// Values are in the game's space: a position node holds a <c>Vector3</c> (a <c>Vector4</c> keeps its W), a rotation node Euler angles in
+/// degrees as a <c>Vector3</c>, a transform node a <c>Matrix4</c>, unless a converter says otherwise.
+/// </remarks>
+/// <param name="Render">The rendered object, a <see cref="Rendering.Providers.ViewportVisuals"/> one</param>
+/// <param name="DocumentName">A name unique in the scene, the property's path is one</param>
+/// <param name="Property">The node of the model it's of (the provider's), what's inspected when it's selected</param>
+/// <param name="UserData">Anything of the provider's own</param>
 public sealed record ViewportObject(EditableObject Render, string DocumentName, PropertyNode Property, object? UserData = null)
 {
+    /// <summary>
+    /// The node of where the object stands, which moving it with the gizmo sets; none when it isn't moved
+    /// </summary>
     public PropertyNode? Position { get; init; }
 
     /// <summary>
@@ -107,13 +213,25 @@ public sealed record ViewportObject(EditableObject Render, string DocumentName, 
     /// they belong to has, they're picked on their own and never moved to the cursor with it
     /// </summary>
     public IPositionConverter? PositionConverter { get; init; }
+
+    /// <summary>
+    /// The node of how the object is turned, which turning it with the gizmo sets; none when it isn't turned
+    /// </summary>
     public PropertyNode? Rotation { get; init; }
 
     /// <summary>
     /// Set when the Rotation node holds something else than Euler angles in degrees
     /// </summary>
     public IRotationConverter? RotationConverter { get; init; }
+
+    /// <summary>
+    /// The node of how the object is scaled, which scaling it with the gizmo sets; none when it isn't scaled
+    /// </summary>
     public PropertyNode? Scale { get; init; }
+
+    /// <summary>
+    /// The node of the object's whole transform, a matrix, in place of the three above
+    /// </summary>
     public PropertyNode? Transform { get; init; }
 
     /// <summary>
@@ -121,6 +239,9 @@ public sealed record ViewportObject(EditableObject Render, string DocumentName, 
     /// </summary>
     public ITransformConverter? TransformConverter { get; init; }
 
+    /// <summary>
+    /// The layer it's shown and hidden with, <see cref="ViewportObjectCategory.Other"/> by default
+    /// </summary>
     public ViewportObjectCategory Category { get; init; }
 
     /// <summary>

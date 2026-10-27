@@ -13,7 +13,8 @@ internal sealed record PolylineStroke(vec3[] Points, vec4 Color, float Width, bo
 internal sealed record PolylineMarker(vec3 Position, vec4 Color, float Radius);
 
 /// <summary>
-/// Lines and markers drawn with the primitive renderer, for editor visuals of things that have no model like paths
+/// Lines and markers drawn with the primitive renderer, for editor visuals of things that have no model like paths: what
+/// <see cref="Providers.ViewportVisuals.Lines"/> makes, changed with <see cref="Providers.ViewportVisuals.SetLines"/>
 /// </summary>
 public class PolylineVisual : EditableObject, IPrimitiveRenderable
 {

@@ -15,6 +15,11 @@ namespace TT_Lab.ViewModels.Editors.Descs;
 
 using EDITOR_DESC_FACTORY = Func<DocumentViewModel, PropertyNode, EditorDesc>;
 
+/// <summary>
+/// The editors of properties: by key (what data names, <see cref="Attributes.EditableAttribute.Editor"/>, TT Lab's
+/// <see cref="Attributes.EditorKeys"/> and a plugin's own), and by the property's type. A property gets the editor of its key, else its
+/// type's, else the editor of a class's properties
+/// </summary>
 public static class EditorDescRegistry
 {
     private const string KeysRegistry = "EditorKeys";
@@ -38,9 +43,23 @@ public static class EditorDescRegistry
         RegisterDefaultEditors();
     }
 
+    /// <summary>
+    /// The desc of every value of the type that has no editor key, <see cref="Register(Type, Func{DocumentViewModel, PropertyNode, EditorDesc})"/>
+    /// </summary>
     public static void Register<T>(EDITOR_DESC_FACTORY factory) => Register(typeof(T), factory);
 
-    // The desc of a property type's values. A plugin's (its type's or its factory's) can't take the place of TT Lab's or another plugin's
+    /// <summary>
+    /// The desc of every value of the property type that has no editor key (a plugin's own value type), owned by the plugin of the type or
+    /// the factory. A plugin can't take the place of TT Lab's or another plugin's desc of a type: that's refused with a warning naming both.
+    /// Call it on the UI thread, from the editor part's entry point
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// EditorDescRegistry.Register&lt;NoteColor&gt;((document, node) => new NoteColorEditorDesc { Document = document, Node = node });
+    /// </code>
+    /// </example>
+    /// <param name="propertyType">The values' type</param>
+    /// <param name="factory">Makes the desc of a property's node in its document</param>
     public static void Register(Type propertyType, EDITOR_DESC_FACTORY factory)
     {
         if (ExtensionLedger.Claim(TypesRegistry, propertyType, ExtensionLedger.OwnerOf(propertyType, factory), propertyType.Name))
@@ -49,9 +68,18 @@ public static class EditorDescRegistry
         }
     }
 
-    // The last desc registered for a key is its editor. Metadata keeps the descs of the keys it was made with, so it's made again after a
-    // key is registered (a plugin's, once documents were opened). A plugin's keys start with its ID and a '/' (smartkin.notes/color), it
-    // can't take TT Lab's or another plugin's
+    /// <summary>
+    /// The editor of a key, what properties marked <c>[Editable(Editor = key)]</c> (and lists of <see cref="Attributes.EditorParams.ElementEditor"/>)
+    /// get; the last desc registered for a key is its editor. A plugin's keys start with its ID and a '/' (<c>smartkin.notes/color</c>), it
+    /// can't take TT Lab's or another plugin's: that's refused with a warning naming both. Call it on the UI thread, from the editor part's
+    /// entry point
+    /// </summary>
+    /// <remarks>
+    /// A key nothing registered gives the value its type's editor: a core part a mod carries has no editor part, and its data still shows.
+    /// </remarks>
+    /// <param name="key">The editor's key</param>
+    /// <param name="descType">The desc's type, an <see cref="EditorDesc"/> with a constructor taking no parameters</param>
+    /// <exception cref="ArgumentException">The key is empty, or the type isn't a desc made without arguments</exception>
     public static void RegisterEditor(string key, Type descType)
     {
         AddEditor(key, descType);

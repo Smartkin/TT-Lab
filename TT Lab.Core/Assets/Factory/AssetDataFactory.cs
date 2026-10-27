@@ -32,9 +32,18 @@ using Scenery = TT_Lab.Assets.Instance.Scenery;
 
 namespace TT_Lab.Assets.Factory;
 
+/// <summary>
+/// What a creation entry's creator says of the new asset it was given (TT Lab's <c>AssetCreationEntries</c>)
+/// </summary>
 public enum AssetCreationStatus
 {
+    /// <summary>
+    /// The asset has its data and goes into the project
+    /// </summary>
     Success,
+    /// <summary>
+    /// The creator refused (it logs why): nothing is made, and a chunk's history gets no step
+    /// </summary>
     Failed,
 }
 

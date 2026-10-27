@@ -195,9 +195,22 @@ public static class ForeignPropertyAttributes
         }
     }
 
-    // The editor attributes of a property of a type that can't carry them (a type of another assembly), in place of any it had: what a
-    // plugin's foreign types are shown with. The metadata made after it has them. A plugin's (its type's or its attributes', else the plugin
-    // whose entry point runs) can't take the place of TT Lab's or another plugin's
+    /// <summary>
+    /// The editor attributes of a property of a type that can't carry them (a type of another assembly, or an attribute of TT Lab's editor
+    /// on a core part's type, <see cref="Attributes.EditorLinkedFieldAttribute"/>), in place of any it had; the editors made after it show
+    /// them. A plugin's (its type's or its attributes', else the plugin whose entry point runs) can't take the place of TT Lab's or another
+    /// plugin's: that's refused with a warning naming both. Call it from the editor part's entry point
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// ForeignPropertyAttributes.Register(typeof(NoteMark), nameof(NoteMark.Label), new EditableAttribute { Hint = "What the mark says" });
+    /// </code>
+    /// </example>
+    /// <param name="type">The type the property is of</param>
+    /// <param name="property">The property's name</param>
+    /// <param name="attributes">Its attributes: <see cref="Attributes.EditableAttribute"/>, <see cref="Attributes.EditorParamAttribute"/>s,
+    /// editor attributes, linked fields</param>
+    /// <exception cref="ArgumentException">The type has no such property</exception>
     public static void Register(Type type, string property, params Attribute[] attributes)
     {
         ArgumentNullException.ThrowIfNull(type);

@@ -44,7 +44,7 @@ internal sealed record CarriedNeed(PluginNeed Need, ModPlugin Part, CarryingMod 
 /// manifests' <c>Plugins</c>) and the ones marked as needed. Its file records the first and the last (<see cref="Project.Plugins"/>): a
 /// plugin is recorded the first time one of its assets is written (<see cref="Note"/>), the project's file works them out again of the
 /// loaded assets and the marks whenever it's written, and a version recorded never goes down. Before any asset file is read, opening a
-/// project checks that each is loaded at a version of the same major that isn't older (<see cref="WhyNotOpenable"/>): one version of a
+/// project checks that each is loaded at a version of the same major that isn't older (<see cref="WhyNotOpenable(Project, PluginCatalog)"/>): one version of a
 /// plugin per process, a newer one only loads after a restart
 /// </summary>
 internal static class ProjectPlugins

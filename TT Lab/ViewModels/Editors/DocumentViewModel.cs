@@ -24,6 +24,10 @@ using TT_Lab.ViewModels.Interfaces;
 
 namespace TT_Lab.ViewModels.Editors;
 
+/// <summary>
+/// An editor's document: the model it edits (an asset, a chunk), the property graph of its values and their editors, and its history. What
+/// plugins get of it is the model and the history, everything else is TT Lab's
+/// </summary>
 public partial class DocumentViewModel : ReactiveObject
 {
     // Made when they're first bound, like ReactiveUI's generated commands
@@ -44,6 +48,9 @@ public partial class DocumentViewModel : ReactiveObject
 
     internal ReactiveLifecycle Lifecycle { get; } = new();
     internal DocumentRootViewModel Root { get; }
+    /// <summary>
+    /// What the document edits: an asset (a chunk for its scene)
+    /// </summary>
     public IDocumentModel DocumentModel { get; }
     internal PropertyGraph.PropertyGraph PropertyGraph { get; }
     internal ViewportViewModel? Viewport { get; }
@@ -92,7 +99,8 @@ public partial class DocumentViewModel : ReactiveObject
     }
 
     /// <summary>
-    /// What the document's editors changed, every document keeps its own
+    /// What the document's editors changed, every document keeps its own: a change set through a node is a step of it
+    /// (<see cref="UndoHistory.BeginGroup"/> makes one step of several)
     /// </summary>
     public UndoHistory History { get; }
 

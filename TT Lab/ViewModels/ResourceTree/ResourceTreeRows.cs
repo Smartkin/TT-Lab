@@ -9,8 +9,10 @@ using Path = TT_Lab.Assets.Instance.Path;
 
 namespace TT_Lab.ViewModels.ResourceTree;
 
-// The project tree's row of each asset: the kind its type's nearest registered type has (an asset's base types count, the default
-// chunk's particles have every chunk's particles' row), the plain row for the rest
+/// <summary>
+/// The project tree's row of each asset (Chunk Resources' rows too): the kind its type's nearest registered type has (an asset's base types
+/// count), the plain row for the rest
+/// </summary>
 public static class ResourceTreeRows
 {
     private static readonly ConcurrentDictionary<Type, Func<IAsset, ResourceTreeElementViewModel?, ResourceTreeElementViewModel>> Makers = new();
@@ -41,8 +43,18 @@ public static class ResourceTreeRows
         RegisterInstance<Trigger>();
     }
 
-    // The row assets of the class and of the classes derived from it get, unless one of those has its own. The rows made already stay.
-    // An interface is refused in every build: rows go by an asset's class and its base classes, its row would never be made
+    /// <summary>
+    /// The row assets of the class and of the classes derived from it get, unless one of those has its own; the rows made already stay. A
+    /// plugin's row (its type's or its function's) is its own, it can't take the place of one TT Lab or another plugin has. One that throws
+    /// is logged once, its assets get the plain row. Call it from the editor part's entry point, on the UI thread
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// ResourceTreeRows.Register&lt;Note&gt;((note, parent) => new ResourceTreeElementViewModel(note.URI, parent));
+    /// </code>
+    /// </example>
+    /// <param name="make">Makes the row of an asset under its parent row (none at the top), on the UI thread as the tree shows it</param>
+    /// <exception cref="ArgumentException">The type is an interface: rows go by an asset's class and its base classes</exception>
     public static void Register<TAsset>(Func<TAsset, ResourceTreeElementViewModel?, ResourceTreeElementViewModel> make) where TAsset : IAsset
     {
         if (typeof(TAsset).IsInterface)

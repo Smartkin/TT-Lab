@@ -14,14 +14,27 @@ using TT_Lab.Util;
 
 namespace TT_Lab.Assets;
 
+/// <summary>
+/// A level chunk, what the game loads as a piece of a level: the files the build writes of it under the game's Levels folder (its
+/// resources' RM and its scenery's SM; a version's default chunk, Startup's, has the RM alone) and what its scene in TT Lab edits. It lists
+/// its resources (<see cref="ChunkResources"/>), whose assets have the chunk's path as their <see cref="IAsset.Chunk"/> and their files in
+/// its folder. Plugins read chunks, TT Lab makes, edits and saves them
+/// </summary>
 [SupportsViewport]
 public class LevelChunk : SerializableAsset
 {
     private protected override String SavePathInPackage => string.IsNullOrEmpty(AdditionalPath) ? "levels" : $"{AdditionalPath}";
-    
+
+    /// <summary>
+    /// The chunk's icon
+    /// </summary>
     public override string IconPath => "Scene.png";
 
-
+    /// <summary>
+    /// The URIs of what the chunk has, in its order: its layouts' instances, its scenery, links and particles, its raw items and the
+    /// resources of a plugin's kinds a chunk's scene makes. Building the chunk resolves each into the chunk's files
+    /// (<see cref="SerializableAsset.ResolveChunkResources"/>). TT Lab keeps it: change a chunk through its scene, never this list
+    /// </summary>
     // Shown like the project tree, a folder for each kind of resource
     [JsonProperty(Required = Required.Always, ObjectCreationHandling = ObjectCreationHandling.Replace)]
     [Editable(Caption = "Resources", Editor = EditorKeys.ChunkResources, Orientation = EditorOrientation.Top)]
@@ -40,6 +53,9 @@ public class LevelChunk : SerializableAsset
     [OverrideList(ListOverride.ByKey, Key = nameof(AssetOverride.Asset), Ordered = false)]
     internal List<AssetOverride> Overrides { get; set; } = [];
 
+    /// <summary>
+    /// The sky the chunk draws first, <see cref="LabURI.Empty"/> for none (a default chunk never has one)
+    /// </summary>
     [JsonProperty(Required = Required.Always)]
     [Editable]
     [EditorParam(EditorParams.ExplicitOrder, -4)]
@@ -49,6 +65,9 @@ public class LevelChunk : SerializableAsset
     [OnReferenceDeleted(DeletedReferenceAction.Clear)]
     public LabURI Skydome { get; set; } = LabURI.Empty;
 
+    /// <summary>
+    /// A chunk for reading one, what TT Lab makes chunks with
+    /// </summary>
     public LevelChunk()
     {
         SkipExport = false;
@@ -66,6 +85,11 @@ public class LevelChunk : SerializableAsset
         ID = HashOf(URI);
     }
 
+    /// <summary>
+    /// The chunk's path in its package, its folder and where the build writes it: <see cref="IAsset.AdditionalPath"/>
+    /// (<c>levels\earth\hub\beach</c>, with the separators of the system the project was made on, so split it on both), <c>levels</c>
+    /// without one
+    /// </summary>
     public string GetChunkPath() => SavePathInPackage;
 
     /// <summary>
@@ -89,6 +113,10 @@ public class LevelChunk : SerializableAsset
         return AssetManager.Get().GetAllAssetsOf<LevelChunk>().FirstOrDefault(chunk => chunk.Owns(asset));
     }
 
+    /// <summary>
+    /// Whether it's a version's default chunk (Startup's <c>Default</c> in a global package): the game reads it as it boots and keeps it,
+    /// it has no scenery file, and what it has is every level's (crates, wumpa fruit, the collision surfaces)
+    /// </summary>
     public bool IsGlobalDefaultChunk
     {
         get
@@ -103,6 +131,9 @@ public class LevelChunk : SerializableAsset
         }
     }
 
+    /// <summary>
+    /// Lets go of the chunk's resources' data as well as its own
+    /// </summary>
     public override void Dispose()
     {
         var assetManager = AssetManager.Get();
@@ -159,6 +190,9 @@ public class LevelChunk : SerializableAsset
 
     internal AssetOverride? GetOverride(LabURI asset) => Overrides.FirstOrDefault(@override => @override.Asset == asset);
 
+    /// <summary>
+    /// Saves the chunk with its resources, what saving its scene does
+    /// </summary>
     public override void Save()
     {
         var assetManager = AssetManager.Get();
@@ -200,6 +234,9 @@ public class LevelChunk : SerializableAsset
         }
     }
 
+    /// <summary>
+    /// Writes the chunk's file (a chunk is its metadata, it has no data file); a game's chunk writes the project's override of it
+    /// </summary>
     public override void Serialize(SerializationFlags serializationFlags = SerializationFlags.None)
     {
         // A game's chunk saves into the project's override of it while its package is read-only
@@ -250,6 +287,9 @@ public class LevelChunk : SerializableAsset
         return folder;
     }
 
+    /// <summary>
+    /// Empty data, a new one each time: a chunk keeps everything in its own file
+    /// </summary>
     public override AbstractAssetData GetData()
     {
         return new DummyData(this);
@@ -259,5 +299,8 @@ public class LevelChunk : SerializableAsset
     {
     }
 
+    /// <summary>
+    /// None, a chunk is files of its own, not an item of a section
+    /// </summary>
     public override uint Section { get; }
 }

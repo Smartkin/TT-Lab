@@ -7,25 +7,72 @@ using TT_Lab.Plugins;
 namespace TT_Lab.Project.Links;
 
 /// <summary>
-/// What reads links out of holders, by the kind of links: TT Lab's own and what plugins add (the object packs' links of scripts' references,
-/// a plugin's data format). A kind registered again is read by the last extractor registered for it
+/// What reads links out of holders (<see cref="ILinkExtractor"/>), by the kind of links: TT Lab's own and what plugins add (a plugin's data
+/// format). A kind registered again is read by the last extractor registered for it
 /// </summary>
 public static class LinkExtractors
 {
+    /// <summary>
+    /// TT Lab's kind of the links in an asset's metadata: a chunk's lists and own values, links kept in its parameters
+    /// </summary>
     public const string Metadata = "metadata";
+
+    /// <summary>
+    /// TT Lab's kind of the links in an asset's data file kept as JSON (every <c>res://</c> string of a <c>.data</c> file), a plugin's JSON
+    /// data's included
+    /// </summary>
     public const string Data = "data";
+
+    /// <summary>
+    /// TT Lab's kind of the links in a model file's JSON (materials, collision surfaces)
+    /// </summary>
     public const string Model = "model";
+
+    /// <summary>
+    /// TT Lab's kind of the links in behaviour graphs' and command sequences' scripts, URIs written in them
+    /// </summary>
     public const string Script = "script";
+
+    /// <summary>
+    /// TT Lab's kind of the links in prefabs' files
+    /// </summary>
     public const string Prefab = "prefab";
+
+    /// <summary>
+    /// TT Lab's kind of the links in build profiles' files (the chunks they leave out)
+    /// </summary>
     public const string Profile = "profile";
+
+    /// <summary>
+    /// TT Lab's kind of the files of the project's overrides of the game's and mods' assets
+    /// </summary>
     public const string Override = "override";
+
+    /// <summary>
+    /// TT Lab's kind of the links in game objects' command packs and chunks' own values of them
+    /// </summary>
     public const string ObjectPack = "object-pack";
 
+    /// <summary>
+    /// The kind of a script's reference to the behaviour a state runs
+    /// </summary>
     // What a script's reference names (Q35), the kinds of the script's and the object packs' links and names: a reference of a script that
     // doesn't parse, a URI of no reference's place, is the script extractor's own kind
     public const string ScriptChild = "script-child";
+
+    /// <summary>
+    /// The kind of a script's reference to a game object
+    /// </summary>
     public const string ScriptObject = "script-object";
+
+    /// <summary>
+    /// The kind of a script's reference to a collision surface
+    /// </summary>
     public const string ScriptSurface = "script-surface";
+
+    /// <summary>
+    /// The kind of a script's reference to a particle system of the default chunk's particles
+    /// </summary>
     public const string ScriptParticle = "script-particle";
 
     /// <summary>
@@ -88,7 +135,13 @@ public static class LinkExtractors
 
     internal static IReadOnlyList<KeyValuePair<string, ILinkExtractor>> All => _registered;
 
-    // A plugin can't take a kind TT Lab or another plugin has (ExtensionLedger)
+    /// <summary>
+    /// Adds the extractor of a kind of links, owned by the plugin registering it (call it from its core part's entry point). A plugin's kind
+    /// is its ID and a '/' first (<c>smartkin.notes/links</c>); a plugin can't take a kind TT Lab or another plugin has, which is refused
+    /// with a warning naming both. Safe from any thread
+    /// </summary>
+    /// <param name="kind">The kind of links, what <see cref="LinkLocation.Kind"/> says of what it locates</param>
+    /// <param name="extractor">The extractor, an <see cref="ILinkRewriter"/> too to have its holders' links rewritten</param>
     public static void Register(string kind, ILinkExtractor extractor)
     {
         ArgumentException.ThrowIfNullOrEmpty(kind);

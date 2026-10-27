@@ -4,8 +4,15 @@ using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
 namespace TT_Lab.Assets.Factory;
 
-// A chunk being built (ITwinItemFactory.Chunk): the chunk, its files' sections (the resources' RM and, but for the default chunk, the
-// scenery's SM) and the factory building it. What's put into the sections besides TT Lab's own items goes through ChunkSlots
+/// <summary>
+/// A chunk being built (<see cref="ITwinItemFactory.Chunk"/>): the chunk, its files' root sections (the resources' RM and, but for a default
+/// chunk, the scenery's SM) and the factory building it. What's put into the sections besides TT Lab's own items goes through
+/// <see cref="ChunkSlots"/>
+/// </summary>
+/// <remarks>
+/// Chunks build in parallel, each on a worker of its own: a chunk's build is the only thing touching its sections. Read them, and put items
+/// in only through <see cref="ChunkSlots.Put"/>.
+/// </remarks>
 public sealed class ChunkBuild
 {
     internal ChunkBuild(LevelChunk chunk, bool isDefault, GamePlatform platform, ITwinSection resources, ITwinSection? scenery, ITwinItemFactory factory)
@@ -18,16 +25,34 @@ public sealed class ChunkBuild
         Factory = factory;
     }
 
+    /// <summary>
+    /// The chunk being built
+    /// </summary>
     public LevelChunk Chunk { get; }
 
+    /// <summary>
+    /// Whether it's the version's default chunk (<see cref="LevelChunk.IsGlobalDefaultChunk"/>), which has no scenery file
+    /// </summary>
     public bool IsDefault { get; }
 
+    /// <summary>
+    /// The version of the game the chunk is built for
+    /// </summary>
     public GamePlatform Platform { get; }
 
+    /// <summary>
+    /// The root section of the chunk's resource file (the RM2 or RMX)
+    /// </summary>
     public ITwinSection Resources { get; }
 
+    /// <summary>
+    /// The root section of the chunk's scenery file (the SM2 or SMX), null for a default chunk
+    /// </summary>
     public ITwinSection? Scenery { get; }
 
+    /// <summary>
+    /// The chunk's factory, the one its resources are resolved with
+    /// </summary>
     public ITwinItemFactory Factory { get; }
 
     // Who put what where, a slot has one writer

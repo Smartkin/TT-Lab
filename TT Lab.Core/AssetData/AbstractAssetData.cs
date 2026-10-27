@@ -15,6 +15,61 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.AssetData;
 
+/// <summary>
+/// An asset's payload, what its data file keeps and its editors edit: the asset (<see cref="SerializableAsset"/>) is the metadata, its data
+/// is loaded when something asks for it (<see cref="IAsset.GetData{T}"/>) and let go of again. A plugin's asset type has a data type of its
+/// own deriving from this one
+/// </summary>
+/// <remarks>
+/// <para>
+/// Data is kept as JSON by default: the members marked <c>[JsonProperty]</c> (members are opted in, <see cref="JsonObjectAttribute"/>) are
+/// written into the asset's <c>.data</c> file by <see cref="SaveInternal"/> and read back by <see cref="LoadInternal"/>. Data kept that way
+/// gets everything TT Lab does with data for nothing: per value overrides in the layers of the game's and mods' packages, and links found
+/// and rewritten through the link index (Find usages, Replace everywhere, moving, a mod's export renaming packages). Data with a format of
+/// its own (overriding <see cref="LoadInternal"/> and <see cref="SaveInternal"/>) is replaced whole by a layer, and its links need a link
+/// extractor of the plugin's (<see cref="Project.Links.LinkExtractors"/>).
+/// </para>
+/// <para>
+/// Newtonsoft makes data with a constructor taking no parameters marked <c>[JsonConstructor]</c>, which passes no owner; the asset makes
+/// it with its owner (<c>new NoteData(this)</c>) in its <see cref="SerializableAsset.GetData"/>. The properties marked
+/// <see cref="Attributes.EditableAttribute"/> are what the inspector shows, and a class marked with
+/// <see cref="Attributes.ReferencesAssetsAttribute"/> has its <see cref="LabURI"/> members taken for the asset's references.
+/// </para>
+/// <para>
+/// Data is loaded, exported and let go of on whatever thread needs it: editors load in the background, builds load and export data of many
+/// chunks in parallel, each in a scope of its own. Data never touches TT Lab's UI or the current directory.
+/// </para>
+/// </remarks>
+/// <example>
+/// The sample plugin's note, data kept as JSON:
+/// <code>
+/// [ReferencesAssets]
+/// public sealed class NoteData : AbstractAssetData
+/// {
+///     [JsonConstructor]
+///     public NoteData() : base(null!) { }
+///
+///     public NoteData(IAsset owner) : base(owner) { }
+///
+///     [JsonProperty]
+///     [Editable]
+///     public string Text { get; set; } = string.Empty;
+///
+///     [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+///     [Editable]
+///     [OnReferenceDeleted(DeletedReferenceAction.Remove)]
+///     public List&lt;LabURI&gt; Links { get; set; } = [];
+///
+///     protected override void Dispose(bool disposing) { }
+///
+///     // Notes aren't in the game's files, nothing unpacks one
+///     public override void Import(LabURI package, string? variant, int? layoutId) { }
+///
+///     public override ITwinItem Export(ITwinItemFactory factory) => new BaseTwinItem(Encoding.UTF8.GetBytes(Text));
+/// }
+/// </code>
+/// </example>
+/// <param name="owner">The asset whose data it is, null for data Newtonsoft makes, which gets its owner when its asset loads it</param>
 [JsonObject(MemberSerialization = MemberSerialization.OptIn)]
 public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
 {
@@ -26,6 +81,9 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
         Owner = owner;
     }
 
+    /// <summary>
+    /// The asset whose data this is
+    /// </summary>
     public IAsset GetOwner()
     {
         return Owner;
@@ -40,6 +98,10 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
         }
     }
 
+    /// <summary>
+    /// Whether the data was let go of (<see cref="Dispose()"/>): the asset's <see cref="SerializableAsset.GetData"/> makes new data and loads
+    /// it from its file instead of handing out disposed data
+    /// </summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public virtual Boolean Disposed => DisposedValue;
 
@@ -59,6 +121,18 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
 
     ITwinItem? twinRef = null;
 
+    /// <summary>
+    /// Reads the data from its file, what an asset's <see cref="SerializableAsset.GetData"/> calls with its
+    /// <see cref="SerializableAsset.DataLoadPath"/> when it makes the data
+    /// </summary>
+    /// <remarks>
+    /// The file is read by <see cref="LoadInternal"/>, with the values of the layers above it put in when the asset is one of the game's or a
+    /// mod's that the project overrides and its data is kept as JSON the default way. Any thread may load data, and many assets load in
+    /// parallel.
+    /// </remarks>
+    /// <param name="dataPath">The data file, relative to the project's folder or a full path</param>
+    /// <param name="settings">Newtonsoft's settings, TT Lab's own when null</param>
+    /// <exception cref="JsonSerializationException">The file's JSON doesn't read, the message naming the file</exception>
     public void Load(String dataPath, JsonSerializerSettings? settings = null)
     {
         // Resolved up front and the working directory is left alone, assets load and save in parallel
@@ -212,6 +286,13 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
         }
     }
 
+    /// <summary>
+    /// Reads the data from the file at the full path, by default filling the data's <c>[JsonProperty]</c> members with the file's JSON and
+    /// then calling <see cref="OnRead"/>. Override it, with <see cref="SaveInternal"/>, for data kept in a format of its own (a file
+    /// replaced whole by the layers that change it)
+    /// </summary>
+    /// <param name="dataPath">The data file's full path</param>
+    /// <param name="settings">Newtonsoft's settings, TT Lab's own when null</param>
     protected virtual void LoadInternal(String dataPath, JsonSerializerSettings? settings = null)
     {
         using System.IO.FileStream fs = new(dataPath, System.IO.FileMode.Open, System.IO.FileAccess.Read);
@@ -224,8 +305,9 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
     }
 
     /// <summary>
-    /// What's left to do once the data's JSON is read, loaded from its file or copied from another asset's: data in it that reading made
-    /// has no owner yet (a camera's trigger)
+    /// What's left to do once the data's JSON is read, loaded from its file (with the layers' values put in) or copied from another asset's:
+    /// data in it that reading made has no owner yet (a camera's trigger), values of an older version of the plugin's data to bring up to
+    /// date. Nothing by default
     /// </summary>
     protected virtual void OnRead()
     {
@@ -294,6 +376,16 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
         Project.Links.LinkIndex.Written(dataPath);
     }
 
+    /// <summary>
+    /// Writes the data into the file at the full path, by default its <c>[JsonProperty]</c> members as indented JSON. Called when the asset
+    /// is saved with its data (<see cref="SerializationFlags.SaveData"/>), on the thread saving it
+    /// </summary>
+    /// <remarks>
+    /// Make the whole content before opening the file: content that throws halfway left files empty. The game's and mods' assets are never
+    /// written: saving one writes the project's override of it, TT Lab picks the path.
+    /// </remarks>
+    /// <param name="dataPath">The data file's full path</param>
+    /// <param name="settings">Newtonsoft's settings, the defaults when null</param>
     protected virtual void SaveInternal(String dataPath, JsonSerializerSettings? settings = null)
     {
         // Made before the file is opened, data that doesn't serialize left it empty
@@ -305,10 +397,22 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
         writer.Close();
     }
 
+    /// <summary>
+    /// Lets go of what the data holds, called once by <see cref="Dispose()"/>. The data isn't used again: the asset makes new data for the
+    /// next one asking
+    /// </summary>
+    /// <param name="disposing">Always true, the data has no finalizer</param>
     protected abstract void Dispose(Boolean disposing);
 
+    /// <summary>
+    /// The owner's alias, the name editors and the History panel show the data by
+    /// </summary>
     public string DocumentName => Owner.Alias;
 
+    /// <summary>
+    /// Lets go of the data (<see cref="Dispose(bool)"/>) and marks it <see cref="Disposed"/>, once. TT Lab does it when nothing uses the data
+    /// any more: the asset saved without keeping its data, a build's scope done with it, the last editor showing it closed
+    /// </summary>
     public void Dispose()
     {
         // DO NOT change this code. Put cleanup code in 'Dispose(bool disposing)' method
@@ -346,8 +450,23 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
         return (T)this;
     }
 
+    /// <summary>
+    /// Reads the data from the game's item it's made of, what unpacking the game's files does for TT Lab's own asset types. The game's files
+    /// never make assets of a plugin's types (what TwinTech doesn't read is kept as raw items, <see cref="Assets.Raw.RawItemFormat"/>), so a
+    /// plugin's data does nothing here
+    /// </summary>
+    /// <param name="package">The package the asset is unpacked into</param>
+    /// <param name="variant">The chunk's path a chunk's own version of an item is unpacked for, null otherwise</param>
+    /// <param name="layoutId">The layout of a layout's instance, null otherwise</param>
     public abstract void Import(LabURI package, String? variant, Int32? layoutId);
 
+    /// <summary>
+    /// Makes the game's item of the data with the build's factory: what <see cref="SerializableAsset.Export"/> writes into a global file
+    /// (<see cref="SerializableAsset.ExportToFile"/>) and what a chunk's resource puts into its chunk. Called on the build's threads, chunks
+    /// build in parallel
+    /// </summary>
+    /// <param name="factory">The build's factory, which makes items of the version being built and knows the chunk being built</param>
+    /// <returns>The item, its ID set by TT Lab afterwards</returns>
     public abstract ITwinItem Export(ITwinItemFactory factory);
 
     internal virtual ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id, int? layoutId = null)

@@ -15,11 +15,6 @@ using static Twinsanity.TwinsanityInterchange.Enumerations.Enums;
 namespace TT_Lab.AssetData.Graphics.TlModel;
 
 /// <summary>
-/// The materials of a TT Lab model file, which are the project's material assets that parts refer to by their index
-/// </summary>
-/// <param name="file">The file</param>
-/// <param name="owner">Asset whose data the file is, materials the project doesn't have become placeholders of it</param>
-/// <summary>
 /// What a part uses its material for, a material made in Blender gets the shader the game draws that with
 /// </summary>
 internal enum TlmMaterialUse
@@ -28,6 +23,11 @@ internal enum TlmMaterialUse
     Skin
 }
 
+/// <summary>
+/// The materials of a TT Lab model file, which are the project's material assets that parts refer to by their index
+/// </summary>
+/// <param name="file">The file</param>
+/// <param name="owner">Asset whose data the file is, materials the project doesn't have become placeholders of it</param>
 internal sealed class TlmMaterials(TlmFile file, IAsset? owner = null)
 {
     /// <summary>

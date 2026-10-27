@@ -15,6 +15,36 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views.Editors;
 
+/// <summary>
+/// The view of an editor's view model (a plugin's <see cref="DocumentDataViewModel{T}"/>): a user control of the plugin's editor assembly,
+/// ReactiveUI's <c>IViewFor</c> of the view model, which TT Lab registers and its view locator finds for it. It binds what every editor shows
+/// (visible, enabled) itself, and its own bindings in <see cref="HandleActivation"/>
+/// </summary>
+/// <remarks>
+/// A long list's rows reuse their views: a view shown for one editor gets the next one's view model (<see cref="CanBeRecycled"/>,
+/// <see cref="RebindsOnRecycle"/>). Everything of it runs on the UI thread.
+/// </remarks>
+/// <example>
+/// The sample plugin's color editor's view, with its XAML of a <c>ColorPicker</c> named <c>Picker</c>:
+/// <code>
+/// public partial class NoteColorFieldView : DocumentBaseView&lt;NoteColorFieldViewModel&gt;
+/// {
+///     public NoteColorFieldView()
+///     {
+///         InitializeComponent();
+///     }
+///
+///     // The picker would hand the color it showed to the next note's view model
+///     protected override bool RebindsOnRecycle => true;
+///
+///     protected override void HandleActivation(CompositeDisposable disposables)
+///     {
+///         this.Bind(ViewModel, viewModel => viewModel.ShownColor, view => view.Picker.Color).DisposeWith(disposables);
+///     }
+/// }
+/// </code>
+/// </example>
+/// <typeparam name="T">The editor's view model</typeparam>
 [ExcludeFromViewRegistration]
 public abstract class DocumentBaseView<T> : ReactiveUserControl<T>, IRecyclableView where T : DocumentBaseViewModel
 {
@@ -23,6 +53,9 @@ public abstract class DocumentBaseView<T> : ReactiveUserControl<T>, IRecyclableV
 
     private CompositeDisposable? _activation;
 
+    /// <summary>
+    /// A view, activated as it's shown: its bindings are made then and taken away as it's hidden
+    /// </summary>
     protected DocumentBaseView()
     {
         this.WhenActivated(disposables =>
@@ -61,6 +94,10 @@ public abstract class DocumentBaseView<T> : ReactiveUserControl<T>, IRecyclableV
         Activate();
     }
 
+    /// <summary>
+    /// Makes the view's bindings to its view model as it's shown, disposed with the disposables as it's hidden (or recycled, with
+    /// <see cref="RebindsOnRecycle"/>)
+    /// </summary>
     protected abstract void HandleActivation(CompositeDisposable disposables);
 
     private void Activate()

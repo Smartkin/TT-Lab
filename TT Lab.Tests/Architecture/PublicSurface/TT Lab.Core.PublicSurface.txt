@@ -1,5 +1,6 @@
 # Plugin API 1, oldest core part 1, oldest editor part 1
 public abstract class TT_Lab.AssetData.AbstractAssetData : System.IDisposable, TT_Lab.AssetData.IDocumentModel
+plugins can derive from TT_Lab.AssetData.AbstractAssetData
 protected TT_Lab.AssetData.AbstractAssetData.ctor(TT_Lab.Assets.IAsset)
 protected abstract void TT_Lab.AssetData.AbstractAssetData.Dispose(bool)
 public void TT_Lab.AssetData.AbstractAssetData.Dispose()
@@ -13,6 +14,7 @@ protected virtual void TT_Lab.AssetData.AbstractAssetData.LoadInternal(string, N
 protected virtual void TT_Lab.AssetData.AbstractAssetData.OnRead()
 protected virtual void TT_Lab.AssetData.AbstractAssetData.SaveInternal(string, Newtonsoft.Json.JsonSerializerSettings = null)
 public interface TT_Lab.AssetData.IDocumentModel : System.IDisposable
+plugins can implement TT_Lab.AssetData.IDocumentModel
 public string TT_Lab.AssetData.IDocumentModel.DocumentName { get; }
 public virtual void TT_Lab.AssetData.IDocumentModel.Save()
 public class TT_Lab.Assets.AssetManager
@@ -98,6 +100,7 @@ public TT_Lab.Assets.Package TT_Lab.Assets.Factory.ITwinItemFactory.GlobalPackag
 public TT_Lab.Project.Project.GamePlatform TT_Lab.Assets.Factory.ITwinItemFactory.Platform { get; }
 public TT_Lab.Project.Build.BuildRun TT_Lab.Assets.Factory.ITwinItemFactory.Run { get; }
 public class TT_Lab.Assets.Folder : TT_Lab.Assets.SerializableAsset, System.IDisposable, TT_Lab.AssetData.IDocumentModel, TT_Lab.Assets.IAsset
+plugins can derive from TT_Lab.Assets.Folder
 public TT_Lab.Assets.Folder.ctor()
 public System.Collections.Generic.List<TT_Lab.Assets.LabURI> TT_Lab.Assets.Folder.Children { get; set; }
 public T TT_Lab.Assets.Folder.FindAndGetChild<T>(string) where T : TT_Lab.Assets.IAsset
@@ -137,6 +140,7 @@ public System.Type TT_Lab.Assets.IAsset.Type { get; }
 public TT_Lab.Assets.LabURI TT_Lab.Assets.IAsset.URI { get; set; }
 public string TT_Lab.Assets.IAsset.Variation { get; set; }
 public abstract class TT_Lab.Assets.Importing.AssetExporter
+plugins can derive from TT_Lab.Assets.Importing.AssetExporter
 protected TT_Lab.Assets.Importing.AssetExporter.ctor()
 public abstract bool TT_Lab.Assets.Importing.AssetExporter.AppliesTo(TT_Lab.Assets.IAsset)
 public abstract System.Threading.Tasks.Task TT_Lab.Assets.Importing.AssetExporter.ExportAsync(TT_Lab.Assets.IAsset, string, System.Threading.CancellationToken)
@@ -146,6 +150,7 @@ public abstract string TT_Lab.Assets.Importing.AssetExporter.Name { get; }
 public static class TT_Lab.Assets.Importing.AssetExporters
 public static void TT_Lab.Assets.Importing.AssetExporters.Register(TT_Lab.Assets.Importing.AssetExporter)
 public abstract class TT_Lab.Assets.Importing.AssetImporter
+plugins can derive from TT_Lab.Assets.Importing.AssetImporter
 protected TT_Lab.Assets.Importing.AssetImporter.ctor()
 public abstract System.Type TT_Lab.Assets.Importing.AssetImporter.AssetType { get; }
 public virtual bool TT_Lab.Assets.Importing.AssetImporter.CanCreate { get; }
@@ -171,6 +176,7 @@ public override string TT_Lab.Assets.Importing.ImportCreation.ToString()
 public static bool TT_Lab.Assets.Importing.ImportCreation.op_Equality(TT_Lab.Assets.Importing.ImportCreation, TT_Lab.Assets.Importing.ImportCreation)
 public static bool TT_Lab.Assets.Importing.ImportCreation.op_Inequality(TT_Lab.Assets.Importing.ImportCreation, TT_Lab.Assets.Importing.ImportCreation)
 public class TT_Lab.Assets.LabURI : System.IComparable, System.IEquatable<TT_Lab.Assets.LabURI>
+plugins can derive from TT_Lab.Assets.LabURI
 public TT_Lab.Assets.LabURI.ctor()
 public TT_Lab.Assets.LabURI.ctor(string, bool = false)
 public int TT_Lab.Assets.LabURI.CompareTo(object)
@@ -185,6 +191,7 @@ public static TT_Lab.Assets.LabURI TT_Lab.Assets.LabURI.op_Explicit(string)
 public static string TT_Lab.Assets.LabURI.op_Implicit(TT_Lab.Assets.LabURI)
 public static bool TT_Lab.Assets.LabURI.op_Inequality(TT_Lab.Assets.LabURI, TT_Lab.Assets.LabURI)
 public class TT_Lab.Assets.LevelChunk : TT_Lab.Assets.SerializableAsset, System.IDisposable, TT_Lab.AssetData.IDocumentModel, TT_Lab.Assets.IAsset
+plugins can derive from TT_Lab.Assets.LevelChunk
 public TT_Lab.Assets.LevelChunk.ctor()
 public System.Collections.Generic.List<TT_Lab.Assets.LabURI> TT_Lab.Assets.LevelChunk.ChunkResources { get; set; }
 public override void TT_Lab.Assets.LevelChunk.Dispose()
@@ -197,6 +204,7 @@ public override uint TT_Lab.Assets.LevelChunk.Section { get; }
 public override void TT_Lab.Assets.LevelChunk.Serialize(TT_Lab.Assets.SerializationFlags = 0)
 public TT_Lab.Assets.LabURI TT_Lab.Assets.LevelChunk.Skydome { get; set; }
 public class TT_Lab.Assets.Package : TT_Lab.Assets.SerializableAsset, System.IDisposable, TT_Lab.AssetData.IDocumentModel, TT_Lab.Assets.IAsset
+plugins can derive from TT_Lab.Assets.Package
 public TT_Lab.Assets.Package.ctor()
 public System.Collections.Generic.List<TT_Lab.Assets.LabURI> TT_Lab.Assets.Package.Dependencies { get; }
 public bool TT_Lab.Assets.Package.Enabled { get; set; }
@@ -206,6 +214,7 @@ public override string TT_Lab.Assets.Package.IconPath { get; }
 public override uint TT_Lab.Assets.Package.Section { get; }
 public override void TT_Lab.Assets.Package.Serialize(TT_Lab.Assets.SerializationFlags = 0)
 public abstract class TT_Lab.Assets.Raw.RawItemFormat
+plugins can derive from TT_Lab.Assets.Raw.RawItemFormat
 protected TT_Lab.Assets.Raw.RawItemFormat.ctor()
 public abstract object TT_Lab.Assets.Raw.RawItemFormat.Decode(System.ReadOnlySpan<byte>, TT_Lab.Project.Project.GamePlatform)
 public abstract byte[] TT_Lab.Assets.Raw.RawItemFormat.Encode(object, TT_Lab.Project.Project.GamePlatform)
@@ -215,6 +224,7 @@ public abstract bool TT_Lab.Assets.Raw.RawItemFormat.Reads(TT_Lab.Assets.Factory
 public static class TT_Lab.Assets.Raw.RawItemFormats
 public static void TT_Lab.Assets.Raw.RawItemFormats.Register(TT_Lab.Assets.Raw.RawItemFormat)
 public abstract class TT_Lab.Assets.SerializableAsset : System.IDisposable, TT_Lab.AssetData.IDocumentModel, TT_Lab.Assets.IAsset
+plugins can derive from TT_Lab.Assets.SerializableAsset
 protected TT_Lab.Assets.SerializableAsset.ctor()
 public string TT_Lab.Assets.SerializableAsset.AdditionalPath { get; set; }
 public string TT_Lab.Assets.SerializableAsset.Alias { get; set; }
@@ -265,6 +275,7 @@ public TT_Lab.Attributes.DeletedReferenceAction.Clear = 1
 public TT_Lab.Attributes.DeletedReferenceAction.Remove = 2
 public TT_Lab.Attributes.DeletedReferenceAction.ReplaceWithPlaceholder = 0
 public class TT_Lab.Attributes.EditableAttribute : System.Attribute
+plugins can derive from TT_Lab.Attributes.EditableAttribute
 public TT_Lab.Attributes.EditableAttribute.ctor()
 public string TT_Lab.Attributes.EditableAttribute.Caption { get; init; }
 public string TT_Lab.Attributes.EditableAttribute.Editor { get; init; }
@@ -311,29 +322,37 @@ public TT_Lab.Attributes.EditorOrientation.Left = 0
 public TT_Lab.Attributes.EditorOrientation.Right = 2
 public TT_Lab.Attributes.EditorOrientation.Top = 1
 public class TT_Lab.Attributes.EditorParamAttribute : System.Attribute
+plugins can derive from TT_Lab.Attributes.EditorParamAttribute
 public TT_Lab.Attributes.EditorParamAttribute.ctor(string, object)
 public string TT_Lab.Attributes.EditorParamAttribute.Param { get; }
 public object TT_Lab.Attributes.EditorParamAttribute.Value { get; }
 public class TT_Lab.Attributes.EditorParamWrappers.EditorCaptionInAttribute : TT_Lab.Attributes.EditorParamWrappers.EditorParamWrapperBaseAttribute
+plugins can derive from TT_Lab.Attributes.EditorParamWrappers.EditorCaptionInAttribute
 public TT_Lab.Attributes.EditorParamWrappers.EditorCaptionInAttribute.ctor(string, string = null, string = null)
 public string TT_Lab.Attributes.EditorParamWrappers.EditorCaptionInAttribute.Caption { get; }
 public string TT_Lab.Attributes.EditorParamWrappers.EditorCaptionInAttribute.EditorName { get; }
 public string TT_Lab.Attributes.EditorParamWrappers.EditorCaptionInAttribute.Hint { get; }
 public class TT_Lab.Attributes.EditorParamWrappers.EditorCollectionItemPrefixAttribute : TT_Lab.Attributes.EditorParamWrappers.EditorParamWrapperBaseAttribute
+plugins can derive from TT_Lab.Attributes.EditorParamWrappers.EditorCollectionItemPrefixAttribute
 public TT_Lab.Attributes.EditorParamWrappers.EditorCollectionItemPrefixAttribute.ctor(string)
 public string TT_Lab.Attributes.EditorParamWrappers.EditorCollectionItemPrefixAttribute.Caption { get; }
 public class TT_Lab.Attributes.EditorParamWrappers.EditorHiddenAttribute : TT_Lab.Attributes.EditorParamWrappers.EditorParamWrapperBaseAttribute
+plugins can derive from TT_Lab.Attributes.EditorParamWrappers.EditorHiddenAttribute
 public TT_Lab.Attributes.EditorParamWrappers.EditorHiddenAttribute.ctor()
 public class TT_Lab.Attributes.EditorParamWrappers.EditorHiddenInAttribute : TT_Lab.Attributes.EditorParamWrappers.EditorParamWrapperBaseAttribute
+plugins can derive from TT_Lab.Attributes.EditorParamWrappers.EditorHiddenInAttribute
 public TT_Lab.Attributes.EditorParamWrappers.EditorHiddenInAttribute.ctor(string, bool = true)
 public string TT_Lab.Attributes.EditorParamWrappers.EditorHiddenInAttribute.EditorName { get; }
 public bool TT_Lab.Attributes.EditorParamWrappers.EditorHiddenInAttribute.PartialComparison { get; }
 public class TT_Lab.Attributes.EditorParamWrappers.EditorHiddenWhenAttribute : TT_Lab.Attributes.EditorParamWrappers.EditorParamWrapperBaseAttribute
+plugins can derive from TT_Lab.Attributes.EditorParamWrappers.EditorHiddenWhenAttribute
 public TT_Lab.Attributes.EditorParamWrappers.EditorHiddenWhenAttribute.ctor(string)
 public string TT_Lab.Attributes.EditorParamWrappers.EditorHiddenWhenAttribute.ConditionMember { get; }
 public abstract class TT_Lab.Attributes.EditorParamWrappers.EditorParamWrapperBaseAttribute : System.Attribute
+plugins can derive from TT_Lab.Attributes.EditorParamWrappers.EditorParamWrapperBaseAttribute
 protected TT_Lab.Attributes.EditorParamWrappers.EditorParamWrapperBaseAttribute.ctor()
 public class TT_Lab.Attributes.EditorParamWrappers.EditorReadOnlyAttribute : TT_Lab.Attributes.EditorParamWrappers.EditorParamWrapperBaseAttribute
+plugins can derive from TT_Lab.Attributes.EditorParamWrappers.EditorReadOnlyAttribute
 public TT_Lab.Attributes.EditorParamWrappers.EditorReadOnlyAttribute.ctor()
 public static class TT_Lab.Attributes.EditorParams
 public const string TT_Lab.Attributes.EditorParams.AgentLabCommandsOnly = "CODE_EDITOR_AGENT_LAB_COMMANDS_ONLY"
@@ -366,6 +385,7 @@ public TT_Lab.Attributes.ListOverride.ByUri = 0
 public sealed class TT_Lab.Attributes.NoChunkOverridesAttribute : System.Attribute
 public TT_Lab.Attributes.NoChunkOverridesAttribute.ctor()
 public class TT_Lab.Attributes.OnReferenceDeletedAttribute : System.Attribute
+plugins can derive from TT_Lab.Attributes.OnReferenceDeletedAttribute
 public TT_Lab.Attributes.OnReferenceDeletedAttribute.ctor(TT_Lab.Attributes.DeletedReferenceAction)
 public TT_Lab.Attributes.DeletedReferenceAction TT_Lab.Attributes.OnReferenceDeletedAttribute.Action { get; }
 public sealed class TT_Lab.Attributes.OverrideListAttribute : System.Attribute
@@ -374,6 +394,7 @@ public string TT_Lab.Attributes.OverrideListAttribute.Key { get; set; }
 public TT_Lab.Attributes.ListOverride TT_Lab.Attributes.OverrideListAttribute.Kind { get; }
 public bool TT_Lab.Attributes.OverrideListAttribute.Ordered { get; set; }
 public abstract class TT_Lab.Attributes.ReadRule<TOwner> where TOwner : class
+plugins can derive from TT_Lab.Attributes.ReadRule<TOwner>
 protected TT_Lab.Attributes.ReadRule.ctor()
 protected abstract bool TT_Lab.Attributes.ReadRule.IsRead(TOwner)
 protected virtual bool TT_Lab.Attributes.ReadRule.IsRead(TOwner, object)
@@ -383,8 +404,10 @@ public TT_Lab.Attributes.ReadWhenAttribute.ctor(System.Type, string)
 public string TT_Lab.Attributes.ReadWhenAttribute.LinkedField { get; }
 public System.Type TT_Lab.Attributes.ReadWhenAttribute.Rule { get; }
 public class TT_Lab.Attributes.ReferencesAssetsAttribute : System.Attribute
+plugins can derive from TT_Lab.Attributes.ReferencesAssetsAttribute
 public TT_Lab.Attributes.ReferencesAssetsAttribute.ctor()
 public class TT_Lab.Attributes.SupportsViewportAttribute : System.Attribute
+plugins can derive from TT_Lab.Attributes.SupportsViewportAttribute
 public TT_Lab.Attributes.SupportsViewportAttribute.ctor()
 public static class TT_Lab.Log
 public static void TT_Lab.Log.WriteLine(string, TT_Lab.Log.LogType = 0)
@@ -402,6 +425,7 @@ public event System.Action<TT_Lab.Project.IProject> TT_Lab.Plugins.CorePluginCon
 public event System.Action<TT_Lab.Project.IProject> TT_Lab.Plugins.CorePluginContext.ProjectOpened
 public TT_Lab.Plugins.PluginSettings TT_Lab.Plugins.CorePluginContext.Settings { get; }
 public interface TT_Lab.Plugins.ICorePlugin
+plugins can implement TT_Lab.Plugins.ICorePlugin
 public void TT_Lab.Plugins.ICorePlugin.Register(TT_Lab.Plugins.CorePluginContext)
 public static class TT_Lab.Plugins.PluginApi
 public const int TT_Lab.Plugins.PluginApi.OldestCore = 1
@@ -437,6 +461,7 @@ public string TT_Lab.Project.Build.BuildRun.FilesFolder { get; }
 public TT_Lab.Project.Project.GamePlatform TT_Lab.Project.Build.BuildRun.Platform { get; }
 public TT_Lab.Project.IProject TT_Lab.Project.Build.BuildRun.Project { get; }
 public abstract class TT_Lab.Project.Build.BuildStep
+plugins can derive from TT_Lab.Project.Build.BuildStep
 protected TT_Lab.Project.Build.BuildStep.ctor()
 public virtual string TT_Lab.Project.Build.BuildStep.ChunkFingerprint(TT_Lab.Assets.LevelChunk, TT_Lab.Project.Project.GamePlatform)
 public virtual void TT_Lab.Project.Build.BuildStep.ChunkResolved(TT_Lab.Assets.Factory.ChunkBuild)
@@ -474,10 +499,12 @@ public string TT_Lab.Project.IProject.Version { get; }
 public TT_Lab.Project.Project.GamePlatform TT_Lab.Project.IProject.VersionOf(TT_Lab.Assets.IAsset)
 public TT_Lab.Assets.Package TT_Lab.Project.IProject.XboxPackage { get; }
 public interface TT_Lab.Project.Links.ILinkExtractor
+plugins can implement TT_Lab.Project.Links.ILinkExtractor
 public void TT_Lab.Project.Links.ILinkExtractor.Extract(TT_Lab.Project.Links.LinkHolder, TT_Lab.Project.Links.LinkSink)
 public System.Collections.Generic.IEnumerable<TT_Lab.Project.Links.LinkLocation> TT_Lab.Project.Links.ILinkExtractor.Locate(TT_Lab.Project.Links.LinkHolder)
 public bool TT_Lab.Project.Links.ILinkExtractor.Reads(TT_Lab.Project.Links.LinkHolder)
 public interface TT_Lab.Project.Links.ILinkRewriter
+plugins can implement TT_Lab.Project.Links.ILinkRewriter
 public byte[] TT_Lab.Project.Links.ILinkRewriter.Remap(TT_Lab.Project.Links.LinkHolder, string, byte[], System.Func<string, string>)
 public byte[] TT_Lab.Project.Links.ILinkRewriter.Rewrite(TT_Lab.Project.Links.LinkHolder, string, byte[], System.Collections.Generic.IReadOnlyList<TT_Lab.Project.Links.LinkRewrite>)
 public static class TT_Lab.Project.Links.LinkExtractors

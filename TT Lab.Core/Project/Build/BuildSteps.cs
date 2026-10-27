@@ -8,9 +8,10 @@ using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
 namespace TT_Lab.Project.Build;
 
-// The steps builds run (BuildStep): TT Lab's in every build, a plugin's in the builds of the projects that need the plugin (PluginNeeds), in
-// their order (Order, then their plugin's ID, TT Lab's first, then their own). Read while a plugin's core part registers, so the list is
-// replaced whole. A step's hook that throws fails the build with a BuildException naming the step and its plugin
+/// <summary>
+/// The steps builds run (<see cref="BuildStep"/>): TT Lab's in every build, a plugin's in the builds of the projects that need the plugin, in
+/// their order (<see cref="BuildStep.Order"/>, then their plugin's ID, TT Lab's first, then their own)
+/// </summary>
 public static class BuildSteps
 {
     // A chunk's entry of the build cache keeps every step's ChunkFingerprint as step:<id> <chunk URI>
@@ -26,7 +27,12 @@ public static class BuildSteps
 
     internal static IReadOnlyList<BuildStep> All => _steps;
 
-    // A plugin's step can't take the ID of TT Lab's or another plugin's. Registered again, the last one is kept in the first one's place
+    /// <summary>
+    /// Adds a step, owned by the plugin registering it (call it from its core part's entry point); an ID registered again is the last
+    /// step's, in the first one's place. A plugin can't take the ID of TT Lab's or another plugin's step: that's refused with a warning
+    /// naming both. Safe from any thread
+    /// </summary>
+    /// <exception cref="ArgumentException">The step has no ID</exception>
     public static void Register(BuildStep step)
     {
         ArgumentNullException.ThrowIfNull(step);

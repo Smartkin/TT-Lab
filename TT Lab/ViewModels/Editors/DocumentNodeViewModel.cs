@@ -20,6 +20,22 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.ViewModels.Editors;
 
+/// <summary>
+/// An editor of a node of a document's property graph: its caption, hint and parameters, and its lifecycle. A plugin's editor derives from
+/// <see cref="DocumentDataViewModel{T}"/>, which shows and sets the node's value
+/// </summary>
+/// <remarks>
+/// <para>
+/// An editor is made by its desc (<see cref="Descs.EditorDesc"/>) when its row is first shown, <see cref="OnInitialized"/> once its
+/// dependencies are, <see cref="OnActivated"/> and <see cref="OnDeactivated"/> as its view is shown and hidden (a list's rows come and go
+/// as it scrolls), <see cref="OnClosed"/> when its document closes or its composite makes its editors again. Everything of it runs on the UI
+/// thread.
+/// </para>
+/// <para>
+/// What it shows of its property (<see cref="Caption"/>, <see cref="Hint"/>, <see cref="Orientation"/>, <see cref="IsCaptionVisible"/>,
+/// <see cref="DocumentBaseViewModel.IsVisible"/>) is what attribute appliers and descs set, a plugin's as well as TT Lab's.
+/// </para>
+/// </remarks>
 public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IActivatableViewModel, ILifecycleNode
 {
     internal event Action? Closed;
@@ -43,6 +59,9 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
     private string? _hint;
     private Avalonia.Controls.Dock _orientation = Avalonia.Controls.Dock.Left;
 
+    /// <summary>
+    /// The side of the editor its caption goes on, the property's <see cref="Attributes.EditableAttribute.Orientation"/> to begin with
+    /// </summary>
     // What the editor shows of its property (its caption, hint, caption's side and whether it shows it, IsVisible) is public: attribute
     // appliers (EditorAttributeAppliers) and descs (EditorDesc.Finish) set it, a plugin's as well as TT Lab's
     public Avalonia.Controls.Dock Orientation
@@ -69,6 +88,9 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
 
     private bool _isCaptionVisible = true;
 
+    /// <summary>
+    /// Whether the editor shows its caption, true by default (a model's editor shows its property's name like a field's when set)
+    /// </summary>
     public bool IsCaptionVisible
     {
         get => _isCaptionVisible;
@@ -123,6 +145,10 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
 
     private string _caption = string.Empty;
 
+    /// <summary>
+    /// The name the editor shows, the property's caption (its name in words without one) to begin with; what a linked field makes of the
+    /// node (its presentation) goes over it
+    /// </summary>
     // What a linked field makes of the node (its presentation) goes over the editor's own caption and hint
     public string Caption
     {
@@ -141,6 +167,10 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
 
     internal string Title => Caption;
 
+    /// <summary>
+    /// The tooltip on the editor's caption, the property's hint to begin with, none when null; what a layer has of its own here is said after
+    /// it
+    /// </summary>
     // What a layer has of its own here is said after the editor's own hint
     public string? Hint
     {
@@ -188,13 +218,26 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
     // Where its property is declared among the ones its composite shows, the order the rows go in after any explicit one
     internal int DeclarationOrder { get; set; }
     
+    /// <summary>
+    /// The node the editor edits
+    /// </summary>
     public PropertyNode Property { get; }
     
     private protected readonly CompositeDisposable FullDeactivationDisposables = new();
+
+    /// <summary>
+    /// The document the editor is in
+    /// </summary>
     protected internal DocumentViewModel Document { get; private set; }
     
     private readonly List<ILifecycleNode> _dependencies = [];
 
+    /// <summary>
+    /// An editor of the node in the document
+    /// </summary>
+    /// <param name="document">The document</param>
+    /// <param name="property">The node</param>
+    /// <param name="dependencies">Editors of other nodes this one is made of, initialized before it</param>
     protected DocumentNodeViewModel(DocumentViewModel document, PropertyNode property, params DocumentNodeViewModel[] dependencies)
     {
         document.Lifecycle.Register(this);
@@ -227,6 +270,13 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
         OnInitialized(FullDeactivationDisposables);
     }
 
+    /// <summary>
+    /// The editor's parameter of the name (<see cref="Attributes.EditorParams"/>, a plugin's own), the property's and what its attributes
+    /// gave
+    /// </summary>
+    /// <param name="parameter">The parameter's name</param>
+    /// <param name="defaultValue">What it is when the editor has none</param>
+    /// <exception cref="InvalidCastException">The parameter isn't a <typeparamref name="T"/></exception>
     public T? GetEditorParameter<T>(string parameter, T? defaultValue = default)
     {
         if (!_editorParameters.TryGetValue(parameter, out var editorParameter))
@@ -249,6 +299,9 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
         return true;
     }
 
+    /// <summary>
+    /// The editor is initialized, once, after the editors it depends on: set up what lasts until it's closed with the disposables
+    /// </summary>
     protected virtual void OnInitialized(CompositeDisposable disposables) { }
 
     private bool _isOverridden;
@@ -412,6 +465,10 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
         await RefreshPasteStateAsync();
     }
 
+    /// <summary>
+    /// The editor's view is shown: it hears its node from now on (<see cref="PropertyOnChanged"/>). Call the base when overriding it, and set
+    /// up what lasts while it's shown with the disposables, disposed when it's hidden
+    /// </summary>
     protected virtual void OnActivated(CompositeDisposable disposables)
     {
         if (Document.PropertyGraph.Overrides is { } overrides && (GetOverrideTarget() != null || Property.PropertyType == typeof(LabURI)))
@@ -451,10 +508,16 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
         IsReadOnly = Property.IsReadOnly;
     }
 
+    /// <summary>
+    /// The node's value changed while the editor is shown (an edit, undo, another editor, a value under it replaced)
+    /// </summary>
     protected virtual void PropertyOnChanged()
     {
     }
 
+    /// <summary>
+    /// The editor's view is hidden: it stops hearing its node. Call the base when overriding it
+    /// </summary>
     protected virtual void OnDeactivated(CompositeDisposable disposables)
     {
         Property.ReadOnlyChanged -= PropertyOnReadOnlyChanged;
@@ -470,8 +533,16 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
         }).DisposeWith(disposables);
     }
 
+    /// <summary>
+    /// The editor is done with (its document closes, its composite makes its editors again), the disposables of
+    /// <see cref="OnInitialized"/> disposed after it
+    /// </summary>
     protected virtual void OnClosed(CompositeDisposable disposables) { }
 
+    /// <summary>
+    /// Sets up the editor's validation rules (ReactiveUI.Validation, its <see cref="DocumentBaseViewModel.ValidationContext"/>) once it's
+    /// shown, cleared when it's hidden. Nothing by default
+    /// </summary>
     protected virtual void ApplyValidationRules(CompositeDisposable disposables) { }
     
     private protected virtual void ApplyEditorAttributes() {}
@@ -485,6 +556,9 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
         _ => Avalonia.Controls.Dock.Top
     };
 
+    /// <summary>
+    /// ReactiveUI's activator, which the editor's view activates as it's shown
+    /// </summary>
     public ViewModelActivator Activator { get; }
     
     private void DependsOn(DocumentNodeViewModel node)

@@ -12,8 +12,21 @@ using TT_Lab.Project;
 namespace TT_Lab.Assets;
 
 /// <summary>
-/// Manages the assets and wraps the getters in a type safe package for obtaining them for the currently opened project
+/// The open project's assets by their URIs, types and game IDs (<see cref="Get"/>, or <see cref="Project.IProject.AssetManager"/>)
 /// </summary>
+/// <remarks>
+/// <para>
+/// Every member can be called from any thread: the assets are kept under a lock. The lookups give the assets themselves, not copies, and
+/// an asset's data is loaded by asking the asset for it (<see cref="IAsset.GetData{T}"/>). Assets come and go only through TT Lab (opening,
+/// creating, deleting and moving them); a plugin never adds or removes any here.
+/// </para>
+/// <para>
+/// What a build looks up here while it writes a chunk or a global file (in an asset's <see cref="SerializableAsset.ResolveChunkResources"/>
+/// or <see cref="AbstractAssetData.Export"/>, a build step's <see cref="Project.Build.BuildStep.ChunkResolved"/>) is what the build cache
+/// keeps that file's output depending on, and changing it builds the file again. Look up what an output is made of through the lookups
+/// that say so, never through a list kept on the side.
+/// </para>
+/// </remarks>
 public class AssetManager
 {
     private readonly AssetStorage _assets = [];
@@ -188,9 +201,8 @@ public class AssetManager
     }
 
     /// <summary>
-    /// Adds the asset to the manager with a specified URI
+    /// Adds the asset to the manager under its URI
     /// </summary>
-    /// <param name="uri">Asset's unique resource identifier</param>
     /// <param name="asset">Asset to add</param>
     /// <remarks>
     /// THIS METHOD SHOULD ONLY BE USED WHEN YOU ARE SURE THAT DUPLICATES ARE SKIPPED INTENTIONALLY.
@@ -263,7 +275,7 @@ public class AssetManager
     /// <summary>
     /// Removes the asset from the manager
     /// </summary>
-    /// <param name="uri">Asset's unique resource identifier</param>
+    /// <param name="asset">Asset to remove</param>
     internal void RemoveAsset(IAsset asset)
     {
         // The internal assets a build's data makes are its scope's
@@ -294,9 +306,9 @@ public class AssetManager
     }
 
     /// <summary>
-    /// 
+    /// The open project's asset manager, <see cref="ProjectContext.Current"/>'s. Throws while no project is open: check the context first
+    /// where that can be
     /// </summary>
-    /// <returns>AssetManager for the currently opened project</returns>
     public static AssetManager Get()
     {
         return ProjectContext.Current!.AssetManager;
@@ -420,6 +432,21 @@ public class AssetManager
         return false;
     }
 
+    /// <summary>
+    /// The URI of the asset of the type with the game ID (<see cref="IAsset.ID"/>) the requester refers to by it, the way the game finds an
+    /// item by its ID: among the assets of the requester's package and the packages it depends on (its own version's first, its chunk's own
+    /// version of an item first, then the requester's folder's), else of the packages depending on it. Recorded like
+    /// <see cref="GetAsset(LabURI)"/>
+    /// </summary>
+    /// <remarks>
+    /// IDs aren't unique: the PS2 and Xbox versions' assets share them, and the game reuses some for other things in other chunks. Links keep
+    /// URIs; this is for what only has a game ID, like the game's items being read.
+    /// </remarks>
+    /// <typeparam name="T">The asset type, exactly (not a type it derives from)</typeparam>
+    /// <param name="requester">The asset referring to it, whose package, version and chunk decide</param>
+    /// <param name="id">The game ID</param>
+    /// <param name="layoutId">Null for assets that aren't a layout's instances; a layout takes layouts' instances too</param>
+    /// <returns>The URI, <see cref="LabURI.Empty"/> when the requester finds none</returns>
     public LabURI GetUriByTwinId<T>(IAsset requester, UInt32 id, int? layoutId = null) where T : IAsset
     {
         return GetUriByTwinId(requester.HomePackage(), typeof(T), requester, id, layoutId);
@@ -432,6 +459,9 @@ public class AssetManager
         return _assets.ContainsKey((LabURI)uri) ? _assets[(LabURI)uri].URI : LabURI.Empty;
     }
 
+    /// <summary>
+    /// Whether the project has an asset of the URI (or a URI it's known by besides its own, a command sequence's packs' aliases)
+    /// </summary>
     public bool DoesAssetExist(LabURI uri)
     {
         return (AssetDataScope.Current?.TryGetInternalAsset(uri, out _) ?? false) || _assets.ContainsKey(uri);
@@ -451,10 +481,10 @@ public class AssetManager
     }
 
     /// <summary>
-    /// Get asset by URI
+    /// The asset of the URI, recorded as what the build writing a file on this flow depends on (see the class's remarks)
     /// </summary>
-    /// <param Name="labURI">Asset's URI</param>
-    /// <returns>Any asset</returns>
+    /// <param name="labURI">The asset's URI, or a URI it's known by besides its own</param>
+    /// <exception cref="Exception">The project has no asset of the URI (<see cref="DoesAssetExist"/>)</exception>
     public IAsset GetAsset(LabURI labURI)
     {
         if (AssetDataScope.Current is { } scope && scope.TryGetInternalAsset(labURI, out var internalAsset))
@@ -466,83 +496,90 @@ public class AssetManager
     }
 
     /// <summary>
-    /// 
+    /// The asset of the type with the game ID the requester finds from the package (<see cref="GetUriByTwinId{T}"/>'s rules with the
+    /// package given in place of the requester's own), recorded like <see cref="GetAsset(LabURI)"/>
     /// </summary>
-    /// <typeparam name="T">Specific asset type</typeparam>
-    /// <param name="package"></param>
-    /// <param name="requester"></param>
-    /// <param name="id"></param>
-    /// <returns>Asset of a specific type</returns>
-    /// <seealso cref="GetAsset(LabURI, Type, IAsset, uint)"/>
+    /// <typeparam name="T">The asset type, exactly</typeparam>
+    /// <param name="package">The package whose scope it's looked up in</param>
+    /// <param name="requester">The asset referring to it</param>
+    /// <param name="id">The game ID</param>
+    /// <exception cref="Exception">Nothing has the ID there</exception>
     public T GetAsset<T>(LabURI package, IAsset requester, uint id) where T : IAsset
     {
         return (T)GetAsset(package, typeof(T), requester, id);
     }
 
     /// <summary>
-    /// 
+    /// The asset of the URI as the type, <see cref="GetAsset(LabURI)"/> cast
     /// </summary>
-    /// <typeparam name="T">Specific asset type</typeparam>
-    /// <param name="labURI"></param>
-    /// <returns>Asset of a specific type</returns>
-    /// <seealso cref="GetAsset(LabURI)"/>
+    /// <typeparam name="T">The asset's type or one it derives from</typeparam>
+    /// <param name="labURI">The asset's URI</param>
+    /// <exception cref="Exception">The project has no asset of the URI</exception>
+    /// <exception cref="InvalidCastException">The asset isn't a <typeparamref name="T"/></exception>
     public T GetAsset<T>(LabURI labURI) where T : IAsset
     {
         return (T)GetAsset(labURI);
     }
 
     /// <summary>
-    /// Get asset data by its package, folder, variant(if needed) and id
+    /// The data of the asset the requester finds by its game ID from the package, loaded when it isn't
+    /// (<see cref="GetAsset{T}(LabURI, IAsset, uint)"/>, then <see cref="IAsset.GetData{T}"/>)
     /// </summary>
-    /// <typeparam name="T">Specific asset data type</typeparam>
-    /// <param name="package"></param>
-    /// <param name="requester"></param>
-    /// <param name="id"></param>
-    /// <returns>Data of the asset of a specified type</returns>
+    /// <typeparam name="T">The data's type, which is also the asset type looked for</typeparam>
+    /// <param name="package">The package whose scope it's looked up in</param>
+    /// <param name="requester">The asset referring to it</param>
+    /// <param name="id">The game ID</param>
     public T GetAssetData<T>(LabURI package, IAsset requester, uint id) where T : AbstractAssetData
     {
         return GetAsset(package, typeof(T), requester, id).GetData<T>();
     }
 
     /// <summary>
-    /// Get asset data by its URI
+    /// The data of the asset of the URI, loaded when it isn't (<see cref="GetAsset(LabURI)"/>, then <see cref="IAsset.GetData{T}"/>)
     /// </summary>
-    /// <typeparam name="T">Specific asset data type</typeparam>
-    /// <param name="labURI"></param>
-    /// <returns>Data of the asset of a specified type</returns>
+    /// <typeparam name="T">The data's type</typeparam>
+    /// <param name="labURI">The asset's URI</param>
+    /// <exception cref="Exception">The project has no asset of the URI</exception>
     public T GetAssetData<T>(LabURI labURI) where T : AbstractAssetData
     {
         return GetAsset(labURI).GetData<T>();
     }
 
     /// <summary>
-    /// Get generic asset data by its URI
+    /// The data of the asset of the URI, loaded when it isn't
     /// </summary>
-    /// <param name="labUri"></param>
-    /// <returns></returns>
+    /// <param name="labUri">The asset's URI</param>
+    /// <exception cref="Exception">The project has no asset of the URI</exception>
     public AbstractAssetData GetAssetData(LabURI labUri)
     {
         return GetAsset(labUri).GetData<AbstractAssetData>();
     }
 
     /// <summary>
-    /// Gets all assets of a particular type
+    /// Every asset of the type in the project, of every package and both versions of the game, each once, recorded like
+    /// <see cref="GetAsset(LabURI)"/>
     /// </summary>
-    /// <typeparam name="T">Asset type deriving from <see cref="IAsset"/> </typeparam>
-    /// <returns></returns>
+    /// <typeparam name="T">The asset type, exactly: assets of types deriving from it aren't among them</typeparam>
     public ImmutableList<T> GetAllAssetsOf<T>() where T : IAsset
     {
         return RecordAccess(_assets.GetValuesByType(typeof(T)).Cast<T>().ToImmutableList());
     }
 
     /// <summary>
-    /// Assets of a type in the package, the packages it depends on and the ones depending on it, which keeps the PS2 and Xbox versions' apart
+    /// The assets of the type related to the package (<see cref="IsRelated"/>): of the package, the packages it depends on and the ones
+    /// depending on it, of its version of the game. Recorded like <see cref="GetAsset(LabURI)"/>
     /// </summary>
+    /// <typeparam name="T">The asset type, exactly</typeparam>
+    /// <param name="package">The package's URI</param>
     public ImmutableList<T> GetRelatedAssetsOf<T>(LabURI package) where T : IAsset
     {
         return RecordAccess(_assets.GetValuesByType(typeof(T)).Where(asset => IsRelated(package, asset.HomePackage())).Cast<T>().ToImmutableList());
     }
 
+    /// <summary>
+    /// Whether the packages are related: the same one, or one depends on the other (directly or through others), and both are of the same
+    /// version of the game. A PS2 package and an Xbox one are never related
+    /// </summary>
     public Boolean IsRelated(LabURI? package, LabURI? other)
     {
         return (package == other || DependsOn(package, other) || DependsOn(other, package)) && IsSameVersion(package, other);
@@ -586,8 +623,8 @@ public class AssetManager
     }
 
     /// <summary>
-    /// Whether the package's assets can refer to the other package's: it's the same one or one it depends on. The global packages depend
-    /// on nothing, so their assets only refer to their own
+    /// Whether the package's assets can refer to the other package's: it's the same one or one it depends on, directly or through others.
+    /// The global packages depend on nothing, so their assets only refer to their own
     /// </summary>
     public Boolean IsOwnOrDependency(LabURI? package, LabURI? other)
     {
@@ -595,18 +632,25 @@ public class AssetManager
     }
 
     /// <summary>
-    /// Assets of a type the requester can refer to: the ones of its package and the packages it depends on, its chunk's variant of an
-    /// asset in place of the asset
+    /// The assets of the type the requester can refer to, what a script's names find: the ones of its package and the packages it depends
+    /// on, of its version, its chunk's own version of an asset in place of the asset. Recorded like <see cref="GetAsset(LabURI)"/>
     /// </summary>
+    /// <typeparam name="T">The asset type, exactly</typeparam>
+    /// <param name="requester">The asset referring to them</param>
     public ImmutableList<T> GetAssetsInScopeOf<T>(IAsset requester) where T : IAsset
     {
         return RecordAccess(AssetsInScopeOf<T>(requester).ToImmutableList());
     }
 
     /// <summary>
-    /// The asset of a type the requester can refer to by the name, its own package's when a package it depends on has one of the name
-    /// as well. Null when there's none or several are left
+    /// The asset of the type the requester can refer to by the name (<see cref="IAsset.InvariantName"/>, among
+    /// <see cref="GetAssetsInScopeOf{T}"/>), its own package's when a package it depends on has one of the name as well. Recorded like
+    /// <see cref="GetAsset(LabURI)"/>
     /// </summary>
+    /// <typeparam name="T">The asset type, exactly</typeparam>
+    /// <param name="requester">The asset referring to it</param>
+    /// <param name="name">The name, compared as it's written</param>
+    /// <returns>The asset, null when there's none or several are left</returns>
     public T? FindByName<T>(IAsset requester, string name) where T : class, IAsset
     {
         var matches = AssetsInScopeOf<T>(requester).Where(asset => asset.InvariantName == name).ToList();
@@ -722,23 +766,38 @@ public class AssetManager
         return packages;
     }
 
+    /// <summary>
+    /// Every asset of the type in the project, each once, recorded like <see cref="GetAsset(LabURI)"/>
+    /// </summary>
+    /// <param name="type">The asset type, exactly: assets of types deriving from it aren't among them</param>
     public ImmutableList<IAsset> GetAllAssetsOf(Type type)
     {
         Debug.Assert(type.IsAssignableTo(typeof(IAsset)), $"Given type {type.Name} must implement IAsset");
         return RecordAccess(_assets.GetValuesByType(type).ToImmutableList());
     }
 
+    /// <summary>
+    /// The URIs of every asset of the type, not recorded as what a build depends on
+    /// </summary>
+    /// <typeparam name="T">The asset type, exactly</typeparam>
     public ImmutableList<LabURI> GetAllAssetUrisOf<T>() where T : IAsset
     {
         return _assets.GetValuesByType(typeof(T)).Select(asset => asset.URI).ToImmutableList();
     }
         
+    /// <summary>
+    /// The URI of every asset of the project, each asset's own once, not recorded as what a build depends on
+    /// </summary>
     public ImmutableList<LabURI> GetAllAssetUris()
     {
         // An asset is kept under every URI it's known by (a command sequence's packs' aliases), its own once
         return _assets.Values.Distinct().Select(asset => asset.URI).ToImmutableList();
     }
 
+    /// <summary>
+    /// The URIs of every asset of the type, not recorded as what a build depends on
+    /// </summary>
+    /// <param name="type">The asset type, exactly</param>
     public ImmutableList<LabURI> GetAllAssetUrisOf(Type type)
     {
         Debug.Assert(type.IsAssignableTo(typeof(IAsset)), $"Given type {type.Name} must implement IAsset");
@@ -746,9 +805,8 @@ public class AssetManager
     }
 
     /// <summary>
-    /// 
+    /// Every asset of the project, each once, not recorded as what a build depends on
     /// </summary>
-    /// <returns>All the currently stored assets</returns>
     public ImmutableList<IAsset> GetAssets() { return _assets.Values.Distinct().ToImmutableList(); }
 
     /// <summary>

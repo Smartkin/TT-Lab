@@ -31,7 +31,8 @@ using DiscPath = TT_Lab.Tools.Pcsx2.DiscPath;
 namespace TT_Lab.Project;
 
 /// <summary>
-/// Core project class
+/// TT Lab's project (<see cref="IProject"/>): public for its <see cref="GamePlatform"/>, everything else of it is TT Lab's. Plugins work with
+/// <see cref="IProject"/>
 /// </summary>
 public class Project : IProject
 {
@@ -786,9 +787,18 @@ public class Project : IProject
 
     internal readonly record struct DiscFile(string Path, Func<Byte[]> Read);
 
+    /// <summary>
+    /// A version of the game
+    /// </summary>
     public enum GamePlatform
     {
+        /// <summary>
+        /// The PlayStation 2 version (PAL 1.01, NTSC 1.00 and 2.00 releases), its files in the disc's Crash6 archive
+        /// </summary>
         PS2,
+        /// <summary>
+        /// The Xbox version (PAL and NTSC), its files loose on the disc
+        /// </summary>
         Xbox
     }
 

@@ -6,7 +6,10 @@ using TT_Lab.Plugins;
 
 namespace TT_Lab.Assets.Importing;
 
-// The exporters (AssetExporter): TT Lab's textures' and PSMs' pictures as PNGs and raw items' bytes, then a plugin's, like the importers
+/// <summary>
+/// The exporters (<see cref="AssetExporter"/>): TT Lab's textures' and PSMs' pictures as PNGs and raw items' bytes, then the plugins' in the
+/// order they're registered
+/// </summary>
 public static class AssetExporters
 {
     private static readonly object Lock = new();
@@ -23,6 +26,12 @@ public static class AssetExporters
 
     internal static IReadOnlyList<AssetExporter> All => _exporters;
 
+    /// <summary>
+    /// Adds an exporter, owned by the plugin registering it (call it from its core part's entry point); an ID registered again is the
+    /// last exporter's, in the first one's place. A plugin can't take TT Lab's IDs or another plugin's: that's refused with a warning naming
+    /// both. Safe from any thread
+    /// </summary>
+    /// <exception cref="ArgumentException">The exporter has no ID, or its extension has no dot</exception>
     public static void Register(AssetExporter exporter)
     {
         ArgumentNullException.ThrowIfNull(exporter);

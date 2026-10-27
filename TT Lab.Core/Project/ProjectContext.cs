@@ -3,13 +3,19 @@ using TT_Lab.Util;
 
 namespace TT_Lab.Project;
 
-// The project open in the process and the manager that opened it, where the core reaches them (one project per process). The manager
-// setting its opened project sets them, the UI may still take the manager from the service locator: it's the same one
+/// <summary>
+/// The project open in the process (one at a time), where the core and plugins reach it
+/// </summary>
+// The manager setting its opened project sets them, the UI may still take the manager from the service locator: it's the same one
 public static class ProjectContext
 {
     private static IProject? _current;
     private static ProjectManager? _manager;
 
+    /// <summary>
+    /// The open project, null while none is. It changes as projects open and close (a plugin's context tells when,
+    /// <see cref="Plugins.CorePluginContext.ProjectOpened"/>): read it when it's needed, don't keep it. From any thread
+    /// </summary>
     public static IProject? Current => Volatile.Read(ref _current);
 
     internal static ProjectManager? Manager => Volatile.Read(ref _manager);

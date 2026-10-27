@@ -28,7 +28,6 @@ namespace TT_Lab.Util
         /// <summary>
         /// Deep clone. Use ONLY when all other Cloning procedures do not apply.
         /// </summary>
-        /// <typeparam name="T"></typeparam>
         /// <param name="original"></param>
         /// <param name="type"></param>
         /// <returns></returns>
