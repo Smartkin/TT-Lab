@@ -3,7 +3,7 @@ using Silk.NET.OpenGL;
 
 namespace TT_Lab.Rendering.Buffers;
 
-public class BufferObject<TDataType> : IDisposable
+internal class BufferObject<TDataType> : IDisposable
     where TDataType : unmanaged
 {
     private readonly BufferTargetARB _bufferType;

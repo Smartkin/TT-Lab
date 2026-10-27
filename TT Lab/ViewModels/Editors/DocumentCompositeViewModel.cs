@@ -15,7 +15,7 @@ using TT_Lab.ViewModels.Editors.PropertyGraph;
 
 namespace TT_Lab.ViewModels.Editors;
 
-public abstract partial class DocumentCompositeViewModel : DocumentNodeViewModel
+internal abstract partial class DocumentCompositeViewModel : DocumentNodeViewModel
 {
     [Reactive]
     private bool _isExpanded;
@@ -359,4 +359,4 @@ public abstract partial class DocumentCompositeViewModel : DocumentNodeViewModel
 /// Node a composite's view has to bring into view, the node being revealed has to be shown entirely while the ones on the way to it only
 /// need to be in sight to get their views created
 /// </summary>
-public record NodeScrollRequest(DocumentNodeViewModel Node, bool IsTarget);
+internal record NodeScrollRequest(DocumentNodeViewModel Node, bool IsTarget);

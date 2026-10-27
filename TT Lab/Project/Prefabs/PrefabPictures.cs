@@ -42,7 +42,7 @@ internal interface IPrefabPictureTaker : IDisposable
 /// meshes on their own, the way saving a prefab from a scene takes its picture, taken in the background, one for every prefab drawn with
 /// the same model and a folder's scenery prefabs at once
 /// </summary>
-public sealed class PrefabPictures
+internal sealed class PrefabPictures
 {
     // Frames of three times the picture's size scaled down, like a viewport's frame
     private const int FrameSize = PreviewImage.Size * 3;

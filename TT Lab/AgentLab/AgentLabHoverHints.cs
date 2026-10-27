@@ -14,7 +14,7 @@ namespace TT_Lab.AgentLab;
 /// Tooltip with what the word under the pointer is: a keyword, an attribute, an action or condition with its parameters, a
 /// field of a packed argument, an enum value, something the script declares or what a reference finds
 /// </summary>
-public sealed class AgentLabHoverHints : IDisposable
+internal sealed class AgentLabHoverHints : IDisposable
 {
     private readonly TextEditor _editor;
     private readonly Func<AgentLabReference, string>? _describe;

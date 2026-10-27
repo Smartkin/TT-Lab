@@ -13,7 +13,7 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views;
 
-public partial class ChunkInspectorView : ReactiveUserControl<ChunkInspectorViewModel>
+internal partial class ChunkInspectorView : ReactiveUserControl<ChunkInspectorViewModel>
 {
     // Each document keeps its inspector's views and scroll position while its tab is open, like the resources panel: building the
     // default chunk's 255 particle systems again on every switch back to its tab took seconds. The views go with their documents

@@ -5,7 +5,7 @@ using TT_Lab.Rendering.Services;
 
 namespace TT_Lab.Rendering.Objects;
 
-public class DynamicScenery : Renderable
+internal class DynamicScenery : Renderable
 {
     private readonly List<DynamicSceneryMesh> _models = [];
 

@@ -8,7 +8,7 @@ namespace TT_Lab.AssetResolvers;
 /// <summary>
 /// Collects the animations game objects use, the OGIs they're played on keep them once those are known
 /// </summary>
-public class AnimationResolver
+internal class AnimationResolver
 {
     private readonly Dictionary<UInt32, ITwinAnimation> _animations = new();
 

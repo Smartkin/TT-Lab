@@ -8,7 +8,7 @@ using System.Security.Cryptography;
 namespace TT_Lab.Patching;
 
 // What a patch is made for and makes: the files' SHA-256 (lowercase hex) and lengths
-public sealed record BinaryPatchInfo(string SourceSha256, long SourceLength, string TargetSha256, long TargetLength);
+internal sealed record BinaryPatchInfo(string SourceSha256, long SourceLength, string TargetSha256, long TargetLength);
 
 // TT Lab's binary patch (TTLXPAT1, .ttpatch), what an engine mod carries of its executable: bsdiff 4.3's algorithm (THIRD-PARTY-NOTICES.md)
 // with Brotli in place of bzip2 and both files checked by their hashes. A header (the magic, the format, the source's SHA-256 and length, the
@@ -17,7 +17,7 @@ public sealed record BinaryPatchInfo(string SourceSha256, long SourceLength, str
 // bytes copied as they are. Applying refuses a patch made for another source, any count, read or write outside the files, a target past
 // 64 MB, a block with more or less than the patch uses, and a target of another hash. It streams: the blocks are decompressed as they're
 // used and the target written as it's made
-public static class BinaryPatch
+internal static class BinaryPatch
 {
     public const string FormatName = "TTLXPAT1";
     public const string Extension = ".ttpatch";

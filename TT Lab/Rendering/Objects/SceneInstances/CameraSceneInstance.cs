@@ -8,7 +8,7 @@ using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Rendering.Objects.SceneInstances;
 
-public sealed class CameraSceneInstance : SceneInstance
+internal sealed class CameraSceneInstance : SceneInstance
 {
     public CameraSceneInstance(EditingContext editingContext, CameraData data, IAsset attachedAsset) : base(editingContext, attachedAsset, data)
     {

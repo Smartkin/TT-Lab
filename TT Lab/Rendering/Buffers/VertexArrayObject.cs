@@ -3,7 +3,7 @@ using Silk.NET.OpenGL;
 
 namespace TT_Lab.Rendering.Buffers;
 
-public class VertexArrayObject<TVertexType, TIndexType> : IDisposable
+internal class VertexArrayObject<TVertexType, TIndexType> : IDisposable
     where TVertexType : unmanaged
     where TIndexType : unmanaged
 {

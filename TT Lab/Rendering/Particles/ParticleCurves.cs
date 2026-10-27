@@ -10,7 +10,7 @@ namespace TT_Lab.Rendering.Particles;
 /// between them, steps no pair encloses are 0. The curve ends with the first key at the end of the life, the keys after it are
 /// leftovers of the tools
 /// </summary>
-public static class ParticleCurves
+internal static class ParticleCurves
 {
     public const int MaxKeys = 8;
 

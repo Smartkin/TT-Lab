@@ -11,7 +11,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 /// hover and navigation are the script's in the head with the other part as it's typed, the parameter's inside the call of the condition typed
 /// (<c>if Condition(</c> ... <c>) &gt; t {</c>), so a reference there gets what the condition's parameter refers to
 /// </summary>
-public sealed class ConditionFieldViewModel : ScriptFieldViewModel
+internal sealed class ConditionFieldViewModel : ScriptFieldViewModel
 {
     private readonly ConditionEditorViewModel _editor;
 

@@ -5,7 +5,7 @@ using System.Reflection;
 
 namespace TT_Lab.Plugins;
 
-public enum PluginState
+internal enum PluginState
 {
     // Checked and waiting to be loaded
     Ready,
@@ -19,7 +19,7 @@ public enum PluginState
 }
 
 // A plugin the catalog found: where it is, its manifest, whether it's loaded and why not
-public sealed class PluginEntry
+internal sealed class PluginEntry
 {
     internal PluginEntry(string folder, PluginSource source)
     {

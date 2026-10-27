@@ -15,7 +15,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 namespace TT_Lab.AssetData.Graphics;
 
 [Editable(Caption = "Texture Editor", Editor = EditorKeys.Texture, Orientation = EditorOrientation.Top)]
-public class TextureData : AbstractAssetData
+internal class TextureData : AbstractAssetData
 {
     public TextureData(IAsset asset) : base(asset)
     {
@@ -45,7 +45,7 @@ public class TextureData : AbstractAssetData
     }
 
     // The picture's size and pixels, not the PNG they're kept in
-    public override Byte[] GetFingerprint()
+    internal override Byte[] GetFingerprint()
     {
         if (!HasPixels && IsTwinItemValid())
         {
@@ -202,7 +202,7 @@ public class TextureData : AbstractAssetData
         return textureData;
     }
 
-    public override String GetStringified()
+    internal override String GetStringified()
     {
         if (!HasPixels && IsTwinItemValid())
         {

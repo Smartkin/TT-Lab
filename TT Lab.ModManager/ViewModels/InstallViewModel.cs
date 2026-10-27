@@ -15,7 +15,7 @@ namespace TT_Lab.ModManager.ViewModels;
 // The disc bar's install: Build Image runs the plan the model has on the disc into the image the disc bar names (ModInstaller), its phase and
 // progress shown, Cancel stops it leaving the last image as it was, and Play boots a PS2 image in PCSX2 once it's there, asking for PCSX2's
 // executable when neither the settings nor the computer have one
-public sealed class InstallViewModel : ViewModelBase
+internal sealed class InstallViewModel : ViewModelBase
 {
     private readonly ModManagerModel _model;
     private readonly DiscViewModel _disc;

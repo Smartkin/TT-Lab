@@ -15,7 +15,7 @@ using TT_Lab.ViewModels.Interfaces;
 
 namespace TT_Lab.Views.Composite;
 
-public partial class ResourceBrowserOpener : UserControl
+internal partial class ResourceBrowserOpener : UserControl
 {
     public static readonly StyledProperty<Type> BrowseTypeProperty = AvaloniaProperty.Register<ResourceBrowserOpener, Type>(nameof(BrowseType), typeof(IAsset));
     // DependencyProperty.Register(

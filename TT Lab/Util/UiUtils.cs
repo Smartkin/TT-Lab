@@ -12,7 +12,7 @@ using TT_Lab.ViewModels.Interfaces;
 
 namespace TT_Lab.Util;
 
-public static class UiUtils
+internal static class UiUtils
 {
     private static Bitmap? _boatguy;
     private static readonly Dictionary<string, Bitmap> LabIconStorage = new();

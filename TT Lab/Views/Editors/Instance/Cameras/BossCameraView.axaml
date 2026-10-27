@@ -9,7 +9,7 @@
              xmlns:vm="clr-namespace:TT_Lab.ViewModels.Editors.Instance.Cameras"
              x:DataType="vm:BossCameraViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Views.Editors.Instance.Cameras.BossCameraView">
+             x:Class="TT_Lab.Views.Editors.Instance.Cameras.BossCameraView" x:ClassModifier="internal">
     <controls1:GroupBox>
         <StackPanel Orientation="Vertical">
             <cameras:BaseCameraView DataContext="{Binding}"/>

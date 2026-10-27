@@ -17,7 +17,7 @@ namespace TT_Lab.Project.Links;
 /// <param name="Owner">The type of what the segment is in</param>
 /// <param name="Property">The property a member is, none for an element or a key</param>
 /// <param name="Type">The type of what the segment leads to</param>
-public readonly record struct LinkPathStep(string Segment, Type? Owner, PropertyInfo? Property, Type? Type, bool IsElement, bool IsKey)
+internal readonly record struct LinkPathStep(string Segment, Type? Owner, PropertyInfo? Property, Type? Type, bool IsElement, bool IsKey)
 {
     /// <summary>
     /// The name a member or a key is written as, an element's index
@@ -29,7 +29,7 @@ public readonly record struct LinkPathStep(string Segment, Type? Owner, Property
 /// Where a JSON path of a holder's document is in the types it's read into: what captions a link's place by the inspector's names, and finds
 /// the property whose field rule says what the link takes (<see cref="FieldRule.For"/>)
 /// </summary>
-public static class LinkPlaces
+internal static class LinkPlaces
 {
     private static readonly IContractResolver Contracts = JsonSerializer.CreateDefault().ContractResolver;
 

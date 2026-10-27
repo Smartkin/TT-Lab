@@ -9,7 +9,7 @@ namespace TT_Lab.Project;
 /// and fresh unpacks (<see cref="ProjectManager.UnpackRetail"/>). Every write on a flow within <see cref="AllowAll"/>, and in the tasks it
 /// starts, is one of the unpack's
 /// </summary>
-public static class RetailWrites
+internal static class RetailWrites
 {
     private static readonly AsyncLocal<int> Unpacking = new();
 

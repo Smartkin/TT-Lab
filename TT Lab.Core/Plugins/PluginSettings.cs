@@ -9,7 +9,7 @@ namespace TT_Lab.Plugins;
 // that doesn't read is logged and taken for none
 public sealed class PluginSettings
 {
-    public const string FileName = "settings.json";
+    internal const string FileName = "settings.json";
 
     private readonly object _lock = new();
     private readonly string _file;

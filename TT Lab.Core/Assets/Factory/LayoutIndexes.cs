@@ -17,7 +17,7 @@ namespace TT_Lab.Assets.Factory;
 /// and cameras find instances among their own layout's (RegisterTrigger, RegisterCamera, LayoutInstances::Finish), the AI
 /// positions and paths are one table per chunk that every layout with any makes anew (RegisterAiPosition)
 /// </summary>
-public sealed class LayoutIndexes
+internal sealed class LayoutIndexes
 {
     private const int LayoutCount = 8;
     private static readonly AsyncLocal<LayoutIndexes?> CurrentIndexes = new();

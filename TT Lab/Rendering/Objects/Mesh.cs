@@ -6,7 +6,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.Rendering.Objects;
 
-public class Mesh(RenderContext context, List<ModelBuffer> models) : Renderable(context)
+internal class Mesh(RenderContext context, List<ModelBuffer> models) : Renderable(context)
 {
     private readonly IReadOnlyList<ModelBuffer> _models = models;
     // The batches drawing the mesh, told when what its instances are made of changes. Replaced whole: the UI thread reads it
@@ -37,7 +37,7 @@ public class Mesh(RenderContext context, List<ModelBuffer> models) : Renderable(
         _batches = Array.FindAll(_batches, other => other != batch);
     }
 
-    protected override void OnDrawnChanged()
+    private protected override void OnDrawnChanged()
     {
         foreach (var batch in _batches)
         {

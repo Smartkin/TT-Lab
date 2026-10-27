@@ -13,7 +13,7 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views.Editors;
 
-public partial class ChunkResourcesTreeView : DocumentBaseView<ChunkResourcesTreeViewModel>
+internal partial class ChunkResourcesTreeView : DocumentBaseView<ChunkResourcesTreeViewModel>
 {
     // The tree keeps what's expanded and picked of its own
     public override bool CanBeRecycled => false;

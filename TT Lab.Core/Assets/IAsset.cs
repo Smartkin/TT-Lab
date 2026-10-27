@@ -45,7 +45,7 @@ public interface IAsset : IDocumentModel
     /// <summary>
     /// Where the asset is saved in the assets folder of the project root
     /// </summary>
-    String SavePath { get; }
+    internal String SavePath { get; }
     
     /// <summary>
     /// Additional saving path
@@ -57,7 +57,7 @@ public interface IAsset : IDocumentModel
     /// The folder of its package the asset was made in, where its files are instead of the folder of its type
     /// </summary>
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-    String? FolderInPackage { get; set; }
+    internal String? FolderInPackage { get; set; }
     
     /// <summary>
     /// Asset's type, written as its key (<see cref="TypeKeys"/>)
@@ -72,7 +72,7 @@ public interface IAsset : IDocumentModel
     [JsonProperty(Required = Required.Always)]
     UInt32 ID { get; set; }
     
-    String HashSalt { get; set; }
+    internal String HashSalt { get; set; }
 
     /// <summary>
     /// What the disc's item of the asset was made of (its fingerprint, and each of its chunks' own versions'), recorded when the disc's
@@ -80,7 +80,7 @@ public interface IAsset : IDocumentModel
     /// still made of that. None for what TT Lab made
     /// </summary>
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-    List<UInt32>? RetailFingerprints { get; set; }
+    internal List<UInt32>? RetailFingerprints { get; set; }
 
     /// <summary>
     /// The disc's IDs of the parts the asset's model file holds (an OGI's rigid models, skin and blend skin, a scenery's meshes and LODs, a
@@ -88,7 +88,7 @@ public interface IAsset : IDocumentModel
     /// without their IDs, and a part is built with the ID of what it's still made of
     /// </summary>
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-    Dictionary<String, List<UInt32>>? RetailPartIds { get; set; }
+    internal Dictionary<String, List<UInt32>>? RetailPartIds { get; set; }
 
     /// <summary>
     /// In-Game's ID when exporting
@@ -107,13 +107,13 @@ public interface IAsset : IDocumentModel
     /// package's name, where the project's overrides of the game's assets are
     /// </summary>
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-    LabURI? Extends { get; set; }
+    internal LabURI? Extends { get; set; }
         
     /// <summary>
     /// All the assets that are referenced by this one
     /// </summary>
     [JsonProperty(Required = Required.Always)]
-    List<LabURI> References { get; set; }
+    internal List<LabURI> References { get; set; }
 
     /// <summary>
     /// In case of Twinsanity ID collisions the distinct category asset belongs to
@@ -141,20 +141,20 @@ public interface IAsset : IDocumentModel
     /// Whether asset's data is in raw form
     /// </summary>
     [JsonProperty(Required = Required.Always)]
-    Boolean Raw { get; set; }
+    internal Boolean Raw { get; set; }
 
     /// <summary>
     /// Path to asset's data
     /// </summary>
-    String Data { get; }
+    internal String Data { get; }
 
     /// <summary>
     /// The extensions (with their dots) of the JSON files the asset keeps next to its data file, its sidecars (a behaviour graph's blueprint
     /// layout, .blab): they move, are copied and are deleted with it, and never count for the build. None for most assets
     /// </summary>
-    IReadOnlyList<String> SidecarExtensions { get; }
+    internal IReadOnlyList<String> SidecarExtensions { get; }
 
-    public bool MarkedForDeletion { get; }
+    internal bool MarkedForDeletion { get; }
     
     /// <summary>
     /// Full system path to asset's data
@@ -164,7 +164,7 @@ public interface IAsset : IDocumentModel
     /// <summary>
     /// Full system path to asset
     /// </summary>
-    String FullPath { get; }
+    internal String FullPath { get; }
 
     /// <summary>
     /// Name for the asset to display in project tree
@@ -188,7 +188,7 @@ public interface IAsset : IDocumentModel
     /// TT Lab WPF specific data
     /// </summary>
     [JsonProperty(Required = Required.AllowNull)]
-    Dictionary<String, Object?> Parameters { get; }
+    internal Dictionary<String, Object?> Parameters { get; }
 
     /// <summary>
     /// For instances their Layout ID
@@ -210,13 +210,13 @@ public interface IAsset : IDocumentModel
     /// <summary>
     /// Whether the data was loaded internally from other asset, and it holds the ownership of that resource
     /// </summary>
-    Boolean IsInternal { get; set; }
+    internal Boolean IsInternal { get; set; }
 
     /// <summary>
     /// For internal assets the asset whose data created them
     /// </summary>
     /// <remarks>Internal assets get recreated whenever their owner's data is loaded so they're dropped once the owner isn't loaded anymore</remarks>
-    IAsset? InternalOwner { get; set; }
+    internal IAsset? InternalOwner { get; set; }
 
     /// <summary>
     /// If asset shouldn't be exported during game's build stage
@@ -245,13 +245,13 @@ public interface IAsset : IDocumentModel
     /// Stops holding on to the loaded data so it can be collected, the next access loads it from disk again
     /// </summary>
     /// <remarks>The data isn't disposed because renderers may still hold on to it</remarks>
-    void UnloadData();
+    internal void UnloadData();
 
     /// <summary>
     /// Adds new resource reference
     /// </summary>
     /// <param name="reference">Resource to reference</param>
-    void AddReference(LabURI reference)
+    internal void AddReference(LabURI reference)
     {
         if (reference == LabURI.Empty || References.Contains(reference))
         {
@@ -265,13 +265,13 @@ public interface IAsset : IDocumentModel
     /// Whether the asset references any of the given assets
     /// </summary>
     /// <param name="assets">Assets to check for</param>
-    bool IsReferencingAny(IReadOnlySet<LabURI> assets);
+    internal bool IsReferencingAny(IReadOnlySet<LabURI> assets);
 
     /// <summary>
     /// Fixes up the references to deleted assets, whether anything gets changed depends on the fixer
     /// </summary>
     /// <param name="fixer">Fixer holding the deleted assets and their replacements</param>
-    void FixDeletedReferences(DeletedReferenceFixer fixer);
+    internal void FixDeletedReferences(DeletedReferenceFixer fixer);
 
     /// <summary>
     /// Loads in asset's data if it's not loaded
@@ -289,7 +289,7 @@ public interface IAsset : IDocumentModel
     /// <typeparam name="T"></typeparam>
     /// <param name="key"></param>
     /// <param name="value"></param>
-    void SetParameter<T>(String key, T value)
+    internal void SetParameter<T>(String key, T value)
     {
         Parameters[key] = value;
     }
@@ -300,7 +300,7 @@ public interface IAsset : IDocumentModel
     /// <typeparam name="T"></typeparam>
     /// <param name="key"></param>
     /// <returns></returns>
-    T? GetParameter<T>(String key)
+    internal T? GetParameter<T>(String key)
     {
         var retT = typeof(T);
         if (retT.IsEnum)
@@ -313,13 +313,13 @@ public interface IAsset : IDocumentModel
     /// <summary>
     /// Regenerates the URI if package, subpackage or variation was changed
     /// </summary>
-    void RegenerateLinks();
+    internal void RegenerateLinks();
 
     /// <summary>
     /// Gets the asset's data hash as CRC32 checksum
     /// </summary>
     /// <returns>The resulting hash value</returns>
-    UInt32 GetDataHash();
+    internal UInt32 GetDataHash();
 
     /// <summary>
     /// Save the data to disk
@@ -329,23 +329,23 @@ public interface IAsset : IDocumentModel
     /// <summary>
     /// Read data from the disk
     /// </summary>
-    void Deserialize(String json);
+    internal void Deserialize(String json);
 
     /// <summary>
     /// Called if asset needs to do anything else after being deserialized
     /// </summary>
-    void PostDeserialize();
+    internal void PostDeserialize();
 
     /// <summary>
     /// Removes the asset from the project and deletes its files from the disk drive
     /// </summary>
     /// <remarks>References other assets have to it are left as is, use <see cref="AssetDeletion"/> to fix them up as well</remarks>
-    void Delete();
+    internal void Delete();
 
     /// <summary>
     /// Finishes import on Project Creation stage
     /// </summary>
-    void Import();
+    internal void Import();
 
     /// <summary>
     /// Exports the item to Twinsanity format during Project Compilation stage

@@ -9,12 +9,12 @@ using System.Threading.Tasks;
 namespace TT_Lab.Tools.Install;
 
 // A file a tool is installed from: its name (what it's saved as), where it's downloaded from, its size and its SHA-256 (lowercase hex)
-public sealed record PinnedAsset(string Name, string Url, long Size, string Sha256);
+internal sealed record PinnedAsset(string Name, string Url, long Size, string Sha256);
 
 // Downloads a pinned asset into a folder, checked as it comes: streamed into <name>.partial and hashed on the way, more bytes than its size
 // stopped, its size and SHA-256 compared once it's all there, and only then named <name>. A wrong size or hash deletes the file and fails at
 // once; a network failure or a server's error is tried again, 3 tries in all. Cancelled or failed, no .partial is left
-public static class ToolDownloads
+internal static class ToolDownloads
 {
     private const int Tries = 3;
 

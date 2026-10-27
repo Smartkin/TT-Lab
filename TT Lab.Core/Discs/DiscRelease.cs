@@ -11,12 +11,12 @@ using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 namespace TT_Lab.Discs;
 
 // A release of Crash Twinsanity a disc is, by its ID (what mods and engine changes name), its name to show, its executable and that's SHA-256
-public sealed record DetectedRelease(GamePlatform Platform, string Id, string Name, string Executable, string ExecutableSha256);
+internal sealed record DetectedRelease(GamePlatform Platform, string Id, string Name, string Executable, string ExecutableSha256);
 
 // The releases TT Lab knows and which one a disc is. The PS2 ones are GameRelease's (SYSTEM.CNF's boot file and version, the executable
 // checked by its CRC: a modified executable is no release), the Xbox ones go by default.xbe's certificate (the title ID, the regions and the
 // version)
-public static class DiscRelease
+internal static class DiscRelease
 {
     public const string Ps2Pal101 = "ps2-pal-1.01";
     public const string Ps2Ntsc100 = "ps2-ntsc-1.00";

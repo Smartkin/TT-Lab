@@ -6,9 +6,9 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 
 namespace TT_Lab.Assets.Graphics;
 
-public class Mesh : RigidModel
+internal class Mesh : RigidModel
 {
-    protected override bool SetIdFromDataHash => true;
+    private protected override bool SetIdFromDataHash => true;
     public override UInt32 Section => Constants.GRAPHICS_MESHES_SECTION;
 
     public Mesh() { }

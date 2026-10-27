@@ -8,7 +8,7 @@
              d:DataContext="{Binding Source={d:DesignInstance viewModels:Matrix4ViewModel}}"
              x:DataType="viewModels:Matrix4ViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Views.Composite.Matrix4View">
+             x:Class="TT_Lab.Views.Composite.Matrix4View" x:ClassModifier="internal">
     <controls:GroupBox>
         <UniformGrid Columns="1">
             <local:Vector4View DataContext="{Binding V1}"/>

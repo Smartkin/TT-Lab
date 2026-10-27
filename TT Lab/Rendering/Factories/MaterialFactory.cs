@@ -7,7 +7,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.Rendering.Factories;
 
-public class MaterialFactory(TextureService textureService)
+internal class MaterialFactory(TextureService textureService)
 {
     /// <summary>
     /// Shader types lit by the game's lights: their vertex colors times the light at the object

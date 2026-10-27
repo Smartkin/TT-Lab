@@ -7,7 +7,7 @@ namespace TT_Lab.AssetData.Graphics.SubModels;
 /// <summary>
 /// A part of a model: its vertexes and triangles, the strips the game draws them with and how a skin packs them
 /// </summary>
-public class ModelPart
+internal class ModelPart
 {
     public List<Vertex> Vertexes { get; set; } = [];
     public List<IndexedFace> Faces { get; set; } = [];

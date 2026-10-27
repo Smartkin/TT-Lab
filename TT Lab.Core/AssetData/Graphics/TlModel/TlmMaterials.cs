@@ -22,13 +22,13 @@ namespace TT_Lab.AssetData.Graphics.TlModel;
 /// <summary>
 /// What a part uses its material for, a material made in Blender gets the shader the game draws that with
 /// </summary>
-public enum TlmMaterialUse
+internal enum TlmMaterialUse
 {
     Rigid,
     Skin
 }
 
-public sealed class TlmMaterials(TlmFile file, IAsset? owner = null)
+internal sealed class TlmMaterials(TlmFile file, IAsset? owner = null)
 {
     /// <summary>
     /// Parameter of the materials TT Lab made out of Blender's, the add-on's ID of the Blender material: the model it was made for

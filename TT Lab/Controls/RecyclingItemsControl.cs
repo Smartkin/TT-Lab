@@ -10,7 +10,7 @@ namespace TT_Lab.Controls;
 /// row's content and template, which drops everything in it, and making it all again for every row scrolled in was what made long
 /// lists slow to scroll
 /// </summary>
-public class RecyclingItemsControl : ItemsControl
+internal class RecyclingItemsControl : ItemsControl
 {
     protected override Type StyleKeyOverride => typeof(ItemsControl);
 

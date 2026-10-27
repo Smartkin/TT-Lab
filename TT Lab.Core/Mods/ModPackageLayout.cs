@@ -9,7 +9,7 @@ namespace TT_Lab.Mods;
 // plugin.json) and the engine changes' files in engine/. Entries are named with '/' between their folders, a folder's own entry ends with
 // one; anything else is refused: names Windows can't extract, names going up or absolute, longer than the export allows, two entries named
 // alike but for their case
-public static class ModPackageLayout
+internal static class ModPackageLayout
 {
     public const string ManifestEntry = ModManifest.FileName;
     public const string PreviewEntry = "preview.png";

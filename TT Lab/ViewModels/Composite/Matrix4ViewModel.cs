@@ -10,7 +10,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.ViewModels.Composite;
 
-public class Matrix4ViewModel : Conductor<Vector4ViewModel>.Collection.AllActive, ISaveableViewModel<Matrix4>, IHaveChildrenEditors
+internal class Matrix4ViewModel : Conductor<Vector4ViewModel>.Collection.AllActive, ISaveableViewModel<Matrix4>, IHaveChildrenEditors
 {
     private Vector4ViewModel _v1;
     private Vector4ViewModel _v2;

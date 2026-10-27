@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Editors.Graphics;
 
 namespace TT_Lab.Views.Editors.Graphics;
 
-public partial class MaterialView : BurnBridgeControl<MaterialViewModel>
+internal partial class MaterialView : BurnBridgeControl<MaterialViewModel>
 {
     public MaterialView()
     {

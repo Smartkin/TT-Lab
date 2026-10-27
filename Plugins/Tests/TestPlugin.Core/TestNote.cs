@@ -5,6 +5,7 @@ using TT_Lab.AssetData;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Attributes;
+using TT_Lab.Attributes.EditorParamWrappers;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Implementations.Base;
 using Twinsanity.TwinsanityInterchange.Interfaces;
@@ -61,10 +62,11 @@ public sealed class TestNoteData : AbstractAssetData
     [Editable]
     public Int32 Color { get; set; }
 
-    // Read while the note has text, by the plugin's own rule
+    // Read while the note has text, by the plugin's own rule, and captioned by its own attribute
     [JsonProperty]
     [Editable]
     [ReadWhen(typeof(ShadeRead), nameof(Text))]
+    [NoteRemark("Shading", Hint = "How dark the note's marker is")]
     public Int32 Shade { get; set; }
 
     protected override void Dispose(bool disposing)
@@ -82,6 +84,22 @@ public sealed class TestNoteData : AbstractAssetData
 public sealed class ShadeRead : ReadRule<TestNoteData>
 {
     protected override Boolean IsRead(TestNoteData owner) => owner.Text == "throw" ? throw new InvalidOperationException("The note says throw") : owner.Text.Length > 0;
+}
+
+// An attribute of the plugin's, its data alone: what it does to the editors of the properties it's on is the editor part's
+// (EditorAttributeAppliers), like what TT Lab's own do
+public sealed class NoteRemarkAttribute : EditorParamWrapperBaseAttribute
+{
+    public NoteRemarkAttribute(string caption)
+    {
+        Caption = caption;
+    }
+
+    public string Caption { get; }
+
+    public string? Hint { get; init; }
+
+    public bool Hidden { get; init; }
 }
 
 // A type of the core part the editor part shows every property of, giving it attributes the core part can't name (ForeignPropertyAttributes):

@@ -13,7 +13,7 @@ namespace TT_Lab.Controls;
 /// <summary>
 /// A PSM's picture with its parts outlined, clicking one picks it
 /// </summary>
-public class PsmPicture : Control
+internal class PsmPicture : Control
 {
     public static readonly StyledProperty<Bitmap?> PictureProperty = AvaloniaProperty.Register<PsmPicture, Bitmap?>(nameof(Picture));
     public static readonly StyledProperty<IReadOnlyList<PsmPartPlace>?> PartsProperty = AvaloniaProperty.Register<PsmPicture, IReadOnlyList<PsmPartPlace>?>(nameof(Parts));

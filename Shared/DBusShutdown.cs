@@ -13,7 +13,7 @@ namespace TT_Lab.Util;
 /// ModManager both compile this file (their project files link it), each a type of its own: the ModManager references nothing of TT Lab's
 /// editor
 /// </summary>
-public static class DBusShutdown
+internal static class DBusShutdown
 {
     // Where Avalonia keeps the connection it made, asking its property would connect
     internal static FieldInfo[] ConnectionFields()

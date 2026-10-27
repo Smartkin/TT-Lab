@@ -12,7 +12,7 @@ namespace TT_Lab.Libraries;
 /// copying gigabytes, so whatever writes into one of its files writes into the disc's: what's put in place of a linked file is a file of
 /// its own moved over its name (<see cref="TT_Lab.Discs.DiscStaging"/>)
 /// </summary>
-public static partial class HardLinks
+internal static partial class HardLinks
 {
     private const int CurrentDirectory = -100;
     private const uint StatxInode = 0x100;

@@ -8,7 +8,7 @@
              x:DataType="viewModels:ChunkInspectorViewModel"
              mc:Ignorable="d" d:DesignWidth="300" d:DesignHeight="600"
              Focusable="True"
-             x:Class="TT_Lab.Views.ChunkInspectorView">
+             x:Class="TT_Lab.Views.ChunkInspectorView" x:ClassModifier="internal">
     <UserControl.KeyBindings>
         <KeyBinding Command="{Binding SaveCommand}" Gesture="Ctrl+S"/>
         <KeyBinding Command="{Binding UndoCommand}" Gesture="Ctrl+Z"/>

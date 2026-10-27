@@ -23,7 +23,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 namespace TT_Lab.AssetData.Code
 {
     [ReferencesAssets]
-    public class GameObjectData : AbstractAssetData
+    internal class GameObjectData : AbstractAssetData
     {
         // The object's header counts its slots and its instances' properties in bytes
         public const int MaxSlots = 255;
@@ -710,7 +710,7 @@ namespace TT_Lab.AssetData.Code
             return result;
         }
 
-        public override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
+        internal override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
             int? layoutId = null)
         {
             var assetManager = AssetManager.Get();

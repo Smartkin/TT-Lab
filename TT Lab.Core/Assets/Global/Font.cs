@@ -5,7 +5,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.Assets.Global;
 
-public class Font : GlobalAsset
+internal class Font : GlobalAsset
 {
     protected override String TwinDataExt => "psf";
     public override UInt32 Section => throw new NotImplementedException();
@@ -28,7 +28,7 @@ public class Font : GlobalAsset
         return AssetData;
     }
 
-    public override void PreResolveResources()
+    internal override void PreResolveResources()
     {
         base.PreResolveResources();
         var assetManager = AssetManager.Get();

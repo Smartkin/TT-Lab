@@ -11,7 +11,7 @@ namespace TT_Lab.AssetData.Graphics;
 /// <summary>
 /// A rigid model placed by scenery, LODs and skydomes
 /// </summary>
-public class MeshData : RigidModelData
+internal class MeshData : RigidModelData
 {
     public new const string TlmAssetType = "Mesh";
 
@@ -47,7 +47,7 @@ public class MeshData : RigidModelData
         assetManager.GetAsset<Model>(Model).ResolveChunkResources(factory, modelsSection);
     }
 
-    public override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
+    internal override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
         int? layoutId = null)
     {
         return base.ResolveChunkResources(factory, section.GetParent() == null

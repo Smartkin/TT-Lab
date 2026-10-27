@@ -7,7 +7,7 @@ using Twinsanity.TwinsanityInterchange.Enumerations;
 
 namespace TT_Lab.ViewModels.Composite;
 
-public class InstanceStateFlagsViewModel : Screen, IDirtyMarker
+internal class InstanceStateFlagsViewModel : Screen, IDirtyMarker
 {
     private Enums.InstanceState _stateFlags;
     private DirtyTracker _dirtyTracker;

@@ -18,7 +18,7 @@ namespace TT_Lab.Assets.Code;
 /// references written the way their asset's script refers to them (<see cref="ScriptReferences"/>), a value nothing has as its number. What
 /// a project's creation decompiled to numbers is told once it's done (<see cref="Collect"/>)
 /// </summary>
-public static class ScriptDecompiler
+internal static class ScriptDecompiler
 {
     private static readonly AsyncLocal<UnresolvedReport?> Report = new();
 

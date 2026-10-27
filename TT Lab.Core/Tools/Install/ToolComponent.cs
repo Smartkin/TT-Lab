@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 
 namespace TT_Lab.Tools.Install;
 
-public enum ToolState
+internal enum ToolState
 {
     Installed,
     Missing,
@@ -16,7 +16,7 @@ public enum ToolState
 
 // Where a tool goes: the user's tools root (UserFolders.Tools, shared by every TT Lab installed, a folder per pin) or the tools folder next
 // to the executable (what CI ships: twinstudio)
-public enum ToolRoot
+internal enum ToolRoot
 {
     User,
     Executable
@@ -25,7 +25,7 @@ public enum ToolRoot
 // A tool's state and a line about it (its version, whose it is when it's the user's own, why it can't be installed here). Label is what the
 // dialogue says of the state in place of its own word (an engine tool the user's own Python makes unneeded), AskFirst a missing tool offered
 // unticked because installing it writes into something of the user's own (MSYS2's DLLs into their toolchain)
-public sealed record ToolStatus(ToolState State, string? Detail = null)
+internal sealed record ToolStatus(ToolState State, string? Detail = null)
 {
     public string? Label { get; init; }
 
@@ -35,7 +35,7 @@ public sealed record ToolStatus(ToolState State, string? Detail = null)
 // What Tools > Install the tools installs, one row of its dialogue each: a name, what it's for, its pin (a version, a commit, "latest"), the
 // sizes to download and on disk, the components it needs installed first, the root it goes into. ToolsInstaller installs it with that
 // root locked; InstallAsync says whether it installed it or it was up to date already
-public abstract class ToolComponent
+internal abstract class ToolComponent
 {
     public abstract string Id { get; }
 

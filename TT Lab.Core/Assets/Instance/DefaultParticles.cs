@@ -8,7 +8,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM;
 
 namespace TT_Lab.Assets.Instance
 {
-    public class DefaultParticles : Particles
+    internal class DefaultParticles : Particles
     {
         public DefaultParticles() : base() { }
 

@@ -3,7 +3,7 @@ using TT_Lab.ViewModels.Editors.Code;
 
 namespace TT_Lab.Views.Editors.Code;
 
-public partial class OgiAnimationsView : DocumentBaseView<OgiAnimationsViewModel>
+internal partial class OgiAnimationsView : DocumentBaseView<OgiAnimationsViewModel>
 {
     // Keeps state of its own about what it shows
     public override bool CanBeRecycled => false;

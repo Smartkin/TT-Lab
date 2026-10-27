@@ -8,7 +8,7 @@ using TT_Lab.Rendering.Objects;
 
 namespace TT_Lab.Rendering.Services;
 
-public class MeshService(MeshFactory factory)
+internal class MeshService(MeshFactory factory)
 {
     private readonly RenderCache<Mesh> _meshes = new();
 
@@ -64,4 +64,4 @@ public class MeshService(MeshFactory factory)
     }
 }
 
-public record MeshInfo(Mesh? Model);
+internal record MeshInfo(Mesh? Model);

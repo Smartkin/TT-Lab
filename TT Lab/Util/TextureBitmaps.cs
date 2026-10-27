@@ -11,7 +11,7 @@ namespace TT_Lab.Util;
 /// Bitmaps of pixels as they are, not premultiplied: the core keeps a texture's pixels (<see cref="TextureData"/>), the editors show them
 /// through these
 /// </summary>
-public static class TextureBitmaps
+internal static class TextureBitmaps
 {
     // A texture's bitmap and the pixel array it was made of
     private sealed class Shown

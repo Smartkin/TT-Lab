@@ -7,7 +7,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 
 namespace TT_Lab.AssetResolvers;
 
-public class BehaviourSequenceResolver : AssetResolver<ITwinBehaviourCommandsSequence>
+internal class BehaviourSequenceResolver : AssetResolver<ITwinBehaviourCommandsSequence>
 {
     public override void CreateAssetsFromChunk(ITwinSection chunk, Package package)
     {

@@ -7,7 +7,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 
 namespace TT_Lab.AssetResolvers;
 
-public class BehaviourResolver(UnpackedScripts scripts) : AssetResolver<ITwinBehaviourGraph>
+internal class BehaviourResolver(UnpackedScripts scripts) : AssetResolver<ITwinBehaviourGraph>
 {
     private ChunkScripts? _chunkScripts;
 

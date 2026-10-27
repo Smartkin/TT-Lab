@@ -15,7 +15,7 @@ using TT_Lab.Project.Links;
 
 namespace TT_Lab.Assets;
 
-public static class AssetDeletion
+internal static class AssetDeletion
 {
     /// <summary>
     /// Takes an asset that never got saved out of the project, like an instance made for a chunk that the chunk doesn't list anymore

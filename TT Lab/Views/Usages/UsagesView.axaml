@@ -5,7 +5,7 @@
              xmlns:usages="clr-namespace:TT_Lab.ViewModels.Usages"
              x:DataType="usages:UsagesViewModel"
              mc:Ignorable="d" d:DesignWidth="500" d:DesignHeight="300"
-             x:Class="TT_Lab.Views.Usages.UsagesView">
+             x:Class="TT_Lab.Views.Usages.UsagesView" x:ClassModifier="internal">
     <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="6,4">
             <Button DockPanel.Dock="Right" x:Name="Refresh" Content="Find again" Click="Refresh_OnClick" IsEnabled="{Binding !IsSearching}"

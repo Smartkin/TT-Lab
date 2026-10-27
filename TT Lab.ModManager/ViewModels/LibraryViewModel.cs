@@ -11,7 +11,7 @@ namespace TT_Lab.ModManager.ViewModels;
 
 // The library's rows: a mod by its ID with the version the install takes, the files that aren't mods TT Lab reads after them. Enabling a mod
 // enables what it depends on, disabling one asks before it disables the mods depending on it
-public sealed class LibraryViewModel : ViewModelBase
+internal sealed class LibraryViewModel : ViewModelBase
 {
     private readonly ModManagerModel _model;
     private readonly IDialogs _dialogs;

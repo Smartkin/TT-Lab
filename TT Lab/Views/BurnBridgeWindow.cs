@@ -10,7 +10,7 @@ using TT_Lab.ViewModels.Interfaces;
 namespace TT_Lab.Views;
 
 [ExcludeFromViewRegistration]
-public class BurnBridgeWindow<TViewModel> : ReactiveWindow<TViewModel> where TViewModel : class, Caliburn.Micro.IScreen, Caliburn.Micro.IViewAware
+internal class BurnBridgeWindow<TViewModel> : ReactiveWindow<TViewModel> where TViewModel : class, Caliburn.Micro.IScreen, Caliburn.Micro.IViewAware
 {
     protected BurnBridgeWindow()
     {

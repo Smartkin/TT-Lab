@@ -10,7 +10,7 @@ namespace TT_Lab.Rendering.Materials;
 /// texture, sampler, blending and depth are GL state set through the state cache. What a pass's materials leave set is put back once at
 /// the pass's end (<see cref="Renderer"/>), not after every draw
 /// </summary>
-public class TwinMaterial(RenderContext context, TwinMaterialDesc materialDesc) : Material
+internal class TwinMaterial(RenderContext context, TwinMaterialDesc materialDesc) : Material
 {
     private readonly TwinMaterialDesc _materialDesc = materialDesc;
     private int _entry;

@@ -14,18 +14,18 @@ namespace TT_Lab.Project.Links;
 /// <summary>
 /// How far the index's first build is: the holders checked or read of every holder
 /// </summary>
-public readonly record struct LinkIndexProgress(int Done, int Total, bool IsReady);
+internal readonly record struct LinkIndexProgress(int Done, int Total, bool IsReady);
 
 /// <summary>
 /// A link of the index: the holder keeping it, what it links to (none for a name nothing finds), how it's read and written, and the alias or
 /// name it's written as when it isn't the target's URI
 /// </summary>
-public sealed record IndexedLink(string Holder, LabURI? Target, string Kind, LinkFlags Flags, string? Via);
+internal sealed record IndexedLink(string Holder, LabURI? Target, string Kind, LinkFlags Flags, string? Via);
 
 /// <summary>
 /// Where a holder keeps a link to one of the targets asked about
 /// </summary>
-public sealed record LinkUsage(string Holder, LabURI Target, LinkFlags Flags, LinkLocation Location);
+internal sealed record LinkUsage(string Holder, LabURI Target, LinkFlags Flags, LinkLocation Location);
 
 internal sealed record LinkIndexOptions
 {
@@ -53,7 +53,7 @@ internal sealed record LinkIndexOptions
 /// it's built (<see cref="Ready"/>, <see cref="Progress"/>), take what's changed first and read the files of the holders they answer with
 /// again when those changed. Where a holder has a link is read from it when it's asked for
 /// </summary>
-public sealed class LinkIndex
+internal sealed class LinkIndex
 {
     private static LinkIndex? _current;
 

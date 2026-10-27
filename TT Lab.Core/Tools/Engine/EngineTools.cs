@@ -22,7 +22,7 @@ namespace TT_Lab.Tools.Engine;
 // Where the engine's tools are and which are the user's own: the user's tools root (UserFolders.Tools, a folder per pin) and the one next to
 // the executable (what CI ships, the decomp's tree), the pins, and the preferences' toolchain, Python and decomp clone (TT_LAB_DECOMP over
 // the clone's preference, TT_LAB_DECOMP_COMMIT a commit to add engine sources from in place of the pinned one, for TT Lab's development)
-public sealed record EngineToolsOptions
+internal sealed record EngineToolsOptions
 {
     public const string CompilerName = "mips64r5900el-ps2-elf-g++";
 
@@ -98,10 +98,10 @@ public sealed record EngineToolsOptions
 
 // What the engine is built with: PS2DEV and PS2SDK, the Python that runs the decomp's tools (the venv's or the user's own), the venv's
 // programs (ninja) to put first on the PATH, uv for projects whose requirements aren't the pinned lock's
-public sealed record EngineToolset(string Ps2Dev, string Ps2Sdk, string Python, string? VenvBin, string? Uv, bool OwnToolchain, bool OwnPython);
+internal sealed record EngineToolset(string Ps2Dev, string Ps2Sdk, string Python, string? VenvBin, string? Uv, bool OwnToolchain, bool OwnPython);
 
 // The toolset, or what's missing (each problem saying what gets it); warnings either way
-public sealed record EngineToolsResolution(EngineToolset? Toolset, IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings)
+internal sealed record EngineToolsResolution(EngineToolset? Toolset, IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings)
 {
     public bool IsReady => Toolset != null;
 }
@@ -109,7 +109,7 @@ public sealed record EngineToolsResolution(EngineToolset? Toolset, IReadOnlyList
 // The engine's tools: where they are (Options, read anew on every access like UserFolders), whether they're there and run (ResolveAsync, the
 // toolchain's g++ and the user's own Python asked once per program and its write time), the decomp's tree of a commit (PristineTreeAsync,
 // checked by its tree hash, fetched from the user's clone or GitHub when it isn't there) and uv's commands (Uv, its environment its own)
-public static class EngineTools
+internal static class EngineTools
 {
     public const string DecompCloneVariable = "TT_LAB_DECOMP";
     public const string DecompCommitVariable = "TT_LAB_DECOMP_COMMIT";

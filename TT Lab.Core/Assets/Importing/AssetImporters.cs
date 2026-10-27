@@ -24,7 +24,7 @@ public static class AssetImporters
         Register(new RawItemImporter());
     }
 
-    public static IReadOnlyList<AssetImporter> All => _importers;
+    internal static IReadOnlyList<AssetImporter> All => _importers;
 
     public static void Register(AssetImporter importer)
     {
@@ -70,17 +70,17 @@ public static class AssetImporters
         }
     }
 
-    public static AssetImporter? Find(string id) => _importers.FirstOrDefault(importer => importer.Id == id);
+    internal static AssetImporter? Find(string id) => _importers.FirstOrDefault(importer => importer.Id == id);
 
     // The importers taking the file by its extension that make or replace assets of the type (a language's sound effects are sound effects)
-    public static IReadOnlyList<AssetImporter> For(string file, Type assetType)
+    internal static IReadOnlyList<AssetImporter> For(string file, Type assetType)
     {
         return _importers.Where(importer => importer.Takes(file) && importer.Imports(assetType)).ToList();
     }
 
     // Every importer taking the file by its extension
-    public static IReadOnlyList<AssetImporter> For(string file) => _importers.Where(importer => importer.Takes(file)).ToList();
+    internal static IReadOnlyList<AssetImporter> For(string file) => _importers.Where(importer => importer.Takes(file)).ToList();
 
     // The importers of assets of the type, whatever their files
-    public static IReadOnlyList<AssetImporter> Of(Type assetType) => _importers.Where(importer => importer.Imports(assetType)).ToList();
+    internal static IReadOnlyList<AssetImporter> Of(Type assetType) => _importers.Where(importer => importer.Imports(assetType)).ToList();
 }

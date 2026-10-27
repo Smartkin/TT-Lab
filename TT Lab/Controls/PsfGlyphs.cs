@@ -20,14 +20,14 @@ namespace TT_Lab.Controls;
 /// down. Page 0 and 1 are the first page, 2 the second and so on: the PS2 fonts number pages from 1 and give characters without a glyph 0,
 /// the Xbox's use 0 and 1 for the first page. Characters without a size have no glyph, the space has a size and nothing on its page
 /// </remarks>
-public sealed class PsfGlyphs
+internal sealed class PsfGlyphs
 {
     /// <summary>
     /// What the game's texts use for controller buttons, the fonts of both versions of the game draw their own buttons for them
     /// </summary>
     public const string ButtonCharacters = "[\\]^{}¦¬<>#CEÎ";
 
-    public sealed record Glyph(char Character, Bitmap? Image, Size Size);
+    internal sealed record Glyph(char Character, Bitmap? Image, Size Size);
 
     private static readonly ConditionalWeakTable<FontData, PsfGlyphs> Made = new();
 

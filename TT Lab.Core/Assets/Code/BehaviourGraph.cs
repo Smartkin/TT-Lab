@@ -10,7 +10,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 
 namespace TT_Lab.Assets.Code;
 
-public sealed class BehaviourGraph : Behaviour
+internal sealed class BehaviourGraph : Behaviour
 {
     // The blueprint's layout next to the script
     private static readonly String[] Sidecars = [BlueprintLayoutFile.Extension];
@@ -20,7 +20,7 @@ public sealed class BehaviourGraph : Behaviour
 
     protected override String DataExt => ".lab";
 
-    public override IReadOnlyList<String> SidecarExtensions => Sidecars;
+    internal override IReadOnlyList<String> SidecarExtensions => Sidecars;
 
     public BehaviourGraph() { }
 

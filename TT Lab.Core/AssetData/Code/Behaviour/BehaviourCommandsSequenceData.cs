@@ -11,7 +11,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 
 namespace TT_Lab.AssetData.Code.Behaviour
 {
-    public class BehaviourCommandsSequenceData : AbstractAssetData
+    internal class BehaviourCommandsSequenceData : AbstractAssetData
     {
         
         private static string _newSequenceTemplate = """
@@ -89,7 +89,7 @@ namespace TT_Lab.AssetData.Code.Behaviour
             return factory.Resolution.Take(Owner.URI, GetCompiledSequence(factory));
         }
 
-        public override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, UInt32 id, Int32? layoutId = null)
+        internal override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, UInt32 id, Int32? layoutId = null)
         {
             GetReferences(factory);
             return base.ResolveChunkResources(factory, section, id, layoutId);

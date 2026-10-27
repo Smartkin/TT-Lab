@@ -17,7 +17,7 @@ using Path = System.IO.Path;
 
 namespace TT_Lab.Assets;
 
-public static partial class AssetRelocation
+internal static partial class AssetRelocation
 {
     // A folder (a chunk's as well) or an asset and where it goes
     internal sealed class Unit

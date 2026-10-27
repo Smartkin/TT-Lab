@@ -11,7 +11,7 @@ namespace TT_Lab.Tools.Engine.Components;
 // (<user>/venvs/<12 hex digits of the lock's SHA-256>), installed with uv pip sync --require-hashes from the lock this TT Lab embeds. A venv
 // keeps its folder's path in its scripts, so it's made in place and the marker, written last, tells a whole one; one without it is made
 // anew. The user's own Python has to have them itself
-public sealed class DecompPackagesComponent : ToolComponent
+internal sealed class DecompPackagesComponent : ToolComponent
 {
     public const string LockFileName = "tt-lab-requirements.lock";
 

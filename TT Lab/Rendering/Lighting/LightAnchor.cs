@@ -4,9 +4,9 @@ namespace TT_Lab.Rendering.Lighting;
 /// Where the game gathers the lights for everything drawn under it: an object instance's position (<c>FUN_001fe290</c> hands the light
 /// controller its instance's matrix), the same lights for every part of the object
 /// </summary>
-public interface ILightAnchor;
+internal interface ILightAnchor;
 
-public static class LightAnchor
+internal static class LightAnchor
 {
     /// <summary>
     /// The renderable's object, or its topmost parent when it's under none (a model on its own)

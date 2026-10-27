@@ -6,7 +6,7 @@
              x:DataType="viewModels:HistoryViewModel"
              mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="300"
              Focusable="True"
-             x:Class="TT_Lab.Views.HistoryView">
+             x:Class="TT_Lab.Views.HistoryView" x:ClassModifier="internal">
     <UserControl.KeyBindings>
         <KeyBinding Command="{Binding UndoCommand}" Gesture="Ctrl+Z"/>
         <KeyBinding Command="{Binding RedoCommand}" Gesture="Ctrl+Y"/>

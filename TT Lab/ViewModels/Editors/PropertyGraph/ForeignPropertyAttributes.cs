@@ -168,7 +168,7 @@ public static class ForeignPropertyAttributes
 
     // The class the property is shown for first, a subclass can have its own attributes for a property of its base class. An overridden
     // property is declared by the class overriding it, its attributes are its base class's
-    public static IReadOnlyList<Attribute> Of(PropertyInfo property)
+    internal static IReadOnlyList<Attribute> Of(PropertyInfo property)
     {
         var current = _current;
         for (var type = property.ReflectedType ?? property.DeclaringType; type != null; type = type.BaseType)

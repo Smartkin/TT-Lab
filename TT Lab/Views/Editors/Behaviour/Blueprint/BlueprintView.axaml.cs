@@ -18,7 +18,7 @@ namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 /// A behaviour graph's blueprint on Nodify's canvas: pan and zoom, pick and drag cards, frames and notes, wire a row's pin to a card, and
 /// the context menus of what's right clicked
 /// </summary>
-public partial class BlueprintView : UserControl
+internal partial class BlueprintView : UserControl
 {
     // How long the cards made while the UI thread is idle take at a time, the frame after it measuring them
     private static readonly TimeSpan IdleMaking = TimeSpan.FromMilliseconds(4);

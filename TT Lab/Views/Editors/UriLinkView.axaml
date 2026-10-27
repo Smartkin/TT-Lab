@@ -5,7 +5,7 @@
              xmlns:viewmodels="clr-namespace:TT_Lab.ViewModels.Editors"
              x:DataType="viewmodels:UriLinkViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="250"
-             x:Class="TT_Lab.Views.Editors.UriLinkView">
+             x:Class="TT_Lab.Views.Editors.UriLinkView" x:ClassModifier="internal">
     <UserControl.Styles>
         <!-- The linked asset's package isn't one the value's package depends on -->
         <Style Selector="TextBox.missingDependency">

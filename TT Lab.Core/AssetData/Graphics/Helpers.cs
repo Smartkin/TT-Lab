@@ -7,7 +7,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.AssetData.Graphics;
 
-public class JsonEnumStringConverter<T> : System.Text.Json.Serialization.JsonConverter<T> where T : struct
+internal class JsonEnumStringConverter<T> : System.Text.Json.Serialization.JsonConverter<T> where T : struct
 {
     public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
@@ -21,7 +21,7 @@ public class JsonEnumStringConverter<T> : System.Text.Json.Serialization.JsonCon
     }
 }
 
-public class JsonVector2Converter : System.Text.Json.Serialization.JsonConverter<Vector2>
+internal class JsonVector2Converter : System.Text.Json.Serialization.JsonConverter<Vector2>
 {
     public override Vector2? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
@@ -43,7 +43,7 @@ public class JsonVector2Converter : System.Text.Json.Serialization.JsonConverter
     }
 }
 
-public class JsonVector3Converter : System.Text.Json.Serialization.JsonConverter<Vector3>
+internal class JsonVector3Converter : System.Text.Json.Serialization.JsonConverter<Vector3>
 {
     public override Vector3? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
@@ -67,7 +67,7 @@ public class JsonVector3Converter : System.Text.Json.Serialization.JsonConverter
     }
 }
 
-public class JsonVector4Converter : System.Text.Json.Serialization.JsonConverter<Vector4>
+internal class JsonVector4Converter : System.Text.Json.Serialization.JsonConverter<Vector4>
 {
     public override Vector4? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
@@ -93,7 +93,7 @@ public class JsonVector4Converter : System.Text.Json.Serialization.JsonConverter
     }
 }
 
-public class JsonBoundingBoxConverter : System.Text.Json.Serialization.JsonConverter<BoundingBox>
+internal class JsonBoundingBoxConverter : System.Text.Json.Serialization.JsonConverter<BoundingBox>
 {
     private readonly JsonVector4Converter _vector4Converter = new();
     
@@ -120,7 +120,7 @@ public class JsonBoundingBoxConverter : System.Text.Json.Serialization.JsonConve
     }
 }
 
-public class JsonMatrix4Converter : System.Text.Json.Serialization.JsonConverter<Matrix4>
+internal class JsonMatrix4Converter : System.Text.Json.Serialization.JsonConverter<Matrix4>
 {
     private readonly JsonVector4Converter _vector4Converter = new();
     
@@ -195,7 +195,7 @@ internal class JsonByteRefConverter : System.Text.Json.Serialization.JsonConvert
     }
 }
 
-public class JsonListConverter<T> : System.Text.Json.Serialization.JsonConverter<List<T>> where T : class
+internal class JsonListConverter<T> : System.Text.Json.Serialization.JsonConverter<List<T>> where T : class
 {
     private bool _isConvertingFromString = false;
     

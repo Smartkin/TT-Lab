@@ -17,7 +17,7 @@ using Mesh = TT_Lab.Assets.Graphics.Mesh;
 namespace TT_Lab.AssetData.Graphics;
 
 [ReferencesAssets]
-public class SkydomeData : AbstractAssetData
+internal class SkydomeData : AbstractAssetData
 {
     public SkydomeData(IAsset asset) : base(asset)
     {
@@ -77,7 +77,7 @@ public class SkydomeData : AbstractAssetData
         }
     }
 
-    public override String GetStringified()
+    internal override String GetStringified()
     {
         var result = new StringBuilder();
         foreach (var labUri in Meshes)
@@ -89,7 +89,7 @@ public class SkydomeData : AbstractAssetData
 
     // The meshes' geometry and the materials they're drawn with by their URIs: the meshes' strings have their models' and materials' data
     // hashes, which are worked out of the file or the loaded data, whichever is there first
-    public override Byte[] GetFingerprint()
+    internal override Byte[] GetFingerprint()
     {
         var assetManager = AssetManager.Get();
         var result = new StringBuilder();
@@ -130,7 +130,7 @@ public class SkydomeData : AbstractAssetData
         return factory.GenerateSkydome(ms);
     }
 
-    public override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
+    internal override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
         int? layoutId = null)
     {
         var assetManager = AssetManager.Get();

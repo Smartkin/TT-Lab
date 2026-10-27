@@ -10,7 +10,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 namespace TT_Lab.AssetData.Global;
 
 [ReferencesAssets]
-public class PSMData : AbstractAssetData
+internal class PSMData : AbstractAssetData
 {
     public PSMData(IAsset asset) : base(asset)
     {

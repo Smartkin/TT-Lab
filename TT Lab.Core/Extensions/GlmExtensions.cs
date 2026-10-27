@@ -4,7 +4,7 @@ using GlmSharp;
 
 namespace TT_Lab.Extensions;
 
-public static class GlmExtensions
+internal static class GlmExtensions
 {
     // Below this cosine of the middle angle only the first and last angles' sum or difference is known (gimbal lock)
     private const double GimbalLockCosine = 1e-7;

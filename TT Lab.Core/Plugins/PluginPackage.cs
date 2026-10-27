@@ -12,7 +12,7 @@ namespace TT_Lab.Plugins;
 // A plugin to install, a folder or a zip of its plugin.json, core/ and editor/ (at the zip's root or under one top folder), and what it is
 // before anything of it is copied: its manifest and the SHA-256 of its core part (CorePartSha256), which consents to a mod's copy of it are
 // bound to
-public sealed class PluginPackage
+internal sealed class PluginPackage
 {
     // A plugin is a few assemblies, a zip of more is anyone's
     internal static readonly ExtractionLimits Limits = new(20_000, 2L << 30, 200);

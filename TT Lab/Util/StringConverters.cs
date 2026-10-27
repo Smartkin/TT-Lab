@@ -2,14 +2,14 @@ using System;
 
 namespace TT_Lab.Util;
 
-public interface IStringConverter
+internal interface IStringConverter
 {
     object ConvertFromString(string s);
     
     bool IsConvertible(string s);
 }
 
-public interface IStringConverter<out T> : IStringConverter
+internal interface IStringConverter<out T> : IStringConverter
 {
     object IStringConverter.ConvertFromString(string s)
     {
@@ -19,7 +19,7 @@ public interface IStringConverter<out T> : IStringConverter
     new T ConvertFromString(string s);
 }
 
-public class DecimalConverter : IStringConverter<Decimal>
+internal class DecimalConverter : IStringConverter<Decimal>
 {
     Decimal IStringConverter<Decimal>.ConvertFromString(string s)
     {
@@ -32,7 +32,7 @@ public class DecimalConverter : IStringConverter<Decimal>
     }
 }
 
-public class DoubleConverter : IStringConverter<Double>
+internal class DoubleConverter : IStringConverter<Double>
 {
     Double IStringConverter<Double>.ConvertFromString(string s)
     {
@@ -47,7 +47,7 @@ public class DoubleConverter : IStringConverter<Double>
     }
 }
 
-public class SingleConverter : IStringConverter<Single>
+internal class SingleConverter : IStringConverter<Single>
 {
     Single IStringConverter<Single>.ConvertFromString(string s)
     {
@@ -60,7 +60,7 @@ public class SingleConverter : IStringConverter<Single>
     }
 }
 
-public class UInt128Converter : IStringConverter<UInt128>
+internal class UInt128Converter : IStringConverter<UInt128>
 {
     UInt128 IStringConverter<UInt128>.ConvertFromString(string s)
     {
@@ -73,7 +73,7 @@ public class UInt128Converter : IStringConverter<UInt128>
     }
 }
 
-public class UInt64Converter : IStringConverter<UInt64>
+internal class UInt64Converter : IStringConverter<UInt64>
 {
     UInt64 IStringConverter<UInt64>.ConvertFromString(string s)
     {
@@ -86,7 +86,7 @@ public class UInt64Converter : IStringConverter<UInt64>
     }
 }
 
-public class UInt32Converter : IStringConverter<UInt32>
+internal class UInt32Converter : IStringConverter<UInt32>
 {
     UInt32 IStringConverter<UInt32>.ConvertFromString(string s)
     {
@@ -99,7 +99,7 @@ public class UInt32Converter : IStringConverter<UInt32>
     }
 }
 
-public class UInt16Converter : IStringConverter<UInt16>
+internal class UInt16Converter : IStringConverter<UInt16>
 {
     UInt16 IStringConverter<UInt16>.ConvertFromString(string s)
     {
@@ -112,7 +112,7 @@ public class UInt16Converter : IStringConverter<UInt16>
     }
 }
 
-public class Int128Converter : IStringConverter<Int128>
+internal class Int128Converter : IStringConverter<Int128>
 {
     Int128 IStringConverter<Int128>.ConvertFromString(string s)
     {
@@ -125,7 +125,7 @@ public class Int128Converter : IStringConverter<Int128>
     }
 }
 
-public class Int64Converter : IStringConverter<Int64>
+internal class Int64Converter : IStringConverter<Int64>
 {
     Int64 IStringConverter<Int64>.ConvertFromString(string s)
     {
@@ -138,7 +138,7 @@ public class Int64Converter : IStringConverter<Int64>
     }
 }
 
-public class Int32Converter : IStringConverter<Int32>
+internal class Int32Converter : IStringConverter<Int32>
 {
     Int32 IStringConverter<Int32>.ConvertFromString(string s)
     {
@@ -151,7 +151,7 @@ public class Int32Converter : IStringConverter<Int32>
     }
 }
 
-public class Int16Converter : IStringConverter<Int16>
+internal class Int16Converter : IStringConverter<Int16>
 {
     Int16 IStringConverter<Int16>.ConvertFromString(string s)
     {
@@ -164,7 +164,7 @@ public class Int16Converter : IStringConverter<Int16>
     }
 }
 
-public class SByteConverter : IStringConverter<SByte>
+internal class SByteConverter : IStringConverter<SByte>
 {
     SByte IStringConverter<SByte>.ConvertFromString(string s)
     {
@@ -177,7 +177,7 @@ public class SByteConverter : IStringConverter<SByte>
     }
 }
 
-public class ByteConverter : IStringConverter<Byte>
+internal class ByteConverter : IStringConverter<Byte>
 {
     Byte IStringConverter<Byte>.ConvertFromString(string s)
     {

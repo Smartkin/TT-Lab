@@ -6,7 +6,7 @@ namespace TT_Lab.Rendering.Buffers;
 /// Ranges of elements handed out of a growing array: freed ranges are joined with the free ones next to them and taken again by the
 /// smallest that fits, the rest come off the end
 /// </summary>
-public sealed class RangeAllocator
+internal sealed class RangeAllocator
 {
     // Ranges of freed elements, by their first element
     private readonly SortedDictionary<int, int> _free = [];

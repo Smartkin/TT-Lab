@@ -12,7 +12,7 @@ public static class ProjectContext
 
     public static IProject? Current => Volatile.Read(ref _current);
 
-    public static ProjectManager? Manager => Volatile.Read(ref _manager);
+    internal static ProjectManager? Manager => Volatile.Read(ref _manager);
 
     // A project read without a manager keeps the one there was. The directories found are the last project's, or its own as they were
     // before it got opened again
@@ -28,7 +28,7 @@ public static class ProjectContext
     }
 
     // No project and no manager: tests reset it once they're done with their project
-    public static void Reset()
+    internal static void Reset()
     {
         Volatile.Write(ref _manager, null);
         Volatile.Write(ref _current, null);

@@ -13,7 +13,7 @@ namespace TT_Lab.AssetData.Instance.Particle;
 /// A kind of decal the game stamps onto the ground, with its variants (the retail game has one type with "Ripple" and "FootFall"),
 /// see <see cref="TwinDecalType"/>
 /// </summary>
-public class DecalType : IDocumentModel
+internal class DecalType : IDocumentModel
 {
     public DecalType()
     {
@@ -73,7 +73,7 @@ public class DecalType : IDocumentModel
 /// One decal of a type: 4 colour keys (red, green, blue 0 to 255 and the alpha in W) and 4 size keys (the scale along X, Y and Z with
 /// the key's time in W, the first key's W being the lifetime in seconds)
 /// </summary>
-public class DecalVariant : IDocumentModel
+internal class DecalVariant : IDocumentModel
 {
     public DecalVariant()
     {
@@ -128,7 +128,7 @@ public class DecalVariant : IDocumentModel
 /// <summary>
 /// The packet that sets the decals up for drawing, see <see cref="TwinDecalUvPacket"/>
 /// </summary>
-public class DecalUvPacket : IDocumentModel
+internal class DecalUvPacket : IDocumentModel
 {
     public DecalUvPacket()
     {

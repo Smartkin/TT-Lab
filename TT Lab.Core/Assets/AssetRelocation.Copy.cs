@@ -19,7 +19,7 @@ using Path = System.IO.Path;
 
 namespace TT_Lab.Assets;
 
-public static partial class AssetRelocation
+internal static partial class AssetRelocation
 {
     // What duplicating the tree's item copies: the item and what's in it, the parts the game's files write themselves along with them
     internal sealed class CopySet
@@ -728,10 +728,10 @@ public static partial class AssetRelocation
     /// <summary>
     /// What the name dialogue asks: a copy's name, its check and whether the rest can be named all at once from it
     /// </summary>
-    public sealed record NameRequest(string Title, string Message, string Suggested, Func<string, string?> Validate, bool OffersAllAtOnce);
+    internal sealed record NameRequest(string Title, string Message, string Suggested, Func<string, string?> Validate, bool OffersAllAtOnce);
 
     /// <summary>
     /// The name given, and whether the rest are named the way their copies are suggested
     /// </summary>
-    public sealed record NameAnswer(string Name, bool AllAtOnce);
+    internal sealed record NameAnswer(string Name, bool AllAtOnce);
 }

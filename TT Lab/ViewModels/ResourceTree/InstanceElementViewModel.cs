@@ -3,9 +3,9 @@ using TT_Lab.Assets;
 
 namespace TT_Lab.ViewModels.ResourceTree;
 
-public delegate void DuplicateEventHandler(InstanceElementViewModel sender, ResourceTreeElementViewModel duplicate);
+internal delegate void DuplicateEventHandler(InstanceElementViewModel sender, ResourceTreeElementViewModel duplicate);
 
-public abstract class InstanceElementViewModel : ResourceTreeElementViewModel
+internal abstract class InstanceElementViewModel : ResourceTreeElementViewModel
 {
     public event DuplicateEventHandler? OnDuplicate;
     protected ResourceTreeElementViewModel? Duplicate;

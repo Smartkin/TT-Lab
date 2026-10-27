@@ -47,27 +47,28 @@ public sealed class PluginManifestTests
         Assert.Throws<InvalidDataException>(() => PluginManifest.Parse(json.ToString()));
     }
 
-    public static TheoryData<Func<PluginManifest, PluginManifest>, string> Invalid => new()
+    // The manifest is the core's own, a theory's data and parameters are public: the change takes and gives it as an object
+    public static TheoryData<Func<object, object>, string> Invalid => new()
     {
-        { manifest => With(manifest, id: "notes"), "Id notes isn't a plugin ID" },
-        { manifest => With(manifest, id: "Smartkin.Notes"), "isn't a plugin ID" },
-        { manifest => With(manifest, version: "1.0"), "its Version: 1.0 isn't a version" },
-        { manifest => With(manifest, name: " "), "its Name is empty" },
-        { manifest => With(manifest, core: new PluginPart("core/../escape.dll", "E")), "isn't a path in its folder" },
-        { manifest => With(manifest, core: new PluginPart("/core/Notes.dll", "E")), "isn't a path in its folder" },
-        { manifest => With(manifest, core: new PluginPart("core\\Notes.dll", "E")), "isn't a path in its folder" },
-        { manifest => With(manifest, core: new PluginPart("editor/Notes.dll", "E")), "isn't in its core/ folder" },
-        { manifest => With(manifest, editor: new PluginPart("core/Notes.Editor.dll", "E")), "isn't in its editor/ folder" },
-        { manifest => With(manifest, core: new PluginPart("core/Notes.txt", "E")), "isn't a .dll" },
-        { manifest => With(manifest, core: new PluginPart("core/Notes.dll", "")), "its Core's Entry is empty" },
-        { manifest => With(manifest, noParts: true), "it has no part" },
+        { manifest => With((PluginManifest)manifest, id: "notes"), "Id notes isn't a plugin ID" },
+        { manifest => With((PluginManifest)manifest, id: "Smartkin.Notes"), "isn't a plugin ID" },
+        { manifest => With((PluginManifest)manifest, version: "1.0"), "its Version: 1.0 isn't a version" },
+        { manifest => With((PluginManifest)manifest, name: " "), "its Name is empty" },
+        { manifest => With((PluginManifest)manifest, core: new PluginPart("core/../escape.dll", "E")), "isn't a path in its folder" },
+        { manifest => With((PluginManifest)manifest, core: new PluginPart("/core/Notes.dll", "E")), "isn't a path in its folder" },
+        { manifest => With((PluginManifest)manifest, core: new PluginPart("core\\Notes.dll", "E")), "isn't a path in its folder" },
+        { manifest => With((PluginManifest)manifest, core: new PluginPart("editor/Notes.dll", "E")), "isn't in its core/ folder" },
+        { manifest => With((PluginManifest)manifest, editor: new PluginPart("core/Notes.Editor.dll", "E")), "isn't in its editor/ folder" },
+        { manifest => With((PluginManifest)manifest, core: new PluginPart("core/Notes.txt", "E")), "isn't a .dll" },
+        { manifest => With((PluginManifest)manifest, core: new PluginPart("core/Notes.dll", "")), "its Core's Entry is empty" },
+        { manifest => With((PluginManifest)manifest, noParts: true), "it has no part" },
     };
 
     [Theory]
     [MemberData(nameof(Invalid))]
-    public void WhatsWrongIsNamed(Func<PluginManifest, PluginManifest> change, string why)
+    public void WhatsWrongIsNamed(Func<object, object> change, string why)
     {
-        Assert.Contains(why, change(Sample).WhyInvalid());
+        Assert.Contains(why, ((PluginManifest)change(Sample)).WhyInvalid());
     }
 
     // The core part's plugin.json, what a mod carries and what its hash covers: no editor part, every key in ordinal order

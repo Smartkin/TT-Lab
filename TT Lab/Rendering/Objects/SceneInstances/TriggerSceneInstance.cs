@@ -8,7 +8,7 @@ using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Rendering.Objects.SceneInstances;
 
-public sealed class TriggerSceneInstance : SceneInstance
+internal sealed class TriggerSceneInstance : SceneInstance
 {
     public TriggerSceneInstance(EditingContext editingContext, TriggerData data, IAsset attachedAsset) : base(editingContext, attachedAsset, data)
     {

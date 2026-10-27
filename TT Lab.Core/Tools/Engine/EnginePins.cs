@@ -13,22 +13,22 @@ namespace TT_Lab.Tools.Engine;
 
 // A commit of the decomp's tt-lab branch: its tree hash (EngineTools.TreeSha256 of its files as git archive gives them), the version of the
 // development build's contract it keeps (g_TtLabDevVersion), how many files and bytes its tree has
-public sealed record DecompPin(string Repository, string Commit, string TreeSha256, int ContractVersion, int Files, long Bytes);
+internal sealed record DecompPin(string Repository, string Commit, string TreeSha256, int ContractVersion, int Files, long Bytes);
 
 // A release of a tool and its archive for each system TT Lab runs on, none for a system it has no build for
-public sealed record ReleasePin(string Version, PinnedAsset? Linux, PinnedAsset? Windows, long DiskBytes = 0)
+internal sealed record ReleasePin(string Version, PinnedAsset? Linux, PinnedAsset? Windows, long DiskBytes = 0)
 {
     public PinnedAsset? For(bool windows) => windows ? Windows : Linux;
 }
 
 // The decomp's requirements.txt locked with uv pip compile --universal --generate-hashes: the lock's file name, its SHA-256 (of its text with
 // LF line ends) and the SHA-256 of the requirements.txt it was made from, which a project's engine sources can be compared with
-public sealed record RequirementsPin(string Lock, string Sha256, string RequirementsSha256);
+internal sealed record RequirementsPin(string Lock, string Sha256, string RequirementsSha256);
 
 // What this TT Lab installs and builds the engine with (engine-pins.json and decomp-requirements.lock, embedded in the core, which
 // scripts/fetch_tools.py and scripts/update_pins.py read too): the decomp's commit (KnownCommits the earlier pins, newest first), ps2dev's
 // toolchain release, uv's, the Python uv installs and the lock of the decomp's packages. scripts/update_pins.py writes them
-public sealed record EnginePins
+internal sealed record EnginePins
 {
     public const string ResourceName = "TT_Lab.Tools.Engine.engine-pins.json";
     public const string LockResourceName = "TT_Lab.Tools.Engine.decomp-requirements.lock";

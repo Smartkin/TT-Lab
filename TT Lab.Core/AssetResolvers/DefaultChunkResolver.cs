@@ -6,7 +6,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.AssetResolvers;
 
-public class DefaultChunkResolver : AssetResolver<ITwinSection>
+internal class DefaultChunkResolver : AssetResolver<ITwinSection>
 {
     private readonly GameObjectResolver _gameObjectResolver;
     private readonly BehaviourResolver _behaviourResolver;

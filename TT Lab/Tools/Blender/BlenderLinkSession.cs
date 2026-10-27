@@ -16,7 +16,7 @@ namespace TT_Lab.Tools.Blender;
 /// the editors) and pushes of what TT Lab changes of the assets the Blender's models use. What it made or changed that it didn't save
 /// goes when it drops or the socket closes
 /// </summary>
-public sealed class BlenderLinkSession
+internal sealed class BlenderLinkSession
 {
     private readonly BlenderLinkServer _server;
     private readonly TcpClient _client;

@@ -10,7 +10,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.ViewModels.Editors;
 
-public class Vector4FieldViewModel(DocumentViewModel document, PropertyNode data, params DocumentNodeViewModel[] dependencies)
+internal class Vector4FieldViewModel(DocumentViewModel document, PropertyNode data, params DocumentNodeViewModel[] dependencies)
     : DocumentDataViewModel<Vector4>(document, data, dependencies)
 {
     private TextFieldViewModel? _x;

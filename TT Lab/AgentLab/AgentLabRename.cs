@@ -19,7 +19,7 @@ namespace TT_Lab.AgentLab;
 /// the script names it through the document's session of the script (one step of the history, its blueprint card following), Escape or a
 /// click elsewhere leaves it
 /// </summary>
-public sealed class AgentLabRename : IDisposable
+internal sealed class AgentLabRename : IDisposable
 {
     private readonly TextEditor _editor;
     private readonly BehaviourScriptSession _session;

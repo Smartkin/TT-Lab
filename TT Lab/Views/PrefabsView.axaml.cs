@@ -12,7 +12,7 @@ using TT_Lab.ViewModels;
 
 namespace TT_Lab.Views;
 
-public partial class PrefabsView : ReactiveUserControl<PrefabsViewModel>, IPrefabDropTarget
+internal partial class PrefabsView : ReactiveUserControl<PrefabsViewModel>, IPrefabDropTarget
 {
     private const double DragDistance = 6.0;
     private static readonly Cursor DropCursor = new(StandardCursorType.DragCopy);

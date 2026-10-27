@@ -15,7 +15,7 @@ namespace TT_Lab.ModManager.ViewModels;
 // with each release's cache, its size and Clear, PCSX2's executable or Flatpak and its arguments (the core's Pcsx2Path and Pcsx2Arguments,
 // which Play goes by), the memory an install's build keeps within (the core's BuildMemoryBudget) and the plugins of mods allowed to run, each
 // to forget. Taken with Apply, the window's OK (Clear and Forget at once)
-public sealed class SettingsViewModel : ViewModelBase
+internal sealed class SettingsViewModel : ViewModelBase
 {
     private readonly IDialogs _dialogs;
     private string _libraryFolder;
@@ -181,7 +181,7 @@ public sealed class SettingsViewModel : ViewModelBase
 
 // A plugin of mods the player allowed to run: its ID, version and the mods that carried it, and Forget, after which the next install of a mod
 // carrying it asks again (every version of the plugin)
-public sealed class ConsentRow : ViewModelBase
+internal sealed class ConsentRow : ViewModelBase
 {
     public ConsentRow(AllowedPlugin allowed, Action<ConsentRow> forget)
     {
@@ -201,7 +201,7 @@ public sealed class ConsentRow : ViewModelBase
 }
 
 // A release's cache of the data folder: its release, the room it takes, and Clear, which deletes it (the next install makes it again)
-public sealed class CacheRow : ViewModelBase
+internal sealed class CacheRow : ViewModelBase
 {
     public CacheRow(CachedReleaseInfo info, Func<CacheRow, Task> clear)
     {

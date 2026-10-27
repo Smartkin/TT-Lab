@@ -6,7 +6,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.SM;
 
 namespace TT_Lab.AssetResolvers;
 
-public class ChunkLinkResolver : AssetResolver<ITwinLink>
+internal class ChunkLinkResolver : AssetResolver<ITwinLink>
 {
     public override void CreateAssetsFromChunk(ITwinSection chunk, Package package)
     {

@@ -4,7 +4,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
         mc:Ignorable="d" d:DesignWidth="460" d:DesignHeight="110"
-        x:Class="TT_Lab.Controls.ProgressDialogue"
+        x:Class="TT_Lab.Controls.ProgressDialogue" x:ClassModifier="internal"
         Width="460" SizeToContent="Height" CanResize="False" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
     <controls:GroupBox>
         <StackPanel Margin="10" Spacing="8">

@@ -8,9 +8,9 @@ namespace TT_Lab.Rendering.Objects.Gizmo;
 /// What the gizmo's drag of the selection's first object does to the others selected with it: they move by the same offset, turn and
 /// scale about the first object's place where the drag started, keeping their own transforms otherwise
 /// </summary>
-public static class GroupTransform
+internal static class GroupTransform
 {
-    public readonly record struct Placement(vec3 Position, quat Rotation, vec3 Scale);
+    internal readonly record struct Placement(vec3 Position, quat Rotation, vec3 Scale);
 
     public static Placement Apply(TransformMode mode, GizmoTransform start, GizmoTransform result, Placement other)
     {

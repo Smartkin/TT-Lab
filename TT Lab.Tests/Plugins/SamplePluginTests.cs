@@ -108,7 +108,7 @@ public sealed class SamplePluginTests(LoadedSamplePlugin sample) : IClassFixture
             document.Close();
         }
 
-        var panel = Activator.CreateInstance(sample.EditorType("NotesPanelViewModel"))!;
+        var panel = sample.Panel();
         var row = Assert.Single(((System.Collections.IEnumerable)panel.GetType().GetProperty("Notes")!.GetValue(panel)!).Cast<object>());
         Assert.Equal(("Palm note", "levels/earth/beach", "Under the palm"),
             ((string)Property(row, "Name"), (string)Property(row, "Where"), (string)Property(row, "FirstLine")));
@@ -148,6 +148,56 @@ public sealed class SamplePluginTests(LoadedSamplePlugin sample) : IClassFixture
         Assert.Equal(AssetCreationStatus.Failed, entry.Creator!(new AssetCreationContext(refused, project.GetFolder(project.Project.GlobalPackagePS2, "Startup")) { Chunk = defaultChunk }));
     }
 
+    // A build lists the notes of its version's chunks: an Xbox chunk's note isn't in the PS2 build's list (the build step asks the project
+    // the version of each chunk)
+    [AvaloniaFact]
+    public async Task TheNotesListIsOfTheVersionBuilt()
+    {
+        using var project = new TestProject();
+        var (_, levels) = new TestChunks(project, GamePlatform.PS2).Make("beach");
+        project.Project.XboxPackage.Enabled = true;
+        var hub = new TestChunks(project, GamePlatform.Xbox).MakeLevel("levels/earth/hub", project.Project.XboxPackage);
+        project.Project.Serialize();
+        var beachNote = MakeNote(levels["beach"], "On the sand");
+        // The Xbox chunk isn't in the project's tree, its note is put in by hand
+        var hubNote = (SerializableAsset)Activator.CreateInstance(sample.CoreType("Note"))!;
+        hubNote.Chunk = hub.AdditionalPath!;
+        project.Add(hubNote, "Hub note", package: project.Project.XboxPackage);
+        var data = (AbstractAssetData)Activator.CreateInstance(sample.CoreType("NoteData"), (IAsset)hubNote)!;
+        data.GetType().GetProperty("Text")!.SetValue(data, "In the hub");
+        hubNote.SetData(data);
+        hub.ChunkResources.Add(hubNote.URI);
+
+        await Task.Run(() => project.Project.BuildFiles(GamePlatform.PS2, CancellationToken.None));
+
+        Assert.Equal(GamePlatform.Xbox, project.Project.VersionOf(hubNote));
+        var list = await File.ReadAllTextAsync(Path.Combine(project.Project.ProjectPath, "build", "notes.txt"));
+        Assert.Contains(beachNote.Alias, list);
+        Assert.DoesNotContain(hubNote.Alias, list);
+        Assert.DoesNotContain("levels/earth/hub", list);
+    }
+
+    // The Notes panel follows the projects through the plugin's project events: listed as one is ready, cleared as it closes
+    [AvaloniaFact]
+    public void TheNotesPanelFollowsTheProjects()
+    {
+        using var project = new TestProject();
+        var (_, levels) = new TestChunks(project, GamePlatform.PS2).Make("beach");
+        project.Project.Serialize();
+        var panel = sample.Panel();
+        PluginHost.FollowProjects(project.Manager);
+        MakeNote(levels["beach"], "Under the palm");
+
+        typeof(TT_Lab.Project.ProjectManager).GetMethod("TellReady", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(project.Manager, null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("1 note", Property(panel, "Status"));
+        project.Manager.CloseProject();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("No project is open", Property(panel, "Status"));
+    }
+
     // A note made in the global package's Startup folder (its Create Asset, the game's packages written in place in legacy mode) is no file of
     // the game: the build writes none of it. Its export wrote nothing, and the build failed recording the file it hadn't written
     [AvaloniaFact]
@@ -182,7 +232,7 @@ public sealed class SamplePluginTests(LoadedSamplePlugin sample) : IClassFixture
         Locator.CurrentMutable.RegisterConstant<ILabManager>(shell.Shell);
         try
         {
-            var panel = Activator.CreateInstance(sample.EditorType("NotesPanelViewModel"))!;
+            var panel = sample.Panel();
             var row = Assert.Single(((System.Collections.IEnumerable)Property(panel, "Notes")).Cast<object>());
             panel.GetType().GetMethod("Open")!.Invoke(panel, [row]);
 
@@ -252,13 +302,19 @@ public sealed class LoadedSamplePlugin : IDisposable
         catalog.Discover();
         catalog.LoadCores();
         Entry = catalog.Find(Id)!;
-        if (Entry.State != PluginState.Loaded || !PluginHost.LoadEditor(Entry, new ServiceCollection(), catalog.Root))
+        if (Entry.State != PluginState.Loaded || !PluginHost.LoadEditor(Entry, Services, catalog.Root))
         {
             throw new InvalidOperationException($"The sample plugin didn't load: {Entry.Reason}");
         }
     }
 
-    public PluginEntry Entry { get; }
+    internal PluginEntry Entry { get; }
+
+    // What its editor part added to TT Lab's container
+    public ServiceCollection Services { get; } = new();
+
+    // The Notes panel as TT Lab's container makes it, with the plugin's context, a new one each time
+    public object Panel() => Services.BuildServiceProvider().GetRequiredService(EditorType("NotesPanelViewModel"));
 
     public Type CoreType(string name) => Entry.CoreAssembly!.GetType($"TtLab.Samples.Notes.{name}")!;
 

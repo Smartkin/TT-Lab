@@ -27,7 +27,7 @@ namespace TT_Lab.Mods.Export;
 // (an override with nothing else isn't written), the overrides of packages themselves (whether they're enabled), files of no asset or override
 // (told at Debug), prefabs, profiles, blend files and everything outside the packages' folders. Plan lists it and runs the gate (ExportGate),
 // WriteAsync writes <output>.part and moves it over the output once it's whole
-public static class ModExporter
+internal static class ModExporter
 {
     private static readonly StringComparer PathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
     private static readonly UTF8Encoding Utf8 = new(false);

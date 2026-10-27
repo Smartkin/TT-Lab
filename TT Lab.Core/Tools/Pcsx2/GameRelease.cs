@@ -17,7 +17,7 @@ namespace TT_Lab.Tools.Pcsx2;
 /// <param name="StartChunkLoad">The lui a1 of the lui/addiu pair handing <c>CopyToString(&amp;G_StartChunk_Path, ...)</c> the Beach literal</param>
 /// <param name="StatesOffset">Where the game controller keeps its 64 bit word of states</param>
 /// <param name="StartTimerOffset">The game controller's timer of the start's title card and notices</param>
-public sealed record GameRelease(
+internal sealed record GameRelease(
     string Name,
     string Executable,
     string Version,
@@ -116,7 +116,7 @@ public sealed record GameRelease(
 /// <summary>
 /// Files of a disc folder whatever their case: PAL extracts have Crash6/Crash.BH, NTSC ones CRASH6/CRASH.BH
 /// </summary>
-public static class DiscPath
+internal static class DiscPath
 {
     /// <summary>
     /// The entry of the folder the segments name, in the case it has there (<see cref="DiscStaging.PathFor"/>), null when it isn't there

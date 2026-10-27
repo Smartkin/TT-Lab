@@ -19,7 +19,7 @@ namespace TT_Lab.ViewModels.Editors.Global;
 /// <summary>
 /// A part of a PSM: its texture, the name its material has in the game and where the picture shows it
 /// </summary>
-public sealed record PsmPart(int Index, string Name, LabURI Texture, PsmPartPlace Place)
+internal sealed record PsmPart(int Index, string Name, LabURI Texture, PsmPartPlace Place)
 {
     public string Caption => $"{Index + 1}. {Name} ({Place.Width}x{Place.Height})";
 }
@@ -29,7 +29,7 @@ public sealed record PsmPart(int Index, string Name, LabURI Texture, PsmPartPlac
 /// exporter go through too). A picture of tiles gets replaced whole or a tile at a time, Icons.psm's icons one at a time. Replacing puts the
 /// pixels into the parts' texture assets and saves them, which no history can undo, like a font's pages
 /// </summary>
-public partial class PsmEditorViewModel : DocumentDataViewModel<List<LabURI>>
+internal partial class PsmEditorViewModel : DocumentDataViewModel<List<LabURI>>
 {
     [Reactive(SetModifier = AccessModifier.Private)]
     private IReadOnlyList<PsmPart> _parts = [];

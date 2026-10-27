@@ -11,7 +11,7 @@ namespace TT_Lab.AssetData.Code.Object;
 /// What the game makes of an object of each type and needs from the object and its instances (the decomp's instancefactory.cpp:
 /// MakeTypeNode, MakeAgentObjectNode, GameFactoryStandIn; properties.cpp: PropertyHolder::CopyFrom, PropertyExtras::Construct)
 /// </summary>
-public static class ObjectTypes
+internal static class ObjectTypes
 {
     // What the game puts past the values the class of an object's type keeps: 7 words it allocates with no check (PropertyExtras)
     public const int MaxExtraProperties = 7;
@@ -34,7 +34,7 @@ public static class ObjectTypes
     /// What the class of an object's type keeps of an instance's properties (the property holders' counts), whether its object node has
     /// waypoints, and what an object or instance of the type that lacks values gets: the game's most common values for the type
     /// </summary>
-    public sealed record TypeRules(int Tagged, int Floats, int Ints, bool HasWaypoints, UInt32[] TaggedValues, Single[] FloatValues, Int32[] IntValues,
+    internal sealed record TypeRules(int Tagged, int Floats, int Ints, bool HasWaypoints, UInt32[] TaggedValues, Single[] FloatValues, Int32[] IntValues,
         Enums.InstanceState State);
 
     // Every Crash instance of the game's levels has these

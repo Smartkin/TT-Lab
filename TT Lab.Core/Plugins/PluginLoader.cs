@@ -10,12 +10,12 @@ using TT_Lab.Assets;
 namespace TT_Lab.Plugins;
 
 // Thrown for what keeps a plugin from loading once its code is involved: its entry type isn't one, its part doesn't load
-public sealed class PluginLoadException(string message, Exception? inner = null) : Exception(message, inner);
+internal sealed class PluginLoadException(string message, Exception? inner = null) : Exception(message, inner);
 
 // The plugins loaded in this process, one copy of an ID each: a load context can't be unloaded, so another version of a loaded plugin only
 // loads after a restart. Loading a core part registers its assembly's types (TypeKeys) and runs its entry point with the plugin as the owner
 // of what it registers; a failure takes back everything it registered
-public static class PluginLoader
+internal static class PluginLoader
 {
     private static readonly object Lock = new();
     private static readonly Dictionary<string, PluginEntry> Loaded = new(StringComparer.Ordinal);

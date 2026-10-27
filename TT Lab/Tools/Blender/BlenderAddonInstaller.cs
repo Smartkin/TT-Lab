@@ -11,7 +11,7 @@ namespace TT_Lab.Tools.Blender;
 /// TT Lab 1.0.0's add-on was a legacy add-on of the same module, whose operators would clash with the extension's: it's turned off first
 /// (its files stay)
 /// </summary>
-public static class BlenderAddonInstaller
+internal static class BlenderAddonInstaller
 {
     // Turned off in the user's preferences, which Blender saves: the extension's operators have the legacy add-on's names
     private const string DisableLegacy = "import addon_utils, bpy\n" +

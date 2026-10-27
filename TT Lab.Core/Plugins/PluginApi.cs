@@ -9,9 +9,9 @@ public static class PluginApi
     public const int OldestCore = 1;
     public const int OldestEditor = 1;
 
-    public static bool LoadsCore(int pluginApi) => pluginApi is >= OldestCore and <= Version;
+    internal static bool LoadsCore(int pluginApi) => pluginApi is >= OldestCore and <= Version;
 
-    public static bool LoadsEditor(int pluginApi) => pluginApi is >= OldestEditor and <= Version;
+    internal static bool LoadsEditor(int pluginApi) => pluginApi is >= OldestEditor and <= Version;
 }
 
 // The API a TT Lab loads plugins of: PluginApi's, which tests stand other ranges in for (an old core part, an old editor part)

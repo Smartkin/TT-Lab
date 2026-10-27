@@ -9,7 +9,7 @@ namespace TT_Lab.Attributes;
 /// A matrix kept as the inverse of another (a chunk link's object matrix of its chunk matrix, a boss camera's world to arena matrix of
 /// its arena to world), made again when that one changes. A matrix without an inverse leaves it as it was
 /// </summary>
-public sealed class InverseMatrixChange : IFieldChange
+internal sealed class InverseMatrixChange : IFieldChange
 {
     public void DataChanged(PropertyNode listeningNode, PropertyNode changedNode)
     {

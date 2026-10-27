@@ -31,7 +31,7 @@ using Vector4 = Twinsanity.TwinsanityInterchange.Common.Vector4;
 namespace TT_Lab.AssetData.Instance;
 
 [ReferencesAssets]
-public class SceneryData : AbstractAssetData
+internal class SceneryData : AbstractAssetData
 {
     [System.Text.Json.Serialization.JsonConstructor]
     private SceneryData() : base(null) { }
@@ -987,7 +987,7 @@ public class SceneryData : AbstractAssetData
         }
     }
 
-    public override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
+    internal override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
         int? layoutId = null)
     {
         var assetManager = AssetManager.Get();

@@ -4,7 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:graphics="clr-namespace:TT_Lab.Assets.Graphics;assembly=TT Lab.Core"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Views.Editors.RenderBucketFieldView">
+             x:Class="TT_Lab.Views.Editors.RenderBucketFieldView" x:ClassModifier="internal">
     <ComboBox HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" x:Name="BucketChoices">
         <ComboBox.ItemTemplate>
             <DataTemplate x:DataType="graphics:RenderBucket">

@@ -18,8 +18,8 @@ namespace TT_Lab.AssetData;
 [JsonObject(MemberSerialization = MemberSerialization.OptIn)]
 public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
 {
-    protected Boolean DisposedValue;
-    protected IAsset Owner = owner;
+    private protected Boolean DisposedValue;
+    private protected IAsset Owner = owner;
 
     internal void SetOwner(IAsset owner)
     {
@@ -32,7 +32,7 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
     }
 
     // A list longer than the game takes fails the build, made before its editor stopped at the limit or edited by hand
-    protected void CheckCount(string what, int count, int max)
+    private protected void CheckCount(string what, int count, int max)
     {
         if (count > max)
         {
@@ -234,13 +234,13 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
     /// <summary>
     /// Fills the data with values kept as JSON the way loading its file does, what's done once they're read included
     /// </summary>
-    public void PopulateFrom(string json)
+    internal void PopulateFrom(string json)
     {
         JsonConvert.PopulateObject(json, this, TwinTypeBinder.ReadSettings());
         OnRead();
     }
 
-    public void Save(String dataPath, JsonSerializerSettings? settings = null)
+    internal void Save(String dataPath, JsonSerializerSettings? settings = null)
     {
         if (DisposedValue)
         {
@@ -259,7 +259,7 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
         SaveSidecars(fullPath);
     }
 
-    public virtual string GetStringified()
+    internal virtual string GetStringified()
     {
         return JsonConvert.SerializeObject(this);
     }
@@ -268,7 +268,7 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
     /// What the game's item is made of, which tells whether it's still made of what the disc's was (<see cref="IAsset.RetailFingerprints"/>):
     /// every value data kept as JSON has, its links by their URIs
     /// </summary>
-    public virtual byte[] GetFingerprint()
+    internal virtual byte[] GetFingerprint()
     {
         return System.Text.Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(this));
     }
@@ -276,14 +276,14 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
     /// <summary>
     /// A copy of data kept as JSON for another asset of the owner's type, made the way loading the data makes it
     /// </summary>
-    public AbstractAssetData CopyFor(IAsset asset)
+    internal AbstractAssetData CopyFor(IAsset asset)
     {
         var copy = (AbstractAssetData)Activator.CreateInstance(GetType(), asset)!;
         copy.PopulateFrom(JsonConvert.SerializeObject(this));
         return copy;
     }
 
-    public void SaveTo(String dataPath, JsonSerializerSettings? settings = null)
+    internal void SaveTo(String dataPath, JsonSerializerSettings? settings = null)
     {
         using (WriteGuard.Check(dataPath))
         {
@@ -319,17 +319,17 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
         GC.SuppressFinalize(this);
     }
 
-    protected void SetTwinItem(ITwinItem item)
+    private protected void SetTwinItem(ITwinItem item)
     {
         twinRef = item;
     }
 
-    protected bool IsTwinItemValid()
+    private protected bool IsTwinItemValid()
     {
         return twinRef != null;
     }
 
-    protected T GetTwinItem<T>() where T : ITwinItem
+    private protected T GetTwinItem<T>() where T : ITwinItem
     {
         Debug.Assert(twinRef != null && twinRef.GetType().IsAssignableTo(typeof(T)), $"Twin ref must be set to a valid item that's assignable to {typeof(T).Name}");
         return (T)twinRef;
@@ -340,7 +340,7 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
     /// </summary>
     /// <typeparam name="T">Type of desired data</typeparam>
     /// <returns>Asset data of a specific type</returns>
-    public T To<T>() where T : AbstractAssetData
+    internal T To<T>() where T : AbstractAssetData
     {
         Debug.Assert(GetType().IsAssignableFrom(typeof(T)), $"Attempted to cast to an illegal type {typeof(T).Name}");
         return (T)this;
@@ -350,7 +350,7 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
 
     public abstract ITwinItem Export(ITwinItemFactory factory);
 
-    public virtual ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id, int? layoutId = null)
+    internal virtual ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id, int? layoutId = null)
     {
         if (section.ContainsItem(id))
         {
@@ -362,7 +362,7 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
         return item;
     }
 
-    public void NullifyReference()
+    internal void NullifyReference()
     {
         twinRef = null;
     }

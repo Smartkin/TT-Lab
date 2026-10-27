@@ -26,16 +26,16 @@ using Action = System.Action;
 
 namespace TT_Lab.ViewModels.ResourceTree;
 
-public delegate void DeleteHandler(ResourceTreeElementViewModel deletedViewModel);
+internal delegate void DeleteHandler(ResourceTreeElementViewModel deletedViewModel);
 
 /// <summary>
 /// Default representation of the resource in the ProjectTree
 /// </summary>
 public class ResourceTreeElementViewModel : PropertyChangedBase
 {
-    public event DeleteHandler? OnDeleted;
+    internal event DeleteHandler? OnDeleted;
     
-    protected struct MenuItemSettings
+    private protected struct MenuItemSettings
     {
         public MenuItemSettings()
         {
@@ -70,25 +70,25 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
     }
 
     // A row of what isn't an asset of the project (a group of a chunk's row)
-    protected ResourceTreeElementViewModel(IAsset asset, ResourceTreeElementViewModel? parent)
+    private protected ResourceTreeElementViewModel(IAsset asset, ResourceTreeElementViewModel? parent)
     {
         _asset = asset;
         _parent = parent;
         _newAlias = Alias;
     }
 
-    public BindableCollection<ResourceTreeElementViewModel>? Children => _asset.Type == typeof(LevelChunk) ? null : _children;
+    internal BindableCollection<ResourceTreeElementViewModel>? Children => _asset.Type == typeof(LevelChunk) ? null : _children;
 
-    public virtual void Init()
+    internal virtual void Init()
     {
     }
 
-    protected virtual void Deleted()
+    private protected virtual void Deleted()
     {
         OnDeleted?.Invoke(this);
     }
 
-    protected void BuildChildren(Folder folder)
+    private protected void BuildChildren(Folder folder)
     {
         // Folders before the rest, each in the order of their names the folder keeps them in
         var myChildren = folder.Children;
@@ -100,7 +100,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
     }
 
     // Rows of its own instead of a folder's, none takes them away
-    protected void SetChildren(IReadOnlyList<ResourceTreeElementViewModel>? rows)
+    private protected void SetChildren(IReadOnlyList<ResourceTreeElementViewModel>? rows)
     {
         foreach (var row in rows ?? [])
         {
@@ -112,7 +112,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         NotifyOfPropertyChange(nameof(Children));
     }
 
-    public void ClearChildren()
+    internal void ClearChildren()
     {
         // Only folders should be capable of this
         if (_internalChildren != null)
@@ -122,7 +122,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         }
     }
 
-    public void LoadChildrenBack()
+    internal void LoadChildrenBack()
     {
         if (_internalChildren != null)
         {
@@ -159,7 +159,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         return siblings.Count;
     }
 
-    public void AddNewChild(ResourceTreeElementViewModel child)
+    internal void AddNewChild(ResourceTreeElementViewModel child)
     {
         if (_internalChildren == null || _children == null)
         {
@@ -176,7 +176,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         AddChild(child);
     }
 
-    public void AddChild(ResourceTreeElementViewModel a)
+    internal void AddChild(ResourceTreeElementViewModel a)
     {
         if (_internalChildren == null || _children == null)
         {
@@ -206,7 +206,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         }
     }
 
-    protected MenuItem RegisterMenuItem(MenuItemSettings settings = default)
+    private protected MenuItem RegisterMenuItem(MenuItemSettings settings = default)
     {
         var newItem = new MenuItem
         {
@@ -232,7 +232,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
     }
 
     // The row's own items, before the asset commands every row gets (AssetCommands: TT Lab's own are ProjectTreeCommands)
-    protected virtual void CreateContextMenu()
+    private protected virtual void CreateContextMenu()
     {
     }
 
@@ -284,13 +284,13 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         }
     }
 
-    public virtual void CreateEditor()
+    internal virtual void CreateEditor()
     {
         var mainShell = Locator.Current.GetService<ILabManager>()!;
         mainShell.OpenEditor(Asset);
     }
 
-    public async Task CreateContextMenuAction()
+    internal async Task CreateContextMenuAction()
     {
         _menuOptions.Clear();
         
@@ -313,7 +313,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         }, DispatcherPriority.Background);
     }
 
-    public void StopRenaming()
+    internal void StopRenaming()
     {
         if (!_isRenaming)
         {
@@ -325,7 +325,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         NotifyOfPropertyChange(nameof(IsNotRenaming));
     }
 
-    public void SaveRenaming(KeyEventArgs key)
+    internal void SaveRenaming(KeyEventArgs key)
     {
         if (key.Key != Key.Enter)
         {
@@ -384,8 +384,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         NotifyOfPropertyChange(nameof(IsRenaming));
         NotifyOfPropertyChange(nameof(IsNotRenaming));
     }
-
-    protected internal async void StartDeletingAsset()
+internal async void StartDeletingAsset()
     {
         var result = new OpenDialogueCommand.DialogueResult();
         var showCommandDialogue = new DeleteAssetDialogue(result, this);
@@ -420,12 +419,12 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         return true;
     }
 
-    public List<ResourceTreeElementViewModel>? GetInternalChildren()
+    internal List<ResourceTreeElementViewModel>? GetInternalChildren()
     {
         return Children != null ? _internalChildren : null;
     }
 
-    public Boolean IsTargetItem
+    internal Boolean IsTargetItem
     {
         get => _isTargetItem;
         set
@@ -438,13 +437,13 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         }
     }
 
-    public Boolean IsRenaming => _isRenaming;
+    internal Boolean IsRenaming => _isRenaming;
 
-    public Boolean IsNotRenaming => !_isRenaming;
+    internal Boolean IsNotRenaming => !_isRenaming;
 
-    public Bitmap IconPath => AssetIcons.Of(Asset);
+    internal Bitmap IconPath => AssetIcons.Of(Asset);
 
-    public Boolean IsSelected
+    internal Boolean IsSelected
     {
         get => _isSelected;
         set
@@ -457,7 +456,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         }
     }
 
-    public Boolean IsExpanded
+    internal Boolean IsExpanded
     {
         get => _isExpanded;
         set
@@ -485,11 +484,11 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         }
     }
 
-    public BindableCollection<MenuItem> MenuOptions => _menuOptions;
+    internal BindableCollection<MenuItem> MenuOptions => _menuOptions;
     
     public ResourceTreeElementViewModel? Parent => _parent;
 
-    public Boolean IsVisible
+    internal Boolean IsVisible
     {
         get => _isVisible;
         set
@@ -510,20 +509,20 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
     /// <summary>
     /// A Blender linked to TT Lab draws it (Tools.Blender.LinkMarks)
     /// </summary>
-    public bool IsLinkedToBlender => Tools.Blender.LinkMarks.IsLinked(_asset.URI);
+    internal bool IsLinkedToBlender => Tools.Blender.LinkMarks.IsLinked(_asset.URI);
 
     // What the marks of the project's overrides are of: a chunk's folder's row marks its chunk
-    protected virtual IAsset MarkedAsset => _asset;
+    private protected virtual IAsset MarkedAsset => _asset;
 
     /// <summary>
     /// The asset is in one of the game's packages while they're read-only: what's changed of it goes into the project's override of it
     /// </summary>
-    public bool IsReadOnlyPackageAsset => PackageAccess.IsReadOnly(_asset.Package);
+    internal bool IsReadOnlyPackageAsset => PackageAccess.IsReadOnly(_asset.Package);
 
     /// <summary>
     /// A read-only package's own row, which shows a lock
     /// </summary>
-    public virtual bool ShowsLock => false;
+    internal virtual bool ShowsLock => false;
 
     // The mod of the project the asset is in a package of, none for the game's and the project's own
     private LoadedMod? Mod => ProjectContext.Current?.ModOf(_asset.Package);
@@ -531,22 +530,22 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
     /// <summary>
     /// What the lock says: Mod on a mod's package, Read-only on the game's
     /// </summary>
-    public string LockText => Mod != null ? "Mod" : "Read-only";
+    internal string LockText => Mod != null ? "Mod" : "Read-only";
 
     /// <summary>
     /// The project's override of the asset has something of its own: values, a data file of other bytes, a chunk's own values
     /// </summary>
-    public bool IsOverridden => OverrideMarks.Of(MarkedAsset) != OverrideKinds.None;
+    internal bool IsOverridden => OverrideMarks.Of(MarkedAsset) != OverrideKinds.None;
 
     /// <summary>
     /// A chunk's instance the chunk doesn't list, shown grayed in its chunk's Taken out group
     /// </summary>
-    public bool IsTakenOut => ChunkTakeOut.IsTakenOut(_asset);
+    internal bool IsTakenOut => ChunkTakeOut.IsTakenOut(_asset);
 
     /// <summary>
     /// The row's tooltip: what the game's packages being read-only and the project's overrides make of the asset
     /// </summary>
-    public string? RowTip
+    internal string? RowTip
     {
         get
         {
@@ -602,7 +601,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         NotifyOfPropertyChange(nameof(RowTip));
     }
 
-    public String Alias
+    internal String Alias
     {
         get => _asset.Alias;
         set
@@ -615,7 +614,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         }
     }
 
-    public String NewAlias
+    internal String NewAlias
     {
         get => _newAlias;
         set
@@ -628,11 +627,11 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         }
     }
     
-    public virtual Boolean IsEnabled => !IsTakenOut;
+    internal virtual Boolean IsEnabled => !IsTakenOut;
 
     public IAsset Asset => _asset;
 
-    public T GetAsset<T>() where T : IAsset
+    internal T GetAsset<T>() where T : IAsset
     {
         return (T)_asset;
     }

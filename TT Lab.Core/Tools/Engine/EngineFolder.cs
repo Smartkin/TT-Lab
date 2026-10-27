@@ -11,7 +11,7 @@ namespace TT_Lab.Tools.Engine;
 // A project's engine sources, <project>/engine: the decomp's tree of the base commit engine.json names (EngineInfo), the retail executable
 // the split is made of (SLES_525.68, which the decomp ignores), what the split and the builds make, TT Lab's state of them in build/tt-lab
 // (EngineStamps) and the engine's AgentLab additions (agentlab.json). DiscFolder is the project's PS2 disc, which the executable comes from
-public sealed class EngineFolder
+internal sealed class EngineFolder
 {
     public const string FolderName = "engine";
     public const string AgentLabFile = "agentlab.json";
@@ -178,7 +178,7 @@ public sealed class EngineFolder
 }
 
 // Why the engine sources can't be added, finished or built, for the user
-public sealed class EngineSetupException : Exception
+internal sealed class EngineSetupException : Exception
 {
     public EngineSetupException(string message, Exception? inner = null) : base(message, inner)
     {

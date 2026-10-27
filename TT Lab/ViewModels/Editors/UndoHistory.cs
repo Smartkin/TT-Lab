@@ -28,7 +28,7 @@ public sealed class UndoHistory
     /// <summary>
     /// A state of the document, reached by the step from its parent's
     /// </summary>
-    public sealed class Entry
+    internal sealed class Entry
     {
         internal Entry(Entry? parent, Step? step, string description, int number, int branch)
         {
@@ -87,18 +87,18 @@ public sealed class UndoHistory
     /// <summary>
     /// Whether a step of several changes is being made (BeginGroup): what's changed meanwhile goes into it
     /// </summary>
-    public bool IsGrouping => _groupDepth > 0;
+    internal bool IsGrouping => _groupDepth > 0;
     private Entry? _saved;
     private int _entries;
     private int _branches;
     private DataStep? _expectedData;
 
-    public event Action? Changed;
+    internal event Action? Changed;
 
     // The histories of the open documents: what their steps keep of data replaced whole links assets nothing may delete meanwhile
     private static readonly List<WeakReference<UndoHistory>> Open = [];
 
-    public UndoHistory(PropertyGraph.PropertyGraph graph)
+    internal UndoHistory(PropertyGraph.PropertyGraph graph)
     {
         _graph = graph;
         Root = new Entry(null, null, "Opened", 0, 0);
@@ -114,7 +114,7 @@ public sealed class UndoHistory
     /// <summary>
     /// The document closed: its steps can't be undone any more
     /// </summary>
-    public void Close()
+    internal void Close()
     {
         lock (Open)
         {
@@ -179,30 +179,30 @@ public sealed class UndoHistory
         }
     }
 
-    public Entry Root { get; private set; }
+    internal Entry Root { get; private set; }
 
-    public Entry Current { get; private set; }
+    internal Entry Current { get; private set; }
 
     /// <summary>
     /// Whether the changes being made are an undo or a redo, which aren't steps of their own
     /// </summary>
-    public bool IsApplying { get; private set; }
+    internal bool IsApplying { get; private set; }
 
-    public bool CanUndo => Current != Root;
+    internal bool CanUndo => Current != Root;
 
-    public bool CanRedo => Current.Children.Count > 0;
+    internal bool CanRedo => Current.Children.Count > 0;
 
     /// <summary>
     /// Whether the document is the way it was saved
     /// </summary>
-    public bool IsAtSavePoint => Current == _saved;
+    internal bool IsAtSavePoint => Current == _saved;
 
     /// <summary>
     /// Where the document was saved, none when it can't be gotten back to
     /// </summary>
-    public Entry? Saved => _saved;
+    internal Entry? Saved => _saved;
 
-    public void Record(PropertyChange change)
+    internal void Record(PropertyChange change)
     {
         if (IsApplying)
         {
@@ -393,7 +393,7 @@ public sealed class UndoHistory
     /// <summary>
     /// Ends the step typing or dragging keeps changing, so the next change starts a new one
     /// </summary>
-    public void CloseStep()
+    internal void CloseStep()
     {
         Current.IsOpen = false;
     }
@@ -428,7 +428,7 @@ public sealed class UndoHistory
         }
     }
 
-    public void Undo()
+    internal void Undo()
     {
         if (Current.Parent == null)
         {
@@ -442,7 +442,7 @@ public sealed class UndoHistory
         Changed?.Invoke();
     }
 
-    public void Redo()
+    internal void Redo()
     {
         var entry = Current.RedoChild ?? Current.Children.LastOrDefault();
         if (entry == null)
@@ -460,7 +460,7 @@ public sealed class UndoHistory
     /// <summary>
     /// Undoes back to where the entry's branch left the current one and redoes along it to the entry
     /// </summary>
-    public void GoTo(Entry target)
+    internal void GoTo(Entry target)
     {
         while (Current != target && !Current.IsAncestorOf(target) && Current.Parent != null)
         {
@@ -495,14 +495,14 @@ public sealed class UndoHistory
         }
     }
 
-    public void MarkSaved()
+    internal void MarkSaved()
     {
         _saved = Current;
         Changed?.Invoke();
     }
 
     // What got changed can't be undone, so the document can't get back to how it was saved either
-    public void Clear(string description = "Couldn't be undone past here")
+    internal void Clear(string description = "Couldn't be undone past here")
     {
         Root = new Entry(null, null, description, ++_entries, 0);
         Current = Root;

@@ -17,7 +17,7 @@ using ObjectInstance = TT_Lab.Assets.Instance.ObjectInstance;
 namespace TT_Lab.AssetData.Instance;
 
 [ReferencesAssets]
-public class TriggerData : AbstractAssetData
+internal class TriggerData : AbstractAssetData
 {
     [JsonConstructor]
     internal TriggerData() : base(null)

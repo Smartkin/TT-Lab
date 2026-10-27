@@ -8,7 +8,7 @@
         x:DataType="viewmodels:ProjectCreationViewModel"
         cm:Bind.AtDesignTime="True"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="200"
-        x:Class="TT_Lab.Views.ProjectCreationView"
+        x:Class="TT_Lab.Views.ProjectCreationView" x:ClassModifier="internal"
         Title="Create Project..." Height="200" Width="800" CanMinimize="True" CanMaximize="False" CanResize="False" WindowStartupLocation="CenterOwner">
     <controls:GroupBox>
         <Grid ColumnDefinitions="205*,506*,89*" RowDefinitions="45*,45*,45*,45*,45">

@@ -11,7 +11,7 @@ namespace TT_Lab.Assets.Overrides;
 /// What the project's override of an asset has of its own, what the project tree marks it by
 /// </summary>
 [Flags]
-public enum OverrideKinds
+internal enum OverrideKinds
 {
     None = 0,
     /// <summary>
@@ -36,7 +36,7 @@ public enum OverrideKinds
 /// What the project's own overrides of the game's assets have of their own: an override of values, a data file of other bytes than what it
 /// takes the place of (an identical one is only what Blender edits, decision 14), a chunk's own values of what it shares
 /// </summary>
-public static class OverrideMarks
+internal static class OverrideMarks
 {
     // Whether a data file is the bytes it took the place of, by its length and write time
     private static readonly ConcurrentDictionary<string, (long Length, DateTime Written, string Sha256)> Hashes = new(AssetFileStamps.PathComparer);

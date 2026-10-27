@@ -8,7 +8,7 @@ namespace TT_Lab.Tests.Support;
 public static class CarriedPlugins
 {
     // The plugin's core part as the mod's entries and the plugin in its manifest's, given back
-    public static ModPlugin Carry(TestMod mod, string pluginFolder)
+    internal static ModPlugin Carry(TestMod mod, string pluginFolder)
     {
         var plugin = PartOf(pluginFolder, out var entries);
         foreach (var (entry, content) in entries)
@@ -21,7 +21,7 @@ public static class CarriedPlugins
     }
 
     // The plugin a mod carries of the folder's core part, and the part's entries in a mod's package
-    public static ModPlugin PartOf(string pluginFolder, out IReadOnlyList<(string Entry, byte[] Content)> entries)
+    internal static ModPlugin PartOf(string pluginFolder, out IReadOnlyList<(string Entry, byte[] Content)> entries)
     {
         var manifest = PluginManifest.Read(pluginFolder);
         var folder = ModPlugin.FolderOf(manifest.Id);

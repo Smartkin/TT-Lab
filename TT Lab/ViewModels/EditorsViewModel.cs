@@ -12,9 +12,9 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.ViewModels;
 
-public record ClosedEditor(LabURI Uri, string Name);
+internal record ClosedEditor(LabURI Uri, string Name);
 
-public class EditorsViewModel
+internal class EditorsViewModel
 {
     private const int MaxRecentlyClosed = 10;
     private readonly List<ClosedEditor> _recentlyClosed = [];

@@ -5,7 +5,7 @@
              xmlns:viewmodels="clr-namespace:TT_Lab.ViewModels.Editors"
              x:DataType="viewmodels:SplineSampleFieldViewModel"
              mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="60"
-             x:Class="TT_Lab.Views.Editors.SplineSampleFieldView">
+             x:Class="TT_Lab.Views.Editors.SplineSampleFieldView" x:ClassModifier="internal">
     <StackPanel Spacing="2">
         <UniformGrid Columns="3">
             <ContentControl Content="{Binding X}"/>

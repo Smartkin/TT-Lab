@@ -18,7 +18,7 @@ namespace TT_Lab.Project;
 /// One runs at a time, the next no sooner than nine times as long as the last one took after it ended, and collections that neither make
 /// room nor free a sixteenth of the budget are put off twice as long each time, up to 64 s
 /// </remarks>
-public sealed class MemoryGate : IDisposable
+internal sealed class MemoryGate : IDisposable
 {
     // What the gate reads of the process and does to it, made up by the tests
     internal interface IProbe

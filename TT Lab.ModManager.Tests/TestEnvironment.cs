@@ -14,7 +14,7 @@ public sealed class ModManagerCollection
 // file there with every key of the ModManager at its default, and a library of mods made up in it
 public sealed class TestEnvironment : IDisposable
 {
-    public static readonly ReleaseRecord Pal = new("PS2", DiscRelease.Ps2Pal101, "PS2 PAL 1.01", "SLES_525.68", new string('a', 64), new string('b', 64));
+    internal static readonly ReleaseRecord Pal = new("PS2", DiscRelease.Ps2Pal101, "PS2 PAL 1.01", "SLES_525.68", new string('a', 64), new string('b', 64));
 
     private static readonly string[] Variables = ["XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "LOCALAPPDATA"];
 
@@ -51,7 +51,7 @@ public sealed class TestEnvironment : IDisposable
 
     public string Library { get; }
 
-    public static ModManifest Mod(string id, string version = "1.0.0", IEnumerable<string>? dependencies = null, IReadOnlyList<ReleaseRecord>? releases = null)
+    internal static ModManifest Mod(string id, string version = "1.0.0", IEnumerable<string>? dependencies = null, IReadOnlyList<ReleaseRecord>? releases = null)
     {
         return new ModManifest
         {
@@ -69,7 +69,7 @@ public sealed class TestEnvironment : IDisposable
     }
 
     // The mod as a package of the library, its package's file alone
-    public string Write(ModManifest manifest, string? fileName = null)
+    internal string Write(ModManifest manifest, string? fileName = null)
     {
         var path = Path.Combine(Library, fileName ?? $"{manifest.Id}-{manifest.Version}.ttmod");
         using var file = File.Create(path);

@@ -13,7 +13,7 @@ namespace TT_Lab.Controls;
 // A particle texture page with the picture a particle system takes from it: dragging its corners resizes the rectangle, dragging it
 // moves it, dragging anywhere else draws a new one and clicking one of the game's pictures, outlined, takes that one. What happens to
 // the rectangle is up to whoever handles the events
-public class ParticleTexturePage : Control
+internal class ParticleTexturePage : Control
 {
     public static readonly StyledProperty<Bitmap?> PageProperty = AvaloniaProperty.Register<ParticleTexturePage, Bitmap?>(nameof(Page));
     public static readonly StyledProperty<ParticleTextureRect> RectProperty = AvaloniaProperty.Register<ParticleTexturePage, ParticleTextureRect>(nameof(Rect));

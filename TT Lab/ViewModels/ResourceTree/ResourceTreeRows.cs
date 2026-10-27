@@ -67,7 +67,7 @@ public static class ResourceTreeRows
     }
 
     // The asset's row, made under the parent it's first asked for
-    public static ResourceTreeElementViewModel GetResourceTreeElement(this IAsset asset, ResourceTreeElementViewModel? parent = null)
+    internal static ResourceTreeElementViewModel GetResourceTreeElement(this IAsset asset, ResourceTreeElementViewModel? parent = null)
     {
         if (Made.TryGetValue(asset, out var row))
         {

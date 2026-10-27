@@ -11,7 +11,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 
 namespace TT_Lab.AssetData.Instance;
 
-public class AiPositionData : AbstractAssetData
+internal class AiPositionData : AbstractAssetData
 {
     public AiPositionData(IAsset asset) : base(asset)
     {

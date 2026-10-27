@@ -24,7 +24,7 @@ namespace TT_Lab.AssetData.Graphics;
 /// A model and the materials its submodels are drawn with
 /// </summary>
 [ReferencesAssets]
-public class RigidModelData : AbstractAssetData
+internal class RigidModelData : AbstractAssetData
 {
     public const string TlmAssetType = "RigidModel";
 
@@ -50,7 +50,7 @@ public class RigidModelData : AbstractAssetData
         Materials.Clear();
     }
 
-    public override String GetStringified()
+    internal override String GetStringified()
     {
         var assetManager = AssetManager.Get();
         var result = new StringBuilder();
@@ -65,7 +65,7 @@ public class RigidModelData : AbstractAssetData
 
     // Its model's geometry and the materials it's drawn with by their IDs: a chunk's own version of a material shares its ID, and its links
     // become links to the material's asset when the versions are merged
-    public override Byte[] GetFingerprint()
+    internal override Byte[] GetFingerprint()
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
@@ -218,7 +218,7 @@ public class RigidModelData : AbstractAssetData
         assetManager.GetAsset(Model).ResolveChunkResources(factory, modelsSection);
     }
 
-    public override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
+    internal override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
         int? layoutId = null)
     {
         ResolveResources(factory, section);

@@ -10,7 +10,7 @@ namespace TT_Lab.Discs;
 // ISO 9660 video partition in front of the game's) or a PS2 image (Iso9660Image), and names the images it doesn't read (compressed ones,
 // archives, raw sectors). The images are anyone's files: what's read of them is checked against the image and held to limits, a directory
 // that doesn't fit or loops refuses the image without reading more than the image has
-public abstract class DiscSource : IDiscSource
+internal abstract class DiscSource : IDiscSource
 {
     // Past what a game's disc has: an XDVDFS image's tables and an ISO 9660 image's directories are a few kilobytes, the Xbox disc has
     // under 3000 files and no game folders more than a few deep

@@ -6,7 +6,7 @@ namespace TT_Lab.Attributes;
 /// <summary>
 /// A spot light's cosines, which the game lights with, made again from its cone and falloff angles like the tools made them
 /// </summary>
-public sealed class SpotConeCosineChange : IFieldChange
+internal sealed class SpotConeCosineChange : IFieldChange
 {
     public void DataChanged(PropertyNode listeningNode, PropertyNode changedNode)
     {

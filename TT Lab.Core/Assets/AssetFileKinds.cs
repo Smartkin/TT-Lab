@@ -13,7 +13,7 @@ namespace TT_Lab.Assets;
 /// (<see cref="IAsset.SidecarExtensions"/>), and the project's override files. Worked out again when a plugin registers its types and when
 /// they're taken back (<see cref="TypeKeys.Registered"/>, <see cref="TypeKeys.Revoked"/>)
 /// </summary>
-public static class AssetFileKinds
+internal static class AssetFileKinds
 {
     private static volatile IReadOnlySet<string>? _extensions;
     // Worked out with the extensions, again whenever they are

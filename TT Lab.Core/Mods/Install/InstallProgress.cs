@@ -5,7 +5,7 @@ namespace TT_Lab.Mods.Install;
 /// <summary>
 /// The phases of an install, in the order they come (<see cref="ModInstaller"/>)
 /// </summary>
-public enum InstallPhase
+internal enum InstallPhase
 {
     /// <summary>
     /// The plan checked: the mods, the disc, free space
@@ -56,7 +56,7 @@ public enum InstallPhase
 /// <summary>
 /// How an install goes: its phase, what it's doing and how far it got in the phase (0 to 1, none when it can't tell)
 /// </summary>
-public sealed record InstallProgress(InstallPhase Phase, string Step, double? Fraction = null)
+internal sealed record InstallProgress(InstallPhase Phase, string Step, double? Fraction = null)
 {
     /// <summary>
     /// How the phase is told to the player

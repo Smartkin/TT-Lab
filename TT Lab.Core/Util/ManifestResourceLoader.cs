@@ -7,7 +7,7 @@ namespace TT_Lab.Util;
 /// <summary>
 /// Reads the files embedded in TT Lab's core (boat guy) by their path in the project, and finds the files kept next to its executable
 /// </summary>
-public static class ManifestResourceLoader
+internal static class ManifestResourceLoader
 {
     private static readonly EmbeddedFiles Files = new(typeof(ManifestResourceLoader).Assembly);
 

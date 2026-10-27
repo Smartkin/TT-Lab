@@ -5,7 +5,7 @@ namespace TT_Lab.Rendering.Objects;
 /// <summary>
 /// The boxes of a chunk's dynamic scenery models. A box is in its model's space, so it moves and turns with the model's animation
 /// </summary>
-public sealed class DynamicSceneryBounds(RenderContext context, DynamicScenery scenery) : Renderable(context, "DYNAMIC_SCENERY_BOUNDS"), IPrimitiveRenderable
+internal sealed class DynamicSceneryBounds(RenderContext context, DynamicScenery scenery) : Renderable(context, "DYNAMIC_SCENERY_BOUNDS"), IPrimitiveRenderable
 {
     private static readonly vec4 Color = new(0.35f, 0.9f, 1.0f, 0.9f);
 

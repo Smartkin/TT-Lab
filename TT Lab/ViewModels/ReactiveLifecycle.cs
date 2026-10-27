@@ -4,7 +4,7 @@ using TT_Lab.ViewModels.Interfaces;
 
 namespace TT_Lab.ViewModels;
 
-public sealed class ReactiveLifecycle
+internal sealed class ReactiveLifecycle
 {
     private readonly List<ILifecycleNode> _nodes = [];
     private readonly HashSet<ILifecycleNode> _initializedNodes = [];

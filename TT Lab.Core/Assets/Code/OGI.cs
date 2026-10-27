@@ -9,7 +9,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 namespace TT_Lab.Assets.Code;
 
 [SupportsViewport]
-public class OGI : SerializableAsset
+internal class OGI : SerializableAsset
 {
     protected override String DataExt => ".tlm";
     public override UInt32 Section => Constants.CODE_OGIS_SECTION;

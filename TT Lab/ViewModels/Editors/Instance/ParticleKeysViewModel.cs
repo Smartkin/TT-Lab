@@ -20,7 +20,7 @@ namespace TT_Lab.ViewModels.Editors.Instance;
 /// <summary>
 /// Edits the keys of one of a particle system's curves, see <see cref="ParticleCurveKeys"/> for how the game reads them
 /// </summary>
-public abstract partial class ParticleKeysViewModel<T> : DocumentDataViewModel<T[]> where T : class
+internal abstract partial class ParticleKeysViewModel<T> : DocumentDataViewModel<T[]> where T : class
 {
     [Reactive]
     private int _selectedIndex = -1;
@@ -193,7 +193,7 @@ public abstract partial class ParticleKeysViewModel<T> : DocumentDataViewModel<T
 /// <summary>
 /// A curve of one value over the particle's life, like its alpha, size or angle
 /// </summary>
-public partial class ParticleCurveViewModel(DocumentViewModel document, PropertyNode node, params DocumentNodeViewModel[] dependencies)
+internal partial class ParticleCurveViewModel(DocumentViewModel document, PropertyNode node, params DocumentNodeViewModel[] dependencies)
     : ParticleKeysViewModel<Vector2>(document, node, dependencies)
 {
     [Reactive(SetModifier = AccessModifier.Private)]
@@ -240,7 +240,7 @@ public partial class ParticleCurveViewModel(DocumentViewModel document, Property
 /// <summary>
 /// The particle's color over its life, red, green and blue from 0 to 255 where 128 is the texture's own color
 /// </summary>
-public partial class ParticleGradientViewModel(DocumentViewModel document, PropertyNode node, params DocumentNodeViewModel[] dependencies)
+internal partial class ParticleGradientViewModel(DocumentViewModel document, PropertyNode node, params DocumentNodeViewModel[] dependencies)
     : ParticleKeysViewModel<Vector4>(document, node, dependencies)
 {
     [Reactive(SetModifier = AccessModifier.Private)]

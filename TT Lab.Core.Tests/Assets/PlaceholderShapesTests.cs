@@ -6,14 +6,16 @@ namespace TT_Lab.Tests.Assets;
 // Placeholder shapes stand on the ground facing outwards like the game's meshes, closed, their texture repeating once a unit
 public class PlaceholderShapesTests
 {
-    public static TheoryData<PlaceholderShape> Shapes => new(Enum.GetValues<PlaceholderShape>());
+    // By their names: the shapes are the core's own, a theory's data and parameters are public
+    public static TheoryData<string> Shapes => new(Enum.GetNames<PlaceholderShape>());
 
     private static Vector3 Normal((Vector3 A, Vector3 B, Vector3 C) triangle) => Vector3.Cross(triangle.B - triangle.A, triangle.C - triangle.A);
 
     [Theory]
     [MemberData(nameof(Shapes))]
-    public void ShapesStandOnTheGroundFacingOutwards(PlaceholderShape shape)
+    public void ShapesStandOnTheGroundFacingOutwards(string shapeName)
     {
+        var shape = Enum.Parse<PlaceholderShape>(shapeName);
         var mesh = PlaceholderShapes.Make(shape);
         var triangles = mesh.Triangles().ToList();
 
@@ -39,8 +41,9 @@ public class PlaceholderShapesTests
     // Each edge is two triangles' going opposite ways: nothing open, nothing turned around
     [Theory]
     [MemberData(nameof(Shapes))]
-    public void SolidShapesAreClosed(PlaceholderShape shape)
+    public void SolidShapesAreClosed(string shapeName)
     {
+        var shape = Enum.Parse<PlaceholderShape>(shapeName);
         if (shape == PlaceholderShape.Plane)
         {
             return;

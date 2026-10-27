@@ -4,7 +4,7 @@
              xmlns:blueprint="clr-namespace:TT_Lab.ViewModels.Editors.Behaviour.Blueprint"
              xmlns:views="clr-namespace:TT_Lab.Views.Editors.Behaviour.Blueprint"
              x:DataType="blueprint:StateCardViewModel"
-             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.StateCardView">
+             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.StateCardView" x:ClassModifier="internal">
     <!-- Every height is BlueprintMetrics', so the layout's places fit the card (until its packet's editor is expanded) -->
     <Grid>
         <Border x:Name="Card" Classes="blueprintCard" Classes.highlighted="{Binding IsHighlighted}" Width="300" Padding="0,8">

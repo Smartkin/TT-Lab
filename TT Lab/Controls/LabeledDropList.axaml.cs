@@ -10,7 +10,7 @@ using Avalonia.Markup.Xaml.Templates;
 
 namespace TT_Lab.Controls;
 
-public partial class LabeledDropList : UserControl
+internal partial class LabeledDropList : UserControl
 {
     [Description("Name of the droplist displayed above."), Category("Common Properties")]
     public string DropListName

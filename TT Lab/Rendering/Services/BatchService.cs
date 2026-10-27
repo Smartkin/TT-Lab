@@ -5,7 +5,7 @@ using TT_Lab.Rendering.Objects;
 
 namespace TT_Lab.Rendering.Services;
 
-public class BatchService(RenderContext context)
+internal class BatchService(RenderContext context)
 {
     public BatchStorage GenerateBatchStorage()
     {
@@ -13,9 +13,9 @@ public class BatchService(RenderContext context)
     }
 }
 
-public class BatchStorage(RenderContext context)
+internal class BatchStorage(RenderContext context)
 {
-    public delegate void NewBatchCreatedHandler(RenderBatch renderBatch);
+    internal delegate void NewBatchCreatedHandler(RenderBatch renderBatch);
     
     public event NewBatchCreatedHandler? NewBatchCreated;
     

@@ -7,7 +7,7 @@ namespace TT_Lab.Tools.Pcsx2;
 /// States of the game controller that playing from TT Lab goes through, the same in every release (the functions named are the PAL
 /// release's)
 /// </summary>
-public enum GameState : byte
+internal enum GameState : byte
 {
     // 1 loads the startup files, 2 to 5 show the logos and the legal screen
     Logos = 4,
@@ -31,7 +31,7 @@ public enum GameState : byte
 /// What TT Lab reads and asks of the game while it plays, through PINE (Ghidra Stuff/Engine_RE, PCSX2 section), at the release's
 /// addresses
 /// </summary>
-public sealed class RunningGame(PineClient pine, GameRelease release)
+internal sealed class RunningGame(PineClient pine, GameRelease release)
 {
     // The game controller's word of states holds the next state in bits 50-55 (None when there's none), the current one in 44-49 and
     // the previous one in 38-43: the dispatcher (FUN_00177278) moves on to the next state before running the current one each frame

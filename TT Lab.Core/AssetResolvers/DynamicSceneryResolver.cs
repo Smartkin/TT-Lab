@@ -7,7 +7,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.SM;
 
 namespace TT_Lab.AssetResolvers;
 
-public class DynamicSceneryResolver(MeshResolver meshResolver) : AssetResolver<ITwinDynamicScenery>
+internal class DynamicSceneryResolver(MeshResolver meshResolver) : AssetResolver<ITwinDynamicScenery>
 {
     public override void CreateAssetsFromChunk(ITwinSection chunk, Package package)
     {

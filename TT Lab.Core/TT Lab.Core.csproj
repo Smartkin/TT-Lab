@@ -38,12 +38,17 @@
         <ProjectReference Include="..\TwinTech\TwinTech.csproj" />
     </ItemGroup>
 
+    <!-- The public surface is the plugin API (the plugins design's section 8, PublicSurfaceTests); TT Lab's programs and tests see the rest:
+         the command interface (the repository's scratch harness) and the round trip harnesses outside the repository, which compile against
+         TT Lab as "roundtrip" -->
     <ItemGroup>
         <InternalsVisibleTo Include="TT Lab" />
         <InternalsVisibleTo Include="TT Lab.Tests" />
         <InternalsVisibleTo Include="TT Lab.Core.Tests" />
         <InternalsVisibleTo Include="TT Lab ModManager" />
         <InternalsVisibleTo Include="TT Lab.ModManager.Tests" />
+        <InternalsVisibleTo Include="Twinsanity Command Interface" />
+        <InternalsVisibleTo Include="roundtrip" />
     </ItemGroup>
 
     <!-- The native PS2ImageMaker libraries in Libraries/Native are copied by NativeLibs.targets, which every app imports: a library's copy

@@ -9,7 +9,7 @@ namespace TT_Lab.AssetData.Instance.Collision;
 /// <summary>
 /// A triangle of a collision, its corners by the collision's vertexes
 /// </summary>
-public readonly record struct CollisionFace(Int32 A, Int32 B, Int32 C, LabURI Surface)
+internal readonly record struct CollisionFace(Int32 A, Int32 B, Int32 C, LabURI Surface)
 {
     public IEnumerable<Int32> Corners
     {
@@ -26,7 +26,7 @@ public readonly record struct CollisionFace(Int32 A, Int32 B, Int32 C, LabURI Su
 /// What a collision is made of at one moment, never changed once made: edits make a new one (<see cref="CollisionEdits"/>) and the
 /// document's history keeps the one before, the collision's tens of thousands of triangles never become nodes of the property graph
 /// </summary>
-public sealed class CollisionGeometry
+internal sealed class CollisionGeometry
 {
     public CollisionGeometry(IReadOnlyList<Vector4> vertexes, IReadOnlyList<CollisionFace> triangles)
     {

@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:TT_Lab.ModManager.ViewModels"
-        x:Class="TT_Lab.ModManager.Views.SettingsWindow"
+        x:Class="TT_Lab.ModManager.Views.SettingsWindow" x:ClassModifier="internal"
         x:DataType="vm:SettingsViewModel"
         Title="ModManager settings"
         Width="680" SizeToContent="Height" CanResize="False" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">

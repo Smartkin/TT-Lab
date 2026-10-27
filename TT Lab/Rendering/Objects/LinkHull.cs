@@ -9,7 +9,7 @@ namespace TT_Lab.Rendering.Objects;
 /// <summary>
 /// A chunk link's loading hull, a child of the object placed where the hull is: its edges and, for four-sided faces, faint fills
 /// </summary>
-public sealed class LinkHullVisual : Renderable, IPrimitiveRenderable
+internal sealed class LinkHullVisual : Renderable, IPrimitiveRenderable
 {
     private static readonly vec4 Color = new(1.0f, 0.6f, 0.2f, 1.0f);
 

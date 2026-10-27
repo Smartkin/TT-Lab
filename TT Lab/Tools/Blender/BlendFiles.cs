@@ -15,7 +15,7 @@ namespace TT_Lab.Tools.Blender;
 /// UUID and the model's URI): a project shared between people has every person's own. A new one goes into the project's source folder
 /// unless the user picks another place
 /// </summary>
-public static class BlendFiles
+internal static class BlendFiles
 {
     public const string FileName = "blend-files.json";
     public const string SourceFolder = "source";

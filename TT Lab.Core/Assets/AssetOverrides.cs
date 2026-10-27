@@ -19,7 +19,7 @@ namespace TT_Lab.Assets;
 /// under <see cref="DataProperty"/> when the data is kept as JSON the default way. Other data (models, pictures, sounds, code) can't have
 /// values of a chunk's own
 /// </remarks>
-public static class AssetOverrides
+internal static class AssetOverrides
 {
     public const string DataProperty = "AssetData";
 

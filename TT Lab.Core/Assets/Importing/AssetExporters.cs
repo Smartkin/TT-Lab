@@ -21,7 +21,7 @@ public static class AssetExporters
         Register(new RawItemExporter());
     }
 
-    public static IReadOnlyList<AssetExporter> All => _exporters;
+    internal static IReadOnlyList<AssetExporter> All => _exporters;
 
     public static void Register(AssetExporter exporter)
     {
@@ -66,10 +66,10 @@ public static class AssetExporters
         }
     }
 
-    public static AssetExporter? Find(string id) => _exporters.FirstOrDefault(exporter => exporter.Id == id);
+    internal static AssetExporter? Find(string id) => _exporters.FirstOrDefault(exporter => exporter.Id == id);
 
     // The exporters that write the asset, an exporter throwing on it logged and left out
-    public static IReadOnlyList<AssetExporter> For(IAsset asset)
+    internal static IReadOnlyList<AssetExporter> For(IAsset asset)
     {
         return _exporters.Where(exporter => PluginCallbacks.Call(ExtensionLedger.OwnerOfKey(nameof(AssetExporters), exporter.Id), $"{exporter.Name}'s AppliesTo",
             () => exporter.AppliesTo(asset), () => false)).ToList();

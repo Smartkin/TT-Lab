@@ -10,7 +10,7 @@ namespace TT_Lab.Assets.Importing;
 
 // A picture in place of a PSM's whole picture, resized to it (PsmParts): its tiles' textures get their parts and are saved. The game's
 // icons are pictures of their own, which the PSM's editor replaces one at a time
-public sealed class PsmImporter : AssetImporter
+internal sealed class PsmImporter : AssetImporter
 {
     public const string ImporterId = "tt-lab.import.psm-picture";
 
@@ -42,7 +42,7 @@ public sealed class PsmImporter : AssetImporter
 }
 
 // A PSM's picture as a PNG: its tiles put together the right way up, the icons on a sheet
-public sealed class PsmExporter : AssetExporter
+internal sealed class PsmExporter : AssetExporter
 {
     public override string Id => "tt-lab.export.psm-picture";
 

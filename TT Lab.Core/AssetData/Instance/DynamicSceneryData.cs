@@ -18,7 +18,7 @@ using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.SM2;
 
 namespace TT_Lab.AssetData.Instance;
 
-public class DynamicSceneryData : AbstractAssetData
+internal class DynamicSceneryData : AbstractAssetData
 {
     public DynamicSceneryData(IAsset asset) : base(asset)
     {
@@ -115,7 +115,7 @@ public class DynamicSceneryData : AbstractAssetData
         return factory.GenerateDynamicScenery(ms);
     }
 
-    public override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
+    internal override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
         int? layoutId = null)
     {
         var assetManager = AssetManager.Get();

@@ -7,7 +7,7 @@ namespace TT_Lab.Mods;
 
 // A version as semver 2.0 has it: MAJOR.MINOR.PATCH, then a pre-release of dot-separated identifiers after a '-' and build metadata after a
 // '+'. Precedence leaves the build out (CompareTo), equality doesn't. The numbers have no leading zeros and fit an int
-public sealed class SemVer : IComparable<SemVer>, IEquatable<SemVer>
+internal sealed class SemVer : IComparable<SemVer>, IEquatable<SemVer>
 {
     private readonly string[] _prerelease;
     private readonly string _text;

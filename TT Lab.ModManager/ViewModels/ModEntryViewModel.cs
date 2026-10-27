@@ -8,14 +8,14 @@ using TT_Lab.Mods.Install;
 namespace TT_Lab.ModManager.ViewModels;
 
 // A version a mod's row can be pinned to, or none: the newest that fits
-public sealed record VersionChoice(string? Version, string Text)
+internal sealed record VersionChoice(string? Version, string Text)
 {
     public override string ToString() => Text;
 }
 
 // A row of the library: a mod of the library by its ID (the version the install takes, the others to pin), or a file that isn't a mod
 // package TT Lab reads. Its badges say what the plan found of it: another release than the disc's, engine changes, plugins, invalid
-public sealed class ModEntryViewModel : ViewModelBase
+internal sealed class ModEntryViewModel : ViewModelBase
 {
     private readonly Func<ModEntryViewModel, bool, Task> _setEnabled;
     private readonly Action<ModEntryViewModel, string?> _pin;

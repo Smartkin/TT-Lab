@@ -6,7 +6,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 
 namespace TT_Lab.ViewModels.Editors.Instance.Cameras
 {
-    public class CameraLineViewModel : BaseCameraViewModel
+    internal class CameraLineViewModel : BaseCameraViewModel
     {
         private Vector4ViewModel lineStart;
         private Vector4ViewModel lineEnd;

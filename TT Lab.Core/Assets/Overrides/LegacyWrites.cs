@@ -21,7 +21,7 @@ namespace TT_Lab.Assets.Overrides;
 /// An asset is recorded once its files are other bytes than before a write, so saving what's unchanged (a chunk saving all its instances)
 /// records nothing. Unpacking the game writes its packages without being recorded (<see cref="RetailWrites"/>)
 /// </remarks>
-public static class LegacyWrites
+internal static class LegacyWrites
 {
     public const string FileName = "legacy.json";
 

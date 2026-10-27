@@ -14,7 +14,7 @@ namespace TT_Lab.Controls;
 /// A curve's keys over time from 0 to 1: dragging moves a key, double clicking adds one and right clicking removes one. What happens to the
 /// keys is up to whoever handles the requests
 /// </summary>
-public class CurveGraph : Control
+internal class CurveGraph : Control
 {
     public static readonly StyledProperty<IReadOnlyList<Point>?> KeysProperty =
         AvaloniaProperty.Register<CurveGraph, IReadOnlyList<Point>?>(nameof(Keys));

@@ -6,7 +6,7 @@
         xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
         x:DataType="viewModels:InstallToolsViewModel"
         mc:Ignorable="d" d:DesignWidth="620" d:DesignHeight="420"
-        x:Class="TT_Lab.Controls.InstallToolsDialogue"
+        x:Class="TT_Lab.Controls.InstallToolsDialogue" x:ClassModifier="internal"
         Title="Install the tools" Width="620" Height="420" MinWidth="480" MinHeight="300" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
     <controls:GroupBox>
         <Grid Margin="8" RowDefinitions="Auto,*,Auto,Auto,Auto">

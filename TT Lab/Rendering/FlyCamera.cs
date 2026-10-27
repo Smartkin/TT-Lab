@@ -5,7 +5,7 @@ namespace TT_Lab.Rendering;
 
 // The camera of a chunk's viewport turns left and right around the world's up and up and down around its side, at most until it looks
 // straight up or down, so it never turns over and never rolls. Cameras look down their -Z and have no scale
-public static class FlyCamera
+internal static class FlyCamera
 {
     private const float MaxPitch = MathF.PI * 0.5f;
 

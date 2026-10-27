@@ -13,7 +13,7 @@ using TT_Lab.ViewModels.Editors.PropertyGraph;
 
 namespace TT_Lab.ViewModels.Editors.Instance;
 
-public record DefaultParticleSystemChoice(UInt16 Index, string Name)
+internal record DefaultParticleSystemChoice(UInt16 Index, string Name)
 {
     public string Label => Index == DefaultParticleSystemFieldViewModel.None ? Name : $"{Index}  {Name}";
 }
@@ -22,7 +22,7 @@ public record DefaultParticleSystemChoice(UInt16 Index, string Name)
 /// One of the default chunk's particle systems, kept by its index: collision surfaces play theirs through the game's table of systems,
 /// which starts with the default chunk's (<c>FUN_00223ad0</c> plays entry index + 1, entry 0 is none), 0xFFFF plays none
 /// </summary>
-public partial class DefaultParticleSystemFieldViewModel(DocumentViewModel document, PropertyNode node, params DocumentNodeViewModel[] dependencies)
+internal partial class DefaultParticleSystemFieldViewModel(DocumentViewModel document, PropertyNode node, params DocumentNodeViewModel[] dependencies)
     : DocumentDataViewModel<UInt16>(document, node, dependencies)
 {
     public const UInt16 None = CollisionSurfaceData.NoParticleSystem;

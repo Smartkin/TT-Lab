@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
 namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 
-public partial class PacketEditorView : UserControl
+internal partial class PacketEditorView : UserControl
 {
     public PacketEditorView()
     {

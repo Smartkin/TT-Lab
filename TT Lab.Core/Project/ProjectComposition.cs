@@ -9,13 +9,13 @@ namespace TT_Lab.Project;
 /// A mod a project depends on as its project file lists it (<see cref="IProject.Mods"/>), in the order its layer applies in: the mods it
 /// depends on before it. The SHA-256 is the mod package's (.ttmod) it was extracted from
 /// </summary>
-public sealed record ProjectMod(string Id, string Version, string Sha256);
+internal sealed record ProjectMod(string Id, string Version, string Sha256);
 
 /// <summary>
 /// A mod's files as a project reads them: its manifest and the folder its package (.ttmod) is extracted into, relative to the project's
 /// folder for a project's own mods (mods/&lt;id&gt;) and absolute for a composed project's. Its packages are read-only
 /// </summary>
-public sealed record LoadedMod(ModManifest Manifest, string Root, string Sha256 = "")
+internal sealed record LoadedMod(ModManifest Manifest, string Root, string Sha256 = "")
 {
     public string Id => Manifest.Id;
 
@@ -36,7 +36,7 @@ public sealed record LoadedMod(ModManifest Manifest, string Root, string Sha256 
 /// and a package of its own (<see cref="InstallPackageName"/>) that only exists in memory, depending on all of them. It's opened with
 /// <see cref="ProjectManager.OpenComposed"/> to be built, its build folder in <see cref="Location"/>; nothing it reads is ever written
 /// </summary>
-public sealed class ProjectComposition
+internal sealed class ProjectComposition
 {
     public const string InstallPackageName = "Install";
 

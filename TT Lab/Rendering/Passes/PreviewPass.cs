@@ -9,7 +9,7 @@ namespace TT_Lab.Rendering.Passes;
 /// marking the pixels it shows on in the stencil, then as a see-through silhouette of its color wherever something's in front of it,
 /// every pixel blended once however many of its triangles are there
 /// </summary>
-public class PreviewPass(RenderContext context, string name, ShaderProgram program, bool silhouette) : RenderPass(context, name, program, TwinShader.Type.StandardUnlit)
+internal class PreviewPass(RenderContext context, string name, ShaderProgram program, bool silhouette) : RenderPass(context, name, program, TwinShader.Type.StandardUnlit)
 {
     public bool IsSilhouette => silhouette;
 

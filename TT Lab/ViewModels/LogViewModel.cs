@@ -14,7 +14,7 @@ using TT_Lab.Util;
 
 namespace TT_Lab.ViewModels;
 
-public partial class LogViewModel : Document, IActivatableViewModel, IHandle<ProjectManagerMessage>
+internal partial class LogViewModel : Document, IActivatableViewModel, IHandle<ProjectManagerMessage>
 {
     private readonly ProjectManager _projectManager;
 

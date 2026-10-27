@@ -6,7 +6,7 @@
              xmlns:controls="clr-namespace:TT_Lab.Controls"
              x:DataType="viewmodels:TextFieldViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Views.Editors.TextFieldView">
+             x:Class="TT_Lab.Views.Editors.TextFieldView" x:ClassModifier="internal">
     <DockPanel>
         <controls:ErrorSign x:Name="TextFieldError" DockPanel.Dock="Right"/>
         <TextBox x:Name="TextField"/>

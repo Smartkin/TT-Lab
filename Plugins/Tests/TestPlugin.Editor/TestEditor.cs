@@ -43,9 +43,30 @@ public sealed class TestEditor : IEditorPlugin
 
     public static List<vec3> Marked { get; } = [];
 
+    // The projects its context told it of
+    public static int ProjectsOpened { get; private set; }
+
+    public static int ProjectsClosed { get; private set; }
+
     public void Register(EditorPluginContext context)
     {
+        context.ProjectOpened += _ => ProjectsOpened++;
+        context.ProjectClosing += _ => ProjectsClosed++;
         EditorDescRegistry.RegisterEditor(NoteEditor, typeof(TestNoteEditorDesc));
+        // What its core part's attribute does to an editor, what TT Lab's own do to theirs
+        EditorAttributeAppliers.Register<NoteRemarkAttribute>((remark, editor) =>
+        {
+            editor.Caption = remark.Caption;
+            if (remark.Hint != null)
+            {
+                editor.Hint = remark.Hint;
+            }
+
+            if (remark.Hidden)
+            {
+                editor.IsVisible = false;
+            }
+        });
         ResourceTreeRows.Register<TestNote>((note, parent) => new ResourceTreeElementViewModel(note.URI, parent));
         AssetIcons.Register<TestNote>(_ => NoteIcon.Value);
         ShellMenus.Add(new MenuCommand(HelloCommand, ShellMenus.Tools, "Hello from the test plugin")
@@ -107,8 +128,15 @@ public sealed class TestEditor : IEditorPlugin
 
 public sealed class TestService;
 
-// An editor of a plugin's key
-public sealed record TestNoteEditorDesc : EditorDesc;
+// An editor of a plugin's key, a model's showing its property's name above it like a field's (TT Lab's flags do too)
+public sealed record TestNoteEditorDesc : EditorDesc
+{
+    protected override void Finish(DocumentNodeViewModel editor)
+    {
+        editor.IsCaptionVisible = true;
+        editor.Orientation = Avalonia.Controls.Dock.Top;
+    }
+}
 
 // What the scene shows of a note: a marker of its color (ViewportVisuals) where the chunk's origin is
 public sealed class TestNoteObjects : ViewportObjectProvider<TestNoteData>

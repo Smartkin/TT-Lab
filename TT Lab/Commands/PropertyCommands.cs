@@ -48,7 +48,7 @@ public static class PropertyCommands
         Commands.Add(command, ExtensionLedger.OwnerOf(command.Run, command.AppliesTo, command.WhyDisabled, command.HeaderOf, command.IsChecked));
     }
 
-    public static IReadOnlyList<PropertyCommand> All
+    internal static IReadOnlyList<PropertyCommand> All
     {
         get
         {

@@ -6,7 +6,7 @@ using TT_Lab.ViewModels.Composite;
 
 namespace TT_Lab.ValueConverters;
 
-public class PrimitiveWrapperConverter<T> : IValueConverter where T : IComparable
+internal class PrimitiveWrapperConverter<T> : IValueConverter where T : IComparable
 {
     public Object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
@@ -19,7 +19,7 @@ public class PrimitiveWrapperConverter<T> : IValueConverter where T : IComparabl
     }
 }
 
-public class PrimitiveWrapperBackConverter<T> : IValueConverter where T : IComparable
+internal class PrimitiveWrapperBackConverter<T> : IValueConverter where T : IComparable
 {
     private readonly PrimitiveWrapperConverter<T> _converter = new();
 
@@ -36,46 +36,46 @@ public class PrimitiveWrapperBackConverter<T> : IValueConverter where T : ICompa
 
 // Because Microsoft didn't implement XAML 2009 standard in compiled markup yet :(
 
-public class PrimitiveWrapperConverterLabUri : PrimitiveWrapperConverter<LabURI>
+internal class PrimitiveWrapperConverterLabUri : PrimitiveWrapperConverter<LabURI>
 {
 }
 
-public class PrimitiveWrapperConverterInt16 : PrimitiveWrapperConverter<Int16>
+internal class PrimitiveWrapperConverterInt16 : PrimitiveWrapperConverter<Int16>
 {
 }
 
-public class PrimitiveWrapperConverterInt32 : PrimitiveWrapperConverter<Int32>
+internal class PrimitiveWrapperConverterInt32 : PrimitiveWrapperConverter<Int32>
 {
 }
 
-public class PrimitiveWrapperConverterSingle : PrimitiveWrapperConverter<Single>
+internal class PrimitiveWrapperConverterSingle : PrimitiveWrapperConverter<Single>
 {
 }
 
-public class PrimitiveWrapperConverterUInt32 : PrimitiveWrapperConverter<UInt32>
+internal class PrimitiveWrapperConverterUInt32 : PrimitiveWrapperConverter<UInt32>
 {
 }
 
-public class PrimitiveWrapperConverterUInt64 : PrimitiveWrapperConverter<UInt64>
+internal class PrimitiveWrapperConverterUInt64 : PrimitiveWrapperConverter<UInt64>
 {
 }
 
-public class PrimitiveWrapperBackConverterByte : PrimitiveWrapperBackConverter<Byte>
+internal class PrimitiveWrapperBackConverterByte : PrimitiveWrapperBackConverter<Byte>
 {
 }
 
-public class PrimitiveWrapperBackConverterInt16 : PrimitiveWrapperBackConverter<Int16>
+internal class PrimitiveWrapperBackConverterInt16 : PrimitiveWrapperBackConverter<Int16>
 {
 }
 
-public class PrimitiveWrapperBackConverterUInt16 : PrimitiveWrapperBackConverter<UInt16>
+internal class PrimitiveWrapperBackConverterUInt16 : PrimitiveWrapperBackConverter<UInt16>
 {
 }
 
-public class PrimitiveWrapperBackConverterUInt64 : PrimitiveWrapperBackConverter<UInt64>
+internal class PrimitiveWrapperBackConverterUInt64 : PrimitiveWrapperBackConverter<UInt64>
 {
 }
 
-public class PrimitiveWrapperBackConverterLabUri : PrimitiveWrapperBackConverter<LabURI>
+internal class PrimitiveWrapperBackConverterLabUri : PrimitiveWrapperBackConverter<LabURI>
 {
 }

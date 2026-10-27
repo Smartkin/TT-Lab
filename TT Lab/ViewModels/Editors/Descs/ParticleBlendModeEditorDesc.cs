@@ -5,7 +5,7 @@ namespace TT_Lab.ViewModels.Editors.Descs;
 /// <summary>
 /// A particle system's blend mode picked by what the game does with it
 /// </summary>
-public record ParticleBlendModeEditorDesc : EditorDesc
+internal record ParticleBlendModeEditorDesc : EditorDesc
 {
     protected override DocumentNodeViewModel ConstructInternal() => new ChoiceFieldViewModel(Document, Node, ParticleBlendModes.Modes, ParticleBlendModes.FindMode);
 }
@@ -13,7 +13,7 @@ public record ParticleBlendModeEditorDesc : EditorDesc
 /// <summary>
 /// The list the game draws a particle system from
 /// </summary>
-public record ParticleDrawListEditorDesc : EditorDesc
+internal record ParticleDrawListEditorDesc : EditorDesc
 {
     protected override DocumentNodeViewModel ConstructInternal() => new ChoiceFieldViewModel(Document, Node, ParticleBlendModes.DrawLists, ParticleBlendModes.FindDrawList);
 }

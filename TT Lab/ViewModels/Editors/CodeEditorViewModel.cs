@@ -19,7 +19,7 @@ using Twinsanity.AgentLab.Resolvers.Interfaces.Compiler;
 
 namespace TT_Lab.ViewModels.Editors;
 
-public partial class CodeEditorViewModel(DocumentViewModel document, PropertyNode code, params DocumentNodeViewModel[] dependencies) : DocumentDataViewModel<string>(document, code, dependencies)
+internal partial class CodeEditorViewModel(DocumentViewModel document, PropertyNode code, params DocumentNodeViewModel[] dependencies) : DocumentDataViewModel<string>(document, code, dependencies)
 {
     private static readonly TimeSpan CheckDelay = TimeSpan.FromMilliseconds(300);
 
@@ -174,7 +174,7 @@ public partial class CodeEditorViewModel(DocumentViewModel document, PropertyNod
         Code = CurrentValue ?? string.Empty;
     }
 
-    public override Boolean CanClose()
+    internal override Boolean CanClose()
     {
         return _canClose;
     }

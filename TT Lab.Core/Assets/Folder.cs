@@ -10,7 +10,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 namespace TT_Lab.Assets;
 
 [Flags]
-public enum FolderMark
+internal enum FolderMark
 {
     Normal = 0x1,
     InChunk = 0x2,
@@ -29,7 +29,7 @@ public enum FolderMark
 public class Folder : SerializableAsset
 {
     public override UInt32 Section => uint.MaxValue;
-    public FolderMark Mark { get; set; } = FolderMark.Normal;
+    internal FolderMark Mark { get; set; } = FolderMark.Normal;
     public List<LabURI> Children { get; set; } = [];
     public LabURI Parent { get; set; } = LabURI.Empty;
 
@@ -40,18 +40,18 @@ public class Folder : SerializableAsset
         SkipExport = true;
     }
 
-    public Folder(string name)
+    internal Folder(string name)
     {
         InvariantName = name;
         Alias = InvariantName;
     }
 
-    public void AddChild(LabURI uri)
+    internal void AddChild(LabURI uri)
     {
         Children.Add(uri);
     }
 
-    public void AddChild(IAsset asset)
+    internal void AddChild(IAsset asset)
     {
         Children.Add(asset.URI);
     }
@@ -61,7 +61,7 @@ public class Folder : SerializableAsset
     {
     }
 
-    public override void Delete()
+    internal override void Delete()
     {
         if (Mark.HasFlag(FolderMark.Mod))
         {
@@ -92,11 +92,11 @@ public class Folder : SerializableAsset
         return $"{result}/{Alias}";
     }
 
-    public const string LevelsFolderName = "levels";
+    internal const string LevelsFolderName = "levels";
 
     // Chunks only go in the levels folder at the root of a package and the folders under it, the build writes that tree as the game's
     // Levels folder. The folders from the levels folder down to this one, null when it isn't in one
-    public List<string>? GetPathInLevels()
+    internal List<string>? GetPathInLevels()
     {
         var assetManager = AssetManager.Get();
         var path = new List<string>();
@@ -164,7 +164,7 @@ public class Folder : SerializableAsset
         return FindChild<IAsset>(name);
     }
 
-    public override void RegenerateUri()
+    internal override void RegenerateUri()
     {
         URI = new LabURI($"res://__GLOBAL_FOLDER__{GetPath()}");
     }

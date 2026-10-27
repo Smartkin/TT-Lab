@@ -11,7 +11,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 /// out), a line after them a new one is typed on, and Edit as text for all of them as lines of one text. Each commit, removal and move is one
 /// step of the document's history through TwinTech's edits of the body's commands
 /// </summary>
-public sealed partial class CommandListViewModel : ReactiveObject, IBodyEditor
+internal sealed partial class CommandListViewModel : ReactiveObject, IBodyEditor
 {
     private bool _closed;
 

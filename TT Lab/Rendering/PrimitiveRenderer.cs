@@ -7,7 +7,7 @@ using TT_Lab.Rendering.Shaders;
 
 namespace TT_Lab.Rendering;
 
-public enum PrimitiveLayer
+internal enum PrimitiveLayer
 {
     // Hidden behind the scene like anything else in it
     World,
@@ -17,7 +17,7 @@ public enum PrimitiveLayer
     Overlay,
 }
 
-public enum PrimitiveShape
+internal enum PrimitiveShape
 {
     // Cube from -1 to 1
     Box,
@@ -36,7 +36,7 @@ public enum PrimitiveShape
 /// <summary>
 /// Anything that submits primitives every frame while it's visible, gets collected when registered for rendering
 /// </summary>
-public interface IPrimitiveRenderable
+internal interface IPrimitiveRenderable
 {
     void DrawPrimitives(PrimitiveRenderer renderer, FrameCamera camera);
 }
@@ -45,7 +45,7 @@ public interface IPrimitiveRenderable
 /// Immediate mode renderer for editor visuals. Everything submitted on the render thread during a frame gets drawn at the end of it
 /// with one instanced draw per kind of primitive and layer
 /// </summary>
-public sealed class PrimitiveRenderer : IDisposable
+internal sealed class PrimitiveRenderer : IDisposable
 {
     private const int LineFloats = 16;
     private const int ShapeFloats = 20;

@@ -7,7 +7,7 @@ using Avalonia.Platform.Storage;
 
 namespace TT_Lab.Command
 {
-    public class SelectFolderCommand(object target, string textStoragePropName, string startPath = "")
+    internal class SelectFolderCommand(object target, string textStoragePropName, string startPath = "")
         : ICommand
     {
         private TopLevel? owner;

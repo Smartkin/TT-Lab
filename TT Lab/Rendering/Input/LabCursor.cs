@@ -7,7 +7,7 @@ using CursorType = Silk.NET.Input.CursorType;
 
 namespace TT_Lab.Rendering.Input;
 
-public class LabCursor : ICursor, IDisposable
+internal class LabCursor : ICursor, IDisposable
 {
     public Boolean IsSupported(CursorMode mode)
     {

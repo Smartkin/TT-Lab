@@ -9,7 +9,7 @@ using TT_Lab.ViewModels.Mods;
 namespace TT_Lab.Controls;
 
 // Build > Export Mod...: what the project exports itself as and the checks of it; Export closes it with the plan to write
-public partial class ExportModDialogue : Window
+internal partial class ExportModDialogue : Window
 {
     private static readonly FilePickerFileType Pictures = new("Pictures") { Patterns = ["*.png", "*.PNG", "*.jpg", "*.JPG", "*.jpeg", "*.JPEG"] };
     private static readonly FilePickerFileType ModPackages = new("TT Lab mods") { Patterns = ["*" + ModPackage.Extension] };

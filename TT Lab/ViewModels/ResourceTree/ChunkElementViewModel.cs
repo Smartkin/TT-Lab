@@ -10,7 +10,7 @@ using TT_Lab.Project;
 
 namespace TT_Lab.ViewModels.ResourceTree;
 
-public class ChunkElementViewModel : ResourceTreeElementViewModel
+internal class ChunkElementViewModel : ResourceTreeElementViewModel
 {
     public ChunkElementViewModel(LabURI asset, ResourceTreeElementViewModel? parent = null) : base(asset, parent)
     {

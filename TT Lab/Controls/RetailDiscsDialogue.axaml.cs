@@ -16,7 +16,7 @@ namespace TT_Lab.Controls;
 /// Asks for the folders of the game's files a project without the game's packages is unpacked from: the versions its packages need, at
 /// least one when they need none, each of the release the project was made from. The folders by version, none when cancelled
 /// </summary>
-public partial class RetailDiscsDialogue : Window
+internal partial class RetailDiscsDialogue : Window
 {
     private readonly RetailDiscsRequest? _request;
     private readonly Dictionary<GamePlatform, (TextBox Folder, TextBlock Status, RetailAssets.Version Version)> _rows = new();

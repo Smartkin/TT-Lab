@@ -12,7 +12,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 namespace TT_Lab.AssetData.Global;
 
 [ReferencesAssets]
-public class FontData : AbstractAssetData
+internal class FontData : AbstractAssetData
 {
     // The game's font has 3 slots for its pages' materials and textures (ReadFont)
     public const int MaxPages = 3;

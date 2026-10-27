@@ -15,7 +15,7 @@ namespace TT_Lab.ViewModels.Plugins;
 
 // A plugin of the Plugins window: what it is, where it's from, its parts, whether it's loaded or why not, what it adds, whether the open
 // project needs it and why, marking it as needed by the project, and enabling, disabling and uninstalling it for the next start
-public sealed partial class PluginRow : ReactiveObject
+internal sealed partial class PluginRow : ReactiveObject
 {
     private readonly PluginsViewModel _window;
 
@@ -185,7 +185,7 @@ public sealed partial class PluginRow : ReactiveObject
 // Tools > Plugins...: every plugin of this start's catalog (PluginCatalog.Current, the one TT Lab loaded) and what's installed since, why one
 // isn't loaded and what each adds. Installing, enabling, disabling and uninstalling write the plugins folder and take effect at the next
 // start, which a notice says while anything waits for it
-public sealed partial class PluginsViewModel : ReactiveObject
+internal sealed partial class PluginsViewModel : ReactiveObject
 {
     private readonly PluginCatalog _catalog;
 

@@ -15,7 +15,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 /// doesn't write, and its data by the names the compiler takes, a number or <c>InstanceFloat[n]</c> each. Every change is one step through
 /// the card's state's packet, the other states using it changing too (it says so)
 /// </summary>
-public sealed partial class PacketEditorViewModel : ReactiveObject
+internal sealed partial class PacketEditorViewModel : ReactiveObject
 {
     private static readonly IReadOnlyList<(string Name, string Default, string[]? Choices, bool IsBool)> PacketSettings = SettingsOfPackets();
 
@@ -114,7 +114,7 @@ public sealed partial class PacketEditorViewModel : ReactiveObject
 /// <summary>
 /// A setting of a control packet: one of its enum's values, or true or false
 /// </summary>
-public sealed class PacketSettingViewModel : ReactiveObject
+internal sealed class PacketSettingViewModel : ReactiveObject
 {
     private string _value;
 
@@ -176,7 +176,7 @@ public sealed class PacketSettingViewModel : ReactiveObject
 /// <summary>
 /// A data value of a control packet as it's written: a number, or <c>InstanceFloat[n]</c> for the instance's float n
 /// </summary>
-public sealed class PacketDataViewModel : ReactiveObject
+internal sealed class PacketDataViewModel : ReactiveObject
 {
     private string _value = string.Empty;
 

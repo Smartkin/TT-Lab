@@ -8,7 +8,7 @@ namespace TT_Lab.AssetData.Instance.Scenery;
 /// The lights new chunks get and new lights start as. The game's tools kept colors adding up to 1 and the brightness in the intensity:
 /// every retail scenery has one ambient light of a third grey at 3 to 6, the directional lights are about as strong
 /// </summary>
-public static class DefaultLights
+internal static class DefaultLights
 {
     public const Single ThirdGrey = 1.0f / 3.0f;
     public const Single AmbientIntensity = 4.5f;

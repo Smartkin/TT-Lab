@@ -4,7 +4,7 @@ using Avalonia.Markup.Xaml;
 
 namespace TT_Lab.Controls;
 
-public partial class CheckedMenuItem : UserControl
+internal partial class CheckedMenuItem : UserControl
 {
     public CheckedMenuItem()
     {

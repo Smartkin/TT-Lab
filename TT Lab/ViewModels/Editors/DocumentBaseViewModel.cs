@@ -30,13 +30,14 @@ public abstract class DocumentBaseViewModel : ReactiveObject, IValidatableViewMo
         ];
     }
 
+    // Public with what DocumentNodeViewModel shows of its property: attribute appliers and descs set it, a plugin's as well as TT Lab's
     public bool IsVisible
     {
         get => _isVisible;
         set => this.RaiseAndSetIfChanged(ref _isVisible, value);
     }
 
-    public int Depth
+    internal int Depth
     {
         get => _depth;
         set
@@ -66,11 +67,11 @@ public abstract class DocumentBaseViewModel : ReactiveObject, IValidatableViewMo
         }
     }
 
-    public bool CanWrite => !IsReadOnly;
+    internal bool CanWrite => !IsReadOnly;
 
-    public IBrush DepthDependentBrush => DocumentBrushes[Depth % DocumentBrushes.Length];
+    internal IBrush DepthDependentBrush => DocumentBrushes[Depth % DocumentBrushes.Length];
 
     public IValidationContext ValidationContext => _validationContext ??= new ValidationContext();
 
-    protected bool HasValidationContext => _validationContext != null;
+    private protected bool HasValidationContext => _validationContext != null;
 }

@@ -21,7 +21,7 @@ namespace TT_Lab.Tools.Engine;
 // run (tools/split.py: make_splat, splat twice, fix_asm and configure.py), the editor files and the stamps written, and engine.json Complete
 // last. Nothing of the game is downloaded. The folder is never renamed once it's split: build/splat.yaml and include/include_asm.h hold its
 // absolute path
-public static class EngineSetup
+internal static class EngineSetup
 {
     // The split's lines the Log gets when it fails, the rest is in the session log
     private const int FailureLines = 20;

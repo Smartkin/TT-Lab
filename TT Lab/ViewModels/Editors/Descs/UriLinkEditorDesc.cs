@@ -1,6 +1,6 @@
 namespace TT_Lab.ViewModels.Editors.Descs;
 
-public record UriLinkEditorDesc : EditorDesc
+internal record UriLinkEditorDesc : EditorDesc
 {
     public bool OpenInInspector { get; set; } = false;
     

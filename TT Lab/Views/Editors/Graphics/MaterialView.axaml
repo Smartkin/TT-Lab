@@ -8,7 +8,7 @@
              xmlns:viewModels="clr-namespace:TT_Lab.ViewModels.Editors.Graphics"
              x:DataType="viewModels:MaterialViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Views.Editors.Graphics.MaterialView">
+             x:Class="TT_Lab.Views.Editors.Graphics.MaterialView" x:ClassModifier="internal">
     <Grid RowDefinitions="62*,163*" ColumnDefinitions="123*,677*">
         <ContentControl Content="{Binding MaterialViewer}" HorizontalAlignment="Stretch" Margin="0,0,0,0" VerticalAlignment="Stretch"/>
         <controls:EditableListBox Grid.Row="1" Grid.Column="0" ListBoxName="Shaders" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"

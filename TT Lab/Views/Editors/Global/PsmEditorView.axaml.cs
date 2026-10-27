@@ -7,7 +7,7 @@ using TT_Lab.ViewModels.Editors.Global;
 
 namespace TT_Lab.Views.Editors.Global;
 
-public partial class PsmEditorView : DocumentBaseView<PsmEditorViewModel>
+internal partial class PsmEditorView : DocumentBaseView<PsmEditorViewModel>
 {
     // Keeps state of its own about what it shows
     public override bool CanBeRecycled => false;

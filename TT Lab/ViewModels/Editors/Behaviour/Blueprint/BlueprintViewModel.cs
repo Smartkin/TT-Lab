@@ -20,7 +20,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 /// marks the cards, rows and commands it's in. Picking a card or a row scrolls the code to it, the caret in the code highlights what it's
 /// in, and moving cards, frames and notes is a step of the layout once the drag ends
 /// </summary>
-public sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
+internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
 {
     private static readonly IReadOnlyDictionary<string, string> NoRenames = new Dictionary<string, string>();
 

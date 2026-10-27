@@ -9,7 +9,7 @@
              d:DataContext="{Binding Source={d:DesignInstance viewModels:Vector2ViewModel}}"
              x:DataType="viewModels:Vector2ViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Views.Composite.Vector2View">
+             x:Class="TT_Lab.Views.Composite.Vector2View" x:ClassModifier="internal">
     <UserControl.Resources>
         <valueConverters:FloatConverter x:Key="FloatConverter"/>
     </UserControl.Resources>

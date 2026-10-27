@@ -6,7 +6,7 @@ namespace TT_Lab.Util;
 // ModManager's caches and settings. On Windows they're under %LOCALAPPDATA%\TT Lab, on Linux under the XDG base directories, and
 // TT_LAB_TOOLS and TT_LAB_PLUGINS move the tools and the plugins elsewhere. The environment is read on every access, so tests and real
 // checks can point them at folders of their own
-public static class UserFolders
+internal static class UserFolders
 {
     public static string Data => Current.Data;
 

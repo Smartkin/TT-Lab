@@ -10,9 +10,9 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 
 namespace TT_Lab.Assets.Code;
 
-public class GameObject : SerializableAsset
+internal class GameObject : SerializableAsset
 {
-    public class ReferencedResourceUris
+    internal class ReferencedResourceUris
     {
         public IReadOnlyList<LabURI> RefObjects { get; init; } = [];
         public IReadOnlyList<LabURI> RefOgis { get; init; } = [];

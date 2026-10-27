@@ -6,7 +6,7 @@ using TT_Lab.ViewModels;
 
 namespace TT_Lab.Views;
 
-public partial class CreateAssetView : BurnBridgeWindow<CreateAssetViewModel>
+internal partial class CreateAssetView : BurnBridgeWindow<CreateAssetViewModel>
 {
     public CreateAssetView()
     {

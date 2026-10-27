@@ -12,7 +12,7 @@ namespace TT_Lab.Assets;
 /// Chunks build in parallel, each in its own scope, so they never load, change or dispose each other's data or the data open
 /// editors work on. Everything the scope loaded is released when it ends
 /// </remarks>
-public sealed class AssetDataScope : IDisposable
+internal sealed class AssetDataScope : IDisposable
 {
     private static readonly AsyncLocal<AssetDataScope?> CurrentScope = new();
 

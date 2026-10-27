@@ -2,7 +2,7 @@ using TT_Lab.ViewModels.Editors.Global;
 
 namespace TT_Lab.ViewModels.Editors.Descs;
 
-public record TextFileEditorDesc : EditorDesc
+internal record TextFileEditorDesc : EditorDesc
 {
     public override bool ShowsInSidePane => true;
 

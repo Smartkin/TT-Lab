@@ -3,7 +3,7 @@ using GlmSharp;
 
 namespace TT_Lab.Rendering.Objects.Gizmo;
 
-public static class GizmoMath
+internal static class GizmoMath
 {
     /// <summary>
     /// Parameter along the line of its point closest to the ray, null when the two are close to parallel

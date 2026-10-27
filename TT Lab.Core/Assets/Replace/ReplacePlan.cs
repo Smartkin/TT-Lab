@@ -14,7 +14,7 @@ namespace TT_Lab.Assets.Replace;
 /// <summary>
 /// Why a link isn't replaced
 /// </summary>
-public enum ReplaceSkip
+internal enum ReplaceSkip
 {
     None,
 
@@ -43,7 +43,7 @@ public enum ReplaceSkip
 /// A link to what's replaced, where its holder keeps it, and whether it's replaced: what's written in its place (a URI, a pack's alias of
 /// the replacement, a name finding it from a script) or why not
 /// </summary>
-public sealed record ReplaceUsage(LinkUsage Usage, string Key)
+internal sealed record ReplaceUsage(LinkUsage Usage, string Key)
 {
     public string Holder => Usage.Holder;
 
@@ -69,7 +69,7 @@ public sealed record ReplaceUsage(LinkUsage Usage, string Key)
 /// replaced or skipped with the reason (what its field takes, unsaved changes of its holder, what TT Lab can't write). See
 /// <see cref="ReplaceExecutor"/>
 /// </summary>
-public sealed class ReplacePlan
+internal sealed class ReplacePlan
 {
     private ReplacePlan(LabURI target, LabURI replacement, IReadOnlyList<ReplaceUsage> usages)
     {

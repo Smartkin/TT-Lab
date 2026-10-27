@@ -8,7 +8,7 @@ using TT_Lab.ViewModels.Composite;
 
 namespace TT_Lab.ValueConverters;
 
-public class ObservableCollectionWrapperConverter<T> : IValueConverter where T : IComparable
+internal class ObservableCollectionWrapperConverter<T> : IValueConverter where T : IComparable
 {
     public Object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
@@ -45,7 +45,7 @@ public class ObservableCollectionWrapperConverter<T> : IValueConverter where T :
     }
 }
 
-public class ObservableCollectionWrapperBackConverter<T> : IValueConverter where T : IComparable
+internal class ObservableCollectionWrapperBackConverter<T> : IValueConverter where T : IComparable
 {
     private readonly ObservableCollectionWrapperConverter<T> _converter = new();
 
@@ -60,6 +60,6 @@ public class ObservableCollectionWrapperBackConverter<T> : IValueConverter where
     }
 }
 
-public class ObservableCollectionWrapperBackLabUriConverter : ObservableCollectionWrapperBackConverter<LabURI>
+internal class ObservableCollectionWrapperBackLabUriConverter : ObservableCollectionWrapperBackConverter<LabURI>
 {
 }

@@ -7,7 +7,7 @@ namespace TT_Lab.ViewModels.Interfaces;
 /// <summary>
 /// Allows listening to keyboard and mouse inputs. Return true if the input is consumed to not propagate it further
 /// </summary>
-public interface IInputListener
+internal interface IInputListener
 {
     bool MouseMove(Object? sender, PointerEventArgs e) { return false; }
     bool MouseDown(Object? sender, PointerPressedEventArgs e) { return false; }

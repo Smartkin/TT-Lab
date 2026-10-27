@@ -21,7 +21,7 @@ using TT_Lab.ViewModels.Panels;
 
 namespace TT_Lab;
 
-public static class DependencyInjection
+internal static class DependencyInjection
 {
     // Besides the shell's panels (DockPanels), which are singletons as well
     private static readonly HashSet<Type> SingletonViewModels =

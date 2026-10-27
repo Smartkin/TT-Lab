@@ -9,12 +9,12 @@ namespace TT_Lab.Rendering.Objects;
 /// What a scenery's bounds are picked and dragged by: a handle on the middle of the box's top, the box itself would take every click inside
 /// the level. Its transform is the handle's place scaled by the box's half size, so the scale tool sizes the box
 /// </summary>
-public sealed class SceneryBoundsHandle(RenderContext context, string name) : EditableObject(context, null, name)
+internal sealed class SceneryBoundsHandle(RenderContext context, string name) : EditableObject(context, null, name)
 {
     // Half the size of the cube it's picked by
     public const float HandleHalfSize = 2.0f;
 
-    public override mat4 GetBoundsTransform()
+    internal override mat4 GetBoundsTransform()
     {
         return mat4.Translate(WorldTransform.Column3.xyz) * mat4.Scale(new vec3(HandleHalfSize));
     }
@@ -23,7 +23,7 @@ public sealed class SceneryBoundsHandle(RenderContext context, string name) : Ed
 /// <summary>
 /// The box the game keeps the chunk's objects in, drawn down from its handle
 /// </summary>
-public sealed class SceneryBoundsVisual : Renderable, IPrimitiveRenderable
+internal sealed class SceneryBoundsVisual : Renderable, IPrimitiveRenderable
 {
     // The handle stays this many pixels wide wherever it is
     private const float HandlePixels = 10.0f;
@@ -59,7 +59,7 @@ public sealed class SceneryBoundsVisual : Renderable, IPrimitiveRenderable
 /// <summary>
 /// The bounds' handle stands on the middle of the box's top, the Center node is the box's middle
 /// </summary>
-public sealed class SceneryBoundsTop(PropertyNode halfSize) : IPositionConverter
+internal sealed class SceneryBoundsTop(PropertyNode halfSize) : IPositionConverter
 {
     public vec3 ToPosition(object? data)
     {

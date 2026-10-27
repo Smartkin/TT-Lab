@@ -141,7 +141,7 @@ public sealed class FakeEngine : IDisposable
 
     public FakeHttp Http { get; }
 
-    public EnginePins Pins { get; }
+    internal EnginePins Pins { get; }
 
     // The made-up tree of the pinned commit, by path
     public IReadOnlyDictionary<string, string> PristineFiles { get; }
@@ -152,10 +152,10 @@ public sealed class FakeEngine : IDisposable
     public byte[] RetailExecutable { get; }
 
     // What EngineTools.Options gives while the fake is in use (the tests change it: their own tools, a clone)
-    public EngineToolsOptions Options { get; set; }
+    internal EngineToolsOptions Options { get; set; }
 
     // Every command started, in order
-    public ConcurrentQueue<EngineCommand> Commands { get; } = new();
+    internal ConcurrentQueue<EngineCommand> Commands { get; } = new();
 
     // What the toolchain's g++ --version says first
     public string GccVersion { get; set; } = "mips64r5900el-ps2-elf-g++ (GCC) 15.2.0";
@@ -207,11 +207,11 @@ public sealed class FakeEngine : IDisposable
     }
 
     // The engine's components of the fake pins, with the fake's options
-    public IReadOnlyList<ToolComponent> Components => EngineComponents.Create(Windows, () => Options);
+    internal IReadOnlyList<ToolComponent> Components => EngineComponents.Create(Windows, () => Options);
 
-    public ToolComponent Component(string id) => Components.Single(component => component.Id == id);
+    internal ToolComponent Component(string id) => Components.Single(component => component.Id == id);
 
-    public ToolInstallContext Context(IProgress<ToolInstallProgress>? progress = null, IReadOnlySet<string>? reinstall = null)
+    internal ToolInstallContext Context(IProgress<ToolInstallProgress>? progress = null, IReadOnlySet<string>? reinstall = null)
     {
         return new ToolInstallContext(UserRoot, ExecutableRoot, Http, progress) { Reinstall = reinstall ?? new HashSet<string>(), RetryDelay = TimeSpan.Zero };
     }
@@ -247,7 +247,7 @@ public sealed class FakeEngine : IDisposable
     }
 
     // A command's runner the tests give, before the ones given earlier and the built-in ones
-    public void Handle(Func<EngineCommand, bool> match, Func<FakeEngineProcess, Task<int>> run)
+    internal void Handle(Func<EngineCommand, bool> match, Func<FakeEngineProcess, Task<int>> run)
     {
         lock (_handlers)
         {
@@ -256,9 +256,9 @@ public sealed class FakeEngine : IDisposable
     }
 
     // The commands of a program, by its file's name without .exe
-    public List<EngineCommand> CommandsOf(string program) => Commands.Where(command => ProgramOf(command) == program).ToList();
+    internal List<EngineCommand> CommandsOf(string program) => Commands.Where(command => ProgramOf(command) == program).ToList();
 
-    public static string ProgramOf(EngineCommand command)
+    internal static string ProgramOf(EngineCommand command)
     {
         var name = Path.GetFileNameWithoutExtension(command.FileName);
         return name.StartsWith("python", StringComparison.Ordinal) ? "python" : name;
@@ -479,7 +479,7 @@ public sealed class FakeEngineProcess : IEngineProcess
     private readonly CancellationTokenSource _killed = new();
     private readonly Task<int> _run;
 
-    public FakeEngineProcess(EngineCommand command, Action<string> onLine, Func<FakeEngineProcess, Task<int>> run)
+    internal FakeEngineProcess(EngineCommand command, Action<string> onLine, Func<FakeEngineProcess, Task<int>> run)
     {
         Command = command;
         _onLine = onLine;
@@ -496,7 +496,7 @@ public sealed class FakeEngineProcess : IEngineProcess
         });
     }
 
-    public EngineCommand Command { get; }
+    internal EngineCommand Command { get; }
 
     public CancellationToken Killed => _killed.Token;
 

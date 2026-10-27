@@ -15,7 +15,7 @@ namespace TT_Lab.Mods;
 /// mod's layer is its own package's folder, the project's its package's: their overrides of the game's assets, a mod's of the assets of the
 /// mods it depends on and the project's of any mod's
 /// </summary>
-public static class ModLayers
+internal static class ModLayers
 {
     /// <summary>
     /// The project's layers in the order they apply in

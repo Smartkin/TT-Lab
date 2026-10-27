@@ -11,7 +11,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.Rendering.Scene;
 
-public class BillboardSet : Renderable, IInstancedRenderable
+internal class BillboardSet : Renderable, IInstancedRenderable
 {
     private static readonly vec4 HighlightColor = new(1.0f, 0.85f, 0.1f, 1.0f);
 
@@ -41,7 +41,7 @@ public class BillboardSet : Renderable, IInstancedRenderable
         _planeBuffer.ReplaceMaterial(_renderMaterial);
     }
 
-    public override (String, Int32)[] GetPriorityPasses()
+    internal override (String, Int32)[] GetPriorityPasses()
     {
         return [("CUSTOM_BILLBOARDS", 0)];
     }
@@ -84,7 +84,7 @@ public class BillboardSet : Renderable, IInstancedRenderable
         }
     }
 
-    protected override void RenderSelf(float delta)
+    private protected override void RenderSelf(float delta)
     {
         if (_instanceCount == 0 || !_planeBuffer.Bind(0))
         {

@@ -16,7 +16,7 @@ namespace TT_Lab.Tools.Engine;
 // a file at a line, the user's own (Custom) are the preferences' CodeEditorFolderCommand and CodeEditorFileCommand. A command line is split
 // into its arguments first (CommandLineArguments) and {folder}, {file}, {line} and {column} put into each after, so a path with spaces stays
 // one argument; its first argument is the program, which the presets find where their editor installs itself
-public static class CodeEditorLauncher
+internal static class CodeEditorLauncher
 {
     public const string VsCode = "VS Code";
     public const string VsCodium = "VSCodium";
@@ -26,7 +26,7 @@ public static class CodeEditorLauncher
 
     // A preset: its command lines (the first word the program), the names it has on the PATH, the folders of its installs (under the local
     // application data folder or Program Files, on Windows), its Snap's name and its Flatpak
-    public sealed record Preset(string Name, string FolderCommand, string FileCommand, IReadOnlyList<string> LinuxNames, IReadOnlyList<string> WindowsNames,
+    internal sealed record Preset(string Name, string FolderCommand, string FileCommand, IReadOnlyList<string> LinuxNames, IReadOnlyList<string> WindowsNames,
         IReadOnlyList<string> WindowsInstalls, string? Snap = null, string? FlatpakId = null);
 
     public static IReadOnlyList<Preset> Presets { get; } =

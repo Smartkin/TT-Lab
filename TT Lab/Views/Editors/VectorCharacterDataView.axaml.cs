@@ -7,7 +7,7 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views.Editors;
 
-public partial class VectorCharacterDataView : DocumentBaseView<VectorCharacterDataViewModel>
+internal partial class VectorCharacterDataView : DocumentBaseView<VectorCharacterDataViewModel>
 {
     public VectorCharacterDataView()
     {

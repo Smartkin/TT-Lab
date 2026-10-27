@@ -14,9 +14,9 @@ namespace TT_Lab.Tools.Blender;
 /// makes of its first model and the animations its slots play (warned about: the game reads past what the model has, which some of its own
 /// objects do)
 /// </summary>
-public static class ModelUsers
+internal static class ModelUsers
 {
-    public sealed record Problem(string Text, bool Refused, IReadOnlyList<string> Objects);
+    internal sealed record Problem(string Text, bool Refused, IReadOnlyList<string> Objects);
 
     /// <summary>
     /// The game objects with the OGI in a model slot

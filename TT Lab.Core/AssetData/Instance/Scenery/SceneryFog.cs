@@ -12,7 +12,7 @@ namespace TT_Lab.AssetData.Instance.Scenery;
 /// 25 units, up to 40% far away and 30% on the sky; the Xbox version mixes in half as much from a ramp of them (<see cref="TT_Lab.Rendering.GameFog"/>, which
 /// the viewport draws). The player entering a chunk switches to its table (<c>FUN_0013be10</c>, <c>FUN_00177ba8</c> where the player is made)
 /// </summary>
-public static class SceneryFog
+internal static class SceneryFog
 {
     public static readonly IReadOnlyList<NamedChoice> Tables =
     [

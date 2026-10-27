@@ -10,7 +10,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.Rendering;
 
-public class MeshBuilder(RenderContext renderContext)
+internal class MeshBuilder(RenderContext renderContext)
 {
     // A rigid vertex's floats: its position, color, UV, normal, emit color, joint indexes and joint weights
     public const int RigidVertexFloats = 22;
@@ -260,7 +260,7 @@ public class MeshBuilder(RenderContext renderContext)
     }
 }
 
-public record ModelBufferBuild(VertexArrayObject<float, uint>? Vao, uint IndicesAmount)
+internal record ModelBufferBuild(VertexArrayObject<float, uint>? Vao, uint IndicesAmount)
 {
     public float[]? VertexData { get; init; }
     public BufferObject<float>? VertexBuffer { get; init; }
@@ -306,5 +306,5 @@ public record ModelBufferBuild(VertexArrayObject<float, uint>? Vao, uint Indices
         Pool?.Remove(FirstVertex, (int)IndicesAmount);
     }
 }
-public record BlendSkinModelBufferBuild(ModelBufferBuild Model, BlendSkinShapeBuild ShapeBuild, vec3 BlendShape);
-public record BlendSkinShapeBuild(int[] ShapesOffsets, int ShapeStart);
+internal record BlendSkinModelBufferBuild(ModelBufferBuild Model, BlendSkinShapeBuild ShapeBuild, vec3 BlendShape);
+internal record BlendSkinShapeBuild(int[] ShapesOffsets, int ShapeStart);

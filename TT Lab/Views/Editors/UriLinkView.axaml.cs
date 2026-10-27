@@ -10,7 +10,7 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views.Editors;
 
-public partial class UriLinkView : DocumentBaseView<UriLinkViewModel>
+internal partial class UriLinkView : DocumentBaseView<UriLinkViewModel>
 {
     public UriLinkView()
     {

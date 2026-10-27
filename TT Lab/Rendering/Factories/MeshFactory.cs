@@ -25,7 +25,7 @@ using Skin = TT_Lab.Assets.Graphics.Skin;
 
 namespace TT_Lab.Rendering.Factories;
 
-public class MeshFactory
+internal class MeshFactory
 {
     private readonly RenderContext _renderContext;
     private readonly MeshBuilder _meshBuilder;

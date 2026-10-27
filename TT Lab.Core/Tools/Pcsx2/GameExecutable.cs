@@ -14,7 +14,7 @@ namespace TT_Lab.Tools.Pcsx2;
 /// chunk to start in. A word appended to the file keeps the CRC PCSX2 knows the game by (the XOR of every word) at the release's
 /// patched one whatever the chunk, so one game settings file turns the host file system and PINE on for it
 /// </summary>
-public static class GameExecutable
+internal static class GameExecutable
 {
     public const Int32 MaxChunkPathLength = 47;
 

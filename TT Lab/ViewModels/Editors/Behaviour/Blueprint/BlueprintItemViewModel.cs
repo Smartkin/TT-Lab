@@ -8,7 +8,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 /// A card, frame or note on a blueprint's canvas: where its top left corner is, what the layout keeps (Nodify's container moves it, and
 /// the drag's end writes it into the layout), how big it is and whether it's picked
 /// </summary>
-public abstract partial class BlueprintItemViewModel : ReactiveObject
+internal abstract partial class BlueprintItemViewModel : ReactiveObject
 {
     private bool _isSelected;
 

@@ -19,7 +19,7 @@ namespace TT_Lab.Assets.Overrides;
 /// A layer of overrides of the game's assets: the folder its override files are in, each where its asset is in its package, the package
 /// the layer is of and whether TT Lab writes it (the project's own package) or only reads it (a mod's, <see cref="Mods.ModLayers"/>)
 /// </summary>
-public sealed record OverrideLayer(string Name, LabURI Package, string Root, bool IsWritable)
+internal sealed record OverrideLayer(string Name, LabURI Package, string Root, bool IsWritable)
 {
     /// <summary>
     /// The mods' packages whose assets the layer overrides past the game's: a mod's layer the ones of the mods it depends on, none for the
@@ -32,7 +32,7 @@ public sealed record OverrideLayer(string Name, LabURI Package, string Root, boo
 /// A layer's override of one asset: its file, what it changes in the asset's metadata and in its data, and the data file next to it that
 /// takes the place of the data below
 /// </summary>
-public sealed class LayerOverride
+internal sealed class LayerOverride
 {
     internal LayerOverride(OverrideLayer layer, string filePath, OverrideFile @override, OverrideDelta applicable, string? replacementPath,
         string? replacementLoadPath, IReadOnlyDictionary<string, OverrideDelta>? sidecars = null)
@@ -82,7 +82,7 @@ public sealed class LayerOverride
 /// <summary>
 /// An asset, or its data, that its own file reads into but the values of a layer's override don't: names the override's file
 /// </summary>
-public sealed class OverrideValuesException(string overrideFile, string message, Exception inner) : ProjectException(message, inner)
+internal sealed class OverrideValuesException(string overrideFile, string message, Exception inner) : ProjectException(message, inner)
 {
     // Newtonsoft ends its messages with where in the text it was, which is in neither file once the layers' values are in it
     private static readonly Regex Position = new(@", line \d+, position \d+\.$", RegexOptions.Compiled);
@@ -111,7 +111,7 @@ public sealed class OverrideValuesException(string overrideFile, string message,
 /// give them). What a file has that no override changes (what makes the asset an asset of its package, links to no asset) is told and left
 /// out. Thread-safe: the index is replaced whole and read without a lock, the baselines are kept under a lock of their own
 /// </remarks>
-public sealed class OverrideStore
+internal sealed class OverrideStore
 {
     private const int BaselinesKept = 32;
 

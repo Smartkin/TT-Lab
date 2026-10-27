@@ -4,7 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:code="clr-namespace:TT_Lab.ViewModels.Editors.Code"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Views.Editors.Code.OgiAnimationFieldView">
+             x:Class="TT_Lab.Views.Editors.Code.OgiAnimationFieldView" x:ClassModifier="internal">
     <UserControl.Resources>
         <DataTemplate x:Key="AnimationTemplate" x:DataType="code:OgiAnimationChoice">
             <TextBlock>

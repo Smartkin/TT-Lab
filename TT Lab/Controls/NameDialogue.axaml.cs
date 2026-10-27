@@ -11,7 +11,7 @@ namespace TT_Lab.Controls;
 /// <summary>
 /// Asks what a copy is named, checking the name as it's typed: the name and whether the rest get theirs all at once, none when cancelled
 /// </summary>
-public partial class NameDialogue : Window
+internal partial class NameDialogue : Window
 {
     private readonly AssetRelocation.NameRequest? _request;
     private readonly List<Button> _confirming = [];

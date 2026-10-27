@@ -38,7 +38,7 @@ public enum AssetCreationStatus
     Failed,
 }
 
-public static class AssetDataFactory
+internal static class AssetDataFactory
 {
     private const UInt32 CrashObjectId = 0x0;
     private const Single DefaultSkydomeRadius = 120.0f;

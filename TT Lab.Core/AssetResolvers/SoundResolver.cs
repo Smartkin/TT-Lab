@@ -9,7 +9,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 
 namespace TT_Lab.AssetResolvers;
 
-public class SoundResolver : AssetResolver<ITwinSound>
+internal class SoundResolver : AssetResolver<ITwinSound>
 {
     public override void CreateAssetsFromChunk(ITwinSection chunk, Package package)
     {

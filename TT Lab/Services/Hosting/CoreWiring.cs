@@ -10,7 +10,7 @@ namespace TT_Lab.Services.Hosting;
 // Where the core reaches TT Lab: its UI thread, its editors and the dialogues moving and duplicating ask with. The app, the tests'
 // application and their projects connect it, once per process: what's set after it stays, connecting again would put the dialogues back
 // in the middle of a test answering them itself
-public static class CoreWiring
+internal static class CoreWiring
 {
     private static readonly object Lock = new();
     private static bool _connected;

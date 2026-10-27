@@ -13,7 +13,7 @@ namespace TT_Lab.Project.Migration;
 /// Brings a project an older TT Lab wrote to the version this one reads (<see cref="Project.CURRENT_VERSION"/>), a step per version,
 /// keeping every file it changes in a backup archive in the project's folder first
 /// </summary>
-public static class ProjectMigration
+internal static class ProjectMigration
 {
     private static readonly Regex VersionValue = new("(\"Version\"\\s*:\\s*)\"[^\"]*\"");
 
@@ -97,7 +97,7 @@ public static class ProjectMigration
 
 /// <param name="From">The version the project was</param>
 /// <param name="Notes">What the migration couldn't do or the user has to know, like models to export again from Blender</param>
-public sealed record MigrationResult(string From, int Changed, string? Backup, IReadOnlyList<string> Notes);
+internal sealed record MigrationResult(string From, int Changed, string? Backup, IReadOnlyList<string> Notes);
 
 /// <summary>
 /// What a migration step works with: the project's folder, and the writes that back up a file before its first change

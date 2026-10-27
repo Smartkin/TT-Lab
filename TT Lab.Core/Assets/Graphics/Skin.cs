@@ -8,9 +8,9 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 namespace TT_Lab.Assets.Graphics;
 
 [SupportsViewport]
-public class Skin : SerializableAsset
+internal class Skin : SerializableAsset
 {
-    protected override bool SetIdFromDataHash => true;
+    private protected override bool SetIdFromDataHash => true;
     protected override String DataExt => ".tlm";
     public override UInt32 Section => Constants.GRAPHICS_SKINS_SECTION;
     public override String IconPath => "Skin_Mesh.png";

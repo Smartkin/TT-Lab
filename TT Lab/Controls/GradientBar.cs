@@ -8,13 +8,13 @@ using Avalonia.Media.Immutable;
 
 namespace TT_Lab.Controls;
 
-public record GradientBarStop(double Time, Color Color);
+internal record GradientBarStop(double Time, Color Color);
 
 /// <summary>
 /// A gradient's colors over time from 0 to 1 with a marker for each stop: dragging a marker moves it, double clicking the bar adds a stop
 /// and right clicking a marker removes it. What happens to the stops is up to whoever handles the requests
 /// </summary>
-public class GradientBar : Control
+internal class GradientBar : Control
 {
     public static readonly StyledProperty<IReadOnlyList<GradientBarStop>?> StopsProperty =
         AvaloniaProperty.Register<GradientBar, IReadOnlyList<GradientBarStop>?>(nameof(Stops));

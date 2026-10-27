@@ -3,7 +3,7 @@ using Dock.Model.ReactiveUI;
 
 namespace TT_Lab.ViewModels;
 
-public abstract class DockFactoryBase : Factory
+internal abstract class DockFactoryBase : Factory
 {
     public override void InitDockable(IDockable dockable, IDockable? owner)
     {

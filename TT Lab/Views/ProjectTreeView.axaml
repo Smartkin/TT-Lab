@@ -6,7 +6,7 @@
              xmlns:resourceTree="clr-namespace:TT_Lab.ViewModels.ResourceTree"
              x:DataType="viewmodels:ProjectTreeViewModel"
              mc:Ignorable="d" d:DesignWidth="300" d:DesignHeight="600"
-             x:Class="TT_Lab.Views.ProjectTreeView">
+             x:Class="TT_Lab.Views.ProjectTreeView" x:ClassModifier="internal">
     <UserControl.Styles>
         <!-- The folder a dragged row would go into -->
         <Style Selector="Border.row">

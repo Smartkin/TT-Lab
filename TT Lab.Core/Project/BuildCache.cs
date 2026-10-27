@@ -23,7 +23,7 @@ namespace TT_Lab.Project;
 // recorded by their keys (a build step's step:<id> <chunk>, TrackValues) and compared with what they are now. An asset a build gives another ID
 // than its own (Mods.IdRemap) has it in its fingerprint, one whose ID is made of its data the names of the project's mod it's made with
 // (Mods.Export.ModNames)
-public sealed class BuildCache
+internal sealed class BuildCache
 {
     private const int CacheVersion = 1;
     private const string VolatileFingerprint = "VOLATILE";

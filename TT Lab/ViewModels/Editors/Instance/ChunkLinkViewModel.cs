@@ -16,7 +16,7 @@ using Action = System.Action;
 
 namespace TT_Lab.ViewModels.Editors.Instance;
 
-public class ChunkLinkViewModel : ViewportEditableInstanceViewModel
+internal class ChunkLinkViewModel : ViewportEditableInstanceViewModel
 {
     private readonly BindableCollection<LinkViewModel> _links = [];
     private LinkViewModel? _selectedLink;

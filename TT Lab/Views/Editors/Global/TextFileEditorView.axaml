@@ -6,7 +6,7 @@
              xmlns:global="clr-namespace:TT_Lab.ViewModels.Editors.Global"
              x:DataType="global:TextFileEditorViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Views.Editors.Global.TextFileEditorView">
+             x:Class="TT_Lab.Views.Editors.Global.TextFileEditorView" x:ClassModifier="internal">
     <DockPanel LastChildFill="True">
         <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0, 0, 0, 4">
             <TextBlock Text="Font" VerticalAlignment="Center" Margin="0, 0, 6, 0"/>

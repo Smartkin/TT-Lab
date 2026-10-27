@@ -20,7 +20,7 @@ namespace TT_Lab.Assets.Overrides;
 /// An override that changes nothing goes, with the folders that leaves empty, and one the file has already isn't written again. What's
 /// written or deleted is recorded (<see cref="AssetFileStamps"/>), read into the store and told (<see cref="OverrideStore.LayerChanged"/>)
 /// </remarks>
-public static class OverrideWriter
+internal static class OverrideWriter
 {
     /// <summary>
     /// Whether the asset's saves go into the project's override of it: an asset of the game's packages while they're read-only, or one the

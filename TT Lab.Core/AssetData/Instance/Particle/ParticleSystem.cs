@@ -12,7 +12,7 @@ namespace TT_Lab.AssetData.Instance.Particle;
 /// <summary>
 /// A particle system, see <see cref="TwinParticleSystem"/> for what the game does with each value
 /// </summary>
-public class ParticleSystem : IDocumentModel
+internal class ParticleSystem : IDocumentModel
 {
     public ParticleSystem()
     {

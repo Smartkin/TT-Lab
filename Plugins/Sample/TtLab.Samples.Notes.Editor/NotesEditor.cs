@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using GlmSharp;
+using Microsoft.Extensions.DependencyInjection;
 using TT_Lab;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Commands;
@@ -56,7 +57,9 @@ public sealed class NotesEditor : IEditorPlugin
                 }
             },
         });
-        // A panel docked with the Project Tree, shown from the Window menu too
+        // A panel docked with the Project Tree, shown from the Window menu too. It's TT Lab's container's singleton, made here with the plugin's
+        // context (its project events, opening a note's editor): a service the plugin adds stands
+        context.Services.AddSingleton(_ => new NotesPanelViewModel(context));
         DockPanels.Register<NotesPanelViewModel>(new DockPanelInfo(PanelId, "Notes", DockArea.Side));
     }
 

@@ -12,7 +12,7 @@ using TT_Lab.ViewModels.Editors.PropertyGraph;
 
 namespace TT_Lab.ViewModels.Editors;
 
-public partial class LayoutFieldViewModel : DocumentDataViewModel<Int32?>
+internal partial class LayoutFieldViewModel : DocumentDataViewModel<Int32?>
 {
     [Reactive]
     private ChunkLayout? _selectedLayout;

@@ -202,7 +202,8 @@ public sealed class ToolInstallTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(UserRoot, "ps2dev")));
     }
 
-    public static TheoryData<string, TestArchives.Entry[], ExtractionRefusal> Hostile => new()
+    // The refusal is the core's own, a theory's data and parameters are public
+    public static TheoryData<string, TestArchives.Entry[], object> Hostile => new()
     {
         { "going up", [TestArchives.Folder("tool/"), TestArchives.Text("tool/../../evil", "x")], ExtractionRefusal.LeavesFolder },
         { "absolute", [TestArchives.Text("/tmp/evil", "x")], ExtractionRefusal.AbsolutePath },
@@ -211,7 +212,7 @@ public sealed class ToolInstallTests : IDisposable
 
     [Theory]
     [MemberData(nameof(Hostile))]
-    public async Task AHostileArchiveIsRefusedAndLeavesNoFolder(string name, TestArchives.Entry[] entries, ExtractionRefusal refusal)
+    public async Task AHostileArchiveIsRefusedAndLeavesNoFolder(string name, TestArchives.Entry[] entries, object refusal)
     {
         var archive = TestArchives.TarGz(entries).ToArray();
         var component = Component("ps2dev", archive);

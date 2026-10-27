@@ -10,7 +10,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 
 namespace TT_Lab.ViewModels.Editors.Instance.Cameras
 {
-    public class CameraSplineViewModel : BaseCameraViewModel
+    internal class CameraSplineViewModel : BaseCameraViewModel
     {
         private Single stepLength;
         private BindableCollection<Vector4ViewModel> pathPoints;

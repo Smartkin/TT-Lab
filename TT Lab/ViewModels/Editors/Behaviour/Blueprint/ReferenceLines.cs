@@ -7,7 +7,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 /// A line of a card's code whose references the pointer finds (a command's object, surface or particle system, a condition's object):
 /// hovering one makes the line's tooltip what it finds and Ctrl+click opens it, the code editor's callbacks at the line's place in the script
 /// </summary>
-public interface IReferenceLine
+internal interface IReferenceLine
 {
     /// <summary>
     /// The pointer is over the place of what the line shows, none for off its text

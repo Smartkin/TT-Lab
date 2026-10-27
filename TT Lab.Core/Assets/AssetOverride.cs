@@ -16,7 +16,7 @@ namespace TT_Lab.Assets;
 /// </remarks>
 [JsonObject(MemberSerialization.OptIn)]
 [ReferencesAssets]
-public sealed class AssetOverride
+internal sealed class AssetOverride
 {
     // Overrides of a deleted asset go with it
     [JsonProperty(Required = Required.Always)]

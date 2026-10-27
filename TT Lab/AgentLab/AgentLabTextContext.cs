@@ -10,7 +10,7 @@ namespace TT_Lab.AgentLab;
 // (a condition, a value, a command line), and its completion, hover hints and navigation are the whole script's at that place
 // (AgentLabCodeCompletion, AgentLabHoverHints and AgentLabNavigation take one): they work on the prefix, the editor's text and the suffix,
 // and map their places back. The places of new elements are what the blueprint's edits (BehaviourEdits) make of the script
-public sealed class AgentLabTextContext
+internal sealed class AgentLabTextContext
 {
     // What a body has besides commands, which an editor of commands doesn't write
     private static readonly HashSet<string> BodyKeywords = ["window", "weight", "threshold", "restart", "execute"];

@@ -6,7 +6,7 @@
              xmlns:global="clr-namespace:TT_Lab.ViewModels.Editors.Global"
              x:DataType="global:PsmEditorViewModel"
              mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="640"
-             x:Class="TT_Lab.Views.Editors.Global.PsmEditorView">
+             x:Class="TT_Lab.Views.Editors.Global.PsmEditorView" x:ClassModifier="internal">
     <DockPanel LastChildFill="True">
         <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0, 0, 0, 2">
             <Button Content="Replace the picture..." Click="ReplacePictureClicked" IsVisible="{Binding IsPicture}" Margin="0, 0, 6, 4" VerticalAlignment="Center"

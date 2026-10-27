@@ -11,7 +11,7 @@ namespace TT_Lab.Assets.Overrides;
 /// What one layer changes in an asset's document (<see cref="OverrideDocuments"/>), by the JSON paths of the values. See
 /// <see cref="LayerDiff"/> and <see cref="LayerApply"/>
 /// </summary>
-public sealed class OverrideDelta
+internal sealed class OverrideDelta
 {
     /// <summary>
     /// Values by their path, a missing last property is added to the object it's in
@@ -122,7 +122,7 @@ public sealed class OverrideDelta
 /// What a layer took out of a keyed list (by the elements' keys), what it appended and, for lists of objects with a key property, what it
 /// changed in the elements both layers have (by their key, paths relative to the element)
 /// </summary>
-public sealed class ListDelta
+internal sealed class ListDelta
 {
     public SortedSet<string> Remove { get; } = new(StringComparer.Ordinal);
 

@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Editors.Instance.Cameras;
 
 namespace TT_Lab.Views.Editors.Instance.Cameras;
 
-public partial class BossCameraView : BurnBridgeControl<BossCameraViewModel>
+internal partial class BossCameraView : BurnBridgeControl<BossCameraViewModel>
 {
     public BossCameraView()
     {

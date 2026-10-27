@@ -15,7 +15,7 @@ namespace TT_Lab;
 /// </summary>
 // One store and one file for every program using the core: the core's keys are here, a program registers the defaults of its own keys
 // (TT Lab's are UiPreferences') and they're kept in the same file
-public static class Preferences
+internal static class Preferences
 {
     /// <summary>
     /// This method is static so don't forget to unsubscribe from it anywhere where you subscribe to it otherwise memory leaks will happen
@@ -250,7 +250,7 @@ public static class Preferences
         }
     }
 
-    public class PreferenceChangedArgs : EventArgs
+    internal class PreferenceChangedArgs : EventArgs
     {
         public string PreferenceName { get; set; } = "";
     }

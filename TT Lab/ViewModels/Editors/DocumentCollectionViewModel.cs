@@ -12,7 +12,7 @@ using TT_Lab.ViewModels.Editors.PropertyGraph;
 
 namespace TT_Lab.ViewModels.Editors;
 
-public partial class DocumentCollectionViewModel : DocumentCompositeViewModel
+internal partial class DocumentCollectionViewModel : DocumentCompositeViewModel
 {
     [Reactive(SetModifier = AccessModifier.Private)]
     private bool _canChangeCollection = true;
@@ -147,7 +147,7 @@ public partial class DocumentCollectionViewModel : DocumentCompositeViewModel
         }
     }
 
-    protected override void ApplyEditorAttributes()
+    private protected override void ApplyEditorAttributes()
     {
         base.ApplyEditorAttributes();
         

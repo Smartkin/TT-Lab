@@ -10,7 +10,7 @@ namespace TT_Lab.Controls;
 /// The error of a field's rules: a red sign next to the field with the error as its tooltip, shown while there's one. Written over the text
 /// box the error hid what was typed and got cut off at the field's end
 /// </summary>
-public class ErrorSign : Border
+internal class ErrorSign : Border
 {
     public static readonly StyledProperty<string?> TextProperty = AvaloniaProperty.Register<ErrorSign, string?>(nameof(Text));
 

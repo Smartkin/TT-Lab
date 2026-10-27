@@ -15,18 +15,18 @@ namespace TT_Lab.MeshProcessor;
 /// from the start of their strip, which starts two vertexes before one that draws after two that don't: counted from the batch,
 /// every strip of a skin starting on an odd vertex faced away from its normals
 /// </remarks>
-public enum StripWinding
+internal enum StripWinding
 {
     EvenFlipped,
     OddFlipped
 }
 
-public readonly record struct StripVertex(Int32 Index, Boolean Draws);
+internal readonly record struct StripVertex(Int32 Index, Boolean Draws);
 
 /// <summary>
 /// Vertexes of one batch the VU program draws as triangle strips
 /// </summary>
-public class StripBatch
+internal class StripBatch
 {
     public List<StripVertex> Vertexes { get; set; } = [];
     /// <summary>
@@ -53,7 +53,7 @@ public class StripBatch
 /// How a part of a model is packed into the game's triangle strips. Vertexes that don't draw the triangle they end are the
 /// first two of every strip and the swaps that turn a strip around
 /// </summary>
-public class StripLayout
+internal class StripLayout
 {
     public List<StripBatch> Batches { get; set; } = [];
     public TwinVifPadding Padding { get; set; }

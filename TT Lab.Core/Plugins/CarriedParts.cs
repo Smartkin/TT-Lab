@@ -15,7 +15,7 @@ namespace TT_Lab.Plugins;
 // extracted mods, only from the copy checked. A copy loaded keeps its marker (.loaded) open for the process's life, which keeps every program
 // from deleting it: on Linux a loaded copy's files went from under the program that loaded it, whose later loads from core/ failed and whose
 // Export Mod carried the part without its files
-public static class CarriedParts
+internal static class CarriedParts
 {
     // Two TT Labs (or a TT Lab and the ModManager of one data folder) copying the same part wait for each other
     private static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(30);

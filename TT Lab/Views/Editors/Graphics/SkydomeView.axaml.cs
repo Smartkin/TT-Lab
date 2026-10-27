@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Editors.Graphics;
 
 namespace TT_Lab.Views.Editors.Graphics;
 
-public partial class SkydomeView : BurnBridgeControl<SkydomeViewModel>
+internal partial class SkydomeView : BurnBridgeControl<SkydomeViewModel>
 {
     public SkydomeView()
     {

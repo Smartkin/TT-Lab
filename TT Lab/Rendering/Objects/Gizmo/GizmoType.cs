@@ -1,6 +1,6 @@
 namespace TT_Lab.Rendering.Objects.Gizmo;
 
-public enum GizmoType
+internal enum GizmoType
 {
     Selection,
     Translate,

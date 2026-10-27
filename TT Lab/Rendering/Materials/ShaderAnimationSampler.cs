@@ -9,9 +9,9 @@ namespace TT_Lab.Rendering.Materials;
 /// Plays a shader animation the way the game's AnimateShader does: the frames loop at the animation's frames per second, each of
 /// the six tracks (U, V, red, green, blue, alpha) is its static value or the value between the frame's and the next's, in 1/4096ths
 /// </summary>
-public static class ShaderAnimationSampler
+internal static class ShaderAnimationSampler
 {
-    public readonly record struct Sample(vec2 Uv, vec4 Color);
+    internal readonly record struct Sample(vec2 Uv, vec4 Color);
 
     public static readonly Sample Still = new(vec2.Zero, vec4.Ones);
 

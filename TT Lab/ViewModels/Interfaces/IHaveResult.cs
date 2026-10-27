@@ -1,6 +1,6 @@
 namespace TT_Lab.ViewModels.Interfaces;
 
-public interface IHaveResult
+internal interface IHaveResult
 {
     object? GetResult();
 }

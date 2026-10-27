@@ -12,7 +12,7 @@ namespace TT_Lab.Project.Links;
 /// How a link is written in its holder
 /// </summary>
 [Flags]
-public enum LinkFlags
+internal enum LinkFlags
 {
     None = 0,
 
@@ -33,7 +33,7 @@ public enum LinkFlags
 /// </summary>
 public sealed class LinkHolder
 {
-    public const string FilePrefix = "file:";
+    internal const string FilePrefix = "file:";
 
     private LinkHolder(string key, IAsset? asset, string? file, string projectPath, OverrideStore? overrides = null)
     {
@@ -53,29 +53,29 @@ public sealed class LinkHolder
     }
 
     /// <param name="overrides">The project's overrides, which a game's asset is read with</param>
-    public static LinkHolder Of(IAsset asset, string projectPath, OverrideStore? overrides = null) => new(asset.URI.ToString(), asset, null, projectPath, overrides);
+    internal static LinkHolder Of(IAsset asset, string projectPath, OverrideStore? overrides = null) => new(asset.URI.ToString(), asset, null, projectPath, overrides);
 
-    public static LinkHolder OfFile(string relativePath, string projectPath)
+    internal static LinkHolder OfFile(string relativePath, string projectPath)
     {
         var file = NormalizePath(relativePath);
         return new LinkHolder(FilePrefix + file, null, file, projectPath);
     }
 
-    public static bool IsFileKey(string key) => key.StartsWith(FilePrefix, StringComparison.Ordinal);
+    internal static bool IsFileKey(string key) => key.StartsWith(FilePrefix, StringComparison.Ordinal);
 
     // The asset a holder's key names, none for a file's or one the project hasn't got
-    public static IAsset? AssetOf(string key)
+    internal static IAsset? AssetOf(string key)
     {
         var assets = AssetManager.Get();
         return !IsFileKey(key) && assets.DoesAssetExist(new LabURI(key)) ? assets.GetAsset(new LabURI(key)) : null;
     }
 
-    public static string KeyOf(IAsset asset) => asset.URI.ToString();
+    internal static string KeyOf(IAsset asset) => asset.URI.ToString();
 
-    public static string KeyOfFile(string relativePath) => FilePrefix + NormalizePath(relativePath);
+    internal static string KeyOfFile(string relativePath) => FilePrefix + NormalizePath(relativePath);
 
     // Paths in the project's folder as the index keeps them, the same on every system
-    public static string NormalizePath(string relativePath) => relativePath.Replace('\\', '/');
+    internal static string NormalizePath(string relativePath) => relativePath.Replace('\\', '/');
 
     public string Key { get; }
 
@@ -102,12 +102,12 @@ public sealed class LinkHolder
     /// For a game's asset, the project's override of it where the store found it, else where it goes (<see cref="OverrideStore.PathOf"/>):
     /// the asset in memory and its data are read with its overrides' values. None for anything else
     /// </summary>
-    public string? OverrideFile { get; }
+    internal string? OverrideFile { get; }
 
     /// <summary>
     /// The overrides a game's asset is read with, none for anything else
     /// </summary>
-    public OverrideStore? Overrides { get; }
+    internal OverrideStore? Overrides { get; }
 
     public string FullPathOf(string relativePath) => System.IO.Path.Combine(ProjectPath, relativePath.Replace('/', System.IO.Path.DirectorySeparatorChar));
 
@@ -116,7 +116,7 @@ public sealed class LinkHolder
     /// </summary>
     public string? RelativePathOf(string fullPath) => RelativeTo(ProjectPath, fullPath);
 
-    public static string? RelativeTo(string projectPath, string fullPath)
+    internal static string? RelativeTo(string projectPath, string fullPath)
     {
         var relative = System.IO.Path.GetRelativePath(projectPath, System.IO.Path.GetFullPath(fullPath));
         return relative == ".." || relative.StartsWith($"..{System.IO.Path.DirectorySeparatorChar}", StringComparison.Ordinal) || System.IO.Path.IsPathRooted(relative)
@@ -197,7 +197,7 @@ public sealed class LinkSink
     /// A name the extractor's <see cref="ILinkExtractor.ResolveName(LinkHolder, string, string, LinkNameCache)"/> finds the target of from
     /// the holder
     /// </summary>
-    public void Name(string name)
+    internal void Name(string name)
     {
         Names.Add((name, Kind));
     }
@@ -206,7 +206,7 @@ public sealed class LinkSink
     /// A name of one of the kinds the extractor gives besides its own (<see cref="ILinkExtractor.SourceKinds"/>), which the extractor
     /// registered for the kind or giving it first resolves
     /// </summary>
-    public void Name(string name, string kind)
+    internal void Name(string name, string kind)
     {
         Names.Add((name, kind));
     }
@@ -224,7 +224,7 @@ public sealed class LinkSink
     /// A value the links are read with besides the files (the definitions a script is read with): when it's another, the holder is read
     /// again (<see cref="LinkStamp.RegisterValue"/> says what it is now)
     /// </summary>
-    public void Value(string name, string value)
+    internal void Value(string name, string value)
     {
         var stamp = LinkStamp.OfValue(name, value);
         if (!Stamps.Exists(existing => existing.Key == stamp.Key))
@@ -250,7 +250,7 @@ public sealed class LinkSink
 /// <summary>
 /// What an extractor keeps of the names it resolved for a batch of holders (a behaviour scope's graphs), let go of after it
 /// </summary>
-public sealed class LinkNameCache
+internal sealed class LinkNameCache
 {
     private readonly Dictionary<object, object> _entries = new();
 
@@ -291,29 +291,29 @@ public interface ILinkExtractor
     /// <summary>
     /// The holders of the kind that are files of the project, not assets: their paths in the project's folder
     /// </summary>
-    IEnumerable<string> FileHolders(string projectPath) => [];
+    internal IEnumerable<string> FileHolders(string projectPath) => [];
 
     /// <summary>
     /// The kinds of the links and names the extractor gives besides its own, the kind of what's written where (a script's references by what
     /// they name): it resolves their names unless an extractor registered for the kind or registered before it gives the kind too
     /// </summary>
-    IReadOnlyCollection<string> SourceKinds => [];
+    internal IReadOnlyCollection<string> SourceKinds => [];
 
     /// <summary>
     /// The URI of what a name the extractor gave finds from the holder, none when nothing does or several do
     /// </summary>
-    string? ResolveName(LinkHolder holder, string name, LinkNameCache cache) => null;
+    internal string? ResolveName(LinkHolder holder, string name, LinkNameCache cache) => null;
 
     /// <summary>
     /// The URI of what a name of the kind (the extractor's own or one of its <see cref="SourceKinds"/>) finds from the holder, none when
     /// nothing does or several do
     /// </summary>
-    string? ResolveName(LinkHolder holder, string name, string kind, LinkNameCache cache) => ResolveName(holder, name, cache);
+    internal string? ResolveName(LinkHolder holder, string name, string kind, LinkNameCache cache) => ResolveName(holder, name, cache);
 
     /// <summary>
     /// The names an asset can be found by, whose targets change when it's added, taken out or saved (a behaviour graph's)
     /// </summary>
-    IEnumerable<string> NamesOf(IAsset asset) => [];
+    internal IEnumerable<string> NamesOf(IAsset asset) => [];
 }
 
 /// <summary>
@@ -322,7 +322,7 @@ public interface ILinkExtractor
 /// </summary>
 /// <param name="Key">"@" the holder's primary file (an asset's metadata, the file itself), "#" an asset's data file, "%" the project's override
 /// of a game's asset, there or not (<see cref="LinkHolder.OverrideFile"/>), "$" and a value's name, else the path in the project's folder</param>
-public readonly record struct LinkStamp(string Key, long Length, long Ticks)
+internal readonly record struct LinkStamp(string Key, long Length, long Ticks)
 {
     public const string Primary = "@";
     public const string Data = "#";

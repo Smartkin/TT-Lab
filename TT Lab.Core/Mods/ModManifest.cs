@@ -13,7 +13,7 @@ namespace TT_Lab.Mods;
 // exported with, its packages (<id> and <id>.<package>), the releases of the game it installs on, the mods it depends on, the plugins whose
 // core parts it carries, its engine changes and what it has for each version of the game (informational). Read strictly (StrictJson): a key
 // this TT Lab doesn't know is refused, a newer format before anything else. Validate tells what's wrong with what was read
-public sealed class ModManifest
+internal sealed class ModManifest
 {
     public const int CurrentFormat = 1;
     public const string FileName = "manifest.json";
@@ -468,13 +468,13 @@ public sealed class ModManifest
 }
 
 // A mod a mod depends on, by its ID and the versions it takes (a VersionRange)
-public sealed record ModDependency(string Id, string Range);
+internal sealed record ModDependency(string Id, string Range);
 
 // A plugin whose core part a mod carries in its Folder (plugins/<id>), Sha256 the part's (Util.FileListing of plugin.json and the core's files)
-public sealed record ModPlugin(string Id, string Version, int PluginApi, string Folder, string Sha256)
+internal sealed record ModPlugin(string Id, string Version, int PluginApi, string Folder, string Sha256)
 {
     public static string FolderOf(string id) => ModPackageLayout.PluginsFolder + id;
 }
 
 // What a mod has of a version of the game: its overrides, its new assets and the chunks it changes
-public sealed record ModContents(int Overrides, int NewAssets, IReadOnlyList<string> Chunks);
+internal sealed record ModContents(int Overrides, int NewAssets, IReadOnlyList<string> Chunks);

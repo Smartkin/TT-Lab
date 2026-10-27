@@ -12,7 +12,7 @@ namespace TT_Lab.Discs;
 // What a disc's game files are, in one hash: the listing (Util.FileListing) of the files unpacking reads, paths in upper case with '/'
 // between their folders: the PS2 disc's archive (Crash6/Crash.BH and Crash.BD), every file under the Xbox disc's Startup, Levels, Extras and
 // Language. The same files are the same hash whatever they're read from and whatever their case
-public static class DiscFingerprint
+internal static class DiscFingerprint
 {
     private static readonly string[] Ps2Files = ["Crash6/Crash.BH", "Crash6/Crash.BD"];
     private static readonly string[] XboxFolders = ["STARTUP", "LEVELS", "EXTRAS", "LANGUAGE"];

@@ -12,7 +12,7 @@ namespace TT_Lab.Blueprints;
 // after every line, the states in the natural order of their names, UTF-8 without a byte order mark, through a temporary file moved into
 // place, so a layout is always the same bytes. Reading text that isn't JSON is a JsonException, JSON that isn't a layout an
 // InvalidDataException saying where; what a layout doesn't have (another key) is passed over
-public static class BlueprintLayoutFile
+internal static class BlueprintLayoutFile
 {
     public const string Extension = ".blab";
     public const int CurrentFormat = 1;

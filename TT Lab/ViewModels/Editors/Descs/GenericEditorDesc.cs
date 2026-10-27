@@ -5,4 +5,4 @@ using TT_Lab.ViewModels.Editors.PropertyGraph;
 
 namespace TT_Lab.ViewModels.Editors.Descs;
 
-public record GenericEditorDesc : EditorDesc;
+internal record GenericEditorDesc : EditorDesc;

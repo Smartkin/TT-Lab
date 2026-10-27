@@ -31,14 +31,14 @@ namespace TT_Lab.ViewModels;
 /// <summary>
 /// A collision surface to pick in the scenery mode's toolbar, with its editor color
 /// </summary>
-public sealed record CollisionSurfaceChoice(LabURI Uri, string Name, IBrush Swatch)
+internal sealed record CollisionSurfaceChoice(LabURI Uri, string Name, IBrush Swatch)
 {
     public override string ToString() => Name;
 }
 
 // The scenery mode: the scenery's placed meshes picked by their triangles and edited like instances, its collision's triangles selected,
 // moved, deleted, duplicated and put on other surfaces, placeholders and collision made at the cursor, collision made of meshes
-public partial class ViewportViewModel
+internal partial class ViewportViewModel
 {
     [Reactive(SetModifier = AccessModifier.Private)]
     private ViewportEditMode _editMode = ViewportEditMode.Instances;

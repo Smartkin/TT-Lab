@@ -4,7 +4,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="120"
-        x:Class="TT_Lab.Controls.UnsavedChangesDialogue"
+        x:Class="TT_Lab.Controls.UnsavedChangesDialogue" x:ClassModifier="internal"
         xmlns:viewmodels="clr-namespace:TT_Lab.ViewModels.ResourceTree"
         x:DataType="x:String"
         Title="Unsaved work!"

@@ -4,7 +4,7 @@ using Avalonia.Controls;
 
 namespace TT_Lab.Controls;
 
-public partial class BaseTextBox : TextBox
+internal partial class BaseTextBox : TextBox
 {
     public event EventHandler UndoPerformed;
     public event EventHandler RedoPerformed;

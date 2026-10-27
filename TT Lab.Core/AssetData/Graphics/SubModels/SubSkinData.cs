@@ -10,7 +10,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.SubItems;
 namespace TT_Lab.AssetData.Graphics.SubModels;
 
 [ReferencesAssets]
-public class SubSkinData : IDisposable
+internal class SubSkinData : IDisposable
 {
     public LabURI Material { get; set; }
     public List<Vertex> Vertexes { get; set; }

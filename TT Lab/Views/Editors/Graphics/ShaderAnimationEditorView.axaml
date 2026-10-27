@@ -6,7 +6,7 @@
              xmlns:labControls="clr-namespace:TT_Lab.Controls"
              x:DataType="graphics:ShaderAnimationEditorViewModel"
              mc:Ignorable="d" d:DesignWidth="420" d:DesignHeight="460"
-             x:Class="TT_Lab.Views.Editors.Graphics.ShaderAnimationEditorView">
+             x:Class="TT_Lab.Views.Editors.Graphics.ShaderAnimationEditorView" x:ClassModifier="internal">
     <UserControl.Styles>
         <!-- Track names gray out with the rest of their row, a text block has no disabled look of its own -->
         <Style Selector="Grid.track:disabled > TextBlock">

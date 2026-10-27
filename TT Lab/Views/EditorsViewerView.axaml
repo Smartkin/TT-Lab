@@ -7,7 +7,7 @@
              x:DataType="viewmodels:EditorsViewerViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              Focusable="True"
-             x:Class="TT_Lab.Views.EditorsViewerView">
+             x:Class="TT_Lab.Views.EditorsViewerView" x:ClassModifier="internal">
     <!-- Catches the shortcuts when the focus is on the editors' tab strip instead of within an editor -->
     <UserControl.KeyBindings>
         <KeyBinding Command="{Binding SaveActiveEditorCommand}" Gesture="Ctrl+S"/>

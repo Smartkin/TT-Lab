@@ -4,7 +4,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="120"
-        x:Class="TT_Lab.Controls.DeleteAssetDialogue"
+        x:Class="TT_Lab.Controls.DeleteAssetDialogue" x:ClassModifier="internal"
         xmlns:viewmodels="clr-namespace:TT_Lab.ViewModels.ResourceTree"
         Title="Delete this asset?"
         x:DataType="viewmodels:ResourceTreeElementViewModel"

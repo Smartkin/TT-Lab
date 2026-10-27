@@ -8,7 +8,7 @@ namespace TT_Lab.Controls;
 /// <summary>
 /// Asks whether a project an older TT Lab made gets migrated to this one's version to open it, closing it leaves the project as it is
 /// </summary>
-public partial class MigrationDialogue : Window
+internal partial class MigrationDialogue : Window
 {
     private bool _migrate;
 

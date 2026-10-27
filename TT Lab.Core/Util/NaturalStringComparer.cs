@@ -6,7 +6,7 @@ namespace TT_Lab.Util;
 /// <summary>
 /// Orders names by the numbers in them by their values ("Mesh 2" before "Mesh 10") and the rest without case
 /// </summary>
-public sealed class NaturalStringComparer : IComparer<string>
+internal sealed class NaturalStringComparer : IComparer<string>
 {
     public static readonly NaturalStringComparer Instance = new();
 

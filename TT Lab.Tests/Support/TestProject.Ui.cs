@@ -10,7 +10,7 @@ namespace TT_Lab.Tests.Support;
 // manager in the service locator the UI takes it from, and the project tree's rows, the Project Tree panel's in TT Lab
 public sealed partial class TestProject
 {
-    public ProjectTreeController Tree { get; private set; } = null!;
+    internal ProjectTreeController Tree { get; private set; } = null!;
 
     partial void Connecting() => CoreWiring.Connect();
 

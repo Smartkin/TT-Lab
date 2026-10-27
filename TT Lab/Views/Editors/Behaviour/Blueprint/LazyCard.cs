@@ -18,7 +18,7 @@ namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 /// large graph at once took most of the time opening its blueprint. Until then it's as big as the metrics make the card, and it puts the
 /// card's anchors where its connectors will, so the wires to and from it are where they'll be
 /// </summary>
-public sealed class LazyCard : Decorator
+internal sealed class LazyCard : Decorator
 {
     // From the card's top left corner: Nodify's container has a border of 1 around the card, a connector's thumb is 14 across, the input sits
     // 8 into the header and a row's pin 6 into its row, which is 6 into the card (StateCardView's Input, BodyRowView's Pin)

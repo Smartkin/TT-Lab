@@ -7,7 +7,7 @@
         xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
         x:DataType="viewModels:BuildDialogViewModel"
         mc:Ignorable="d" d:DesignWidth="520" d:DesignHeight="600"
-        x:Class="TT_Lab.Views.BuildDialogView"
+        x:Class="TT_Lab.Views.BuildDialogView" x:ClassModifier="internal"
         Title="Build..." Height="600" Width="520" MinHeight="400" MinWidth="420" WindowStartupLocation="CenterOwner">
     <controls:GroupBox>
         <Grid Margin="5" RowDefinitions="Auto,Auto,Auto,*,Auto">

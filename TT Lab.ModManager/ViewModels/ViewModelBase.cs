@@ -3,7 +3,7 @@ using ReactiveUI;
 
 namespace TT_Lab.ModManager.ViewModels;
 
-public abstract class ViewModelBase : ReactiveObject
+internal abstract class ViewModelBase : ReactiveObject
 {
     protected bool Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
     {

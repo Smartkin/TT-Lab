@@ -86,9 +86,10 @@ public class GsDrawingTests
     [InlineData(TwinShader.ProcessAfterAlphaTestFailed.RGB_ONLY, true, AlphaFailDraw.Apart)]
     [InlineData(TwinShader.ProcessAfterAlphaTestFailed.ZB_ONLY, false, AlphaFailDraw.LeftOut)]
     [InlineData(TwinShader.ProcessAfterAlphaTestFailed.ZB_ONLY, true, AlphaFailDraw.Apart)]
-    public void FailingFragmentsAreDrawnByWhatTheyWrite(TwinShader.ProcessAfterAlphaTestFailed fail, bool depthWrite, AlphaFailDraw draw)
+    public void FailingFragmentsAreDrawnByWhatTheyWrite(TwinShader.ProcessAfterAlphaTestFailed fail, bool depthWrite, object draw)
     {
-        Assert.Equal(draw, GsAlphaTest.FailDrawOf((int)TwinShader.AlphaTestMethod.GEQUAL, fail, depthWrite));
+        // An AlphaFailDraw, which is TT Lab's own: a test method is public
+        Assert.Equal((AlphaFailDraw)draw, GsAlphaTest.FailDrawOf((int)TwinShader.AlphaTestMethod.GEQUAL, fail, depthWrite));
         // Without a test or with one that can't fail nothing fails
         Assert.Equal(AlphaFailDraw.WithPassing, GsAlphaTest.FailDrawOf(-1, fail, depthWrite));
         Assert.Equal(AlphaFailDraw.WithPassing, GsAlphaTest.FailDrawOf((int)TwinShader.AlphaTestMethod.ALWAYS, fail, depthWrite));

@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views.Editors;
 
-public partial class ChunkEditorView : BurnBridgeControl<ChunkEditorViewModel>
+internal partial class ChunkEditorView : BurnBridgeControl<ChunkEditorViewModel>
 {
     public ChunkEditorView()
     {

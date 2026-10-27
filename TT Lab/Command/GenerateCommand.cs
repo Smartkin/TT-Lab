@@ -2,7 +2,7 @@
 
 namespace TT_Lab.Command
 {
-    public class GenerateCommand : ICommand
+    internal class GenerateCommand : ICommand
     {
         public event EventHandler? CanExecuteChanged;
 

@@ -3,7 +3,7 @@
              xmlns:blueprint="clr-namespace:TT_Lab.ViewModels.Editors.Behaviour.Blueprint"
              xmlns:views="clr-namespace:TT_Lab.Views.Editors.Behaviour.Blueprint"
              x:DataType="blueprint:CommandListViewModel"
-             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.CommandListView">
+             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.CommandListView" x:ClassModifier="internal">
     <!-- A body's commands: a line each committing on Enter, the last line a new one, or all of them as one text -->
     <UserControl.Styles>
         <Style Selector="Border.commandDrop">

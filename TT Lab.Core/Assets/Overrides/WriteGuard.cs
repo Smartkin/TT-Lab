@@ -12,7 +12,7 @@ namespace TT_Lab.Assets.Overrides;
 /// package (<see cref="ReadOnlyPackageException"/>), unless the game's packages are being unpacked (<see cref="RetailWrites.AllowAll"/>); in
 /// legacy mode it's done, and the game's asset whose file it is gets recorded once its file changed (<see cref="LegacyWrites"/>)
 /// </summary>
-public static class WriteGuard
+internal static class WriteGuard
 {
     // What reading wouldn't write back, told once per asset
     private static readonly ConcurrentDictionary<string, byte> Told = new(StringComparer.Ordinal);

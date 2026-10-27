@@ -10,7 +10,7 @@ namespace TT_Lab.Rendering;
 /// shader invocation group (NV_gpu_shader5, NVIDIA's drivers): the draws of one indirect draw can share a group, everywhere else that's
 /// undefined
 /// </summary>
-public sealed unsafe class BindlessTextures
+internal sealed unsafe class BindlessTextures
 {
     private readonly delegate* unmanaged<uint, uint, ulong> _getTextureSamplerHandle;
     private readonly delegate* unmanaged<ulong, void> _makeResident;

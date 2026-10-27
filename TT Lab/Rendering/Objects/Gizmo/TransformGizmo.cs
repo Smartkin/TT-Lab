@@ -3,7 +3,7 @@ using GlmSharp;
 
 namespace TT_Lab.Rendering.Objects.Gizmo;
 
-public enum GizmoHandle
+internal enum GizmoHandle
 {
     None,
     AxisX,
@@ -22,19 +22,19 @@ public enum GizmoHandle
     RingView,
 }
 
-public readonly record struct GizmoTransform(vec3 Position, quat Rotation, vec3 Scale);
+internal readonly record struct GizmoTransform(vec3 Position, quat Rotation, vec3 Scale);
 
 /// <summary>
 /// Steps drags snap to, counted from where the drag started. Moving snaps along the gizmo's axes and scaling snaps the factor the drag
 /// scales by
 /// </summary>
-public readonly record struct GizmoSnapping(float Translation, float RotationDegrees, float Scale);
+internal readonly record struct GizmoSnapping(float Translation, float RotationDegrees, float Scale);
 
 /// <summary>
 /// Translation, rotation and scale handles that get picked and dragged with the mouse. Picking and dragging happen on the UI thread
 /// while drawing happens on the render thread, the only state they share are a few plain values
 /// </summary>
-public sealed class TransformGizmo
+internal sealed class TransformGizmo
 {
     // How long the axes are on screen
     public const float SizeInPixels = 110.0f;

@@ -4,10 +4,10 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.Assets.Instance;
 
-public abstract class SerializableInstance : SerializableAsset
+internal abstract class SerializableInstance : SerializableAsset
 {
     public virtual bool IsInScenery => false;
-    protected override String SavePathInPackage => $"{Chunk}/{Type.Name}{LayoutPath}";
+    private protected override String SavePathInPackage => $"{Chunk}/{Type.Name}{LayoutPath}";
     private String LayoutPath => LayoutID == null ? "" : $"/Layout_{LayoutID}";
 
     protected SerializableInstance(LabURI package, UInt32 id, String name, String chunk, Int32? layId) : base(id, name, package, false, chunk)

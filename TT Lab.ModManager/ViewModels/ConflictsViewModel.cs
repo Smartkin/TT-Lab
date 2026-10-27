@@ -8,13 +8,13 @@ using TT_Lab.Mods.Install;
 namespace TT_Lab.ModManager.ViewModels;
 
 // A line of the Conflicts tab; a blocking one keeps the mods from being installed together
-public sealed record ConflictLine(string Text, bool IsBlocking);
+internal sealed record ConflictLine(string Text, bool IsBlocking);
 
 // The Conflicts tab. Until an install has put the mods the plan has together on the disc, the assets two or more of them change, worked out
 // from their packages' entries (their overrides' places); once one has (ModConflicts), every value two mods set and whose applies, the data
 // they replace, the changes passed over, the assets of one ID the install gave new IDs, and what keeps them from being installed together:
 // chunks at one path
-public sealed class ConflictsViewModel : ViewModelBase
+internal sealed class ConflictsViewModel : ViewModelBase
 {
     private const string OverridesFolder = "assets/";
 

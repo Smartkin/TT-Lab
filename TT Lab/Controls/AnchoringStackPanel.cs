@@ -12,7 +12,7 @@ namespace TT_Lab.Controls;
 /// scroll viewer only anchors on what's offered to it, with nothing but a struct's rows shown a list above them jumped them by the
 /// difference
 /// </summary>
-public class AnchoringStackPanel : StackPanel
+internal class AnchoringStackPanel : StackPanel
 {
     private readonly HashSet<Control> _offered = new(ReferenceEqualityComparer.Instance);
     private IScrollAnchorProvider? _anchors;

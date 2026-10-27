@@ -9,7 +9,7 @@ namespace TT_Lab.Tools.Engine.Components;
 // The decomp's sources at the commit this TT Lab pins, what Add Engine Sources copies into a project: GitHub's archive of the commit into
 // <user>/decomp/<commit>, checked by its tree hash (GitHub's archives aren't the same bytes every time, their files are). Installed when the
 // tree is there or next to the executable (CI's); a clone of the user's (Preferences > Engine, TT_LAB_DECOMP) gives the trees instead
-public sealed class DecompSourcesComponent : ToolComponent
+internal sealed class DecompSourcesComponent : ToolComponent
 {
     private readonly Func<EngineToolsOptions> _options;
 

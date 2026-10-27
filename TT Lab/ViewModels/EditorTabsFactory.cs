@@ -15,7 +15,7 @@ using TT_Lab.ViewModels.Composite;
 
 namespace TT_Lab.ViewModels;
 
-public class EditorTabsFactory : DockFactoryBase
+internal class EditorTabsFactory : DockFactoryBase
 {
     private static readonly FieldInfo? ActivationOrderField = typeof(DockControl).GetField("_activationOrder", BindingFlags.Instance | BindingFlags.NonPublic);
     

@@ -7,7 +7,7 @@ using TT_Lab.ViewModels;
 namespace TT_Lab.Controls;
 
 // Tools > Install the tools: the tools TT Lab installs, ticked or not, their states and sizes, and the install's progress
-public partial class InstallToolsDialogue : Window
+internal partial class InstallToolsDialogue : Window
 {
     public InstallToolsDialogue()
     {

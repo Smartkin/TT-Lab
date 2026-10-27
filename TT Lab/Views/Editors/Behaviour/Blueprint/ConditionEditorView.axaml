@@ -3,7 +3,7 @@
              xmlns:blueprint="clr-namespace:TT_Lab.ViewModels.Editors.Behaviour.Blueprint"
              xmlns:views="clr-namespace:TT_Lab.Views.Editors.Behaviour.Blueprint"
              x:DataType="blueprint:ConditionEditorViewModel"
-             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.ConditionEditorView">
+             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.ConditionEditorView" x:ClassModifier="internal">
     <!-- A body's head and values: a field commits on Enter or once it's left, a choice right away, each a step of the history -->
     <UserControl.Styles>
         <Style Selector="TextBlock.label">

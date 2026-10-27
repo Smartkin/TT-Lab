@@ -4,7 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              x:Name="Root"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Controls.LabeledTextBox">
+             x:Class="TT_Lab.Controls.LabeledTextBox" x:ClassModifier="internal">
     <DockPanel x:Name="ElementContainer">
         <Label x:Name="LblTextBoxName" DockPanel.Dock="Top" Content="{Binding TextBoxName, ElementName=Root}" HorizontalAlignment="Left" Margin="5" VerticalAlignment="Bottom"/>
         <TextBox

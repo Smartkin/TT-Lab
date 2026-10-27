@@ -1,6 +1,6 @@
 namespace TT_Lab.Services;
 
-public interface ITwinIdGeneratorService
+internal interface ITwinIdGeneratorService
 {
     uint GenerateTwinId();
 }

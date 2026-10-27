@@ -5,7 +5,7 @@ namespace TT_Lab.Util;
 /// shows changes (an item scrolled into a long list's recycled row). Making the views of a row again for every row scrolled in took most
 /// of the time scrolling a long list
 /// </summary>
-public interface IRecyclableView
+internal interface IRecyclableView
 {
     bool CanBeRecycled { get; }
 

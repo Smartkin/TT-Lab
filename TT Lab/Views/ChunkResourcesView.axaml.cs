@@ -10,7 +10,7 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views;
 
-public partial class ChunkResourcesView : ReactiveUserControl<ChunkResourcesViewModel>
+internal partial class ChunkResourcesView : ReactiveUserControl<ChunkResourcesViewModel>
 {
     // Each chunk keeps its view while its tab is open, building it again on every switch lost where it was scrolled to and took a while for
     // big chunks. The views go with their documents

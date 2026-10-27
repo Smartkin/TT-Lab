@@ -11,7 +11,7 @@ using TT_Lab.ViewModels;
 
 namespace TT_Lab.Tools.Discord;
 
-public enum PresenceConnection
+internal enum PresenceConnection
 {
     Off,
     Connecting,
@@ -22,7 +22,7 @@ public enum PresenceConnection
 // Shows what's done in TT Lab on the user's Discord profile while the preference is on. It looks at TT Lab every second, connects
 // when the preference gets turned on, tries again 5 minutes after Discord couldn't be reached or the connection got lost, and sends
 // a change at most every 4 seconds (Discord takes 5 updates in 20 seconds)
-public sealed class DiscordPresence : IDisposable
+internal sealed class DiscordPresence : IDisposable
 {
     public const string ApplicationId = "1558190952667947058";
     public const string LogoKey = "tt_lab_logo_512";

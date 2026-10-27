@@ -7,7 +7,7 @@ namespace TT_Lab.Project;
 /// The game's packages <see cref="ProjectManager.UnpackRetail"/> unpacks and where to: the ones a project lacks, or a fresh unpack of the
 /// game's files in a folder of its own (to compare a project's packages with, to build mods on)
 /// </summary>
-public sealed class RetailUnpack
+internal sealed class RetailUnpack
 {
     /// <summary>
     /// What unpacking writes. Unpacking a disc again gives the same files, unpacked with another version of TT Lab only while this is the
@@ -49,5 +49,5 @@ public sealed class RetailUnpack
 /// <param name="Packages">The names of the packages made, each with its <see cref="RetailManifest"/></param>
 /// <param name="DiscFolders">Where each unpacked version's game files are, the destination's disc folder when they were copied there</param>
 /// <param name="Releases">The release of each version unpacked from game files of a release TT Lab knows, read before they were copied</param>
-public sealed record RetailUnpacked(IReadOnlyList<string> Packages, IReadOnlyDictionary<GamePlatform, string> DiscFolders,
+internal sealed record RetailUnpacked(IReadOnlyList<string> Packages, IReadOnlyDictionary<GamePlatform, string> DiscFolders,
     IReadOnlyDictionary<GamePlatform, Mods.ReleaseRecord> Releases);

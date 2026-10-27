@@ -5,7 +5,7 @@ using Vector4 = Twinsanity.TwinsanityInterchange.Common.Vector4;
 
 namespace TT_Lab.Extensions
 {
-    public static class TwinsanityCommonExtensions
+    internal static class TwinsanityCommonExtensions
     {
         public static System.Numerics.Vector4 ToSystem(this Twinsanity.TwinsanityInterchange.Common.Vector4 twinVec)
         {

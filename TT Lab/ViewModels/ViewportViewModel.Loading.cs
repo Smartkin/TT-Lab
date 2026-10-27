@@ -9,7 +9,7 @@ namespace TT_Lab.ViewModels;
 
 // What the scene is loading, shown over the viewport in the game's font until it renders: the stage, what's being read or built and how
 // far along the building is
-public partial class ViewportViewModel
+internal partial class ViewportViewModel
 {
     public const string ReadingStage = "Reading assets";
     public const string StartingStage = "Starting the renderer";

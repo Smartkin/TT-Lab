@@ -6,7 +6,7 @@ using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 
-public partial class ConditionEditorView : UserControl
+internal partial class ConditionEditorView : UserControl
 {
     public ConditionEditorView()
     {

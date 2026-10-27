@@ -68,30 +68,31 @@ public sealed class ModPackageTests : IDisposable
         File.Delete(path);
     }
 
-    public static TheoryData<string, Func<ModManifest, IEnumerable<(string, byte[])>>, string> Refused => new()
+    // The manifest is the core's own, a theory's data and parameters are public: the entries are made of it as an object
+    public static TheoryData<string, Func<object, IEnumerable<(string, byte[])>>, string> Refused => new()
     {
-        { "no manifest", manifest => TestMods.Entries(manifest).Skip(1), "has no manifest.json" },
-        { "an entry the manifest has no place for", manifest => TestMods.Entries(manifest).Append(("readme.txt", [1])), "readme.txt isn't part of a mod package" },
-        { "another package's folder", manifest => TestMods.Entries(manifest).Append(("assets/PS2/x.json", [1])), "isn't in a folder of one of the mod's packages" },
-        { "a plugin it doesn't carry", manifest => TestMods.Entries(manifest).Append(("plugins/someone.fire/plugin.json", [1])), "isn't in the folder of a plugin" },
-        { "going up", manifest => TestMods.Entries(manifest).Append(($"assets/{TestMods.Id}/../../evil.txt", [1])), "folder named . or .." },
-        { "absolute", manifest => TestMods.Entries(manifest).Append(("/etc/evil", [1])), "is absolute" },
-        { "backslashes", manifest => TestMods.Entries(manifest).Append(($"assets\\{TestMods.Id}\\x.json", [1])), "has a '\\'" },
-        { "a drive", manifest => TestMods.Entries(manifest).Append(("C:/evil", [1])), "character Windows refuses" },
-        { "a name Windows drops the end of", manifest => TestMods.Entries(manifest).Append(($"assets/{TestMods.Id}/x. ", [1])), "ending with a dot or a space" },
-        { "too long", manifest => TestMods.Entries(manifest).Append(($"assets/{TestMods.Id}/{new string('x', 200)}", [1])), "longer than 200" },
-        { "two entries named alike", manifest => TestMods.Entries(manifest).Append(($"assets/{TestMods.Id}/Levels/beach/Beach.json", [1])), "differ only in their case" },
-        { "an entry twice", manifest => TestMods.Entries(manifest).Append(($"assets/{TestMods.Id}/levels/beach/Beach.json", [1])), "is there twice" },
-        { "a missing package file", manifest => TestMods.Entries(manifest).Where(entry => entry.Item1 != ModPackageLayout.PackageFileOf(TestMods.Id + ".Objects")), "has no assets/smartkin.beach-remix.Objects/smartkin.beach-remix.Objects.json" },
-        { "a missing preview", manifest => TestMods.Entries(manifest).Where(entry => entry.Item1 != ModPackageLayout.PreviewEntry), "has no preview.png" },
-        { "a plugin without its plugin.json", manifest => TestMods.Entries(manifest).Where(entry => entry.Item1 != "plugins/someone.water/plugin.json"), "has no plugins/someone.water/plugin.json" },
-        { "a missing binary patch", manifest => TestMods.Entries(manifest).Where(entry => entry.Item1 != "engine/SLES_525.68.ttpatch"), "has no engine/SLES_525.68.ttpatch" },
+        { "no manifest", manifest => TestMods.Entries((ModManifest)manifest).Skip(1), "has no manifest.json" },
+        { "an entry the manifest has no place for", manifest => TestMods.Entries((ModManifest)manifest).Append(("readme.txt", [1])), "readme.txt isn't part of a mod package" },
+        { "another package's folder", manifest => TestMods.Entries((ModManifest)manifest).Append(("assets/PS2/x.json", [1])), "isn't in a folder of one of the mod's packages" },
+        { "a plugin it doesn't carry", manifest => TestMods.Entries((ModManifest)manifest).Append(("plugins/someone.fire/plugin.json", [1])), "isn't in the folder of a plugin" },
+        { "going up", manifest => TestMods.Entries((ModManifest)manifest).Append(($"assets/{TestMods.Id}/../../evil.txt", [1])), "folder named . or .." },
+        { "absolute", manifest => TestMods.Entries((ModManifest)manifest).Append(("/etc/evil", [1])), "is absolute" },
+        { "backslashes", manifest => TestMods.Entries((ModManifest)manifest).Append(($"assets\\{TestMods.Id}\\x.json", [1])), "has a '\\'" },
+        { "a drive", manifest => TestMods.Entries((ModManifest)manifest).Append(("C:/evil", [1])), "character Windows refuses" },
+        { "a name Windows drops the end of", manifest => TestMods.Entries((ModManifest)manifest).Append(($"assets/{TestMods.Id}/x. ", [1])), "ending with a dot or a space" },
+        { "too long", manifest => TestMods.Entries((ModManifest)manifest).Append(($"assets/{TestMods.Id}/{new string('x', 200)}", [1])), "longer than 200" },
+        { "two entries named alike", manifest => TestMods.Entries((ModManifest)manifest).Append(($"assets/{TestMods.Id}/Levels/beach/Beach.json", [1])), "differ only in their case" },
+        { "an entry twice", manifest => TestMods.Entries((ModManifest)manifest).Append(($"assets/{TestMods.Id}/levels/beach/Beach.json", [1])), "is there twice" },
+        { "a missing package file", manifest => TestMods.Entries((ModManifest)manifest).Where(entry => entry.Item1 != ModPackageLayout.PackageFileOf(TestMods.Id + ".Objects")), "has no assets/smartkin.beach-remix.Objects/smartkin.beach-remix.Objects.json" },
+        { "a missing preview", manifest => TestMods.Entries((ModManifest)manifest).Where(entry => entry.Item1 != ModPackageLayout.PreviewEntry), "has no preview.png" },
+        { "a plugin without its plugin.json", manifest => TestMods.Entries((ModManifest)manifest).Where(entry => entry.Item1 != "plugins/someone.water/plugin.json"), "has no plugins/someone.water/plugin.json" },
+        { "a missing binary patch", manifest => TestMods.Entries((ModManifest)manifest).Where(entry => entry.Item1 != "engine/SLES_525.68.ttpatch"), "has no engine/SLES_525.68.ttpatch" },
         { "an invalid manifest", manifest => TestMods.Entries(TestMods.Changed(json => json["Id"] = "nobody")), "nobody isn't an ID" }
     };
 
     [Theory]
     [MemberData(nameof(Refused))]
-    public void WhatIsntAModPackageIsRefusedWithWhy(string name, Func<ModManifest, IEnumerable<(string, byte[])>> entries, string expected)
+    public void WhatIsntAModPackageIsRefusedWithWhy(string name, Func<object, IEnumerable<(string, byte[])>> entries, string expected)
     {
         using var zip = TestMods.RawZip(entries(TestMods.Manifest()));
 

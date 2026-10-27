@@ -7,7 +7,7 @@ namespace TT_Lab.Util;
 /// them up is scored, like code editors' quick open does: runs of matched characters, matches where words start (the text's start, after
 /// a separator, a capital after a small letter, a digit after a letter) and an early first match score more, skipped characters cost
 /// </summary>
-public static class FuzzyMatch
+internal static class FuzzyMatch
 {
     private const int Match = 16;
     private const int Consecutive = 12;

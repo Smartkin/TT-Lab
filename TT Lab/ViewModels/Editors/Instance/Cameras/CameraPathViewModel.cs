@@ -9,7 +9,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 
 namespace TT_Lab.ViewModels.Editors.Instance.Cameras
 {
-    public class CameraPathViewModel : BaseCameraViewModel
+    internal class CameraPathViewModel : BaseCameraViewModel
     {
         private BindableCollection<Vector4ViewModel> pathPoints;
         private BindableCollection<Vector2ViewModel> parameters;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -19,6 +20,9 @@ namespace TT_Lab.Plugins;
 // returned. An editor part failing fails its plugin, everything the plugin registered taken back
 internal static class PluginHost
 {
+    // The editor parts loaded, with their contexts: their project events follow the manager
+    private static readonly List<(PluginEntry Entry, EditorPluginContext Context)> EditorContexts = [];
+
     public static PluginCatalog Start(IServiceCollection services, PluginCatalog? catalog = null)
     {
         catalog ??= PluginCatalog.ForUser();
@@ -39,10 +43,39 @@ internal static class PluginHost
         return catalog;
     }
 
-    // The core parts' project events follow the manager once it's made
+    // The plugins' project events follow the manager once it's made: the core parts', then the editor parts'
     public static void FollowProjects(ProjectManager manager)
     {
         PluginCatalog.Current?.FollowProjects(manager);
+        manager.ProjectReady += project =>
+        {
+            foreach (var context in LoadedEditorContexts())
+            {
+                context.RaiseProjectOpened(project);
+            }
+        };
+        manager.ProjectClosing += () =>
+        {
+            if (manager.OpenedProject is not { } project)
+            {
+                return;
+            }
+
+            foreach (var context in LoadedEditorContexts())
+            {
+                context.RaiseProjectClosing(project);
+            }
+        };
+    }
+
+    // Of the editor parts still loaded: not of a plugin that failed since or that the process let go of (the tests')
+    private static List<EditorPluginContext> LoadedEditorContexts()
+    {
+        lock (EditorContexts)
+        {
+            return EditorContexts.Where(loaded => loaded.Entry.State == PluginState.Loaded && ReferenceEquals(PluginLoader.Find(loaded.Entry.Id), loaded.Entry))
+                .Select(loaded => loaded.Context).ToList();
+        }
     }
 
     internal static bool LoadEditor(PluginEntry entry, IServiceCollection services, string root)
@@ -60,10 +93,11 @@ internal static class PluginHost
             var assembly = PluginLoader.LoadEditorAssembly(entry);
             var collected = new ServiceCollection();
             var settings = entry.CoreContext?.Settings ?? new PluginSettings(Path.Combine(root, PluginCatalog.DataFolder, info.Id, PluginSettings.FileName));
+            var context = new EditorPluginContext(info, collected, settings);
             using (ExtensionLedger.EnterScope(info))
             {
                 var plugin = PluginLoader.MakeEntry<IEditorPlugin>(assembly, entry.Manifest!.Editor!.Entry, "editor");
-                plugin.Register(new EditorPluginContext(info, collected, settings));
+                plugin.Register(context);
                 ViewportObjectProviders.RegisterFrom(assembly);
                 LinkedFields.RegisterFrom(assembly);
                 collected.AddViewModels(assembly);
@@ -76,6 +110,11 @@ internal static class PluginHost
 
             Locator.CurrentMutable.RegisterViewsForViewModels(assembly);
             entry.State = PluginState.Loaded;
+            lock (EditorContexts)
+            {
+                EditorContexts.Add((entry, context));
+            }
+
             return true;
         }
         catch (Exception exception)

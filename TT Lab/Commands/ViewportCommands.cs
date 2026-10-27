@@ -50,7 +50,7 @@ public static class ViewportCommands
         Commands.Add(command, ExtensionLedger.OwnerOf(command.Run, command.AppliesTo, command.WhyDisabled, command.HeaderOf, command.IsChecked));
     }
 
-    public static IReadOnlyList<ViewportCommand> All
+    internal static IReadOnlyList<ViewportCommand> All
     {
         get
         {

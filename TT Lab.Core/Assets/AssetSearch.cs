@@ -11,18 +11,18 @@ namespace TT_Lab.Assets;
 /// The assets Open Asset (Ctrl+Shift+O) offers and the fuzzy search over them: every asset of the project but internal ones, folders, the
 /// disc's files and the resources of level chunks, which are edited in their chunk's scene; the default chunk's have editors of their own
 /// </summary>
-public sealed class AssetSearch
+internal sealed class AssetSearch
 {
     // Where a word of what's typed counts as much as in the name, the path only half
     private const int PathShare = 2;
 
-    public sealed record Entry(IAsset Asset, string Name, string Where)
+    internal sealed record Entry(IAsset Asset, string Name, string Where)
     {
         internal string NameLower { get; } = Name.ToLowerInvariant();
         internal string WhereLower { get; } = Where.ToLowerInvariant();
     }
 
-    public sealed record Found(Entry Entry, int Score);
+    internal sealed record Found(Entry Entry, int Score);
 
     private readonly List<Entry> _entries;
 

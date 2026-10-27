@@ -3,7 +3,7 @@
              xmlns:nodify="https://miroiu.github.io/nodify"
              xmlns:blueprint="clr-namespace:TT_Lab.ViewModels.Editors.Behaviour.Blueprint"
              x:DataType="blueprint:GroupFrameViewModel"
-             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.GroupFrameView">
+             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.GroupFrameView" x:ClassModifier="internal">
     <!-- Dragged by its header it moves the cards within it, Nodify's resize thumb resizes it -->
     <nodify:GroupingNode x:Name="Frame" ActualSize="{Binding Size, Mode=TwoWay}" CanResize="{Binding IsEditable}"
                          ResizeCompletedCommand="{Binding ResizedCommand}">

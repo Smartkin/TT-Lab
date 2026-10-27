@@ -6,7 +6,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 
 namespace TT_Lab.Assets.Instance
 {
-    public class Path : SerializableInstance
+    internal class Path : SerializableInstance
     {
         public override UInt32 Section => Constants.LAYOUT_PATHS_SECTION;
         public override String IconPath => "Path.png";

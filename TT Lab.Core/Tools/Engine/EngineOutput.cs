@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace TT_Lab.Tools.Engine;
 
-public enum EngineDiagnosticKind
+internal enum EngineDiagnosticKind
 {
     Error,
     Warning,
@@ -14,7 +14,7 @@ public enum EngineDiagnosticKind
 }
 
 // What printed it: the compiler (GCC), the linker, ninja, Python (a traceback, a script's SystemExit) or a tool's own line
-public enum EngineDiagnosticSource
+internal enum EngineDiagnosticSource
 {
     Compiler,
     Linker,
@@ -25,7 +25,7 @@ public enum EngineDiagnosticSource
 
 // One thing the engine's build said: its kind and message, the file, line and column it's about as printed (a path relative to the engine
 // folder or absolute; 0 for none), and the notes it comes with (GCC's include chain and function before it, its notes after it)
-public sealed record EngineDiagnostic(EngineDiagnosticKind Kind, EngineDiagnosticSource Source, string Message, string? File = null, int Line = 0, int Column = 0)
+internal sealed record EngineDiagnostic(EngineDiagnosticKind Kind, EngineDiagnosticSource Source, string Message, string? File = null, int Line = 0, int Column = 0)
 {
     public List<EngineDiagnostic> Notes { get; } = [];
 
@@ -39,7 +39,7 @@ public sealed record EngineDiagnostic(EngineDiagnosticKind Kind, EngineDiagnosti
 // global scope" lines and "required from" lines as notes of the diagnostic after them, the linker's lines (its places of undefined references
 // and the like, in the function it named on the line before, and its other "ld: ..." lines), collect2's, ninja's FAILED, "build stopped" and
 // "error" lines, and Python's traceback (its last line, at its last frame). Pure: the build logs what it gives
-public static class EngineOutput
+internal static class EngineOutput
 {
     private const string FileGroup = @"(?<file>(?:[A-Za-z]:)?[^:]+?)";
     private const string ObjectGroup = @"(?<object>(?:[A-Za-z]:)?[^:]+?\.(?:o|obj)|(?:[A-Za-z]:)?[^:]+?\.a\([^)]+\))";

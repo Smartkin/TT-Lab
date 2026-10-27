@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Editors.Instance;
 
 namespace TT_Lab.Views.Editors.Instance;
 
-public partial class ParticleTextureView : DocumentBaseView<ParticleTextureViewModel>
+internal partial class ParticleTextureView : DocumentBaseView<ParticleTextureViewModel>
 {
     // Keeps state of its own about what it shows
     public override bool CanBeRecycled => false;

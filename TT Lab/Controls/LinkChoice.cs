@@ -11,7 +11,7 @@ namespace TT_Lab.Controls;
 
 // A row of a tree of links to tick (Replace links, Replace everywhere): a part holding links, ticked when every link under it that can be is,
 // or one of the links. A link that can't be ticked says why
-public sealed class LinkChoice : INotifyPropertyChanged
+internal sealed class LinkChoice : INotifyPropertyChanged
 {
     private bool? _isChecked = false;
 

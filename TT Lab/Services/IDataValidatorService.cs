@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 
 namespace TT_Lab.Services;
 
-public interface IDataValidatorService : INotifyDataErrorInfo
+internal interface IDataValidatorService : INotifyDataErrorInfo
 {
     void RaiseErrorsChanged([CallerMemberName] string propertyName = "");
     void AddError(string propertyName, string message);

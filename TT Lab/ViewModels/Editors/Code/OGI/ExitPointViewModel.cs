@@ -8,7 +8,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.ViewModels.Editors.Code.OGI;
 
-public class ExitPointViewModel : Screen, IHaveParentEditor<OGIViewModel>, ISaveableViewModel<TwinExitPoint>
+internal class ExitPointViewModel : Screen, IHaveParentEditor<OGIViewModel>, ISaveableViewModel<TwinExitPoint>
 {
     private DirtyTracker _dirtyTracker;
     private UInt32 _parentJointIndex;

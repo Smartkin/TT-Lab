@@ -15,20 +15,20 @@ namespace TT_Lab.Project;
 /// A plugin a project needs as its file records it: its ID, its name to show, the newest version the project was written with and whether
 /// it's marked as needed by hand (a plugin whose assets the project doesn't have, Explicit) rather than for the project's assets of its types
 /// </summary>
-public sealed record ProjectPlugin(string Id, string Name, string Version, bool Explicit = false);
+internal sealed record ProjectPlugin(string Id, string Name, string Version, bool Explicit = false);
 
 /// <summary>
 /// A plugin the project needs once it's opened, and why, said as a clause: the project has assets of its types, marks it as needed, a mod
 /// carries it
 /// </summary>
-public sealed record PluginNeed(string Id, string Name, string Version, string Why);
+internal sealed record PluginNeed(string Id, string Name, string Version, string Why);
 
 /// <summary>
 /// A mod the plugins a project needs are looked for in: its name, the folder it's read from (its folder in the project's mods folder, or the
 /// one it's extracted into before it goes there), its manifest, whose <c>Plugins</c> are the core parts it carries, and whether its files are
 /// there yet (a package not extracted yet has its parts checked once they are, when they're loaded)
 /// </summary>
-public sealed record CarryingMod(string Name, string Folder, ModManifest Manifest, bool IsExtracted = true);
+internal sealed record CarryingMod(string Name, string Folder, ModManifest Manifest, bool IsExtracted = true);
 
 /// <summary>
 /// A need no loaded plugin meets that a mod's carried core part does once the user allows it to run: the part of the newest version meeting
@@ -47,7 +47,7 @@ internal sealed record CarriedNeed(PluginNeed Need, ModPlugin Part, CarryingMod 
 /// project checks that each is loaded at a version of the same major that isn't older (<see cref="WhyNotOpenable"/>): one version of a
 /// plugin per process, a newer one only loads after a restart
 /// </summary>
-public static class ProjectPlugins
+internal static class ProjectPlugins
 {
     /// <summary>
     /// The plugin of the asset's type is recorded the first time one of its assets is written, the project's file written with it (the open

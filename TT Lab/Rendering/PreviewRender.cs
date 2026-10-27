@@ -14,7 +14,7 @@ namespace TT_Lab.Rendering;
 /// Pictures of some of a scene's objects on their own: the rest hidden, the editor's visuals left out and the camera put at a three
 /// quarter view framing them. Runs on the render thread between two frames and puts everything back before the next
 /// </summary>
-public static class PreviewRender
+internal static class PreviewRender
 {
     // Where the camera looks from, relative to the objects' center
     private static readonly vec3 ViewDirection = new vec3(1.0f, 0.8f, 1.0f).Normalized;

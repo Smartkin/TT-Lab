@@ -21,7 +21,7 @@ namespace TT_Lab.Rendering;
 /// alpha a running mean of 16 entries' (0.5 - a/256), which makes it half as strong, all of it from 50 units on, the sky at the ramp's end
 /// </para>
 /// </summary>
-public sealed record GameFog(int Table, bool Xbox)
+internal sealed record GameFog(int Table, bool Xbox)
 {
     public const int Entries = 256;
     // The lens every camera of the game has (CameraLensNode::Construct)

@@ -14,7 +14,7 @@ namespace TT_Lab.AssetResolvers;
 // The items of a chunk's file TwinTech doesn't read, whatever section they're in: a plain BaseTwinItem or BaseTwinSection (what a section
 // makes of an ID it doesn't map), each a RawItem of its slot with its bytes (TwinTech's Write of it), listed in its chunk's resources after the
 // rest. Empty ones aren't kept: an item of no bytes or a section holding nothing, what TT Lab's builds write there anyway
-public sealed class RawItemResolver(ChunkFile file)
+internal sealed class RawItemResolver(ChunkFile file)
 {
     private readonly List<RawItem> _items = [];
 

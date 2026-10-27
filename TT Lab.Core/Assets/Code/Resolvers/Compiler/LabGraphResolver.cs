@@ -2,7 +2,7 @@ using Twinsanity.AgentLab.Resolvers.Interfaces.Compiler;
 
 namespace TT_Lab.Assets.Code.Resolvers.Compiler;
 
-public class LabGraphResolver : IGraphResolver
+internal class LabGraphResolver : IGraphResolver
 {
     private int _graphId;
     

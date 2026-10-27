@@ -7,7 +7,7 @@ using Avalonia.Markup.Xaml;
 
 namespace TT_Lab.Controls;
 
-public partial class LabeledCheckBox : UserControl
+internal partial class LabeledCheckBox : UserControl
 {
     public LabeledCheckBox()
     {

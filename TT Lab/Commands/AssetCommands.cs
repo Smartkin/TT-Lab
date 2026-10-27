@@ -52,7 +52,7 @@ public static class AssetCommands
         Commands.Add(command, ExtensionLedger.OwnerOf(command.Run, command.AppliesTo, command.WhyDisabled, command.HeaderOf, command.IsChecked));
     }
 
-    public static IReadOnlyList<AssetCommand> All
+    internal static IReadOnlyList<AssetCommand> All
     {
         get
         {

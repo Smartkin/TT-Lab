@@ -18,7 +18,7 @@ namespace TT_Lab.AssetData.Instance.Collision;
 /// the mesh, the rest made coarser by <see cref="CollisionSimplifier"/>
 /// </para>
 /// </summary>
-public static class CollisionBuilder
+internal static class CollisionBuilder
 {
     public const Single DefaultWeld = 1e-3f;
 
@@ -64,13 +64,13 @@ public static class CollisionBuilder
     /// <param name="Hulls">Meshes and parts of meshes made into their convex hulls</param>
     /// <param name="Coarsened">Meshes made coarser than the tolerance because the player would touch too many of their triangles</param>
     /// <param name="Covered">Parts of meshes left out because they lie on others (<see cref="DropCovered"/>)</param>
-    public sealed record Result(List<Vector3> Positions, List<(Int32 A, Int32 B, Int32 C)> Triangles, Int32 Skipped, Int32 Dropped, Int32 Sources = 0,
+    internal sealed record Result(List<Vector3> Positions, List<(Int32 A, Int32 B, Int32 C)> Triangles, Int32 Skipped, Int32 Dropped, Int32 Sources = 0,
         Int32 Hulls = 0, Int32 Coarsened = 0, Int32 Covered = 0);
 
     /// <param name="Places">Floor triangles where the player would touch the limit of triangles or more</param>
     /// <param name="Most">The most triangles the player would touch on any of them</param>
     /// <param name="Worst">Where on the floors the player would touch the most, none without floors</param>
-    public readonly record struct Crowding(Int32 Places, Int32 Most, Vector3? Worst = null);
+    internal readonly record struct Crowding(Int32 Places, Int32 Most, Vector3? Worst = null);
 
     /// <summary>
     /// The triangles of the sources (three corners each, counter-clockwise seen from outside) added to a collision of the positions and

@@ -8,7 +8,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.ViewModels.Editors.Code.OGI;
 
-public class JointViewModel : Screen, IHaveParentEditor<OGIViewModel>, ISaveableViewModel<TwinJoint>
+internal class JointViewModel : Screen, IHaveParentEditor<OGIViewModel>, ISaveableViewModel<TwinJoint>
 {
     private Vector4ViewModel _localTranslation = new();
     private Vector4ViewModel _localRotation = new();

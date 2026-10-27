@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace TT_Lab.Assets.Graphics;
 
-public record RenderBucket(uint Id, string Name, string Description);
+internal record RenderBucket(uint Id, string Name, string Description);
 
 /// <summary>
 /// The game's 28 render buckets (its DMA chain managers) a material's draws go into, drawn in bucket order. The names come from what
@@ -13,7 +13,7 @@ public record RenderBucket(uint Id, string Name, string Description);
 /// executable: the frame's setup and clear at the head of 0, the debug drawing in 4, a darkening pass in 21, the particle pages'
 /// shaders it makes itself in 22, the Distortion particles in 23 and the movies in 27
 /// </summary>
-public static class RenderBuckets
+internal static class RenderBuckets
 {
     public const uint Count = 28;
 

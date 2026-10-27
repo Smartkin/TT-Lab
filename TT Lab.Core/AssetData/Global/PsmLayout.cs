@@ -7,14 +7,14 @@ namespace TT_Lab.AssetData.Global;
 /// <summary>
 /// Where a part of a PSM is in the picture the editor shows
 /// </summary>
-public sealed record PsmPartPlace(int Index, int X, int Y, int Width, int Height);
+internal sealed record PsmPartPlace(int Index, int X, int Y, int Width, int Height);
 
 /// <summary>
 /// How a PSM's parts make up the picture shown. The game's pictures (the legal, loading, game over and credits screens, the gallery) are
 /// 8 tiles of 128x256 laid 4 across from the top left, the level titles one tile. Icons.psm is 40 icons of several sizes the HUD draws one
 /// at a time, so they're laid out on a sheet. Every part is kept upside down, like the fonts' pages
 /// </summary>
-public sealed class PsmLayout
+internal sealed class PsmLayout
 {
     public const int PictureColumns = 4;
     public const int SheetColumns = 8;

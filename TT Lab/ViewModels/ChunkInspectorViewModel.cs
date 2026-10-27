@@ -12,7 +12,7 @@ namespace TT_Lab.ViewModels;
 /// <summary>
 /// Inspector of the chunk whose scene is being edited
 /// </summary>
-public partial class ChunkInspectorViewModel : Document
+internal partial class ChunkInspectorViewModel : Document
 {
     [Reactive(SetModifier = AccessModifier.Private)]
     private DocumentNodeViewModel? _inspected;

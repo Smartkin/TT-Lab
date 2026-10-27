@@ -15,7 +15,7 @@ namespace TT_Lab.Mods.Export;
 // exported as, authors, description, the ranges it takes of the mods it depends on, the user packages it leaves out and the versions of the
 // game it names releases for (none chosen: every version it has something of). Read leniently, a key this TT Lab doesn't know left alone,
 // a value of another type refused; written after every export
-public sealed class ModInfo
+internal sealed class ModInfo
 {
     public const string FolderName = "mod";
     public const string FileName = "mod.json";

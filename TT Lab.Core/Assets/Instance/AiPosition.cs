@@ -6,7 +6,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 
 namespace TT_Lab.Assets.Instance
 {
-    public class AiPosition : SerializableInstance
+    internal class AiPosition : SerializableInstance
     {
         public override UInt32 Section => Constants.LAYOUT_AI_POSITIONS_SECTION;
         public override String IconPath => "AI_Position.png";

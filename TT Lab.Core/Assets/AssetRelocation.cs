@@ -20,7 +20,7 @@ namespace TT_Lab.Assets;
 /// Create Asset would make them, links to what moves follow it and copies of a set link to each other. See <see cref="MoveAsync"/> and
 /// <see cref="DuplicateAsync"/>
 /// </summary>
-public static partial class AssetRelocation
+internal static partial class AssetRelocation
 {
     /// <summary>
     /// Raised once assets moved or got copied, for what keeps their URIs elsewhere (the Prefabs panel's prefabs)

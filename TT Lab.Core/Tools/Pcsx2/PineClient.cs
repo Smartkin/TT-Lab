@@ -6,7 +6,7 @@ using System.Text;
 
 namespace TT_Lab.Tools.Pcsx2;
 
-public enum PineStatus : UInt32
+internal enum PineStatus : UInt32
 {
     Running = 0,
     Paused = 1,
@@ -16,13 +16,13 @@ public enum PineStatus : UInt32
 /// <summary>
 /// PCSX2 answers requests for memory with a failure until its virtual machine runs
 /// </summary>
-public sealed class PineRefusedException() : IOException("PCSX2 turned the request down");
+internal sealed class PineRefusedException() : IOException("PCSX2 turned the request down");
 
 /// <summary>
 /// PCSX2's remote control (PINE): a request is its whole size, an opcode and its arguments, an answer its size, 0 for success and
 /// the result. It reads and writes the game's memory while it runs. A Unix socket on Linux, a TCP port on Windows
 /// </summary>
-public sealed class PineClient(Stream stream) : IDisposable
+internal sealed class PineClient(Stream stream) : IDisposable
 {
     private const byte Read8 = 0;
     private const byte Read32 = 2;

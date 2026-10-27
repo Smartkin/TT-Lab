@@ -13,7 +13,7 @@ namespace TT_Lab.Controls;
 /// A line of text drawn with one of the game's fonts, its glyphs as tall as the line and the whole line made smaller when it doesn't fit.
 /// What the font has no glyph of, and what it draws as a controller button, is drawn with the application's font
 /// </summary>
-public sealed class GameText : Control
+internal sealed class GameText : Control
 {
     public static readonly StyledProperty<string?> TextProperty = AvaloniaProperty.Register<GameText, string?>(nameof(Text));
 

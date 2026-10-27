@@ -6,7 +6,7 @@ using System.Threading;
 
 namespace TT_Lab.Libraries;
 
-public static partial class Ps2ImageMaker
+internal static partial class Ps2ImageMaker
 {
     public static Progress StartPacking(string twinsPath, string imagePathName)
     {
@@ -44,7 +44,7 @@ public static partial class Ps2ImageMaker
         return prog;
     }
 
-    public enum ProgressState
+    internal enum ProgressState
     {
         Failed = -1,
         EnumFiles,
@@ -54,7 +54,7 @@ public static partial class Ps2ImageMaker
         Finished,
     }
 
-    public class Progress {
+    internal class Progress {
         public string File;
         public ProgressState ProgressS;
         public float ProgressPercentage;

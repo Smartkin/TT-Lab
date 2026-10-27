@@ -13,14 +13,14 @@ using DefaultHashes = Twinsanity.TwinsanityInterchange.Enumerations.DefaultHashe
 
 namespace TT_Lab.AssetData.Code;
 
-public struct JointAnimationSample
+internal struct JointAnimationSample
 {
     public (float, System.Numerics.Vector3) Translation;
     public (float, System.Numerics.Quaternion) Rotation;
     public (float, System.Numerics.Vector3) Scale;
 }
 
-public struct MorphAnimationSample
+internal struct MorphAnimationSample
 {
     public float Time;
     public float[] Weights;
@@ -29,7 +29,7 @@ public struct MorphAnimationSample
 /// <summary>
 /// One of an OGI's animations, kept the way the game stores it
 /// </summary>
-public class AnimationData
+internal class AnimationData
 {
     public AnimationData()
     {

@@ -7,7 +7,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM;
 
 namespace TT_Lab.AssetResolvers;
 
-public class DefaultParticleResolver(MaterialResolver materialResolver, TextureResolver textureResolver) : AssetResolver<ITwinDefaultParticle>
+internal class DefaultParticleResolver(MaterialResolver materialResolver, TextureResolver textureResolver) : AssetResolver<ITwinDefaultParticle>
 {
     public override void CreateAssetsFromChunk(ITwinSection chunk, Package package)
     {

@@ -6,7 +6,7 @@ namespace TT_Lab.Mods.Install;
 
 // The engine an install uses: none of the mods' (the disc's own executable), the engine changes of one mod (Mod, the last of its chain of
 // engine mods, which its own changes include), or a refusal naming the mods it's about
-public sealed class EngineChoice
+internal sealed class EngineChoice
 {
     private EngineChoice(ModManifest? mod, IReadOnlyList<ModManifest> chain, string? refusal, IReadOnlyList<string> mods)
     {
@@ -40,7 +40,7 @@ public sealed class EngineChoice
 // to be one chain of mods each built on the one before (its Engine.BasedOn: the mod's ID, the version and the source patch it was made on,
 // which its own changes include), and the last one's is used. Two engine mods not on one chain are refused, so is a chain whose mod is
 // enabled in another version, with other engine changes or made on another commit of the decomp
-public static class EngineChain
+internal static class EngineChain
 {
     public static EngineChoice Choose(IReadOnlyList<ModManifest> enabledInLoadOrder)
     {

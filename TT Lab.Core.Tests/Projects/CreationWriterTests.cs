@@ -91,7 +91,7 @@ public sealed class CreationWriterTests : IDisposable
 
         public override AbstractAssetData GetData() => new HeldData(this);
 
-        public override void Import()
+        internal override void Import()
         {
             importing.Set();
             release.Wait();

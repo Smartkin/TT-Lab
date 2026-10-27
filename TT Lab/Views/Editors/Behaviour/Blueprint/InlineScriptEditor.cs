@@ -28,7 +28,7 @@ namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 /// and redo what's typed while there's any, the document's history otherwise: its key bindings come before the tabs' (Avalonia asks the
 /// focused element's first), which would undo the document under what's typed
 /// </summary>
-public sealed class InlineScriptEditor : UserControl
+internal sealed class InlineScriptEditor : UserControl
 {
     private static readonly IImmutableSolidColorBrush FieldBackground = new ImmutableSolidColorBrush(Color.FromRgb(0x1E, 0x1E, 0x1E));
     private static readonly IImmutableSolidColorBrush FieldBorder = new ImmutableSolidColorBrush(Color.FromRgb(0x3C, 0x3C, 0x46));

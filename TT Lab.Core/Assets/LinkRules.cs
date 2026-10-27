@@ -18,7 +18,7 @@ namespace TT_Lab.Assets;
 /// The rules a link goes by, of which a check only asks for some (<see cref="FieldRule.WhyNot"/>)
 /// </summary>
 [Flags]
-public enum LinkChecks
+internal enum LinkChecks
 {
     None = 0,
     // The project has the asset, an empty link only goes where the field takes none
@@ -42,7 +42,7 @@ public enum LinkChecks
 /// <summary>
 /// Why a link can't take an asset: the check it failed and what to tell
 /// </summary>
-public sealed record LinkRefusal(LinkChecks Check, string Reason)
+internal sealed record LinkRefusal(LinkChecks Check, string Reason)
 {
     /// <summary>
     /// For a missing dependency, the package keeping the value, which depending on <see cref="Dependency"/> fixes it
@@ -58,7 +58,7 @@ public sealed record LinkRefusal(LinkChecks Check, string Reason)
 /// What a link field takes, read off the parameters its data gives its editors (<see cref="EditorParams"/>): the kind of asset, where
 /// they're looked for, what's left out and whether it takes none
 /// </summary>
-public sealed record FieldRule
+internal sealed record FieldRule
 {
     private static readonly ConcurrentDictionary<(Type Owner, PropertyInfo Property), FieldRule> Rules = new();
 
@@ -312,7 +312,7 @@ public sealed record FieldRule
 /// <summary>
 /// Where a link is kept, which the rules of what it takes go by: the asset holding it, the package keeping its value and the chunk it's in
 /// </summary>
-public sealed class HolderContext
+internal sealed class HolderContext
 {
     private readonly LevelChunk? _chunk;
     private readonly SerializableInstance? _instance;
@@ -421,7 +421,7 @@ public sealed class HolderContext
 /// What links take: the field rules of assets' data (<see cref="FieldRule.For"/>), the rules of the links kept elsewhere, and the
 /// package a link's value is kept in
 /// </summary>
-public static class LinkRules
+internal static class LinkRules
 {
     /// <summary>
     /// A state's child behaviour in a script

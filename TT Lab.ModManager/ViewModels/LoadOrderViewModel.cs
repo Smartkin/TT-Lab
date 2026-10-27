@@ -5,14 +5,14 @@ using TT_Lab.Mods.Install;
 namespace TT_Lab.ModManager.ViewModels;
 
 // A mod of the load order: the plan's version of it, and whether it's in only because others need it
-public sealed record LoadOrderItem(string Id, string Name, string Version, bool Pulled)
+internal sealed record LoadOrderItem(string Id, string Name, string Version, bool Pulled)
 {
     public string Text => Pulled ? $"{Name} {Version} (needed)" : $"{Name} {Version}";
 }
 
 // The enabled mods in the order they're installed in, the later ones' values winning: what they depend on first, else the player's order,
 // which dragging a mod (or moving it up and down) changes. A mod dropped above one it depends on snaps below it, and the reason is told
-public sealed class LoadOrderViewModel : ViewModelBase
+internal sealed class LoadOrderViewModel : ViewModelBase
 {
     private readonly ModManagerModel _model;
     private string _reasons = string.Empty;

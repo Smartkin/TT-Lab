@@ -7,7 +7,7 @@ namespace TT_Lab.Attributes;
 
 // Whether the game reads a field, by the field's owner (the object it's a property of) and what the owner is in: the editor grays the
 // field out while it doesn't ([ReadWhen])
-public interface IReadRule
+internal interface IReadRule
 {
     Type OwnerType { get; }
 
@@ -43,19 +43,19 @@ public sealed class ReadWhenAttribute : Attribute
 }
 
 // The camera rig's followers only take the rate with AtRate (CameraRig's FollowSubtype)
-public sealed class FollowRateRead : ReadRule<CameraSubBase>
+internal sealed class FollowRateRead : ReadRule<CameraSubBase>
 {
     protected override Boolean IsRead(CameraSubBase owner) => ((UInt32)owner.Follow & 3) == (UInt32)CameraSubBase.FollowMode.AtRate;
 }
 
 // A spline only takes the subtype's offset with TakesOffset (CameraSplineCamera::Read)
-public sealed class SplineOffsetRead : ReadRule<CameraSpline>
+internal sealed class SplineOffsetRead : ReadRule<CameraSpline>
 {
     protected override Boolean IsRead(CameraSpline owner) => (owner.SplineFlags & ITwinCamera.SplineCameraFlags.TakesOffset) != 0;
 }
 
 // The boss camera's curves are only read with Uses Distance Curves (BossCameraAt)
-public sealed class BossCurvesRead : ReadRule<BossCamera>
+internal sealed class BossCurvesRead : ReadRule<BossCamera>
 {
     protected override Boolean IsRead(BossCamera owner) => owner.UsesDistanceCurves;
 }

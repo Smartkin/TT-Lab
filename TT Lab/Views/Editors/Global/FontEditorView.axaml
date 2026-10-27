@@ -6,7 +6,7 @@
              xmlns:global="clr-namespace:TT_Lab.ViewModels.Editors.Global"
              x:DataType="global:FontEditorViewModel"
              mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="600"
-             x:Class="TT_Lab.Views.Editors.Global.FontEditorView">
+             x:Class="TT_Lab.Views.Editors.Global.FontEditorView" x:ClassModifier="internal">
     <DockPanel LastChildFill="True">
         <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0, 0, 0, 4">
             <TextBlock Text="Page" VerticalAlignment="Center" Margin="0, 0, 6, 0"/>

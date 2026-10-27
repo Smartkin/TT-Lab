@@ -2,7 +2,7 @@
 
 namespace TT_Lab.Project.Messages
 {
-    public class ChangeRenderCameraPositionMessage
+    internal class ChangeRenderCameraPositionMessage
     {
         public vec3 NewCameraPosition { get; set; }
     }

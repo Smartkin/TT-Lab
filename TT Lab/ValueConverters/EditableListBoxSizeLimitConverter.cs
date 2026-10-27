@@ -6,7 +6,7 @@ using Avalonia.Data.Converters;
 
 namespace TT_Lab.ValueConverters;
 
-public class EditableListBoxSizeLimitConverter : IMultiValueConverter
+internal class EditableListBoxSizeLimitConverter : IMultiValueConverter
 {
     public object? Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture)
     {

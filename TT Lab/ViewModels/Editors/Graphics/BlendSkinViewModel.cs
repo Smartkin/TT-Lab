@@ -14,7 +14,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.ViewModels.Editors.Graphics;
 
-public class BlendSkinViewModel : ResourceEditorViewModel
+internal class BlendSkinViewModel : ResourceEditorViewModel
 {
     private Single[] shapeWeights;
     private BlendSkinnedMesh _blendSkin;

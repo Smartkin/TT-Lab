@@ -6,7 +6,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.ViewModels.Composite
 {
-    public class Vector3ViewModel : Screen, ISaveableViewModel<Vector3>
+    internal class Vector3ViewModel : Screen, ISaveableViewModel<Vector3>
     {
         private float _x;
         private float _y;

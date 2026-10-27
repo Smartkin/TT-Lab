@@ -5,7 +5,7 @@
              xmlns:viewmodels="clr-namespace:TT_Lab.ViewModels.Editors"
              x:DataType="viewmodels:Vector2FieldViewModel"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="TT_Lab.Views.Editors.Vector2FieldView">
+             x:Class="TT_Lab.Views.Editors.Vector2FieldView" x:ClassModifier="internal">
     <UniformGrid Columns="2">
         <ContentControl Content="{Binding X}"/>
         <ContentControl Content="{Binding Y}"/>

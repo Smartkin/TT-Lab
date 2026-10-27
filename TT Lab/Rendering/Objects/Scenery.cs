@@ -8,7 +8,7 @@ using TT_Lab.Rendering.Services;
 
 namespace TT_Lab.Rendering.Objects;
 
-public class Scenery : Renderable
+internal class Scenery : Renderable
 {
     public Scenery(RenderContext context, MeshService meshService, SceneryData sceneryData) : base(context)
     {

@@ -10,7 +10,7 @@ using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
 namespace TT_Lab.Mods;
 
-public enum ModConflictKind
+internal enum ModConflictKind
 {
     /// <summary>
     /// Mods set one value to other values: the last one's applies
@@ -34,12 +34,12 @@ public enum ModConflictKind
 /// none for its data file), the mods (their names, in load order), the one whose change applies (none for a change passed over) and what
 /// happened
 /// </summary>
-public sealed record ModConflict(LabURI Asset, string AssetName, string Path, IReadOnlyList<string> Mods, string? Winner, ModConflictKind Kind, string Description);
+internal sealed record ModConflict(LabURI Asset, string AssetName, string Path, IReadOnlyList<string> Mods, string? Winner, ModConflictKind Kind, string Description);
 
 /// <summary>
 /// Chunks of one version at one path, of different packages: the build writes one of them
 /// </summary>
-public sealed record ChunkPathCollision(GamePlatform Version, string Path, IReadOnlyList<LayerAsset> Chunks)
+internal sealed record ChunkPathCollision(GamePlatform Version, string Path, IReadOnlyList<LayerAsset> Chunks)
 {
     public string Description => $"{string.Join(" and ", Chunks.Select(chunk => $"{chunk.Layer}'s {chunk.Name}"))} are chunks of {Version} at {Path}";
 }
@@ -49,7 +49,7 @@ public sealed record ChunkPathCollision(GamePlatform Version, string Path, IRead
 /// different layers (<see cref="ModIds"/>) with the IDs builds give the later layers' (<see cref="NewIds"/>), and what keeps them from being
 /// installed together, chunks at one path
 /// </summary>
-public sealed class ModConflictReport(IReadOnlyList<ModConflict> conflicts, IReadOnlyList<ChunkPathCollision> chunkPaths, IReadOnlyList<IdCollision> ids,
+internal sealed class ModConflictReport(IReadOnlyList<ModConflict> conflicts, IReadOnlyList<ChunkPathCollision> chunkPaths, IReadOnlyList<IdCollision> ids,
     IReadOnlyList<GivenId>? newIds = null)
 {
     public IReadOnlyList<ModConflict> Conflicts { get; } = conflicts;
@@ -79,7 +79,7 @@ public sealed class ModConflictReport(IReadOnlyList<ModConflict> conflicts, IRea
 /// together from its own files the way its layers are applied, what one mod sets over another's value or can't do after the mods before it
 /// told, and the data files mods replace compared; the IDs builds give the later layers' assets of one ID, and chunks at one path
 /// </summary>
-public static class ModConflicts
+internal static class ModConflicts
 {
     public static ModConflictReport Compute(TT_Lab.Project.Project project, IProgress<double>? progress = null, CancellationToken cancel = default)
     {

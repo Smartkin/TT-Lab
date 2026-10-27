@@ -4,7 +4,7 @@ using Silk.NET.Windowing;
 
 namespace TT_Lab.Rendering.Input;
 
-public class LabInputPlatform : IInputPlatform
+internal class LabInputPlatform : IInputPlatform
 {
     public Boolean IsApplicable(IView view) => view is Renderer;
 

@@ -7,7 +7,7 @@ using TT_Lab.ViewModels.Editors.PropertyGraph;
 
 namespace TT_Lab.ViewModels.Editors;
 
-public partial class DocumentModelViewModel : DocumentCompositeViewModel
+internal partial class DocumentModelViewModel : DocumentCompositeViewModel
 {
     [Reactive]
     private bool _isConstructible;
@@ -51,7 +51,7 @@ public partial class DocumentModelViewModel : DocumentCompositeViewModel
     private class NullConstructor;
 }
 
-public partial class DocumentModelConstructorViewModel(DocumentModelViewModel requester, Type typeToConstruct, string caption) : ReactiveObject
+internal partial class DocumentModelConstructorViewModel(DocumentModelViewModel requester, Type typeToConstruct, string caption) : ReactiveObject
 {
     [Reactive]
     private string _caption = caption;

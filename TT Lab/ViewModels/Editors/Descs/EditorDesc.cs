@@ -16,7 +16,7 @@ public abstract partial record EditorDesc
     /// </summary>
     public virtual bool ShowsInSidePane => false;
 
-    public DocumentNodeViewModel Construct()
+    internal DocumentNodeViewModel Construct()
     {
         var result = ConstructInternal();
         result.Orientation = OrientationOf(Node.Metadata?.Editable);

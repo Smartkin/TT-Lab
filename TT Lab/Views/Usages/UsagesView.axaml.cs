@@ -7,7 +7,7 @@ using TT_Lab.ViewModels.Usages;
 
 namespace TT_Lab.Views.Usages;
 
-public partial class UsagesView : ReactiveUserControl<UsagesViewModel>
+internal partial class UsagesView : ReactiveUserControl<UsagesViewModel>
 {
     public UsagesView()
     {

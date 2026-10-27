@@ -6,7 +6,7 @@ namespace TT_Lab.Util;
 /// Names typed into TT Lab are plain ASCII: the game keeps its names and paths a byte per character (TwinTech's <c>GameText</c>), the
 /// characters past that became '?' in its files and two names differing only in them got the same path
 /// </summary>
-public static class NameRules
+internal static class NameRules
 {
     public const string AsciiOnly = "can only have plain ASCII characters (letters, digits, spaces and the keyboard's symbols)";
 

@@ -11,7 +11,7 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.Util;
 
-public static class BufferGeneration
+internal static class BufferGeneration
 {
     
     public static MeshInfo GetPlaneBuffer(RenderContext renderContext)

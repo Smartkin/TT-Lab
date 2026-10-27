@@ -8,7 +8,7 @@ using TT_Lab.Util;
 
 namespace TT_Lab.Tools.Install;
 
-public enum ToolOutcome
+internal enum ToolOutcome
 {
     Installed,
     UpToDate,
@@ -19,10 +19,10 @@ public enum ToolOutcome
 }
 
 // What an install is at: the component, the step and how far along it is (none when that can't be told)
-public sealed record ToolInstallProgress(string Component, string Step, double? Fraction);
+internal sealed record ToolInstallProgress(string Component, string Step, double? Fraction);
 
 // A tool that couldn't be installed, and why
-public sealed class ToolInstallException : Exception
+internal sealed class ToolInstallException : Exception
 {
     public ToolInstallException(string message, Exception? inner = null) : base(message, inner)
     {
@@ -31,7 +31,7 @@ public sealed class ToolInstallException : Exception
 
 // Where tools go and how they're fetched: the user's tools root and the one next to the executable, the HTTP client (User-Agent TT-Lab, the
 // handler a test seam), the progress told and the components to install again even when they're up to date
-public sealed class ToolInstallContext : IDisposable
+internal sealed class ToolInstallContext : IDisposable
 {
     public const string LockFileName = ".tt-lab-install.lock";
     public const string DownloadsFolder = "downloads";

@@ -12,7 +12,7 @@ namespace TT_Lab.AssetData.Global;
 /// <summary>
 /// The PS2 memory card icon saves get (Startup\Crash.ico), kept as a TT Lab model file (<see cref="SaveIconTlm"/>) the Blender add-on edits
 /// </summary>
-public class SaveIconData : AbstractAssetData
+internal class SaveIconData : AbstractAssetData
 {
     public SaveIconData(IAsset asset) : base(asset)
     {

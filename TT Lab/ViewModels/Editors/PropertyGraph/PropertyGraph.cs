@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace TT_Lab.ViewModels.Editors.PropertyGraph;
 
-public class PropertyGraph
+internal class PropertyGraph
 {
     public event Action<PropertyChange>? Changed;
 
@@ -321,7 +321,7 @@ public class PropertyGraph
     }
 }
 
-public enum PropertyChangeKind
+internal enum PropertyChangeKind
 {
     Value,
     // An element put into the list at the index, its value is the new value
@@ -332,4 +332,4 @@ public enum PropertyChangeKind
 
 /// <param name="IsConsequence">Made by a linked field following another change (a trigger's kind following its header), part of that
 /// change's step</param>
-public record PropertyChange(PropertyNode Node, object? OldValue, object? NewValue, PropertyChangeKind Kind = PropertyChangeKind.Value, int Index = -1, bool IsConsequence = false);
+internal record PropertyChange(PropertyNode Node, object? OldValue, object? NewValue, PropertyChangeKind Kind = PropertyChangeKind.Value, int Index = -1, bool IsConsequence = false);

@@ -9,7 +9,7 @@ namespace TT_Lab.Rendering;
 /// taken through its clip matrix, which scales the camera's axes by the game's lens. <c>MainPass.vert</c> does the same with
 /// <see cref="ClipScale"/>, the methods here are what it does, for the tests
 /// </summary>
-public static class EnvironmentMapping
+internal static class EnvironmentMapping
 {
     // The follow camera's lens (g_DefaultFov, the field of view blender starts there and most of the game's cameras keep it) on the
     // PAL screen's 4:3 (NarrowAspect, a pixel aspect of 1): RenderView::SetProjection's cot(fov / 2) / aspect, cot(fov / 2) and

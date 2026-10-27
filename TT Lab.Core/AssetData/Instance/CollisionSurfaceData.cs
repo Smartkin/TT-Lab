@@ -15,7 +15,7 @@ using static Twinsanity.TwinsanityInterchange.Enumerations.Enums;
 namespace TT_Lab.AssetData.Instance;
 
 [ReferencesAssets]
-public class CollisionSurfaceData : AbstractAssetData
+internal class CollisionSurfaceData : AbstractAssetData
 {
     public const int MaxSurfaces = 128;
 
@@ -280,7 +280,7 @@ public class CollisionSurfaceData : AbstractAssetData
         return factory.GenerateSurface(ms);
     }
 
-    public override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
+    internal override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
         int? layoutId = null)
     {
         var assetManager = AssetManager.Get();

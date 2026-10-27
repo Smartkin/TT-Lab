@@ -11,7 +11,7 @@ namespace TT_Lab.Mods;
 // A mod package (.ttmod) read: a zip whose manifest is valid and whose entries are laid out as it says (ModPackageLayout), refused otherwise
 // with every problem found (ModPackageException). Mods are anyone's files: extracting one goes through SafeExtraction within Limits, and
 // reading an entry without extracting it is bounded too. Not to be used from two threads at once
-public sealed class ModPackage : IDisposable
+internal sealed class ModPackage : IDisposable
 {
     public const string Extension = ".ttmod";
     public const long MostManifestBytes = 4 << 20;
@@ -172,7 +172,7 @@ public sealed class ModPackage : IDisposable
 }
 
 // A file that isn't a mod package TT Lab reads, with everything wrong with it: an IOException like SafeExtraction's refusals
-public sealed class ModPackageException : IOException
+internal sealed class ModPackageException : IOException
 {
     public ModPackageException(string package, IReadOnlyList<string> problems)
         : base($"{package} isn't a mod package TT Lab reads: {string.Join("; ", problems)}")

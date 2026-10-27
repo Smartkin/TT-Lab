@@ -37,7 +37,7 @@ public static class AssetIcons
         }
     }
 
-    public static Bitmap Of(IAsset asset)
+    internal static Bitmap Of(IAsset asset)
     {
         for (var type = asset.GetType(); type != null; type = type.BaseType)
         {

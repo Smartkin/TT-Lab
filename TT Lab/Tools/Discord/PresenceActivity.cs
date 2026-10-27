@@ -9,7 +9,7 @@ namespace TT_Lab.Tools.Discord;
 
 // What Discord shows: the first line, the second (none leaves it out), when the timer started counting (none hides it) and the small
 // picture of the editor the second line is about (none without one)
-public sealed record PresenceActivity(string Details, string? State, DateTime? Start, string? SmallImage = null)
+internal sealed record PresenceActivity(string Details, string? State, DateTime? Start, string? SmallImage = null)
 {
     public const string Deciding = "Deciding on what mod to start creating...";
     public const string Making = "In the process of making the greatest mod!";

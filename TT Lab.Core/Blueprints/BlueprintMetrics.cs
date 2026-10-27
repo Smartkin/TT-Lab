@@ -5,7 +5,7 @@ namespace TT_Lab.Blueprints;
 
 // The geometry of a blueprint's cards, which the canvas's templates bind to: the sizes worked out here are the cards' own until a row is
 // expanded. Every height is even, so a card's middle is a whole pixel
-public static class BlueprintMetrics
+internal static class BlueprintMetrics
 {
     public const int CardWidth = 300;
     // Above the header and below the last row

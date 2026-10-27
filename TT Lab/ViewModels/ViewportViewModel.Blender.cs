@@ -10,7 +10,7 @@ using TT_Lab.ViewModels.Editors;
 namespace TT_Lab.ViewModels;
 
 // A chunk's scene edits its scenery in Blender, the scenery's model file (Edit in Blender)
-public partial class ViewportViewModel
+internal partial class ViewportViewModel
 {
     [Reactive(SetModifier = AccessModifier.Private)]
     private bool _hasSceneryToEdit;

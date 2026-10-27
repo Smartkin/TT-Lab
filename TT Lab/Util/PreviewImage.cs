@@ -10,7 +10,7 @@ namespace TT_Lab.Util;
 /// <summary>
 /// Small pictures cut out of a viewport's frame, for the prefabs
 /// </summary>
-public static class PreviewImage
+internal static class PreviewImage
 {
     public const int Size = 160;
 

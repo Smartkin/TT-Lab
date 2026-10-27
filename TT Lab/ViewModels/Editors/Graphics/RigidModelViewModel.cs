@@ -17,7 +17,7 @@ using Mesh = TT_Lab.Rendering.Objects.Mesh;
 
 namespace TT_Lab.ViewModels.Editors.Graphics
 {
-    public class RigidModelViewModel : ResourceEditorViewModel
+    internal class RigidModelViewModel : ResourceEditorViewModel
     {
         private Int32 _selectedMaterial;
         private String _materialName;

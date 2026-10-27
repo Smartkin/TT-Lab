@@ -9,7 +9,7 @@ namespace TT_Lab.Mods;
 // below 0.1.0) or '~' (up to the next minor). A pre-release only satisfies a range with a comparator of a pre-release of its own
 // MAJOR.MINOR.PATCH, so ^1.0.0 takes no 2.0.0-beta and >=1.0.0-beta.2 takes 1.0.0-rc.1 but no 1.1.0-alpha. Versions' numbers fit an int, so
 // ~1.2147483647.0 goes up to 2.0.0 and ^2147483647.0.0 takes every version from it
-public sealed class VersionRange
+internal sealed class VersionRange
 {
     private readonly (Operation Operation, SemVer Version)[] _comparators;
     private readonly string _text;

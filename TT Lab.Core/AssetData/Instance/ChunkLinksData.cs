@@ -14,7 +14,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.SM;
 namespace TT_Lab.AssetData.Instance;
 
 [ReferencesAssets]
-public class ChunkLinksData : AbstractAssetData
+internal class ChunkLinksData : AbstractAssetData
 {
     public ChunkLinksData(IAsset asset) : base(asset)
     {

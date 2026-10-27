@@ -8,7 +8,7 @@ namespace TT_Lab.Rendering.Passes;
 /// Editor volumes (triggers, cameras) are seen through, so they're drawn after the scene without writing depth: their insides first,
 /// then their outsides. Every pixel then blends in the same faces whatever order their triangles are in
 /// </summary>
-public class VolumePass(RenderContext context, string name, ShaderProgram program, TriangleFace culledFace) : RenderPass(context, name, program, TwinShader.Type.ColorOnly)
+internal class VolumePass(RenderContext context, string name, ShaderProgram program, TriangleFace culledFace) : RenderPass(context, name, program, TwinShader.Type.ColorOnly)
 {
     public override bool StartPass()
     {

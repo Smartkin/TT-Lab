@@ -7,7 +7,7 @@ using TT_Lab.ViewModels.Plugins;
 namespace TT_Lab.Controls;
 
 // Tools > Plugins...: the plugins TT Lab loaded or didn't and why, what each adds, installing, enabling, disabling and uninstalling them
-public partial class PluginsDialogue : Window
+internal partial class PluginsDialogue : Window
 {
     public PluginsDialogue()
     {

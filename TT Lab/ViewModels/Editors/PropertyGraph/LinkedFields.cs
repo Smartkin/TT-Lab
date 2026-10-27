@@ -10,10 +10,10 @@ using TT_Lab.Util;
 namespace TT_Lab.ViewModels.Editors.PropertyGraph;
 
 // A property of the owner following another field of the owner (its path from the owner, like [EditorLinkedField]'s) through the change
-public sealed record FieldLink(string Property, string LinkedField, IFieldChange Change);
+internal sealed record FieldLink(string Property, string LinkedField, IFieldChange Change);
 
 // The linked fields of a type of owner, which the data can't name itself: what its changes do is the editor's
-public interface ILinkedFieldSet
+internal interface ILinkedFieldSet
 {
     Type OwnerType { get; }
 
@@ -25,9 +25,13 @@ public abstract class LinkedFieldSet<TOwner> : ILinkedFieldSet where TOwner : cl
 {
     private readonly List<FieldLink> _links = [];
 
-    public Type OwnerType => typeof(TOwner);
+    internal Type OwnerType => typeof(TOwner);
 
-    public IReadOnlyList<FieldLink> Links => _links;
+    internal IReadOnlyList<FieldLink> Links => _links;
+
+    Type ILinkedFieldSet.OwnerType => OwnerType;
+
+    IReadOnlyList<FieldLink> ILinkedFieldSet.Links => Links;
 
     protected void Link(string property, string linkedField, IFieldChange change)
     {
@@ -38,7 +42,7 @@ public abstract class LinkedFieldSet<TOwner> : ILinkedFieldSet where TOwner : cl
 
 // The fields each property follows by the linked field sets: TT Lab's are found in its assembly, a plugin registers its own. A property gets
 // the links of the class it's shown for, else of its nearest base class with any (like ForeignPropertyAttributes)
-public static class LinkedFields
+internal static class LinkedFields
 {
     private static readonly object RegistrationLock = new();
     private static readonly RegistryEntries<ILinkedFieldSet> Entries = new();

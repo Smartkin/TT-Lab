@@ -6,7 +6,7 @@ using Silk.NET.OpenGL;
 
 namespace TT_Lab.Rendering.Shaders;
 
-public class ShaderProgram : IDisposable
+internal class ShaderProgram : IDisposable
 {
     private readonly RenderContext _context;
     private readonly uint _program;

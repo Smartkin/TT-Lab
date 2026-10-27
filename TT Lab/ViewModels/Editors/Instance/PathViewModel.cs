@@ -10,7 +10,7 @@ using Twinsanity.TwinsanityInterchange.Enumerations;
 
 namespace TT_Lab.ViewModels.Editors.Instance;
 
-public class PathViewModel : InstanceSectionResourceEditorViewModel
+internal class PathViewModel : InstanceSectionResourceEditorViewModel
 {
     private Enums.Layouts _layoutId;
     private BindableCollection<Vector4ViewModel> _points = new();

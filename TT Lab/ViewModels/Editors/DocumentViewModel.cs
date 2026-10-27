@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
@@ -25,10 +26,15 @@ namespace TT_Lab.ViewModels.Editors;
 
 public partial class DocumentViewModel : ReactiveObject
 {
+    // Made when they're first bound, like ReactiveUI's generated commands
+    private ReactiveCommand<Unit, Unit>? _inspectBackCommand;
+    private ReactiveCommand<Unit, Unit>? _inspectForwardCommand;
+    private ReactiveCommand<Unit, Unit>? _openSharedAssetCommand;
+
     /// <summary>
     /// Any document saved, what plays the project's files (PCSX2) builds them again
     /// </summary>
-    public static event Action<DocumentViewModel>? Saved;
+    internal static event Action<DocumentViewModel>? Saved;
 
     /// <summary>
     /// An asset got changed outside the chunks' documents (<see cref="TellChanged"/>): its own editor, an undo, its changes discarded. What
@@ -36,22 +42,22 @@ public partial class DocumentViewModel : ReactiveObject
     /// </summary>
     internal static event Action<IAsset>? AssetChanged;
 
-    public ReactiveLifecycle Lifecycle { get; } = new();
-    public DocumentRootViewModel Root { get; }
+    internal ReactiveLifecycle Lifecycle { get; } = new();
+    internal DocumentRootViewModel Root { get; }
     public IDocumentModel DocumentModel { get; }
-    public PropertyGraph.PropertyGraph PropertyGraph { get; }
-    public ViewportViewModel? Viewport { get; }
+    internal PropertyGraph.PropertyGraph PropertyGraph { get; }
+    internal ViewportViewModel? Viewport { get; }
 
-    public ReadOnlyObservableCollection<LabURI> Uris;
+    internal ReadOnlyObservableCollection<LabURI> Uris;
 
     /// <summary>
     /// Editors of the document's own asset that get a pane of their own next to the other editors: code and text, which need the room
     /// </summary>
-    public IReadOnlyList<DocumentNodeViewModel> SideEditors { get; }
+    internal IReadOnlyList<DocumentNodeViewModel> SideEditors { get; }
 
-    public bool HasSideEditors => SideEditors.Count > 0;
+    internal bool HasSideEditors => SideEditors.Count > 0;
 
-    public Avalonia.Controls.GridLength SidePaneWidth => HasSideEditors ? new Avalonia.Controls.GridLength(3, Avalonia.Controls.GridUnitType.Star) : new Avalonia.Controls.GridLength(0);
+    internal Avalonia.Controls.GridLength SidePaneWidth => HasSideEditors ? new Avalonia.Controls.GridLength(3, Avalonia.Controls.GridUnitType.Star) : new Avalonia.Controls.GridLength(0);
 
     private readonly HashSet<PropertyNode> _sideNodes = [];
 
@@ -61,14 +67,29 @@ public partial class DocumentViewModel : ReactiveObject
     private readonly HashSet<IAsset> _changedAssets = new(ReferenceEqualityComparer.Instance);
     private DocumentNodeViewModel? _highlightedNode;
 
-    [Reactive]
     private bool _isDirty;
 
-    [Reactive(SetModifier = AccessModifier.Private)]
+    internal bool IsDirty
+    {
+        get => _isDirty;
+        set => this.RaiseAndSetIfChanged(ref _isDirty, value);
+    }
+
     private bool _canUndo;
 
-    [Reactive(SetModifier = AccessModifier.Private)]
+    internal bool CanUndo
+    {
+        get => _canUndo;
+        private set => this.RaiseAndSetIfChanged(ref _canUndo, value);
+    }
+
     private bool _canRedo;
+
+    internal bool CanRedo
+    {
+        get => _canRedo;
+        private set => this.RaiseAndSetIfChanged(ref _canRedo, value);
+    }
 
     /// <summary>
     /// What the document's editors changed, every document keeps its own
@@ -77,40 +98,70 @@ public partial class DocumentViewModel : ReactiveObject
 
     private readonly ParticleSystemLinks _particleSystemLinks;
 
-    [Reactive]
     private bool _isReady;
 
-    [Reactive]
+    internal bool IsReady
+    {
+        get => _isReady;
+        set => this.RaiseAndSetIfChanged(ref _isReady, value);
+    }
+
     private DocumentNodeViewModel? _inspector;
+
+    internal DocumentNodeViewModel? Inspector
+    {
+        get => _inspector;
+        set => this.RaiseAndSetIfChanged(ref _inspector, value);
+    }
 
     private readonly InspectorTrail _inspectorTrail = new();
 
     /// <summary>
     /// The inspector's trail, what following links went through, the inspected node marked
     /// </summary>
-    [Reactive(SetModifier = AccessModifier.Private)]
     private IReadOnlyList<InspectorCrumb> _inspectorCrumbs = [];
 
-    [Reactive(SetModifier = AccessModifier.Private)]
+    internal IReadOnlyList<InspectorCrumb> InspectorCrumbs
+    {
+        get => _inspectorCrumbs;
+        private set => this.RaiseAndSetIfChanged(ref _inspectorCrumbs, value);
+    }
+
     private bool _canInspectBack;
 
-    [Reactive(SetModifier = AccessModifier.Private)]
+    internal bool CanInspectBack
+    {
+        get => _canInspectBack;
+        private set => this.RaiseAndSetIfChanged(ref _canInspectBack, value);
+    }
+
     private bool _canInspectForward;
+
+    internal bool CanInspectForward
+    {
+        get => _canInspectForward;
+        private set => this.RaiseAndSetIfChanged(ref _canInspectForward, value);
+    }
 
     /// <summary>
     /// The asset other chunks share that the inspected node is this chunk's version of, its own editor edits it for every chunk
     /// </summary>
-    [Reactive(SetModifier = AccessModifier.Private)]
     private IAsset? _inspectedSharedAsset;
 
-    public enum DocumentClosing
+    internal IAsset? InspectedSharedAsset
+    {
+        get => _inspectedSharedAsset;
+        private set => this.RaiseAndSetIfChanged(ref _inspectedSharedAsset, value);
+    }
+
+    internal enum DocumentClosing
     {
         CloseAndSave,
         CloseAndNotSave,
         DoNotClose,
     }
 
-    public DocumentViewModel(IDocumentModel documentModel, ViewportViewModel? viewport = null, ChunkOverrideSession? overrides = null)
+    internal DocumentViewModel(IDocumentModel documentModel, ViewportViewModel? viewport = null, ChunkOverrideSession? overrides = null)
     {
         _resourcesInDocument = new SourceCache<LabURI, String>(uri => uri);
         _resourcesInDocument.AddOrUpdate(LabURI.Empty);
@@ -366,7 +417,7 @@ public partial class DocumentViewModel : ReactiveObject
     /// <summary>
     /// The document's editor closed, its views stop following their assets
     /// </summary>
-    public void Close()
+    internal void Close()
     {
         lock (OpenChunkDocuments)
         {
@@ -411,9 +462,9 @@ public partial class DocumentViewModel : ReactiveObject
     /// <summary>
     /// Whether the node's editor is in the side pane, and so left out of the editors of what it's in
     /// </summary>
-    public bool ShowsInSidePane(PropertyNode node) => _sideNodes.Contains(node);
+    internal bool ShowsInSidePane(PropertyNode node) => _sideNodes.Contains(node);
 
-    public void Initialize()
+    internal void Initialize()
     {
         Lifecycle.Initialize();
         IsReady = true;
@@ -477,7 +528,7 @@ public partial class DocumentViewModel : ReactiveObject
     /// Inspects what got picked (in the scene, among the resources), the inspector's trail starts over. Picking what's already inspected
     /// keeps the trail
     /// </summary>
-    public void OpenInspector(PropertyNode? docToInspect, PropertyNode? focus = null)
+    internal void OpenInspector(PropertyNode? docToInspect, PropertyNode? focus = null)
     {
         if (docToInspect == null || Inspector?.Property != docToInspect)
         {
@@ -490,7 +541,7 @@ public partial class DocumentViewModel : ReactiveObject
     /// <summary>
     /// Inspects where a link of what's inspected leads, a step along the trail the inspector goes back on
     /// </summary>
-    public void FollowInInspector(PropertyNode node, PropertyNode? focus = null)
+    internal void FollowInInspector(PropertyNode node, PropertyNode? focus = null)
     {
         if (Inspector == null)
         {
@@ -504,20 +555,23 @@ public partial class DocumentViewModel : ReactiveObject
         ShowInInspector(node, focus);
     }
 
-    [ReactiveCommand(CanExecute = nameof(CanInspectBackChanges))]
-    public void InspectBack() => GoAlongTrail(trail => trail.Back());
+    internal void InspectBack() => GoAlongTrail(trail => trail.Back());
 
-    [ReactiveCommand(CanExecute = nameof(CanInspectForwardChanges))]
-    public void InspectForward() => GoAlongTrail(trail => trail.Forward());
+    internal ReactiveCommand<Unit, Unit> InspectBackCommand => _inspectBackCommand ??= ReactiveCommand.Create(InspectBack, CanInspectBackChanges);
 
-    public void InspectCrumb(InspectorCrumb crumb) =>
+    internal void InspectForward() => GoAlongTrail(trail => trail.Forward());
+
+    internal ReactiveCommand<Unit, Unit> InspectForwardCommand => _inspectForwardCommand ??= ReactiveCommand.Create(InspectForward, CanInspectForwardChanges);
+
+    internal void InspectCrumb(InspectorCrumb crumb) =>
         GoAlongTrail(trail => crumb.Index < trail.Nodes.Count && trail.Nodes[crumb.Index] == crumb.Node ? trail.GoTo(crumb.Index) : null);
+
+    internal ReactiveCommand<Unit, Unit> OpenSharedAssetCommand => _openSharedAssetCommand ??= ReactiveCommand.Create(OpenSharedAsset);
 
     /// <summary>
     /// The shared asset the inspector shows this chunk's version of, in its own editor
     /// </summary>
-    [ReactiveCommand]
-    public void OpenSharedAsset()
+    internal void OpenSharedAsset()
     {
         if (InspectedSharedAsset is { } shared)
         {
@@ -593,7 +647,7 @@ public partial class DocumentViewModel : ReactiveObject
     /// <summary>
     /// A resource of the chunk the document is of, where the chunk's resources have it: what the scene and the resources panel inspect
     /// </summary>
-    public PropertyNode? FindChunkResource(LabURI uri)
+    internal PropertyNode? FindChunkResource(LabURI uri)
     {
         if (DocumentModel is not LevelChunk)
         {
@@ -639,7 +693,7 @@ public partial class DocumentViewModel : ReactiveObject
         }
     }
 
-    public void AddResource(LabURI uri)
+    internal void AddResource(LabURI uri)
     {
         if (uri == LabURI.Empty)
         {
@@ -649,7 +703,7 @@ public partial class DocumentViewModel : ReactiveObject
         _resourcesInDocument.AddOrUpdate(uri);
     }
 
-    public void RemoveResource(LabURI? uri)
+    internal void RemoveResource(LabURI? uri)
     {
         if (uri == null || uri == LabURI.Empty)
         {
@@ -659,12 +713,12 @@ public partial class DocumentViewModel : ReactiveObject
         _resourcesInDocument.Remove((string)uri);
     }
 
-    public Boolean CanClose()
+    internal Boolean CanClose()
     {
         return Root.CanClose();
     }
 
-    public async Task<DocumentClosing> CanCloseDocument()
+    internal async Task<DocumentClosing> CanCloseDocument()
     {
         if (!Root.CanClose())
         {
@@ -759,7 +813,7 @@ public partial class DocumentViewModel : ReactiveObject
         IsDirty = carried.IsDirty;
     }
 
-    public void Save()
+    internal void Save()
     {
         var wasSaving = _isSaving;
         _isSaving = true;
@@ -807,12 +861,12 @@ public partial class DocumentViewModel : ReactiveObject
         Saved?.Invoke(this);
     }
 
-    public void Undo()
+    internal void Undo()
     {
         History.Undo();
     }
 
-    public void Redo()
+    internal void Redo()
     {
         History.Redo();
     }

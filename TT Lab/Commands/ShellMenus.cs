@@ -71,7 +71,7 @@ public static class ShellMenus
         Commands.Add(command, owner, idKey);
     }
 
-    public static IReadOnlyList<MenuCommand> All
+    internal static IReadOnlyList<MenuCommand> All
     {
         get
         {
@@ -90,7 +90,7 @@ public static class ShellMenus
 
 // Where an item of the shell's XAML goes: Menu on a submenu is the key its commands name, Group and Order on an item of one place it among
 // them (the lists of recent projects and closed editors)
-public sealed class ShellMenuPlacement
+internal sealed class ShellMenuPlacement
 {
     public static readonly AttachedProperty<string?> MenuProperty = AvaloniaProperty.RegisterAttached<ShellMenuPlacement, MenuItem, string?>("Menu");
     public static readonly AttachedProperty<string?> GroupProperty = AvaloniaProperty.RegisterAttached<ShellMenuPlacement, Control, string?>("Group");

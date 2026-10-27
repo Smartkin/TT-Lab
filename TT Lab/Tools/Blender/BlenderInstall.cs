@@ -13,7 +13,7 @@ namespace TT_Lab.Tools.Blender;
 /// The Blender TT Lab opens models in and installs the add-on into: the one the preferences name, else one on the path, the Flatpak,
 /// Steam's (in any of its libraries) or one of Program Files. The add-on needs Blender 4.5 or newer
 /// </summary>
-public sealed class BlenderInstall
+internal sealed class BlenderInstall
 {
     public const string FlatpakId = "org.blender.Blender";
     public static readonly Version Oldest = new(4, 5);

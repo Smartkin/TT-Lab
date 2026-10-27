@@ -11,7 +11,7 @@ namespace TT_Lab.Assets;
 /// TT Lab keeps an asset's name in its file name, and with them joined by underscores where two names of a kind would be the same. IDs
 /// without a name keep the names TT Lab gives them
 /// </summary>
-public static class RetailNames
+internal static class RetailNames
 {
     private static readonly ConcurrentDictionary<IReadOnlyDictionary<UInt32, string>, Dictionary<UInt32, string>> FileNames = new();
     private static readonly char[] NotInFileNames = ['/', '\\', ':', '*', '?', '"', '<', '>', '|'];

@@ -8,7 +8,7 @@ namespace TT_Lab.Util;
 
 // Finding the programs TT Lab starts (PCSX2, Blender, the code editor): on the PATH, as a Flatpak, and how a Flatpak gets started with the
 // folders it may read
-public static class ProgramSearch
+internal static class ProgramSearch
 {
     // The first of the names in a folder of the PATH (the environment's unless given), none when no folder has one. Names are tried as they
     // are, Windows' with their extension

@@ -38,7 +38,7 @@ public abstract class SideAsset : SerializableAsset
 
     public override UInt32 Section => 0;
 
-    public override IReadOnlyList<string> SidecarExtensions => [Extension];
+    internal override IReadOnlyList<string> SidecarExtensions => [Extension];
 
     public override AbstractAssetData GetData()
     {

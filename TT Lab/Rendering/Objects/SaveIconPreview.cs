@@ -19,7 +19,7 @@ namespace TT_Lab.Rendering.Objects;
 /// what PS2IODB's player makes of them, whose timing was compared with the PS2 BIOS: every shape times its weight over the weights'
 /// sum. The icon's texture is no asset, the texture service gets it under the icon's URI
 /// </summary>
-public sealed class SaveIconPreview : Renderable
+internal sealed class SaveIconPreview : Renderable
 {
     /// <summary>
     /// The browser plays this many of the animation's frames a second times the icon's speed, over and over

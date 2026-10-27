@@ -12,7 +12,7 @@ using TT_Lab.ViewModels.Panels;
 
 namespace TT_Lab.ViewModels;
 
-public class DockFactory : DockFactoryBase
+internal class DockFactory : DockFactoryBase
 {
     private const string DocumentsAreaPaneId = "DocumentsAreaPane";
     private const string DocumentsPaneId = "DocumentsPane";

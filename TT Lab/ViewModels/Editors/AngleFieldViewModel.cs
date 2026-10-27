@@ -14,7 +14,7 @@ namespace TT_Lab.ViewModels.Editors;
 /// the integer type the game has: 32 bit words are the signed number the game reads, 16 bit unsigned ones wrap around a turn and signed
 /// ones go the shorter way
 /// </summary>
-public partial class AngleFieldViewModel : DocumentDataViewModel<object>
+internal partial class AngleFieldViewModel : DocumentDataViewModel<object>
 {
     public const double UnitsPerTurn = 65536.0;
 

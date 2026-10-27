@@ -10,7 +10,7 @@ namespace TT_Lab.Assets.Overrides;
 /// What a layer has of its own in a document, by the paths of the current document the inspector shows them at, and what the layer below
 /// has at a path. Keyed lists line their elements up by key the way <see cref="LayerDiff"/> does
 /// </summary>
-public static class OwnValues
+internal static class OwnValues
 {
     public static OwnValueSet Of(JObject below, JObject current, ListRules rules, bool dataReplaced = false)
     {
@@ -160,7 +160,7 @@ public static class OwnValues
 /// <summary>
 /// A layer's own values by their paths in the current document (<see cref="OwnValues"/>)
 /// </summary>
-public sealed class OwnValueSet
+internal sealed class OwnValueSet
 {
     /// <summary>
     /// The values that differ from the layer below, what's under them too and the objects and lists they're in

@@ -18,7 +18,7 @@ public class PropertyNode
     private NodePresentation? _presentation;
     
     public event Action? Changed;
-    public event Action? ReadOnlyChanged;
+    internal event Action? ReadOnlyChanged;
     
     public string Name { get; }
 
@@ -53,7 +53,7 @@ public class PropertyNode
     /// <summary>
     /// What the node adds to its parent's path
     /// </summary>
-    public string Segment => _segment;
+    internal string Segment => _segment;
     public bool IsReadOnly
     {
         get => _isReadOnly;
@@ -71,7 +71,7 @@ public class PropertyNode
     /// <summary>
     /// What a linked field makes of how the node's editor shows (<see cref="NodePresentation"/>), none for the editor's own
     /// </summary>
-    public NodePresentation? Presentation
+    internal NodePresentation? Presentation
     {
         get => _presentation;
         set
@@ -86,9 +86,9 @@ public class PropertyNode
         }
     }
 
-    public PropertyGraph? Graph { get; private set; }
-    public object Target { get; internal set; }
-    public PropertyMetadata? Metadata { get; }
+    internal PropertyGraph? Graph { get; private set; }
+    internal object Target { get; set; }
+    internal PropertyMetadata? Metadata { get; }
     public int? Index { get; internal set; }
     public Type PropertyType { get; }
     public PropertyNode? Parent { get; private set; }
@@ -96,15 +96,15 @@ public class PropertyNode
 
     // How many times the children were made again for a value of another type (a camera subtype picked, or taken away with undo),
     // editors showing them make theirs again when it changes
-    public int ChildrenVersion { get; private set; }
-    public Action<PropertyNode, object?>? SetValueDelegate { get; init; }
-    public Func<PropertyNode, object>? GetValueDelegate { get; init; }
+    internal int ChildrenVersion { get; private set; }
+    internal Action<PropertyNode, object?>? SetValueDelegate { get; init; }
+    internal Func<PropertyNode, object>? GetValueDelegate { get; init; }
 
     // Setting the node sets its parent's value (a bit of flags): the parent's change is the one change, a click on a flag was two
     // steps to undo
-    public bool SetsParent { get; init; }
+    internal bool SetsParent { get; init; }
 
-    public PropertyNode(string name, string path, object target, PropertyMetadata? metadata = null, Type? specifiedType = null, int? index = null)
+    internal PropertyNode(string name, string path, object target, PropertyMetadata? metadata = null, Type? specifiedType = null, int? index = null)
     {
         Name = name;
         _initialPath = path;
@@ -233,7 +233,7 @@ public class PropertyNode
         return Graph[$"{Path}{(doIndexing ? "" : ".")}{path}"];
     }
 
-    public void AddChild(PropertyNode child)
+    internal void AddChild(PropertyNode child)
     {
         child.Parent = this;
         Children.Add(child);

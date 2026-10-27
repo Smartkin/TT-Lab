@@ -3,7 +3,7 @@ using TT_Lab.ViewModels.Editors.Instance;
 
 namespace TT_Lab.Views.Editors.Instance;
 
-public partial class ParticleGradientView : DocumentBaseView<ParticleGradientViewModel>
+internal partial class ParticleGradientView : DocumentBaseView<ParticleGradientViewModel>
 {
     // Keeps state of its own about what it shows
     public override bool CanBeRecycled => false;

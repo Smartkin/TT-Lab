@@ -10,7 +10,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 /// first without the indent they share), committed in their place (<see cref="BehaviourEdits.ReplaceCommands"/>, one step). Ctrl+Enter
 /// commits, Enter puts in a line
 /// </summary>
-public sealed class CommandsTextFieldViewModel : ScriptFieldViewModel
+internal sealed class CommandsTextFieldViewModel : ScriptFieldViewModel
 {
     public CommandsTextFieldViewModel(CommandListViewModel list) : base(list.Row, FragmentKind.Commands, true)
     {

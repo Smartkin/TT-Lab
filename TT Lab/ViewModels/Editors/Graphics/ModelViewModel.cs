@@ -16,7 +16,7 @@ using Mesh = TT_Lab.Rendering.Objects.Mesh;
 
 namespace TT_Lab.ViewModels.Editors.Graphics;
 
-public class ModelViewModel : ResourceEditorViewModel
+internal class ModelViewModel : ResourceEditorViewModel
 {
     private Mesh? _model;
 

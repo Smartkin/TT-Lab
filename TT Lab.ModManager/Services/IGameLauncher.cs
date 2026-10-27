@@ -7,7 +7,7 @@ using TT_Lab.Util;
 namespace TT_Lab.ModManager.Services;
 
 // Boots an image, PCSX2 in the app; tests give their own
-public interface IGameLauncher
+internal interface IGameLauncher
 {
     // Whether there's something to boot it with: Play asks for PCSX2's executable first when there isn't
     bool IsFound { get; }
@@ -17,7 +17,7 @@ public interface IGameLauncher
 
 // The settings' PCSX2, else the Flatpak or pcsx2-qt on the path (Pcsx2Install.Find), booting the image's own executable with the settings'
 // arguments: no patched executable, host file system or PINE, the image is the game
-public sealed class Pcsx2Launcher : IGameLauncher
+internal sealed class Pcsx2Launcher : IGameLauncher
 {
     public bool IsFound => Find(Arguments) != null;
 

@@ -8,7 +8,7 @@ using TT_Lab.ViewModels;
 
 namespace TT_Lab.Views;
 
-public partial class AboutView : ReactiveWindow<AboutViewModel>
+internal partial class AboutView : ReactiveWindow<AboutViewModel>
 {
     public AboutView()
     {

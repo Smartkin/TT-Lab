@@ -11,7 +11,7 @@ using Key = Silk.NET.Input.Key;
 
 namespace TT_Lab.Rendering.Input;
 
-public class LabKeyboard : IKeyboard, IDisposable
+internal class LabKeyboard : IKeyboard, IDisposable
 {
     private static readonly Key[] Keys = Enum.GetValues<Avalonia.Input.Key>().Select(ConvertKey)
         .Where(static x => x != Key.Unknown).Distinct().ToArray();

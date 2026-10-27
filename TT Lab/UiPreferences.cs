@@ -5,7 +5,7 @@ namespace TT_Lab;
 
 // The settings only TT Lab's editor reads, kept in the core's store and file (Preferences) under the keys they always had. Reading a key
 // runs the type initializer, which registers every default first; a value loaded before stays
-public static class UiPreferences
+internal static class UiPreferences
 {
     public static readonly string SillinessEnabled = Register("SillinessEnabled", true);
     public static readonly string ProjectsPath = Register("ProjectsPath", ManifestResourceLoader.GetPathInExe(""));

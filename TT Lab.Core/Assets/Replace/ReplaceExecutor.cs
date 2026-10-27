@@ -19,7 +19,7 @@ namespace TT_Lab.Assets.Replace;
 /// What replacing an asset everywhere did: the links replaced, the ones ticked that were left as they were (they changed or their holder
 /// got unsaved changes while the editors closed), and whether it was cancelled
 /// </summary>
-public sealed record ReplaceResult(int Replaced, IReadOnlyList<ReplaceUsage> Left, bool Cancelled)
+internal sealed record ReplaceResult(int Replaced, IReadOnlyList<ReplaceUsage> Left, bool Cancelled)
 {
     public static ReplaceResult Cancel { get; } = new(0, [], true);
 }
@@ -33,7 +33,7 @@ public sealed record ReplaceResult(int Replaced, IReadOnlyList<ReplaceUsage> Lef
 /// doesn't override in place. Every file goes through a journal, which takes everything back when a write fails and is kept as the last
 /// replace, which can be undone while nothing changed its files (<see cref="ReplaceJournal"/>)
 /// </summary>
-public static class ReplaceExecutor
+internal static class ReplaceExecutor
 {
     /// <summary>
     /// The assets whose links were replaced, or put back by undoing it (the Prefabs panel reads the prefabs again, the Blender link tells)

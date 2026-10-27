@@ -8,7 +8,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 
 namespace TT_Lab.ViewModels.Editors.Instance.Cameras
 {
-    public class BossCameraViewModel : BaseCameraViewModel
+    internal class BossCameraViewModel : BaseCameraViewModel
     {
         private Matrix4ViewModel worldToArena;
         private Matrix4ViewModel arenaToWorld;

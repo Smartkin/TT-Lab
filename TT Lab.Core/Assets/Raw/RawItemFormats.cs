@@ -40,7 +40,7 @@ public static class RawItemFormats
         ExtensionLedger.AddRegistry(nameof(RawItemFormats), id => Remove((string)id));
     }
 
-    public static IReadOnlyList<RawItemFormat> All => _formats;
+    internal static IReadOnlyList<RawItemFormat> All => _formats;
 
     public static void Register(RawItemFormat format)
     {
@@ -80,10 +80,10 @@ public static class RawItemFormats
         }
     }
 
-    public static RawItemFormat? Find(string id) => _formats.FirstOrDefault(format => format.Id == id);
+    internal static RawItemFormat? Find(string id) => _formats.FirstOrDefault(format => format.Id == id);
 
     // The format reading the items of the slot of the version's files, none when no format does
-    public static RawItemFormat? For(ChunkSlot slot, GamePlatform platform)
+    internal static RawItemFormat? For(ChunkSlot slot, GamePlatform platform)
     {
         return _formats.FirstOrDefault(format => PluginCallbacks.Call(OwnerOf(format), $"{format.Name}'s Reads", () => format.Reads(slot, platform), () => false));
     }

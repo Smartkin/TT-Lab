@@ -51,31 +51,31 @@ namespace TT_Lab.Project
         /// Project's Name
         /// </summary>
         [JsonProperty(Required = Required.Always)]
-        string Name { get; set; }
+        string Name { get; internal set; }
 
         /// <summary>
         /// Project's folder location
         /// </summary>
         [JsonProperty(Required = Required.Always)]
-        string Path { get; set; }
+        string Path { get; internal set; }
 
         /// <summary>
         /// PS2's disc content path, null for projects of only the Xbox version
         /// </summary>
         [JsonProperty(Required = Required.AllowNull)]
-        string? DiscContentPathPS2 { get; set; }
+        string? DiscContentPathPS2 { get; internal set; }
 
         /// <summary>
         /// XBox's disc content path, null for projects of only the PS2 version
         /// </summary>
         [JsonProperty(Required = Required.AllowNull)]
-        string? DiscContentPathXbox { get; set; }
+        string? DiscContentPathXbox { get; internal set; }
 
         /// <summary>
         /// Date and time when project was last modified
         /// </summary>
         [JsonProperty(Required = Required.Always)]
-        DateTime LastModified { get; set; }
+        DateTime LastModified { get; internal set; }
 
         /// <summary>
         /// Project's version
@@ -88,7 +88,7 @@ namespace TT_Lab.Project
         /// rather than read-only with the project's own package overriding them (<see cref="Assets.Overrides.PackageAccess"/>)
         /// </summary>
         [JsonProperty]
-        bool LegacyMode { get; set; }
+        bool LegacyMode { get; internal set; }
 
         /// <summary>
         /// Project's root file path
@@ -98,18 +98,18 @@ namespace TT_Lab.Project
         /// <summary>
         /// The overrides of the game's assets the project's own package has, read before the assets when the project opens
         /// </summary>
-        Assets.Overrides.OverrideStore Overrides { get; }
+        internal Assets.Overrides.OverrideStore Overrides { get; }
 
         /// <summary>
         /// The mods the project depends on, in the order their layers apply in (what each depends on before it), extracted read-only into
         /// the project's mods folder
         /// </summary>
-        System.Collections.Generic.IReadOnlyList<ProjectMod> Mods { get; }
+        internal System.Collections.Generic.IReadOnlyList<ProjectMod> Mods { get; }
 
         /// <summary>
         /// The mods' manifests and folders as the project read them, in the order of <see cref="Mods"/>
         /// </summary>
-        System.Collections.Generic.IReadOnlyList<LoadedMod> LoadedMods { get; }
+        internal System.Collections.Generic.IReadOnlyList<LoadedMod> LoadedMods { get; }
 
         /// <summary>
         /// Whether the project is put together of folders elsewhere (<see cref="ProjectComposition"/>, the ModManager's install): every
@@ -121,70 +121,76 @@ namespace TT_Lab.Project
         /// The folder of a package's files: assets/&lt;name&gt; for the project's own packages, mods/&lt;id&gt;/assets/&lt;name&gt; for a mod's
         /// (relative to the project's folder), the folders it's put together of for a composed project's (absolute)
         /// </summary>
-        string PackageRoot(LabURI package);
+        internal string PackageRoot(LabURI package);
 
         /// <summary>
         /// The mod a package is one of, none for the game's and the project's own packages
         /// </summary>
-        LoadedMod? ModOf(LabURI? package);
+        internal LoadedMod? ModOf(LabURI? package);
 
-        void CreateBasePackages();
+        /// <summary>
+        /// The version of the game an asset is of: its package's, the version that package was made on (what the project adds to one of the
+        /// game's chunks is of the chunk's version), PS2 when it can't tell
+        /// </summary>
+        Project.GamePlatform VersionOf(IAsset asset);
 
-        void CopyDiscContents();
+        internal void CreateBasePackages();
+
+        internal void CopyDiscContents();
 
         /// <summary>
         /// Unpacks PS2 assets data into project readable format
         /// </summary>
         /// <param name="gate">Keeps reading the chunks within the memory budget</param>
-        void UnpackAssetsPS2(MemoryGate gate);
+        internal void UnpackAssetsPS2(MemoryGate gate);
 
         /// <summary>
         /// Unpacks XBox assets data into project readable format
         /// </summary>
         /// <param name="gate">Keeps reading the chunks within the memory budget</param>
-        void UnpackAssetsXbox(MemoryGate gate);
+        internal void UnpackAssetsXbox(MemoryGate gate);
 
         /// <summary>
         /// Generates a specifically given chunk
         /// </summary>
         /// <param name="chunkUri">Chunk's URI</param>
         /// <param name="itemFactory">Factory to generate its data from (optional)</param>
-        void PackChunk(LabURI chunkUri, ITwinItemFactory? itemFactory = null);
+        internal void PackChunk(LabURI chunkUri, ITwinItemFactory? itemFactory = null);
 
         /// <summary>
         /// Packs all the assets back into Twinsanity's PS2 format
         /// </summary>
-        void PackAssetsPS2(Build.BuildProfile? profile = null);
+        internal void PackAssetsPS2(Build.BuildProfile? profile = null);
 
         /// <summary>
         /// Packs all the assets back into Twinsanity's XBox format
         /// </summary>
-        void PackAssetsXbox(Build.BuildProfile? profile = null);
+        internal void PackAssetsXbox(Build.BuildProfile? profile = null);
 
         /// <summary>
         /// Builds the version of the game the profile names without the chunks it leaves out
         /// </summary>
-        void Build(Build.BuildProfile profile);
+        internal void Build(Build.BuildProfile profile);
 
         /// <summary>
         /// Creates the BD/BH archives and the PS2 compatible ISO
         /// </summary>
-        void CreatePs2ArchivesAndIso();
+        internal void CreatePs2ArchivesAndIso();
 
         /// <summary>
         /// Puts the Xbox game together from the disc's files and the ones the last build wrote
         /// </summary>
-        void CreateXboxGame();
+        internal void CreateXboxGame();
 
         /// <summary>
         /// Dump on disk in JSON format
         /// </summary>
         /// <param name="isWritten">Assets written already, creating a project writes them as they get imported</param>
-        void Serialize(Func<IAsset, bool>? isWritten = null);
+        internal void Serialize(Func<IAsset, bool>? isWritten = null);
 
         /// <summary>
         /// Initializes project directories
         /// </summary>
-        void CreateProjectStructure();
+        internal void CreateProjectStructure();
     }
 }

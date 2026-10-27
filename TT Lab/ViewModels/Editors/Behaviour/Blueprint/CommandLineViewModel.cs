@@ -11,7 +11,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 /// A command of a body's row, coloured by its tokens; its tooltip is what hovering the command's name in the code says, worked out once
 /// it's shown, or over a reference what the reference finds (Ctrl+click opens it)
 /// </summary>
-public sealed partial class CommandLineViewModel : ReactiveObject, IReferenceLine
+internal sealed partial class CommandLineViewModel : ReactiveObject, IReferenceLine
 {
     private readonly PointedReference _pointed = new();
     private LazyTip? _tip;

@@ -10,7 +10,7 @@ namespace TT_Lab.Controls;
 /// Asks whether the core part of a plugin mods carry may run on this computer: the plugin, the mods carrying it and the SHA-256 of its part,
 /// which an answer allowing it is remembered for. Closing it doesn't allow it
 /// </summary>
-public partial class PluginConsentDialogue : Window
+internal partial class PluginConsentDialogue : Window
 {
     private bool _allowed;
 

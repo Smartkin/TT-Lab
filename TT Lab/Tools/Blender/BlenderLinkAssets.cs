@@ -33,7 +33,7 @@ namespace TT_Lab.Tools.Blender;
 /// once but written only when it saves, what it changes goes into the documents of the assets as steps of their histories
 /// (<see cref="LinkedDocuments"/>); dropped, what it didn't save goes
 /// </summary>
-public sealed class BlenderLinkAssets(BlenderLinkSession session)
+internal sealed class BlenderLinkAssets(BlenderLinkSession session)
 {
     /// <summary>
     /// Parameters of a texture made of Blender's picture: the SHA-256 of the PNG Blender sent, and of the PNG of the texture made of it.

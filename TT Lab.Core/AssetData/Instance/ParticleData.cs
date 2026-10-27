@@ -16,7 +16,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM;
 
 namespace TT_Lab.AssetData.Instance;
 
-public class ParticleData : AbstractAssetData
+internal class ParticleData : AbstractAssetData
 {
     // The game's tables of what the loaded chunks have (ReadMainParticleSection): systems past them are read and dropped, emitters
     // past them aren't read

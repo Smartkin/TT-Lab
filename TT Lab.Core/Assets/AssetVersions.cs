@@ -11,7 +11,7 @@ namespace TT_Lab.Assets;
 /// depending on the package that has it) but for game objects, their instances and behaviours: some behaviour commands differ between the
 /// versions, what runs them has to be of the version that plays it
 /// </summary>
-public static class AssetVersions
+internal static class AssetVersions
 {
     /// <summary>
     /// Whether assets of the kind are only used by their own version

@@ -12,7 +12,7 @@ using TT_Lab.ModManager.Views;
 
 namespace TT_Lab.ModManager;
 
-public sealed class App : Application
+internal sealed class App : Application
 {
     public override void Initialize()
     {

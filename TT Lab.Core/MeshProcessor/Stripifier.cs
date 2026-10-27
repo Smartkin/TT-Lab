@@ -17,7 +17,7 @@ namespace TT_Lab.MeshProcessor;
 /// on a triangle using the last sent vertex when there is one, which skips one vertex instead of two.
 /// A few variations of the greedy choices run and the one sending the fewest vertexes is kept
 /// </remarks>
-public static class Stripifier
+internal static class Stripifier
 {
     private readonly record struct Options(Boolean SwapToSaveLoneTriangles, Boolean JoinStrips);
 

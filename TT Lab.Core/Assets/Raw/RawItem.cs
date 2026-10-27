@@ -19,7 +19,7 @@ namespace TT_Lab.Assets.Raw;
 // unused section, the default chunk's collision), kept as its bytes in a .bin data file, named after its slot and listed in its chunk's
 // resources. The build leaves the factory's placeholder in its slot until the item is written back (its bytes replaced, or its decoded model
 // edited, RawItemFormats), so a project unpacked from the game builds the files it built before raw items were kept
-public sealed class RawItem : SerializableInstance
+internal sealed class RawItem : SerializableInstance
 {
     // No section of its own, its slot says where it goes: a number no item's section has, so what looks for a chunk's resource by its
     // section (the scenery's 0, the links' 5) never takes it

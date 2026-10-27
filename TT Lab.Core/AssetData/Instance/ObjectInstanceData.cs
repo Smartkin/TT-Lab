@@ -22,7 +22,7 @@ using Position = TT_Lab.Assets.Instance.Position;
 namespace TT_Lab.AssetData.Instance;
 
 [ReferencesAssets]
-public class ObjectInstanceData : AbstractAssetData
+internal class ObjectInstanceData : AbstractAssetData
 {
     private const Single DegreesPerUnit = 360.0f / 65536.0f;
     // The instance's attachments node keeps 16 linked instances (AttachmentsNode::MostLinked), the waypoints count their keys and
@@ -360,7 +360,7 @@ public class ObjectInstanceData : AbstractAssetData
         return factory.GenerateInstance(ms);
     }
 
-    public override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
+    internal override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
         int? layoutId = null)
     {
         if (layoutId is Constants.LEVEL_LAYOUT_6_SECTION)

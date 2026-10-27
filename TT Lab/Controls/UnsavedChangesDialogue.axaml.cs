@@ -10,11 +10,11 @@ using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Controls;
 
-public partial class UnsavedChangesDialogue : Window
+internal partial class UnsavedChangesDialogue : Window
 {
     OpenDialogueCommand.DialogueResult result;
 
-    public enum AnswerResult
+    internal enum AnswerResult
     {
         YES,
         DISCARD,

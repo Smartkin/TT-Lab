@@ -38,45 +38,45 @@ public class Project : IProject
     // 2.0.0 broke with 1.x without a migration: its projects are created again
     internal const string CURRENT_VERSION = "2.0.0";
 
-    public AssetManager AssetManager { get; private set; }
+    internal AssetManager AssetManager { get; private set; }
 
-    public Package BasePackage { get; private set; }
+    internal Package BasePackage { get; private set; }
 
-    public Package GlobalPackagePS2 { get; private set; }
+    internal Package GlobalPackagePS2 { get; private set; }
 
-    public Package GlobalPackageXbox { get; private set; }
+    internal Package GlobalPackageXbox { get; private set; }
 
-    public Package Ps2Package { get; private set; }
+    internal Package Ps2Package { get; private set; }
 
-    public Package XboxPackage { get; private set; }
+    internal Package XboxPackage { get; private set; }
 
     // Made once, with the project: without a setter it was never read back, every write of the project file got a new one
     [JsonProperty]
-    public Guid UUID { get; private set; }
+    internal Guid UUID { get; private set; }
 
-    public string Name { get; set; }
+    internal string Name { get; set; }
 
-    public string Path { get; set; }
+    internal string Path { get; set; }
 
-    public string? DiscContentPathPS2 { get; set; }
+    internal string? DiscContentPathPS2 { get; set; }
 
-    public string? DiscContentPathXbox { get; set; }
+    internal string? DiscContentPathXbox { get; set; }
 
-    public DateTime LastModified { get; set; }
+    internal DateTime LastModified { get; set; }
 
-    public string Version { get; private set; } = CURRENT_VERSION;
+    internal string Version { get; private set; } = CURRENT_VERSION;
 
     // A project's file without it was written before the game's packages were read-only, when TT Lab wrote them in place
-    public bool LegacyMode { get; set; } = true;
+    internal bool LegacyMode { get; set; } = true;
 
     // The release of the game each version's packages were unpacked from (RetailReleases.Read of its game files, the PS2 version's first),
     // what the project's mods install on: recorded when the project is made from the game's files and when a version is unpacked again, and
     // from the game's files the project has when it was made before they were recorded. A version made of files of no release TT Lab knows
     // has none, and neither has one made without its disc
     [JsonProperty]
-    public IReadOnlyList<ReleaseRecord> Releases { get; private set; } = [];
+    internal IReadOnlyList<ReleaseRecord> Releases { get; private set; } = [];
 
-    public ReleaseRecord? ReleaseOf(GamePlatform platform) => Releases.FirstOrDefault(release => release.Platform == platform.ToString());
+    internal ReleaseRecord? ReleaseOf(GamePlatform platform) => Releases.FirstOrDefault(release => release.Platform == platform.ToString());
 
     // The version's release in place of the one it had
     internal void RecordRelease(ReleaseRecord release)
@@ -88,14 +88,14 @@ public class Project : IProject
     // The mods the project depends on as its file lists them, in the order their layers apply in (what each depends on before it), each
     // extracted read-only into mods/<id> (LoadedMods once the project is read)
     [JsonProperty]
-    public IReadOnlyList<ProjectMod> Mods { get; internal set; } = [];
+    internal IReadOnlyList<ProjectMod> Mods { get; set; } = [];
 
     internal const string ModsFolder = "mods";
 
     // The plugins the project needs as its file records them (ProjectPlugins): the plugins of its assets' types, the ones marked as needed,
     // each at the newest version it was written with. Worked out again of the open project's assets whenever its file is written
     [JsonProperty]
-    public IReadOnlyList<ProjectPlugin> Plugins { get; internal set; } = [];
+    internal IReadOnlyList<ProjectPlugin> Plugins { get; set; } = [];
 
     // Assets are saved in parallel, the first of a plugin's type writes the project's file; marking a plugin changes what it records under it
     internal object ProjectFileLock { get; } = new();
@@ -105,20 +105,57 @@ public class Project : IProject
     internal ProjectComposition? Composition { get; private set; }
 
     [JsonIgnore]
-    public bool IsComposed => Composition != null;
+    internal bool IsComposed => Composition != null;
 
     // The mods' manifests and folders, read with the project. Replaced whole, assets read their paths in parallel
     [JsonIgnore]
-    public IReadOnlyList<LoadedMod> LoadedMods => _loadedMods;
+    internal IReadOnlyList<LoadedMod> LoadedMods => _loadedMods;
 
     private volatile IReadOnlyList<LoadedMod> _loadedMods = [];
+
+    // IProject is the project's plugin API (ProjectContext.Current), Project's own members are internal: an internal member doesn't implement an
+    // interface's, an explicit implementation hands each through
+    AssetManager IProject.AssetManager => AssetManager;
+    Package IProject.BasePackage => BasePackage;
+    Package IProject.GlobalPackagePS2 => GlobalPackagePS2;
+    Package IProject.GlobalPackageXbox => GlobalPackageXbox;
+    Package IProject.Ps2Package => Ps2Package;
+    Package IProject.XboxPackage => XboxPackage;
+    Guid IProject.UUID => UUID;
+    string IProject.Name { get => Name; set => Name = value; }
+    string IProject.Path { get => Path; set => Path = value; }
+    string? IProject.DiscContentPathPS2 { get => DiscContentPathPS2; set => DiscContentPathPS2 = value; }
+    string? IProject.DiscContentPathXbox { get => DiscContentPathXbox; set => DiscContentPathXbox = value; }
+    DateTime IProject.LastModified { get => LastModified; set => LastModified = value; }
+    string IProject.Version => Version;
+    bool IProject.LegacyMode { get => LegacyMode; set => LegacyMode = value; }
+    string IProject.ProjectPath => ProjectPath;
+    OverrideStore IProject.Overrides => Overrides;
+    IReadOnlyList<ProjectMod> IProject.Mods => Mods;
+    IReadOnlyList<LoadedMod> IProject.LoadedMods => LoadedMods;
+    bool IProject.IsComposed => IsComposed;
+    string IProject.PackageRoot(LabURI package) => PackageRoot(package);
+    LoadedMod? IProject.ModOf(LabURI? package) => ModOf(package);
+    GamePlatform IProject.VersionOf(IAsset asset) => VersionOf(asset);
+    void IProject.CreateBasePackages() => CreateBasePackages();
+    void IProject.CopyDiscContents() => CopyDiscContents();
+    void IProject.UnpackAssetsPS2(MemoryGate gate) => UnpackAssetsPS2(gate);
+    void IProject.UnpackAssetsXbox(MemoryGate gate) => UnpackAssetsXbox(gate);
+    void IProject.PackChunk(LabURI chunkUri, ITwinItemFactory? itemFactory) => PackChunk(chunkUri, itemFactory);
+    void IProject.PackAssetsPS2(BuildProfile? profile) => PackAssetsPS2(profile);
+    void IProject.PackAssetsXbox(BuildProfile? profile) => PackAssetsXbox(profile);
+    void IProject.Build(BuildProfile profile) => Build(profile);
+    void IProject.CreatePs2ArchivesAndIso() => CreatePs2ArchivesAndIso();
+    void IProject.CreateXboxGame() => CreateXboxGame();
+    void IProject.Serialize(Func<IAsset, bool>? isWritten) => Serialize(isWritten);
+    void IProject.CreateProjectStructure() => CreateProjectStructure();
     private volatile Dictionary<string, LoadedMod> _modPackages = new(StringComparer.Ordinal);
 
-    public LoadedMod? ModOf(LabURI? package) => package == null ? null : _modPackages.GetValueOrDefault(package.GetPackageName());
+    internal LoadedMod? ModOf(LabURI? package) => package == null ? null : _modPackages.GetValueOrDefault(package.GetPackageName());
 
     // A package's folder: the project's own packages' in its assets folder, a mod's in its folder, a composed project's game packages in the
     // unpack it's made of. The first two are relative to the project's folder, like the paths assets keep
-    public string PackageRoot(LabURI package)
+    internal string PackageRoot(LabURI package)
     {
         var name = package.GetPackageName();
         if (_modPackages.TryGetValue(name, out var mod))
@@ -242,16 +279,16 @@ public class Project : IProject
     [JsonIgnore]
     internal string? Location { get; set; }
 
-    public string ProjectPath => Location ?? System.IO.Path.Combine(Path, Name);
+    internal string ProjectPath => Location ?? System.IO.Path.Combine(Path, Name);
 
-    public OverrideStore Overrides { get; }
+    internal OverrideStore Overrides { get; }
 
     private ProjectAgentLab? _agentLab;
 
     // The AgentLab definitions of the project's scripts, the PS2 version's with what its engine sources add
     internal ProjectAgentLab AgentLab => LazyInitializer.EnsureInitialized(ref _agentLab, () => new ProjectAgentLab(this));
 
-    public Project()
+    internal Project()
     {
         LastModified = DateTime.Now;
         UUID = Guid.NewGuid();
@@ -259,7 +296,7 @@ public class Project : IProject
         Overrides = new OverrideStore(this);
     }
 
-    public Project(string name, string path, string? discContentPathPS2, string? discContentPathXbox) : this()
+    internal Project(string name, string path, string? discContentPathPS2, string? discContentPathXbox) : this()
     {
         Name = name;
         Path = path;
@@ -268,7 +305,7 @@ public class Project : IProject
         LegacyMode = NewProjectsAreLegacy;
     }
 
-    public void CreateProjectStructure()
+    internal void CreateProjectStructure()
     {
         System.IO.Directory.CreateDirectory(ProjectPath);
         System.IO.Directory.SetCurrentDirectory(ProjectPath);
@@ -302,12 +339,12 @@ public class Project : IProject
         }
     }
 
-    public void Serialize(Func<IAsset, bool>? isWritten = null) => Serialize(isWritten, true, null);
+    internal void Serialize(Func<IAsset, bool>? isWritten = null) => Serialize(isWritten, true, null);
 
     /// <param name="isWritten">Assets written already, which are left as they are</param>
     /// <param name="writeProjectFile">Whether the project's file is written too</param>
     /// <param name="tidiedPackages">The packages whose empty folders go, every package's when none are given</param>
-    public void Serialize(Func<IAsset, bool>? isWritten, bool writeProjectFile, IReadOnlySet<string>? tidiedPackages)
+    internal void Serialize(Func<IAsset, bool>? isWritten, bool writeProjectFile, IReadOnlySet<string>? tidiedPackages)
     {
         if (IsComposed)
         {
@@ -452,7 +489,7 @@ public class Project : IProject
     private static bool IsWindowsPath(string path) => path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':' || path.StartsWith(@"\\");
 
     // The manager opening it, else the one that opened the last project; without either the project is only the context's
-    public static void Deserialize(string projectPath, ProjectManager? manager = null)
+    internal static void Deserialize(string projectPath, ProjectManager? manager = null)
     {
         var pr = ReadProjectFile(projectPath);
         if (pr.Version != CURRENT_VERSION)
@@ -608,7 +645,7 @@ public class Project : IProject
         return assets.GetValueOrDefault(uri) as Package ?? throw new ProjectException($"The project has no package {uri.GetPackageName()}");
     }
 
-    public void CopyDiscContents()
+    internal void CopyDiscContents()
     {
         if (!string.IsNullOrEmpty(DiscContentPathPS2))
         {
@@ -641,7 +678,7 @@ public class Project : IProject
     }
 
     // The game's packages have the same names in every project, the project's own package is named after the project
-    public void CreateBasePackages()
+    internal void CreateBasePackages()
     {
         CreateProjectPackage();
         CreateRetailPackages();
@@ -650,7 +687,7 @@ public class Project : IProject
     /// <summary>
     /// The project's own package, named after the project, depending on the game's packages
     /// </summary>
-    public void CreateProjectPackage()
+    internal void CreateProjectPackage()
     {
         if (RetailPackages.WhyNotPackageName(Name) is { } why)
         {
@@ -670,7 +707,7 @@ public class Project : IProject
     /// The game's packages, a version's own on its global one. Unpacking a version turns its packages on, the Xbox version's are off until
     /// then, and a version unpacked without its disc has them off: they stay out of builds and of what new packages depend on
     /// </summary>
-    public void CreateRetailPackages()
+    internal void CreateRetailPackages()
     {
         GlobalPackagePS2 = new Package(RetailPackages.GlobalPs2);
         GlobalPackagePS2.RegenerateLinks();
@@ -694,7 +731,7 @@ public class Project : IProject
         AssetManager.AddAsset(XboxPackage);
     }
 
-    public void UnpackAssetsPS2(MemoryGate gate)
+    internal void UnpackAssetsPS2(MemoryGate gate)
     {
         // A version's packages are on when it's unpacked and off without its disc, whatever they were: each version's files are made of its
         // disc alone
@@ -714,7 +751,7 @@ public class Project : IProject
         UnpackAssets(GamePlatform.PS2, records.Select(record => new DiscFile(record.Path, () => PS2BD.ReadFile(archivePath, record))).ToList(), GlobalPackagePS2, Ps2Package, gate);
     }
 
-    public void UnpackAssetsXbox(MemoryGate gate)
+    internal void UnpackAssetsXbox(MemoryGate gate)
     {
         GlobalPackageXbox.Enabled = XboxPackage.Enabled = !string.IsNullOrEmpty(DiscContentPathXbox);
         if (string.IsNullOrEmpty(DiscContentPathXbox))
@@ -1032,7 +1069,7 @@ public class Project : IProject
         return chunk;
     }
 
-    public void PackChunk(LabURI chunkUri, ITwinItemFactory? itemFactory = null)
+    internal void PackChunk(LabURI chunkUri, ITwinItemFactory? itemFactory = null)
     {
         var chunk = AssetManager.GetAsset<LevelChunk>(chunkUri);
         var platform = VersionOf(chunk);
@@ -1142,7 +1179,7 @@ public class Project : IProject
     /// Behaviour commands of the version of the game the asset belongs to, the PS2 version's with what the open project's engine sources add
     /// (<see cref="ProjectAgentLab"/>): the only way editors and builds get them
     /// </summary>
-    public static string GetActionDefinitionsFile(IAsset? asset)
+    internal static string GetActionDefinitionsFile(IAsset? asset)
     {
         if (ProjectContext.Current is not Project project)
         {
@@ -1332,7 +1369,7 @@ public class Project : IProject
         section.Write(writer);
     }
 
-    public void PackAssetsPS2(BuildProfile? profile = null)
+    internal void PackAssetsPS2(BuildProfile? profile = null)
     {
         var total = Stopwatch.StartNew();
         // The engine first: its compile errors stop the build before the chunks and the long packing
@@ -1345,7 +1382,7 @@ public class Project : IProject
         Log.WriteLine($"The PS2 build took {total.Elapsed}");
     }
 
-    public void PackAssetsXbox(BuildProfile? profile = null)
+    internal void PackAssetsXbox(BuildProfile? profile = null)
     {
         var total = Stopwatch.StartNew();
         if (PackAssets(GamePlatform.Xbox, profile))
@@ -1356,7 +1393,7 @@ public class Project : IProject
         Log.WriteLine($"The Xbox build took {total.Elapsed}");
     }
 
-    public void Build(BuildProfile profile)
+    internal void Build(BuildProfile profile)
     {
         if (profile.Platform == GamePlatform.Xbox)
         {
@@ -1374,7 +1411,7 @@ public class Project : IProject
     /// they are. What the folder has of chunks and files the project no longer has (an install's of other mods) is taken out before the
     /// steps see the files. Cancelling stops before the next chunk or file
     /// </summary>
-    public string BuildFiles(GamePlatform platform, CancellationToken ct)
+    internal string BuildFiles(GamePlatform platform, CancellationToken ct)
     {
         if (!PackAssets(platform, null, ct, removesStaleFiles: true))
         {
@@ -1608,7 +1645,7 @@ public class Project : IProject
     /// Puts the Xbox game together in the build folder (<see cref="GetXboxGamePath"/>) of the disc's files and the ones the last build wrote,
     /// and makes its image
     /// </summary>
-    public void CreateXboxGame()
+    internal void CreateXboxGame()
     {
         if (string.IsNullOrEmpty(DiscContentPathXbox) || !System.IO.Directory.Exists(DiscContentPathXbox))
         {
@@ -1619,18 +1656,18 @@ public class Project : IProject
         WriteXboxImage(DiscContentPathXbox, GetBuildFilesPath(GamePlatform.Xbox), GetXboxGamePath(), System.IO.Path.Combine(ProjectPath, "build", "image", $"{Name} (Xbox).iso"));
     }
 
-    public string GetXboxGamePath() => System.IO.Path.Combine(ProjectPath, "build", "xbox", "game");
+    internal string GetXboxGamePath() => System.IO.Path.Combine(ProjectPath, "build", "xbox", "game");
 
     /// <summary>
     /// Where the PS2 version's disc is put together for its image: the disc folder stays the game's
     /// </summary>
-    public string GetPs2StagingPath() => System.IO.Path.Combine(ProjectPath, "build", "ps2", "disc");
+    internal string GetPs2StagingPath() => System.IO.Path.Combine(ProjectPath, "build", "ps2", "disc");
 
     /// <summary>
     /// Packs the last build's files into the PS2 version's archive and makes its image, staged in <see cref="GetPs2StagingPath"/>: with
     /// engine sources the engine is built first and its executable goes on the disc
     /// </summary>
-    public void CreatePs2ArchivesAndIso()
+    internal void CreatePs2ArchivesAndIso()
     {
         if (!HasPs2DiscContent())
         {
@@ -1688,7 +1725,7 @@ public class Project : IProject
     /// Crash6/Crash.BH and BD in the disc's case) and the replacements (a path on the disc to the file put there) in their place, put
     /// together in <paramref name="stagingFolder"/>. The disc's folder isn't written
     /// </summary>
-    public void WritePs2Image(string discFolder, string archivesFolder, string stagingFolder, string imagePath, IReadOnlyDictionary<string, string>? replacements = null,
+    internal void WritePs2Image(string discFolder, string archivesFolder, string stagingFolder, string imagePath, IReadOnlyDictionary<string, string>? replacements = null,
         CancellationToken ct = default)
     {
         if (!System.IO.Directory.Exists(archivesFolder))
@@ -1735,7 +1772,7 @@ public class Project : IProject
     /// Puts the Xbox version's game together in <paramref name="stagingFolder"/> of the disc's files and the build's
     /// (<paramref name="filesFolder"/>, laid out like the disc) in place of theirs, and makes its disc image. The disc's folder isn't written
     /// </summary>
-    public void WriteXboxImage(string discFolder, string filesFolder, string stagingFolder, string imagePath, CancellationToken ct = default)
+    internal void WriteXboxImage(string discFolder, string filesFolder, string stagingFolder, string imagePath, CancellationToken ct = default)
     {
         CheckImageReplaceable(imagePath);
         var phaseTimer = Stopwatch.StartNew();

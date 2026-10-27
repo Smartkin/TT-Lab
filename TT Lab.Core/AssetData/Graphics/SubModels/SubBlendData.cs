@@ -14,7 +14,7 @@ namespace TT_Lab.AssetData.Graphics.SubModels;
 /// the offsets of the shapes with its own scale
 /// </summary>
 [ReferencesAssets]
-public class SubBlendData : IDisposable
+internal class SubBlendData : IDisposable
 {
     public LabURI Material { get; set; }
     public List<Vertex> Vertexes { get; set; } = [];

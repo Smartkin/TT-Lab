@@ -16,7 +16,7 @@ using static Twinsanity.TwinsanityInterchange.Enumerations.Enums;
 namespace TT_Lab.AssetData.Graphics;
 
 [ReferencesAssets]
-public class LodModelData : AbstractAssetData
+internal class LodModelData : AbstractAssetData
 {
     [System.Text.Json.Serialization.JsonConstructor]
     private LodModelData() : base(null) { Type = LodType.SquaredDistances; }
@@ -48,7 +48,7 @@ public class LodModelData : AbstractAssetData
     [System.Text.Json.Serialization.JsonIgnore]
     public List<LabURI> Meshes { get; set; }
 
-    public override String GetStringified()
+    internal override String GetStringified()
     {
         var result = new StringBuilder();
         result.AppendLine(MinDrawDistance.ToString());
@@ -65,7 +65,7 @@ public class LodModelData : AbstractAssetData
     }
 
     // Its distances and what its meshes are made of
-    public override Byte[] GetFingerprint()
+    internal override Byte[] GetFingerprint()
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
@@ -147,7 +147,7 @@ public class LodModelData : AbstractAssetData
         return factory.GenerateLOD(ms);
     }
 
-    public override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
+    internal override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
         int? layoutId = null)
     {
         var assetManager = AssetManager.Get();

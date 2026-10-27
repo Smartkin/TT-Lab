@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Editors.Graphics;
 
 namespace TT_Lab.Views.Editors.Graphics;
 
-public partial class ModelView : BurnBridgeControl<ModelViewModel>
+internal partial class ModelView : BurnBridgeControl<ModelViewModel>
 {
     public ModelView()
     {

@@ -51,7 +51,7 @@ public sealed class TestChunks(TestProject project, GamePlatform platform)
     /// A level chunk at the path in the package, named after its last folder: a scenery of one triangle of collision on the surface (the
     /// version's default chunk's floor when none is given), links and particles without any. Not put into the project's tree
     /// </summary>
-    public LevelChunk MakeLevel(string path, Package package, CollisionSurface? surface = null)
+    internal LevelChunk MakeLevel(string path, Package package, CollisionSurface? surface = null)
     {
         var chunk = project.Add(new LevelChunk { AdditionalPath = path }, path.Split('/')[^1], package: package);
         chunk.ChunkResources.Add(AddScenery(path, package, surface ?? Surface()).URI);

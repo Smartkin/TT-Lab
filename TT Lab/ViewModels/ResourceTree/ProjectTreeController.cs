@@ -13,7 +13,7 @@ namespace TT_Lab.ViewModels.ResourceTree;
 // The project tree's rows: the top ones (FullProjectTree) and what the tree shows of them (ProjectTree, the folders holding a search's
 // matches), following the core's folder model (ProjectFolders) on the thread changing it. TT Lab has one, the Project Tree panel's; it
 // listens to the folder model until it's disposed, so a test disposes its own
-public sealed class ProjectTreeController : IDisposable
+internal sealed class ProjectTreeController : IDisposable
 {
     private readonly IEventAggregator _eventAggregator;
     private readonly object _treeLock = new();

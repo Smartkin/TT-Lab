@@ -14,7 +14,7 @@ namespace TT_Lab.Project.Prefabs;
 /// What the prefabs need of a chunk's document, which the core's <see cref="PrefabLibrary"/> knows nothing of: what its selection can be
 /// saved as, whether the chunk has the resource a prefab goes into, and putting an element into its list
 /// </summary>
-public static class PrefabPlacement
+internal static class PrefabPlacement
 {
     /// <summary>
     /// What the selection in a chunk's document can be saved as: the resource's node in the document and the element of it the selection

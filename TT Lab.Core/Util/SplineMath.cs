@@ -3,7 +3,7 @@ using GlmSharp;
 
 namespace TT_Lab.Util;
 
-public static class SplineMath
+internal static class SplineMath
 {
     /// <summary>
     /// Samples the uniform cubic B-spline the game moves paths along. Every segment is shaped by four consecutive points, so the curve

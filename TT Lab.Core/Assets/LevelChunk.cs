@@ -17,7 +17,7 @@ namespace TT_Lab.Assets;
 [SupportsViewport]
 public class LevelChunk : SerializableAsset
 {
-    protected override String SavePathInPackage => string.IsNullOrEmpty(AdditionalPath) ? "levels" : $"{AdditionalPath}";
+    private protected override String SavePathInPackage => string.IsNullOrEmpty(AdditionalPath) ? "levels" : $"{AdditionalPath}";
     
     public override string IconPath => "Scene.png";
 
@@ -33,12 +33,12 @@ public class LevelChunk : SerializableAsset
     [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
     [OnReferenceDeleted(DeletedReferenceAction.Remove)]
     [OverrideList(ListOverride.ByUri)]
-    public List<LabURI> ItemVersions { get; set; } = [];
+    internal List<LabURI> ItemVersions { get; set; } = [];
 
     // The chunk's own values of assets it shares with other chunks, applied when it gets built
     [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
     [OverrideList(ListOverride.ByKey, Key = nameof(AssetOverride.Asset), Ordered = false)]
-    public List<AssetOverride> Overrides { get; set; } = [];
+    internal List<AssetOverride> Overrides { get; set; } = [];
 
     [JsonProperty(Required = Required.Always)]
     [Editable]
@@ -54,13 +54,13 @@ public class LevelChunk : SerializableAsset
         SkipExport = false;
     }
 
-    public LevelChunk(LabURI package, String name) : base(0, name, package, false, "")
+    internal LevelChunk(LabURI package, String name) : base(0, name, package, false, "")
     {
         SkipExport = false;
     }
 
     // The game has no ID of a chunk: its URI's hash is the same whenever the game's files are unpacked, a random one never was
-    public override void RegenerateUri()
+    internal override void RegenerateUri()
     {
         base.RegenerateUri();
         ID = HashOf(URI);
@@ -72,7 +72,7 @@ public class LevelChunk : SerializableAsset
     /// Whether the asset is one of the chunk's: of its path and its home package (<see cref="HomePackages.HomePackage"/>), what the project
     /// added to one of the game's chunks included, the other version's chunk at the same path not
     /// </summary>
-    public bool Owns(IAsset asset)
+    internal bool Owns(IAsset asset)
     {
         return asset is SerializableAsset { Chunk: { } path } && path == AdditionalPath && asset.HomePackage() == this.HomePackage();
     }
@@ -122,13 +122,13 @@ public class LevelChunk : SerializableAsset
     }
 
     // Chunk's resources are kept by the chunk itself rather than its data
-    public override bool IsReferencingAny(IReadOnlySet<LabURI> assets)
+    internal override bool IsReferencingAny(IReadOnlySet<LabURI> assets)
     {
         return base.IsReferencingAny(assets) || assets.Contains(Skydome) || ChunkResources.Any(assets.Contains) || ItemVersions.Any(assets.Contains)
                || Overrides.Any(@override => assets.Contains(@override.Asset) || @override.GetLinkedAssets().Any(assets.Contains));
     }
 
-    public override void FixDeletedReferences(DeletedReferenceFixer fixer)
+    internal override void FixDeletedReferences(DeletedReferenceFixer fixer)
     {
         base.FixDeletedReferences(fixer);
         fixer.FixProperties(this, nameof(ChunkResources), nameof(Skydome), nameof(ItemVersions), nameof(Overrides));
@@ -157,7 +157,7 @@ public class LevelChunk : SerializableAsset
         Overrides.RemoveAll(@override => @override.Values.Count == 0);
     }
 
-    public AssetOverride? GetOverride(LabURI asset) => Overrides.FirstOrDefault(@override => @override.Asset == asset);
+    internal AssetOverride? GetOverride(LabURI asset) => Overrides.FirstOrDefault(@override => @override.Asset == asset);
 
     public override void Save()
     {
@@ -227,7 +227,7 @@ public class LevelChunk : SerializableAsset
         Project.Links.LinkIndex.Saved(this);
     }
 
-    public Folder GetChunkFolder()
+    internal Folder GetChunkFolder()
     {
         var assetManager = AssetManager.Get();
         var packageFolder = assetManager.GetAsset<Package>(Package).GetPackageFolder();
@@ -255,7 +255,7 @@ public class LevelChunk : SerializableAsset
         return new DummyData(this);
     }
 
-    public override void Import()
+    internal override void Import()
     {
     }
 

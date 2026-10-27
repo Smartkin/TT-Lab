@@ -14,7 +14,7 @@ namespace TT_Lab.Rendering;
 /// A viewport nobody sees, taking pictures of objects on their own the way saving a prefab from a scene takes its picture
 /// (<see cref="PreviewRender"/>), for what no scene shows
 /// </summary>
-public sealed class PreviewStage : IDisposable
+internal sealed class PreviewStage : IDisposable
 {
     private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(30);
 

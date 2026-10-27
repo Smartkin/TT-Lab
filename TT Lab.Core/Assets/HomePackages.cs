@@ -5,7 +5,7 @@ namespace TT_Lab.Assets;
 /// chunks extends (<see cref="IAsset.Extends"/>), else its own. Versions, scopes, ID lookups and chunks go by it, what keeps the asset's
 /// files and links is its own package
 /// </summary>
-public static class HomePackages
+internal static class HomePackages
 {
     public static LabURI HomePackage(this IAsset asset) => asset.Extends ?? asset.Package;
 }

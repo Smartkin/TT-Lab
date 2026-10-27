@@ -11,7 +11,7 @@ namespace TT_Lab.Rendering;
 /// time the distance doubles. The environment, metallic and particle types (and the sky's, the UI's) always draw the largest level, the
 /// metallic type, the UI's and the screen copies clamp the coordinates (repeated otherwise)
 /// </summary>
-public static class GsTextureFiltering
+internal static class GsTextureFiltering
 {
     // Where the game shifts L and K into TEX1, and the fields the GS reads them from: L's 2 bits, K's 12 (7.4 fixed point)
     private const int LShift = 19;

@@ -15,7 +15,7 @@ namespace TT_Lab.ViewModels.Editors;
 /// A camera spline's sample: where it is, and its W, a word of the game's (<see cref="SplineSampleWord"/>), as whether the sample is a
 /// key and a key's offset along the curve and share of the way toward the target. The word's other bits stay as they are
 /// </summary>
-public partial class SplineSampleFieldViewModel : DocumentDataViewModel<Vector4>
+internal partial class SplineSampleFieldViewModel : DocumentDataViewModel<Vector4>
 {
     [Reactive]
     private bool _isKey;

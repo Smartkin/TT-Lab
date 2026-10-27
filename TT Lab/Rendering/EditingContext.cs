@@ -16,7 +16,7 @@ namespace TT_Lab.Rendering;
 /// <summary>
 /// Selection and transform tools of a viewport. Everything except drawing happens on the UI thread
 /// </summary>
-public class EditingContext
+internal class EditingContext
 {
     private static readonly vec4 SelectionColor = new(1.0f, 0.62f, 0.12f, 1.0f);
     private const int GridCellsToEdge = 12;
@@ -674,13 +674,13 @@ public class EditingContext
     }
 }
 
-public enum TransformLocality
+internal enum TransformLocality
 {
     LOCAL,
     WORLD
 }
 
-public enum TransformMode
+internal enum TransformMode
 {
     SELECTION,
     TRANSLATE,
@@ -688,7 +688,7 @@ public enum TransformMode
     SCALE
 }
 
-public enum TransformAxis
+internal enum TransformAxis
 {
     NONE,
     X,

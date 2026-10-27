@@ -12,11 +12,11 @@ namespace TT_Lab.Rendering;
 
 public abstract class Renderable
 {
-    public delegate void ChildChangedHandler(Renderable child);
-    public event ChildChangedHandler? ChildAdded;
-    public event ChildChangedHandler? ChildRemoved;
+    internal delegate void ChildChangedHandler(Renderable child);
+    internal event ChildChangedHandler? ChildAdded;
+    internal event ChildChangedHandler? ChildRemoved;
     
-    protected readonly RenderContext Context;
+    private protected readonly RenderContext Context;
     private mat4 _cachedWorldTransform = mat4.Identity;
     private mat4 _cachedRenderTransform = mat4.Identity;
     private mat4 _localTransform = mat4.Identity;
@@ -37,18 +37,18 @@ public abstract class Renderable
     // 1 while the renderable waits in its context's queue of changed render transforms
     private int _queued;
 
-    protected Renderable(RenderContext context, string name = "")
+    private protected Renderable(RenderContext context, string name = "")
     {
         Context = context;
         Name = string.IsNullOrEmpty(name) ? $"{GetType().Name} {GetHashCode()}" : name;
     }
 
-    public virtual (string, int)[] GetPriorityPasses()
+    internal virtual (string, int)[] GetPriorityPasses()
     {
         return [];
     }
 
-    public virtual void Update(float delta)
+    internal virtual void Update(float delta)
     {
         if (!CanUpdate)
         {
@@ -58,56 +58,56 @@ public abstract class Renderable
         UpdateSelf(delta);
     }
 
-    public void SetInitialPosition(vec3 position)
+    internal void SetInitialPosition(vec3 position)
     {
         _initialPosition = position;
     }
 
-    public void SetInitialRotation(quat rotation)
+    internal void SetInitialRotation(quat rotation)
     {
         _initialRotation = rotation;
     }
 
-    public void SetInitialScale(vec3 scale)
+    internal void SetInitialScale(vec3 scale)
     {
         _initialScale = scale;
     }
 
-    public void SetInitialTransform(vec3 position, quat rotation, vec3 scale)
+    internal void SetInitialTransform(vec3 position, quat rotation, vec3 scale)
     {
         SetInitialPosition(position);
         SetInitialRotation(rotation);
         SetInitialScale(scale);
     }
 
-    public void ResetLocalTransform()
+    internal void ResetLocalTransform()
     {
         LocalTransform = mat4.Translate(_initialPosition) * _initialRotation.ToMat4 * mat4.Scale(_initialScale);
     }
 
-    public void SetInheritScale(bool inheritScale)
+    internal void SetInheritScale(bool inheritScale)
     {
         _inheritScale = inheritScale;
         UpdateTransform();
     }
 
-    public void SetInheritRotation(bool inheritRotation)
+    internal void SetInheritRotation(bool inheritRotation)
     {
         _inheritRotation = inheritRotation;
         UpdateTransform();
     }
 
-    public void SetInheritDiffuse(bool inheritDiffuse)
+    internal void SetInheritDiffuse(bool inheritDiffuse)
     {
         _inheritDiffuse = inheritDiffuse;
     }
 
-    public void SetInheritVisibility(bool inheritVisibility)
+    internal void SetInheritVisibility(bool inheritVisibility)
     {
         _inheritVisibility = inheritVisibility;
     }
 
-    public void Render(float delta)
+    internal void Render(float delta)
     {
         if (!IsVisible)
         {
@@ -117,13 +117,13 @@ public abstract class Renderable
         RenderSelf(delta);
     }
 
-    public virtual void EndRender() {}
+    internal virtual void EndRender() {}
 
     /// <summary>
     /// The renderable goes into its context's queue of what changed since the frame before (<see cref="RenderContext.FlushRenderTransforms"/>),
     /// from any thread
     /// </summary>
-    protected void QueueRenderTransform()
+    private protected void QueueRenderTransform()
     {
         if (Context != null && Interlocked.Exchange(ref _queued, 1) == 0)
         {
@@ -144,7 +144,7 @@ public abstract class Renderable
     /// <summary>
     /// The world transform becomes the transform it's rendered with, and what else the renderable draws with what's been set (bones, weights)
     /// </summary>
-    protected virtual void TakeRenderState()
+    private protected virtual void TakeRenderState()
     {
         if (SameBits(_cachedRenderTransform, _cachedWorldTransform))
         {
@@ -155,7 +155,7 @@ public abstract class Renderable
         OnDrawnChanged();
     }
 
-    public T GetChild<T>(string name) where T : Renderable
+    internal T GetChild<T>(string name) where T : Renderable
     {
         var result = GetChild(name);
         if (result != null)
@@ -175,17 +175,17 @@ public abstract class Renderable
         return (T)result;
     }
 
-    public vec3 GetRenderPosition()
+    internal vec3 GetRenderPosition()
     {
         return RenderTransform.Column3.xyz;
     }
 
-    public vec3 GetRenderForward()
+    internal vec3 GetRenderForward()
     {
         return RenderTransform.Column2.xyz;
     }
 
-    public virtual vec3 GetRotation()
+    internal virtual vec3 GetRotation()
     {
         var transform = WorldTransform;
         transform.m00 = 1.0f;
@@ -196,7 +196,7 @@ public abstract class Renderable
         return new vec3((float)angles.x, (float)angles.y, (float)angles.z);
     }
 
-    public quat GetRotationQuat()
+    internal quat GetRotationQuat()
     {
         var scale = GetScale();
         var rotMat = new mat3(WorldTransform);
@@ -215,7 +215,7 @@ public abstract class Renderable
         return quat.FromMat3(rotMat);
     }
 
-    public virtual vec3 GetScale()
+    internal virtual vec3 GetScale()
     {
         var left = GetLeft();
         var up = GetUp();
@@ -226,7 +226,7 @@ public abstract class Renderable
         return new vec3(scaleX, scaleY, scaleZ);
     }
 
-    public virtual vec3 GetPosition()
+    internal virtual vec3 GetPosition()
     {
         return WorldTransform.Column3.xyz;
     }
@@ -239,48 +239,48 @@ public abstract class Renderable
         UpdateTransform();
     }
 
-    public void SetLocalTransform(mat4 transform)
+    internal void SetLocalTransform(mat4 transform)
     {
         _localTransform = transform;
         UpdateTransform();
     }
 
-    public vec3 GetLeft()
+    internal vec3 GetLeft()
     {
         return WorldTransform.Column0.xyz;
     }
     
-    public vec3 GetUp()
+    internal vec3 GetUp()
     {
         return WorldTransform.Column1.xyz;
     }
 
-    public vec3 GetForward()
+    internal vec3 GetForward()
     {
         return WorldTransform.Column2.xyz;
     }
 
-    public virtual void Translate(vec3 translation, bool inLocalSpace = false)
+    internal virtual void Translate(vec3 translation, bool inLocalSpace = false)
     {
         Transform(mat4.Translate(translation), inLocalSpace);
     }
 
-    public virtual void Rotate(quat rotation, bool inLocalSpace = false)
+    internal virtual void Rotate(quat rotation, bool inLocalSpace = false)
     {
         Transform(rotation.ToMat4, inLocalSpace);
     }
 
-    public void Rotate(vec3 rotation, bool inLocalSpace = false)
+    internal void Rotate(vec3 rotation, bool inLocalSpace = false)
     {
         Rotate(new quat(rotation), inLocalSpace);
     }
 
-    public virtual void Scale(vec3 scale, bool inLocalSpace = false)
+    internal virtual void Scale(vec3 scale, bool inLocalSpace = false)
     {
         Transform(mat4.Scale(scale), inLocalSpace);
     }
 
-    public void Transform(mat4 transform, bool inLocalSpace = false)
+    internal void Transform(mat4 transform, bool inLocalSpace = false)
     {
         _localTransform = inLocalSpace ? _localTransform * transform : transform * _localTransform;
         _localTransform.m33 = 1.0f;
@@ -292,7 +292,7 @@ public abstract class Renderable
         return _children.FirstOrDefault(x => x.Key == name).Value;
     }
 
-    public void AddChild(Renderable child)
+    internal void AddChild(Renderable child)
     {
         lock (_children)
         {
@@ -305,7 +305,7 @@ public abstract class Renderable
         ChildAdded?.Invoke(child);
     }
 
-    public void RemoveChild(Renderable child)
+    internal void RemoveChild(Renderable child)
     {
         // Only the child itself: another one of the same name, made again for the same asset, went with a removal of the one it replaced
         lock (_children)
@@ -327,7 +327,7 @@ public abstract class Renderable
     /// <summary>
     /// Sometimes God takes mommies and puppies away and sometimes just sometimes I do.
     /// </summary>
-    public void KillChildren()
+    internal void KillChildren()
     {
         lock (_children)
         {
@@ -336,13 +336,13 @@ public abstract class Renderable
         }
     }
 
-    protected virtual void RenderSelf(float delta) {}
+    private protected virtual void RenderSelf(float delta) {}
 
     /// <summary>
     /// The renderable's visibility, color or transform as rendered changed: what's drawn of it has to be gathered again. From any thread,
     /// after the change
     /// </summary>
-    protected virtual void OnDrawnChanged() {}
+    private protected virtual void OnDrawnChanged() {}
 
     // Compared by their bits, so even a change only a NaN's payload or a zero's sign tells apart counts
     private static bool SameBits<T>(in T a, in T b) where T : unmanaged
@@ -350,9 +350,9 @@ public abstract class Renderable
         return MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in a)).SequenceEqual(MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in b)));
     }
 
-    protected virtual void UpdateSelf(float delta) {}
+    private protected virtual void UpdateSelf(float delta) {}
 
-    public Renderable? Parent
+    internal Renderable? Parent
     {
         get => _parent;
         set
@@ -395,9 +395,9 @@ public abstract class Renderable
     /// Shows what's about to be placed: its meshes and those under it are drawn after the scene, seen through what's in front of them
     /// (PreviewPass)
     /// </summary>
-    public bool DrawsAsPreview { get; init; }
+    internal bool DrawsAsPreview { get; init; }
 
-    public bool IsInPreview => DrawsAsPreview || _parent?.IsInPreview == true;
+    internal bool IsInPreview => DrawsAsPreview || _parent?.IsInPreview == true;
 
     public sealed override Int32 GetHashCode()
     {
@@ -416,9 +416,9 @@ public abstract class Renderable
         }
     }
 
-    protected bool InheritsScale => _inheritScale;
+    private protected bool InheritsScale => _inheritScale;
 
-    protected virtual mat4 CalculateWorldTransform()
+    private protected virtual mat4 CalculateWorldTransform()
     {
         // This is some horrible logic and nesting but trust me this is for optimization purposes to reduce matrix decomposition
         if (_inheritScale && _inheritRotation)
@@ -452,7 +452,7 @@ public abstract class Renderable
         return parentTranslation * rotation.ToMat4 * mat4.Scale(scale) * _localTransform;
     }
 
-    public vec4 Diffuse
+    internal vec4 Diffuse
     {
         get => _diffuse;
         set
@@ -474,8 +474,8 @@ public abstract class Renderable
         }
     }
 
-    public mat4 RenderTransform => _cachedRenderTransform;
-    public IReadOnlyList<Renderable> Children => ChildArray;
+    internal mat4 RenderTransform => _cachedRenderTransform;
+    internal IReadOnlyList<Renderable> Children => ChildArray;
 
     // The children as they were last changed. Children get added and removed on the render thread while the UI thread goes through them
     // (visibility, transforms), so the copy is made and dropped under the same lock
@@ -498,9 +498,9 @@ public abstract class Renderable
 
     public string Name { get; }
 
-    public virtual bool DoesUpdates => false;
+    internal virtual bool DoesUpdates => false;
     
-    public bool CanUpdate
+    internal bool CanUpdate
     {
         get => _canUpdate;
         set
@@ -535,9 +535,9 @@ public abstract class Renderable
         }
     }
 
-    public mat4 WorldTransform => _cachedWorldTransform;
+    internal mat4 WorldTransform => _cachedWorldTransform;
     
-    public mat4 LocalTransform
+    internal mat4 LocalTransform
     {
         get => _localTransform;
 

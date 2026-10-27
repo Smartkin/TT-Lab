@@ -9,7 +9,7 @@ namespace TT_Lab.ModManager.ViewModels;
 // The Log tab: the lines the session's log gets (Log.LineWritten, but Debug and Trace, which only go to the file), handed to the UI thread
 // in batches at most every 100 ms, the last 2000 of them kept: a line at a time would run ahead of input and drawing when an install logs
 // thousands
-public sealed class LogViewModel : ViewModelBase, IDisposable
+internal sealed class LogViewModel : ViewModelBase, IDisposable
 {
     private const int MostLines = 2000;
 

@@ -4,7 +4,7 @@ using Silk.NET.OpenGL;
 namespace TT_Lab.Rendering;
 
 // Reading GL state back makes the driver wait for the GPU, so the state the renderer changes is tracked here instead
-public sealed class GlStateCache(GL gl)
+internal sealed class GlStateCache(GL gl)
 {
     // A binding that isn't known: nothing compares equal to it, so the next bind is always made
     private const uint Unknown = uint.MaxValue;

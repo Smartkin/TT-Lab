@@ -21,7 +21,7 @@ namespace TT_Lab.Project.Prefabs;
 /// order of their paths), each version of the game in a folder of its own when the project has both. What the library has a prefab of
 /// already, wherever it got moved and whatever it got called, isn't made again
 /// </summary>
-public static class SceneryPrefabs
+internal static class SceneryPrefabs
 {
     public const string MeshesFolder = "Meshes";
     public const string LodsFolder = "LODs";

@@ -8,7 +8,7 @@ using TT_Lab.Project;
 
 namespace TT_Lab.Assets.Factory;
 
-public static class AssetDeserializerFactory
+internal static class AssetDeserializerFactory
 {
     // Read with the values of the overrides of the game's assets merged in (AssetFiles.ReadMetadata)
     public static async Task<Dictionary<LabURI, IAsset>> GetAssets(string[] jsonAssets, OverrideStore? store = null)

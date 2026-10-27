@@ -7,7 +7,7 @@ using TT_Lab.ViewModels.Editors.Code.Behaviour;
 
 namespace TT_Lab.Views.Editors.Code.Behaviour;
 
-public partial class BehaviourGraphView : BurnBridgeControl<BehaviourGraphViewModel>
+internal partial class BehaviourGraphView : BurnBridgeControl<BehaviourGraphViewModel>
 {
     public BehaviourGraphView()
     {

@@ -12,7 +12,7 @@ namespace TT_Lab.ViewModels;
 /// <summary>
 /// Resources of the chunk whose scene is being edited, a panel of its own so the scene gets the whole tab
 /// </summary>
-public partial class ChunkResourcesViewModel : Document
+internal partial class ChunkResourcesViewModel : Document
 {
     [Reactive(SetModifier = AccessModifier.Private)]
     private DocumentViewModel? _document;

@@ -18,7 +18,7 @@ namespace TT_Lab.Rendering.Objects;
 /// <summary>
 /// Particles of an emitter placed in a chunk, run every frame on the render thread and drawn by the particle pass with the others
 /// </summary>
-public sealed class ParticleEmitter : Renderable
+internal sealed class ParticleEmitter : Renderable
 {
     // Has to match ParticleData in Particle.vert
     private const int FloatsPerParticle = 16;
@@ -96,7 +96,7 @@ public sealed class ParticleEmitter : Renderable
     /// </summary>
     internal ParticleSimulation Simulation => _simulation;
 
-    public override (String, Int32)[] GetPriorityPasses()
+    internal override (String, Int32)[] GetPriorityPasses()
     {
         return [(PassService.ParticlesPass, 0)];
     }
@@ -104,7 +104,7 @@ public sealed class ParticleEmitter : Renderable
     // The game's pixel of a texture rectangle value
     public static float TexturePixel(float value) => ParticleTextureRect.Pixel(value);
 
-    protected override void RenderSelf(float delta)
+    private protected override void RenderSelf(float delta)
     {
         var origin = RenderTransform.Column3.xyz;
         float? distance = _ignoresCamera ? null : (Context.FrameCamera.Position - origin).Length;

@@ -15,7 +15,7 @@ using ICommand = System.Windows.Input.ICommand;
 
 namespace TT_Lab.ViewModels;
 
-public class PreferencesViewModel : Screen
+internal class PreferencesViewModel : Screen
 {
     // The sections' titles, what settings.json keeps the collapsed ones by
     public const string GeneralSection = "General";

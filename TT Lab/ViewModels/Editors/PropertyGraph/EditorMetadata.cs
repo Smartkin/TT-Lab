@@ -5,7 +5,7 @@ using TT_Lab.Attributes.EditorParamWrappers;
 
 namespace TT_Lab.ViewModels.Editors.PropertyGraph;
 
-public abstract record EditorMetadata
+internal abstract record EditorMetadata
 {
     public Type? EditorDescType { get; init; }
     public EditableAttribute? Editable { get; init; }

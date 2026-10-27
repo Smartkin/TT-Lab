@@ -15,7 +15,7 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 /// A state's card: its name and Start badge, its child behaviour or object slot and attributes, its control packet, the comment lines above
 /// it and a row per body. The card's sizes are <see cref="BlueprintMetrics"/>' (its view's are the same), so the layout's places fit it
 /// </summary>
-public sealed partial class StateCardViewModel : BlueprintItemViewModel
+internal sealed partial class StateCardViewModel : BlueprintItemViewModel
 {
     // What the card shows of the script: the state's text and the comments above it. A card whose state's text is the same in a new model
     // only takes the new model's spans

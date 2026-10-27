@@ -9,7 +9,7 @@ namespace TT_Lab.Rendering;
 /// The PS2 version's table has zeros past them, (Cs - Cs) * As + Cs: the source as it is. The Xbox version's presets past 6 aren't
 /// known and blend like 0
 /// </summary>
-public static class GsBlending
+internal static class GsBlending
 {
     /// <summary>
     /// Sets the blend equation and factors of a preset, true when the fragments have to hand their alpha over as the color for it (3

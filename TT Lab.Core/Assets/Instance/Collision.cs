@@ -6,7 +6,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM;
 
 namespace TT_Lab.Assets.Instance;
 
-public class Collision : SerializableInstance
+internal class Collision : SerializableInstance
 {
     protected override String DataExt => ".tlm";
     public override UInt32 Section => Constants.LEVEL_COLLISION_ITEM;

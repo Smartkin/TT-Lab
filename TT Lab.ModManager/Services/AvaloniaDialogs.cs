@@ -13,7 +13,7 @@ using TT_Lab.Mods;
 namespace TT_Lab.ModManager.Services;
 
 // The dialogues of a window: its storage provider's pickers and windows of the ModManager's own
-public sealed class AvaloniaDialogs(Window owner) : IDialogs
+internal sealed class AvaloniaDialogs(Window owner) : IDialogs
 {
     private static readonly FilePickerFileType DiscImages = new("Disc images") { Patterns = ["*.iso", "*.ISO"] };
     private static readonly FilePickerFileType Mods = new("TT Lab mods") { Patterns = ["*.ttmod", "*.TTMOD"] };

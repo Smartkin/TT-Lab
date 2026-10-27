@@ -25,7 +25,7 @@ using Buffer = System.Buffer;
 
 namespace TT_Lab.Rendering;
 
-public class Renderer : IView
+internal class Renderer : IView
 {
     private readonly RenderContext _renderContext;
     private readonly PrimitiveRenderer _primitiveRenderer;

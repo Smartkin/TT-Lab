@@ -16,11 +16,11 @@ using Twinsanity.AgentLab.Syntax;
 namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
 // Why a field's text can't be committed, at its place in the text
-public sealed record FieldError(string Message, int Offset, int Length);
+internal sealed record FieldError(string Message, int Offset, int Length);
 
 // Where a field's element is in the script: its state by name and its body by index (its row of the card), what its edit and the check of
 // a copy of the script look the element up by
-public readonly record struct FieldPlace(string State, int Body);
+internal readonly record struct FieldPlace(string State, int Body);
 
 /// <summary>
 /// A node editor's field of script text (a body's value, its condition's name or parameter, a command, the body's commands as text): what's
@@ -30,7 +30,7 @@ public readonly record struct FieldPlace(string State, int Body);
 /// (<see cref="Context"/>). Each commit is one step of the document's history through the canvas, TwinTech's edit of the element; the field
 /// follows the script its row shows, its text too while nothing's typed in it
 /// </summary>
-public abstract partial class ScriptFieldViewModel : ReactiveObject, IDisposable
+internal abstract partial class ScriptFieldViewModel : ReactiveObject, IDisposable
 {
     private static readonly TimeSpan CheckDelay = TimeSpan.FromMilliseconds(300);
 

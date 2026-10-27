@@ -13,7 +13,7 @@ namespace TT_Lab.Controls;
 /// it can tell, and Cancel, which gives up on it where it can stop. Shown over TT Lab's window, which takes no input meanwhile, until the
 /// operation is done with it
 /// </summary>
-public partial class ProgressDialogue : Window, IProgressSession
+internal partial class ProgressDialogue : Window, IProgressSession
 {
     private readonly CancellationTokenSource _cancel = new();
     private bool _done;

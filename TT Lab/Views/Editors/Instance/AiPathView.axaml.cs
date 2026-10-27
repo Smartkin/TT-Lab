@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Editors.Instance;
 
 namespace TT_Lab.Views.Editors.Instance;
 
-public partial class AiPathView : BurnBridgeControl<AiPathViewModel>
+internal partial class AiPathView : BurnBridgeControl<AiPathViewModel>
 {
     public AiPathView()
     {

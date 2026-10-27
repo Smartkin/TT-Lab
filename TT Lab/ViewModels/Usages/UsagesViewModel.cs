@@ -19,7 +19,7 @@ namespace TT_Lab.ViewModels.Usages;
 
 // The Usages panel: what links to an asset, by the holders keeping the links (assets, prefabs, build profiles) with where each keeps them,
 // found through the project's link index. Double clicking a link opens its holder there, a holder is located in the Project Tree
-public sealed partial class UsagesViewModel : Document
+internal sealed partial class UsagesViewModel : Document
 {
     public const string PanelId = "Usages";
     private const string Idle = "Find the usages of an asset from its menu, its editor's More menu or the menu of a link to it";

@@ -24,9 +24,9 @@ public static class DocumentMetadataCache
     public static void Register(Type type, bool searchAllProperties) => Cache.AddOrUpdate(type, static (t, arg) => Make(t, arg), static (type, metadata, arg3) => metadata,
         searchAllProperties);
 
-    public static DocumentMetadata Get<T>(bool searchAllProperties = false) => Get(typeof(T), searchAllProperties);
+    internal static DocumentMetadata Get<T>(bool searchAllProperties = false) => Get(typeof(T), searchAllProperties);
 
-    public static DocumentMetadata Get(Type type, bool searchAllProperties = false)
+    internal static DocumentMetadata Get(Type type, bool searchAllProperties = false)
         => Cache.GetOrAdd(type, static (t, arg) => Make(t, arg), searchAllProperties);
 
     // Made again as it's asked for: metadata keeps what registries had when it was made (the editors of keys)

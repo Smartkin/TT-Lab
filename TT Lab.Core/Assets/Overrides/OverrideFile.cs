@@ -22,7 +22,7 @@ namespace TT_Lab.Assets.Overrides;
 /// <see cref="InvalidDataException"/> (a section, path or key of another kind, a newer format, an asset that isn't a URI), so applying
 /// what was read never throws: what it can't do goes to the conflicts (<see cref="LayerApply"/>)
 /// </remarks>
-public sealed class OverrideFile
+internal sealed class OverrideFile
 {
     public const int CurrentFormat = 1;
     public const string Extension = ".override";
@@ -243,4 +243,4 @@ public sealed class OverrideFile
 /// The data file of an override that takes the place of the data below it, and the SHA-256 of the file it took the place of, which tells
 /// whether it's still the same
 /// </summary>
-public sealed record OverrideReplacement(string File, string BaseSha256);
+internal sealed record OverrideReplacement(string File, string BaseSha256);

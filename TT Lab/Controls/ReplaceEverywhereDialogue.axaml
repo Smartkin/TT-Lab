@@ -5,7 +5,7 @@
         xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
         xmlns:local="clr-namespace:TT_Lab.Controls"
         mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="660"
-        x:Class="TT_Lab.Controls.ReplaceEverywhereDialogue"
+        x:Class="TT_Lab.Controls.ReplaceEverywhereDialogue" x:ClassModifier="internal"
         Width="720" Height="680" MinWidth="420" MinHeight="380" ShowInTaskbar="False" Topmost="True" WindowStartupLocation="CenterOwner">
     <controls:GroupBox>
         <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="6">

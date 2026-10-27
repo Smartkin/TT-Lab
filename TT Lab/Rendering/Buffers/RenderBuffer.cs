@@ -4,7 +4,7 @@ using Silk.NET.OpenGL;
 
 namespace TT_Lab.Rendering.Buffers;
 
-public class RenderBuffer : IDisposable
+internal class RenderBuffer : IDisposable
 {
     private readonly RenderContext _renderContext;
     private uint _rbo;

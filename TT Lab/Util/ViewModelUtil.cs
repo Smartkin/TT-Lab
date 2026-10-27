@@ -9,7 +9,7 @@ using static Twinsanity.TwinsanityInterchange.Common.TwinShader;
 
 namespace TT_Lab.Util;
 
-public static class ViewModelUtil
+internal static class ViewModelUtil
 {
     // Instances enums
     public static readonly BindableCollection<object> Layers;

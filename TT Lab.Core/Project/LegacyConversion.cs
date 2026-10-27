@@ -29,7 +29,7 @@ namespace TT_Lab.Project;
 /// it adds to the game's chunks (<see cref="IAsset.Extends"/>), its links following. A failure leaves the project's files as they were, the
 /// fresh unpack deleted
 /// </remarks>
-public static class LegacyConversion
+internal static class LegacyConversion
 {
     internal const string FreshFolder = "fresh-retail";
     private const string BackupFolder = "legacy-backup";
@@ -50,7 +50,7 @@ public static class LegacyConversion
     /// What the project changed of the game's packages: the packages, the versions of the game they're of and how many of the game's assets
     /// it changed (none when only their files differ)
     /// </summary>
-    public sealed record Changes(IReadOnlyList<string> Packages, IReadOnlyList<GamePlatform> Versions, int Assets)
+    internal sealed record Changes(IReadOnlyList<string> Packages, IReadOnlyList<GamePlatform> Versions, int Assets)
     {
         public bool IsEmpty => Packages.Count == 0;
     }

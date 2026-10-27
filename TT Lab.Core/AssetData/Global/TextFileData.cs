@@ -9,7 +9,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.AssetData.Global;
 
-public class TextFileData : AbstractAssetData
+internal class TextFileData : AbstractAssetData
 {
     public TextFileData(IAsset asset) : base(asset)
     {

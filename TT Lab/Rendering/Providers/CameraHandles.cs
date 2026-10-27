@@ -147,7 +147,7 @@ internal static class CameraHandles
     /// <summary>
     /// A zone box is a matrix taking the unit cube from its corner, the viewport's volume cube goes from -1 to 1
     /// </summary>
-    public sealed class UnitBoxConverter : ITransformConverter
+    internal sealed class UnitBoxConverter : ITransformConverter
     {
         private static readonly mat4 UnitToVolume = mat4.Translate(new vec3(0.5f)) * mat4.Scale(0.5f);
         private static readonly mat4 VolumeToUnit = UnitToVolume.Inverse;

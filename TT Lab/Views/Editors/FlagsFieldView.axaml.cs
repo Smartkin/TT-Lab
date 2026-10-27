@@ -8,7 +8,7 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views.Editors;
 
-public partial class FlagsFieldView : DocumentBaseView<FlagsFieldViewModel>
+internal partial class FlagsFieldView : DocumentBaseView<FlagsFieldViewModel>
 {
     public FlagsFieldView()
     {

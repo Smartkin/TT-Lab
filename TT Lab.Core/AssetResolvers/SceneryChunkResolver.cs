@@ -6,7 +6,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.AssetResolvers;
 
-public class SceneryChunkResolver : AssetResolver<ITwinSection>
+internal class SceneryChunkResolver : AssetResolver<ITwinSection>
 {
     private readonly SceneryResolver _sceneryResolver;
     private readonly DynamicSceneryResolver _dynamicSceneryResolver;

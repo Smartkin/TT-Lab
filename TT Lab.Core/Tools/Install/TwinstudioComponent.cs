@@ -15,7 +15,7 @@ namespace TT_Lab.Tools.Install;
 // A twinstudio tool (twinmusic, twinpss) in its folder next to the executable, where CI puts it and ExternalTools finds it: the latest
 // release's zip for this system, its size and SHA-256 the ones GitHub gives for the release's asset (a release without them is refused), the
 // release's tag its pin. Up to date while the folder's marker has the latest release's tag and the zip's hash
-public sealed class TwinstudioComponent : ToolComponent
+internal sealed class TwinstudioComponent : ToolComponent
 {
     public const string LatestReleaseUrl = "https://api.github.com/repos/Smartkin/twinstudio/releases/latest";
 

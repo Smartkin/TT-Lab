@@ -6,7 +6,7 @@ using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
 namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 
-public partial class GroupFrameView : UserControl
+internal partial class GroupFrameView : UserControl
 {
     private GroupFrameViewModel? _frame;
 

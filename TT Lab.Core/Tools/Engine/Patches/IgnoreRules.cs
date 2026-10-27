@@ -13,7 +13,7 @@ namespace TT_Lab.Tools.Engine.Patches;
 // and whatever is under an ignored folder ignored whatever a later pattern says (git never looks inside one). TT Lab's own engine.json and
 // .git are always ignored, after the file's patterns and in any case (Windows' file systems take .GIT for .git). Paths are relative to the
 // folder with '/', the file's patterns compared with their case
-public sealed class IgnoreRules
+internal sealed class IgnoreRules
 {
     public const string FileName = ".gitignore";
 

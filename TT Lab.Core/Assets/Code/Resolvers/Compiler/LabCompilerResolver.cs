@@ -6,7 +6,7 @@ namespace TT_Lab.Assets.Code.Resolvers.Compiler;
 /// A compile of a project's script: the graph's own ID, and its references looked up in the project for the requester
 /// (<see cref="LabReferenceResolver"/>)
 /// </summary>
-public class LabCompilerResolver : ICompilerResolver
+internal class LabCompilerResolver : ICompilerResolver
 {
     private readonly IGraphResolver _graphResolver;
 

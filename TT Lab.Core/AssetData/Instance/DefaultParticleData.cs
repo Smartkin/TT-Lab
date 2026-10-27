@@ -16,7 +16,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM;
 namespace TT_Lab.AssetData.Instance;
 
 [ReferencesAssets]
-public class DefaultParticleData : ParticleData
+internal class DefaultParticleData : ParticleData
 {
     // One marker each, the file has 16
     public const int MaxDecalTypes = 16;
@@ -159,7 +159,7 @@ public class DefaultParticleData : ParticleData
         }
     }
 
-    public override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
+    internal override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
         int? layoutId = null)
     {
         var assetManager = AssetManager.Get();

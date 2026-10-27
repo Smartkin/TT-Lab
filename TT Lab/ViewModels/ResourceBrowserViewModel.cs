@@ -9,7 +9,7 @@ using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.ViewModels;
 
-public class ResourceBrowserViewModel : Screen, IHaveResult
+internal class ResourceBrowserViewModel : Screen, IHaveResult
 {
     private BindableCollection<LabURI> _resourcesToBrowse;
     private BindableCollection<LabURI> _resourcesToBrowseView;

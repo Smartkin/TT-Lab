@@ -8,7 +8,7 @@ namespace TT_Lab.Mods;
 // ID, the PAL release's executable alone has engine changes), the retail executable and the one built, the source patch of the engine folder
 // against the base commit, the binary patch of the built executable against the retail one (Patching.BinaryPatch's TTLXPAT1), the commands
 // and conditions the engine adds, and the engine mod they're built on
-public sealed class EngineManifest
+internal sealed class EngineManifest
 {
     public const int CurrentFormat = 1;
     public const string DefaultRepository = "Smartkin/twinsanity-reversed";
@@ -196,16 +196,16 @@ public sealed class EngineManifest
     }
 }
 
-public sealed record EngineRetailExecutable(string Name, long Size, string Sha1, string Sha256);
+internal sealed record EngineRetailExecutable(string Name, long Size, string Sha1, string Sha256);
 
-public sealed record EngineBuiltExecutable(long Size, string Sha256);
+internal sealed record EngineBuiltExecutable(long Size, string Sha256);
 
 // Files is how many files of the engine folder the patch changes
-public sealed record EngineSourcePatch(string File, string Sha256, int Files);
+internal sealed record EngineSourcePatch(string File, string Sha256, int Files);
 
-public sealed record EngineBinaryPatch(string File, string Format, string Sha256);
+internal sealed record EngineBinaryPatch(string File, string Format, string Sha256);
 
-public sealed record EngineFile(string File, string Sha256);
+internal sealed record EngineFile(string File, string Sha256);
 
 // The engine mod the changes are made on: its source patch, which theirs includes
-public sealed record EngineBase(string Id, string Version, string SourcePatchSha256);
+internal sealed record EngineBase(string Id, string Version, string SourcePatchSha256);

@@ -17,7 +17,7 @@ using TT_Lab.Views;
 
 namespace TT_Lab.ViewModels.Editors;
 
-public partial class UriLinkViewModel : DocumentDataViewModel<LabURI>
+internal partial class UriLinkViewModel : DocumentDataViewModel<LabURI>
 {
     [Reactive(SetModifier = AccessModifier.Private)]
     private string _linkText = "Empty";
@@ -48,7 +48,7 @@ public partial class UriLinkViewModel : DocumentDataViewModel<LabURI>
     {
     }
 
-    protected override void ApplyEditorAttributes()
+    private protected override void ApplyEditorAttributes()
     {
         base.ApplyEditorAttributes();
 

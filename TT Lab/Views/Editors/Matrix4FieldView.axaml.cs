@@ -7,7 +7,7 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views.Editors;
 
-public partial class Matrix4FieldView : DocumentBaseView<Matrix4FieldViewModel>
+internal partial class Matrix4FieldView : DocumentBaseView<Matrix4FieldViewModel>
 {
     public Matrix4FieldView()
     {

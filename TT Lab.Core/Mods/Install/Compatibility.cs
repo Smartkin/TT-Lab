@@ -7,9 +7,9 @@ namespace TT_Lab.Mods.Install;
 
 // The disc an install is made of: its release as DiscRelease tells it from the executable, and its fingerprint (DiscFingerprint) once it's
 // worked out, none until then
-public sealed record DiscIdentity(DetectedRelease Release, string? Fingerprint);
+internal sealed record DiscIdentity(DetectedRelease Release, string? Fingerprint);
 
-public enum ReleaseMismatchKind
+internal enum ReleaseMismatchKind
 {
     // The mod has nothing of the disc's version of the game
     OtherVersion,
@@ -19,11 +19,11 @@ public enum ReleaseMismatchKind
     OtherFiles
 }
 
-public sealed record ReleaseMismatch(ReleaseMismatchKind Kind, string Message);
+internal sealed record ReleaseMismatch(ReleaseMismatchKind Kind, string Message);
 
 // Whether a mod installs with this core and on a disc. A mod installs only on the release it was made from (Q10): the disc's release ID, its
 // executable's SHA-256 and the fingerprint of the files unpacking reads all have to be the mod's record's
-public static class Compatibility
+internal static class Compatibility
 {
     // Why this core can't install the mod on any disc: a manifest of a newer format, a TT Lab of another major version or a newer one, a
     // plugin of a plugin API it doesn't load (ModManifest.WhyNotCompatible). None when it can

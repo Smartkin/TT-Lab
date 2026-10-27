@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:blueprint="clr-namespace:TT_Lab.ViewModels.Editors.Behaviour.Blueprint"
              x:DataType="blueprint:PacketEditorViewModel"
-             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.PacketEditorView">
+             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.PacketEditorView" x:ClassModifier="internal">
     <!-- A card's control packet expanded: its settings and data, each change one step of the history -->
     <Border Margin="8,2,8,4" Padding="6" CornerRadius="3" Background="#FF2C2C36" IsEnabled="{Binding Card.IsEditable}">
         <StackPanel Spacing="4">

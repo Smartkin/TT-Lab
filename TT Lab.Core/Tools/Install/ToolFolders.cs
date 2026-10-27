@@ -8,11 +8,11 @@ namespace TT_Lab.Tools.Install;
 // A tool's folder: filled anew next to it (<folder>.installing) and put in its place only once it's all there, the old one kept aside
 // (<folder>.old) until then and put back when the new one can't take its place; the marker (.tt-lab-installed: the component, its pin and
 // the asset's SHA-256) written last, so a folder with one is a whole install
-public static class ToolFolders
+internal static class ToolFolders
 {
     public const string MarkerFileName = ".tt-lab-installed";
 
-    public sealed record Marker(string Component, string Pin, string? Sha256);
+    internal sealed record Marker(string Component, string Pin, string? Sha256);
 
     public static Marker? ReadMarker(string folder)
     {

@@ -16,7 +16,7 @@ namespace TT_Lab.Assets;
 /// what linked to it the way deleting does, through the overrides of the assets that hold the links. What's taken out stays an asset of the
 /// chunk's path, its ID taken, and can be put back
 /// </summary>
-public static class ChunkTakeOut
+internal static class ChunkTakeOut
 {
     /// <summary>
     /// Whether deleting the asset takes it out of its chunk instead: one of a game's chunk's layout instances while the game's packages are

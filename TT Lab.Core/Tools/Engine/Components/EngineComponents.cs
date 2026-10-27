@@ -12,7 +12,7 @@ namespace TT_Lab.Tools.Engine.Components;
 // side by side): the decomp's sources at the pinned commit, ps2dev's toolchain, MSYS2's DLLs next to its programs on Windows, uv, the Python
 // it installs and a venv of the decomp's packages. Each reads the user's own tools from the options when asked, so the preferences' toolchain,
 // Python and clone show as theirs
-public static class EngineComponents
+internal static class EngineComponents
 {
     public const string Decomp = "decomp";
     public const string Toolchain = "ps2dev";

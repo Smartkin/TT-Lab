@@ -7,7 +7,7 @@ namespace TT_Lab.Rendering;
 /// What a draw does with the fragments failing a material's alpha test, for what they write next to what passing fragments write
 /// (<see cref="GsAlphaTest.FailDrawOf"/>)
 /// </summary>
-public enum AlphaFailDraw
+internal enum AlphaFailDraw
 {
     /// <summary>
     /// They write nothing (KEEP, ZB_ONLY without depth writes): left out
@@ -33,7 +33,7 @@ public enum AlphaFailDraw
 /// (FB_ONLY): the school's landscape billboards (roof01, roof03, roof05, buschase, crgpa04) write depth where they pass, never where they're
 /// see-through, and a billboard drawn before another one in front of it doesn't hide it
 /// </summary>
-public static class GsAlphaTest
+internal static class GsAlphaTest
 {
     /// <summary>
     /// What <c>MainPass.frag</c> gets for the test: the method, or -1 without one

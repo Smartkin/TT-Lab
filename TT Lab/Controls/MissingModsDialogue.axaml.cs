@@ -15,7 +15,7 @@ namespace TT_Lab.Controls;
 /// Asks for the packages of the mods a shared project lacks: one per mod, checked to be its; another version than the project lists is
 /// confirmed as an update. The packages given, none when cancelled
 /// </summary>
-public partial class MissingModsDialogue : Window
+internal partial class MissingModsDialogue : Window
 {
     private static readonly FilePickerFileType ModPackages = new("TT Lab mods") { Patterns = ["*.ttmod", "*.TTMOD"] };
 

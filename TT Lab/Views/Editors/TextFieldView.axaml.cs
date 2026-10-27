@@ -10,7 +10,7 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views.Editors;
 
-public partial class TextFieldView : DocumentBaseView<TextFieldViewModel>
+internal partial class TextFieldView : DocumentBaseView<TextFieldViewModel>
 {
     public TextFieldView()
     {

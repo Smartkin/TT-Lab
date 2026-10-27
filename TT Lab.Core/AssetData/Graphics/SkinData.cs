@@ -18,7 +18,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 namespace TT_Lab.AssetData.Graphics;
 
 [ReferencesAssets]
-public class SkinData : AbstractAssetData
+internal class SkinData : AbstractAssetData
 {
     public const string TlmAssetType = "Skin";
     // The game's biggest skin part has 2716 vertexes before its strips
@@ -36,13 +36,13 @@ public class SkinData : AbstractAssetData
 
     public List<SubSkinData> SubSkins { get; set; }
 
-    public override String GetStringified()
+    internal override String GetStringified()
     {
         return Convert.ToHexString(SHA256.HashData(WriteParts(WriteMaterial)));
     }
 
     // The materials by their IDs: their data hashes are worked out of the file or the loaded data, whichever is there first
-    public override Byte[] GetFingerprint()
+    internal override Byte[] GetFingerprint()
     {
         return WriteParts((writer, material) => writer.Write(RigidModelData.MaterialId(material)));
     }
@@ -155,7 +155,7 @@ public class SkinData : AbstractAssetData
             StripParts.GetValidLayout(s.Layout, s.Vertexes, s.Faces, StripParts.SkinWinding), s.Compression)).ToList());
     }
 
-    public override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
+    internal override ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id,
         int? layoutId = null)
     {
         var assetManager = AssetManager.Get();

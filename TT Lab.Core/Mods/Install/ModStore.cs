@@ -15,7 +15,7 @@ namespace TT_Lab.Mods.Install;
 /// (<c>mods/&lt;id&gt;/&lt;version&gt;-&lt;sha256[..12]&gt;</c>) and its files checked every time against the mods it's installed with
 /// (<see cref="ModFiles"/>). A package's SHA-256 is worked out once per file, kept by its path, length and write time
 /// </summary>
-public sealed class ModStore(string dataFolder)
+internal sealed class ModStore(string dataFolder)
 {
     private const string LockFile = ".lock";
     private const string HashesFile = "packages.json";

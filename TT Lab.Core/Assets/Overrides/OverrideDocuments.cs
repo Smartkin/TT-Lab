@@ -11,7 +11,7 @@ namespace TT_Lab.Assets.Overrides;
 /// way. Unlike a chunk's document (<see cref="AssetOverrides.GetDocument"/>) its alias and layout are values too, and so is what chunks
 /// can't have values of their own of
 /// </summary>
-public static class OverrideDocuments
+internal static class OverrideDocuments
 {
     private static readonly string[] PackageIdentity =
     [

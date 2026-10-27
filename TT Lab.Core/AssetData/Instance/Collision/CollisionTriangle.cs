@@ -9,7 +9,7 @@ using Twinsanity.TwinsanityInterchange.Common.Collision;
 namespace TT_Lab.AssetData.Instance.Collision;
 
 [ReferencesAssets]
-public class CollisionTriangle
+internal class CollisionTriangle
 {
     public IndexedFace Face { get; set; }
     public LabURI Surface { get; set; }

@@ -7,7 +7,7 @@ namespace TT_Lab.Rendering.Lighting;
 /// the ambient color and the three strongest lights at the object, each a direction and a color. The colors are already the light's color
 /// times its intensity there times 0.5, the ambient the ambient lights' colors times their intensities times 0.5. Unused slots are black
 /// </summary>
-public readonly record struct LightSet(vec3 Ambient, vec3 Direction0, vec3 Color0, vec3 Direction1, vec3 Color1, vec3 Direction2, vec3 Color2)
+internal readonly record struct LightSet(vec3 Ambient, vec3 Direction0, vec3 Color0, vec3 Direction1, vec3 Color1, vec3 Direction2, vec3 Color2)
 {
     public const int Slots = 3;
 

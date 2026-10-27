@@ -9,7 +9,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 
 namespace TT_Lab.AssetResolvers;
 
-public class OgiResolver : AssetResolver<ITwinOGI>
+internal class OgiResolver : AssetResolver<ITwinOGI>
 {
     private readonly AnimationResolver _animationResolver;
     private readonly BlendSkinResolver _blendSkinResolver;

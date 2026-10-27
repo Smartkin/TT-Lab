@@ -12,14 +12,14 @@ namespace TT_Lab.Controls;
 /// <summary>
 /// A glyph's box on a font page: its left column, the row under its bottom one (the game's boxes go up from there) and its size in pixels
 /// </summary>
-public sealed record FontBox(int Index, int Left, int Bottom, int Width, int Height);
+internal sealed record FontBox(int Index, int Left, int Bottom, int Width, int Height);
 
 /// <summary>
 /// A font's page with its glyph boxes: clicking one selects it, dragging moves it, dragging its bottom right corner resizes it. What
 /// happens to the boxes is up to whoever handles the drags. The game keeps its pages upside down (a box goes up from its bottom row),
 /// the editor shows them the right way up
 /// </summary>
-public class FontPageEditor : Control
+internal class FontPageEditor : Control
 {
     public static readonly StyledProperty<Bitmap?> PageProperty = AvaloniaProperty.Register<FontPageEditor, Bitmap?>(nameof(Page));
     public static readonly StyledProperty<IReadOnlyList<FontBox>?> BoxesProperty = AvaloniaProperty.Register<FontPageEditor, IReadOnlyList<FontBox>?>(nameof(Boxes));

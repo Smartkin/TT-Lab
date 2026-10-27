@@ -10,7 +10,7 @@ namespace TT_Lab.Tools.Pcsx2;
 // host0:\ itself and starts in the chunk STARTCHUNK.TXT names, so nothing of it is patched, and TT Lab finds the game's state through its
 // symbols instead of a retail release's addresses. g_TtLabDevVersion is the contract's version and every development build's CRC is
 // 0x77AB0100 (tools/ps2_crc.py appends the word giving it), so one game settings file serves them all
-public static class DevelopmentBuild
+internal static class DevelopmentBuild
 {
     public const UInt32 Crc = 0x77AB0100;
     public const string Executable = "SLES_525.68";

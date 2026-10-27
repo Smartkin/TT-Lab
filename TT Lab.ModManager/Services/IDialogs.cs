@@ -6,7 +6,7 @@ using TT_Lab.Mods;
 namespace TT_Lab.ModManager.Services;
 
 // What the ModManager asks the player, the window's dialogues (AvaloniaDialogs); tests answer them themselves
-public interface IDialogs
+internal interface IDialogs
 {
     // A disc image's file, none when cancelled
     Task<string?> PickDiscImageAsync();

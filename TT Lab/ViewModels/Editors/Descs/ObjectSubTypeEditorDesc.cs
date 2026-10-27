@@ -8,7 +8,7 @@ namespace TT_Lab.ViewModels.Editors.Descs;
 /// <summary>
 /// An object's sub type picked from what the game makes of it for the object's type, listed again when the type changes
 /// </summary>
-public record ObjectSubTypeEditorDesc : EditorDesc
+internal record ObjectSubTypeEditorDesc : EditorDesc
 {
     protected override DocumentNodeViewModel ConstructInternal()
     {

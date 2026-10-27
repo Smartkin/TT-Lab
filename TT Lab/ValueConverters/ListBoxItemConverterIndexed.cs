@@ -5,7 +5,7 @@ using Avalonia.Data.Converters;
 
 namespace TT_Lab.ValueConverters;
 
-public class ListBoxItemConverterIndexed : IValueConverter
+internal class ListBoxItemConverterIndexed : IValueConverter
 {
     public Object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {

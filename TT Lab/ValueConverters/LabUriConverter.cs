@@ -6,7 +6,7 @@ using TT_Lab.ViewModels.Composite;
 
 namespace TT_Lab.ValueConverters;
 
-public class LabUriConverter : IValueConverter
+internal class LabUriConverter : IValueConverter
 {
     public Object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {

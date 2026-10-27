@@ -23,7 +23,7 @@ using TT_Lab.Views;
 
 namespace TT_Lab;
 
-public partial class App : Application
+internal partial class App : Application
 {
     private IHost _host;
     public IServiceProvider Services => _host.Services;

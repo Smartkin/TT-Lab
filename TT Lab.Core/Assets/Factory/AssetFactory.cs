@@ -12,7 +12,7 @@ using Twinsanity.TwinsanityInterchange.Enumerations;
 
 namespace TT_Lab.Assets.Factory;
 
-public static class AssetFactory
+internal static class AssetFactory
 {
     /// <param name="unsaved">The asset isn't written, like a layout's instance until its chunk gets saved: a material Blender made, written
     /// when Blender's file gets saved</param>

@@ -2,7 +2,7 @@ using System;
 
 namespace TT_Lab.Extensions;
 
-public class StringExtensions
+internal class StringExtensions
 {
     public static string CapitalizeFirstChar(String input)
     {

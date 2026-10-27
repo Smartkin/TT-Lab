@@ -6,7 +6,7 @@ namespace TT_Lab.ModManager.ViewModels;
 
 // A command of a view model: no scheduler of ReactiveUI's in between, so tests run it where they are. What it runs of a task is awaited
 // by its own continuation, a failure logged like everything the UI thread runs
-public sealed class Command : ICommand
+internal sealed class Command : ICommand
 {
     private readonly Func<object?, Task> _execute;
     private readonly Func<bool>? _canExecute;

@@ -5,7 +5,7 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views.Editors;
 
-public partial class SplineSampleFieldView : DocumentBaseView<SplineSampleFieldViewModel>
+internal partial class SplineSampleFieldView : DocumentBaseView<SplineSampleFieldViewModel>
 {
     public SplineSampleFieldView()
     {

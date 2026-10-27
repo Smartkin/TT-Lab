@@ -34,7 +34,7 @@ namespace TT_Lab.Tools.Pcsx2;
 /// booted as it's built with STARTCHUNK.TXT naming the chunk, and built again by a reload once its sources changed, a changed executable
 /// booting the game again
 /// </summary>
-public sealed class Pcsx2Service : IDisposable
+internal sealed class Pcsx2Service : IDisposable
 {
     private static readonly TimeSpan SaveSettleTime = TimeSpan.FromSeconds(1);
 

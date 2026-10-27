@@ -13,7 +13,7 @@ namespace TT_Lab.AssetData.Instance.Particle;
 /// bucket 23 that copies the frame first. The game draws list 0 every frame going through the modes 3, 2, 1, 0, then list 2 with only
 /// mode 7 (<c>DrawParticleList</c>), and puts every mode 7 system in list 2 whatever it says; list 1 is never drawn
 /// </summary>
-public static class ParticleBlendModes
+internal static class ParticleBlendModes
 {
     public const Byte Additive = 0;
     public const Byte Subtractive = 1;

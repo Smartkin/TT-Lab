@@ -18,7 +18,7 @@ namespace TT_Lab.AssetData.Graphics;
 /// <summary>
 /// Geometry of a rigid model, a list of submodels each drawn with its own material
 /// </summary>
-public class ModelData : AbstractAssetData
+internal class ModelData : AbstractAssetData
 {
     public const string TlmAssetType = "Model";
 
@@ -51,7 +51,7 @@ public class ModelData : AbstractAssetData
         Layouts.Clear();
     }
 
-    public override String GetStringified()
+    internal override String GetStringified()
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
@@ -64,7 +64,7 @@ public class ModelData : AbstractAssetData
         return Convert.ToHexString(SHA256.HashData(stream.ToArray()));
     }
 
-    public override Byte[] GetFingerprint()
+    internal override Byte[] GetFingerprint()
     {
         return System.Text.Encoding.UTF8.GetBytes(GetStringified());
     }

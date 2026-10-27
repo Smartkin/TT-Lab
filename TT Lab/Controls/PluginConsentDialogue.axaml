@@ -4,7 +4,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:controls="clr-namespace:Classic.Avalonia.Theme.Controls;assembly=Classic.Avalonia.Theme"
         mc:Ignorable="d" d:DesignWidth="560" d:DesignHeight="200"
-        x:Class="TT_Lab.Controls.PluginConsentDialogue"
+        x:Class="TT_Lab.Controls.PluginConsentDialogue" x:ClassModifier="internal"
         Title="Run a mod's plugin?"
         MinHeight="160" MinWidth="360" MaxWidth="700" SizeToContent="WidthAndHeight" CanResize="False" ShowInTaskbar="False" Topmost="True" WindowStartupLocation="CenterOwner">
     <controls:GroupBox>

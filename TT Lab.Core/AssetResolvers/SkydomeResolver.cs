@@ -8,7 +8,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items;
 
 namespace TT_Lab.AssetResolvers;
 
-public class SkydomeResolver : AssetResolver<ITwinSkydome>
+internal class SkydomeResolver : AssetResolver<ITwinSkydome>
 {
     private readonly List<MeshResolver> _meshResolvers = [];
 

@@ -10,7 +10,7 @@ namespace TT_Lab.Tools.Engine.Mods;
 // mods make (EngineChain), whose last mod's changes include the ones it's built on. A project without engine sources builds its PS2 image
 // with that mod's executable and checks and builds its PS2 scripts with its AgentLab additions; Add Engine Sources makes the engine folder of
 // its changes
-public static class EngineMods
+internal static class EngineMods
 {
     // The engine of the project's mods in their order: none, the chain's last mod, or a refusal naming the mods
     public static EngineChoice ChoiceOf(IProject project) => EngineChain.Choose(project.LoadedMods.Select(mod => mod.Manifest).ToList());

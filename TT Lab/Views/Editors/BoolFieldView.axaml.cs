@@ -10,7 +10,7 @@ using TT_Lab.ViewModels.Editors;
 
 namespace TT_Lab.Views.Editors;
 
-public partial class BoolFieldView : DocumentBaseView<BoolFieldViewModel>
+internal partial class BoolFieldView : DocumentBaseView<BoolFieldViewModel>
 {
     public BoolFieldView()
     {

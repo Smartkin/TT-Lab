@@ -8,7 +8,7 @@ namespace TT_Lab.AssetData.Instance.Particle;
 // A particle's picture: a rectangle of one of the default chunk's texture pages, in the page's pixels from its top left corner, and
 // whether it's drawn mirrored. The game stores the start and end corners plus 2^19 (2^18 in a few systems), adds another 2^19 and
 // keeps the low 10 bits of the pixel; a start after the end mirrors the picture along that axis
-public readonly record struct ParticleTextureRect(int X, int Y, int Width, int Height, bool MirrorX = false, bool MirrorY = false)
+internal readonly record struct ParticleTextureRect(int X, int Y, int Width, int Height, bool MirrorX = false, bool MirrorY = false)
 {
     public const Single GameOffset = 1 << 19;
     public const int MaxPixel = 0x3FF;
@@ -57,12 +57,12 @@ public readonly record struct ParticleTextureRect(int X, int Y, int Width, int H
 }
 
 // A picture the game's particle systems cut out of a page, drawn with the rectangle most of them use
-public sealed record ParticleSprite(int Page, ParticleTextureRect Rect, IReadOnlyList<string> UsedBy)
+internal sealed record ParticleSprite(int Page, ParticleTextureRect Rect, IReadOnlyList<string> UsedBy)
 {
     public string Description => UsedBy.Count <= 3 ? $"Used by {string.Join(", ", UsedBy)}" : $"Used by {string.Join(", ", UsedBy.Take(3))} and {UsedBy.Count - 3} more";
 }
 
-public static class ParticleTextureBank
+internal static class ParticleTextureBank
 {
     // Rectangles this close on every side are the same picture, the systems' rectangles around a picture differ by a pixel or two
     public const int Tolerance = 3;

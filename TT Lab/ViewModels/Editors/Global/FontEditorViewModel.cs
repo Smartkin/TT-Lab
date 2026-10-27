@@ -18,13 +18,13 @@ using Twinsanity.TwinsanityInterchange.Common;
 
 namespace TT_Lab.ViewModels.Editors.Global;
 
-public sealed record FontPage(int Index, string Name, LabURI Texture, Bitmap? Image);
+internal sealed record FontPage(int Index, string Name, LabURI Texture, Bitmap? Image);
 
 /// <summary>
 /// A character of the font's table: its code, the page it's on and its box, edited through the document's nodes so the history
 /// follows
 /// </summary>
-public sealed partial class FontCharacter : ReactiveObject
+internal sealed partial class FontCharacter : ReactiveObject
 {
     private readonly FontEditorViewModel _editor;
 
@@ -95,7 +95,7 @@ public sealed partial class FontCharacter : ReactiveObject
 /// A font's pages with their characters' boxes drawn over them and the character table: boxes get dragged on the page or typed in,
 /// pages get their picture replaced
 /// </summary>
-public partial class FontEditorViewModel : DocumentDataViewModel<List<VectorCharacterData>>
+internal partial class FontEditorViewModel : DocumentDataViewModel<List<VectorCharacterData>>
 {
     [Reactive(SetModifier = AccessModifier.Private)]
     private IReadOnlyList<FontPage> _pages = [];

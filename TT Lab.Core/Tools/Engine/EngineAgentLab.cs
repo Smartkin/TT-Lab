@@ -14,22 +14,22 @@ using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 namespace TT_Lab.Tools.Engine;
 
 // A problem of engine/agentlab.json, where it is in the file (1-based, 0 for the file as a whole) and, of a merge of several files, which one
-public sealed record EngineAgentLabProblem(string Message, int Line, int Column, string? Source = null);
+internal sealed record EngineAgentLabProblem(string Message, int Line, int Column, string? Source = null);
 
 // A command engine/agentlab.json adds, by its index of the game's size table
-public sealed record EngineAgentLabCommand(int Index, AgentLabCommandDef Definition)
+internal sealed record EngineAgentLabCommand(int Index, AgentLabCommandDef Definition)
 {
     internal JObject? Token { get; init; }
 }
 
 // A condition engine/agentlab.json adds, by its index
-public sealed record EngineAgentLabCondition(int Index, AgentLabConditionDef Definition)
+internal sealed record EngineAgentLabCondition(int Index, AgentLabConditionDef Definition)
 {
     internal JObject? Token { get; init; }
 }
 
 // engine/agentlab.json as it reads: its commands and conditions and what didn't read of it
-public sealed class EngineAgentLabAdditions
+internal sealed class EngineAgentLabAdditions
 {
     internal EngineAgentLabAdditions(string sha256, IReadOnlyList<EngineAgentLabCommand> commands, IReadOnlyList<EngineAgentLabCondition> conditions,
         IReadOnlyList<EngineAgentLabProblem> problems)
@@ -51,7 +51,7 @@ public sealed class EngineAgentLabAdditions
 }
 
 // The game's definitions with the additions, none with the problems that keep them from being merged
-public sealed record EngineAgentLabMerge(AgentLabDefs? Definitions, IReadOnlyList<EngineAgentLabProblem> Problems);
+internal sealed record EngineAgentLabMerge(AgentLabDefs? Definitions, IReadOnlyList<EngineAgentLabProblem> Problems);
 
 // The AgentLab commands and conditions a project's engine changes add (the decomp design's 6), written by hand in engine/agentlab.json in
 // AgentLabDefsPS2.json's format with only the additions: a command's Name, Arguments, ArgumentNames, ArgumentFields, ArgumentReferences, Unread
@@ -63,7 +63,7 @@ public sealed record EngineAgentLabMerge(AgentLabDefs? Definitions, IReadOnlyLis
 // (R1's three places) a reference the definitions can have where the game reads an int (Spawns where the engine makes an instance of the
 // object, which builds bring into the chunks the scripts naming it run in, like the game's own spawning commands). Register gives the merged
 // definitions' name
-public static class EngineAgentLab
+internal static class EngineAgentLab
 {
     // What the merged definitions' header says they're made of
     public const string Source = "AgentLabDefsPS2.json and engine/agentlab.json";

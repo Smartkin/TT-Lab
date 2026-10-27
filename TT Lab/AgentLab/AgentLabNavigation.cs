@@ -13,7 +13,7 @@ namespace TT_Lab.AgentLab;
 /// command's argument or a condition's parameter refers to. On a state or control packet the script names (execute, [StartFrom],
 /// [ControlPacket]) it goes to its declaration
 /// </summary>
-public sealed class AgentLabNavigation : IDisposable
+internal sealed class AgentLabNavigation : IDisposable
 {
     private readonly TextEditor _editor;
     private readonly Func<AgentLabReference, ScriptTarget?> _find;

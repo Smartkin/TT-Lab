@@ -12,7 +12,7 @@ using TT_Lab.ViewModels.Editors.Behaviour;
 
 namespace TT_Lab.Views.Editors.Behaviour;
 
-public partial class BehaviourEditorView : DocumentBaseView<BehaviourEditorViewModel>
+internal partial class BehaviourEditorView : DocumentBaseView<BehaviourEditorViewModel>
 {
     private TextEditor? _caretWatched;
     private IDisposable? _presenterWatch;

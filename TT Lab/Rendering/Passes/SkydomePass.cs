@@ -7,7 +7,7 @@ namespace TT_Lab.Rendering.Passes;
 /// The skydome's parts, blended or not, painted over each other in their order around the camera (FUN_001ba350): every sky material of
 /// the game tests no depth, and the game resets the depth once the sky is drawn so the level always draws over it
 /// </summary>
-public class SkydomePass(RenderContext context, string name, ShaderProgram program) : RenderPass(context, name, program, TwinShader.Type.UnlitSkydome)
+internal class SkydomePass(RenderContext context, string name, ShaderProgram program) : RenderPass(context, name, program, TwinShader.Type.UnlitSkydome)
 {
     public override bool StartPass()
     {

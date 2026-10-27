@@ -39,7 +39,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.SM;
 
 namespace TT_Lab.Assets.Factory
 {
-    public class PS2ItemFactory : ITwinItemFactory
+    internal class PS2ItemFactory : ITwinItemFactory
     {
         // A packet's DMA tag and the padding after its last batch, a word per missing byte at most
         private const Int32 PacketStartBytes = 80;

@@ -10,7 +10,7 @@ using TT_Lab.Util;
 
 namespace TT_Lab.Rendering.Objects;
 
-public class Collision(RenderContext context, List<ModelBuffer> models) : Mesh(context, models)
+internal class Collision(RenderContext context, List<ModelBuffer> models) : Mesh(context, models)
 {
     public override Mesh Clone()
     {

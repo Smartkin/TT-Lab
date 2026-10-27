@@ -12,7 +12,7 @@ using Color = Twinsanity.TwinsanityInterchange.Common.Color;
 
 namespace TT_Lab.Rendering.Objects;
 
-public class Trigger : EditableObject
+internal class Trigger : EditableObject
 {
     private Billboard _billboard;
     private readonly TriggerData _triggerData;
@@ -34,21 +34,21 @@ public class Trigger : EditableObject
         AddChild(cube.Model);
     }
 
-    public override void Select()
+    internal override void Select()
     {
         _billboard.SetPosition(new vec3(-10000, -10000, -10000));
         
         base.Select();
     }
 
-    public override void Deselect()
+    internal override void Deselect()
     {
         _billboard.SetPosition(Pos);
             
         base.Deselect();
     }
 
-    protected override void InitSceneTransform()
+    private protected override void InitSceneTransform()
     {
         Pos = new vec3(_triggerData.Position.X, _triggerData.Position.Y, _triggerData.Position.Z);
         var rotEuler = _triggerData.Rotation;
@@ -56,7 +56,7 @@ public class Trigger : EditableObject
         Scl = Size;
     }
 
-    protected override void UpdateSceneTransform()
+    private protected override void UpdateSceneTransform()
     {
         if (!Selected)
         {

@@ -9,7 +9,7 @@ namespace TT_Lab.ViewModels;
 
 // The scene's own commands of its right click menu, their bodies the viewport's. Grayed out with an empty reason: the menu's first line says
 // the cursor isn't placed, a header says what the chunk lacks
-public partial class ViewportViewModel
+internal partial class ViewportViewModel
 {
     private sealed class MenuCommands : ICommandSet
     {

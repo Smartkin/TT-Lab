@@ -15,7 +15,7 @@ namespace TT_Lab.Tests.Support;
 public sealed class TestMod
 {
     // A release record of the PS2 PAL release whose files are made up: what a mod installs on in a test where the disc doesn't matter
-    public static readonly ReleaseRecord Ps2Pal = new("PS2", DiscRelease.Ps2Pal101, "PS2 PAL 1.01", "SLES_525.68", new string('a', 64), new string('b', 64));
+    internal static readonly ReleaseRecord Ps2Pal = new("PS2", DiscRelease.Ps2Pal101, "PS2 PAL 1.01", "SLES_525.68", new string('a', 64), new string('b', 64));
 
     private readonly TestProject _project;
     private readonly List<(LabURI Asset, Type Type, OverrideDelta Delta, string? DataFile, byte[]? Data)> _overrides = [];
@@ -47,9 +47,9 @@ public sealed class TestMod
 
     public string Version { get; set; } = "1.0.0";
 
-    public IReadOnlyList<ModDependency> Dependencies { get; set; } = [];
+    internal IReadOnlyList<ModDependency> Dependencies { get; set; } = [];
 
-    public IReadOnlyList<ReleaseRecord> Releases { get; set; } = [Ps2Pal];
+    internal IReadOnlyList<ReleaseRecord> Releases { get; set; } = [Ps2Pal];
 
     // The variation the author's project gave what it made, its package's ID
     public string? NewAssetVariation { get; set; }
@@ -57,15 +57,15 @@ public sealed class TestMod
     // The SHA-256 the project's file lists the mod's package by
     public string Sha256 { get; set; } = new('c', 64);
 
-    public EngineManifest? Engine { get; set; }
+    internal EngineManifest? Engine { get; set; }
 
     // The plugins its manifest says it carries (their parts aren't written, nothing loads them)
-    public IReadOnlyList<ModPlugin> Plugins { get; set; } = [];
+    internal IReadOnlyList<ModPlugin> Plugins { get; set; } = [];
 
     // The package's entries outside its packages (the engine's files), written into the mod's folder and packed with it
     public Dictionary<string, byte[]> Entries { get; } = new(StringComparer.Ordinal);
 
-    public ModManifest Manifest => new()
+    internal ModManifest Manifest => new()
     {
         Id = Id,
         Name = $"Mod {Id}",
@@ -88,7 +88,7 @@ public sealed class TestMod
     /// <summary>
     /// The mod's override of another package's asset (the game's, a mod's it depends on), and the data file in place of the asset's
     /// </summary>
-    public TestMod Override(LabURI asset, Type type, OverrideDelta delta, string? dataFile = null, byte[]? data = null)
+    internal TestMod Override(LabURI asset, Type type, OverrideDelta delta, string? dataFile = null, byte[]? data = null)
     {
         _overrides.Add((asset, type, delta, dataFile, data));
         return this;

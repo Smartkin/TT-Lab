@@ -23,7 +23,7 @@ using static Twinsanity.TwinsanityInterchange.Enumerations.Enums;
 
 namespace TT_Lab.ViewModels.Editors.Graphics;
 
-public class MaterialViewModel : ResourceEditorViewModel
+internal class MaterialViewModel : ResourceEditorViewModel
 {
     private RenderContext? _renderContext;
     private AppliedShaders _activatedShaders;

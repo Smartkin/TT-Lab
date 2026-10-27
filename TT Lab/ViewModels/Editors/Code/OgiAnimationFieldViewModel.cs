@@ -12,7 +12,7 @@ using TT_Lab.ViewModels.Editors.PropertyGraph;
 
 namespace TT_Lab.ViewModels.Editors.Code;
 
-public record OgiAnimationChoice(UInt16 Id, string Name, bool IsMissing = false)
+internal record OgiAnimationChoice(UInt16 Id, string Name, bool IsMissing = false)
 {
     public string IdText => Id == ModelSlot.NoAnimation ? string.Empty : $"{Id:X}";
 
@@ -32,7 +32,7 @@ public record OgiAnimationChoice(UInt16 Id, string Name, bool IsMissing = false)
 /// <summary>
 /// Picks one of the animations of the OGI in the same model slot
 /// </summary>
-public partial class OgiAnimationFieldViewModel : DocumentDataViewModel<UInt16>
+internal partial class OgiAnimationFieldViewModel : DocumentDataViewModel<UInt16>
 {
     private static readonly OgiAnimationChoice NoAnimation = new(ModelSlot.NoAnimation, "None");
 

@@ -10,7 +10,7 @@ namespace TT_Lab.Project.Build;
 // A folder's PS2 archive, Crash6/Crash.BH and BD in any case: the one the last build made (its staging folder's) or the game's own (the
 // disc folder's, which builds don't write). A chunk a build profile leaves out and that was never built is taken from one, the build's
 // archive is made of the build folder alone and needs every chunk
-public sealed class DiscArchive
+internal sealed class DiscArchive
 {
     private readonly Dictionary<string, BHRecord> _records = new(StringComparer.Ordinal);
 

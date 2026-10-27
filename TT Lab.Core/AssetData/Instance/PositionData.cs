@@ -10,7 +10,7 @@ using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 
 namespace TT_Lab.AssetData.Instance;
 
-public class PositionData : AbstractAssetData
+internal class PositionData : AbstractAssetData
 {
     public PositionData(IAsset asset) : base(asset)
     {

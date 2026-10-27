@@ -10,7 +10,7 @@ namespace TT_Lab.Hosting;
 
 // What the project manager asks and tells the hosting program while it opens a project (TT Lab's dialogues). A manager gets its host when
 // it's made, a program without a UI leaves it to the headless one
-public interface IProjectHost
+internal interface IProjectHost
 {
     // Whether a project an older TT Lab made gets migrated to open it: it doesn't open otherwise
     Task<bool> AskToMigrateAsync(string question);
@@ -48,10 +48,10 @@ public interface IProjectHost
 }
 
 // The mods a project depends on whose files its mods folder doesn't have, in the order of its file, and the project's folder
-public sealed record MissingModsRequest(string ProjectName, string ProjectFolder, IReadOnlyList<ProjectMod> Missing);
+internal sealed record MissingModsRequest(string ProjectName, string ProjectFolder, IReadOnlyList<ProjectMod> Missing);
 
 // What switching legacy mode off makes of what the project wrote of the game's packages in place
-public enum LegacySwitchOff
+internal enum LegacySwitchOff
 {
     // The project's overrides of the game's assets, the game's packages unpacked again
     Convert,
@@ -62,7 +62,7 @@ public enum LegacySwitchOff
 }
 
 // A long operation shown while it goes, from any thread
-public interface IProgressSession : IDisposable
+internal interface IProgressSession : IDisposable
 {
     // What it's doing now and how far it got (0 to 1, none when it can't tell)
     void Report(string step, double? fraction = null);
@@ -73,12 +73,12 @@ public interface IProgressSession : IDisposable
 
 // What a project without the game's packages lacks and needs (Check), and the folders the preferences have the game's files in (Found),
 // which aren't enough
-public sealed record RetailDiscsRequest(RetailAssets.Check Check, IReadOnlyDictionary<GamePlatform, string> Found);
+internal sealed record RetailDiscsRequest(RetailAssets.Check Check, IReadOnlyDictionary<GamePlatform, string> Found);
 
 // A program with nobody to ask: older projects aren't migrated, the game's files and missing mods aren't asked for and the plugins mods carry
 // don't run but where a consent is remembered, so none of them opens. What TT Lab shows is in the log already: the manager logs why a project
 // doesn't open, the migration what it did and every note
-public sealed class HeadlessProjectHost : IProjectHost
+internal sealed class HeadlessProjectHost : IProjectHost
 {
     public Task<bool> AskToMigrateAsync(string question) => Task.FromResult(false);
 
@@ -110,7 +110,7 @@ public sealed class HeadlessProjectHost : IProjectHost
 }
 
 // A long operation's steps in the log, nothing cancels it
-public sealed class LoggedProgress(string title) : IProgressSession
+internal sealed class LoggedProgress(string title) : IProgressSession
 {
     private string? _step;
 
