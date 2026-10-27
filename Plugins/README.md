@@ -839,9 +839,9 @@ TT Lab has a plugin API version and the oldest plugin API whose core parts and e
 **Bump rules**, checked by TT Lab's tests against the last release's public surface:
 
 - every release that changes the public surface moves `Version` up by one;
-- what breaks plugins built before (a public member removed or changed, an abstract member added to a type plugins derive from, a member
-  without a body added to an interface) moves `OldestCore` and `OldestEditor` to the new version when it's TT Lab.Core's or TwinTech's,
-  `OldestEditor` alone when it's TT Lab's;
+- what breaks plugins built before (a public member removed or changed, an abstract member added to a type plugins derive from or to one
+  it inherits from, one only TT Lab sees too, a member without a body added to an interface) moves `OldestCore` and `OldestEditor` to the
+  new version when it's TT Lab.Core's or TwinTech's, `OldestEditor` alone when it's TT Lab's;
 - an update of Avalonia, Dock, ReactiveUI or Caliburn that isn't binary compatible moves `Version` and `OldestEditor`, though no line of the
   surface changes.
 

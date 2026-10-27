@@ -7,11 +7,12 @@ namespace TT_Lab.Plugins;
 /// </summary>
 /// <remarks>
 /// Every release that changes the public surface moves <see cref="Version"/> up by one. What breaks the plugins built before (a public
-/// member removed or changed, an abstract member added to a type plugins derive from, a member without a body added to an interface) moves
-/// both oldest ones to the new version when it's TT Lab.Core's or TwinTech's, <see cref="OldestEditor"/> alone when it's TT Lab's; an
-/// update of Avalonia, Dock, ReactiveUI or Caliburn that isn't binary compatible moves <see cref="Version"/> and <see cref="OldestEditor"/>
-/// though no line of the surface changes. TT Lab's tests check the numbers against the last release's surface, each at least what the
-/// changes demand. Assembly versions stay 2.0.0.0 in every 2.x release: the plugin API decides what loads, never a binding.
+/// member removed or changed, an abstract member added to a type plugins derive from or to one it inherits from, one only TT Lab sees too,
+/// a member without a body added to an interface) moves both oldest ones to the new version when it's TT Lab.Core's or TwinTech's,
+/// <see cref="OldestEditor"/> alone when it's TT Lab's; an update of Avalonia, Dock, ReactiveUI or Caliburn that isn't binary compatible
+/// moves <see cref="Version"/> and <see cref="OldestEditor"/> though no line of the surface changes. TT Lab's tests check the numbers
+/// against the last release's surface, each at least what the changes demand. Assembly versions stay 2.0.0.0 in every 2.x release: the
+/// plugin API decides what loads, never a binding.
 /// </remarks>
 public static class PluginApi
 {

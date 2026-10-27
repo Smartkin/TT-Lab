@@ -1,9 +1,11 @@
 # Plugin API 1, oldest core part 1, oldest editor part 1
 public class TT_Lab.Attributes.EditorLinkedFieldAttribute : System.Attribute
+plugins can derive from TT_Lab.Attributes.EditorLinkedFieldAttribute
 public TT_Lab.Attributes.EditorLinkedFieldAttribute.ctor(System.Type, string)
 public System.Type TT_Lab.Attributes.EditorLinkedFieldAttribute.ActionChange { get; }
 public string TT_Lab.Attributes.EditorLinkedFieldAttribute.LinkedField { get; }
 public interface TT_Lab.Attributes.IFieldChange
+plugins can implement TT_Lab.Attributes.IFieldChange
 public void TT_Lab.Attributes.IFieldChange.DataChanged(TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode, TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode)
 public virtual void TT_Lab.Attributes.IFieldChange.Linked(TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode, TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode)
 public sealed record TT_Lab.Commands.AssetCommand : System.IEquatable<TT_Lab.Commands.AssetCommand>
@@ -146,6 +148,7 @@ public event System.Action<TT_Lab.Project.IProject> TT_Lab.Plugins.EditorPluginC
 public Microsoft.Extensions.DependencyInjection.IServiceCollection TT_Lab.Plugins.EditorPluginContext.Services { get; }
 public TT_Lab.Plugins.PluginSettings TT_Lab.Plugins.EditorPluginContext.Settings { get; }
 public interface TT_Lab.Plugins.IEditorPlugin
+plugins can implement TT_Lab.Plugins.IEditorPlugin
 public void TT_Lab.Plugins.IEditorPlugin.Register(TT_Lab.Plugins.EditorPluginContext)
 public class TT_Lab.Rendering.Objects.EditableObject : TT_Lab.Rendering.Renderable
 public GlmSharp.vec3 TT_Lab.Rendering.Objects.EditableObject.GetEditorPosition()
@@ -157,9 +160,11 @@ public void TT_Lab.Rendering.Objects.EditableObject.SetRotation(GlmSharp.quat)
 public void TT_Lab.Rendering.Objects.EditableObject.SetScale(GlmSharp.vec3)
 public class TT_Lab.Rendering.Objects.PolylineVisual : TT_Lab.Rendering.Objects.EditableObject
 public interface TT_Lab.Rendering.Providers.IViewportObjectProvider
+plugins can implement TT_Lab.Rendering.Providers.IViewportObjectProvider
 public System.Collections.Generic.List<TT_Lab.ViewModels.Interfaces.ViewportObject> TT_Lab.Rendering.Providers.IViewportObjectProvider.GetViewportObjects(TT_Lab.AssetData.IDocumentModel, TT_Lab.ViewModels.ViewportContext, TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode)
 public System.Type TT_Lab.Rendering.Providers.IViewportObjectProvider.ModelType { get; }
 public abstract class TT_Lab.Rendering.Providers.ViewportObjectProvider<TModel> : TT_Lab.Rendering.Providers.IViewportObjectProvider where TModel : class, TT_Lab.AssetData.IDocumentModel
+plugins can derive from TT_Lab.Rendering.Providers.ViewportObjectProvider<TModel>
 protected TT_Lab.Rendering.Providers.ViewportObjectProvider.ctor()
 public abstract System.Collections.Generic.List<TT_Lab.ViewModels.Interfaces.ViewportObject> TT_Lab.Rendering.Providers.ViewportObjectProvider.GetViewportObjects(TModel, TT_Lab.ViewModels.ViewportContext, TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode)
 public System.Type TT_Lab.Rendering.Providers.ViewportObjectProvider.ModelType { get; }
@@ -179,6 +184,7 @@ public virtual void TT_Lab.Rendering.Renderable.SetPosition(GlmSharp.vec3)
 public static class TT_Lab.Util.AssetIcons
 public static void TT_Lab.Util.AssetIcons.Register<TAsset>(System.Func<TAsset, Avalonia.Media.Imaging.Bitmap>) where TAsset : TT_Lab.Assets.IAsset
 public abstract record TT_Lab.ViewModels.Editors.Descs.EditorDesc : System.IEquatable<TT_Lab.ViewModels.Editors.Descs.EditorDesc>
+plugins can derive from TT_Lab.ViewModels.Editors.Descs.EditorDesc
 protected TT_Lab.ViewModels.Editors.Descs.EditorDesc.ctor()
 protected TT_Lab.ViewModels.Editors.Descs.EditorDesc.ctor(TT_Lab.ViewModels.Editors.Descs.EditorDesc)
 public abstract TT_Lab.ViewModels.Editors.Descs.EditorDesc TT_Lab.ViewModels.Editors.Descs.EditorDesc.<Clone>$()
@@ -200,11 +206,13 @@ public static void TT_Lab.ViewModels.Editors.Descs.EditorDescRegistry.Register(S
 public static void TT_Lab.ViewModels.Editors.Descs.EditorDescRegistry.Register<T>(System.Func<TT_Lab.ViewModels.Editors.DocumentViewModel, TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode, TT_Lab.ViewModels.Editors.Descs.EditorDesc>)
 public static void TT_Lab.ViewModels.Editors.Descs.EditorDescRegistry.RegisterEditor(string, System.Type)
 public abstract class TT_Lab.ViewModels.Editors.DocumentBaseViewModel : ReactiveUI.ReactiveObject, ReactiveUI.IHandleObservableErrors, ReactiveUI.IReactiveNotifyPropertyChanged<ReactiveUI.IReactiveObject>, ReactiveUI.IReactiveObject, ReactiveUI.Validation.Abstractions.IValidatableViewModel, Splat.IEnableLogger, System.ComponentModel.INotifyPropertyChanged, System.ComponentModel.INotifyPropertyChanging
+plugins can derive from TT_Lab.ViewModels.Editors.DocumentBaseViewModel
 protected TT_Lab.ViewModels.Editors.DocumentBaseViewModel.ctor()
 public bool TT_Lab.ViewModels.Editors.DocumentBaseViewModel.IsReadOnly { get; set; }
 public bool TT_Lab.ViewModels.Editors.DocumentBaseViewModel.IsVisible { get; set; }
 public ReactiveUI.Validation.Contexts.IValidationContext TT_Lab.ViewModels.Editors.DocumentBaseViewModel.ValidationContext { get; }
 public class TT_Lab.ViewModels.Editors.DocumentDataViewModel<T> : TT_Lab.ViewModels.Editors.DocumentNodeViewModel, ReactiveUI.IActivatableViewModel, ReactiveUI.IHandleObservableErrors, ReactiveUI.IReactiveNotifyPropertyChanged<ReactiveUI.IReactiveObject>, ReactiveUI.IReactiveObject, ReactiveUI.Validation.Abstractions.IValidatableViewModel, Splat.IEnableLogger, System.ComponentModel.INotifyPropertyChanged, System.ComponentModel.INotifyPropertyChanging
+plugins can derive from TT_Lab.ViewModels.Editors.DocumentDataViewModel<T>
 protected TT_Lab.ViewModels.Editors.DocumentDataViewModel.ctor(TT_Lab.ViewModels.Editors.DocumentViewModel, TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode, TT_Lab.ViewModels.Editors.DocumentNodeViewModel[])
 public T TT_Lab.ViewModels.Editors.DocumentDataViewModel.CurrentValue { get; }
 protected virtual T TT_Lab.ViewModels.Editors.DocumentDataViewModel.GetCurrentValue()
@@ -214,6 +222,7 @@ protected sealed override void TT_Lab.ViewModels.Editors.DocumentDataViewModel.P
 protected virtual void TT_Lab.ViewModels.Editors.DocumentDataViewModel.SetCurrentValue(T)
 public ReactiveUI.ReactiveCommand<T, System.Reactive.Unit> TT_Lab.ViewModels.Editors.DocumentDataViewModel.SetValueCommand { get; }
 public abstract class TT_Lab.ViewModels.Editors.DocumentNodeViewModel : TT_Lab.ViewModels.Editors.DocumentBaseViewModel, ReactiveUI.IActivatableViewModel, ReactiveUI.IHandleObservableErrors, ReactiveUI.IReactiveNotifyPropertyChanged<ReactiveUI.IReactiveObject>, ReactiveUI.IReactiveObject, ReactiveUI.Validation.Abstractions.IValidatableViewModel, Splat.IEnableLogger, System.ComponentModel.INotifyPropertyChanged, System.ComponentModel.INotifyPropertyChanging
+plugins can derive from TT_Lab.ViewModels.Editors.DocumentNodeViewModel
 protected TT_Lab.ViewModels.Editors.DocumentNodeViewModel.ctor(TT_Lab.ViewModels.Editors.DocumentViewModel, TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode, TT_Lab.ViewModels.Editors.DocumentNodeViewModel[])
 public ReactiveUI.ViewModelActivator TT_Lab.ViewModels.Editors.DocumentNodeViewModel.Activator { get; }
 protected virtual void TT_Lab.ViewModels.Editors.DocumentNodeViewModel.ApplyValidationRules(System.Reactive.Disposables.CompositeDisposable)
@@ -243,6 +252,7 @@ public static void TT_Lab.ViewModels.Editors.PropertyGraph.EnumMembers.Register(
 public static class TT_Lab.ViewModels.Editors.PropertyGraph.ForeignPropertyAttributes
 public static void TT_Lab.ViewModels.Editors.PropertyGraph.ForeignPropertyAttributes.Register(System.Type, string, System.Attribute[])
 public abstract class TT_Lab.ViewModels.Editors.PropertyGraph.LinkedFieldSet<TOwner> where TOwner : class
+plugins can derive from TT_Lab.ViewModels.Editors.PropertyGraph.LinkedFieldSet<TOwner>
 protected TT_Lab.ViewModels.Editors.PropertyGraph.LinkedFieldSet.ctor()
 protected void TT_Lab.ViewModels.Editors.PropertyGraph.LinkedFieldSet.Link(string, string, TT_Lab.Attributes.IFieldChange)
 public class TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode
@@ -268,15 +278,19 @@ public void TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode.SetValue(object
 public sealed class TT_Lab.ViewModels.Editors.UndoHistory
 public System.IDisposable TT_Lab.ViewModels.Editors.UndoHistory.BeginGroup(string = null)
 public interface TT_Lab.ViewModels.Interfaces.IPositionConverter
+plugins can implement TT_Lab.ViewModels.Interfaces.IPositionConverter
 public object TT_Lab.ViewModels.Interfaces.IPositionConverter.ToData(GlmSharp.vec3)
 public GlmSharp.vec3 TT_Lab.ViewModels.Interfaces.IPositionConverter.ToPosition(object)
 public interface TT_Lab.ViewModels.Interfaces.IRotationConverter
+plugins can implement TT_Lab.ViewModels.Interfaces.IRotationConverter
 public object TT_Lab.ViewModels.Interfaces.IRotationConverter.ToData(GlmSharp.quat)
 public GlmSharp.quat TT_Lab.ViewModels.Interfaces.IRotationConverter.ToRotation(object)
 public interface TT_Lab.ViewModels.Interfaces.ITransformConverter
+plugins can implement TT_Lab.ViewModels.Interfaces.ITransformConverter
 public Twinsanity.TwinsanityInterchange.Common.Matrix4 TT_Lab.ViewModels.Interfaces.ITransformConverter.ToData(GlmSharp.mat4)
 public GlmSharp.mat4 TT_Lab.ViewModels.Interfaces.ITransformConverter.ToTransform(Twinsanity.TwinsanityInterchange.Common.Matrix4)
 public interface TT_Lab.ViewModels.Interfaces.IViewportTransformTarget
+plugins can implement TT_Lab.ViewModels.Interfaces.IViewportTransformTarget
 public void TT_Lab.ViewModels.Interfaces.IViewportTransformTarget.Cancel()
 public void TT_Lab.ViewModels.Interfaces.IViewportTransformTarget.Commit()
 public void TT_Lab.ViewModels.Interfaces.IViewportTransformTarget.Preview(GlmSharp.mat4)
@@ -380,6 +394,7 @@ public TT_Lab.ViewModels.ResourceTree.AssetCreationPlace.Levels = 2
 public TT_Lab.ViewModels.ResourceTree.AssetCreationPlace.Normal = 3
 public TT_Lab.ViewModels.ResourceTree.AssetCreationPlace.ProjectAssets = 1
 public class TT_Lab.ViewModels.ResourceTree.ResourceTreeElementViewModel : Caliburn.Micro.PropertyChangedBase, Caliburn.Micro.INotifyPropertyChangedEx, System.ComponentModel.INotifyPropertyChanged
+plugins can derive from TT_Lab.ViewModels.ResourceTree.ResourceTreeElementViewModel
 public TT_Lab.ViewModels.ResourceTree.ResourceTreeElementViewModel.ctor(TT_Lab.Assets.LabURI, TT_Lab.ViewModels.ResourceTree.ResourceTreeElementViewModel = null)
 public TT_Lab.Assets.IAsset TT_Lab.ViewModels.ResourceTree.ResourceTreeElementViewModel.Asset { get; }
 public TT_Lab.ViewModels.ResourceTree.ResourceTreeElementViewModel TT_Lab.ViewModels.ResourceTree.ResourceTreeElementViewModel.Parent { get; }
@@ -394,6 +409,7 @@ public override string TT_Lab.ViewModels.ViewportContext.ToString()
 public static bool TT_Lab.ViewModels.ViewportContext.op_Equality(TT_Lab.ViewModels.ViewportContext, TT_Lab.ViewModels.ViewportContext)
 public static bool TT_Lab.ViewModels.ViewportContext.op_Inequality(TT_Lab.ViewModels.ViewportContext, TT_Lab.ViewModels.ViewportContext)
 public abstract class TT_Lab.Views.Editors.DocumentBaseView<T> : ReactiveUI.Avalonia.ReactiveUserControl<T>, Avalonia.Controls.IResourceHost, Avalonia.Controls.IResourceNode, Avalonia.Controls.ISetInheritanceParent, Avalonia.Controls.ISetLogicalParent, Avalonia.Controls.Templates.IDataTemplateHost, Avalonia.IDataContextProvider, Avalonia.INamed, Avalonia.Input.IInputElement, Avalonia.LogicalTree.ILogical, Avalonia.Styling.ISetterValue, Avalonia.Styling.IStyleHost, Avalonia.Styling.IStyleable, Avalonia.Styling.IThemeVariantHost, ReactiveUI.IActivatableView, ReactiveUI.IViewFor, ReactiveUI.IViewFor<T>, System.ComponentModel.INotifyPropertyChanged, System.ComponentModel.ISupportInitialize where T : TT_Lab.ViewModels.Editors.DocumentBaseViewModel
+plugins can derive from TT_Lab.Views.Editors.DocumentBaseView<T>
 protected TT_Lab.Views.Editors.DocumentBaseView.ctor()
 public virtual bool TT_Lab.Views.Editors.DocumentBaseView.CanBeRecycled { get; }
 protected abstract void TT_Lab.Views.Editors.DocumentBaseView.HandleActivation(System.Reactive.Disposables.CompositeDisposable)

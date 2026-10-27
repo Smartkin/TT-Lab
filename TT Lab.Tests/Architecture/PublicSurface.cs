@@ -6,17 +6,23 @@ using System.Text;
 
 namespace TT_Lab.Tests.Architecture;
 
-// A line of the surface and what it's of: a type's (no member) or one of its members'
-internal sealed record SurfaceEntry(Type Type, MemberInfo? Member, string Line);
+// A line of the surface and what it's of: a type's declaration (no member), its derivation line or one of its members'
+internal sealed record SurfaceEntry(Type Type, MemberInfo? Member, string Line, bool IsDerivation = false)
+{
+    public bool IsDeclaration => Member == null && !IsDerivation;
+}
 
 // An assembly's public surface, what a plugin compiled against it can use: every type a plugin sees (public, nested public or protected in a
 // type it can derive from) and its members a plugin sees (public, protected in a type it can derive from), a line each in C#'s words with
 // every type named in full. A type's line, then its members' sorted by name, the types sorted by their full names. What a compiled plugin
 // binds to is all there: names, parameter and return types (ref, out and in kept), modifiers, constraints, constants' and enum members'
-// values and optional parameters' defaults; parameter names and nullable annotations aren't (renaming one breaks no compiled plugin)
+// values and optional parameters' defaults; parameter names and nullable annotations aren't (renaming one breaks no compiled plugin). After a
+// type's line its derivation line when plugins can derive from it or implement it (DerivationLine): the type losing that (an abstract member
+// only TT Lab sees, sealed, no constructor plugins can call) breaks what derives from it like a removed member, which its line's removal says
 internal static class PublicSurface
 {
     private const BindingFlags Declared = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+    private const BindingFlags Instance = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
 
     private static readonly Dictionary<Type, string> Keywords = new()
     {
@@ -46,13 +52,18 @@ internal static class PublicSurface
     public static List<SurfaceEntry> Entries(Assembly assembly) =>
         SeenTypes(assembly).OrderBy(type => NameOf(type), StringComparer.Ordinal).SelectMany(EntriesOf).ToList();
 
-    // A type's line, then its members'
+    // A type's line, its derivation line, then its members'
     public static List<SurfaceEntry> EntriesOf(Type type)
     {
         var entries = new List<SurfaceEntry> { new(type, null, Declaration(type)) };
         if (IsDelegate(type))
         {
             return entries;
+        }
+
+        if (PluginsDeriveFrom(type))
+        {
+            entries.Add(new SurfaceEntry(type, null, DerivationLine(type), IsDerivation: true));
         }
 
         entries.AddRange(type.GetMembers(Declared)
@@ -64,20 +75,64 @@ internal static class PublicSurface
         return entries;
     }
 
-    // Whether adding the member to the type breaks the plugins built before it: an abstract member (an interface's without a body, a static
-    // one too) of a type they derive from or implement, which their types don't have
-    public static bool BreaksWhatDerives(Type type, MemberInfo member) => IsAbstract(member) && PluginsDeriveFrom(type);
-
-    private static bool IsAbstract(MemberInfo member) => member switch
+    // The line saying plugins can derive from the type or implement it, made whether they can now or not (the bump check looks for the release's)
+    public static string DerivationLine(Type type)
     {
-        MethodInfo method => method.IsAbstract,
-        PropertyInfo property => property.GetMethod?.IsAbstract == true || property.SetMethod?.IsAbstract == true,
-        EventInfo @event => @event.AddMethod?.IsAbstract == true,
-        _ => false,
+        var own = OwnGenericParameters(type);
+        var parameters = own.Length == 0 ? string.Empty : $"<{string.Join(", ", own.Select(parameter => parameter.Name))}>";
+        return $"plugins can {(type.IsInterface ? "implement" : "derive from")} {NameOf(type)}{parameters}";
+    }
+
+    // Whether a plugin's type deriving from the type (or implementing it) has to implement the member, an abstract one (an interface's without
+    // a body, a static one too) its declaring type has: the declaring type itself, an interface inheriting it (a body another interface gives
+    // it isn't looked for), a class inheriting it without overriding it. A class implementing an interface implements its members itself:
+    // one it leaves to what derives from it is an abstract member of its own
+    public static bool LeavesToPlugins(Type type, Type declaring, MemberInfo member)
+    {
+        var abstracts = MethodsOf(member).Where(method => method.IsAbstract).Select(method => method.GetBaseDefinition()).ToList();
+        if (abstracts.Count == 0)
+        {
+            return false;
+        }
+
+        if (Definition(type) == Definition(declaring))
+        {
+            return true;
+        }
+
+        if (declaring.IsInterface)
+        {
+            return type.IsInterface && type.GetInterfaces().Any(face => Definition(face) == Definition(declaring));
+        }
+
+        if (type.IsInterface || !BaseTypes(type).Any(baseType => Definition(baseType) == Definition(declaring)))
+        {
+            return false;
+        }
+
+        return type.GetMethods(Instance).Any(method => method.IsAbstract && abstracts.Any(other => method.GetBaseDefinition().HasSameMetadataDefinitionAs(other)));
+    }
+
+    private static IEnumerable<MethodInfo> MethodsOf(MemberInfo member) => member switch
+    {
+        MethodInfo method => [method],
+        PropertyInfo property => new[] { property.GetMethod, property.SetMethod }.OfType<MethodInfo>(),
+        EventInfo @event => new[] { @event.AddMethod, @event.RemoveMethod }.OfType<MethodInfo>(),
+        _ => [],
     };
 
-    // A class a plugin can derive from (not sealed or static, a constructor it can call, no abstract member it can't override), an interface it
-    // can implement (no abstract member of its own or of one it inherits that it can't see)
+    private static Type Definition(Type type) => type.IsGenericType ? type.GetGenericTypeDefinition() : type;
+
+    private static IEnumerable<Type> BaseTypes(Type type)
+    {
+        for (var baseType = type.BaseType; baseType != null; baseType = baseType.BaseType)
+        {
+            yield return baseType;
+        }
+    }
+
+    // A class a plugin can derive from (not sealed or static, a constructor it can call, no abstract member it can't override, its own or
+    // inherited), an interface it can implement (no abstract member of its own or of one it inherits that it can't see)
     private static bool PluginsDeriveFrom(Type type)
     {
         if (type.IsInterface)
@@ -90,9 +145,8 @@ internal static class PublicSurface
             return false;
         }
 
-        const BindingFlags instance = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
-        return type.GetConstructors(instance).Any(constructor => constructor.IsPublic || constructor.IsFamily || constructor.IsFamilyOrAssembly) &&
-               type.GetMethods(instance).Where(method => method.IsAbstract).All(method => method.IsPublic || method.IsFamily || method.IsFamilyOrAssembly);
+        return type.GetConstructors(Instance).Any(constructor => constructor.IsPublic || constructor.IsFamily || constructor.IsFamilyOrAssembly) &&
+               type.GetMethods(Instance).Where(method => method.IsAbstract).All(method => method.IsPublic || method.IsFamily || method.IsFamilyOrAssembly);
     }
 
     // Every type a plugin sees but Avalonia's XAML loader, which its compiler makes public in every assembly of views (names C# can't write)

@@ -86,13 +86,13 @@ internal static partial class ApiReference
 
     private static string Range(int oldest, int version) => oldest == version ? $"{version}" : $"{oldest} to {version}";
 
-    // Each type's line with its members' lines after it, the way the snapshot has them
+    // Each type's line with its members' lines after it, the way the snapshot has them, without its derivation line (the bump rules')
     private static IEnumerable<(SurfaceEntry Entry, List<SurfaceEntry> Members)> Group(IEnumerable<SurfaceEntry> entries)
     {
         (SurfaceEntry Entry, List<SurfaceEntry> Members)? current = null;
-        foreach (var entry in entries)
+        foreach (var entry in entries.Where(entry => !entry.IsDerivation))
         {
-            if (entry.Member == null)
+            if (entry.IsDeclaration)
             {
                 if (current != null)
                 {

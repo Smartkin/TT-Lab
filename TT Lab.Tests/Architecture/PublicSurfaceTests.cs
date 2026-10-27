@@ -25,12 +25,12 @@ using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.Tests.Architecture;
 
-// The public surface of TT Lab.Core, TT Lab and TwinTech is the plugin API (the plugins design's section 8): a line per type a plugin sees and per
-// member of it it sees, in PublicSurface/<assembly>.PublicSurface.txt under the plugin API's numbers, which changing the surface changes
-// (UPDATE_SNAPSHOTS=1 writes them again). A type of TT Lab.Core or TT Lab is public when it's an extension point or a plugin meets it through one
-// (ExtensionPoints), its members when plugins use them. Once a release ships, the lead copies the snapshots to
-// <assembly>.PublicSurface.Shipped.txt: a surface other than the shipped one then needs the plugin API moved on at least the way its section 3
-// says
+// The public surface of TT Lab.Core, TT Lab and TwinTech is the plugin API (the plugins design's section 8): a line per type a plugin sees, per
+// member of it it sees and per type it can derive from or implement, in PublicSurface/<assembly>.PublicSurface.txt under the plugin API's
+// numbers, which changing the surface changes (UPDATE_SNAPSHOTS=1 writes them again). A type of TT Lab.Core or TT Lab is public when it's an
+// extension point or a plugin meets it through one (ExtensionPoints), its members when plugins use them. Once a release ships, the lead copies
+// the snapshots to <assembly>.PublicSurface.Shipped.txt: a surface other than the shipped one then needs the plugin API moved on at least the
+// way its section 3 says
 public sealed class PublicSurfaceTests
 {
     private const string Folder = "PublicSurface";
@@ -121,8 +121,9 @@ public sealed class PublicSurfaceTests
     }
 
     // Against the release's surface: one past its version for any change, every part's oldest for a change of the core's or TwinTech's that breaks
-    // the plugins built before (a member removed or changed, an abstract one added to a type they derive from), the editor part's for one of TT
-    // Lab's; at least those, since an update of a framework the editor part builds against can move its oldest without a line changing
+    // the plugins built before (a member removed or changed, an abstract one added to a type they derive from, a type they derived from that
+    // they can't any more), the editor part's for one of TT Lab's; at least those, since an update of a framework the editor part builds
+    // against can move its oldest without a line changing
     [Fact]
     public void ThePluginApiFollowsTheShippedSurface()
     {
@@ -138,12 +139,36 @@ public sealed class PublicSurfaceTests
         var released = present.Select(surface => (surface.Name, Lines: Read(surface.Path))).ToList();
         var numbers = released.Select(surface => ApiOf(surface.Lines[0], surface.Name)).Distinct().ToList();
         Assert.True(numbers.Count == 1, "The shipped surfaces say different plugin APIs");
-        var changes = released.Select(surface => (surface.Name, Change: Compare(surface.Lines.Skip(1), EntriesOf(surface.Name)))).ToList();
+        var changes = ChangesSince(released);
 
         var least = ApiAfter(numbers[0], changes);
         var why = WhyNotFollowing(numbers[0], least, (PluginApi.Version, PluginApi.OldestCore, PluginApi.OldestEditor));
         Assert.True(why == null, $"Since the release ({Describe(changes)}) PluginApi needs at least Version {least.Version}, OldestCore {least.OldestCore}, " +
                                  $"OldestEditor {least.OldestEditor}, it's {PluginApi.Version}, {PluginApi.OldestCore}, {PluginApi.OldestEditor}: {why}");
+    }
+
+    // The check on the real surfaces, the snapshots standing in for the release: unchanged, they demand nothing; BuildStep's Id added since a
+    // release that let plugins derive from BuildStep breaks them, since one that didn't it's an addition; IAsset's members only TT Lab sees
+    // added since a release that let plugins implement it took its derivation line away
+    [Fact]
+    public void TheRealSurfacesChangedSinceAReleaseDemandWhatTheyBreak()
+    {
+        var snapshots = Surfaces.Select(surface => (surface.Name, Lines: Read(PathOf($"{surface.Name}.PublicSurface.txt")))).ToList();
+        List<(string Name, List<string> Lines)> Released(Func<List<string>, IEnumerable<string>> core) =>
+            snapshots.Select(surface => (surface.Name, surface.Name == "TT Lab.Core" ? core(surface.Lines).ToList() : surface.Lines)).ToList();
+        var api = (PluginApi.Version, PluginApi.OldestCore, PluginApi.OldestEditor);
+        var next = PluginApi.Version + 1;
+        const string id = "public abstract string TT_Lab.Project.Build.BuildStep.Id { get; }";
+        var derivesFromBuildSteps = PublicSurface.DerivationLine(typeof(BuildStep));
+        var core = snapshots.Single(surface => surface.Name == "TT Lab.Core").Lines;
+        Assert.Contains(id, core);
+        Assert.Contains(derivesFromBuildSteps, core);
+
+        Assert.Equal(api, ApiAfter(api, ChangesSince(Released(lines => lines))));
+        Assert.Equal((next, next, next), ApiAfter(api, ChangesSince(Released(lines => lines.Where(line => line != id)))));
+        Assert.Equal((next, PluginApi.OldestCore, PluginApi.OldestEditor),
+            ApiAfter(api, ChangesSince(Released(lines => lines.Where(line => line != id && line != derivesFromBuildSteps)))));
+        Assert.Equal((next, next, next), ApiAfter(api, ChangesSince(Released(lines => lines.Append(PublicSurface.DerivationLine(typeof(IAsset)))))));
     }
 
     [Fact]
@@ -190,9 +215,12 @@ public sealed class PublicSurfaceTests
     [Fact]
     public void NewAbstractMembersOfTypesPluginsDeriveFromBreakThem()
     {
-        var now = new[] { typeof(DerivedByPlugins), typeof(IImplementedByPlugins), typeof(MadeByTtLabAlone), typeof(IImplementedByTtLabAlone) }
-            .SelectMany(PublicSurface.EntriesOf).ToList();
-        SurfaceChange Adding(Type type, string member) => Compare(now.Where(entry => entry.Type != type || entry.Member?.Name != member).Select(entry => entry.Line), now);
+        Type[] types = [typeof(DerivedByPlugins), typeof(IImplementedByPlugins), typeof(MadeByTtLabAlone), typeof(IImplementedByTtLabAlone)];
+        var now = types.SelectMany(PublicSurface.EntriesOf).ToList();
+        Assert.Equal(new[] { PublicSurface.DerivationLine(typeof(DerivedByPlugins)), PublicSurface.DerivationLine(typeof(IImplementedByPlugins)) },
+            now.Where(entry => entry.IsDerivation).Select(entry => entry.Line));
+        SurfaceChange Against(List<string> release) => Compare(release, now, DerivableAt(release, types));
+        SurfaceChange Adding(Type type, string member) => Against(now.Where(entry => entry.Type != type || entry.Member?.Name != member).Select(entry => entry.Line).ToList());
 
         var breaking = new[]
         {
@@ -208,11 +236,62 @@ public sealed class PublicSurfaceTests
         };
         Assert.All(harmless, change => Assert.True(change is { Changed: true, Breaks: false, Added.Count: 1 }, string.Join("\n", change.Added)));
 
-        var newType = Compare(now.Where(entry => entry.Type != typeof(DerivedByPlugins)).Select(entry => entry.Line), now);
+        var newType = Against(now.Where(entry => entry.Type != typeof(DerivedByPlugins)).Select(entry => entry.Line).ToList());
         Assert.True(newType is { Changed: true, Breaks: false } && newType.Added.Count == now.Count(entry => entry.Type == typeof(DerivedByPlugins)));
-        var madeAbstract = Compare(now.Select(entry => entry.Type == typeof(DerivedByPlugins) && entry.Member?.Name == nameof(DerivedByPlugins.Abstract)
-            ? entry.Line.Replace(" abstract ", " virtual ") : entry.Line), now);
+        var madeAbstract = Against(now.Select(entry => entry.Type == typeof(DerivedByPlugins) && entry.Member?.Name == nameof(DerivedByPlugins.Abstract)
+            ? entry.Line.Replace(" abstract ", " virtual ") : entry.Line).ToList());
         Assert.True(madeAbstract is { Breaks: true, Removed.Count: 1 });
+
+        // Judged by what the release let plugins do: a type they couldn't derive from then (its constructor TT Lab's alone) can get abstract
+        // members along with the constructor they call
+        var madeDerivable = Against(now.Where(entry => entry.Type != typeof(DerivedByPlugins) || entry.IsDeclaration ||
+                                                       entry.Member is { Name: nameof(DerivedByPlugins.Virtual) }).Select(entry => entry.Line).ToList());
+        Assert.True(madeDerivable is { Changed: true, Breaks: false } && madeDerivable.Added.Contains(PublicSurface.DerivationLine(typeof(DerivedByPlugins))));
+    }
+
+    // An abstract member only TT Lab sees (internal, private protected, an interface's internal one, its own or inherited) takes away the
+    // derivation line of a type plugins derived from or implemented, which breaks them like a removed member, and so does a member they see
+    // added with it, though they can't derive from the type now
+    [Fact]
+    public void AnAbstractMemberOnlyTtLabSeesBreaksWhatDerives()
+    {
+        Type[] types =
+        [
+            typeof(GotAnAbstractMemberOnlyTtLabSees), typeof(GotAPrivateProtectedAbstractMember), typeof(IImplementedByTtLabAlone),
+            typeof(InheritsAnAbstractMemberOnlyTtLabSees), typeof(InheritsAPrivateProtectedAbstractMember),
+        ];
+        foreach (var type in types)
+        {
+            var now = PublicSurface.EntriesOf(type);
+            Assert.DoesNotContain(now, entry => entry.IsDerivation);
+            List<string> release = [..now.Select(entry => entry.Line), PublicSurface.DerivationLine(type)];
+            var change = Compare(release, now, DerivableAt(release, [type]));
+            Assert.True(change is { Breaks: true, Added.Count: 0 } && change.Removed.SequenceEqual([PublicSurface.DerivationLine(type)]), type.Name);
+        }
+
+        var both = PublicSurface.EntriesOf(typeof(GotAnAbstractMemberOnlyTtLabSees));
+        List<string> before = [..both.Where(entry => entry.Member?.Name != nameof(GotAnAbstractMemberOnlyTtLabSees.Visible)).Select(entry => entry.Line),
+            PublicSurface.DerivationLine(typeof(GotAnAbstractMemberOnlyTtLabSees))];
+        var addedBoth = Compare(before, both, DerivableAt(before, [typeof(GotAnAbstractMemberOnlyTtLabSees)]));
+        Assert.True(addedBoth is { Breaks: true, Removed.Count: 1, BreakingAdditions.Count: 1 } && addedBoth.BreakingAdditions[0].EndsWith(".Visible()"),
+            string.Join("\n", addedBoth.BreakingAdditions));
+    }
+
+    // An abstract member added to a base class plugins can't derive from is one more of a class deriving from it that they can, unless that
+    // class overrides it
+    [Fact]
+    public void AbstractMembersInheritedByTypesPluginsDeriveFromBreakThem()
+    {
+        Type[] types = [typeof(MadeByTtLabAlone), typeof(LeavesItsBasesMember), typeof(OverridesItsBasesMember)];
+        var now = types.SelectMany(PublicSurface.EntriesOf).ToList();
+        Assert.Equal(2, now.Count(entry => entry.IsDerivation));
+        var release = now.Where(entry => entry.Member?.Name != nameof(MadeByTtLabAlone.Abstract)).Select(entry => entry.Line).ToList();
+
+        var leaving = Compare(release, now, [typeof(LeavesItsBasesMember)]);
+        Assert.True(leaving is { Breaks: true, BreakingAdditions.Count: 1 } && leaving.BreakingAdditions[0].Contains("MadeByTtLabAlone.Abstract()"),
+            string.Join("\n", leaving.BreakingAdditions));
+        Assert.True(Compare(release, now, [typeof(OverridesItsBasesMember)]) is { Changed: true, Breaks: false });
+        Assert.True(Compare(release, now, DerivableAt(release, types)) is { Breaks: true, BreakingAdditions.Count: 1 });
     }
 
     // Made-up types of NewAbstractMembersOfTypesPluginsDeriveFromBreakThem: what plugins derive from and implement, and what they can't (a
@@ -263,6 +342,55 @@ public sealed class PublicSurfaceTests
         void Visible();
     }
 
+    // Made-up types of AnAbstractMemberOnlyTtLabSeesBreaksWhatDerives and AbstractMembersInheritedByTypesPluginsDeriveFromBreakThem
+    public abstract class GotAnAbstractMemberOnlyTtLabSees
+    {
+        protected GotAnAbstractMemberOnlyTtLabSees()
+        {
+        }
+
+        public abstract void Visible();
+
+        internal abstract void Hidden();
+    }
+
+    public abstract class GotAPrivateProtectedAbstractMember
+    {
+        protected GotAPrivateProtectedAbstractMember()
+        {
+        }
+
+        private protected abstract void Hidden();
+    }
+
+    public abstract class InheritsAnAbstractMemberOnlyTtLabSees : GotAnAbstractMemberOnlyTtLabSees
+    {
+        protected InheritsAnAbstractMemberOnlyTtLabSees()
+        {
+        }
+    }
+
+    public abstract class InheritsAPrivateProtectedAbstractMember : GotAPrivateProtectedAbstractMember
+    {
+        protected InheritsAPrivateProtectedAbstractMember()
+        {
+        }
+    }
+
+    public abstract class LeavesItsBasesMember : MadeByTtLabAlone
+    {
+        protected LeavesItsBasesMember()
+        {
+        }
+    }
+
+    public class OverridesItsBasesMember : MadeByTtLabAlone
+    {
+        public override void Abstract()
+        {
+        }
+    }
+
     // The rule of the plugins design's section 8, the list of public types it gives: what's public of TT Lab.Core and TT Lab is an extension point
     // or met through one, and every extension point is public
     [Fact]
@@ -302,6 +430,13 @@ public sealed class PublicSurfaceTests
     }
 
     private static List<SurfaceEntry> EntriesOf(string name) => PublicSurface.Entries(Surfaces.Single(surface => surface.Name == name).Assembly);
+
+    // What changed of each surface since the release, its lines the plugin API's line first
+    private static List<(string Name, SurfaceChange Change)> ChangesSince(IReadOnlyList<(string Name, List<string> Lines)> released)
+    {
+        var derivable = DerivableAt(released.SelectMany(surface => surface.Lines), Surfaces.SelectMany(surface => PublicSurface.SeenTypes(surface.Assembly)));
+        return released.Select(surface => (surface.Name, Compare(surface.Lines.Skip(1), EntriesOf(surface.Name), derivable))).ToList();
+    }
 
     // The least plugin API the changes since the release demand
     internal static (int Version, int OldestCore, int OldestEditor) ApiAfter((int Version, int OldestCore, int OldestEditor) shipped,
@@ -357,17 +492,24 @@ public sealed class PublicSurfaceTests
         return problems.Count == 0 ? null : string.Join("; ", problems);
     }
 
-    // A changed member's line is the old one removed and the new one added. An added line breaks what derives from its type when the type was
-    // the release's (its line unchanged: a changed one is a removed line already) and plugins have to have the member (PublicSurface.BreaksWhatDerives)
-    private static SurfaceChange Compare(IEnumerable<string> shipped, IReadOnlyList<SurfaceEntry> now)
+    // A changed member's line is the old one removed and the new one added. An added member breaks the plugins built before when a type the
+    // release let them derive from or implement (of any of the surfaces, DerivableAt) leaves it to them (PublicSurface.LeavesToPlugins): its
+    // own type or one inheriting it. A type that let them and doesn't any more lost its derivation line, a removed line
+    private static SurfaceChange Compare(IEnumerable<string> shipped, IReadOnlyList<SurfaceEntry> now, IReadOnlyCollection<Type> derivableAtRelease)
     {
         var before = shipped.ToHashSet(StringComparer.Ordinal);
         var after = now.Select(entry => entry.Line).ToHashSet(StringComparer.Ordinal);
-        var declarations = now.Where(entry => entry.Member == null).ToDictionary(entry => entry.Type, entry => entry.Line);
         var added = now.Where(entry => !before.Contains(entry.Line)).ToList();
-        var breaking = added.Where(entry => entry.Member != null && before.Contains(declarations[entry.Type]) && PublicSurface.BreaksWhatDerives(entry.Type, entry.Member));
+        var breaking = added.Where(entry => entry.Member != null && derivableAtRelease.Any(type => PublicSurface.LeavesToPlugins(type, entry.Type, entry.Member)));
         return new SurfaceChange(added.Select(entry => entry.Line).ToList(), before.Except(after).Order(StringComparer.Ordinal).ToList(),
             breaking.Select(entry => entry.Line).ToList());
+    }
+
+    // The types the release let plugins derive from or implement, of those there are now: the ones whose derivation lines it shipped
+    private static List<Type> DerivableAt(IEnumerable<string> shipped, IEnumerable<Type> types)
+    {
+        var lines = shipped.ToHashSet(StringComparer.Ordinal);
+        return types.Where(type => lines.Contains(PublicSurface.DerivationLine(type))).ToList();
     }
 
     private static string Describe(IEnumerable<(string Name, SurfaceChange Change)> changes)
@@ -404,7 +546,7 @@ public sealed class PublicSurfaceTests
 }
 
 // What changed of a surface since the release: lines added and removed (a changed line is both), and the added lines that break the plugins
-// built before (an abstract member of a type they derive from, an interface member without a body)
+// built before (an abstract member a type they derive from leaves to them, an interface member without a body)
 internal sealed record SurfaceChange(IReadOnlyList<string> Added, IReadOnlyList<string> Removed, IReadOnlyList<string> BreakingAdditions)
 {
     public bool Changed => Added.Count > 0 || Removed.Count > 0;
