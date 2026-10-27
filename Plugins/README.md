@@ -173,8 +173,8 @@ ModManager loads the parts its mods carry on a thread of its own as it installs 
   registered is taken back.
 - What a plugin's functions throw later (icons, rows, viewport objects, commands, read rules, linked fields, formats, extractors) is logged
   once as `<plugin>: <extension> failed: <message>` and that one result is skipped: the icon falls back to TT Lab's, the row is the plain
-  one, the scene shows nothing of the model, a holder an extractor fails on goes without its links of the extractor's kind until it's read
-  again (at the next opening or once its files change), and Find usages without the places a failed `Locate` would have given. A build
+  one, the scene shows nothing of the model, a holder an extractor fails on keeps only the links of the extractor's kind it gave before it threw
+  until it's read again (at the next opening or once its files change), and Find usages without the places a failed `Locate` would have given. A build
   step's hook that throws fails the build, naming the step, its plugin and the chunk.
 - Every plugin's line goes into the log as TT Lab starts, its load time into the session's log file.
 
