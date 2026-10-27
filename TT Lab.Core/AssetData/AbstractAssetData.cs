@@ -24,10 +24,10 @@ namespace TT_Lab.AssetData;
 /// <para>
 /// Data is kept as JSON by default: the members marked <c>[JsonProperty]</c> (members are opted in, <see cref="JsonObjectAttribute"/>) are
 /// written into the asset's <c>.data</c> file by <see cref="SaveInternal"/> and read back by <see cref="LoadInternal"/>. Data kept that way
-/// gets everything TT Lab does with data for nothing: per value overrides in the layers of the game's and mods' packages, links found and
-/// rewritten through the link index (Find usages, Replace everywhere, moving, a mod's export renaming packages) and values pasted and
-/// undone in the inspector. Data with a format of its own (overriding <see cref="LoadInternal"/> and <see cref="SaveInternal"/>) is replaced
-/// whole by a layer, and its links need a link extractor of the plugin's (<see cref="Project.Links.LinkExtractors"/>).
+/// gets everything TT Lab does with data for nothing: per value overrides in the layers of the game's and mods' packages, and links found
+/// and rewritten through the link index (Find usages, Replace everywhere, moving, a mod's export renaming packages). Data with a format of
+/// its own (overriding <see cref="LoadInternal"/> and <see cref="SaveInternal"/>) is replaced whole by a layer, and its links need a link
+/// extractor of the plugin's (<see cref="Project.Links.LinkExtractors"/>).
 /// </para>
 /// <para>
 /// Newtonsoft makes data with a constructor taking no parameters marked <c>[JsonConstructor]</c>, which passes no owner; the asset makes
@@ -37,8 +37,7 @@ namespace TT_Lab.AssetData;
 /// </para>
 /// <para>
 /// Data is loaded, exported and let go of on whatever thread needs it: editors load in the background, builds load and export data of many
-/// chunks in parallel, each in a scope of its own. Data never touches TT Lab's UI, and what it does in its overrides only reads other
-/// assets' metadata and its own files.
+/// chunks in parallel, each in a scope of its own. Data never touches TT Lab's UI or the current directory.
 /// </para>
 /// </remarks>
 /// <example>

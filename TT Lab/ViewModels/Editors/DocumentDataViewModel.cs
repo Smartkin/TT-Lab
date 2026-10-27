@@ -41,6 +41,7 @@ namespace TT_Lab.ViewModels.Editors;
 ///     {
 ///         base.OnActivated(disposables);
 ///         this.WhenAnyValue(x => x.ShownColor).Skip(1)
+///             .Where(color => color != Color.FromUInt32(0xFF000000 | CurrentValue))
 ///             .Subscribe(color => SetCurrentValue(color.ToUInt32() &amp; 0xFFFFFF))
 ///             .DisposeWith(disposables);
 ///     }

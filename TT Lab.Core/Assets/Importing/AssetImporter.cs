@@ -92,8 +92,8 @@ public abstract class AssetImporter
 
     /// <summary>
     /// Replaces the asset's data with the file's and saves it (<see cref="IAsset.Serialize"/> with
-    /// <see cref="SerializationFlags.SaveData"/>): nothing undoes it. The editors showing the asset are closed before and shown again after
-    /// by TT Lab. Started on the UI thread, await what takes long
+    /// <see cref="SerializationFlags.SaveData"/>): nothing undoes it. TT Lab closes the editors showing the asset first and opens the one it
+    /// was replaced from again after. Started on the UI thread, await what takes long
     /// </summary>
     /// <remarks>
     /// A file it can't take throws an exception saying why for the user, the asset left as it was.

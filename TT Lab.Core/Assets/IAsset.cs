@@ -90,9 +90,9 @@ public interface IAsset : IDocumentModel
     Type Type { get; }
 
     /// <summary>
-    /// The game's ID of the item the asset is, unique among the assets of its type in a chunk of the game and nowhere else: links between
-    /// assets go by <see cref="URI"/>, the build writes <see cref="ExportTwinID"/>. TT Lab gives a new asset of a plugin's type the lowest ID
-    /// free among the assets of its type
+    /// The game's ID of the item the asset is, unique among the items of its kind in a chunk of the game (other chunks and the other version
+    /// reuse IDs): links between assets go by <see cref="URI"/>, the build writes <see cref="ExportTwinID"/>. TT Lab gives a new asset of a
+    /// plugin's type the lowest ID free among the assets of its type
     /// </summary>
     [JsonProperty(Required = Required.Always)]
     UInt32 ID { get; set; }

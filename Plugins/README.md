@@ -739,7 +739,8 @@ AssetExporters.Register(new NoteTextExporter());
 ```
 
 - An importer is offered where a creation entry makes its `AssetType` (or a type deriving from it).
-- A replace saves the asset: nothing undoes it. An `ImportException` tells the user what's wrong with a file.
+- A replace saves the asset: nothing undoes it. What an importer throws is logged with its message, naming the plugin, and nothing is made
+  or replaced: say what's wrong with the file in the message.
 - An exporter's `AppliesTo` is asked as a menu opens: keep it quick.
 
 ### Links and rewriters

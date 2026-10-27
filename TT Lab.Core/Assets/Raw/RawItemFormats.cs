@@ -15,8 +15,9 @@ namespace TT_Lab.Assets.Raw;
 /// </summary>
 /// <remarks>
 /// Its functions run wherever the item's data is loaded and saved, any thread, and get no project state: they're pure conversions of bytes.
-/// <see cref="Encode"/> of a model <see cref="Decode"/> just gave has to give the bytes back as they were: TT Lab encodes the model once as
-/// it's read and only writes the bytes back once an edit encodes them otherwise.
+/// TT Lab encodes the model once as it's read and writes the bytes back only once an edit makes it encode otherwise, so an item nobody edits
+/// keeps its bytes even when <see cref="Encode"/> doesn't give back exactly what <see cref="Decode"/> read; a model that can't be encoded as
+/// it's read isn't shown.
 /// </remarks>
 /// <example>
 /// The sample plugin's notes in the scenery's unused item 3, read back as text:
