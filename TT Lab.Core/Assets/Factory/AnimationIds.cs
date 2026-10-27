@@ -50,7 +50,7 @@ internal sealed class AnimationIds
 
     // An animation an OGI has: the OGI's URI, whether the OGI is of the version the IDs are for, whether it's the game's, the ID the OGI has
     // the animation by and the animation's key
-    private readonly record struct Claim(string Ogi, bool OfVersion, bool IsGames, UInt32 Own, string Key);
+    private readonly record struct Claim(string Ogi, bool OfVersion, bool OfTheGame, UInt32 Own, string Key);
 
     // The animations the OGIs have and the IDs below the table's size they have them by
     private sealed class Scan
@@ -354,7 +354,7 @@ internal sealed class AnimationIds
             }
         }
 
-        var claims = scan.Claims.OrderBy(claim => claim.OfVersion ? 0 : 1).ThenBy(claim => claim.IsGames ? 0 : 1).ThenBy(claim => claim.Ogi, StringComparer.Ordinal)
+        var claims = scan.Claims.OrderBy(claim => claim.OfVersion ? 0 : 1).ThenBy(claim => claim.OfTheGame ? 0 : 1).ThenBy(claim => claim.Ogi, StringComparer.Ordinal)
             .ThenBy(claim => claim.Own).ThenBy(claim => claim.Key, StringComparer.Ordinal).ToList();
         foreach (var claim in claims)
         {
@@ -387,11 +387,11 @@ internal sealed class AnimationIds
         {
             var uri = ogi.URI?.ToString() ?? string.Empty;
             var ofVersion = isOfVersion?.Invoke(ogi) ?? true;
-            var isGames = RetailPackages.IsRetail(ogi.URI);
+            var ofTheGame = RetailPackages.IsRetail(ogi.URI);
             var loaded = ogi is SerializableAsset { IsLoaded: true, AssetData: OGIData data } ? data : null;
             foreach (var animation in loaded?.Animations ?? [])
             {
-                scan.Add(new Claim(uri, ofVersion, isGames, animation.ID, KeyOf(animation)));
+                scan.Add(new Claim(uri, ofVersion, ofTheGame, animation.ID, KeyOf(animation)));
             }
 
             if (!hasProject)
@@ -416,7 +416,7 @@ internal sealed class AnimationIds
             {
                 if (loaded == null && animation.Content.Length > 0)
                 {
-                    scan.Add(new Claim(uri, ofVersion, isGames, animation.Id, KeyOfHash(animation.Content)));
+                    scan.Add(new Claim(uri, ofVersion, ofTheGame, animation.Id, KeyOfHash(animation.Content)));
                 }
                 else
                 {

@@ -322,9 +322,12 @@ internal class AnimationData
         return ms.ToArray();
     }
 
-    public ITwinAnimation Export(ITwinItemFactory factory)
+    /// <summary>
+    /// The game's item of the animation, made of what <see cref="GetItemSource"/> gave
+    /// </summary>
+    public ITwinAnimation Export(ITwinItemFactory factory, Byte[] source)
     {
-        using var ms = new MemoryStream(GetItemSource());
+        using var ms = new MemoryStream(source);
         var animation = factory.GenerateAnimation(ms);
         animation.SetID(ID);
         return animation;

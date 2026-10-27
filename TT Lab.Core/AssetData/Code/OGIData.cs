@@ -805,9 +805,10 @@ internal class OGIData : AbstractAssetData
             return null;
         }
 
-        var item = animation.Export(factory);
+        var source = animation.GetItemSource();
+        var item = animation.Export(factory, source);
         var bytes = GetBytes(item);
-        var key = factory.AnimationIds.KeyOf(animation);
+        var key = factory.AnimationIds.KeyOf(source);
         var exportId = factory.AnimationIds.IdOf(key, id, $"{animation.Name} of {Owner.Name}");
         factory.Resolution.Animations[AnimationIds.DependencyOf(key, id)] = exportId;
         if (section.ContainsItem(exportId))
