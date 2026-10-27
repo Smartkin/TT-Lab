@@ -877,8 +877,8 @@ A row is added for every release.
 ## Debugging
 
 - **Run your build:** point `TT_LAB_PLUGIN_DEV` at the full path of the `plugin/` folder your build lays out (`bin/Debug/net8.0/plugin/`
-  of the project whose layout is the whole plugin) and start TT Lab. The development copy wins over an installed one. Build again and restart TT Lab to
-  try a change.
+  of the project whose layout is the whole plugin) and start TT Lab. The development copy wins over an installed one. Build again and
+  restart TT Lab to try a change.
 - **Debug it:** the template's launch profile `TT Lab` starts the TT Lab that `TT_LAB_EXECUTABLE` names with `TT_LAB_PLUGIN_DEV` set, which
   IDEs reading `launchSettings.json` run under their debugger. Elsewhere, set the variable yourself and attach to TT Lab's process. The
   parts' symbols are laid out next to their assemblies.

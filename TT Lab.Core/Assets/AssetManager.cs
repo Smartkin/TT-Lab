@@ -457,7 +457,7 @@ public class AssetManager
         var uri = GetUriByTwinId(requester.HomePackage(), typeof(T), requester, id, layoutId);
         // A build's output depends on the asset found whatever it does with the URI. Creation's lookup hook isn't told: unpacking finds assets
         // by their IDs for their URIs alone, and imports the internal ones a write reads as it gets them
-        if (uri != LabURI.Empty && _assets.TryGetValue(uri, out var asset))
+        if (IsBuilding && uri != LabURI.Empty && _assets.TryGetValue(uri, out var asset))
         {
             RecordDependency(asset);
         }

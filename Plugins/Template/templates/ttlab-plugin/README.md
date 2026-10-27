@@ -19,9 +19,9 @@ with TT Lab's.
 
 ## Trying it in TT Lab
 
-TT Lab loads the plugins of the folders `TT_LAB_PLUGIN_DEV` names (a plugin's folder or a folder of them, separated like `PATH`) as it
-starts, before the ones installed in its plugins folder. The launch profile `TT Lab` starts the TT Lab that `TT_LAB_EXECUTABLE` names with
-the plugin's built folder there. Tools > Plugins... lists what the plugin adds, or why it isn't loaded.
+TT Lab loads the plugins of the folders `TT_LAB_PLUGIN_DEV` names (a plugin's folder or a folder of them by its full path, separated like
+`PATH`) as it starts, before the ones installed in its plugins folder. The launch profile `TT Lab` starts the TT Lab that
+`TT_LAB_EXECUTABLE` names with the plugin's built folder there. Tools > Plugins... lists what the plugin adds, or why it isn't loaded.
 
 ## Installing it
 
