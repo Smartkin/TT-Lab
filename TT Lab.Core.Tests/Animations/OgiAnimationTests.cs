@@ -459,6 +459,52 @@ public sealed class OgiAnimationTests : IDisposable
         Assert.Equal(0x40U, alphaId);
     }
 
+    // An animation by an ID another animation took gets the first ID its animation keeps in the fixed order, in a build from nothing and in the
+    // builds after it: the IDs a build gave were taken again in the order of their numbers, the animation's lowest one became the one the
+    // others get, and the next build of the unchanged project gave Delta's spin 3
+    [Fact]
+    public void AnAnimationThatCantKeepItsIdGetsTheSameOneInTheBuildsAfter()
+    {
+        var alpha = AddOgi("Alpha", 0x10, CreateAnimationData("Spin", 0xA8, 1, _ => false, _ => false));
+        var beta = AddOgi("Beta", 0x11, CreateAnimationData("Spin", 0x3, 1, _ => false, _ => false));
+        var charlie = AddOgi("Charlie", 0x12, CreateAnimationData("Idle", 0x5, 2, _ => false, _ => false));
+        var delta = AddOgi("Delta", 0x13, CreateAnimationData("Spin", 0x5, 1, _ => false, _ => false));
+        OGIData[] ogis = [alpha, beta, charlie, delta];
+
+        foreach (var order in new[] { ogis, ogis.Reverse().ToArray() })
+        {
+            var ids = AnimationIds.Load(_project.Project.ProjectPath, TT_Lab.Project.Project.GamePlatform.PS2, [_ogi, ..ogis.Select(ogi => ogi.GetOwner())]);
+            var factory = new PS2ItemFactory { AnimationIds = ids };
+            var given = order.ToDictionary(ogi => ogi, ogi => ogi.ResolveAnimation(factory.ForChunk(), new PS2AnyAnimationsSection(), ogi.Animations[0].ID));
+            ids.Save();
+
+            Assert.Equal(new UInt32?[] { 0xA8, 0x3, 0x5, 0xA8 }, ogis.Select(ogi => given[ogi]));
+        }
+    }
+
+    // The table's room goes to what chunks have: an ID worked out for an animation no chunk asked for is given to one asked for once the table
+    // has no other left. Every animation of every OGI that couldn't keep its ID took one when the IDs were worked out, and an animation a
+    // chunk had found the table full
+    [Fact]
+    public void OnlyTheAnimationsChunksHaveTakeTheTablesRoom()
+    {
+        // Every ID but 0 given by the builds before (walk and run have 1 and 2)
+        var filled = LoadIds();
+        for (var animation = 0; animation < AnimationIds.TableSize - 3; animation++)
+        {
+            filled.IdOf(filled.KeyOf(BitConverter.GetBytes(animation)), 0x8000, "Filler");
+        }
+
+        filled.Save();
+        var unused = AddOgi("Alpha", 0x10, CreateAnimationData("Dance", 0x8000, 1, _ => false, _ => false));
+        var used = AddOgi("Beta", 0x11, CreateAnimationData("Dance", 0x8000, 2, _ => false, _ => false));
+        var ids = AnimationIds.Load(_project.Project.ProjectPath, TT_Lab.Project.Project.GamePlatform.PS2, [_ogi, unused.GetOwner(), used.GetOwner()]);
+        var factory = new PS2ItemFactory { AnimationIds = ids };
+
+        Assert.Equal(0U, used.ResolveAnimation(factory.ForChunk(), new PS2AnyAnimationsSection(), 0x8000));
+        Assert.Throws<InvalidOperationException>(() => unused.ResolveAnimation(factory.ForChunk(), new PS2AnyAnimationsSection(), 0x8000));
+    }
+
     private AnimationIds LoadIds() => AnimationIds.Load(_project.Project.ProjectPath, TT_Lab.Project.Project.GamePlatform.PS2, [_ogi]);
 
     // An OGI of the project with its data loaded, of the global package unless another is given
