@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using GlmSharp;
+using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Graphics.TlModel;
 using TT_Lab.Assets;
@@ -482,8 +483,8 @@ public sealed class OgiAnimationTests : IDisposable
         }
     }
 
-    // The table's room goes to what chunks have: an ID worked out for an animation no chunk asked for is given to one asked for once the table
-    // has no other left. Every animation of every OGI that couldn't keep its ID took one when the IDs were worked out, and an animation a
+    // The table's room goes to what chunks have: past the room for every animation of the OGIs, the IDs are worked out for the animations game
+    // objects play first. Every animation of every OGI that couldn't keep its ID took one when the IDs were worked out, and an animation a
     // chunk had found the table full
     [Fact]
     public void OnlyTheAnimationsChunksHaveTakeTheTablesRoom()
@@ -498,11 +499,87 @@ public sealed class OgiAnimationTests : IDisposable
         filled.Save();
         var unused = AddOgi("Alpha", 0x10, CreateAnimationData("Dance", 0x8000, 1, _ => false, _ => false));
         var used = AddOgi("Beta", 0x11, CreateAnimationData("Dance", 0x8000, 2, _ => false, _ => false));
+        AddPlayer("Dancer", 0x30, new ModelSlot { Ogi = used.GetOwner().URI, Animation = 0x8000 });
         var ids = AnimationIds.Load(_project.Project.ProjectPath, TT_Lab.Project.Project.GamePlatform.PS2, [_ogi, unused.GetOwner(), used.GetOwner()]);
         var factory = new PS2ItemFactory { AnimationIds = ids };
 
         Assert.Equal(0U, used.ResolveAnimation(factory.ForChunk(), new PS2AnyAnimationsSection(), 0x8000));
         Assert.Throws<InvalidOperationException>(() => unused.ResolveAnimation(factory.ForChunk(), new PS2AnyAnimationsSection(), 0x8000));
+    }
+
+    // Past the room of the game's table the animations game objects play get it first, in the fixed order: whichever order the chunks ask in,
+    // they get the same IDs and an animation left without one fails. An animation of no room took the ID worked out for the last one no chunk
+    // had asked for yet, so builds of a project gave other IDs by the order the chunks were built in
+    [Fact]
+    public void PastAFullTableTheIdsAreTheSameInEveryOrder()
+    {
+        // Room for walk (1), run (2) and two more
+        const Int32 tableSize = 4;
+        var alpha = AddOgi("Alpha", 0x10, CreateAnimationData("Dance", 0x8000, 1, _ => false, _ => false));
+        var beta = AddOgi("Beta", 0x11, CreateAnimationData("Dance", 0x8000, 2, _ => false, _ => false));
+        var charlie = AddOgi("Charlie", 0x12, CreateAnimationData("Dance", 0x8000, 3, _ => false, _ => false));
+        OGIData[] ogis = [alpha, beta, charlie];
+
+        // A build from nothing, the chunks asking for the OGIs' animations in the order given, none for an animation left without an ID
+        UInt32?[] Built(OGIData[] order)
+        {
+            var ids = AnimationIds.Load(_project.Project.ProjectPath, TT_Lab.Project.Project.GamePlatform.PS2, [_ogi, ..ogis.Select(ogi => ogi.GetOwner())],
+                tableSize: tableSize);
+            var factory = new PS2ItemFactory { AnimationIds = ids };
+            var given = new Dictionary<OGIData, UInt32?>();
+            foreach (var ogi in order)
+            {
+                try
+                {
+                    given[ogi] = ogi.ResolveAnimation(factory.ForChunk(), new PS2AnyAnimationsSection(), 0x8000);
+                }
+                catch (InvalidOperationException)
+                {
+                    given[ogi] = null;
+                }
+            }
+
+            return ogis.Select(ogi => given[ogi]).ToArray();
+        }
+
+        // Nothing plays them: the fixed order (the OGIs' URIs)
+        foreach (var order in Orders(ogis))
+        {
+            Assert.Equal([3U, 0U, null], Built(order));
+        }
+
+        // Objects play Beta's and Charlie's: one of its data, which is loaded, one by a chunk's own value of an object that plays nothing, its
+        // data in its file
+        AddPlayer("Bee", 0x30, new ModelSlot { Ogi = beta.GetOwner().URI, Animation = 0x8000 });
+        var charles = AddPlayer("Charles", 0x31, new ModelSlot());
+        charles.Serialize(SerializationFlags.SaveData);
+        Assert.False(charles.IsLoaded);
+        var chunk = new LevelChunk(_project.Project.Ps2Package.URI, "beach") { AdditionalPath = "levels/earth/hub/beach" };
+        chunk.RegenerateUri();
+        _project.AssetManager.AddAsset(chunk);
+        chunk.Overrides.Add(new AssetOverride
+        {
+            Asset = charles.URI,
+            Values = { ["AssetData.ModelSlots[0].Ogi"] = new JObject { ["_uri"] = charlie.GetOwner().URI.ToString() }, ["AssetData.ModelSlots[0].Animation"] = 0x8000 }
+        });
+        foreach (var order in Orders(ogis))
+        {
+            Assert.Equal([null, 3U, 0U], Built(order));
+        }
+    }
+
+    // Every order of the items
+    private static IEnumerable<T[]> Orders<T>(T[] items)
+    {
+        return items.Length <= 1 ? [items] : items.SelectMany((item, index) => Orders<T>([..items[..index], ..items[(index + 1)..]]).Select(rest => (T[])[item, ..rest]));
+    }
+
+    // A game object of the project with its data loaded, of the global package, playing what its model slot does
+    private GameObject AddPlayer(string name, UInt32 id, ModelSlot slot)
+    {
+        var player = _project.Add(new GameObject(), name, id);
+        player.SetData(new GameObjectData(player) { Name = name, ModelSlots = [slot] });
+        return player;
     }
 
     private AnimationIds LoadIds() => AnimationIds.Load(_project.Project.ProjectPath, TT_Lab.Project.Project.GamePlatform.PS2, [_ogi]);

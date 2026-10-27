@@ -40,6 +40,9 @@ internal sealed class ParticleSystemLinks
 
     private readonly record struct SavedSystem(ParticleSystem System, string Name);
 
+    // The follows of saves that haven't ended, which closing the project or TT Lab waits for (EditorsViewModel.SaveOrDiscardUnsavedChanges)
+    private static readonly List<Task> Follows = [];
+
     static ParticleSystemLinks()
     {
         DefaultParticles.DataSaved += Saved;
@@ -90,18 +93,71 @@ internal sealed class ParticleSystemLinks
         // Once the save is done (a document saves its other changed assets after the particles): what's renamed in open documents is a step
         // of its own there
         var defaults = data.GetOwner();
-        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        var follow = Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => FollowAsync(defaults, renames, removed));
+        lock (Follows)
+        {
+            Follows.RemoveAll(task => task.IsCompleted);
+            Follows.Add(follow);
+        }
+    }
+
+    private static async Task FollowAsync(IAsset defaults, IReadOnlyDictionary<string, string> renames, IReadOnlyList<(string Name, int Index)> removed)
+    {
+        try
         {
             if (renames.Count > 0)
             {
-                _ = RenameEverywhereAsync(defaults, renames);
+                await RenameEverywhereAsync(defaults, renames);
             }
 
             if (removed.Count > 0)
             {
-                _ = TellScriptsOfRemovedAsync(defaults, removed);
+                await TellScriptsOfRemovedAsync(defaults, removed);
             }
-        });
+        }
+        catch (Exception ex)
+        {
+            Log.WriteLine($"Following the default particle systems' changes failed: {ex.Message}", Log.LogType.Error);
+        }
+    }
+
+    // Whether what a save of the default chunk's particles is followed by in the other chunks and the scripts hasn't ended
+    internal static bool IsFollowing
+    {
+        get
+        {
+            lock (Follows)
+            {
+                return Follows.Any(task => !task.IsCompleted);
+            }
+        }
+    }
+
+    // Ends once what every save so far is followed by has: what it renamed written, or put into the open editors showing it. The follow runs
+    // once the dispatcher gets to it, and a project closed in the same job was gone by then: its other chunks' emitters and its scripts kept a
+    // name nothing had
+    internal static async Task WhenFollowed()
+    {
+        Task[] follows;
+        lock (Follows)
+        {
+            Follows.RemoveAll(task => task.IsCompleted);
+            follows = [..Follows];
+        }
+
+        if (follows.Length == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await Task.WhenAll(follows);
+        }
+        catch (Exception)
+        {
+            // A follow logs what fails, one the dispatcher let go of while shutting down has nothing left to do
+        }
     }
 
     public ParticleSystemLinks(PropertyGraph.PropertyGraph graph)

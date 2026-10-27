@@ -7,11 +7,11 @@ using TT_Lab.Project;
 namespace TT_Lab.Mods.Export;
 
 // What a project's packages are named in its mod (mod/mod.json's ID and the packages it leaves out, PackageRenamer.Of), which the IDs TT Lab
-// makes of graphics' data are worked out with (SerializableAsset.GetDataHash): of their data as the mod has it, so the author's build gives
-// the mod's new materials, textures and skies, and the parts drawing them, the IDs a player's build of the mod gives them. A project without a
-// mod.json of an ID (never exported) and one put together of other folders (the ModManager's) name nothing: their files are hashed as they
-// are, a mod's packages have the names they have in it already. Read once per project, again once TT Lab writes mod.json or a package comes
-// or goes. Whatever data is loaded, a mod's data is hashed as its file (HasModsFile)
+// makes of graphics' data are worked out with (SerializableAsset.GetDataHash): of their data files as the mod has them, so the author's build
+// gives the mod's new materials, textures and skies, and the parts drawing them, the IDs a player's build of the mod gives them. A project
+// without a mod.json of an ID (never exported) and one put together of other folders (the ModManager's) name nothing: their files are hashed
+// as they are, a mod's packages have the names they have in it already. Read once per project, again once TT Lab writes mod.json or a package
+// comes or goes
 internal static class ModNames
 {
     private sealed record Known(int Version, PackageRenamer? Names);
@@ -52,15 +52,6 @@ internal static class ModNames
     public static bool Renames(PackageRenamer names, IProject project, IAsset asset)
     {
         return names.IsRenamed(asset.URI.ToString()) || project.Overrides.ProjectOverrideOf(asset)?.ReplacementPath != null;
-    }
-
-    // Whether the asset's data file is one a mod has: one the project's mod renames, one of a mod's package, or a mod's override's in place of
-    // another's asset's. Its ID is made of the file as the mod has it whatever is loaded (SerializableAsset.GetDataHash): the text of loaded
-    // data hashes to another ID, and the author's session (a scene open), a player's and an install have other data loaded
-    public static bool HasModsFile(PackageRenamer? names, IProject project, IAsset asset)
-    {
-        return names != null && Renames(names, project, asset) || project.ModOf(asset.Package) != null
-            || project.Overrides.ReplacementPath(asset) != null && project.Overrides.ProjectOverrideOf(asset)?.ReplacementPath == null;
     }
 
     private static object Watch(AssetManager assets)

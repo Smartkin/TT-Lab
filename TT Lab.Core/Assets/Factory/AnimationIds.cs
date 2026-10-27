@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Graphics.TlModel;
 using TT_Lab.Assets.Code;
@@ -22,9 +23,11 @@ namespace TT_Lab.Assets.Factory;
 /// CrashSpinWithCortex's 0xA8. An ID OGIs have other animations by stays the first one's, the others get the ID their animation got first or
 /// else the highest one no OGI's animation has, worked out for them and given once a chunk asks for them: only what chunks have takes the
 /// table's room. First is a fixed order of every animation of the OGIs, taken at once when the IDs are worked out: the version's OGIs before
-/// the other version's, the game's before the ones the project and its mods made, then by the OGI's URI and the ID. The chunks of a build ask
-/// in the order its memory gate starts them, which decided before: two builds of a project gave the spin 3 or 0xA8 in every chunk. The IDs
-/// given are kept in the build's cache, so the chunks built later give the same animations the same IDs
+/// the other version's, the game's before the ones the project and its mods made, then by the OGI's URI and the ID; past the room for every
+/// animation of the OGIs the ones game objects play come first, and an animation left without room fails whenever a chunk asks for it. The
+/// chunks of a build ask in the order its memory gate starts them, which decided before: two builds of a project gave the spin 3 or 0xA8 in
+/// every chunk, and past the room an animation took the ID worked out for the last one no chunk had asked for yet. The IDs given are kept in
+/// the build's cache, so the chunks built later give the same animations the same IDs
 /// </summary>
 /// <remarks>
 /// TT Lab gave edited copies and animations made in Blender IDs from 0x8000 up, which the game took for the IDs from 0 up: the beach's
@@ -43,6 +46,7 @@ internal sealed class AnimationIds
     private readonly object _lock = new();
     private readonly string? _path;
     private readonly string _platform;
+    private readonly Int32 _tableSize;
     private Scan? _scan;
     // The IDs builds gave and the animation (its key) each one was given to, which the builds after keep while it's still one it can have
     private readonly Dictionary<UInt32, string> _given = new();
@@ -54,7 +58,7 @@ internal sealed class AnimationIds
     private readonly record struct Claim(string Ogi, bool OfVersion, bool OfTheGame, UInt32 Own, string Key);
 
     // The animations the OGIs have and the IDs below the table's size they have them by
-    private sealed class Scan
+    private sealed class Scan(Int32 tableSize)
     {
         public HashSet<UInt32> Reserved { get; } = [];
         public List<Claim> Claims { get; } = [];
@@ -67,7 +71,7 @@ internal sealed class AnimationIds
 
         public void Reserve(UInt32 id)
         {
-            if (id < TableSize)
+            if (id < tableSize)
             {
                 Reserved.Add(id);
             }
@@ -78,16 +82,19 @@ internal sealed class AnimationIds
     private sealed class Plan
     {
         private readonly HashSet<UInt32> _reserved;
+        private readonly Int32 _tableSize;
         // The ID worked out in the fixed order for each animation of the OGIs that can't keep its own and got none, given once a chunk asks
         // for the animation: only what chunks have takes the table's room
         private readonly Dictionary<string, UInt32> _slots = new();
         private readonly HashSet<UInt32> _slotted = [];
         // Where the next one is looked for, every ID above it is taken or worked out for an animation
-        private UInt32 _next = TableSize;
+        private UInt32 _next;
 
-        public Plan(HashSet<UInt32> reserved)
+        public Plan(HashSet<UInt32> reserved, Int32 tableSize)
         {
             _reserved = reserved;
+            _tableSize = tableSize;
+            _next = (UInt32)tableSize;
         }
 
         public Dictionary<(string Key, UInt32 Own), UInt32> Ids { get; } = new();
@@ -96,18 +103,18 @@ internal sealed class AnimationIds
         // The ID an animation got first, which it gets by the IDs it can't keep
         public Dictionary<string, UInt32> Homes { get; } = new();
 
-        public bool CanKeep(string key, UInt32 own) => own < TableSize && _reserved.Contains(own) && (!Holders.TryGetValue(own, out var holder) || holder == key);
+        public bool CanKeep(string key, UInt32 own) => own < _tableSize && _reserved.Contains(own) && (!Holders.TryGetValue(own, out var holder) || holder == key);
 
         // The ID worked out for the animation, while no other animation got it
         public UInt32? SlotOf(string key) => _slots.TryGetValue(key, out var slot) && (!Holders.TryGetValue(slot, out var holder) || holder == key) ? slot : null;
 
         // Works out the ID an animation of the OGIs gets by the IDs it can't keep, when it got none: the highest one no OGI's animation has, no
-        // animation got and none was worked out for. None once the table has no room left
-        public void AddSlot(string key)
+        // animation got and none was worked out for. False once the table has no room left
+        public bool AddSlot(string key)
         {
             if (Homes.ContainsKey(key) || _slots.ContainsKey(key))
             {
-                return;
+                return true;
             }
 
             while (_next > 0)
@@ -117,14 +124,17 @@ internal sealed class AnimationIds
                 {
                     _slots[key] = id;
                     _slotted.Add(id);
-                    return;
+                    return true;
                 }
             }
+
+            return false;
         }
 
         // The ID of an animation that can't keep the one its OGI has it by: the one it got first, the one worked out for it, else the highest
-        // one no OGI's animation has, no animation got and none was worked out for, else (the table has no room for every animation of the
-        // OGIs) the one worked out for the animation last in the fixed order that no chunk asked for yet
+        // one no OGI's animation has, no animation got and none was worked out for. None once the table has no room left: the one worked out
+        // for the animation last in the fixed order that no chunk had asked for yet was given, so what got which depended on the order the
+        // chunks asked in
         public UInt32? Other(string key)
         {
             if (Homes.TryGetValue(key, out var home))
@@ -137,17 +147,9 @@ internal sealed class AnimationIds
                 return slot;
             }
 
-            for (var id = (UInt32)TableSize; id-- > 0;)
+            for (var id = (UInt32)_tableSize; id-- > 0;)
             {
                 if (IsFree(id))
-                {
-                    return id;
-                }
-            }
-
-            for (var id = 0U; id < TableSize; id++)
-            {
-                if (_slotted.Contains(id) && !IsTaken(id))
                 {
                     return id;
                 }
@@ -208,10 +210,11 @@ internal sealed class AnimationIds
         public Dictionary<string, ScannedFile> Files { get; set; } = new();
     }
 
-    private AnimationIds(string? path, string platform)
+    private AnimationIds(string? path, string platform, Int32 tableSize)
     {
         _path = path;
         _platform = platform;
+        _tableSize = tableSize;
     }
 
     /// <summary>
@@ -220,7 +223,7 @@ internal sealed class AnimationIds
     /// </summary>
     public static AnimationIds ForOneBuild()
     {
-        return new AnimationIds(null, string.Empty);
+        return new AnimationIds(null, string.Empty, TableSize);
     }
 
     /// <summary>
@@ -231,7 +234,9 @@ internal sealed class AnimationIds
     /// <param name="ogis">Every OGI of the project: their animations keep the IDs they have them by, no other animation gets one of them</param>
     /// <param name="isOfVersion">Whether an OGI is of the version, the others' animations come after its own (its chunks can draw the other
     /// version's models); every OGI without it</param>
-    public static AnimationIds Load(string projectPath, GamePlatform platform, IEnumerable<IAsset> ogis, Func<IAsset, bool>? isOfVersion = null)
+    /// <param name="tableSize">How many animations the table has room for, the game's but in tests</param>
+    public static AnimationIds Load(string projectPath, GamePlatform platform, IEnumerable<IAsset> ogis, Func<IAsset, bool>? isOfVersion = null,
+        Int32 tableSize = TableSize)
     {
         var name = platform == GamePlatform.Xbox ? "Xbox" : "PS2";
         var path = Path.Combine(projectPath, "build", "cache", $"animation_ids_{name.ToLowerInvariant()}.json");
@@ -253,7 +258,7 @@ internal sealed class AnimationIds
             stored = null;
         }
 
-        var ids = new AnimationIds(path, name);
+        var ids = new AnimationIds(path, name, tableSize);
         var scanned = new Dictionary<string, ScannedFile>();
         ids._scan = ids.ScanOgis(ogis, isOfVersion, stored?.Files ?? new Dictionary<string, ScannedFile>(), scanned);
         ids._files = scanned;
@@ -303,8 +308,10 @@ internal sealed class AnimationIds
                 id = plan.CanKeep(key, own)
                     ? own
                     : plan.Other(key) ?? throw new InvalidOperationException($"{what} needs an ID of its own and the game's table of animations has room for " +
-                                                                            $"{TableSize}, which the project's animations and their edited copies take: build " +
-                                                                            "every chunk to let go of the IDs of animations no chunk has anymore");
+                                                                            $"{_tableSize}, which the IDs the OGIs have their animations by, the IDs " +
+                                                                            "the builds gave and the animations game objects play before it take: take " +
+                                                                            "the animations nothing plays out of the OGIs, or build every chunk to let go " +
+                                                                            "of the IDs of animations no chunk has anymore");
                 plan.Give(key, own, id);
             }
 
@@ -387,19 +394,29 @@ internal sealed class AnimationIds
 
     private Scan Scanned() => _scan ??= ScanOgis(AssetManager.Get().GetAllAssetsOf<OGI>(), null, new Dictionary<string, ScannedFile>(), new Dictionary<string, ScannedFile>());
 
+    // Past the room for every animation of the OGIs, the animations game objects play get it first, in the fixed order: the same IDs whatever
+    // order the chunks ask in, and an animation of no room fails whenever a chunk asks for it. An animation of no room took the one worked
+    // out for the animation last in the fixed order that no chunk had asked for yet, so two builds of a project gave other IDs
+    private Plan MakePlan()
+    {
+        var plan = MakePlan(null, out var full);
+        return full ? MakePlan(PlayedKeys(Scanned()), out _) : plan;
+    }
+
     // An ID builds gave stays the animation's while an OGI has it by that ID, or while no OGI's animation has the ID (the chunks the build
     // folder has keep theirs until they're built again), one no OGI's animation has being what the animation gets by the IDs it can't keep.
     // Then every animation of the OGIs in the fixed order keeps its OGI's ID unless an animation before it took it, the first one it keeps
     // being what it gets by the IDs it can't keep (taken in the given IDs' order it was the lowest, and a copy moved to it in the next build),
-    // and the ones that can't keep theirs and have none get one worked out in the fixed order, given when a chunk asks for them
-    private Plan MakePlan()
+    // and the ones that can't keep theirs and have none get one worked out in the fixed order, the played ones' first when they're given,
+    // given when a chunk asks for them. Whether some got none
+    private Plan MakePlan(IReadOnlySet<string>? played, out bool full)
     {
         var scan = Scanned();
-        var plan = new Plan(scan.Reserved);
+        var plan = new Plan(scan.Reserved, _tableSize);
         var claimed = scan.Claims.Select(claim => (claim.Own, claim.Key)).ToHashSet();
         foreach (var (id, key) in _given.OrderBy(given => given.Key).ToList())
         {
-            if (id >= TableSize || (scan.Reserved.Contains(id) && !claimed.Contains((id, key))))
+            if (id >= _tableSize || (scan.Reserved.Contains(id) && !claimed.Contains((id, key))))
             {
                 _given.Remove(id);
                 continue;
@@ -418,19 +435,93 @@ internal sealed class AnimationIds
             }
         }
 
-        foreach (var claim in claims.Where(claim => !plan.Ids.ContainsKey((claim.Key, claim.Own))))
+        full = false;
+        IEnumerable<Claim> others = claims.Where(claim => !plan.Ids.ContainsKey((claim.Key, claim.Own))).ToList();
+        foreach (var claim in played == null ? others : others.OrderBy(claim => played.Contains(claim.Key) ? 0 : 1))
         {
             if (plan.Homes.TryGetValue(claim.Key, out var home))
             {
                 plan.Give(claim.Key, claim.Own, home);
             }
-            else
+            else if (!plan.AddSlot(claim.Key))
             {
-                plan.AddSlot(claim.Key);
+                full = true;
             }
         }
 
         return plan;
+    }
+
+    // The keys of the OGIs' animations game objects play
+    private static HashSet<string> PlayedKeys(Scan scan)
+    {
+        var played = PlayedAnimations();
+        return scan.Claims.Where(claim => played.Contains((claim.Ogi, claim.Own))).Select(claim => claim.Key).ToHashSet();
+    }
+
+    // What the game objects' model slots play, by the OGI's URI and the ID it has the animation by: an object's own data's where an editor has
+    // it loaded (what the build reads of it), else its file's with its layers' values, and what the chunks' own values of objects give them
+    private static HashSet<(string Ogi, UInt32 Animation)> PlayedAnimations()
+    {
+        var played = new HashSet<(string, UInt32)>();
+        if (ProjectContext.Current is not { } project)
+        {
+            return played;
+        }
+
+        var assets = AssetManager.Get();
+        List<GameObject> objects;
+        List<LevelChunk> chunks;
+        // What the project has, which a build working it out for a chunk mustn't take for what the chunk is made of
+        using (assets.Unrecorded())
+        {
+            objects = assets.GetAllAssetsOf<GameObject>().ToList();
+            chunks = assets.GetAllAssetsOf<LevelChunk>().ToList();
+        }
+
+        var slotsPath = $"{AssetOverrides.DataProperty}.{nameof(GameObjectData.ModelSlots)}";
+        var chunksValues = chunks.SelectMany(chunk => chunk.Overrides).Where(values => values.Values.Keys.Any(path => path.StartsWith(slotsPath, StringComparison.Ordinal)))
+            .ToLookup(values => values.Asset);
+        foreach (var gameObject in objects)
+        {
+            JToken? data;
+            try
+            {
+                data = gameObject.LoadedData is GameObjectData { Disposed: false } loaded
+                    ? JObject.FromObject(loaded)
+                    : project.Overrides.EffectiveDataDocument(gameObject, typeof(GameObjectData));
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+
+            if (data == null)
+            {
+                continue;
+            }
+
+            Add(data);
+            foreach (var values in chunksValues[gameObject.URI])
+            {
+                var document = new JObject { [AssetOverrides.DataProperty] = data.DeepClone() };
+                AssetOverrides.Put(document, values.Values.Where(value => AssetOverrides.IsDataPath(value.Key)));
+                Add(document[AssetOverrides.DataProperty]!);
+            }
+        }
+
+        return played;
+
+        void Add(JToken data)
+        {
+            foreach (var slot in data[nameof(GameObjectData.ModelSlots)] as JArray ?? [])
+            {
+                if (slot[nameof(ModelSlot.Ogi)]?["_uri"] is JValue { Type: JTokenType.String } ogi && slot[nameof(ModelSlot.Animation)] is JValue { Type: JTokenType.Integer } animation)
+                {
+                    played.Add(((string)ogi!, (UInt32)(long)animation));
+                }
+            }
+        }
     }
 
     // What the OGIs' animations are and the IDs below the table's size they have them by, the loaded ones' as they are (they can have changes
@@ -439,7 +530,7 @@ internal sealed class AnimationIds
     private Scan ScanOgis(IEnumerable<IAsset> ogis, Func<IAsset, bool>? isOfVersion, IReadOnlyDictionary<string, ScannedFile> known,
         Dictionary<string, ScannedFile> scanned)
     {
-        var scan = new Scan();
+        var scan = new Scan(_tableSize);
         var hasProject = ProjectContext.Current != null;
         foreach (var ogi in ogis)
         {
