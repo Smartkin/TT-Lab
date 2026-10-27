@@ -165,6 +165,27 @@ public sealed class AssetManagerTests : IDisposable
         Assert.Equal(new HashSet<IAsset> { walk, ogi }, accessed.Keys.ToHashSet());
     }
 
+    // What a build finds by an ID is what its output depends on, like what it finds by a URI
+    [Fact]
+    public void IdLookupsAreRecorded()
+    {
+        var walk = _project.Add(new Skin(), "Walk", 0x10);
+        var run = _project.Add(new Skin(), "Run", 0x11);
+        var accessed = new ConcurrentDictionary<IAsset, byte>();
+
+        using (_project.AssetManager.RecordAccessedAssets(accessed))
+        {
+            Assert.Equal(walk.URI, _project.AssetManager.GetUriByTwinId<Skin>(run, 0x10));
+            Assert.Equal(LabURI.Empty, _project.AssetManager.GetUriByTwinId<Skin>(run, 0x12));
+            using (_project.AssetManager.Unrecorded())
+            {
+                Assert.Equal(run.URI, _project.AssetManager.GetUriByTwinId<Skin>(walk, 0x11));
+            }
+        }
+
+        Assert.Equal([walk], accessed.Keys);
+    }
+
     // Both versions of the game have assets with the same IDs, each only finds its own
     [Fact]
     public void AssetsAreFoundInTheRequestersVersionOfTheGame()
