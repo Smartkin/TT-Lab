@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Code.Behaviour;
+using TT_Lab.AssetResolvers;
 using TT_Lab.Blueprints;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
@@ -24,9 +25,11 @@ internal sealed class BehaviourGraph : Behaviour
 
     public BehaviourGraph() { }
 
-    public BehaviourGraph(LabURI package, Boolean needVariant, String variant, UInt32 id, String name, ITwinBehaviourGraph script, TwinBehaviourStarter? starter = null) : base(package, needVariant, variant, id, name)
+    // The scripts of the chunk the graph is unpacked from, whose graphs its states run
+    public BehaviourGraph(LabURI package, Boolean needVariant, String variant, UInt32 id, String name, ITwinBehaviourGraph script, TwinBehaviourStarter? starter = null,
+        ChunkScripts? chunkScripts = null) : base(package, needVariant, variant, id, name)
     {
-        AssetData = new BehaviourGraphData(this, script, starter);
+        AssetData = new BehaviourGraphData(this, script, starter, chunkScripts);
         if (starter != null)
         {
             _starterId = (int)starter.GetID();

@@ -3,6 +3,7 @@ using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using TT_Lab.AssetResolvers;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
@@ -25,6 +26,7 @@ internal class BehaviourGraphData : AbstractAssetData, ISidecarData
 
     private int _graphId = -1;
     private TwinBehaviourStarter? _starter;
+    private ChunkScripts? _chunkScripts;
         
     private static string _behaviourTemplate = """
                                                [StartFrom(StartingState)] // Optional, without it the first state is the starting one
@@ -102,10 +104,12 @@ internal class BehaviourGraphData : AbstractAssetData, ISidecarData
         Graph = _behaviourTemplate[..];
     }
 
-    public BehaviourGraphData(IAsset asset, ITwinBehaviourGraph mainScript, TwinBehaviourStarter? starter = null) : this(asset)
+    // The scripts of the chunk the graph is unpacked from, whose graphs its states run
+    public BehaviourGraphData(IAsset asset, ITwinBehaviourGraph mainScript, TwinBehaviourStarter? starter = null, ChunkScripts? chunkScripts = null) : this(asset)
     {
         SetTwinItem(mainScript);
         SetStarter(starter);
+        _chunkScripts = chunkScripts;
     }
 
     [Editable(Caption = "Behaviour Graph Editor", Orientation = EditorOrientation.Top, Editor = EditorKeys.Behaviour)]
@@ -157,8 +161,10 @@ internal class BehaviourGraphData : AbstractAssetData, ISidecarData
 
     public override void Import(LabURI package, String? variant, Int32? layoutId)
     {
-        // The references by the names the graph finds them by, by their URIs otherwise, a value nothing has as its number
-        Graph = ScriptDecompiler.Decompile(Owner, GetTwinItem<ITwinBehaviourGraph>(), _starter);
+        // The references by the names the graph finds them by, by their URIs otherwise, a value nothing has as its number. A state's child is
+        // the graph of its chunk's own of the ID
+        Graph = ScriptDecompiler.Decompile(Owner, GetTwinItem<ITwinBehaviourGraph>(), _starter, _chunkScripts == null ? null : _chunkScripts.GraphNamed);
+        _chunkScripts = null;
         // Written with the script: every graph of the game has its .blab
         Blueprint = LayoutOf(Graph);
     }

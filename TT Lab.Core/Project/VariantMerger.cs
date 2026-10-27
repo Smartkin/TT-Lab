@@ -130,18 +130,33 @@ internal sealed class VariantMerger(AssetManager assetManager, string assetsPath
     /// <summary>
     /// A chunk's own picture of a texture ID other chunks have another picture of stays a variant (the game reuses IDs: a hub's 16x16
     /// texture is a 32x32 one elsewhere), and the materials it shares link to the base. The chunk gets the materials pointing at its
-    /// picture as overrides, or it built with the other chunks' picture
+    /// picture as overrides, or it built with the other chunks' picture, and so does every other chunk of the same picture: the ones that
+    /// found the variant by its content (a disc TT Lab built has the same texture in each), and the ones of a variant of the same picture and
+    /// settings, whose texture only differs in what the tools left in its header (each of 43 of the PAL version's chunks has its own BAC3703A
+    /// of one picture): the first variant of a picture stays, the others are merged into it, their leftovers dropped like those of a variant
+    /// no chunk reaches
     /// </summary>
     private void LinkMaterialsToTextureVariants(List<(IAsset Variant, IAsset Base)> keptTextures, Dictionary<(LabURI, string), LevelChunk> chunks, HashSet<LevelChunk> changedChunks)
     {
-        var materials = assetManager.GetAllAssetsOf<Material>().Where(material => !material.IsInternal && !_merged.ContainsKey(material.URI)).ToList();
+        var pictures = new List<(IAsset Variant, IAsset Base, List<LevelChunk> Users)>();
         foreach (var (variant, @base) in keptTextures)
         {
-            if (!chunks.TryGetValue((variant.Package, variant.Variation), out var chunk))
+            var users = ((variant as Texture)?.UnpackedIn.Select(ToVariation) ?? []).Prepend(variant.Variation).Distinct()
+                .Select(variation => chunks.GetValueOrDefault((variant.Package, variation))).OfType<LevelChunk>().ToList();
+            var picture = pictures.FirstOrDefault(kept => kept.Base == @base && HaveSameData(kept.Variant, variant) && OnlyLeftoversDiffer(kept.Variant, variant));
+            if (picture.Variant == null)
             {
+                pictures.Add((variant, @base, users));
                 continue;
             }
 
+            _merged[variant.URI] = picture.Variant.URI;
+            picture.Users.AddRange(users.Except(picture.Users));
+        }
+
+        var materials = assetManager.GetAllAssetsOf<Material>().Where(material => !material.IsInternal && !_merged.ContainsKey(material.URI)).ToList();
+        foreach (var (variant, @base, users) in pictures.Where(picture => picture.Users.Count > 0))
+        {
             foreach (var material in materials.Where(material => material.References.Contains(@base.URI)))
             {
                 var values = GetLinkOverrideValues(material, @base.URI, variant.URI);
@@ -150,21 +165,31 @@ internal sealed class VariantMerger(AssetManager assetManager, string assetsPath
                     continue;
                 }
 
-                var existing = chunk.Overrides.FirstOrDefault(entry => entry.Asset == material.URI);
-                if (existing == null)
+                foreach (var chunk in users)
                 {
-                    existing = new AssetOverride { Asset = material.URI };
-                    chunk.Overrides.Add(existing);
-                }
+                    var existing = chunk.Overrides.FirstOrDefault(entry => entry.Asset == material.URI);
+                    if (existing == null)
+                    {
+                        existing = new AssetOverride { Asset = material.URI };
+                        chunk.Overrides.Add(existing);
+                    }
 
-                foreach (var (path, value) in values)
-                {
-                    existing.Values[path] = value;
-                }
+                    foreach (var (path, value) in values)
+                    {
+                        existing.Values[path] = value.DeepClone();
+                    }
 
-                changedChunks.Add(chunk);
+                    changedChunks.Add(chunk);
+                }
             }
         }
+    }
+
+    // Whether two textures' metadata only differs in what the tools left in their headers, which the game never reads
+    private bool OnlyLeftoversDiffer(IAsset first, IAsset second)
+    {
+        const string leftovers = nameof(Texture.Leftovers);
+        return GetOverrideValues(first, second, true).Keys.All(path => path == leftovers || path.StartsWith(leftovers + ".", StringComparison.Ordinal));
     }
 
     // The values of the asset's document with every link to the URI pointing at the other one

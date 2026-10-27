@@ -29,7 +29,8 @@ namespace TT_Lab.Tests.Projects;
 // it, an object belongs to no chunk) and gave every graph of an ID the first chunk's starter: High Seas' build got AltEarth's script, a
 // slot naming the other starter was left empty, and the builds dropped the starters whose ID isn't the one before their graph's. What a
 // chunk's objects name is the chunk's own, a graph's starter its chunk's, else another chunk's of the same script, and the build gives the
-// game's starter its own ID
+// game's starter its own ID. A graph's state ran the first chunk's graph of the ID too (docamok3's bear ran l03stock's platform in a project
+// made of a disc TT Lab built, whose archive has l03stock first): it runs its chunk's
 [Collection(ProjectCollection.Name)]
 public sealed class ReusedGraphIdTests : IDisposable
 {
@@ -38,6 +39,8 @@ public sealed class ReusedGraphIdTests : IDisposable
     private const UInt32 FurnitureStarter = 0x3E;
     private const UInt32 BearOrPlatform = 0x51;
     private const UInt32 PlatformStarter = 0x50;
+    private const UInt32 BearDefault = 0x53;
+    private const UInt32 PlatformDefault = 0x55;
 
     private readonly TestProject _project = new();
     private readonly List<IDisposable> _disposables = [];
@@ -61,11 +64,11 @@ public sealed class ReusedGraphIdTests : IDisposable
     private static PS2ItemFactory FactoryOf(GamePlatform platform) => platform == GamePlatform.Xbox ? new XboxItemFactory() : new PS2ItemFactory();
 
     // The graph of one state and, when it has one, its starter, compiled for the version the way the game's files have them: the starter
-    // of the ID given, its assigner running the graph
-    private static List<ITwinItem> Graph(GamePlatform platform, string name, UInt32 id, UInt32? starterId)
+    // of the ID given, its assigner running the graph. The state runs the graph of the child's ID given
+    private static List<ITwinItem> Graph(GamePlatform platform, string name, UInt32 id, UInt32? starterId, UInt32? child = null)
     {
         var script = $"behaviour {name} {{\n" + (starterId != null ? "   starter {\n      assigner = {\n         AssignType = ME;\n      }\n   }\n" : "") +
-                     "   state S() {\n   }\n}\n";
+                     $"   state S({child}) {{\n   }}\n}}\n";
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
         {
@@ -137,7 +140,7 @@ public sealed class ReusedGraphIdTests : IDisposable
 
     // In the PS2 archive's order High Seas' missile comes first, the Xbox's files are in their paths' order and AltEarth's furniture does:
     // whichever graph of the ID comes first is the asset, the other the variant. The bear's move of 0x51 comes after the totem's platform's
-    // in both and has no starter anywhere, the platform's starter of the ID before it
+    // in both and has no starter anywhere, the platform's starter of the ID before it. Each of their chunks has a graph whose state runs 0x51
     private string Unpack(GamePlatform platform)
     {
         var extension = platform == GamePlatform.Xbox ? "rmx" : "rm2";
@@ -150,9 +153,11 @@ public sealed class ReusedGraphIdTests : IDisposable
             // Another chunk of the furniture, its sphere of another name a variant the merge takes the place of
             .Add($"Levels\\AltEarth\\Core\\coreb.{extension}", Chunk(platform, Graph(platform, "COM_FURNITURE", Reused, FurnitureStarter),
                 Object(platform, "SPHERE_B", 0x61, [], [(UInt16)FurnitureStarter, (UInt16)Reused], (UInt16)FurnitureStarter)))
-            .Add($"Levels\\Earth\\Totem\\l03stock.{extension}", Chunk(platform, Graph(platform, "COM_FLIP_FLOP_PLATFORM", BearOrPlatform, PlatformStarter),
+            .Add($"Levels\\Earth\\Totem\\l03stock.{extension}", Chunk(platform, Graph(platform, "COM_FLIP_FLOP_PLATFORM", BearOrPlatform, PlatformStarter)
+                    .Concat(Graph(platform, "COM_PLATFORM_DEFAULT", PlatformDefault, null, BearOrPlatform)),
                 Object(platform, "PLATFORM", 0x64, [(UInt16)PlatformStarter], [(UInt16)PlatformStarter, (UInt16)BearOrPlatform])))
-            .Add($"Levels\\Earth\\Zoo\\bearpit.{extension}", Chunk(platform, Graph(platform, "COM_BEAR_MOVE", BearOrPlatform, null),
+            .Add($"Levels\\Earth\\Zoo\\bearpit.{extension}", Chunk(platform, Graph(platform, "COM_BEAR_MOVE", BearOrPlatform, null)
+                    .Concat(Graph(platform, "COM_BEAR_DEFAULT", BearDefault, null, BearOrPlatform)),
                 Object(platform, "BEAR", 0x63, [], [(UInt16)BearOrPlatform])));
         _disposables.Add(disc);
         var destination = Path.Combine(_elsewhere, platform.ToString());
@@ -221,5 +226,21 @@ public sealed class ReusedGraphIdTests : IDisposable
         // The other furniture chunk's sphere, the same but its name, is the first's: no value of the chunk's own
         var coreb = Directory.EnumerateFiles(package, "coreb.json", SearchOption.AllDirectories).Single();
         Assert.Empty((JArray)JObject.Parse(File.ReadAllText(coreb))[nameof(LevelChunk.Overrides)]!);
+    }
+
+    [Theory]
+    [InlineData(GamePlatform.PS2)]
+    [InlineData(GamePlatform.Xbox)]
+    public void GraphsStatesRunTheirChunksGraphs(GamePlatform platform)
+    {
+        var package = Unpack(platform);
+
+        var platformGraph = GraphOf(package, "COM_FLIP_FLOP_PLATFORM");
+        var bear = GraphOf(package, "COM_BEAR_MOVE");
+        // The totem's platform is the graph of the ID, its name finds it
+        Assert.Contains("state State_0(COM_FLIP_FLOP_PLATFORM) {", GraphOf(package, "COM_PLATFORM_DEFAULT").Script);
+        // The bear's move is the zoo's variant, which the name doesn't find from a graph of no variation: its URI does
+        Assert.Contains($"state State_0(\"{UriOf(bear.Metadata)}\") {{", GraphOf(package, "COM_BEAR_DEFAULT").Script);
+        Assert.NotEqual(UriOf(platformGraph.Metadata), UriOf(bear.Metadata));
     }
 }

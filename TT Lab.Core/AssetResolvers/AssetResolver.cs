@@ -9,7 +9,7 @@ namespace TT_Lab.AssetResolvers;
 internal abstract class AssetResolver<TTwinItem> : IAssetResolver where TTwinItem : ITwinItem
 {
     protected readonly Dictionary<string, uint> HashChecker = [];
-    private readonly Dictionary<string, LabURI> _uriByHash = [];
+    private readonly Dictionary<string, MetaAsset> _byHash = [];
     protected readonly List<MetaAsset> Assets = [];
     
     public IAsset CreatedAsset { get; private set; }
@@ -23,6 +23,15 @@ internal abstract class AssetResolver<TTwinItem> : IAssetResolver where TTwinIte
         var objectHash = GetTwinItemHash(twinItem);
         if (IsAlreadyContained(objectHash))
         {
+            // An earlier chunk's item of the same content is this chunk's asset too, but what it names by IDs is looked up in this chunk:
+            // the game reuses IDs for other content in other chunks, and TT Lab's builds write an item the same in every chunk while the
+            // chunk has a picture of its own under it (a material linking the chunk's texture of the ID)
+            ResolveParts(chunk, package, twinItem);
+            if (_byHash.TryGetValue(objectHash, out var known))
+            {
+                Resolved(known.Asset);
+            }
+
             return null;
         }
         
@@ -30,11 +39,13 @@ internal abstract class AssetResolver<TTwinItem> : IAssetResolver where TTwinIte
 
         var twinIdCollisions = HashChecker.Values.Count(e => e == twinItem.GetID());
         var needVariant = twinIdCollisions > 1;
+        ResolveParts(chunk, package, twinItem);
         var labAsset = CreateAsset(chunk, package, twinItem, needVariant, ChunkPath);
         labAsset.RegenerateLinks();
-        _uriByHash[objectHash] = labAsset.URI;
         CreatedAsset = labAsset;
         Assets.Add(new MetaAsset(labAsset.URI, labAsset));
+        _byHash[objectHash] = Assets[^1];
+        Resolved(labAsset);
         return Assets[^1];
     }
 
@@ -43,7 +54,21 @@ internal abstract class AssetResolver<TTwinItem> : IAssetResolver where TTwinIte
     /// </summary>
     public LabURI? GetResolvedUri(TTwinItem item)
     {
-        return _uriByHash.TryGetValue(GetTwinItemHash(item), out var uri) ? uri : null;
+        return _byHash.TryGetValue(GetTwinItemHash(item), out var resolved) ? resolved.Uri : null;
+    }
+
+    /// <summary>
+    /// Resolves the parts the item names by their IDs in the chunk, before its asset is made and for an item an earlier chunk had the same of
+    /// </summary>
+    protected virtual void ResolveParts(ITwinSection chunk, Package package, TTwinItem item)
+    {
+    }
+
+    /// <summary>
+    /// The asset an item of the chunk is, made of it or of an earlier chunk's item of the same content
+    /// </summary>
+    protected virtual void Resolved(IAsset asset)
+    {
     }
 
     protected virtual bool IsAlreadyContained(string hash)
