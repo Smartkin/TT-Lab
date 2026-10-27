@@ -214,7 +214,8 @@ public sealed class ImportExportCommandsTests(LoadedEditorPlugin plugin) : IDisp
             return Task.FromResult<string?>(exported);
         };
         (await ItemOf(row, "Export as..."))!.Command!.Execute(null);
-        await WaitUntil(() => File.Exists(exported));
+        // The test plugin's exporter makes the file before it writes it
+        await WaitUntil(() => File.Exists(exported) && new FileInfo(exported).Length == "Behind the crate".Length);
         Assert.Equal("Note.txt", suggested);
         Assert.Equal("Behind the crate", File.ReadAllText(exported));
     }
