@@ -6,6 +6,9 @@ using System.Text;
 
 namespace TT_Lab.Tests.Architecture;
 
+// A line of the surface and what it's of: a type's (no member) or one of its members'
+internal sealed record SurfaceEntry(Type Type, MemberInfo? Member, string Line);
+
 // An assembly's public surface, what a plugin compiled against it can use: every type a plugin sees (public, nested public or protected in a
 // type it can derive from) and its members a plugin sees (public, protected in a type it can derive from), a line each in C#'s words with
 // every type named in full. A type's line, then its members' sorted by name, the types sorted by their full names. What a compiled plugin
@@ -37,26 +40,29 @@ internal static class PublicSurface
         [typeof(nuint)] = "nuint",
     };
 
-    public static List<string> Of(Assembly assembly)
+    public static List<string> Of(Assembly assembly) => Entries(assembly).Select(entry => entry.Line).ToList();
+
+    // The snapshot's lines with what each is of
+    public static List<SurfaceEntry> Entries(Assembly assembly)
     {
-        var lines = new List<string>();
+        var entries = new List<SurfaceEntry>();
         foreach (var type in SeenTypes(assembly).OrderBy(type => NameOf(type), StringComparer.Ordinal))
         {
-            lines.Add(Declaration(type));
+            entries.Add(new SurfaceEntry(type, null, Declaration(type)));
             if (IsDelegate(type))
             {
                 continue;
             }
 
-            lines.AddRange(type.GetMembers(Declared)
-                .Select(member => Describe(type, member))
-                .OfType<(string Name, string Line)>()
+            entries.AddRange(type.GetMembers(Declared)
+                .Select(member => Describe(type, member) is { } described ? (described.Name, described.Line, Member: member) : default)
+                .Where(member => member.Line != null)
                 .OrderBy(member => member.Name, StringComparer.Ordinal)
                 .ThenBy(member => member.Line, StringComparer.Ordinal)
-                .Select(member => member.Line));
+                .Select(member => new SurfaceEntry(type, member.Member, member.Line)));
         }
 
-        return lines;
+        return entries;
     }
 
     // Every type a plugin sees but Avalonia's XAML loader, which its compiler makes public in every assembly of views (names C# can't write)
@@ -261,7 +267,11 @@ internal static class PublicSurface
         return method.IsVirtual && !method.IsFinal ? " virtual" : string.Empty;
     }
 
-    private static string Declaration(Type type)
+    // A type's declaration naming only the interfaces it brings itself, the way it's written in C#: not those its base class or another of
+    // its interfaces brings, nor a record's IEquatable of itself, which the compiler gives it (Plugins/API.md)
+    public static string OwnDeclaration(Type type) => Declaration(type, everyInterface: false);
+
+    private static string Declaration(Type type, bool everyInterface = true)
     {
         var access = type.IsPublic || type.IsNestedPublic ? "public" : "protected";
         if (IsDelegate(type))
@@ -300,12 +310,22 @@ internal static class PublicSurface
 
         if (!type.IsEnum)
         {
-            bases.AddRange(type.GetInterfaces().Where(face => face.IsPublic || face.IsNestedPublic || IsSeen(face))
-                .Select(face => TypeName(face)).OrderBy(name => name, StringComparer.Ordinal));
+            var faces = type.GetInterfaces().Where(face => face.IsPublic || face.IsNestedPublic || IsSeen(face)).ToList();
+            if (!everyInterface)
+            {
+                var brought = (type.BaseType?.GetInterfaces() ?? []).Concat(faces.SelectMany(face => face.GetInterfaces())).ToHashSet();
+                faces = faces.Where(face => !brought.Contains(face) && !(IsRecord(type) && IsEquatableOf(face, type))).ToList();
+            }
+
+            bases.AddRange(faces.Select(face => TypeName(face)).OrderBy(name => name, StringComparer.Ordinal));
         }
 
         return $"{access} {kind}{(bases.Count > 0 ? " : " + string.Join(", ", bases) : string.Empty)}{Constraints(OwnGenericParameters(type))}";
     }
+
+    private static bool IsEquatableOf(Type face, Type type) =>
+        face.IsGenericType && face.GetGenericTypeDefinition() == typeof(IEquatable<>) && face.GetGenericArguments()[0] is var argument &&
+        (argument == type || (argument.IsGenericType && argument.GetGenericTypeDefinition() == type));
 
     // The compiler gives a record the method a 'with' clones it with
     private static bool IsRecord(Type type) => type.GetMethod("<Clone>$", BindingFlags.Public | BindingFlags.Instance) != null ||

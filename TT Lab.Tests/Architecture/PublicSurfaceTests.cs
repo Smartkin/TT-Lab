@@ -65,6 +65,13 @@ public sealed class PublicSurfaceTests
         ("TwinTech", typeof(ITwinItem).Assembly),
     ];
 
+    // Plugins/API.md's surfaces, the plugin API's own (TwinTech counts as the core's, its formats are public as a whole), with who may use them
+    private static readonly (string Name, Assembly Assembly, string Part)[] ReferenceSurfaces =
+    [
+        ("TT Lab.Core", typeof(ProjectContext).Assembly, "core and editor parts"),
+        ("TT Lab", typeof(ShellMenus).Assembly, "editor parts only"),
+    ];
+
     public static TheoryData<string> Assemblies => new(Surfaces.Select(surface => surface.Name));
 
     [Theory]
@@ -89,6 +96,27 @@ public sealed class PublicSurfaceTests
         Assert.Fail($"{name}'s public surface isn't the snapshot's ({Folder}/{name}.PublicSurface.txt, UPDATE_SNAPSHOTS=1 writes it again; the plugin API is " +
                     $"what's public, see the plugins design's section 8)\nOnly in the snapshot ({missing.Count}):\n{string.Join("\n", missing.Take(30))}\n" +
                     $"Only now ({added.Count}):\n{string.Join("\n", added.Take(30))}");
+    }
+
+    // Plugins/API.md is what the surfaces and their documentation make: every public type and member with its summary, which the compiler's
+    // documentation of TT Lab.Core and TT Lab has for every one (CS1591 an error), so a summary not found is this test's own failing
+    [Fact]
+    public void TheApiReferenceIsTheSurfacesWithTheirSummaries()
+    {
+        var text = ApiReference.Of(ReferenceSurfaces, (PluginApi.Version, PluginApi.OldestCore, PluginApi.OldestEditor), out var undocumented);
+        Assert.True(undocumented.Count == 0, $"No summary found of {undocumented.Count} lines of the surfaces:\n{string.Join("\n", undocumented.Take(30))}");
+
+        var path = RepositoryPath("Plugins", "API.md");
+        if (Environment.GetEnvironmentVariable("UPDATE_SNAPSHOTS") == "1")
+        {
+            File.WriteAllText(path, text);
+        }
+
+        var expected = Read(path);
+        var lines = text.TrimEnd('\n').Split('\n').ToList();
+        var first = expected.Zip(lines).TakeWhile(pair => pair.First == pair.Second).Count();
+        Assert.True(expected.SequenceEqual(lines), $"Plugins/API.md isn't what the public surface and its documentation make (UPDATE_SNAPSHOTS=1 writes it again): " +
+                                                   $"line {first + 1} is\n{expected.ElementAtOrDefault(first)}\nand would be\n{lines.ElementAtOrDefault(first)}");
     }
 
     // Against the release's surface: one past its version for any change, every part's oldest for a member of the core or TwinTech removed or
@@ -202,7 +230,9 @@ public sealed class PublicSurfaceTests
 
     private static List<string> Read(string path) => File.ReadAllText(path).ReplaceLineEndings("\n").TrimEnd('\n').Split('\n').ToList();
 
-    private static string PathOf(string file)
+    private static string PathOf(string file) => RepositoryPath("TT Lab.Tests", "Architecture", Folder, file);
+
+    private static string RepositoryPath(params string[] parts)
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory != null && !File.Exists(Path.Combine(directory.FullName, "TT Lab.sln")))
@@ -210,6 +240,6 @@ public sealed class PublicSurfaceTests
             directory = directory.Parent;
         }
 
-        return Path.Combine(directory!.FullName, "TT Lab.Tests", "Architecture", Folder, file);
+        return Path.Combine([directory!.FullName, ..parts]);
     }
 }
