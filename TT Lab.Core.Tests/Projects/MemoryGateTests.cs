@@ -45,6 +45,12 @@ public sealed class MemoryGateTests
 
     private static async Task<bool> EntersWithin(Task entering, int milliseconds) => await Task.WhenAny(entering, Task.Delay(milliseconds)) == entering;
 
+    // Work that blocks (waiting at the gate, a collection held open) on a thread of its own: under the full suite the pool had no thread to
+    // spare for 5 s and the work the test waited for hadn't started
+    private static Task Blocking(Action work) => Task.Factory.StartNew(work, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+    private static Task<T> Blocking<T>(Func<T> work) => Task.Factory.StartNew(work, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
     private static async Task<bool> Eventually(Func<bool> condition)
     {
         for (var tries = 0; tries < 500 && !condition(); tries++)
@@ -64,7 +70,7 @@ public sealed class MemoryGateTests
         {
             for (var i = 0; i < count; i++)
             {
-                _ = Task.Run(() =>
+                _ = Blocking(() =>
                 {
                     gate.Enter();
                     Interlocked.Increment(ref _entered);
@@ -244,7 +250,7 @@ public sealed class MemoryGateTests
         using var gate = Gate(probe);
         gate.Enter();
 
-        var second = Task.Run(gate.Enter);
+        var second = Blocking(gate.Enter);
         Assert.True(await Eventually(() => gate.MostWaiting == 1));
         Assert.False(await EntersWithin(second, 200));
 
@@ -266,7 +272,7 @@ public sealed class MemoryGateTests
         Assert.False(gate.Check());
 
         gate.Enter();
-        var waiting = Task.Run(gate.Enter);
+        var waiting = Blocking(gate.Enter);
         Assert.True(await Eventually(() => gate.MostWaiting == 1));
         Assert.False(await EntersWithin(waiting, 200));
         probe.Collecting = () => probe.WorkingSet = 100;
@@ -282,7 +288,7 @@ public sealed class MemoryGateTests
         var probe = new FakeProbe { WorkingSet = 900 };
         using var gate = Gate(probe);
         gate.Enter();
-        var waiting = Task.Run(gate.Enter);
+        var waiting = Blocking(gate.Enter);
         Assert.True(await Eventually(() => gate.MostWaiting == 1));
         Assert.False(await EntersWithin(waiting, 200));
 
@@ -307,13 +313,13 @@ public sealed class MemoryGateTests
             release.Wait();
         };
 
-        var first = Task.Run(gate.Check);
+        var first = Blocking(gate.Check);
         Assert.True(inside.Wait(5000));
         probe.Milliseconds = 60_000;
         Assert.False(gate.Check());
         // Work exiting for work waiting goes on without a collection of its own
         gate.Enter();
-        var waiting = Task.Run(gate.Enter);
+        var waiting = Blocking(gate.Enter);
         Assert.True(await Eventually(() => gate.MostWaiting == 1));
         Assert.False(await EntersWithin(waiting, 200));
         gate.Exit();
