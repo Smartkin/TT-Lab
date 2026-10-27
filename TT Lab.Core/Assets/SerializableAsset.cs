@@ -191,6 +191,9 @@ public abstract class SerializableAsset : IAsset
 
     internal bool RecordsRetailId => KeepsRetailId && !IsInternal;
 
+    // What its data hash has after the data (GetDataHash): the salt given (a PSM's parts, PTCData), else nothing
+    private protected virtual string DataSalt => HashSalt;
+
     /// <summary>
     /// What the asset's item is made of now, compared with its <see cref="RetailFingerprints"/>: its data's and what building it reads of the
     /// asset itself
@@ -361,8 +364,8 @@ public abstract class SerializableAsset : IAsset
     {
         var project = ProjectContext.Current;
         var names = Mods.Export.ModNames.Of(project);
-        // The salt of a part of a picture is its URI (PTCData)
-        var salt = names?.Rename(HashSalt) ?? HashSalt;
+        // The salt of a part of a picture is its URI (PTCData), a material's its URI (Material.DataSalt)
+        var salt = names?.Rename(DataSalt) ?? DataSalt;
         var file = DataFileOf(project);
         if (_dataHash is { } known && known.Holds(names?.Key, salt, file))
         {
