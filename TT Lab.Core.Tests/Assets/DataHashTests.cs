@@ -12,7 +12,7 @@ namespace TT_Lab.Tests.Assets;
 
 // The IDs of graphics made of their data (SerializableAsset.GetDataHash) are made of their data files as saved and their salt, whatever is
 // loaded: the loaded data's text was hashed while it was loaded, so a build's IDs followed what editors and scenes had loaded, and an asset
-// with unsaved edits got the ID of its edits
+// with unsaved edits got the ID of its edits. A material's salt is its URI
 [Collection(ProjectCollection.Name)]
 public sealed class DataHashTests : IDisposable
 {
@@ -42,7 +42,7 @@ public sealed class DataHashTests : IDisposable
         var material = _assets.AddMaterial("Glass");
         _project.Project.Serialize();
         var path = material.FullDataPath;
-        var file = HashOfFile(path);
+        var file = HashOfFile(path, material.URI.ToString());
 
         var unloaded = Reopened(material.URI);
         Assert.False(unloaded.IsLoaded);
@@ -77,7 +77,7 @@ public sealed class DataHashTests : IDisposable
 
         var after = ((IAsset)material).GetDataHash();
         Assert.NotEqual(before, after);
-        Assert.Equal(HashOfFile(path), after);
+        Assert.Equal(HashOfFile(path, material.URI.ToString()), after);
     }
 
     // A file this recent can be written again to as many bytes at the same time, which only its bytes tell: its hash isn't kept
@@ -96,8 +96,23 @@ public sealed class DataHashTests : IDisposable
         File.SetLastWriteTimeUtc(path, written);
 
         Assert.NotEqual(text, File.ReadAllText(path));
-        Assert.Equal(HashOfFile(path), ((IAsset)material).GetDataHash());
+        Assert.Equal(HashOfFile(path, material.URI.ToString()), ((IAsset)material).GetDataHash());
         Assert.NotEqual(before, ((IAsset)material).GetDataHash());
+    }
+
+    // Two materials of byte-identical files are two materials: the parts drawing them are named after their materials' hashes, and a model
+    // drawing a copy of another material's settings made in Blender became a part drawing the other one, which lost the copy
+    [Fact]
+    public void MaterialsOfTheSameFileGetIdsOfTheirOwn()
+    {
+        var first = _assets.AddMaterial("Glass");
+        var second = _assets.AddMaterial("Glass copy");
+        ((IAsset)second).GetData<MaterialData>().Name = "Glass";
+        _project.Project.Serialize();
+        Assert.Equal(File.ReadAllBytes(first.FullDataPath), File.ReadAllBytes(second.FullDataPath));
+
+        Assert.NotEqual(((IAsset)first).GetDataHash(), ((IAsset)second).GetDataHash());
+        Assert.Equal(HashOfFile(second.FullDataPath, second.URI.ToString()), ((IAsset)second).GetDataHash());
     }
 
     // The parts of a picture (a PSM's or a font's PTCs) of the same pixels get IDs of their own, their files' salted with their URIs: the game's

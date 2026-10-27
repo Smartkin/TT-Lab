@@ -328,8 +328,9 @@ public sealed class BuildCacheTests : IDisposable
         Assert.False(Load().IsUpToDate(Key, [_output]));
         Assert.True(Load().IsUpToDate(game, [_output]));
         Assert.NotEqual(unnamed, ((IAsset)material).GetDataHash());
-        // Its file as the mod has it, which links the picture by the mod's URI of it
-        Assert.Equal(SerializableAsset.HashOf(File.ReadAllText(material.FullDataPath).Replace("\"res://Test/", "\"res://smartkin.ground/")), ((IAsset)material).GetDataHash());
+        // Its file as the mod has it, which links the picture by the mod's URI of it, and its URI there as its salt
+        Assert.Equal(SerializableAsset.HashOf(File.ReadAllText(material.FullDataPath).Replace("\"res://Test/", "\"res://smartkin.ground/")
+                                              + material.URI.ToString().Replace("res://Test/", "res://smartkin.ground/")), ((IAsset)material).GetDataHash());
 
         RecordAndSave(material);
         Assert.True(Load().IsUpToDate(Key, [_output]));
