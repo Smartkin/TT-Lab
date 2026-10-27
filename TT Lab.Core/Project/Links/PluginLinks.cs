@@ -11,10 +11,15 @@ namespace TT_Lab.Project.Links;
 internal static class PluginLinks
 {
     // Whether a plugin registered the kind
-    public static bool IsPlugins(string kind) => ExtensionLedger.OwnerOfKey(nameof(LinkExtractors), kind) != null;
+    public static bool IsPlugins(string kind) => LinkExtractors.OwnerOf(kind) != null;
 
     // Why the links of the kind aren't written: its plugin has no rewriter
-    public static string CantRewrite(string kind) => $"{ExtensionLedger.OwnerOfKey(nameof(LinkExtractors), kind)?.Name ?? kind} can't rewrite its files";
+    public static string CantRewrite(string kind) => $"{LinkExtractors.OwnerOf(kind)?.Name ?? kind} can't rewrite its files";
+
+    // A function of the kind's extractor: what a plugin's throws is logged once per plugin and function naming the plugin, and the fallback
+    // taken (PluginCallbacks), unless the caller gave up on it meanwhile (abandoned); TT Lab's own throw to their callers
+    public static T Call<T>(string kind, string function, Func<T> call, Func<T> fallback, Func<bool>? abandoned = null) =>
+        PluginCallbacks.Call(LinkExtractors.OwnerOf(kind), $"{function} of the link extractor {kind}", call, fallback, abandoned);
 
     // The rewriter of a plugin's kind, none for TT Lab's kinds and an extractor without one
     public static ILinkRewriter? RewriterOf(string kind) => IsPlugins(kind) ? LinkExtractors.Of(kind) as ILinkRewriter : null;
@@ -22,37 +27,14 @@ internal static class PluginLinks
     // The plugins' extractors reading the holder with their kinds, one failing to tell passed over
     public static List<(string Kind, ILinkExtractor Extractor)> ExtractorsOf(LinkHolder holder)
     {
-        var extractors = new List<(string Kind, ILinkExtractor Extractor)>();
-        foreach (var (kind, extractor) in LinkExtractors.All.Where(entry => IsPlugins(entry.Key)))
-        {
-            try
-            {
-                if (extractor.Reads(holder))
-                {
-                    extractors.Add((kind, extractor));
-                }
-            }
-            catch (Exception exception)
-            {
-                Log.WriteLine($"{kind} couldn't tell whether it reads {holder.Key}: {exception.Message}", Log.LogType.Debug);
-            }
-        }
-
-        return extractors;
+        return LinkExtractors.All.Where(entry => IsPlugins(entry.Key) && Call(entry.Key, nameof(ILinkExtractor.Reads), () => entry.Value.Reads(holder), () => false))
+            .Select(entry => (Kind: entry.Key, Extractor: entry.Value)).ToList();
     }
 
     // Where the plugin's extractor finds the holder's links, none when it fails to tell
     public static IReadOnlyList<LinkLocation> Locate(string kind, ILinkExtractor extractor, LinkHolder holder)
     {
-        try
-        {
-            return extractor.Locate(holder).ToList();
-        }
-        catch (Exception exception)
-        {
-            Log.WriteLine($"{kind} couldn't tell where {holder.Key} keeps its links: {exception.Message}", Log.LogType.Warning);
-            return [];
-        }
+        return Call<IReadOnlyList<LinkLocation>>(kind, nameof(ILinkExtractor.Locate), () => extractor.Locate(holder).ToList(), () => []);
     }
 
     // The holder's files the plugins' extractors find links in, by their full paths

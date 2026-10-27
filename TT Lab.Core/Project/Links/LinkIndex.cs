@@ -185,6 +185,9 @@ internal sealed class LinkIndex
     // The project closed or another one opened without telling (tests reset the context)
     private bool IsCurrentProject => ProjectContext.Current == _project;
 
+    // A project closed under the index has nothing left to read: what an extractor throws then is no failure of its own
+    private bool IsAbandoned() => IsStopped || !IsCurrentProject;
+
     #region What changes
 
     // The asset got saved: its holder is read again, its names found again. What reads an asset's metadata from its files again in place (an
@@ -705,7 +708,7 @@ internal sealed class LinkIndex
         if (LinkHolder.IsFileKey(key))
         {
             var holder = LinkHolder.OfFile(key[LinkHolder.FilePrefix.Length..], _projectPath);
-            return File.Exists(holder.PrimaryFile) && LinkExtractors.All.Any(entry => Reads(entry.Value, holder)) ? holder : null;
+            return File.Exists(holder.PrimaryFile) && LinkExtractors.All.Any(entry => Reads(entry.Key, entry.Value, holder)) ? holder : null;
         }
 
         var assets = _project.AssetManager;
@@ -721,11 +724,12 @@ internal sealed class LinkIndex
 
     private static bool IsHolder(IAsset asset) => !asset.IsInternal && asset is not (Folder or DiscFile or Package) && asset is not SerializableAsset { IsUnsaved: true };
 
-    private bool Reads(ILinkExtractor extractor, LinkHolder holder)
+    // What a plugin's extractor throws is told once naming the plugin (PluginLinks.Call), what TT Lab's own throw once per holder
+    private bool Reads(string kind, ILinkExtractor extractor, LinkHolder holder)
     {
         try
         {
-            return extractor.Reads(holder);
+            return PluginLinks.Call(kind, nameof(ILinkExtractor.Reads), () => extractor.Reads(holder), () => false, IsAbandoned);
         }
         catch (Exception exception)
         {
@@ -740,7 +744,7 @@ internal sealed class LinkIndex
         var failed = false;
         foreach (var (kind, extractor) in LinkExtractors.All)
         {
-            if (!Reads(extractor, holder))
+            if (!Reads(kind, extractor, holder))
             {
                 continue;
             }
@@ -748,7 +752,12 @@ internal sealed class LinkIndex
             sink.Kind = kind;
             try
             {
-                extractor.Extract(holder, sink);
+                // A failed holder is read again at the next opening
+                failed |= !PluginLinks.Call(kind, nameof(ILinkExtractor.Extract), () =>
+                {
+                    extractor.Extract(holder, sink);
+                    return true;
+                }, () => false, IsAbandoned);
             }
             catch (Exception exception)
             {
@@ -1063,9 +1072,9 @@ internal sealed class LinkIndex
                     continue;
                 }
 
-                foreach (var (_, extractor) in LinkExtractors.All.Where(entry => Reads(entry.Value, linkHolder)))
+                foreach (var (kind, extractor) in LinkExtractors.All.Where(entry => Reads(entry.Key, entry.Value, linkHolder)))
                 {
-                    foreach (var location in Locate(extractor, linkHolder))
+                    foreach (var location in Locate(kind, extractor, linkHolder))
                     {
                         var (target, flags) = TargetOf(location, linkHolder, cache);
                         if (target != null && target != linkHolder.Key && _model.Find(target) is { } id && ids.Contains(id))
@@ -1239,11 +1248,11 @@ internal sealed class LinkIndex
         return (target, target != location.Text ? LinkFlags.PackAlias : LinkFlags.None);
     }
 
-    private IEnumerable<LinkLocation> Locate(ILinkExtractor extractor, LinkHolder holder)
+    private IEnumerable<LinkLocation> Locate(string kind, ILinkExtractor extractor, LinkHolder holder)
     {
         try
         {
-            return extractor.Locate(holder).ToList();
+            return PluginLinks.Call<IEnumerable<LinkLocation>>(kind, nameof(ILinkExtractor.Locate), () => extractor.Locate(holder).ToList(), () => [], IsAbandoned);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

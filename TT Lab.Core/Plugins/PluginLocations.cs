@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -16,13 +17,30 @@ internal static class PluginLocations
     private static readonly string[] ProjectFilePatterns = ["*.tson", "*.xson"];
     private const int MostLinks = 40;
 
-    // The development folders, the system's path separator between them; relative ones are ignored, TT Lab changes its current directory
-    public static IReadOnlyList<string> DevelopmentFolders()
+    // The relative development folders told, once each
+    private static readonly ConcurrentDictionary<string, byte> ToldRelative = new(StringComparer.Ordinal);
+
+    // The development folders, the system's path separator between them
+    public static IReadOnlyList<string> DevelopmentFolders() => DevelopmentFolders(Environment.GetEnvironmentVariable(DevelopmentVariable));
+
+    // The folders by their full paths: TT Lab changes its current directory, a relative one is left out with a warning naming it
+    internal static IReadOnlyList<string> DevelopmentFolders(string? value)
     {
-        var value = Environment.GetEnvironmentVariable(DevelopmentVariable);
-        return string.IsNullOrEmpty(value)
-            ? []
-            : value.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(Path.IsPathRooted).ToList();
+        var folders = new List<string>();
+        foreach (var folder in (value ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (Path.IsPathFullyQualified(folder))
+            {
+                folders.Add(folder);
+            }
+            else if (ToldRelative.TryAdd(folder, 0))
+            {
+                Log.WriteLine($"{DevelopmentVariable} names {folder}, which isn't a full path: its plugins aren't loaded, name the folder by its full path " +
+                              "(TT Lab changes its current folder)", Log.LogType.Warning);
+            }
+        }
+
+        return folders;
     }
 
     // Why the plugin's folder can't load code, none when it can: it has to be in one of the allowed folders, out of the open project's

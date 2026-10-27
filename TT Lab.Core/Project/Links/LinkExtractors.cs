@@ -117,6 +117,8 @@ public static class LinkExtractors
 
     // Copy on write, the index reads them on its own thread
     private static ImmutableList<KeyValuePair<string, ILinkExtractor>> _registered = ImmutableList<KeyValuePair<string, ILinkExtractor>>.Empty;
+    // The plugins' kinds by their owners, what the index asks for every call of an extractor without taking the ledger's lock
+    private static ImmutableDictionary<string, PluginInfo> _owners = ImmutableDictionary<string, PluginInfo>.Empty.WithComparers(StringComparer.Ordinal);
     private static readonly object Registering = new();
 
     static LinkExtractors()
@@ -146,7 +148,8 @@ public static class LinkExtractors
     {
         ArgumentException.ThrowIfNullOrEmpty(kind);
         ArgumentNullException.ThrowIfNull(extractor);
-        if (!ExtensionLedger.Claim(nameof(LinkExtractors), kind, ExtensionLedger.OwnerOf(extractor), kind))
+        var owner = ExtensionLedger.OwnerOf(extractor);
+        if (!ExtensionLedger.Claim(nameof(LinkExtractors), kind, owner, kind))
         {
             return;
         }
@@ -157,6 +160,7 @@ public static class LinkExtractors
             var index = registered.FindIndex(entry => entry.Key == kind);
             var entry = new KeyValuePair<string, ILinkExtractor>(kind, extractor);
             _registered = index < 0 ? registered.Add(entry) : registered.SetItem(index, entry);
+            _owners = owner == null ? _owners.Remove(kind) : _owners.SetItem(kind, owner);
         }
     }
 
@@ -165,8 +169,12 @@ public static class LinkExtractors
         lock (Registering)
         {
             _registered = _registered.RemoveAll(entry => entry.Key == kind);
+            _owners = _owners.Remove(kind);
         }
     }
+
+    // The plugin whose extractor reads the kind, none for TT Lab's
+    internal static PluginInfo? OwnerOf(string kind) => _owners.GetValueOrDefault(kind);
 
     internal static ILinkExtractor? Of(string kind) => _registered.FirstOrDefault(entry => entry.Key == kind).Value;
 

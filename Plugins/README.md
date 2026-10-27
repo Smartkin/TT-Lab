@@ -124,8 +124,8 @@ It's read strictly: a field TT Lab doesn't know is refused ("made by a newer one
   - `.data/<id>/`, a plugin's settings and data (`CorePluginContext.Settings`, `DataFolder`), kept when it's updated or uninstalled;
   - `plugins.json`, the plugins disabled and the ones to take out at the next start, and `consents.json`, the mods' parts allowed.
 - **Development folders:** the folders `TT_LAB_PLUGIN_DEV` names, separated like `PATH` (`;` on Windows, `:` on Linux), each a plugin's
-  folder or a folder of plugins. Their plugins are listed as development ones and win over an installed copy of the same ID (see
-  [Debugging](#debugging)).
+  folder or a folder of plugins, by its full path: a relative one is left out with a warning naming it (TT Lab changes its current folder).
+  Their plugins are listed as development ones and win over an installed copy of the same ID (see [Debugging](#debugging)).
 
 TT Lab never loads code from a project's folder or a folder in one (a folder holding a `.tson` or `.xson`, or inside such a folder),
 links followed first.
@@ -173,7 +173,9 @@ ModManager loads the parts its mods carry on a thread of its own as it installs 
   registered is taken back.
 - What a plugin's functions throw later (icons, rows, viewport objects, commands, read rules, linked fields, formats, extractors) is logged
   once as `<plugin>: <extension> failed: <message>` and that one result is skipped: the icon falls back to TT Lab's, the row is the plain
-  one, the scene shows nothing of the model. A build step's hook that throws fails the build, naming the step, its plugin and the chunk.
+  one, the scene shows nothing of the model, a holder an extractor fails on goes without its links of the extractor's kind until it's read
+  again (at the next opening or once its files change), and Find usages without the places a failed `Locate` would have given. A build
+  step's hook that throws fails the build, naming the step, its plugin and the chunk.
 - Every plugin's line goes into the log as TT Lab starts, its load time into the session's log file.
 
 ### The Plugins window
@@ -484,8 +486,9 @@ private static AssetCreationStatus MakeNote(AssetCreationContext creation)
 - An icon is asked for whenever an asset is shown: keep the bitmaps it gives.
 - `AssetCreationPlace` says where an entry is offered: `Normal` (a package's folders), `Levels` (levels folders, chunks), `AnyFolder`,
   `ProjectAssets` (packages), `ChunkInstances` and `DefaultOnly` (TT Lab's own kinds), and `Chunk`, a chunk's own resource that only its
-  scene makes (its menu and its kind's folder in Chunk Resources, at the cursor). An entry with a `viewportOrder` is offered in a chunk's
-  scene too.
+  scene makes (its menu and its kind's folder in Chunk Resources, at the cursor). A `Chunk` entry needs a `viewportOrder`, its place among
+  what the scene makes, lower first (TT Lab's are 10 to 90); other places take none but TT Lab's own `ChunkInstances` and `DefaultOnly`
+  entries of a layout's instances, and registering one with any other throws.
 - The creator gets the new asset, named, numbered and in its package, and gives it its data. `Failed` makes nothing (and a scene's history
   gets no step). An overload takes an asynchronous creator, which asks for something first (a file): only Create Asset offers those.
 
@@ -873,8 +876,8 @@ A row is added for every release.
 
 ## Debugging
 
-- **Run your build:** point `TT_LAB_PLUGIN_DEV` at the `plugin/` folder your build lays out (`bin/Debug/net8.0/plugin/` of the project
-  whose layout is the whole plugin) and start TT Lab. The development copy wins over an installed one. Build again and restart TT Lab to
+- **Run your build:** point `TT_LAB_PLUGIN_DEV` at the full path of the `plugin/` folder your build lays out (`bin/Debug/net8.0/plugin/`
+  of the project whose layout is the whole plugin) and start TT Lab. The development copy wins over an installed one. Build again and restart TT Lab to
   try a change.
 - **Debug it:** the template's launch profile `TT Lab` starts the TT Lab that `TT_LAB_EXECUTABLE` names with `TT_LAB_PLUGIN_DEV` set, which
   IDEs reading `launchSettings.json` run under their debugger. Elsewhere, set the variable yourself and attach to TT Lab's process. The

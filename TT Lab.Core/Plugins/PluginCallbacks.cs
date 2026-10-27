@@ -9,7 +9,8 @@ internal static class PluginCallbacks
 {
     private static readonly ConcurrentDictionary<(string Plugin, string Extension), byte> Told = new();
 
-    public static T Call<T>(PluginInfo? owner, string extension, Func<T> call, Func<T> fallback)
+    // What it throws once the caller gave up on it (abandoned: the project it reads closed under it) is the caller's, no failure of the plugin
+    public static T Call<T>(PluginInfo? owner, string extension, Func<T> call, Func<T> fallback, Func<bool>? abandoned = null)
     {
         if (owner == null)
         {
@@ -20,7 +21,7 @@ internal static class PluginCallbacks
         {
             return call();
         }
-        catch (Exception exception)
+        catch (Exception exception) when (abandoned?.Invoke() != true)
         {
             if (Told.TryAdd((owner.Id, extension), 0))
             {
