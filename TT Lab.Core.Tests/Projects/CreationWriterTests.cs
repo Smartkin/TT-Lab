@@ -45,22 +45,17 @@ public sealed class CreationWriterTests : IDisposable
         return model;
     }
 
-    private RigidModel AddRigidModel(string name, UInt32 id, UInt32 model)
+    private RigidModel AddRigidModel(string name, UInt32 id, UInt32 model, bool isInternal = false)
     {
-        var rigidModel = new RigidModel(_project.Project.Ps2Package.URI, false, string.Empty, id, name, new PS2AnyRigidModel { Model = model, Materials = [] });
-        _project.AssetManager.AddAsset(rigidModel);
-        return rigidModel;
-    }
-
-    private RigidModel AddInternalRigidModel(UInt32 id, UInt32 model)
-    {
-        var rigidModel = new RigidModel(_project.Project.Ps2Package.URI, false, string.Empty, id, $"Rigid Model {id:X}", new PS2AnyRigidModel { Model = model, Materials = [] })
+        var rigidModel = new RigidModel(_project.Project.Ps2Package.URI, false, string.Empty, id, name, new PS2AnyRigidModel { Model = model, Materials = [] })
         {
-            IsInternal = true
+            IsInternal = isInternal
         };
         _project.AssetManager.AddAsset(rigidModel);
         return rigidModel;
     }
+
+    private RigidModel AddInternalRigidModel(UInt32 id, UInt32 model) => AddRigidModel($"Rigid Model {id:X}", id, model, true);
 
     private Mesh AddInternalMesh(UInt32 id, UInt32 model)
     {
@@ -113,8 +108,6 @@ public sealed class CreationWriterTests : IDisposable
             .Select(node => TlmMeshes.ReadMesh(file, (JsonObject)node[TlmNodes.MeshKey]!, false).Sum(part => part.Part.Vertexes.Count)).ToList();
     }
 
-    // The model's vertexes as the file creation kept it in has them, there until the internal assets go
-    private static int KeptVertexes(Model model) => Assert.Single(WrittenMeshVertexes(model));
 
     private Skydome AddSky(string name, UInt32 id, params UInt32[] meshes)
     {
@@ -129,11 +122,8 @@ public sealed class CreationWriterTests : IDisposable
     private static string WrittenPartIds(IAsset asset) =>
         JObject.Parse(File.ReadAllText(Path.Combine(asset.FullPath, $"{asset.Name}.json")))[nameof(IAsset.RetailPartIds)]?.ToString(Formatting.None) ?? "null";
 
-    private static int WrittenVertexCount(IAsset asset)
-    {
-        var file = TlmFile.Load(asset.FullDataPath);
-        return TlmMeshes.ReadMesh(file, file.Root![TlmNodes.MeshKey] as JsonObject, false).Sum(part => part.Part.Vertexes.Count);
-    }
+    // The vertexes of the one mesh the asset's model file has (a model creation kept in its file has it until the internal assets go)
+    private static int WrittenVertexCount(IAsset asset) => Assert.Single(WrittenMeshVertexes(asset));
 
     // A gate that never has room: one piece of work runs at a time, the rest wait at it
     private sealed class NoRoom : MemoryGate.IProbe
@@ -320,7 +310,7 @@ public sealed class CreationWriterTests : IDisposable
         writer.ImportAndWrite();
 
         Assert.True(writer.IsWritten(scenery));
-        var expected = placed.Select(mesh => KeptVertexes(models[mesh])).ToList();
+        var expected = placed.Select(mesh => WrittenVertexCount(models[mesh])).ToList();
         Assert.Equal(expected, WrittenMeshVertexes(scenery));
         writer.FinishVersion();
         writer.RemoveInternalAssets();
@@ -342,7 +332,7 @@ public sealed class CreationWriterTests : IDisposable
 
         writer.ImportAndWrite();
 
-        Assert.Equal([KeptVertexes(shared), KeptVertexes(other), KeptVertexes(shared)], WrittenMeshVertexes(ogi));
+        Assert.Equal([WrittenVertexCount(shared), WrittenVertexCount(other), WrittenVertexCount(shared)], WrittenMeshVertexes(ogi));
         writer.FinishVersion();
         writer.RemoveInternalAssets();
     }
@@ -364,7 +354,7 @@ public sealed class CreationWriterTests : IDisposable
 
         writer.ImportAndWrite();
 
-        var vertexes = KeptVertexes(model);
+        var vertexes = WrittenVertexCount(model);
         Assert.Equal([[vertexes], [vertexes], [vertexes, vertexes]], ogis.OrderBy(ogi => ogi.ID).Select(WrittenMeshVertexes));
         writer.FinishVersion();
         writer.RemoveInternalAssets();
@@ -421,7 +411,7 @@ public sealed class CreationWriterTests : IDisposable
 
             writer.ImportAndWrite();
 
-            var vertexes = new[] { KeptVertexes(shared), KeptVertexes(other) };
+            var vertexes = new[] { WrittenVertexCount(shared), WrittenVertexCount(other) };
             Assert.All(owners, owner => Assert.Equal(owner.Parts.Select(part => vertexes[part == 0x32 ? 1 : 0]), WrittenMeshVertexes(owner.Owner)));
             writer.FinishVersion();
             writer.RemoveInternalAssets();
