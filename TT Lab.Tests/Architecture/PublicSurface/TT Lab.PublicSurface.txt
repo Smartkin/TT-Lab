@@ -202,6 +202,7 @@ public static void TT_Lab.ViewModels.Editors.Descs.EditorDescRegistry.RegisterEd
 public abstract class TT_Lab.ViewModels.Editors.DocumentBaseViewModel : ReactiveUI.ReactiveObject, ReactiveUI.IHandleObservableErrors, ReactiveUI.IReactiveNotifyPropertyChanged<ReactiveUI.IReactiveObject>, ReactiveUI.IReactiveObject, ReactiveUI.Validation.Abstractions.IValidatableViewModel, Splat.IEnableLogger, System.ComponentModel.INotifyPropertyChanged, System.ComponentModel.INotifyPropertyChanging
 protected TT_Lab.ViewModels.Editors.DocumentBaseViewModel.ctor()
 public bool TT_Lab.ViewModels.Editors.DocumentBaseViewModel.IsReadOnly { get; set; }
+public bool TT_Lab.ViewModels.Editors.DocumentBaseViewModel.IsVisible { get; set; }
 public ReactiveUI.Validation.Contexts.IValidationContext TT_Lab.ViewModels.Editors.DocumentBaseViewModel.ValidationContext { get; }
 public class TT_Lab.ViewModels.Editors.DocumentDataViewModel<T> : TT_Lab.ViewModels.Editors.DocumentNodeViewModel, ReactiveUI.IActivatableViewModel, ReactiveUI.IHandleObservableErrors, ReactiveUI.IReactiveNotifyPropertyChanged<ReactiveUI.IReactiveObject>, ReactiveUI.IReactiveObject, ReactiveUI.Validation.Abstractions.IValidatableViewModel, Splat.IEnableLogger, System.ComponentModel.INotifyPropertyChanged, System.ComponentModel.INotifyPropertyChanging
 protected TT_Lab.ViewModels.Editors.DocumentDataViewModel.ctor(TT_Lab.ViewModels.Editors.DocumentViewModel, TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode, TT_Lab.ViewModels.Editors.DocumentNodeViewModel[])
@@ -216,12 +217,16 @@ public abstract class TT_Lab.ViewModels.Editors.DocumentNodeViewModel : TT_Lab.V
 protected TT_Lab.ViewModels.Editors.DocumentNodeViewModel.ctor(TT_Lab.ViewModels.Editors.DocumentViewModel, TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode, TT_Lab.ViewModels.Editors.DocumentNodeViewModel[])
 public ReactiveUI.ViewModelActivator TT_Lab.ViewModels.Editors.DocumentNodeViewModel.Activator { get; }
 protected virtual void TT_Lab.ViewModels.Editors.DocumentNodeViewModel.ApplyValidationRules(System.Reactive.Disposables.CompositeDisposable)
+public string TT_Lab.ViewModels.Editors.DocumentNodeViewModel.Caption { get; set; }
 protected TT_Lab.ViewModels.Editors.DocumentViewModel TT_Lab.ViewModels.Editors.DocumentNodeViewModel.Document { get; }
 public T TT_Lab.ViewModels.Editors.DocumentNodeViewModel.GetEditorParameter<T>(string, T = null)
+public string TT_Lab.ViewModels.Editors.DocumentNodeViewModel.Hint { get; set; }
+public bool TT_Lab.ViewModels.Editors.DocumentNodeViewModel.IsCaptionVisible { get; set; }
 protected virtual void TT_Lab.ViewModels.Editors.DocumentNodeViewModel.OnActivated(System.Reactive.Disposables.CompositeDisposable)
 protected virtual void TT_Lab.ViewModels.Editors.DocumentNodeViewModel.OnClosed(System.Reactive.Disposables.CompositeDisposable)
 protected virtual void TT_Lab.ViewModels.Editors.DocumentNodeViewModel.OnDeactivated(System.Reactive.Disposables.CompositeDisposable)
 protected virtual void TT_Lab.ViewModels.Editors.DocumentNodeViewModel.OnInitialized(System.Reactive.Disposables.CompositeDisposable)
+public Avalonia.Controls.Dock TT_Lab.ViewModels.Editors.DocumentNodeViewModel.Orientation { get; set; }
 public TT_Lab.ViewModels.Editors.PropertyGraph.PropertyNode TT_Lab.ViewModels.Editors.DocumentNodeViewModel.Property { get; }
 protected virtual void TT_Lab.ViewModels.Editors.DocumentNodeViewModel.PropertyOnChanged()
 public class TT_Lab.ViewModels.Editors.DocumentViewModel : ReactiveUI.ReactiveObject, ReactiveUI.IHandleObservableErrors, ReactiveUI.IReactiveNotifyPropertyChanged<ReactiveUI.IReactiveObject>, ReactiveUI.IReactiveObject, Splat.IEnableLogger, System.ComponentModel.INotifyPropertyChanged, System.ComponentModel.INotifyPropertyChanging

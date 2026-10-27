@@ -30,7 +30,8 @@ public abstract class DocumentBaseViewModel : ReactiveObject, IValidatableViewMo
         ];
     }
 
-    internal bool IsVisible
+    // Public with what DocumentNodeViewModel shows of its property: attribute appliers and descs set it, a plugin's as well as TT Lab's
+    public bool IsVisible
     {
         get => _isVisible;
         set => this.RaiseAndSetIfChanged(ref _isVisible, value);

@@ -3,12 +3,15 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
 using Microsoft.Extensions.DependencyInjection;
+using TT_Lab.AssetData;
 using TT_Lab.Assets;
+using TT_Lab.Attributes.EditorParamWrappers;
 using TT_Lab.Commands;
 using TT_Lab.Plugins;
 using TT_Lab.Rendering.Providers;
 using TT_Lab.Tests.Support;
 using TT_Lab.Util;
+using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Descs;
 using TT_Lab.ViewModels.Editors.PropertyGraph;
 using TT_Lab.ViewModels.Panels;
@@ -18,8 +21,8 @@ using Twinsanity.TwinsanityInterchange.Enumerations;
 namespace TT_Lab.Tests.Plugins;
 
 // A plugin's editor part loaded the way TT Lab loads it as it starts (PluginHost): its compiled views and avares:// resources, its panel a
-// singleton of the container, its scanned providers and linked fields, its editor key, what it registers its own and what TT Lab has
-// staying TT Lab's, a failing one taken back from every registry
+// singleton of the container, its scanned providers and linked fields, its editor key, what its attribute and desc set over its editors, what
+// it registers its own and what TT Lab has staying TT Lab's, a failing one taken back from every registry
 [Collection(PluginCollection.Name)]
 public sealed class PluginHostTests(LoadedEditorPlugin plugin) : IDisposable
 {
@@ -89,6 +92,42 @@ public sealed class PluginHostTests(LoadedEditorPlugin plugin) : IDisposable
         Assert.Same(plugin.EditorType("TestNoteEditorDesc"), EditorDescRegistry.TypeOf("tests.core/note"));
     }
 
+    // Its core part's attribute captions, hints and hides the editors of the properties it's on (its applier) and its desc puts its editor's
+    // caption above it, what TT Lab's appliers and descs do: the members they set are public, the plugin is built against the surface alone
+    [AvaloniaFact]
+    public void ThePluginsAttributeAndDescSetWhatItsEditorsShow()
+    {
+        using var project = new TestProject();
+        var note = project.Add((SerializableAsset)Activator.CreateInstance(plugin.CoreType("TestNote"))!, "Note");
+        note.SetData((AbstractAssetData)Activator.CreateInstance(plugin.CoreType("TestNoteData"), (IAsset)note)!);
+        var document = new DocumentViewModel(note);
+        document.Initialize();
+        try
+        {
+            var shade = document.PropertyGraph.Find("Root.AssetData.Shade")!;
+            var editor = EditorDescRegistry.GetDesc(document, shade).Construct();
+            Assert.Equal("Shading", editor.Caption);
+            Assert.Equal("How dark the note's marker is", editor.Hint);
+            Assert.True(editor.IsVisible);
+            var hidden = (EditorParamWrapperBaseAttribute)Activator.CreateInstance(plugin.CoreType("NoteRemarkAttribute"), "Hidden")!;
+            hidden.GetType().GetProperty("Hidden")!.SetValue(hidden, true);
+            EditorAttributeAppliers.Apply(hidden, editor);
+            Assert.False(editor.IsVisible);
+            Assert.Equal("Hidden", editor.Caption);
+
+            // A model's editor shows its caption in a header, the desc's shows it above like a field's
+            var desc = (EditorDesc)Activator.CreateInstance(plugin.EditorType("TestNoteEditorDesc"))!;
+            var keyed = (desc with { Document = document, Node = shade }).Construct();
+            Assert.True(keyed.IsCaptionVisible);
+            Assert.Equal(Avalonia.Controls.Dock.Top, keyed.Orientation);
+            Assert.False(new GenericEditorDesc { Document = document, Node = shade }.Construct().IsCaptionVisible);
+        }
+        finally
+        {
+            document.Close();
+        }
+    }
+
     // Everything it registered is its own, but what TT Lab has: Tools > Plugins... stays TT Lab's
     [Fact]
     public void WhatThePluginRegistersIsItsOwn()
@@ -96,8 +135,9 @@ public sealed class PluginHostTests(LoadedEditorPlugin plugin) : IDisposable
         var info = plugin.Core.Info!;
         var registries = ExtensionLedger.Of(info).Select(extension => extension.Registry).ToHashSet();
 
-        Assert.Superset(new HashSet<string> { "TypeKeys", "LinkExtractors", "EditorKeys", "ResourceTreeRows", "AssetIcons", "ShellMenus", "DockPanels",
-            "ViewportObjectProviders", "LinkedFields", "AssetCommands", "ViewportCommands", "PropertyCommands", "AssetCreationEntries", "RawItemFormats" }, registries);
+        Assert.Superset(new HashSet<string> { "TypeKeys", "LinkExtractors", "EditorKeys", "EditorAttributeAppliers", "ResourceTreeRows", "AssetIcons", "ShellMenus",
+            "DockPanels", "ViewportObjectProviders", "LinkedFields", "AssetCommands", "ViewportCommands", "PropertyCommands", "AssetCreationEntries",
+            "RawItemFormats" }, registries);
         Assert.Same(info, ExtensionLedger.OwnerOfKey(nameof(ShellMenus), "tests.core/hello"));
         Assert.Same(info, ExtensionLedger.OwnerOfKey(nameof(ShellMenus), "window.panels.tests.core/panel"));
         Assert.Equal("Plugins...", ShellMenus.All.Single(command => command.Id == "tt-lab.tools.plugins").Header);

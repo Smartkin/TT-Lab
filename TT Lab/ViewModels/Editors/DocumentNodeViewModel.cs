@@ -43,7 +43,9 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
     private string? _hint;
     private Avalonia.Controls.Dock _orientation = Avalonia.Controls.Dock.Left;
 
-    internal Avalonia.Controls.Dock Orientation
+    // What the editor shows of its property (its caption, hint, caption's side and whether it shows it, IsVisible) is public: attribute
+    // appliers (EditorAttributeAppliers) and descs (EditorDesc.Finish) set it, a plugin's as well as TT Lab's
+    public Avalonia.Controls.Dock Orientation
     {
         get => _orientation;
         set => this.RaiseAndSetIfChanged(ref _orientation, value);
@@ -67,7 +69,7 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
 
     private bool _isCaptionVisible = true;
 
-    internal bool IsCaptionVisible
+    public bool IsCaptionVisible
     {
         get => _isCaptionVisible;
         set => this.RaiseAndSetIfChanged(ref _isCaptionVisible, value);
@@ -122,7 +124,7 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
     private string _caption = string.Empty;
 
     // What a linked field makes of the node (its presentation) goes over the editor's own caption and hint
-    internal string Caption
+    public string Caption
     {
         get => Property.Presentation?.Caption ?? _caption;
         set
@@ -140,7 +142,7 @@ public abstract partial class DocumentNodeViewModel : DocumentBaseViewModel, IAc
     internal string Title => Caption;
 
     // What a layer has of its own here is said after the editor's own hint
-    internal string? Hint
+    public string? Hint
     {
         get
         {
