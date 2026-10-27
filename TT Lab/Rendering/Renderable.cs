@@ -10,6 +10,10 @@ using TT_Lab.Rendering.Services;
 
 namespace TT_Lab.Rendering;
 
+/// <summary>
+/// Something of a viewport's scene: what <see cref="Providers.ViewportVisuals"/> makes is one. A plugin places, shows and hides them; TT Lab
+/// makes and draws them
+/// </summary>
 public abstract class Renderable
 {
     internal delegate void ChildChangedHandler(Renderable child);
@@ -231,6 +235,9 @@ public abstract class Renderable
         return WorldTransform.Column3.xyz;
     }
 
+    /// <summary>
+    /// Puts it at the position, in its parent's space (the game's space for what a provider makes), from the UI thread or the render thread
+    /// </summary>
     public virtual void SetPosition(vec3 position)
     {
         var translation = mat4.Translate(position);
@@ -399,6 +406,9 @@ public abstract class Renderable
 
     internal bool IsInPreview => DrawsAsPreview || _parent?.IsInPreview == true;
 
+    /// <summary>
+    /// The object's own hash, it's compared by reference
+    /// </summary>
     public sealed override Int32 GetHashCode()
     {
         // ReSharper disable once BaseObjectGetHashCodeCallInGetHashCode
@@ -496,6 +506,9 @@ public abstract class Renderable
         }
     }
 
+    /// <summary>
+    /// The name it was made with, unique among its parent's children
+    /// </summary>
     public string Name { get; }
 
     internal virtual bool DoesUpdates => false;
@@ -513,6 +526,9 @@ public abstract class Renderable
         }
     }
 
+    /// <summary>
+    /// Whether it's drawn, its children with it; set from the UI thread or the render thread
+    /// </summary>
     public bool IsVisible
     {
         get => _isVisible;

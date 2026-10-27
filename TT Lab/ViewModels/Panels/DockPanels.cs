@@ -8,33 +8,81 @@ using TT_Lab.Plugins;
 
 namespace TT_Lab.ViewModels.Panels;
 
-// Where a panel docks the first time it's shown
+/// <summary>
+/// Where a panel docks the first time it's shown (<see cref="DockPanelInfo.DefaultArea"/>)
+/// </summary>
 public enum DockArea
 {
-    // With the Scenes and Resources panels
+    /// <summary>
+    /// With the Scenes and Resources panels
+    /// </summary>
     Documents,
-    // The Log's pane, under them
+    /// <summary>
+    /// The Log's pane, under them
+    /// </summary>
     Bottom,
-    // The Project Tree's pane, at the side
+    /// <summary>
+    /// The Project Tree's pane, at the side
+    /// </summary>
     Side,
 }
 
-// A panel of the shell: its ID, the title its Window menu entry has, where it docks and its place among the Window menu's panels (lower first)
+/// <summary>
+/// A panel of the shell (<see cref="DockPanels.Register{TPanel}"/>)
+/// </summary>
+/// <param name="Id">The panel's ID, its plugin's ID and a '/' first (<c>smartkin.notes/panel</c>): what
+/// <see cref="Commands.CommandContext.ShowPanel"/> shows it by. The panel's <c>Id</c> has to be the same</param>
+/// <param name="Title">The title its Window menu entry has</param>
+/// <param name="DefaultArea">Where it docks the first time it's shown</param>
 public sealed record DockPanelInfo(string Id, string Title, DockArea DefaultArea)
 {
+    /// <summary>
+    /// Its place among the Window menu's panels, lower first; 1000 by default
+    /// </summary>
     public int Order { get; init; } = 1000;
 }
 
-// The shell's panels. A registered panel is a DI singleton, has an entry in the Window menu that shows it (in the Window menu's Panels group)
-// and docks in its default area when it's shown; layouts may have it (DockFactory.ValidateLayout), the default layout only has TT Lab's own
+/// <summary>
+/// The shell's panels. A registered panel is a singleton of TT Lab's container, has an entry in the Window menu that shows it and docks in
+/// its default area when it's shown; layouts saved with it have it again, and a layout naming a panel no plugin registers any more is loaded
+/// without it. The default layout only has TT Lab's own
+/// </summary>
 public static class DockPanels
 {
     internal const string MenuGroup = "Panels";
 
     private static readonly CommandList<RegisteredPanel> Panels = new(nameof(DockPanels), panel => panel.Info.Id, panel => panel.Info.Title);
 
-    // Registered again, the last one is kept. A plugin's panel (its type's) and its Window menu entry are its own, it can't take an ID TT Lab
-    // or another plugin has
+    /// <summary>
+    /// Adds a panel, a Dock document of the editor part's (its view, a class ending in View of its editor assembly, found by TT Lab's view
+    /// locator), with its Window menu entry; registered again, the last one is kept. A plugin's panel and entry are its own, it can't take
+    /// an ID TT Lab or another plugin has: that's refused with a warning naming both. Call it from the editor part's entry point, on the UI
+    /// thread
+    /// </summary>
+    /// <remarks>
+    /// The panel is made by TT Lab's container, its constructor's parameters its services: register it in the context's
+    /// <see cref="TT_Lab.Plugins.EditorPluginContext.Services"/> with a factory to hand it the plugin's context (TT Lab registers a panel nothing
+    /// registered as a plain singleton).
+    /// </remarks>
+    /// <example>
+    /// The sample plugin's Notes panel, docked with the Project Tree:
+    /// <code>
+    /// context.Services.AddSingleton(_ => new NotesPanelViewModel(context));
+    /// DockPanels.Register&lt;NotesPanelViewModel&gt;(new DockPanelInfo("smartkin.notes/panel", "Notes", DockArea.Side));
+    ///
+    /// public sealed class NotesPanelViewModel : Document
+    /// {
+    ///     public NotesPanelViewModel(EditorPluginContext context)
+    ///     {
+    ///         Id = "smartkin.notes/panel";
+    ///         Title = "Notes";
+    ///     }
+    /// }
+    /// </code>
+    /// </example>
+    /// <typeparam name="TPanel">The panel's view model, a Dock document</typeparam>
+    /// <param name="info">Its ID, title and default area</param>
+    /// <exception cref="ArgumentException">The panel has no ID or title</exception>
     public static void Register<TPanel>(DockPanelInfo info) where TPanel : Document
     {
         ArgumentNullException.ThrowIfNull(info);

@@ -24,6 +24,16 @@
     <PropertyGroup>
         <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
         <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+        <PublishDocumentationFile>false</PublishDocumentationFile>
+    </PropertyGroup>
+    <!-- The public surface is the editor part's plugin API (PublicSurfaceTests): every public type and member is documented for plugin
+         authors, a missing comment an error, and the documentation goes into the plugin SDK (never next to a published TT Lab). Internal code
+         needs none, and its comments document the parameters worth a word, not every one (CS1573, which Splat's generated registrations
+         have too) -->
+    <PropertyGroup>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <WarningsAsErrors>$(WarningsAsErrors);CS1591</WarningsAsErrors>
+        <NoWarn>$(NoWarn);CS1573</NoWarn>
     </PropertyGroup>
     <!-- Stack traces in the logs keep their line numbers without a symbols file next to the executable -->
     <PropertyGroup Condition="'$(Configuration)' == 'Release'">

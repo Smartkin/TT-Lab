@@ -29,7 +29,8 @@ namespace TT_Lab.ViewModels.ResourceTree;
 internal delegate void DeleteHandler(ResourceTreeElementViewModel deletedViewModel);
 
 /// <summary>
-/// Default representation of the resource in the ProjectTree
+/// An asset's row in the project tree, the plain one: its icon, alias, menu and children. A plugin's asset type gets one through
+/// <see cref="ResourceTreeRows.Register{TAsset}"/>
 /// </summary>
 public class ResourceTreeElementViewModel : PropertyChangedBase
 {
@@ -65,6 +66,11 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
     private Boolean _isRenaming;
     private Boolean _contextMenuCreated;
 
+    /// <summary>
+    /// The row of the asset of the URI under the parent row
+    /// </summary>
+    /// <param name="asset">The asset's URI</param>
+    /// <param name="parent">The row it's under, none at the top</param>
     public ResourceTreeElementViewModel(LabURI asset, ResourceTreeElementViewModel? parent = null) : this(AssetManager.Get().GetAsset(asset), parent)
     {
     }
@@ -486,6 +492,9 @@ internal async void StartDeletingAsset()
 
     internal BindableCollection<MenuItem> MenuOptions => _menuOptions;
     
+    /// <summary>
+    /// The row it's under, none at the top
+    /// </summary>
     public ResourceTreeElementViewModel? Parent => _parent;
 
     internal Boolean IsVisible
@@ -629,6 +638,9 @@ internal async void StartDeletingAsset()
     
     internal virtual Boolean IsEnabled => !IsTakenOut;
 
+    /// <summary>
+    /// The asset whose row it is
+    /// </summary>
     public IAsset Asset => _asset;
 
     internal T GetAsset<T>() where T : IAsset

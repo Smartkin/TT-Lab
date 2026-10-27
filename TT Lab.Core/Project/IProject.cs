@@ -6,92 +6,94 @@ using TT_Lab.Assets.Factory;
 namespace TT_Lab.Project
 {
     /// <summary>
-    /// Base interface for the PS2 and XBox project types
+    /// A TT Lab project, the open one being <see cref="ProjectContext.Current"/>: its packages, its assets and where it is. What a plugin
+    /// reads of a project; TT Lab creates, opens, saves and builds projects
     /// </summary>
     [JsonObject(MemberSerialization.OptIn)]
     public interface IProject
     {
         /// <summary>
-        /// Project's collection of assets
+        /// The project's assets
         /// </summary>
         AssetManager AssetManager { get; }
 
         /// <summary>
-        /// Base package required for all projects
+        /// The project's own package, named after the project: its overrides of the game's assets and what it adds to the game's chunks
         /// </summary>
         Package BasePackage { get; }
 
         /// <summary>
-        /// Global package where all the PS2 resources that can be accessed globally are put
+        /// The PS2 version's global package, <c>Global PS2</c>: Startup's, Extras' and Language's files and the default chunk's assets
         /// </summary>
         Package GlobalPackagePS2 { get; }
 
         /// <summary>
-        /// Global package where all the XBOX resources that can be accessed globally are put
+        /// The Xbox version's global package, <c>Global XBOX</c>
         /// </summary>
         Package GlobalPackageXbox { get; }
 
         /// <summary>
-        /// PS2 assets package [optional]
+        /// The PS2 version's package, <c>PS2</c>: its levels' assets. Off (<see cref="Package.Enabled"/>) in a project made without the PS2
+        /// disc
         /// </summary>
         Package Ps2Package { get; }
 
         /// <summary>
-        /// XBOX assets package [optional]
+        /// The Xbox version's package, <c>XBOX</c>. Off in a project made without the Xbox disc
         /// </summary>
         Package XboxPackage { get; }
 
         /// <summary>
-        /// Project's UUID
+        /// The project's ID, made once with the project
         /// </summary>
         [JsonProperty(Required = Required.Always)]
         Guid UUID { get; }
 
         /// <summary>
-        /// Project's Name
+        /// The project's name
         /// </summary>
         [JsonProperty(Required = Required.Always)]
         string Name { get; internal set; }
 
         /// <summary>
-        /// Project's folder location
+        /// The folder the project was made in, which held the project's folder then; where it is now is <see cref="ProjectPath"/>
         /// </summary>
         [JsonProperty(Required = Required.Always)]
         string Path { get; internal set; }
 
         /// <summary>
-        /// PS2's disc content path, null for projects of only the Xbox version
+        /// The project's copy of the PS2 disc's files, null for a project of the Xbox version alone. Builds never write it
         /// </summary>
         [JsonProperty(Required = Required.AllowNull)]
         string? DiscContentPathPS2 { get; internal set; }
 
         /// <summary>
-        /// XBox's disc content path, null for projects of only the PS2 version
+        /// The project's copy of the Xbox disc's files, null for a project of the PS2 version alone. Builds never write it
         /// </summary>
         [JsonProperty(Required = Required.AllowNull)]
         string? DiscContentPathXbox { get; internal set; }
 
         /// <summary>
-        /// Date and time when project was last modified
+        /// When the project's file was last written
         /// </summary>
         [JsonProperty(Required = Required.Always)]
         DateTime LastModified { get; internal set; }
 
         /// <summary>
-        /// Project's version
+        /// The version of TT Lab's project format the project is of
         /// </summary>
         [JsonProperty(Required = Required.Always)]
         string Version { get; }
 
         /// <summary>
-        /// Whether the game's packages are written in place, what TT Lab writes of them recorded (<see cref="Assets.Overrides.LegacyWrites"/>),
-        /// rather than read-only with the project's own package overriding them (<see cref="Assets.Overrides.PackageAccess"/>)
+        /// Whether the game's packages are written in place (legacy mode, which can't export a mod), rather than read-only with the project's
+        /// own package overriding them
         /// </summary>
         [JsonProperty]
         bool LegacyMode { get; internal set; }
 
         /// <summary>
-        /// Project's root file path
+        /// The project's folder, a full path: where its file, <c>assets</c>, <c>build</c> and the rest of it are
         /// </summary>
         string ProjectPath { get; }
 
@@ -112,8 +114,8 @@ namespace TT_Lab.Project
         internal System.Collections.Generic.IReadOnlyList<LoadedMod> LoadedMods { get; }
 
         /// <summary>
-        /// Whether the project is put together of folders elsewhere (<see cref="ProjectComposition"/>, the ModManager's install): every
-        /// package of it is read-only
+        /// Whether the project is put together of folders elsewhere (the ModManager's install): every package of it is read-only, and it's
+        /// only built
         /// </summary>
         bool IsComposed { get; }
 

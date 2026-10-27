@@ -398,6 +398,22 @@ public sealed class UndoHistory
         Current.IsOpen = false;
     }
 
+    /// <summary>
+    /// Makes what changes in the document until the result is disposed one step to undo, named after the description; groups nest, the
+    /// outermost one makes the step. On the UI thread, disposed on it too
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// using (context.Document.History.BeginGroup("Spread the notes"))
+    /// {
+    ///     foreach (var node in positions)
+    ///     {
+    ///         node.SetValue(Spread(node));
+    ///     }
+    /// }
+    /// </code>
+    /// </example>
+    /// <param name="description">The step's name in the History panel, "Changes" when null</param>
     public IDisposable BeginGroup(string? description = null)
     {
         if (_groupDepth++ == 0)

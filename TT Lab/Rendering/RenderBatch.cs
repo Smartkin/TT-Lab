@@ -54,7 +54,7 @@ internal class RenderBatch : Renderable, IInstancedRenderable
     }
 
     /// <summary>
-    /// The batch's model got released and the batch goes (<see cref="Services.BatchStorage.Drop"/>)
+    /// The batch's model got released and the batch goes (<c>BatchStorage.Drop</c>)
     /// </summary>
     internal void Detach()
     {

@@ -16,6 +16,11 @@ using TT_Lab.Rendering.Scene;
 
 namespace TT_Lab.Rendering.Objects;
 
+/// <summary>
+/// An object of a viewport's scene that can be picked, selected and moved with the gizmo: what a viewport object
+/// (<see cref="ViewModels.Interfaces.ViewportObject"/>) renders. <see cref="Providers.ViewportVisuals"/> makes them for plugins, at the
+/// origin for the provider to place
+/// </summary>
 public class EditableObject : Renderable
 {
     // The box's least thickness: a ray never hits a box without volume, and flat models have one (the beach's butterflies have no height)
@@ -31,6 +36,9 @@ public class EditableObject : Renderable
     private protected bool Selected;
     private quat _orientation = quat.Identity;
     private readonly Renderable? _visual;
+    /// <summary>
+    /// Whether it's selected in its scene
+    /// </summary>
     public bool IsSelected => Selected;
     internal vec4 SelectedColor { get; set; } = new(0.3f, 0.3f, 0.3f, 1.0f);
     internal vec4 UnselectedColor { get; set; } = new(1.0f, 1.0f, 1.0f, 1.0f);
@@ -130,6 +138,9 @@ public class EditableObject : Renderable
         }
     }
 
+    /// <summary>
+    /// Puts it at the position in the game's space, where the gizmo shows it
+    /// </summary>
     public override void SetPosition(vec3 position)
     {
         Pos = position;
@@ -137,6 +148,9 @@ public class EditableObject : Renderable
         UpdateSceneTransform();
     }
 
+    /// <summary>
+    /// Scales it, its picking box with it
+    /// </summary>
     public void SetScale(vec3 scale)
     {
         Scl = scale;
@@ -144,6 +158,9 @@ public class EditableObject : Renderable
         UpdateSceneTransform();
     }
 
+    /// <summary>
+    /// Turns it
+    /// </summary>
     public void SetRotation(quat rotation)
     {
         _orientation = rotation;
@@ -162,16 +179,25 @@ public class EditableObject : Renderable
         return Offset;
     }
 
+    /// <summary>
+    /// Where it is, as it was last placed
+    /// </summary>
     public vec3 GetEditorPosition()
     {
         return Pos;
     }
 
+    /// <summary>
+    /// How it's turned, as Euler angles in radians
+    /// </summary>
     public vec3 GetEditorRotation()
     {
         return Rot;
     }
 
+    /// <summary>
+    /// How it's scaled
+    /// </summary>
     public vec3 GetEditorScale()
     {
         return Scl;

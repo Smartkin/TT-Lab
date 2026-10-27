@@ -77,8 +77,14 @@ public sealed class LinkHolder
     // Paths in the project's folder as the index keeps them, the same on every system
     internal static string NormalizePath(string relativePath) => relativePath.Replace('\\', '/');
 
+    /// <summary>
+    /// The holder's key in the index: an asset's URI, or <c>file:</c> and the file's path in the project's folder
+    /// </summary>
     public string Key { get; }
 
+    /// <summary>
+    /// The asset holding the links, none for a file
+    /// </summary>
     public IAsset? Asset { get; }
 
     /// <summary>
@@ -86,6 +92,9 @@ public sealed class LinkHolder
     /// </summary>
     public string? File { get; }
 
+    /// <summary>
+    /// The project's folder, a full path
+    /// </summary>
     public string ProjectPath { get; }
 
     /// <summary>
@@ -109,6 +118,9 @@ public sealed class LinkHolder
     /// </summary>
     internal OverrideStore? Overrides { get; }
 
+    /// <summary>
+    /// The full path of a path in the project's folder ('/' or the system's separator between folders)
+    /// </summary>
     public string FullPathOf(string relativePath) => System.IO.Path.Combine(ProjectPath, relativePath.Replace('/', System.IO.Path.DirectorySeparatorChar));
 
     /// <summary>
@@ -124,6 +136,9 @@ public sealed class LinkHolder
             : NormalizePath(relative);
     }
 
+    /// <summary>
+    /// The holder's <see cref="Key"/>
+    /// </summary>
     public override string ToString() => Key;
 }
 
@@ -178,7 +193,7 @@ public sealed class LinkSink
     internal string Kind { get; set; } = string.Empty;
 
     /// <summary>
-    /// A link to the asset of the URI the way the holder writes it, a pack alias or a URI nothing has included
+    /// A link of the extractor's kind to the asset of the URI, the URI the way the holder writes it (a URI nothing has included)
     /// </summary>
     public void Link(string uri)
     {
@@ -186,7 +201,8 @@ public sealed class LinkSink
     }
 
     /// <summary>
-    /// A link of one of the kinds the extractor gives besides its own (<see cref="ILinkExtractor.SourceKinds"/>)
+    /// A link of another kind than the extractor's, one of the kinds TT Lab's own extractors give besides their own (what a script's
+    /// references name); a plugin's extractor gives its own kind
     /// </summary>
     public void Link(string uri, string kind)
     {
@@ -269,22 +285,67 @@ internal sealed class LinkNameCache
 
 /// <summary>
 /// Reads one kind of links out of holders (<see cref="LinkExtractors.Register"/>): what's in an asset's metadata, its JSON data, its model
-/// file's JSON, its script, a prefab's or a build profile's file
+/// file's JSON, its script, a prefab's or a build profile's file. The project's link index asks every extractor about every holder, and
+/// what it finds is what Find usages lists and what replacing, moving, deleting and a mod's export follow
 /// </summary>
+/// <remarks>
+/// <para>
+/// A plugin's asset type whose data is kept as JSON the default way needs no extractor: TT Lab's <see cref="LinkExtractors.Data"/> reads
+/// every <c>res://</c> string of a <c>.data</c> file. Data of a format of its own needs one to have its links found, and one that also
+/// implements <see cref="ILinkRewriter"/> to have them rewritten.
+/// </para>
+/// <para>
+/// The index runs extractors on a thread of its own, below the normal priority, and whatever thread asks for usages: they read files and
+/// the holder's asset (never its loaded data, which an editor may be changing) and keep no state between calls. A change of a plugin owning
+/// an extractor (another version or build of it) makes the index again whole.
+/// </para>
+/// </remarks>
+/// <example>
+/// The test plugin's list of links, a line <c>link &lt;URI&gt;</c> each, in a <c>.links</c> data file:
+/// <code>
+/// public sealed class LinkListExtractor(string kind) : ILinkExtractor, ILinkRewriter
+/// {
+///     public bool Reads(LinkHolder holder) => holder.Asset is TestLinkList;
+///
+///     public void Extract(LinkHolder holder, LinkSink sink)
+///     {
+///         sink.File(holder.DataFile!);
+///         if (File.Exists(holder.DataFile))
+///         {
+///             foreach (var (_, _, uri) in LinkListFormat.Links(File.ReadAllText(holder.DataFile)))
+///             {
+///                 sink.Link(uri);
+///             }
+///         }
+///     }
+///
+///     public IEnumerable&lt;LinkLocation&gt; Locate(LinkHolder holder) =>
+///         LinkListFormat.Links(File.ReadAllText(holder.DataFile!))
+///             .Select(link => new LinkLocation(kind, holder.RelativePathOf(holder.DataFile!), null, TextSpan.FromBounds(link.Start, link.End), link.Uri))
+///             .ToList();
+///
+///     // ILinkRewriter's Rewrite and Remap write the file again with the URIs given
+/// }
+/// </code>
+/// </example>
 public interface ILinkExtractor
 {
     /// <summary>
-    /// Whether the holder keeps links of the extractor's kind
+    /// Whether the holder keeps links of the extractor's kind: quick, by the holder's asset's type or file
     /// </summary>
     bool Reads(LinkHolder holder);
 
     /// <summary>
-    /// The holder's links and names, the files read told to the sink before they're read
+    /// The holder's links (<see cref="LinkSink.Link(string)"/>), each file read told to the sink before it's read
+    /// (<see cref="LinkSink.File"/>): the index reads the holder again when one of them changes. Called for the holders it
+    /// <see cref="Reads"/>
     /// </summary>
     void Extract(LinkHolder holder, LinkSink sink);
 
     /// <summary>
-    /// Where the holder keeps every link and name the extractor reads, read again from the holder
+    /// Where the holder keeps every link the extractor reads, read again from the holder: for Find usages, and what Replace everywhere hands
+    /// an <see cref="ILinkRewriter"/> back. A location's <see cref="LinkLocation.Kind"/> is the extractor's kind, its file the holder's file
+    /// by its path in the project's folder (<see cref="LinkHolder.RelativePathOf"/>), its span where the URI's text is in the file
     /// </summary>
     IEnumerable<LinkLocation> Locate(LinkHolder holder);
 

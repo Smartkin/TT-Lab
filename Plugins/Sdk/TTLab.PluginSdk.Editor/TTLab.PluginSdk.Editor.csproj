@@ -29,7 +29,7 @@
             <_TtLabReference Include="@(_ResolvedProjectReferencePaths->WithMetadataValue('Filename', 'TT Lab'))" />
             <_TtLabDocumentation Include="@(_TtLabReference->'%(RootDir)%(Directory)%(Filename).xml')" />
             <TtLabSdkFile Include="@(_TtLabReference->'%(ReferenceAssembly)')" PackagePath="ref/net8.0" />
-            <TtLabSdkFile Include="@(_TtLabDocumentation)" Condition="Exists('%(_TtLabDocumentation.FullPath)')" PackagePath="ref/net8.0" />
+            <TtLabSdkFile Include="@(_TtLabDocumentation)" PackagePath="ref/net8.0" />
             <TtLabSdkFile Include="TTLab.PluginSdk.Editor.props" PackagePath="build" />
             <TtLabSdkDependency Include="TTLab.PluginSdk.Core" Version="[$(Version)]" />
             <TtLabSdkDependency Include="@(_TtLabEditorPackage)" Version="[%(_TtLabEditorPackage.Version)]" ExcludeAssets="Runtime,Native"
@@ -37,6 +37,8 @@
         </ItemGroup>
 
         <Error Condition="@(_TtLabReference->Count()) != 1" Text="TT Lab's build wasn't found among the project's references" />
+        <!-- The documentation a plugin's IDE shows from the package: every public member of TT Lab has some (CS1591 an error) -->
+        <Error Condition="!Exists('%(_TtLabDocumentation.FullPath)')" Text="%(_TtLabDocumentation.Filename)'s documentation, %(_TtLabDocumentation.FullPath), wasn't built: the SDK carries it next to the reference assembly" />
     </Target>
 
 </Project>

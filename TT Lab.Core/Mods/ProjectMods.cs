@@ -301,7 +301,7 @@ internal static class ProjectMods
     }
 
     /// <summary>
-    /// Extracts the packages given for the mods a shared project's mods folder lacks (<see cref="IProjectHost.AskForModsAsync"/>) and lists
+    /// Extracts the packages given for the mods a shared project's mods folder lacks (<see cref="Hosting.IProjectHost.AskForModsAsync"/>) and lists
     /// them in its file, the project not open yet: a package of another mod is left out, one of another version than the file lists is an
     /// update (the host confirmed it). Everything given is checked the way the Mods window checks an update before anything is extracted or
     /// written: a package that doesn't read, a mod still missing, what the project would refuse to open with (a mod this TT Lab doesn't read,

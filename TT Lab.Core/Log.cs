@@ -6,18 +6,40 @@ using TT_Lab.Util;
 
 namespace TT_Lab;
 
+/// <summary>
+/// TT Lab's log: every line goes into the session's log file at once (the user's logs folder keeps the last 5 sessions) and, in TT Lab, into
+/// the Log panel. A plugin's core part logs through its context (<see cref="Plugins.CorePluginContext.Log"/>), which names the plugin
+/// </summary>
 public static class Log
 {
     private static StreamWriter? sessionWriter;
     private static readonly object SessionLock = new();
     private const int MaxSessionLogs = 5;
 
+    /// <summary>
+    /// What a line is
+    /// </summary>
     public enum LogType
     {
+        /// <summary>
+        /// What happened, for the user
+        /// </summary>
         Info,
+        /// <summary>
+        /// Something the user should know is wrong, which TT Lab works around
+        /// </summary>
         Warning,
+        /// <summary>
+        /// Something that failed
+        /// </summary>
         Error,
+        /// <summary>
+        /// For whoever reads the log file, never the Log panel
+        /// </summary>
         Debug,
+        /// <summary>
+        /// Even more detail for the log file alone
+        /// </summary>
         Trace
     }
 
@@ -71,6 +93,12 @@ public static class Log
         TaskScheduler.UnobservedTaskException += (_, args) => WriteToSessionLog(FormatLine(LogType.Error.ToString(), $"Unobserved task exception: {args.Exception}"));
     }
 
+    /// <summary>
+    /// Writes a line, from any thread: into the session's log file at once, then to the Log panel (which takes lines in batches, at most
+    /// every 100 ms)
+    /// </summary>
+    /// <param name="text">The line, the type and time put in front of it</param>
+    /// <param name="type">What it is, <see cref="LogType.Info"/> by default</param>
     public static void WriteLine(string text, LogType type = LogType.Info) => Write(text, type, null);
 
     // A line about a place in a file (a compile error)

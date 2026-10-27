@@ -24,9 +24,9 @@ internal static class LayerApply
 
     /// <summary>
     /// Puts a layer's changes of an asset's sidecar (<see cref="IAsset.SidecarExtensions"/>) into the sidecar's JSON as the layers below make
-    /// it, the way <see cref="Apply"/> does: what it can't do, or sets over another layer's value, is a conflict of the layout
-    /// (<see cref="OverrideConflictCategory.Layout"/>), which never counts for the build. The ModManager doesn't apply sidecars, its conflict
-    /// list has none of them
+    /// it, the way <see cref="Apply(JObject, OverrideDelta, ListRules, OverrideConflicts, string)"/> does: what it can't do, or sets over
+    /// another layer's value, is a conflict of the layout (<see cref="OverrideConflictCategory.Layout"/>), which never counts for the build.
+    /// The ModManager doesn't apply sidecars, its conflict list has none of them
     /// </summary>
     public static void ApplySidecar(JObject sidecar, OverrideDelta delta, ListRules rules, OverrideConflicts? conflicts = null, string layerName = "")
     {

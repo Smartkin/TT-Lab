@@ -14,6 +14,12 @@ namespace TT_Lab.Assets;
 /// TwinTech's and the plugins' that register theirs). <see cref="Type.GetType(string)"/> on a file's text loads any assembly the text names,
 /// and mods are anyone's files
 /// </summary>
+/// <remarks>
+/// TT Lab registers a plugin's core assembly as it loads it, before the plugin's entry point runs: a plugin's asset and data types are
+/// written by their full names from then on. A name TT Lab's types (or a plugin registered earlier) have stays theirs, and names in
+/// TT Lab's namespaces (<c>TT_Lab.</c>, <c>Twinsanity.</c>) are TT Lab's alone. Renaming a type of a plugin breaks the files written with
+/// its old name unless the type keeps it as an alias (<see cref="TypeKeyAliasAttribute"/>).
+/// </remarks>
 public static class TypeKeys
 {
     private const string Registry = nameof(TypeKeys);
@@ -175,13 +181,21 @@ public static class TypeKeys
 
     private static string Describe(Type type) => $"{KeyOf(type)} of {type.Assembly.GetName().Name}";
 
+    /// <summary>
+    /// The key a type is written as, its full name
+    /// </summary>
+    /// <exception cref="ArgumentException">The type has no full name (a generic parameter)</exception>
     public static string KeyOf(Type type)
     {
         return type.FullName ?? throw new ArgumentException($"{type} has no full name to be written as", nameof(type));
     }
 
-    // A type's key or an alias of a renamed type, then the type's part of an assembly-qualified name whatever its assembly: files written
-    // before the keys name types as "X, TT Lab, Version=1.1.0.0, ...", and the types go to TT Lab.Core
+    /// <summary>
+    /// The registered type a key names: a type's key or an alias of a renamed type, then the type's part of an assembly-qualified name
+    /// whatever its assembly (files written before the keys name types as "X, TT Lab, Version=1.1.0.0, ...")
+    /// </summary>
+    /// <param name="key">The key as a file has it</param>
+    /// <returns>The type, null when no registered assembly has one of the name</returns>
     public static Type? Resolve(string? key)
     {
         if (string.IsNullOrEmpty(key))
@@ -240,10 +254,20 @@ public static class TypeKeys
 }
 
 /// <summary>
-/// A key the type was written as before it got renamed, files written before still name it so
+/// A key the type was written as before it got renamed (its old full name), files written before still name it so. A type can have several
 /// </summary>
+/// <example>
+/// <code>
+/// [TypeKeyAlias("SmartkinNotes.Note")]
+/// public sealed class Note : SerializableAsset { ... }
+/// </code>
+/// </example>
+/// <param name="key">The old key, a full name of the type before</param>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
 public sealed class TypeKeyAliasAttribute(string key) : Attribute
 {
+    /// <summary>
+    /// The old key
+    /// </summary>
     public string Key => key;
 }

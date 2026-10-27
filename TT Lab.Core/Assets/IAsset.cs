@@ -22,23 +22,45 @@ namespace TT_Lab.Assets;
  * which keep them in their TT Lab model files
  */
 
+/// <summary>
+/// What <see cref="IAsset.Serialize"/> writes besides the asset's metadata file and what it does with the data after
+/// </summary>
 [Flags]
 public enum SerializationFlags
 {
+    /// <summary>
+    /// The metadata file alone
+    /// </summary>
     None = 0,
     /// <summary>
-    /// Does nothing anymore: every asset is written to its absolute path and the current directory stays as it is. Saving a chunk set it
-    /// to the project's assets, and a build running at the same time went on from there
+    /// Does nothing any more, kept for the code passing it: every asset is written to its absolute path and the current directory stays as
+    /// it is
     /// </summary>
     SetDirectoryToAssets = 0x1,
+    /// <summary>
+    /// The loaded data's file too (<see cref="AbstractAssetData"/>'s save), after which the data is let go of unless
+    /// <see cref="PreserveData"/> is set too
+    /// </summary>
     SaveData = 0x2,
+    /// <summary>
+    /// The asset's references worked out again of its data (<see cref="Attributes.ReferencesAssetsAttribute"/>)
+    /// </summary>
     FixReferences = 0x4,
+    /// <summary>
+    /// The data stays loaded after it's saved: open editors keep working on it
+    /// </summary>
     PreserveData = 0x8,
 }
-    
+
 /// <summary>
-/// Interface for all the assets TT Lab manages
+/// An asset of a project: its metadata (what it is, where, its name, URI and game ID), kept in its <c>&lt;Name&gt;.json</c>, and its data
+/// (<see cref="AbstractAssetData"/>), loaded when something asks for it. Asset types derive from <see cref="SerializableAsset"/>: the
+/// interface has members only TT Lab implements
 /// </summary>
+/// <remarks>
+/// Assets are found through <see cref="AssetManager"/> and link to each other by <see cref="URI"/>. The game's assets and mods' are
+/// read-only: saving one writes the project's override of it, which TT Lab takes care of.
+/// </remarks>
 [JsonObject(MemberSerialization.OptIn)]
 public interface IAsset : IDocumentModel
 {
@@ -48,7 +70,8 @@ public interface IAsset : IDocumentModel
     internal String SavePath { get; }
     
     /// <summary>
-    /// Additional saving path
+    /// The folder in its package the asset's files are under, before its type's folder: a chunk's path for a chunk's assets
+    /// (<c>levels\earth\hub\beach</c>), null for none. Assets made in a folder of a package have their files in that folder instead
     /// </summary>
     [JsonProperty(Required = Required.AllowNull)]
     String? AdditionalPath { get; set; }
@@ -60,14 +83,16 @@ public interface IAsset : IDocumentModel
     internal String? FolderInPackage { get; set; }
     
     /// <summary>
-    /// Asset's type, written as its key (<see cref="TypeKeys"/>)
+    /// The asset's class, written in its file as its type key (<see cref="TypeKeys"/>: its full name)
     /// </summary>
     [JsonProperty(Required = Required.Always)]
     [JsonConverter(typeof(TypeKeyConverter))]
     Type Type { get; }
 
     /// <summary>
-    /// In-Game's ID number
+    /// The game's ID of the item the asset is, unique among the assets of its type in a chunk of the game and nowhere else: links between
+    /// assets go by <see cref="URI"/>, the build writes <see cref="ExportTwinID"/>. TT Lab gives a new asset of a plugin's type the lowest ID
+    /// free among the assets of its type
     /// </summary>
     [JsonProperty(Required = Required.Always)]
     UInt32 ID { get; set; }
@@ -91,12 +116,14 @@ public interface IAsset : IDocumentModel
     internal Dictionary<String, List<UInt32>>? RetailPartIds { get; set; }
 
     /// <summary>
-    /// In-Game's ID when exporting
+    /// The ID the build gives the asset's item: <see cref="ID"/>, unless the build works it out (graphics of their data, a layout's elements
+    /// of their place in the chunk being built, a mod's asset of an ID another layer's asset has). Read it while building, it can depend on
+    /// what's being built
     /// </summary>
     UInt32 ExportTwinID { get; }
 
     /// <summary>
-    /// The main package the asset belongs to
+    /// The URI of the package the asset is in (<see cref="Assets.Package"/>)
     /// </summary>
     [JsonProperty(Required = Required.Always)]
     LabURI Package { get; set; }
@@ -116,24 +143,28 @@ public interface IAsset : IDocumentModel
     internal List<LabURI> References { get; set; }
 
     /// <summary>
-    /// In case of Twinsanity ID collisions the distinct category asset belongs to
+    /// What tells assets of one name and ID apart: a chunk's path for a chunk's own version of an item of the game, the ID of the project's
+    /// package for what the project made, empty for none
     /// </summary>
     [JsonProperty(Required = Required.AllowNull)]
     String Variation { get; set; }
-    
+
     /// <summary>
-    /// Asset's name without variation
+    /// The asset's name without its <see cref="Variation"/>, what scripts and lookups by name (<see cref="AssetManager.FindByName{T}"/>)
+    /// go by
     /// </summary>
     [JsonProperty(Required = Required.Always)]
     String InvariantName { get; set; }
 
     /// <summary>
-    /// Asset's name with variation if present
+    /// The name with its variation, <c>&lt;InvariantName&gt;_&lt;Variation&gt;</c> (the invariant name alone without one): what its files are
+    /// named after and the last part of its <see cref="URI"/>
     /// </summary>
     String Name { get; }
 
     /// <summary>
-    /// Path to the icon of the asset in the project tree
+    /// The file name of the TT Lab icon the asset is shown with (<c>Common_Node.png</c> by default); a plugin's own picture is registered
+    /// with TT Lab's <c>AssetIcons</c>
     /// </summary>
     String IconPath { get; }
 
@@ -157,7 +188,7 @@ public interface IAsset : IDocumentModel
     internal bool MarkedForDeletion { get; }
     
     /// <summary>
-    /// Full system path to asset's data
+    /// The full path of the asset's data file: of its package, or of the project's override replacing a game's or mod's asset's data
     /// </summary>
     String FullDataPath { get; }
     
@@ -167,19 +198,21 @@ public interface IAsset : IDocumentModel
     internal String FullPath { get; }
 
     /// <summary>
-    /// Name for the asset to display in project tree
+    /// The name the asset is shown and renamed by (the project tree, tabs, the inspector), plain ASCII
     /// </summary>
     [JsonProperty(Required = Required.AllowNull)]
     String Alias { get; set; }
 
     /// <summary>
-    /// Chunk path where this asset belongs to
+    /// The path of the chunk the asset is one of (a layout's instance, a chunk's scenery, links and particles, a plugin's resource a chunk's
+    /// scene made), null or empty for the others
     /// </summary>
     [JsonProperty(Required = Required.AllowNull)]
     String Chunk { get; }
 
     /// <summary>
-    /// Resources unique URI to be accessed from around the project
+    /// The asset's address in the project (<see cref="LabURI"/>): what links to it keep and <see cref="AssetManager.GetAsset(LabURI)"/>
+    /// finds it by. It changes when the asset is moved or renamed, which rewrites the links
     /// </summary>
     [JsonProperty(Required = Required.Always)]
     LabURI URI { get; set; }
@@ -191,19 +224,20 @@ public interface IAsset : IDocumentModel
     internal Dictionary<String, Object?> Parameters { get; }
 
     /// <summary>
-    /// For instances their Layout ID
+    /// The layout (0 to 7) of a layout's instance (object instances, triggers, cameras, positions, paths, AI positions and paths, the default
+    /// chunk's collision surfaces), null for every other asset
     /// </summary>
-    /// <remarks>Ranges from 0 to 7</remarks>
     [JsonProperty(Required = Required.AllowNull)]
     Int32? LayoutID { get; set; }
 
     /// <summary>
-    /// What section of RM2/SM2 file the asset belongs to
+    /// The ID of the section of a chunk's files the asset's item goes into (TwinTech's <c>Constants</c>); 0 for assets that are no item of
+    /// a section of their own, a plugin's put theirs into a chunk through <see cref="Factory.ChunkSlots"/>
     /// </summary>
     UInt32 Section { get; }
 
     /// <summary>
-    /// Whether the data for this asset is currently in memory
+    /// Whether the asset's data is in memory and not let go of
     /// </summary>
     Boolean IsLoaded { get; }
     
@@ -219,13 +253,16 @@ public interface IAsset : IDocumentModel
     internal IAsset? InternalOwner { get; set; }
 
     /// <summary>
-    /// If asset shouldn't be exported during game's build stage
+    /// Whether the build writes no file of the asset of its own: what's written by its owner (a PSM's parts), and assets that are no file of
+    /// the game in a global package's Startup, Extras or Language folder, whose assets are written as the game's files (a plugin's note).
+    /// A chunk's resources are resolved into their chunk whatever it says
     /// </summary>
     [JsonProperty(Required = Required.Always)]
     Boolean SkipExport { get; set; }
 
     /// <summary>
-    /// Whether the asset's editor should display a viewport
+    /// Whether the asset's editor shows a viewport (<see cref="Attributes.SupportsViewportAttribute"/> on its class); what the viewport
+    /// shows is TT Lab's viewport object providers'
     /// </summary>
     Boolean SupportsViewport { get; }
 
@@ -236,9 +273,10 @@ public interface IAsset : IDocumentModel
     protected AbstractAssetData GetData();
         
     /// <summary>
-    /// Sets new data for the asset to use
+    /// Gives the asset new data in place of what it has (disposing that), unsaved until the asset is saved with its data: what an importer
+    /// or a creation entry does with a new asset's data. While a build's data scope is on the flow, the data is the scope's
     /// </summary>
-    /// <param name="data"></param>
+    /// <param name="data">The data, made for this asset (<c>new XData(asset)</c>)</param>
     void SetData(AbstractAssetData data);
 
     /// <summary>
@@ -274,10 +312,10 @@ public interface IAsset : IDocumentModel
     internal void FixDeletedReferences(DeletedReferenceFixer fixer);
 
     /// <summary>
-    /// Loads in asset's data if it's not loaded
+    /// The asset's data, loaded from its file first when it isn't (on the calling thread, from any thread)
     /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <returns>Asset's data as a specific type</returns>
+    /// <typeparam name="T">The data's type or one it derives from</typeparam>
+    /// <exception cref="InvalidCastException">The data isn't a <typeparamref name="T"/></exception>
     T GetData<T>() where T : AbstractAssetData
     {
         return (T)GetData();
@@ -322,8 +360,11 @@ public interface IAsset : IDocumentModel
     internal UInt32 GetDataHash();
 
     /// <summary>
-    /// Save the data to disk
+    /// Writes the asset's metadata file, and its data file with <see cref="SerializationFlags.SaveData"/>; a game's or mod's asset writes the
+    /// project's override of it instead. Editors save through their documents: call it for an asset no editor has open (an importer
+    /// replacing an asset's data)
     /// </summary>
+    /// <param name="serializationFlags">What's written besides the metadata and what's done with the data after</param>
     void Serialize(SerializationFlags serializationFlags = SerializationFlags.None);
 
     /// <summary>
@@ -348,26 +389,31 @@ public interface IAsset : IDocumentModel
     internal void Import();
 
     /// <summary>
-    /// Exports the item to Twinsanity format during Project Compilation stage
+    /// The game's item of the asset, made by its data's <see cref="AbstractAssetData.Export"/> with the build's factory. Called on the
+    /// build's threads
     /// </summary>
+    /// <param name="factory">The build's factory</param>
     Twinsanity.TwinsanityInterchange.Interfaces.ITwinItem Export(Factory.ITwinItemFactory factory);
 
     /// <summary>
-    /// Exports the item to a file in Twinsanity's format, <see cref="ExportFileName"/> in the directory
+    /// Writes the asset as a file of the game, <see cref="ExportFileName"/> in the directory: what the build does with a global package's
+    /// Startup, Extras and Language assets that aren't <see cref="SkipExport"/>. Called on the build's threads
     /// </summary>
-    /// <param name="factory"></param>
+    /// <param name="factory">The build's factory</param>
     /// <param name="directory">Where the file goes, never the current directory: saving an asset while a build runs could change that</param>
     void ExportToFile(Factory.ITwinItemFactory factory, string directory);
 
     /// <summary>
-    /// Name of the file <see cref="ExportToFile"/> writes into its directory
+    /// The name of the file <see cref="ExportToFile"/> writes into its directory
     /// </summary>
     string ExportFileName { get; }
 
     /// <summary>
-    /// Traverses the chunk sections to fill it with all the referenced data
+    /// Puts what the asset is into the chunk being built: its item into the section, with what it refers to resolved in turn, or for a
+    /// plugin's type whatever it puts into the chunk's files through <see cref="Factory.ChunkSlots"/>. Called for each of a chunk's
+    /// resources (and what they refer to) on the chunk's worker thread, chunks build in parallel
     /// </summary>
-    /// <param name="factory"></param>
-    /// <param name="section"></param>
+    /// <param name="factory">The chunk's factory, <see cref="Factory.ITwinItemFactory.Chunk"/> the chunk being built</param>
+    /// <param name="section">The section of the chunk's resources the asset is resolved into</param>
     void ResolveChunkResources(Factory.ITwinItemFactory factory, Twinsanity.TwinsanityInterchange.Interfaces.ITwinSection section);
 }

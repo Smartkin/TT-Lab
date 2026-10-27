@@ -7,8 +7,10 @@ using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
 namespace TT_Lab.Project.Build;
 
-// A build of a version's files: the project, the version, where its files go (build/archives, build/xbox/files), the chunk Play builds on its
-// own (none for a whole build) and the steps it runs
+/// <summary>
+/// A build of a version's files, what a <see cref="BuildStep"/>'s hooks are told of: the project, the version, where its files go, the chunk
+/// Play builds on its own (none for a whole build)
+/// </summary>
 public sealed class BuildRun
 {
     internal BuildRun(IProject project, GamePlatform platform, string filesFolder, IReadOnlyList<BuildStep> steps, LevelChunk? chunk = null,
@@ -22,14 +24,30 @@ public sealed class BuildRun
         CancellationToken = cancellationToken;
     }
 
+    /// <summary>
+    /// The project being built
+    /// </summary>
     public IProject Project { get; }
 
+    /// <summary>
+    /// The version of the game being built
+    /// </summary>
     public GamePlatform Platform { get; }
 
+    /// <summary>
+    /// The folder the version's files are written into: the project's <c>build/archives</c> for the PS2 version, <c>build/xbox/files</c>
+    /// for the Xbox's (the ModManager's folders of its own)
+    /// </summary>
     public string FilesFolder { get; }
 
+    /// <summary>
+    /// The chunk Play builds on its own (with the chunks it links in runs of their own), null for a whole build
+    /// </summary>
     public LevelChunk? Chunk { get; }
 
+    /// <summary>
+    /// Cancelled when the build is (the ModManager's install cancelled); a long hook checks it
+    /// </summary>
     public CancellationToken CancellationToken { get; }
 
     internal IReadOnlyList<BuildStep> Steps { get; }

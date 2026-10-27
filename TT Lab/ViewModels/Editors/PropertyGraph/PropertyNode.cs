@@ -12,14 +12,31 @@ using TT_Lab.ViewModels.Editors.Descs;
 
 namespace TT_Lab.ViewModels.Editors.PropertyGraph;
 
+/// <summary>
+/// A value of a document's property graph: a property of the document's model or of a value under it, a list's element, or a link's asset
+/// (its node <c>[data]</c> under the link). Editors and viewport objects edit values through their nodes, which makes each change a step of
+/// the document's history and tells every editor and object showing it
+/// </summary>
+/// <remarks>
+/// A node's <see cref="Path"/> is its parent's plus its own segment: <c>.Name</c> for a property, <c>[3]</c> for an element, <c>[data]</c>
+/// for what a link links to (<c>[data].AssetData.Color</c> under a chunk's resource's link). Nodes are made, changed and read on the UI
+/// thread (a viewport's provider reads them on its render thread while it makes its objects). Find nodes by walking down from one you have
+/// (<see cref="Find"/>), never keep them past a change of the document's structure: an element put in or taken out moves the nodes after it.
+/// </remarks>
 public class PropertyNode
 {
     private bool _isReadOnly;
     private NodePresentation? _presentation;
-    
+
+    /// <summary>
+    /// The node's value changed: set through it, or put back by undo and redo, or a value above it replaced
+    /// </summary>
     public event Action? Changed;
     internal event Action? ReadOnlyChanged;
-    
+
+    /// <summary>
+    /// The property's name, an element's its index in brackets
+    /// </summary>
     public string Name { get; }
 
     // A node's path is its parent's plus its own segment (".Name", "[index]", "[data]"), worked out when asked and kept until the
@@ -30,6 +47,9 @@ public class PropertyNode
     private string? _cachedPath;
     private int _cachedVersion = -1;
 
+    /// <summary>
+    /// The node's path in its graph, its parent's path and its own segment
+    /// </summary>
     public string Path
     {
         get
@@ -54,6 +74,11 @@ public class PropertyNode
     /// What the node adds to its parent's path
     /// </summary>
     internal string Segment => _segment;
+
+    /// <summary>
+    /// Whether its editors show the value without letting it be changed (<see cref="Attributes.EditorParamWrappers.EditorReadOnlyAttribute"/>,
+    /// a linked field's say); setting it tells the editors
+    /// </summary>
     public bool IsReadOnly
     {
         get => _isReadOnly;
@@ -89,9 +114,25 @@ public class PropertyNode
     internal PropertyGraph? Graph { get; private set; }
     internal object Target { get; set; }
     internal PropertyMetadata? Metadata { get; }
+    /// <summary>
+    /// The element's index in its list, null for a property
+    /// </summary>
     public int? Index { get; internal set; }
+
+    /// <summary>
+    /// The value's declared type
+    /// </summary>
     public Type PropertyType { get; }
+
+    /// <summary>
+    /// The node it's under, null for the graph's root
+    /// </summary>
     public PropertyNode? Parent { get; private set; }
+
+    /// <summary>
+    /// The nodes under it: a value's properties, a list's elements in their order, a link's <c>[data]</c>. Read it, change the graph through
+    /// the nodes' methods
+    /// </summary>
     public List<PropertyNode> Children { get; } = [];
 
     // How many times the children were made again for a value of another type (a camera subtype picked, or taken away with undo),
@@ -225,7 +266,16 @@ public class PropertyNode
         }
     }
 
+    /// <summary>
+    /// The node at the path below this one, <see cref="Find"/>
+    /// </summary>
     public PropertyNode? this[string path] => Find(path);
+
+    /// <summary>
+    /// The node at the path below this one: property names with dots between them, <c>[index]</c> for elements and <c>[data]</c> for a link's
+    /// asset (<c>Position</c>, <c>Links[0]</c>, <c>[data].AssetData.Color</c>)
+    /// </summary>
+    /// <returns>The node, null when there's none at the path</returns>
     public PropertyNode? Find(string path)
     {
         var doIndexing = path.StartsWith('[');
@@ -245,8 +295,15 @@ public class PropertyNode
     /// </summary>
     public int? MaxElements => Metadata?.EditorParams is { } parameters && parameters.TryGetValue(DocumentCollectionViewModel.MaxCount, out var max) ? Convert.ToInt32(max) : null;
 
+    /// <summary>
+    /// Whether the list has as many elements as the game takes (<see cref="MaxElements"/>)
+    /// </summary>
     public bool IsFull => MaxElements is { } max && Children.Count >= max;
 
+    /// <summary>
+    /// Puts a new element, made with its type's constructor taking no parameters, at the end of the list: a step of the document's history
+    /// </summary>
+    /// <returns>The element's node, null when the node isn't a list whose elements can be made</returns>
     public PropertyNode? AddElement()
     {
         if (GetValue() is not IList list || Metadata?.ContainedTypeConstructor == null)
@@ -272,8 +329,9 @@ public class PropertyNode
     }
 
     /// <summary>
-    /// Puts the value into the list at the index, the elements after it move along with their nodes
+    /// Puts the value into the list at the index, the elements after it move along with their nodes: a step of the document's history
     /// </summary>
+    /// <returns>The element's node, null when the node isn't a list that can grow</returns>
     public PropertyNode? InsertElement(int index, object value)
     {
         if (GetValue() is not IList list || list.IsFixedSize)
@@ -297,7 +355,10 @@ public class PropertyNode
         return node;
     }
 
-    // By its place, the list can have equal elements before it
+    /// <summary>
+    /// Takes the element out of the list by its place (the list can have equal elements before it): a step of the document's history
+    /// </summary>
+    /// <param name="value">The element's node, one of <see cref="Children"/></param>
     public void RemoveElement(PropertyNode value)
     {
         var index = Children.IndexOf(value);
@@ -314,6 +375,10 @@ public class PropertyNode
         RaiseStructureChange(PropertyChangeKind.Remove, index, removed);
     }
 
+    /// <summary>
+    /// The node's value as the type, its default for null
+    /// </summary>
+    /// <exception cref="InvalidCastException">The value isn't a <typeparamref name="T"/></exception>
     public T? GetValue<T>()
     {
         var value = GetValue();
@@ -325,6 +390,9 @@ public class PropertyNode
         return (T)value;
     }
 
+    /// <summary>
+    /// The node's value as the model has it now
+    /// </summary>
     public object? GetValue()
     {
         if (GetValueDelegate != null)
@@ -354,6 +422,11 @@ public class PropertyNode
         _ => a?.Equals(b) == true,
     };
 
+    /// <summary>
+    /// Sets the value, on the UI thread: a step of the document's history (changes of one value in a row, typing or a drag, are one step),
+    /// the editors and viewport objects showing it told, the fields following it changed with it. The same value (floats by their bits) does
+    /// nothing
+    /// </summary>
     public void SetValue(object? value)
     {
         var oldValue = GetValue();

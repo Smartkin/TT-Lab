@@ -5,8 +5,10 @@ using Newtonsoft.Json.Linq;
 
 namespace TT_Lab.Plugins;
 
-// A plugin's settings by key, kept in .data/<id>/settings.json and saved whenever one changes. Any thread may read and set them; a file
-// that doesn't read is logged and taken for none
+/// <summary>
+/// A plugin's settings by key, kept as JSON in <c>.data/&lt;id&gt;/settings.json</c> of the user's plugins folder and saved whenever one
+/// changes. Any thread may read and set them; a file that doesn't read is logged and taken for none
+/// </summary>
 public sealed class PluginSettings
 {
     internal const string FileName = "settings.json";
@@ -20,6 +22,12 @@ public sealed class PluginSettings
         _file = file;
     }
 
+    /// <summary>
+    /// The setting of the key as a <typeparamref name="T"/> (read from its JSON with Newtonsoft)
+    /// </summary>
+    /// <param name="key">The setting's key</param>
+    /// <param name="defaultValue">What it is while it isn't set, null or doesn't read as a <typeparamref name="T"/> (which is logged)</param>
+    /// <exception cref="ArgumentException">The key is null or empty</exception>
     public T? Get<T>(string key, T? defaultValue = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(key);
@@ -42,6 +50,12 @@ public sealed class PluginSettings
         }
     }
 
+    /// <summary>
+    /// Sets the setting of the key, saving the file when it's another value than it had
+    /// </summary>
+    /// <param name="key">The setting's key</param>
+    /// <param name="value">The value, written as JSON with Newtonsoft</param>
+    /// <exception cref="ArgumentException">The key is null or empty</exception>
     public void Set<T>(string key, T value)
     {
         ArgumentException.ThrowIfNullOrEmpty(key);

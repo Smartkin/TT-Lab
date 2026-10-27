@@ -13,6 +13,12 @@
         <!-- The build output of a project that was in the folder isn't the core's code: checkouts that ran the staging meter keep its
              obj, whose generated assembly attributes compiled into the core twice -->
         <DefaultItemExcludes>$(DefaultItemExcludes);**/bin/**;**/obj/**</DefaultItemExcludes>
+        <!-- The public surface is the plugin API (PublicSurfaceTests): every public type and member is documented for plugin authors, a
+             missing comment an error, and the documentation goes into the plugin SDK. Internal code needs none, and its comments document
+             the parameters worth a word, not every one (CS1573) -->
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <WarningsAsErrors>$(WarningsAsErrors);CS1591</WarningsAsErrors>
+        <NoWarn>$(NoWarn);CS1573</NoWarn>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Configuration)' == 'Release'">
         <DebugType>embedded</DebugType>

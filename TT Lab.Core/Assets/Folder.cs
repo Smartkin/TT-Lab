@@ -26,15 +26,37 @@ internal enum FolderMark
     Mod = 0x100,
 }
     
+/// <summary>
+/// A folder of the project tree, a directory of a package (<c>res://__GLOBAL_FOLDER__/&lt;path&gt;</c>): TT Lab makes them of the
+/// project's directories as it opens the project and follows the directories as they change. Folders are never files of their own and
+/// have no data
+/// </summary>
 public class Folder : SerializableAsset
 {
+    /// <summary>
+    /// None, a folder is no item of the game's files
+    /// </summary>
     public override UInt32 Section => uint.MaxValue;
     internal FolderMark Mark { get; set; } = FolderMark.Normal;
+
+    /// <summary>
+    /// The URIs of the assets and folders in it, kept by TT Lab as they come and go: read it, never change it
+    /// </summary>
     public List<LabURI> Children { get; set; } = [];
+
+    /// <summary>
+    /// The folder it's in, <see cref="LabURI.Empty"/> for a top folder
+    /// </summary>
     public LabURI Parent { get; set; } = LabURI.Empty;
 
+    /// <summary>
+    /// The icon of its kind: a package's folder, a chunk's folder or a plain one
+    /// </summary>
     public override string IconPath => GetIconPath();
 
+    /// <summary>
+    /// A folder for reading one, what TT Lab makes folders with
+    /// </summary>
     public Folder()
     {
         SkipExport = true;
@@ -56,7 +78,9 @@ public class Folder : SerializableAsset
         Children.Add(asset.URI);
     }
 
-    // Folders are the project's directories, never files of their own
+    /// <summary>
+    /// Nothing: folders are the project's directories, never files of their own
+    /// </summary>
     public override void Serialize(SerializationFlags serializationFlags = SerializationFlags.None)
     {
     }
@@ -78,6 +102,9 @@ public class Folder : SerializableAsset
         }
     }
 
+    /// <summary>
+    /// Its path in the project tree, the aliases of its parents and its own each after a '/' (<c>/Notes Mod/Levels/beach</c>)
+    /// </summary>
     public string GetPath()
     {
         var result = "";
@@ -115,11 +142,24 @@ public class Folder : SerializableAsset
         return path.Count > 0 && path[0] == LevelsFolderName ? path : null;
     }
 
+    /// <summary>
+    /// The asset of the type and name in the folder or the folders in it (<see cref="FindChild{T}"/>), which there has to be
+    /// </summary>
+    /// <typeparam name="T">The asset's type or one it derives from</typeparam>
+    /// <param name="name">Its name, <see cref="IAsset.Name"/></param>
+    /// <exception cref="Exception">The folder has no such asset</exception>
     public T FindAndGetChild<T>(string name) where T : IAsset
     {
         return AssetManager.Get().GetAsset<T>(FindChild<T>(name));
     }
 
+    /// <summary>
+    /// The URI of the first asset of the type and name among the folder's children, else in the folders in it, each folder's children in
+    /// their order
+    /// </summary>
+    /// <typeparam name="T">The asset's type or one it derives from</typeparam>
+    /// <param name="name">Its name, <see cref="IAsset.Name"/></param>
+    /// <returns>The URI, <see cref="LabURI.Empty"/> when there's none</returns>
     public LabURI FindChild<T>(string name) where T : IAsset
     {
         var result = LabURI.Empty;
@@ -159,6 +199,11 @@ public class Folder : SerializableAsset
         
     }
 
+    /// <summary>
+    /// The URI of the first asset of the name in the folder or the folders in it, of any type (<see cref="FindChild{T}"/>)
+    /// </summary>
+    /// <param name="name">Its name, <see cref="IAsset.Name"/></param>
+    /// <returns>The URI, <see cref="LabURI.Empty"/> when there's none</returns>
     public LabURI FindChild(string name)
     {
         return FindChild<IAsset>(name);
@@ -169,11 +214,17 @@ public class Folder : SerializableAsset
         URI = new LabURI($"res://__GLOBAL_FOLDER__{GetPath()}");
     }
 
+    /// <summary>
+    /// Empty data, a new one each time: a folder has none
+    /// </summary>
     public override AbstractAssetData GetData()
     {
         return new DummyData(this);
     }
 
+    /// <summary>
+    /// Resolves every asset in it into the section, a folder among a chunk's resources being what it holds
+    /// </summary>
     public override void ResolveChunkResources(ITwinItemFactory factory, ITwinSection section)
     {
         var assetManager = AssetManager.Get();

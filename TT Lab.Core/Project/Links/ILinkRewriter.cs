@@ -7,6 +7,8 @@ namespace TT_Lab.Project.Links;
 /// A link of a holder's file and what's written in its place: where the extractor found it (<see cref="ILinkExtractor.Locate"/>) and the URI
 /// that replaces it
 /// </summary>
+/// <param name="Location">Where the link is, as the extractor located it</param>
+/// <param name="Written">The URI written in its place</param>
 public sealed record LinkRewrite(LinkLocation Location, string Written);
 
 /// <summary>
@@ -15,6 +17,10 @@ public sealed record LinkRewrite(LinkLocation Location, string Written);
 /// what it gives back (through the journal of what it's doing, which takes it back when something fails). The links of an extractor without it
 /// are left as they are: "&lt;plugin&gt; can't rewrite its files"
 /// </summary>
+/// <remarks>
+/// Both functions are pure: they get the file's bytes and give the new bytes, they never write a file themselves. Called on the thread doing
+/// the replace, move or export.
+/// </remarks>
 public interface ILinkRewriter
 {
     /// <summary>

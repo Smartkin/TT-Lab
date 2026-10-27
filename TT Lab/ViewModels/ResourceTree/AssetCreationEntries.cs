@@ -14,35 +14,59 @@ using Path = TT_Lab.Assets.Instance.Path;
 
 namespace TT_Lab.ViewModels.ResourceTree;
 
-// Where an asset is made: the kind of folder whose Create Asset dialogue offers it, or a chunk's scene
+/// <summary>
+/// Where an asset is made: the kind of folder whose Create Asset dialogue offers it, or a chunk's scene
+/// </summary>
 public enum AssetCreationPlace
 {
-    // Every folder but the project's assets folder
+    /// <summary>
+    /// Every folder but the project's assets folder
+    /// </summary>
     AnyFolder,
-    // The project's own assets folder: packages
+    /// <summary>
+    /// The project's own assets folder: packages
+    /// </summary>
     ProjectAssets,
-    // A package's levels folder and the folders under it (the game's Levels folder, which only has chunks), folders for chunks only among them
+    /// <summary>
+    /// A package's levels folder and the folders under it (the game's Levels folder, which only has chunks)
+    /// </summary>
     Levels,
-    // The other folders of a package
+    /// <summary>
+    /// The other folders of a package, where a plugin's assets of no chunk are made
+    /// </summary>
     Normal,
-    // A chunk's folders of its layouts' instances
+    /// <summary>
+    /// A chunk's folders of its layouts' instances, which TT Lab's own kinds of instances alone are
+    /// </summary>
     ChunkInstances,
-    // The default chunk's folders of what only it has
+    /// <summary>
+    /// The default chunk's folders of what only it has
+    /// </summary>
     DefaultOnly,
-    // A chunk itself: a resource of it that isn't a layout's instance (a plugin's kind, made without a layout like the chunk's scenery), which
-    // only its scene makes. No folder of the tree makes them, a chunk's folder shows none of its resources
+    /// <summary>
+    /// A chunk itself: a resource of it that isn't a layout's instance (a plugin's kind, made without a layout like the chunk's scenery),
+    /// which only its scene makes, at the cursor. No folder of the tree makes them, a chunk's folder shows none of its resources
+    /// </summary>
     Chunk,
 }
 
-// What a creator is given: the new asset, named, numbered and in its package (and layout, for a chunk's instance), which goes into the project
-// once the creator succeeds, and the folder it's made in: the one the dialogue was opened on, the chunk's own in its scene
+/// <summary>
+/// What a creator is given: the new asset, named, numbered and in its package (and layout, for a chunk's instance), which goes into the
+/// project once the creator succeeds, and the folder it's made in: the one the dialogue was opened on, the chunk's own in its scene
+/// </summary>
+/// <param name="Asset">The new asset, without data: the creator gives it its data (<see cref="IAsset.SetData"/>)</param>
+/// <param name="Folder">The folder it's made in</param>
 public sealed record AssetCreationContext(IAsset Asset, Folder Folder)
 {
-    // The chunk whose scene makes it, none in the Create Asset dialogue
+    /// <summary>
+    /// The chunk whose scene makes it, none in the Create Asset dialogue
+    /// </summary>
     public LevelChunk? Chunk { get; init; }
 
-    // Where the scene puts it, the cursor or in front of the camera while the cursor isn't placed: placing it moves its objects there once
-    // it's made. None in the dialogue and for what has no place in the world (the default chunk's tables)
+    /// <summary>
+    /// Where the scene puts it, in the game's space: the cursor, or in front of the camera while the cursor isn't placed; placing it moves its
+    /// objects with a position there once it's made. None in the dialogue and for what has no place in the world (the default chunk's tables)
+    /// </summary>
     public vec3? At { get; init; }
 }
 
@@ -75,9 +99,12 @@ internal sealed class AssetCreationEntry
     public int? ViewportOrder { get; }
 }
 
-// What can be made where: the Create Asset dialogue of each kind of folder, and of a chunk's instances and own resources what its scene's menu
-// and its kind's folder of the chunk's resources make (the entries with a viewport order). TT Lab's own entries are registered first, a
-// plugin's go through Register like them
+/// <summary>
+/// What can be made where: the Create Asset dialogue of each kind of folder, and of a chunk's instances and own resources what its scene's
+/// menu and its kind's folder of the chunk's resources make (the entries with a viewport order). TT Lab's own entries are registered first,
+/// a plugin's go through <see cref="Register(AssetCreationPlace, string, Type, Func{AssetCreationContext, AssetCreationStatus}, int?)"/> like
+/// them
+/// </summary>
 public static class AssetCreationEntries
 {
     private static readonly object RegistrationLock = new();
@@ -114,11 +141,40 @@ public static class AssetCreationEntries
         Register(AssetCreationPlace.DefaultOnly, "Instance Template", typeof(InstanceTemplate), creation => AssetDataFactory.CreateInstanceTemplateData(creation.Asset), viewportOrder: 80);
     }
 
-    // The place's entry of the asset type, which the Create Asset dialogue of the place's folders makes with the creator. With a viewport order
-    // a chunk's scene makes it too, with the same creator: a chunk's instances in a layout (ChunkInstances and DefaultOnly) and the chunk's own
-    // resources without one (Chunk, which no folder makes, so they need the order). The folder of their kind of the chunk's resources offers
-    // every one, the scene's menu those with a place in the world, at the cursor (not the default chunk's tables, DefaultOnly). Registered
-    // again for the place, the last one is the entry, where the first one was in the place's list
+    /// <summary>
+    /// The place's entry of the asset type, which the Create Asset dialogue of the place's folders makes with the creator. With a viewport
+    /// order a chunk's scene makes it too, with the same creator: a chunk's own resources (<see cref="AssetCreationPlace.Chunk"/>, which no
+    /// folder makes, so they need the order) at the cursor, from its menu and its kind's folder of the chunk's resources. Registered again for
+    /// the place, the last one is the entry, where the first one was in the place's list
+    /// </summary>
+    /// <remarks>
+    /// The creator runs on the UI thread with the new asset; it gives the asset its data and says whether it made it. A plugin's entry (its
+    /// type's or its creator's) is its own: it can't take the place of one TT Lab or another plugin has, which is refused with a warning
+    /// naming both. Register it from the editor part's entry point. A type without an ID generator of its own (a plugin's) takes the lowest
+    /// ID free among its assets.
+    /// </remarks>
+    /// <example>
+    /// The sample plugin's notes, made in a package's folders and in a chunk's scene at the cursor:
+    /// <code>
+    /// AssetCreationEntries.Register(AssetCreationPlace.Normal, "Note", typeof(Note), MakeNote);
+    /// AssetCreationEntries.Register(AssetCreationPlace.Chunk, "Note", typeof(Note), MakeNote, viewportOrder: 100);
+    ///
+    /// static AssetCreationStatus MakeNote(AssetCreationContext creation)
+    /// {
+    ///     var at = creation.At ?? vec3.Zero;
+    ///     creation.Asset.SetData(new NoteData(creation.Asset) { Text = "A new note", Position = new Vector3(at.x, at.y, at.z) });
+    ///     return AssetCreationStatus.Success;
+    /// }
+    /// </code>
+    /// </example>
+    /// <param name="place">Where it's made</param>
+    /// <param name="displayName">How the dialogue and the scene's menu name it</param>
+    /// <param name="assetType">The asset's class, made with its constructor taking no parameters</param>
+    /// <param name="creator">Gives the new asset its data</param>
+    /// <param name="viewportOrder">Its place among what a chunk's scene makes (TT Lab's are 10 to 90), lower first; none when the scene doesn't
+    /// make it</param>
+    /// <exception cref="ArgumentException">The type isn't an asset class made without arguments, a chunk's own resource has no viewport order,
+    /// or one with a viewport order is neither a chunk's instance nor its own resource</exception>
     public static void Register(AssetCreationPlace place, string displayName, Type assetType, Func<AssetCreationContext, AssetCreationStatus> creator,
         int? viewportOrder = null)
     {
@@ -126,7 +182,15 @@ public static class AssetCreationEntries
         Register(new AssetCreationEntry(place, displayName, assetType, creator, null, viewportOrder));
     }
 
-    // A creator awaiting something first (a file the user picks): only the dialogue makes the asset, never a chunk's scene
+    /// <summary>
+    /// The place's entry of the asset type with a creator awaiting something first (a file the user picks): only the dialogue makes the
+    /// asset, never a chunk's scene. The creator starts on the UI thread
+    /// </summary>
+    /// <param name="place">Where it's made, a folder's kind</param>
+    /// <param name="displayName">How the dialogue names it</param>
+    /// <param name="assetType">The asset's class, made with its constructor taking no parameters</param>
+    /// <param name="creator">Gives the new asset its data</param>
+    /// <exception cref="ArgumentException">The type isn't an asset class made without arguments, or the place is a chunk</exception>
     public static void Register(AssetCreationPlace place, string displayName, Type assetType, Func<AssetCreationContext, Task<AssetCreationStatus>> creator)
     {
         ArgumentNullException.ThrowIfNull(creator);

@@ -2266,8 +2266,10 @@ internal partial class ViewportViewModel : ReactiveObject
     public bool IsBuildingScene => _renderContext != null && !_renderInit;
 }
 
-// The scene a viewport object provider makes its objects for, which a plugin's provider hands ViewportVisuals: the viewport's render and
-// editing contexts and renderer, TT Lab's own
+/// <summary>
+/// The scene a viewport object provider makes its objects for (<see cref="Rendering.Providers.ViewportObjectProvider{TModel}"/>), which a
+/// plugin's provider hands <see cref="Rendering.Providers.ViewportVisuals"/>: what it holds is TT Lab's own
+/// </summary>
 public sealed record ViewportContext
 {
     internal ViewportContext(RenderContext renderContext, EditingContext editingContext, Renderer renderer)

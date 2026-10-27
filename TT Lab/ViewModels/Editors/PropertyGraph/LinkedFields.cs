@@ -20,10 +20,34 @@ internal interface ILinkedFieldSet
     IReadOnlyList<FieldLink> Links { get; }
 }
 
-// A set's constructor, without parameters, links the fields
+/// <summary>
+/// The linked fields of a type of owner, which the data can't name itself (a core part's data can't name the editor's
+/// <see cref="IFieldChange"/>): its constructor, taking no parameters, links each property to the field it follows. TT Lab finds the sets
+/// in a plugin's editor assembly as it loads it; a property gets the links of the class it's shown for, else of its nearest base class with
+/// any
+/// </summary>
+/// <example>
+/// <code>
+/// public sealed class NoteFields : LinkedFieldSet&lt;NoteData&gt;
+/// {
+///     public NoteFields()
+///     {
+///         Link(nameof(NoteData.Color), nameof(NoteData.Text), new ColorFromText());
+///     }
+/// }
+/// </code>
+/// </example>
+/// <typeparam name="TOwner">The class whose properties are linked</typeparam>
 public abstract class LinkedFieldSet<TOwner> : ILinkedFieldSet where TOwner : class
 {
     private readonly List<FieldLink> _links = [];
+
+    /// <summary>
+    /// A set, made once by TT Lab with the deriving class's constructor taking no parameters, which links the fields
+    /// </summary>
+    protected LinkedFieldSet()
+    {
+    }
 
     internal Type OwnerType => typeof(TOwner);
 
@@ -33,6 +57,12 @@ public abstract class LinkedFieldSet<TOwner> : ILinkedFieldSet where TOwner : cl
 
     IReadOnlyList<FieldLink> ILinkedFieldSet.Links => Links;
 
+    /// <summary>
+    /// Links the property to the field it follows through the change
+    /// </summary>
+    /// <param name="property">The property's name, a property of <typeparamref name="TOwner"/></param>
+    /// <param name="linkedField">The field it follows, its path from the owner (<c>nameof(Text)</c>, <c>Trigger.Header</c>)</param>
+    /// <param name="change">What the property does when the field changes, shared by every document</param>
     protected void Link(string property, string linkedField, IFieldChange change)
     {
         Debug.Assert(typeof(TOwner).GetProperties().Any(info => info.Name == property), $"{typeof(TOwner).Name} has no property {property} to link");

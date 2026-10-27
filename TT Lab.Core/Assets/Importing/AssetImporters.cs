@@ -6,9 +6,10 @@ using TT_Lab.Plugins;
 
 namespace TT_Lab.Assets.Importing;
 
-// The importers (AssetImporter): TT Lab's pictures as textures, waves as sound effects, pictures as PSMs' pictures and files as raw items' bytes,
-// then a plugin's in the order they're registered. Read while a plugin's core part registers, so the list is replaced whole. A plugin's
-// importer can't take TT Lab's ID or another plugin's; an ID registered again is the last importer's, in the first one's place
+/// <summary>
+/// The importers (<see cref="AssetImporter"/>): TT Lab's pictures as textures, waves as sound effects, pictures as PSMs' pictures and files
+/// as raw items' bytes, then the plugins' in the order they're registered
+/// </summary>
 public static class AssetImporters
 {
     private static readonly object Lock = new();
@@ -26,6 +27,12 @@ public static class AssetImporters
 
     internal static IReadOnlyList<AssetImporter> All => _importers;
 
+    /// <summary>
+    /// Adds an importer, owned by the plugin registering it (call it from its core part's entry point); an ID registered again is the
+    /// last importer's, in the first one's place. A plugin can't take TT Lab's IDs or another plugin's: that's refused with a warning naming
+    /// both. Safe from any thread
+    /// </summary>
+    /// <exception cref="ArgumentException">The importer has no ID or type, or no extensions each with its dot</exception>
     public static void Register(AssetImporter importer)
     {
         ArgumentNullException.ThrowIfNull(importer);
