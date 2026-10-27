@@ -1859,7 +1859,7 @@ A panel of the shell (`DockPanels.Register`)
 
 The shell's panels. A registered panel is a singleton of TT Lab's container, has an entry in the Window menu that shows it and docks in its default area when it's shown; layouts saved with it have it again, and a layout naming a panel no plugin registers any more is loaded without it. The default layout only has TT Lab's own
 
-- `public static void Register<TPanel>(TT_Lab.ViewModels.Panels.DockPanelInfo) where TPanel : Dock.Model.ReactiveUI.Controls.Document`: Adds a panel, a Dock document of the editor part's (its view, a class ending in View of its editor assembly, found by TT Lab's view locator), with its Window menu entry; registered again, the last one is kept. A plugin's panel and entry are its own, it can't take an ID TT Lab or another plugin has: that's refused with a warning naming both. Call it from the editor part's entry point, on the UI thread
+- `public static void Register<TPanel>(TT_Lab.ViewModels.Panels.DockPanelInfo) where TPanel : Dock.Model.ReactiveUI.Controls.Document`: Adds a panel, a Dock document of the editor part's (its view a user control of the editor assembly that is ReactiveUI's `IViewFor` of it, a `ReactiveUserControl`, which TT Lab registers and its view locator finds), with its Window menu entry; registered again, the last one is kept. A plugin's panel and entry are its own, it can't take an ID TT Lab or another plugin has: that's refused with a warning naming both. Call it from the editor part's entry point, on the UI thread
 
 ## TT_Lab.ViewModels.ResourceTree
 
@@ -1934,7 +1934,7 @@ The project tree's row of each asset (Chunk Resources' rows too): the kind its t
 
 *TT Lab, editor parts only*
 
-The view of an editor's view model (a plugin's `DocumentDataViewModel`): a user control of the plugin's editor assembly whose class ends in View, which TT Lab registers and its view locator finds for the view model. It binds what every editor shows (visible, enabled) itself, and its own bindings in `DocumentBaseView.HandleActivation`
+The view of an editor's view model (a plugin's `DocumentDataViewModel`): a user control of the plugin's editor assembly, ReactiveUI's `IViewFor` of the view model, which TT Lab registers and its view locator finds for it. It binds what every editor shows (visible, enabled) itself, and its own bindings in `DocumentBaseView.HandleActivation`
 
 - `protected DocumentBaseView()`: A view, activated as it's shown: its bindings are made then and taken away as it's hidden
 - `public virtual bool CanBeRecycled { get; }`: Whether the view can show another view model of its type in place of the one it shows, like the rows of a long list get when scrolling. Editors keeping state of their own about what they show can't

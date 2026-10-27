@@ -54,10 +54,10 @@ public static class DockPanels
     private static readonly CommandList<RegisteredPanel> Panels = new(nameof(DockPanels), panel => panel.Info.Id, panel => panel.Info.Title);
 
     /// <summary>
-    /// Adds a panel, a Dock document of the editor part's (its view, a class ending in View of its editor assembly, found by TT Lab's view
-    /// locator), with its Window menu entry; registered again, the last one is kept. A plugin's panel and entry are its own, it can't take
-    /// an ID TT Lab or another plugin has: that's refused with a warning naming both. Call it from the editor part's entry point, on the UI
-    /// thread
+    /// Adds a panel, a Dock document of the editor part's (its view a user control of the editor assembly that is ReactiveUI's
+    /// <c>IViewFor</c> of it, a <c>ReactiveUserControl</c>, which TT Lab registers and its view locator finds), with its Window menu entry;
+    /// registered again, the last one is kept. A plugin's panel and entry are its own, it can't take an ID TT Lab or another plugin has:
+    /// that's refused with a warning naming both. Call it from the editor part's entry point, on the UI thread
     /// </summary>
     /// <remarks>
     /// The panel is made by TT Lab's container, its constructor's parameters its services: register it in the context's

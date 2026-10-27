@@ -14,8 +14,9 @@ namespace TT_Lab.Plugins;
 /// </summary>
 /// <remarks>
 /// TT Lab finds the editor assembly's viewport object providers (<c>ViewportObjectProvider</c>) and linked field sets
-/// (<c>LinkedFieldSet</c>) itself, and registers its views and view models (the classes ending in View and ViewModel) like its own, so
-/// TT Lab's view locator shows a plugin's view of its view model.
+/// (<c>LinkedFieldSet</c>) itself, and registers its views (ReactiveUI's <c>IViewFor</c> of a view model) and view models (the classes
+/// whose names end in ViewModel, made by TT Lab's container) like its own: TT Lab's view locator shows a view model whose name ends in
+/// ViewModel, or a Dock document, with its view.
 /// </remarks>
 /// <example>
 /// Part of the sample plugin's editor part:

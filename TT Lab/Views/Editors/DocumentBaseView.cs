@@ -16,8 +16,8 @@ using TT_Lab.ViewModels.Editors;
 namespace TT_Lab.Views.Editors;
 
 /// <summary>
-/// The view of an editor's view model (a plugin's <see cref="DocumentDataViewModel{T}"/>): a user control of the plugin's editor assembly
-/// whose class ends in View, which TT Lab registers and its view locator finds for the view model. It binds what every editor shows
+/// The view of an editor's view model (a plugin's <see cref="DocumentDataViewModel{T}"/>): a user control of the plugin's editor assembly,
+/// ReactiveUI's <c>IViewFor</c> of the view model, which TT Lab registers and its view locator finds for it. It binds what every editor shows
 /// (visible, enabled) itself, and its own bindings in <see cref="HandleActivation"/>
 /// </summary>
 /// <remarks>

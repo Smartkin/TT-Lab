@@ -17,6 +17,7 @@ namespace TT_Lab.ViewModels.Editors;
 /// </summary>
 /// <remarks>
 /// Everything of it runs on the UI thread. It hears its node only while it's shown, and shows the node's value again when it's shown again.
+/// TT Lab's view locator shows it with its view (a <c>DocumentBaseView</c> of it) when its class's name ends in ViewModel.
 /// </remarks>
 /// <example>
 /// The sample plugin's color editor, a color picker showing a note's <c>0xRRGGBB</c>:
