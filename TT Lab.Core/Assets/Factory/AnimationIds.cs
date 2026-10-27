@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -16,8 +18,12 @@ namespace TT_Lab.Assets.Factory;
 /// The IDs a build gives the animations it writes. The game keeps the animations of every chunk it has loaded in one table of
 /// <see cref="TableSize"/> at their ID's low 15 bits (ResourceIndexMask, no check that it's in the table) and skips an animation of an ID
 /// it already has (ResourceReaderFor): an animation has to have the same ID in every chunk and other animations other IDs, all below the
-/// table's size. An animation keeps the ID its OGI has it by while no other animation took it, the others get the highest one no OGI's
-/// animation has. The IDs given are kept in the build's cache, so the chunks built later give the same animations the same IDs
+/// table's size. An animation keeps each ID an OGI has it by, the way the disc's chunks have one spin by CrashSpin's 3 and by
+/// CrashSpinWithCortex's 0xA8. An ID OGIs have other animations by stays the first one's, the others get the ID their animation got first or
+/// else the highest one no OGI's animation has. First is a fixed order of every animation of the OGIs, taken at once when the IDs are worked
+/// out: the version's OGIs before the other version's, the game's before the ones the project and its mods made, then by the OGI's URI and
+/// the ID. The chunks of a build ask in the order its memory gate starts them, which decided before: two builds of a project gave the spin 3
+/// or 0xA8 in every chunk. The IDs given are kept in the build's cache, so the chunks built later give the same animations the same IDs
 /// </summary>
 /// <remarks>
 /// TT Lab gave edited copies and animations made in Blender IDs from 0x8000 up, which the game took for the IDs from 0 up: the beach's
@@ -30,33 +36,116 @@ internal sealed class AnimationIds
     /// </summary>
     public const Int32 TableSize = 2500;
 
-    private const Int32 FileVersion = 1;
+    private const Int32 FileVersion = 2;
     private const string CachePrefix = "animation:";
 
     private readonly object _lock = new();
     private readonly string? _path;
     private readonly string _platform;
-    private readonly Func<HashSet<UInt32>>? _reserve;
-    private HashSet<UInt32>? _reserved;
-    private readonly Dictionary<string, Given> _given = new();
-    private readonly Dictionary<UInt32, string> _taken = new();
+    private Scan? _scan;
+    // The IDs builds gave and the animation (its key) each one was given to, which the builds after keep while it's still one it can have
+    private readonly Dictionary<UInt32, string> _given = new();
+    private Plan? _plan;
     private Dictionary<string, ScannedFile> _files = new();
 
-    // An animation's ID: its own one (Kept) or one no OGI's animation has
-    private sealed class Given
+    // An animation an OGI has: the OGI's URI, whether the OGI is of the version the IDs are for, whether it's the game's, the ID the OGI has
+    // the animation by and the animation's key
+    private readonly record struct Claim(string Ogi, bool OfVersion, bool OfTheGame, UInt32 Own, string Key);
+
+    // The animations the OGIs have and the IDs below the table's size they have them by
+    private sealed class Scan
     {
-        public string Content { get; set; } = string.Empty;
-        public UInt32 Own { get; set; }
-        public UInt32 Id { get; set; }
-        public bool Kept { get; set; }
+        public HashSet<UInt32> Reserved { get; } = [];
+        public List<Claim> Claims { get; } = [];
+
+        public void Add(Claim claim)
+        {
+            Claims.Add(claim);
+            Reserve(claim.Own);
+        }
+
+        public void Reserve(UInt32 id)
+        {
+            if (id < TableSize)
+            {
+                Reserved.Add(id);
+            }
+        }
     }
 
-    // The IDs of an OGI's animations its file had when it was this long and written then
+    // Every animation's ID by its key and the ID its OGI has it by, worked out for the OGIs' animations at once and for the others as they ask
+    private sealed class Plan
+    {
+        private readonly HashSet<UInt32> _reserved;
+
+        public Plan(HashSet<UInt32> reserved)
+        {
+            _reserved = reserved;
+        }
+
+        public Dictionary<(string Key, UInt32 Own), UInt32> Ids { get; } = new();
+        // The animation every ID is
+        public Dictionary<UInt32, string> Holders { get; } = new();
+        // The ID an animation got first, which it gets by the IDs it can't keep
+        public Dictionary<string, UInt32> Homes { get; } = new();
+
+        public bool CanKeep(string key, UInt32 own) => own < TableSize && _reserved.Contains(own) && (!Holders.TryGetValue(own, out var holder) || holder == key);
+
+        // The ID of an animation that can't keep the one its OGI has it by: the one it got first, else the highest no OGI's animation has and
+        // no other animation got
+        public UInt32? Other(string key)
+        {
+            if (Homes.TryGetValue(key, out var home))
+            {
+                return home;
+            }
+
+            for (var id = (UInt32)TableSize; id-- > 0;)
+            {
+                if (!_reserved.Contains(id) && !Holders.ContainsKey(id))
+                {
+                    return id;
+                }
+            }
+
+            return null;
+        }
+
+        public void Hold(string key, UInt32 id)
+        {
+            Debug.Assert(!Holders.TryGetValue(id, out var holder) || holder == key, $"ID {id:X} is another animation's");
+            Holders[id] = key;
+            Homes.TryAdd(key, id);
+        }
+
+        public void Give(string key, UInt32 own, UInt32 id)
+        {
+            Ids[(key, own)] = id;
+            Hold(key, id);
+        }
+    }
+
+    // An OGI's file's animations when it was this long and written then
     private sealed class ScannedFile
     {
         public long Length { get; set; }
         public long Ticks { get; set; }
-        public List<UInt32> Ids { get; set; } = [];
+        public List<ScannedAnimation> Animations { get; set; } = [];
+    }
+
+    // An animation of a file: the ID the OGI has it by and the SHA-256 of what it's made of (AnimationData.GetItemSource), empty when the
+    // file has none of the game's bytes of it
+    private sealed class ScannedAnimation
+    {
+        public UInt32 Id { get; set; }
+        public string Content { get; set; } = string.Empty;
+    }
+
+    // An ID builds gave and the animation (its key) it was given to
+    private sealed class Given
+    {
+        public UInt32 Id { get; set; }
+        public string Animation { get; set; } = string.Empty;
     }
 
     private sealed class Stored
@@ -66,28 +155,30 @@ internal sealed class AnimationIds
         public Dictionary<string, ScannedFile> Files { get; set; } = new();
     }
 
-    private AnimationIds(string? path, string platform, Func<HashSet<UInt32>>? reserve)
+    private AnimationIds(string? path, string platform)
     {
         _path = path;
         _platform = platform;
-        _reserve = reserve;
     }
 
     /// <summary>
-    /// IDs only this factory's chunks get, for what isn't built into a project (previews, tests): the IDs the project's OGIs have their
-    /// animations by are worked out when the first animation gets one
+    /// IDs only this factory's chunks get, for what isn't built into a project (previews, tests): the project's OGIs' animations are taken
+    /// when the first animation gets one
     /// </summary>
     public static AnimationIds ForOneBuild()
     {
-        return new AnimationIds(null, string.Empty, () => ReservedIds(AssetManager.Get().GetAllAssetsOf<OGI>(), new Dictionary<string, ScannedFile>(), new Dictionary<string, ScannedFile>()));
+        return new AnimationIds(null, string.Empty);
     }
 
     /// <summary>
-    /// The IDs the version's builds gave so far, without the ones an OGI's animation has by now
+    /// The IDs the version's builds gave so far that are still the animations' they were given to, and the IDs every animation of the
+    /// OGIs gets
     /// </summary>
     /// <param name="projectPath">The project's folder, the IDs are kept in its build cache</param>
-    /// <param name="ogis">Every OGI of the project, an animation keeps no ID one of their animations is picked by</param>
-    public static AnimationIds Load(string projectPath, GamePlatform platform, IEnumerable<IAsset> ogis)
+    /// <param name="ogis">Every OGI of the project: their animations keep the IDs they have them by, no other animation gets one of them</param>
+    /// <param name="isOfVersion">Whether an OGI is of the version, the others' animations come after its own (its chunks can draw the other
+    /// version's models); every OGI without it</param>
+    public static AnimationIds Load(string projectPath, GamePlatform platform, IEnumerable<IAsset> ogis, Func<IAsset, bool>? isOfVersion = null)
     {
         var name = platform == GamePlatform.Xbox ? "Xbox" : "PS2";
         var path = Path.Combine(projectPath, "build", "cache", $"animation_ids_{name.ToLowerInvariant()}.json");
@@ -109,32 +200,42 @@ internal sealed class AnimationIds
             stored = null;
         }
 
-        var ids = new AnimationIds(path, name, null);
+        var ids = new AnimationIds(path, name);
         var scanned = new Dictionary<string, ScannedFile>();
-        ids._reserved = ReservedIds(ogis, stored?.Files ?? new Dictionary<string, ScannedFile>(), scanned);
+        ids._scan = ids.ScanOgis(ogis, isOfVersion, stored?.Files ?? new Dictionary<string, ScannedFile>(), scanned);
         ids._files = scanned;
         foreach (var given in stored?.Given ?? [])
         {
-            // An ID one of the animations has by now is that one's, an animation's own ID none of them has anymore can be given away
-            var stillGiven = given.Id < TableSize && !ids._taken.ContainsKey(given.Id) && ids._reserved.Contains(given.Id) == given.Kept
-                             && (!given.Kept || given.Own == given.Id);
-            if (stillGiven && ids._given.TryAdd(given.Content, given))
-            {
-                ids._taken[given.Id] = given.Content;
-            }
+            ids._given.TryAdd(given.Id, given.Animation);
         }
 
         return ids;
     }
 
     /// <summary>
-    /// The key the build cache keeps an animation's ID by, for the content the item of its bytes has
+    /// The key of what an animation is made of, which <see cref="KeyOf(AnimationData)"/> gives of its item's source
     /// </summary>
-    public string KeyOf(ReadOnlySpan<Byte> bytes) => $"{CachePrefix}{_platform}:{Convert.ToHexString(SHA256.HashData(bytes))}";
+    public string KeyOf(ReadOnlySpan<Byte> bytes) => KeyOfHash(HashOf(bytes));
 
     /// <summary>
-    /// The ID the animation of the key (<see cref="KeyOf"/>) gets: the one it got before, its own when no other animation took it and
-    /// no ID one of the OGIs' animations is picked by, else the highest no OGI's animation has and no other animation got
+    /// The key of what the animation is made of (<see cref="AnimationData.GetItemSource"/>), every copy's whatever its ID
+    /// </summary>
+    public string KeyOf(AnimationData animation) => KeyOf(animation.GetItemSource());
+
+    /// <summary>
+    /// What the build cache keeps the ID of the animation of the key by, its OGI having it by the ID given
+    /// </summary>
+    public static string DependencyOf(string key, UInt32 own) => $"{key}:{own:X}";
+
+    /// <summary>
+    /// Whether the build cache's key is an animation's ID (<see cref="DependencyOf"/>)
+    /// </summary>
+    public static bool IsKey(string key) => key.StartsWith(CachePrefix, StringComparison.Ordinal);
+
+    /// <summary>
+    /// The ID the animation of the key (<see cref="KeyOf(AnimationData)"/>) gets by the ID its OGI has it by: the one it got before, the
+    /// OGI's own when the animation keeps it, else the one it got by another ID or the highest no OGI's animation has and no other animation
+    /// got
     /// </summary>
     /// <param name="own">The ID its OGI has the animation by</param>
     /// <param name="what">The animation, named when the table is full</param>
@@ -142,63 +243,68 @@ internal sealed class AnimationIds
     {
         lock (_lock)
         {
-            if (_given.TryGetValue(key, out var given))
+            var plan = Planned();
+            if (!plan.Ids.TryGetValue((key, own), out var id))
             {
-                return given.Id;
+                // What the OGIs didn't have when the IDs were worked out (data changed since) goes by the same rules
+                id = plan.CanKeep(key, own)
+                    ? own
+                    : plan.Other(key) ?? throw new InvalidOperationException($"{what} needs an ID of its own and the game's table of animations has room for " +
+                                                                            $"{TableSize}, which the project's animations and their edited copies take: build " +
+                                                                            "every chunk to let go of the IDs of animations no chunk has anymore");
+                plan.Give(key, own, id);
             }
 
-            var reserved = Reserved();
-            given = new Given { Content = key, Own = own };
-            if (own < TableSize && reserved.Contains(own) && !_taken.ContainsKey(own))
-            {
-                given.Id = own;
-                given.Kept = true;
-            }
-            else
-            {
-                var free = Enumerable.Range(0, TableSize).Select(id => (UInt32)(TableSize - 1 - id)).Where(id => !reserved.Contains(id) && !_taken.ContainsKey(id))
-                    .Cast<UInt32?>().FirstOrDefault();
-                given.Id = free ?? throw new InvalidOperationException($"{what} needs an ID of its own and the game's table of animations has room for {TableSize}, which " +
-                                                                       "the project's animations and their edited copies take: build every chunk to let go of the IDs of " +
-                                                                       "animations no chunk has anymore");
-            }
-
-            _given[key] = given;
-            _taken[given.Id] = key;
-            return given.Id;
+            _given[id] = key;
+            return id;
         }
     }
 
     /// <summary>
-    /// Whether the animation of the key still gets the ID the build cache has for it, the hex of the ID
+    /// Whether the animation of the build cache's key (<see cref="DependencyOf"/>) still gets the ID it has, the hex of the ID
     /// </summary>
-    public bool StillGives(string key, string id)
+    public bool StillGives(string dependency, string id)
     {
+        if (!TryParse(dependency, out var key, out var own) || !key.StartsWith($"{CachePrefix}{_platform}:", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
         lock (_lock)
         {
-            return key.StartsWith($"{CachePrefix}{_platform}:", StringComparison.Ordinal) && _given.TryGetValue(key, out var given) && given.Id.ToString("X") == id;
+            var plan = Planned();
+            // An animation no OGI has gets what it would be given but a new ID
+            UInt32? given = plan.Ids.TryGetValue((key, own), out var planned) ? planned
+                : plan.CanKeep(key, own) ? own
+                : plan.Homes.TryGetValue(key, out var home) ? home
+                : null;
+            return given?.ToString("X") == id;
         }
     }
-
-    /// <summary>
-    /// Whether the key is one of an animation's ID (<see cref="KeyOf"/>)
-    /// </summary>
-    public static bool IsKey(string key) => key.StartsWith(CachePrefix, StringComparison.Ordinal);
 
     /// <summary>
     /// Lets go of the IDs given to animations no chunk has anymore, once every chunk of the version got built
     /// </summary>
-    /// <param name="keys">The keys of the animations the version's chunks have, other versions' ones are left out</param>
-    public void KeepOnly(IEnumerable<string> keys)
+    /// <param name="dependencies">The animations the version's chunks have (<see cref="DependencyOf"/>), other versions' ones are left out</param>
+    public void KeepOnly(IEnumerable<string> dependencies)
     {
         lock (_lock)
         {
-            var kept = keys.ToHashSet();
-            foreach (var key in _given.Keys.Where(key => !kept.Contains(key)).ToList())
+            var kept = new HashSet<string>();
+            foreach (var dependency in dependencies)
             {
-                _taken.Remove(_given[key].Id);
-                _given.Remove(key);
+                if (TryParse(dependency, out var key, out _))
+                {
+                    kept.Add(key);
+                }
             }
+
+            foreach (var id in _given.Where(given => !kept.Contains(given.Value)).Select(given => given.Key).ToList())
+            {
+                _given.Remove(id);
+            }
+
+            _plan = null;
         }
     }
 
@@ -212,29 +318,80 @@ internal sealed class AnimationIds
         lock (_lock)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            var stored = new Stored { Version = FileVersion, Given = _given.Values.OrderBy(given => given.Id).ToList(), Files = _files };
+            var stored = new Stored
+            {
+                Version = FileVersion,
+                Given = _given.OrderBy(given => given.Key).Select(given => new Given { Id = given.Key, Animation = given.Value }).ToList(),
+                Files = _files
+            };
             var temporaryPath = _path + ".tmp";
             File.WriteAllText(temporaryPath, JsonConvert.SerializeObject(stored));
             File.Move(temporaryPath, _path, true);
         }
     }
 
-    private HashSet<UInt32> Reserved()
+    private Plan Planned() => _plan ??= MakePlan();
+
+    private Scan Scanned() => _scan ??= ScanOgis(AssetManager.Get().GetAllAssetsOf<OGI>(), null, new Dictionary<string, ScannedFile>(), new Dictionary<string, ScannedFile>());
+
+    // An ID builds gave stays the animation's while an OGI has it by that ID, or while no OGI's animation has the ID (the chunks the build
+    // folder has keep theirs until they're built again); then every animation of the OGIs in the fixed order keeps its OGI's ID unless an
+    // animation before it took it, and the ones that can't keep theirs get another
+    private Plan MakePlan()
     {
-        return _reserved ??= _reserve?.Invoke() ?? [];
+        var scan = Scanned();
+        var plan = new Plan(scan.Reserved);
+        var claimed = scan.Claims.Select(claim => (claim.Own, claim.Key)).ToHashSet();
+        foreach (var (id, key) in _given.OrderBy(given => given.Key).ToList())
+        {
+            if (id < TableSize && (!scan.Reserved.Contains(id) || claimed.Contains((id, key))))
+            {
+                plan.Hold(key, id);
+            }
+            else
+            {
+                _given.Remove(id);
+            }
+        }
+
+        var claims = scan.Claims.OrderBy(claim => claim.OfVersion ? 0 : 1).ThenBy(claim => claim.OfTheGame ? 0 : 1).ThenBy(claim => claim.Ogi, StringComparer.Ordinal)
+            .ThenBy(claim => claim.Own).ThenBy(claim => claim.Key, StringComparer.Ordinal).ToList();
+        foreach (var claim in claims)
+        {
+            if (plan.CanKeep(claim.Key, claim.Own))
+            {
+                plan.Give(claim.Key, claim.Own, claim.Own);
+            }
+        }
+
+        foreach (var claim in claims)
+        {
+            if (!plan.Ids.ContainsKey((claim.Key, claim.Own)) && plan.Other(claim.Key) is { } id)
+            {
+                plan.Give(claim.Key, claim.Own, id);
+            }
+        }
+
+        return plan;
     }
 
-    // The IDs the OGIs' animations have below the table's size, the loaded ones' as they are (they can have changes that aren't saved) and
-    // the others' as their files have them, which are only read again when they changed
-    private static HashSet<UInt32> ReservedIds(IEnumerable<IAsset> ogis, IReadOnlyDictionary<string, ScannedFile> known, Dictionary<string, ScannedFile> scanned)
+    // What the OGIs' animations are and the IDs below the table's size they have them by, the loaded ones' as they are (they can have changes
+    // that aren't saved) and the others' as their files have them, which are only read again when they changed; the IDs a loaded OGI's file
+    // has are kept from the others too
+    private Scan ScanOgis(IEnumerable<IAsset> ogis, Func<IAsset, bool>? isOfVersion, IReadOnlyDictionary<string, ScannedFile> known,
+        Dictionary<string, ScannedFile> scanned)
     {
-        var reserved = new HashSet<UInt32>();
+        var scan = new Scan();
         var hasProject = ProjectContext.Current != null;
         foreach (var ogi in ogis)
         {
-            if (ogi is SerializableAsset { IsLoaded: true, AssetData: OGIData data })
+            var uri = ogi.URI?.ToString() ?? string.Empty;
+            var ofVersion = isOfVersion?.Invoke(ogi) ?? true;
+            var ofTheGame = RetailPackages.IsRetail(ogi.URI);
+            var loaded = ogi is SerializableAsset { IsLoaded: true, AssetData: OGIData data } ? data : null;
+            foreach (var animation in loaded?.Animations ?? [])
             {
-                reserved.UnionWith(data.Animations.Select(animation => animation.ID).Where(id => id < TableSize));
+                scan.Add(new Claim(uri, ofVersion, ofTheGame, animation.ID, KeyOf(animation)));
             }
 
             if (!hasProject)
@@ -251,26 +408,62 @@ internal sealed class AnimationIds
 
             if (!known.TryGetValue(path, out var file) || file.Length != info.Length || file.Ticks != info.LastWriteTimeUtc.Ticks)
             {
-                file = new ScannedFile { Length = info.Length, Ticks = info.LastWriteTimeUtc.Ticks, Ids = ReadIds(path, ogi) };
+                file = new ScannedFile { Length = info.Length, Ticks = info.LastWriteTimeUtc.Ticks, Animations = ReadAnimations(path, ogi) };
             }
 
             scanned[path] = file;
-            reserved.UnionWith(file.Ids.Where(id => id < TableSize));
+            foreach (var animation in file.Animations)
+            {
+                if (loaded == null && animation.Content.Length > 0)
+                {
+                    scan.Add(new Claim(uri, ofVersion, ofTheGame, animation.Id, KeyOfHash(animation.Content)));
+                }
+                else
+                {
+                    scan.Reserve(animation.Id);
+                }
+            }
         }
 
-        return reserved;
+        return scan;
     }
 
-    private static List<UInt32> ReadIds(string path, IAsset ogi)
+    // An OGI's file's animations: the game's bytes a file TT Lab wrote keeps are them. A file the add-on wrote that TT Lab hasn't read since
+    // can have keys edited after the bytes were made and animations made in Blender, which get their IDs as TT Lab reads the file: it's read
+    // the way TT Lab reads it, in a scope of its own that takes nothing of it
+    private static List<ScannedAnimation> ReadAnimations(string path, IAsset ogi)
     {
         try
         {
-            return OGIData.AnimationIdsOf(TlmFile.ReadJson(path)).ToList();
+            var file = TlmFile.Load(path);
+            if (file.Json[TlmMaterials.ExportedByKey] == null)
+            {
+                return OGIData.StoredAnimationsOf(file).Select(animation => Scanned(animation.Id, animation.Stored)).ToList();
+            }
+
+            using var scope = new AssetDataScope { IsDryRead = true };
+            scope.ReadAgain(ogi);
+            return ogi.GetData<OGIData>().Animations.Select(animation => Scanned(animation.ID, animation)).ToList();
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             Log.WriteLine($"The animations of {ogi.Name} can't be read from {path}, the build leaves their IDs to them: {ex.Message}", Log.LogType.Warning);
             return [];
         }
+
+        static ScannedAnimation Scanned(UInt32 id, AnimationData? animation) =>
+            new() { Id = id, Content = animation == null ? string.Empty : HashOf(animation.GetItemSource()) };
+    }
+
+    private string KeyOfHash(string hash) => $"{CachePrefix}{_platform}:{hash}";
+
+    private static string HashOf(ReadOnlySpan<Byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+
+    private static bool TryParse(string dependency, out string key, out UInt32 own)
+    {
+        var separator = dependency.LastIndexOf(':');
+        key = separator > 0 ? dependency[..separator] : string.Empty;
+        own = 0;
+        return separator > 0 && IsKey(dependency) && UInt32.TryParse(dependency.AsSpan(separator + 1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out own);
     }
 }
