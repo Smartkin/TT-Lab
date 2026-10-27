@@ -458,7 +458,9 @@ internal static class ScriptReferences
     // something has them
     internal readonly record struct NameAnswer(string? Name, bool HasValue);
 
-    internal static NameAnswer Name(IAsset? requester, AgentLabReferenceKind kind, long value)
+    // A graph being unpacked names its chunk's own graph of an ID (ownGraphs) before what it finds of the ID: the game reuses graph IDs for
+    // other scripts in other chunks, and a graph of no variation only finds the first chunk's
+    internal static NameAnswer Name(IAsset? requester, AgentLabReferenceKind kind, long value, Func<UInt32, LabURI?>? ownGraphs = null)
     {
         if (kind == AgentLabReferenceKind.ParticleSystem)
         {
@@ -477,7 +479,8 @@ internal static class ScriptReferences
         }
 
         var assets = AssetManager.Get();
-        if (FindById(assets, requester, kind, (UInt32)value) is not { } found)
+        var own = kind == AgentLabReferenceKind.Behaviour ? OwnGraph(assets, ownGraphs, (UInt32)value) : null;
+        if ((own ?? FindById(assets, requester, kind, (UInt32)value)) is not { } found)
         {
             return new NameAnswer(null, kind == AgentLabReferenceKind.Behaviour && IsLinearBehaviour(assets, requester, value));
         }
@@ -629,6 +632,20 @@ internal static class ScriptReferences
         {
             var uri = kind == AgentLabReferenceKind.Object ? assets.GetUriByTwinId<GameObject>(requester, id) : assets.GetUriByTwinId<BehaviourGraph>(requester, id);
             return uri == LabURI.Empty ? null : assets.GetAsset(uri);
+        }
+    }
+
+    // The script's chunk's own graph of the ID, none without one
+    private static IAsset? OwnGraph(AssetManager assets, Func<UInt32, LabURI?>? ownGraphs, UInt32 id)
+    {
+        if (ownGraphs?.Invoke(id) is not { } uri)
+        {
+            return null;
+        }
+
+        using (assets.Unrecorded())
+        {
+            return assets.DoesAssetExist(uri) ? assets.GetAsset(uri) : null;
         }
     }
 

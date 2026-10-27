@@ -13,8 +13,10 @@ namespace TT_Lab.AssetResolvers;
 /// (0xBED is COM_PIRATE_MISSILE_INIT in three of High Seas' chunks and COM_GENERIC_FURNITURE_WAKE_CONTACT_RESPONSE in eight of AltEarth's,
 /// 0xEF3 and 0xF65 have two scripts each too), the chunks after the first one having a script of the ID making it a variant named after
 /// that chunk, and two of its starters have another ID than the one before their graph's (AltEarth's 0xBFE of 0xBED, labext's 0xF6C of
-/// 0xF65). So what a chunk's objects name by a graph's or a starter's ID is that chunk's, and a graph's starter is the one its chunk has,
-/// else another chunk's of the same graph (its ID and name): the game only has a starter in the chunks whose objects list it
+/// 0xF65). So what a chunk's objects name by a graph's or a starter's ID is that chunk's, so is what a chunk's graphs run as a state's child
+/// by its ID (docamok3's COM_DOCAMOK_BEAR_DEFAULT runs its COM_DOCAMOK_BEAR_MOVE, 0xEF3, a platform's script in l03stock), and a graph's
+/// starter is the one its chunk has, else another chunk's of the same graph (its ID and name): the game only has a starter in the chunks
+/// whose objects list it
 /// </summary>
 internal sealed class UnpackedScripts
 {
@@ -111,7 +113,8 @@ internal sealed class ChunkScripts
     public TwinBehaviourStarter? StarterOf(ITwinBehaviourGraph graph) => _starters.GetValueOrDefault(graph.GetID()) ?? _unpacked.StarterOf(graph.GetID(), graph.GetName());
 
     /// <summary>
-    /// The chunk's graph an object of the chunk names by the graph's ID or its starter's, none when the chunk has neither of the ID
+    /// The chunk's graph an object of the chunk names by the graph's ID or its starter's, or a graph of the chunk runs as a state's child by
+    /// its ID, none when the chunk has neither of the ID
     /// </summary>
     public LabURI? GraphNamed(UInt32 id) => _graphs.GetValueOrDefault(_startedGraphs.TryGetValue(id, out var graph) ? graph : id);
 

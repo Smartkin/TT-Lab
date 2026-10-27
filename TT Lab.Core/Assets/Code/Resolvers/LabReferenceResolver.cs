@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.Resolvers.Interfaces.Compiler;
@@ -24,11 +25,15 @@ internal sealed class LabReferenceResolver : IReferenceResolver, IReferenceNameR
     private readonly List<ScriptTarget> _resolved = [];
     private readonly List<ScriptTarget> _spawned = [];
     private readonly List<UnresolvedReference> _unresolved = [];
+    private readonly Func<UInt32, LabURI?>? _ownGraphs;
 
     /// <param name="requester">The script's asset (an object for its command pack), null to look among everything of no variation</param>
-    public LabReferenceResolver(IAsset? requester = null)
+    /// <param name="ownGraphs">The graph of each ID the script's chunk has, which a decompiled state's child names before what the requester
+    /// finds of the ID (a graph being unpacked)</param>
+    public LabReferenceResolver(IAsset? requester = null, Func<UInt32, LabURI?>? ownGraphs = null)
     {
         Requester = requester;
+        _ownGraphs = ownGraphs;
     }
 
     public IAsset? Requester { get; }
@@ -62,7 +67,7 @@ internal sealed class LabReferenceResolver : IReferenceResolver, IReferenceNameR
 
     public string? NameOf(AgentLabReferenceKind kind, long value)
     {
-        var answer = ScriptReferences.Name(Requester, kind, value);
+        var answer = ScriptReferences.Name(Requester, kind, value, _ownGraphs);
         if (!answer.HasValue)
         {
             lock (_unresolved)

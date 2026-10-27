@@ -32,7 +32,7 @@ internal class BehaviourResolver(UnpackedScripts scripts) : AssetResolver<ITwinB
 
     protected override IAsset CreateAsset(ITwinSection chunk, Package package, ITwinBehaviourGraph item, bool needVariant, string variant)
     {
-        return new BehaviourGraph(package.URI, needVariant, variant, item.GetID(), item.GetName(), item, _chunkScripts!.StarterOf(item));
+        return new BehaviourGraph(package.URI, needVariant, variant, item.GetID(), item.GetName(), item, _chunkScripts!.StarterOf(item), _chunkScripts);
     }
 
     protected override String GetTwinItemHash(ITwinBehaviourGraph item)

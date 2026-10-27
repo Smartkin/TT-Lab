@@ -28,9 +28,11 @@ internal static class ScriptDecompiler
     /// <param name="requester">The script's asset, the object for its command pack</param>
     /// <param name="item">A behaviour graph, a command sequence or a command pack</param>
     /// <param name="starter">A graph's starter, the item before it in the game's files</param>
-    public static string Decompile(IAsset requester, ITwinAgentLab item, TwinBehaviourStarter? starter = null)
+    /// <param name="ownGraphs">The graph of each ID the script's chunk has, what its states run before what the requester finds of the ID: a
+    /// graph being unpacked, whose chunk's graph of an ID the game reuses can be another chunk's variant</param>
+    public static string Decompile(IAsset requester, ITwinAgentLab item, TwinBehaviourStarter? starter = null, Func<UInt32, LabURI?>? ownGraphs = null)
     {
-        var references = new LabReferenceResolver(requester);
+        var references = new LabReferenceResolver(requester, ownGraphs);
         // An assigner's index is an instance's RefListIndex, not an object, so nothing gets resolved for it
         IResolver resolver = item is ITwinBehaviourGraph ? new DefaultGraphResolver(new DefaultStarterResolver(starter, null), references) : references;
         var script = AgentLabDecompiler.Decompile(item, resolver);
