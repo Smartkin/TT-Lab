@@ -20,10 +20,11 @@ namespace TT_Lab.Assets.Factory;
 /// it already has (ResourceReaderFor): an animation has to have the same ID in every chunk and other animations other IDs, all below the
 /// table's size. An animation keeps each ID an OGI has it by, the way the disc's chunks have one spin by CrashSpin's 3 and by
 /// CrashSpinWithCortex's 0xA8. An ID OGIs have other animations by stays the first one's, the others get the ID their animation got first or
-/// else the highest one no OGI's animation has. First is a fixed order of every animation of the OGIs, taken at once when the IDs are worked
-/// out: the version's OGIs before the other version's, the game's before the ones the project and its mods made, then by the OGI's URI and
-/// the ID. The chunks of a build ask in the order its memory gate starts them, which decided before: two builds of a project gave the spin 3
-/// or 0xA8 in every chunk. The IDs given are kept in the build's cache, so the chunks built later give the same animations the same IDs
+/// else the highest one no OGI's animation has, worked out for them and given once a chunk asks for them: only what chunks have takes the
+/// table's room. First is a fixed order of every animation of the OGIs, taken at once when the IDs are worked out: the version's OGIs before
+/// the other version's, the game's before the ones the project and its mods made, then by the OGI's URI and the ID. The chunks of a build ask
+/// in the order its memory gate starts them, which decided before: two builds of a project gave the spin 3 or 0xA8 in every chunk. The IDs
+/// given are kept in the build's cache, so the chunks built later give the same animations the same IDs
 /// </summary>
 /// <remarks>
 /// TT Lab gave edited copies and animations made in Blender IDs from 0x8000 up, which the game took for the IDs from 0 up: the beach's
@@ -77,6 +78,12 @@ internal sealed class AnimationIds
     private sealed class Plan
     {
         private readonly HashSet<UInt32> _reserved;
+        // The ID worked out in the fixed order for each animation of the OGIs that can't keep its own and got none, given once a chunk asks
+        // for the animation: only what chunks have takes the table's room
+        private readonly Dictionary<string, UInt32> _slots = new();
+        private readonly HashSet<UInt32> _slotted = [];
+        // Where the next one is looked for, every ID above it is taken or worked out for an animation
+        private UInt32 _next = TableSize;
 
         public Plan(HashSet<UInt32> reserved)
         {
@@ -91,8 +98,33 @@ internal sealed class AnimationIds
 
         public bool CanKeep(string key, UInt32 own) => own < TableSize && _reserved.Contains(own) && (!Holders.TryGetValue(own, out var holder) || holder == key);
 
-        // The ID of an animation that can't keep the one its OGI has it by: the one it got first, else the highest no OGI's animation has and
-        // no other animation got
+        // The ID worked out for the animation, while no other animation got it
+        public UInt32? SlotOf(string key) => _slots.TryGetValue(key, out var slot) && (!Holders.TryGetValue(slot, out var holder) || holder == key) ? slot : null;
+
+        // Works out the ID an animation of the OGIs gets by the IDs it can't keep, when it got none: the highest one no OGI's animation has, no
+        // animation got and none was worked out for. None once the table has no room left
+        public void AddSlot(string key)
+        {
+            if (Homes.ContainsKey(key) || _slots.ContainsKey(key))
+            {
+                return;
+            }
+
+            while (_next > 0)
+            {
+                var id = --_next;
+                if (IsFree(id))
+                {
+                    _slots[key] = id;
+                    _slotted.Add(id);
+                    return;
+                }
+            }
+        }
+
+        // The ID of an animation that can't keep the one its OGI has it by: the one it got first, the one worked out for it, else the highest
+        // one no OGI's animation has, no animation got and none was worked out for, else (the table has no room for every animation of the
+        // OGIs) the one worked out for the animation last in the fixed order that no chunk asked for yet
         public UInt32? Other(string key)
         {
             if (Homes.TryGetValue(key, out var home))
@@ -100,9 +132,22 @@ internal sealed class AnimationIds
                 return home;
             }
 
+            if (SlotOf(key) is { } slot)
+            {
+                return slot;
+            }
+
             for (var id = (UInt32)TableSize; id-- > 0;)
             {
-                if (!_reserved.Contains(id) && !Holders.ContainsKey(id))
+                if (IsFree(id))
+                {
+                    return id;
+                }
+            }
+
+            for (var id = 0U; id < TableSize; id++)
+            {
+                if (_slotted.Contains(id) && !IsTaken(id))
                 {
                     return id;
                 }
@@ -111,18 +156,26 @@ internal sealed class AnimationIds
             return null;
         }
 
-        public void Hold(string key, UInt32 id)
+        // An ID one of the OGIs' animations has is its own, a home is what its animation gets by the IDs it can't keep
+        public void Hold(string key, UInt32 id, bool isHome)
         {
             Debug.Assert(!Holders.TryGetValue(id, out var holder) || holder == key, $"ID {id:X} is another animation's");
             Holders[id] = key;
-            Homes.TryAdd(key, id);
+            if (isHome)
+            {
+                Homes.TryAdd(key, id);
+            }
         }
 
         public void Give(string key, UInt32 own, UInt32 id)
         {
             Ids[(key, own)] = id;
-            Hold(key, id);
+            Hold(key, id, true);
         }
+
+        private bool IsTaken(UInt32 id) => _reserved.Contains(id) || Holders.ContainsKey(id);
+
+        private bool IsFree(UInt32 id) => !IsTaken(id) && !_slotted.Contains(id);
     }
 
     // An OGI's file's animations when it was this long and written then
@@ -234,8 +287,8 @@ internal sealed class AnimationIds
 
     /// <summary>
     /// The ID the animation of the key (<see cref="KeyOf(AnimationData)"/>) gets by the ID its OGI has it by: the one it got before, the
-    /// OGI's own when the animation keeps it, else the one it got by another ID or the highest no OGI's animation has and no other animation
-    /// got
+    /// OGI's own when the animation keeps it, else the one it got by another ID, the one worked out for it in the fixed order or the highest no
+    /// OGI's animation has and no other animation got
     /// </summary>
     /// <param name="own">The ID its OGI has the animation by</param>
     /// <param name="what">The animation, named when the table is full</param>
@@ -273,11 +326,11 @@ internal sealed class AnimationIds
         lock (_lock)
         {
             var plan = Planned();
-            // An animation no OGI has gets what it would be given but a new ID
+            // An animation of the OGIs gets its ID or the one worked out for it, one no OGI has what it would be given but a new ID
             UInt32? given = plan.Ids.TryGetValue((key, own), out var planned) ? planned
                 : plan.CanKeep(key, own) ? own
                 : plan.Homes.TryGetValue(key, out var home) ? home
-                : null;
+                : plan.SlotOf(key);
             return given?.ToString("X") == id;
         }
     }
@@ -335,8 +388,10 @@ internal sealed class AnimationIds
     private Scan Scanned() => _scan ??= ScanOgis(AssetManager.Get().GetAllAssetsOf<OGI>(), null, new Dictionary<string, ScannedFile>(), new Dictionary<string, ScannedFile>());
 
     // An ID builds gave stays the animation's while an OGI has it by that ID, or while no OGI's animation has the ID (the chunks the build
-    // folder has keep theirs until they're built again); then every animation of the OGIs in the fixed order keeps its OGI's ID unless an
-    // animation before it took it, and the ones that can't keep theirs get another
+    // folder has keep theirs until they're built again), one no OGI's animation has being what the animation gets by the IDs it can't keep.
+    // Then every animation of the OGIs in the fixed order keeps its OGI's ID unless an animation before it took it, the first one it keeps
+    // being what it gets by the IDs it can't keep (taken in the given IDs' order it was the lowest, and a copy moved to it in the next build),
+    // and the ones that can't keep theirs and have none get one worked out in the fixed order, given when a chunk asks for them
     private Plan MakePlan()
     {
         var scan = Scanned();
@@ -344,14 +399,13 @@ internal sealed class AnimationIds
         var claimed = scan.Claims.Select(claim => (claim.Own, claim.Key)).ToHashSet();
         foreach (var (id, key) in _given.OrderBy(given => given.Key).ToList())
         {
-            if (id < TableSize && (!scan.Reserved.Contains(id) || claimed.Contains((id, key))))
-            {
-                plan.Hold(key, id);
-            }
-            else
+            if (id >= TableSize || (scan.Reserved.Contains(id) && !claimed.Contains((id, key))))
             {
                 _given.Remove(id);
+                continue;
             }
+
+            plan.Hold(key, id, !scan.Reserved.Contains(id));
         }
 
         var claims = scan.Claims.OrderBy(claim => claim.OfVersion ? 0 : 1).ThenBy(claim => claim.OfTheGame ? 0 : 1).ThenBy(claim => claim.Ogi, StringComparer.Ordinal)
@@ -364,11 +418,15 @@ internal sealed class AnimationIds
             }
         }
 
-        foreach (var claim in claims)
+        foreach (var claim in claims.Where(claim => !plan.Ids.ContainsKey((claim.Key, claim.Own))))
         {
-            if (!plan.Ids.ContainsKey((claim.Key, claim.Own)) && plan.Other(claim.Key) is { } id)
+            if (plan.Homes.TryGetValue(claim.Key, out var home))
             {
-                plan.Give(claim.Key, claim.Own, id);
+                plan.Give(claim.Key, claim.Own, home);
+            }
+            else
+            {
+                plan.AddSlot(claim.Key);
             }
         }
 

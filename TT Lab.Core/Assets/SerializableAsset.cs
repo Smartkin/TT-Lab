@@ -61,11 +61,19 @@ namespace TT_Lab.Assets;
 ///         return AssetData;
 ///     }
 ///
+///     // A slot has one writer: the chunk's first note puts all of them (NotesText.NotesOf, the chunk's resources that are notes), a second
+///     // writer would fail the build. The default chunk has no scenery file
 ///     public override void ResolveChunkResources(ITwinItemFactory factory, ITwinSection section)
 ///     {
-///         if (factory.Chunk is { Scenery: not null } chunk)
+///         if (factory.Chunk is not { Scenery: not null } chunk)
 ///         {
-///             ChunkSlots.Put(chunk, this, ChunkSlot.SceneryUnused(Constants.SCENERY_UNUSED_3_ITEM), GetData().Export(factory));
+///             return;
+///         }
+///
+///         var notes = NotesText.NotesOf(chunk.Chunk);
+///         if (notes.Count > 0 &amp;&amp; notes[0] == this)
+///         {
+///             ChunkSlots.Put(chunk, this, ChunkSlot.SceneryUnused(Constants.SCENERY_UNUSED_3_ITEM), new BaseTwinItem(NotesText.Encode(notes)));
 ///         }
 ///     }
 /// }

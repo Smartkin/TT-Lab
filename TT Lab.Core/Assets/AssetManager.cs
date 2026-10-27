@@ -89,13 +89,18 @@ public class AssetManager
 
     private T RecordAccess<T>(T asset) where T : IAsset
     {
+        RecordDependency(asset);
+        _lookupHook.Value?.Invoke(asset);
+        return asset;
+    }
+
+    // What the build writing a file on this flow depends on
+    private void RecordDependency(IAsset asset)
+    {
         if (!_unrecorded.Value)
         {
             _accessedAssets.Value?.TryAdd(asset, 0);
         }
-
-        _lookupHook.Value?.Invoke(asset);
-        return asset;
     }
 
     private ImmutableList<T> RecordAccess<T>(ImmutableList<T> assets) where T : IAsset
@@ -435,8 +440,8 @@ public class AssetManager
     /// <summary>
     /// The URI of the asset of the type with the game ID (<see cref="IAsset.ID"/>) the requester refers to by it, the way the game finds an
     /// item by its ID: among the assets of the requester's package and the packages it depends on (its own version's first, its chunk's own
-    /// version of an item first, then the requester's folder's), else of the packages depending on it. Recorded like
-    /// <see cref="GetAsset(LabURI)"/>
+    /// version of an item first, then the requester's folder's), else of the packages depending on it. The asset found is recorded like
+    /// <see cref="GetAsset(LabURI)"/>'s, as what the build writing a file on this flow depends on
     /// </summary>
     /// <remarks>
     /// IDs aren't unique: the PS2 and Xbox versions' assets share them, and the game reuses some for other things in other chunks. Links keep
@@ -449,7 +454,15 @@ public class AssetManager
     /// <returns>The URI, <see cref="LabURI.Empty"/> when the requester finds none</returns>
     public LabURI GetUriByTwinId<T>(IAsset requester, UInt32 id, int? layoutId = null) where T : IAsset
     {
-        return GetUriByTwinId(requester.HomePackage(), typeof(T), requester, id, layoutId);
+        var uri = GetUriByTwinId(requester.HomePackage(), typeof(T), requester, id, layoutId);
+        // A build's output depends on the asset found whatever it does with the URI. Creation's lookup hook isn't told: unpacking finds assets
+        // by their IDs for their URIs alone, and imports the internal ones a write reads as it gets them
+        if (IsBuilding && uri != LabURI.Empty && _assets.TryGetValue(uri, out var asset))
+        {
+            RecordDependency(asset);
+        }
+
+        return uri;
     }
 
     // Disallow obtaining URIs by pure strings publicly
@@ -519,19 +532,6 @@ public class AssetManager
     public T GetAsset<T>(LabURI labURI) where T : IAsset
     {
         return (T)GetAsset(labURI);
-    }
-
-    /// <summary>
-    /// The data of the asset the requester finds by its game ID from the package, loaded when it isn't
-    /// (<see cref="GetAsset{T}(LabURI, IAsset, uint)"/>, then <see cref="IAsset.GetData{T}"/>)
-    /// </summary>
-    /// <typeparam name="T">The data's type, which is also the asset type looked for</typeparam>
-    /// <param name="package">The package whose scope it's looked up in</param>
-    /// <param name="requester">The asset referring to it</param>
-    /// <param name="id">The game ID</param>
-    public T GetAssetData<T>(LabURI package, IAsset requester, uint id) where T : AbstractAssetData
-    {
-        return GetAsset(package, typeof(T), requester, id).GetData<T>();
     }
 
     /// <summary>

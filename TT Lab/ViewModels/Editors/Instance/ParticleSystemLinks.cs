@@ -20,21 +20,15 @@ using Twinsanity.AgentLab.Syntax;
 namespace TT_Lab.ViewModels.Editors.Instance;
 
 // Emitters name the particle system they play, their chunk's own or the default chunk's, so a renamed system takes its emitters along:
-// the ones in the same particles as part of the rename's step, and once a renamed system of the default chunk is saved, every other
-// chunk's of the version playing it, off the UI thread and logged when done (collision surfaces keep the default chunk's systems by their
-// index). Scripts and command packs naming the default chunk's systems (Q35) follow a rename in the same pass, found through the link index's
-// names, and the ones naming a system taken out of it, or writing the index of one past it, are told. A system put into a list gets a name no
-// other system of its chunk has, nor a default system's for a level's: it would be played in that one's place. A pasted one keeps its name, a
-// level's own version of a default system
+// the ones in the same particles as part of the rename's step, and once the default chunk's particles are saved with a system renamed,
+// whichever editor saves them, every other chunk's of the version playing it, off the UI thread and logged when done (collision surfaces
+// keep the default chunk's systems by their index). Scripts and command packs naming the default chunk's systems (Q35) follow a rename in the
+// same pass, found through the link index's names, and the ones naming a system taken out of it, or writing the index of one past it, are
+// told. A system put into a list gets a name no other system of its chunk has, nor a default system's for a level's: it would be played in
+// that one's place. A pasted one keeps its name, a level's own version of a default system
 internal sealed class ParticleSystemLinks
 {
     private readonly PropertyGraph.PropertyGraph _graph;
-    // The default chunk's systems renamed since the document was last saved, with the name they had then
-    private readonly Dictionary<ParticleSystem, (string Saved, IAsset Owner)> _renamed = new(ReferenceEqualityComparer.Instance);
-    // The default chunk's systems taken out since the document was last saved, with their name and place
-    private readonly Dictionary<ParticleSystem, (string Name, int Index, IAsset Owner)> _removed = new(ReferenceEqualityComparer.Instance);
-    // The default chunk's systems put in since the document was last saved: nothing saved names them
-    private readonly HashSet<ParticleSystem> _added = new(ReferenceEqualityComparer.Instance);
 
     // The default chunk's particles' systems with their names as their saved file has them, kept at the first change of their names or list,
     // whichever document made it (the particles' editor and the default chunk's scene show the same data), and kept as they're saved by any
@@ -48,16 +42,66 @@ internal sealed class ParticleSystemLinks
 
     static ParticleSystemLinks()
     {
-        DefaultParticles.DataSaved += KeepAsSaved;
+        DefaultParticles.DataSaved += Saved;
     }
 
-    // What's kept of data whose systems changed is what its save wrote; data whose systems never changed is saved as it is
-    private static void KeepAsSaved(DefaultParticleData data, IReadOnlyList<(ParticleSystem System, string Name)> systems)
+    // What the save wrote is kept of data whose systems changed, data whose systems never changed is saved as it is. The systems renamed and
+    // taken out since the data was last saved (its file's against what's written now) are followed in the other chunks and the scripts once
+    // the save is done, whichever editor saved them: the particles' editor and the default chunk's scene share the data, and a rename went
+    // unfollowed when the other one saved it and the one that made it was closed without saving
+    private static void Saved(DefaultParticleData data, IReadOnlyList<(ParticleSystem System, string Name)> systems)
     {
-        if (SavedSystems.TryGetValue(data, out _))
+        if (!SavedSystems.TryGetValue(data, out var before))
         {
-            SavedSystems.AddOrUpdate(data, systems.Select(saved => new SavedSystem(saved.System, saved.Name)).ToArray());
+            return;
         }
+
+        SavedSystems.AddOrUpdate(data, systems.Select(saved => new SavedSystem(saved.System, saved.Name)).ToArray());
+        var written = new Dictionary<ParticleSystem, string>(ReferenceEqualityComparer.Instance);
+        foreach (var (system, name) in systems)
+        {
+            written.TryAdd(system, name);
+        }
+
+        // Emitters play the first system of a name, a later one of the name renamed takes nothing along (scripts write a name two systems
+        // have by its index)
+        var renames = new Dictionary<string, string>(StringComparer.Ordinal);
+        var removed = new List<(string Name, int Index)>();
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        for (var index = 0; index < before.Length; index++)
+        {
+            var (system, name) = before[index];
+            var isFirstOfItsName = names.Add(name);
+            if (!written.TryGetValue(system, out var now))
+            {
+                removed.Add((name, index));
+            }
+            else if (isFirstOfItsName && now != name)
+            {
+                renames[name] = now;
+            }
+        }
+
+        if (renames.Count == 0 && removed.Count == 0)
+        {
+            return;
+        }
+
+        // Once the save is done (a document saves its other changed assets after the particles): what's renamed in open documents is a step
+        // of its own there
+        var defaults = data.GetOwner();
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (renames.Count > 0)
+            {
+                _ = RenameEverywhereAsync(defaults, renames);
+            }
+
+            if (removed.Count > 0)
+            {
+                _ = TellScriptsOfRemovedAsync(defaults, removed);
+            }
+        });
     }
 
     public ParticleSystemLinks(PropertyGraph.PropertyGraph graph)
@@ -127,22 +171,6 @@ internal sealed class ParticleSystemLinks
 
     private static SavedSystem[] SystemsOf(DefaultParticleData data) => data.ParticleSystems.Select(system => new SavedSystem(system, system.Name)).ToArray();
 
-    // The renames of the document made again over the same data, its systems are the same objects
-    public void TakeOver(ParticleSystemLinks other)
-    {
-        foreach (var (system, renamed) in other._renamed)
-        {
-            _renamed.TryAdd(system, renamed);
-        }
-
-        foreach (var (system, removed) in other._removed)
-        {
-            _removed.TryAdd(system, removed);
-        }
-
-        _added.UnionWith(other._added);
-    }
-
     private void OnChanged(PropertyChange change)
     {
         KeepSavedSystems(change);
@@ -155,23 +183,9 @@ internal sealed class ParticleSystemLinks
         {
             Renamed(change.Node, system, change.OldValue as string ?? string.Empty, change.NewValue as string ?? string.Empty);
         }
-        else if (change is { Kind: PropertyChangeKind.Insert, NewValue: ParticleSystem added })
+        else if (change is { Kind: PropertyChangeKind.Insert, NewValue: ParticleSystem added } && !_graph.IsReplaying)
         {
-            // Put back, it's not taken out any more; else it's new
-            if (!_removed.Remove(added) && change.Node.Parent?.GetValue() is DefaultParticleData)
-            {
-                _added.Add(added);
-            }
-
-            if (!_graph.IsReplaying)
-            {
-                NameAdded(change.Node.Children[change.Index], added);
-            }
-        }
-        else if (change is { Kind: PropertyChangeKind.Remove, OldValue: ParticleSystem taken } && change.Node.Parent?.GetValue() is DefaultParticleData data
-                 && !_added.Remove(taken))
-        {
-            _removed.TryAdd(taken, (taken.Name, change.Index, data.GetOwner()));
+            NameAdded(change.Node.Children[change.Index], added);
         }
     }
 
@@ -218,11 +232,6 @@ internal sealed class ParticleSystemLinks
         if (DataNodeOf(node) is not { } dataNode || dataNode.GetValue() is not ParticleData data)
         {
             return;
-        }
-
-        if (data is DefaultParticleData)
-        {
-            _renamed.TryAdd(system, (from, data.GetOwner()));
         }
 
         // Undo and redo put the emitters back with the name
@@ -293,29 +302,6 @@ internal sealed class ParticleSystemLinks
         }
 
         return null;
-    }
-
-    /// <summary>
-    /// The document got saved: the other chunks' emitters of the default chunk's renamed systems follow them
-    /// </summary>
-    public void Saved()
-    {
-        // A system renamed and then taken out is named by its saved name in scripts
-        var removed = _removed.Select(pair => (Name: _renamed.TryGetValue(pair.Key, out var renaming) ? renaming.Saved : pair.Value.Name, pair.Value.Index, pair.Value.Owner)).ToList();
-        var renamed = _renamed.Where(pair => pair.Key.Name != pair.Value.Saved && !_removed.ContainsKey(pair.Key) && !_added.Contains(pair.Key)).GroupBy(pair => pair.Value.Owner)
-            .Select(group => (Defaults: group.Key, Renames: group.ToDictionary(pair => pair.Value.Saved, pair => pair.Key.Name))).ToList();
-        _renamed.Clear();
-        _removed.Clear();
-        _added.Clear();
-        foreach (var (defaults, renames) in renamed)
-        {
-            _ = RenameEverywhereAsync(defaults, renames);
-        }
-
-        foreach (var group in removed.GroupBy(entry => entry.Owner))
-        {
-            _ = TellScriptsOfRemovedAsync(group.Key, group.Select(entry => (entry.Name, entry.Index)).ToList());
-        }
     }
 
     private static async Task RenameEverywhereAsync(IAsset defaults, IReadOnlyDictionary<string, string> renames)

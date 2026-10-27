@@ -240,4 +240,62 @@ public sealed class PluginLinksTests : IDisposable
 
         Assert.Contains(Path.GetFullPath(basket.FullDataPath), written.Select(Path.GetFullPath));
     }
+
+    // What a plugin's extractor throws is told once naming the plugin and the function (PluginCallbacks) and costs that call alone: the index
+    // reads the holders on, TT Lab's and the other extractors' links of them indexed, and a query lists the other extractors' places. Its
+    // holders were warned of one by one without the plugin's name, and a Locate throwing more than a file's error failed the query
+    [Fact]
+    public async Task WhatAPluginsExtractorThrowsIsToldOnceNamingThePlugin()
+    {
+        var broken = new PluginInfo("tests.brokenlinks", "Broken links", "1.0.0", 1, string.Empty, PluginSource.Installed);
+        var told = new List<string>();
+        void Listen(string line, Log.LogType type)
+        {
+            if (type == Log.LogType.Error && line.Contains(broken.ToString()))
+            {
+                lock (told)
+                {
+                    told.Add(line[line.IndexOf(broken.ToString(), StringComparison.Ordinal)..]);
+                }
+            }
+        }
+
+        using (ExtensionLedger.EnterScope(broken))
+        {
+            LinkExtractors.Register("tests.brokenlinks/links", new ThrowingExtractor());
+        }
+
+        Log.LineWritten += Listen;
+        try
+        {
+            var mine = AddPackage("Mine");
+            var wumpa = AddObject("WUMPA", mine);
+            var basket = AddList("TestLinkList", "Basket", mine, Lines(wumpa.URI));
+            var crate = AddList("TestLinkList", "Crate", mine, Lines(wumpa.URI));
+            await StartIndex();
+
+            var usages = await _index!.UsagesOf([wumpa.URI]);
+
+            Assert.Equal([basket.URI.ToString(), crate.URI.ToString()], usages.Select(usage => usage.Holder).Distinct().Order(StringComparer.Ordinal));
+            lock (told)
+            {
+                Assert.Equal(["Broken links (tests.brokenlinks 1.0.0): Extract of the link extractor tests.brokenlinks/links failed: No links today",
+                    "Broken links (tests.brokenlinks 1.0.0): Locate of the link extractor tests.brokenlinks/links failed: No places today"], told);
+            }
+        }
+        finally
+        {
+            Log.LineWritten -= Listen;
+            ExtensionLedger.Revoke(broken);
+        }
+    }
+
+    private sealed class ThrowingExtractor : ILinkExtractor
+    {
+        public bool Reads(LinkHolder holder) => holder.Asset != null;
+
+        public void Extract(LinkHolder holder, LinkSink sink) => throw new InvalidOperationException("No links today");
+
+        public IEnumerable<LinkLocation> Locate(LinkHolder holder) => throw new InvalidOperationException("No places today");
+    }
 }

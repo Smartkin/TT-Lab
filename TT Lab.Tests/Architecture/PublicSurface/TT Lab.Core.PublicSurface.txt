@@ -30,7 +30,6 @@ public T TT_Lab.Assets.AssetManager.GetAsset<T>(TT_Lab.Assets.LabURI) where T : 
 public T TT_Lab.Assets.AssetManager.GetAsset<T>(TT_Lab.Assets.LabURI, TT_Lab.Assets.IAsset, uint) where T : TT_Lab.Assets.IAsset
 public TT_Lab.Assets.IAsset TT_Lab.Assets.AssetManager.GetAsset(TT_Lab.Assets.LabURI)
 public T TT_Lab.Assets.AssetManager.GetAssetData<T>(TT_Lab.Assets.LabURI) where T : TT_Lab.AssetData.AbstractAssetData
-public T TT_Lab.Assets.AssetManager.GetAssetData<T>(TT_Lab.Assets.LabURI, TT_Lab.Assets.IAsset, uint) where T : TT_Lab.AssetData.AbstractAssetData
 public TT_Lab.AssetData.AbstractAssetData TT_Lab.Assets.AssetManager.GetAssetData(TT_Lab.Assets.LabURI)
 public System.Collections.Immutable.ImmutableList<TT_Lab.Assets.IAsset> TT_Lab.Assets.AssetManager.GetAssets()
 public System.Collections.Immutable.ImmutableList<T> TT_Lab.Assets.AssetManager.GetAssetsInScopeOf<T>(TT_Lab.Assets.IAsset) where T : TT_Lab.Assets.IAsset

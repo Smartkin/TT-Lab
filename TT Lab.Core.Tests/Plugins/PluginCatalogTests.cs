@@ -73,6 +73,37 @@ public sealed class PluginCatalogTests : IDisposable
         Assert.Empty(catalog.Settings.Remove);
     }
 
+    // TT Lab changes its current folder, a development folder is a full path: a relative one is left out, named in a warning
+    [Fact]
+    public void ARelativeDevelopmentFolderIsLeftOutWithAWarning()
+    {
+        var relative = Path.Combine("plugins", $"relative-{Guid.NewGuid():N}");
+        var warnings = new List<string>();
+        void Listen(string line, Log.LogType type)
+        {
+            if (type == Log.LogType.Warning && line.Contains(relative))
+            {
+                lock (warnings)
+                {
+                    warnings.Add(line);
+                }
+            }
+        }
+
+        Log.LineWritten += Listen;
+        try
+        {
+            Assert.Equal([_development.Path], PluginLocations.DevelopmentFolders($"{relative}{Path.PathSeparator}{_development.Path}"));
+            Assert.Equal([_development.Path], PluginLocations.DevelopmentFolders($"{_development.Path}{Path.PathSeparator}{relative}"));
+        }
+        finally
+        {
+            Log.LineWritten -= Listen;
+        }
+
+        Assert.Contains(PluginLocations.DevelopmentVariable, Assert.Single(warnings));
+    }
+
     // A plugin that isn't loaded goes at once
     [Fact]
     public void UninstallingAPluginThatIsntLoadedDeletesIt()

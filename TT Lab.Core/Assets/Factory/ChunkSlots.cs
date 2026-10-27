@@ -81,13 +81,22 @@ public static class ChunkSlots
     /// chunk has a <see cref="ChunkBuild"/> of its own
     /// </summary>
     /// <example>
-    /// A plugin's asset putting its data's bytes into the scenery's unused item 3:
+    /// A plugin's notes, every note of a chunk in its scenery's unused item 3: a chunk can have several, so its first note puts them all
+    /// (a slot has one writer, a second <c>Put</c> of the slot fails the build):
     /// <code>
     /// public override void ResolveChunkResources(ITwinItemFactory factory, ITwinSection section)
     /// {
-    ///     if (factory.Chunk is { Scenery: not null } chunk)
+    ///     if (factory.Chunk is not { Scenery: not null } chunk)
     ///     {
-    ///         ChunkSlots.Put(chunk, this, ChunkSlot.SceneryUnused(Constants.SCENERY_UNUSED_3_ITEM), new BaseTwinItem(bytes));
+    ///         return;
+    ///     }
+    ///
+    ///     var assets = AssetManager.Get();
+    ///     var notes = chunk.Chunk.ChunkResources.Where(assets.DoesAssetExist).Select(assets.GetAsset).OfType&lt;Note&gt;().ToList();
+    ///     if (notes[0] == this)
+    ///     {
+    ///         // Encode: the notes' texts as the plugin's bytes
+    ///         ChunkSlots.Put(chunk, this, ChunkSlot.SceneryUnused(Constants.SCENERY_UNUSED_3_ITEM), new BaseTwinItem(Encode(notes)));
     ///     }
     /// }
     /// </code>

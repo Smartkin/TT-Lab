@@ -461,4 +461,44 @@ public sealed class ParticleSystemNameTests : IDisposable
 
         Assert.Equal(["BLAZE"], ((IAsset)cave).GetData<ParticleData>().ParticleInstances.Select(emitter => emitter.Name));
     }
+
+    // The particles' editor and the default chunk's scene share the data: a rename made in one and saved by the other is followed, the one that
+    // made it closed without saving. Only the renaming document's save followed it, and the scripts and the other chunks' emitters kept a name
+    // nothing had
+    [AvaloniaFact]
+    public async Task ARenameSavedByTheOtherEditorIsFollowed()
+    {
+        var defaults = AddDefaults("FIRE", "SPARK");
+        defaults.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+        var cave = AddChunkParticles("Cave Particles", [], ["FIRE"]);
+        Unload(cave);
+        var shell = _project.Add(new GameObject(), "SHELL", 0x102, _project.Project.Ps2Package);
+        shell.SetData(new GameObjectData(shell) { Name = "SHELL", BehaviourPack = Pack });
+        Unload(shell);
+        var index = await StartIndex();
+        try
+        {
+            var renaming = new DocumentViewModel(defaults);
+            renaming.Initialize();
+            var saving = new DocumentViewModel(defaults);
+            saving.Initialize();
+            renaming.PropertyGraph.Find("Root.AssetData.ParticleSystems[0].Name")!.SetValue("BLAZE");
+
+            saving.Save();
+            renaming.Close();
+            saving.Close();
+
+            for (var wait = 0; wait < 200 && !(File.ReadAllText(shell.FullDataPath).Contains("system = BLAZE") && File.ReadAllText(cave.FullDataPath).Contains("\"BLAZE\"")); wait++)
+            {
+                await Task.Delay(50);
+            }
+
+            Assert.Equal(Pack.Replace("system = FIRE", "system = BLAZE"), ((IAsset)shell).GetData<GameObjectData>().BehaviourPack);
+            Assert.Equal(["BLAZE"], ((IAsset)cave).GetData<ParticleData>().ParticleInstances.Select(emitter => emitter.Name));
+        }
+        finally
+        {
+            index.Stop();
+        }
+    }
 }
