@@ -107,7 +107,7 @@ public sealed class ModExportRoundTripTests : IDisposable
         Assert.True(change.Done, string.Join("; ", change.Problems));
         var project = (TT_Lab.Project.Project)player.Manager.OpenedProject!;
         Assert.Equal("smartkin.moon", Assert.Single(project.Mods).Id);
-        // The author's build read no data either: the mod's texture's ID is the hash of its file, loaded or not (ModNames.HasModsFile)
+        // The author's build read no data either: the mod's texture's ID is the hash of its file, loaded or not (SerializableAsset.GetDataHash)
         Assert.Equal(built, TestFolders.Files(project.BuildFiles(GamePlatform.PS2, CancellationToken.None)));
         var assets = project.AssetManager;
         Assert.Equal(moon, ((IAsset)assets.GetAsset(new LabURI(material))).GetData<MaterialData>().Shaders[0].TextureId.ToString());
@@ -238,9 +238,9 @@ public sealed class ModExportRoundTripTests : IDisposable
         }
     }
 
-    // Loaded data's text hashes to other IDs than its file, and the author's session has other data loaded than a player's: a mod's data is
-    // hashed as its file whatever is loaded, and the IDs of the game's data the mod's mesh is drawn with stay as they were taken, so the IDs
-    // are the same with the author's scene open from before the first export (their IDs taken without the mod's names) and with a player's
+    // Loaded data's text hashed to other IDs than its file, and the author's session has other data loaded than a player's: data is hashed as
+    // its file whatever is loaded, a mod's as the mod has it, so the IDs are the same with the author's scene open from before the first export
+    // (hashed before the mod named anything) and with a player's
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

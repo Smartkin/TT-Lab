@@ -350,77 +350,102 @@ public abstract class SerializableAsset : IAsset
         RegenerateUri();
     }
 
-    // The ID made of the asset's data: the CRC32 of its file, or of its loaded data's text and the salt. A data file a mod has is hashed as the
-    // mod has it (the URIs of the packages an export names after the mod renamed, Mods.Export.ModNames) whatever is loaded, so a player's build
-    // and an install give the mod's graphics, and the parts drawing them, the IDs its author's build gives them, whatever their sessions have
-    // loaded (a scene of the chunk open)
+    // The ID made of the asset's data, the same whatever is loaded: the CRC32 of its data file as saved and the salt after it. The file is
+    // hashed as the project's mod has it (the URIs of the packages an export names after the mod renamed, Mods.Export.ModNames), so a player's
+    // build and an install give the mod's graphics, and the parts drawing them, the IDs its author's build gives them. Data with values of a
+    // layer's override (OverrideStore.DataValuesOf) is the text of what its data file and the values make of it, and what has no data file of
+    // its own (internal assets, ones never saved, chunks' views of assets, data never written) its data's text, each with the salt. Kept while
+    // the file, the layers, the names and the salt are as they were. The loaded data's text was hashed while it was loaded, so a build's IDs
+    // depended on what editors and scenes had loaded, and an asset with unsaved edits got the ID of its edits
     internal UInt32 GetDataHash()
     {
         var project = ProjectContext.Current;
         var names = Mods.Export.ModNames.Of(project);
-        var modsFile = ModsFileOf(project, names);
-        if (_dataHash is { } known && known.Holds(names?.Key, modsFile))
+        // The salt of a part of a picture is its URI (PTCData)
+        var salt = names?.Rename(HashSalt) ?? HashSalt;
+        var file = DataFileOf(project);
+        if (_dataHash is { } known && known.Holds(names?.Key, salt, file))
         {
             return known.Value;
         }
 
-        // The salt of a part of a picture is its URI (PTCData)
-        var salt = names?.Rename(HashSalt) ?? HashSalt;
-        var hasValues = project?.Overrides.DataValuesOf(this) is { Count: > 0 };
         UInt32 hashResult;
-        if (modsFile is { } file)
+        if (file is { Values.Count: > 0 })
+        {
+            hashResult = HashWithValues(project!, file, salt);
+        }
+        else if (file != null)
         {
             var data = names != null && Mods.Export.ModNames.Renames(names, project!, this)
                 ? Mods.Export.ModExporter.DataAsExported(names, project!, this, file.Path)
                 : File.ReadAllBytes(file.Path);
-            byte[] salted = salt.Length == 0 ? data : [..data, ..Encoding.UTF8.GetBytes(salt)];
-            hashResult = SharpHash.Base.HashFactory.Checksum.CreateCRC(CRCStandard.CRC32).ComputeBytes(salted).GetUInt32();
+            hashResult = HashOf(data, salt);
         }
         else if (IsLoaded && AssetData != null)
         {
             hashResult = HashOf(AssetData.GetStringified() + salt);
         }
-        // Data with values of an override of the game's asset is what loading it makes of its file, not the file
-        else if (hasValues)
-        {
-            hashResult = HashOf(GetData().GetStringified() + salt);
-            DisposeData();
-        }
         else
         {
-            using var fs = new FileStream(FullDataPath, FileMode.Open, FileAccess.Read);
-            hashResult = SharpHash.Base.HashFactory.Checksum.CreateCRC(CRCStandard.CRC32).ComputeStream(fs).GetUInt32();
+            // An internal asset's data kept in its file while creation doesn't use it (CreationWriter)
+            hashResult = HashOf(File.ReadAllBytes(FullDataPath), salt);
         }
 
-        // The text of an internal asset or of data with values has other assets' hashes, which follow the names. Any other hash stays for the
-        // session, as before mods: worked out again once the names change, it could be of the loaded data where it was of the file
-        _dataHash = new DataHash(hashResult, names?.Key, modsFile != null || IsInternal || hasValues, modsFile);
+        // Another write of a file this recent can keep its length and write time (AssetFileStamps), and the text of data with values has the
+        // hashes of what it links: their hashes aren't kept
+        if (file is not ({ IsRecent: true } or { Values.Count: > 0 }))
+        {
+            _dataHash = new DataHash(hashResult, names?.Key, salt, file);
+        }
+
         return hashResult;
     }
 
-    // The data file a mod has the asset's data in (Mods.Export.ModNames.HasModsFile) with its length and write time, none for data without
-    // a file of its own (internal assets, ones never saved, chunks' views of assets) and data with values of an override, whose hash is of what
-    // loading the file makes of it
-    private ModsFile? ModsFileOf(IProject? project, Mods.Export.PackageRenamer? names)
+    // What the data file and the layers' values make of the data, read on its own whatever is loaded: its text has what it links by their
+    // hashes, which a player's project has the same of as a mod's author's, where the values name them by URIs, the mod's in the player's
+    // project and the author's own in a project that names no mod. Data of a class TT Lab can't tell is its file and the values as their files
+    // keep them
+    private UInt32 HashWithValues(IProject project, DataFile file, string salt)
     {
-        if (project == null || IsInternal || IsUnsaved || OverriddenAsset != null || !Mods.Export.ModNames.HasModsFile(names, project, this)
-            || project.Overrides.DataValuesOf(this) is { Count: > 0 })
+        if (AssetFiles.DataTypeOf(this) is not { } dataType)
+        {
+            return HashOf(File.ReadAllBytes(file.Path), [..file.Values.Select(layer => layer.Data.ToString()), salt]);
+        }
+
+        var data = (AbstractAssetData)Activator.CreateInstance(dataType, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, [this], null)!;
+        data.ReadLayered(file.Path, project.Overrides, file.Values, null);
+        return HashOf(data.GetStringified() + salt);
+    }
+
+    // The data file a data hash is made of: none for data without a file of its own (internal assets, ones never saved, chunks' views of
+    // assets) and data that was never written
+    private DataFile? DataFileOf(IProject? project)
+    {
+        if (project == null || IsInternal || IsUnsaved || OverriddenAsset != null)
         {
             return null;
         }
 
         var path = FullDataPath;
-        var file = new FileInfo(path);
-        return file.Exists ? new ModsFile(path, file.Length, file.LastWriteTimeUtc.Ticks) : null;
+        var info = new FileInfo(path);
+        return info.Exists ? new DataFile(path, info.Length, info.LastWriteTimeUtc, project.Overrides.DataValuesOf(this)) : null;
     }
 
-    private sealed record ModsFile(string Path, long Length, long WriteTicks);
-
-    // A data hash and what it was made of: the names of the project's mod, which it's worked out again for when they change if it follows them,
-    // and a mod's file as it was (saved again after an export, it's of the file the next export writes)
-    private sealed record DataHash(UInt32 Value, string? Names, bool FollowsNames, ModsFile? DataFile)
+    // A data file with its length and write time and the layers with values of its data, which the override store reads anew when their
+    // files change: compared by themselves, a record compares its list as one object
+    private sealed record DataFile(string Path, long Length, DateTime Written, IReadOnlyList<LayerOverride> Values)
     {
-        public bool Holds(string? names, ModsFile? file) => DataFile == file && (!FollowsNames || Names == names);
+        public bool IsRecent => DateTime.UtcNow - Written < AssetFileStamps.SameTickWindow;
+
+        public bool IsSameAs(DataFile other) =>
+            Path == other.Path && Length == other.Length && Written == other.Written && Values.SequenceEqual(other.Values);
+    }
+
+    // A data hash and what it was made of: the names of the project's mod, the salt and the data file as it was
+    private sealed record DataHash(UInt32 Value, string? Names, string Salt, DataFile? File)
+    {
+        public bool Holds(string? names, string salt, DataFile? file) =>
+            Names == names && Salt == salt && (File == null ? file == null : file != null && File.IsSameAs(file));
     }
 
     // The CRC32 of the text's UTF-8 bytes: the ID the build gives loaded data of the text (GetStringified and the salt), and the ID of a
@@ -428,6 +453,20 @@ public abstract class SerializableAsset : IAsset
     internal static UInt32 HashOf(string stringified)
     {
         return SharpHash.Base.HashFactory.Checksum.CreateCRC(CRCStandard.CRC32).ComputeString(stringified, new UTF8Encoding()).GetUInt32();
+    }
+
+    // The CRC32 of the bytes and the texts' UTF-8 bytes after them: the ID made of a data file and its salt
+    internal static UInt32 HashOf(byte[] bytes, params string[] after)
+    {
+        var crc = SharpHash.Base.HashFactory.Checksum.CreateCRC(CRCStandard.CRC32);
+        crc.Initialize();
+        crc.TransformBytes(bytes);
+        foreach (var text in after)
+        {
+            crc.TransformBytes(Encoding.UTF8.GetBytes(text));
+        }
+
+        return crc.TransformFinal().GetUInt32();
     }
 
     /// <inheritdoc/>

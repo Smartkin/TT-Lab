@@ -261,7 +261,8 @@ public sealed class OverrideStoreTests : IDisposable
         Assert.False(BuildCache.Load(project.ProjectPath, project.AssetManager).IsUpToDate(key, [output]));
     }
 
-    // An asset whose ID is its data's hash gets its effective data's: the game's file hashes the game's values
+    // An asset whose ID is its data's hash gets its effective data's: the game's file hashes the game's values. Read from its files whatever is
+    // loaded: the loaded data, unsaved edits included, was hashed while it was loaded
     [Fact]
     public void TheDataHashOfDataWithValuesIsntTheGameFiles()
     {
@@ -274,12 +275,23 @@ public sealed class OverrideStoreTests : IDisposable
 
         var hash = ((IAsset)opened).GetDataHash();
 
-        // What it loaded for the hash is let go of
+        // Nothing is loaded for the hash
         Assert.False(opened.IsLoaded);
         Assert.NotEqual(fileHash, hash);
         var data = ((IAsset)opened).GetData<GameObjectData>();
         Assert.Equal((byte)7, data.ExitPointCount);
         Assert.Equal(SerializableAsset.HashOf(data.GetStringified() + opened.HashSalt), hash);
+        // Loaded with an edit of its own
+        var edited = Reopen().AssetManager.GetAsset<GameObject>(crab.URI);
+        ((IAsset)edited).GetData<GameObjectData>().ExitPointCount = 9;
+        Assert.Equal(hash, ((IAsset)edited).GetDataHash());
+
+        // Other values give another, every time
+        WriteOverride(crab, Values(("AssetData.ExitPointCount", 17)));
+        var other = ((IAsset)Reopen().AssetManager.GetAsset(crab.URI)).GetDataHash();
+        Assert.NotEqual(hash, other);
+        Assert.NotEqual(fileHash, other);
+        Assert.Equal(other, ((IAsset)Reopen().AssetManager.GetAsset(crab.URI)).GetDataHash());
     }
 
     // A project shared without the game's packages needs the version of an asset its package only overrides
