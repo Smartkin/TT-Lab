@@ -16,8 +16,8 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 internal sealed partial class BlueprintViewModel
 {
     // How scripts write a reference place's none and any
-    private const string NoneWord = "none";
-    private const string AnyWord = "any";
+    internal const string NoneWord = "none";
+    internal const string AnyWord = "any";
 
     // What opening what a reference found does, which the tests see: a default particle system in the default chunk's inspector, the rest in
     // its editor

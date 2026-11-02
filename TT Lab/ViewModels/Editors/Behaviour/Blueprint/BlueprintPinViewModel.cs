@@ -199,8 +199,10 @@ internal sealed partial class BlueprintPinViewModel : BlueprintRowViewModel
         }
     }
 
-    // What the reference's box shows: its value as written, none for nothing written
-    public string ReferenceText => Pin.Value ?? NothingChoice;
+    // What the reference's box shows: its value as written; left out, what the game reads there (its place's none, else its any, else 0)
+    // marked so, a child behaviour's none
+    public string ReferenceText => Pin.Value ?? (Key.Name == BlueprintGraph.Child ? NothingChoice
+        : $"{(Pin.Reference?.None != null ? BlueprintViewModel.NoneWord : Pin.Reference?.Any != null ? BlueprintViewModel.AnyWord : "0")} (left out)");
 
     public string ToolTip => _toolTip ??= MakeToolTip();
 

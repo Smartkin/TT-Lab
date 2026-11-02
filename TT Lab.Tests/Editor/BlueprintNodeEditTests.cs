@@ -252,6 +252,25 @@ public sealed class BlueprintNodeEditTests : IDisposable
         WaitFor(() => view.CodeEditor is { } code && code.CaretOffset == start && code.TextArea.IsKeyboardFocusWithin);
     }
 
+    // A reference left out shows what the game reads there, marked so: the place's none, else its any (ModifyCounter's object has no none);
+    // a state without a child behaviour has none
+    [AvaloniaFact]
+    public void AReferenceLeftOutShowsWhatTheGameReadsThere()
+    {
+        var (_, _, view, canvas) = Show(Everything().Replace("{id = any}", "{}"));
+        var counter = Node(canvas, "command:Idle/1/2");
+        canvas.SetUnfolded(counter, true);
+        Reveal(view, counter);
+        var id = counter.PinNamed(BlueprintGraph.ArgumentPin(2, "id"))!;
+        Assert.Null(id.Pin.Value);
+        Assert.Equal("any (left out)", id.ReferenceText);
+        Assert.False(EditorOf(view, id).OpenButton!.IsVisible);
+
+        var child = canvas.Nodes.First(node => node.Kind == BlueprintNodeKind.State && node.PinNamed(BlueprintGraph.Child)!.Pin.Value == null)
+            .PinNamed(BlueprintGraph.Child)!;
+        Assert.Equal(BlueprintPinViewModel.NothingChoice, child.ReferenceText);
+    }
+
     // A wire dragged out of a body's Next lights up the In pins it fits and dims the others; let go on a state's In it goes there, one step;
     // let go on a pin it doesn't fit nothing is wired and the status line says why
     [AvaloniaFact]
