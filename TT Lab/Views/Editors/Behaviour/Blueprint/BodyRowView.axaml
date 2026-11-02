@@ -5,17 +5,17 @@
              xmlns:views="clr-namespace:TT_Lab.Views.Editors.Behaviour.Blueprint"
              x:DataType="blueprint:BodyRowViewModel"
              x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.BodyRowView" x:ClassModifier="internal">
-    <!-- BlueprintMetrics' row: a head of 24, values of 20, a command line of 18 each and 3 above and below. A double click on the head or the
-         values edits them, on the commands edits those (the row's editors, a flyout each) -->
+    <!-- BlueprintMetrics' row: a head of 24, values of 20, a command line of 18 each and 3 above and below. A click on a part of the head, a
+         value or a command types it in its place (a field the view puts there), the comparison and restart are switched by one -->
     <Grid>
         <Border x:Name="Row" Classes="blueprintRow" Classes.picked="{Binding IsSelected}" Classes.highlighted="{Binding IsHighlighted}" Margin="6,0" Padding="0,3">
-            <StackPanel>
+            <StackPanel x:Name="Lines">
                 <Grid x:Name="Head" Height="24" ColumnDefinitions="14,*,Auto,Auto,Auto">
                     <Border x:Name="Handle" Grid.Column="0" Background="Transparent" Cursor="SizeNorthSouth"
                             ToolTip.Tip="Drag it up or down to move the body among the state's bodies">
                         <TextBlock Text="⋮" Classes="blueprintHandle"/>
                     </Border>
-                    <views:CodeLine x:Name="HeadText" Grid.Column="1" Code="{Binding Head}" ToolTip.Tip="{Binding HeadTip}"/>
+                    <views:CodeLine x:Name="HeadText" Grid.Column="1" Code="{Binding Head}" ToolTip.Tip="{Binding HeadTip}" IsVisible="{Binding ShowsHead}"/>
                     <TextBlock Grid.Column="2" Text="{Binding TargetText}" Classes="blueprintDim" Margin="4,0" MaxWidth="110"/>
                     <TextBlock x:Name="Loop" Grid.Column="3" Text="⟲" Classes="blueprintLoop" Classes.restarts="{Binding Restarts}" IsVisible="{Binding IsSelfLoop}"
                                ToolTip.Tip="Jumps to its own state: with restart = true it enters it again, its child behaviour and timer starting over"/>
@@ -24,20 +24,24 @@
                                       ToolTip.Tip="The state the body goes to: drag it onto a card"/>
                 </Grid>
                 <StackPanel x:Name="Values" Height="20" Orientation="Horizontal" Spacing="4" Margin="14,0,0,0" Background="Transparent">
-                    <Border x:Name="WindowChip" Classes="blueprintValue" IsVisible="{Binding Window, Converter={x:Static ObjectConverters.IsNotNull}}"
-                            ToolTip.Tip="The time window in seconds the event conditions read">
+                    <Border x:Name="ThresholdChip" Classes="blueprintValue blueprintEditable" IsVisible="{Binding ShowsThreshold}"
+                            ToolTip.Tip="What the condition's result is compared with: a click types it">
+                        <TextBlock Text="{Binding Threshold}"/>
+                    </Border>
+                    <Border x:Name="WindowChip" Classes="blueprintValue blueprintEditable" IsVisible="{Binding ShowsWindow}"
+                            ToolTip.Tip="The time window in seconds the event conditions read: a click types it">
                         <TextBlock Text="{Binding Window}"/>
                     </Border>
-                    <Border x:Name="WeightChip" Classes="blueprintValue" Classes.unwritten="{Binding IsWeightDefault}"
-                            ToolTip.Tip="What the passing body's result past its threshold is weighed by, 1 / threshold while it isn't written">
+                    <Border x:Name="WeightChip" Classes="blueprintValue blueprintEditable" Classes.unwritten="{Binding IsWeightDefault}" IsVisible="{Binding ShowsWeight}"
+                            ToolTip.Tip="What the passing body's result past its threshold is weighed by, 1 / threshold while it isn't written: a click types it">
                         <TextBlock Text="{Binding Weight}"/>
                     </Border>
-                    <Border Classes="blueprintValue" IsVisible="{Binding Restarts}"
-                            ToolTip.Tip="restart = true: a jump to its own state enters it again">
+                    <Border x:Name="RestartChip" Classes="blueprintValue blueprintSwitch" IsVisible="{Binding Restarts}"
+                            ToolTip.Tip="restart = true: a jump to its own state enters it again. A click takes it off">
                         <TextBlock Text="restart"/>
                     </Border>
                 </StackPanel>
-                <ItemsControl x:Name="Commands" ItemsSource="{Binding Commands}">
+                <ItemsControl x:Name="Commands" ItemsSource="{Binding Commands}" IsVisible="{Binding ShowsCommands}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="blueprint:CommandLineViewModel">
                             <Grid Height="18">
@@ -47,8 +51,10 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock x:Name="MoreText" Height="18" Margin="14,0,0,0" Text="{Binding More}" Classes="blueprintDim"
-                           IsVisible="{Binding More, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                <Border x:Name="More" Height="18" Margin="13,0,0,0" HorizontalAlignment="Left" Classes="blueprintEditable" IsVisible="{Binding ShowsMore}"
+                        ToolTip.Tip="A click types every command">
+                    <TextBlock x:Name="MoreText" Text="{Binding More}" Classes="blueprintDim"/>
+                </Border>
             </StackPanel>
         </Border>
         <Border Classes="blueprintMark" Classes.error="{Binding HasErrors}" Classes.warning="{Binding HasWarnings}" Margin="6,0"/>

@@ -187,16 +187,17 @@ internal sealed class LazyCard : Decorator
         }
     }
 
+    // What's typed in place on the card is typed on its view
     private static bool IsEdited(StateCardViewModel card)
     {
-        if (card.IsRenaming || card.IsPickingChild || card.IsPickingCondition || card.IsPacketExpanded)
+        if (card.IsRenaming || card.Editing != null || card.IsPacketExpanded)
         {
             return true;
         }
 
         foreach (var row in card.Rows)
         {
-            if (row.Editor != null)
+            if (row.Editing != null)
             {
                 return true;
             }
@@ -234,7 +235,7 @@ internal sealed class LazyCard : Decorator
 
     private void OnRowChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(BodyRowViewModel.Editor) && sender is BodyRowViewModel { Editor: not null })
+        if (e.PropertyName == nameof(BodyRowViewModel.Editing) && sender is BodyRowViewModel { Editing: not null })
         {
             Make();
             return;

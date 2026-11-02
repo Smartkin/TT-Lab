@@ -102,6 +102,16 @@
         <Style Selector="Border.blueprintValue.unwritten > TextBlock">
             <Setter Property="Foreground" Value="#FF6A6A78"/>
         </Style>
+        <!-- A part a click types in its place (or switches) outlined under the pointer while its card can be edited, the outline outside it so
+             the card keeps its sizes (a body's head and command lines draw theirs, CodeLine) -->
+        <Style Selector="Grid.editableCard Border.blueprintEditable:pointerover">
+            <Setter Property="BoxShadow" Value="0 0 0 1 #A0B4B4CC"/>
+            <Setter Property="Cursor" Value="Ibeam"/>
+        </Style>
+        <Style Selector="Grid.editableCard Border.blueprintSwitch:pointerover">
+            <Setter Property="BoxShadow" Value="0 0 0 1 #A0B4B4CC"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
         <Style Selector="views|CodeLine">
             <Setter Property="FontSize" Value="12"/>
         </Style>

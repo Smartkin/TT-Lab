@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nodify;
@@ -21,7 +22,8 @@ using Twinsanity.AgentLab.Syntax;
 namespace TT_Lab.Tests.Support;
 
 // Behaviour graphs' editors of a test project shown in a window with their blueprints, and what the blueprint tests drive them with: clicks
-// and drags by what the compositor got last, the canvas's containers and their controls, the history's steps
+// and drags by what the compositor got last (at a character of a card's text too), keys, menus, the canvas's containers and their controls,
+// the history's steps
 internal sealed class BlueprintEditors : IDisposable
 {
     private readonly string _mode = Preferences.GetPreference<string>(UiPreferences.BehaviourEditorMode);
@@ -210,33 +212,111 @@ internal sealed class BlueprintEditors : IDisposable
     public void Click(Visual control, MouseButton button = MouseButton.Left, RawInputModifiers modifiers = RawInputModifiers.None)
     {
         Render();
-        var place = Middle(control);
+        ClickAt(Middle(control), button, modifiers);
+    }
+
+    // A click at a place of the window, the pointer moved there first like a mouse's: what it was over before (a tooltip it opened) doesn't
+    // take the click
+    public void ClickAt(Point place, MouseButton button = MouseButton.Left, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        Render();
+        Window.MouseMove(place, modifiers);
+        Render();
         Window.MouseDown(place, button, modifiers);
         Window.MouseUp(place, button, modifiers);
         Render();
     }
 
-    // Two clicks in a row at the control's middle, a double click to the gestures
-    public void DoubleClick(Visual control)
+    // Where a click puts the caret before a character of a text (one past its last for its end): just right of where the character starts
+    public Point CaretPlace(TextBlock text, int index)
     {
         Render();
-        var place = Middle(control);
-        Window.MouseDown(place, MouseButton.Left);
-        Window.MouseUp(place, MouseButton.Left);
+        var at = text.TextLayout.HitTestTextPosition(index);
+        return text.TranslatePoint(new Point(at.X + 1 + text.Padding.Left, at.Center.Y + text.Padding.Top), Window)!.Value;
+    }
+
+    // A place of a card that picks it, no part of it: its top padding
+    public Point CardPlace(Visual view, object card)
+    {
         Render();
-        Window.MouseDown(place, MouseButton.Left);
-        Window.MouseUp(place, MouseButton.Left);
+        var border = Within<Border>(view, card, border => border.Name == "Card");
+        return border.TranslatePoint(new Point(border.Bounds.Width / 2, 4), Window)!.Value;
+    }
+
+    // A place of the canvas below the cards, away from the minimap
+    public Point CanvasPlace(BehaviourEditorView view)
+    {
+        Render();
+        var canvas = view.Blueprint.Editor;
+        return canvas.TranslatePoint(new Point(40, canvas.Bounds.Height - 40), Window)!.Value;
+    }
+
+    // The menu right clicking at the place opens, the one open before closed first
+    public ContextMenu RightClickAt(BehaviourEditorView view, Point place)
+    {
+        var before = view.Blueprint.Menu;
+        before?.Close();
+        ClickAt(place, MouseButton.Right);
+        var menu = view.Blueprint.Menu;
+        Assert.True(menu != null && menu != before, $"Right clicking at {place} opened no menu");
+        return menu!;
+    }
+
+    public ContextMenu RightClick(BehaviourEditorView view, Visual control) => RightClickAt(view, Middle(control));
+
+    public static MenuItem ItemOf(ContextMenu menu, params string[] path)
+    {
+        var items = menu.ItemsSource!.Cast<object>().ToList();
+        MenuItem? item = null;
+        foreach (var header in path)
+        {
+            item = items.OfType<MenuItem>().FirstOrDefault(candidate => candidate.Header as string == header);
+            Assert.True(item != null, $"The menu has no {header}: {string.Join(", ", items.OfType<MenuItem>().Select(candidate => candidate.Header))}");
+            items = item!.ItemsSource?.Cast<object>().ToList() ?? [];
+        }
+
+        return item!;
+    }
+
+    public static void Choose(ContextMenu menu, params string[] path)
+    {
+        var item = ItemOf(menu, path);
+        Assert.True(item.IsEnabled, $"{item.Header} is disabled: {ToolTip.GetTip(item)}");
+        menu.Close();
+        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Render();
     }
 
-    // A click on a control of a popup (a flyout's), through the top level it's in
-    public static void ClickIn(Control control)
+    // A key pressed in the window, which goes to what has the focus
+    public void Press(Key key, RawInputModifiers modifiers = RawInputModifiers.None)
     {
+        var physical = key switch
+        {
+            Key.Enter => PhysicalKey.Enter,
+            Key.Escape => PhysicalKey.Escape,
+            Key.Z => PhysicalKey.Z,
+            Key.Y => PhysicalKey.Y,
+            Key.Space => PhysicalKey.Space,
+            Key.Tab => PhysicalKey.Tab,
+            Key.F12 => PhysicalKey.F12,
+            Key.Delete => PhysicalKey.Delete,
+            Key.F2 => PhysicalKey.F2,
+            Key.Home => PhysicalKey.Home,
+            Key.Back => PhysicalKey.Backspace,
+            _ => throw new ArgumentOutOfRangeException(nameof(key))
+        };
+        Window.KeyPress(key, modifiers, physical, null);
         Render();
-        var root = TopLevel.GetTopLevel(control) ?? throw new InvalidOperationException($"{control} isn't shown");
-        var place = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), root)!.Value;
-        root.MouseDown(place, MouseButton.Left);
-        root.MouseUp(place, MouseButton.Left);
+    }
+
+    // Text typed a character at a time into what has the focus
+    public void TypeKeys(string text)
+    {
+        foreach (var character in text)
+        {
+            Window.KeyTextInput(character.ToString());
+        }
+
         Render();
     }
 
@@ -250,6 +330,8 @@ internal sealed class BlueprintEditors : IDisposable
 
     public void Drag(Point from, Point to)
     {
+        Window.MouseMove(from);
+        Render();
         Window.MouseDown(from, MouseButton.Left);
         Window.MouseMove(from + (to - from) / 4);
         Window.MouseMove(to);

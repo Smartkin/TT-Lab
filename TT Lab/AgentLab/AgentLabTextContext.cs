@@ -122,13 +122,32 @@ internal sealed class AgentLabTextContext
         return Of(change.NewScript, ValueOf(BodyOf(change.NewScript, state, body), value)!);
     }
 
-    private static BodySyntax BodyOf(AgentLabScript script, string state, int body)
+    // The condition's call of an 'if' body put into the state, where the blueprint's edit puts it (BehaviourEdits.AddBody, after its last body)
+    public static AgentLabTextContext ForNewBody(AgentLabScript script, string state)
     {
-        if (script.Behaviour?.FindState(state) is not { } found)
+        var change = BehaviourEdits.AddBody(script, state, BodyKind.If, Placeholder);
+        return Of(change.NewScript, StateOf(change.NewScript, state).Bodies[^1].Condition!);
+    }
+
+    // The object slot a state runs, [UseObjectSlot(slot)]: where it's written, else where the blueprint's edit writes it
+    // (BehaviourEdits.SetObjectSlot)
+    public static AgentLabTextContext ForObjectSlot(AgentLabScript script, string state)
+    {
+        if (StateOf(script, state).ObjectSlot?.ValueSpan is { } span)
         {
-            throw new AgentLabEditException($"The script has no state {state}");
+            return Around(script.Text, span);
         }
 
+        var change = BehaviourEdits.SetObjectSlot(script, state, Placeholder);
+        return Around(change.NewText, StateOf(change.NewScript, state).ObjectSlot!.ValueSpan!.Value);
+    }
+
+    private static StateSyntax StateOf(AgentLabScript script, string state) =>
+        script.Behaviour?.FindState(state) ?? throw new AgentLabEditException($"The script has no state {state}");
+
+    private static BodySyntax BodyOf(AgentLabScript script, string state, int body)
+    {
+        var found = StateOf(script, state);
         if (body < 0 || body >= found.Bodies.Count)
         {
             throw new AgentLabEditException($"{state} has {found.Bodies.Count} bodies, none at {body}");

@@ -24,10 +24,11 @@ using static TT_Lab.Tests.Support.BlueprintEditors;
 namespace TT_Lab.Tests.Editor;
 
 // The blueprint's edits of a graph's structure through its canvas, each one step of the document's history named after it, which undo takes
-// back and redo brings again: states added on the canvas and named on their cards, taken out with Delete (the start state after asking),
-// wired by dragging a row's pin onto a card, bodies changed through a row's menu and moved by its handle, a state's flags, bodies, child
-// behaviour and control packet through its card's menu and editors, frames and notes, arranging and the priorities. Saving writes the
-// script and its layout, and a game's graph's layout goes back to the game's
+// back and redo brings again: states added on the canvas and named on their cards (a click on a name types it in its place), taken out with
+// Delete (the start state after asking), wired by dragging a row's pin onto a card, bodies changed through a row's menu and moved by its
+// handle, a state's flags, bodies, child behaviour, object slot and control packet through its card's menu and its parts typed in their
+// place, frames and notes, arranging and the priorities. Saving writes the script and its layout, and a game's graph's layout goes back to
+// the game's
 [Collection(ProjectCollection.Name)]
 public sealed class BlueprintStructureEditTests : IDisposable
 {
@@ -103,20 +104,7 @@ public sealed class BlueprintStructureEditTests : IDisposable
         }
     }
 
-    private void Press(Key key, RawInputModifiers modifiers = RawInputModifiers.None)
-    {
-        var physical = key switch
-        {
-            Key.Delete => PhysicalKey.Delete,
-            Key.Enter => PhysicalKey.Enter,
-            Key.Escape => PhysicalKey.Escape,
-            Key.F2 => PhysicalKey.F2,
-            Key.Home => PhysicalKey.Home,
-            _ => throw new ArgumentOutOfRangeException(nameof(key))
-        };
-        Editors.Window.KeyPress(key, modifiers, physical, null);
-        Render();
-    }
+    private void Press(Key key, RawInputModifiers modifiers = RawInputModifiers.None) => Editors.Press(key, modifiers);
 
     private void TypeText(string text)
     {
@@ -124,44 +112,12 @@ public sealed class BlueprintStructureEditTests : IDisposable
         Render();
     }
 
-    // The menu right clicking at the place opens, the one open before closed first
-    private ContextMenu RightClickAt(BehaviourEditorView view, Point place)
-    {
-        var before = view.Blueprint.Menu;
-        before?.Close();
-        Render();
-        Editors.Window.MouseDown(place, MouseButton.Right);
-        Editors.Window.MouseUp(place, MouseButton.Right);
-        Render();
-        var menu = view.Blueprint.Menu;
-        Assert.True(menu != null && menu != before, $"Right clicking at {place} opened no menu");
-        return menu!;
-    }
+    private ContextMenu RightClickAt(BehaviourEditorView view, Point place) => Editors.RightClickAt(view, place);
 
-    private ContextMenu RightClick(BehaviourEditorView view, Visual control) => RightClickAt(view, Editors.Middle(control));
+    private ContextMenu RightClick(BehaviourEditorView view, Visual control) => Editors.RightClick(view, control);
 
-    private static MenuItem ItemOf(ContextMenu menu, params string[] path)
-    {
-        var items = menu.ItemsSource!.Cast<object>().ToList();
-        MenuItem? item = null;
-        foreach (var header in path)
-        {
-            item = items.OfType<MenuItem>().FirstOrDefault(candidate => candidate.Header as string == header);
-            Assert.True(item != null, $"The menu has no {header}: {string.Join(", ", items.OfType<MenuItem>().Select(candidate => candidate.Header))}");
-            items = item!.ItemsSource?.Cast<object>().ToList() ?? [];
-        }
-
-        return item!;
-    }
-
-    private static void Choose(ContextMenu menu, params string[] path)
-    {
-        var item = ItemOf(menu, path);
-        Assert.True(item.IsEnabled, $"{item.Header} is disabled: {ToolTip.GetTip(item)}");
-        menu.Close();
-        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        Render();
-    }
+    // A card picked by a click on it that types none of its parts
+    private void Pick(BehaviourEditorView view, StateCardViewModel card) => Editors.ClickAt(Editors.CardPlace(view, card));
 
     private static void ClickButton(Button button)
     {
@@ -199,29 +155,36 @@ public sealed class BlueprintStructureEditTests : IDisposable
 
     private static TextBlock TitleOf(BehaviourEditorView view, StateCardViewModel card) => Within<TextBlock>(view, card, text => text.Name == "Title");
 
-    // The card's child behaviour picker, opened through its menu
-    private ChildBehaviourPicker OpenChildPicker(BehaviourEditorView view, StateCardViewModel card)
+    // The field typed in a part of the card's place, laid out with the focus in it
+    private static InlineScriptEditor Typing(BehaviourEditorView view, StateCardViewModel card)
     {
-        Choose(RightClick(view, TitleOf(view, card)), "Child behaviour...");
-        var flyout = Within<StateCardView>(view, card).ChildFlyout!;
-        Assert.True(flyout.IsOpen);
-        return (ChildBehaviourPicker)flyout.Content!;
+        InlineScriptEditor? field = null;
+        WaitFor(() => (field = ContainerOf(view, card).GetVisualDescendants().OfType<InlineScriptEditor>().SingleOrDefault()) is { IsLoaded: true }
+                      && field.Editor.TextArea.IsKeyboardFocusWithin, $"Nothing is typed in a part of {card.Name}");
+        return field!;
     }
 
-    // Enter in the card's picker: what it has is picked and it closes
-    private static void PressEnter(BehaviourEditorView view, StateCardViewModel card, ChildBehaviourPicker picker)
-    {
-        picker.Box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
-        Render();
-        Assert.False(Within<StateCardView>(view, card).ChildFlyout!.IsOpen);
-        Assert.False(card.IsPickingChild);
-    }
+    // A click on the child's or slot's chip, at its text's start: the wires going back to cards on the left cross its middle
+    private void ClickChild(BehaviourEditorView view, StateCardViewModel card) =>
+        Editors.ClickAt(Editors.CaretPlace((TextBlock)Within<Border>(view, card, border => border.Name == "ChildChip").Child!, 1));
 
-    private void PickChild(BehaviourEditorView view, StateCardViewModel card, string text)
+    // The child or object slot typed on its chip over what it has, committed with Enter
+    private void TypeChild(BehaviourEditorView view, StateCardViewModel card, string text)
     {
-        var picker = OpenChildPicker(view, card);
-        picker.Box.Text = text;
-        PressEnter(view, card, picker);
+        ClickChild(view, card);
+        var field = Typing(view, card);
+        field.Editor.SelectAll();
+        if (text.Length == 0)
+        {
+            Press(Key.Back);
+        }
+        else
+        {
+            field.Editor.TextArea.Selection.ReplaceSelectionWithText(text);
+        }
+
+        Press(Key.Enter);
+        WaitFor(() => card.Canvas.EditingField == null, $"The field of {card.Name} didn't close");
     }
 
     private static CodeLine HeadOf(BehaviourEditorView view, BodyRowViewModel row) =>
@@ -231,7 +194,8 @@ public sealed class BlueprintStructureEditTests : IDisposable
         Within<BodyRowView>(view, row.Card, rowView => rowView.DataContext == row);
 
     // A state added at the place right clicked, its card named as it's laid out: a name it can't have says why and isn't taken, Enter renames
-    // it, and what's typed into the name is the name's (Delete, F2 and Home leave the canvas alone)
+    // it, and what's typed into the name is the name's (Delete, F2 and Home leave the canvas alone); F2 names the card picked, a click on a
+    // name types it with the caret where it was clicked, and a click away renames the state
     [AvaloniaFact]
     public void AStateIsAddedAtThePlaceAndNamedOnItsCard()
     {
@@ -290,13 +254,15 @@ public sealed class BlueprintStructureEditTests : IDisposable
         Assert.Equal(BlueprintViewModel.Round(canvas.CardOf("Run")!.Location), session.Layout!.PositionOf("Run"));
 
         // F2 names the card picked, Escape leaves the name, a click away renames the state
-        Editors.Click(TitleOf(view, canvas.CardOf("Walk")!));
-        Assert.True(canvas.CardOf("Walk")!.IsSelected);
-        Press(Key.F2);
         var walk = canvas.CardOf("Walk")!;
+        Pick(view, walk);
+        Assert.True(walk.IsSelected);
+        Assert.False(walk.IsRenaming);
+        Press(Key.F2);
         Assert.True(walk.IsRenaming);
         var walkBox = Within<TextBox>(view, walk, text => text.Name == "RenameBox");
         WaitFor(() => walkBox.IsFocused);
+        Assert.Equal("Walk", walkBox.SelectedText);
         TypeText("Stroll");
         Press(Key.Escape);
         Assert.False(walk.IsRenaming);
@@ -304,10 +270,23 @@ public sealed class BlueprintStructureEditTests : IDisposable
         Press(Key.F2);
         WaitFor(() => walkBox.IsFocused);
         TypeText("Stroll");
-        Editors.Click(TitleOf(view, canvas.CardOf("Done")!));
+        Pick(view, canvas.CardOf("Done")!);
         Assert.False(walk.IsRenaming);
-        Assert.Equal(renamed.Replace("Walk;", "Stroll;").Replace("state Walk()", "state Stroll()"), session.Text);
+        var strolled = renamed.Replace("Walk;", "Stroll;").Replace("state Walk()", "state Stroll()");
+        Assert.Equal(strolled, session.Text);
         Assert.Equal("Renamed state Walk to Stroll", document.History.Current.Description);
+
+        // A click on a name types it in its place, the caret where it was clicked: before the n of Done
+        var done = canvas.CardOf("Done")!;
+        Editors.ClickAt(Editors.CaretPlace(TitleOf(view, done), 2));
+        Assert.True(done.IsRenaming);
+        var doneBox = Within<TextBox>(view, done, text => text.Name == "RenameBox");
+        WaitFor(() => doneBox.IsFocused);
+        Assert.Equal((2, string.Empty), (doneBox.CaretIndex, doneBox.SelectedText ?? string.Empty));
+        TypeText("w");
+        Press(Key.Enter);
+        Assert.Equal(strolled.Replace("state Done()", "state Downe()"), session.Text);
+        Assert.Equal("Renamed state Done to Downe", document.History.Current.Description);
     }
 
     // Delete takes the picked cards' states out, one step: the start state only once it's said that the first state starts the behaviour then
@@ -317,7 +296,7 @@ public sealed class BlueprintStructureEditTests : IDisposable
         var (document, session, view, canvas) = Show(Walk);
         var (idle, walk, done) = (canvas.Cards[0], canvas.Cards[1], canvas.Cards[2]);
 
-        Editors.Click(TitleOf(view, walk));
+        Pick(view, walk);
         Assert.True(walk.IsSelected);
         Press(Key.Delete);
 
@@ -496,7 +475,8 @@ public sealed class BlueprintStructureEditTests : IDisposable
         Assert.Empty(StepNames(document.History));
     }
 
-    // A card's menu: the start state, its flags, its bodies (an 'if' one with the condition picked first) and taking it out
+    // A card's menu: the start state, its flags, its bodies (an 'if' one once its condition's typed in a row under the others, the game's
+    // conditions offered) and taking it out; its Interrupting chip switched off by a click
     [AvaloniaFact]
     public void ACardsMenuChangesItsState()
     {
@@ -520,26 +500,38 @@ public sealed class BlueprintStructureEditTests : IDisposable
         Assert.DoesNotContain("Skip first body", menu.ItemsSource!.OfType<MenuItem>().Select(item => item.Header as string));
         menu.Close();
 
-        Choose(RightClick(view, TitleOf(view, walk)), "Add an 'if' body...");
-        var flyout = Within<StateCardView>(view, walk).ConditionFlyout!;
-        Assert.True(flyout.IsOpen);
-        var conditions = ((Control)flyout.Content!).GetLogicalDescendants().OfType<AutoCompleteBox>().Single();
-        Assert.Contains("IsCollidable", (IEnumerable<string>)conditions.ItemsSource!);
-        conditions.Text = "IsCollidable";
-        conditions.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
-        Render();
-        Assert.False(flyout.IsOpen);
-        Assert.False(walk.IsPickingCondition);
-        Assert.StartsWith("if IsCollidable()", walk.Rows[^1].Head.Text);
+        // An 'if' body's row: its condition typed with the game's conditions offered, Escape adding none
+        Choose(RightClick(view, TitleOf(view, walk)), "Add an 'if' body");
+        var field = Typing(view, walk);
+        Assert.IsType<NewBodyFieldViewModel>(field.Field);
+        Assert.Contains("IsCollidable", field.Completion!.CompletionWindow!.CompletionList.CompletionData.Select(data => data.Text));
+        Assert.Equal(2, walk.Rows.Count);
+        // The list closes first
+        Press(Key.Escape);
+        Press(Key.Escape);
+        WaitFor(() => canvas.EditingField == null);
+        Assert.Equal(3, StepNames(document.History).Count);
+        Choose(RightClick(view, TitleOf(view, walk)), "Add an 'if' body");
+        field = Typing(view, walk);
+        Editors.TypeKeys("IsCollidable");
+        Press(Key.Enter);
+        Assert.Equal("IsCollidable", field.Editor.Text);
+        Press(Key.Enter);
+        WaitFor(() => canvas.EditingField == null);
+        Assert.StartsWith("if IsCollidable() > 0.5", walk.Rows[^1].Head.Text);
+
+        Editors.ClickAt(Editors.CaretPlace((TextBlock)Within<Border>(view, walk, border => border.Name == "InterruptingChip").Child!, 1));
+        Assert.False(walk.IsInterrupting);
 
         var state = AgentLabScript.Parse(session.Text).Behaviour!.FindState("Walk")!;
-        Assert.NotNull(state.Interrupting);
+        Assert.Null(state.Interrupting);
         Assert.Equal([BodyKind.Completion, BodyKind.Else, BodyKind.If], state.Bodies.Select(body => body.Kind));
         Assert.Equal([
             "Made Walk the start state",
             "Made Walk interrupting",
             "Added a completion body to Walk",
-            "Added an if body to Walk"
+            "Added an if body to Walk",
+            "Made Walk not interrupting"
         ], StepNames(document.History));
 
         BlueprintViewModel.Ask = (_, _, _) => Task.FromResult<int?>(0);
@@ -552,56 +544,86 @@ public sealed class BlueprintStructureEditTests : IDisposable
         Assert.False(canvas.CardOf("Walk")!.IsInterrupting);
     }
 
-    // The child behaviour picker: a behaviour of the graph's scope, an object slot, a number (the way a child nothing names is written) and
-    // none, each a step
+    // The child typed on its chip (shown for it through the card's menu with the behaviours offered, then a click on it): a behaviour of the
+    // graph's scope, a number (the way a child nothing names is written) and none; an object slot picked from the menu and typed on its chip;
+    // each a step undone and redone
     [AvaloniaFact]
-    public void TheChildBehaviourPickerSetsTheStatesChild()
+    public void TheChildAndObjectSlotAreTypedOnTheirChip()
     {
         Editors.AddGraph("COM_LOOK", BehaviourGraphData.Template);
         var (document, session, view, canvas) = Show(Walk);
         var walk = canvas.Cards[1];
+        Assert.False(Within<StackPanel>(view, walk, panel => panel.Name == "Chips").IsVisible);
 
-        void Pick(string text) => PickChild(view, walk, text);
-
-        var choices = OpenChildPicker(view, walk).Box.ItemsSource!.Cast<ChildChoice>().ToList();
-        Assert.Equal("None", choices[0].Name);
-        Assert.Contains(choices, choice => choice is { Name: "COM_LOOK", Kind: ChildChoiceKind.Behaviour });
-        Assert.Contains(choices, choice => choice.Kind == ChildChoiceKind.Slot && choice.ToString() == "Slot OnSpawn" && choice.Description != null);
-        Within<StateCardView>(view, walk).ChildFlyout!.Hide();
-        Render();
-
-        Pick("COM_LOOK");
+        Choose(RightClick(view, TitleOf(view, walk)), "Child behaviour");
+        var field = Typing(view, walk);
+        Assert.IsType<ChildFieldViewModel>(field.Field);
+        Assert.True(Within<StackPanel>(view, walk, panel => panel.Name == "Chips").IsVisible);
+        Assert.Contains("COM_LOOK", field.Completion!.CompletionWindow!.CompletionList.CompletionData.Select(data => data.Text));
+        Editors.TypeKeys("COM_LO");
+        Press(Key.Enter);
+        Assert.Equal("COM_LOOK", field.Editor.Text);
+        Press(Key.Enter);
+        WaitFor(() => canvas.EditingField == null);
         Assert.Contains("   state Walk(COM_LOOK) {\n", session.Text);
         Assert.Equal("COM_LOOK", walk.Child);
-        Pick("Slot OnSpawn");
+
+        TypeChild(view, walk, "12");
+        Assert.Contains("   state Walk(12) {\n", session.Text);
+
+        var slots = ItemOf(RightClick(view, TitleOf(view, walk)), "Object slot");
+        Assert.True(slots.ItemsSource!.OfType<MenuItem>().Single(item => item.Header as string == "None").IsChecked);
+        Choose(RightClick(view, TitleOf(view, walk)), "Object slot", "OnSpawn");
         Assert.Contains("   [UseObjectSlot(OnSpawn)]\n   state Walk() {\n", session.Text);
         Assert.True(walk.IsObjectSlot);
-        Pick("12");
-        Assert.Contains("   state Walk(12) {\n", session.Text);
-        Assert.DoesNotContain("UseObjectSlot", session.Text);
-        Pick("None");
+        Assert.Equal("Slot OnSpawn", walk.Child);
+        var checkedSlot = RightClick(view, TitleOf(view, walk));
+        Assert.True(ItemOf(checkedSlot, "Object slot", "OnSpawn").IsChecked);
+        checkedSlot.Close();
+
+        TypeChild(view, walk, "OnTrigger");
+        Assert.Contains("   [UseObjectSlot(OnTrigger)]\n   state Walk() {\n", session.Text);
+        TypeChild(view, walk, string.Empty);
         Assert.Equal(Walk, session.Text);
         Assert.Null(walk.Child);
+        Assert.False(Within<StackPanel>(view, walk, panel => panel.Name == "Chips").IsVisible);
 
         Assert.Equal([
             "Made Walk run COM_LOOK",
-            "Made Walk run the object's slot OnSpawn",
             "Made Walk run behaviour 12",
-            "Took the child behaviour of Walk away"
+            "Made Walk run the object's slot OnSpawn",
+            "Made Walk run the object's slot OnTrigger",
+            "Made Walk run no object slot"
         ], StepNames(document.History));
         document.History.Undo();
-        Assert.Contains("state Walk(12)", session.Text);
+        Assert.Equal("Slot OnTrigger", walk.Child);
         document.History.Undo();
-        Assert.True(walk.IsObjectSlot);
-        document.History.Redo();
-        document.History.Redo();
+        document.History.Undo();
+        Assert.Contains("state Walk(12)", session.Text);
+        Assert.False(walk.IsObjectSlot);
+        for (var step = 0; step < 3; step++)
+        {
+            document.History.Redo();
+        }
+
         Assert.Equal(Walk, session.Text);
+
+        // Nothing typed for a child takes it away
+        Choose(RightClick(view, TitleOf(view, walk)), "Child behaviour");
+        Typing(view, walk);
+        Editors.TypeKeys("COM_LOOK");
+        Press(Key.Escape);
+        Press(Key.Enter);
+        WaitFor(() => canvas.EditingField == null);
+        TypeChild(view, walk, string.Empty);
+        Assert.Equal(Walk, session.Text);
+        Assert.Equal("Took the child behaviour of Walk away", document.History.Current.Description);
     }
 
-    // A child written as a string: the picker opens on what's between its quotes and leaves it written as it is when it's picked as it opened
-    // or from the list, and a string typed with its quotes is the name or URI between them
+    // A child written as a string is typed as it's written, its quotes with it: left as it is, nothing changes; a string typed with its quotes
+    // is the name or URI between them, written the way the writing rule writes it
     [AvaloniaFact]
-    public void TheChildBehaviourPickerTakesAStringWithoutItsQuotes()
+    public void AChildWrittenAsAStringIsTypedAsItsWritten()
     {
         string uri = Editors.AddGraph("COM_LOOK", BehaviourGraphData.Template).URI;
         var script = Walk.Replace("   state Walk() {", $"   state Walk(\"{uri}\") {{").Replace("   state Done() {", "   state Done(\"COM_LOOK\") {");
@@ -609,18 +631,20 @@ public sealed class BlueprintStructureEditTests : IDisposable
         var (walk, done) = (canvas.Cards[1], canvas.Cards[2]);
         Assert.Equal($"\"{uri}\"", walk.Child);
 
-        var picker = OpenChildPicker(view, walk);
-        Assert.Equal(uri, picker.Box.Text);
-        PressEnter(view, walk, picker);
-        picker = OpenChildPicker(view, done);
-        Assert.Equal("COM_LOOK", picker.Box.Text);
-        PressEnter(view, done, picker);
+        ClickChild(view, walk);
+        Assert.Equal($"\"{uri}\"", Typing(view, walk).Editor.Text);
+        Press(Key.Enter);
+        WaitFor(() => canvas.EditingField == null);
+        ClickChild(view, done);
+        Assert.Equal("\"COM_LOOK\"", Typing(view, done).Editor.Text);
+        Press(Key.Enter);
+        WaitFor(() => canvas.EditingField == null);
         Assert.Equal(script, session.Text);
         Assert.Empty(StepNames(document.History));
 
-        PickChild(view, walk, "'COM_LOOK'");
+        TypeChild(view, walk, "'COM_LOOK'");
         Assert.Contains("   state Walk(COM_LOOK) {\n", session.Text);
-        PickChild(view, walk, $" \"{uri}\" ");
+        TypeChild(view, walk, $" \"{uri}\" ");
         Assert.Equal(script, session.Text);
         Assert.Equal(["Made Walk run COM_LOOK", $"Made Walk run {uri}"], StepNames(document.History));
     }
@@ -726,7 +750,7 @@ public sealed class BlueprintStructureEditTests : IDisposable
         Assert.Equal("Patrol", frame.Title);
         Assert.Equal("Patrol", Assert.Single(session.Layout!.Groups).Title);
 
-        Editors.Click(TitleOf(view, idle));
+        Pick(view, idle);
         Choose(RightClickAt(view, EmptyPlace(view, 20, 20)), "Frame the picked cards");
         var around = canvas.Frames.Single(other => other != frame);
         Assert.True(around.Bounds.Contains(idle.Bounds));
@@ -908,7 +932,9 @@ public sealed class BlueprintStructureEditTests : IDisposable
         var walk = canvas.CardOf("Walk")!;
         var place = walk.Location;
         WaitFor(() => view.Blueprint.ResetLayout.IsVisible);
-        Assert.True(ItemOf(RightClickAt(view, EmptyPlace(view, 20, 20)), "Reset layout to retail").IsEnabled);
+        var menu = RightClickAt(view, EmptyPlace(view, 20, 20));
+        Assert.True(ItemOf(menu, "Reset layout to retail").IsEnabled);
+        menu.Close();
 
         Editors.Drag(TitleOf(view, walk), new Vector(120, 80));
         document.Save();
@@ -931,15 +957,26 @@ public sealed class BlueprintStructureEditTests : IDisposable
         Assert.Equal(place, walk.Location);
     }
 
-    // While the script doesn't parse the canvas edits nothing: its menus say so, Delete and F2 do nothing
+    // While the script doesn't parse the canvas edits nothing: the field typed in a part's place closes, a click on a part types nothing, its
+    // menus say so, Delete and F2 do nothing
     [AvaloniaFact]
     public void AScriptThatDoesntParseEditsNothing()
     {
         var (document, session, view, canvas) = Show(Walk);
+        var idle = canvas.Cards[0];
+        Editors.ClickAt(Editors.CaretPlace(HeadOf(view, idle.Rows[0]), 5));
+        Typing(view, idle);
         var broken = Walk.Replace("execute Walk;", "execute Walk");
         Type(document, broken);
         WaitFor(() => canvas.IsReadOnly);
+        WaitFor(() => canvas.EditingField == null && !ContainerOf(view, idle).GetVisualDescendants().OfType<InlineScriptEditor>().Any());
         var steps = StepNames(document.History).Count;
+
+        Editors.ClickAt(Editors.CaretPlace(HeadOf(view, idle.Rows[0]), 5));
+        Editors.Click(TitleOf(view, canvas.Cards[1]));
+        Assert.Null(canvas.EditingField);
+        Assert.False(canvas.Cards[1].IsRenaming);
+        Assert.Null(idle.Rows[0].EditCondition());
 
         var menu = RightClickAt(view, EmptyPlace(view, 20, 20));
         var only = Assert.Single(menu.ItemsSource!.Cast<object>());

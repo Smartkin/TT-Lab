@@ -18,17 +18,40 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 // Why a field's text can't be committed, at its place in the text
 internal sealed record FieldError(string Message, int Offset, int Length);
 
-// Where a field's element is in the script: its state by name and its body by index (its row of the card), what its edit and the check of
-// a copy of the script look the element up by
+// Where a field's element is in the script: its state by name and its body by index (its row of the card, -1 for a part of the state), what
+// its edit and the check of a copy of the script look the element up by
 internal readonly record struct FieldPlace(string State, int Body);
 
+// What part of a card a field is typed in place of
+internal enum FieldPart
+{
+    // An 'if' body's condition's name in its head, an else or completion body's head while it's made an 'if' one
+    Condition,
+    // What's in the condition's parentheses
+    Parameter,
+    // An 'if' body's in its head, an else or completion body's chip
+    Threshold,
+    Window,
+    Weight,
+    // The body's commands, as one text over their lines
+    Commands,
+    // What's in the state's parentheses, the behaviour it runs
+    Child,
+    // The object's behaviour slot the state runs instead
+    Slot,
+    // The condition of an 'if' body being added, a row under the card's others
+    NewBody
+}
+
 /// <summary>
-/// A node editor's field of script text (a body's value, its condition's name or parameter, a command, the body's commands as text): what's
-/// typed (<see cref="Text"/>) and what the script has (<see cref="CommittedText"/>). What doesn't read (its fragment's error, checked as
-/// it's typed) is never committed; what's wrong with the script it makes is checked on a copy of the script once the typing pauses, what's
-/// at the field's place shown under it, and committed all the same. Completion, hover and navigation are the script's at the field's place
-/// (<see cref="Context"/>). Each commit is one step of the document's history through the canvas, TwinTech's edit of the element; the field
-/// follows the script its row shows, its text too while nothing's typed in it
+/// A part of a card typed in its place (a body's condition, value or commands, a state's child or object slot, a new body's condition): what's
+/// typed (<see cref="Text"/>) and what the script has (<see cref="CommittedText"/>). The canvas opens one at a time when the part is clicked
+/// or its menu asks (<see cref="BlueprintViewModel.OpenEditor{T}"/>), and it closes once committed (Enter, or leaving it), cancelled (Escape)
+/// or its element goes. What doesn't read (its fragment's error, checked as it's typed) is never committed; what's wrong with the script it
+/// makes is checked on a copy of the script once the typing pauses, what's at the field's place shown under it, and committed all the same.
+/// Completion, hover and navigation are the script's at the field's place (<see cref="Context"/>). Each commit is one step of the document's
+/// history through the canvas, TwinTech's edit of the element; the field follows the script its card shows, its text too while nothing's
+/// typed in it
 /// </summary>
 internal abstract partial class ScriptFieldViewModel : ReactiveObject, IDisposable
 {
@@ -38,22 +61,41 @@ internal abstract partial class ScriptFieldViewModel : ReactiveObject, IDisposab
     private bool _resetting;
     private string _committedText = string.Empty;
 
-    protected ScriptFieldViewModel(BodyRowViewModel row, FragmentKind kind, bool isMultiLine = false)
+    protected ScriptFieldViewModel(StateCardViewModel card, BodyRowViewModel? row, FragmentKind kind, bool isMultiLine = false)
     {
+        Card = card;
         Row = row;
         Kind = kind;
         IsMultiLine = isMultiLine;
     }
 
-    public BodyRowViewModel Row { get; }
+    public StateCardViewModel Card { get; }
 
-    public BlueprintViewModel Canvas => Row.Card.Canvas;
+    // The body's row the field is a part of, none for a part of the state
+    public BodyRowViewModel? Row { get; }
+
+    public BlueprintViewModel Canvas => Card.Canvas;
+
+    public abstract FieldPart Part { get; }
 
     // What the field's text is read as
     public FragmentKind Kind { get; }
 
-    // The body's commands as text: Enter puts in a line, Ctrl+Enter commits
+    // The body's commands: Enter puts in a line, Ctrl+Enter commits
     public bool IsMultiLine { get; }
+
+    // Where the caret is as the field shows, the text's end for none: where the part was clicked, then where it was left when its view is made
+    // again
+    public int? Caret { get; set; }
+
+    // The field shows with its text picked and its completion's list open, to pick another (a menu opened it), until it's shown once
+    public bool Picks { get; set; }
+
+    // Whether the canvas has it open in its place
+    public bool IsOpen { get; private set; }
+
+    // The field has the focus, which it takes as it's opened: its view made again takes it back
+    public bool HasFocus { get; set; } = true;
 
     // What's typed in the field
     [Reactive]
@@ -81,6 +123,10 @@ internal abstract partial class ScriptFieldViewModel : ReactiveObject, IDisposab
     [Reactive(SetModifier = AccessModifier.Protected)]
     private string? _placeholder;
 
+    // What's said under the field while nothing's wrong with it (a condition's signature), dim
+    [Reactive(SetModifier = AccessModifier.Protected)]
+    private string? _hint;
+
     // The script around the field's place, which completion, hover and navigation work in
     [Reactive(SetModifier = AccessModifier.Protected)]
     private AgentLabTextContext? _context;
@@ -102,38 +148,17 @@ internal abstract partial class ScriptFieldViewModel : ReactiveObject, IDisposab
 
     public bool IsReadOnly => Canvas.IsReadOnly;
 
-    // What's said under the field: why it can't be committed first, then what's wrong with what it makes
-    public string? Message => CommitError ?? Error?.Message ?? Problems;
+    // What's said under the field: why it can't be committed first, then what's wrong with what it makes, else its hint
+    public string? Message => CommitError ?? Error?.Message ?? Problems ?? Hint;
 
     // The message is a warning of what it makes, shown amber
     public bool IsWarning => CommitError == null && Error == null && HasWarnings;
 
+    // The message is the field's hint, nothing's wrong
+    public bool IsHint => CommitError == null && Error == null && Problems == null && Hint != null;
+
     // The text was set from the script, not typed: the view takes it, its own undo starting over
     public event Action? TextReset;
-
-    // Escape in the field: the editor it's in closes without committing
-    public event Action? Escaped;
-
-    // The field takes its first text from the script and starts checking what's typed, once its owner made what it reads
-    internal void Start()
-    {
-        Follow();
-        this.WhenAnyValue(field => field.Text).Subscribe(_ => Validate()).DisposeWith(_disposables);
-        // What the check works on is read on the main thread as the text changes, the check runs on the task pool once the typing pauses
-        this.WhenAnyValue(field => field.Text, field => field.CheckVersion, (text, _) => CheckInputOf(text))
-            .Throttle(CheckDelay, RxSchedulers.TaskpoolScheduler)
-            .Select(input => Observable.Start(() => (Input: input, Problems: Check(input)), RxSchedulers.TaskpoolScheduler))
-            .Switch()
-            .ObserveOn(RxSchedulers.MainThreadScheduler)
-            .Subscribe(done =>
-            {
-                if (done.Input.Text == Text)
-                {
-                    ShowProblems(done.Problems);
-                }
-            })
-            .DisposeWith(_disposables);
-    }
 
     /// <summary>
     /// Commits what's typed: one step of the document's history, nothing for what doesn't read (false) or what the script has already
@@ -162,13 +187,34 @@ internal abstract partial class ScriptFieldViewModel : ReactiveObject, IDisposab
             return false;
         }
 
-        // The script it made: the row followed it while the field still had what was typed
+        // The script it made: the card followed it while the field still had what was typed
         SetCommitError(null);
         Reset(CommittedText);
         return true;
     }
 
-    // Leaving the field (the focus elsewhere, its editor closing) commits what reads, what doesn't stays typed
+    // Enter: what's typed committed and the part shown again; false while it doesn't read or its edit is refused, the field staying
+    public bool CommitAndClose()
+    {
+        if (!Commit())
+        {
+            return false;
+        }
+
+        Close();
+        return true;
+    }
+
+    // Leaving the field commits what's typed and closes it; what doesn't read stays typed in it, said under it, not to be lost
+    public void Leave()
+    {
+        if (IsOpen && (!IsDirty || (Error == null && Commit())))
+        {
+            Close();
+        }
+    }
+
+    // What's typed and reads committed, what doesn't dropped: the field closing for another part
     public void CommitIfItReads()
     {
         if (IsDirty && Error == null)
@@ -186,12 +232,14 @@ internal abstract partial class ScriptFieldViewModel : ReactiveObject, IDisposab
         Reset(CommittedText);
     }
 
-    // Escape: the field's editor closes, dropping what's typed
+    // Escape: what's typed dropped, the part shown again
     public void Escape()
     {
         Cancel();
-        Escaped?.Invoke();
+        Close();
     }
+
+    public void Close() => Canvas.CloseEditor(this);
 
     // Ctrl+Z and Ctrl+Y with nothing typed to undo in the field are the document's
     public void UndoDocument()
@@ -220,12 +268,12 @@ internal abstract partial class ScriptFieldViewModel : ReactiveObject, IDisposab
     public void OpenTarget(ScriptTarget target) => Canvas.OpenTarget(target);
 
     /// <summary>
-    /// The script its row shows changed: what it has at the field's place and the context around it are read again, the text with them while
+    /// The script its card shows changed: what it has at the field's place and the context around it are read again, the text with them while
     /// nothing's typed. False when the field's element isn't there any more
     /// </summary>
     public bool Follow()
     {
-        if (Row.Card.Script is not { } script || Read(script) is not { } committed)
+        if (Card.Script is not { } script || Read(script) is not { } committed)
         {
             return false;
         }
@@ -247,10 +295,48 @@ internal abstract partial class ScriptFieldViewModel : ReactiveObject, IDisposab
     // The canvas's check of the script changed: a field showing what the script has looks at it again
     internal void Recheck() => CheckVersion++;
 
+    // The field takes its text from the script and starts checking what's typed, opened in its part's place: false when its element isn't
+    // there
+    internal bool Open()
+    {
+        if (!Follow())
+        {
+            return false;
+        }
+
+        Opened();
+        this.WhenAnyValue(field => field.Text).Subscribe(_ => Validate()).DisposeWith(_disposables);
+        // What the check works on is read on the main thread as the text changes, the check runs on the task pool once the typing pauses
+        this.WhenAnyValue(field => field.Text, field => field.CheckVersion, (text, _) => CheckInputOf(text))
+            .Throttle(CheckDelay, RxSchedulers.TaskpoolScheduler)
+            .Select(input => Observable.Start(() => (Input: input, Problems: Check(input)), RxSchedulers.TaskpoolScheduler))
+            .Switch()
+            .ObserveOn(RxSchedulers.MainThreadScheduler)
+            .Subscribe(done =>
+            {
+                if (done.Input.Text == Text)
+                {
+                    ShowProblems(done.Problems);
+                }
+            })
+            .DisposeWith(_disposables);
+        IsOpen = true;
+        Show(this);
+        return true;
+    }
+
+    // Closed by the canvas: its part shown again
+    internal void Closed()
+    {
+        IsOpen = false;
+        Show(null);
+        Dispose();
+    }
+
     public void Dispose() => _disposables.Dispose();
 
-    // Where the field's element is, by its row's state and body as they are now
-    protected FieldPlace Place => new(Row.Card.Name, Row.Index);
+    // Where the field's element is, by its card's state and its row's body as they are now
+    protected FieldPlace Place => new(Card.Name, Row?.Index ?? -1);
 
     /// <summary>
     /// What the script has at the field's place, null when the element isn't there
@@ -284,11 +370,36 @@ internal abstract partial class ScriptFieldViewModel : ReactiveObject, IDisposab
     {
     }
 
+    // The field opens, its text the script's
+    protected virtual void Opened()
+    {
+    }
+
+    // Something typed (or set from the script)
+    protected virtual void Typed(string text)
+    {
+    }
+
     // The text read as a fragment of the kind
     protected static FieldError? Parsed(string text, FragmentKind kind)
     {
         var error = AgentLabFragment.Parse(kind, text).Error;
         return error == null ? null : new FieldError(error.Message, Math.Clamp(error.Offset, 0, text.Length), error.Length);
+    }
+
+    // A name's reading: an identifier that's no word of the language, by where a call's grammar stops in it
+    protected static FieldError? ReadsAsName(string text, string what)
+    {
+        var name = text.Trim();
+        if (AgentLabLexer.IsIdentifier(name) && !AgentLabLexer.IsReservedKeyword(name))
+        {
+            return null;
+        }
+
+        var spaces = text.Length - text.TrimStart().Length;
+        return Parsed(name + "()", FragmentKind.ConditionCall) is { } error && error.Offset < name.Length
+            ? error with { Offset = spaces + error.Offset, Length = Math.Min(error.Length, name.Length - error.Offset) }
+            : new FieldError($"{name} isn't {what}: a name is letters, digits and underscores, and no word of the language", spaces, name.Length);
     }
 
     // The text set from the script, not as it's typed
@@ -307,8 +418,18 @@ internal abstract partial class ScriptFieldViewModel : ReactiveObject, IDisposab
         TextReset?.Invoke();
     }
 
-    // Asked again after something it goes by changed (a sibling field's text)
-    protected void Revalidate() => Validate();
+    // The field shown in its part's place, or none
+    private void Show(ScriptFieldViewModel? field)
+    {
+        if (Row != null)
+        {
+            Row.Editing = field;
+        }
+        else
+        {
+            Card.Editing = field;
+        }
+    }
 
     private void SetCommitError(string? error)
     {
@@ -320,6 +441,7 @@ internal abstract partial class ScriptFieldViewModel : ReactiveObject, IDisposab
     {
         this.RaisePropertyChanged(nameof(Message));
         this.RaisePropertyChanged(nameof(IsWarning));
+        this.RaisePropertyChanged(nameof(IsHint));
     }
 
     private void Validate()
@@ -330,6 +452,7 @@ internal abstract partial class ScriptFieldViewModel : ReactiveObject, IDisposab
         }
 
         Error = ErrorOf(Text);
+        Typed(Text);
         RaiseMessage();
         this.RaisePropertyChanged(nameof(IsDirty));
     }
@@ -343,10 +466,10 @@ internal abstract partial class ScriptFieldViewModel : ReactiveObject, IDisposab
     }
 
     // What the check needs, read here on the main thread: a copy of the script is only made of a text that isn't the script's, else the
-    // canvas's check of the script the row shows is looked at (nothing while it's of another text)
+    // canvas's check of the script the card shows is looked at (nothing while it's of another text)
     private CheckInput CheckInputOf(string text)
     {
-        var script = Row.Card.Script;
+        var script = Card.Script;
         var place = Place;
         var committed = text == CommittedText;
         var doesntRead = ErrorOf(text) != null;

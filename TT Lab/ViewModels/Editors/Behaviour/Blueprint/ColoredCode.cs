@@ -24,7 +24,8 @@ internal readonly record struct CodeRun(string Text, CodeColor Color, int Start 
 
 /// <summary>
 /// A line of AgentLab code coloured by its tokens, what a card's body heads and command lines show: the whitespace, ends of lines and
-/// comments between tokens a space each, so a command written over lines shows on one
+/// comments between tokens a space each, so a command written over lines shows on one. A slice of a line (<see cref="Slice"/>) is the code
+/// it shows
 /// </summary>
 internal sealed class ColoredCode : IEquatable<ColoredCode>
 {
@@ -114,6 +115,78 @@ internal sealed class ColoredCode : IEquatable<ColoredCode>
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Where a place of the code the line was made of is shown: what's between two tokens is where the second starts
+    /// </summary>
+    public int ShownAt(int offset)
+    {
+        var at = 0;
+        foreach (var run in Runs)
+        {
+            if (!run.IsSpace)
+            {
+                if (offset < run.Start)
+                {
+                    return at;
+                }
+
+                if (offset <= run.Start + run.Text.Length)
+                {
+                    return at + offset - run.Start;
+                }
+            }
+
+            at += run.Text.Length;
+        }
+
+        return at;
+    }
+
+    /// <summary>
+    /// The place in the code the line was made of of a place as it's shown: a space shown between tokens is the first token's end
+    /// </summary>
+    public int SourceAt(int shown)
+    {
+        var at = 0;
+        foreach (var run in Runs)
+        {
+            if (shown < at + run.Text.Length)
+            {
+                return run.IsSpace ? run.Start : run.Start + Math.Max(0, shown - at);
+            }
+
+            at += run.Text.Length;
+        }
+
+        return Source.Length;
+    }
+
+    /// <summary>
+    /// What the line shows from a place to another, its colours kept: what's shown around a part of a line edited in place
+    /// </summary>
+    public ColoredCode Slice(int start, int end)
+    {
+        var runs = new List<CodeRun>();
+        var text = new StringBuilder();
+        var at = 0;
+        foreach (var run in Runs)
+        {
+            var from = Math.Max(start, at);
+            var to = Math.Min(end, at + run.Text.Length);
+            if (from < to)
+            {
+                var part = run.Text.Substring(from - at, to - from);
+                runs.Add(run with { Text = part, Start = text.Length });
+                text.Append(part);
+            }
+
+            at += run.Text.Length;
+        }
+
+        var shown = text.ToString();
+        return runs.Count == 0 ? Empty : new ColoredCode(shown, shown, runs);
     }
 
     private static CodeColor ColorOf(AgentLabToken token, string word, int index, IReadOnlyList<AgentLabToken> list, AgentLabTokenList tokens, int braces)

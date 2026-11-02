@@ -2,39 +2,52 @@ using System;
 using TT_Lab.AgentLab;
 using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.Syntax;
+using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 
 namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
 /// <summary>
-/// The name of an 'if' body's condition, or what's in its parentheses: one line of the head <c>if Condition(parameter) &gt; threshold</c>,
-/// committed with the head's other values as they're typed (<see cref="ConditionEditorViewModel.HeadOperation"/>, one step). Its completion,
-/// hover and navigation are the script's in the head with the other part as it's typed, the parameter's inside the call of the condition typed
-/// (<c>if Condition(</c> ... <c>) &gt; t {</c>), so a reference there gets what the condition's parameter refers to
+/// The name of an 'if' body's condition, or what's in its parentheses, typed in its place in the head <c>if Condition(parameter) &gt; threshold</c>
+/// and committed with the head's other parts as the script has them (<see cref="BehaviourEdits.SetCondition"/>, one step: a parameter of a
+/// condition named anew that reads none goes). An else or completion body's condition made it an 'if' one (<see cref="IsPendingIf"/>), its
+/// threshold the one it has. Its completion, hover and navigation are the script's in the head, the parameter's inside the call (<c>if
+/// Condition(</c> ... <c>) &gt; t {</c>), so a reference there gets what the condition's parameter refers to; the name's hint is the
+/// condition's signature and what it checks
 /// </summary>
 internal sealed class ConditionFieldViewModel : ScriptFieldViewModel
 {
-    private readonly ConditionEditorViewModel _editor;
+    internal static readonly string DefaultThreshold = AgentLabFormat.Float(TwinBehaviourCondition.DefaultThreshold);
 
-    public ConditionFieldViewModel(ConditionEditorViewModel editor, bool isParameter) : base(editor.Row, isParameter ? FragmentKind.Factor : FragmentKind.ConditionCall)
+    public ConditionFieldViewModel(BodyRowViewModel row, bool isParameter) : base(row.Card, row, isParameter ? FragmentKind.Factor : FragmentKind.ConditionCall)
     {
-        _editor = editor;
         IsParameter = isParameter;
+        IsPendingIf = !isParameter && row.Kind != BodyKind.If;
     }
 
     public bool IsParameter { get; }
 
-    // The context made again for what the other part has typed
-    internal void TakeContext()
+    // An else or completion body's head typed as an 'if' one's: it becomes one once its condition is committed
+    public bool IsPendingIf { get; }
+
+    public override FieldPart Part => IsParameter ? FieldPart.Parameter : FieldPart.Condition;
+
+    // Whether the condition of the name reads a parameter, by its signature in the definitions
+    internal static bool ReadsParameter(string name, string definitions)
     {
-        if (Row.Card.Script is { } script)
+        name = name.Trim();
+        if (!AgentLabLexer.IsIdentifier(name))
         {
-            Context = ContextIn(script);
+            return false;
         }
+
+        var call = $"behaviour B {{ state S() {{ if {name}(";
+        return AgentLabCompletion.GetSignature(call, call.Length, definitions) is { Parameters.Count: > 0 };
     }
 
+    // An 'if' body's condition's parts, a body whose condition is being typed for its head
     protected override string? Read(AgentLabScript script)
     {
-        if (ValueFieldViewModel.BodyOf(script, Place) is not { } body)
+        if (ValueFieldViewModel.BodyOf(script, Place) is not { } body || (body.Kind != BodyKind.If) != IsPendingIf)
         {
             return null;
         }
@@ -44,19 +57,41 @@ internal sealed class ConditionFieldViewModel : ScriptFieldViewModel
 
     protected override AgentLabTextContext? ContextIn(AgentLabScript script)
     {
-        if (_editor.CallContext is not { } call)
+        AgentLabTextContext call;
+        try
+        {
+            call = AgentLabTextContext.ForCondition(script, Place.State, Place.Body);
+        }
+        catch (AgentLabEditException)
         {
             return null;
         }
 
+        var condition = ValueFieldViewModel.BodyOf(script, Place)?.Condition;
         return IsParameter
-            ? new AgentLabTextContext(call.Prefix + _editor.Name.Text.Trim() + "(", ")" + call.Suffix, FragmentKind.Factor)
-            : new AgentLabTextContext(call.Prefix, "(" + _editor.Parameter.Text + ")" + call.Suffix, FragmentKind.ConditionCall);
+            ? new AgentLabTextContext(call.Prefix + (condition?.Name ?? string.Empty) + "(", ")" + call.Suffix, FragmentKind.Factor)
+            : new AgentLabTextContext(call.Prefix, "(" + condition?.ParameterText + ")" + call.Suffix, FragmentKind.ConditionCall);
     }
 
     protected override Func<AgentLabScript, ScriptChange>? Operation(string text, FieldPlace place)
     {
-        return IsParameter ? _editor.HeadOperation(place, parameter: text) : _editor.HeadOperation(place, name: text);
+        var typed = text.Trim();
+        var isParameter = IsParameter;
+        // Read here: a condition named anew that reads no parameter loses the one written
+        var keepsParameter = isParameter || ReadsParameter(typed, Canvas.Definitions);
+        return script =>
+        {
+            var body = ValueFieldViewModel.BodyOf(script, place) ?? throw new AgentLabEditException($"{place.State} has no body {place.Body}");
+            var name = isParameter ? body.Condition?.Name ?? string.Empty : typed;
+            var parameter = isParameter ? typed : body.Condition?.ParameterText;
+            if (!isParameter && name != body.Condition?.Name && !keepsParameter)
+            {
+                parameter = null;
+            }
+
+            return BehaviourEdits.SetCondition(script, place.State, place.Body, name, string.IsNullOrEmpty(parameter) ? null : parameter, body.IsNot,
+                body.Threshold?.Text ?? DefaultThreshold);
+        };
     }
 
     protected override TextSpan? PlaceIn(AgentLabScript script, FieldPlace place, string text)
@@ -65,7 +100,7 @@ internal sealed class ConditionFieldViewModel : ScriptFieldViewModel
         return IsParameter ? condition?.ParameterSpan : condition?.NameSpan;
     }
 
-    // A name is read the way the head's call reads it, nothing written for an 'if' body's says it needs one
+    // A name is read the way the head's call reads it, nothing written says an 'if' body needs one
     protected override FieldError? Reads(string text)
     {
         if (IsParameter)
@@ -73,21 +108,26 @@ internal sealed class ConditionFieldViewModel : ScriptFieldViewModel
             return base.Reads(text);
         }
 
+        return text.Trim().Length == 0 ? new FieldError("An 'if' body needs a condition", 0, 0) : ReadsAsName(text, "a condition's name");
+    }
+
+    protected override void Typed(string text)
+    {
+        if (!IsParameter)
+        {
+            Hint = SignatureOf(text, Canvas.Definitions);
+        }
+    }
+
+    // The condition's signature and what it checks, by hovering its name in a head of it
+    internal static string? SignatureOf(string text, string definitions)
+    {
         var name = text.Trim();
-        if (name.Length == 0)
-        {
-            return _editor.IsIf ? new FieldError("An 'if' body needs a condition", 0, 0) : null;
-        }
-
-        if (AgentLabLexer.IsIdentifier(name) && !AgentLabLexer.IsReservedKeyword(name))
-        {
-            return null;
-        }
-
-        // Where the call's grammar stops in the name, past the spaces before it
-        var spaces = text.Length - text.TrimStart().Length;
-        return Parsed(name + "()", FragmentKind.ConditionCall) is { } error && error.Offset < name.Length
-            ? error with { Offset = spaces + error.Offset, Length = Math.Min(error.Length, name.Length - error.Offset) }
-            : new FieldError($"{name} isn't a condition's name: a name is letters, digits and underscores, and no word of the language", spaces, name.Length);
+        var hover = AgentLabLexer.IsIdentifier(name)
+            ? AgentLabCompletion.GetHover($"behaviour B {{ state S() {{ if {name}() > 0.5 {{ }} }} }}", "behaviour B { state S() { if ".Length + 1, definitions)
+            : null;
+        return hover?.Title.StartsWith("condition ", StringComparison.Ordinal) == true
+            ? string.IsNullOrEmpty(hover.Description) ? hover.Title : $"{hover.Title}\n{hover.Description}"
+            : null;
     }
 }

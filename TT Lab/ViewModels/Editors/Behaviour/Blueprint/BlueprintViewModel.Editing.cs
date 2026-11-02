@@ -12,7 +12,6 @@ using TT_Lab.Assets.Overrides;
 using TT_Lab.Blueprints;
 using TT_Lab.Controls;
 using TT_Lab.Project;
-using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
@@ -35,8 +34,6 @@ internal sealed partial class BlueprintViewModel
     private ReactiveCommand<Unit, Unit>? _resetLayoutCommand;
     private ReactiveCommand<object?, Unit>? _connectCommand;
     private ReactiveCommand<object?, Unit>? _disconnectCommand;
-    private IReadOnlyList<string>? _conditions;
-    private string? _conditionsOf;
     private bool _resetChecked;
     private string? _whyNotReset;
 
@@ -75,22 +72,6 @@ internal sealed partial class BlueprintViewModel
 
     // A pin's or a wire's disconnect gesture (Alt and a click)
     public ReactiveCommand<object?, Unit> DisconnectCommand => _disconnectCommand ??= ReactiveCommand.Create<object?>(Disconnect);
-
-    // The game's conditions, what an 'if' body is made with
-    public IReadOnlyList<string> Conditions
-    {
-        get
-        {
-            var definitions = Definitions;
-            if (_conditions == null || _conditionsOf != definitions)
-            {
-                _conditions = ConditionNamesOf(definitions);
-                _conditionsOf = definitions;
-            }
-
-            return _conditions;
-        }
-    }
 
     /// <summary>
     /// An edit of the script, and of the layout when given, one step of the document's history named after the edit; false when it isn't
@@ -137,6 +118,7 @@ internal sealed partial class BlueprintViewModel
     /// </summary>
     public void AddState(Point at)
     {
+        CloseEditor(commit: true);
         var name = BehaviourEdits.NewStateName(_session.EnsureCurrent(), Definitions);
         if (Edit(script => BehaviourEdits.AddState(script, Definitions, name), layout => layout.WithState(name, Round(at))))
         {
@@ -208,6 +190,7 @@ internal sealed partial class BlueprintViewModel
             return;
         }
 
+        CloseEditor(commit: true);
         var names = cards.Select(card => card.Name).ToList();
         using (_document.History.BeginGroup(names.Count == 1 ? $"Removed state {names[0]}" : $"Removed {names.Count} states"))
         {
@@ -540,38 +523,5 @@ internal sealed partial class BlueprintViewModel
         }
 
         return menu;
-    }
-
-    // The conditions' names of the definitions, every one the game has
-    private static IReadOnlyList<string> ConditionNamesOf(string definitions)
-    {
-        string text;
-        try
-        {
-            text = AgentLabDefinitionFiles.ReadText(AgentLabDefinitionFiles.ConditionsFor(definitions));
-        }
-        catch (Exception e) when (e is System.IO.IOException)
-        {
-            return [];
-        }
-
-        var names = new List<string>();
-        foreach (var line in text.Split('\n'))
-        {
-            var trimmed = line.Trim();
-            if (!trimmed.StartsWith("condition ", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            var name = trimmed["condition ".Length..];
-            var end = name.IndexOf('(');
-            if (end > 0)
-            {
-                names.Add(name[..end].Trim());
-            }
-        }
-
-        return names.Where(name => name is not ("Next" or "Else")).Distinct().OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToList();
     }
 }
