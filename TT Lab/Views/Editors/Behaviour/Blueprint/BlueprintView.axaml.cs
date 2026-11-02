@@ -50,7 +50,8 @@ internal partial class BlueprintView : UserControl
     private bool _makingLater;
     // The canvas opened on its home (the behaviour's node and the state it starts in) once it got its size
     private bool _homeShown;
-    private Point? _rightPressedAt;
+    // The right or middle button held down on the canvas: a pan once it moves past Nodify's threshold, else a click
+    private PanGesture? _pan;
 
     static BlueprintView()
     {
@@ -84,12 +85,13 @@ internal partial class BlueprintView : UserControl
         // The canvas's keys (Fit, Home, F2, Delete, Ctrl+D) reach it once a click anywhere in it gave it the focus. They're no key bindings:
         // Avalonia hands those a key before the focused element, and Delete, F2 and Home typed into a name or a value took nodes out
         AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel, true);
-        AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Bubble, true);
+        AddHandler(PointerMovedEvent, OnPointerMoved, RoutingStrategies.Tunnel, true);
+        AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Tunnel, true);
+        Editor.PointerCaptureLost += (_, _) => _pan?.GiveUp();
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
         // Ctrl pressed or let go of during a drag switches its snapping, the key or the pointer's next move telling
         AddHandler(KeyDownEvent, (_, e) => SnapForCtrl(e, true), RoutingStrategies.Tunnel, true);
         AddHandler(KeyUpEvent, (_, e) => SnapForCtrl(e, false), RoutingStrategies.Tunnel, true);
-        AddHandler(PointerMovedEvent, (_, e) => SnapDrags(e.KeyModifiers.HasFlag(KeyModifiers.Control)), RoutingStrategies.Tunnel, true);
         // A wire's drag ended, made or given up on: the pins shown as they are
         Editor.AddHandler(Connector.PendingConnectionCompletedEvent, (_, _) => _canvas?.EndWire(), RoutingStrategies.Bubble, true);
         ChoicesPopup.Opened += (_, _) => Dispatcher.UIThread.Post(ChoicesList.FocusSearch, DispatcherPriority.Loaded);
@@ -383,15 +385,10 @@ internal partial class BlueprintView : UserControl
     }
 
     // A press outside what's being typed ends the typing (its box loses the focus) and gives the canvas the focus; one starting a drag
-    // snaps it to the grid but with Ctrl held
+    // snaps it to the grid but with Ctrl held. The right or middle button alone is the canvas's wherever on it it's pressed (StartPan)
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         var point = e.GetCurrentPoint(this);
-        if (point.Properties.PointerUpdateKind == PointerUpdateKind.RightButtonPressed)
-        {
-            _rightPressedAt = e.GetPosition(this);
-        }
-
         ForgetStaleCapture(point.Properties);
 
         if (_canvas != null)
@@ -400,55 +397,109 @@ internal partial class BlueprintView : UserControl
             SnapDrags(e.KeyModifiers.HasFlag(KeyModifiers.Control));
         }
 
-        if (IsTyping(e.Source))
+        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        // A box or a choice takes the focus on a press of the left button, a pan or a click of the right keeps it only in what's typed in
+        if (StartPan(e, point.Properties, focused) ? IsWithin(e.Source, focused) : IsTyping(e.Source))
         {
             return;
         }
 
-        if (!IsKeyboardFocusWithin || IsTyping(TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement()))
+        if (!IsKeyboardFocusWithin || IsTyping(focused))
         {
             Focus();
         }
     }
 
+    // A press of the right or middle button alone anywhere on the canvas (the empty canvas, a node, a pin, a pin's editor, a wire, a frame, a
+    // note) pans it once it moves past Nodify's threshold, else it's a click, the right button's opening a menu (OnPointerReleased): the way
+    // Unreal's graphs pan. Taken before what's pressed gets it: Nodify pans only from the empty canvas (its item containers, connectors and
+    // wires take their presses, a text box takes the press and opens its own menu as it's let go), so whether a drag panned depended on where
+    // it started. The canvas holds the pointer, so the wheel still zooms during a pan and Nodify's own pan never starts
+    private bool StartPan(PointerPressedEventArgs e, PointerPointProperties properties, IInputElement? focused)
+    {
+        var button = properties.PointerUpdateKind switch
+        {
+            PointerUpdateKind.RightButtonPressed => MouseButton.Right,
+            PointerUpdateKind.MiddleButtonPressed => MouseButton.Middle,
+            _ => MouseButton.None
+        };
+        if (_canvas == null || button == MouseButton.None || e.Handled || ButtonsHeld(properties) != 1 || e.Source is not Visual source ||
+            (source != Editor && !Editor.IsVisualAncestorOf(source)))
+        {
+            return false;
+        }
+
+        _pan = new PanGesture(e.Pointer, button, e.GetPosition(this), source, focused is TextBox box && IsWithin(source, box) ? box : null);
+        e.Pointer.Capture(Editor);
+        e.Handled = true;
+        return true;
+    }
+
+    private void OnPointerMoved(object? sender, PointerEventArgs e)
+    {
+        SnapDrags(e.KeyModifiers.HasFlag(KeyModifiers.Control));
+        if (_pan is not { } pan || e.Pointer != pan.Pointer)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var at = e.GetPosition(this);
+        if (pan.MovesBy(at) is { } moved)
+        {
+            Editor.ViewportLocation -= moved / Editor.ViewportZoom;
+        }
+    }
+
+    // The right or middle button let go of: a pan ends, a click of the right opens the menu of what it's on (the pin, body's head, row, node,
+    // wire, frame, note or the canvas, picking a node, frame or note that isn't, as Nodify's containers did), a text box being typed in its own
+    private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_pan is not { } pan || e.Pointer != pan.Pointer || e.InitialPressMouseButton != pan.Button)
+        {
+            return;
+        }
+
+        _pan = null;
+        e.Handled = true;
+        if (pan.IsPanning || pan.IsGivenUp || pan.Button != MouseButton.Right || _canvas == null)
+        {
+            return;
+        }
+
+        if (pan.TypedIn is { } box)
+        {
+            box.RaiseEvent(new ContextRequestedEventArgs(e));
+            return;
+        }
+
+        var target = TargetOf(pan.Source);
+        _canvas.PickForMenu(target);
+        OpenMenu(_canvas.MenuFor(target, Editor.GetLocationInsideEditor(e.GetPosition(Editor), Editor)), pan.Source as Control ?? Editor);
+    }
+
     // Nodify's editor keeps the press's capture to itself while one of its parts holds the pointer (IsMouseCaptureWithin), which only that
     // part sets back as it lets go: a wire or connector an edit took out of the canvas during its press or drag (Alt and a click, a command
-    // made loose or moved by its output) never does, and the editor took no press of its own again (no panning, no rubber band) until a
-    // node's press set it back. A press of the first button held starts a gesture, nothing of Nodify's holds the pointer then. The setter is
-    // internal: recheck it after updating Nodify
+    // made loose or moved by its output) never does, and the editor took no press of its own again (no rubber band) until a node's press set
+    // it back. A press of the first button held starts a gesture, nothing of Nodify's holds the pointer then. The setter is internal: recheck
+    // it after updating Nodify
     private void ForgetStaleCapture(PointerPointProperties properties)
     {
-        var held = (properties.IsLeftButtonPressed ? 1 : 0) + (properties.IsRightButtonPressed ? 1 : 0) + (properties.IsMiddleButtonPressed ? 1 : 0) +
-                   (properties.IsXButton1Pressed ? 1 : 0) + (properties.IsXButton2Pressed ? 1 : 0);
-        if (held == 1 && Editor.IsMouseCaptureWithin)
+        if (ButtonsHeld(properties) == 1 && Editor.IsMouseCaptureWithin)
         {
             CaptureWithin?.SetValue(Editor, false);
         }
     }
 
-    // The menu of what's under the pointer once the right button is let go of without panning the canvas, as Nodify has context menus open.
-    // Nodify's item containers take the pointer when it's pressed and handle its release, so Avalonia raises no ContextRequested for what's
-    // in a node, a frame or a note
-    private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
+    private static int ButtonsHeld(PointerPointProperties properties)
     {
-        if (e.InitialPressMouseButton != MouseButton.Right || _rightPressedAt is not { } pressed || _canvas == null)
-        {
-            return;
-        }
+        return (properties.IsLeftButtonPressed ? 1 : 0) + (properties.IsRightButtonPressed ? 1 : 0) + (properties.IsMiddleButtonPressed ? 1 : 0) +
+               (properties.IsXButton1Pressed ? 1 : 0) + (properties.IsXButton2Pressed ? 1 : 0);
+    }
 
-        _rightPressedAt = null;
-        var place = e.GetPosition(this);
-        var moved = place - pressed;
-        var threshold = NodifyEditor.HandleRightClickAfterPanningThreshold;
-        // A text box's or a choice's own menu is theirs
-        if (moved.X * moved.X + moved.Y * moved.Y > threshold * threshold || this.InputHitTest(place) is not Visual hit
-            || (hit != Editor && !Editor.IsVisualAncestorOf(hit)) || IsTyping(hit))
-        {
-            return;
-        }
-
-        OpenMenu(_canvas.MenuFor(TargetOf(hit), Editor.GetLocationInsideEditor(e.GetPosition(Editor), Editor)), hit as Control ?? Editor);
-        e.Handled = true;
+    private static bool IsWithin(object? element, IInputElement? container)
+    {
+        return element is Visual visual && container is Visual outer && (visual == outer || outer.IsVisualAncestorOf(visual));
     }
 
     // What a menu is of: the pin, body's head, row, node, wire, frame or note the element is part of, none for the canvas
@@ -594,5 +645,63 @@ internal partial class BlueprintView : UserControl
         }
 
         return items;
+    }
+
+    // The right or middle button held down on the canvas since it was pressed at a place of the view, on what it was pressed on
+    private sealed class PanGesture
+    {
+        private readonly Point _pressedAt;
+        private Point _last;
+
+        public PanGesture(IPointer pointer, MouseButton button, Point pressedAt, Visual source, TextBox? typedIn)
+        {
+            Pointer = pointer;
+            Button = button;
+            Source = source;
+            TypedIn = typedIn;
+            _pressedAt = pressedAt;
+            _last = pressedAt;
+        }
+
+        public IPointer Pointer { get; }
+
+        public MouseButton Button { get; }
+
+        public Visual Source { get; }
+
+        // The text box being typed in it was pressed in, whose own menu a click opens
+        public TextBox? TypedIn { get; }
+
+        public bool IsPanning { get; private set; }
+
+        // The canvas lost the pointer (another control took it, the window lost it): nothing more comes of it
+        public bool IsGivenUp { get; private set; }
+
+        public void GiveUp() => IsGivenUp = true;
+
+        // How far the pointer at the place moves the canvas's view: nothing until it's moved past Nodify's threshold from the press, then all
+        // the way at once and every move after it
+        public Vector? MovesBy(Point at)
+        {
+            if (IsGivenUp)
+            {
+                return null;
+            }
+
+            if (!IsPanning)
+            {
+                var threshold = NodifyEditor.HandleRightClickAfterPanningThreshold;
+                if ((at.X - _pressedAt.X) * (at.X - _pressedAt.X) + (at.Y - _pressedAt.Y) * (at.Y - _pressedAt.Y) <= threshold * threshold)
+                {
+                    return null;
+                }
+
+                IsPanning = true;
+            }
+
+            var moved = new Vector(at.X - _last.X, at.Y - _last.Y);
+            _last = at;
+            return moved;
+        }
     }
 }

@@ -38,6 +38,27 @@ internal sealed partial class BlueprintViewModel
         };
     }
 
+    // What's right clicked is picked the way Nodify's containers picked it: a node, frame or note (a pin's or row's node) not picked becomes
+    // the one picked, the ones picked staying picked when it's one of them
+    internal void PickForMenu(object? target)
+    {
+        BlueprintItemViewModel? item = target switch
+        {
+            BlueprintRowViewModel row => row.Node,
+            BlueprintItemViewModel other => other,
+            _ => null
+        };
+        if (item == null || item.IsSelected)
+        {
+            return;
+        }
+
+        foreach (var other in Items)
+        {
+            other.IsSelected = other == item;
+        }
+    }
+
     private List<BlueprintMenuItem?> NodeMenu(BlueprintNodeViewModel node)
     {
         var menu = new List<BlueprintMenuItem?>();
