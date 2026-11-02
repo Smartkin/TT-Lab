@@ -220,19 +220,16 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
         };
         if (valueNode is TaggedLiteralNode tagged)
         {
-            var inner = Visit(tagged.Value);
-            return tagged.Name switch
-            {
-                "Prop" => TaggedValue.FromProperty(ToInt(inner), taggedType ?? TaggedValue.TypeFloat),
-                "Raw" => (uint)ToInt(inner),
-                "Float" => TaggedValue.FromFloat(ToFloat(inner)),
-                "Int" => TaggedValue.FromInt(ToInt(inner)),
-                "Angle" => TaggedValue.FromAngle(ToFloat(inner)),
-                _ => throw new Exception($"Unknown literal {tagged.Name}")
-            };
+            return EncodeTagged(tagged, taggedType);
         }
 
         var value = Visit(valueNode);
+        // A const of a tagged literal is the literal (VisitConstDeclarationNode), which only tagged parameters take
+        if (value is TaggedLiteralNode taggedConst)
+        {
+            return EncodeTagged(taggedConst, taggedType);
+        }
+
         if (valueNode is NumberNode { Token.IsHexLiteral: true })
         {
             return (uint)(int)value;
@@ -258,6 +255,20 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
             bool bValue => bValue ? 1U : 0U,
             int iValue => (uint)iValue,
             _ => throw new Exception($"Expected a number, got {value}")
+        };
+    }
+
+    private uint EncodeTagged(TaggedLiteralNode tagged, uint? taggedType)
+    {
+        var inner = Visit(tagged.Value);
+        return tagged.Name switch
+        {
+            "Prop" => TaggedValue.FromProperty(ToInt(inner), taggedType ?? TaggedValue.TypeFloat),
+            "Raw" => (uint)ToInt(inner),
+            "Float" => TaggedValue.FromFloat(ToFloat(inner)),
+            "Int" => TaggedValue.FromInt(ToInt(inner)),
+            "Angle" => TaggedValue.FromAngle(ToFloat(inner)),
+            _ => throw new Exception($"Unknown literal {tagged.Name}")
         };
     }
 
@@ -583,7 +594,8 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
     {
         var constDecl = (ConstDeclarationNode)node;
         var constNode = (ConstNode)constDecl.Assign.Left;
-        _memory.Add(constNode.Name, Visit(constDecl.Assign.Right));
+        // A tagged literal has no value of its own, the parameter it's given to tells what it compiles to (EncodeArgument)
+        _memory.Add(constNode.Name, constDecl.Assign.Right is TaggedLiteralNode tagged ? tagged : Visit(constDecl.Assign.Right));
         
         return null;
     }

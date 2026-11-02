@@ -37,7 +37,7 @@ public class AgentLabSyntaxModelTests
         Assert.Equal(("StartingState", "20"), (behaviour.StartFrom!.Value, behaviour.Priority!.Value));
         Assert.Null(behaviour.GraphPriority);
         Assert.Same(behaviour.States[0], behaviour.StartState);
-        Assert.StartsWith("starter {", Text(text, behaviour.Starter!.Value));
+        Assert.StartsWith("starter {", Text(text, behaviour.Starter!.Span));
         Assert.Empty(behaviour.ControlPackets);
         Assert.Empty(behaviour.Consts);
 
@@ -89,7 +89,7 @@ public class AgentLabSyntaxModelTests
         var behaviour = script.Behaviour!;
         Assert.Equal(("TEST", "State_1", "1", "3"), (behaviour.Name, behaviour.StartFrom!.Value, behaviour.Priority!.Value, behaviour.GraphPriority!.Value));
         Assert.Same(behaviour.States[1], behaviour.StartState);
-        Assert.Equal("starter {", Text(Script, behaviour.Starter!.Value).Split('\n')[0]);
+        Assert.Equal("starter {", Text(Script, behaviour.Starter!.Span).Split('\n')[0]);
         Assert.Equal(graph.ScriptStates.Count, behaviour.States.Count);
         Assert.Equal(graph.ScriptStates.Select((_, i) => $"State_{i}"), behaviour.States.Select(state => state.Name));
         Assert.Equal(Enumerable.Range(0, 4), behaviour.States.Select(state => state.Index));

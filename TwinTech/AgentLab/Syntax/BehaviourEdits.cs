@@ -84,10 +84,10 @@ public static partial class BehaviourEdits
     }
 
     /// <summary>
-    /// Takes the state out with its own control packet, every <c>execute</c> of a body going to it and a <c>[StartFrom]</c> naming it
-    /// (the first state starts the behaviour then)
+    /// Takes the state out with its own control packet (unless it's to be kept, a blueprint's packet node), every <c>execute</c> of a body
+    /// going to it and a <c>[StartFrom]</c> naming it (the first state starts the behaviour then)
     /// </summary>
-    public static ScriptChange RemoveState(AgentLabScript script, string state)
+    public static ScriptChange RemoveState(AgentLabScript script, string state, bool keepPacket = false)
     {
         var editing = new Editing(script);
         var behaviour = editing.Behaviour;
@@ -95,6 +95,13 @@ public static partial class BehaviourEdits
         var lines = editing.Lines;
         var items = StateItems(lines, behaviour);
         var item = items[removed.Index];
+        if (keepPacket)
+        {
+            // Its packet declared right above it stays, the blank lines between them are the ones before the state
+            item.Top = item.First;
+            item.Mid = 0;
+        }
+
         var edits = editing.NewEdits();
         foreach (var attribute in behaviour.Attributes.Where(attribute => attribute.Kind == AttributeKind.StartFrom && attribute.Value == state))
         {
@@ -112,7 +119,7 @@ public static partial class BehaviourEdits
         Remove(edits, lines, items, removed.Index);
         editing.Apply(edits);
         // A packet of its own declared elsewhere goes once nothing uses it
-        if (removed.ControlPacket?.Value is { } packet && item.Top == item.First)
+        if (!keepPacket && removed.ControlPacket?.Value is { } packet && item.Top == item.First)
         {
             RemoveUnusedPacket(editing, packet);
         }

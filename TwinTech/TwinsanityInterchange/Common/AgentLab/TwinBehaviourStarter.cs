@@ -5,6 +5,7 @@ using System.Text;
 using Twinsanity.AgentLab.Resolvers;
 using Twinsanity.AgentLab.Resolvers.Interfaces;
 using Twinsanity.AgentLab.Resolvers.Interfaces.Decompiler;
+using Twinsanity.AgentLab.Syntax;
 using Twinsanity.Libraries;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 
@@ -22,14 +23,14 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
         public override void Decompile(IResolver resolver, StreamWriter writer, int tabs = 0)
         {
             var assignerResolvers = resolver as IStarterAssignerGlobalObjectIdResolversList;
-            StringUtils.WriteLineTabulated(writer, "starter {", tabs);
+            StringUtils.WriteLineTabulated(writer, AgentLabFormat.StarterHead, tabs);
             var index = 0;
             foreach (var assigner in Assigners)
             {
                 var assignerResolver = assignerResolvers?.ResolverAssigner(index++);
                 assigner.Decompile(assignerResolver, writer, tabs + 1);
             }
-            StringUtils.WriteLineTabulated(writer, "}", tabs);
+            StringUtils.WriteLineTabulated(writer, AgentLabFormat.CloseBrace, tabs);
         }
 
         public override int GetLength()

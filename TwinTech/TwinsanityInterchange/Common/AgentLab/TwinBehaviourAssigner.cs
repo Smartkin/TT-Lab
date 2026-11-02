@@ -4,6 +4,7 @@ using System.Text;
 using Twinsanity.AgentLab.Resolvers;
 using Twinsanity.AgentLab.Resolvers.Interfaces;
 using Twinsanity.AgentLab.Resolvers.Interfaces.Decompiler;
+using Twinsanity.AgentLab.Syntax;
 using Twinsanity.Libraries;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
@@ -56,25 +57,10 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
 
         public void Decompile(IResolver resolver, StreamWriter writer, int tabs = 0)
         {
-            StringUtils.WriteLineTabulated(writer, "assigner = {", tabs);
-            StringUtils.WriteLineTabulated(writer, $"{nameof(AssignType)} = {AssignType};", tabs + 1);
-            if (RefListIndex != NoRefListIndex)
+            foreach (var line in AgentLabFormat.Assigner(this))
             {
-                StringUtils.WriteLineTabulated(writer, $"{nameof(RefListIndex)} = {RefListIndex};", tabs + 1);
+                StringUtils.WriteLineTabulated(writer, line.Text, tabs + line.Depth);
             }
-            if (AssignLocality != AssignLocalityID.ANYWHERE)
-            {
-                StringUtils.WriteLineTabulated(writer, $"{nameof(AssignLocality)} = {AssignLocality};", tabs + 1);
-            }
-            if (AssignStatus != AssignStatusID.ANYSTATE)
-            {
-                StringUtils.WriteLineTabulated(writer, $"{nameof(AssignStatus)} = {AssignStatus};", tabs + 1);
-            }
-            if (AssignPreference != AssignPreferenceID.ANYHOW)
-            {
-                StringUtils.WriteLineTabulated(writer, $"{nameof(AssignPreference)} = {AssignPreference};", tabs + 1);
-            }
-            StringUtils.WriteLineTabulated(writer, "}", tabs);
         }
 
         public void Read(BinaryReader reader, Int32 length)

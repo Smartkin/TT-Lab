@@ -503,9 +503,30 @@ public Twinsanity.AgentLab.SymbolTable.AgentLabSymbolTableBuilder Twinsanity.Age
 public Twinsanity.AgentLab.SymbolTable.AgentLabSymbolTableBuilder Twinsanity.AgentLab.SymbolTable.AgentLabSymbolTableBuilder.CheckReferences(Twinsanity.AgentLab.Resolvers.Interfaces.Compiler.IReferenceResolver)
 public System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.AgentLabDiagnostic> Twinsanity.AgentLab.SymbolTable.AgentLabSymbolTableBuilder.DiagnoseFromAst(Twinsanity.AgentLab.AbstractSyntaxTree.IAgentLabTreeNode)
 public override string Twinsanity.AgentLab.SymbolTable.AgentLabSymbolTableBuilder.ToString()
+public sealed class Twinsanity.AgentLab.Syntax.AgentLabDefinitions
+public string Twinsanity.AgentLab.Syntax.AgentLabDefinitions.ActionDefinitionsFile { get; }
+public System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.CommandDefinition> Twinsanity.AgentLab.Syntax.AgentLabDefinitions.Commands { get; }
+public System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.ConditionDefinition> Twinsanity.AgentLab.Syntax.AgentLabDefinitions.Conditions { get; }
+public string Twinsanity.AgentLab.Syntax.AgentLabDefinitions.EnumOf(string)
+public System.Collections.Generic.IReadOnlyList<string> Twinsanity.AgentLab.Syntax.AgentLabDefinitions.EnumValues(string)
+public Twinsanity.AgentLab.Syntax.ValueSlot Twinsanity.AgentLab.Syntax.AgentLabDefinitions.FindAssignerField(string)
+public Twinsanity.AgentLab.Syntax.CommandDefinition Twinsanity.AgentLab.Syntax.AgentLabDefinitions.FindCommand(string)
+public Twinsanity.AgentLab.Syntax.ConditionDefinition Twinsanity.AgentLab.Syntax.AgentLabDefinitions.FindCondition(string)
+public Twinsanity.AgentLab.Syntax.ValueSlot Twinsanity.AgentLab.Syntax.AgentLabDefinitions.FindPacketData(string)
+public Twinsanity.AgentLab.Syntax.ValueSlot Twinsanity.AgentLab.Syntax.AgentLabDefinitions.FindPacketSetting(string)
+public Twinsanity.AgentLab.Syntax.ValueSlot Twinsanity.AgentLab.Syntax.AgentLabDefinitions.GraphPriority { get; }
+public System.Collections.Generic.IReadOnlyList<string> Twinsanity.AgentLab.Syntax.AgentLabDefinitions.ObjectSlots { get; }
+public static Twinsanity.AgentLab.Syntax.AgentLabDefinitions Twinsanity.AgentLab.Syntax.AgentLabDefinitions.Of(Twinsanity.AgentLab.Syntax.AgentLabScript)
+public static Twinsanity.AgentLab.Syntax.AgentLabDefinitions Twinsanity.AgentLab.Syntax.AgentLabDefinitions.Of(string)
+public System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.ValueSlot> Twinsanity.AgentLab.Syntax.AgentLabDefinitions.PacketData { get; }
+public System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.ValueSlot> Twinsanity.AgentLab.Syntax.AgentLabDefinitions.PacketSettings { get; }
+public Twinsanity.AgentLab.Syntax.ValueSlot Twinsanity.AgentLab.Syntax.AgentLabDefinitions.Priority { get; }
 public sealed class Twinsanity.AgentLab.Syntax.AgentLabEditException : System.Exception, System.Runtime.Serialization.ISerializable
 public Twinsanity.AgentLab.Syntax.AgentLabEditException.ctor(string, System.Exception = null)
 public static class Twinsanity.AgentLab.Syntax.AgentLabFormat
+public static System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.FormattedLine> Twinsanity.AgentLab.Syntax.AgentLabFormat.Assigner(Twinsanity.TwinsanityInterchange.Common.AgentLab.TwinBehaviourAssigner)
+public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.AssignerField(string, string)
+public const string Twinsanity.AgentLab.Syntax.AgentLabFormat.AssignerHead = "assigner = {"
 public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.BehaviourHeader(string)
 public static System.Collections.Generic.IReadOnlyList<string> Twinsanity.AgentLab.Syntax.AgentLabFormat.BodyValues(float, float, float, bool, bool)
 public static bool Twinsanity.AgentLab.Syntax.AgentLabFormat.CanBeReference(string)
@@ -513,6 +534,7 @@ public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.ChildReference(in
 public const string Twinsanity.AgentLab.Syntax.AgentLabFormat.CloseBrace = "}"
 public const string Twinsanity.AgentLab.Syntax.AgentLabFormat.CompletionHead = "completion {"
 public const string Twinsanity.AgentLab.Syntax.AgentLabFormat.CompletionKeyword = "completion"
+public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.ConstDeclaration(string, string)
 public static System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.FormattedLine> Twinsanity.AgentLab.Syntax.AgentLabFormat.ControlPacket(string, Twinsanity.TwinsanityInterchange.Common.AgentLab.TwinBehaviourControlPacket)
 public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.ControlPacketAttribute(string)
 public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.ControlPacketHeader(string)
@@ -528,7 +550,9 @@ public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.IfHead(string, st
 public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.IfHead(string, string, bool, string)
 public const string Twinsanity.AgentLab.Syntax.AgentLabFormat.InterruptingAttribute = "[Interrupting]"
 public static bool Twinsanity.AgentLab.Syntax.AgentLabFormat.IsNamed(Twinsanity.AgentLab.AgentLabReferenceSpec, long)
+public static System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.FormattedLine> Twinsanity.AgentLab.Syntax.AgentLabFormat.NewAssigner()
 public static System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.FormattedLine> Twinsanity.AgentLab.Syntax.AgentLabFormat.NewControlPacket(string)
+public static System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.FormattedLine> Twinsanity.AgentLab.Syntax.AgentLabFormat.NewStarter()
 public const int Twinsanity.AgentLab.Syntax.AgentLabFormat.NoChild = -1
 public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.ObjectSlotAttribute(string)
 public static System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string, string>> Twinsanity.AgentLab.Syntax.AgentLabFormat.PacketData(Twinsanity.TwinsanityInterchange.Common.AgentLab.TwinBehaviourControlPacket)
@@ -541,6 +565,7 @@ public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.ReferenceValue(Tw
 public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.RestartStatement(bool)
 public const string Twinsanity.AgentLab.Syntax.AgentLabFormat.SettingsHead = "settings {"
 public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.StartFromAttribute(string)
+public const string Twinsanity.AgentLab.Syntax.AgentLabFormat.StarterHead = "starter {"
 public static System.Collections.Generic.IReadOnlyList<string> Twinsanity.AgentLab.Syntax.AgentLabFormat.StateAttributes(string, string, bool)
 public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.StateHeader(string, string)
 public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.StateName(int)
@@ -558,6 +583,10 @@ public Twinsanity.AgentLab.Syntax.ChildBehaviourSyntax Twinsanity.AgentLab.Synta
 public string Twinsanity.AgentLab.Syntax.AgentLabFragment.Text { get; }
 public override string Twinsanity.AgentLab.Syntax.AgentLabFragment.ToString()
 public Twinsanity.AgentLab.Syntax.ArgumentSyntax Twinsanity.AgentLab.Syntax.AgentLabFragment.Value { get; }
+public enum Twinsanity.AgentLab.Syntax.AgentLabPropertyForm : int
+public Twinsanity.AgentLab.Syntax.AgentLabPropertyForm.InstanceFloat = 2
+public Twinsanity.AgentLab.Syntax.AgentLabPropertyForm.None = 0
+public Twinsanity.AgentLab.Syntax.AgentLabPropertyForm.Prop = 1
 public sealed class Twinsanity.AgentLab.Syntax.AgentLabScript
 public string Twinsanity.AgentLab.Syntax.AgentLabScript.ActionDefinitionsFile { get; }
 public Twinsanity.AgentLab.Syntax.BehaviourSyntax Twinsanity.AgentLab.Syntax.AgentLabScript.Behaviour { get; }
@@ -579,6 +608,17 @@ public string Twinsanity.AgentLab.Syntax.AgentLabSyntaxError.Message { get; }
 public int Twinsanity.AgentLab.Syntax.AgentLabSyntaxError.Offset { get; }
 public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.AgentLabSyntaxError.Span { get; }
 public override string Twinsanity.AgentLab.Syntax.AgentLabSyntaxError.ToString()
+public enum Twinsanity.AgentLab.Syntax.AgentLabValueKind : int
+public Twinsanity.AgentLab.Syntax.AgentLabValueKind.Angle = 4
+public Twinsanity.AgentLab.Syntax.AgentLabValueKind.Bool = 3
+public Twinsanity.AgentLab.Syntax.AgentLabValueKind.Comparison = 8
+public Twinsanity.AgentLab.Syntax.AgentLabValueKind.Enum = 5
+public Twinsanity.AgentLab.Syntax.AgentLabValueKind.Expression = 9
+public Twinsanity.AgentLab.Syntax.AgentLabValueKind.Fields = 7
+public Twinsanity.AgentLab.Syntax.AgentLabValueKind.Float = 0
+public Twinsanity.AgentLab.Syntax.AgentLabValueKind.Hex = 2
+public Twinsanity.AgentLab.Syntax.AgentLabValueKind.Int = 1
+public Twinsanity.AgentLab.Syntax.AgentLabValueKind.Reference = 6
 public enum Twinsanity.AgentLab.Syntax.ArgumentKind : int
 public Twinsanity.AgentLab.Syntax.ArgumentKind.Bool = 1
 public Twinsanity.AgentLab.Syntax.ArgumentKind.Const = 3
@@ -596,6 +636,22 @@ public Twinsanity.AgentLab.AgentLabReferenceKind? Twinsanity.AgentLab.Syntax.Arg
 public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.ArgumentSyntax.Span { get; }
 public string Twinsanity.AgentLab.Syntax.ArgumentSyntax.Text { get; }
 public override string Twinsanity.AgentLab.Syntax.ArgumentSyntax.ToString()
+public sealed class Twinsanity.AgentLab.Syntax.AssignerFieldSyntax
+public string Twinsanity.AgentLab.Syntax.AssignerFieldSyntax.Name { get; }
+public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.AssignerFieldSyntax.NameSpan { get; }
+public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.AssignerFieldSyntax.Span { get; }
+public override string Twinsanity.AgentLab.Syntax.AssignerFieldSyntax.ToString()
+public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.AssignerFieldSyntax.ValueSpan { get; }
+public string Twinsanity.AgentLab.Syntax.AssignerFieldSyntax.ValueText { get; }
+public sealed class Twinsanity.AgentLab.Syntax.AssignerSyntax
+public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.AssignerSyntax.CloseBrace { get; }
+public System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.AssignerFieldSyntax> Twinsanity.AgentLab.Syntax.AssignerSyntax.Fields { get; }
+public Twinsanity.AgentLab.Syntax.AssignerFieldSyntax Twinsanity.AgentLab.Syntax.AssignerSyntax.FindField(string)
+public int Twinsanity.AgentLab.Syntax.AssignerSyntax.Index { get; }
+public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.AssignerSyntax.OpenBrace { get; }
+public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.AssignerSyntax.Span { get; }
+public string Twinsanity.AgentLab.Syntax.AssignerSyntax.Text { get; }
+public override string Twinsanity.AgentLab.Syntax.AssignerSyntax.ToString()
 public enum Twinsanity.AgentLab.Syntax.AttributeKind : int
 public Twinsanity.AgentLab.Syntax.AttributeKind.ControlPacket = 3
 public Twinsanity.AgentLab.Syntax.AttributeKind.GlobalIndex = 6
@@ -613,18 +669,36 @@ public string Twinsanity.AgentLab.Syntax.AttributeSyntax.Value { get; }
 public Twinsanity.AgentLab.Syntax.TextSpan? Twinsanity.AgentLab.Syntax.AttributeSyntax.ValueSpan { get; }
 public static class Twinsanity.AgentLab.Syntax.BehaviourEdits
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.AddBody(Twinsanity.AgentLab.Syntax.AgentLabScript, string, Twinsanity.AgentLab.Syntax.BodyKind, string = null, string = null, bool = false, string = null)
+public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.AddConst(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string, string)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.AddControlPacket(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string = null)
+public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.AddPacket(Twinsanity.AgentLab.Syntax.AgentLabScript, string = null)
+public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.AddStarter(Twinsanity.AgentLab.Syntax.AgentLabScript)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.AddState(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string = null)
+public static Twinsanity.AgentLab.Syntax.AgentLabValueKind? Twinsanity.AgentLab.Syntax.BehaviourEdits.ConstKind(Twinsanity.AgentLab.Syntax.AgentLabScript, string, out string)
+public static System.Collections.Generic.IReadOnlyList<System.ValueTuple<Twinsanity.AgentLab.Syntax.ValueSite, Twinsanity.AgentLab.Syntax.TextSpan>> Twinsanity.AgentLab.Syntax.BehaviourEdits.ConstUses(Twinsanity.AgentLab.Syntax.AgentLabScript, string)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.CopyControlPacket(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string = null)
+public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.CopyPacket(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string = null)
+public static string Twinsanity.AgentLab.Syntax.BehaviourEdits.ElementText(Twinsanity.AgentLab.Syntax.AgentLabScript, Twinsanity.AgentLab.Syntax.TextSpan)
+public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.InsertAssigner(Twinsanity.AgentLab.Syntax.AgentLabScript, int, string = null)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.InsertCommands(Twinsanity.AgentLab.Syntax.AgentLabScript, string, int, int, string)
+public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.MoveAssigner(Twinsanity.AgentLab.Syntax.AgentLabScript, int, int)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.MoveBody(Twinsanity.AgentLab.Syntax.AgentLabScript, string, int, int)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.MoveCommand(Twinsanity.AgentLab.Syntax.AgentLabScript, string, int, int, int)
+public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.MoveCommand(Twinsanity.AgentLab.Syntax.AgentLabScript, string, int, int, string, int, int)
+public static string Twinsanity.AgentLab.Syntax.BehaviourEdits.NewConstName(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string)
+public static string Twinsanity.AgentLab.Syntax.BehaviourEdits.NewControlPacketName(Twinsanity.AgentLab.Syntax.AgentLabScript)
 public static string Twinsanity.AgentLab.Syntax.BehaviourEdits.NewControlPacketName(Twinsanity.AgentLab.Syntax.AgentLabScript, string)
 public static string Twinsanity.AgentLab.Syntax.BehaviourEdits.NewStateName(Twinsanity.AgentLab.Syntax.AgentLabScript, string)
+public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.RemoveAssigner(Twinsanity.AgentLab.Syntax.AgentLabScript, int)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.RemoveBody(Twinsanity.AgentLab.Syntax.AgentLabScript, string, int)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.RemoveCommand(Twinsanity.AgentLab.Syntax.AgentLabScript, string, int, int)
+public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.RemoveConst(Twinsanity.AgentLab.Syntax.AgentLabScript, string)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.RemoveControlPacket(Twinsanity.AgentLab.Syntax.AgentLabScript, string)
-public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.RemoveState(Twinsanity.AgentLab.Syntax.AgentLabScript, string)
+public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.RemovePacket(Twinsanity.AgentLab.Syntax.AgentLabScript, string)
+public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.RemoveStarter(Twinsanity.AgentLab.Syntax.AgentLabScript)
+public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.RemoveState(Twinsanity.AgentLab.Syntax.AgentLabScript, string, bool = false)
+public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.RenameConst(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string, string)
+public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.RenamePacket(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.RenameState(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string, string)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.ReplaceCommand(Twinsanity.AgentLab.Syntax.AgentLabScript, string, int, int, string)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.ReplaceCommands(Twinsanity.AgentLab.Syntax.AgentLabScript, string, int, string)
@@ -633,6 +707,7 @@ public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.SetChild(Twinsanity.AgentLab.Syntax.AgentLabScript, string, int)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.SetChild(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.SetCondition(Twinsanity.AgentLab.Syntax.AgentLabScript, string, int, string, string, bool, string)
+public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.SetConstValue(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.SetExecute(Twinsanity.AgentLab.Syntax.AgentLabScript, string, int, string)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.SetGraphPriority(Twinsanity.AgentLab.Syntax.AgentLabScript, int?)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.SetInterrupting(Twinsanity.AgentLab.Syntax.AgentLabScript, string, bool)
@@ -641,12 +716,17 @@ public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.SetPriority(Twinsanity.AgentLab.Syntax.AgentLabScript, int?)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.SetRestart(Twinsanity.AgentLab.Syntax.AgentLabScript, string, int, bool)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.SetStartState(Twinsanity.AgentLab.Syntax.AgentLabScript, string)
+public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.SetStatePacket(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string)
+public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.SetValue(Twinsanity.AgentLab.Syntax.AgentLabScript, Twinsanity.AgentLab.Syntax.ValueSite, string)
+public static System.Collections.Generic.IReadOnlyList<string> Twinsanity.AgentLab.Syntax.BehaviourEdits.WhyNotConstName(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string, string = null)
 public static System.Collections.Generic.IReadOnlyList<string> Twinsanity.AgentLab.Syntax.BehaviourEdits.WhyNotStateName(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string, string = null)
+public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.WriteConstValue(Twinsanity.AgentLab.Syntax.AgentLabScript, Twinsanity.AgentLab.Syntax.ValueSite)
 public sealed class Twinsanity.AgentLab.Syntax.BehaviourSyntax
 public System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.AttributeSyntax> Twinsanity.AgentLab.Syntax.BehaviourSyntax.Attributes { get; }
 public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.BehaviourSyntax.CloseBrace { get; }
 public System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.ConstSyntax> Twinsanity.AgentLab.Syntax.BehaviourSyntax.Consts { get; }
 public System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.ControlPacketSyntax> Twinsanity.AgentLab.Syntax.BehaviourSyntax.ControlPackets { get; }
+public Twinsanity.AgentLab.Syntax.ConstSyntax Twinsanity.AgentLab.Syntax.BehaviourSyntax.FindConst(string)
 public Twinsanity.AgentLab.Syntax.ControlPacketSyntax Twinsanity.AgentLab.Syntax.BehaviourSyntax.FindPacket(string)
 public Twinsanity.AgentLab.Syntax.StateSyntax Twinsanity.AgentLab.Syntax.BehaviourSyntax.FindState(string)
 public Twinsanity.AgentLab.Syntax.AttributeSyntax Twinsanity.AgentLab.Syntax.BehaviourSyntax.GraphPriority { get; }
@@ -657,7 +737,7 @@ public Twinsanity.AgentLab.Syntax.AttributeSyntax Twinsanity.AgentLab.Syntax.Beh
 public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.BehaviourSyntax.Span { get; }
 public Twinsanity.AgentLab.Syntax.AttributeSyntax Twinsanity.AgentLab.Syntax.BehaviourSyntax.StartFrom { get; }
 public Twinsanity.AgentLab.Syntax.StateSyntax Twinsanity.AgentLab.Syntax.BehaviourSyntax.StartState { get; }
-public Twinsanity.AgentLab.Syntax.TextSpan? Twinsanity.AgentLab.Syntax.BehaviourSyntax.Starter { get; }
+public Twinsanity.AgentLab.Syntax.StarterSyntax Twinsanity.AgentLab.Syntax.BehaviourSyntax.Starter { get; }
 public System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.StateSyntax> Twinsanity.AgentLab.Syntax.BehaviourSyntax.States { get; }
 public override string Twinsanity.AgentLab.Syntax.BehaviourSyntax.ToString()
 public enum Twinsanity.AgentLab.Syntax.BodyKind : int
@@ -692,6 +772,14 @@ public Twinsanity.AgentLab.Syntax.TextSpan? Twinsanity.AgentLab.Syntax.ChildBeha
 public string Twinsanity.AgentLab.Syntax.ChildBehaviourSyntax.Reference { get; }
 public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.ChildBehaviourSyntax.Span { get; }
 public override string Twinsanity.AgentLab.Syntax.ChildBehaviourSyntax.ToString()
+public sealed class Twinsanity.AgentLab.Syntax.CommandDefinition
+public System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.ParameterDefinition> Twinsanity.AgentLab.Syntax.CommandDefinition.Arguments { get; }
+public string Twinsanity.AgentLab.Syntax.CommandDefinition.Description { get; }
+public int Twinsanity.AgentLab.Syntax.CommandDefinition.Index { get; }
+public string Twinsanity.AgentLab.Syntax.CommandDefinition.Name { get; }
+public string Twinsanity.AgentLab.Syntax.CommandDefinition.NewText { get; }
+public System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.ParameterDefinition> Twinsanity.AgentLab.Syntax.CommandDefinition.Parameters { get; }
+public override string Twinsanity.AgentLab.Syntax.CommandDefinition.ToString()
 public sealed class Twinsanity.AgentLab.Syntax.CommandSyntax
 public System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.ArgumentSyntax> Twinsanity.AgentLab.Syntax.CommandSyntax.Arguments { get; }
 public string Twinsanity.AgentLab.Syntax.CommandSyntax.Name { get; }
@@ -704,6 +792,13 @@ public bool Twinsanity.AgentLab.Syntax.CommentSyntax.IsTrailing { get; }
 public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.CommentSyntax.Span { get; }
 public string Twinsanity.AgentLab.Syntax.CommentSyntax.Text { get; }
 public override string Twinsanity.AgentLab.Syntax.CommentSyntax.ToString()
+public sealed class Twinsanity.AgentLab.Syntax.ConditionDefinition
+public string Twinsanity.AgentLab.Syntax.ConditionDefinition.Description { get; }
+public int Twinsanity.AgentLab.Syntax.ConditionDefinition.Index { get; }
+public string Twinsanity.AgentLab.Syntax.ConditionDefinition.Name { get; }
+public string Twinsanity.AgentLab.Syntax.ConditionDefinition.NewCall { get; }
+public Twinsanity.AgentLab.Syntax.ParameterDefinition Twinsanity.AgentLab.Syntax.ConditionDefinition.Parameter { get; }
+public override string Twinsanity.AgentLab.Syntax.ConditionDefinition.ToString()
 public sealed class Twinsanity.AgentLab.Syntax.ConditionSyntax
 public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.ConditionSyntax.CallSpan { get; }
 public string Twinsanity.AgentLab.Syntax.ConditionSyntax.Name { get; }
@@ -736,6 +831,13 @@ public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.ExecuteSyn
 public string Twinsanity.AgentLab.Syntax.ExecuteSyntax.Target { get; }
 public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.ExecuteSyntax.TargetSpan { get; }
 public override string Twinsanity.AgentLab.Syntax.ExecuteSyntax.ToString()
+public sealed class Twinsanity.AgentLab.Syntax.FieldDefinition
+public int Twinsanity.AgentLab.Syntax.FieldDefinition.Bit { get; }
+public bool Twinsanity.AgentLab.Syntax.FieldDefinition.IsUnread { get; }
+public string Twinsanity.AgentLab.Syntax.FieldDefinition.Name { get; }
+public Twinsanity.AgentLab.Syntax.ValueSlot Twinsanity.AgentLab.Syntax.FieldDefinition.Slot { get; }
+public override string Twinsanity.AgentLab.Syntax.FieldDefinition.ToString()
+public int Twinsanity.AgentLab.Syntax.FieldDefinition.Width { get; }
 public sealed class Twinsanity.AgentLab.Syntax.FieldSyntax
 public string Twinsanity.AgentLab.Syntax.FieldSyntax.Name { get; }
 public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.FieldSyntax.NameSpan { get; }
@@ -754,6 +856,7 @@ public enum Twinsanity.AgentLab.Syntax.FragmentKind : int
 public Twinsanity.AgentLab.Syntax.FragmentKind.BehaviourReference = 3
 public Twinsanity.AgentLab.Syntax.FragmentKind.Commands = 2
 public Twinsanity.AgentLab.Syntax.FragmentKind.ConditionCall = 1
+public Twinsanity.AgentLab.Syntax.FragmentKind.Expression = 4
 public Twinsanity.AgentLab.Syntax.FragmentKind.Factor = 0
 public enum Twinsanity.AgentLab.Syntax.PacketBlock : int
 public Twinsanity.AgentLab.Syntax.PacketBlock.Data = 1
@@ -765,6 +868,17 @@ public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.PacketValu
 public override string Twinsanity.AgentLab.Syntax.PacketValueSyntax.ToString()
 public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.PacketValueSyntax.ValueSpan { get; }
 public string Twinsanity.AgentLab.Syntax.PacketValueSyntax.ValueText { get; }
+public sealed class Twinsanity.AgentLab.Syntax.ParameterDefinition
+public int Twinsanity.AgentLab.Syntax.ParameterDefinition.Argument { get; }
+public System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.FieldDefinition> Twinsanity.AgentLab.Syntax.ParameterDefinition.Fields { get; }
+public Twinsanity.AgentLab.Syntax.FieldDefinition Twinsanity.AgentLab.Syntax.ParameterDefinition.FindField(string)
+public bool Twinsanity.AgentLab.Syntax.ParameterDefinition.IsPacked { get; }
+public bool Twinsanity.AgentLab.Syntax.ParameterDefinition.IsUnread { get; }
+public string Twinsanity.AgentLab.Syntax.ParameterDefinition.Name { get; }
+public System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.FieldDefinition> Twinsanity.AgentLab.Syntax.ParameterDefinition.ReadFields { get; }
+public Twinsanity.AgentLab.Syntax.ValueSlot Twinsanity.AgentLab.Syntax.ParameterDefinition.Slot { get; }
+public override string Twinsanity.AgentLab.Syntax.ParameterDefinition.ToString()
+public int Twinsanity.AgentLab.Syntax.ParameterDefinition.Word { get; }
 public sealed class Twinsanity.AgentLab.Syntax.ScriptChange
 public string Twinsanity.AgentLab.Syntax.ScriptChange.Description { get; }
 public System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.TextEdit> Twinsanity.AgentLab.Syntax.ScriptChange.Edits { get; }
@@ -773,7 +887,14 @@ public Twinsanity.AgentLab.Syntax.AgentLabScript Twinsanity.AgentLab.Syntax.Scri
 public string Twinsanity.AgentLab.Syntax.ScriptChange.NewText { get; }
 public string Twinsanity.AgentLab.Syntax.ScriptChange.OldText { get; }
 public System.Collections.Generic.IReadOnlyDictionary<string, string> Twinsanity.AgentLab.Syntax.ScriptChange.Renames { get; }
+public Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.ScriptChange.Then(Twinsanity.AgentLab.Syntax.ScriptChange, string = null)
 public override string Twinsanity.AgentLab.Syntax.ScriptChange.ToString()
+public sealed class Twinsanity.AgentLab.Syntax.StarterSyntax
+public System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.AssignerSyntax> Twinsanity.AgentLab.Syntax.StarterSyntax.Assigners { get; }
+public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.StarterSyntax.CloseBrace { get; }
+public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.StarterSyntax.OpenBrace { get; }
+public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.StarterSyntax.Span { get; }
+public override string Twinsanity.AgentLab.Syntax.StarterSyntax.ToString()
 public sealed class Twinsanity.AgentLab.Syntax.StateSyntax
 public System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.AttributeSyntax> Twinsanity.AgentLab.Syntax.StateSyntax.Attributes { get; }
 public System.Collections.Generic.IReadOnlyList<Twinsanity.AgentLab.Syntax.BodySyntax> Twinsanity.AgentLab.Syntax.StateSyntax.Bodies { get; }
@@ -819,6 +940,78 @@ public int Twinsanity.AgentLab.Syntax.TextSpan.Start { get; }
 public override string Twinsanity.AgentLab.Syntax.TextSpan.ToString()
 public static bool Twinsanity.AgentLab.Syntax.TextSpan.op_Equality(Twinsanity.AgentLab.Syntax.TextSpan, Twinsanity.AgentLab.Syntax.TextSpan)
 public static bool Twinsanity.AgentLab.Syntax.TextSpan.op_Inequality(Twinsanity.AgentLab.Syntax.TextSpan, Twinsanity.AgentLab.Syntax.TextSpan)
+public readonly struct Twinsanity.AgentLab.Syntax.ValueSite : System.IEquatable<Twinsanity.AgentLab.Syntax.ValueSite>
+public int Twinsanity.AgentLab.Syntax.ValueSite.Argument { get; }
+public int Twinsanity.AgentLab.Syntax.ValueSite.Assigner { get; }
+public Twinsanity.AgentLab.Syntax.ValueSite Twinsanity.AgentLab.Syntax.ValueSite.At(int, int)
+public int Twinsanity.AgentLab.Syntax.ValueSite.Body { get; }
+public int Twinsanity.AgentLab.Syntax.ValueSite.Command { get; }
+public bool Twinsanity.AgentLab.Syntax.ValueSite.Equals(Twinsanity.AgentLab.Syntax.ValueSite)
+public override bool Twinsanity.AgentLab.Syntax.ValueSite.Equals(object)
+public string Twinsanity.AgentLab.Syntax.ValueSite.Field { get; }
+public override int Twinsanity.AgentLab.Syntax.ValueSite.GetHashCode()
+public static Twinsanity.AgentLab.Syntax.ValueSite Twinsanity.AgentLab.Syntax.ValueSite.GraphPriority { get; }
+public Twinsanity.AgentLab.Syntax.ValueSite Twinsanity.AgentLab.Syntax.ValueSite.InState(string)
+public bool Twinsanity.AgentLab.Syntax.ValueSite.IsInBody { get; }
+public Twinsanity.AgentLab.Syntax.ValueSiteKind Twinsanity.AgentLab.Syntax.ValueSite.Kind { get; }
+public string Twinsanity.AgentLab.Syntax.ValueSite.Name { get; }
+public static Twinsanity.AgentLab.Syntax.ValueSite Twinsanity.AgentLab.Syntax.ValueSite.OfArgument(string, int, int, int)
+public Twinsanity.AgentLab.Syntax.ValueSite Twinsanity.AgentLab.Syntax.ValueSite.OfAssigner(int)
+public static Twinsanity.AgentLab.Syntax.ValueSite Twinsanity.AgentLab.Syntax.ValueSite.OfAssignerField(int, string)
+public static Twinsanity.AgentLab.Syntax.ValueSite Twinsanity.AgentLab.Syntax.ValueSite.OfBody(Twinsanity.AgentLab.Syntax.ValueSiteKind, string, int)
+public static Twinsanity.AgentLab.Syntax.ValueSite Twinsanity.AgentLab.Syntax.ValueSite.OfConditionParameter(string, int)
+public static Twinsanity.AgentLab.Syntax.ValueSite Twinsanity.AgentLab.Syntax.ValueSite.OfConst(string)
+public static Twinsanity.AgentLab.Syntax.ValueSite Twinsanity.AgentLab.Syntax.ValueSite.OfField(string, int, int, int, string)
+public static Twinsanity.AgentLab.Syntax.ValueSite Twinsanity.AgentLab.Syntax.ValueSite.OfPacketData(string, string)
+public static Twinsanity.AgentLab.Syntax.ValueSite Twinsanity.AgentLab.Syntax.ValueSite.OfPacketSetting(string, string)
+public string Twinsanity.AgentLab.Syntax.ValueSite.Packet { get; }
+public static Twinsanity.AgentLab.Syntax.ValueSite Twinsanity.AgentLab.Syntax.ValueSite.Priority { get; }
+public string Twinsanity.AgentLab.Syntax.ValueSite.State { get; }
+public override string Twinsanity.AgentLab.Syntax.ValueSite.ToString()
+public static bool Twinsanity.AgentLab.Syntax.ValueSite.op_Equality(Twinsanity.AgentLab.Syntax.ValueSite, Twinsanity.AgentLab.Syntax.ValueSite)
+public static bool Twinsanity.AgentLab.Syntax.ValueSite.op_Inequality(Twinsanity.AgentLab.Syntax.ValueSite, Twinsanity.AgentLab.Syntax.ValueSite)
+public enum Twinsanity.AgentLab.Syntax.ValueSiteKind : int
+public Twinsanity.AgentLab.Syntax.ValueSiteKind.Argument = 0
+public Twinsanity.AgentLab.Syntax.ValueSiteKind.AssignerField = 10
+public Twinsanity.AgentLab.Syntax.ValueSiteKind.Comparison = 7
+public Twinsanity.AgentLab.Syntax.ValueSiteKind.ConditionParameter = 2
+public Twinsanity.AgentLab.Syntax.ValueSiteKind.Const = 11
+public Twinsanity.AgentLab.Syntax.ValueSiteKind.Field = 1
+public Twinsanity.AgentLab.Syntax.ValueSiteKind.GraphPriority = 13
+public Twinsanity.AgentLab.Syntax.ValueSiteKind.PacketData = 9
+public Twinsanity.AgentLab.Syntax.ValueSiteKind.PacketSetting = 8
+public Twinsanity.AgentLab.Syntax.ValueSiteKind.Priority = 12
+public Twinsanity.AgentLab.Syntax.ValueSiteKind.Restart = 6
+public Twinsanity.AgentLab.Syntax.ValueSiteKind.Threshold = 3
+public Twinsanity.AgentLab.Syntax.ValueSiteKind.Weight = 5
+public Twinsanity.AgentLab.Syntax.ValueSiteKind.Window = 4
+public static class Twinsanity.AgentLab.Syntax.ValueSites
+public static bool Twinsanity.AgentLab.Syntax.ValueSites.Has(Twinsanity.AgentLab.Syntax.AgentLabScript, Twinsanity.AgentLab.Syntax.ValueSite)
+public static Twinsanity.AgentLab.Syntax.ValueSlot Twinsanity.AgentLab.Syntax.ValueSites.SlotOf(Twinsanity.AgentLab.Syntax.AgentLabScript, Twinsanity.AgentLab.Syntax.ValueSite)
+public static Twinsanity.AgentLab.Syntax.TextSpan? Twinsanity.AgentLab.Syntax.ValueSites.SpanOf(Twinsanity.AgentLab.Syntax.AgentLabScript, Twinsanity.AgentLab.Syntax.ValueSite)
+public static string Twinsanity.AgentLab.Syntax.ValueSites.TextOf(Twinsanity.AgentLab.Syntax.AgentLabScript, Twinsanity.AgentLab.Syntax.ValueSite)
+public static System.Collections.Generic.IReadOnlyList<System.ValueTuple<Twinsanity.AgentLab.Syntax.ValueSite, Twinsanity.AgentLab.Syntax.TextSpan>> Twinsanity.AgentLab.Syntax.ValueSites.Written(Twinsanity.AgentLab.Syntax.AgentLabScript)
+public sealed class Twinsanity.AgentLab.Syntax.ValueSlot
+public System.Collections.Generic.IReadOnlyList<string> Twinsanity.AgentLab.Syntax.ValueSlot.Choices { get; }
+public string Twinsanity.AgentLab.Syntax.ValueSlot.DefaultValue { get; }
+public string Twinsanity.AgentLab.Syntax.ValueSlot.Description { get; }
+public string Twinsanity.AgentLab.Syntax.ValueSlot.EnumName { get; }
+public string Twinsanity.AgentLab.Syntax.ValueSlot.Format(string, out string)
+public bool Twinsanity.AgentLab.Syntax.ValueSlot.IsNewValue(string)
+public bool Twinsanity.AgentLab.Syntax.ValueSlot.IsOptional { get; }
+public bool Twinsanity.AgentLab.Syntax.ValueSlot.IsSigned { get; }
+public Twinsanity.AgentLab.Syntax.AgentLabValueKind Twinsanity.AgentLab.Syntax.ValueSlot.Kind { get; }
+public long Twinsanity.AgentLab.Syntax.ValueSlot.Maximum { get; }
+public long Twinsanity.AgentLab.Syntax.ValueSlot.Minimum { get; }
+public string Twinsanity.AgentLab.Syntax.ValueSlot.Name { get; }
+public string Twinsanity.AgentLab.Syntax.ValueSlot.NewValue { get; }
+public Twinsanity.AgentLab.Syntax.AgentLabPropertyForm Twinsanity.AgentLab.Syntax.ValueSlot.PropertyForm { get; }
+public Twinsanity.AgentLab.AgentLabReferenceSpec Twinsanity.AgentLab.Syntax.ValueSlot.Reference { get; }
+public bool Twinsanity.AgentLab.Syntax.ValueSlot.SameValue(string, string)
+public bool Twinsanity.AgentLab.Syntax.ValueSlot.TakesConstants { get; }
+public override string Twinsanity.AgentLab.Syntax.ValueSlot.ToString()
+public string Twinsanity.AgentLab.Syntax.ValueSlot.WhyNoConstants { get; }
+public int Twinsanity.AgentLab.Syntax.ValueSlot.Width { get; }
 public sealed class Twinsanity.AgentLab.Syntax.ValueSyntax
 public bool Twinsanity.AgentLab.Syntax.ValueSyntax.InHead { get; }
 public Twinsanity.AgentLab.Syntax.TextSpan? Twinsanity.AgentLab.Syntax.ValueSyntax.StatementSpan { get; }

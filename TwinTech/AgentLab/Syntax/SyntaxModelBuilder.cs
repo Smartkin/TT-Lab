@@ -69,7 +69,7 @@ internal sealed class SyntaxModelBuilder
         }
 
         return new BehaviourSyntax(node.Name, Of(node.Token), node.Span, Of(node.OpenBrace), Of(node.CloseBrace), Attributes(node.Attributes), ReadOnly(states),
-            ReadOnly(packets), ReadOnly(consts), body.Starter?.Span);
+            ReadOnly(packets), ReadOnly(consts), body.Starter == null ? null : Starter(body.Starter));
     }
 
     public ConditionSyntax Condition(ConditionNode node)
@@ -209,6 +209,26 @@ internal sealed class SyntaxModelBuilder
     private PacketValueSyntax PacketValue(string name, AgentLabToken nameToken, AssignNode assign, TextSpan span)
     {
         return new PacketValueSyntax(name, Of(nameToken), TextOf(assign.Right.Span), span, assign.Right.Span);
+    }
+
+    private StarterSyntax Starter(StarterNode node)
+    {
+        var assigners = new AssignerSyntax[node.Body.Children.Count];
+        for (var i = 0; i < assigners.Length; i++)
+        {
+            var assigner = (StarterAssignerNode)node.Body.Children[i];
+            var fields = new AssignerFieldSyntax[assigner.Children.Count];
+            for (var f = 0; f < fields.Length; f++)
+            {
+                var field = (StarterAssignNode)assigner.Children[f];
+                var value = field.Assign.Right.Span;
+                fields[f] = new AssignerFieldSyntax(field.Token.GetValue<string>(), Of(field.Token), TextOf(value), value, field.Span);
+            }
+
+            assigners[i] = new AssignerSyntax(i, assigner.Span, Of(assigner.OpenBrace), Of(assigner.CloseBrace), ReadOnly(fields), TextOf(assigner.Span));
+        }
+
+        return new StarterSyntax(node.Span, Of(node.OpenBrace), Of(node.CloseBrace), ReadOnly(assigners));
     }
 
     private ConstSyntax Const(ConstDeclarationNode node)

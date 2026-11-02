@@ -1,0 +1,534 @@
+using Twinsanity.AgentLab;
+using Twinsanity.AgentLab.AgentLabObjectDescs.PS2;
+using Twinsanity.AgentLab.Resolvers.Compiler;
+using Twinsanity.AgentLab.Syntax;
+using Twinsanity.TwinsanityInterchange.Common.AgentLab;
+using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab;
+using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
+
+namespace TT_Lab.Tests.TwinTech;
+
+// What a blueprint of nodes reads of a script and the definitions (the starter, every value's place and what it takes) and the edits it makes:
+// values set, consts, the starter, packets on their own, commands going between bodies
+public class BehaviourNodeEditsTests
+{
+    private const string Definitions = "ActionDefinitionsPs2.lab";
+
+    private static readonly string Base = """
+        [StartFrom(Idle)]
+        [Priority(1)]
+        behaviour TEST {
+
+           starter {
+              assigner = {
+                 AssignType = ME;
+              }
+              assigner = {
+                 AssignType = GLOBAL_AGENT;
+                 RefListIndex = 3;
+              }
+           }
+
+           const SPEED = 2.5;
+           const COUNT = 3;
+
+           [Interrupting]
+           state Idle() {
+              completion {
+                 execute Walk;
+              }
+              if IsCollidable() > 0.5 {
+                 DoAnimation({slotCount = 1, blendTimeGiven = true}, 0.2, SPEED, 0.0, 0.0, {slots1 = 255});
+                 NextKey();
+                 execute Walk;
+              }
+              else {
+                 window = 0.2;
+                 execute Idle;
+              }
+           }
+
+           packet ControlPacket_1 {
+              data {
+                 MoveSpeed = 2.5;
+              }
+           }
+
+           [ControlPacket(ControlPacket_1)]
+           state Walk() {
+              if CounterValue(COUNT) < 0.25 {
+                 SetKey({index = 1});
+                 TurnSenseOff(0x00000004);
+                 NextKey();
+                 execute Idle;
+              }
+           }
+
+
+           state Done() {
+           }
+
+        }
+
+        """.ReplaceLineEndings("\n");
+
+    [Fact]
+    public void TheStarterReadsIntoItsAssignersAndTheirFields()
+    {
+        var script = Parse(Base);
+        var starter = script.Behaviour!.Starter!;
+
+        Assert.StartsWith("starter {", Text(starter.Span));
+        Assert.Equal("{", Text(starter.OpenBrace));
+        Assert.Equal("}", Text(starter.CloseBrace));
+        Assert.Equal([0, 1], starter.Assigners.Select(assigner => assigner.Index));
+        var global = starter.Assigners[1];
+        Assert.Equal(["AssignType", "RefListIndex"], global.Fields.Select(field => field.Name));
+        Assert.Equal(("GLOBAL_AGENT", "3"), (global.FindField("AssignType")!.ValueText, global.FindField("RefListIndex")!.ValueText));
+        Assert.Equal("RefListIndex = 3;", Text(global.Fields[1].Span));
+        Assert.Equal("3", Text(global.Fields[1].ValueSpan));
+        Assert.Equal("RefListIndex", Text(global.Fields[1].NameSpan));
+        Assert.Equal("assigner = {\n   AssignType = GLOBAL_AGENT;\n   RefListIndex = 3;\n}", BehaviourEdits.ElementText(script, global.Span));
+        Assert.Null(global.FindField("AssignLocality"));
+        // The compiler takes the last of a name
+        var twice = Parse("behaviour B {\n   starter {\n      assigner = { AssignType = ME; AssignType = HUMAN_PLAYER; }\n   }\n}\n");
+        Assert.Equal("HUMAN_PLAYER", twice.Behaviour!.Starter!.Assigners[0].FindField("AssignType")!.ValueText);
+        Assert.Empty(Parse("behaviour B {\n   starter {\n   }\n}\n").Behaviour!.Starter!.Assigners);
+        Assert.Null(Parse("behaviour B {\n}\n").Behaviour!.Starter);
+
+        string Text(TextSpan span) => script.Text.Substring(span.Start, span.Length);
+    }
+
+    [Fact]
+    public void TheDefinitionsSayWhatEveryParameterTakes()
+    {
+        var definitions = AgentLabDefinitions.Of(Definitions);
+
+        var animation = definitions.FindCommand("DoAnimation")!;
+        Assert.Equal("DoAnimation({}, 0.0, 0.0, 0.0, 0.0, {});", animation.NewText);
+        Assert.Equal(["flags", "blendTime", "speed", "speedRandom", "startPosition", "slots"], animation.Arguments.Select(argument => argument.Name));
+        var flags = animation.Arguments[0];
+        Assert.True(flags.IsPacked);
+        Assert.Equal(AgentLabValueKind.Fields, flags.Slot.Kind);
+        Assert.False(flags.Slot.TakesConstants);
+        Assert.Contains(flags.Fields, field => field.IsUnread && field.Name == "unused26");
+        Assert.DoesNotContain(flags.ReadFields, field => field.IsUnread);
+        var slotCount = flags.FindField("slotCount")!;
+        Assert.Equal((AgentLabValueKind.Int, 0L, 15L, null, "0", true), (slotCount.Slot.Kind, slotCount.Slot.Minimum, slotCount.Slot.Maximum, slotCount.Slot.NewValue,
+            slotCount.Slot.DefaultValue, slotCount.Slot.TakesConstants));
+        Assert.Equal((AgentLabValueKind.Bool, "false"), (flags.FindField("loops")!.Slot.Kind, flags.FindField("loops")!.Slot.DefaultValue));
+        Assert.Null(flags.FindField("unused26"));
+        Assert.Equal((AgentLabValueKind.Float, AgentLabPropertyForm.Prop, "0.0"), (animation.Arguments[1].Slot.Kind, animation.Arguments[1].Slot.PropertyForm,
+            animation.Arguments[1].Slot.NewValue));
+        Assert.Equal((AgentLabValueKind.Float, AgentLabPropertyForm.None), (animation.Arguments[4].Slot.Kind, animation.Arguments[4].Slot.PropertyForm));
+
+        var camera = definitions.FindCommand("SetCamera")!;
+        Assert.Equal(AgentLabValueKind.Angle, camera.Arguments[1].Slot.Kind);
+        Assert.Equal((AgentLabValueKind.Hex, "0x00000000"), (definitions.FindCommand("TurnSenseOff")!.Arguments[0].Slot.Kind,
+            definitions.FindCommand("TurnSenseOff")!.Arguments[0].Slot.NewValue));
+        Assert.Equal((AgentLabValueKind.Int, -(1L << 28)), (definitions.FindCommand("SetCounter")!.Arguments[1].Slot.Kind, definitions.FindCommand("SetCounter")!.Arguments[1].Slot.Minimum));
+        // A word the game never reads isn't an argument, but it's a parameter
+        var damage = definitions.FindCommand("CreateDamage")!;
+        Assert.Equal(damage.Parameters.Count(parameter => !parameter.IsUnread), damage.Arguments.Count);
+        Assert.Equal(-1, damage.Parameters[0].Argument);
+        Assert.Equal(0, damage.Parameters[1].Argument);
+
+        // References: a whole word's none (or any, else 0) is a new command's, a field's left out
+        var trail = definitions.FindCommand("AddTrail")!;
+        var surface = trail.Arguments.Single(argument => argument.Name == "surface").Slot;
+        Assert.Equal((AgentLabValueKind.Reference, "any", AgentLabReferenceKind.CollisionSurface, false), (surface.Kind, surface.NewValue, surface.Reference!.Kind,
+            surface.TakesConstants));
+        var system = trail.Arguments.Single(argument => argument.Name == "systemAndSounds").FindField("system")!.Slot;
+        Assert.Equal((AgentLabValueKind.Reference, null, "none"), (system.Kind, system.NewValue, system.DefaultValue));
+        Assert.Contains("AddTrail(", trail.NewText);
+
+        var counter = definitions.FindCondition("CounterValue")!;
+        Assert.Equal(("counter", AgentLabValueKind.Int, 0L, 0x7FFFL), (counter.Parameter!.Name, counter.Parameter.Slot.Kind, counter.Parameter.Slot.Minimum, counter.Parameter.Slot.Maximum));
+        Assert.Equal("CounterValue(0)", counter.NewCall);
+        Assert.Equal("IsCollidable()", definitions.FindCondition("IsCollidable")!.NewCall);
+        Assert.Null(definitions.FindCondition("IsCollidable")!.Parameter);
+        var actor = definitions.FindCondition("FocusActorEquals")!.Parameter!.Slot;
+        Assert.Equal((AgentLabValueKind.Reference, AgentLabReferenceKind.Object, "0"), (actor.Kind, actor.Reference!.Kind, actor.NewValue));
+        Assert.NotNull(definitions.FindCondition("FocusActorEquals")!.Description);
+
+        // Old names, and what the game has no class for, aren't offered
+        Assert.Null(definitions.FindCommand("MakeInert"));
+        Assert.DoesNotContain(definitions.Commands, command => command.Name == "NowMoveBackwards");
+        Assert.Equal(definitions.Commands.OrderBy(command => command.Name, StringComparer.OrdinalIgnoreCase).Select(command => command.Name),
+            definitions.Commands.Select(command => command.Name));
+        Assert.True(definitions.Conditions.Count > 250);
+
+        Assert.Equal(19, definitions.PacketSettings.Count);
+        Assert.Equal(("Space", AgentLabValueKind.Enum, "WORLD_SPACE", false), (definitions.PacketSettings[0].Name, definitions.PacketSettings[0].Kind,
+            definitions.PacketSettings[0].NewValue, definitions.PacketSettings[0].TakesConstants));
+        Assert.Contains("CURRENT_SPACE", definitions.PacketSettings[0].Choices);
+        Assert.Equal((AgentLabValueKind.Bool, "false", true), (definitions.FindPacketSetting("Translates")!.Kind, definitions.FindPacketSetting("Translates")!.NewValue,
+            definitions.FindPacketSetting("Translates")!.TakesConstants));
+        Assert.Equal(TwinBehaviourControlPacket.PacketDataLength, definitions.PacketData.Count);
+        Assert.Equal((AgentLabValueKind.Int, AgentLabPropertyForm.InstanceFloat, true, null), (definitions.FindPacketData("Selector")!.Kind,
+            definitions.FindPacketData("Selector")!.PropertyForm, definitions.FindPacketData("Selector")!.IsOptional, definitions.FindPacketData("Selector")!.NewValue));
+        Assert.Equal(AgentLabValueKind.Float, definitions.FindPacketData("MoveSpeed")!.Kind);
+        Assert.Equal(["ME", "LINKED_OBJECT", "GLOBAL_AGENT", "HUMAN_PLAYER", "ORIGINATOR"], definitions.FindAssignerField("AssignType")!.Choices);
+        Assert.False(definitions.FindAssignerField("AssignType")!.TakesConstants);
+        Assert.True(definitions.FindAssignerField("RefListIndex")!.TakesConstants);
+        Assert.Equal(["0", "1", "3"], definitions.GraphPriority.Choices);
+        Assert.False(definitions.Priority.TakesConstants);
+        Assert.Contains("OnTouch", definitions.ObjectSlots);
+        Assert.Equal("Space", definitions.EnumOf("WORLD_SPACE"));
+        Assert.Same(definitions, AgentLabDefinitions.Of(Parse(Base)));
+    }
+
+    [Fact]
+    public void EveryPlaceSaysWhatsWrittenThere()
+    {
+        var script = Parse(Base);
+        var animation = ValueSite.OfArgument("Idle", 1, 0, 0);
+
+        Assert.Equal("{slotCount = 1, blendTimeGiven = true}", ValueSites.TextOf(script, animation));
+        Assert.Equal("1", ValueSites.TextOf(script, ValueSite.OfField("Idle", 1, 0, 0, "slotCount")));
+        Assert.Null(ValueSites.TextOf(script, ValueSite.OfField("Idle", 1, 0, 0, "loops")));
+        Assert.True(ValueSites.Has(script, ValueSite.OfField("Idle", 1, 0, 0, "loops")));
+        Assert.Equal("SPEED", ValueSites.TextOf(script, ValueSite.OfArgument("Idle", 1, 0, 2)));
+        Assert.Equal("COUNT", ValueSites.TextOf(script, ValueSite.OfConditionParameter("Walk", 0)));
+        Assert.Equal("<", ValueSites.TextOf(script, ValueSite.OfBody(ValueSiteKind.Comparison, "Walk", 0)));
+        Assert.Equal("0.25", ValueSites.TextOf(script, ValueSite.OfBody(ValueSiteKind.Threshold, "Walk", 0)));
+        Assert.Equal("0.2", ValueSites.TextOf(script, ValueSite.OfBody(ValueSiteKind.Window, "Idle", 2)));
+        Assert.Null(ValueSites.TextOf(script, ValueSite.OfBody(ValueSiteKind.Weight, "Idle", 2)));
+        Assert.Null(ValueSites.TextOf(script, ValueSite.OfBody(ValueSiteKind.Comparison, "Idle", 2)));
+        Assert.False(ValueSites.Has(script, ValueSite.OfBody(ValueSiteKind.Comparison, "Idle", 2)));
+        Assert.Equal("2.5", ValueSites.TextOf(script, ValueSite.OfPacketData("ControlPacket_1", "MoveSpeed")));
+        Assert.Null(ValueSites.TextOf(script, ValueSite.OfPacketSetting("ControlPacket_1", "Space")));
+        Assert.Equal("3", ValueSites.TextOf(script, ValueSite.OfAssignerField(1, "RefListIndex")));
+        Assert.Equal("2.5", ValueSites.TextOf(script, ValueSite.OfConst("SPEED")));
+        Assert.Equal("1", ValueSites.TextOf(script, ValueSite.Priority));
+        Assert.Null(ValueSites.TextOf(script, ValueSite.GraphPriority));
+        Assert.False(ValueSites.Has(script, ValueSite.OfArgument("Idle", 1, 5, 0)));
+        Assert.False(ValueSites.Has(script, ValueSite.OfArgument("Nowhere", 0, 0, 0)));
+
+        // What a body's values take depends on the body
+        Assert.Equal("0.5", ValueSites.SlotOf(script, ValueSite.OfBody(ValueSiteKind.Threshold, "Idle", 1))!.NewValue);
+        Assert.Equal((null, "0.5"), (ValueSites.SlotOf(script, ValueSite.OfBody(ValueSiteKind.Threshold, "Idle", 2))!.NewValue,
+            ValueSites.SlotOf(script, ValueSite.OfBody(ValueSiteKind.Threshold, "Idle", 2))!.DefaultValue));
+        Assert.Equal("4.0", ValueSites.SlotOf(script, ValueSite.OfBody(ValueSiteKind.Weight, "Walk", 0))!.DefaultValue);
+        Assert.True(ValueSites.SlotOf(script, ValueSite.OfBody(ValueSiteKind.Window, "Idle", 2))!.IsNewValue(null));
+        Assert.True(ValueSites.SlotOf(script, ValueSite.OfBody(ValueSiteKind.Window, "Idle", 2))!.IsNewValue("0.0"));
+        Assert.False(ValueSites.SlotOf(script, ValueSite.OfBody(ValueSiteKind.Window, "Idle", 2))!.IsNewValue("0.2"));
+        Assert.Equal(AgentLabValueKind.Hex, ValueSites.SlotOf(script, ValueSite.OfArgument("Walk", 0, 1, 0))!.Kind);
+        var field = ValueSites.SlotOf(script, ValueSite.OfField("Idle", 1, 0, 0, "slotCount"))!;
+        Assert.True(field.IsNewValue(null) && field.IsNewValue("0") && !field.IsNewValue("1"));
+        var speed = ValueSites.SlotOf(script, ValueSite.OfArgument("Idle", 1, 0, 1))!;
+        Assert.True(speed.IsNewValue("0.0") && speed.IsNewValue("0") && speed.IsNewValue("0x00000000") && !speed.IsNewValue("-0.0") && !speed.IsNewValue("SPEED"));
+
+        Assert.Equal(["priority", "assigner 0.AssignType", "assigner 1.AssignType", "assigner 1.RefListIndex", "const SPEED", "const COUNT", "threshold Idle/1",
+                "field Idle/1/0/0.slotCount", "field Idle/1/0/0.blendTimeGiven", "argument Idle/1/0/1", "argument Idle/1/0/2", "argument Idle/1/0/3",
+                "argument Idle/1/0/4", "field Idle/1/0/5.slots1", "window Idle/2", "data ControlPacket_1.MoveSpeed", "parameter Walk/0", "threshold Walk/0",
+                "field Walk/0/0/0.index", "argument Walk/0/1/0"],
+            ValueSites.Written(script).Select(written => written.Site.ToString()));
+        Assert.All(ValueSites.Written(script), written => Assert.Equal(ValueSites.TextOf(script, written.Site), script.Text.Substring(written.Span.Start, written.Span.Length)));
+    }
+
+    [Fact]
+    public void ValuesAreWrittenTheDecompilersWay()
+    {
+        AssertSet(ValueSite.OfArgument("Idle", 1, 0, 1), "2", "0.2, SPEED", "2.0, SPEED");
+        AssertSet(ValueSite.OfArgument("Idle", 1, 0, 1), "Prop(3)", "0.2, SPEED", "Prop(3), SPEED");
+        AssertSet(ValueSite.OfArgument("Idle", 1, 0, 1), "Raw(0xff)", "0.2, SPEED", "Raw(0x000000FF), SPEED");
+        AssertSet(ValueSite.OfArgument("Idle", 1, 0, 4), "-0", "0.0, {slots1", "-0.0, {slots1");
+        AssertSet(ValueSite.OfArgument("Walk", 0, 1, 0), "16", "0x00000004", "0x00000010");
+        // A packed argument's field: given where its declaration has it, its value replaced, left out of its braces at what leaving it out is
+        AssertSet(ValueSite.OfField("Idle", 1, 0, 0, "loops"), "true", "{slotCount = 1, blendTimeGiven = true}", "{slotCount = 1, loops = true, blendTimeGiven = true}");
+        AssertSet(ValueSite.OfField("Idle", 1, 0, 0, "slotCount"), "2", "{slotCount = 1,", "{slotCount = 2,");
+        AssertSet(ValueSite.OfField("Idle", 1, 0, 0, "slotCount"), "0", "{slotCount = 1, blendTimeGiven = true}", "{blendTimeGiven = true}");
+        AssertSet(ValueSite.OfField("Idle", 1, 0, 0, "blendTimeGiven"), "false", "{slotCount = 1, blendTimeGiven = true}", "{slotCount = 1}");
+        AssertSet(ValueSite.OfField("Idle", 1, 0, 5, "slots1"), "0", "{slots1 = 255}", "{}");
+        AssertSet(ValueSite.OfField("Idle", 1, 0, 5, "slots0"), "7", "{slots1 = 255}", "{slots0 = 7, slots1 = 255}");
+        AssertSet(ValueSite.OfField("Idle", 1, 0, 5, "slots3"), "7", "{slots1 = 255}", "{slots1 = 255, slots3 = 7}");
+        AssertSet(ValueSite.OfField("Walk", 0, 0, 0, "index"), null, "SetKey({index = 1});", "SetKey({});");
+        AssertSet(ValueSite.OfField("Walk", 0, 0, 0, "rangeEnd"), "2", "SetKey({index = 1});", "SetKey({index = 1, rangeEnd = 2});");
+        // A body's values: in an if's head, else as statements the decompiler leaves out at what leaving them out is
+        AssertSet(ValueSite.OfBody(ValueSiteKind.Threshold, "Walk", 0), "1", "< 0.25 {", "< 1.0 {");
+        AssertSet(ValueSite.OfBody(ValueSiteKind.Comparison, "Walk", 0), ">", "CounterValue(COUNT) < 0.25", "CounterValue(COUNT) > 0.25");
+        AssertSet(ValueSite.OfBody(ValueSiteKind.Window, "Idle", 2), "0", "         window = 0.2;\n", "");
+        AssertSet(ValueSite.OfBody(ValueSiteKind.Weight, "Walk", 0), "4", "if CounterValue(COUNT) < 0.25 {\n", "if CounterValue(COUNT) < 0.25 {\n");
+        AssertSet(ValueSite.OfBody(ValueSiteKind.Weight, "Walk", 0), "3", "if CounterValue(COUNT) < 0.25 {\n", "if CounterValue(COUNT) < 0.25 {\n         weight = 3.0;\n");
+        AssertSet(ValueSite.OfBody(ValueSiteKind.Threshold, "Idle", 2), "0.75", "         window = 0.2;\n", "         threshold = 0.75;\n         window = 0.2;\n");
+        AssertSet(ValueSite.OfBody(ValueSiteKind.Restart, "Idle", 2), "true", "         window = 0.2;\n", "         window = 0.2;\n         restart = true;\n");
+        AssertSet(ValueSite.OfConditionParameter("Walk", 0), "12", "CounterValue(COUNT)", "CounterValue(12)");
+        // A packet's values, an assigner's, a const's and the priorities
+        AssertSet(ValueSite.OfPacketData("ControlPacket_1", "MoveSpeed"), "3", "MoveSpeed = 2.5;", "MoveSpeed = 3.0;");
+        AssertSet(ValueSite.OfPacketData("ControlPacket_1", "MoveSpeed"), null, "         MoveSpeed = 2.5;\n", "");
+        AssertSet(ValueSite.OfPacketData("ControlPacket_1", "Delay"), "InstanceFloat[4]", "         MoveSpeed = 2.5;\n", "         MoveSpeed = 2.5;\n         Delay = InstanceFloat[4];\n");
+        AssertSet(ValueSite.OfPacketData("ControlPacket_1", "Selector"), "0", "         MoveSpeed = 2.5;\n", "         MoveSpeed = 2.5;\n         Selector = 0;\n");
+        AssertSet(ValueSite.OfPacketSetting("ControlPacket_1", "Space"), "CURRENT_SPACE", "   packet ControlPacket_1 {\n",
+            "   packet ControlPacket_1 {\n      settings {\n         Space = CURRENT_SPACE;\n      }\n");
+        AssertSet(ValueSite.OfAssignerField(1, "RefListIndex"), "4", "RefListIndex = 3;", "RefListIndex = 4;");
+        AssertSet(ValueSite.OfAssignerField(1, "RefListIndex"), "65535", "         RefListIndex = 3;\n", "");
+        AssertSet(ValueSite.OfAssignerField(0, "RefListIndex"), "7", "         AssignType = ME;\n", "         AssignType = ME;\n         RefListIndex = 7;\n");
+        AssertSet(ValueSite.OfAssignerField(1, "AssignType"), "HUMAN_PLAYER", "AssignType = GLOBAL_AGENT;", "AssignType = HUMAN_PLAYER;");
+        AssertSet(ValueSite.OfConst("COUNT"), "COUNT_BASE * 2", "const COUNT = 3;", "const COUNT = COUNT_BASE * 2;");
+        AssertSet(ValueSite.Priority, "0", "[Priority(1)]", "[Priority(0)]");
+        AssertSet(ValueSite.GraphPriority, "3", "[Priority(1)]\n", "[Priority(1)]\n[GraphPriority(3)]\n");
+
+        var change = BehaviourEdits.SetValue(Parse(Base), ValueSite.OfField("Idle", 1, 0, 0, "loops"), "true");
+        Assert.Equal("Set loops to true", change.Description);
+        Assert.True(BehaviourEdits.SetValue(Parse(Base), ValueSite.OfField("Idle", 1, 0, 0, "slotCount"), "1").IsEmpty);
+    }
+
+    [Fact]
+    public void WhatDoesntReadForAPlaceIsRefused()
+    {
+        var script = Parse(Base);
+        Refused(ValueSite.OfArgument("Idle", 1, 0, 1), "fast", "takes a number");
+        Refused(ValueSite.OfArgument("Idle", 1, 0, 4), "Prop(1)", "takes a number");
+        Refused(ValueSite.OfField("Idle", 1, 0, 0, "slotCount"), "16", "0 to 15");
+        Refused(ValueSite.OfField("Idle", 1, 0, 0, "loops"), "1", "true or false");
+        Refused(ValueSite.OfField("Idle", 1, 0, 0, "unused26"), "1", "no field unused26");
+        Refused(ValueSite.OfConditionParameter("Walk", 0), "40000", "0 to 32767");
+        Refused(ValueSite.OfConditionParameter("Walk", 0), null, "needs a value");
+        Refused(ValueSite.OfBody(ValueSiteKind.Threshold, "Walk", 0), null, "needs a value");
+        Refused(ValueSite.OfBody(ValueSiteKind.Comparison, "Walk", 0), ">=", "> or <");
+        Refused(ValueSite.OfPacketSetting("ControlPacket_1", "Space"), "SIDEWAYS", "takes WORLD_SPACE");
+        Refused(ValueSite.OfPacketData("ControlPacket_1", "Delay"), "InstanceFloat[200]", "0 to 125");
+        Refused(ValueSite.GraphPriority, "2", "0, 1 or 3");
+        Refused(ValueSite.OfConst("COUNT"), "3 +", "doesn't read");
+        Refused(ValueSite.OfArgument("Idle", 1, 9, 0), "1", "has no");
+
+        // Consts go where the compiler takes them and their kind is the place's
+        Refused(ValueSite.OfPacketSetting("ControlPacket_1", "Space"), "COUNT", "no const there");
+        Refused(ValueSite.OfAssignerField(1, "AssignType"), "COUNT", "no const there");
+        Refused(ValueSite.Priority, "COUNT", "no const there");
+        Refused(ValueSite.OfBody(ValueSiteKind.Restart, "Idle", 2), "COUNT", "no const there");
+        Refused(ValueSite.OfArgument("Idle", 1, 0, 1), "COUNT", "COUNT is an integer, blendTime takes a float");
+        Refused(ValueSite.OfField("Idle", 1, 0, 0, "loops"), "COUNT", "COUNT is an integer, loops takes true or false");
+        Assert.Contains("0.2, SPEED, SPEED, 0.0", Changed(BehaviourEdits.SetValue(script, ValueSite.OfArgument("Idle", 1, 0, 3), "SPEED")));
+        Assert.Contains("{slotCount = COUNT,", Changed(BehaviourEdits.SetValue(script, ValueSite.OfField("Idle", 1, 0, 0, "slotCount"), "COUNT")));
+
+        void Refused(ValueSite site, string? value, string reason)
+        {
+            var error = Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetValue(script, site, value));
+            Assert.Contains(reason, error.Message);
+        }
+    }
+
+    [Fact]
+    public void ConstsKnowTheirKindAndTheirUses()
+    {
+        var script = Parse(Base.Replace("   const COUNT = 3;\n", """
+               const COUNT = 3;
+               const HALF = SPEED / 2;
+               const MASK = 0x10;
+               const ON = true;
+               const TURN = Angle(90.0);
+               const PLACE = CURRENT_SPACE;
+               const TWICE = COUNT * 2;
+               const SAME = COUNT;
+
+            """.ReplaceLineEndings("\n")));
+
+        Assert.Equal(AgentLabValueKind.Float, BehaviourEdits.ConstKind(script, "SPEED", out _));
+        Assert.Equal(AgentLabValueKind.Int, BehaviourEdits.ConstKind(script, "COUNT", out _));
+        Assert.Equal(AgentLabValueKind.Float, BehaviourEdits.ConstKind(script, "HALF", out _));
+        Assert.Equal(AgentLabValueKind.Hex, BehaviourEdits.ConstKind(script, "MASK", out _));
+        Assert.Equal(AgentLabValueKind.Bool, BehaviourEdits.ConstKind(script, "ON", out _));
+        Assert.Equal(AgentLabValueKind.Angle, BehaviourEdits.ConstKind(script, "TURN", out _));
+        Assert.Equal(AgentLabValueKind.Enum, BehaviourEdits.ConstKind(script, "PLACE", out var enumName));
+        Assert.Equal("Space", enumName);
+        Assert.Equal(AgentLabValueKind.Int, BehaviourEdits.ConstKind(script, "TWICE", out _));
+        Assert.Equal(AgentLabValueKind.Int, BehaviourEdits.ConstKind(script, "SAME", out _));
+        Assert.Null(BehaviourEdits.ConstKind(script, "NOTHING", out _));
+
+        // Uses are names in values, never a reference's place (a name there is what it refers to) nor a field's name
+        var trail = $"AddTrail({{kind = N}}, {{}}, 0, {{system = system, sounds0 = system}}, {{}}, {{}}, {{}}, {{}}, {{}}, N, (N * 2.0), {string.Join(", ", Enumerable.Repeat("0.0", 15))});";
+        var uses = Parse($"behaviour B {{\n   const system = 2;\n   const N = 1;\n   state A() {{\n      if FocusActorEquals(N) > 0.5 {{\n         {trail}\n      }}\n   }}\n}}\n");
+        Assert.Null(uses.Error);
+        Assert.Equal(ArgumentKind.Reference, uses.Behaviour!.States[0].Bodies[0].Commands[0].Arguments[3].Fields[0].Value.Kind);
+        Assert.Equal(["field A/0/0/0.kind", "argument A/0/0/9", "argument A/0/0/10"], BehaviourEdits.ConstUses(uses, "N").Select(use => use.Site.ToString()));
+        Assert.Equal(["field A/0/0/3.sounds0"], BehaviourEdits.ConstUses(uses, "system").Select(use => use.Site.ToString()));
+    }
+
+    [Fact]
+    public void ConstsAreAddedRenamedValuedAndRemovedWithTheirUses()
+    {
+        var script = Parse(Base);
+
+        var added = Changed(BehaviourEdits.AddConst(script, "BLEND", "0.2", Definitions));
+        Assert.Equal(Replaced(Base, "   const COUNT = 3;\n", "   const COUNT = 3;\n   const BLEND = 0.2;\n"), added);
+        var first = Changed(BehaviourEdits.AddConst(Parse("behaviour B {\n\n   starter {\n   }\n\n   state A() {\n   }\n}\n"), "X", "1", Definitions));
+        Assert.Equal("behaviour B {\n\n   starter {\n   }\n\n   const X = 1;\n\n   state A() {\n   }\n}\n", first);
+        Assert.Equal("behaviour B {\n\n   const X = 1;\n\n}\n", Changed(BehaviourEdits.AddConst(Parse("behaviour B {\n}\n"), "X", "1", Definitions)));
+        foreach (var taken in new[] { "SPEED", "Idle", "ControlPacket_1", "TEST", "NextKey", "IsCollidable", "WORLD_SPACE", "none", "1X" })
+        {
+            Assert.Throws<AgentLabEditException>(() => BehaviourEdits.AddConst(script, taken, "1", Definitions));
+        }
+
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.AddConst(script, "Y", "1 + // no", Definitions));
+        Assert.Equal("BLEND_TIME", BehaviourEdits.NewConstName(script, "blendTime", Definitions));
+        Assert.Equal("SPEED_2", BehaviourEdits.NewConstName(script, "speed", Definitions));
+        Assert.Equal("REF_LIST_INDEX", BehaviourEdits.NewConstName(script, "RefListIndex", Definitions));
+        Assert.Equal("GRAPH_PRIORITY", BehaviourEdits.NewConstName(script, "Graph priority", Definitions));
+        Assert.Equal("SLOTS0", BehaviourEdits.NewConstName(script, "slots0", Definitions));
+        Assert.Equal("_0X", BehaviourEdits.NewConstName(script, "0x", Definitions));
+
+        var renamed = Changed(BehaviourEdits.RenameConst(script, "SPEED", "RATE", Definitions));
+        Assert.Equal(Base.Replace("const SPEED", "const RATE").Replace("0.2, SPEED,", "0.2, RATE,"), renamed);
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.RenameConst(script, "SPEED", "COUNT", Definitions));
+        Assert.True(BehaviourEdits.RenameConst(script, "SPEED", "SPEED", Definitions).IsEmpty);
+
+        Assert.Equal(Replaced(Base, "const SPEED = 2.5;", "const SPEED = 3.5;"), Changed(BehaviourEdits.SetConstValue(script, "SPEED", "3.5")));
+
+        // Taken out, its value is written where it's used, the way each place has it
+        var removed = Changed(BehaviourEdits.RemoveConst(script, "COUNT"));
+        Assert.Equal(Replaced(Replaced(Base, "   const COUNT = 3;\n", ""), "CounterValue(COUNT)", "CounterValue(3)"), removed);
+        var tagged = Parse(Base.Replace("const SPEED = 2.5;", "const SPEED = Float(2.5);"));
+        Assert.Contains("0.2, 2.5, 0.0", Changed(BehaviourEdits.RemoveConst(tagged, "SPEED")));
+        var inside = Parse(Base.Replace("CounterValue(COUNT)", "CounterValue((COUNT * 2))").Replace("const COUNT = 3;", "const COUNT = 1 + 2;"));
+        Assert.Contains("CounterValue(((1 + 2) * 2))", Changed(BehaviourEdits.RemoveConst(inside, "COUNT")));
+        Assert.Contains("CounterValue(3)", Changed(BehaviourEdits.WriteConstValue(script, ValueSite.OfConditionParameter("Walk", 0))));
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.WriteConstValue(script, ValueSite.OfBody(ValueSiteKind.Threshold, "Walk", 0)));
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.RemoveConst(script, "NOTHING"));
+    }
+
+    [Fact]
+    public void TheStarterAndItsAssignersAreAddedRemovedAndMoved()
+    {
+        var script = Parse(Base);
+        var withoutStarter = Replaced(Base, "   starter {\n      assigner = {\n         AssignType = ME;\n      }\n      assigner = {\n         AssignType = GLOBAL_AGENT;\n         RefListIndex = 3;\n      }\n   }\n\n", "");
+
+        Assert.Equal(withoutStarter, Changed(BehaviourEdits.RemoveStarter(script)));
+        var restarted = Changed(BehaviourEdits.AddStarter(Parse(withoutStarter)));
+        Assert.Equal(Replaced(Base, "      assigner = {\n         AssignType = GLOBAL_AGENT;\n         RefListIndex = 3;\n      }\n", ""), restarted);
+        Assert.Equal("behaviour B {\n\n   starter {\n      assigner = {\n         AssignType = ME;\n      }\n   }\n\n}\n", Changed(BehaviourEdits.AddStarter(Parse("behaviour B {\n}\n"))));
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.AddStarter(script));
+
+        var first = "      assigner = {\n         AssignType = ME;\n      }\n";
+        var second = "      assigner = {\n         AssignType = GLOBAL_AGENT;\n         RefListIndex = 3;\n      }\n";
+        Assert.Equal(Replaced(Base, first + second, second + first), Changed(BehaviourEdits.MoveAssigner(script, 0, 1)));
+        Assert.Equal(Replaced(Base, first, ""), Changed(BehaviourEdits.RemoveAssigner(script, 0)));
+        Assert.Equal(Replaced(Base, second, second + first), Changed(BehaviourEdits.InsertAssigner(script, 2)));
+        var kept = BehaviourEdits.ElementText(script, script.Behaviour!.Starter!.Assigners[1].Span);
+        Assert.Equal(Replaced(Base, first, second + first), Changed(BehaviourEdits.InsertAssigner(script, 0, kept)));
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.InsertAssigner(script, 0, "DestroyMe();"));
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.InsertAssigner(script, 3));
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.InsertAssigner(Parse(withoutStarter), 0));
+    }
+
+    [Fact]
+    public void PacketsAreAddedRenamedRemovedAndGivenToStates()
+    {
+        var script = Parse(Base);
+        var walkPacket = "   packet ControlPacket_1 {\n      data {\n         MoveSpeed = 2.5;\n      }\n   }\n\n";
+
+        Assert.Equal("ControlPacket_2", BehaviourEdits.NewControlPacketName(script));
+        var added = Changed(BehaviourEdits.AddPacket(script));
+        Assert.Equal(Replaced(Base, "   [Interrupting]\n   state Idle() {", NewPacket("ControlPacket_2") + "\n   [Interrupting]\n   state Idle() {"), added);
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.AddPacket(script, "Walk"));
+
+        Assert.Equal(Base.Replace("ControlPacket_1", "Walking"), Changed(BehaviourEdits.RenamePacket(script, "ControlPacket_1", "Walking")));
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.RenamePacket(script, "ControlPacket_1", "Idle"));
+        Assert.Equal(Replaced(Replaced(Base, walkPacket, ""), "   [ControlPacket(ControlPacket_1)]\n", ""), Changed(BehaviourEdits.RemovePacket(script, "ControlPacket_1")));
+
+        Assert.Equal(Replaced(Base, "   [Interrupting]\n   state Idle", "   [ControlPacket(ControlPacket_1)]\n   [Interrupting]\n   state Idle"),
+            Changed(BehaviourEdits.SetStatePacket(script, "Idle", "ControlPacket_1")));
+        Assert.Equal(Replaced(Base, "   [ControlPacket(ControlPacket_1)]\n", ""), Changed(BehaviourEdits.SetStatePacket(script, "Walk", null)));
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetStatePacket(script, "Walk", "Nothing"));
+
+        var copied = Changed(BehaviourEdits.CopyPacket(script, "ControlPacket_1"));
+        Assert.Equal(Replaced(Base, "   [Interrupting]\n   state Idle() {",
+            "   packet ControlPacket_2 {\n      data {\n         MoveSpeed = 2.5;\n      }\n   }\n\n   [Interrupting]\n   state Idle() {"), copied);
+
+        // A state taken out keeps its packet when it's to stay, the blank line before it too
+        Assert.Equal(Replaced(Base, "   [ControlPacket(ControlPacket_1)]\n   state Walk() {\n      if CounterValue(COUNT) < 0.25 {\n         SetKey({index = 1});\n" +
+                                    "         TurnSenseOff(0x00000004);\n         NextKey();\n         execute Idle;\n      }\n   }\n\n\n", "\n").Replace("         execute Walk;\n", ""),
+            Changed(BehaviourEdits.RemoveState(script, "Walk", keepPacket: true)));
+        Assert.DoesNotContain("packet ControlPacket_1", Changed(BehaviourEdits.RemoveState(script, "Walk")));
+    }
+
+    [Fact]
+    public void CommandsGoFromABodyToAnother()
+    {
+        var script = Parse(Base);
+
+        var moved = Changed(BehaviourEdits.MoveCommand(script, "Walk", 0, 1, "Idle", 1, 1));
+        Assert.Equal(Replaced(Replaced(Base, "         TurnSenseOff(0x00000004);\n", ""), "         NextKey();\n         execute Walk;",
+            "         TurnSenseOff(0x00000004);\n         NextKey();\n         execute Walk;"), moved);
+        // Into a body without commands, and within one by the place before which it goes
+        Assert.Contains("      completion {\n         NextKey();\n         execute Walk;", Changed(BehaviourEdits.MoveCommand(script, "Idle", 1, 1, "Idle", 0, 0)));
+        Assert.Equal(Changed(BehaviourEdits.MoveCommand(script, "Walk", 0, 0, 2)), Changed(BehaviourEdits.MoveCommand(script, "Walk", 0, 0, "Walk", 0, 3)));
+        Assert.True(BehaviourEdits.MoveCommand(script, "Walk", 0, 0, "Walk", 0, 1).IsEmpty);
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.MoveCommand(script, "Walk", 0, 0, "Idle", 1, 5));
+        Assert.Equal("Moved command 1 of body 0 of Walk to body 1 of Idle", BehaviourEdits.MoveCommand(script, "Walk", 0, 1, "Idle", 1, 1).Description);
+
+        // A new command by its definition
+        var definitions = AgentLabDefinitions.Of(Definitions);
+        Assert.Contains("         NowMoveForwards(0.0);\n         execute Idle;", Changed(BehaviourEdits.InsertCommands(script, "Walk", 0, 3, definitions.FindCommand("NowMoveForwards")!.NewText)));
+    }
+
+    [Fact]
+    public void ChangesJoinIntoOne()
+    {
+        var script = Parse(Base);
+        var rename = BehaviourEdits.RenameState(script, "Walk", "Run", Definitions);
+        var again = BehaviourEdits.RenameState(rename.NewScript, "Run", "Sprint", Definitions);
+        var window = BehaviourEdits.SetValue(again.NewScript, ValueSite.OfBody(ValueSiteKind.Window, "Idle", 2), null);
+
+        var both = rename.Then(again).Then(window, "All of it");
+
+        Assert.Equal(Base, both.OldText);
+        Assert.Equal(window.NewText, both.NewText);
+        Assert.Equal(both.NewText, TextEdit.Apply(both.OldText, both.Edits));
+        Assert.Equal("All of it", both.Description);
+        Assert.Equal(new Dictionary<string, string> { ["Walk"] = "Sprint" }, both.Renames);
+        Assert.Equal($"{rename.Description}, {again.Description}", rename.Then(again).Description);
+        Assert.Throws<ArgumentException>(() => rename.Then(window));
+    }
+
+    // A const of a tagged literal is the literal where a tagged argument takes it (the compiler had no value of one)
+    [Fact]
+    public void ConstsOfTaggedLiteralsCompileToTheLiteral()
+    {
+        const string Literal = "behaviour TEST {\n   state A() {\n      else {\n         SetCamera({pitch = true}, 90.0, 2.0);\n         NowMoveForwards(Float(1.5));\n      }\n   }\n}\n";
+        const string WithConsts = "behaviour TEST {\n   const TURN = Angle(90.0);\n   const SPEED = Float(1.5);\n   const AGAIN = SPEED;\n   state A() {\n      else {\n" +
+                                  "         SetCamera({pitch = true}, TURN, 2.0);\n         NowMoveForwards(AGAIN);\n      }\n   }\n}\n";
+
+        Assert.Equal(Compiled(Literal), Compiled(WithConsts));
+    }
+
+    private static string Compiled(string script)
+    {
+        var graphs = new DefaultGraphResolver();
+        graphs.AddNewGraphRef("TEST", 12);
+        var result = AgentLabCompiler.Compile(script, new AgentLabCompiler.CompilerOptions
+        {
+            Command = new PS2CommandDesc(), CommandPack = new PS2CommandPackDesc(), State = new PS2StateDesc(), StateBody = new PS2StateBodyDesc(), Graph = new PS2GraphDesc(),
+            ActionDefinitionsFile = Definitions, Resolver = new DefaultCompilerResolver(graphs)
+        });
+        Assert.False(result.CompilerStatus.IsError, result.CompilerStatus.Message);
+        var graph = result.Get<ITwinBehaviourGraph>();
+        graph.SetID(12);
+        return Convert.ToHexString(AgentLabFormatTests.Bytes(graph));
+    }
+
+    private static void AssertSet(ValueSite site, string? value, string before, string after)
+    {
+        var changed = Changed(BehaviourEdits.SetValue(Parse(Base), site, value));
+        Assert.Equal(Replaced(Base, before, after), changed);
+    }
+
+    private static AgentLabScript Parse(string text) => AgentLabScript.Parse(text, Definitions);
+
+    private static string Changed(ScriptChange change)
+    {
+        Assert.Null(change.NewScript.Error);
+        Assert.Equal(change.NewText, TextEdit.Apply(change.OldText, change.Edits));
+        return change.NewText;
+    }
+
+    private static string Replaced(string text, string old, string replacement)
+    {
+        var at = text.IndexOf(old, StringComparison.Ordinal);
+        Assert.True(at >= 0 && text.IndexOf(old, at + 1, StringComparison.Ordinal) < 0, $"The text has {old} once");
+        return text[..at] + replacement + text[(at + old.Length)..];
+    }
+
+    private static string NewPacket(string name) => AgentLabFormat.Text(AgentLabFormat.NewControlPacket(name), "   ", "   ", "\n");
+}

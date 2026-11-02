@@ -14,6 +14,8 @@ public static partial class BehaviourEdits
     // and one before the first and after the last; bodies, statements, a packet's blocks and its values have none between them
     private static readonly Separators StateSeparators = new(2, 1, 1);
     private static readonly Separators NoSeparators = new(0, 0, 0);
+    // A block among the behaviour's members has a blank line of its own on either side
+    private static readonly Separators MemberSeparators = new(1, 1, 1);
 
     // How many blank lines a list's elements have between them where no neighbour says: between two, before the first and after the last
     private readonly struct Separators
@@ -382,6 +384,27 @@ public static partial class BehaviourEdits
         edits.Replace(lines.Start(top), lines.Start(item.First), lines.Kept(top, item.First - 1, run - between) + text + lines.Blank(between));
     }
 
+    // A block put among the behaviour's members before the first the test takes, the blank lines before that member staying before it and
+    // one between them; after the last member without one, into an empty behaviour with the decompiler's blank lines. The behaviour takes
+    // lines of its own
+    private static void InsertMember(EditList edits, Lines lines, BehaviourSyntax behaviour, Func<TextSpan, bool> isBefore, IReadOnlyList<FormattedLine> block)
+    {
+        var members = BehaviourBlock(behaviour).Members;
+        var items = ItemsOf(lines, members);
+        var index = members.ToList().FindIndex(member => isBefore(member));
+        var text = AgentLabFormat.Text(block, IndentFor(lines, items, index < 0 ? items.Count : index, behaviour.OpenBrace), lines.IndentUnit, lines.NewLine);
+        if (index < 0 || items.Count == 0)
+        {
+            Insert(edits, lines, items, items.Count, text, MemberSeparators, lines.Of(behaviour.CloseBrace.Start));
+            return;
+        }
+
+        var next = items[index];
+        var run = lines.BlankAbove(next.Top);
+        var top = next.Top - run;
+        edits.Replace(lines.Start(top), lines.Start(next.Top), lines.Kept(top, next.Top - 1, Math.Max(run, 1)) + text + lines.Blank(1));
+    }
+
     // The indent of a new element: its neighbour's before it, else after it, else a unit past the block's
     private static string IndentFor(Lines lines, IReadOnlyList<Item> items, int index, TextSpan openBrace)
     {
@@ -489,7 +512,7 @@ public static partial class BehaviourEdits
         var members = new List<TextSpan>();
         if (behaviour.Starter is { } starter)
         {
-            members.Add(starter);
+            members.Add(starter.Span);
         }
 
         members.AddRange(behaviour.Consts.Select(constant => constant.Span));
@@ -500,6 +523,10 @@ public static partial class BehaviourEdits
     }
 
     private static Container StateBlock(StateSyntax state) => new(state.OpenBrace, state.CloseBrace, state.Bodies.Select(body => body.Span).ToList());
+
+    private static Container StarterBlock(StarterSyntax starter) => new(starter.OpenBrace, starter.CloseBrace, starter.Assigners.Select(assigner => assigner.Span).ToList());
+
+    private static Container AssignerBlock(AssignerSyntax assigner) => new(assigner.OpenBrace, assigner.CloseBrace, assigner.Fields.Select(field => field.Span).ToList());
 
     private static Container BodyBlock(BodySyntax body) => new(body.OpenBrace, body.CloseBrace, StatementsOf(body).Select(statement => statement.Span).ToList());
 
