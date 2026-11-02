@@ -423,9 +423,9 @@ internal sealed partial class BlueprintPinViewModel : BlueprintRowViewModel
             text.Append(": ").Append(description);
         }
 
-        if (Pin.IsGrayed)
+        if (Pin.WhyGrayed is { } why)
         {
-            text.Append('\n').Append(WhyGrayed());
+            text.Append('\n').Append(why);
         }
 
         if (IsInput && !Pin.Type.IsStructural && HasConnector)
@@ -441,21 +441,6 @@ internal sealed partial class BlueprintPinViewModel : BlueprintRowViewModel
         }
 
         return text.ToString();
-    }
-
-    private string WhyGrayed()
-    {
-        if (Pin.Section >= 0 && Pin.Section < Node.Node.Sections.Count && Node.Node.Sections[Pin.Section].Kind == BodyKind.Completion)
-        {
-            return "The game never reads it of a body run on completion";
-        }
-
-        return Pin.Key.Name switch
-        {
-            "RefListIndex" => "The game only reads it for a GLOBAL_AGENT assigner",
-            _ when Pin.Key.Name.EndsWith("/weight", StringComparison.Ordinal) => "Not written: the body's weight is 1 / its threshold",
-            _ => "The game doesn't read it as it's set"
-        };
     }
 
     public override string ToString() => $"{Key} {Pin.Value}";

@@ -305,7 +305,7 @@ public sealed class BlueprintStructureEditTests : IDisposable
         var (_, session, view, canvas) = Show(document, editor);
 
         Editors.Click(view.Blueprint.ArrangeButton);
-        Assert.Equal(["Auto-arranged the blueprint"], StepNames(document.History));
+        Assert.Equal(["Arranged the blueprint"], StepNames(document.History));
         var arranged = BehaviourGraphData.LayoutOf(Walk);
         Assert.Equal(arranged.States, session.Layout!.States);
         Assert.Equal(arranged.Nodes, session.Layout.Nodes);

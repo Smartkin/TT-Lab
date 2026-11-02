@@ -159,8 +159,7 @@ internal sealed partial class BlueprintViewModel
     }
 
     /// <summary>
-    /// Why the node can't be named so, null when it can: a state's and a const's by what the compiler takes for a redefinition, a packet's
-    /// by the packets' rule
+    /// Why the node can't be named so, null when it can: what the compiler takes for a redefinition of a state's, const's or packet's name
     /// </summary>
     public string? WhyNotName(BlueprintNodeViewModel node, string name)
     {
@@ -177,15 +176,7 @@ internal sealed partial class BlueprintViewModel
             case BlueprintNodeKind.Const:
                 return Reasons(BehaviourEdits.WhyNotConstName(script, name, Definitions, node.Title));
             case BlueprintNodeKind.Packet:
-                try
-                {
-                    BehaviourEdits.RenamePacket(script, node.Title, name);
-                    return null;
-                }
-                catch (AgentLabEditException e)
-                {
-                    return e.Message;
-                }
+                return Reasons(BehaviourEdits.WhyNotPacketName(script, name, Definitions, node.Title));
             default:
                 return $"A {node.KindText.ToLowerInvariant()} has no name of its own";
         }
@@ -552,12 +543,10 @@ internal sealed partial class BlueprintViewModel
     }
 
     /// <summary>
-    /// Every node of the script laid out anew, the way unpacking lays graphs out; loose nodes, frames and notes stay where they are
+    /// Every node of the script laid out anew, the way unpacking lays graphs out, the loose nodes in a row under them; frames and notes stay
+    /// where they are
     /// </summary>
-    public void AutoArrange()
-    {
-        Apply(graph => new BlueprintEdit("Auto-arranged the blueprint", null, BlueprintAutoLayout.Layout(graph), graph.Gaps));
-    }
+    public void AutoArrange() => Apply(BlueprintGraphEdits.AutoArrange);
 
     /// <summary>
     /// Why the layout can't be put back to the one of the game's graph (or of the mod's it's of) below the project's override, null when it

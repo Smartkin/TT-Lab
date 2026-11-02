@@ -420,6 +420,17 @@ public sealed class BlueprintNodeEditTests : IDisposable
         Assert.Same(walk, canvas.StateNode("Stroll"));
         Assert.Equal(1, Steps(document.History));
 
+        // A packet's name is checked the same way, a state's name refused
+        Assert.True(canvas.Apply(graph => BlueprintGraphEdits.AddPacket(graph, new BlueprintPoint(0, 600))));
+        var packet = canvas.Nodes.Single(node => node.Kind == BlueprintNodeKind.Packet);
+        packet.StartRenaming();
+        packet.RenameText = "Idle";
+        Assert.NotNull(packet.RenameError);
+        packet.RenameText = "Walking";
+        Assert.Null(packet.RenameError);
+        packet.CancelRenaming();
+        document.History.Undo();
+
         // Ctrl+D: a copy of the state next to it
         canvas.SelectOnly([walk]);
         view.Blueprint.Focus();

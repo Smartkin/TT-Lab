@@ -194,6 +194,10 @@
         <Style Selector="nodify|Connection.flow">
             <Setter Property="ArrowEnds" Value="End"/>
         </Style>
+        <!-- A const's wire the code made into a pin of another type -->
+        <Style Selector="nodify|Connection.mismatch">
+            <Setter Property="StrokeDashArray" Value="4,3"/>
+        </Style>
         <Style Selector="Border.searchList">
             <Setter Property="Background" Value="#FF26262E"/>
             <Setter Property="BorderBrush" Value="#FF50505E"/>
@@ -369,7 +373,8 @@
                 <nodify:NodifyEditor.ConnectionTemplate>
                     <DataTemplate x:DataType="blueprint:BlueprintWireViewModel">
                         <nodify:Connection Source="{Binding From.Anchor}" Target="{Binding To.Anchor}" Stroke="{Binding Brush}" Fill="{Binding Brush}"
-                                           StrokeThickness="2" Direction="Forward" Classes.flow="{Binding IsFlow}"/>
+                                           StrokeThickness="2" Direction="Forward" Classes.flow="{Binding IsFlow}" Classes.mismatch="{Binding IsMismatched}"
+                                           ToolTip.Tip="{Binding Mismatch}"/>
                     </DataTemplate>
                 </nodify:NodifyEditor.ConnectionTemplate>
                 <nodify:NodifyEditor.PendingConnectionTemplate>

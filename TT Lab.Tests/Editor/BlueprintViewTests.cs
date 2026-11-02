@@ -102,6 +102,11 @@ public sealed class BlueprintViewTests(ITestOutputHelper output) : IDisposable
         Assert.Equal("true", Pin(canvas, "state:Walk", BlueprintGraph.Interrupting).Pin.Value);
         Assert.True(Pin(canvas, "state:Walk", BlueprintGraph.Interrupting).IsChecked);
 
+        // A completion body's values greyed, the game never reads them: why in their tooltip
+        var completionWeight = Pin(canvas, "state:Walk", BlueprintGraph.SectionPin(0, "weight"));
+        Assert.True(completionWeight.IsGrayed);
+        Assert.Contains("never reads a completion body's", completionWeight.ToolTip);
+
         // Folded pins aren't rows; a state's restart of an else body is shown, its window isn't written
         var restart = idle.PinNamed(BlueprintGraph.SectionPin(1, "restart"))!;
         Assert.Contains(restart, idle.Rows);
@@ -138,6 +143,29 @@ public sealed class BlueprintViewTests(ITestOutputHelper output) : IDisposable
         var wire = view.GetVisualDescendants().OfType<Connection>().Single(connection => ((BlueprintWireViewModel)connection.DataContext!).To == packetPin);
         Assert.Equal(packetPin.Anchor, wire.Target);
         Assert.True(packetPin.Anchor.X < ContainerOf(view, idle).Location.X + 16);
+    }
+
+    // A const's wire the code made into a pin of another type (an integer const where a float goes, which the compiler takes) is shown dashed,
+    // why in its tooltip; the canvas makes no such wire
+    [AvaloniaFact]
+    public void AConstsWireIntoAPinOfAnotherTypeIsDashed()
+    {
+        var script = Walk.Replace("behaviour COM_WALK {\n", "behaviour COM_WALK {\n   const COUNT = 3;\n   const SPEED = 2.5;\n\n")
+            .Replace("         execute Walk;\n", "         NowMoveForwards(COUNT);\n         NowStrafeLeft(SPEED);\n         execute Walk;\n");
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var view = _editors.Show(editor, BehaviourEditorMode.Blueprint, 1600, 1000);
+        var canvas = editor.Blueprint!;
+
+        var count = canvas.Connections.Single(wire => wire.From.Node.Key == BlueprintNodeKey.Const("COUNT"));
+        var speed = canvas.Connections.Single(wire => wire.From.Node.Key == BlueprintNodeKey.Const("SPEED"));
+        Assert.True(count.IsMismatched);
+        Assert.False(speed.IsMismatched);
+        var drawn = view.GetVisualDescendants().OfType<Connection>().Single(connection => connection.DataContext == count);
+        Assert.Contains("mismatch", drawn.Classes);
+        Assert.NotNull(drawn.StrokeDashArray);
+        Assert.Equal(count.Mismatch, ToolTip.GetTip(drawn));
+        Assert.Null(view.GetVisualDescendants().OfType<Connection>().Single(connection => connection.DataContext == speed).StrokeDashArray);
+        Assert.NotNull(canvas.Graph!.CanWire(count.From.Key, count.To.Key));
     }
 
     // The pins' colours are told apart on TT Lab's dark look, every pair of them by more than the least difference the eye notices well, the
