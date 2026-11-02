@@ -337,18 +337,22 @@ internal static class BlueprintGraphEdits
     public static BlueprintEdit AddPacket(BlueprintGraph graph, BlueprintPoint place, BlueprintPinKey? into = null)
     {
         ScriptChange change;
-        if (into is { } pin && graph.Pin(pin) is { Type.Kind: BlueprintPinKind.Packet, Direction: BlueprintPinDirection.In } &&
-            graph.Script.Behaviour?.FindState(pin.Node.Name) is { ControlPacket: null })
+        if (into is { } pin && graph.Pin(pin) is not { Type.Kind: BlueprintPinKind.Packet, Direction: BlueprintPinDirection.In })
         {
-            change = BehaviourEdits.AddControlPacket(graph.Script, pin.Node.Name);
+            throw new AgentLabEditException("A control packet goes into a state's Control packet pin");
+        }
+
+        if (into is { } state && graph.Script.Behaviour?.FindState(state.Node.Name) is { ControlPacket: null })
+        {
+            change = BehaviourEdits.AddControlPacket(graph.Script, state.Node.Name);
         }
         else
         {
             change = BehaviourEdits.AddPacket(graph.Script);
-            if (into is { } state)
+            if (into is { } user)
             {
                 var added = NewPacketOf(graph.Script, change);
-                change = change.Then(BehaviourEdits.SetStatePacket(change.NewScript, state.Node.Name, added), $"Gave {state.Node.Name} a new control packet {added}");
+                change = change.Then(BehaviourEdits.SetStatePacket(change.NewScript, user.Node.Name, added), $"Gave {user.Node.Name} a new control packet {added}");
             }
         }
 

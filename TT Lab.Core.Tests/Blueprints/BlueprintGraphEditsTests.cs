@@ -241,6 +241,10 @@ public sealed class BlueprintGraphEditsTests
         Assert.Equal(snapped, packet.Layout.PositionOf(BlueprintNodeKey.Packet(idlePacket)));
         Assert.Contains($"   packet {idlePacket} {{", packet.ScriptAfter(graph).Text);
         Assert.Equal(2, AddPacket(graph, at).ScriptAfter(graph).Behaviour!.ControlPackets.Count);
+        // Into a state that has one, it's the state's from then on
+        var walkPacket = AddPacket(graph, at, Pin(State("Walk"), BlueprintGraph.PacketPin)).ScriptAfter(graph).Behaviour!;
+        Assert.Equal((2, walkPacket.ControlPackets[0].Name), (walkPacket.ControlPackets.Count, walkPacket.FindState("Walk")!.ControlPacket!.Value));
+        Assert.Throws<AgentLabEditException>(() => AddPacket(graph, at, Pin(State("Walk"), BlueprintGraph.Child)));
 
         // Deleted: commands from the last on, the places following; a state with what's in it, its packet staying a node of its own
         var commands = Delete(graph, [Command("Walk", 0, 0), Command("Walk", 0, 2)]);
