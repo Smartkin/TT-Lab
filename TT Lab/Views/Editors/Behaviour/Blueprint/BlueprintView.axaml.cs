@@ -390,6 +390,11 @@ internal partial class BlueprintView : UserControl
     {
         var point = e.GetCurrentPoint(this);
         ForgetStaleCapture(point.Properties);
+        // A gesture given up waited for its button's release, which may never come: a press starts afresh
+        if (_pan is { IsGivenUp: true })
+        {
+            _pan = null;
+        }
 
         if (_canvas != null)
         {
@@ -436,10 +441,11 @@ internal partial class BlueprintView : UserControl
         return true;
     }
 
+    // A pan's moves are its own while the canvas holds the pointer; once it lost it they go to what they're over
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
         SnapDrags(e.KeyModifiers.HasFlag(KeyModifiers.Control));
-        if (_pan is not { } pan || e.Pointer != pan.Pointer)
+        if (_pan is not { IsGivenUp: false } pan || e.Pointer != pan.Pointer)
         {
             return;
         }
@@ -675,7 +681,8 @@ internal partial class BlueprintView : UserControl
 
         public bool IsPanning { get; private set; }
 
-        // The canvas lost the pointer (another control took it, the window lost it): nothing more comes of it
+        // The canvas lost the pointer (a dialog opened, the system took it): nothing more comes of it, its button's release taken without a
+        // menu should it still come
         public bool IsGivenUp { get; private set; }
 
         public void GiveUp() => IsGivenUp = true;
@@ -684,11 +691,6 @@ internal partial class BlueprintView : UserControl
         // the way at once and every move after it
         public Vector? MovesBy(Point at)
         {
-            if (IsGivenUp)
-            {
-                return null;
-            }
-
             if (!IsPanning)
             {
                 var threshold = NodifyEditor.HandleRightClickAfterPanningThreshold;

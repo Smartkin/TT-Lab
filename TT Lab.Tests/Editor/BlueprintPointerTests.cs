@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.Assets;
@@ -229,6 +230,54 @@ public sealed class BlueprintPointerTests : IDisposable
         shown = view.Blueprint.Menu;
         _editors.ClickAt(places["a node"](), MouseButton.Middle);
         Assert.Same(shown, view.Blueprint.Menu);
+    }
+
+    // A pan whose pointer the canvas lost (a dialog opening mid-drag, the system taking the pointer) leaves the pointer alone: the moves go on
+    // to what they're over and the next press starts afresh, a node dragging, its release (should it still come) opening nothing
+    [AvaloniaFact]
+    public void APanThatLostThePointerLeavesTheMovesAlone()
+    {
+        var (view, canvas) = Show();
+        var editor = view.Blueprint.Editor;
+        var animation = Node(canvas, "command:Idle/1/0");
+        Reveal(view, animation);
+        IPointer? pointer = null;
+        _editors.Window.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer, RoutingStrategies.Tunnel, true);
+        var handled = new List<bool>();
+        editor.AddHandler(InputElement.PointerMovedEvent, (_, e) => handled.Add(e.Handled), RoutingStrategies.Bubble, true);
+
+        // Lost, its release never coming
+        var from = _editors.NodePlace(view, animation);
+        LosePan(from);
+        var panned = editor.ViewportLocation;
+        handled.Clear();
+        _editors.Window.MouseMove(from + new Vector(60, 40), RawInputModifiers.RightMouseButton);
+        Render();
+        Assert.Equal(panned, editor.ViewportLocation);
+        Assert.Equal([false], handled);
+        var place = animation.Location;
+        _editors.Drag(Within<TextBlock>(view, animation, text => text.Name == "Title"), new Vector(64, 48));
+        Assert.NotEqual(place, animation.Location);
+
+        // Lost, its release coming
+        Reveal(view, animation);
+        LosePan(_editors.NodePlace(view, animation));
+        _editors.Window.MouseUp(_editors.NodePlace(view, animation), MouseButton.Right);
+        Render();
+        Assert.Null(view.Blueprint.Menu);
+        ItemOf(_editors.RightClickAt(view, _editors.NodePlace(view, animation)), "Replace with...");
+
+        // A right press and a move on the place given, then the canvas loses the pointer
+        void LosePan(Point at)
+        {
+            Render();
+            _editors.Window.MouseMove(at);
+            Render();
+            _editors.Window.MouseDown(at, MouseButton.Right);
+            _editors.Window.MouseMove(at + new Vector(30, 20), RawInputModifiers.RightMouseButton);
+            Render();
+            pointer!.Capture(null);
+        }
     }
 
     // A text box being typed in keeps its own menu (cut, copy, paste) on a right click, and a drag from it still pans, keeping the typing
