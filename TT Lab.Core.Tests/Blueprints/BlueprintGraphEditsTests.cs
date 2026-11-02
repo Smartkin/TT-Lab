@@ -1,4 +1,5 @@
 using TT_Lab.Blueprints;
+using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.Syntax;
 using static TT_Lab.Blueprints.BlueprintGraphEdits;
 
@@ -146,6 +147,42 @@ public sealed class BlueprintGraphEditsTests
         var moved = Wire(graph, Out(BlueprintNodeKey.Condition("Idle", 1)), walk);
         Assert.Equal("CounterValue(COUNT)", Assert.Single(moved.Layout.Loose).Text);
         Assert.Equal(BodyKind.Else, moved.ScriptAfter(graph).Behaviour!.FindState("Idle")!.Bodies[1].Kind);
+    }
+
+    // Every const of every kind wired into every pin of a value it fits: the script compiles; the tagged ones only where tagged values go
+    [Fact]
+    public void ConstsGoOnlyWhereTheCompilerTakesThem()
+    {
+        var text = BlueprintScripts.Graph
+            .Replace("   const COUNT = 3;\n", "   const COUNT = 3;\n   const HALF = 0.75;\n   const MASK = 0x4;\n   const ON = true;\n   const TAGGED = Float(1.5);\n" +
+                                            "   const COUNTED = Int(2);\n   const TURN = Angle(90.0);\n   const SUM = 1 + 2;\n")
+            .Replace("         NextKey();\n         execute Walk;", "         NextKey();\n         SetCounter({}, 0);\n         SetCamera({}, 0.0, 0.0);\n         AddLives(1);\n" +
+                                                               "         execute Walk;");
+        Assert.False(AgentLabCompiler.Diagnose(text, BlueprintScripts.Definitions).HasErrors);
+        var graph = BlueprintGraph.Of(BlueprintScripts.Parse(text));
+        var consts = graph.Nodes.Where(node => node.Kind == BlueprintNodeKind.Const).ToList();
+        var values = graph.Nodes.Where(node => node.Kind != BlueprintNodeKind.Const).SelectMany(node => node.AllPins)
+            .Where(pin => pin is { Site: not null, TakesConstants: true } && graph.WiresOf(pin.Key).Count == 0).ToList();
+        var wired = new HashSet<string>();
+        foreach (var pin in values)
+        {
+            foreach (var constant in consts.Where(constant => graph.CanWire(Out(constant.Key), pin.Key) == null))
+            {
+                var script = Wire(graph, Out(constant.Key), pin.Key).ScriptAfter(graph).Text;
+                var diagnosed = AgentLabCompiler.Diagnose(script, BlueprintScripts.Definitions);
+                Assert.False(diagnosed.HasErrors, $"{constant.Title} into {pin.Key}: {diagnosed.FirstError?.Message}");
+                wired.Add(constant.Title);
+            }
+        }
+
+        Assert.Equal(["COUNT", "COUNTED", "HALF", "MASK", "ON", "SPEED", "SUM", "TAGGED", "TURN"], wired.Order());
+        Assert.Equal("TAGGED is a tagged float, startPosition takes a plain number", graph.CanWire(Out(BlueprintNodeKey.Const("TAGGED")), Pin(Command("Idle", 1, 0), "arg:4")));
+        Assert.Equal("TAGGED is a tagged float, Threshold takes a plain number",
+            graph.CanWire(Out(BlueprintNodeKey.Const("TAGGED")), Pin(State("Walk"), BlueprintGraph.SectionPin(0, "threshold"))));
+        Assert.Equal("COUNTED is a tagged integer, RefListIndex takes a plain number",
+            graph.CanWire(Out(BlueprintNodeKey.Const("COUNTED")), Pin(BlueprintNodeKey.Assigner(1), "RefListIndex")));
+        Assert.Null(graph.CanWire(Out(BlueprintNodeKey.Const("TAGGED")), Pin(Command("Idle", 1, 0), "arg:1")));
+        Assert.Null(graph.CanWire(Out(BlueprintNodeKey.Const("SPEED")), Pin(Command("Idle", 1, 0), "arg:1")));
     }
 
     [Fact]

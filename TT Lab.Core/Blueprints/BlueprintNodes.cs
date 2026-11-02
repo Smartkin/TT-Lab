@@ -116,6 +116,9 @@ internal sealed class BlueprintPin
     // Shown greyed: a value the game doesn't read as it's set (RefListIndex of an assigner of another type), a weight not written
     public bool IsGrayed { get; init; }
     public string? WhyNoConstants { get; init; }
+    // A tagged argument's value (a tagged literal or Prop(n) goes there), or the output of a const of a tagged literal, which goes only
+    // into such a pin
+    public bool IsTagged { get; init; }
     public bool TakesConstants => Direction == BlueprintPinDirection.In && !Type.IsStructural && WhyNoConstants == null;
     // How many wires it takes: an input one, a flow input any, a packet's or const's output any, the rest one
     public int MostWires { get; init; } = 1;

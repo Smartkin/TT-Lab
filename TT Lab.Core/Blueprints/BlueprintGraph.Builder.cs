@@ -65,6 +65,7 @@ internal sealed partial class BlueprintGraph
         private readonly List<BlueprintNode> _nodes = [];
         private readonly List<BlueprintWire> _wires = [];
         private readonly Dictionary<string, BlueprintPinType> _consts = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _taggedConsts = new(StringComparer.Ordinal);
 
         public (List<BlueprintNode> Nodes, List<BlueprintWire> Wires) Build()
         {
@@ -76,6 +77,10 @@ internal sealed partial class BlueprintGraph
             foreach (var constant in behaviour.Consts)
             {
                 _consts.TryAdd(constant.Name, BlueprintPinType.Of(BehaviourEdits.ConstKind(script, constant.Name, out var enumName), enumName));
+                if (BehaviourEdits.IsTaggedConst(script, constant.Name))
+                {
+                    _taggedConsts.Add(constant.Name);
+                }
             }
 
             _nodes.Add(BehaviourNode(behaviour));
@@ -184,7 +189,7 @@ internal sealed partial class BlueprintGraph
             return new BlueprintNode
             {
                 Key = key, Kind = BlueprintNodeKind.Const, Title = constant.Name, Span = constant.Span, IsUnfolded = true,
-                Pins = [value, Structural(key, Out, constant.Name, BlueprintPinDirection.Out, type, int.MaxValue)]
+                Pins = [value, Structural(key, Out, constant.Name, BlueprintPinDirection.Out, type, int.MaxValue, tagged: _taggedConsts.Contains(constant.Name))]
             };
         }
 
@@ -419,6 +424,7 @@ internal sealed partial class BlueprintGraph
             {
                 Key = new BlueprintPinKey(node, name), Label = label, Direction = BlueprintPinDirection.In, Type = type, Editor = slot == null ? BlueprintPinEditor.Text : EditorOf(slot),
                 Section = section, Group = group, Description = slot?.Description, Site = site, Slot = slot, Value = value, NewValue = slot?.NewValue, Choices = slot?.Choices ?? [],
+                IsTagged = slot?.PropertyForm == AgentLabPropertyForm.Prop,
                 Reference = slot?.Reference, IsDefault = isDefault, IsFolded = !unfolded && !isConst && isDefault, IsGrayed = grayed,
                 WhyNoConstants = slot == null ? "The definitions don't say what it takes" : slot.WhyNoConstants
             };
@@ -437,9 +443,12 @@ internal sealed partial class BlueprintGraph
         }
 
         private static BlueprintPin Structural(BlueprintNodeKey node, string name, string label, BlueprintPinDirection direction, BlueprintPinType type,
-            int mostWires = 1, int section = -1)
+            int mostWires = 1, int section = -1, bool tagged = false)
         {
-            return new BlueprintPin { Key = new BlueprintPinKey(node, name), Label = label, Direction = direction, Type = type, MostWires = mostWires, Section = section };
+            return new BlueprintPin
+            {
+                Key = new BlueprintPinKey(node, name), Label = label, Direction = direction, Type = type, MostWires = mostWires, Section = section, IsTagged = tagged
+            };
         }
 
         private IReadOnlyList<string> Choices(BlueprintPinType type)

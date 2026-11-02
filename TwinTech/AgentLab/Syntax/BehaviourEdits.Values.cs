@@ -10,6 +10,7 @@ namespace Twinsanity.AgentLab.Syntax;
 public static partial class BehaviourEdits
 {
     private static readonly Regex TaggedLiteral = new(@"^(Float|Int|Angle)\(\s*(.*?)\s*\)$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
+    private static readonly Regex AnyTaggedLiteral = new(@"^(Float|Int|Angle|Prop|Raw)\(.*\)$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
     private static readonly string[] AssignerFieldOrder =
     {
         nameof(TwinsanityInterchange.Common.AgentLab.TwinBehaviourAssigner.AssignType), nameof(TwinsanityInterchange.Common.AgentLab.TwinBehaviourAssigner.RefListIndex),
@@ -81,6 +82,12 @@ public static partial class BehaviourEdits
                 throw new ArgumentOutOfRangeException(nameof(site), site, "Not a place a value is written at");
         }
 
+        // A const's name is the compiler's to take there: what it refuses that the slot's kinds don't tell (a value past the place's range)
+        if (text != null && site.Kind != ValueSiteKind.Const && script.Behaviour.FindConst(text) != null)
+        {
+            CheckCompiles(script, change, $"{text} can't go at {slot.Name}");
+        }
+
         return change.WithDescription(description);
     }
 
@@ -129,6 +136,29 @@ public static partial class BehaviourEdits
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Whether the const's value is a tagged literal (<c>Float(x)</c>, <c>Int(x)</c>, <c>Angle(x)</c>, <c>Prop(n)</c>, <c>Raw(0x...)</c>),
+    /// through the consts it names: the compiler takes one only where a tagged argument goes, never where a plain value does
+    /// </summary>
+    public static bool IsTaggedConst(AgentLabScript script, string name)
+    {
+        var behaviour = script?.Behaviour;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        while (behaviour?.FindConst(name) is { } constant && seen.Add(name))
+        {
+            var value = constant.ValueText.Trim();
+            if (behaviour.FindConst(value) != null)
+            {
+                name = value;
+                continue;
+            }
+
+            return AnyTaggedLiteral.IsMatch(value);
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -332,18 +362,38 @@ public static partial class BehaviourEdits
         return new ValueSlot(site.Field ?? site.Name ?? site.Kind.ToString(), AgentLabValueKind.Expression);
     }
 
-    // Whether a const goes where the slot is: the same kind of value, an enum's of the same enum
+    // Whether a const goes where the slot is: the same kind of value, an enum's of the same enum, a tagged literal's only where a tagged
+    // argument goes
     private static bool Fits(AgentLabScript script, string name, ValueSlot slot, out string why)
     {
         why = null;
         var kind = ConstKind(script, name, out var enumName);
-        if (kind == slot.Kind && (kind != AgentLabValueKind.Enum || enumName == slot.EnumName))
+        if (kind != slot.Kind || (kind == AgentLabValueKind.Enum && enumName != slot.EnumName))
         {
-            return true;
+            why = $"{name} is {Described(kind, enumName)}, {slot.Name} takes {Described(slot.Kind, slot.EnumName)}";
+            return false;
         }
 
-        why = $"{name} is {Described(kind, enumName)}, {slot.Name} takes {Described(slot.Kind, slot.EnumName)}";
-        return false;
+        if (IsTaggedConst(script, name) && slot.PropertyForm != AgentLabPropertyForm.Prop)
+        {
+            why = $"{name} is a tagged {(kind == AgentLabValueKind.Int ? "integer" : kind == AgentLabValueKind.Angle ? "angle" : "float")}, {slot.Name} takes a plain number";
+            return false;
+        }
+
+        return true;
+    }
+
+    // What the compiler finds wrong with the change that it didn't with the script refuses it, the first said
+    private static void CheckCompiles(AgentLabScript script, ScriptChange change, string what)
+    {
+        var before = AgentLabCompiler.Diagnose(script.Text, script.ActionDefinitionsFile).Errors.Select(error => error.Message).ToList();
+        foreach (var error in AgentLabCompiler.Diagnose(change.NewText, change.NewScript.ActionDefinitionsFile).Errors)
+        {
+            if (!before.Remove(error.Message))
+            {
+                throw new AgentLabEditException($"{what}: {error.Message}");
+            }
+        }
     }
 
     private static string Described(AgentLabValueKind? kind, string enumName)

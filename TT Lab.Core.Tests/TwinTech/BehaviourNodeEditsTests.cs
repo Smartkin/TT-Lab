@@ -506,6 +506,29 @@ public class BehaviourNodeEditsTests
         Assert.Throws<ArgumentException>(() => rename.Then(window));
     }
 
+    // A const of a tagged literal goes only where a tagged argument does, the compiler takes it nowhere else; and a const's name goes
+    // only where the compiler takes it, a value past what the place holds refused with the compiler's reason
+    [Fact]
+    public void TaggedConstsGoOnlyWhereTaggedValuesDo()
+    {
+        var script = Parse(Replaced(Base, "   const COUNT = 3;\n", "   const COUNT = 3;\n   const TAGGED = Float(1.5);\n   const AGAIN = TAGGED;\n   const BIG = 300;\n"));
+        Assert.True(BehaviourEdits.IsTaggedConst(script, "TAGGED"));
+        Assert.True(BehaviourEdits.IsTaggedConst(script, "AGAIN"));
+        Assert.False(BehaviourEdits.IsTaggedConst(script, "SPEED"));
+        Assert.False(BehaviourEdits.IsTaggedConst(script, "Nothing"));
+
+        Assert.Equal("TAGGED is a tagged float, startPosition takes a plain number",
+            Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetValue(script, ValueSite.OfArgument("Idle", 1, 0, 4), "TAGGED")).Message);
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetValue(script, ValueSite.OfBody(ValueSiteKind.Threshold, "Walk", 0), "AGAIN"));
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetValue(script, ValueSite.OfPacketData("ControlPacket_1", "MoveSpeed"), "TAGGED"));
+        var tagged = Changed(BehaviourEdits.SetValue(script, ValueSite.OfArgument("Idle", 1, 0, 1), "AGAIN"));
+        Assert.False(AgentLabCompiler.Diagnose(tagged, Definitions).HasErrors);
+        Assert.False(AgentLabCompiler.Diagnose(Changed(BehaviourEdits.SetValue(script, ValueSite.OfArgument("Idle", 1, 0, 1), "SPEED")), Definitions).HasErrors);
+
+        var big = Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetValue(script, ValueSite.OfField("Idle", 1, 0, 0, "slotCount"), "BIG"));
+        Assert.StartsWith("BIG can't go at slotCount: ", big.Message);
+    }
+
     // A const of a tagged literal is the literal where a tagged argument takes it (the compiler had no value of one)
     [Fact]
     public void ConstsOfTaggedLiteralsCompileToTheLiteral()
