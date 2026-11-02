@@ -30,6 +30,9 @@ internal partial class BlueprintView : UserControl
 {
     // How long the nodes made while the UI thread is idle take at a time, the frame after it measuring them
     private static readonly TimeSpan IdleMaking = TimeSpan.FromMilliseconds(4);
+    // Zoomed out further, a node's text is too small to read: the nodes coming into view are left to the idle making, drawn as boxes until
+    // then (made at once, every node of a large graph framed whole took seconds)
+    private const double LeastMakingZoom = 0.3;
     private const double HomeMargin = 32;
     // How far a wire's curve can leave the box of its ends: sideways by up to half their distance across, at least 100 (Nodify's
     // Connection.GetBezierControlPoints), with its arrow and stroke a little more every way
@@ -198,7 +201,7 @@ internal partial class BlueprintView : UserControl
             _unmade.Add(node);
         }
 
-        if (ShownArea() is { } shown && node.Node is { } model && model.Bounds.Intersects(shown))
+        if (Editor.ViewportZoom >= LeastMakingZoom && ShownArea() is { } shown && node.Node is { } model && model.Bounds.Intersects(shown))
         {
             node.Make();
             return;
@@ -253,7 +256,7 @@ internal partial class BlueprintView : UserControl
     // The nodes coming into what the canvas shows are made right away: told while the canvas is laid out, they're laid out in the same pass
     private void MakeShownNodes()
     {
-        if (_unmade.Count == 0 || ShownArea() is not { } shown)
+        if (_unmade.Count == 0 || Editor.ViewportZoom < LeastMakingZoom || ShownArea() is not { } shown)
         {
             return;
         }

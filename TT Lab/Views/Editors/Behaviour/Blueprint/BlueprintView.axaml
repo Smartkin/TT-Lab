@@ -341,7 +341,7 @@
         </Border>
         <Grid x:Name="Canvas">
             <views:BlueprintGrid x:Name="GridLines" ViewportLocation="{Binding #Editor.ViewportLocation}" ViewportZoom="{Binding #Editor.ViewportZoom}"/>
-            <nodify:NodifyEditor x:Name="Editor"
+            <views:BlueprintCanvas x:Name="Editor"
                                  Background="Transparent"
                                  ItemsSource="{Binding Items}"
                                  PendingConnection="{Binding PendingConnection}"
@@ -350,8 +350,8 @@
                                  ConnectionCompletedCommand="{Binding ConnectCommand}"
                                  DisconnectConnectorCommand="{Binding DisconnectCommand}"
                                  RemoveConnectionCommand="{Binding RemoveWireCommand}"
-                                 MinViewportZoom="0.1" MaxViewportZoom="2">
-                <nodify:NodifyEditor.DataTemplates>
+                                 MinViewportZoom="{x:Static views:BlueprintCanvas.LeastZoom}" MaxViewportZoom="2">
+                <views:BlueprintCanvas.DataTemplates>
                     <!-- A node's view is made once the canvas shows it, or the UI thread is idle -->
                     <DataTemplate DataType="blueprint:BlueprintNodeViewModel">
                         <views:LazyNode/>
@@ -362,29 +362,29 @@
                     <DataTemplate DataType="blueprint:CanvasNoteViewModel">
                         <views:CanvasNoteView/>
                     </DataTemplate>
-                </nodify:NodifyEditor.DataTemplates>
-                <nodify:NodifyEditor.ItemContainerTheme>
+                </views:BlueprintCanvas.DataTemplates>
+                <views:BlueprintCanvas.ItemContainerTheme>
                     <ControlTheme TargetType="nodify:ItemContainer" BasedOn="{StaticResource {x:Type nodify:ItemContainer}}" x:DataType="blueprint:BlueprintItemViewModel">
                         <Setter Property="Location" Value="{Binding Location, Mode=TwoWay}"/>
                         <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
                         <Setter Property="IsDraggable" Value="{Binding IsEditable}"/>
                         <Setter Property="ZIndex" Value="{Binding Layer}"/>
                     </ControlTheme>
-                </nodify:NodifyEditor.ItemContainerTheme>
-                <nodify:NodifyEditor.ConnectionTemplate>
+                </views:BlueprintCanvas.ItemContainerTheme>
+                <views:BlueprintCanvas.ConnectionTemplate>
                     <DataTemplate x:DataType="blueprint:BlueprintWireViewModel">
                         <nodify:Connection Source="{Binding From.Anchor}" Target="{Binding To.Anchor}" Stroke="{Binding Brush}" Fill="{Binding Brush}"
                                            StrokeThickness="2" Direction="Forward" Classes.flow="{Binding IsFlow}" Classes.mismatch="{Binding IsMismatched}"
                                            ToolTip.Tip="{Binding Mismatch}"/>
                     </DataTemplate>
-                </nodify:NodifyEditor.ConnectionTemplate>
-                <nodify:NodifyEditor.PendingConnectionTemplate>
+                </views:BlueprintCanvas.ConnectionTemplate>
+                <views:BlueprintCanvas.PendingConnectionTemplate>
                     <DataTemplate x:DataType="blueprint:PendingWireViewModel">
                         <nodify:PendingConnection TargetAnchor="{Binding TargetAnchor, Mode=OneWayToSource}" Stroke="{Binding Brush}"
                                                   EnablePreview="True" AllowOnlyConnectors="True"/>
                     </DataTemplate>
-                </nodify:NodifyEditor.PendingConnectionTemplate>
-            </nodify:NodifyEditor>
+                </views:BlueprintCanvas.PendingConnectionTemplate>
+            </views:BlueprintCanvas>
             <TextBlock x:Name="Empty" Text="{Binding EmptyText}" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
                        Foreground="#FF9090A0" TextWrapping="Wrap" IsVisible="{Binding EmptyText, Converter={x:Static ObjectConverters.IsNotNull}}"/>
             <views:BlueprintMinimap x:Name="Minimap" Items="{Binding Items}" Width="180" Height="120" Margin="8"

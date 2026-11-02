@@ -8,9 +8,9 @@ using TT_Lab.Blueprints;
 namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 
 /// <summary>
-/// The blueprint's grid under the canvas: lines every <see cref="BlueprintMetrics.GridSize"/> units, darker every 128, following the canvas's
-/// panning and zooming. Only the lines in view are drawn, two geometries a frame, and lines closer on screen than a few pixels are left out,
-/// so it costs the same at any zoom
+/// The blueprint's grid under the canvas: lines every <see cref="BlueprintMetrics.GridSize"/> units, darker every 128 (every 1024 zoomed out
+/// too far for those), following the canvas's panning and zooming. Only the lines in view are drawn, two geometries a frame, and lines
+/// closer on screen than a few pixels are left out, so it costs the same at any zoom
 /// </summary>
 internal sealed class BlueprintGrid : Control
 {
@@ -60,6 +60,11 @@ internal sealed class BlueprintGrid : Control
 
         var minor = DrawLines(context, BlueprintMetrics.GridSize, MinorPen, MajorEvery, zoom, size);
         var major = DrawLines(context, BlueprintMetrics.GridSize * MajorEvery, MajorPen, 0, zoom, size);
+        // Zoomed out too far for those, a line every eight of them
+        if (major == 0)
+        {
+            major = DrawLines(context, BlueprintMetrics.GridSize * MajorEvery * MajorEvery, MajorPen, 0, zoom, size);
+        }
         Drawn = (minor, major);
     }
 

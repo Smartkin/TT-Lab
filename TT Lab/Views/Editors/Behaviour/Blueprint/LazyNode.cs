@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using TT_Lab.Blueprints;
 using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
@@ -12,8 +13,8 @@ namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 /// A node on the canvas, its view (<see cref="BlueprintNodeView"/>) made once the node comes into what the canvas shows, the others a few at
 /// a time while the UI thread is idle (<see cref="BlueprintView"/>'s): Nodify's canvas measures every item, and making every node of a large
 /// graph at once took most of the time opening its blueprint. Until then it's as big as the metrics make the node, and it puts the node's
-/// pins' anchors where its connectors will (<see cref="BlueprintMetrics.PinOffset"/>), so the wires to and from it are where they'll be. A
-/// node being renamed is made at once
+/// pins' anchors where its connectors will (<see cref="BlueprintMetrics.PinOffset"/>), so the wires to and from it are where they'll be, and
+/// it's drawn as a box of its body and header. A node being renamed is made at once
 /// </summary>
 internal sealed class LazyNode : Decorator
 {
@@ -21,6 +22,7 @@ internal sealed class LazyNode : Decorator
     // left (an input) or right (an output)
     private const double Border = 1;
     private const double PinInset = 8;
+    private const double Corner = 4;
 
     private BlueprintNodeViewModel? _followed;
     private BlueprintView? _canvas;
@@ -102,6 +104,20 @@ internal sealed class LazyNode : Decorator
         return Child == null ? Node?.Size ?? default : base.MeasureOverride(availableSize);
     }
 
+    public override void Render(DrawingContext context)
+    {
+        base.Render(context);
+        if (Child != null || Node is not { } node)
+        {
+            return;
+        }
+
+        var body = new Rect(Bounds.Size);
+        context.DrawRectangle(BlueprintLook.NodeBodyBrush, null, body, Corner, Corner);
+        context.DrawRectangle(node.HeaderBrush, null, body.WithHeight(Math.Min(body.Height, BlueprintMetrics.NodePadding + BlueprintMetrics.NodeHeaderHeight)),
+            Corner, Corner);
+    }
+
     // Where its node is and what it shows, which the anchors follow until the node's view is made, and its renaming, which is typed on its view
     private void Follow(BlueprintNodeViewModel? node)
     {
@@ -144,6 +160,11 @@ internal sealed class LazyNode : Decorator
         if (e.PropertyName == nameof(BlueprintNodeViewModel.Size))
         {
             InvalidateMeasure();
+        }
+
+        if (e.PropertyName is nameof(BlueprintNodeViewModel.Size) or nameof(BlueprintNodeViewModel.HeaderBrush))
+        {
+            InvalidateVisual();
         }
 
         if (e.PropertyName is nameof(BlueprintNodeViewModel.Location) or nameof(BlueprintNodeViewModel.Size))

@@ -648,6 +648,29 @@ public sealed class BlueprintViewTests(ITestOutputHelper output) : IDisposable
             canvas.Nodes.SelectMany(node => node.Pins).Where(pin => pin.IsConnected).ToDictionary(pin => pin.Key.ToString(), pin => pin.Anchor);
     }
 
+    // Fit frames a graph of the game's largest size whole, zoomed out past Nodify's least zoom: the nodes coming into view then aren't made
+    // at once but drawn as boxes until the UI thread is idle, and the grid draws a line every 1024 units
+    [AvaloniaFact]
+    public void FitFramesTheLargestGraphWhole()
+    {
+        var script = Sized(59, 173, 28);
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var view = _editors.ShowFirstLayout(editor, BehaviourEditorMode.Blueprint, 1600, 1000);
+        var canvas = editor.Blueprint!;
+        var made = Nodes(view).Count(node => node.IsMade);
+
+        canvas.FitCommand.Execute().Subscribe();
+        RenderFirstFrame(view);
+        var editorView = view.Blueprint.Editor;
+        var shown = new Rect(editorView.ViewportLocation, editorView.ViewportSize);
+        Assert.InRange(editorView.ViewportZoom, BlueprintCanvas.LeastZoom, 0.1);
+        Assert.All(canvas.Nodes, node => Assert.True(shown.Contains(node.Bounds), $"{node} is out of view after Fit"));
+        Assert.Equal(made, Nodes(view).Count(node => node.IsMade));
+        Assert.True(view.Blueprint.GridLines.Drawn.Major > 0);
+        Assert.Equal(canvas.Connections.Count, DrawnWires(view).Count);
+        WaitFor(() => Nodes(view).All(node => node.IsMade));
+    }
+
     // The game's largest graph's blueprint (59 states, 173 commands, 28 packets) shows warm within 500 ms and a median one's (5 states, 6
     // commands, a packet) within 150 ms (twice that in a Debug build, three times on CI's runners, which are slower and shared): the canvas's
     // view model made of the session's model (its graph, nodes, pins and wires), the canvas in a window, its first layout, which makes the
