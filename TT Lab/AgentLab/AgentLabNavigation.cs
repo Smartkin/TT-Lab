@@ -4,7 +4,6 @@ using Avalonia.Interactivity;
 using AvaloniaEdit;
 using TT_Lab.Assets.Code;
 using Twinsanity.AgentLab;
-using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.AgentLab;
 
@@ -19,26 +18,19 @@ internal sealed class AgentLabNavigation : IDisposable
     private readonly Func<AgentLabReference, ScriptTarget?> _find;
     private readonly Action<ScriptTarget> _open;
 
-    /// <param name="editor">The editor of the script or a part of it</param>
+    /// <param name="editor">The editor of the script</param>
     /// <param name="actionDefinitionsFile">The definitions that say where the script refers to something</param>
     /// <param name="find">What a reference finds, which only the editor knows, null for nothing</param>
     /// <param name="open">Opens what a reference found</param>
-    /// <param name="context">The script the editor's text is a part of, null for the whole script</param>
-    public AgentLabNavigation(TextEditor editor, string actionDefinitionsFile, Func<AgentLabReference, ScriptTarget?> find, Action<ScriptTarget> open,
-        AgentLabTextContext? context = null)
+    public AgentLabNavigation(TextEditor editor, string actionDefinitionsFile, Func<AgentLabReference, ScriptTarget?> find, Action<ScriptTarget> open)
     {
         _editor = editor;
         ActionDefinitionsFile = actionDefinitionsFile;
         _find = find;
         _open = open;
-        Context = context;
         _editor.TextArea.TextView.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
         _editor.TextArea.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
     }
-
-    // The script the editor's text is a part of, null when it's the whole script: what's named at a place is the script's, and only a
-    // declaration in the editor's text can be gone to
-    public AgentLabTextContext? Context { get; set; }
 
     // The definitions the references are found by, others once the project's change (its engine's AgentLab additions)
     public string ActionDefinitionsFile { get; set; }
@@ -55,23 +47,16 @@ internal sealed class AgentLabNavigation : IDisposable
     /// </summary>
     public bool GoToDefinition(int offset)
     {
-        var text = _editor.Document.Text;
-        var (script, at) = Context?.InScript(text, offset) ?? (text, offset);
-        if (AgentLabCompletion.GetDeclaration(script, at) is { } declaration)
+        var script = _editor.Document.Text;
+        if (AgentLabCompletion.GetDeclaration(script, offset) is { } declaration)
         {
-            var span = TextSpan.FromBounds(declaration.Start, declaration.End);
-            if ((Context == null ? span : Context.ToEditor(span, text.Length)) is not { } inEditor)
-            {
-                return false;
-            }
-
-            _editor.Select(inEditor.Start, inEditor.Length);
-            var location = _editor.Document.GetLocation(inEditor.Start);
+            _editor.Select(declaration.Start, declaration.End - declaration.Start);
+            var location = _editor.Document.GetLocation(declaration.Start);
             _editor.ScrollTo(location.Line, location.Column);
             return true;
         }
 
-        if (AgentLabCompletion.GetReference(script, at, ActionDefinitionsFile) is not { } reference || _find(reference) is not { } target)
+        if (AgentLabCompletion.GetReference(script, offset, ActionDefinitionsFile) is not { } reference || _find(reference) is not { } target)
         {
             return false;
         }

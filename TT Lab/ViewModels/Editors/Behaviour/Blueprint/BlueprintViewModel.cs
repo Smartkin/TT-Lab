@@ -372,12 +372,7 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
         {
             HighlightAt(caret);
         }
-
-        GraphShown?.Invoke();
     }
-
-    // A new graph is shown, which the gestures waiting for it go on with
-    internal event Action? GraphShown;
 
     // The pins kept shown under their nodes' keys in the new graph, with every pin the graph before showed of its own (not at a new node's
     // value: shown because their node was unfolded they fold with it, and undoing the unfolding folds them)

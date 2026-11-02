@@ -460,6 +460,26 @@ public class AgentLabCodeCompletionTests
         window.Close();
     }
 
+    // Hovering the script's words says what they are there: a const declared elsewhere in it, an object referred to, the behaviour a state
+    // runs as the editor describes it
+    [AvaloniaFact]
+    public void HoveringTheScriptsWordsSaysWhatTheyAre()
+    {
+        const string script = "behaviour TEST {\n   const Speed = 2.5;\n   state Idle(COM_X) {\n      if IsCollidable() > 0.5 {\n         window = Speed;\n" +
+                              "         execute Chase;\n      }\n   }\n   state Chase() {\n      if FocusActorEquals(CRASH) > 0.5 {\n         DestroyMe();\n      }\n   }\n}\n";
+        var editor = new TextEditor { Document = new TextDocument(script) };
+        var window = new Window { Content = editor, Width = 800, Height = 600 };
+        window.Show();
+        using var hints = new AgentLabHoverHints(editor, "ActionDefinitionsPs2.lab", reference => $"Finds res://{reference.Reference}");
+
+        Assert.Equal("const Speed", hints.GetHover(script.IndexOf("Speed;", StringComparison.Ordinal) + 2)!.Title);
+        var crash = hints.GetHover(script.IndexOf("CRASH", StringComparison.Ordinal) + 2)!;
+        Assert.Equal((AgentLabReferenceKind.Object, "CRASH"), (crash.Reference!.Kind, crash.Reference.Reference));
+        Assert.Equal("Finds res://COM_X", hints.GetHover(script.IndexOf("COM_X", StringComparison.Ordinal) + 2)!.Description);
+        Assert.EndsWith("Ctrl+click or F12 goes to it", hints.GetHover(script.IndexOf("execute Chase", StringComparison.Ordinal) + "execute ".Length + 1)!.Description);
+        window.Close();
+    }
+
     // Lists opened before anything was typed kept the arrow keys from moving past their first suggestion
     [AvaloniaFact]
     public void ArrowKeysWorkBeforeTyping()
