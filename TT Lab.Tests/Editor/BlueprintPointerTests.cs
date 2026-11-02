@@ -147,7 +147,8 @@ public sealed class BlueprintPointerTests : IDisposable
     }
 
     // A drag with the right or the middle button moves what the canvas shows by as much as the pointer moved wherever it starts, the canvas
-    // panning it alone (Nodify's own pan would move it twice as far), and opens no menu, the canvas's or a text box's
+    // panning it alone (Nodify's own pan would move it twice as far), and opens no menu, the canvas's or a text box's; a box being typed in
+    // keeps the focus only when the drag starts in it, the canvas takes it like any press elsewhere
     [AvaloniaFact]
     public void RightAndMiddleDragsPanFromAnywhereOnTheCanvas()
     {
@@ -159,13 +160,16 @@ public sealed class BlueprintPointerTests : IDisposable
             foreach (var button in new[] { MouseButton.Right, MouseButton.Middle })
             {
                 var from = place();
+                box.Focus();
+                Render();
+                Assert.True(box.IsFocused);
                 var before = editor.ViewportLocation;
                 var by = new Vector(60, 40);
                 DragWith(button, from, by);
                 AssertPanned(view, before, by, $"A {button} drag from {where}");
                 Assert.Null(view.Blueprint.Menu);
                 Assert.False(box.ContextFlyout?.IsOpen ?? false, $"A {button} drag from {where} opened the text box's menu");
-                Assert.False(box.IsFocused);
+                Assert.True(box.IsFocused == (where == "a pin's editor"), $"A {button} drag from {where} left the box {(box.IsFocused ? "focused" : "unfocused")}");
             }
         }
     }
