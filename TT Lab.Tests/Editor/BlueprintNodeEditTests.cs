@@ -334,6 +334,7 @@ public sealed class BlueprintNodeEditTests : IDisposable
         Assert.Contains("         NextKey();\n         ClearTrail();\n         execute Walk;", session.Text);
         Assert.Equal(1, Steps(document.History));
         var made = Node(canvas, "command:Idle/0/2");
+        Assert.Same(made, Assert.Single(canvas.Nodes, node => node.IsSelected));
         var dropped = view.Blueprint.Editor.GetLocationInsideEditor(drop - _editors.WindowBounds(view.Blueprint.Editor).TopLeft, view.Blueprint.Editor);
         Assert.InRange(made.Location.X, dropped.X - 16, dropped.X + 16);
         Assert.InRange(made.Location.Y, dropped.Y - 16, dropped.Y + 16);
@@ -354,6 +355,45 @@ public sealed class BlueprintNodeEditTests : IDisposable
         Assert.Contains("const SPEED = 1.0;", session.Text);
         Assert.Contains("NowMoveForwards(SPEED);", session.Text);
         Assert.Equal(2, Steps(document.History));
+    }
+
+    // An assigner made from a taken assigner pin's menu goes before the one wired there, the others renumbered, and it's the one picked,
+    // where the wire was let go of; so is a condition made from a body's Condition pin's list
+    [AvaloniaFact]
+    public void ANodeMadeFromAPinIsTheOnePicked()
+    {
+        var (_, session, view, canvas) = Show(Everything());
+        var behaviour = canvas.NodeOf(BlueprintNodeKey.Behaviour)!;
+        Reveal(view, behaviour);
+        var first = canvas.NodeOf(BlueprintNodeKey.Assigner(0))!;
+        var second = canvas.NodeOf(BlueprintNodeKey.Assigner(1))!;
+        var taken = behaviour.Pins.First(pin => pin.Type == BlueprintPinType.Assigner && pin.IsConnected);
+        var drop = _editors.EmptyPlace(view, 300, 200);
+
+        _editors.DragWire(view, taken, drop);
+        Choose(view.Blueprint.Menu!, "New assigner here");
+
+        Assert.Equal(3, session.LastGood!.Behaviour!.Starter!.Assigners.Count);
+        Assert.Same(first, canvas.NodeOf(BlueprintNodeKey.Assigner(1)));
+        Assert.Same(second, canvas.NodeOf(BlueprintNodeKey.Assigner(2)));
+        var made = Assert.Single(canvas.Nodes, node => node.IsSelected);
+        Assert.Equal(BlueprintNodeKey.Assigner(0), made.Key);
+        var dropped = view.Blueprint.Editor.GetLocationInsideEditor(drop - _editors.WindowBounds(view.Blueprint.Editor).TopLeft, view.Blueprint.Editor);
+        Assert.InRange(made.Location.X, dropped.X - 16, dropped.X + 16);
+        Assert.InRange(made.Location.Y, dropped.Y - 16, dropped.Y + 16);
+
+        // A condition from an else body's Condition pin: the body an 'if' one, its condition the node picked
+        var idle = canvas.StateNode("Idle")!;
+        Reveal(view, idle);
+        var elseCondition = idle.Sections[2].Condition!;
+        _editors.DragWire(view, elseCondition, _editors.EmptyPlace(view, 300, 200));
+        WaitFor(() => view.Blueprint.ChoicesPopup.IsOpen && view.Blueprint.ChoicesList.SearchBox.IsFocused);
+        _editors.TypeKeys("IsCollidable");
+        _editors.Press(Key.Enter);
+        var condition = Assert.Single(canvas.Nodes, node => node.IsSelected);
+        Assert.Equal(BlueprintNodeKind.Condition, condition.Kind);
+        Assert.Equal("IsCollidable", condition.Title);
+        Assert.False(condition.IsLoose);
     }
 
     // Alt and a click on a pin unwires it, on a wire that wire: each a step

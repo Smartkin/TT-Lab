@@ -27,6 +27,8 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
     private readonly DocumentViewModel _document;
     private readonly Dictionary<BlueprintNodeKey, BlueprintNodeViewModel> _nodes = new();
     private readonly List<BlueprintNodeViewModel> _nodeList = [];
+    // The node view models the last refresh made: the nodes it hadn't had before (an edit's new ones, the others kept by their keys)
+    private readonly List<BlueprintNodeViewModel> _madeNodes = [];
     private readonly Dictionary<BlueprintWire, BlueprintWireViewModel> _wires = new();
     private readonly List<GroupFrameViewModel> _frames = [];
     private readonly List<CanvasNoteViewModel> _notes = [];
@@ -369,8 +371,12 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
     // A new graph is shown, which the gestures waiting for it go on with
     internal event Action? GraphShown;
 
+    // A node of the new graph is shown by the view model of the old node of its kind at its place (an edit keeps the places of the nodes it
+    // renumbers and puts a new one at a place of its own: an assigner put before another of the same text was taken for that one by the
+    // keys), else by the one its key maps to, else by a new one
     private void ShowNodes(Func<BlueprintNodeKey, BlueprintNodeKey?> map)
     {
+        var byPlace = _nodeList.ToLookup(node => (node.Kind, node.Node.Place));
         var byKey = new Dictionary<BlueprintNodeKey, BlueprintNodeViewModel>();
         foreach (var node in _nodeList)
         {
@@ -380,8 +386,28 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
             }
         }
 
-        var shown = new List<BlueprintNodeViewModel>(_graph!.Nodes.Count);
+        var takers = new Dictionary<BlueprintNodeKey, BlueprintNodeViewModel>();
+        var taken = new HashSet<BlueprintNodeViewModel>();
+        foreach (var model in _graph!.Nodes)
+        {
+            var atPlace = byPlace[(model.Kind, model.Place)].Where(node => !taken.Contains(node)).ToList();
+            if ((atPlace.FirstOrDefault(node => node.Title == model.Title) ?? atPlace.FirstOrDefault()) is { } node && takers.TryAdd(model.Key, node))
+            {
+                taken.Add(node);
+            }
+        }
+
+        foreach (var model in _graph.Nodes)
+        {
+            if (!takers.ContainsKey(model.Key) && byKey.TryGetValue(model.Key, out var node) && taken.Add(node))
+            {
+                takers[model.Key] = node;
+            }
+        }
+
+        var shown = new List<BlueprintNodeViewModel>(_graph.Nodes.Count);
         _nodes.Clear();
+        _madeNodes.Clear();
         foreach (var model in _graph.Nodes)
         {
             if (_nodes.ContainsKey(model.Key))
@@ -389,10 +415,11 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
                 continue;
             }
 
-            if (!byKey.Remove(model.Key, out var node))
+            if (!takers.TryGetValue(model.Key, out var node))
             {
                 node = new BlueprintNodeViewModel(this, model) { IsEditable = !IsReadOnly };
                 Items.Insert(_frames.Count + shown.Count, node);
+                _madeNodes.Add(node);
             }
 
             node.Show(model, _graph);

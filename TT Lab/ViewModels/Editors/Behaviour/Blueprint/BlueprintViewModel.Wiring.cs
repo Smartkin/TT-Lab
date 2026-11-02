@@ -180,11 +180,11 @@ internal sealed partial class BlueprintViewModel
         {
             case BlueprintPinKind.Command when pin.IsEmptySlot:
                 OpenChoices(CommandChoices($"A command of {source.Node.Title} at {pin.Label}", name =>
-                    Apply(graph => BlueprintGraphEdits.AddCommand(graph, name, place, source.Key)), place));
+                    AddNode(graph => BlueprintGraphEdits.AddCommand(graph, name, place, source.Key)), place));
                 return;
             case BlueprintPinKind.Condition when source.IsInput:
                 OpenChoices(ConditionChoices($"The condition of {source.Node.Title}'s body", name =>
-                    Apply(graph => BlueprintGraphEdits.AddCondition(graph, name, place, source.Key)), place));
+                    AddNode(graph => BlueprintGraphEdits.AddCondition(graph, name, place, source.Key)), place));
                 return;
             case BlueprintPinKind.Assigner when source.IsInput:
                 RequestMenu(new BlueprintMenuItem("New assigner here", () => AddNode(graph => BlueprintGraphEdits.AddAssigner(graph, place, source.Key)))

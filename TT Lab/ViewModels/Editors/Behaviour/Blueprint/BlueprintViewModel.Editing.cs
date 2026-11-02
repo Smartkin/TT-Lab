@@ -249,18 +249,13 @@ internal sealed partial class BlueprintViewModel
 
     public void AddCondition(string name, Point at) => AddNode(graph => BlueprintGraphEdits.AddCondition(graph, name, Round(at)));
 
-    // A gesture adding nodes, which are picked once they're there
-    private void AddNode(Func<BlueprintGraph, BlueprintEdit> gesture)
+    // A gesture adding nodes, which are picked once they're there: the view models its refresh made (by their keys an insert renumbering
+    // the nodes after it picked the last of them)
+    internal void AddNode(Func<BlueprintGraph, BlueprintEdit> gesture)
     {
-        if (!CanEdit())
-        {
-            return;
-        }
-
-        var before = _nodes.Keys.ToHashSet();
         if (Apply(gesture))
         {
-            SelectOnly(_nodeList.Where(node => !before.Contains(node.Key)));
+            SelectOnly(_madeNodes.ToList());
         }
     }
 
