@@ -292,6 +292,33 @@ public sealed class BlueprintGraphTests
         }
     }
 
+    // A PAL disc has 1,841 graphs, each laid out while it's unpacked, and Auto-arrange lays out the largest one, 59 states, while the user
+    // waits: what the cards' arrangement took (BlueprintLayoutTests.GraphsOfRetailSizesAreLaidOutQuickly), the nodes read with the definitions
+    [Fact]
+    public void GraphsOfRetailSizesAreLaidOutQuickly()
+    {
+        var random = new Random(3);
+        var scripts = Enumerable.Range(0, 1841).Select(_ => BlueprintScripts.Random(random)).ToList();
+        var largest = BlueprintScripts.Random(new Random(4), 59);
+        BehaviourGraphDataLayout(largest);
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var laid = BehaviourGraphDataLayout(largest);
+        var largestTime = watch.Elapsed;
+        watch.Restart();
+        foreach (var script in scripts)
+        {
+            BehaviourGraphDataLayout(script);
+        }
+
+        var allTime = watch.Elapsed;
+        Assert.Equal(59, laid.States.Count);
+        Assert.True(largestTime < TimeSpan.FromSeconds(1), $"59 states took {largestTime}");
+        Assert.True(allTime < TimeSpan.FromSeconds(30), $"{scripts.Count} graphs took {allTime}");
+
+        static BlueprintLayout BehaviourGraphDataLayout(string script) => TT_Lab.AssetData.Code.Behaviour.BehaviourGraphData.LayoutOf(script, BlueprintScripts.Definitions);
+    }
+
     // A layout's places stay; what has none goes where the arrangement has it from what it's laid out by, a column's node from its state,
     // a missing state next to its neighbours, all of it down past what's in its way
     [Fact]

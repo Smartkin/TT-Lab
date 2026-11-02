@@ -70,7 +70,7 @@ public sealed class BlueprintStructureEditTests : IDisposable
 
     private (DocumentViewModel Document, BehaviourScriptSession Session, BehaviourEditorView View, BlueprintViewModel Canvas) Show(string script)
     {
-        var (document, editor) = Editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var (document, editor) = Editors.Open(script, BehaviourGraphData.CardLayoutOf(script));
         return Show(document, editor);
     }
 
@@ -247,7 +247,7 @@ public sealed class BlueprintStructureEditTests : IDisposable
         document.History.Undo();
         Assert.Equal(Walk, session.Text);
         Assert.Null(canvas.CardOf("State_3"));
-        Assert.Equal(BehaviourGraphData.LayoutOf(Walk), session.Layout);
+        Assert.Equal(BehaviourGraphData.CardLayoutOf(Walk), session.Layout);
         document.History.Redo();
         document.History.Redo();
         Assert.Equal(renamed, session.Text);
@@ -333,7 +333,7 @@ public sealed class BlueprintStructureEditTests : IDisposable
         document.History.Undo();
         Assert.Equal(Walk, session.Text);
         Assert.Equal(["Idle", "Walk", "Done"], canvas.Cards.Select(card => card.Name));
-        Assert.Equal(BehaviourGraphData.LayoutOf(Walk), session.Layout);
+        Assert.Equal(BehaviourGraphData.CardLayoutOf(Walk), session.Layout);
         document.History.Redo();
         document.History.Redo();
         Assert.Empty(canvas.Cards);
@@ -819,7 +819,7 @@ public sealed class BlueprintStructureEditTests : IDisposable
         UndoAll(document.History);
         Assert.Empty(canvas.Frames);
         Assert.Empty(canvas.Notes);
-        Assert.Equal(BehaviourGraphData.LayoutOf(Walk), session.Layout);
+        Assert.Equal(BehaviourGraphData.CardLayoutOf(Walk), session.Layout);
     }
 
     // Arranging lays every card out anew, one step, and the toolbar's priorities are a step each: a number, nothing to take it off, what isn't
@@ -834,9 +834,9 @@ public sealed class BlueprintStructureEditTests : IDisposable
 
         Editors.Click(view.Blueprint.ArrangeButton);
         Assert.Equal(["Auto-arranged the blueprint"], StepNames(document.History));
-        Assert.Equal(BehaviourGraphData.LayoutOf(Walk).States, session.Layout!.States);
+        Assert.Equal(BehaviourGraphData.CardLayoutOf(Walk).States, session.Layout!.States);
         Assert.Equal(Walk, session.Text);
-        var arranged = BehaviourGraphData.LayoutOf(Walk).PositionOf("Done")!.Value;
+        var arranged = BehaviourGraphData.CardLayoutOf(Walk).PositionOf("Done")!.Value;
         Assert.Equal(new Point(arranged.X, arranged.Y), canvas.CardOf("Done")!.Location);
 
         var priority = view.Blueprint.PriorityBox;
@@ -890,7 +890,7 @@ public sealed class BlueprintStructureEditTests : IDisposable
         project.AssetManager.AddAsset(mine);
         project.Project.BasePackage.AddDependency(mine.URI);
         mine.Serialize();
-        var graph = Editors.AddGraph("COM_SAVED", Walk, BehaviourGraphData.LayoutOf(Walk), mine);
+        var graph = Editors.AddGraph("COM_SAVED", Walk, BehaviourGraphData.CardLayoutOf(Walk), mine);
         graph.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData | SerializationFlags.FixReferences);
         var (document, editor) = Editors.Open(graph);
         var (_, session, view, canvas) = Show(document, editor);
@@ -924,7 +924,7 @@ public sealed class BlueprintStructureEditTests : IDisposable
     public void ResettingAGamesGraphsLayoutPutsTheGamesBack()
     {
         _editors = new BlueprintEditors(legacy: false);
-        var graph = Editors.AddGraph("COM_RETAIL", Walk, BehaviourGraphData.LayoutOf(Walk));
+        var graph = Editors.AddGraph("COM_RETAIL", Walk, BehaviourGraphData.CardLayoutOf(Walk));
         Editors.Project.WriteRetail();
         var overrides = Editors.Project.Project.Overrides;
         var (document, editor) = Editors.Open(graph);
@@ -945,7 +945,7 @@ public sealed class BlueprintStructureEditTests : IDisposable
 
         Assert.Equal(["Moved Walk", "Reset the layout to retail"], StepNames(document.History));
         Assert.Equal(place, walk.Location);
-        Assert.Equal(BehaviourGraphData.LayoutOf(Walk), session.Layout);
+        Assert.Equal(BehaviourGraphData.CardLayoutOf(Walk), session.Layout);
         Assert.Equal(Walk, session.Text);
         document.Save();
         Assert.False(overrides.HasSidecarDelta(graph));

@@ -17,10 +17,9 @@ internal static class BlueprintPlacement
     // overlap, the states first
     public static void Place(BlueprintGraph graph)
     {
+        Size(graph);
         foreach (var node in graph.Nodes)
         {
-            node.Width = BlueprintMetrics.Width(node.Kind);
-            node.Height = BlueprintMetrics.Height(node);
             if (graph.Layout.PositionOf(node.Key) is { } own)
             {
                 node.Place = own;
@@ -85,6 +84,16 @@ internal static class BlueprintPlacement
         }
 
         Nudge(rest, placed);
+    }
+
+    // Every node of the graph sized by the pins it shows
+    public static void Size(BlueprintGraph graph)
+    {
+        foreach (var node in graph.Nodes)
+        {
+            node.Width = BlueprintMetrics.Width(node.Kind);
+            node.Height = BlueprintMetrics.Height(node);
+        }
     }
 
     // Right of the first placed state jumping to it (room left for what's laid out on its left), else left of the first placed one it jumps

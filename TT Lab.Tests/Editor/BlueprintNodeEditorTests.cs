@@ -76,7 +76,7 @@ public sealed class BlueprintNodeEditorTests : IDisposable
 
     private (DocumentViewModel Document, BehaviourScriptSession Session, BehaviourEditorView View, BlueprintViewModel Canvas) Show(string script = Script)
     {
-        var (document, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var (document, editor) = _editors.Open(script, BehaviourGraphData.CardLayoutOf(script));
         return Show(document, editor);
     }
 
@@ -852,7 +852,7 @@ public sealed class BlueprintNodeEditorTests : IDisposable
         _editors.AddGraph("COM_TWIN", BehaviourGraphData.Template, package: project.GlobalPackagePS2);
         _editors.AddGraph("COM_XBOX", BehaviourGraphData.Template, package: project.XboxPackage);
         var script = Script.Replace("   state Walk() {", "   state Walk(COM_LOOK) {");
-        var (document, editor) = _editors.Open(_editors.AddGraph("COM_MAIN", script, BehaviourGraphData.LayoutOf(script), project.BasePackage));
+        var (document, editor) = _editors.Open(_editors.AddGraph("COM_MAIN", script, BehaviourGraphData.CardLayoutOf(script), project.BasePackage));
         var (_, session, view, canvas) = Show(document, editor);
         var walk = canvas.CardOf("Walk")!;
 

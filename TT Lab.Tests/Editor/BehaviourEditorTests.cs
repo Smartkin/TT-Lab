@@ -175,7 +175,7 @@ public sealed class BehaviourEditorTests : IDisposable
     {
         Preferences.SetPreference(UiPreferences.BehaviourEditorMode, "Code");
         var script = BlueprintEditors.Largest(20);
-        var (_, editor) = Open(BehaviourGraphData.LayoutOf(script), script);
+        var (_, editor) = Open(BehaviourGraphData.CardLayoutOf(script), script);
         var view = ShowFirstLayout(editor);
 
         Assert.False(view.IsLoaded);
@@ -191,7 +191,7 @@ public sealed class BehaviourEditorTests : IDisposable
         Assert.False(view.CodeHalf.IsVisible);
 
         Preferences.SetPreference(UiPreferences.BehaviourEditorMode, "Blueprint");
-        (_, editor) = Open(BehaviourGraphData.LayoutOf(script), script);
+        (_, editor) = Open(BehaviourGraphData.CardLayoutOf(script), script);
         view = ShowFirstLayout(editor);
         Assert.True(view.BlueprintHalf.IsVisible);
         Assert.True(view.CodeHalf.IsVisible);
@@ -207,7 +207,7 @@ public sealed class BehaviourEditorTests : IDisposable
     [AvaloniaFact]
     public void F2RenamesTheStateInTheTextAndTheLayoutInOneStep()
     {
-        var layout = BehaviourGraphData.LayoutOf(Script);
+        var layout = BehaviourGraphData.CardLayoutOf(Script);
         var (document, editor) = Open(layout);
         var code = ShowCode(editor);
         var session = editor.Session!;
@@ -246,7 +246,7 @@ public sealed class BehaviourEditorTests : IDisposable
     [AvaloniaFact]
     public void ARenameTypedInTheCodeTakesTheCardAlong()
     {
-        var layout = BehaviourGraphData.LayoutOf(Script);
+        var layout = BehaviourGraphData.CardLayoutOf(Script);
         var (document, editor) = Open(layout);
         var session = editor.Session!;
         var typed = Script.Replace("Walk()", "Stroll()").Replace("execute Walk", "execute Stroll");
@@ -269,7 +269,7 @@ public sealed class BehaviourEditorTests : IDisposable
     [AvaloniaFact]
     public void ABlueprintEditIsntPartOfTheTyping()
     {
-        var (document, editor) = Open(BehaviourGraphData.LayoutOf(Script));
+        var (document, editor) = Open(BehaviourGraphData.CardLayoutOf(Script));
         var session = editor.Session!;
         var typed = Script + "// Walks around\n";
         Type(document, typed);
@@ -289,7 +289,7 @@ public sealed class BehaviourEditorTests : IDisposable
     [AvaloniaFact]
     public void TheScriptIsCheckedOncePerPause()
     {
-        var (_, editor) = Open(BehaviourGraphData.LayoutOf(Script));
+        var (_, editor) = Open(BehaviourGraphData.CardLayoutOf(Script));
         var code = ShowCode(editor);
         var session = editor.Session!;
         var checks = session.Diagnoses;

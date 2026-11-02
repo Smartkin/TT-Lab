@@ -50,7 +50,7 @@ public sealed class BlueprintViewTests : IDisposable
     {
         _editors.AddGraph("COM_LOOK", BehaviourGraphData.Template);
         var script = Guard();
-        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.CardLayoutOf(script));
         var view = _editors.Show(editor);
         var canvas = editor.Blueprint!;
 
@@ -96,7 +96,7 @@ public sealed class BlueprintViewTests : IDisposable
         Assert.Equal(2, view.GetVisualDescendants().OfType<Connection>().Count());
 
         var model = AgentLabScript.Parse(script);
-        var places = BehaviourGraphData.LayoutOf(script);
+        var places = BehaviourGraphData.CardLayoutOf(script);
         foreach (var card in canvas.Cards)
         {
             Assert.Equal(BlueprintMetrics.CardHeight(model.Behaviour!.FindState(card.Name)!), Within<StateCardView>(view, card).Bounds.Height);
@@ -129,7 +129,7 @@ public sealed class BlueprintViewTests : IDisposable
     [AvaloniaFact]
     public void TheCardsFollowTypingAndUndo()
     {
-        var (document, editor) = _editors.Open(Walk, BehaviourGraphData.LayoutOf(Walk));
+        var (document, editor) = _editors.Open(Walk, BehaviourGraphData.CardLayoutOf(Walk));
         _editors.Show(editor, BehaviourEditorMode.Blueprint);
         var canvas = editor.Blueprint!;
         var session = editor.Session!;
@@ -183,7 +183,7 @@ public sealed class BlueprintViewTests : IDisposable
     [AvaloniaFact]
     public void AScriptThatDoesntParseLocksTheBlueprint()
     {
-        var (document, editor) = _editors.Open(Walk, BehaviourGraphData.LayoutOf(Walk));
+        var (document, editor) = _editors.Open(Walk, BehaviourGraphData.CardLayoutOf(Walk));
         var view = _editors.Show(editor, BehaviourEditorMode.Blueprint);
         var canvas = editor.Blueprint!;
         var broken = Walk.Replace("execute Walk;", "execute Walk");
@@ -252,7 +252,7 @@ public sealed class BlueprintViewTests : IDisposable
     {
         // The start state is the last of the script's text, its card at the canvas's corner
         var script = Largest(30).Replace("behaviour COM_LARGEST", "[StartFrom(State_29)]\nbehaviour COM_LARGEST");
-        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.CardLayoutOf(script));
         var view = _editors.Show(editor, BehaviourEditorMode.Both, 1200, 700);
         var canvas = editor.Blueprint!;
         WaitFor(() => view.CodeEditor is { } code && code.TextArea.TextView.VisualLinesValid);
@@ -287,7 +287,7 @@ public sealed class BlueprintViewTests : IDisposable
     [AvaloniaFact]
     public void DraggingACardIsOneLayoutStep()
     {
-        var layout = BehaviourGraphData.LayoutOf(Walk);
+        var layout = BehaviourGraphData.CardLayoutOf(Walk);
         var (document, editor) = _editors.Open(Walk, layout);
         var view = _editors.Show(editor, BehaviourEditorMode.Blueprint);
         var canvas = editor.Blueprint!;
@@ -317,7 +317,7 @@ public sealed class BlueprintViewTests : IDisposable
     public void TheBlueprintShowsWithoutBindingErrors()
     {
         var script = Guard();
-        var layout = BehaviourGraphData.LayoutOf(script) with
+        var layout = BehaviourGraphData.CardLayoutOf(script) with
         {
             Groups = [new BlueprintGroup("frame", "Patrol", -40, -60, 420, 320)],
             Comments = [new BlueprintComment("note", "Watch the gate", 900, 0, 220)]
@@ -376,7 +376,7 @@ public sealed class BlueprintViewTests : IDisposable
     public void CardsAreMadeOnceTheCanvasShowsThem()
     {
         var script = Largest();
-        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.CardLayoutOf(script));
         var view = _editors.ShowFirstLayout(editor, BehaviourEditorMode.Blueprint);
         var canvas = editor.Blueprint!;
         var shown = new Rect(view.Blueprint.Editor.ViewportLocation, view.Blueprint.Editor.ViewportSize);
@@ -420,7 +420,7 @@ public sealed class BlueprintViewTests : IDisposable
     public void APartTypedOnACardNotMadeYetShows()
     {
         var script = Largest();
-        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.CardLayoutOf(script));
         var view = _editors.ShowFirstLayout(editor, BehaviourEditorMode.Blueprint);
         var canvas = editor.Blueprint!;
         var (child, commands) = (canvas.Cards[^1], canvas.Cards[^2]);
@@ -450,7 +450,7 @@ public sealed class BlueprintViewTests : IDisposable
     public void TheLargestGraphShowsAndEditsQuickly()
     {
         var script = Largest();
-        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.CardLayoutOf(script));
         var watch = Stopwatch.StartNew();
         var view = _editors.ShowFirstLayout(editor, BehaviourEditorMode.Blueprint, 1600, 1000);
         var madeFirst = Cards(view).Count(card => card.IsMade);

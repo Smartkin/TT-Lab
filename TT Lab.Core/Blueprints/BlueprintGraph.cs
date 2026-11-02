@@ -62,15 +62,23 @@ internal sealed partial class BlueprintGraph
     public IReadOnlyList<BlueprintComment> Notes => Layout.Comments;
 
     // The blueprint of a script (none's for one that doesn't parse), its layout (none: every place worked out) and the empty pins put into
-    // its lists
-    public static BlueprintGraph Of(AgentLabScript script, BlueprintLayout? layout = null, IReadOnlyList<BlueprintGap>? gaps = null)
+    // its lists; not placed, its nodes are only sized (what BlueprintAutoLayout lays out from nothing)
+    public static BlueprintGraph Of(AgentLabScript script, BlueprintLayout? layout = null, IReadOnlyList<BlueprintGap>? gaps = null, bool place = true)
     {
         layout ??= BlueprintLayout.Empty;
         gaps ??= [];
         var definitions = AgentLabDefinitions.Of(script);
         var (nodes, wires) = new Builder(script, definitions, layout, gaps).Build();
         var graph = new BlueprintGraph(script, definitions, layout, gaps, nodes, wires);
-        BlueprintPlacement.Place(graph);
+        if (place)
+        {
+            BlueprintPlacement.Place(graph);
+        }
+        else
+        {
+            BlueprintPlacement.Size(graph);
+        }
+
         return graph;
     }
 
