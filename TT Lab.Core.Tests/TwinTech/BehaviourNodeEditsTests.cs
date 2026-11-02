@@ -578,6 +578,26 @@ public class BehaviourNodeEditsTests
         Assert.Equal("2.0", Written(plain, "2"));
     }
 
+    // A control packet's name is the behaviour's like a state's: no command's, condition's, enum value's or built-in's, which the compiler
+    // gives a redefinition's error
+    [Fact]
+    public void PacketsAreNamedLikeStates()
+    {
+        var script = Parse(Base);
+        foreach (var name in new[] { "NextKey", "WORLD_SPACE", "MoveSpeed", "IsCollidable", "Idle", "SPEED", "if", "2nd" })
+        {
+            Assert.NotEmpty(BehaviourEdits.WhyNotPacketName(script, name, Definitions));
+            Assert.Throws<AgentLabEditException>(() => BehaviourEdits.RenamePacket(script, "ControlPacket_1", name));
+            Assert.Throws<AgentLabEditException>(() => BehaviourEdits.AddPacket(script, name));
+            Assert.Throws<AgentLabEditException>(() => BehaviourEdits.AddControlPacket(script, "Idle", name));
+        }
+
+        Assert.Equal(["NextKey is a command"], BehaviourEdits.WhyNotPacketName(script, "NextKey", Definitions));
+        Assert.Empty(BehaviourEdits.WhyNotPacketName(script, "ControlPacket_1", Definitions, "ControlPacket_1"));
+        Assert.Empty(BehaviourEdits.WhyNotPacketName(script, "Moving", Definitions));
+        Assert.False(AgentLabCompiler.Diagnose(Changed(BehaviourEdits.RenamePacket(script, "ControlPacket_1", "Moving")), Definitions).HasErrors);
+    }
+
     // The game reads every starter's first assigner without counting them: the only one stays, and a starter of none doesn't compile
     [Fact]
     public void AStarterKeepsAnAssigner()

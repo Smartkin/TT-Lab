@@ -184,7 +184,7 @@ public static partial class BehaviourEdits
     {
         var editing = new Editing(script);
         name ??= NewControlPacketName(script);
-        CheckPacketName(editing.Behaviour, name);
+        CheckPacketName(editing.Script, name);
         return AddPacketMember(editing, AgentLabFormat.NewControlPacket(name), $"Added control packet {name}");
     }
 
@@ -198,7 +198,7 @@ public static partial class BehaviourEdits
         var editing = new Editing(script);
         var original = PacketNamed(editing.Behaviour, packet);
         name ??= NewControlPacketName(script);
-        CheckPacketName(editing.Behaviour, name);
+        CheckPacketName(editing.Script, name);
         editing.EnsureLineBased(e => BehaviourBlock(e.Behaviour), e => PacketContainer(e.Lines, PacketNamed(e.Behaviour, packet)));
         original = PacketNamed(editing.Behaviour, packet);
         var lines = editing.Lines;
@@ -221,7 +221,7 @@ public static partial class BehaviourEdits
             return editing.Finish(description);
         }
 
-        CheckPacketName(editing.Behaviour, newName);
+        CheckPacketName(editing.Script, newName, packet);
         var edits = editing.NewEdits();
         edits.Replace(declaration.NameSpan, newName);
         foreach (var attribute in PacketAttributes(editing.Behaviour, packet))
