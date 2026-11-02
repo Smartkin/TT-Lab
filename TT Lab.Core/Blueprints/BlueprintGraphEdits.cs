@@ -777,7 +777,8 @@ internal static class BlueprintGraphEdits
     private static BlueprintEdit InLooseNodes(BlueprintGraph graph, BlueprintNode constant, BlueprintEdit edit, Func<AgentLabScript, ScriptChange> change)
     {
         var layout = edit.Layout;
-        var owners = graph.WiresOf(new BlueprintPinKey(constant.Key, BlueprintGraph.Out)).Select(wire => graph.Node(wire.To.Node)!).Where(node => node.IsLoose).Distinct();
+        // Every one naming it, alone at a value's place (wired) or within an operation
+        var owners = graph.Nodes.Where(node => node is { IsLoose: true, Problem: null, Script: { } script } && BehaviourEdits.ConstUses(script, constant.Title).Count > 0);
         foreach (var owner in owners)
         {
             layout = layout.WithLoose(layout.FindLoose(owner.Key.Name)! with { Text = LooseText(owner, change) });

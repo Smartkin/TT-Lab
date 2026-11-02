@@ -458,6 +458,14 @@ public sealed class BlueprintGraphEditsTests
         Assert.Equal("DoAnimation({slotCount = 1, blendTimeGiven = true}, 0.2, SPEED, 0.0, 2.5, {slots1 = 255});",
             Assert.Single(Unwire(both, new BlueprintWire(Out(BlueprintNodeKey.Const("SPEED")), Pin(loose, "arg:4"))).Layout.Loose).Text);
 
+        // Named within an operation, unwired, the same
+        var operation = BlueprintGraph.Of(Script, BlueprintLayout.Empty.WithLoose(new BlueprintLooseNode("aaaaaaaa", BlueprintNodeKind.Command, "SetKey({index = COUNT + 1});", 0, 0)));
+        Assert.Equal("SetKey({index = NUMBER + 1});", Assert.Single(Rename(operation, BlueprintNodeKey.Const("COUNT"), "NUMBER").Layout.Loose).Text);
+        var withoutCount = Delete(operation, [BlueprintNodeKey.Const("COUNT")]);
+        Assert.Equal("SetKey({index = 3 + 1});", Assert.Single(withoutCount.Layout.Loose).Text);
+        var wiredIn = Wire(withoutCount.GraphAfter(operation), Out(BlueprintNodeKey.Loose("aaaaaaaa")), Commands("Walk", 0, 0));
+        Assert.False(AgentLabCompiler.Diagnose(wiredIn.ScriptAfter(withoutCount.GraphAfter(operation)).Text, BlueprintScripts.Definitions).HasErrors);
+
         // Kept by the layout's file
         var read = BlueprintLayoutFile.Parse(BlueprintLayoutFile.ToText(wired.Layout));
         Assert.Equal(wired.Layout.Loose, read.Loose);
