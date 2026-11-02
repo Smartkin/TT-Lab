@@ -100,6 +100,29 @@ public sealed class BlueprintGraphTests
         Assert.False(speed.Pins[0].TakesConstants);
     }
 
+    // RefListIndex is read only for a GLOBAL_AGENT assigner, a const of GLOBAL_AGENT (through another const too) one, a loose assigner's too
+    [Fact]
+    public void RefListIndexIsGreyedByTheTypeTheAssignerHas()
+    {
+        var text = BlueprintScripts.Graph.Replace("   const COUNT = 3;\n", "   const COUNT = 3;\n   const WHO = GLOBAL_AGENT;\n   const SAME = WHO;\n   const ME_TOO = ME;\n")
+            .Replace("         AssignType = GLOBAL_AGENT;\n", "         AssignType = SAME;\n");
+        var layout = BlueprintLayout.Empty
+            .WithLoose(new BlueprintLooseNode("c0ffee01", BlueprintNodeKind.Assigner, "assigner = {\n   AssignType = WHO;\n   RefListIndex = 2;\n}", 500, 200))
+            .WithLoose(new BlueprintLooseNode("c0ffee02", BlueprintNodeKind.Assigner, "assigner = {\n   AssignType = ME_TOO;\n   RefListIndex = 2;\n}", 700, 200));
+        var graph = BlueprintGraph.Of(BlueprintScripts.Parse(text), layout);
+
+        bool Greyed(BlueprintNodeKey key) => graph.Node(key)!.Pins.Single(pin => pin.Key.Name == BlueprintGraph.RefListIndex).IsGrayed;
+        Assert.False(Greyed(BlueprintNodeKey.Assigner(1)));
+        Assert.True(Greyed(BlueprintNodeKey.Assigner(0)));
+        Assert.False(Greyed(BlueprintNodeKey.Loose("c0ffee01")));
+        Assert.True(Greyed(BlueprintNodeKey.Loose("c0ffee02")));
+
+        // A const made of a GLOBAL_AGENT assigner's type leaves its RefListIndex read
+        var plain = BlueprintGraph.Of(Script);
+        var made = BlueprintGraphEdits.MakeConstant(plain, new BlueprintPinKey(BlueprintNodeKey.Assigner(1), BlueprintGraph.AssignType)).GraphAfter(plain);
+        Assert.False(made.Node(BlueprintNodeKey.Assigner(1))!.Pins.Single(pin => pin.Key.Name == BlueprintGraph.RefListIndex).IsGrayed);
+    }
+
     [Fact]
     public void AStateIsItsPinsAndABodyItsSection()
     {

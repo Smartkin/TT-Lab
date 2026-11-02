@@ -170,7 +170,10 @@ internal sealed partial class BlueprintGraph
             var pins = new List<BlueprintPin> { Structural(key, Out, "Assigner", BlueprintPinDirection.Out, BlueprintPinType.Assigner) };
             if (problem == null)
             {
-                var type = ValueSites.TextOf(source, ValueSite.OfAssignerField(assigner, AssignType));
+                // A const of the type's value names it (a loose assigner's script has the consts too)
+                var type = ValueSites.TextOf(source, ValueSite.OfAssignerField(assigner, AssignType)) is { } written
+                    ? BehaviourEdits.ConstValue(source, written) ?? written
+                    : null;
                 pins.Add(Value(key, AssignType, "Assign type", source, ValueSite.OfAssignerField(assigner, AssignType), unfolded));
                 pins.Add(Value(key, RefListIndex, RefListIndex, source, ValueSite.OfAssignerField(assigner, RefListIndex), unfolded,
                     whyGrayed: type != "GLOBAL_AGENT" ? RefListIndexUnread : null));
