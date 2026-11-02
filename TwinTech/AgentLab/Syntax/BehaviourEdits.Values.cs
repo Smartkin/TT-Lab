@@ -98,7 +98,8 @@ public static partial class BehaviourEdits
 
     /// <summary>
     /// Writes the value of the const a place names in its place (a pin unwired from a const node), so what the game does stays: the const's
-    /// value as the place has it written (a tagged literal of the place's tag as its value, Float(2.5) as 2.5)
+    /// value as <see cref="SetValue"/> writes it there (a tagged literal of the place's tag as its value, Float(2.5) as 2.5; what leaving it
+    /// out compiles to left out, a field of 0 out of its braces), an operation in parentheses
     /// </summary>
     /// <exception cref="AgentLabEditException">The place doesn't name a const of the script</exception>
     public static ScriptChange WriteConstValue(AgentLabScript script, ValueSite site)
@@ -112,9 +113,14 @@ public static partial class BehaviourEdits
 
         var slot = ValueSites.SlotOf(editing.Script, site);
         var text = ConstValueFor(constant, slot);
+        var description = $"Wrote {constant.Name}'s value at {slot?.Name ?? site.ToString()}";
+        if (slot != null && slot.Kind != AgentLabValueKind.Expression && slot.Format(text, out _) != null)
+        {
+            return SetValue(script, site, text).WithDescription(description);
+        }
+
         var found = ValueSites.Find(editing.Script, site);
-        return (site.Kind == ValueSiteKind.Field ? SetField(editing, found, site, text) : Replaced(editing, found.Span, text))
-            .WithDescription($"Wrote {constant.Name}'s value at {slot?.Name ?? site.ToString()}");
+        return (site.Kind == ValueSiteKind.Field ? SetField(editing, found, site, text) : Replaced(editing, found.Span, text)).WithDescription(description);
     }
 
     /// <summary>
@@ -285,28 +291,33 @@ public static partial class BehaviourEdits
     }
 
     /// <summary>
-    /// Takes the const out and writes its value wherever a value names it: a value that's the const alone as the place has it written
-    /// (<see cref="WriteConstValue"/>), one it's a part of in parentheses where it's more than a word
+    /// Takes the const out and writes its value wherever a value names it: a value that's the const alone as <see cref="WriteConstValue"/>
+    /// writes it, one it's a part of in parentheses where it's more than a word
     /// </summary>
     public static ScriptChange RemoveConst(AgentLabScript script, string name)
     {
-        var editing = new Editing(script);
-        var constant = ConstNamed(editing.Behaviour, name);
-        var edits = editing.NewEdits();
-        foreach (var (site, span) in ConstUses(editing.Script, name))
+        var value = ConstNamed(new Editing(script).Behaviour, name).ValueText.Trim();
+        var current = script;
+        ScriptChange change = null;
+        // A use at a time, the uses after it moved by what it wrote
+        while (ConstUses(current, name) is { Count: > 0 } uses)
         {
-            var whole = ValueSites.SpanOf(editing.Script, site) == span;
-            var value = constant.ValueText.Trim();
-            edits.Replace(span, whole ? ConstValueFor(constant, ValueSites.SlotOf(editing.Script, site)) : IsOneWord(value) ? value : $"({value})");
+            var (site, span) = uses[0];
+            var step = ValueSites.SpanOf(current, site) == span
+                ? WriteConstValue(current, site)
+                : Replaced(new Editing(current), span, IsOneWord(value) ? value : $"({value})");
+            change = change == null ? step : change.Then(step);
+            current = step.NewScript;
         }
 
-        editing.Apply(edits);
+        var editing = new Editing(current);
         var lines = editing.Lines;
         var members = BehaviourBlock(editing.Behaviour).Members;
         var removal = editing.NewEdits();
         Remove(removal, lines, ItemsOf(lines, members), members.ToList().IndexOf(ConstNamed(editing.Behaviour, name).Span));
         editing.Apply(removal);
-        return editing.Finish($"Removed const {name}");
+        var removed = editing.Finish(string.Empty);
+        return (change == null ? removed : change.Then(removed)).WithDescription($"Removed const {name}");
     }
 
     // What's written at a place for the value given: a const's name as it is, the value formatted for the place, null where leaving it out

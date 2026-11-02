@@ -506,6 +506,28 @@ public class BehaviourNodeEditsTests
         Assert.Throws<ArgumentException>(() => rename.Then(window));
     }
 
+    // A const's value written out where it's used is what setting the value there writes: a field of 0 left out of its braces
+    [Fact]
+    public void AConstsValueWrittenOutLeavesOutWhatLeavingOutDoes()
+    {
+        var script = Parse(Replaced(Replaced(Base, "   const COUNT = 3;\n", "   const COUNT = 3;\n   const NONE = 0;\n"),
+            "{slotCount = 1, blendTimeGiven = true}", "{slotCount = NONE, blendTimeGiven = true}"));
+        var unwired = Changed(BehaviourEdits.WriteConstValue(script, ValueSite.OfField("Idle", 1, 0, 0, "slotCount")));
+        Assert.Contains("DoAnimation({blendTimeGiven = true}, 0.2, SPEED, 0.0, 0.0, {slots1 = 255});", unwired);
+        Assert.Equal(Compiled(script.Text), Compiled(unwired));
+        var removed = Changed(BehaviourEdits.RemoveConst(script, "NONE"));
+        Assert.Contains("DoAnimation({blendTimeGiven = true}, 0.2, SPEED, 0.0, 0.0, {slots1 = 255});", removed);
+        Assert.DoesNotContain("NONE", removed);
+        // Each use written out, the ones within an operation in it
+        var twice = Parse(Replaced(Replaced(Base, "SetKey({index = 1});", "SetKey({index = COUNT - 2});"), "AssignType = GLOBAL_AGENT;\n         RefListIndex = 3;",
+            "AssignType = GLOBAL_AGENT;\n         RefListIndex = COUNT;"));
+        var written = Changed(BehaviourEdits.RemoveConst(twice, "COUNT"));
+        Assert.Contains("SetKey({index = 3 - 2});", written);
+        Assert.Contains("RefListIndex = 3;", written);
+        Assert.Contains("CounterValue(3)", written);
+        Assert.Equal(Compiled(twice.Text), Compiled(written));
+    }
+
     // A const of an operation written out where it's used is the operation in parentheses, which compiles to what the const did
     [Fact]
     public void AConstOfAnOperationIsWrittenOutInParentheses()
