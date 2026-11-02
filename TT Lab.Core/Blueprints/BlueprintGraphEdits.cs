@@ -242,7 +242,7 @@ internal static class BlueprintGraphEdits
         var name = BehaviourEdits.NewConstName(graph.Script, pin.Slot?.Name ?? pin.Label, graph.Definitions.ActionDefinitionsFile);
         // Left of the node a column's gap (right against it the wire was a tiny Z), its output (in its header) level with the pin
         var node = graph.Node(key.Node)!;
-        var place = BlueprintMetrics.Snap(new BlueprintPoint(node.Place.X - BlueprintMetrics.Width(BlueprintNodeKind.Const) - BlueprintMetrics.ColumnGap,
+        var place = BlueprintMetrics.Snap(new BlueprintPoint(node.Place.X - BlueprintMetrics.ConstWidth(pin.Type) - BlueprintMetrics.ColumnGap,
             node.Place.Y + (BlueprintMetrics.PinOffset(node, key) ?? 0) - BlueprintMetrics.NodePadding - BlueprintMetrics.NodeHeaderHeight / 2));
         var added = BehaviourEdits.AddConst(graph.Script, name, ConstValueOf(pin.Type, value), graph.Definitions.ActionDefinitionsFile);
         var withConst = new BlueprintEdit(added.Description, added, graph.PlacedLayout().WithPosition(BlueprintNodeKey.Const(name), place), graph.Gaps);
@@ -316,14 +316,15 @@ internal static class BlueprintGraphEdits
     }
 
     // A const at the place: of the pin's value and wired into it when a pin is given (named after it, its output at the place, where the wire
-    // was let go of, but no nearer the pin's node than a column's gap), else of the type's new value
+    // was let go of, but no nearer the pin's node than a column's gap), else of the type's new value named after the type (an enum's after
+    // the enum, SPACE, its value what a new packet or assigner has at a place of it)
     public static BlueprintEdit AddConst(BlueprintGraph graph, BlueprintPinType type, BlueprintPoint place, BlueprintPinKey? into = null)
     {
         if (into is { } pin)
         {
             var made = MakeConstant(graph, pin);
             var name = made.ScriptAfter(graph).Behaviour!.Consts[^1].Name;
-            var width = BlueprintMetrics.Width(BlueprintNodeKind.Const);
+            var width = BlueprintMetrics.ConstWidth(graph.Pin(pin)!.Type);
             var x = Math.Min(place.X - width, graph.Node(pin.Node)!.Place.X - BlueprintMetrics.ColumnGap - width);
             var at = BlueprintMetrics.Snap(new BlueprintPoint(x, place.Y - BlueprintMetrics.NodePadding - BlueprintMetrics.NodeHeaderHeight / 2));
             return made with { Layout = made.Layout.WithPosition(BlueprintNodeKey.Const(name), at) };
@@ -336,10 +337,12 @@ internal static class BlueprintGraphEdits
             BlueprintPinKind.Hex => "0x0",
             BlueprintPinKind.Bool => "false",
             BlueprintPinKind.Angle => "Angle(0.0)",
-            // An enum's values are written where they're used: no place takes a const of one
-            _ => throw new AgentLabEditException($"No const is {BlueprintGraph.Describe(type)}")
-        };
-        var constName = BehaviourEdits.NewConstName(graph.Script, type.Kind.ToString(), graph.Definitions.ActionDefinitionsFile);
+            BlueprintPinKind.Enum when type.Name != null && BlueprintGraph.ConstEnums(graph.Definitions).Contains(type.Name) =>
+                BlueprintGraph.NewEnumValue(graph.Definitions, type.Name),
+            _ => null
+        } ?? throw new AgentLabEditException($"No const is {BlueprintGraph.Describe(type)}");
+        var constName = BehaviourEdits.NewConstName(graph.Script, type.Kind == BlueprintPinKind.Enum ? type.Name : type.Kind.ToString(),
+            graph.Definitions.ActionDefinitionsFile);
         var change = BehaviourEdits.AddConst(graph.Script, constName, value, graph.Definitions.ActionDefinitionsFile);
         return new BlueprintEdit(change.Description, change, graph.PlacedLayout().WithPosition(BlueprintNodeKey.Const(constName), BlueprintMetrics.Snap(place)), graph.Gaps);
     }

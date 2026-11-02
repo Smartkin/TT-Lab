@@ -185,6 +185,10 @@ internal sealed class BlueprintNode
 
     public IEnumerable<BlueprintPin> AllPins => Pins.Concat(Sections.SelectMany(section => section.Pins));
 
+    // The enum a const node's value is of, its type of node: null for another node
+    public string? ConstEnum => Kind == BlueprintNodeKind.Const && Pins.FirstOrDefault(pin => pin.Direction == BlueprintPinDirection.Out)?.Type is
+        { Kind: BlueprintPinKind.Enum, Name: { } name } ? name : null;
+
     public int FoldedCount => AllPins.Count(pin => pin.IsFolded);
 
     // The pins folding it again would fold: the ones kept shown

@@ -98,6 +98,25 @@ internal sealed partial class BlueprintGraph
     // The state nodes in the script's order
     public IEnumerable<BlueprintNode> States => Nodes.Where(node => node.Kind == BlueprintNodeKind.State);
 
+    // The enums of the values nodes show that take consts (a packet's enum settings, an assigner's type) in the order they're shown, each a
+    // const's type of its own
+    public static IReadOnlyList<string> ConstEnums(AgentLabDefinitions definitions)
+    {
+        return EnumPlaces(definitions).Where(slot => slot.TakesConstants).Select(slot => slot.EnumName!).Distinct(StringComparer.Ordinal).ToList();
+    }
+
+    // What a new const of an enum holds: what a new packet or assigner has at a place of the enum, else the enum's first value
+    public static string? NewEnumValue(AgentLabDefinitions definitions, string enumName)
+    {
+        return EnumPlaces(definitions).FirstOrDefault(slot => slot.EnumName == enumName)?.NewValue ?? definitions.EnumValues(enumName)?.FirstOrDefault();
+    }
+
+    private static IEnumerable<ValueSlot> EnumPlaces(AgentLabDefinitions definitions)
+    {
+        return definitions.PacketSettings.Concat(new[] { definitions.FindAssignerField(AssignType) }.OfType<ValueSlot>())
+            .Where(slot => slot is { Kind: AgentLabValueKind.Enum, EnumName: not null });
+    }
+
     // The layout with a place for every node, the worked out ones as they're shown: what an edit of the layout makes the graph's own
     public BlueprintLayout PlacedLayout()
     {

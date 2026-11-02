@@ -91,7 +91,7 @@ internal static class BlueprintPlacement
     {
         foreach (var node in graph.Nodes)
         {
-            node.Width = BlueprintMetrics.Width(node.Kind);
+            node.Width = BlueprintMetrics.Width(node);
             node.Height = BlueprintMetrics.Height(node);
         }
     }

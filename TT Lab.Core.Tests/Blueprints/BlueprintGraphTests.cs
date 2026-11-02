@@ -249,7 +249,7 @@ public sealed class BlueprintGraphTests
         Assert.All(graph.Nodes, node =>
         {
             Assert.False(node.HasOwnPlace);
-            Assert.Equal(BlueprintMetrics.Width(node.Kind), node.Width);
+            Assert.Equal(BlueprintMetrics.Width(node), node.Width);
             Assert.Equal(BlueprintMetrics.Height(node), node.Height);
             Assert.Equal(0, node.Height % 8);
             Assert.Equal(BlueprintMetrics.Snap(node.Place), node.Place);

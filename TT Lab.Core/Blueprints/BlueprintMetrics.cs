@@ -27,6 +27,9 @@ internal static class BlueprintMetrics
     public const int NodeGap = 32;
     public const int ColumnGap = 64;
 
+    // A const of an enum's: its header names the enum too
+    private const int EnumConstWidth = 288;
+
     public static int Width(BlueprintNodeKind kind)
     {
         return kind switch
@@ -40,6 +43,11 @@ internal static class BlueprintMetrics
             _ => 240
         };
     }
+
+    public static int Width(BlueprintNode node) => node.ConstEnum != null ? EnumConstWidth : Width(node.Kind);
+
+    // The width of a const whose value is of the type
+    public static int ConstWidth(BlueprintPinType type) => type.Kind == BlueprintPinKind.Enum ? EnumConstWidth : Width(BlueprintNodeKind.Const);
 
     // The node's height: its title, the rows of the pins it shows (a packed argument's fields under its name), its sections each with its
     // head, "Show N more" when it folds pins away and a state's Add body

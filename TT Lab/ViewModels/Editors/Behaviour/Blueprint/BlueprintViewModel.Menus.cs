@@ -219,7 +219,9 @@ internal sealed partial class BlueprintViewModel
                     new BlueprintMenuItem("Int", () => AddConst(new BlueprintPinType(BlueprintPinKind.Int), at)),
                     new BlueprintMenuItem("Hex word", () => AddConst(new BlueprintPinType(BlueprintPinKind.Hex), at)),
                     new BlueprintMenuItem("Bool", () => AddConst(BlueprintPinType.Bool, at)),
-                    new BlueprintMenuItem("Angle", () => AddConst(new BlueprintPinType(BlueprintPinKind.Angle), at))
+                    new BlueprintMenuItem("Angle", () => AddConst(new BlueprintPinType(BlueprintPinKind.Angle), at)),
+                    null,
+                    .. EnumConstItems(at)
                 ]
             },
             new("Add control packet here", () => AddPacket(at)) { ToolTip = "A packet no state uses yet: wire it into states' Control packet pins" },
@@ -246,6 +248,20 @@ internal sealed partial class BlueprintViewModel
         }
 
         return menu;
+    }
+
+    // Every enum a place takes a const of is a const's type of its own
+    private IEnumerable<BlueprintMenuItem?> EnumConstItems(Point at)
+    {
+        if (_graph == null)
+        {
+            return [];
+        }
+
+        return BlueprintGraph.ConstEnums(_graph.Definitions).Select(name => new BlueprintMenuItem(name, () => AddConst(new BlueprintPinType(BlueprintPinKind.Enum, name), at))
+        {
+            ToolTip = $"A const of a value of {name}, wired into its places"
+        });
     }
 
     // What unwiring a pin's wire does, by what goes there
