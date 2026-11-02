@@ -678,6 +678,7 @@ public static Twinsanity.AgentLab.Syntax.AgentLabValueKind? Twinsanity.AgentLab.
 public static System.Collections.Generic.IReadOnlyList<System.ValueTuple<Twinsanity.AgentLab.Syntax.ValueSite, Twinsanity.AgentLab.Syntax.TextSpan>> Twinsanity.AgentLab.Syntax.BehaviourEdits.ConstUses(Twinsanity.AgentLab.Syntax.AgentLabScript, string)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.CopyControlPacket(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string = null)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.CopyPacket(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string = null)
+public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.CopyState(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string, string = null)
 public static string Twinsanity.AgentLab.Syntax.BehaviourEdits.ElementText(Twinsanity.AgentLab.Syntax.AgentLabScript, Twinsanity.AgentLab.Syntax.TextSpan)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.InsertAssigner(Twinsanity.AgentLab.Syntax.AgentLabScript, int, string = null)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.InsertCommands(Twinsanity.AgentLab.Syntax.AgentLabScript, string, int, int, string)

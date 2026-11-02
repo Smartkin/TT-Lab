@@ -1,0 +1,411 @@
+using TT_Lab.Blueprints;
+using Twinsanity.AgentLab.Syntax;
+using static TT_Lab.Blueprints.BlueprintGraphEdits;
+
+namespace TT_Lab.Tests.Blueprints;
+
+// The gestures of a blueprint of nodes: what each makes of the script and the layout, the nodes renumbered keeping their places, the nodes
+// unwired kept loose and wired back in
+public sealed class BlueprintGraphEditsTests
+{
+    private static readonly AgentLabScript Script = BlueprintScripts.Parse(BlueprintScripts.Graph);
+    private static readonly BlueprintNodeKey Behaviour = BlueprintNodeKey.Behaviour;
+
+    // Every node with a place of its own, so what an edit makes of the places shows
+    private static BlueprintGraph Placed() => BlueprintGraph.Of(Script, BlueprintGraph.Of(Script).PlacedLayout());
+
+    [Fact]
+    public void TheFlowsWiresAreTheStartStateAndTheBodiesExecutes()
+    {
+        var graph = BlueprintGraph.Of(Script);
+
+        var start = Wire(graph, Pin(Behaviour, BlueprintGraph.Start), In("Done"));
+        Assert.Equal("Done", start.ScriptAfter(graph).Behaviour!.StartFrom!.Value);
+        Assert.Equal(start.Change!.NewText, Wire(graph, In("Done"), Pin(Behaviour, BlueprintGraph.Start)).Change!.NewText);
+        Assert.Equal(["Done", "Walk", "Idle"], Executes(Wire(graph, Next("Idle", 0), In("Done")).ScriptAfter(graph), "Idle"));
+
+        // Unwired, the first state starts; an input of several wires lets go of each in one edit
+        Assert.Null(Unwire(graph, Pin(Behaviour, BlueprintGraph.Start)).ScriptAfter(graph).Behaviour!.StartFrom);
+        var intoWalk = Unwire(graph, In("Walk"));
+        Assert.Equal([null, null, "Idle"], Executes(intoWalk.ScriptAfter(graph), "Idle"));
+        Assert.Equal(2, intoWalk.Change!.Edits.Count);
+
+        // Rewired by either end: to another state, from another body
+        Assert.Equal(["Walk", "Done", "Idle"], Executes(Rewire(graph, new BlueprintWire(Next("Idle", 1), In("Walk")), In("Done")).ScriptAfter(graph), "Idle"));
+        Assert.Equal([null, "Walk", "Walk"], Executes(Rewire(graph, new BlueprintWire(Next("Idle", 0), In("Walk")), Next("Idle", 2)).ScriptAfter(graph), "Idle"));
+
+        Assert.Equal("the flow doesn't take a control packet",
+            Assert.Throws<AgentLabEditException>(() => Wire(graph, Out(BlueprintNodeKey.Packet("ControlPacket_1")), In("Done"))).Message.ToLowerInvariant());
+        Assert.Equal("Nothing is wired there", Unwire(graph, In("Done")).Description);
+    }
+
+    [Fact]
+    public void CommandsGoFromBodyToBodyAndLooseKeepingTheirPlaces()
+    {
+        var graph = Placed();
+        var animation = graph.Node(Command("Idle", 1, 0))!.Place;
+
+        var moved = Wire(graph, Out(Command("Walk", 0, 1)), Commands("Idle", 1, 0));
+        var script = moved.ScriptAfter(graph);
+        Assert.Equal(["TurnSenseOff(0x00000004);", "DoAnimation({slotCount = 1, blendTimeGiven = true}, 0.2, SPEED, 0.0, 0.0, {slots1 = 255});", "NextKey();"],
+            CommandsOf(script, "Idle", 1));
+        Assert.Equal(["SetKey({index = 1});", "NextKey();"], CommandsOf(script, "Walk", 0));
+        Assert.Equal(graph.Node(Command("Walk", 0, 1))!.Place, moved.Layout.PositionOf(Command("Idle", 1, 0)));
+        Assert.Equal(animation, moved.Layout.PositionOf(Command("Idle", 1, 1)));
+        Assert.Equal(graph.Node(Command("Walk", 0, 2))!.Place, moved.Layout.PositionOf(Command("Walk", 0, 1)));
+        Assert.Null(moved.Layout.PositionOf(Command("Walk", 0, 2)));
+
+        // Within its body, before the element of the pin (the last pin after the last); onto its own place, nothing
+        Assert.Equal(["TurnSenseOff(0x00000004);", "NextKey();", "SetKey({index = 1});"],
+            CommandsOf(Wire(graph, Out(Command("Walk", 0, 0)), Commands("Walk", 0, 3)).ScriptAfter(graph), "Walk", 0));
+        Assert.Null(Wire(graph, Out(Command("Walk", 0, 0)), Commands("Walk", 0, 1)).Change);
+
+        // Unwired, kept loose with its text and place; wired back, the script and the layout are as they were
+        var loose = Unwire(graph, Commands("Idle", 1, 0));
+        var node = Assert.Single(loose.Layout.Loose);
+        Assert.Equal((BlueprintNodeKind.Command, "DoAnimation({slotCount = 1, blendTimeGiven = true}, 0.2, SPEED, 0.0, 0.0, {slots1 = 255});", animation),
+            (node.Kind, node.Text, node.Place));
+        Assert.Equal(["NextKey();"], CommandsOf(loose.ScriptAfter(graph), "Idle", 1));
+        Assert.Equal(graph.Node(Command("Idle", 1, 1))!.Place, loose.Layout.PositionOf(Command("Idle", 1, 0)));
+        var unwired = loose.GraphAfter(graph);
+        Assert.True(unwired.Node(BlueprintNodeKey.Loose(node.Id))!.IsLoose);
+        var back = Wire(unwired, Out(BlueprintNodeKey.Loose(node.Id)), Commands("Idle", 1, 0));
+        Assert.Equal(BlueprintScripts.Graph, back.ScriptAfter(unwired).Text);
+        Assert.Equal(graph.Layout, back.Layout);
+
+        // The output end of its wire to another command: that one takes its place, it goes loose
+        var swapped = Rewire(graph, new BlueprintWire(Out(Command("Idle", 1, 0)), Commands("Idle", 1, 0)), Out(Command("Walk", 0, 0)));
+        Assert.Equal(["SetKey({index = 1});", "NextKey();"], CommandsOf(swapped.ScriptAfter(graph), "Idle", 1));
+        Assert.Equal(["TurnSenseOff(0x00000004);", "NextKey();"], CommandsOf(swapped.ScriptAfter(graph), "Walk", 0));
+        Assert.StartsWith("DoAnimation(", Assert.Single(swapped.Layout.Loose).Text);
+
+        // Deleted: loose ones from the layout alone
+        Assert.Empty(Delete(unwired, [BlueprintNodeKey.Loose(node.Id)]).Layout.Loose);
+        Assert.Null(Delete(unwired, [BlueprintNodeKey.Loose(node.Id)]).Change);
+    }
+
+    [Fact]
+    public void ConditionsWireIntoBodiesAndGoLooseFromThem()
+    {
+        var graph = BlueprintGraph.Of(Script);
+
+        // Into an else body: an if body of 0.5, its window kept; the body it came from an else body keeping its threshold
+        var moved = Wire(graph, Out(BlueprintNodeKey.Condition("Walk", 0)), Pin(State("Idle"), BlueprintGraph.SectionPin(2, "condition")));
+        var idle = moved.ScriptAfter(graph).Behaviour!.FindState("Idle")!.Bodies[2];
+        Assert.Equal((BodyKind.If, "CounterValue", "COUNT", false, "0.5", "0.2"),
+            (idle.Kind, idle.Condition!.Name, idle.Condition.ParameterText, idle.IsNot, idle.Threshold!.Text, idle.Window!.Text));
+        var walk = moved.ScriptAfter(graph).Behaviour!.FindState("Walk")!.Bodies[0];
+        Assert.Equal((BodyKind.Else, "0.25"), (walk.Kind, walk.Threshold!.Text));
+        Assert.Empty(moved.Layout.Loose);
+
+        // Into an if body: its comparison and threshold stay, its condition before goes loose
+        var replaced = Wire(graph, Out(BlueprintNodeKey.Condition("Walk", 0)), Pin(State("Idle"), BlueprintGraph.SectionPin(1, "condition")));
+        var body = replaced.ScriptAfter(graph).Behaviour!.FindState("Idle")!.Bodies[1];
+        Assert.Equal(("CounterValue", false, "0.5"), (body.Condition!.Name, body.IsNot, body.Threshold!.Text));
+        Assert.Equal((BlueprintNodeKind.Condition, "IsCollidable()"), (Assert.Single(replaced.Layout.Loose).Kind, replaced.Layout.Loose[0].Text));
+
+        // Unwired, an else body
+        var unwired = Unwire(graph, Pin(State("Walk"), BlueprintGraph.SectionPin(0, "condition")));
+        Assert.Equal(BodyKind.Else, unwired.ScriptAfter(graph).Behaviour!.FindState("Walk")!.Bodies[0].Kind);
+        Assert.Equal("CounterValue(COUNT)", Assert.Single(unwired.Layout.Loose).Text);
+
+        // A new one wired into a body at the place given
+        var at = new BlueprintPoint(10, 70);
+        var added = AddCondition(graph, "IsCollidable", at, Pin(State("Idle"), BlueprintGraph.SectionPin(2, "condition")));
+        Assert.Equal("IsCollidable", added.ScriptAfter(graph).Behaviour!.FindState("Idle")!.Bodies[2].Condition!.Name);
+        Assert.Equal(BlueprintMetrics.Snap(at), added.Layout.PositionOf(BlueprintNodeKey.Condition("Idle", 2)));
+        Assert.Empty(added.Layout.Loose);
+
+        // The first body run on completion: its condition goes loose; off, an else body
+        var completion = SetValue(graph, Pin(State("Walk"), BlueprintGraph.SectionPin(0, "completion")), "true");
+        Assert.Equal(BodyKind.Completion, completion.ScriptAfter(graph).Behaviour!.FindState("Walk")!.Bodies[0].Kind);
+        Assert.Equal("CounterValue(COUNT)", Assert.Single(completion.Layout.Loose).Text);
+        Assert.Equal(BodyKind.Else, SetValue(graph, Pin(State("Idle"), BlueprintGraph.SectionPin(0, "completion")), "false").ScriptAfter(graph).Behaviour!
+            .FindState("Idle")!.Bodies[0].Kind);
+    }
+
+    [Fact]
+    public void ValuesAreTypedWhereTheyreWrittenAndConstsWiredIntoThem()
+    {
+        var graph = BlueprintGraph.Of(Script);
+        var animation = Command("Idle", 1, 0);
+
+        Assert.Equal("1.5", ValueSites.TextOf(SetValue(graph, Pin(animation, "arg:3"), "1.5").ScriptAfter(graph), ValueSite.OfArgument("Idle", 1, 0, 3)));
+        Assert.Contains("DoAnimation({slotCount = 1, loops = true, blendTimeGiven = true}",
+            SetValue(graph, Pin(animation, "arg:0.loops"), "true").ScriptAfter(graph).Text);
+        Assert.Throws<AgentLabEditException>(() => SetValue(graph, Pin(animation, "arg:0.slotCount"), "99"));
+
+        // A const made of a value is named after it, wired into it and left of its node
+        var made = MakeConstant(graph, Pin(animation, "arg:1"));
+        var script = made.ScriptAfter(graph);
+        Assert.Equal("0.2", script.Behaviour!.FindConst("BLEND_TIME")!.ValueText);
+        Assert.Equal("BLEND_TIME", ValueSites.TextOf(script, ValueSite.OfArgument("Idle", 1, 0, 1)));
+        Assert.True(made.Layout.PositionOf(BlueprintNodeKey.Const("BLEND_TIME"))!.Value.X < graph.Node(animation)!.Place.X);
+        Assert.Contains(new BlueprintWire(Out(BlueprintNodeKey.Const("BLEND_TIME")), Pin(animation, "arg:1")), made.GraphAfter(graph).WiresOf(Pin(animation, "arg:1")));
+        Assert.Equal("Made blendTime the const BLEND_TIME", made.Description);
+        Assert.Throws<AgentLabEditException>(() => MakeConstant(graph, Pin(animation, "arg:2")));
+        Assert.Equal("A reference takes no const: name what it refers to",
+            Assert.Throws<AgentLabEditException>(() => MakeConstant(graph, Pin(State("Done"), BlueprintGraph.Child))).Message);
+
+        // Wired, the value names the const; unwired, its value is written there, every wire of its output in one edit
+        var wired = Wire(graph, Out(BlueprintNodeKey.Const("SPEED")), Pin(animation, "arg:3"));
+        Assert.Equal("SPEED", ValueSites.TextOf(wired.ScriptAfter(graph), ValueSite.OfArgument("Idle", 1, 0, 3)));
+        var both = wired.GraphAfter(graph);
+        Assert.Contains("DoAnimation({slotCount = 1, blendTimeGiven = true}, 0.2, 2.5, 2.5, 0.0, {slots1 = 255});",
+            Unwire(both, Out(BlueprintNodeKey.Const("SPEED"))).ScriptAfter(both).Text);
+        Assert.Contains("0.2, 2.5, 0.0, SPEED, {slots1 = 255}",
+            Rewire(graph, new BlueprintWire(Out(BlueprintNodeKey.Const("SPEED")), Pin(animation, "arg:2")), Pin(animation, "arg:4")).ScriptAfter(graph).Text);
+        Assert.Equal("SPEED is a float, counter takes an integer",
+            Assert.Throws<AgentLabEditException>(() => Wire(graph, Out(BlueprintNodeKey.Const("SPEED")), Pin(BlueprintNodeKey.Condition("Walk", 0), "parameter"))).Message);
+
+        // Renamed with its uses, its place following; deleted, its value written where it was used
+        var renamed = Rename(Placed(), BlueprintNodeKey.Const("SPEED"), "VELOCITY");
+        Assert.Equal("VELOCITY", ValueSites.TextOf(renamed.ScriptAfter(graph), ValueSite.OfArgument("Idle", 1, 0, 2)));
+        Assert.Equal(Placed().Node(BlueprintNodeKey.Const("SPEED"))!.Place, renamed.Layout.PositionOf(BlueprintNodeKey.Const("VELOCITY")));
+        Assert.Equal("3", ValueSites.TextOf(Delete(graph, [BlueprintNodeKey.Const("COUNT")]).ScriptAfter(graph), ValueSite.OfConditionParameter("Walk", 0)));
+
+        // New ones of a type's value; no place takes an enum's
+        Assert.Equal("0.0", AddConst(graph, new BlueprintPinType(BlueprintPinKind.Float), default).ScriptAfter(graph).Behaviour!.FindConst("FLOAT")!.ValueText);
+        Assert.Equal("Angle(0.0)", AddConst(graph, new BlueprintPinType(BlueprintPinKind.Angle), default).ScriptAfter(graph).Behaviour!.FindConst("ANGLE")!.ValueText);
+        Assert.Throws<AgentLabEditException>(() => AddConst(graph, new BlueprintPinType(BlueprintPinKind.Enum, "Space"), default));
+    }
+
+    [Fact]
+    public void SwitchesAndAttributesAreValuesOfTheirNodes()
+    {
+        var graph = BlueprintGraph.Of(Script);
+
+        Assert.Null(SetValue(graph, Pin(State("Idle"), BlueprintGraph.Interrupting), "false").ScriptAfter(graph).Behaviour!.FindState("Idle")!.Interrupting);
+        Assert.Equal("3", SetValue(graph, Pin(Behaviour, BlueprintGraph.Priority), "3").ScriptAfter(graph).Behaviour!.Priority!.Value);
+        Assert.Equal("COM_X", SetValue(graph, Pin(State("Done"), BlueprintGraph.Child), "COM_X").ScriptAfter(graph).Behaviour!.FindState("Done")!.Child.Reference);
+        Assert.Contains("state Done(12) {", SetValue(graph, Pin(State("Done"), BlueprintGraph.Child), "12").ScriptAfter(graph).Text);
+        Assert.Contains("state Done(\"res://a b\") {", SetValue(graph, Pin(State("Done"), BlueprintGraph.Child), "\"res://a b\"").ScriptAfter(graph).Text);
+        var slot = graph.Definitions.ObjectSlots[3];
+        Assert.Equal(slot, SetValue(graph, Pin(State("Done"), BlueprintGraph.Slot), slot).ScriptAfter(graph).Behaviour!.FindState("Done")!.ObjectSlot!.Value);
+    }
+
+    [Fact]
+    public void TheStartersAssignersAreAListOfNodes()
+    {
+        var graph = Placed();
+
+        var moved = Wire(graph, Out(BlueprintNodeKey.Assigner(0)), Pin(Behaviour, BlueprintGraph.AssignerPin(2)));
+        Assert.Equal(["GLOBAL_AGENT", "ME"], AssignTypes(moved.ScriptAfter(graph)));
+        Assert.Equal(graph.Node(BlueprintNodeKey.Assigner(0))!.Place, moved.Layout.PositionOf(BlueprintNodeKey.Assigner(1)));
+        Assert.Equal(graph.Node(BlueprintNodeKey.Assigner(1))!.Place, moved.Layout.PositionOf(BlueprintNodeKey.Assigner(0)));
+
+        // Unwired, loose and its values edited in its text; wired back, as it was
+        var loose = Unwire(graph, Pin(Behaviour, BlueprintGraph.AssignerPin(1)));
+        Assert.Equal(["ME"], AssignTypes(loose.ScriptAfter(graph)));
+        var node = Assert.Single(loose.Layout.Loose);
+        Assert.Equal("assigner = {\n   AssignType = GLOBAL_AGENT;\n   RefListIndex = 3;\n}", node.Text);
+        var unwired = loose.GraphAfter(graph);
+        Assert.Equal("assigner = {\n   AssignType = GLOBAL_AGENT;\n   RefListIndex = 5;\n}",
+            Assert.Single(SetValue(unwired, Pin(BlueprintNodeKey.Loose(node.Id), "RefListIndex"), "5").Layout.Loose).Text);
+        Assert.Equal(BlueprintScripts.Graph, Wire(unwired, Out(BlueprintNodeKey.Loose(node.Id)), Pin(Behaviour, BlueprintGraph.AssignerPin(1))).ScriptAfter(unwired).Text);
+
+        Assert.Equal(["ME", "ME", "GLOBAL_AGENT"], AssignTypes(AddAssigner(graph, default, Pin(Behaviour, BlueprintGraph.AssignerPin(0))).ScriptAfter(graph)));
+
+        // The starter switched off keeps its assigners loose; on, it has one, the object itself
+        var off = SetValue(graph, Pin(Behaviour, BlueprintGraph.StarterSwitch), "false");
+        Assert.Null(off.ScriptAfter(graph).Behaviour!.Starter);
+        Assert.Equal([graph.Node(BlueprintNodeKey.Assigner(0))!.Place, graph.Node(BlueprintNodeKey.Assigner(1))!.Place], off.Layout.Loose.Select(assigner => assigner.Place));
+        Assert.DoesNotContain(off.Layout.Nodes.Keys, key => key.StartsWith("assigner"));
+        var offGraph = off.GraphAfter(graph);
+        Assert.Equal(["ME"], AssignTypes(SetValue(offGraph, Pin(Behaviour, BlueprintGraph.StarterSwitch), "true").ScriptAfter(offGraph)));
+    }
+
+    [Fact]
+    public void NodesAreAddedDeletedDuplicatedRenamedAndReplaced()
+    {
+        var graph = Placed();
+        var at = new BlueprintPoint(100, 200);
+        var snapped = BlueprintMetrics.Snap(at);
+
+        var state = AddState(graph, at);
+        Assert.Equal("State_3", state.ScriptAfter(graph).Behaviour!.States[^1].Name);
+        Assert.Equal(snapped, state.Layout.PositionOf("State_3"));
+
+        var loose = AddCommand(graph, "NowMoveForwards", at);
+        Assert.Null(loose.Change);
+        Assert.Equal(("NowMoveForwards(0.0);", snapped), (Assert.Single(loose.Layout.Loose).Text, loose.Layout.Loose[0].Place));
+        var wired = AddCommand(graph, "NextKey", at, Commands("Idle", 2, 0));
+        Assert.Equal(["NextKey();"], CommandsOf(wired.ScriptAfter(graph), "Idle", 2));
+        Assert.Equal(snapped, wired.Layout.PositionOf(Command("Idle", 2, 0)));
+        Assert.Empty(wired.Layout.Loose);
+        Assert.Throws<AgentLabEditException>(() => AddCommand(graph, "NoSuchCommand", at));
+
+        // A packet into a state without one declared right above it; else one no state uses
+        var packet = AddPacket(graph, at, Pin(State("Idle"), BlueprintGraph.PacketPin));
+        var idlePacket = packet.ScriptAfter(graph).Behaviour!.FindState("Idle")!.ControlPacket!.Value;
+        Assert.Equal(snapped, packet.Layout.PositionOf(BlueprintNodeKey.Packet(idlePacket)));
+        Assert.Contains($"   packet {idlePacket} {{", packet.ScriptAfter(graph).Text);
+        Assert.Equal(2, AddPacket(graph, at).ScriptAfter(graph).Behaviour!.ControlPackets.Count);
+
+        // Deleted: commands from the last on, the places following; a state with what's in it, its packet staying a node of its own
+        var commands = Delete(graph, [Command("Walk", 0, 0), Command("Walk", 0, 2)]);
+        Assert.Equal(["TurnSenseOff(0x00000004);"], CommandsOf(commands.ScriptAfter(graph), "Walk", 0));
+        Assert.Equal(graph.Node(Command("Walk", 0, 1))!.Place, commands.Layout.PositionOf(Command("Walk", 0, 0)));
+        var walk = Delete(graph, [State("Walk"), Command("Walk", 0, 1)]);
+        var behaviour = walk.ScriptAfter(graph).Behaviour!;
+        Assert.Null(behaviour.FindState("Walk"));
+        Assert.NotNull(behaviour.FindPacket("ControlPacket_1"));
+        Assert.Equal([null, null, "Idle"], Executes(walk.ScriptAfter(graph), "Idle"));
+        Assert.DoesNotContain(walk.Layout.Nodes.Keys, key => key.Contains("Walk"));
+        Assert.Null(walk.Layout.PositionOf("Walk"));
+        Assert.Throws<AgentLabEditException>(() => Delete(graph, [Behaviour]));
+
+        // Duplicated: a command loose, a state with its bodies under a new name, a const of its own
+        var copies = Duplicate(graph, [Command("Idle", 1, 1), State("Walk"), Command("Walk", 0, 0), BlueprintNodeKey.Const("SPEED")]);
+        var copied = copies.ScriptAfter(graph).Behaviour!;
+        Assert.Equal("NextKey();", Assert.Single(copies.Layout.Loose).Text);
+        Assert.Equal(CommandsOf(Script, "Walk", 0), CommandsOf(copies.ScriptAfter(graph), "State_3", 0));
+        Assert.Equal("ControlPacket_1", copied.FindState("State_3")!.ControlPacket!.Value);
+        Assert.Equal("2.5", copied.FindConst("SPEED_2")!.ValueText);
+        Assert.Equal(Offset(graph.Node(State("Walk"))!.Place), copies.Layout.PositionOf("State_3"));
+        Assert.Equal(Offset(graph.Node(Command("Walk", 0, 2))!.Place), copies.Layout.PositionOf(Command("State_3", 0, 2)));
+        Assert.Equal(Offset(graph.Node(BlueprintNodeKey.Const("SPEED"))!.Place), copies.Layout.PositionOf(BlueprintNodeKey.Const("SPEED_2")));
+
+        // Renamed: states and packets with what names them, the places following
+        var renamed = Rename(graph, State("Walk"), "Run");
+        Assert.Equal(["Run", "Run", "Idle"], Executes(renamed.ScriptAfter(graph), "Idle"));
+        Assert.Equal(graph.Node(State("Walk"))!.Place, renamed.Layout.PositionOf("Run"));
+        Assert.Equal(graph.Node(Command("Walk", 0, 2))!.Place, renamed.Layout.PositionOf(Command("Run", 0, 2)));
+        Assert.Equal("Moving", Rename(graph, BlueprintNodeKey.Packet("ControlPacket_1"), "Moving").ScriptAfter(graph).Behaviour!.FindState("Walk")!.ControlPacket!.Value);
+        Assert.Throws<AgentLabEditException>(() => Rename(graph, Command("Walk", 0, 0), "Other"));
+
+        // Replaced, keeping the values of the pins of the same names and types
+        Assert.Equal("DoAnimation2({slotCount = 1, blendTimeGiven = true}, 0.2, SPEED, 0.0, 0.0, {slots1 = 255});",
+            CommandsOf(Replace(graph, Command("Idle", 1, 0), "DoAnimation2").ScriptAfter(graph), "Idle", 1).First());
+        Assert.Equal("TurnSenseOn(0x00000004);", CommandsOf(Replace(graph, Command("Walk", 0, 1), "TurnSenseOn").ScriptAfter(graph), "Walk", 0).ElementAt(1));
+        Assert.Equal("NowMoveForwards(0.0);", CommandsOf(Replace(graph, Command("Walk", 0, 0), "NowMoveForwards").ScriptAfter(graph), "Walk", 0).First());
+        var condition = Replace(graph, BlueprintNodeKey.Condition("Walk", 0), "CounterValueEqualsThreshold").ScriptAfter(graph).Behaviour!.FindState("Walk")!.Bodies[0];
+        Assert.Equal(("CounterValueEqualsThreshold", "COUNT", true, "0.25"), (condition.Condition!.Name, condition.Condition.ParameterText, condition.IsNot, condition.Threshold!.Text));
+        Assert.Contains("if IsCollidable() < 0.25 {", Replace(graph, BlueprintNodeKey.Condition("Walk", 0), "IsCollidable").ScriptAfter(graph).Text);
+    }
+
+    [Fact]
+    public void BodiesAreAddedMovedAndRemovedWithTheirNodesPlaces()
+    {
+        var graph = Placed();
+
+        Assert.Equal([BodyKind.Else], AddBody(graph, "Done").ScriptAfter(graph).Behaviour!.FindState("Done")!.Bodies.Select(body => body.Kind));
+
+        var moved = MoveBody(graph, "Idle", 2, 1);
+        Assert.Equal([BodyKind.Completion, BodyKind.Else, BodyKind.If], moved.ScriptAfter(graph).Behaviour!.FindState("Idle")!.Bodies.Select(body => body.Kind));
+        Assert.Equal(graph.Node(Command("Idle", 1, 1))!.Place, moved.Layout.PositionOf(Command("Idle", 2, 1)));
+        Assert.Equal(graph.Node(BlueprintNodeKey.Condition("Idle", 1))!.Place, moved.Layout.PositionOf(BlueprintNodeKey.Condition("Idle", 2)));
+        Assert.Null(moved.Layout.PositionOf(BlueprintNodeKey.Condition("Idle", 1)));
+
+        var removed = RemoveBody(graph, "Idle", 1);
+        Assert.Equal([BodyKind.Completion, BodyKind.Else], removed.ScriptAfter(graph).Behaviour!.FindState("Idle")!.Bodies.Select(body => body.Kind));
+        Assert.Null(removed.Layout.PositionOf(Command("Idle", 1, 0)));
+        Assert.Null(removed.Layout.PositionOf(BlueprintNodeKey.Condition("Idle", 1)));
+    }
+
+    [Fact]
+    public void EmptyPinsGoIntoListsAndANodeWiredIntoOneTakesItsPlace()
+    {
+        var graph = BlueprintGraph.Of(Script);
+
+        var gap = InsertPin(graph, Commands("Idle", 1, 1));
+        Assert.Null(gap.Change);
+        Assert.Equal([new BlueprintGap("Idle", 1, 1)], gap.Gaps);
+        var withGap = gap.GraphAfter(graph);
+        var pins = withGap.Node(State("Idle"))!.Sections[1].Pins.Where(pin => pin.ListIndex >= 0).ToList();
+        Assert.Equal([0, -1, 1, -1], pins.Select(pin => pin.Element));
+        Assert.Equal((true, 1), (pins[1].IsEmptySlot, pins[1].InsertAt));
+
+        // A command wired into it goes there, taking it
+        var wired = Wire(withGap, Out(Command("Walk", 0, 0)), pins[1].Key);
+        Assert.Equal(["DoAnimation({slotCount = 1, blendTimeGiven = true}, 0.2, SPEED, 0.0, 0.0, {slots1 = 255});", "SetKey({index = 1});", "NextKey();"],
+            CommandsOf(wired.ScriptAfter(withGap), "Idle", 1));
+        Assert.Empty(wired.Gaps);
+
+        // Taken out again; the list's last pin stays
+        Assert.Empty(RemovePin(withGap, pins[1].Key).Gaps);
+        Assert.Equal(gap.Gaps, RemovePin(withGap, pins[3].Key).Gaps);
+
+        // It follows the elements around it, and goes with its body
+        var walkGap = InsertPin(graph, Commands("Walk", 0, 2)).GraphAfter(graph);
+        Assert.Equal([new BlueprintGap("Walk", 0, 1)], Unwire(walkGap, Commands("Walk", 0, 0)).Gaps);
+        Assert.Equal([new BlueprintGap("Run", 0, 2)], Rename(walkGap, State("Walk"), "Run").Gaps);
+        Assert.Empty(Delete(walkGap, [State("Walk")]).Gaps);
+        Assert.Empty(RemoveBody(walkGap, "Walk", 0).Gaps);
+    }
+
+    [Fact]
+    public void ALooseNodesValuesAndConstsAreItsText()
+    {
+        var graph = BlueprintGraph.Of(Script);
+        var unwired = Unwire(graph, Commands("Idle", 1, 0));
+        var loose = BlueprintNodeKey.Loose(Assert.Single(unwired.Layout.Loose).Id);
+        var shown = unwired.GraphAfter(graph);
+
+        var typed = SetValue(shown, Pin(loose, "arg:3"), "1.5");
+        Assert.Null(typed.Change);
+        Assert.Equal("DoAnimation({slotCount = 1, blendTimeGiven = true}, 0.2, SPEED, 1.5, 0.0, {slots1 = 255});", Assert.Single(typed.Layout.Loose).Text);
+
+        var wired = Wire(shown, Out(BlueprintNodeKey.Const("SPEED")), Pin(loose, "arg:4"));
+        Assert.Null(wired.Change);
+        Assert.Equal("DoAnimation({slotCount = 1, blendTimeGiven = true}, 0.2, SPEED, 0.0, SPEED, {slots1 = 255});", Assert.Single(wired.Layout.Loose).Text);
+        var both = wired.GraphAfter(shown);
+        Assert.Equal(2, both.WiresOf(Out(BlueprintNodeKey.Const("SPEED"))).Count(wire => wire.To.Node == loose));
+
+        // The const renamed or deleted, the text follows; unwired, its value is written there
+        Assert.Equal("DoAnimation({slotCount = 1, blendTimeGiven = true}, 0.2, VELOCITY, 0.0, VELOCITY, {slots1 = 255});",
+            Assert.Single(Rename(both, BlueprintNodeKey.Const("SPEED"), "VELOCITY").Layout.Loose).Text);
+        Assert.Equal("DoAnimation({slotCount = 1, blendTimeGiven = true}, 0.2, 2.5, 0.0, 2.5, {slots1 = 255});",
+            Assert.Single(Delete(both, [BlueprintNodeKey.Const("SPEED")]).Layout.Loose).Text);
+        Assert.Equal("DoAnimation({slotCount = 1, blendTimeGiven = true}, 0.2, SPEED, 0.0, 2.5, {slots1 = 255});",
+            Assert.Single(Unwire(both, new BlueprintWire(Out(BlueprintNodeKey.Const("SPEED")), Pin(loose, "arg:4"))).Layout.Loose).Text);
+
+        // Kept by the layout's file
+        var read = BlueprintLayoutFile.Parse(BlueprintLayoutFile.ToText(wired.Layout));
+        Assert.Equal(wired.Layout.Loose, read.Loose);
+        var node = BlueprintGraph.Of(shown.Script, read).Node(loose)!;
+        Assert.Equal(("DoAnimation", "SPEED"), (node.Title, node.Pins.Single(pin => pin.Key.Name == "arg:4").Value));
+    }
+
+    [Fact]
+    public void FoldingAndMovingAreTheLayoutsAlone()
+    {
+        var graph = BlueprintGraph.Of(Script);
+
+        var unfolded = SetUnfolded(graph, Command("Idle", 1, 0), true);
+        Assert.Null(unfolded.Change);
+        Assert.Equal(0, unfolded.GraphAfter(graph).Node(Command("Idle", 1, 0))!.FoldedCount);
+        Assert.Equal(graph.Layout, SetUnfolded(unfolded.GraphAfter(graph), Command("Idle", 1, 0), false).Layout);
+
+        // Moved, every node has its place from then on
+        var at = new BlueprintPoint(-320, 640);
+        var moved = Move(graph, new Dictionary<BlueprintNodeKey, BlueprintPoint> { [State("Done")] = at });
+        Assert.Null(moved.Change);
+        Assert.Equal(at, moved.Layout.PositionOf("Done"));
+        Assert.All(graph.Nodes.Where(node => node.Key != State("Done")), node => Assert.Equal(node.Place, moved.Layout.PositionOf(node.Key)));
+    }
+
+    private static BlueprintPoint Offset(BlueprintPoint place) => new(place.X + BlueprintMetrics.GridSize * 2, place.Y + BlueprintMetrics.GridSize * 2);
+
+    private static BlueprintNodeKey State(string state) => BlueprintNodeKey.State(state);
+
+    private static BlueprintNodeKey Command(string state, int body, int index) => BlueprintNodeKey.Command(state, body, index);
+
+    private static BlueprintPinKey Pin(BlueprintNodeKey node, string name) => new(node, name);
+
+    private static BlueprintPinKey Out(BlueprintNodeKey node) => new(node, BlueprintGraph.Out);
+
+    private static BlueprintPinKey In(string state) => new(State(state), BlueprintGraph.In);
+
+    private static BlueprintPinKey Next(string state, int body) => new(State(state), BlueprintGraph.SectionPin(body, "next"));
+
+    private static BlueprintPinKey Commands(string state, int body, int place) => new(State(state), BlueprintGraph.CommandPin(body, place));
+
+    private static IEnumerable<string> CommandsOf(AgentLabScript script, string state, int body) =>
+        script.Behaviour!.FindState(state)!.Bodies[body].Commands.Select(command => command.Text).ToList();
+
+    private static IEnumerable<string?> Executes(AgentLabScript script, string state) => script.Behaviour!.FindState(state)!.Bodies.Select(body => body.Execute?.Target).ToList();
+
+    private static IEnumerable<string> AssignTypes(AgentLabScript script) =>
+        script.Behaviour!.Starter!.Assigners.Select(assigner => assigner.FindField("AssignType")!.ValueText).ToList();
+}

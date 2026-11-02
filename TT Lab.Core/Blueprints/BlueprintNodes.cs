@@ -122,6 +122,8 @@ internal sealed class BlueprintPin
     public int ListIndex { get; init; } = -1;
     public int Element { get; init; } = -1;
     public int InsertAt { get; init; } = -1;
+    // The gap an empty pin put into the list is (the list's last pin is none)
+    public BlueprintGap? Gap { get; init; }
 
     public bool IsEmptySlot => ListIndex >= 0 && Element < 0;
 

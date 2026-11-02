@@ -382,9 +382,10 @@ internal sealed partial class BlueprintGraph
             var pins = new List<BlueprintPin>();
             for (var element = 0; element <= count; element++)
             {
-                foreach (var _ in gaps.Where(gap => gap.State == state && gap.Body == body && gap.Before == element))
+                // A gap past the list's end (its element gone) is before its end
+                foreach (var gap in gaps.Where(gap => gap.State == state && gap.Body == body && (gap.Before == element || (element == count && gap.Before > count))))
                 {
-                    pins.Add(ListPin(node, name(pins.Count), pins.Count, -1, element, type, section));
+                    pins.Add(ListPin(node, name(pins.Count), pins.Count, -1, element, type, section, gap));
                 }
 
                 pins.Add(ListPin(node, name(pins.Count), pins.Count, element < count ? element : -1, element, type, section));
@@ -393,12 +394,13 @@ internal sealed partial class BlueprintGraph
             return pins;
         }
 
-        private static BlueprintPin ListPin(BlueprintNodeKey node, string name, int place, int element, int insertAt, BlueprintPinType type, int section)
+        private static BlueprintPin ListPin(BlueprintNodeKey node, string name, int place, int element, int insertAt, BlueprintPinType type, int section,
+            BlueprintGap? gap = null)
         {
             return new BlueprintPin
             {
                 Key = new BlueprintPinKey(node, name), Label = (place + 1).ToString(CultureInfo.InvariantCulture), Direction = BlueprintPinDirection.In, Type = type,
-                Section = section, ListIndex = place, Element = element, InsertAt = insertAt
+                Section = section, ListIndex = place, Element = element, InsertAt = insertAt, Gap = gap
             };
         }
 

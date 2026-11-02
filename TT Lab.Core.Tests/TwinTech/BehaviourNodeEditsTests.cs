@@ -464,6 +464,30 @@ public class BehaviourNodeEditsTests
     }
 
     [Fact]
+    public void StatesAreCopiedAndTheStartAttributeTakenOff()
+    {
+        var script = Parse(Base);
+
+        // After the last state with its lines (attributes, bodies), under a new name, its packet shared
+        var copied = Changed(BehaviourEdits.CopyState(script, "Walk", Definitions));
+        Assert.Equal(Replaced(Base, "   state Done() {\n   }\n", "   state Done() {\n   }\n\n\n   [ControlPacket(ControlPacket_1)]\n   state State_3() {\n" +
+                                                               "      if CounterValue(COUNT) < 0.25 {\n         SetKey({index = 1});\n         TurnSenseOff(0x00000004);\n" +
+                                                               "         NextKey();\n         execute Idle;\n      }\n   }\n"), copied);
+        Assert.EndsWith("   state Done() {\n   }\n\n\n   state Copy() {\n   }\n\n}\n", Changed(BehaviourEdits.CopyState(script, "Done", Definitions, "Copy")));
+        // Going to itself, the copy goes to itself
+        var copy = BehaviourEdits.CopyState(script, "Idle", Definitions, "Again").NewScript.Behaviour!;
+        Assert.Equal(["Walk", "Walk", "Again"], copy.FindState("Again")!.Bodies.Select(body => body.Execute?.Target));
+        Assert.Equal(["Walk", "Walk", "Idle"], copy.FindState("Idle")!.Bodies.Select(body => body.Execute?.Target));
+        Assert.NotNull(copy.FindState("Again")!.Interrupting);
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.CopyState(script, "Done", Definitions, "Walk"));
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.CopyState(script, "Nothing", Definitions));
+
+        // Taken off, the first state starts
+        Assert.Equal(Base.Replace("[StartFrom(Idle)]\n", ""), Changed(BehaviourEdits.SetStartState(script, null)));
+        Assert.True(BehaviourEdits.SetStartState(Parse(Base.Replace("[StartFrom(Idle)]\n", "")), null).IsEmpty);
+    }
+
+    [Fact]
     public void ChangesJoinIntoOne()
     {
         var script = Parse(Base);
