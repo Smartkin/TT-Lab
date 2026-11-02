@@ -6,6 +6,8 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Nodify;
 using TT_Lab.AssetData.Code.Behaviour;
+using TT_Lab.Assets;
+using TT_Lab.Assets.Code;
 using TT_Lab.Blueprints;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels.Editors;
@@ -13,6 +15,7 @@ using TT_Lab.ViewModels.Editors.Behaviour;
 using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 using TT_Lab.Views.Editors.Behaviour;
 using TT_Lab.Views.Editors.Behaviour.Blueprint;
+using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.Syntax;
 using static TT_Lab.Tests.Support.BlueprintEditors;
 
@@ -53,11 +56,20 @@ public sealed class BlueprintNodeEditTests : IDisposable
         "}\n";
 
     private readonly Func<string, string, IReadOnlyList<string>, Task<int?>> _ask = BlueprintViewModel.Ask;
+    private readonly Action<IAsset?, ScriptTarget> _open = BlueprintViewModel.Open;
     private readonly BlueprintEditors _editors = new();
+    // What the canvas opened of what its references found
+    private readonly List<ScriptTarget> _opened = [];
+
+    public BlueprintNodeEditTests()
+    {
+        BlueprintViewModel.Open = (_, target) => _opened.Add(target);
+    }
 
     public void Dispose()
     {
         BlueprintViewModel.Ask = _ask;
+        BlueprintViewModel.Open = _open;
         _editors.Dispose();
     }
 
@@ -164,6 +176,80 @@ public sealed class BlueprintNodeEditTests : IDisposable
 
         Assert.Equal(Script, session.Text);
         Assert.Equal("1.0", EditorOf(view, Node(canvas, "command:Idle/0/0").PinNamed(BlueprintGraph.ArgumentPin(0))!).Box!.Text);
+    }
+
+    // A reference's pin picks from a searchable list of its place's none and any and what the project has of its kind, one step, and its
+    // button opens what's picked; a state's child behaviour picks from the behaviours in scope, none taking it away; a double click on a
+    // state's title types its name over, and Show in code puts the code's caret at a node
+    [AvaloniaFact]
+    public void ReferencesAreSearchedAndOpened()
+    {
+        var crate = _editors.Project.Add(new GameObject(), "CRATE", 0x12, _editors.Project.Project.Ps2Package);
+        var look = _editors.AddGraph("COM_LOOK", BehaviourGraphData.Template);
+        var script = Everything();
+        var (document, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var view = _editors.Show(editor, BehaviourEditorMode.Blueprint, 1600, 1000);
+        var canvas = editor.Blueprint!;
+        var session = editor.Session!;
+        var counter = Node(canvas, "command:Idle/1/2");
+        Assert.Equal("ModifyCounter", counter.Title);
+        canvas.SetUnfolded(counter, true);
+        Reveal(view, counter);
+        var id = counter.PinNamed(BlueprintGraph.ArgumentPin(2, "id"))!;
+        Assert.Equal(BlueprintPinEditor.Reference, id.EditorKind);
+        Assert.Equal(BlueprintLook.ObjectReference, BlueprintLook.ColourOf(id.Type));
+        Assert.Equal("any", id.ReferenceText);
+
+        // Showing its folded pins it's drawn over the command under it, which it grew onto
+        Assert.Equal(1, counter.Layer);
+        _editors.Click(EditorOf(view, id).ReferenceButton!);
+        var choices = Assert.IsType<BlueprintChoicesViewModel>(canvas.Choices);
+        Assert.Same(id, choices.Pin);
+        Assert.Equal("any", choices.Shown[0].Text);
+        Assert.DoesNotContain(choices.Shown, choice => choice.Text == "none");
+        WaitFor(() => view.Blueprint.ChoicesPopup.IsOpen && view.Blueprint.ChoicesList.SearchBox.IsFocused);
+        _editors.TypeKeys("crate");
+        Assert.StartsWith("CRATE", choices.Highlighted!.Text);
+        _editors.Press(Key.Enter);
+        Assert.Contains($"ModifyCounter({{counter = 1}}, 2, {{id = {crate.InvariantName}}});", session.Text);
+        Assert.Equal(2, Steps(document.History));
+        var open = EditorOf(view, counter.PinNamed(BlueprintGraph.ArgumentPin(2, "id"))!).OpenButton!;
+        Assert.True(open.IsVisible);
+        _editors.Click(open);
+        Assert.Same(crate, Assert.Single(_opened).Asset);
+
+        // The child: the behaviours in scope, none taking it away
+        var idle = canvas.StateNode("Idle")!;
+        Reveal(view, idle);
+        var child = idle.PinNamed(BlueprintGraph.Child)!;
+        Assert.Equal("COM_LOOK", child.ReferenceText);
+        canvas.OpenChild(idle);
+        Assert.Same(look, _opened[^1].Asset);
+        _editors.Click(EditorOf(view, child).ReferenceButton!);
+        Assert.Equal(BlueprintPinViewModel.NothingChoice, canvas.Choices!.Shown[0].Text);
+        Assert.Contains(canvas.Choices.Shown, choice => choice.Text == "COM_LOOK");
+        canvas.Choices.Pick(canvas.Choices.Shown[0]);
+        Assert.Contains("   state Idle() {", session.Text);
+        Assert.Equal(3, Steps(document.History));
+
+        // A double click on the title types the name over
+        var title = Within<TextBlock>(view, idle, text => text.Name == "Title");
+        var place = _editors.Middle(title);
+        _editors.Window.MouseMove(place);
+        _editors.Window.MouseDown(place, MouseButton.Left);
+        _editors.Window.MouseUp(place, MouseButton.Left);
+        _editors.Window.MouseDown(place, MouseButton.Left);
+        _editors.Window.MouseUp(place, MouseButton.Left);
+        Render();
+        Assert.True(idle.IsRenaming);
+        _editors.Press(Key.Escape);
+        Assert.False(idle.IsRenaming);
+
+        // Show in code: the code with its caret at the node
+        Choose(_editors.RightClick(view, title), "Show in code");
+        Assert.Equal(BehaviourEditorMode.Both, editor.Mode);
+        var start = AgentLabScript.Parse(session.Text).Behaviour!.FindState("Idle")!.Span.Start;
+        WaitFor(() => view.CodeEditor is { } code && code.CaretOffset == start && code.TextArea.IsKeyboardFocusWithin);
     }
 
     // A wire dragged out of a body's Next lights up the In pins it fits and dims the others; let go on a state's In it goes there, one step;

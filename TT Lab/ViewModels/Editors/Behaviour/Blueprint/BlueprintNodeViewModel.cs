@@ -37,6 +37,9 @@ internal sealed partial class BlueprintNodeViewModel : BlueprintItemViewModel
 
     public BlueprintNodeKey Key => Node.Key;
 
+    // Picked, or showing its folded pins, it's drawn over the nodes it grew onto
+    public override int Layer => IsSelected ? 2 : IsUnfolded ? 1 : 0;
+
     public BlueprintNodeKind Kind => Node.Kind;
 
     [Reactive(SetModifier = AccessModifier.Private)]
@@ -150,7 +153,12 @@ internal sealed partial class BlueprintNodeViewModel : BlueprintItemViewModel
 
         IsLoose = node.IsLoose;
         Problem = node.Problem;
-        IsUnfolded = node.IsUnfolded;
+        if (IsUnfolded != node.IsUnfolded)
+        {
+            IsUnfolded = node.IsUnfolded;
+            this.RaisePropertyChanged(nameof(Layer));
+        }
+
         HeaderBrush = BlueprintLook.HeaderOf(node.Kind, node.IsLoose);
         Location = new Point(node.Place.X, node.Place.Y);
         Size = new Size(node.Width, node.Height);

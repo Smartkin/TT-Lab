@@ -368,6 +368,7 @@
                         <Setter Property="Location" Value="{Binding Location, Mode=TwoWay}"/>
                         <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
                         <Setter Property="IsDraggable" Value="{Binding IsEditable}"/>
+                        <Setter Property="ZIndex" Value="{Binding Layer}"/>
                     </ControlTheme>
                 </nodify:NodifyEditor.ItemContainerTheme>
                 <nodify:NodifyEditor.ConnectionTemplate>

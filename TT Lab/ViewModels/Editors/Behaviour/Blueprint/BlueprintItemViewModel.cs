@@ -41,6 +41,7 @@ internal abstract partial class BlueprintItemViewModel : ReactiveObject
             }
 
             this.RaiseAndSetIfChanged(ref _isSelected, value);
+            this.RaisePropertyChanged(nameof(Layer));
             if (value)
             {
                 Canvas.OnItemSelected(this);
@@ -49,4 +50,7 @@ internal abstract partial class BlueprintItemViewModel : ReactiveObject
     }
 
     public Rect Bounds => new(Location, Size);
+
+    // Items of a higher layer are drawn over the others (the container's ZIndex), in the list's order within one
+    public virtual int Layer => 0;
 }

@@ -16,7 +16,9 @@
                     <Grid Height="32" ColumnDefinitions="16,*,Auto,Auto,16">
                         <ContentControl x:Name="HeaderInput" Grid.Column="0" Content="{Binding HeaderInput}" ContentTemplate="{DynamicResource InputPin}"/>
                         <Grid Grid.Column="1" Margin="4,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="Title" Text="{Binding Title}" Classes="nodeTitle" IsVisible="{Binding !IsRenaming}" ToolTip.Tip="{Binding TitleTip}"/>
+                            <!-- Hit wherever the title's column is, not only on its letters: a double click there types the name over -->
+                            <TextBlock x:Name="Title" Text="{Binding Title}" Classes="nodeTitle" IsVisible="{Binding !IsRenaming}" ToolTip.Tip="{Binding TitleTip}"
+                                       Background="Transparent"/>
                             <TextBox x:Name="RenameBox" Text="{Binding RenameText}" IsVisible="{Binding IsRenaming}" Classes="renameBox"
                                      Classes.invalid="{Binding RenameError, Converter={x:Static ObjectConverters.IsNotNull}}"
                                      ToolTip.Tip="Enter renames it everywhere the script names it, Escape leaves it"/>
