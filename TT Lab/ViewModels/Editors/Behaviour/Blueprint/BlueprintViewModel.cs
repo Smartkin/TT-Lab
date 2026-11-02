@@ -263,10 +263,12 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
         }
     }
 
-    // The layout of a model still to come (what typing carries along is set before the model's told) waits for it
+    // The layout of a model still to come waits for it (typing carries the layout along before the model's told, a rename from the code
+    // sets the script and then the layout): shown with the script before, a renamed state lost its place and its node. A text known not to
+    // parse brings no model, its layout's shown at once
     private void OnLayoutChanged()
     {
-        if (_session.LastGood != _graph?.Script && _session.LastGood?.Error == null && !_document.History.IsApplying && !_applying)
+        if (_graph != null && _session.Text != _graph.Script.Text && _session.Current is not { Error: not null })
         {
             return;
         }

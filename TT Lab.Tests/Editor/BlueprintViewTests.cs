@@ -313,6 +313,39 @@ public sealed class BlueprintViewTests(ITestOutputHelper output) : IDisposable
         Assert.Same(walk, Node(canvas, "state:Stroll"));
     }
 
+    // A state renamed from the code (F2 there: the session's RenameState) keeps its node, the same view model still picked, never drawn
+    // anywhere else meanwhile; so does the undo of it
+    [AvaloniaFact]
+    public void AStateRenamedFromTheCodeKeepsItsNode()
+    {
+        var script = Guard();
+        var (document, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        _editors.Show(editor, BehaviourEditorMode.Both);
+        var canvas = editor.Blueprint!;
+        var walk = Node(canvas, "state:Walk");
+        var place = walk.Location;
+        walk.IsSelected = true;
+        var places = new List<Point>();
+        walk.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(BlueprintNodeViewModel.Location))
+            {
+                places.Add(walk.Location);
+            }
+        };
+
+        editor.Session!.RenameState("Walk", "Stroll");
+        Assert.Same(walk, canvas.StateNode("Stroll"));
+        Assert.True(walk.IsSelected);
+        Assert.Equal(place, walk.Location);
+        Assert.Empty(places);
+
+        document.History.Undo();
+        Assert.Same(walk, canvas.StateNode("Walk"));
+        Assert.Equal(place, walk.Location);
+        Assert.Empty(places);
+    }
+
     // A script that doesn't parse locks the blueprint on the last model that did: the banner says where it stopped, nothing can be dragged,
     // wired or typed, and Show in code shows the code with its caret at the error
     [AvaloniaFact]
