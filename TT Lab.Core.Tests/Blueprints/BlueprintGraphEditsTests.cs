@@ -124,6 +124,30 @@ public sealed class BlueprintGraphEditsTests
             .FindState("Idle")!.Bodies[0].Kind);
     }
 
+    // Into an if body of <: its comparison and threshold stay whatever condition goes in, a new one, one moved or one wired by its wire's end
+    [Fact]
+    public void AConditionWiredIntoABodyKeepsItsComparisonAndThreshold()
+    {
+        var graph = BlueprintGraph.Of(Script);
+        var walk = Pin(State("Walk"), BlueprintGraph.SectionPin(0, "condition"));
+
+        void AssertKept(BlueprintEdit edit, string condition)
+        {
+            var body = edit.ScriptAfter(graph).Behaviour!.FindState("Walk")!.Bodies[0];
+            Assert.Equal((BodyKind.If, condition, true, "0.25"), (body.Kind, body.Condition!.Name, body.IsNot, body.Threshold!.Text));
+            Assert.Contains($"if {condition}(", edit.ScriptAfter(graph).Text);
+            Assert.Contains(") < 0.25 {", edit.ScriptAfter(graph).Text);
+        }
+
+        AssertKept(Wire(graph, Out(BlueprintNodeKey.Condition("Idle", 1)), walk), "IsCollidable");
+        AssertKept(AddCondition(graph, "IsCollidable", default, walk), "IsCollidable");
+        AssertKept(Rewire(graph, new BlueprintWire(Out(BlueprintNodeKey.Condition("Walk", 0)), walk), Out(BlueprintNodeKey.Condition("Idle", 1))), "IsCollidable");
+        // The one there before is kept loose, the body it came from an else one
+        var moved = Wire(graph, Out(BlueprintNodeKey.Condition("Idle", 1)), walk);
+        Assert.Equal("CounterValue(COUNT)", Assert.Single(moved.Layout.Loose).Text);
+        Assert.Equal(BodyKind.Else, moved.ScriptAfter(graph).Behaviour!.FindState("Idle")!.Bodies[1].Kind);
+    }
+
     [Fact]
     public void ValuesAreTypedWhereTheyreWrittenAndConstsWiredIntoThem()
     {

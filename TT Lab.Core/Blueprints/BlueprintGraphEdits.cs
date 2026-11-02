@@ -600,7 +600,11 @@ internal static class BlueprintGraphEdits
             return Nothing(graph, $"{source.Title} is there already");
         }
 
-        // The condition there before goes loose where it is
+        // The body keeps its comparison and threshold (or an else body's threshold), read before the condition there goes loose where it
+        // is, which makes it an else body
+        var syntax = graph.Script.Behaviour!.FindState(state)!.Bodies[body];
+        var isNot = syntax.Kind == BodyKind.If && syntax.IsNot;
+        var threshold = syntax.Threshold?.Text ?? AgentLabFormat.Float(TwinBehaviourCondition.DefaultThreshold);
         var edit = Nothing(graph, string.Empty);
         var current = graph;
         if (graph.Node(target) is { } before)
@@ -611,9 +615,7 @@ internal static class BlueprintGraphEdits
 
         var text = TextOf(graph, source);
         var call = AgentLabFragment.Parse(FragmentKind.ConditionCall, text).Condition ?? throw new AgentLabEditException($"{text} isn't a condition's call");
-        var syntax = current.Script.Behaviour!.FindState(state)!.Bodies[body];
-        var threshold = syntax.Threshold?.Text ?? AgentLabFormat.Float(TwinBehaviourCondition.DefaultThreshold);
-        var change = BehaviourEdits.SetCondition(current.Script, state, body, call.Name, call.ParameterText, syntax.Kind == BodyKind.If && syntax.IsNot, threshold);
+        var change = BehaviourEdits.SetCondition(current.Script, state, body, call.Name, call.ParameterText, isNot, threshold);
         var layout = current.PlacedLayout();
         if (source.IsLoose)
         {
