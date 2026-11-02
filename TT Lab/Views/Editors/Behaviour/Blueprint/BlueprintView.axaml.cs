@@ -398,7 +398,8 @@ internal partial class BlueprintView : UserControl
         }
 
         var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
-        // A box or a choice takes the focus on a press of the left button, a pan or a click of the right keeps it only in what's typed in
+        // A box or a choice pressed with the left button takes the focus itself; the canvas's own press (a pan or a right click) leaves it
+        // only where it's pressed in what has it
         if (StartPan(e, point.Properties, focused) ? IsWithin(e.Source, focused) : IsTyping(e.Source))
         {
             return;
