@@ -225,8 +225,6 @@ public sealed class ConditionDefinition
 /// </summary>
 public sealed class AgentLabDefinitions
 {
-    private const string SettingsWithoutConstants = "A control packet's setting takes one of its values: the compiler takes no const there";
-    private const string AssignerTypeWithoutConstants = "An assigner's type is one of its values: the compiler takes no const there";
     private const string AttributeWithoutConstants = "An attribute takes a number: the compiler takes no const there";
     private const string ReferenceWithoutConstants = "A reference takes no const: name what it refers to";
     private const string PackedWithoutConstants = "A packed argument takes consts in its fields";
@@ -271,7 +269,7 @@ public sealed class AgentLabDefinitions
         {
             // A setting not written is a new packet's
             var slot = _enums.TryGetValue(name, out var values)
-                ? new ValueSlot(name, AgentLabValueKind.Enum, value, value, enumName: name, choices: values, whyNoConstants: SettingsWithoutConstants)
+                ? new ValueSlot(name, AgentLabValueKind.Enum, value, value, enumName: name, choices: values)
                 : new ValueSlot(name, AgentLabValueKind.Bool, value, value);
             _settings[name] = slot;
             settings.Add(slot);
@@ -381,19 +379,26 @@ public sealed class AgentLabDefinitions
     public IReadOnlyList<string> EnumValues(string enumName) => enumName != null && _enums.TryGetValue(enumName, out var values) ? values : null;
 
     /// <summary>
-    /// The built-in enum the value is one of, null for none
+    /// The built-in enum the value is one of, null for none and for a value of two enums, which no const can hold (the compiler refuses
+    /// it: a const is typed by its value's enum)
     /// </summary>
     public string EnumOf(string value)
     {
+        string found = null;
         foreach (var (name, values) in _enums)
         {
             if (values.Contains(value))
             {
-                return name;
+                if (found != null)
+                {
+                    return null;
+                }
+
+                found = name;
             }
         }
 
-        return null;
+        return found;
     }
 
     /// <summary>
@@ -413,8 +418,7 @@ public sealed class AgentLabDefinitions
 
     private ValueSlot AssignerEnum(string name, string newValue, string defaultValue)
     {
-        return new ValueSlot(name, AgentLabValueKind.Enum, newValue, defaultValue, enumName: name, choices: EnumValues(name), isOptional: newValue == null,
-            whyNoConstants: AssignerTypeWithoutConstants);
+        return new ValueSlot(name, AgentLabValueKind.Enum, newValue, defaultValue, enumName: name, choices: EnumValues(name), isOptional: newValue == null);
     }
 
     private static CommandDefinition Command(AgentLabActionSymbol action, HashSet<(string, int, string)> hexWords)

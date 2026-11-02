@@ -180,8 +180,8 @@ public sealed class ValueSlot
     public bool IsOptional { get; }
 
     /// <summary>
-    /// Whether a const's name can be written there: the compiler takes no const where a reference, an enum's value (a packet's setting, an
-    /// assigner's type), an attribute's number, the comparison or restart goes
+    /// Whether a const's name can be written there: the compiler takes no const where a reference, an attribute's number, the comparison or
+    /// restart goes. An enum's place (a packet's setting, an assigner's type) takes a const of a value of its enum
     /// </summary>
     public bool TakesConstants => WhyNoConstants == null;
 

@@ -83,7 +83,7 @@ public sealed class BlueprintGraphTests
         var packet = graph.Node(BlueprintNodeKey.Packet("ControlPacket_1"))!;
         Assert.Equal(1 + 19 + 23, packet.Pins.Count);
         var space = packet.Pins.Single(pin => pin.Key.Name == "setting:Space");
-        Assert.Equal((new BlueprintPinType(BlueprintPinKind.Enum, "Space"), BlueprintPinEditor.Choices, null, true, false),
+        Assert.Equal((new BlueprintPinType(BlueprintPinKind.Enum, "Space"), BlueprintPinEditor.Choices, null, true, true),
             (space.Type, space.Editor, space.Value, space.IsFolded, space.TakesConstants));
         Assert.Contains("CURRENT_SPACE", space.Choices);
         var moveSpeed = packet.Pins.Single(pin => pin.Key.Name == "data:MoveSpeed");
@@ -92,7 +92,7 @@ public sealed class BlueprintGraphTests
 
         var global = graph.Node(BlueprintNodeKey.Assigner(1))!;
         Assert.Equal(["out", "AssignType", "RefListIndex"], global.Pins.Select(pin => pin.Key.Name));
-        Assert.Equal(("GLOBAL_AGENT", false, "3", false), (global.Pins[1].Value, global.Pins[1].TakesConstants, global.Pins[2].Value, global.Pins[2].IsGrayed));
+        Assert.Equal(("GLOBAL_AGENT", true, "3", false), (global.Pins[1].Value, global.Pins[1].TakesConstants, global.Pins[2].Value, global.Pins[2].IsGrayed));
         Assert.True(graph.Node(BlueprintNodeKey.Assigner(0))!.Pins[2].IsGrayed);
 
         var speed = graph.Node(BlueprintNodeKey.Const("SPEED"))!;
@@ -197,8 +197,10 @@ public sealed class BlueprintGraphTests
         Assert.Null(graph.CanWire(Pin(BlueprintNodeKey.Assigner(1), "out"), Pin(BlueprintNodeKey.Behaviour, "assigner:0")));
 
         Assert.Equal("COUNT is an integer, blendTime takes a float", graph.CanWire(Pin(BlueprintNodeKey.Const("COUNT"), "out"), Pin(animation, "arg:1")));
-        Assert.Contains("no const there", graph.CanWire(Pin(BlueprintNodeKey.Const("COUNT"), "out"), Pin(BlueprintNodeKey.Packet("ControlPacket_1"), "setting:Space")));
-        Assert.Contains("no const there", graph.CanWire(Pin(BlueprintNodeKey.Const("COUNT"), "out"), Pin(BlueprintNodeKey.Assigner(0), "AssignType")));
+        Assert.Equal("COUNT is an integer, Space takes a value of Space", graph.CanWire(Pin(BlueprintNodeKey.Const("COUNT"), "out"),
+            Pin(BlueprintNodeKey.Packet("ControlPacket_1"), "setting:Space")));
+        Assert.Equal("COUNT is an integer, Assign type takes a value of AssignType", graph.CanWire(Pin(BlueprintNodeKey.Const("COUNT"), "out"),
+            Pin(BlueprintNodeKey.Assigner(0), "AssignType")));
         Assert.Contains("switch", graph.CanWire(Pin(BlueprintNodeKey.Const("COUNT"), "out"), Pin(BlueprintNodeKey.State("Idle"), "interrupting")));
         Assert.Equal("a condition doesn't take a command", graph.CanWire(Pin(animation, "out"), Pin(BlueprintNodeKey.State("Idle"), "section:2/condition")));
         Assert.Equal("Two inputs don't wire together", graph.CanWire(Pin(animation, "arg:1"), Pin(animation, "arg:2")));

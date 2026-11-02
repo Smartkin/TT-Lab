@@ -159,7 +159,7 @@ public class BehaviourNodeEditsTests
         Assert.True(definitions.Conditions.Count > 250);
 
         Assert.Equal(19, definitions.PacketSettings.Count);
-        Assert.Equal(("Space", AgentLabValueKind.Enum, "WORLD_SPACE", false), (definitions.PacketSettings[0].Name, definitions.PacketSettings[0].Kind,
+        Assert.Equal(("Space", AgentLabValueKind.Enum, "WORLD_SPACE", true), (definitions.PacketSettings[0].Name, definitions.PacketSettings[0].Kind,
             definitions.PacketSettings[0].NewValue, definitions.PacketSettings[0].TakesConstants));
         Assert.Contains("CURRENT_SPACE", definitions.PacketSettings[0].Choices);
         Assert.Equal((AgentLabValueKind.Bool, "false", true), (definitions.FindPacketSetting("Translates")!.Kind, definitions.FindPacketSetting("Translates")!.NewValue,
@@ -169,12 +169,20 @@ public class BehaviourNodeEditsTests
             definitions.FindPacketData("Selector")!.PropertyForm, definitions.FindPacketData("Selector")!.IsOptional, definitions.FindPacketData("Selector")!.NewValue));
         Assert.Equal(AgentLabValueKind.Float, definitions.FindPacketData("MoveSpeed")!.Kind);
         Assert.Equal(["ME", "LINKED_OBJECT", "GLOBAL_AGENT", "HUMAN_PLAYER", "ORIGINATOR"], definitions.FindAssignerField("AssignType")!.Choices);
-        Assert.False(definitions.FindAssignerField("AssignType")!.TakesConstants);
+        Assert.True(definitions.FindAssignerField("AssignType")!.TakesConstants);
         Assert.True(definitions.FindAssignerField("RefListIndex")!.TakesConstants);
         Assert.Equal(["0", "1", "3"], definitions.GraphPriority.Choices);
         Assert.False(definitions.Priority.TakesConstants);
         Assert.Contains("OnTouch", definitions.ObjectSlots);
         Assert.Equal("Space", definitions.EnumOf("WORLD_SPACE"));
+        // A const of an enum's value is typed by its enum: no two built-in enums share a value's name (a const of one would be refused,
+        // EnumOf finding none)
+        foreach (var enumeration in new[] { "Space", "Motion", "ContinuousRotate", "AccelerationFunction", "Axes", "AssignType", "AssignLocality", "AssignStatus",
+                     "AssignPreference", "ObjectBehaviourSlot", "InstanceType" })
+        {
+            Assert.All(definitions.EnumValues(enumeration)!, value => Assert.Equal(enumeration, definitions.EnumOf(value)));
+        }
+
         Assert.Same(definitions, AgentLabDefinitions.Of(Parse(Base)));
     }
 
@@ -294,8 +302,8 @@ public class BehaviourNodeEditsTests
         Refused(ValueSite.OfArgument("Idle", 1, 9, 0), "1", "has no");
 
         // Consts go where the compiler takes them and their kind is the place's
-        Refused(ValueSite.OfPacketSetting("ControlPacket_1", "Space"), "COUNT", "no const there");
-        Refused(ValueSite.OfAssignerField(1, "AssignType"), "COUNT", "no const there");
+        Refused(ValueSite.OfPacketSetting("ControlPacket_1", "Space"), "COUNT", "COUNT is an integer, Space takes a value of Space");
+        Refused(ValueSite.OfAssignerField(1, "AssignType"), "COUNT", "COUNT is an integer, AssignType takes a value of AssignType");
         Refused(ValueSite.Priority, "COUNT", "no const there");
         Refused(ValueSite.OfBody(ValueSiteKind.Restart, "Idle", 2), "COUNT", "no const there");
         Refused(ValueSite.OfArgument("Idle", 1, 0, 1), "COUNT", "COUNT is an integer, blendTime takes a float");
@@ -344,6 +352,49 @@ public class BehaviourNodeEditsTests
         Assert.Equal(ArgumentKind.Reference, uses.Behaviour!.States[0].Bodies[0].Commands[0].Arguments[3].Fields[0].Value.Kind);
         Assert.Equal(["field A/0/0/0.kind", "argument A/0/0/9", "argument A/0/0/10"], BehaviourEdits.ConstUses(uses, "N").Select(use => use.Site.ToString()));
         Assert.Equal(["field A/0/0/3.sounds0"], BehaviourEdits.ConstUses(uses, "system").Select(use => use.Site.ToString()));
+    }
+
+    // An enum's place (a packet's enum setting, an assigner's type) takes a const of a value of its enum, which compiles to the value's
+    // bytes; written out (unwired, the const taken out) it's the value again. A const of another enum or kind is refused naming both, and
+    // a const of an enum's value goes where no number goes
+    [Fact]
+    public void EnumPlacesTakeConstsOfTheirEnum()
+    {
+        var script = Parse(Base.Replace("   const COUNT = 3;\n", "   const COUNT = 3;\n   const PLACE = CURRENT_SPACE;\n   const WHO = HUMAN_PLAYER;\n"));
+        Assert.Equal(AgentLabValueKind.Enum, BehaviourEdits.ConstKind(script, "WHO", out var enumName));
+        Assert.Equal("AssignType", enumName);
+        var space = ValueSite.OfPacketSetting("ControlPacket_1", "Space");
+        var type = ValueSite.OfAssignerField(1, "AssignType");
+
+        var set = BehaviourEdits.SetValue(script, space, "PLACE");
+        Assert.Contains("      settings {\n         Space = PLACE;\n      }\n", set.NewText);
+        var both = BehaviourEdits.SetValue(set.NewScript, type, "WHO");
+        Assert.Contains("AssignType = WHO;", both.NewText);
+        var literal = BehaviourEdits.SetValue(BehaviourEdits.SetValue(script, space, "CURRENT_SPACE").NewScript, type, "HUMAN_PLAYER");
+        Assert.Equal(Compiled(literal.NewText), Compiled(both.NewText));
+
+        Assert.Contains("Space = CURRENT_SPACE;", BehaviourEdits.WriteConstValue(both.NewScript, space).NewText);
+        var removed = BehaviourEdits.RemoveConst(both.NewScript, "WHO").NewText;
+        Assert.Contains("AssignType = HUMAN_PLAYER;", removed);
+        Assert.DoesNotContain("const WHO", removed);
+
+        Refused(space, "WHO", "WHO is a value of AssignType, Space takes a value of Space");
+        Refused(ValueSite.OfPacketSetting("ControlPacket_1", "Motion"), "PLACE", "PLACE is a value of Space, Motion takes a value of Motion");
+        Refused(ValueSite.OfPacketSetting("ControlPacket_1", "Translates"), "PLACE", "PLACE is a value of Space, Translates takes true or false");
+        Refused(ValueSite.OfArgument("Idle", 1, 0, 1), "PLACE", "PLACE is a value of Space, blendTime takes a float");
+        Refused(ValueSite.OfConditionParameter("Walk", 0), "PLACE", "PLACE is a value of Space, counter takes an integer");
+        Refused(ValueSite.OfPacketData("ControlPacket_1", "MoveSpeed"), "PLACE", "PLACE is a value of Space, MoveSpeed takes a float");
+        // The comparison is syntax, attributes take literals
+        Refused(ValueSite.OfBody(ValueSiteKind.Comparison, "Walk", 0), "PLACE", "The comparison is > or <");
+        Refused(ValueSite.GraphPriority, "PLACE", "no const there");
+        // A const's value the uses don't take
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetConstValue(set.NewScript, "PLACE", "NO_MOTION"));
+
+        void Refused(ValueSite site, string value, string reason)
+        {
+            var error = Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetValue(script, site, value));
+            Assert.Contains(reason, error.Message);
+        }
     }
 
     [Fact]
