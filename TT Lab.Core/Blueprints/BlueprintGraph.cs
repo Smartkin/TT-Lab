@@ -189,6 +189,7 @@ internal sealed partial class BlueprintGraph
         return output.IsTagged && !input.IsTagged ? $"{constant} is a tagged {tagged}, {input.Label} takes a plain number" : null;
     }
 
+    // A pin type in the words the compiler's errors and the edits say a value of it in (AgentLabSymbolTableNodeVisitor.Described, see there)
     public static string Describe(BlueprintPinType type)
     {
         return type.Kind switch

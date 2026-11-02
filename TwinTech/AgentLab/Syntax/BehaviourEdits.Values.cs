@@ -431,6 +431,7 @@ public static partial class BehaviourEdits
         }
     }
 
+    // A value kind in the words the compiler's errors and the canvas say it in (AgentLabSymbolTableNodeVisitor.Described, see there)
     private static string Described(AgentLabValueKind? kind, string enumName)
     {
         return kind switch

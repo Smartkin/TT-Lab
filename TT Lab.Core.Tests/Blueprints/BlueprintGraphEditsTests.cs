@@ -203,6 +203,35 @@ public sealed class BlueprintGraphEditsTests
         Assert.Null(graph.CanWire(Out(BlueprintNodeKey.Const("SPEED")), Pin(Command("Idle", 1, 0), "arg:1")));
     }
 
+    // Where a const doesn't go the code, the edits and the canvas say so in the same words: each describes its own kinds (the compiler's
+    // types, the edits' value kinds, the pins' types), which have to keep in step
+    [Theory]
+    [InlineData("Space", "COUNT")]
+    [InlineData("Space", "SPEED")]
+    [InlineData("Space", "ON")]
+    [InlineData("Space", "MOVING")]
+    [InlineData("Motion", "PLACE")]
+    [InlineData("Translates", "PLACE")]
+    [InlineData("MoveSpeed", "PLACE")]
+    public void TheCodeTheEditsAndTheCanvasRefuseAConstAlike(string place, string constant)
+    {
+        var text = BlueprintScripts.Graph.Replace("   const COUNT = 3;\n", "   const COUNT = 3;\n   const ON = true;\n   const PLACE = CURRENT_SPACE;\n   const MOVING = SMOOTH_PATH;\n");
+        var isData = place == "MoveSpeed";
+        var written = text.Replace("      data {\n         MoveSpeed = 2.5;\n      }", isData
+            ? $"      data {{\n         MoveSpeed = {constant};\n      }}"
+            : $"      settings {{\n         {place} = {constant};\n      }}\n      data {{\n         MoveSpeed = 2.5;\n      }}");
+        Assert.NotEqual(text, written);
+        var compiled = AgentLabCompiler.Diagnose(written, BlueprintScripts.Definitions).FirstError?.Message;
+
+        var script = BlueprintScripts.Parse(text);
+        var site = isData ? ValueSite.OfPacketData("ControlPacket_1", place) : ValueSite.OfPacketSetting("ControlPacket_1", place);
+        var edited = Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetValue(script, site, constant)).Message;
+        var pin = Pin(BlueprintNodeKey.Packet("ControlPacket_1"), isData ? BlueprintGraph.DataPin(place) : BlueprintGraph.SettingPin(place));
+        var wired = BlueprintGraph.Of(script).CanWire(Out(BlueprintNodeKey.Const(constant)), pin);
+        Assert.NotNull(compiled);
+        Assert.Equal((compiled, compiled), (edited, wired));
+    }
+
     [Fact]
     public void ValuesAreTypedWhereTheyreWrittenAndConstsWiredIntoThem()
     {

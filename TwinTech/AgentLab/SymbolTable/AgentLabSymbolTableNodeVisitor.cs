@@ -209,7 +209,9 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         return IsType(type, nameof(AgentLabToken.TokenType.IntegerType)) || IsType(type, nameof(AgentLabToken.TokenType.FloatType));
     }
 
-    // What a type's value is, said in the errors of a value given where another kind goes
+    // What a type's value is, said in the errors of a value given where another kind goes. The edits say it of a value kind
+    // (BehaviourEdits.Described) and the canvas of a pin type (BlueprintGraph.Describe) in the same words, so a const refused anywhere reads
+    // alike; they aren't one, each has kinds the others don't (the compiler's types no hex words or angles, the pins the structure's)
     private static string Described(AgentLabSymbol type)
     {
         if (type is AgentLabEnumSymbol)
@@ -231,10 +233,15 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     // An enum's value given where a number goes (written there, or a const of one): its error names its enum and the place, at the value
     private static void CheckNoEnumValue(IAgentLabTreeNode value, AgentLabSymbol type, string place, string takes, AgentLabToken fallback)
     {
-        if (type is AgentLabEnumSymbol && value is ConstNode name)
+        if (EnumValueGiven(value, type, place, takes) is { } message)
         {
-            throw ErrorAt($"{name.Name} is {Described(type)}, {place} takes {takes}", value, fallback);
+            throw ErrorAt(message, value, fallback);
         }
+    }
+
+    private static string EnumValueGiven(IAgentLabTreeNode value, AgentLabSymbol type, string place, string takes)
+    {
+        return type is AgentLabEnumSymbol && value is ConstNode name ? $"{name.Name} is {Described(type)}, {place} takes {takes}" : null;
     }
 
     private Object VisitStartFromAttributeNode(IAgentLabTreeNode node)
@@ -579,9 +586,10 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
 
             var valueType = type.Name;
             var ok = field.IsBool ? valueType is nameof(AgentLabToken.TokenType.BooleanType) or nameof(AgentLabToken.TokenType.IntegerType) : valueType == nameof(AgentLabToken.TokenType.IntegerType);
-            if (!ok && type is AgentLabEnumSymbol && value is ConstNode given)
+            // At the field's name, like its other errors
+            if (!ok && EnumValueGiven(value, type, $"field {fieldName}", field.IsBool ? "true or false" : "an integer") is { } enumValue)
             {
-                throw new AgentLabSyntaxException($"{given.Name} is {Described(type)}, field {fieldName} takes {(field.IsBool ? "true or false" : "an integer")}", name);
+                throw new AgentLabSyntaxException(enumValue, name);
             }
 
             if (!ok)

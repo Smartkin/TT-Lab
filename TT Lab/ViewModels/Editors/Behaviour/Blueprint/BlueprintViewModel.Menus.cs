@@ -48,14 +48,9 @@ internal sealed partial class BlueprintViewModel
             BlueprintItemViewModel other => other,
             _ => null
         };
-        if (item == null || item.IsSelected)
+        if (item is { IsSelected: false })
         {
-            return;
-        }
-
-        foreach (var other in Items)
-        {
-            other.IsSelected = other == item;
+            SelectOnly([item]);
         }
     }
 
