@@ -719,7 +719,7 @@ public static partial class BehaviourEdits
 
     /// <summary>
     /// Gives the state a control packet: the decompiler's new packet (<see cref="AgentLabFormat.NewControlPacket"/>) declared right above
-    /// the state and <c>[ControlPacket(name)]</c>, <see cref="NewControlPacketName"/> when no name is given
+    /// the state and <c>[ControlPacket(name)]</c>, <see cref="NewControlPacketName(AgentLabScript, string)"/> when no name is given
     /// </summary>
     /// <exception cref="AgentLabEditException">The state has a control packet, or the name can't be a packet's</exception>
     public static ScriptChange AddControlPacket(AgentLabScript script, string state, string name = null)
@@ -771,7 +771,7 @@ public static partial class BehaviourEdits
 
     /// <summary>
     /// Gives the state a copy of the control packet it shares with other states: the declaration copied under a new name
-    /// (<see cref="NewControlPacketName"/> when none is given) right above the state, its <c>[ControlPacket]</c> naming the copy
+    /// (<see cref="NewControlPacketName(AgentLabScript, string)"/> when none is given) right above the state, its <c>[ControlPacket]</c> naming the copy
     /// </summary>
     /// <exception cref="AgentLabEditException">The state has no packet, no other state uses it, or the name can't be a packet's</exception>
     public static ScriptChange CopyControlPacket(AgentLabScript script, string state, string name = null)

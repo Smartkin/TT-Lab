@@ -269,9 +269,10 @@ public sealed class AgentLabDefinitions
         var settings = new List<ValueSlot>();
         foreach (var (name, value) in AgentLabFormat.PacketSettings(new TwinBehaviourControlPacket()))
         {
+            // A setting not written is a new packet's
             var slot = _enums.TryGetValue(name, out var values)
-                ? new ValueSlot(name, AgentLabValueKind.Enum, value, enumName: name, choices: values, whyNoConstants: SettingsWithoutConstants)
-                : new ValueSlot(name, AgentLabValueKind.Bool, value);
+                ? new ValueSlot(name, AgentLabValueKind.Enum, value, value, enumName: name, choices: values, whyNoConstants: SettingsWithoutConstants)
+                : new ValueSlot(name, AgentLabValueKind.Bool, value, value);
             _settings[name] = slot;
             settings.Add(slot);
         }

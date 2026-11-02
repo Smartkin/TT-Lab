@@ -18,9 +18,170 @@ namespace TT_Lab.Blueprints;
 // are rounded to whole pixels
 internal static class BlueprintAutoLayout
 {
+    // What MSAGL lays out of the behaviour's node with its assigners, the name no state has
+    internal const string BehaviourCluster = "#behaviour";
+
     public static BlueprintLayout Layout(BlueprintGraphShape shape)
     {
         return new BlueprintLayout { States = Positions(shape.States, shape.Links, shape.StartState) };
+    }
+
+    // The blueprint of nodes laid out from nothing: every node of the script placed, the loose ones aside (they keep theirs), frames and
+    // notes as they are. What unpacking writes and Auto-arrange makes
+    public static BlueprintLayout Layout(BlueprintGraph graph)
+    {
+        var layout = graph.Layout with { States = new Dictionary<string, BlueprintPoint>(), Nodes = new Dictionary<string, BlueprintPoint>() };
+        return layout.WithPositions(Arrange(graph));
+    }
+
+    // Where every node of the script goes (not the loose ones): MSAGL lays the behaviour's cluster (its node, its assigners left of it, the
+    // packets no state uses above it, the consts no other cluster has left of them) and every state's (its node, its bodies' conditions and
+    // commands in a column on its left, the packets it's the first to use above it, the consts first used in it left of the column) out left
+    // to right, the behaviour's first at (0, 0); every place on the grid
+    public static Dictionary<BlueprintNodeKey, BlueprintPoint> Arrange(BlueprintGraph graph)
+    {
+        var places = new Dictionary<BlueprintNodeKey, BlueprintPoint>();
+        if (graph.Node(BlueprintNodeKey.Behaviour) == null)
+        {
+            return places;
+        }
+
+        var clusters = Clusters(graph);
+        var shapes = clusters.Select(cluster => new BlueprintStateShape(cluster.Name, cluster.Width, cluster.Height)).ToList();
+        var links = new List<BlueprintLink>();
+        if (graph.WiresOf(new BlueprintPinKey(BlueprintNodeKey.Behaviour, BlueprintGraph.Start)).FirstOrDefault() is { } start)
+        {
+            links.Add(new BlueprintLink(BehaviourCluster, start.To.Node.Name));
+        }
+
+        foreach (var state in graph.States)
+        {
+            foreach (var section in state.Sections)
+            {
+                foreach (var wire in graph.WiresOf(new BlueprintPinKey(state.Key, BlueprintGraph.SectionPin(section.Index, "next"))))
+                {
+                    links.Add(new BlueprintLink(state.Key.Name, wire.To.Node.Name));
+                }
+            }
+        }
+
+        var origins = Positions(shapes, links, BehaviourCluster);
+        // The behaviour's node at (0, 0), what's laid out on its left left of it
+        var behaviour = clusters[0].Offsets[BlueprintNodeKey.Behaviour];
+        foreach (var cluster in clusters)
+        {
+            var origin = BlueprintMetrics.Snap(origins[cluster.Name]);
+            foreach (var (key, offset) in cluster.Offsets)
+            {
+                places[key] = new BlueprintPoint(origin.X + offset.X - behaviour.X, origin.Y + offset.Y - behaviour.Y);
+            }
+        }
+
+        return places;
+    }
+
+    // A node of the graph's script with what it's laid out by: its cluster's main node (the behaviour's or a state's)
+    internal static Dictionary<BlueprintNodeKey, BlueprintNodeKey> Anchors(BlueprintGraph graph)
+    {
+        var anchors = new Dictionary<BlueprintNodeKey, BlueprintNodeKey>();
+        foreach (var cluster in Clusters(graph))
+        {
+            foreach (var key in cluster.Offsets.Keys)
+            {
+                anchors[key] = cluster.Main;
+            }
+        }
+
+        return anchors;
+    }
+
+    private sealed class Cluster(string name, BlueprintNodeKey main)
+    {
+        public string Name { get; } = name;
+        public BlueprintNodeKey Main { get; } = main;
+        public Dictionary<BlueprintNodeKey, BlueprintPoint> Offsets { get; } = new();
+        public int Width { get; set; }
+        public int Height { get; set; }
+    }
+
+    private static List<Cluster> Clusters(BlueprintGraph graph)
+    {
+        // The cluster each node of the script is in: a state's column its state's, a packet its first user's, a const its first use's
+        var mainOf = new Dictionary<BlueprintNodeKey, BlueprintNodeKey>();
+        foreach (var node in graph.Nodes.Where(node => !node.IsLoose))
+        {
+            switch (node.Kind)
+            {
+                case BlueprintNodeKind.State:
+                    mainOf[node.Key] = node.Key;
+                    if (graph.WiresOf(new BlueprintPinKey(node.Key, BlueprintGraph.PacketPin)).FirstOrDefault() is { } packet)
+                    {
+                        mainOf.TryAdd(packet.From.Node, node.Key);
+                    }
+
+                    break;
+                case BlueprintNodeKind.Condition:
+                case BlueprintNodeKind.Command:
+                    mainOf[node.Key] = BlueprintNodeKey.State(node.Key.Name);
+                    break;
+                case BlueprintNodeKind.Behaviour:
+                case BlueprintNodeKind.Assigner:
+                    mainOf[node.Key] = BlueprintNodeKey.Behaviour;
+                    break;
+            }
+        }
+
+        foreach (var node in graph.Nodes.Where(node => !node.IsLoose && node.Kind != BlueprintNodeKind.Const))
+        {
+            foreach (var pin in node.AllPins)
+            {
+                foreach (var wire in graph.WiresOf(pin.Key).Where(wire => wire.To == pin.Key && wire.From.Node.Kind == BlueprintKeyKind.Const))
+                {
+                    if (mainOf.TryGetValue(node.Key, out var main))
+                    {
+                        mainOf.TryAdd(wire.From.Node, main);
+                    }
+                }
+            }
+        }
+
+        var clusters = new List<Cluster>();
+        foreach (var main in graph.Nodes.Where(node => node.Kind is BlueprintNodeKind.Behaviour or BlueprintNodeKind.State))
+        {
+            var members = graph.Nodes.Where(node => !node.IsLoose && node != main && mainOf.GetValueOrDefault(node.Key, BlueprintNodeKey.Behaviour) == main.Key).ToList();
+            var cluster = new Cluster(main.Kind == BlueprintNodeKind.Behaviour ? BehaviourCluster : main.Key.Name, main.Key);
+            Lay(cluster, main, members.Where(node => node.Kind == BlueprintNodeKind.Packet).ToList(), members.Where(node => node.Kind == BlueprintNodeKind.Const).ToList(),
+                members.Where(node => node.Kind is BlueprintNodeKind.Condition or BlueprintNodeKind.Command or BlueprintNodeKind.Assigner).ToList());
+            clusters.Add(cluster);
+        }
+
+        return clusters;
+    }
+
+    // From the left: the consts, the column (a state's conditions and commands, the behaviour's assigners), then the main node under its packets
+    private static void Lay(Cluster cluster, BlueprintNode main, List<BlueprintNode> packets, List<BlueprintNode> consts, List<BlueprintNode> column)
+    {
+        var columnX = consts.Count > 0 ? BlueprintMetrics.Width(BlueprintNodeKind.Const) + BlueprintMetrics.NodeGap : 0;
+        var columnWidth = column.Count > 0 ? column.Max(node => node.Width) : 0;
+        var mainX = columnX + (column.Count > 0 ? columnWidth + (main.Kind == BlueprintNodeKind.State ? BlueprintMetrics.ColumnGap : BlueprintMetrics.NodeGap) : 0);
+        var top = Stack(cluster, packets, mainX, 0);
+        cluster.Offsets[main.Key] = new BlueprintPoint(mainX, top);
+        var below = Math.Max(Stack(cluster, column, columnX, top), Stack(cluster, consts, 0, top)) - BlueprintMetrics.NodeGap;
+        cluster.Width = mainX + main.Width;
+        cluster.Height = Math.Max(Math.Max(top + main.Height, below), 1);
+    }
+
+    // The nodes one under another from the top given, each on the grid with a gap under it: where the next one would go
+    private static int Stack(Cluster cluster, List<BlueprintNode> nodes, int x, int top)
+    {
+        var y = top;
+        foreach (var node in nodes)
+        {
+            cluster.Offsets[node.Key] = new BlueprintPoint(x, y);
+            y = BlueprintMetrics.SnapUp(y + node.Height + BlueprintMetrics.NodeGap);
+        }
+
+        return y;
     }
 
     // The places of the states, the start at (0, 0); links from or to other states are passed over

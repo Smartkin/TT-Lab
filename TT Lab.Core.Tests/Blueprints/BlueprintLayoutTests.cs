@@ -425,6 +425,9 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
         var layout = new BlueprintLayout
         {
             States = new Dictionary<string, BlueprintPoint> { ["State_10"] = new(10, -20), ["State_2"] = new(-5, 7), ["Idle"] = new(0, 0) },
+            Nodes = new Dictionary<string, BlueprintPoint> { ["command:Idle/0/10"] = new(-400, 16), ["command:Idle/0/2"] = new(-400, 0), ["behaviour"] = new(-800, 0) },
+            Loose = [new BlueprintLooseNode("0b", BlueprintNodeKind.Command, "NextKey();", 32, 48), new BlueprintLooseNode("0c", BlueprintNodeKind.Assigner, "assigner = {\n}", 0, 0, true)],
+            Unfolded = ["state:Idle", "command:Idle/0/2"],
             Groups = [new BlueprintGroup("1f3a9c20", "Combat", -24, -56, 820, 420)],
             Comments = [new BlueprintComment("e5f6a7b8", "Waits for the player\nthen \"runs\"", 0, -120, 260), new BlueprintComment("0a", "", 1, 2, 0)]
         };
@@ -433,7 +436,7 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
 
         Assert.Equal("""
                      {
-                       "Format": 1,
+                       "Format": 2,
                        "States": {
                          "Idle": {
                            "X": 0,
@@ -447,6 +450,42 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
                            "X": 10,
                            "Y": -20
                          }
+                       },
+                       "Nodes": {
+                         "behaviour": {
+                           "X": -800,
+                           "Y": 0
+                         },
+                         "command:Idle/0/2": {
+                           "X": -400,
+                           "Y": 0
+                         },
+                         "command:Idle/0/10": {
+                           "X": -400,
+                           "Y": 16
+                         }
+                       },
+                       "Loose": [
+                         {
+                           "Id": "0b",
+                           "Kind": "Command",
+                           "Text": "NextKey();",
+                           "X": 32,
+                           "Y": 48,
+                           "Unfolded": false
+                         },
+                         {
+                           "Id": "0c",
+                           "Kind": "Assigner",
+                           "Text": "assigner = {\n}",
+                           "X": 0,
+                           "Y": 0,
+                           "Unfolded": true
+                         }
+                       ],
+                       "Unfolded": {
+                         "command:Idle/0/2": true,
+                         "state:Idle": true
                        },
                        "Groups": [
                          {
@@ -499,7 +538,13 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
 
     [Theory]
     [InlineData("""{ "States": {} }""", "no format")]
-    [InlineData("""{ "Format": 2 }""", "newer TT Lab")]
+    [InlineData("""{ "Format": 3 }""", "newer TT Lab")]
+    [InlineData("""{ "Format": 2, "Nodes": { "state:A": { "X": 0, "Y": 0 } } }""", "isn't a key")]
+    [InlineData("""{ "Format": 2, "Nodes": { "command:A/x/0": { "X": 0, "Y": 0 } } }""", "isn't a key")]
+    [InlineData("""{ "Format": 2, "Nodes": [] }""", "Nodes")]
+    [InlineData("""{ "Format": 2, "Loose": [ { "Id": "a", "Kind": "State", "Text": "", "X": 0, "Y": 0 } ] }""", "no kind a loose node is")]
+    [InlineData("""{ "Format": 2, "Loose": [ { "Id": "a", "Kind": "Command", "X": 0, "Y": 0 } ] }""", "no Text")]
+    [InlineData("""{ "Format": 2, "Unfolded": [] }""", "Unfolded")]
     [InlineData("""{ "Format": 0 }""", "no TT Lab writes")]
     [InlineData("""{ "Format": "1" }""", "no format")]
     [InlineData("""{ "Format": 1, "States": [] }""", "States")]
@@ -516,6 +561,23 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
     {
         var error = Assert.Throws<InvalidDataException>(() => BlueprintLayoutFile.Parse(text));
         Assert.Contains(reason, error.Message);
+    }
+
+    // The cards' format had the states' places, frames and notes: read, it has no other node's place
+    [Fact]
+    public void ALayoutOfTheCardsFormatReadsIntoItsStates()
+    {
+        var read = BlueprintLayoutFile.Parse("""
+                                             { "Format": 1, "States": { "Idle": { "X": 4, "Y": 8 } },
+                                               "Groups": [ { "Id": "g", "Title": "T", "X": 0, "Y": 0, "Width": 5, "Height": 5 } ], "Comments": [] }
+                                             """);
+
+        Assert.Equal(new BlueprintPoint(4, 8), read.PositionOf(BlueprintNodeKey.State("Idle")));
+        Assert.Empty(read.Nodes);
+        Assert.Empty(read.Loose);
+        Assert.Empty(read.Unfolded);
+        Assert.Single(read.Groups);
+        Assert.Contains("\"Format\": 2", BlueprintLayoutFile.ToText(read));
     }
 
     [Fact]
@@ -598,6 +660,48 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
         var withFrame = layout with { Groups = [new BlueprintGroup(layout.NewId(), "F", 0, 0, 1, 1)] };
         Assert.Matches("^[0-9a-f]{8}$", withFrame.Groups[0].Id);
         Assert.NotEqual(withFrame.Groups[0].Id, withFrame.NewId());
+    }
+
+    // The nodes' places by their keys, the loose nodes by their IDs and the nodes shown unfolded; layers keep the loose nodes by their IDs
+    [Fact]
+    public void NodesLooseNodesAndUnfoldingAreTheLayouts()
+    {
+        var command = BlueprintNodeKey.Command("Idle", 0, 1);
+        var layout = BlueprintLayout.Empty.WithPosition(command, new BlueprintPoint(16, 32)).WithPosition(BlueprintNodeKey.State("Idle"), new BlueprintPoint(64, 0))
+            .WithLoose(new BlueprintLooseNode("l1", BlueprintNodeKind.Condition, "IsCollidable()", 5, 6)).WithUnfolded(command, true)
+            .WithUnfolded(BlueprintNodeKey.Loose("l1"), true);
+
+        Assert.Equal(new BlueprintPoint(16, 32), layout.PositionOf(command));
+        Assert.Equal(new BlueprintPoint(64, 0), layout.PositionOf("Idle"));
+        Assert.Equal(new BlueprintPoint(5, 6), layout.PositionOf(BlueprintNodeKey.Loose("l1")));
+        Assert.True(layout.IsUnfolded(command) && layout.IsUnfolded(BlueprintNodeKey.Loose("l1")) && !layout.IsUnfolded(BlueprintNodeKey.Behaviour));
+        Assert.Equal(["command:Idle/0/1"], layout.Unfolded);
+        Assert.Same(layout, layout.WithPosition(command, new BlueprintPoint(16, 32)));
+        Assert.Same(layout, layout.WithUnfolded(command, true));
+        Assert.Same(layout, layout.WithLoose(layout.Loose[0]));
+        Assert.Equal(new BlueprintPoint(7, 8), layout.WithPosition(BlueprintNodeKey.Loose("l1"), new BlueprintPoint(7, 8)).FindLoose("l1")!.Place);
+        Assert.Null(layout.WithoutPosition(command).PositionOf(command));
+        Assert.Empty(layout.WithoutPosition(BlueprintNodeKey.Loose("l1")).Loose);
+        Assert.NotEqual(layout, layout.WithUnfolded(command, false));
+        Assert.Equal(layout, BlueprintLayoutFile.Parse(BlueprintLayoutFile.ToText(layout)));
+        Assert.Equal(layout.GetHashCode(), BlueprintLayoutFile.Parse(BlueprintLayoutFile.ToText(layout)).GetHashCode());
+        var kept = layout.WithNodesOnly(key => key.Name != "Idle");
+        Assert.Null(kept.PositionOf(command));
+        Assert.Empty(kept.Unfolded);
+        Assert.Same(kept, kept.WithNodesOnly(_ => true));
+        Assert.DoesNotContain(layout.NewId(), new[] { "l1" });
+
+        var rules = ListRules.For(typeof(BlueprintLayout));
+        var loose = rules.RuleOf(new JObject(), "Loose");
+        Assert.Equal((ListOverride.ByKey, "Id"), (loose!.Kind, loose.KeyProperty));
+        var below = layout;
+        var current = layout.WithLoose(new BlueprintLooseNode("l2", BlueprintNodeKind.Command, "NextKey();", 0, 0)).WithPosition(command, new BlueprintPoint(0, 0))
+            .WithUnfolded(BlueprintNodeKey.Behaviour, true);
+        var delta = LayerDiff.Of(BlueprintLayoutFile.ToJson(below), BlueprintLayoutFile.ToJson(current), rules);
+        Assert.Equal("l2", (string?)delta.Lists["Loose"].Add.Single()["Id"]);
+        var applied = BlueprintLayoutFile.ToJson(below);
+        LayerApply.Apply(applied, delta, rules);
+        Assert.Equal(current, BlueprintLayoutFile.FromJson(applied));
     }
 
     // A PAL disc has 1,841 graphs, laid out in parallel while it's unpacked (10 s at most more than without, section 6 of the plan), and

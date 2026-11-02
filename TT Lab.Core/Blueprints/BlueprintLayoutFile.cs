@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -9,22 +10,39 @@ using Newtonsoft.Json.Linq;
 namespace TT_Lab.Blueprints;
 
 // A behaviour graph's .blab file, its blueprint's layout next to its .lab. Written like the override files: indented with a line feed
-// after every line, the states in the natural order of their names, UTF-8 without a byte order mark, through a temporary file moved into
-// place, so a layout is always the same bytes. Reading text that isn't JSON is a JsonException, JSON that isn't a layout an
-// InvalidDataException saying where; what a layout doesn't have (another key) is passed over
+// after every line, the states and nodes in the natural order of their names, UTF-8 without a byte order mark, through a temporary file
+// moved into place, so a layout is always the same bytes. Reading text that isn't JSON is a JsonException, JSON that isn't a layout an
+// InvalidDataException saying where; what a layout doesn't have (another key) is passed over. Format 1 (the cards') had the states' places,
+// frames and notes; format 2 adds the other nodes' places by their keys, the loose nodes and the nodes shown unfolded
 internal static class BlueprintLayoutFile
 {
     public const string Extension = ".blab";
-    public const int CurrentFormat = 1;
+    public const int CurrentFormat = 2;
 
     private static readonly UTF8Encoding Utf8 = new(false);
 
     public static JObject ToJson(BlueprintLayout layout)
     {
-        var states = new JObject();
-        foreach (var (name, position) in layout.States)
+        var states = Places(layout.States);
+        var nodes = Places(layout.Nodes);
+        var loose = new JArray();
+        foreach (var node in layout.Loose)
         {
-            states[name] = new JObject { ["X"] = position.X, ["Y"] = position.Y };
+            loose.Add(new JObject
+            {
+                ["Id"] = node.Id,
+                ["Kind"] = node.Kind.ToString(),
+                ["Text"] = node.Text,
+                ["X"] = node.X,
+                ["Y"] = node.Y,
+                ["Unfolded"] = node.Unfolded
+            });
+        }
+
+        var unfolded = new JObject();
+        foreach (var key in layout.Unfolded)
+        {
+            unfolded[key] = true;
         }
 
         var groups = new JArray();
@@ -58,6 +76,9 @@ internal static class BlueprintLayoutFile
         {
             ["Format"] = CurrentFormat,
             ["States"] = states,
+            ["Nodes"] = nodes,
+            ["Loose"] = loose,
+            ["Unfolded"] = unfolded,
             ["Groups"] = groups,
             ["Comments"] = comments
         };
@@ -78,19 +99,34 @@ internal static class BlueprintLayoutFile
                 : $"A blueprint layout is of format {format}, which no TT Lab writes");
         }
 
-        var states = new Dictionary<string, BlueprintPoint>(StringComparer.Ordinal);
-        if (json["States"] is { } stateSection)
+        var states = PlacesOf(json, "States", "states", name => $"state {name}");
+        var nodes = PlacesOf(json, "Nodes", "nodes", key => BlueprintNodeKey.Parse(key) is { Kind: not (BlueprintKeyKind.State or BlueprintKeyKind.Loose) }
+            ? $"node {key}"
+            : throw new InvalidDataException($"A blueprint layout's node {key} isn't a key of a node it keeps a place of"));
+        var looseIds = new HashSet<string>(StringComparer.Ordinal);
+        var loose = new List<BlueprintLooseNode>();
+        foreach (var node in Elements(json, "Loose"))
         {
-            if (stateSection is not JObject stateObject)
+            var id = Id(node, "loose node", looseIds);
+            var where = $"loose node {id}";
+            if (!Enum.TryParse<BlueprintNodeKind>(Text(node, "Kind", where), out var kind) || kind is not (BlueprintNodeKind.Command or BlueprintNodeKind.Condition or BlueprintNodeKind.Assigner))
             {
-                throw new InvalidDataException("A blueprint layout's States isn't an object of the states' places");
+                throw new InvalidDataException($"The {where} of a blueprint layout is of no kind a loose node is (Command, Condition, Assigner)");
             }
 
-            foreach (var (name, place) in stateObject)
+            var unfoldedNode = node["Unfolded"] is JValue { Type: JTokenType.Boolean, Value: true };
+            loose.Add(new BlueprintLooseNode(id, kind, Text(node, "Text", where), Integer(node, "X", where), Integer(node, "Y", where), unfoldedNode));
+        }
+
+        var unfolded = new List<string>();
+        if (json["Unfolded"] is { } unfoldedSection)
+        {
+            if (unfoldedSection is not JObject unfoldedObject)
             {
-                var where = $"state {name}";
-                states[name] = new BlueprintPoint(Integer(place, "X", where), Integer(place, "Y", where));
+                throw new InvalidDataException("A blueprint layout's Unfolded isn't an object of the nodes shown unfolded");
             }
+
+            unfolded.AddRange(unfoldedObject.Properties().Where(property => property.Value is JValue { Type: JTokenType.Boolean, Value: true }).Select(property => property.Name));
         }
 
         var groupIds = new HashSet<string>(StringComparer.Ordinal);
@@ -113,7 +149,7 @@ internal static class BlueprintLayoutFile
                 Size(comment, "Width", where)));
         }
 
-        return new BlueprintLayout { States = states, Groups = groups, Comments = comments };
+        return new BlueprintLayout { States = states, Nodes = nodes, Loose = loose, Unfolded = unfolded, Groups = groups, Comments = comments };
     }
 
     public static string ToText(BlueprintLayout layout)
@@ -162,6 +198,39 @@ internal static class BlueprintLayoutFile
             File.Delete(temporary);
             throw;
         }
+    }
+
+    private static JObject Places(IReadOnlyDictionary<string, BlueprintPoint> places)
+    {
+        var json = new JObject();
+        foreach (var (name, position) in places)
+        {
+            json[name] = new JObject { ["X"] = position.X, ["Y"] = position.Y };
+        }
+
+        return json;
+    }
+
+    private static Dictionary<string, BlueprintPoint> PlacesOf(JObject json, string section, string what, Func<string, string> where)
+    {
+        var places = new Dictionary<string, BlueprintPoint>(StringComparer.Ordinal);
+        if (json[section] is not { } placeSection)
+        {
+            return places;
+        }
+
+        if (placeSection is not JObject placeObject)
+        {
+            throw new InvalidDataException($"A blueprint layout's {section} isn't an object of the {what}' places");
+        }
+
+        foreach (var (name, place) in placeObject)
+        {
+            var element = where(name);
+            places[name] = new BlueprintPoint(Integer(place, "X", element), Integer(place, "Y", element));
+        }
+
+        return places;
     }
 
     private static IEnumerable<JObject> Elements(JObject json, string section)
