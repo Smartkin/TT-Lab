@@ -506,6 +506,38 @@ public class BehaviourNodeEditsTests
         Assert.Throws<ArgumentException>(() => rename.Then(window));
     }
 
+    // A float is written the way its place reads it: the compiler takes hex for the integer's value in the body's values and a packet's
+    // data, for a raw word of any type in a tagged argument, and for the bits only in a plain float word of a command
+    [Fact]
+    public void FloatsAreWrittenTheWayTheirPlacesReadThem()
+    {
+        var script = Parse(Base);
+        string Written(ValueSite site, string value) => ValueSites.TextOf(BehaviourEdits.SetValue(script, site, value).NewScript, site)!;
+        ITwinBehaviourGraph Graph(ValueSite site, string value) => CompiledGraph(BehaviourEdits.SetValue(script, site, value).NewText);
+
+        var window = ValueSite.OfBody(ValueSiteKind.Window, "Idle", 2);
+        Assert.Equal("1E-35", Written(window, "1e-35"));
+        Assert.Equal(1e-35f, Graph(window, "1e-35").ScriptStates[0].Bodies[2].Condition.TimeWindow);
+        Assert.Equal("1.0", Written(window, "0x3F800000"));
+        Assert.Equal(1.0f, Graph(window, "0x3F800000").ScriptStates[0].Bodies[2].Condition.TimeWindow);
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetValue(script, window, "0x7FC00000"));
+        Assert.Equal("2.5", Written(ValueSite.OfPacketData("ControlPacket_1", "MoveSpeed"), "0x40200000"));
+        Assert.Equal("1E-35", Written(ValueSite.OfBody(ValueSiteKind.Threshold, "Walk", 0), "1e-35"));
+
+        var tagged = ValueSite.OfArgument("Idle", 1, 0, 1);
+        Assert.Equal("1E-35", Written(tagged, "1e-35"));
+        Assert.Equal(TaggedValue.FromFloat(1e-35f), Graph(tagged, "1e-35").ScriptStates[0].Bodies[1].Commands[0].Arguments[1]);
+        Assert.Equal("Raw(0x3F800000)", Written(tagged, "0x3F800000"));
+        Assert.Equal(0x3F800000u, Graph(tagged, "0x3F800000").ScriptStates[0].Bodies[1].Commands[0].Arguments[1]);
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetValue(script, tagged, "1e-40"));
+
+        var plain = ValueSite.OfArgument("Idle", 1, 0, 4);
+        Assert.Equal("0x0554AD2E", Written(plain, "1e-35"));
+        Assert.Equal(BitConverter.SingleToUInt32Bits(1e-35f), Graph(plain, "1e-35").ScriptStates[0].Bodies[1].Commands[0].Arguments[4]);
+        Assert.Equal("0x3F800000", Written(plain, "0x3F800000"));
+        Assert.Equal("2.0", Written(plain, "2"));
+    }
+
     // The game reads every starter's first assigner without counting them: the only one stays, and a starter of none doesn't compile
     [Fact]
     public void AStarterKeepsAnAssigner()
@@ -575,6 +607,19 @@ public class BehaviourNodeEditsTests
         var graph = result.Get<ITwinBehaviourGraph>();
         graph.SetID(12);
         return Convert.ToHexString(AgentLabFormatTests.Bytes(graph));
+    }
+
+    private static ITwinBehaviourGraph CompiledGraph(string script)
+    {
+        var graphs = new DefaultGraphResolver();
+        graphs.AddNewGraphRef("TEST", 12);
+        var result = AgentLabCompiler.Compile(script, new AgentLabCompiler.CompilerOptions
+        {
+            Command = new PS2CommandDesc(), CommandPack = new PS2CommandPackDesc(), State = new PS2StateDesc(), StateBody = new PS2StateBodyDesc(), Graph = new PS2GraphDesc(),
+            ActionDefinitionsFile = Definitions, Resolver = new DefaultCompilerResolver(graphs)
+        });
+        Assert.False(result.CompilerStatus.IsError, result.CompilerStatus.Message);
+        return result.Get<ITwinBehaviourGraph>();
     }
 
     private static void AssertSet(ValueSite site, string? value, string before, string after)

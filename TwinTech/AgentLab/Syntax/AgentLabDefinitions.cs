@@ -449,7 +449,7 @@ public sealed class AgentLabDefinitions
 
         return parameter.Type?.Name switch
         {
-            nameof(AgentLabToken.TokenType.FloatType) => new ValueSlot(parameter.Name, AgentLabValueKind.Float, "0.0", description: description),
+            nameof(AgentLabToken.TokenType.FloatType) => new ValueSlot(parameter.Name, AgentLabValueKind.Float, "0.0", description: description, takesBits: true),
             nameof(AgentLabToken.TokenType.IntegerType) when isHex => new ValueSlot(parameter.Name, AgentLabValueKind.Hex, "0x00000000", minimum: int.MinValue,
                 maximum: uint.MaxValue, description: description),
             nameof(AgentLabToken.TokenType.IntegerType) => new ValueSlot(parameter.Name, AgentLabValueKind.Int, "0", minimum: int.MinValue, maximum: uint.MaxValue,
