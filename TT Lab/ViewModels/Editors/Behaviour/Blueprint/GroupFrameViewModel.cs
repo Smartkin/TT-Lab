@@ -7,7 +7,7 @@ using TT_Lab.Blueprints;
 namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
 /// <summary>
-/// A frame of the layout: a titled area grouping the cards within it (membership is where they are), moved with them and resized
+/// A frame of the layout: a titled area grouping the nodes within it (membership is where they are), moved with them and resized
 /// </summary>
 internal sealed partial class GroupFrameViewModel : BlueprintItemViewModel
 {

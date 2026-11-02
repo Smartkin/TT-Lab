@@ -44,20 +44,42 @@ internal partial class BlueprintNodeView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        Follow(VisualRoot != null ? DataContext as BlueprintNodeViewModel : null);
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Follow(DataContext as BlueprintNodeViewModel);
+    }
+
+    // The canvas's node view models outlive a view taken out of the window: it stops hearing them
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        Follow(null);
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void Follow(BlueprintNodeViewModel? node)
+    {
+        if (_node == node)
+        {
+            return;
+        }
+
         if (_node != null)
         {
             _node.PropertyChanged -= OnNodeChanged;
             _node.Shown -= OnShown;
         }
 
-        _node = DataContext as BlueprintNodeViewModel;
-        if (_node != null)
+        _node = node;
+        if (node != null)
         {
-            _node.PropertyChanged += OnNodeChanged;
-            _node.Shown += OnShown;
+            node.PropertyChanged += OnNodeChanged;
+            node.Shown += OnShown;
+            OnShown();
         }
-
-        OnShown();
     }
 
     // A node the edit making it starts renaming (a state added) is laid out once it's renaming already

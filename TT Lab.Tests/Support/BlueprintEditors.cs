@@ -222,7 +222,7 @@ internal sealed class BlueprintEditors : IDisposable
     }
 
     // Until the view is loaded, which activates it, then its first frame: each time the jobs a frame waits for and a render, never the work
-    // left for when the UI thread is idle (Background priority, below Input: a blueprint's cards the canvas doesn't show), which Render does
+    // left for when the UI thread is idle (Background priority, below Input: a blueprint's nodes the canvas doesn't show), which Render does
     public static void RenderFirstFrame(Control view)
     {
         var watch = Stopwatch.StartNew();
@@ -298,6 +298,19 @@ internal sealed class BlueprintEditors : IDisposable
 
     // The nodes on the canvas, their views made or not yet
     public static IEnumerable<LazyNode> Nodes(Visual view) => view.GetVisualDescendants().OfType<LazyNode>();
+
+    // The wires Nodify draws
+    public static HashSet<BlueprintWireViewModel> DrawnWires(Visual view) =>
+        view.GetVisualDescendants().OfType<Connection>().Select(connection => (BlueprintWireViewModel)connection.DataContext!).ToHashSet();
+
+    // The wires the canvas draws: the ones whose curves can reach what it shows or a quarter of the view past it
+    public static HashSet<BlueprintWireViewModel> ReachableWires(BehaviourEditorView view)
+    {
+        var editor = view.Blueprint.Editor;
+        var shown = new Rect(editor.ViewportLocation, editor.ViewportSize);
+        var near = shown.Inflate(new Thickness(shown.Width / 4, shown.Height / 4));
+        return ((BlueprintViewModel)view.Blueprint.DataContext!).Connections.Where(wire => BlueprintView.CanReach(wire, near)).ToHashSet();
+    }
 
     public static ItemContainer ContainerOf(Visual view, object item) => Containers(view).Single(container => container.DataContext == item);
 
@@ -400,14 +413,6 @@ internal sealed class BlueprintEditors : IDisposable
     {
         view.Blueprint.Editor.ViewportLocation = new Point(area.X - 32, area.Y - 32);
         Render();
-    }
-
-    // A place of the canvas below the cards, away from the minimap
-    public Point CanvasPlace(BehaviourEditorView view)
-    {
-        Render();
-        var canvas = view.Blueprint.Editor;
-        return canvas.TranslatePoint(new Point(40, canvas.Bounds.Height - 40), Window)!.Value;
     }
 
     // The menu right clicking at the place opens, the one open before closed first

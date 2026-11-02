@@ -12,7 +12,7 @@
     <!-- The nodes' looks: styles here reach every node, row and pin once instead of every node's own -->
     <UserControl.Styles>
         <Style Selector="Border.blueprintNode">
-            <Setter Property="Background" Value="#FF26262E"/>
+            <Setter Property="Background" Value="{x:Static blueprint:BlueprintLook.NodeBodyBrush}"/>
             <Setter Property="CornerRadius" Value="4"/>
             <Setter Property="BorderBrush" Value="#FF3A3A46"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -96,9 +96,10 @@
             <Setter Property="BorderBrush" Value="Goldenrod"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
+        <!-- While a body is dragged by its handle, the body whose place it takes -->
         <Style Selector="Border.section.dropTarget">
             <Setter Property="BorderBrush" Value="#FF6E9BD6"/>
-            <Setter Property="BorderThickness" Value="0,2,0,0"/>
+            <Setter Property="BorderThickness" Value="2"/>
         </Style>
         <Style Selector="TextBlock.sectionTitle">
             <Setter Property="Foreground" Value="#FFE6E6EC"/>
@@ -199,7 +200,7 @@
             <Setter Property="StrokeDashArray" Value="4,3"/>
         </Style>
         <Style Selector="Border.searchList">
-            <Setter Property="Background" Value="#FF26262E"/>
+            <Setter Property="Background" Value="{x:Static blueprint:BlueprintLook.NodeBodyBrush}"/>
             <Setter Property="BorderBrush" Value="#FF50505E"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="3"/>
@@ -343,7 +344,6 @@
             <nodify:NodifyEditor x:Name="Editor"
                                  Background="Transparent"
                                  ItemsSource="{Binding Items}"
-                                 Connections="{Binding Connections}"
                                  PendingConnection="{Binding PendingConnection}"
                                  ItemsDragCompletedCommand="{Binding ItemsDragCompletedCommand}"
                                  ConnectionStartedCommand="{Binding StartWireCommand}"
@@ -380,8 +380,7 @@
                 </nodify:NodifyEditor.ConnectionTemplate>
                 <nodify:NodifyEditor.PendingConnectionTemplate>
                     <DataTemplate x:DataType="blueprint:PendingWireViewModel">
-                        <nodify:PendingConnection Source="{Binding Source, Mode=OneWayToSource}" Target="{Binding Target, Mode=OneWayToSource}"
-                                                  TargetAnchor="{Binding TargetAnchor, Mode=OneWayToSource}" Stroke="{Binding Brush}"
+                        <nodify:PendingConnection TargetAnchor="{Binding TargetAnchor, Mode=OneWayToSource}" Stroke="{Binding Brush}"
                                                   EnablePreview="True" AllowOnlyConnectors="True"/>
                     </DataTemplate>
                 </nodify:NodifyEditor.PendingConnectionTemplate>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using TT_Lab.AgentLab;
 using TT_Lab.Assets;
@@ -92,12 +93,12 @@ internal sealed partial class BlueprintViewModel
             kind = spec.Kind;
             if (spec.None is { } none)
             {
-                choices.Add(new BlueprintChoice(NoneWord, FormattableString.Invariant($"The value {none}: nothing"), NoneWord));
+                choices.Add(new BlueprintChoice(NoneWord, $"The value {Number(none)}: nothing", NoneWord));
             }
 
             if (spec.Any is { } any)
             {
-                choices.Add(new BlueprintChoice(AnyWord, FormattableString.Invariant($"The value {any}: every one"), AnyWord));
+                choices.Add(new BlueprintChoice(AnyWord, $"The value {Number(any)}: every one", AnyWord));
             }
         }
         else
@@ -107,6 +108,9 @@ internal sealed partial class BlueprintViewModel
 
         choices.AddRange(GetReferenceSuggestions(kind).Select(item => new BlueprintChoice(item.Text, item.Description, item.InsertText)));
         OpenChoices(new BlueprintChoicesViewModel(pin.Label, choices, choice => SetValue(pin, choice.Value)) { Pin = pin });
+
+        // In hex like the definitions write them
+        static string Number(long value) => value >= 0 ? $"0x{value:X}" : value.ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>

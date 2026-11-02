@@ -300,7 +300,7 @@ internal static class BlueprintAutoLayout
         var nodes = new Dictionary<string, MsaglNode>(StringComparer.Ordinal);
         foreach (var state in states)
         {
-            // MSAGL lays its layers out as rows from the top, so it gets the cards turned a quarter: a card's height across its layer
+            // MSAGL lays its layers out as rows from the top, so it gets the boxes turned a quarter: a box's height across its layer
             var node = new MsaglNode(CurveFactory.CreateRectangle(state.Height, state.Width, new MsaglPoint()));
             nodes.Add(state.Name, node);
             graph.Nodes.Add(node);

@@ -215,28 +215,26 @@ internal sealed partial class BlueprintPinViewModel : BlueprintRowViewModel
     internal void Show(BlueprintPin pin)
     {
         var old = _pin;
+        var watermark = Watermark;
         Pin = pin;
-        _toolTip = null;
         _isShowing = true;
         try
         {
+            // Every graph has pins of its own, and most show what they did: only what changed is told (a large graph's every pin told all of
+            // it took most of an edit's time)
             if (!ReferenceEquals(old, pin))
             {
-                this.RaisePropertyChanged(nameof(Label));
-                this.RaisePropertyChanged(nameof(Type));
-                this.RaisePropertyChanged(nameof(Brush));
-                this.RaisePropertyChanged(nameof(Shape));
-                this.RaisePropertyChanged(nameof(EditorKind));
-                this.RaisePropertyChanged(nameof(ShowsEditor));
-                this.RaisePropertyChanged(nameof(IsGrayed));
-                this.RaisePropertyChanged(nameof(CanBeProperty));
-                this.RaisePropertyChanged(nameof(ToolTip));
-                this.RaisePropertyChanged(nameof(Tip));
-                this.RaisePropertyChanged(nameof(IsArrow));
-                this.RaisePropertyChanged(nameof(IsSquare));
-                this.RaisePropertyChanged(nameof(IsCircle));
-                this.RaisePropertyChanged(nameof(PropertyLabel));
-                this.RaisePropertyChanged(nameof(ReferenceText));
+                Tell(old.Label != pin.Label, nameof(Label));
+                Tell(old.Type != pin.Type, nameof(Type), nameof(Brush), nameof(Shape), nameof(IsArrow), nameof(IsSquare), nameof(IsCircle));
+                Tell(old.Editor != pin.Editor, nameof(EditorKind), nameof(ShowsEditor));
+                Tell(old.IsGrayed != pin.IsGrayed, nameof(IsGrayed));
+                Tell(old.Slot?.PropertyForm != pin.Slot?.PropertyForm, nameof(CanBeProperty), nameof(PropertyLabel));
+                Tell(old.Value != pin.Value, nameof(ReferenceText));
+                if (_toolTip != null && MakeToolTip() is var tip && tip != _toolTip)
+                {
+                    _toolTip = tip;
+                    Tell(true, nameof(ToolTip), nameof(Tip));
+                }
             }
 
             var property = pin.IsProperty;
@@ -252,7 +250,7 @@ internal sealed partial class BlueprintPinViewModel : BlueprintRowViewModel
                 TypedError = null;
             }
 
-            this.RaisePropertyChanged(nameof(Watermark));
+            Tell(Watermark != watermark, nameof(Watermark));
             var isChecked = (pin.Value ?? pin.Slot?.DefaultValue) == "true";
             if (_isChecked != isChecked)
             {
@@ -280,6 +278,19 @@ internal sealed partial class BlueprintPinViewModel : BlueprintRowViewModel
         }
     }
 
+    private void Tell(bool changed, params string[] properties)
+    {
+        if (!changed)
+        {
+            return;
+        }
+
+        foreach (var property in properties)
+        {
+            this.RaisePropertyChanged(property);
+        }
+    }
+
     internal void ShowConnected(bool connected)
     {
         if (IsConnected == connected)
@@ -293,8 +304,7 @@ internal sealed partial class BlueprintPinViewModel : BlueprintRowViewModel
 
     internal void ShowProblems(IReadOnlyList<(string Message, bool IsError)>? problems)
     {
-        var text = problems == null || problems.Count == 0 ? null : string.Join("\n", problems.Select(problem => problem.Message));
-        var hasErrors = problems?.Any(problem => problem.IsError) == true;
+        var (text, hasErrors) = BlueprintProblems.Of(problems);
         if (text == Problems && hasErrors == HasErrors)
         {
             return;
@@ -430,7 +440,7 @@ internal sealed partial class BlueprintPinViewModel : BlueprintRowViewModel
 
         if (IsInput && !Pin.Type.IsStructural && HasConnector)
         {
-            text.Append('\n').Append(Pin.TakesConstants ? $"Takes a const of its type: drag a const's output onto it" : Pin.WhyNoConstants ?? "Takes no const");
+            text.Append('\n').Append(Pin.TakesConstants ? "Takes a const of its type: drag a const's output onto it" : Pin.WhyNoConstants ?? "Takes no const");
         }
 
         if (Pin.IsEmptySlot)

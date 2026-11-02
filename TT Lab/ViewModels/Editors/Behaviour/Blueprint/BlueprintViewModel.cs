@@ -137,12 +137,8 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
 
     public ReactiveCommand<object?, Unit> ItemsDragCompletedCommand { get; }
 
-    // What the view does of the canvas's commands: frame every node, bring an area into view
+    // What the view does of Fit: frame every node
     public event Action? FitRequested;
-
-    public event Action<Rect>? BringIntoViewRequested;
-
-    internal void BringIntoView(Rect area) => BringIntoViewRequested?.Invoke(area);
 
     // The script's error or a node, the place the code puts its caret at
     public event Action<int>? ShowInCodeRequested;

@@ -161,7 +161,9 @@ internal sealed partial class BlueprintNodeViewModel : BlueprintItemViewModel
 
         HeaderBrush = BlueprintLook.HeaderOf(node.Kind, node.IsLoose);
         Location = new Point(node.Place.X, node.Place.Y);
-        Size = new Size(node.Width, node.Height);
+        var size = new Size(node.Width, node.Height);
+        var anchorsMove = Size != size;
+        Size = size;
         if (IsRenaming && !CanRename)
         {
             IsRenaming = false;
@@ -178,6 +180,7 @@ internal sealed partial class BlueprintNodeViewModel : BlueprintItemViewModel
             else
             {
                 _pins[pin.Key.Name] = shown = new BlueprintPinViewModel(this, pin);
+                anchorsMove = true;
             }
 
             shown.ShowConnected(graph.WiresOf(pin.Key).Count > 0);
@@ -251,6 +254,7 @@ internal sealed partial class BlueprintNodeViewModel : BlueprintItemViewModel
                 }
             }
 
+            anchorsMove |= head.Condition != condition || head.Next != next;
             head.Show(section, condition, next!, node.Sections.Count);
             rows.Add(head);
             rows.AddRange(pins);
@@ -272,12 +276,19 @@ internal sealed partial class BlueprintNodeViewModel : BlueprintItemViewModel
         foreach (var gone in _pins.Keys.Where(name => !kept.Contains(name)).ToList())
         {
             _pins.Remove(gone);
+            anchorsMove = true;
         }
 
+        anchorsMove |= HeaderInput != input || HeaderOutput != output;
         HeaderInput = input;
         HeaderOutput = output;
-        SyncRows(rows);
-        Shown?.Invoke();
+        anchorsMove |= SyncRows(rows);
+        // Only a node whose size, rows or pins changed has its view's connectors work their anchors out again: the others' stay where they
+        // are, the container's moves Nodify follows
+        if (anchorsMove)
+        {
+            Shown?.Invoke();
+        }
     }
 
     // The title's tooltip: what the node is (a command's or condition's description) and what's wrong in it
@@ -285,8 +296,7 @@ internal sealed partial class BlueprintNodeViewModel : BlueprintItemViewModel
 
     internal void ShowProblems(IReadOnlyList<(string Message, bool IsError)>? problems)
     {
-        var text = problems == null || problems.Count == 0 ? null : string.Join("\n", problems.Select(problem => problem.Message));
-        var hasErrors = problems?.Any(problem => problem.IsError) == true;
+        var (text, hasErrors) = BlueprintProblems.Of(problems);
         if (text == Problems && hasErrors == HasErrors)
         {
             return;
@@ -367,12 +377,13 @@ internal sealed partial class BlueprintNodeViewModel : BlueprintItemViewModel
         return row;
     }
 
-    // The rows in their new order, only the ones that changed taken out and put in: a row's view stays while it does
-    private void SyncRows(List<BlueprintRowViewModel> rows)
+    // The rows in their new order, only the ones that changed taken out and put in: a row's view stays while it does. False when they're
+    // as they were
+    private bool SyncRows(List<BlueprintRowViewModel> rows)
     {
         if (Rows.SequenceEqual(rows))
         {
-            return;
+            return false;
         }
 
         var wanted = rows.ToHashSet();
@@ -401,6 +412,8 @@ internal sealed partial class BlueprintNodeViewModel : BlueprintItemViewModel
                 Rows.Insert(i, rows[i]);
             }
         }
+
+        return true;
     }
 
     private static string KindOf(BlueprintNode node)

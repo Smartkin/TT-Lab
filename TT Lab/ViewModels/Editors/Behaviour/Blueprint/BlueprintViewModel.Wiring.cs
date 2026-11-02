@@ -73,8 +73,8 @@ internal sealed partial class BlueprintViewModel
         }
     });
 
-    // A menu the canvas asks the view to open at a place of it (what a wire let go of over nothing offers)
-    public event Action<IReadOnlyList<BlueprintMenuItem?>, Point>? MenuRequested;
+    // A menu the canvas asks the view to open at the pointer (what a wire let go of over nothing offers)
+    public event Action<IReadOnlyList<BlueprintMenuItem?>>? MenuRequested;
 
     /// <summary>
     /// A wire dragged out of the pin: the pins it fits light up and the others dim. With Ctrl held (PressModifiers) it's the pin's wires
@@ -187,19 +187,19 @@ internal sealed partial class BlueprintViewModel
                     Apply(graph => BlueprintGraphEdits.AddCondition(graph, name, place, source.Key)), place));
                 return;
             case BlueprintPinKind.Assigner when source.IsInput:
-                RequestMenu(at, new BlueprintMenuItem("New assigner here", () => AddNode(graph => BlueprintGraphEdits.AddAssigner(graph, place, source.Key)))
+                RequestMenu(new BlueprintMenuItem("New assigner here", () => AddNode(graph => BlueprintGraphEdits.AddAssigner(graph, place, source.Key)))
                 {
                     ToolTip = "An assigner of the object itself, wired into the starter here"
                 });
                 return;
             case BlueprintPinKind.Packet when source.IsInput:
-                RequestMenu(at, new BlueprintMenuItem("New control packet here", () => AddNode(graph => BlueprintGraphEdits.AddPacket(graph, place, source.Key)))
+                RequestMenu(new BlueprintMenuItem("New control packet here", () => AddNode(graph => BlueprintGraphEdits.AddPacket(graph, place, source.Key)))
                 {
                     ToolTip = $"A control packet of {source.Node.Title}'s"
                 });
                 return;
             case BlueprintPinKind.Flow when !source.IsInput:
-                RequestMenu(at, new BlueprintMenuItem("New state here", () => AddWiredState(source, place))
+                RequestMenu(new BlueprintMenuItem("New state here", () => AddWiredState(source, place))
                 {
                     ToolTip = source.Key.Name == BlueprintGraph.Start ? "A state the behaviour starts in" : "A state the body goes to"
                 });
@@ -208,7 +208,7 @@ internal sealed partial class BlueprintViewModel
 
         if (pin.TakesConstants && !source.IsConnected && !pin.IsProperty)
         {
-            RequestMenu(at, new BlueprintMenuItem("Make a constant here", () => AddNode(graph => BlueprintGraphEdits.AddConst(graph, pin.Type, place, source.Key)))
+            RequestMenu(new BlueprintMenuItem("Make a constant here", () => AddNode(graph => BlueprintGraphEdits.AddConst(graph, pin.Type, place, source.Key)))
             {
                 ToolTip = $"A const of {pin.Label}'s value, wired into it"
             });
@@ -220,7 +220,7 @@ internal sealed partial class BlueprintViewModel
             : $"Nothing is wired: let go on a pin {BlueprintGraph.Describe(pin.Type)} fits, the lit ones";
     }
 
-    private void RequestMenu(Point at, params BlueprintMenuItem?[] items) => MenuRequested?.Invoke(items, at);
+    private void RequestMenu(params BlueprintMenuItem?[] items) => MenuRequested?.Invoke(items);
 
     // A new state at the place, the body's Next or the behaviour's Start wired to it, one step; its name typed over
     private void AddWiredState(BlueprintPinViewModel source, BlueprintPoint place)

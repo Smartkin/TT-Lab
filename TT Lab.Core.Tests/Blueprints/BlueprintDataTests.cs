@@ -254,7 +254,7 @@ public sealed class BlueprintDataTests : IDisposable
         Assert.Contains("Gone", BlueprintLayoutFile.Read(BlabOf(graph)).States.Keys);
     }
 
-    // Moving a card of a game's graph writes only the override's Sidecars: the script is the game's, so is the graph's ID and its data's
+    // Moving a node of a game's graph writes only the override's Sidecars: the script is the game's, so is the graph's ID and its data's
     // fingerprint, and the game's files stay as they were. Opened again, the graph has the layout moved
     [Fact]
     public void ALayoutOnlyEditOfAGamesGraphIsItsOverridesSidecars()

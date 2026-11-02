@@ -7,10 +7,10 @@ using TT_Lab.Util;
 
 namespace TT_Lab.Blueprints;
 
-// The top left corner of a node, card, frame or note on a blueprint's canvas, in its pixels, Y going down
+// The top left corner of a node, frame or note on a blueprint's canvas, in its pixels, Y going down
 internal readonly record struct BlueprintPoint(int X, int Y);
 
-// A frame grouping the cards that lie within it
+// A frame grouping the nodes that lie within it
 internal sealed record BlueprintGroup(string Id, string Title, int X, int Y, int Width, int Height);
 
 // A note on the canvas, as tall as its text

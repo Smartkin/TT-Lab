@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
@@ -28,9 +30,17 @@ internal partial class BlueprintView : UserControl
     // How long the nodes made while the UI thread is idle take at a time, the frame after it measuring them
     private static readonly TimeSpan IdleMaking = TimeSpan.FromMilliseconds(4);
     private const double HomeMargin = 32;
+    // How far a wire's curve can leave the box of its ends: sideways by up to half their distance across, at least 100 (Nodify's
+    // Connection.GetBezierControlPoints), with its arrow and stroke a little more every way
+    private const double WireReach = 100;
+    private const double WireMargin = 32;
 
     // The nodes whose views aren't made yet (LazyNode)
     private readonly List<LazyNode> _unmade = [];
+    // The canvas's wires Nodify draws: the ones whose curves can reach what it shows or a quarter of the view past it, the others once the
+    // view comes near them. Nodify makes a control of every wire it's given, which took most of a large graph's opening
+    private readonly ObservableCollection<BlueprintWireViewModel> _shownWires = [];
+    private readonly HashSet<BlueprintWireViewModel> _shown = [];
     private BlueprintViewModel? _canvas;
     private bool _makingLater;
     // The canvas opened on its home (the behaviour's node and the state it starts in) once it got its size
@@ -47,11 +57,15 @@ internal partial class BlueprintView : UserControl
     public BlueprintView()
     {
         InitializeComponent();
+        Editor.Connections = _shownWires;
         Editor.ViewportUpdated += (_, _) =>
         {
             ShowHomeFirst();
             MakeShownNodes();
+            ShowWires();
         };
+        // Wires' ends move with their nodes, which a layout pass places (a node moved, made or shown anew)
+        Editor.LayoutUpdated += (_, _) => ShowWires();
         Minimap.Zoom += (zoom, at) => Editor.ZoomAtPosition(zoom, at);
         // The canvas's keys (Fit, Home, F2, Delete, Ctrl+D) reach it once a click anywhere in it gave it the focus. They're no key bindings:
         // Avalonia hands those a key before the focused element, and Delete, F2 and Home typed into a name or a value took nodes out
@@ -76,9 +90,9 @@ internal partial class BlueprintView : UserControl
         {
             _canvas.FitRequested -= OnFitRequested;
             _canvas.HomeRequested -= OnHomeRequested;
-            _canvas.BringIntoViewRequested -= OnBringIntoViewRequested;
             _canvas.MenuRequested -= OnMenuRequested;
             _canvas.PropertyChanged -= OnCanvasChanged;
+            _canvas.Connections.CollectionChanged -= OnWiresChanged;
         }
 
         _canvas = DataContext as BlueprintViewModel;
@@ -87,12 +101,75 @@ internal partial class BlueprintView : UserControl
         {
             _canvas.FitRequested += OnFitRequested;
             _canvas.HomeRequested += OnHomeRequested;
-            _canvas.BringIntoViewRequested += OnBringIntoViewRequested;
             _canvas.MenuRequested += OnMenuRequested;
             _canvas.PropertyChanged += OnCanvasChanged;
+            _canvas.Connections.CollectionChanged += OnWiresChanged;
         }
 
+        ShowWires();
         ShowChoices();
+    }
+
+    private void OnWiresChanged(object? sender, NotifyCollectionChangedEventArgs e) => ShowWires();
+
+    // The wires whose curves can reach what the canvas shows, the ones that can't any more taken out; none until the canvas is laid out
+    private void ShowWires()
+    {
+        if (_canvas == null || ShownArea() is not { } shown)
+        {
+            _shownWires.Clear();
+            _shown.Clear();
+            return;
+        }
+
+        // Most layout passes change nothing of them: the wires are only gone over then
+        var near = shown.Inflate(new Thickness(shown.Width / 4, shown.Height / 4));
+        var reaching = 0;
+        foreach (var wire in _canvas.Connections)
+        {
+            var reaches = CanReach(wire, near);
+            if (reaches != _shown.Contains(wire))
+            {
+                reaching = -1;
+                break;
+            }
+
+            reaching += reaches ? 1 : 0;
+        }
+
+        if (reaching == _shown.Count)
+        {
+            return;
+        }
+
+        var wanted = _canvas.Connections.Where(wire => CanReach(wire, near)).ToHashSet();
+        for (var i = _shownWires.Count - 1; i >= 0; i--)
+        {
+            if (!wanted.Contains(_shownWires[i]))
+            {
+                _shown.Remove(_shownWires[i]);
+                _shownWires.RemoveAt(i);
+            }
+        }
+
+        foreach (var wire in _canvas.Connections)
+        {
+            if (wanted.Contains(wire) && _shown.Add(wire))
+            {
+                _shownWires.Add(wire);
+            }
+        }
+    }
+
+    // Whether the wire's curve can reach the area: the box of its ends, wider by how far the curve can leave them
+    internal static bool CanReach(BlueprintWireViewModel wire, Rect area)
+    {
+        var from = wire.From.Anchor;
+        var to = wire.To.Anchor;
+        var across = Math.Max(WireReach, Math.Abs(to.X - from.X) / 2) + WireMargin;
+        var box = new Rect(Math.Min(from.X, to.X) - across, Math.Min(from.Y, to.Y) - WireMargin, Math.Abs(to.X - from.X) + 2 * across,
+            Math.Abs(to.Y - from.Y) + 2 * WireMargin);
+        return box.Intersects(area);
     }
 
     /// <summary>
@@ -120,9 +197,6 @@ internal partial class BlueprintView : UserControl
     }
 
     internal void Forget(LazyNode node) => _unmade.Remove(node);
-
-    // The grid's place on the canvas of a point of the view
-    internal Point CanvasPointOf(Point viewPoint) => Editor.GetLocationInsideEditor(viewPoint, this);
 
     // The first time the canvas has its size it shows its home at its top left, a little in: the nodes the graph places above and left of
     // the behaviour's node otherwise hid what it starts with
@@ -224,8 +298,6 @@ internal partial class BlueprintView : UserControl
 
     private void OnFitRequested() => Editor.FitToScreen();
 
-    private void OnBringIntoViewRequested(Rect area) => Editor.BringIntoView(area);
-
     private void OnCanvasChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(BlueprintViewModel.Choices))
@@ -234,7 +306,7 @@ internal partial class BlueprintView : UserControl
         }
     }
 
-    // The searchable list the canvas opened: under its pin's box, else at its place of the canvas
+    // The searchable list the canvas opened: under its pin's box, else at its place of the canvas (the view's middle without one)
     private void ShowChoices()
     {
         if (_canvas?.Choices is not { } choices)
@@ -252,9 +324,10 @@ internal partial class BlueprintView : UserControl
         }
         else
         {
-            var place = choices.Place ?? default;
             var zoom = Editor.ViewportZoom;
-            var at = new Point((place.X - Editor.ViewportLocation.X) * zoom, (place.Y - Editor.ViewportLocation.Y) * zoom);
+            var at = choices.Place is { } place
+                ? new Point((place.X - Editor.ViewportLocation.X) * zoom, (place.Y - Editor.ViewportLocation.Y) * zoom)
+                : new Point(Editor.Bounds.Width / 2, Editor.Bounds.Height / 2);
             ChoicesPopup.PlacementTarget = Editor;
             ChoicesPopup.Placement = PlacementMode.AnchorAndGravity;
             ChoicesPopup.PlacementAnchor = PopupAnchor.TopLeft;
@@ -347,7 +420,7 @@ internal partial class BlueprintView : UserControl
     }
 
     // What a wire let go of over nothing offers, at the pointer
-    private void OnMenuRequested(IReadOnlyList<BlueprintMenuItem?> entries, Point at) => OpenMenu(entries, Editor);
+    private void OnMenuRequested(IReadOnlyList<BlueprintMenuItem?> entries) => OpenMenu(entries, Editor);
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {

@@ -43,6 +43,8 @@ internal static class BlueprintLook
     // What every node's body is drawn on
     public static readonly Color NodeBody = Color.FromRgb(0x26, 0x26, 0x2E);
 
+    public static readonly IBrush NodeBodyBrush = new ImmutableSolidColorBrush(NodeBody);
+
     private static readonly Dictionary<Color, IBrush> Brushes = new();
 
     public static Color ColourOf(BlueprintPinType type)

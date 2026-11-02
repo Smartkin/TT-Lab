@@ -19,6 +19,13 @@ internal abstract class BlueprintRowViewModel : ReactiveObject
     public BlueprintNodeViewModel Node { get; }
 }
 
+// What's wrong at a node, a pin or a body: its tooltip's lines, and whether any is an error (marked red, else amber)
+internal static class BlueprintProblems
+{
+    public static (string? Text, bool HasErrors) Of(IReadOnlyList<(string Message, bool IsError)>? problems) =>
+        problems == null || problems.Count == 0 ? (null, false) : (string.Join("\n", problems.Select(problem => problem.Message)), problems.Any(problem => problem.IsError));
+}
+
 /// <summary>
 /// A packed argument's name above its fields' pins
 /// </summary>
@@ -122,8 +129,7 @@ internal sealed partial class BlueprintSectionViewModel : BlueprintRowViewModel
 
     internal void ShowProblems(IReadOnlyList<(string Message, bool IsError)>? problems)
     {
-        var text = problems == null || problems.Count == 0 ? null : string.Join("\n", problems.Select(problem => problem.Message));
-        var hasErrors = problems?.Any(problem => problem.IsError) == true;
+        var (text, hasErrors) = BlueprintProblems.Of(problems);
         if (text == Problems && hasErrors == HasErrors)
         {
             return;

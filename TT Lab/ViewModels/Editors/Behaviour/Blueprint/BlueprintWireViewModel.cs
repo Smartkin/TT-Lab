@@ -39,15 +39,11 @@ internal sealed class BlueprintWireViewModel : ReactiveObject
 }
 
 /// <summary>
-/// A wire being dragged out of a pin: Nodify's pending connection tells the pin it started at, the one it's let go over and where its end is
-/// on the canvas, where a node it offers goes when it's let go of over nothing
+/// A wire being dragged out of a pin: Nodify's pending connection tells where its end is on the canvas, where a node it offers goes when it's
+/// let go of over nothing
 /// </summary>
 internal sealed partial class PendingWireViewModel : ReactiveObject
 {
-    public object? Source { get; set; }
-
-    public object? Target { get; set; }
-
     public Point TargetAnchor { get; set; }
 
     // The pin it's dragged from's colour

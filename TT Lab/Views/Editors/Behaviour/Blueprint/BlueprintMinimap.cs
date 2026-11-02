@@ -27,7 +27,7 @@ internal sealed class BlueprintMinimap : Control
 
     public static readonly StyledProperty<Size> ViewportSizeProperty = AvaloniaProperty.Register<BlueprintMinimap, Size>(nameof(ViewportSize));
 
-    private const double Margin = 32;
+    private const double AreaMargin = 32;
     private static readonly IBrush Ground = new ImmutableSolidColorBrush(Color.FromArgb(0xD0, 0x1B, 0x1B, 0x22));
     private static readonly IPen Edge = new ImmutablePen(new ImmutableSolidColorBrush(Color.FromRgb(0x50, 0x50, 0x5E)), 1);
     private static readonly IPen Shown = new ImmutablePen(new ImmutableSolidColorBrush(Color.FromRgb(0xE6, 0xE6, 0xEC)), 1);
@@ -194,7 +194,7 @@ internal sealed class BlueprintMinimap : Control
             area = area.Union(item.Bounds);
         }
 
-        area = area.Inflate(Margin);
+        area = area.Inflate(AreaMargin);
         var scale = Math.Min(size.Width / area.Width, size.Height / area.Height);
         var offset = new Point((size.Width - area.Width * scale) / 2 - area.X * scale, (size.Height - area.Height * scale) / 2 - area.Y * scale);
         return new Mapping(scale, offset);

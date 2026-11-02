@@ -5,7 +5,7 @@ using ReactiveUI.SourceGenerators;
 namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
 /// <summary>
-/// A card, frame or note on a blueprint's canvas: where its top left corner is, what the layout keeps (Nodify's container moves it, and
+/// A node, frame or note on a blueprint's canvas: where its top left corner is, what the layout keeps (Nodify's container moves it, and
 /// the drag's end writes it into the layout), how big it is and whether it's picked
 /// </summary>
 internal abstract partial class BlueprintItemViewModel : ReactiveObject
@@ -22,7 +22,7 @@ internal abstract partial class BlueprintItemViewModel : ReactiveObject
     [Reactive]
     private Point _location;
 
-    // A card's and a note's as the metrics work them out, a frame's its own
+    // A node's as the metrics work it out, a note's and a frame's their own
     [Reactive]
     private Size _size;
 

@@ -98,11 +98,29 @@ internal sealed partial class BlueprintViewModel
     // An edit of the graph shown made
     private bool Apply(BlueprintEdit edit)
     {
-        _applying = true;
+        // The gaps the refresh after it takes, never a later one's: an edit the session refuses leaves the gaps as they are
+        _gapsOfEdit = edit.Gaps;
         try
         {
-            _gapsOfEdit = edit.Gaps;
-            _session.Apply(edit);
+            _applying = true;
+            try
+            {
+                _session.Apply(edit);
+            }
+            finally
+            {
+                _applying = false;
+            }
+
+            Notice = null;
+            Hint = null;
+            // An edit of the gaps alone changes nothing of the document
+            if (_refreshDue || !ReferenceEquals(edit.Gaps, _gaps))
+            {
+                Refresh();
+            }
+
+            return true;
         }
         catch (AgentLabEditException e)
         {
@@ -111,18 +129,8 @@ internal sealed partial class BlueprintViewModel
         }
         finally
         {
-            _applying = false;
+            _gapsOfEdit = null;
         }
-
-        Notice = null;
-        // An edit of the gaps alone changes nothing of the document
-        if (_refreshDue || !ReferenceEquals(edit.Gaps, _gaps))
-        {
-            Refresh();
-        }
-
-        _gapsOfEdit = null;
-        return true;
     }
 
     // Whether a gesture can be made now: not while the script doesn't parse, of the graph of the script as it is (what's typed parsed first)
