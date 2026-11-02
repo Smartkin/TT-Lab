@@ -46,10 +46,10 @@ internal static class BlueprintAutoLayout
         return layout;
     }
 
-    // Where every node of the script goes (not the loose ones): MSAGL lays the behaviour's cluster (its node, its assigners left of it, the
-    // packets no state uses above it, the consts no other cluster has left of them) and every state's (its node, its bodies' conditions and
-    // commands in a column on its left, the packets it's the first to use above it, the consts first used in it left of the column) out left
-    // to right, the behaviour's first at (0, 0); every place on the grid
+    // Where every node of the script goes (not the loose ones): MSAGL lays the behaviour's cluster (its node, its assigners left of it under
+    // the packets no state uses, the consts no other cluster has left of them) and every state's (its node, its bodies' conditions and
+    // commands in a column on its left under the packets it's the first to use, the consts first used in it left of the column) out left to
+    // right, the behaviour's first at (0, 0); every place on the grid
     public static Dictionary<BlueprintNodeKey, BlueprintPoint> Arrange(BlueprintGraph graph)
     {
         var places = new Dictionary<BlueprintNodeKey, BlueprintPoint>();
@@ -170,26 +170,29 @@ internal static class BlueprintAutoLayout
         return clusters;
     }
 
-    // From the left: the consts, the column (a state's conditions and commands, the behaviour's assigners), then the main node under its packets
+    // From the left: the consts, the column (a state's conditions and commands, the behaviour's assigners) under the packets, then the main
+    // node. A packet's output is on its right and a state's Control packet pin on its left: the packets' right edges are where the column's
+    // gap to the main node starts, so their wires run right into the pin (over the state they looped back left across its title)
     private static void Lay(Cluster cluster, BlueprintNode main, List<BlueprintNode> packets, List<BlueprintNode> consts, List<BlueprintNode> column)
     {
         var columnX = consts.Count > 0 ? BlueprintMetrics.Width(BlueprintNodeKind.Const) + BlueprintMetrics.NodeGap : 0;
-        var columnWidth = column.Count > 0 ? column.Max(node => node.Width) : 0;
-        var mainX = columnX + (column.Count > 0 ? columnWidth + (main.Kind == BlueprintNodeKind.State ? BlueprintMetrics.ColumnGap : BlueprintMetrics.NodeGap) : 0);
-        var top = Stack(cluster, packets, mainX, 0);
-        cluster.Offsets[main.Key] = new BlueprintPoint(mainX, top);
-        var below = Math.Max(Stack(cluster, column, columnX, top), Stack(cluster, consts, 0, top)) - BlueprintMetrics.NodeGap;
+        var leftWidth = column.Concat(packets).Select(node => node.Width).DefaultIfEmpty(0).Max();
+        var gap = main.Kind == BlueprintNodeKind.State ? BlueprintMetrics.ColumnGap : BlueprintMetrics.NodeGap;
+        var mainX = columnX + (leftWidth > 0 ? leftWidth + gap : 0);
+        var top = Stack(cluster, packets, node => mainX - gap - node.Width, 0);
+        cluster.Offsets[main.Key] = new BlueprintPoint(mainX, 0);
+        var below = Math.Max(Stack(cluster, column, _ => columnX, top), Stack(cluster, consts, _ => 0, top)) - BlueprintMetrics.NodeGap;
         cluster.Width = mainX + main.Width;
-        cluster.Height = Math.Max(Math.Max(top + main.Height, below), 1);
+        cluster.Height = Math.Max(Math.Max(main.Height, below), 1);
     }
 
-    // The nodes one under another from the top given, each on the grid with a gap under it: where the next one would go
-    private static int Stack(Cluster cluster, List<BlueprintNode> nodes, int x, int top)
+    // The nodes one under another from the top given, each at its x on the grid with a gap under it: where the next one would go
+    private static int Stack(Cluster cluster, List<BlueprintNode> nodes, Func<BlueprintNode, int> x, int top)
     {
         var y = top;
         foreach (var node in nodes)
         {
-            cluster.Offsets[node.Key] = new BlueprintPoint(x, y);
+            cluster.Offsets[node.Key] = new BlueprintPoint(x(node), y);
             y = BlueprintMetrics.SnapUp(y + node.Height + BlueprintMetrics.NodeGap);
         }
 

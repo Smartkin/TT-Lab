@@ -269,9 +269,9 @@ public sealed class BlueprintGraphTests
         Assert.Null(BlueprintMetrics.PinOffset(animation, new BlueprintPinKey(animation.Key, "arg:3")));
     }
 
-    // MSAGL lays the behaviour's and the states' clusters out left to right: each state's conditions and commands in a column on its left,
-    // its packets above it, consts next to their first use, the assigners left of the behaviour; nothing overlaps, everything on the grid,
-    // the same every time
+    // MSAGL lays the behaviour's and the states' clusters out left to right: each state's conditions and commands in a column on its left
+    // under its packets, whose right edges are a column's gap left of it (their wires run right into its Control packet pin), consts next to
+    // their first use, the assigners left of the behaviour; nothing overlaps, everything on the grid, the same every time
     [Fact]
     public void AutoArrangeLaysTheClustersOut()
     {
@@ -290,8 +290,10 @@ public sealed class BlueprintGraphTests
                     At(BlueprintNodeKey.Command("Idle", 1, 0)).Y < At(BlueprintNodeKey.Command("Idle", 1, 1)).Y);
         var walk = At(BlueprintNodeKey.State("Walk"));
         Assert.True(walk.X > idle.X);
-        Assert.Equal(walk.X, At(BlueprintNodeKey.Packet("ControlPacket_1")).X);
-        Assert.True(At(BlueprintNodeKey.Packet("ControlPacket_1")).Y < walk.Y);
+        var packet = At(BlueprintNodeKey.Packet("ControlPacket_1"));
+        Assert.Equal(walk.X - BlueprintMetrics.ColumnGap, packet.X + BlueprintMetrics.Width(BlueprintNodeKind.Packet));
+        Assert.Equal(walk.Y, packet.Y);
+        Assert.True(packet.Y < At(BlueprintNodeKey.Condition("Walk", 0)).Y);
         // SPEED's first use is in Idle's column, COUNT's in Walk's
         Assert.True(At(BlueprintNodeKey.Const("SPEED")).X < At(BlueprintNodeKey.Command("Idle", 1, 0)).X && At(BlueprintNodeKey.Const("SPEED")).X > 0);
         Assert.True(At(BlueprintNodeKey.Const("COUNT")).X < At(BlueprintNodeKey.Condition("Walk", 0)).X && At(BlueprintNodeKey.Const("COUNT")).X > idle.X);
@@ -364,8 +366,9 @@ public sealed class BlueprintGraphTests
         var was = arranged.PositionOf(BlueprintNodeKey.Command("Walk", 0, 1))!.Value;
         var wasWalk = arranged.PositionOf(walkKey)!.Value;
         Assert.Equal(new BlueprintPoint(4000 + was.X - wasWalk.X, 3008 + was.Y - wasWalk.Y), command.Place);
-        Assert.Equal(new BlueprintPoint(4000, 3008 + arranged.PositionOf(BlueprintNodeKey.Packet("ControlPacket_1"))!.Value.Y - wasWalk.Y),
-            graph.Node(BlueprintNodeKey.Packet("ControlPacket_1"))!.Place);
+        var wasPacket = arranged.PositionOf(BlueprintNodeKey.Packet("ControlPacket_1"))!.Value;
+        Assert.Equal(new BlueprintPoint(4000 + wasPacket.X - wasWalk.X, 3008 + wasPacket.Y - wasWalk.Y), graph.Node(BlueprintNodeKey.Packet("ControlPacket_1"))!.Place);
+        Assert.True(graph.Node(BlueprintNodeKey.Packet("ControlPacket_1"))!.Place.X + BlueprintMetrics.Width(BlueprintNodeKind.Packet) < walk.Place.X);
 
         // In the way of a node placed, it goes down past it (what the user placed may overlap, that's theirs)
         var blocker = arranged.WithPosition(BlueprintNodeKey.Command("Walk", 0, 0), arranged.PositionOf(BlueprintNodeKey.Command("Walk", 0, 1))!.Value)
