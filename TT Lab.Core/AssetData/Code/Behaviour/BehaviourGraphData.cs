@@ -100,11 +100,6 @@ internal class BehaviourGraphData : AbstractAssetData, ISidecarData
     /// </summary>
     internal static BlueprintLayout LayoutOf(string script, string? definitions = null) =>
         BlueprintAutoLayout.Layout(BlueprintGraph.Of(AgentLabScript.Parse(script, definitions ?? TT_Lab.Project.ProjectAgentLab.GamePs2), place: false));
-
-    /// <summary>
-    /// A script's blueprint of cards laid out from nothing, the states alone: what the card canvas lays out
-    /// </summary>
-    internal static BlueprintLayout CardLayoutOf(string script) => BlueprintAutoLayout.Layout(BlueprintGraphShape.Of(AgentLabScript.Parse(script)));
     
     public BehaviourGraphData(IAsset asset) : base(asset)
     {

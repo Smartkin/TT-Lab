@@ -18,8 +18,7 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
         ["chain"] = Layout(("State_0", 0, 0), ("State_1", 422, -32), ("State_2", 843, 15), ("State_3", 1265, 73)),
         ["branches"] = Layout(("A", 420, 81), ("B", 420, 222), ("C", 420, -61), ("D", 840, 31), ("E", 840, -100), ("Start", 0, 0)),
         ["unreached"] = Layout(("State_0", 0, 0), ("State_1", 420, 76), ("State_2", 840, 76), ("State_3", 1260, 76), ("State_4", 1680, 0)),
-        ["unlinked"] = Layout(("A", 0, 0), ("B", 0, 184), ("C", 0, 353), ("D", 0, 458)),
-        ["script"] = Layout(("Attack", 843, 49), ("Chase", 421, -8), ("Done", 0, 378), ("Idle", 0, 0))
+        ["unlinked"] = Layout(("A", 0, 0), ("B", 0, 184), ("C", 0, 353), ("D", 0, 458))
     };
 
     public static TheoryData<string> GoldenShapes() => new(BlueprintShapes.Golden.Keys);
@@ -28,7 +27,7 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
     [MemberData(nameof(GoldenShapes))]
     public void LayoutsAreTheGoldenOnes(string shape)
     {
-        Assert.Equal(GoldenLayouts[shape], BlueprintLayoutFile.ToText(BlueprintAutoLayout.Layout(BlueprintShapes.Golden[shape])));
+        Assert.Equal(GoldenLayouts[shape], BlueprintLayoutFile.ToText(BlueprintShapes.Golden[shape].Layout()));
     }
 
     // MSAGL keeps dictionaries of its objects, whose hash codes come from a sequence of the thread: the layouts mustn't depend on what was
@@ -78,7 +77,7 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
         Assert.Equal(serial, onAnotherThread);
         GC.KeepAlive(churn);
 
-        static string Text(BlueprintGraphShape shape) => BlueprintLayoutFile.ToText(BlueprintAutoLayout.Layout(shape));
+        static string Text(LayoutShape shape) => BlueprintLayoutFile.ToText(shape.Layout());
     }
 
     // The layout goes right from the start, which no state is left of (some may share its column: states nothing reaches), the states no
@@ -90,14 +89,14 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
         for (var i = 0; i < 200; i++)
         {
             var shape = BlueprintShapes.Random(random);
-            var layout = BlueprintAutoLayout.Layout(shape);
+            var layout = shape.Layout();
             Assert.Equal(new BlueprintPoint(0, 0), layout.PositionOf(shape.StartState!));
             Assert.All(layout.States.Values, position => Assert.True(position.X >= 0, $"{position} is left of the start"));
             Assert.Equal(shape.States.Select(state => state.Name).Order(StringComparer.Ordinal), layout.States.Keys.Order(StringComparer.Ordinal));
         }
 
         var chain = BlueprintShapes.Golden["chain"];
-        var xs = chain.States.Select(state => BlueprintAutoLayout.Layout(chain).PositionOf(state.Name)!.Value.X).ToList();
+        var xs = chain.States.Select(state => chain.Layout().PositionOf(state.Name)!.Value.X).ToList();
         Assert.Equal(xs.Order(), xs);
         Assert.Equal(xs.Count, xs.Distinct().Count());
     }
@@ -108,7 +107,7 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
     {
         var shape = BlueprintShapes.Shape("Start", [("A", 100), ("B", 100), ("C", 100), ("Start", 80), ("Lone", 50)], ("A", "B"), ("B", "C"), ("Start", "Start"));
 
-        var layout = BlueprintAutoLayout.Layout(shape);
+        var layout = shape.Layout();
 
         Assert.Equal(new BlueprintPoint(0, 0), layout.PositionOf("Start"));
         var below = new[] { "A", "B", "C", "Lone" }.Select(name => layout.PositionOf(name)!.Value).ToList();
@@ -118,19 +117,19 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void CardsDontOverlap()
+    public void BoxesDontOverlap()
     {
         var random = new Random(11);
         for (var i = 0; i < 200; i++)
         {
             var shape = BlueprintShapes.Random(random);
-            var layout = BlueprintAutoLayout.Layout(shape);
-            var cards = shape.States.Select(state => (state.Name, Position: layout.PositionOf(state.Name)!.Value, state.Width, state.Height)).ToList();
-            for (var a = 0; a < cards.Count; a++)
+            var layout = shape.Layout();
+            var boxes = shape.States.Select(state => (state.Name, Position: layout.PositionOf(state.Name)!.Value, state.Width, state.Height)).ToList();
+            for (var a = 0; a < boxes.Count; a++)
             {
-                for (var b = a + 1; b < cards.Count; b++)
+                for (var b = a + 1; b < boxes.Count; b++)
                 {
-                    Assert.False(Overlap(cards[a], cards[b]), $"{cards[a].Name} and {cards[b].Name} overlap in shape {i}");
+                    Assert.False(Overlap(boxes[a], boxes[b]), $"{boxes[a].Name} and {boxes[b].Name} overlap in shape {i}");
                 }
             }
         }
@@ -138,14 +137,14 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
 
     // A jump to its own state and several from a state to another move nothing
     [Fact]
-    public void LoopsAndRepeatedJumpsDontMoveCards()
+    public void LoopsAndRepeatedJumpsDontMoveBoxes()
     {
         var plain = BlueprintShapes.Shape("A", [("A", 100), ("B", 100), ("C", 100)], ("A", "B"), ("B", "C"));
         var repeated = BlueprintShapes.Shape("A", [("A", 100), ("B", 100), ("C", 100)], ("A", "A"), ("A", "B"), ("A", "B"), ("B", "B"), ("B", "C"), ("C", "C"));
 
-        Assert.Equal(BlueprintAutoLayout.Layout(plain), BlueprintAutoLayout.Layout(repeated));
-        Assert.Equal(new BlueprintPoint(0, 0), BlueprintAutoLayout.Layout(BlueprintShapes.Shape(null, [("Only", 50)])).PositionOf("Only"));
-        Assert.Empty(BlueprintAutoLayout.Layout(BlueprintGraphShape.Empty).States);
+        Assert.Equal(plain.Layout(), repeated.Layout());
+        Assert.Equal(new BlueprintPoint(0, 0), BlueprintShapes.Shape(null, [("Only", 50)]).Layout().PositionOf("Only"));
+        Assert.Empty(BlueprintAutoLayout.Positions([], [], null));
     }
 
     // The columns below are only for what MSAGL can't lay out, which none of these is: loops, repeated jumps, a start in a cycle or jumping
@@ -170,7 +169,7 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
 
         var columns = BlueprintAutoLayout.Columns(shape.States, shape.Links, shape.StartState!);
 
-        const int column = BlueprintMetrics.CardWidth + BlueprintMetrics.LayerSeparation;
+        const int column = BlueprintShapes.Width + BlueprintMetrics.LayerSeparation;
         Assert.Equal(new BlueprintPoint(0, 0), columns["State_0"]);
         Assert.Equal(new BlueprintPoint(column, 0), columns["State_4"]);
         Assert.Equal(new BlueprintPoint(2 * column, 0), columns["State_1"]);
@@ -179,196 +178,7 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void ScriptsAreShapedByTheirStatesAndExecutes()
-    {
-        var shape = BlueprintShapes.Golden["script"];
-
-        Assert.Equal(["Idle", "Chase", "Attack", "Done"], shape.States.Select(state => state.Name));
-        Assert.All(shape.States, state => Assert.Equal(BlueprintMetrics.CardWidth, state.Width));
-        // An execute to a state there isn't goes nowhere, a jump to its own state is kept
-        Assert.Equal([new BlueprintLink("Idle", "Chase"), new BlueprintLink("Idle", "Idle"), new BlueprintLink("Chase", "Idle"), new BlueprintLink("Chase", "Attack"),
-            new BlueprintLink("Attack", "Chase")], shape.Links);
-        Assert.Equal("Idle", shape.StartState);
-
-        // Two states of a name are one card, its bodies' jumps both's; a [StartFrom] of no state starts from the first
-        var twice = BlueprintGraphShape.Of(AgentLabScript.Parse("""
-                                                                [StartFrom(Missing)]
-                                                                behaviour B {
-                                                                   state A() {
-                                                                      else {
-                                                                         execute C;
-                                                                      }
-                                                                   }
-                                                                   state C() {
-                                                                   }
-                                                                   state A() {
-                                                                      else {
-                                                                         execute A;
-                                                                      }
-                                                                   }
-                                                                }
-                                                                """));
-        Assert.Equal(["A", "C"], twice.States.Select(state => state.Name));
-        Assert.Equal([new BlueprintLink("A", "C"), new BlueprintLink("A", "A")], twice.Links);
-        Assert.Equal("A", twice.StartState);
-
-        // Nothing of a script that doesn't parse or isn't a behaviour graph
-        Assert.Same(BlueprintGraphShape.Empty, BlueprintGraphShape.Of(AgentLabScript.Parse("behaviour B { state A() {")));
-        Assert.Same(BlueprintGraphShape.Empty, BlueprintGraphShape.Of(AgentLabScript.Parse("DestroyMe();")));
-        Assert.Same(BlueprintGraphShape.Empty, BlueprintGraphShape.Of(AgentLabScript.Parse("behaviour B {\n}\n")));
-    }
-
-    [Fact]
-    public void ShapesRefuseWhatTheyCantLayOut()
-    {
-        Assert.Throws<ArgumentException>(() => BlueprintShapes.Shape(null, [("A", 50), ("A", 60)]));
-        Assert.Throws<ArgumentException>(() => BlueprintShapes.Shape(null, [("A", 50)], ("A", "B")));
-        Assert.Throws<ArgumentException>(() => BlueprintShapes.Shape("B", [("A", 50)]));
-        Assert.Throws<ArgumentException>(() => BlueprintShapes.Shape(null, [("A", 0)]));
-        Assert.Equal("A", BlueprintShapes.Shape(null, [("A", 50), ("B", 50)]).StartState);
-        Assert.Null(BlueprintGraphShape.Empty.StartState);
-    }
-
-    // The cards are as tall as what they show: the header, a chip line, the packet, at most 3 lines of comments, and a row per body of its
-    // head, chips and at most 4 command lines and a "+N more"; a state without bodies says it ends the behaviour
-    [Fact]
-    public void CardsAreAsTallAsWhatTheyShow()
-    {
-        var script = AgentLabScript.Parse("""
-                                          behaviour B {
-                                             // One
-                                             // Two
-                                             // Three
-                                             // Four
-                                             [ControlPacket(P)]
-                                             state Full(COM_X) {
-                                                if IsCollidable() > 0.5 {
-                                                   DestroyMe();
-                                                   DestroyMe();
-                                                   DestroyMe();
-                                                   DestroyMe();
-                                                   DestroyMe();
-                                                }
-                                                else {
-                                                   DestroyMe();
-                                                }
-                                             }
-                                             state Plain() {
-                                             }
-                                          }
-                                          """);
-        var full = script.Behaviour!.FindState("Full")!;
-        var plain = script.Behaviour!.FindState("Plain")!;
-
-        const int row = BlueprintMetrics.RowHeadHeight + BlueprintMetrics.RowChipsHeight + BlueprintMetrics.RowPadding;
-        Assert.Equal(row + 5 * BlueprintMetrics.CommandLineHeight, BlueprintMetrics.RowHeight(full.Bodies[0]));
-        Assert.Equal(row + BlueprintMetrics.CommandLineHeight, BlueprintMetrics.RowHeight(full.Bodies[1]));
-        // Where the rows start, which a card not made yet puts its pins by
-        Assert.Equal(BlueprintMetrics.CardPadding + BlueprintMetrics.HeaderHeight + BlueprintMetrics.ChipLineHeight + BlueprintMetrics.PacketLineHeight +
-                     3 * BlueprintMetrics.DescriptionLineHeight, BlueprintMetrics.RowsTop(full));
-        Assert.Equal(BlueprintMetrics.CardPadding + BlueprintMetrics.HeaderHeight + BlueprintMetrics.EndsLineHeight, BlueprintMetrics.RowsTop(plain));
-        Assert.Equal(2 * BlueprintMetrics.CardPadding + BlueprintMetrics.HeaderHeight + BlueprintMetrics.ChipLineHeight + BlueprintMetrics.PacketLineHeight +
-                     3 * BlueprintMetrics.DescriptionLineHeight + 2 * row + 6 * BlueprintMetrics.CommandLineHeight + BlueprintMetrics.RowSpacing,
-            BlueprintMetrics.CardHeight(full));
-        Assert.Equal(2 * BlueprintMetrics.CardPadding + BlueprintMetrics.HeaderHeight + BlueprintMetrics.EndsLineHeight, BlueprintMetrics.CardHeight(plain));
-        Assert.Equal([0, 1, 4, 5, 5], new[] { 0, 1, 4, 5, 300 }.Select(BlueprintMetrics.CommandLines));
-        Assert.All(BlueprintShapes.Golden["script"].States, state => Assert.Equal(0, state.Height % 2));
-    }
-
-    [Fact]
-    public void MissingStatesGoNextToTheirNeighbours()
-    {
-        var shape = BlueprintShapes.Shape("A", [("A", 100), ("B", 100), ("C", 100), ("D", 60), ("E", 80), ("F", 40)],
-            ("A", "B"), ("B", "C"), ("D", "A"), ("C", "C"), ("C", "A"));
-        var layout = new BlueprintLayout
-        {
-            States = new Dictionary<string, BlueprintPoint> { ["A"] = new(0, 0), ["C"] = new(840, 0), ["Gone"] = new(0, 140), ["F"] = new(-300, -300) }
-        };
-
-        var placed = BlueprintPlacement.PlaceMissing(shape, layout);
-
-        // The layout's own places stay, what it has of states there aren't is no obstacle
-        Assert.Equal(new BlueprintPoint(0, 0), placed.PositionOf("A"));
-        Assert.Equal(new BlueprintPoint(840, 0), placed.PositionOf("C"));
-        Assert.Equal(new BlueprintPoint(0, 140), placed.PositionOf("Gone"));
-        // Right of the first placed state jumping to it
-        Assert.Equal(new BlueprintPoint(BlueprintMetrics.CardWidth + BlueprintMetrics.LayerSeparation, 0), placed.PositionOf("B"));
-        // Left of the first placed state it jumps to
-        Assert.Equal(new BlueprintPoint(-BlueprintMetrics.CardWidth - BlueprintMetrics.LayerSeparation, 0), placed.PositionOf("D"));
-        // Linked to nothing placed: below everything, at the left of what's placed (by then D too)
-        Assert.Equal(new BlueprintPoint(-BlueprintMetrics.CardWidth - BlueprintMetrics.LayerSeparation, 100 + BlueprintMetrics.LayerSeparation), placed.PositionOf("E"));
-
-        // The same again: nothing of it is kept
-        Assert.Equal(placed, BlueprintPlacement.PlaceMissing(shape, layout));
-        Assert.Same(placed, BlueprintPlacement.PlaceMissing(shape, placed));
-    }
-
-    // A card that would be closer to another than the cards of a column goes down past it, and past the ones below it
-    [Fact]
-    public void MissingStatesAreNudgedDownPastCardsInTheirWay()
-    {
-        var shape = BlueprintShapes.Shape("A", [("A", 100), ("B", 100), ("C", 100), ("D", 50)], ("A", "B"), ("A", "D"));
-        var column = BlueprintMetrics.CardWidth + BlueprintMetrics.LayerSeparation;
-        var layout = new BlueprintLayout
-        {
-            States = new Dictionary<string, BlueprintPoint> { ["A"] = new(0, 0), ["B"] = new(column, 10), ["C"] = new(column + 50, 160) }
-        };
-
-        var placed = BlueprintPlacement.PlaceMissing(shape, layout);
-
-        Assert.Equal(new BlueprintPoint(column, 160 + 100 + BlueprintMetrics.NodeSeparation), placed.PositionOf("D"));
-    }
-
-    [Fact]
-    public void MoreThanHalfMissingAreLaidOutTogetherBelow()
-    {
-        var shape = BlueprintShapes.Golden["chain"];
-        var layout = new BlueprintLayout { States = new Dictionary<string, BlueprintPoint> { ["State_3"] = new(500, 500) } };
-
-        var placed = BlueprintPlacement.PlaceMissing(shape, layout);
-
-        // The missing ones as the engine lays them out from the start, their top left corner under the placed card
-        var alone = BlueprintAutoLayout.Positions(shape.States.Take(3).ToList(), shape.Links.Where(link => link.To != "State_3").ToList(), "State_0");
-        var left = alone.Values.Min(position => position.X);
-        var top = alone.Values.Min(position => position.Y);
-        Assert.Equal(new BlueprintPoint(500, 500), placed.PositionOf("State_3"));
-        foreach (var (name, position) in alone)
-        {
-            Assert.Equal(new BlueprintPoint(position.X - left + 500, position.Y - top + 500 + 64 + BlueprintMetrics.LayerSeparation), placed.PositionOf(name));
-        }
-
-        // Every state missing: the layout from nothing
-        Assert.Equal(BlueprintAutoLayout.Layout(shape), BlueprintPlacement.PlaceMissing(shape, BlueprintLayout.Empty));
-        // Exactly half missing go one by one
-        var half = new BlueprintLayout { States = new Dictionary<string, BlueprintPoint> { ["State_0"] = new(0, 0), ["State_1"] = new(420, 0) } };
-        Assert.Equal(new BlueprintPoint(840, 0), BlueprintPlacement.PlaceMissing(shape, half).PositionOf("State_2"));
-    }
-
-    [Fact]
-    public void PlacedCardsDontOverlap()
-    {
-        var random = new Random(5);
-        for (var i = 0; i < 100; i++)
-        {
-            var shape = BlueprintShapes.Random(random, random.Next(4, 30));
-            var full = BlueprintAutoLayout.Layout(shape);
-            // Some states placed, some missing
-            var kept = full.States.Where(_ => random.NextDouble() < 0.7).ToDictionary();
-            var placed = BlueprintPlacement.PlaceMissing(shape, new BlueprintLayout { States = kept });
-
-            var cards = shape.States.Select(state => (state.Name, Position: placed.PositionOf(state.Name)!.Value, state.Width, state.Height)).ToList();
-            for (var a = 0; a < cards.Count; a++)
-            {
-                for (var b = a + 1; b < cards.Count; b++)
-                {
-                    Assert.False(Overlap(cards[a], cards[b]), $"{cards[a].Name} and {cards[b].Name} overlap in shape {i}");
-                }
-            }
-        }
-    }
-
-    [Fact]
-    public void ARenameTypedInTheCodeKeepsItsCard()
+    public void ARenameTypedInTheCodeKeepsItsPlace()
     {
         var before = AgentLabScript.Parse(Graph("State_0", "State_1", "State_2"));
         var layout = new BlueprintLayout
@@ -712,15 +522,15 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
         var random = new Random(3);
         var shapes = Enumerable.Range(0, 1841).Select(_ => BlueprintShapes.Random(random)).ToList();
         var largest = BlueprintShapes.Random(new Random(4), 59);
-        BlueprintAutoLayout.Layout(largest);
+        largest.Layout();
 
         var watch = Stopwatch.StartNew();
-        BlueprintAutoLayout.Layout(largest);
+        largest.Layout();
         var largestTime = watch.Elapsed;
         watch.Restart();
         foreach (var shape in shapes)
         {
-            BlueprintAutoLayout.Layout(shape);
+            shape.Layout();
         }
 
         var allTime = watch.Elapsed;

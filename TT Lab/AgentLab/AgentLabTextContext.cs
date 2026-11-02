@@ -6,10 +6,10 @@ using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 
 namespace TT_Lab.AgentLab;
 
-// Where an editor's text is in a behaviour script: the script's text before it and after it. A blueprint's field shows a part of the script
-// (a condition, a value, a command line), and its completion, hover hints and navigation are the whole script's at that place
-// (AgentLabCodeCompletion, AgentLabHoverHints and AgentLabNavigation take one): they work on the prefix, the editor's text and the suffix,
-// and map their places back. The places of new elements are what the blueprint's edits (BehaviourEdits) make of the script
+// Where an editor's text is in a behaviour script: the script's text before it and after it. An editor of a part of the script (a condition,
+// a value, a command line) has the completion, hover hints and navigation of the whole script at that place (AgentLabCodeCompletion,
+// AgentLabHoverHints and AgentLabNavigation take one): they work on the prefix, the editor's text and the suffix, and map their places back.
+// The places of new elements are what the script's edits (BehaviourEdits) make of it
 internal sealed class AgentLabTextContext
 {
     // What a body has besides commands, which an editor of commands doesn't write
@@ -120,26 +120,6 @@ internal sealed class AgentLabTextContext
 
         var change = BehaviourEdits.SetBodyValue(script, state, body, value, "0");
         return Of(change.NewScript, ValueOf(BodyOf(change.NewScript, state, body), value)!);
-    }
-
-    // The condition's call of an 'if' body put into the state, where the blueprint's edit puts it (BehaviourEdits.AddBody, after its last body)
-    public static AgentLabTextContext ForNewBody(AgentLabScript script, string state)
-    {
-        var change = BehaviourEdits.AddBody(script, state, BodyKind.If, Placeholder);
-        return Of(change.NewScript, StateOf(change.NewScript, state).Bodies[^1].Condition!);
-    }
-
-    // The object slot a state runs, [UseObjectSlot(slot)]: where it's written, else where the blueprint's edit writes it
-    // (BehaviourEdits.SetObjectSlot)
-    public static AgentLabTextContext ForObjectSlot(AgentLabScript script, string state)
-    {
-        if (StateOf(script, state).ObjectSlot?.ValueSpan is { } span)
-        {
-            return Around(script.Text, span);
-        }
-
-        var change = BehaviourEdits.SetObjectSlot(script, state, Placeholder);
-        return Around(change.NewText, StateOf(change.NewScript, state).ObjectSlot!.ValueSpan!.Value);
     }
 
     private static StateSyntax StateOf(AgentLabScript script, string state) =>

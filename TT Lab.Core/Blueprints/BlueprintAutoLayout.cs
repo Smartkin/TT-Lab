@@ -11,6 +11,12 @@ using MsaglPoint = Microsoft.Msagl.Core.Geometry.Point;
 
 namespace TT_Lab.Blueprints;
 
+// What MSAGL lays out: a box of a name (a state's or behaviour's cluster) and its size
+internal sealed record BlueprintStateShape(string Name, int Width, int Height);
+
+// A jump from a box to another (a body's execute, the behaviour's start)
+internal readonly record struct BlueprintLink(string From, string To);
+
 // A blueprint laid out from nothing: MSAGL's layered layout, its layers the columns going right from the start state's, the first (the
 // start at 0, 0), and below them the states no jump connects to the start's, laid out the same way. The same shape is the same layout in
 // every process and on every thread (unpacking a disc twice gives the same files): MSAGL is given everything in the shape's order with its
@@ -20,11 +26,6 @@ internal static class BlueprintAutoLayout
 {
     // What MSAGL lays out of the behaviour's node with its assigners, the name no state has
     internal const string BehaviourCluster = "#behaviour";
-
-    public static BlueprintLayout Layout(BlueprintGraphShape shape)
-    {
-        return new BlueprintLayout { States = Positions(shape.States, shape.Links, shape.StartState) };
-    }
 
     // The blueprint of nodes laid out from nothing: every node of the script placed, the loose ones in a row under them in their order,
     // frames and notes as they are. What unpacking writes and Auto-arrange makes
