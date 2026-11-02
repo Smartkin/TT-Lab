@@ -143,7 +143,24 @@ internal sealed partial class BlueprintGraph
             return input.WhyNoConstants ?? $"{input.Label} takes no const";
         }
 
-        return output.Type == input.Type ? null : $"{constant.Title} is {Describe(output.Type)}, {input.Label} takes {Describe(input.Type)}";
+        return WhyNotConstInto(constant.Title, output, input);
+    }
+
+    // Why a const's value doesn't go into an input, null when it does: one of its type, a tagged literal's only where a tagged argument goes
+    internal static string? WhyNotConstInto(string constant, BlueprintPin output, BlueprintPin input)
+    {
+        if (output.Type != input.Type)
+        {
+            return $"{constant} is {Describe(output.Type)}, {input.Label} takes {Describe(input.Type)}";
+        }
+
+        var tagged = output.Type.Kind switch
+        {
+            BlueprintPinKind.Int => "integer",
+            BlueprintPinKind.Angle => "angle",
+            _ => "float"
+        };
+        return output.IsTagged && !input.IsTagged ? $"{constant} is a tagged {tagged}, {input.Label} takes a plain number" : null;
     }
 
     public static string Describe(BlueprintPinType type)

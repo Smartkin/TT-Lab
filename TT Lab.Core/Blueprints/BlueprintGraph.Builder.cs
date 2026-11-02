@@ -27,6 +27,9 @@ internal sealed partial class BlueprintGraph
     internal const string ConstValue = "value";
 
     private const string NoConstOnSwitch = "A switch takes no const";
+    private const string CompletionValuesUnread = "The game never reads a completion body's threshold, window or weight";
+    private const string WeightNotWritten = "Not written: the game weighs the body by one over its threshold";
+    private const string RefListIndexUnread = "The game reads RefListIndex only for a GLOBAL_AGENT assigner";
     private const string NoConstOnReference = "A reference takes no const: name what it refers to";
 
     internal static string AssignerPin(int place) => $"assigner:{place.ToString(CultureInfo.InvariantCulture)}";
@@ -65,6 +68,7 @@ internal sealed partial class BlueprintGraph
         private readonly List<BlueprintNode> _nodes = [];
         private readonly List<BlueprintWire> _wires = [];
         private readonly Dictionary<string, BlueprintPinType> _consts = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _taggedConsts = new(StringComparer.Ordinal);
 
         public (List<BlueprintNode> Nodes, List<BlueprintWire> Wires) Build()
         {
@@ -76,6 +80,10 @@ internal sealed partial class BlueprintGraph
             foreach (var constant in behaviour.Consts)
             {
                 _consts.TryAdd(constant.Name, BlueprintPinType.Of(BehaviourEdits.ConstKind(script, constant.Name, out var enumName), enumName));
+                if (BehaviourEdits.IsTaggedConst(script, constant.Name))
+                {
+                    _taggedConsts.Add(constant.Name);
+                }
             }
 
             _nodes.Add(BehaviourNode(behaviour));
@@ -117,12 +125,13 @@ internal sealed partial class BlueprintGraph
                 _nodes.Add(LooseNode(loose));
             }
 
-            // The values naming consts are wired to them
+            // The values naming consts are wired to them, marked where the const isn't of the pin's type
+            var constOutputs = _nodes.Where(node => node.Kind == BlueprintNodeKind.Const).ToDictionary(node => node.Title, node => node.Pins[1]);
             foreach (var pin in _nodes.SelectMany(node => node.AllPins))
             {
-                if (pin.Site != null && pin.TakesConstants && pin.Value != null && _consts.ContainsKey(pin.Value))
+                if (pin.Site != null && pin.TakesConstants && pin.Value != null && constOutputs.TryGetValue(pin.Value, out var output))
                 {
-                    _wires.Add(new BlueprintWire(new BlueprintPinKey(BlueprintNodeKey.Const(pin.Value), Out), pin.Key));
+                    _wires.Add(new BlueprintWire(output.Key, pin.Key) { Mismatch = WhyNotConstInto(pin.Value, output, pin) });
                 }
             }
 
@@ -160,7 +169,7 @@ internal sealed partial class BlueprintGraph
                 var type = ValueSites.TextOf(source, ValueSite.OfAssignerField(assigner, "AssignType"));
                 pins.Add(Value(key, "AssignType", "Assign type", source, ValueSite.OfAssignerField(assigner, "AssignType"), unfolded));
                 pins.Add(Value(key, "RefListIndex", "RefListIndex", source, ValueSite.OfAssignerField(assigner, "RefListIndex"), unfolded,
-                    grayed: type != "GLOBAL_AGENT"));
+                    whyGrayed: type != "GLOBAL_AGENT" ? RefListIndexUnread : null));
             }
 
             return new BlueprintNode
@@ -184,7 +193,7 @@ internal sealed partial class BlueprintGraph
             return new BlueprintNode
             {
                 Key = key, Kind = BlueprintNodeKind.Const, Title = constant.Name, Span = constant.Span, IsUnfolded = true,
-                Pins = [value, Structural(key, Out, constant.Name, BlueprintPinDirection.Out, type, int.MaxValue)]
+                Pins = [value, Structural(key, Out, constant.Name, BlueprintPinDirection.Out, type, int.MaxValue, tagged: _taggedConsts.Contains(constant.Name))]
             };
         }
 
@@ -270,11 +279,14 @@ internal sealed partial class BlueprintGraph
                     section: index));
             }
 
+            // The game never reads a completion body's values (RunBody reads none of it), kept where they're written
+            var unread = body.Kind == BodyKind.Completion ? CompletionValuesUnread : null;
             pins.Add(Value(state, SectionPin(index, "threshold"), "Threshold", script, ValueSite.OfBody(ValueSiteKind.Threshold, syntax.Name, index), unfolded,
-                section: index));
-            pins.Add(Value(state, SectionPin(index, "window"), "Window", script, ValueSite.OfBody(ValueSiteKind.Window, syntax.Name, index), unfolded, section: index));
+                section: index, whyGrayed: unread));
+            pins.Add(Value(state, SectionPin(index, "window"), "Window", script, ValueSite.OfBody(ValueSiteKind.Window, syntax.Name, index), unfolded, section: index,
+                whyGrayed: unread));
             pins.Add(Value(state, SectionPin(index, "weight"), "Weight", script, ValueSite.OfBody(ValueSiteKind.Weight, syntax.Name, index), unfolded, section: index,
-                grayed: body.Weight == null));
+                whyGrayed: unread ?? (body.Weight == null ? WeightNotWritten : null)));
             pins.Add(Value(state, SectionPin(index, "restart"), "Restart", script, ValueSite.OfBody(ValueSiteKind.Restart, syntax.Name, index), unfolded,
                 section: index));
             pins.AddRange(ListPins(state, syntax.Name, index, body.Commands.Count, BlueprintPinType.Command, place => CommandPin(index, place), index));
@@ -408,7 +420,7 @@ internal sealed partial class BlueprintGraph
         private int PlaceOf(string? state, int body, int element) => element + gaps.Count(gap => gap.State == state && gap.Body == body && gap.Before <= element);
 
         private BlueprintPin Value(BlueprintNodeKey node, string name, string label, AgentLabScript source, ValueSite site, bool unfolded, int section = -1,
-            string? group = null, ValueSlot? slot = null, bool grayed = false)
+            string? group = null, ValueSlot? slot = null, string? whyGrayed = null)
         {
             var value = ValueSites.TextOf(source, site);
             slot ??= ValueSites.SlotOf(source, site);
@@ -419,7 +431,8 @@ internal sealed partial class BlueprintGraph
             {
                 Key = new BlueprintPinKey(node, name), Label = label, Direction = BlueprintPinDirection.In, Type = type, Editor = slot == null ? BlueprintPinEditor.Text : EditorOf(slot),
                 Section = section, Group = group, Description = slot?.Description, Site = site, Slot = slot, Value = value, NewValue = slot?.NewValue, Choices = slot?.Choices ?? [],
-                Reference = slot?.Reference, IsDefault = isDefault, IsFolded = !unfolded && !isConst && isDefault, IsGrayed = grayed,
+                IsTagged = slot?.PropertyForm == AgentLabPropertyForm.Prop,
+                Reference = slot?.Reference, IsDefault = isDefault, IsFolded = !unfolded && !isConst && isDefault, WhyGrayed = whyGrayed,
                 WhyNoConstants = slot == null ? "The definitions don't say what it takes" : slot.WhyNoConstants
             };
         }
@@ -437,9 +450,12 @@ internal sealed partial class BlueprintGraph
         }
 
         private static BlueprintPin Structural(BlueprintNodeKey node, string name, string label, BlueprintPinDirection direction, BlueprintPinType type,
-            int mostWires = 1, int section = -1)
+            int mostWires = 1, int section = -1, bool tagged = false)
         {
-            return new BlueprintPin { Key = new BlueprintPinKey(node, name), Label = label, Direction = direction, Type = type, MostWires = mostWires, Section = section };
+            return new BlueprintPin
+            {
+                Key = new BlueprintPinKey(node, name), Label = label, Direction = direction, Type = type, MostWires = mostWires, Section = section, IsTagged = tagged
+            };
         }
 
         private IReadOnlyList<string> Choices(BlueprintPinType type)

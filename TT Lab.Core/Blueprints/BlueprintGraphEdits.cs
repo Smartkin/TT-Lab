@@ -51,11 +51,11 @@ internal static class BlueprintGraphEdits
             case BlueprintPinKind.Packet:
                 return Script(graph, BehaviourEdits.SetStatePacket(graph.Script, target.Name, source.Title));
             case BlueprintPinKind.Command:
-                return WireCommand(graph, source, input);
+                return WireCommand(graph, source, input).Edit;
             case BlueprintPinKind.Condition:
                 return WireCondition(graph, source, target.Name, input.Section);
             case BlueprintPinKind.Assigner:
-                return WireAssigner(graph, source, input);
+                return WireAssigner(graph, source, input).Edit;
             default:
                 return SetValue(graph, input.Key, source.Title, $"Wired {source.Title} into {input.Label}");
         }
@@ -87,7 +87,9 @@ internal static class BlueprintGraphEdits
     // unwired from the script is kept loose where it is (decision 3); a const's value is written where it was wired (decision 2)
     public static BlueprintEdit Unwire(BlueprintGraph graph, BlueprintWire wire)
     {
-        if (!graph.WiresOf(wire.To).Contains(wire))
+        // The graph's own, whatever it says of itself
+        wire = graph.WiresOf(wire.To).FirstOrDefault(candidate => candidate.Joins(wire.From, wire.To));
+        if (wire == default)
         {
             throw new AgentLabEditException("The blueprint has no such wire");
         }
@@ -120,7 +122,9 @@ internal static class BlueprintGraphEdits
     // other output wired to the input in place of the one (a command or assigner taking its place, which goes loose)
     public static BlueprintEdit Rewire(BlueprintGraph graph, BlueprintWire wire, BlueprintPinKey moved)
     {
-        if (!graph.WiresOf(wire.To).Contains(wire))
+        // The graph's own, whatever it says of itself
+        wire = graph.WiresOf(wire.To).FirstOrDefault(candidate => candidate.Joins(wire.From, wire.To));
+        if (wire == default)
         {
             throw new AgentLabEditException("The blueprint has no such wire");
         }
@@ -157,10 +161,13 @@ internal static class BlueprintGraphEdits
             switch (kind)
             {
                 case BlueprintPinKind.Command or BlueprintPinKind.Assigner:
-                    // The one wired there goes loose, its pin (the next element's or an empty one now) takes the other at its place
-                    var (loose, map) = MakeLoose(graph, graph.Node(wire.From.Node)!, string.Empty);
-                    var node = map(moved.Node) ?? moved.Node;
-                    edit = Join(loose, Wire(loose.GraphAfter(graph), new BlueprintPinKey(node, moved.Name), wire.To));
+                    // The other goes in at the place first (so the starter keeps an assigner all along), then the one wired there goes loose
+                    var input = graph.Pin(wire.To)!;
+                    var other = graph.Node(moved.Node)!;
+                    var (wired, map) = kind == BlueprintPinKind.Command ? WireCommand(graph, other, input) : WireAssigner(graph, other, input);
+                    var afterWiring = wired.GraphAfter(graph);
+                    var old = afterWiring.Node(map(wire.From.Node) ?? wire.From.Node)!;
+                    edit = Join(wired, MakeLoose(afterWiring, old, string.Empty).Edit);
                     break;
                 case BlueprintPinKind.Flow:
                     var unwired = Unwire(graph, wire);
@@ -303,7 +310,7 @@ internal static class BlueprintGraphEdits
     // An assigner, the object itself: wired into the behaviour's pin of assigners when one is given, else loose at the place
     public static BlueprintEdit AddAssigner(BlueprintGraph graph, BlueprintPoint place, BlueprintPinKey? into = null)
     {
-        var text = AgentLabFormat.Text(AgentLabFormat.NewAssigner(), string.Empty, "   ", "\n").TrimEnd('\n');
+        var text = AgentLabFormat.Text(AgentLabFormat.NewAssigner(), string.Empty, graph.Script.IndentUnit, "\n").TrimEnd('\n');
         return AddLoose(graph, BlueprintNodeKind.Assigner, text, place, into, "Added an assigner");
     }
 
@@ -485,6 +492,12 @@ internal static class BlueprintGraphEdits
         return new BlueprintEdit(unfolded ? $"Showed every pin of {node.Title}" : $"Folded {node.Title}'s pins", null, graph.Layout.WithUnfolded(key, unfolded), graph.Gaps);
     }
 
+    // Auto-arrange: the script's nodes laid out again, the loose ones in a row under them (BlueprintAutoLayout.Layout)
+    public static BlueprintEdit AutoArrange(BlueprintGraph graph)
+    {
+        return new BlueprintEdit("Arranged the blueprint", null, BlueprintAutoLayout.Layout(graph), graph.Gaps);
+    }
+
     // Nodes moved to their places (snapped by whoever moved them), every node placed from then on (decision 4)
     public static BlueprintEdit Move(BlueprintGraph graph, IReadOnlyDictionary<BlueprintNodeKey, BlueprintPoint> places)
     {
@@ -564,7 +577,8 @@ internal static class BlueprintGraphEdits
         return pin.Gap == null ? Nothing(graph, "The list's last pin stays") : new BlueprintEdit("Took an empty pin out", null, graph.Layout, WithoutGapOf(graph, pin));
     }
 
-    private static BlueprintEdit WireCommand(BlueprintGraph graph, BlueprintNode source, BlueprintPin input)
+    // A command wired into a body's pin, and what that makes of the other nodes' keys
+    private static (BlueprintEdit Edit, Func<BlueprintNodeKey, BlueprintNodeKey?> Map) WireCommand(BlueprintGraph graph, BlueprintNode source, BlueprintPin input)
     {
         var state = input.Key.Node.Name;
         var body = input.Section;
@@ -577,19 +591,19 @@ internal static class BlueprintGraphEdits
             var map = BlueprintKeyMaps.InsertedCommand(state, body, at);
             var key = BlueprintNodeKey.Command(state, body, at);
             var layout = BlueprintKeyMaps.Remap(graph.PlacedLayout(), map).WithoutLoose(source.Key.Name).WithPosition(key, source.Place).WithUnfolded(key, source.IsUnfolded);
-            return new BlueprintEdit(description, inserted, layout, BlueprintKeyMaps.Remap(gaps, map));
+            return (new BlueprintEdit(description, inserted, layout, BlueprintKeyMaps.Remap(gaps, map)), map);
         }
 
         var from = source.Key;
         if (from.Name == state && from.Body == body && (at == from.Index || at == from.Index + 1) && !input.IsEmptySlot)
         {
-            return Nothing(graph, $"{source.Title} is there already");
+            return (Nothing(graph, $"{source.Title} is there already"), BlueprintKeyMaps.Same);
         }
 
         var moved = BlueprintKeyMaps.MovedCommand(from.Name, from.Body, from.Index, state, body, at);
         var change = BehaviourEdits.MoveCommand(graph.Script, from.Name, from.Body, from.Index, state, body, at);
         var placed = BlueprintKeyMaps.Remap(graph.PlacedLayout(), moved).WithPosition(moved(from)!.Value, source.Place);
-        return new BlueprintEdit(description, change, placed, BlueprintKeyMaps.Remap(gaps, moved));
+        return (new BlueprintEdit(description, change, placed, BlueprintKeyMaps.Remap(gaps, moved)), moved);
     }
 
     private static BlueprintEdit WireCondition(BlueprintGraph graph, BlueprintNode source, string state, int body)
@@ -600,7 +614,11 @@ internal static class BlueprintGraphEdits
             return Nothing(graph, $"{source.Title} is there already");
         }
 
-        // The condition there before goes loose where it is
+        // The body keeps its comparison and threshold (or an else body's threshold), read before the condition there goes loose where it
+        // is, which makes it an else body
+        var syntax = graph.Script.Behaviour!.FindState(state)!.Bodies[body];
+        var isNot = syntax.Kind == BodyKind.If && syntax.IsNot;
+        var threshold = syntax.Threshold?.Text ?? AgentLabFormat.Float(TwinBehaviourCondition.DefaultThreshold);
         var edit = Nothing(graph, string.Empty);
         var current = graph;
         if (graph.Node(target) is { } before)
@@ -611,9 +629,7 @@ internal static class BlueprintGraphEdits
 
         var text = TextOf(graph, source);
         var call = AgentLabFragment.Parse(FragmentKind.ConditionCall, text).Condition ?? throw new AgentLabEditException($"{text} isn't a condition's call");
-        var syntax = current.Script.Behaviour!.FindState(state)!.Bodies[body];
-        var threshold = syntax.Threshold?.Text ?? AgentLabFormat.Float(TwinBehaviourCondition.DefaultThreshold);
-        var change = BehaviourEdits.SetCondition(current.Script, state, body, call.Name, call.ParameterText, syntax.Kind == BodyKind.If && syntax.IsNot, threshold);
+        var change = BehaviourEdits.SetCondition(current.Script, state, body, call.Name, call.ParameterText, isNot, threshold);
         var layout = current.PlacedLayout();
         if (source.IsLoose)
         {
@@ -630,7 +646,8 @@ internal static class BlueprintGraphEdits
         return Join(edit, new BlueprintEdit(string.Empty, change, layout, current.Gaps)) with { Description = $"Wired {source.Title} into {state}" };
     }
 
-    private static BlueprintEdit WireAssigner(BlueprintGraph graph, BlueprintNode source, BlueprintPin input)
+    // An assigner wired into the behaviour's pin, and what that makes of the other nodes' keys
+    private static (BlueprintEdit Edit, Func<BlueprintNodeKey, BlueprintNodeKey?> Map) WireAssigner(BlueprintGraph graph, BlueprintNode source, BlueprintPin input)
     {
         var at = input.InsertAt;
         var gaps = WithoutGapOf(graph, input);
@@ -640,7 +657,7 @@ internal static class BlueprintGraphEdits
             var map = BlueprintKeyMaps.InsertedAssigner(at);
             var key = BlueprintNodeKey.Assigner(at);
             var layout = BlueprintKeyMaps.Remap(graph.PlacedLayout(), map).WithoutLoose(source.Key.Name).WithPosition(key, source.Place).WithUnfolded(key, source.IsUnfolded);
-            return new BlueprintEdit("Wired an assigner in", inserted, layout, BlueprintKeyMaps.Remap(gaps, map));
+            return (new BlueprintEdit("Wired an assigner in", inserted, layout, BlueprintKeyMaps.Remap(gaps, map)), map);
         }
 
         var index = source.Key.Index;
@@ -648,13 +665,13 @@ internal static class BlueprintGraphEdits
         var to = Math.Min(at > index ? at - 1 : at, count - 1);
         if (to == index && !input.IsEmptySlot)
         {
-            return Nothing(graph, "The assigner is there already");
+            return (Nothing(graph, "The assigner is there already"), BlueprintKeyMaps.Same);
         }
 
         var moved = BlueprintKeyMaps.MovedAssigner(index, to);
         var change = BehaviourEdits.MoveAssigner(graph.Script, index, to);
-        return new BlueprintEdit("Moved an assigner", change, BlueprintKeyMaps.Remap(graph.PlacedLayout(), moved).WithPosition(BlueprintNodeKey.Assigner(to), source.Place),
-            BlueprintKeyMaps.Remap(gaps, moved));
+        return (new BlueprintEdit("Moved an assigner", change, BlueprintKeyMaps.Remap(graph.PlacedLayout(), moved).WithPosition(BlueprintNodeKey.Assigner(to), source.Place),
+            BlueprintKeyMaps.Remap(gaps, moved)), moved);
     }
 
     // The behaviour starting on its own with a new starter of one assigner, the object itself, or not: its assigners kept loose where they are
@@ -700,6 +717,7 @@ internal static class BlueprintGraphEdits
                 map = BlueprintKeyMaps.RemovedCondition(key.Name, key.Body);
                 break;
             case BlueprintNodeKind.Assigner when !node.IsLoose:
+                CheckNotOnlyAssigner(graph);
                 change = BehaviourEdits.RemoveAssigner(graph.Script, key.Index);
                 map = BlueprintKeyMaps.RemovedAssigner(key.Index);
                 break;
@@ -710,6 +728,15 @@ internal static class BlueprintGraphEdits
         var layout = BlueprintKeyMaps.Remap(graph.Layout, map);
         layout = layout.WithLoose(new BlueprintLooseNode(layout.NewId(), node.Kind, TextOf(graph, node), node.Place.X, node.Place.Y, node.IsUnfolded));
         return (new BlueprintEdit(description.Length > 0 ? description : change.Description, change, layout, BlueprintKeyMaps.Remap(graph.Gaps, map)), map);
+    }
+
+    // The game reads every starter's first assigner without counting them: a starter keeps one
+    private static void CheckNotOnlyAssigner(BlueprintGraph graph)
+    {
+        if (graph.Script.Behaviour?.Starter?.Assigners.Count == 1)
+        {
+            throw new AgentLabEditException("The starter's only assigner stays: turn Starts on its own off to take the starter out");
+        }
     }
 
     // A new command, condition or assigner of its text wired into the pin given, else loose at the place
@@ -744,6 +771,7 @@ internal static class BlueprintGraphEdits
             case BlueprintNodeKind.Condition:
                 return Script(graph, BehaviourEdits.SetBodyKind(graph.Script, key.Name, key.Body, BodyKind.Else), map: BlueprintKeyMaps.RemovedCondition(key.Name, key.Body));
             case BlueprintNodeKind.Assigner:
+                CheckNotOnlyAssigner(graph);
                 return Script(graph, BehaviourEdits.RemoveAssigner(graph.Script, key.Index), map: BlueprintKeyMaps.RemovedAssigner(key.Index));
             case BlueprintNodeKind.Const:
                 var removed = Script(graph, BehaviourEdits.RemoveConst(graph.Script, node.Title), map: BlueprintKeyMaps.Renamed(BlueprintKeyKind.Const, node.Title, null));
@@ -759,7 +787,8 @@ internal static class BlueprintGraphEdits
     private static BlueprintEdit InLooseNodes(BlueprintGraph graph, BlueprintNode constant, BlueprintEdit edit, Func<AgentLabScript, ScriptChange> change)
     {
         var layout = edit.Layout;
-        var owners = graph.WiresOf(new BlueprintPinKey(constant.Key, BlueprintGraph.Out)).Select(wire => graph.Node(wire.To.Node)!).Where(node => node.IsLoose).Distinct();
+        // Every one naming it, alone at a value's place (wired) or within an operation
+        var owners = graph.Nodes.Where(node => node is { IsLoose: true, Problem: null, Script: { } script } && BehaviourEdits.ConstUses(script, constant.Title).Count > 0);
         foreach (var owner in owners)
         {
             layout = layout.WithLoose(layout.FindLoose(owner.Key.Name)! with { Text = LooseText(owner, change) });
@@ -787,11 +816,12 @@ internal static class BlueprintGraphEdits
             BlueprintNodeKind.Command => state?.Bodies.FirstOrDefault()?.Commands.FirstOrDefault()?.Span,
             BlueprintNodeKind.Condition => state?.Bodies.FirstOrDefault()?.Condition?.CallSpan,
             _ => script.Behaviour?.Starter?.Assigners.FirstOrDefault()?.Span
-        };
-        return BehaviourEdits.ElementText(script, element ?? throw new AgentLabEditException($"{node.Title} wouldn't read after the edit"));
+        } ?? throw new AgentLabEditException($"{node.Title} wouldn't read after the edit");
+        return node.Kind == BlueprintNodeKind.Condition ? BehaviourEdits.ElementText(script, element) : BehaviourEdits.ElementLines(script, element);
     }
 
-    // The text a node is kept as loose: a loose node's own, a script's element's as ElementText keeps it
+    // The text a node is kept as loose: a loose node's own, a script's element's as ElementLines keeps it (a command or assigner with its
+    // comments), a condition's call
     private static string TextOf(BlueprintGraph graph, BlueprintNode node)
     {
         if (node.IsLoose)
@@ -799,9 +829,12 @@ internal static class BlueprintGraphEdits
             return graph.Layout.FindLoose(node.Key.Name)!.Text;
         }
 
-        return node.Kind is BlueprintNodeKind.Command or BlueprintNodeKind.Condition or BlueprintNodeKind.Assigner
-            ? BehaviourEdits.ElementText(graph.Script, node.Span!.Value)
-            : throw new AgentLabEditException($"A {node.Kind.ToString().ToLowerInvariant()} isn't kept loose");
+        return node.Kind switch
+        {
+            BlueprintNodeKind.Command or BlueprintNodeKind.Assigner => BehaviourEdits.ElementLines(graph.Script, node.Span!.Value),
+            BlueprintNodeKind.Condition => BehaviourEdits.ElementText(graph.Script, node.Span!.Value),
+            _ => throw new AgentLabEditException($"A {node.Kind.ToString().ToLowerInvariant()} isn't kept loose")
+        };
     }
 
     // A command of another definition with the values of the pins of the same names and types the node has

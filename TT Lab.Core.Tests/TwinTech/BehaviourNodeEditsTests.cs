@@ -506,6 +506,211 @@ public class BehaviourNodeEditsTests
         Assert.Throws<ArgumentException>(() => rename.Then(window));
     }
 
+    // A const's value written out where it's used is what setting the value there writes: a field of 0 left out of its braces
+    [Fact]
+    public void AConstsValueWrittenOutLeavesOutWhatLeavingOutDoes()
+    {
+        var script = Parse(Replaced(Replaced(Base, "   const COUNT = 3;\n", "   const COUNT = 3;\n   const NONE = 0;\n"),
+            "{slotCount = 1, blendTimeGiven = true}", "{slotCount = NONE, blendTimeGiven = true}"));
+        var unwired = Changed(BehaviourEdits.WriteConstValue(script, ValueSite.OfField("Idle", 1, 0, 0, "slotCount")));
+        Assert.Contains("DoAnimation({blendTimeGiven = true}, 0.2, SPEED, 0.0, 0.0, {slots1 = 255});", unwired);
+        Assert.Equal(Compiled(script.Text), Compiled(unwired));
+        var removed = Changed(BehaviourEdits.RemoveConst(script, "NONE"));
+        Assert.Contains("DoAnimation({blendTimeGiven = true}, 0.2, SPEED, 0.0, 0.0, {slots1 = 255});", removed);
+        Assert.DoesNotContain("NONE", removed);
+        // Each use written out, the ones within an operation in it
+        var twice = Parse(Replaced(Replaced(Base, "SetKey({index = 1});", "SetKey({index = COUNT - 2});"), "AssignType = GLOBAL_AGENT;\n         RefListIndex = 3;",
+            "AssignType = GLOBAL_AGENT;\n         RefListIndex = COUNT;"));
+        var written = Changed(BehaviourEdits.RemoveConst(twice, "COUNT"));
+        Assert.Contains("SetKey({index = 3 - 2});", written);
+        Assert.Contains("RefListIndex = 3;", written);
+        Assert.Contains("CounterValue(3)", written);
+        Assert.Equal(Compiled(twice.Text), Compiled(written));
+    }
+
+    // A const of an operation written out where it's used is the operation in parentheses, which compiles to what the const did
+    [Fact]
+    public void AConstOfAnOperationIsWrittenOutInParentheses()
+    {
+        var text = Replaced(Replaced(Replaced(Replaced(Replaced(Base, "   const COUNT = 3;\n", "   const COUNT = 1 + 2;\n   const HALF = 0.25 + 0.25;\n"),
+                    "SetKey({index = 1});", "SetKey({index = COUNT});"), "RefListIndex = 3;", "RefListIndex = COUNT;"), "MoveSpeed = 2.5;", "MoveSpeed = HALF;"),
+            "         window = 0.2;\n", "         window = HALF;\n");
+        var script = Parse(text);
+        Assert.False(AgentLabCompiler.Diagnose(script.Text, Definitions).HasErrors);
+        var withConsts = Compiled(script.Text);
+
+        var removed = Changed(BehaviourEdits.RemoveConst(Parse(Changed(BehaviourEdits.RemoveConst(script, "COUNT"))), "HALF"));
+        Assert.Contains("CounterValue((1 + 2))", removed);
+        Assert.Contains("SetKey({index = (1 + 2)});", removed);
+        Assert.Contains("RefListIndex = (1 + 2);", removed);
+        Assert.Contains("MoveSpeed = (0.25 + 0.25);", removed);
+        Assert.Contains("window = (0.25 + 0.25);", removed);
+        Assert.Equal(withConsts, Compiled(removed));
+        Assert.Contains("CounterValue((1 + 2))", Changed(BehaviourEdits.WriteConstValue(script, ValueSite.OfConditionParameter("Walk", 0))));
+    }
+
+    // A const's value goes everywhere the const is used: another kind of value is refused naming the first use the compiler refuses it at
+    [Fact]
+    public void AConstsValueStaysOneItsUsesTake()
+    {
+        var script = Parse(Replaced(Base, "SetKey({index = 1});", "SetKey({index = COUNT});"));
+        Assert.False(AgentLabCompiler.Diagnose(script.Text, Definitions).HasErrors);
+
+        var refused = Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetConstValue(script, "COUNT", "2.5"));
+        Assert.StartsWith("COUNT can't be 2.5, where it's used: ", refused.Message);
+        Assert.EndsWith("(line 42)", refused.Message);
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetValue(script, ValueSite.OfConst("COUNT"), "2.5"));
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetConstValue(script, "COUNT", "300"));
+        Assert.False(AgentLabCompiler.Diagnose(Changed(BehaviourEdits.SetConstValue(script, "COUNT", "4")), Definitions).HasErrors);
+        Assert.Contains("const SPEED = 3.5;", Changed(BehaviourEdits.SetValue(script, ValueSite.OfConst("SPEED"), "3.5")));
+        // Of no use, any value
+        var unused = Parse(Changed(BehaviourEdits.AddConst(script, "FREE", "1", Definitions)));
+        Assert.Contains("const FREE = true;", Changed(BehaviourEdits.SetConstValue(unused, "FREE", "true")));
+    }
+
+    // A float is written the way its place reads it: the compiler takes hex for the integer's value in the body's values and a packet's
+    // data, for a raw word of any type in a tagged argument, and for the bits only in a plain float word of a command
+    [Fact]
+    public void FloatsAreWrittenTheWayTheirPlacesReadThem()
+    {
+        var script = Parse(Base);
+        string Written(ValueSite site, string value) => ValueSites.TextOf(BehaviourEdits.SetValue(script, site, value).NewScript, site)!;
+        ITwinBehaviourGraph Graph(ValueSite site, string value) => CompiledGraph(BehaviourEdits.SetValue(script, site, value).NewText);
+
+        var window = ValueSite.OfBody(ValueSiteKind.Window, "Idle", 2);
+        Assert.Equal("1E-35", Written(window, "1e-35"));
+        Assert.Equal(1e-35f, Graph(window, "1e-35").ScriptStates[0].Bodies[2].Condition.TimeWindow);
+        Assert.Equal("1.0", Written(window, "0x3F800000"));
+        Assert.Equal(1.0f, Graph(window, "0x3F800000").ScriptStates[0].Bodies[2].Condition.TimeWindow);
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetValue(script, window, "0x7FC00000"));
+        Assert.Equal("2.5", Written(ValueSite.OfPacketData("ControlPacket_1", "MoveSpeed"), "0x40200000"));
+        Assert.Equal("1E-35", Written(ValueSite.OfBody(ValueSiteKind.Threshold, "Walk", 0), "1e-35"));
+
+        var tagged = ValueSite.OfArgument("Idle", 1, 0, 1);
+        Assert.Equal("1E-35", Written(tagged, "1e-35"));
+        Assert.Equal(TaggedValue.FromFloat(1e-35f), Graph(tagged, "1e-35").ScriptStates[0].Bodies[1].Commands[0].Arguments[1]);
+        Assert.Equal("Raw(0x3F800000)", Written(tagged, "0x3F800000"));
+        Assert.Equal(0x3F800000u, Graph(tagged, "0x3F800000").ScriptStates[0].Bodies[1].Commands[0].Arguments[1]);
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetValue(script, tagged, "1e-40"));
+
+        var plain = ValueSite.OfArgument("Idle", 1, 0, 4);
+        Assert.Equal("0x0554AD2E", Written(plain, "1e-35"));
+        Assert.Equal(BitConverter.SingleToUInt32Bits(1e-35f), Graph(plain, "1e-35").ScriptStates[0].Bodies[1].Commands[0].Arguments[4]);
+        Assert.Equal("0x3F800000", Written(plain, "0x3F800000"));
+        Assert.Equal("2.0", Written(plain, "2"));
+    }
+
+    // What a new command or condition writes compiles, in both versions
+    [Theory]
+    [InlineData("ActionDefinitionsPs2.lab")]
+    [InlineData("ActionDefinitionsXbox.lab")]
+    public void NewCommandsAndConditionsCompile(string definitions)
+    {
+        var all = AgentLabDefinitions.Of(definitions);
+        var failures = all.Commands.Select(command => (command.NewText, Text: $"behaviour TEST {{\n   state A() {{\n      else {{\n         {command.NewText}\n      }}\n   }}\n}}\n"))
+            .Concat(all.Conditions.Select(condition => (NewText: condition.NewCall, Text: $"behaviour TEST {{\n   state A() {{\n      if {condition.NewCall} > 0.5 {{\n      }}\n   }}\n}}\n")))
+            .Select(made => (made.NewText, Diagnosed: AgentLabCompiler.Diagnose(made.Text, definitions)))
+            .Where(made => made.Diagnosed.HasErrors).Select(made => $"{made.NewText}: {made.Diagnosed.FirstError!.Message}").ToList();
+        Assert.Empty(failures);
+    }
+
+    // An element kept outside of the script with its lines: the comment lines above it and its trailing comment, put back where it goes
+    [Fact]
+    public void AnElementsLinesKeepItsComments()
+    {
+        var script = Parse(Replaced(Replaced(Base, "         SetKey({index = 1});\n", "         // the key\n         SetKey({index = 1}); // after\n"),
+            "      assigner = {\n         AssignType = ME;\n      }\n", "      // the object\n      assigner = {\n         AssignType = ME;\n      }\n"));
+        var walk = script.Behaviour!.FindState("Walk")!.Bodies[0];
+        Assert.Equal("// the key\nSetKey({index = 1}); // after", BehaviourEdits.ElementLines(script, walk.Commands[0].Span));
+        Assert.Equal("TurnSenseOff(0x00000004);", BehaviourEdits.ElementLines(script, walk.Commands[1].Span));
+        var assigner = BehaviourEdits.ElementLines(script, script.Behaviour.Starter!.Assigners[0].Span);
+        Assert.Equal("// the object\nassigner = {\n   AssignType = ME;\n}", assigner);
+        // Sharing its line, its own text
+        var shared = Parse(Replaced(Base, "         NextKey();\n         execute Walk;", "         NextKey(); NextKey();\n         execute Walk;"));
+        Assert.Equal("NextKey();", BehaviourEdits.ElementLines(shared, shared.Behaviour!.FindState("Idle")!.Bodies[1].Commands[1].Span));
+
+        // Put back, they're where they were
+        var removed = BehaviourEdits.RemoveCommand(script, "Walk", 0, 0).NewScript;
+        Assert.Equal(script.Text, Changed(BehaviourEdits.InsertCommands(removed, "Walk", 0, 0, "// the key\nSetKey({index = 1}); // after")));
+        var withoutAssigner = BehaviourEdits.RemoveAssigner(script, 0).NewScript;
+        Assert.Equal(script.Text, Changed(BehaviourEdits.InsertAssigner(withoutAssigner, 0, assigner)));
+    }
+
+    // A new assigner is indented the script's way
+    [Fact]
+    public void ANewAssignerIsIndentedTheScriptsWay()
+    {
+        var tabs = Parse("behaviour B {\n\tstarter {\n\t\tassigner = {\n\t\t\tAssignType = ME;\n\t\t}\n\t}\n\tstate A() {\n\t}\n}\n");
+        Assert.Equal("behaviour B {\n\tstarter {\n\t\tassigner = {\n\t\t\tAssignType = ME;\n\t\t}\n\t\tassigner = {\n\t\t\tAssignType = ME;\n\t\t}\n\t}\n\tstate A() {\n\t}\n}\n",
+            Changed(BehaviourEdits.InsertAssigner(tabs, 1)));
+        Assert.Contains("      assigner = {\n         AssignType = ME;\n      }\n   }", Changed(BehaviourEdits.InsertAssigner(Parse(Base), 2)));
+    }
+
+    // A control packet's name is the behaviour's like a state's: no command's, condition's, enum value's or built-in's, which the compiler
+    // gives a redefinition's error
+    [Fact]
+    public void PacketsAreNamedLikeStates()
+    {
+        var script = Parse(Base);
+        foreach (var name in new[] { "NextKey", "WORLD_SPACE", "MoveSpeed", "IsCollidable", "Idle", "SPEED", "if", "2nd" })
+        {
+            Assert.NotEmpty(BehaviourEdits.WhyNotPacketName(script, name, Definitions));
+            Assert.Throws<AgentLabEditException>(() => BehaviourEdits.RenamePacket(script, "ControlPacket_1", name));
+            Assert.Throws<AgentLabEditException>(() => BehaviourEdits.AddPacket(script, name));
+            Assert.Throws<AgentLabEditException>(() => BehaviourEdits.AddControlPacket(script, "Idle", name));
+        }
+
+        Assert.Equal(["NextKey is a command"], BehaviourEdits.WhyNotPacketName(script, "NextKey", Definitions));
+        Assert.Empty(BehaviourEdits.WhyNotPacketName(script, "ControlPacket_1", Definitions, "ControlPacket_1"));
+        Assert.Empty(BehaviourEdits.WhyNotPacketName(script, "Moving", Definitions));
+        Assert.False(AgentLabCompiler.Diagnose(Changed(BehaviourEdits.RenamePacket(script, "ControlPacket_1", "Moving")), Definitions).HasErrors);
+    }
+
+    // The game reads every starter's first assigner without counting them: the only one stays, and a starter of none doesn't compile
+    [Fact]
+    public void AStarterKeepsAnAssigner()
+    {
+        var one = Parse("behaviour TEST {\n   starter {\n      assigner = {\n         AssignType = ME;\n      }\n   }\n   state A() {\n   }\n}\n");
+        Assert.Equal("The starter's only assigner stays: the game reads every starter's first, take the starter out instead",
+            Assert.Throws<AgentLabEditException>(() => BehaviourEdits.RemoveAssigner(one, 0)).Message);
+        Assert.Single(Parse(Changed(BehaviourEdits.RemoveAssigner(Parse(Base), 0))).Behaviour!.Starter!.Assigners);
+
+        const string Empty = "behaviour TEST {\n   starter {\n   }\n   state A() {\n   }\n}\n";
+        var diagnosed = AgentLabCompiler.Diagnose(Empty, Definitions);
+        Assert.Equal(("A starter needs an assigner, the game reads its first: take the starter out instead", 2), (diagnosed.FirstError!.Message, diagnosed.FirstError.Line));
+        var graphs = new DefaultGraphResolver();
+        graphs.AddNewGraphRef("TEST", 12);
+        var result = AgentLabCompiler.Compile(Empty, new AgentLabCompiler.CompilerOptions
+        {
+            Command = new PS2CommandDesc(), CommandPack = new PS2CommandPackDesc(), State = new PS2StateDesc(), StateBody = new PS2StateBodyDesc(), Graph = new PS2GraphDesc(),
+            ActionDefinitionsFile = Definitions, Resolver = new DefaultCompilerResolver(graphs)
+        });
+        Assert.True(result.CompilerStatus.IsError);
+    }
+
+    // A const of a tagged literal goes only where a tagged argument does, the compiler takes it nowhere else; and a const's name goes
+    // only where the compiler takes it, a value past what the place holds refused with the compiler's reason
+    [Fact]
+    public void TaggedConstsGoOnlyWhereTaggedValuesDo()
+    {
+        var script = Parse(Replaced(Base, "   const COUNT = 3;\n", "   const COUNT = 3;\n   const TAGGED = Float(1.5);\n   const AGAIN = TAGGED;\n   const BIG = 300;\n"));
+        Assert.True(BehaviourEdits.IsTaggedConst(script, "TAGGED"));
+        Assert.True(BehaviourEdits.IsTaggedConst(script, "AGAIN"));
+        Assert.False(BehaviourEdits.IsTaggedConst(script, "SPEED"));
+        Assert.False(BehaviourEdits.IsTaggedConst(script, "Nothing"));
+
+        Assert.Equal("TAGGED is a tagged float, startPosition takes a plain number",
+            Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetValue(script, ValueSite.OfArgument("Idle", 1, 0, 4), "TAGGED")).Message);
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetValue(script, ValueSite.OfBody(ValueSiteKind.Threshold, "Walk", 0), "AGAIN"));
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetValue(script, ValueSite.OfPacketData("ControlPacket_1", "MoveSpeed"), "TAGGED"));
+        var tagged = Changed(BehaviourEdits.SetValue(script, ValueSite.OfArgument("Idle", 1, 0, 1), "AGAIN"));
+        Assert.False(AgentLabCompiler.Diagnose(tagged, Definitions).HasErrors);
+        Assert.False(AgentLabCompiler.Diagnose(Changed(BehaviourEdits.SetValue(script, ValueSite.OfArgument("Idle", 1, 0, 1), "SPEED")), Definitions).HasErrors);
+
+        var big = Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetValue(script, ValueSite.OfField("Idle", 1, 0, 0, "slotCount"), "BIG"));
+        Assert.StartsWith("BIG can't go at slotCount: ", big.Message);
+    }
+
     // A const of a tagged literal is the literal where a tagged argument takes it (the compiler had no value of one)
     [Fact]
     public void ConstsOfTaggedLiteralsCompileToTheLiteral()
@@ -530,6 +735,19 @@ public class BehaviourNodeEditsTests
         var graph = result.Get<ITwinBehaviourGraph>();
         graph.SetID(12);
         return Convert.ToHexString(AgentLabFormatTests.Bytes(graph));
+    }
+
+    private static ITwinBehaviourGraph CompiledGraph(string script)
+    {
+        var graphs = new DefaultGraphResolver();
+        graphs.AddNewGraphRef("TEST", 12);
+        var result = AgentLabCompiler.Compile(script, new AgentLabCompiler.CompilerOptions
+        {
+            Command = new PS2CommandDesc(), CommandPack = new PS2CommandPackDesc(), State = new PS2StateDesc(), StateBody = new PS2StateBodyDesc(), Graph = new PS2GraphDesc(),
+            ActionDefinitionsFile = Definitions, Resolver = new DefaultCompilerResolver(graphs)
+        });
+        Assert.False(result.CompilerStatus.IsError, result.CompilerStatus.Message);
+        return result.Get<ITwinBehaviourGraph>();
     }
 
     private static void AssertSet(ValueSite site, string? value, string before, string after)

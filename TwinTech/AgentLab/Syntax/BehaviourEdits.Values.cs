@@ -10,6 +10,7 @@ namespace Twinsanity.AgentLab.Syntax;
 public static partial class BehaviourEdits
 {
     private static readonly Regex TaggedLiteral = new(@"^(Float|Int|Angle)\(\s*(.*?)\s*\)$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
+    private static readonly Regex AnyTaggedLiteral = new(@"^(Float|Int|Angle|Prop|Raw)\(.*\)$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
     private static readonly string[] AssignerFieldOrder =
     {
         nameof(TwinsanityInterchange.Common.AgentLab.TwinBehaviourAssigner.AssignType), nameof(TwinsanityInterchange.Common.AgentLab.TwinBehaviourAssigner.RefListIndex),
@@ -81,12 +82,24 @@ public static partial class BehaviourEdits
                 throw new ArgumentOutOfRangeException(nameof(site), site, "Not a place a value is written at");
         }
 
+        // A const's name is the compiler's to take there: what it refuses that the slot's kinds don't tell (a value past the place's range)
+        if (text != null && site.Kind != ValueSiteKind.Const && script.Behaviour.FindConst(text) != null)
+        {
+            CheckCompiles(script, change, $"{text} can't go at {slot.Name}");
+        }
+
+        if (site.Kind == ValueSiteKind.Const)
+        {
+            CheckUses(script, site.Name, text, change);
+        }
+
         return change.WithDescription(description);
     }
 
     /// <summary>
     /// Writes the value of the const a place names in its place (a pin unwired from a const node), so what the game does stays: the const's
-    /// value as the place has it written (a tagged literal of the place's tag as its value, Float(2.5) as 2.5)
+    /// value as <see cref="SetValue"/> writes it there (a tagged literal of the place's tag as its value, Float(2.5) as 2.5; what leaving it
+    /// out compiles to left out, a field of 0 out of its braces), an operation in parentheses
     /// </summary>
     /// <exception cref="AgentLabEditException">The place doesn't name a const of the script</exception>
     public static ScriptChange WriteConstValue(AgentLabScript script, ValueSite site)
@@ -100,9 +113,14 @@ public static partial class BehaviourEdits
 
         var slot = ValueSites.SlotOf(editing.Script, site);
         var text = ConstValueFor(constant, slot);
+        var description = $"Wrote {constant.Name}'s value at {slot?.Name ?? site.ToString()}";
+        if (slot != null && slot.Kind != AgentLabValueKind.Expression && slot.Format(text, out _) != null)
+        {
+            return SetValue(script, site, text).WithDescription(description);
+        }
+
         var found = ValueSites.Find(editing.Script, site);
-        return (site.Kind == ValueSiteKind.Field ? SetField(editing, found, site, text) : Replaced(editing, found.Span, text))
-            .WithDescription($"Wrote {constant.Name}'s value at {slot?.Name ?? site.ToString()}");
+        return (site.Kind == ValueSiteKind.Field ? SetField(editing, found, site, text) : Replaced(editing, found.Span, text)).WithDescription(description);
     }
 
     /// <summary>
@@ -129,6 +147,29 @@ public static partial class BehaviourEdits
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Whether the const's value is a tagged literal (<c>Float(x)</c>, <c>Int(x)</c>, <c>Angle(x)</c>, <c>Prop(n)</c>, <c>Raw(0x...)</c>),
+    /// through the consts it names: the compiler takes one only where a tagged argument goes, never where a plain value does
+    /// </summary>
+    public static bool IsTaggedConst(AgentLabScript script, string name)
+    {
+        var behaviour = script?.Behaviour;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        while (behaviour?.FindConst(name) is { } constant && seen.Add(name))
+        {
+            var value = constant.ValueText.Trim();
+            if (behaviour.FindConst(value) != null)
+            {
+                name = value;
+                continue;
+            }
+
+            return AnyTaggedLiteral.IsMatch(value);
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -237,38 +278,46 @@ public static partial class BehaviourEdits
     /// <summary>
     /// Sets the const's value as it's written
     /// </summary>
-    /// <exception cref="AgentLabEditException">The value doesn't read</exception>
+    /// <exception cref="AgentLabEditException">The value doesn't read, or isn't one a place using the const takes (another kind of value, one
+    /// past its range): the compiler's reason for the first</exception>
     public static ScriptChange SetConstValue(AgentLabScript script, string name, string value)
     {
         var editing = new Editing(script);
         var constant = ConstNamed(editing.Behaviour, name);
         CheckExpression(value, $"{name}'s value");
-        return Replaced(editing, constant.ValueSpan, value.Trim()).WithDescription($"Set const {name} to {value.Trim()}");
+        var change = Replaced(editing, constant.ValueSpan, value.Trim());
+        CheckUses(script, name, value.Trim(), change);
+        return change.WithDescription($"Set const {name} to {value.Trim()}");
     }
 
     /// <summary>
-    /// Takes the const out and writes its value wherever a value names it: a value that's the const alone as the place has it written
-    /// (<see cref="WriteConstValue"/>), one it's a part of in parentheses where it's more than a word
+    /// Takes the const out and writes its value wherever a value names it: a value that's the const alone as <see cref="WriteConstValue"/>
+    /// writes it, one it's a part of in parentheses where it's more than a word
     /// </summary>
     public static ScriptChange RemoveConst(AgentLabScript script, string name)
     {
-        var editing = new Editing(script);
-        var constant = ConstNamed(editing.Behaviour, name);
-        var edits = editing.NewEdits();
-        foreach (var (site, span) in ConstUses(editing.Script, name))
+        var value = ConstNamed(new Editing(script).Behaviour, name).ValueText.Trim();
+        var current = script;
+        ScriptChange change = null;
+        // A use at a time, the uses after it moved by what it wrote
+        while (ConstUses(current, name) is { Count: > 0 } uses)
         {
-            var whole = ValueSites.SpanOf(editing.Script, site) == span;
-            var value = constant.ValueText.Trim();
-            edits.Replace(span, whole ? ConstValueFor(constant, ValueSites.SlotOf(editing.Script, site)) : IsOneWord(value) ? value : $"({value})");
+            var (site, span) = uses[0];
+            var step = ValueSites.SpanOf(current, site) == span
+                ? WriteConstValue(current, site)
+                : Replaced(new Editing(current), span, IsOneWord(value) ? value : $"({value})");
+            change = change == null ? step : change.Then(step);
+            current = step.NewScript;
         }
 
-        editing.Apply(edits);
+        var editing = new Editing(current);
         var lines = editing.Lines;
         var members = BehaviourBlock(editing.Behaviour).Members;
         var removal = editing.NewEdits();
         Remove(removal, lines, ItemsOf(lines, members), members.ToList().IndexOf(ConstNamed(editing.Behaviour, name).Span));
         editing.Apply(removal);
-        return editing.Finish($"Removed const {name}");
+        var removed = editing.Finish(string.Empty);
+        return (change == null ? removed : change.Then(removed)).WithDescription($"Removed const {name}");
     }
 
     // What's written at a place for the value given: a const's name as it is, the value formatted for the place, null where leaving it out
@@ -332,18 +381,58 @@ public static partial class BehaviourEdits
         return new ValueSlot(site.Field ?? site.Name ?? site.Kind.ToString(), AgentLabValueKind.Expression);
     }
 
-    // Whether a const goes where the slot is: the same kind of value, an enum's of the same enum
+    // Whether a const goes where the slot is: the same kind of value, an enum's of the same enum, a tagged literal's only where a tagged
+    // argument goes
     private static bool Fits(AgentLabScript script, string name, ValueSlot slot, out string why)
     {
         why = null;
         var kind = ConstKind(script, name, out var enumName);
-        if (kind == slot.Kind && (kind != AgentLabValueKind.Enum || enumName == slot.EnumName))
+        if (kind != slot.Kind || (kind == AgentLabValueKind.Enum && enumName != slot.EnumName))
         {
-            return true;
+            why = $"{name} is {Described(kind, enumName)}, {slot.Name} takes {Described(slot.Kind, slot.EnumName)}";
+            return false;
         }
 
-        why = $"{name} is {Described(kind, enumName)}, {slot.Name} takes {Described(slot.Kind, slot.EnumName)}";
-        return false;
+        if (IsTaggedConst(script, name) && slot.PropertyForm != AgentLabPropertyForm.Prop)
+        {
+            why = $"{name} is a tagged {(kind == AgentLabValueKind.Int ? "integer" : kind == AgentLabValueKind.Angle ? "angle" : "float")}, {slot.Name} takes a plain number";
+            return false;
+        }
+
+        return true;
+    }
+
+    // A const's value goes everywhere the const is used: what the compiler finds wrong at a use (another kind of value, one past the
+    // place's range) refuses it, the first said with its line. What's wrong with the value itself (a name nothing has) is the code's to tell
+    private static void CheckUses(AgentLabScript script, string name, string value, ScriptChange change)
+    {
+        if (ConstUses(script, name).Count == 0)
+        {
+            return;
+        }
+
+        // The compiler tells a command's or condition's error anywhere in it (a field's at its name)
+        var uses = ConstUses(change.NewScript, name).Select(use => ValueSites.Find(change.NewScript, use.Site) switch
+        {
+            { Command: { } command } when use.Site.Kind is ValueSiteKind.Argument or ValueSiteKind.Field => command.Span,
+            { Body.Condition: { } condition } when use.Site.Kind == ValueSiteKind.ConditionParameter => condition.CallSpan,
+            _ => ValueSites.SpanOf(change.NewScript, use.Site) ?? use.Span
+        }).ToList();
+        CheckCompiles(script, change, $"{name} can't be {value}, where it's used",
+            error => uses.Any(use => error.Offset < use.End && use.Start < error.Offset + Math.Max(error.Length, 1)), true);
+    }
+
+    // What the compiler finds wrong with the change that it didn't with the script (of what's asked about) refuses it, the first said
+    private static void CheckCompiles(AgentLabScript script, ScriptChange change, string what, Func<AgentLabDiagnostic, bool> isAbout = null, bool sayLine = false)
+    {
+        var before = AgentLabCompiler.Diagnose(script.Text, script.ActionDefinitionsFile).Errors.Select(error => error.Message).ToList();
+        foreach (var error in AgentLabCompiler.Diagnose(change.NewText, change.NewScript.ActionDefinitionsFile).Errors)
+        {
+            if (!before.Remove(error.Message) && isAbout?.Invoke(error) != false)
+            {
+                throw new AgentLabEditException(sayLine ? $"{what}: {error.Message} (line {error.Line})" : $"{what}: {error.Message}");
+            }
+        }
     }
 
     private static string Described(AgentLabValueKind? kind, string enumName)
@@ -367,17 +456,15 @@ public static partial class BehaviourEdits
     private static string ConstValueFor(ConstSyntax constant, ValueSlot slot)
     {
         var value = constant.ValueText.Trim();
-        if (slot == null)
-        {
-            return value;
-        }
-
-        if (TaggedLiteral.Match(value) is { Success: true } tagged && TagOf(tagged.Groups[1].Value) == slot.Kind && slot.PropertyForm == AgentLabPropertyForm.Prop)
+        if (slot != null && TaggedLiteral.Match(value) is { Success: true } tagged && TagOf(tagged.Groups[1].Value) == slot.Kind &&
+            slot.PropertyForm == AgentLabPropertyForm.Prop)
         {
             value = tagged.Groups[2].Value;
         }
 
-        return slot.Format(value, out _) ?? value;
+        // An operation goes where a value does in parentheses
+        var formatted = slot == null || slot.Kind == AgentLabValueKind.Expression ? null : slot.Format(value, out _);
+        return formatted ?? (IsOneWord(value) ? value : $"({value})");
     }
 
     private static AgentLabValueKind? TagOf(string tag)

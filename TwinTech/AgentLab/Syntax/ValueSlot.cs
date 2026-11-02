@@ -103,7 +103,7 @@ public sealed class ValueSlot
 
     internal ValueSlot(string name, AgentLabValueKind kind, string newValue = null, string defaultValue = null, AgentLabPropertyForm propertyForm = AgentLabPropertyForm.None,
         string enumName = null, IReadOnlyList<string> choices = null, AgentLabReferenceSpec reference = null, long minimum = long.MinValue, long maximum = long.MaxValue,
-        bool isOptional = false, string whyNoConstants = null, string description = null, bool isSigned = true, int width = 32)
+        bool isOptional = false, string whyNoConstants = null, string description = null, bool isSigned = true, int width = 32, bool takesBits = false)
     {
         Name = name;
         Kind = kind;
@@ -120,6 +120,7 @@ public sealed class ValueSlot
         Description = description;
         IsSigned = isSigned;
         Width = width;
+        TakesBits = takesBits;
     }
 
     /// <summary>
@@ -204,6 +205,10 @@ public sealed class ValueSlot
     /// </summary>
     public int Width { get; }
 
+    // A plain float word of a command, which takes a hex number as its bits (the compiler reads one as the integer's value in the body's
+    // values and a packet's data, as a raw word of any type in a tagged argument)
+    internal bool TakesBits { get; }
+
     /// <summary>
     /// Whether what's written there (null for nothing) compiles to what a new element has there: a new command's argument, a field or
     /// statement left out, a new packet's setting. A const's name or anything else written is never a new element's
@@ -254,7 +259,8 @@ public sealed class ValueSlot
 
     /// <summary>
     /// The value as the decompiler writes it for the place, or null when it doesn't read for the place, with why: a float as a literal that
-    /// lexes as one (2 is 2.0) or its bits in hex, an integer in decimal within the place's range (its bits in hex where no decimal lexes),
+    /// lexes as one (2 is 2.0) or, given in hex, of those bits (a plain float word of a command keeps them in hex where no literal gives them
+    /// back, a tagged argument as Raw(0x...)), an integer in decimal within the place's range (its bits in hex where no decimal lexes),
     /// a hex place's in hex, true or false, an enum's value, a reference's none, any, number, name or string (quoted where it isn't a name),
     /// Prop(n) and Raw(0x...) for a tagged argument, InstanceFloat[n] for a packet's data, any value for a const. A const's name isn't one:
     /// the edits take those before
@@ -330,22 +336,54 @@ public sealed class ValueSlot
         return $"{Kind} {Name}";
     }
 
+    // A float written the way the place reads it: hex is the compiler's integer anywhere but in a plain float word of a command (its bits) and
+    // a tagged argument (a raw word of any type), so the body's values and a packet's data get a literal of the float, whose bits a hex value
+    // gives
     private string FormatFloat(string value, out string why)
     {
         why = null;
+        float number;
         if (ValueText.IsHex(value))
         {
-            return ValueText.TryInteger(value, out var bits) && bits is >= 0 and <= uint.MaxValue
-                ? "0x" + bits.ToString("X8", CultureInfo.InvariantCulture)
-                : Refuse(out why, $"{Name} takes a float or its 32 bits in hex, not {value}");
-        }
+            if (!ValueText.TryInteger(value, out var bits) || bits is < 0 or > uint.MaxValue)
+            {
+                return Refuse(out why, $"{Name} takes a number or a float's 32 bits in hex, not {value}");
+            }
 
-        if (!ValueText.TryFloat(value, out var number) || !float.IsFinite(number))
+            if (TakesBits)
+            {
+                return "0x" + bits.ToString("X8", CultureInfo.InvariantCulture);
+            }
+
+            if (PropertyForm == AgentLabPropertyForm.Prop)
+            {
+                return $"Raw(0x{bits.ToString("X8", CultureInfo.InvariantCulture)})";
+            }
+
+            number = BitConverter.UInt32BitsToSingle((uint)bits);
+        }
+        else if (!ValueText.TryFloat(value, out number))
         {
             return Refuse(out why, $"{Name} takes a number, not {value}");
         }
 
-        return TaggedValue.FloatLiteral(number) ?? "0x" + BitConverter.SingleToUInt32Bits(number).ToString("X8", CultureInfo.InvariantCulture);
+        if (!float.IsFinite(number))
+        {
+            return Refuse(out why, $"{Name} takes a number, not {value}");
+        }
+
+        if (TakesBits)
+        {
+            return TaggedValue.FloatLiteral(number) ?? "0x" + BitConverter.SingleToUInt32Bits(number).ToString("X8", CultureInfo.InvariantCulture);
+        }
+
+        // No tagged float is a denormal: the compiler takes one for an instance property's bits written as a float
+        if (PropertyForm == AgentLabPropertyForm.Prop && float.IsSubnormal(number))
+        {
+            return Refuse(out why, $"{Name} takes no denormal float: Prop(n) for an instance property, Raw(0x...) for the bits as they are");
+        }
+
+        return AgentLabFormat.Float(number);
     }
 
     private string FormatInteger(string value, bool hex, out string why)

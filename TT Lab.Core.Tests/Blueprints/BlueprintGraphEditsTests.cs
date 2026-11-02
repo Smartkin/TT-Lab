@@ -1,4 +1,5 @@
 using TT_Lab.Blueprints;
+using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.Syntax;
 using static TT_Lab.Blueprints.BlueprintGraphEdits;
 
@@ -124,6 +125,83 @@ public sealed class BlueprintGraphEditsTests
             .FindState("Idle")!.Bodies[0].Kind);
     }
 
+    // Into an if body of <: its comparison and threshold stay whatever condition goes in, a new one, one moved or one wired by its wire's end
+    [Fact]
+    public void AConditionWiredIntoABodyKeepsItsComparisonAndThreshold()
+    {
+        var graph = BlueprintGraph.Of(Script);
+        var walk = Pin(State("Walk"), BlueprintGraph.SectionPin(0, "condition"));
+
+        void AssertKept(BlueprintEdit edit, string condition)
+        {
+            var body = edit.ScriptAfter(graph).Behaviour!.FindState("Walk")!.Bodies[0];
+            Assert.Equal((BodyKind.If, condition, true, "0.25"), (body.Kind, body.Condition!.Name, body.IsNot, body.Threshold!.Text));
+            Assert.Contains($"if {condition}(", edit.ScriptAfter(graph).Text);
+            Assert.Contains(") < 0.25 {", edit.ScriptAfter(graph).Text);
+        }
+
+        AssertKept(Wire(graph, Out(BlueprintNodeKey.Condition("Idle", 1)), walk), "IsCollidable");
+        AssertKept(AddCondition(graph, "IsCollidable", default, walk), "IsCollidable");
+        AssertKept(Rewire(graph, new BlueprintWire(Out(BlueprintNodeKey.Condition("Walk", 0)), walk), Out(BlueprintNodeKey.Condition("Idle", 1))), "IsCollidable");
+        // The one there before is kept loose, the body it came from an else one
+        var moved = Wire(graph, Out(BlueprintNodeKey.Condition("Idle", 1)), walk);
+        Assert.Equal("CounterValue(COUNT)", Assert.Single(moved.Layout.Loose).Text);
+        Assert.Equal(BodyKind.Else, moved.ScriptAfter(graph).Behaviour!.FindState("Idle")!.Bodies[1].Kind);
+    }
+
+    // A const the code put where a value of another type goes (the compiler takes an integer where a float goes) is wired and marked; no
+    // gesture makes such a wire, and it's unwired by its ends
+    [Fact]
+    public void AConstsWireIntoAPinOfAnotherTypeIsMarked()
+    {
+        var text = BlueprintScripts.Graph.Replace("         window = 0.2;\n", "         window = COUNT;\n");
+        Assert.False(AgentLabCompiler.Diagnose(text, BlueprintScripts.Definitions).HasErrors);
+        var graph = BlueprintGraph.Of(BlueprintScripts.Parse(text));
+        var window = Pin(State("Idle"), BlueprintGraph.SectionPin(2, "window"));
+
+        var wire = Assert.Single(graph.WiresOf(window));
+        Assert.Equal("COUNT is an integer, Window takes a float", wire.Mismatch);
+        Assert.All(graph.Wires.Where(other => other != wire), other => Assert.Null(other.Mismatch));
+        Assert.Equal(wire.Mismatch, graph.CanWire(Out(BlueprintNodeKey.Const("COUNT")), window));
+        Assert.Equal("3.0", ValueSites.TextOf(Unwire(graph, new BlueprintWire(wire.From, wire.To)).ScriptAfter(graph), ValueSite.OfBody(ValueSiteKind.Window, "Idle", 2)));
+    }
+
+    // Every const of every kind wired into every pin of a value it fits: the script compiles; the tagged ones only where tagged values go
+    [Fact]
+    public void ConstsGoOnlyWhereTheCompilerTakesThem()
+    {
+        var text = BlueprintScripts.Graph
+            .Replace("   const COUNT = 3;\n", "   const COUNT = 3;\n   const HALF = 0.75;\n   const MASK = 0x4;\n   const ON = true;\n   const TAGGED = Float(1.5);\n" +
+                                            "   const COUNTED = Int(2);\n   const TURN = Angle(90.0);\n   const SUM = 1 + 2;\n")
+            .Replace("         NextKey();\n         execute Walk;", "         NextKey();\n         SetCounter({}, 0);\n         SetCamera({}, 0.0, 0.0);\n         AddLives(1);\n" +
+                                                               "         execute Walk;");
+        Assert.False(AgentLabCompiler.Diagnose(text, BlueprintScripts.Definitions).HasErrors);
+        var graph = BlueprintGraph.Of(BlueprintScripts.Parse(text));
+        var consts = graph.Nodes.Where(node => node.Kind == BlueprintNodeKind.Const).ToList();
+        var values = graph.Nodes.Where(node => node.Kind != BlueprintNodeKind.Const).SelectMany(node => node.AllPins)
+            .Where(pin => pin is { Site: not null, TakesConstants: true } && graph.WiresOf(pin.Key).Count == 0).ToList();
+        var wired = new HashSet<string>();
+        foreach (var pin in values)
+        {
+            foreach (var constant in consts.Where(constant => graph.CanWire(Out(constant.Key), pin.Key) == null))
+            {
+                var script = Wire(graph, Out(constant.Key), pin.Key).ScriptAfter(graph).Text;
+                var diagnosed = AgentLabCompiler.Diagnose(script, BlueprintScripts.Definitions);
+                Assert.False(diagnosed.HasErrors, $"{constant.Title} into {pin.Key}: {diagnosed.FirstError?.Message}");
+                wired.Add(constant.Title);
+            }
+        }
+
+        Assert.Equal(["COUNT", "COUNTED", "HALF", "MASK", "ON", "SPEED", "SUM", "TAGGED", "TURN"], wired.Order());
+        Assert.Equal("TAGGED is a tagged float, startPosition takes a plain number", graph.CanWire(Out(BlueprintNodeKey.Const("TAGGED")), Pin(Command("Idle", 1, 0), "arg:4")));
+        Assert.Equal("TAGGED is a tagged float, Threshold takes a plain number",
+            graph.CanWire(Out(BlueprintNodeKey.Const("TAGGED")), Pin(State("Walk"), BlueprintGraph.SectionPin(0, "threshold"))));
+        Assert.Equal("COUNTED is a tagged integer, RefListIndex takes a plain number",
+            graph.CanWire(Out(BlueprintNodeKey.Const("COUNTED")), Pin(BlueprintNodeKey.Assigner(1), "RefListIndex")));
+        Assert.Null(graph.CanWire(Out(BlueprintNodeKey.Const("TAGGED")), Pin(Command("Idle", 1, 0), "arg:1")));
+        Assert.Null(graph.CanWire(Out(BlueprintNodeKey.Const("SPEED")), Pin(Command("Idle", 1, 0), "arg:1")));
+    }
+
     [Fact]
     public void ValuesAreTypedWhereTheyreWrittenAndConstsWiredIntoThem()
     {
@@ -163,6 +241,16 @@ public sealed class BlueprintGraphEditsTests
         Assert.Equal("VELOCITY", ValueSites.TextOf(renamed.ScriptAfter(graph), ValueSite.OfArgument("Idle", 1, 0, 2)));
         Assert.Equal(Placed().Node(BlueprintNodeKey.Const("SPEED"))!.Place, renamed.Layout.PositionOf(BlueprintNodeKey.Const("VELOCITY")));
         Assert.Equal("3", ValueSites.TextOf(Delete(graph, [BlueprintNodeKey.Const("COUNT")]).ScriptAfter(graph), ValueSite.OfConditionParameter("Walk", 0)));
+
+        // One of an operation is written out in parentheses
+        var sum = BlueprintGraph.Of(BlueprintScripts.Parse(BlueprintScripts.Graph.Replace("const COUNT = 3;", "const COUNT = 1 + 2;")));
+        Assert.Contains("CounterValue((1 + 2))", Delete(sum, [BlueprintNodeKey.Const("COUNT")]).ScriptAfter(sum).Text);
+        Assert.Contains("CounterValue((1 + 2))", Unwire(sum, Out(BlueprintNodeKey.Const("COUNT"))).ScriptAfter(sum).Text);
+
+        // A value of another kind than its uses take is refused, saying where
+        Assert.StartsWith("COUNT can't be 2.5, where it's used: ",
+            Assert.Throws<AgentLabEditException>(() => SetValue(graph, Pin(BlueprintNodeKey.Const("COUNT"), BlueprintGraph.ConstValue), "2.5")).Message);
+        Assert.Equal("4", SetValue(graph, Pin(BlueprintNodeKey.Const("COUNT"), BlueprintGraph.ConstValue), "4").ScriptAfter(graph).Behaviour!.FindConst("COUNT")!.ValueText);
 
         // New ones of a type's value; no place takes an enum's
         Assert.Equal("0.0", AddConst(graph, new BlueprintPinType(BlueprintPinKind.Float), default).ScriptAfter(graph).Behaviour!.FindConst("FLOAT")!.ValueText);
@@ -205,6 +293,10 @@ public sealed class BlueprintGraphEditsTests
         Assert.Equal(BlueprintScripts.Graph, Wire(unwired, Out(BlueprintNodeKey.Loose(node.Id)), Pin(Behaviour, BlueprintGraph.AssignerPin(1))).ScriptAfter(unwired).Text);
 
         Assert.Equal(["ME", "ME", "GLOBAL_AGENT"], AssignTypes(AddAssigner(graph, default, Pin(Behaviour, BlueprintGraph.AssignerPin(0))).ScriptAfter(graph)));
+        // Indented the script's way, loose too
+        var tabs = BlueprintGraph.Of(BlueprintScripts.Parse("behaviour B {\n\tstarter {\n\t\tassigner = {\n\t\t\tAssignType = ME;\n\t\t}\n\t}\n\tstate A() {\n\t}\n}\n"));
+        Assert.Equal("assigner = {\n\tAssignType = ME;\n}", Assert.Single(AddAssigner(tabs, default).Layout.Loose).Text);
+        Assert.Contains("\t\tassigner = {\n\t\t\tAssignType = ME;\n\t\t}\n\t\tassigner", AddAssigner(tabs, default, Pin(Behaviour, BlueprintGraph.AssignerPin(0))).ScriptAfter(tabs).Text);
 
         // The starter switched off keeps its assigners loose; on, it has one, the object itself
         var off = SetValue(graph, Pin(Behaviour, BlueprintGraph.StarterSwitch), "false");
@@ -213,6 +305,29 @@ public sealed class BlueprintGraphEditsTests
         Assert.DoesNotContain(off.Layout.Nodes.Keys, key => key.StartsWith("assigner"));
         var offGraph = off.GraphAfter(graph);
         Assert.Equal(["ME"], AssignTypes(SetValue(offGraph, Pin(Behaviour, BlueprintGraph.StarterSwitch), "true").ScriptAfter(offGraph)));
+    }
+
+    // The game reads every starter's first assigner: the only one isn't unwired, deleted or taken out with its pin; another takes its place
+    // by its wire's end, wired in before it goes loose
+    [Fact]
+    public void TheStartersOnlyAssignerStays()
+    {
+        var script = BlueprintScripts.Parse("behaviour TEST {\n   starter {\n      assigner = {\n         AssignType = ME;\n      }\n   }\n   state A() {\n   }\n}\n");
+        var layout = BlueprintLayout.Empty.WithLoose(new BlueprintLooseNode("aaaaaaaa", BlueprintNodeKind.Assigner,
+            "assigner = {\n   AssignType = GLOBAL_AGENT;\n   RefListIndex = 3;\n}", -400, 0));
+        var graph = BlueprintGraph.Of(script, layout);
+        const string Why = "The starter's only assigner stays: turn Starts on its own off to take the starter out";
+
+        Assert.Equal(Why, Assert.Throws<AgentLabEditException>(() => Unwire(graph, Out(BlueprintNodeKey.Assigner(0)))).Message);
+        Assert.Equal(Why, Assert.Throws<AgentLabEditException>(() => Delete(graph, [BlueprintNodeKey.Assigner(0)])).Message);
+        Assert.Equal(Why, Assert.Throws<AgentLabEditException>(() => RemovePin(graph, Pin(Behaviour, BlueprintGraph.AssignerPin(0)))).Message);
+        Assert.Equal(Why, Assert.Throws<AgentLabEditException>(() => Delete(Placed(), [BlueprintNodeKey.Assigner(0), BlueprintNodeKey.Assigner(1)])).Message);
+
+        var rewired = Rewire(graph, new BlueprintWire(Out(BlueprintNodeKey.Assigner(0)), Pin(Behaviour, BlueprintGraph.AssignerPin(0))),
+            Out(BlueprintNodeKey.Loose("aaaaaaaa")));
+        Assert.Equal(["GLOBAL_AGENT"], AssignTypes(rewired.ScriptAfter(graph)));
+        Assert.Equal("assigner = {\n   AssignType = ME;\n}", Assert.Single(rewired.Layout.Loose).Text);
+        Assert.Null(SetValue(graph, Pin(Behaviour, BlueprintGraph.StarterSwitch), "false").ScriptAfter(graph).Behaviour!.Starter);
     }
 
     [Fact]
@@ -364,6 +479,24 @@ public sealed class BlueprintGraphEditsTests
         Assert.Equal("DoAnimation({slotCount = 1, blendTimeGiven = true}, 0.2, SPEED, 0.0, 2.5, {slots1 = 255});",
             Assert.Single(Unwire(both, new BlueprintWire(Out(BlueprintNodeKey.Const("SPEED")), Pin(loose, "arg:4"))).Layout.Loose).Text);
 
+        // Named within an operation, unwired, the same
+        var operation = BlueprintGraph.Of(Script, BlueprintLayout.Empty.WithLoose(new BlueprintLooseNode("aaaaaaaa", BlueprintNodeKind.Command, "SetKey({index = COUNT + 1});", 0, 0)));
+        Assert.Equal("SetKey({index = NUMBER + 1});", Assert.Single(Rename(operation, BlueprintNodeKey.Const("COUNT"), "NUMBER").Layout.Loose).Text);
+        var withoutCount = Delete(operation, [BlueprintNodeKey.Const("COUNT")]);
+        Assert.Equal("SetKey({index = 3 + 1});", Assert.Single(withoutCount.Layout.Loose).Text);
+        var wiredIn = Wire(withoutCount.GraphAfter(operation), Out(BlueprintNodeKey.Loose("aaaaaaaa")), Commands("Walk", 0, 0));
+        Assert.False(AgentLabCompiler.Diagnose(wiredIn.ScriptAfter(withoutCount.GraphAfter(operation)).Text, BlueprintScripts.Definitions).HasErrors);
+
+        // Its comments go with it, and come back with it; edited loose, it keeps them
+        var commented = BlueprintGraph.Of(BlueprintScripts.Parse(BlueprintScripts.Graph.Replace("         SetKey({index = 1});\n",
+            "         // the key\n         SetKey({index = 1}); // after\n")));
+        var keyLoose = Unwire(commented, Commands("Walk", 0, 0));
+        Assert.Equal("// the key\nSetKey({index = 1}); // after", Assert.Single(keyLoose.Layout.Loose).Text);
+        var keyGraph = keyLoose.GraphAfter(commented);
+        var keyNode = BlueprintNodeKey.Loose(keyLoose.Layout.Loose[0].Id);
+        Assert.Equal("// the key\nSetKey({index = 2}); // after", Assert.Single(SetValue(keyGraph, Pin(keyNode, "arg:0.index"), "2").Layout.Loose).Text);
+        Assert.Equal(commented.Script.Text, Wire(keyGraph, Out(keyNode), Commands("Walk", 0, 0)).ScriptAfter(keyGraph).Text);
+
         // Kept by the layout's file
         var read = BlueprintLayoutFile.Parse(BlueprintLayoutFile.ToText(wired.Layout));
         Assert.Equal(wired.Layout.Loose, read.Loose);
@@ -410,6 +543,28 @@ public sealed class BlueprintGraphEditsTests
         Assert.Null(moved.Change);
         Assert.Equal(at, moved.Layout.PositionOf("Done"));
         Assert.All(graph.Nodes.Where(node => node.Key != State("Done")), node => Assert.Equal(node.Place, moved.Layout.PositionOf(node.Key)));
+    }
+
+    // Auto-arrange lays the script's nodes out again and the loose ones in a row under them; placing what has no place keeps off them too
+    [Fact]
+    public void AutoArrangeKeepsTheLooseNodesClear()
+    {
+        var layout = BlueprintLayout.Empty.WithLoose(new BlueprintLooseNode("aaaaaaaa", BlueprintNodeKind.Command, "NextKey();", 0, 0))
+            .WithLoose(new BlueprintLooseNode("bbbbbbbb", BlueprintNodeKind.Condition, "IsCollidable()", 400, 0));
+        var graph = BlueprintGraph.Of(Script, layout);
+        BlueprintGraphTests.AssertNoOverlaps(graph);
+
+        var arranged = AutoArrange(graph);
+        Assert.Null(arranged.Change);
+        var after = arranged.GraphAfter(graph);
+        BlueprintGraphTests.AssertNoOverlaps(after);
+        var bottom = after.Nodes.Where(node => !node.IsLoose).Max(node => node.Place.Y + node.Height);
+        var first = after.Node(BlueprintNodeKey.Loose("aaaaaaaa"))!;
+        var second = after.Node(BlueprintNodeKey.Loose("bbbbbbbb"))!;
+        Assert.True(first.Place.Y > bottom && first.Place.Y == second.Place.Y && first.Place.X + first.Width < second.Place.X);
+        Assert.Equal(new BlueprintPoint(0, 0), after.Node(Behaviour)!.Place);
+        Assert.All(after.Nodes, node => Assert.Equal(BlueprintMetrics.Snap(node.Place), node.Place));
+        Assert.Equal(BlueprintAutoLayout.Layout(BlueprintGraph.Of(Script)).Nodes, arranged.Layout.Nodes);
     }
 
     private static BlueprintPoint Offset(BlueprintPoint place) => new(place.X + BlueprintMetrics.GridSize * 2, place.Y + BlueprintMetrics.GridSize * 2);

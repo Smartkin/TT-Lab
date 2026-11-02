@@ -783,7 +783,7 @@ public static partial class BehaviourEdits
         }
 
         name ??= NewControlPacketName(script, state);
-        CheckPacketName(editing.Behaviour, name);
+        CheckPacketName(editing.Script, name);
         var description = $"Gave {state} the control packet {name}";
         return AddPacket(editing, state, AgentLabFormat.NewControlPacket(name), name, null, description);
     }
@@ -837,7 +837,7 @@ public static partial class BehaviourEdits
         }
 
         name ??= NewControlPacketName(script, state);
-        CheckPacketName(editing.Behaviour, name);
+        CheckPacketName(editing.Script, name);
         return AddPacket(editing, state, null, name, shared, $"Gave {state} a copy of {shared}, {name}");
     }
 

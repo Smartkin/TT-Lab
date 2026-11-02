@@ -42,6 +42,40 @@ public static partial class BehaviourEdits
     }
 
     /// <summary>
+    /// The text of an element of the script with its lines as it's kept outside of it, like <see cref="ElementText"/>: the comment lines
+    /// right above it and its trailing comment with it, what moving it takes along (<see cref="InsertCommands"/> and
+    /// <see cref="InsertAssigner"/> put them back). An element sharing a line with another is its own text
+    /// </summary>
+    public static string ElementLines(AgentLabScript script, TextSpan span)
+    {
+        if (script == null)
+        {
+            throw new ArgumentNullException(nameof(script));
+        }
+
+        var lines = new Lines(script);
+        var item = ItemOf(lines, span);
+        if (!item.IsLineBased)
+        {
+            return ElementText(script, span);
+        }
+
+        var indent = lines.Indent(lines.Of(span.Start));
+        var result = new StringBuilder();
+        foreach (var line in lines.TextOf(item.First, item.Last).Replace("\r\n", "\n").TrimEnd('\n').Split('\n'))
+        {
+            if (result.Length > 0)
+            {
+                result.Append('\n');
+            }
+
+            result.Append(line.StartsWith(indent, StringComparison.Ordinal) ? line[indent.Length..] : line.TrimStart());
+        }
+
+        return result.ToString().TrimEnd();
+    }
+
+    /// <summary>
     /// Moves a command with its lines to another body (of the same state or another), before the target body's command of the index (after
     /// its last for the number of commands); within its body it's <see cref="MoveCommand(AgentLabScript, string, int, int, int)"/>
     /// </summary>
@@ -124,7 +158,7 @@ public static partial class BehaviourEdits
             throw new AgentLabEditException($"The starter has {starter.Assigners.Count} assigners, none go in at {index}");
         }
 
-        var written = assigner == null ? AgentLabFormat.Text(AgentLabFormat.NewAssigner(), string.Empty, "   ", "\n") : CheckAssigner(assigner);
+        var written = assigner == null ? AgentLabFormat.Text(AgentLabFormat.NewAssigner(), string.Empty, script.IndentUnit, "\n") : CheckAssigner(assigner);
         editing.EnsureLineBased(e => BehaviourBlock(e.Behaviour), e => StarterBlock(e.Behaviour.Starter));
         starter = editing.Behaviour.Starter;
         var lines = editing.Lines;
@@ -138,10 +172,17 @@ public static partial class BehaviourEdits
     /// <summary>
     /// Takes the starter's assigner of the index out
     /// </summary>
+    /// <exception cref="AgentLabEditException">It's the starter's only assigner: the game reads every starter's first, a starter without
+    /// one is taken out (<see cref="RemoveStarter"/>)</exception>
     public static ScriptChange RemoveAssigner(AgentLabScript script, int index)
     {
         var editing = new Editing(script);
         AssignerAt(editing.Behaviour, index);
+        if (editing.Behaviour.Starter.Assigners.Count == 1)
+        {
+            throw new AgentLabEditException("The starter's only assigner stays: the game reads every starter's first, take the starter out instead");
+        }
+
         var lines = editing.Lines;
         var edits = editing.NewEdits();
         Remove(edits, lines, ItemsOf(lines, editing.Behaviour.Starter.Assigners.Select(element => element.Span)), index);
@@ -177,7 +218,7 @@ public static partial class BehaviourEdits
     {
         var editing = new Editing(script);
         name ??= NewControlPacketName(script);
-        CheckPacketName(editing.Behaviour, name);
+        CheckPacketName(editing.Script, name);
         return AddPacketMember(editing, AgentLabFormat.NewControlPacket(name), $"Added control packet {name}");
     }
 
@@ -191,7 +232,7 @@ public static partial class BehaviourEdits
         var editing = new Editing(script);
         var original = PacketNamed(editing.Behaviour, packet);
         name ??= NewControlPacketName(script);
-        CheckPacketName(editing.Behaviour, name);
+        CheckPacketName(editing.Script, name);
         editing.EnsureLineBased(e => BehaviourBlock(e.Behaviour), e => PacketContainer(e.Lines, PacketNamed(e.Behaviour, packet)));
         original = PacketNamed(editing.Behaviour, packet);
         var lines = editing.Lines;
@@ -214,7 +255,7 @@ public static partial class BehaviourEdits
             return editing.Finish(description);
         }
 
-        CheckPacketName(editing.Behaviour, newName);
+        CheckPacketName(editing.Script, newName, packet);
         var edits = editing.NewEdits();
         edits.Replace(declaration.NameSpan, newName);
         foreach (var attribute in PacketAttributes(editing.Behaviour, packet))
@@ -308,11 +349,6 @@ public static partial class BehaviourEdits
         if (script.Error != null || script.Behaviour?.Starter?.Assigners.Count != 1)
         {
             throw new AgentLabEditException($"{assigner} isn't an assigner{(script.Error == null ? string.Empty : $", {script.Error}")}");
-        }
-
-        if (HasComment(assigner) && !assigner.TrimEnd().EndsWith('}'))
-        {
-            throw new AgentLabEditException($"{assigner} has a comment after it, it would take in what's after it");
         }
 
         return assigner;

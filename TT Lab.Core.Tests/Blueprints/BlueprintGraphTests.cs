@@ -113,6 +113,15 @@ public sealed class BlueprintGraphTests
         var window = idle.Sections[2].Pins.Single(pin => pin.Key.Name == "section:2/window");
         Assert.Equal(("0.2", false), (window.Value, window.IsFolded));
         Assert.True(idle.Sections[2].Pins.Single(pin => pin.Key.Name == "section:2/weight").IsGrayed);
+        // A completion body's values the game never reads, kept where they're written
+        var completion = idle.Sections[0].Pins.Where(pin => pin.Key.Name is "section:0/threshold" or "section:0/window" or "section:0/weight").ToList();
+        Assert.Equal(3, completion.Count);
+        Assert.All(completion, pin => Assert.Equal("The game never reads a completion body's threshold, window or weight", pin.WhyGrayed));
+        Assert.Equal("0.2", idle.Sections[2].Pins.Single(pin => pin.Key.Name == "section:2/window").Value);
+        Assert.False(idle.Sections[1].Pins.Single(pin => pin.Key.Name == "section:1/threshold").IsGrayed);
+        var written = BlueprintGraph.Of(BlueprintScripts.Parse(BlueprintScripts.Graph.Replace("      completion {\n", "      completion {\n         window = 0.3;\n")))
+            .Node(BlueprintNodeKey.State("Idle"))!.Sections[0].Pins.Single(pin => pin.Key.Name == "section:0/window");
+        Assert.Equal(("0.3", true), (written.Value, written.IsGrayed));
         Assert.True(idle.Sections[1].Pins.Single(pin => pin.Key.Name == "section:1/threshold").IsFolded);
 
         // A list of commands is numbered from 1 with an empty pin at its end

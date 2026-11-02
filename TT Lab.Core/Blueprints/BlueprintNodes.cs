@@ -113,9 +113,14 @@ internal sealed class BlueprintPin
     public bool IsDefault { get; init; }
     // Hidden under the node's "Show N more" (decision 5): at a new node's value, nothing wired to it, the node not unfolded
     public bool IsFolded { get; init; }
-    // Shown greyed: a value the game doesn't read as it's set (RefListIndex of an assigner of another type), a weight not written
-    public bool IsGrayed { get; init; }
+    // Shown greyed, with why: a value the game doesn't read as it's set (RefListIndex of an assigner of another type, a completion body's
+    // threshold, window and weight), a weight not written
+    public string? WhyGrayed { get; init; }
+    public bool IsGrayed => WhyGrayed != null;
     public string? WhyNoConstants { get; init; }
+    // A tagged argument's value (a tagged literal or Prop(n) goes there), or the output of a const of a tagged literal, which goes only
+    // into such a pin
+    public bool IsTagged { get; init; }
     public bool TakesConstants => Direction == BlueprintPinDirection.In && !Type.IsStructural && WhyNoConstants == null;
     // How many wires it takes: an input one, a flow input any, a packet's or const's output any, the rest one
     public int MostWires { get; init; } = 1;
@@ -183,8 +188,14 @@ internal sealed class BlueprintNode
     public override string ToString() => $"{Key} {Title}";
 }
 
-// A wire from an output to an input
-internal readonly record struct BlueprintWire(BlueprintPinKey From, BlueprintPinKey To);
+// A wire from an output to an input. A const's wire the code made into a pin of another type (an integer const where a float goes, which
+// the compiler takes) says why it isn't one CanWire would make, for the canvas to mark it
+internal readonly record struct BlueprintWire(BlueprintPinKey From, BlueprintPinKey To)
+{
+    public string? Mismatch { get; init; }
+
+    public bool Joins(BlueprintPinKey from, BlueprintPinKey to) => From == from && To == to;
+}
 
 // An empty pin put into a numbered list before the element of the index (a body's commands by its state and body, the starter's assigners
 // with no state), which a node wired into it goes at; session state, never in the layout
