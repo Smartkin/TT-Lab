@@ -50,4 +50,41 @@ public sealed class OverrideMarksTests : IDisposable
         Assert.Equal("values and chunk's own values", OverrideMarks.Describe(OverrideMarks.Of(beach)));
         Assert.Equal("values, data file and chunk's own values", OverrideMarks.Describe(OverrideKinds.Values | OverrideKinds.DataFile | OverrideKinds.ChunkValues));
     }
+
+    // Without reading big data files (the project tree's listing) a data file of another length than the game's is the project's own, one of
+    // its length whose bytes weren't compared yet is read when it's small and taken for the game's when it's big, like the copy of a model
+    // Blender edits; what the writer wrote it compared
+    [Fact]
+    public void TheMarksWithoutReadingBigFilesReadOnlySmallOnes()
+    {
+        var small = AddGraph("COM_SMALL", 0x11, 0);
+        var big = AddGraph("COM_BIG", 0x12, 300 * 1024);
+        _project.WriteRetail();
+        foreach (var graph in new[] { small, big })
+        {
+            var data = ((IAsset)graph).GetData<BehaviourGraphData>();
+            data.Graph = data.Graph.Replace("// a", "// b");
+            graph.Save();
+            Assert.Equal(OverrideKinds.DataFile, OverrideMarks.Of(graph, readsBigFiles: false));
+            // Written again outside TT Lab, nothing compared it
+            var replacement = _project.Project.Overrides.ReplacementPath(graph)!;
+            File.SetLastWriteTimeUtc(replacement, File.GetLastWriteTimeUtc(replacement).AddMinutes(1));
+        }
+
+        Assert.Equal(OverrideKinds.DataFile, OverrideMarks.Of(small, readsBigFiles: false));
+        Assert.Equal(OverrideKinds.None, OverrideMarks.Of(big, readsBigFiles: false));
+        Assert.Equal(OverrideKinds.DataFile, OverrideMarks.Of(big));
+        Assert.Equal(OverrideKinds.DataFile, OverrideMarks.Of(big, readsBigFiles: false));
+
+        var bigReplacement = _project.Project.Overrides.ReplacementPath(big)!;
+        File.WriteAllText(bigReplacement, File.ReadAllText(bigReplacement).Replace("// b", "// a").TrimEnd());
+        Assert.Equal(OverrideKinds.DataFile, OverrideMarks.Of(big, readsBigFiles: false));
+    }
+
+    private BehaviourGraph AddGraph(string name, UInt32 id, int padding)
+    {
+        var graph = _project.Add(new BehaviourGraph(), name, id);
+        graph.SetData(new BehaviourGraphData(graph) { Graph = $"behaviour {name} {{}}\n// a{new string(' ', padding)}" });
+        return graph;
+    }
 }

@@ -38,13 +38,25 @@ internal enum OverrideKinds
 /// </summary>
 internal static class OverrideMarks
 {
+    // The data files whose bytes are read to be compared without reading big ones: scripts and texts, which an edit can leave as long
+    private const long MostBytesReadQuickly = 256 * 1024;
+
     // Whether a data file is the bytes it took the place of, by its length and write time
     private static readonly ConcurrentDictionary<string, (long Length, DateTime Written, string Sha256)> Hashes = new(AssetFileStamps.PathComparer);
 
     /// <summary>
     /// What the project's override of the asset has of its own, nothing without one
     /// </summary>
-    public static OverrideKinds Of(IAsset asset)
+    public static OverrideKinds Of(IAsset asset) => Of(asset, readsBigFiles: true);
+
+    /// <summary>
+    /// What the project's override of the asset has of its own, a data file's bytes compared without reading big data files (models, sounds)
+    /// unless <paramref name="readsBigFiles"/>: one of another length than the data below it is the project's own, a small one of its
+    /// length is read, a big one of its length is the data below's unless its bytes were compared already (the copies a game's model gets
+    /// for Blender to edit are, decision 14). What the project tree lists the project's overrides by: reading every model a Blender ever
+    /// edited made it slow
+    /// </summary>
+    public static OverrideKinds Of(IAsset asset, bool readsBigFiles)
     {
         if (ProjectContext.Current?.Overrides.ProjectOverrideOf(asset) is not { } own)
         {
@@ -64,7 +76,8 @@ internal static class OverrideMarks
             kinds |= OverrideKinds.Values;
         }
 
-        if (own.ReplacementPath is { } replacement && own.Override.Data is { } data && !IsSameBytes(replacement, data.BaseSha256))
+        if (own.ReplacementPath is { } replacement && own.Override.Data is { } data
+            && !(readsBigFiles ? IsSameBytes(replacement, data.BaseSha256) : IsQuicklySameBytes(asset, replacement, data.BaseSha256)))
         {
             kinds |= OverrideKinds.DataFile;
         }
@@ -106,5 +119,51 @@ internal static class OverrideMarks
         }
 
         return string.Equals(kept.Sha256, sha256, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // The bytes compared already, else read when the file is small; a big one is the data below's while it's as long
+    private static bool IsQuicklySameBytes(IAsset asset, string path, string sha256)
+    {
+        var file = new FileInfo(path);
+        if (!file.Exists)
+        {
+            return false;
+        }
+
+        if (Hashes.TryGetValue(path, out var kept) && kept.Length == file.Length && kept.Written == file.LastWriteTimeUtc)
+        {
+            return string.Equals(kept.Sha256, sha256, StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (BelowDataFile(asset) is not { Exists: true } below || below.Length != file.Length)
+        {
+            return false;
+        }
+
+        return file.Length > MostBytesReadQuickly || IsSameBytes(path, sha256);
+    }
+
+    // The data the project's data file takes the place of: a mod's, else the asset's own in its package
+    private static FileInfo? BelowDataFile(IAsset asset)
+    {
+        if (ProjectContext.Current is not { } project || asset is not SerializableAsset serializable)
+        {
+            return null;
+        }
+
+        var below = project.Overrides.DeltasOf(asset.URI).LastOrDefault(layer => !layer.Layer.IsWritable && layer.ReplacementPath != null)?.ReplacementPath;
+        return new FileInfo(below ?? Path.Combine(project.ProjectPath, serializable.RetailDataLoadPath));
+    }
+
+    /// <summary>
+    /// The SHA-256 of a data file the writer wrote or kept, which comparing it then doesn't read again
+    /// </summary>
+    internal static void Remember(string path, string sha256)
+    {
+        var file = new FileInfo(path);
+        if (file.Exists)
+        {
+            Hashes[path] = (file.Length, file.LastWriteTimeUtc, sha256);
+        }
     }
 }
