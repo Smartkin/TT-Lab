@@ -161,7 +161,7 @@ internal sealed partial class BlueprintNodeViewModel : BlueprintItemViewModel
             this.RaisePropertyChanged(nameof(Layer));
         }
 
-        HeaderBrush = BlueprintLook.HeaderOf(node.Kind, node.IsLoose);
+        HeaderBrush = BlueprintLook.HeaderOf(node);
         Location = new Point(node.Place.X, node.Place.Y);
         var size = new Size(node.Width, node.Height);
         var anchorsMove = Size != size;
@@ -427,7 +427,7 @@ internal sealed partial class BlueprintNodeViewModel : BlueprintItemViewModel
             BlueprintNodeKind.Condition => "Condition",
             BlueprintNodeKind.Command => "Command",
             BlueprintNodeKind.Packet => "Control packet",
-            BlueprintNodeKind.Const => "Const",
+            BlueprintNodeKind.Const => node.ConstEnum is { } enumName ? $"Const · {enumName}" : "Const",
             _ => "Assigner"
         };
         return node.IsLoose ? $"{kind} · not run" : kind;

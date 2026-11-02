@@ -209,6 +209,41 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         return IsType(type, nameof(AgentLabToken.TokenType.IntegerType)) || IsType(type, nameof(AgentLabToken.TokenType.FloatType));
     }
 
+    // What a type's value is, said in the errors of a value given where another kind goes. The edits say it of a value kind
+    // (BehaviourEdits.Described) and the canvas of a pin type (BlueprintGraph.Describe) in the same words, so a const refused anywhere reads
+    // alike; they aren't one, each has kinds the others don't (the compiler's types no hex words or angles, the pins the structure's)
+    private static string Described(AgentLabSymbol type)
+    {
+        if (type is AgentLabEnumSymbol)
+        {
+            return $"a value of {type.Name}";
+        }
+
+        return type.Name switch
+        {
+            nameof(AgentLabToken.TokenType.IntegerType) => "an integer",
+            nameof(AgentLabToken.TokenType.FloatType) => "a float",
+            nameof(AgentLabToken.TokenType.BooleanType) => "true or false",
+            nameof(AgentLabToken.TokenType.StringType) => "a string",
+            AgentLabSymbolTable.TaggedLiteralTypeName => "a tagged literal",
+            _ => type.Name
+        };
+    }
+
+    // An enum's value given where a number goes (written there, or a const of one): its error names its enum and the place, at the value
+    private static void CheckNoEnumValue(IAgentLabTreeNode value, AgentLabSymbol type, string place, string takes, AgentLabToken fallback)
+    {
+        if (EnumValueGiven(value, type, place, takes) is { } message)
+        {
+            throw ErrorAt(message, value, fallback);
+        }
+    }
+
+    private static string EnumValueGiven(IAgentLabTreeNode value, AgentLabSymbol type, string place, string takes)
+    {
+        return type is AgentLabEnumSymbol && value is ConstNode name ? $"{name.Name} is {Described(type)}, {place} takes {takes}" : null;
+    }
+
     private Object VisitStartFromAttributeNode(IAgentLabTreeNode node)
     {
         var startFromAttribute = (StartFromAttributeNode)node;
@@ -551,6 +586,12 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
 
             var valueType = type.Name;
             var ok = field.IsBool ? valueType is nameof(AgentLabToken.TokenType.BooleanType) or nameof(AgentLabToken.TokenType.IntegerType) : valueType == nameof(AgentLabToken.TokenType.IntegerType);
+            // At the field's name, like its other errors
+            if (!ok && EnumValueGiven(value, type, $"field {fieldName}", field.IsBool ? "true or false" : "an integer") is { } enumValue)
+            {
+                throw new AgentLabSyntaxException(enumValue, name);
+            }
+
             if (!ok)
             {
                 throw new AgentLabSyntaxException($"Field {fieldName} takes {(field.IsBool ? "a bool" : "an integer")}, not {valueType}", name);
@@ -897,6 +938,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         var type = Visit(condition.Number) as AgentLabSymbol;
         if (!IsUnknown(type) && !AgentLabSymbolTable.IsAssignable(parameter.Type.Name, type.Name))
         {
+            CheckNoEnumValue(condition.Number, type, $"parameter {parameter.Name} of {condition.Name}", "an integer", condition.Token);
             throw ErrorAt($"Expected {parameter.Type.Name} but got {type.Name} for parameter {parameter.Name} of {condition.Name}", condition.Number, condition.Token);
         }
 
@@ -1027,6 +1069,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
 
             if (!IsUnknown(parameterTypes![i]) && !AgentLabSymbolTable.IsAssignable(expectedArgument.Type.Name, parameterTypes[i].Name))
             {
+                CheckNoEnumValue(value, parameterTypes[i], $"parameter {expectedArgument.Name} of {action.Name}", "a number", action.Token);
                 throw ErrorAt($"Expected {expectedArgument.Type.Name} but got {parameterTypes[i].Name} for parameter {expectedArgument.Name} of {action.Name}", value, action.Token);
             }
         }
@@ -1137,6 +1180,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
                 var type = Visit(value) as AgentLabSymbol;
                 if (!IsUnknown(type) && !IsNumber(type))
                 {
+                    CheckNoEnumValue(value, type, name, "a number", stateBody.Token);
                     throw ErrorAt($"{name} has to be a number", value, stateBody.Token);
                 }
             });
@@ -1554,6 +1598,14 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         {
             return null;
         }
+
+        // An enum's setting or field takes its own enum's values and the consts of them, an enum's value goes nowhere else: a name given
+        // where it doesn't go has an error naming both
+        if (assign.Right is ConstNode given && leftSymbol != null && !IsUnknown(rightSymbol) && leftSymbol.Name != rightSymbol.Name &&
+            (leftSymbol is AgentLabEnumSymbol || rightSymbol is AgentLabEnumSymbol))
+        {
+            throw ErrorAt($"{given.Name} is {Described(rightSymbol)}, {((ConstNode)assign.Left).Name} takes {Described(leftSymbol)}", assign.Right, assign.Token);
+        }
         
         AssertType(leftSymbol, rightSymbol, assign.Right, assign.Token);
         
@@ -1602,6 +1654,15 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
                 }
 
                 var type = Visit(assign.Right) as AgentLabSymbol;
+                // A const of an enum's value is typed by its enum, which a value two enums have wouldn't tell (none of the built-in ones do)
+                if (type is AgentLabEnumSymbol && assign.Right is ConstNode enumValue &&
+                    Root.GetSymbols<AgentLabEnumSymbol>().Where(enumeration => enumeration.Enums.Lookup(enumValue.Name) != null).Select(enumeration => enumeration.Name).ToList()
+                        is { Count: > 1 } enums)
+                {
+                    throw ErrorAt($"{enumValue.Name} is a value of both {string.Join(" and ", enums)}: a const of it can't tell which, write it where it's used", enumValue,
+                        constNode.Token);
+                }
+
                 SymbolTable.Lookup(constNode.Name).Type = type ?? UnknownType;
                 if (!IsUnknown(type) && TryValue(assign.Right, out var value))
                 {
@@ -1716,6 +1777,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
 
         // Const types should be determined by this point
         var indexType = Visit(array.Index) as AgentLabSymbol;
+        CheckNoEnumValue(array.Index, indexType, $"the index of {array.Name}", "an integer", array.Token);
         AssertType(SymbolTable.Lookup(nameof(AgentLabToken.TokenType.IntegerType)), indexType, array.Index, array.Token);
         
         return arraySymbol.StorageType;

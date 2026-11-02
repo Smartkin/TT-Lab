@@ -20,4 +20,9 @@ internal class AgentLabMemory
     {
         return (T)_memory[key];
     }
+
+    public bool TryGet(string key, out object value)
+    {
+        return _memory.TryGetValue(key, out value);
+    }
 }

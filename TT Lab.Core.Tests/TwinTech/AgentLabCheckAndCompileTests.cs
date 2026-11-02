@@ -161,6 +161,99 @@ public class AgentLabCheckAndCompileTests
         Assert.Equal(message, Refused(Behaviour("AddLives(1);", packet: $"   packet P {{\n      {block}\n   }}\n"), at));
     }
 
+    // A const may hold an enum's value, typed by that enum (through the consts it names too): a packet's enum settings and an assigner's enum
+    // fields take a const of their enum, and compile to exactly what the value written there does (CHASE_SPACE is PARENT_SPACE's number)
+    [Fact]
+    public void ConstsOfAnEnumsValueCompileToTheValuesBytes()
+    {
+        static string Script(string consts, string space, string motion, string rotate, string acceleration, string axes, string type) =>
+            "behaviour TEST {\n" +
+            "   starter {\n" +
+            "      assigner = {\n" +
+            $"         AssignType = {type};\n" +
+            "         RefListIndex = 3;\n" +
+            "      }\n" +
+            "   }\n" +
+            "\n" +
+            consts +
+            "   packet P {\n" +
+            "      settings {\n" +
+            $"         Space = {space};\n" +
+            $"         Motion = {motion};\n" +
+            $"         ContinuousRotate = {rotate};\n" +
+            $"         AccelerationFunction = {acceleration};\n" +
+            $"         Axes = {axes};\n" +
+            "      }\n" +
+            "   }\n" +
+            "\n" +
+            "   [ControlPacket(P)]\n" +
+            "   state S() {\n" +
+            "      if Random() > 0.5 {\n" +
+            "         AddLives(1);\n" +
+            "      }\n" +
+            "   }\n" +
+            "}\n";
+
+        var literal = AgentLabCompiler.Compile(Script("", "CHASE_SPACE", "SMOOTH_PATH", "NATURAL_ROLL", "SMOOTH_CURVE", "Z_NATURAL", "GLOBAL_AGENT"), Options());
+        var consts = "   const PLACE = CHASE_SPACE;\n   const MOVING = SMOOTH_PATH;\n   const SAME = MOVING;\n   const ROLL = NATURAL_ROLL;\n" +
+                     "   const CURVE = SMOOTH_CURVE;\n   const AXIS = Z_NATURAL;\n   const WHO = GLOBAL_AGENT;\n\n";
+        var script = Script(consts, "PLACE", "SAME", "ROLL", "CURVE", "AXIS", "WHO");
+        Assert.False(AgentLabCompiler.Diagnose(script, Definitions).HasErrors);
+        var named = AgentLabCompiler.Compile(script, Options());
+        Assert.False(named.CompilerStatus.IsError, named.CompilerStatus.Message);
+
+        var packet = named.Get<ITwinBehaviourGraph>().ScriptStates[0].ControlPacket;
+        Assert.Equal((TwinBehaviourControlPacket.SpaceType.PARENT_SPACE, TwinBehaviourControlPacket.MotionType.SMOOTH_PATH, TwinBehaviourControlPacket.ContinuousRotateType.NATURAL_ROLL,
+            TwinBehaviourControlPacket.AccelFunction.SMOOTH_CURVE, TwinBehaviourControlPacket.NaturalAxes.Z_NATURAL), (packet.Space, packet.Motion, packet.ContinuousRotate,
+            packet.AccelerationFunction, packet.Axes));
+        Assert.Equal(TwinBehaviourAssigner.AssignTypeID.GLOBAL_AGENT, named.Get<TwinBehaviourStarter>().Assigners[0].AssignType);
+        Assert.Equal(AgentLabFormatTests.Bytes(literal.Get<ITwinBehaviourGraph>()), AgentLabFormatTests.Bytes(named.Get<ITwinBehaviourGraph>()));
+        Assert.Equal(AgentLabFormatTests.Bytes(literal.Get<TwinBehaviourStarter>()), AgentLabFormatTests.Bytes(named.Get<TwinBehaviourStarter>()));
+    }
+
+    // A const of an enum's value goes only where a value of that enum does, an enum's place takes no const of another kind, each error naming
+    // both; the same for an enum's value written there
+    [Theory]
+    [InlineData("Space = MOVING;", "MOVING is a value of Motion, Space takes a value of Space", "MOVING")]
+    [InlineData("Space = NO_MOTION;", "NO_MOTION is a value of Motion, Space takes a value of Space", "NO_MOTION")]
+    [InlineData("Space = COUNT;", "COUNT is an integer, Space takes a value of Space", "COUNT")]
+    [InlineData("Space = SPEED;", "SPEED is a float, Space takes a value of Space", "SPEED")]
+    [InlineData("Translates = PLACE;", "PLACE is a value of Space, Translates takes true or false", "PLACE")]
+    [InlineData("AssignType = PLACE;", "PLACE is a value of Space, AssignType takes a value of AssignType", "PLACE")]
+    [InlineData("MoveSpeed = PLACE;", "PLACE is a value of Space, MoveSpeed takes a float", "PLACE")]
+    [InlineData("KeyIndex = PLACE;", "PLACE is a value of Space, KeyIndex takes an integer", "PLACE")]
+    [InlineData("MoveSpeed = InstanceFloat[PLACE];", "PLACE is a value of Space, the index of InstanceFloat takes an integer", "PLACE")]
+    [InlineData("MoveSpeed = InstanceFloat[CURRENT_SPACE];", "CURRENT_SPACE is a value of Space, the index of InstanceFloat takes an integer", "CURRENT_SPACE")]
+    [InlineData("RefListIndex = PLACE;", "PLACE is a value of Space, RefListIndex takes an integer", "PLACE")]
+    public void AnEnumsPlaceTakesItsOwnEnumsValues(string line, string message, string at)
+    {
+        var consts = "   const PLACE = CURRENT_SPACE;\n   const MOVING = SMOOTH_PATH;\n   const COUNT = 3;\n   const SPEED = 1.5;\n";
+        var name = line[..line.IndexOf(' ')];
+        var assigner = name is "AssignType" or "RefListIndex" ? $"   starter {{\n      assigner = {{\n         {line}\n      }}\n   }}\n" : "";
+        var packet = assigner.Length > 0 ? ""
+            : $"   packet P {{\n      {(name is "MoveSpeed" or "KeyIndex" ? "data" : "settings")} {{\n         {line}\n      }}\n   }}\n";
+        var script = Behaviour("AddLives(1);", assigner + consts, packet: packet);
+        Assert.Equal(message, Refused(script, at));
+    }
+
+    // Where a number goes a const of an enum's value is an error naming its enum (a field's at its name, like its other errors)
+    [Theory]
+    [InlineData("AddLives(PLACE);", "Random()", "PLACE is a value of Space, parameter lives of AddLives takes a number", "PLACE")]
+    [InlineData("DoAnimation({slotCount = PLACE}, 1, 1, 1, 1, {});", "Random()", "PLACE is a value of Space, field slotCount takes an integer", "slotCount")]
+    [InlineData("DoAnimation({loops = PLACE}, 1, 1, 1, 1, {});", "Random()", "PLACE is a value of Space, field loops takes true or false", "loops")]
+    [InlineData("AddLives(1);", "HeadLookingAtFocus(PLACE)", "PLACE is a value of Space, parameter headExitPoint of HeadLookingAtFocus takes an integer", "PLACE")]
+    public void AConstOfAnEnumsValueIsNoNumber(string commands, string condition, string message, string at)
+    {
+        Assert.Equal(message, Refused(Behaviour(commands, "   const PLACE = CURRENT_SPACE;\n", condition), at));
+    }
+
+    [Fact]
+    public void AConstOfAnEnumsValueIsNoBodysValue()
+    {
+        var script = Behaviour("AddLives(1);", "   const PLACE = CURRENT_SPACE;\n").Replace("if Random() > 0.5 {", "if Random() > PLACE {");
+        Assert.Equal("PLACE is a value of Space, threshold takes a number", Refused(script, "PLACE"));
+    }
+
     // Values nest a few levels deep in a script, but a parse going one level deeper for every parenthesis, sign and tagged literal and the
     // checks walking an operation's levels ran the stack out and ended the program
     [Fact]

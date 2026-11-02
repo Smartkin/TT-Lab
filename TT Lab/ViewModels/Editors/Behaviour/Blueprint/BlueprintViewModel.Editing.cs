@@ -388,13 +388,13 @@ internal sealed partial class BlueprintViewModel
 
     public void Replace(BlueprintNodeViewModel node, string name) => Apply(graph => BlueprintGraphEdits.Replace(graph, node.Key, name));
 
-    // The nodes picked, the others not
-    internal void SelectOnly(IEnumerable<BlueprintNodeViewModel> nodes)
+    // The nodes, frames or notes picked, the others not
+    internal void SelectOnly(IEnumerable<BlueprintItemViewModel> items)
     {
-        var picked = nodes.ToHashSet();
+        var picked = items.ToHashSet();
         foreach (var item in Items)
         {
-            item.IsSelected = item is BlueprintNodeViewModel node && picked.Contains(node);
+            item.IsSelected = picked.Contains(item);
         }
     }
 

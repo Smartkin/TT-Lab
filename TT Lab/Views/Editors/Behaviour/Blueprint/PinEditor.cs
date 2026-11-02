@@ -262,7 +262,20 @@ internal sealed class PinEditor : Decorator
                 _pin.SelectedChoice = choice;
             }
         };
+        choices.AddHandler(PointerPressedEvent, KeepPress);
         return choices;
+    }
+
+    // A combo box opens its list as the press it got is let go of, which it never got: it leaves the press unhandled, and Nodify's container
+    // took the press and the pointer to pick and drag the node, so only the Simple theme's arrow, a button handling its press, opened it. Its
+    // press is its own, the pointer held until it's let go of (Nodify's editor lets go of a press's implicit capture before it reaches it)
+    private static void KeepPress(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is ComboBox choices && e.GetCurrentPoint(choices).Properties.IsLeftButtonPressed)
+        {
+            e.Pointer.Capture(choices);
+            e.Handled = true;
+        }
     }
 
     private Control MakeReference()

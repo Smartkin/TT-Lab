@@ -98,8 +98,9 @@ public static partial class BehaviourEdits
 
     /// <summary>
     /// Writes the value of the const a place names in its place (a pin unwired from a const node), so what the game does stays: the const's
-    /// value as <see cref="SetValue"/> writes it there (a tagged literal of the place's tag as its value, Float(2.5) as 2.5; what leaving it
-    /// out compiles to left out, a field of 0 out of its braces), an operation in parentheses
+    /// value (<see cref="ConstValue"/>, through the consts it names) as <see cref="SetValue"/> writes it there (a tagged literal of the place's
+    /// tag as its value, Float(2.5) as 2.5; what leaving it out compiles to left out, a field of 0 out of its braces), an operation in
+    /// parentheses
     /// </summary>
     /// <exception cref="AgentLabEditException">The place doesn't name a const of the script</exception>
     public static ScriptChange WriteConstValue(AgentLabScript script, ValueSite site)
@@ -112,7 +113,7 @@ public static partial class BehaviourEdits
         }
 
         var slot = ValueSites.SlotOf(editing.Script, site);
-        var text = ConstValueFor(constant, slot);
+        var text = ConstValueFor(ConstValue(editing.Script, constant.Name) ?? constant.ValueText.Trim(), slot);
         var description = $"Wrote {constant.Name}'s value at {slot?.Name ?? site.ToString()}";
         if (slot != null && slot.Kind != AgentLabValueKind.Expression && slot.Format(text, out _) != null)
         {
@@ -124,29 +125,37 @@ public static partial class BehaviourEdits
     }
 
     /// <summary>
-    /// What kind of value a const holds, by what its value is written as: an integer an <see cref="AgentLabValueKind.Int"/> (in hex a
-    /// <see cref="AgentLabValueKind.Hex"/>), a float a <see cref="AgentLabValueKind.Float"/>, true or false a <see cref="AgentLabValueKind.Bool"/>,
-    /// an enum's value an <see cref="AgentLabValueKind.Enum"/> (<paramref name="enumName"/> which), a tagged literal its tag's (Float(x),
-    /// Int(x), Angle(x)), an operation of numbers an Int or a Float, another const's that one's; null for what's none of them
+    /// The value a const holds as it's written, through the consts it names (<c>const B = A;</c> holds A's value); null for no const of the
+    /// name and for consts naming each other round
     /// </summary>
-    public static AgentLabValueKind? ConstKind(AgentLabScript script, string name, out string enumName)
+    public static string ConstValue(AgentLabScript script, string name)
     {
-        enumName = null;
         var behaviour = script?.Behaviour;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         while (behaviour?.FindConst(name) is { } constant && seen.Add(name))
         {
             var value = constant.ValueText.Trim();
-            if (behaviour.FindConst(value) != null)
+            if (behaviour.FindConst(value) == null)
             {
-                name = value;
-                continue;
+                return value;
             }
 
-            return KindOfValue(script, value, out enumName);
+            name = value;
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// What kind of value a const holds (<see cref="ConstValue"/>), by what its value is written as: an integer an
+    /// <see cref="AgentLabValueKind.Int"/> (in hex a <see cref="AgentLabValueKind.Hex"/>), a float a <see cref="AgentLabValueKind.Float"/>, true or
+    /// false a <see cref="AgentLabValueKind.Bool"/>, an enum's value an <see cref="AgentLabValueKind.Enum"/> (<paramref name="enumName"/> which),
+    /// a tagged literal its tag's (Float(x), Int(x), Angle(x)), an operation of numbers an Int or a Float; null for what's none of them
+    /// </summary>
+    public static AgentLabValueKind? ConstKind(AgentLabScript script, string name, out string enumName)
+    {
+        enumName = null;
+        return ConstValue(script, name) is { } value ? KindOfValue(script, value, out enumName) : null;
     }
 
     /// <summary>
@@ -155,21 +164,7 @@ public static partial class BehaviourEdits
     /// </summary>
     public static bool IsTaggedConst(AgentLabScript script, string name)
     {
-        var behaviour = script?.Behaviour;
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        while (behaviour?.FindConst(name) is { } constant && seen.Add(name))
-        {
-            var value = constant.ValueText.Trim();
-            if (behaviour.FindConst(value) != null)
-            {
-                name = value;
-                continue;
-            }
-
-            return AnyTaggedLiteral.IsMatch(value);
-        }
-
-        return false;
+        return ConstValue(script, name) is { } value && AnyTaggedLiteral.IsMatch(value);
     }
 
     /// <summary>
@@ -291,12 +286,13 @@ public static partial class BehaviourEdits
     }
 
     /// <summary>
-    /// Takes the const out and writes its value wherever a value names it: a value that's the const alone as <see cref="WriteConstValue"/>
-    /// writes it, one it's a part of in parentheses where it's more than a word
+    /// Takes the const out and writes its value (<see cref="ConstValue"/>, through the consts it names) wherever a value names it: a value
+    /// that's the const alone as <see cref="WriteConstValue"/> writes it, one it's a part of in parentheses where it's more than a word
     /// </summary>
     public static ScriptChange RemoveConst(AgentLabScript script, string name)
     {
-        var value = ConstNamed(new Editing(script).Behaviour, name).ValueText.Trim();
+        var constant = ConstNamed(new Editing(script).Behaviour, name);
+        var value = ConstValue(script, name) ?? constant.ValueText.Trim();
         var current = script;
         ScriptChange change = null;
         // A use at a time, the uses after it moved by what it wrote
@@ -435,6 +431,7 @@ public static partial class BehaviourEdits
         }
     }
 
+    // A value kind in the words the compiler's errors and the canvas say it in (AgentLabSymbolTableNodeVisitor.Described, see there)
     private static string Described(AgentLabValueKind? kind, string enumName)
     {
         return kind switch
@@ -453,9 +450,8 @@ public static partial class BehaviourEdits
 
     // A const's value as a place has it written where the place is the const alone: a tagged literal of the place's tag as its value, a
     // value the place writes otherwise as the place writes it, the rest as it's written
-    private static string ConstValueFor(ConstSyntax constant, ValueSlot slot)
+    private static string ConstValueFor(string value, ValueSlot slot)
     {
-        var value = constant.ValueText.Trim();
         if (slot != null && TaggedLiteral.Match(value) is { Success: true } tagged && TagOf(tagged.Groups[1].Value) == slot.Kind &&
             slot.PropertyForm == AgentLabPropertyForm.Prop)
         {

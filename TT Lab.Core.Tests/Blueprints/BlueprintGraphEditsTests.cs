@@ -172,7 +172,8 @@ public sealed class BlueprintGraphEditsTests
     {
         var text = BlueprintScripts.Graph
             .Replace("   const COUNT = 3;\n", "   const COUNT = 3;\n   const HALF = 0.75;\n   const MASK = 0x4;\n   const ON = true;\n   const TAGGED = Float(1.5);\n" +
-                                            "   const COUNTED = Int(2);\n   const TURN = Angle(90.0);\n   const SUM = 1 + 2;\n")
+                                            "   const COUNTED = Int(2);\n   const TURN = Angle(90.0);\n   const SUM = 1 + 2;\n   const PLACE = CURRENT_SPACE;\n" +
+                                            "   const ROLL = NATURAL_ROLL;\n   const WHO = HUMAN_PLAYER;\n")
             .Replace("         NextKey();\n         execute Walk;", "         NextKey();\n         SetCounter({}, 0);\n         SetCamera({}, 0.0, 0.0);\n         AddLives(1);\n" +
                                                                "         execute Walk;");
         Assert.False(AgentLabCompiler.Diagnose(text, BlueprintScripts.Definitions).HasErrors);
@@ -192,7 +193,7 @@ public sealed class BlueprintGraphEditsTests
             }
         }
 
-        Assert.Equal(["COUNT", "COUNTED", "HALF", "MASK", "ON", "SPEED", "SUM", "TAGGED", "TURN"], wired.Order());
+        Assert.Equal(["COUNT", "COUNTED", "HALF", "MASK", "ON", "PLACE", "ROLL", "SPEED", "SUM", "TAGGED", "TURN", "WHO"], wired.Order());
         Assert.Equal("TAGGED is a tagged float, startPosition takes a plain number", graph.CanWire(Out(BlueprintNodeKey.Const("TAGGED")), Pin(Command("Idle", 1, 0), "arg:4")));
         Assert.Equal("TAGGED is a tagged float, Threshold takes a plain number",
             graph.CanWire(Out(BlueprintNodeKey.Const("TAGGED")), Pin(State("Walk"), BlueprintGraph.SectionPin(0, "threshold"))));
@@ -200,6 +201,35 @@ public sealed class BlueprintGraphEditsTests
             graph.CanWire(Out(BlueprintNodeKey.Const("COUNTED")), Pin(BlueprintNodeKey.Assigner(1), "RefListIndex")));
         Assert.Null(graph.CanWire(Out(BlueprintNodeKey.Const("TAGGED")), Pin(Command("Idle", 1, 0), "arg:1")));
         Assert.Null(graph.CanWire(Out(BlueprintNodeKey.Const("SPEED")), Pin(Command("Idle", 1, 0), "arg:1")));
+    }
+
+    // Where a const doesn't go the code, the edits and the canvas say so in the same words: each describes its own kinds (the compiler's
+    // types, the edits' value kinds, the pins' types), which have to keep in step
+    [Theory]
+    [InlineData("Space", "COUNT")]
+    [InlineData("Space", "SPEED")]
+    [InlineData("Space", "ON")]
+    [InlineData("Space", "MOVING")]
+    [InlineData("Motion", "PLACE")]
+    [InlineData("Translates", "PLACE")]
+    [InlineData("MoveSpeed", "PLACE")]
+    public void TheCodeTheEditsAndTheCanvasRefuseAConstAlike(string place, string constant)
+    {
+        var text = BlueprintScripts.Graph.Replace("   const COUNT = 3;\n", "   const COUNT = 3;\n   const ON = true;\n   const PLACE = CURRENT_SPACE;\n   const MOVING = SMOOTH_PATH;\n");
+        var isData = place == "MoveSpeed";
+        var written = text.Replace("      data {\n         MoveSpeed = 2.5;\n      }", isData
+            ? $"      data {{\n         MoveSpeed = {constant};\n      }}"
+            : $"      settings {{\n         {place} = {constant};\n      }}\n      data {{\n         MoveSpeed = 2.5;\n      }}");
+        Assert.NotEqual(text, written);
+        var compiled = AgentLabCompiler.Diagnose(written, BlueprintScripts.Definitions).FirstError?.Message;
+
+        var script = BlueprintScripts.Parse(text);
+        var site = isData ? ValueSite.OfPacketData("ControlPacket_1", place) : ValueSite.OfPacketSetting("ControlPacket_1", place);
+        var edited = Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetValue(script, site, constant)).Message;
+        var pin = Pin(BlueprintNodeKey.Packet("ControlPacket_1"), isData ? BlueprintGraph.DataPin(place) : BlueprintGraph.SettingPin(place));
+        var wired = BlueprintGraph.Of(script).CanWire(Out(BlueprintNodeKey.Const(constant)), pin);
+        Assert.NotNull(compiled);
+        Assert.Equal((compiled, compiled), (edited, wired));
     }
 
     [Fact]
@@ -259,7 +289,7 @@ public sealed class BlueprintGraphEditsTests
             Assert.Throws<AgentLabEditException>(() => SetValue(graph, Pin(BlueprintNodeKey.Const("COUNT"), BlueprintGraph.ConstValue), "2.5")).Message);
         Assert.Equal("4", SetValue(graph, Pin(BlueprintNodeKey.Const("COUNT"), BlueprintGraph.ConstValue), "4").ScriptAfter(graph).Behaviour!.FindConst("COUNT")!.ValueText);
 
-        // New ones of a type's value; no place takes an enum's
+        // New ones of a type's value
         Assert.Equal("0.0", AddConst(graph, new BlueprintPinType(BlueprintPinKind.Float), default).ScriptAfter(graph).Behaviour!.FindConst("FLOAT")!.ValueText);
 
         // Into a pin, its output where the wire was let go of, no nearer the pin's node than a column's gap
@@ -272,7 +302,82 @@ public sealed class BlueprintGraphEditsTests
         Assert.True(near.Layout.PositionOf(BlueprintNodeKey.Const("BLEND_TIME"))!.Value.X + BlueprintMetrics.Width(BlueprintNodeKind.Const)
                     <= target.Place.X - BlueprintMetrics.ColumnGap + BlueprintMetrics.GridSize / 2);
         Assert.Equal("Angle(0.0)", AddConst(graph, new BlueprintPinType(BlueprintPinKind.Angle), default).ScriptAfter(graph).Behaviour!.FindConst("ANGLE")!.ValueText);
-        Assert.Throws<AgentLabEditException>(() => AddConst(graph, new BlueprintPinType(BlueprintPinKind.Enum, "Space"), default));
+    }
+
+    // Every enum a place takes is a const's type of its own: a new one named after its enum and holding what a new packet or assigner has
+    // there, its node wider with its value a choice of the enum's and its output typed by the enum, wired only into its enum's places (its
+    // name written there, its value back once it's unwired or deleted). The comparison is syntax and attributes take literals: no consts
+    [Fact]
+    public void ConstsOfAnEnumAreNodesOfTheirOwnType()
+    {
+        var graph = BlueprintGraph.Of(Script);
+        Assert.Equal(["Space", "Motion", "ContinuousRotate", "AccelerationFunction", "Axes", "AssignType"], BlueprintGraph.ConstEnums(graph.Definitions));
+        var packet = BlueprintNodeKey.Packet("ControlPacket_1");
+        var setting = Pin(packet, BlueprintGraph.SettingPin("Space"));
+        var spaceSite = ValueSite.OfPacketSetting("ControlPacket_1", "Space");
+
+        var added = AddConst(graph, Enum("Space"), new BlueprintPoint(-640, 0));
+        Assert.Equal("WORLD_SPACE", added.ScriptAfter(graph).Behaviour!.FindConst("SPACE")!.ValueText);
+        Assert.Equal(new BlueprintPoint(-640, 0), added.Layout.PositionOf(BlueprintNodeKey.Const("SPACE")));
+        var withSpace = added.GraphAfter(graph);
+        Assert.Equal("WORLD_SPACE", AddConst(withSpace, Enum("Space"), default).ScriptAfter(withSpace).Behaviour!.FindConst("SPACE_2")!.ValueText);
+        Assert.Equal("ME", AddConst(graph, Enum("AssignType"), default).ScriptAfter(graph).Behaviour!.FindConst("ASSIGN_TYPE")!.ValueText);
+        Assert.Equal("NO_ACCEL", AddConst(graph, Enum("AccelerationFunction"), default).ScriptAfter(graph).Behaviour!.FindConst("ACCELERATION_FUNCTION")!.ValueText);
+        Assert.Throws<AgentLabEditException>(() => AddConst(graph, Enum("ObjectBehaviourSlot"), default));
+        Assert.Throws<AgentLabEditException>(() => AddConst(graph, Enum("Comparison"), default));
+
+        var node = withSpace.Node(BlueprintNodeKey.Const("SPACE"))!;
+        Assert.Equal(("Space", Enum("Space"), BlueprintPinEditor.Choices, Enum("Space")), (node.ConstEnum, node.Pins[0].Type, node.Pins[0].Editor, node.Pins[1].Type));
+        Assert.Equal(graph.Definitions.EnumValues("Space"), node.Pins[0].Choices);
+        Assert.True(node.Width > BlueprintMetrics.Width(BlueprintNodeKind.Const));
+        Assert.Equal(BlueprintMetrics.Width(node), node.Width);
+        Assert.Null(withSpace.Node(BlueprintNodeKey.Const("COUNT"))!.ConstEnum);
+
+        // Wired into its enum's place it's named there and compiles; unwired or deleted, its value is written back
+        var wired = Wire(withSpace, Out(BlueprintNodeKey.Const("SPACE")), setting);
+        var named = wired.ScriptAfter(withSpace);
+        Assert.Equal("SPACE", ValueSites.TextOf(named, spaceSite));
+        Assert.False(AgentLabCompiler.Diagnose(named.Text, BlueprintScripts.Definitions).HasErrors);
+        var after = wired.GraphAfter(withSpace);
+        Assert.Contains(new BlueprintWire(Out(BlueprintNodeKey.Const("SPACE")), setting), after.WiresOf(setting));
+        Assert.Equal("WORLD_SPACE", ValueSites.TextOf(Unwire(after, setting).ScriptAfter(after), spaceSite));
+        var deleted = Delete(after, [BlueprintNodeKey.Const("SPACE")]).ScriptAfter(after);
+        Assert.Equal("WORLD_SPACE", ValueSites.TextOf(deleted, spaceSite));
+        Assert.Null(deleted.Behaviour!.FindConst("SPACE"));
+        // One naming another const unwired writes the value it holds there, which no wire goes to
+        var again = BlueprintGraph.Of(BlueprintScripts.Parse(named.Text.Replace("   const SPACE = WORLD_SPACE;\n", "   const SPACE = WORLD_SPACE;\n   const AGAIN = SPACE;\n")
+            .Replace("Space = SPACE;", "Space = AGAIN;")));
+        Assert.Contains(again.WiresOf(setting), wire => wire.From == Out(BlueprintNodeKey.Const("AGAIN")));
+        var unwired = Unwire(again, setting).GraphAfter(again);
+        Assert.Equal("WORLD_SPACE", ValueSites.TextOf(unwired.Script, spaceSite));
+        Assert.Empty(unwired.WiresOf(setting));
+        // Its value picked on the node: one of its enum's
+        var value = Pin(BlueprintNodeKey.Const("SPACE"), BlueprintGraph.ConstValue);
+        Assert.Equal("CURRENT_SPACE", SetValue(after, value, "CURRENT_SPACE").ScriptAfter(after).Behaviour!.FindConst("SPACE")!.ValueText);
+        Assert.StartsWith("SPACE can't be NO_MOTION, where it's used: ", Assert.Throws<AgentLabEditException>(() => SetValue(after, value, "NO_MOTION")).Message);
+
+        // Only into its own enum's places
+        var space = Out(BlueprintNodeKey.Const("SPACE"));
+        Assert.Equal("SPACE is a value of Space, Motion takes a value of Motion", withSpace.CanWire(space, Pin(packet, BlueprintGraph.SettingPin("Motion"))));
+        Assert.Equal("SPACE is a value of Space, Assign type takes a value of AssignType", withSpace.CanWire(space, Pin(BlueprintNodeKey.Assigner(1), "AssignType")));
+        Assert.Equal("SPACE is a value of Space, blendTime takes a float", withSpace.CanWire(space, Pin(Command("Idle", 1, 0), "arg:1")));
+        Assert.Equal("SPACE is a value of Space, Translates takes true or false", withSpace.CanWire(space, Pin(packet, BlueprintGraph.SettingPin("Translates"))));
+        Assert.Equal("COUNT is an integer, Space takes a value of Space", withSpace.CanWire(Out(BlueprintNodeKey.Const("COUNT")), setting));
+        var comparison = Pin(State("Walk"), BlueprintGraph.SectionPin(0, "comparison"));
+        Assert.Equal(withSpace.Pin(comparison)!.WhyNoConstants, withSpace.CanWire(space, comparison));
+        Assert.Contains("no const there", withSpace.CanWire(space, Pin(State("Idle"), BlueprintGraph.Slot)));
+        Assert.Contains("no const there", withSpace.CanWire(space, Pin(Behaviour, BlueprintGraph.GraphPriority)));
+        Assert.Equal(withSpace.Pin(comparison)!.WhyNoConstants, Assert.Throws<AgentLabEditException>(() => MakeConstant(withSpace, comparison)).Message);
+
+        // Made of an enum's pin: named after the place, wired into it, its right edge a column's gap left of the node as wide as it is
+        var made = MakeConstant(graph, Pin(BlueprintNodeKey.Assigner(1), "AssignType"));
+        var script = made.ScriptAfter(graph);
+        Assert.Equal("GLOBAL_AGENT", script.Behaviour!.FindConst("ASSIGN_TYPE")!.ValueText);
+        Assert.Equal("ASSIGN_TYPE", ValueSites.TextOf(script, ValueSite.OfAssignerField(1, "AssignType")));
+        var assigner = graph.Node(BlueprintNodeKey.Assigner(1))!;
+        var madePlace = made.Layout.PositionOf(BlueprintNodeKey.Const("ASSIGN_TYPE"))!.Value;
+        Assert.InRange(assigner.Place.X - BlueprintMetrics.ColumnGap - (madePlace.X + made.GraphAfter(graph).Node(BlueprintNodeKey.Const("ASSIGN_TYPE"))!.Width),
+            -BlueprintMetrics.GridSize / 2, BlueprintMetrics.GridSize / 2);
     }
 
     [Fact]
@@ -587,6 +692,8 @@ public sealed class BlueprintGraphEditsTests
     private static BlueprintPoint Offset(BlueprintPoint place) => new(place.X + BlueprintMetrics.GridSize * 2, place.Y + BlueprintMetrics.GridSize * 2);
 
     private static BlueprintNodeKey State(string state) => BlueprintNodeKey.State(state);
+
+    private static BlueprintPinType Enum(string name) => new(BlueprintPinKind.Enum, name);
 
     private static BlueprintNodeKey Command(string state, int body, int index) => BlueprintNodeKey.Command(state, body, index);
 

@@ -485,11 +485,7 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
         var constSymbol = _symbolTable.Lookup(constNameNode.Name);
         if (constSymbol.Type.Name == _symbolTable.Lookup(nameof(AgentLabToken.TokenType.EnumType)).Name)
         {
-            var enumSymbols = (AgentLabEnumSymbol)constSymbol;
-            var enumValueNode = (ConstNode)settingNode.Assign.Right;
-            var enumValueSymbol = enumSymbols.Enums.Lookup<AgentLabConstSymbol>(enumValueNode.Name);
-            var enumType = _enumTypes[constNameNode.Name];
-            var enumValue = Enum.Parse(enumType, enumValueSymbol.Name);
+            var enumValue = Enum.Parse(_enumTypes[constNameNode.Name], ((EnumValue)Visit(settingNode.Assign.Right)).Name);
             controlPacket.GetType().GetProperty(settingNode.Name)!.SetValue(controlPacket, enumValue);
         }
         else
@@ -572,10 +568,16 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
         return null;
     }
 
+    // A script's const's value, or an enum's value (by its name: the setting or field it goes to reads it as its enum's)
     private Object VisitConstNode(IAgentLabTreeNode node)
     {
         var constNode = (ConstNode)node;
-        return _memory.Get<object>(constNode.Name);
+        if (_memory.TryGet(constNode.Name, out var value))
+        {
+            return value;
+        }
+
+        return _symbolTable.Lookup(constNode.Name) is AgentLabConstSymbol { Type: AgentLabEnumSymbol } ? new EnumValue(constNode.Name) : _memory.Get<object>(constNode.Name);
     }
 
     private Object VisitStringNode(IAgentLabTreeNode node)
@@ -629,12 +631,8 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
         var constSymbol = _symbolTable.Lookup(constNameNode.Name);
         if (constSymbol.Type.Name == _symbolTable.Lookup(nameof(AgentLabToken.TokenType.EnumType)).Name)
         {
-            var enumSymbols = (AgentLabEnumSymbol)constSymbol;
-            var enumValueNode = (ConstNode)assign.Assign.Right;
-            var enumValueSymbol = enumSymbols.Enums.Lookup<AgentLabConstSymbol>(enumValueNode.Name);
-            var enumType = _enumTypes[constNameNode.Name];
-            var enumValue = Enum.Parse(enumType, enumValueSymbol.Name);
-            assigner.GetType().GetProperty(enumSymbols.Name)!.SetValue(assigner, enumValue);
+            var enumValue = Enum.Parse(_enumTypes[constNameNode.Name], ((EnumValue)Visit(assign.Assign.Right)).Name);
+            assigner.GetType().GetProperty(constSymbol.Name)!.SetValue(assigner, enumValue);
         }
         else
         {
@@ -724,4 +722,7 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
         
         return null;
     }
+
+    // An enum's value, a const of one's too: its name, which the setting or field it's given to reads as its own enum's
+    private sealed record EnumValue(string Name);
 }

@@ -83,7 +83,7 @@ public sealed class BlueprintGraphTests
         var packet = graph.Node(BlueprintNodeKey.Packet("ControlPacket_1"))!;
         Assert.Equal(1 + 19 + 23, packet.Pins.Count);
         var space = packet.Pins.Single(pin => pin.Key.Name == "setting:Space");
-        Assert.Equal((new BlueprintPinType(BlueprintPinKind.Enum, "Space"), BlueprintPinEditor.Choices, null, true, false),
+        Assert.Equal((new BlueprintPinType(BlueprintPinKind.Enum, "Space"), BlueprintPinEditor.Choices, null, true, true),
             (space.Type, space.Editor, space.Value, space.IsFolded, space.TakesConstants));
         Assert.Contains("CURRENT_SPACE", space.Choices);
         var moveSpeed = packet.Pins.Single(pin => pin.Key.Name == "data:MoveSpeed");
@@ -92,12 +92,35 @@ public sealed class BlueprintGraphTests
 
         var global = graph.Node(BlueprintNodeKey.Assigner(1))!;
         Assert.Equal(["out", "AssignType", "RefListIndex"], global.Pins.Select(pin => pin.Key.Name));
-        Assert.Equal(("GLOBAL_AGENT", false, "3", false), (global.Pins[1].Value, global.Pins[1].TakesConstants, global.Pins[2].Value, global.Pins[2].IsGrayed));
+        Assert.Equal(("GLOBAL_AGENT", true, "3", false), (global.Pins[1].Value, global.Pins[1].TakesConstants, global.Pins[2].Value, global.Pins[2].IsGrayed));
         Assert.True(graph.Node(BlueprintNodeKey.Assigner(0))!.Pins[2].IsGrayed);
 
         var speed = graph.Node(BlueprintNodeKey.Const("SPEED"))!;
         Assert.Equal((new BlueprintPinType(BlueprintPinKind.Float), "2.5", int.MaxValue), (speed.Pins[1].Type, speed.Pins[0].Value, speed.Pins[1].MostWires));
         Assert.False(speed.Pins[0].TakesConstants);
+    }
+
+    // RefListIndex is read only for a GLOBAL_AGENT assigner, a const of GLOBAL_AGENT (through another const too) one, a loose assigner's too
+    [Fact]
+    public void RefListIndexIsGreyedByTheTypeTheAssignerHas()
+    {
+        var text = BlueprintScripts.Graph.Replace("   const COUNT = 3;\n", "   const COUNT = 3;\n   const WHO = GLOBAL_AGENT;\n   const SAME = WHO;\n   const ME_TOO = ME;\n")
+            .Replace("         AssignType = GLOBAL_AGENT;\n", "         AssignType = SAME;\n");
+        var layout = BlueprintLayout.Empty
+            .WithLoose(new BlueprintLooseNode("c0ffee01", BlueprintNodeKind.Assigner, "assigner = {\n   AssignType = WHO;\n   RefListIndex = 2;\n}", 500, 200))
+            .WithLoose(new BlueprintLooseNode("c0ffee02", BlueprintNodeKind.Assigner, "assigner = {\n   AssignType = ME_TOO;\n   RefListIndex = 2;\n}", 700, 200));
+        var graph = BlueprintGraph.Of(BlueprintScripts.Parse(text), layout);
+
+        bool Greyed(BlueprintNodeKey key) => graph.Node(key)!.Pins.Single(pin => pin.Key.Name == BlueprintGraph.RefListIndex).IsGrayed;
+        Assert.False(Greyed(BlueprintNodeKey.Assigner(1)));
+        Assert.True(Greyed(BlueprintNodeKey.Assigner(0)));
+        Assert.False(Greyed(BlueprintNodeKey.Loose("c0ffee01")));
+        Assert.True(Greyed(BlueprintNodeKey.Loose("c0ffee02")));
+
+        // A const made of a GLOBAL_AGENT assigner's type leaves its RefListIndex read
+        var plain = BlueprintGraph.Of(Script);
+        var made = BlueprintGraphEdits.MakeConstant(plain, new BlueprintPinKey(BlueprintNodeKey.Assigner(1), BlueprintGraph.AssignType)).GraphAfter(plain);
+        Assert.False(made.Node(BlueprintNodeKey.Assigner(1))!.Pins.Single(pin => pin.Key.Name == BlueprintGraph.RefListIndex).IsGrayed);
     }
 
     [Fact]
@@ -197,8 +220,10 @@ public sealed class BlueprintGraphTests
         Assert.Null(graph.CanWire(Pin(BlueprintNodeKey.Assigner(1), "out"), Pin(BlueprintNodeKey.Behaviour, "assigner:0")));
 
         Assert.Equal("COUNT is an integer, blendTime takes a float", graph.CanWire(Pin(BlueprintNodeKey.Const("COUNT"), "out"), Pin(animation, "arg:1")));
-        Assert.Contains("no const there", graph.CanWire(Pin(BlueprintNodeKey.Const("COUNT"), "out"), Pin(BlueprintNodeKey.Packet("ControlPacket_1"), "setting:Space")));
-        Assert.Contains("no const there", graph.CanWire(Pin(BlueprintNodeKey.Const("COUNT"), "out"), Pin(BlueprintNodeKey.Assigner(0), "AssignType")));
+        Assert.Equal("COUNT is an integer, Space takes a value of Space", graph.CanWire(Pin(BlueprintNodeKey.Const("COUNT"), "out"),
+            Pin(BlueprintNodeKey.Packet("ControlPacket_1"), "setting:Space")));
+        Assert.Equal("COUNT is an integer, Assign type takes a value of AssignType", graph.CanWire(Pin(BlueprintNodeKey.Const("COUNT"), "out"),
+            Pin(BlueprintNodeKey.Assigner(0), "AssignType")));
         Assert.Contains("switch", graph.CanWire(Pin(BlueprintNodeKey.Const("COUNT"), "out"), Pin(BlueprintNodeKey.State("Idle"), "interrupting")));
         Assert.Equal("a condition doesn't take a command", graph.CanWire(Pin(animation, "out"), Pin(BlueprintNodeKey.State("Idle"), "section:2/condition")));
         Assert.Equal("Two inputs don't wire together", graph.CanWire(Pin(animation, "arg:1"), Pin(animation, "arg:2")));
@@ -247,7 +272,7 @@ public sealed class BlueprintGraphTests
         Assert.All(graph.Nodes, node =>
         {
             Assert.False(node.HasOwnPlace);
-            Assert.Equal(BlueprintMetrics.Width(node.Kind), node.Width);
+            Assert.Equal(BlueprintMetrics.Width(node), node.Width);
             Assert.Equal(BlueprintMetrics.Height(node), node.Height);
             Assert.Equal(0, node.Height % 8);
             Assert.Equal(BlueprintMetrics.Snap(node.Place), node.Place);

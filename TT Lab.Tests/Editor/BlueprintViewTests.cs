@@ -131,7 +131,7 @@ public sealed class BlueprintViewTests(ITestOutputHelper output) : IDisposable
             Assert.Equal(new Point(model.Place.X, model.Place.Y), ContainerOf(view, node).Location);
             var nodeView = Within<BlueprintNodeView>(view, node);
             Assert.Equal(BlueprintMetrics.Height(model), nodeView.Bounds.Height);
-            Assert.Equal(BlueprintMetrics.Width(model.Kind), nodeView.Bounds.Width);
+            Assert.Equal(BlueprintMetrics.Width(model), nodeView.Bounds.Width);
         }
 
         var anchors = canvas.Nodes.SelectMany(node => node.Pins).Where(pin => pin.IsConnected).ToDictionary(pin => pin, pin => pin.Anchor);

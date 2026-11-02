@@ -357,6 +357,94 @@ public sealed class BlueprintNodeEditTests : IDisposable
         Assert.Equal(2, Steps(document.History));
     }
 
+    // A const of an enum's header names its enum whole, the longest's too, beside the name a new one gets; a longer title is trimmed
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEnumsConstNamesItsEnumWhole(bool appLook)
+    {
+        var consts = new Dictionary<string, string>
+        {
+            ["SPACE"] = "WORLD_SPACE", ["MOTION"] = "SMOOTH_PATH", ["CONTINUOUS_ROTATE"] = "NATURAL_ROLL", ["ACCELERATION_FUNCTION"] = "SMOOTH_CURVE",
+            ["AXES"] = "Z_NATURAL", ["ASSIGN_TYPE"] = "GLOBAL_AGENT", ["ACCELERATION_FUNCTION_OF_THE_PACKET"] = "SMOOTH_CURVE"
+        };
+        var script = Script.Replace("behaviour COM_WALK {\n", "behaviour COM_WALK {\n" + string.Concat(consts.Select(constant => $"   const {constant.Key} = {constant.Value};\n")) + "\n");
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var view = _editors.Show(editor, BehaviourEditorMode.Blueprint, 1600, 1000, appLook);
+        var canvas = editor.Blueprint!;
+        foreach (var (name, value) in consts)
+        {
+            var constant = Node(canvas, $"const:{name}");
+            Reveal(view, constant);
+            var kind = Within<TextBlock>(view, constant, text => text.Classes.Contains("nodeKind"));
+            var title = Within<TextBlock>(view, constant, text => text.Name == "Title");
+            Assert.Equal($"Const · {canvas.Graph!.Definitions.EnumOf(value)}", kind.Text);
+            Assert.DoesNotContain(kind.TextLayout.TextLines, line => line.HasCollapsed);
+            Assert.Equal(name.EndsWith("_OF_THE_PACKET", StringComparison.Ordinal), title.TextLayout.TextLines.Any(line => line.HasCollapsed));
+        }
+    }
+
+    // Every enum a place takes is a const's node type of its own: the canvas's Add const here lists them by name next to the number and bool
+    // consts, a new one is named after its enum with what a new packet has there, its header names the enum in its colour and its value is a
+    // choice of its values; wired into a packet's setting the script names it there, unwired its value is written back, and a wire let go of
+    // over the canvas from an enum's pin makes a const of it, each a step
+    [AvaloniaFact]
+    public void ConstsOfAnEnumAreNodeTypesOfTheirOwn()
+    {
+        var (document, session, view, canvas) = Show(Guard());
+        var packet = Node(canvas, "packet:ControlPacket_0");
+        canvas.SetUnfolded(packet, true);
+        Reveal(view, packet);
+
+        var menu = _editors.RightClickAt(view, _editors.EmptyPlace(view, 320, 240));
+        Assert.Equal(["Float", "Int", "Hex word", "Bool", "Angle", "Space", "Motion", "ContinuousRotate", "AccelerationFunction", "Axes", "AssignType"],
+            ItemOf(menu, "Add const here").ItemsSource!.OfType<MenuItem>().Select(item => item.Header as string));
+        Choose(menu, "Add const here", "Space");
+        Assert.Contains("   const SPACE = WORLD_SPACE;\n", session.Text);
+        var constant = Node(canvas, "const:SPACE");
+        Assert.Equal("Const · Space", constant.KindText);
+        Assert.Equal(BlueprintLook.EnumConstHeader, Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(constant.HeaderBrush).Color);
+        Assert.Equal(BlueprintLook.Enum, BlueprintLook.ColourOf(constant.HeaderOutput!.Type));
+        Assert.Equal(2, Steps(document.History));
+
+        // Its value one of its enum's
+        Reveal(view, constant, packet);
+        var value = EditorOf(view, constant.PinNamed(BlueprintGraph.ConstValue)!).ChoiceBox!;
+        Assert.Equal(canvas.Graph!.Definitions.EnumValues("Space"), value.Items.Cast<string>());
+        value.SelectedItem = "CURRENT_SPACE";
+        Render();
+        Assert.Contains("   const SPACE = CURRENT_SPACE;\n", session.Text);
+        Assert.Equal(3, Steps(document.History));
+
+        // Wired into the packet's Space setting the setting names it, unwired its value is there again
+        var space = packet.PinNamed(BlueprintGraph.SettingPin("Space"))!;
+        Assert.Contains("Takes a const of its type", space.ToolTip);
+        _editors.DragWire(view, constant.HeaderOutput!, PinPoint(view, space));
+        Assert.Contains("         Space = SPACE;\n", session.Text);
+        Assert.Contains(canvas.Connections, wire => wire.From.Node == constant && wire.To == space);
+        Assert.Equal(4, Steps(document.History));
+        _editors.Click(ConnectorOf(view, space), modifiers: RawInputModifiers.Alt);
+        Assert.Contains("         Space = CURRENT_SPACE;\n", session.Text);
+        Assert.DoesNotContain(canvas.Connections, wire => wire.To == space);
+        Assert.Equal(5, Steps(document.History));
+
+        // From an enum's pin let go of over the canvas: a const of its value, named after it and wired into it
+        var motion = packet.PinNamed(BlueprintGraph.SettingPin("Motion"))!;
+        _editors.DragWire(view, motion, _editors.EmptyPlace(view, 320, 200));
+        Choose(view.Blueprint.Menu!, "Make a constant here");
+        Assert.Contains("   const MOTION = NO_MOTION;\n", session.Text);
+        Assert.Contains("         Motion = MOTION;\n", session.Text);
+        Assert.Equal("Const · Motion", Node(canvas, "const:MOTION").KindText);
+        Assert.Equal(6, Steps(document.History));
+
+        while (document.History.CanUndo)
+        {
+            document.History.Undo();
+        }
+
+        Assert.Equal(Guard(), session.Text);
+    }
+
     // An assigner made from a taken assigner pin's menu goes before the one wired there, the others renumbered, and it's the one picked,
     // where the wire was let go of; so is a condition made from a body's Condition pin's list
     [AvaloniaFact]

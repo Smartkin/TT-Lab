@@ -80,7 +80,15 @@ internal static class BlueprintLook
         return type.Kind == BlueprintPinKind.Flow ? BlueprintPinShape.Arrow : type.IsStructural ? BlueprintPinShape.Square : BlueprintPinShape.Circle;
     }
 
-    // A node's header, tinted by its kind
+    // What the header of a const of an enum is tinted with: the enums' teal, as dark as the other headers
+    public static readonly Color EnumConstHeader = Color.FromRgb(0x14, 0x52, 0x4A);
+
+    // A node's header, tinted by its kind, a const of an enum by its enum's colour
+    public static IBrush HeaderOf(BlueprintNode node)
+    {
+        return node.ConstEnum != null ? BrushOf(EnumConstHeader) : HeaderOf(node.Kind, node.IsLoose);
+    }
+
     public static IBrush HeaderOf(BlueprintNodeKind kind, bool isLoose)
     {
         if (isLoose)

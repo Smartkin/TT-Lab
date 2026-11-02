@@ -175,7 +175,7 @@ internal static class BlueprintAutoLayout
     // gap to the main node starts, so their wires run right into the pin (over the state they looped back left across its title)
     private static void Lay(Cluster cluster, BlueprintNode main, List<BlueprintNode> packets, List<BlueprintNode> consts, List<BlueprintNode> column)
     {
-        var columnX = consts.Count > 0 ? BlueprintMetrics.Width(BlueprintNodeKind.Const) + BlueprintMetrics.NodeGap : 0;
+        var columnX = consts.Count > 0 ? consts.Max(node => node.Width) + BlueprintMetrics.NodeGap : 0;
         var leftWidth = column.Concat(packets).Select(node => node.Width).DefaultIfEmpty(0).Max();
         var gap = main.Kind == BlueprintNodeKind.State ? BlueprintMetrics.ColumnGap : BlueprintMetrics.NodeGap;
         var mainX = columnX + (leftWidth > 0 ? leftWidth + gap : 0);

@@ -25,6 +25,9 @@ internal sealed partial class BlueprintGraph
     internal const string Interrupting = "interrupting";
     internal const string Parameter = "parameter";
     internal const string ConstValue = "value";
+    // An assigner's pins, its fields of these names
+    internal const string AssignType = "AssignType";
+    internal const string RefListIndex = "RefListIndex";
 
     private const string NoConstOnSwitch = "A switch takes no const";
     private const string CompletionValuesUnread = "The game never reads a completion body's threshold, window or weight";
@@ -167,9 +170,12 @@ internal sealed partial class BlueprintGraph
             var pins = new List<BlueprintPin> { Structural(key, Out, "Assigner", BlueprintPinDirection.Out, BlueprintPinType.Assigner) };
             if (problem == null)
             {
-                var type = ValueSites.TextOf(source, ValueSite.OfAssignerField(assigner, "AssignType"));
-                pins.Add(Value(key, "AssignType", "Assign type", source, ValueSite.OfAssignerField(assigner, "AssignType"), unfolded));
-                pins.Add(Value(key, "RefListIndex", "RefListIndex", source, ValueSite.OfAssignerField(assigner, "RefListIndex"), unfolded,
+                // A const of the type's value names it (a loose assigner's script has the consts too)
+                var type = ValueSites.TextOf(source, ValueSite.OfAssignerField(assigner, AssignType)) is { } written
+                    ? BehaviourEdits.ConstValue(source, written) ?? written
+                    : null;
+                pins.Add(Value(key, AssignType, "Assign type", source, ValueSite.OfAssignerField(assigner, AssignType), unfolded));
+                pins.Add(Value(key, RefListIndex, RefListIndex, source, ValueSite.OfAssignerField(assigner, RefListIndex), unfolded,
                     whyGrayed: type != "GLOBAL_AGENT" ? RefListIndexUnread : null));
             }
 
