@@ -506,6 +506,25 @@ public class BehaviourNodeEditsTests
         Assert.Throws<ArgumentException>(() => rename.Then(window));
     }
 
+    // A const's value goes everywhere the const is used: another kind of value is refused naming the first use the compiler refuses it at
+    [Fact]
+    public void AConstsValueStaysOneItsUsesTake()
+    {
+        var script = Parse(Replaced(Base, "SetKey({index = 1});", "SetKey({index = COUNT});"));
+        Assert.False(AgentLabCompiler.Diagnose(script.Text, Definitions).HasErrors);
+
+        var refused = Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetConstValue(script, "COUNT", "2.5"));
+        Assert.StartsWith("COUNT can't be 2.5, where it's used: ", refused.Message);
+        Assert.EndsWith("(line 42)", refused.Message);
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetValue(script, ValueSite.OfConst("COUNT"), "2.5"));
+        Assert.Throws<AgentLabEditException>(() => BehaviourEdits.SetConstValue(script, "COUNT", "300"));
+        Assert.False(AgentLabCompiler.Diagnose(Changed(BehaviourEdits.SetConstValue(script, "COUNT", "4")), Definitions).HasErrors);
+        Assert.Contains("const SPEED = 3.5;", Changed(BehaviourEdits.SetValue(script, ValueSite.OfConst("SPEED"), "3.5")));
+        // Of no use, any value
+        var unused = Parse(Changed(BehaviourEdits.AddConst(script, "FREE", "1", Definitions)));
+        Assert.Contains("const FREE = true;", Changed(BehaviourEdits.SetConstValue(unused, "FREE", "true")));
+    }
+
     // A float is written the way its place reads it: the compiler takes hex for the integer's value in the body's values and a packet's
     // data, for a raw word of any type in a tagged argument, and for the bits only in a plain float word of a command
     [Fact]

@@ -225,6 +225,11 @@ public sealed class BlueprintGraphEditsTests
         Assert.Equal(Placed().Node(BlueprintNodeKey.Const("SPEED"))!.Place, renamed.Layout.PositionOf(BlueprintNodeKey.Const("VELOCITY")));
         Assert.Equal("3", ValueSites.TextOf(Delete(graph, [BlueprintNodeKey.Const("COUNT")]).ScriptAfter(graph), ValueSite.OfConditionParameter("Walk", 0)));
 
+        // A value of another kind than its uses take is refused, saying where
+        Assert.StartsWith("COUNT can't be 2.5, where it's used: ",
+            Assert.Throws<AgentLabEditException>(() => SetValue(graph, Pin(BlueprintNodeKey.Const("COUNT"), BlueprintGraph.ConstValue), "2.5")).Message);
+        Assert.Equal("4", SetValue(graph, Pin(BlueprintNodeKey.Const("COUNT"), BlueprintGraph.ConstValue), "4").ScriptAfter(graph).Behaviour!.FindConst("COUNT")!.ValueText);
+
         // New ones of a type's value; no place takes an enum's
         Assert.Equal("0.0", AddConst(graph, new BlueprintPinType(BlueprintPinKind.Float), default).ScriptAfter(graph).Behaviour!.FindConst("FLOAT")!.ValueText);
         Assert.Equal("Angle(0.0)", AddConst(graph, new BlueprintPinType(BlueprintPinKind.Angle), default).ScriptAfter(graph).Behaviour!.FindConst("ANGLE")!.ValueText);

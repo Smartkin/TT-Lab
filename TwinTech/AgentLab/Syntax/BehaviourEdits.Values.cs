@@ -88,6 +88,11 @@ public static partial class BehaviourEdits
             CheckCompiles(script, change, $"{text} can't go at {slot.Name}");
         }
 
+        if (site.Kind == ValueSiteKind.Const)
+        {
+            CheckUses(script, site.Name, text, change);
+        }
+
         return change.WithDescription(description);
     }
 
@@ -267,13 +272,16 @@ public static partial class BehaviourEdits
     /// <summary>
     /// Sets the const's value as it's written
     /// </summary>
-    /// <exception cref="AgentLabEditException">The value doesn't read</exception>
+    /// <exception cref="AgentLabEditException">The value doesn't read, or isn't one a place using the const takes (another kind of value, one
+    /// past its range): the compiler's reason for the first</exception>
     public static ScriptChange SetConstValue(AgentLabScript script, string name, string value)
     {
         var editing = new Editing(script);
         var constant = ConstNamed(editing.Behaviour, name);
         CheckExpression(value, $"{name}'s value");
-        return Replaced(editing, constant.ValueSpan, value.Trim()).WithDescription($"Set const {name} to {value.Trim()}");
+        var change = Replaced(editing, constant.ValueSpan, value.Trim());
+        CheckUses(script, name, value.Trim(), change);
+        return change.WithDescription($"Set const {name} to {value.Trim()}");
     }
 
     /// <summary>
@@ -383,15 +391,35 @@ public static partial class BehaviourEdits
         return true;
     }
 
-    // What the compiler finds wrong with the change that it didn't with the script refuses it, the first said
-    private static void CheckCompiles(AgentLabScript script, ScriptChange change, string what)
+    // A const's value goes everywhere the const is used: what the compiler finds wrong at a use (another kind of value, one past the
+    // place's range) refuses it, the first said with its line. What's wrong with the value itself (a name nothing has) is the code's to tell
+    private static void CheckUses(AgentLabScript script, string name, string value, ScriptChange change)
+    {
+        if (ConstUses(script, name).Count == 0)
+        {
+            return;
+        }
+
+        // The compiler tells a command's or condition's error anywhere in it (a field's at its name)
+        var uses = ConstUses(change.NewScript, name).Select(use => ValueSites.Find(change.NewScript, use.Site) switch
+        {
+            { Command: { } command } when use.Site.Kind is ValueSiteKind.Argument or ValueSiteKind.Field => command.Span,
+            { Body.Condition: { } condition } when use.Site.Kind == ValueSiteKind.ConditionParameter => condition.CallSpan,
+            _ => ValueSites.SpanOf(change.NewScript, use.Site) ?? use.Span
+        }).ToList();
+        CheckCompiles(script, change, $"{name} can't be {value}, where it's used",
+            error => uses.Any(use => error.Offset < use.End && use.Start < error.Offset + Math.Max(error.Length, 1)), true);
+    }
+
+    // What the compiler finds wrong with the change that it didn't with the script (of what's asked about) refuses it, the first said
+    private static void CheckCompiles(AgentLabScript script, ScriptChange change, string what, Func<AgentLabDiagnostic, bool> isAbout = null, bool sayLine = false)
     {
         var before = AgentLabCompiler.Diagnose(script.Text, script.ActionDefinitionsFile).Errors.Select(error => error.Message).ToList();
         foreach (var error in AgentLabCompiler.Diagnose(change.NewText, change.NewScript.ActionDefinitionsFile).Errors)
         {
-            if (!before.Remove(error.Message))
+            if (!before.Remove(error.Message) && isAbout?.Invoke(error) != false)
             {
-                throw new AgentLabEditException($"{what}: {error.Message}");
+                throw new AgentLabEditException(sayLine ? $"{what}: {error.Message} (line {error.Line})" : $"{what}: {error.Message}");
             }
         }
     }
