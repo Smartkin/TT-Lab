@@ -113,8 +113,10 @@ internal sealed class BlueprintPin
     public bool IsDefault { get; init; }
     // Hidden under the node's "Show N more" (decision 5): at a new node's value, nothing wired to it, the node not unfolded
     public bool IsFolded { get; init; }
-    // Shown greyed: a value the game doesn't read as it's set (RefListIndex of an assigner of another type), a weight not written
-    public bool IsGrayed { get; init; }
+    // Shown greyed, with why: a value the game doesn't read as it's set (RefListIndex of an assigner of another type, a completion body's
+    // threshold, window and weight), a weight not written
+    public string? WhyGrayed { get; init; }
+    public bool IsGrayed => WhyGrayed != null;
     public string? WhyNoConstants { get; init; }
     // A tagged argument's value (a tagged literal or Prop(n) goes there), or the output of a const of a tagged literal, which goes only
     // into such a pin

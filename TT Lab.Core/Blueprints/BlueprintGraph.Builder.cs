@@ -27,6 +27,9 @@ internal sealed partial class BlueprintGraph
     internal const string ConstValue = "value";
 
     private const string NoConstOnSwitch = "A switch takes no const";
+    private const string CompletionValuesUnread = "The game never reads a completion body's threshold, window or weight";
+    private const string WeightNotWritten = "Not written: the game weighs the body by one over its threshold";
+    private const string RefListIndexUnread = "The game reads RefListIndex only for a GLOBAL_AGENT assigner";
     private const string NoConstOnReference = "A reference takes no const: name what it refers to";
 
     internal static string AssignerPin(int place) => $"assigner:{place.ToString(CultureInfo.InvariantCulture)}";
@@ -165,7 +168,7 @@ internal sealed partial class BlueprintGraph
                 var type = ValueSites.TextOf(source, ValueSite.OfAssignerField(assigner, "AssignType"));
                 pins.Add(Value(key, "AssignType", "Assign type", source, ValueSite.OfAssignerField(assigner, "AssignType"), unfolded));
                 pins.Add(Value(key, "RefListIndex", "RefListIndex", source, ValueSite.OfAssignerField(assigner, "RefListIndex"), unfolded,
-                    grayed: type != "GLOBAL_AGENT"));
+                    whyGrayed: type != "GLOBAL_AGENT" ? RefListIndexUnread : null));
             }
 
             return new BlueprintNode
@@ -275,11 +278,14 @@ internal sealed partial class BlueprintGraph
                     section: index));
             }
 
+            // The game never reads a completion body's values (RunBody reads none of it), kept where they're written
+            var unread = body.Kind == BodyKind.Completion ? CompletionValuesUnread : null;
             pins.Add(Value(state, SectionPin(index, "threshold"), "Threshold", script, ValueSite.OfBody(ValueSiteKind.Threshold, syntax.Name, index), unfolded,
-                section: index));
-            pins.Add(Value(state, SectionPin(index, "window"), "Window", script, ValueSite.OfBody(ValueSiteKind.Window, syntax.Name, index), unfolded, section: index));
+                section: index, whyGrayed: unread));
+            pins.Add(Value(state, SectionPin(index, "window"), "Window", script, ValueSite.OfBody(ValueSiteKind.Window, syntax.Name, index), unfolded, section: index,
+                whyGrayed: unread));
             pins.Add(Value(state, SectionPin(index, "weight"), "Weight", script, ValueSite.OfBody(ValueSiteKind.Weight, syntax.Name, index), unfolded, section: index,
-                grayed: body.Weight == null));
+                whyGrayed: unread ?? (body.Weight == null ? WeightNotWritten : null)));
             pins.Add(Value(state, SectionPin(index, "restart"), "Restart", script, ValueSite.OfBody(ValueSiteKind.Restart, syntax.Name, index), unfolded,
                 section: index));
             pins.AddRange(ListPins(state, syntax.Name, index, body.Commands.Count, BlueprintPinType.Command, place => CommandPin(index, place), index));
@@ -413,7 +419,7 @@ internal sealed partial class BlueprintGraph
         private int PlaceOf(string? state, int body, int element) => element + gaps.Count(gap => gap.State == state && gap.Body == body && gap.Before <= element);
 
         private BlueprintPin Value(BlueprintNodeKey node, string name, string label, AgentLabScript source, ValueSite site, bool unfolded, int section = -1,
-            string? group = null, ValueSlot? slot = null, bool grayed = false)
+            string? group = null, ValueSlot? slot = null, string? whyGrayed = null)
         {
             var value = ValueSites.TextOf(source, site);
             slot ??= ValueSites.SlotOf(source, site);
@@ -425,7 +431,7 @@ internal sealed partial class BlueprintGraph
                 Key = new BlueprintPinKey(node, name), Label = label, Direction = BlueprintPinDirection.In, Type = type, Editor = slot == null ? BlueprintPinEditor.Text : EditorOf(slot),
                 Section = section, Group = group, Description = slot?.Description, Site = site, Slot = slot, Value = value, NewValue = slot?.NewValue, Choices = slot?.Choices ?? [],
                 IsTagged = slot?.PropertyForm == AgentLabPropertyForm.Prop,
-                Reference = slot?.Reference, IsDefault = isDefault, IsFolded = !unfolded && !isConst && isDefault, IsGrayed = grayed,
+                Reference = slot?.Reference, IsDefault = isDefault, IsFolded = !unfolded && !isConst && isDefault, WhyGrayed = whyGrayed,
                 WhyNoConstants = slot == null ? "The definitions don't say what it takes" : slot.WhyNoConstants
             };
         }
