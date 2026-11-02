@@ -1,34 +1,15 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
-using TT_Lab.Assets.Code;
-using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.Syntax;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 
 namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
-// What a child behaviour picker offers
-internal enum ChildChoiceKind
-{
-    None,
-    Behaviour,
-    Slot
-}
-
-// What a picker offers: a behaviour by the name it's shown by and what the state's parentheses get for it (its name, or its URI where the name
-// finds more than one), an object slot by its name, or none
-internal sealed record ChildChoice(string Name, ChildChoiceKind Kind, string? Description, string? Reference = null)
-{
-    public string Written => Reference ?? Name;
-
-    public override string ToString() => Kind == ChildChoiceKind.Slot ? $"Slot {Name}" : Name;
-}
-
-// A card's edits of its state, its rows' by their index: each one step of the document's history through the canvas (BlueprintViewModel.Edit)
+// A card's edits of its state, its rows' by their index: each one step of the document's history through the canvas (BlueprintViewModel.Edit),
+// the field typed in place committed first; and its parts typed in their place (BlueprintViewModel.OpenEditor)
 internal sealed partial class StateCardViewModel
 {
     private string _renameText = string.Empty;
@@ -40,13 +21,6 @@ internal sealed partial class StateCardViewModel
     // Why what's typed can't be the state's name, live
     [Reactive(SetModifier = AccessModifier.Private)]
     private string? _renameError;
-
-    // The child behaviour picker and the condition an 'if' body is added with are open
-    [Reactive]
-    private bool _isPickingChild;
-
-    [Reactive]
-    private bool _isPickingCondition;
 
     private bool _isPacketExpanded;
 
@@ -64,7 +38,10 @@ internal sealed partial class StateCardViewModel
         }
     }
 
-    // Its first body is the 'completion' body, run on completion
+    // Where the caret goes in the name as it's being typed over, a place of the name clicked; none picks it all (F2, a state added)
+    public int? RenameCaret { get; private set; }
+
+    // Its first body is the 'completion' body, run when its control packet or child behaviour finishes
     public bool HasCompletionBody => Rows.Count > 0 && Rows[0].Kind == BodyKind.Completion;
 
     // The control packet's editor is shown under its line
@@ -78,13 +55,16 @@ internal sealed partial class StateCardViewModel
         }
     }
 
-    public void StartRenaming()
+    // The name typed over in its place, the field typed in place committed first
+    public void StartRenaming(int? caret = null)
     {
         if (!IsEditable)
         {
             return;
         }
 
+        Canvas.CloseEditor(commit: true);
+        RenameCaret = caret;
         IsRenaming = true;
         RenameText = Name;
     }
@@ -125,6 +105,38 @@ internal sealed partial class StateCardViewModel
         return reasons.Count == 0 ? null : string.Join(" ", reasons);
     }
 
+    /// <summary>
+    /// What the state runs as its child typed in the place of its chip, the caret at a place of what's written or its end; picked, the text
+    /// picked and the behaviours' list open
+    /// </summary>
+    public ChildFieldViewModel? EditChild(int? caret = null, bool pick = false) => Canvas.OpenEditor(new ChildFieldViewModel(this) { Caret = caret, Picks = pick });
+
+    // The object slot the state runs typed in the place of its chip
+    public SlotFieldViewModel? EditSlot(int? caret = null, bool pick = false) => Canvas.OpenEditor(new SlotFieldViewModel(this) { Caret = caret, Picks = pick });
+
+    // An 'if' body added once its condition's typed in a row of its own under the others, the game's conditions offered
+    public NewBodyFieldViewModel? AddIfBody() => Canvas.OpenEditor(new NewBodyFieldViewModel(this) { Picks = true });
+
+    // A click on the child's chip at a place of what it shows: what the state runs typed there, a slot's name past "Slot "
+    internal Action? ChildClick(int caret)
+    {
+        if (!IsEditable || Child == null)
+        {
+            return null;
+        }
+
+        return IsObjectSlot ? () => EditSlot(Math.Max(0, caret - SlotLabel.Length)) : () => EditChild(caret);
+    }
+
+    // A click on the name at a place of it: the name typed over, the caret there
+    internal Action? NameClick(int caret) => IsEditable ? () => StartRenaming(Math.Clamp(caret, 0, Name.Length)) : null;
+
+    // A click on the Interrupting chip switches it off
+    internal Action? InterruptingClick() => IsEditable ? () => SetInterrupting(false) : null;
+
+    // What a slot's chip says before its name
+    internal const string SlotLabel = "Slot ";
+
     public void MakeStart() => Edit(state => script => BehaviourEdits.SetStartState(script, state));
 
     public void AddBody(BodyKind kind, string? condition = null)
@@ -148,98 +160,31 @@ internal sealed partial class StateCardViewModel
 
     public void SetRestart(int index, bool restart) => Edit(state => script => BehaviourEdits.SetRestart(script, state, index, restart));
 
+    // The body's head passes below its threshold (<) or above it (>): the head's other parts as they are
+    public void SetComparison(int index, bool isNot)
+    {
+        Edit(state => script =>
+        {
+            var body = script.Behaviour?.FindState(state)?.Bodies.ElementAtOrDefault(index);
+            if (body is not { Kind: BodyKind.If, Condition: { } condition })
+            {
+                throw new AgentLabEditException($"Body {index} of {state} has no condition");
+            }
+
+            return BehaviourEdits.SetCondition(script, state, index, condition.Name, condition.ParameterText, isNot, body.Threshold.Text);
+        });
+    }
+
+    // A click on a row's comparison: the other one
+    internal void SwitchComparison(BodyRowViewModel row) => SetComparison(row.Index, !row.IsNot);
+
+    // A value the body doesn't write taken out
+    public void RemoveValue(int index, BodyValue value) => Edit(state => script => BehaviourEdits.SetBodyValue(script, state, index, value, null));
+
     public void SetInterrupting(bool interrupting) => Edit(state => script => BehaviourEdits.SetInterrupting(script, state, interrupting));
 
-    /// <summary>
-    /// What the child behaviour picker offers: no child, the behaviours the graph's scripts can name (what the code editor suggests in a state's
-    /// parentheses) and the object's behaviour slots
-    /// </summary>
-    public IReadOnlyList<ChildChoice> ChildChoices()
-    {
-        var choices = new List<ChildChoice> { new("None", ChildChoiceKind.None, "Runs no child behaviour") };
-        if (Canvas.Asset is { } asset)
-        {
-            choices.AddRange(ScriptReferences.GetCompletionItems(asset, AgentLabReferenceKind.Behaviour)
-                .Select(item => new ChildChoice(item.Text, ChildChoiceKind.Behaviour, item.Description, WrittenOf(item))));
-        }
-
-        choices.AddRange(Enum.GetNames<ITwinBehaviourState.ObjectBehaviourSlots>()
-            .Select(slot => new ChildChoice(slot, ChildChoiceKind.Slot, AgentLabCompletion.GetHover(slot, 0, Canvas.Definitions)?.Description)));
-        return choices;
-    }
-
-    public void SetChild(ChildChoice choice)
-    {
-        IsPickingChild = false;
-        switch (choice.Kind)
-        {
-            case ChildChoiceKind.None:
-                var slot = IsObjectSlot;
-                Edit(state => script => slot ? BehaviourEdits.SetObjectSlot(script, state, null) : BehaviourEdits.SetChild(script, state, (string?)null));
-                break;
-            case ChildChoiceKind.Slot:
-                Edit(state => script => BehaviourEdits.SetObjectSlot(script, state, choice.Name));
-                break;
-            default:
-                if (!RunsBehaviour(choice.Written))
-                {
-                    Edit(state => script => BehaviourEdits.SetChild(script, state, choice.Written));
-                }
-
-                break;
-        }
-    }
-
-    // What a suggestion writes without its quotes (a URI, a name that isn't an identifier), null for its text
-    private static string? WrittenOf(AgentLabCompletionItem item)
-    {
-        return item.InsertText != item.Text && AgentLabFragment.Parse(FragmentKind.BehaviourReference, item.InsertText).Reference is { Form: AgentLabReferenceForm.String } quoted
-            ? quoted.Reference
-            : null;
-    }
-
-    // The behaviour the state runs already, by its name or a string: picked again, a string keeps its quotes
-    private bool RunsBehaviour(string name) =>
-        !IsObjectSlot && Syntax?.Child is { Form: AgentLabReferenceForm.Name or AgentLabReferenceForm.String } child && child.Reference == name;
-
-    // The child as the picker opens on it: the object slot as it's offered, the behaviour's name, URI or number without a string's quotes,
-    // None for none
-    public string ChildPickerText => IsObjectSlot ? Child ?? "None" : Syntax?.Child.Reference ?? "None";
-
-    /// <summary>
-    /// The child typed into the picker: a behaviour's name or URI (a string as scripts write it is what's between its quotes), an object
-    /// slot's name, nothing for none, and a number, which is written as one the way the decompiler writes a child nothing names. The child
-    /// the picker opened on changes nothing
-    /// </summary>
-    public void SetChild(string text)
-    {
-        text = text.Trim();
-        if (text == ChildPickerText)
-        {
-            IsPickingChild = false;
-        }
-        else if (AgentLabFragment.Parse(FragmentKind.BehaviourReference, text).Reference is { Form: AgentLabReferenceForm.String } quoted)
-        {
-            SetChild(new ChildChoice(quoted.Reference, ChildChoiceKind.Behaviour, null));
-        }
-        else if (text.Length == 0 || text == "None")
-        {
-            SetChild(new ChildChoice("None", ChildChoiceKind.None, null));
-        }
-        else if (int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number))
-        {
-            IsPickingChild = false;
-            Edit(state => script => BehaviourEdits.SetChild(script, state, number));
-        }
-        else if (text.StartsWith("Slot ", StringComparison.Ordinal) && Enum.TryParse<ITwinBehaviourState.ObjectBehaviourSlots>(text[5..], out _))
-        {
-            SetChild(new ChildChoice(text[5..], ChildChoiceKind.Slot, null));
-        }
-        else
-        {
-            SetChild(new ChildChoice(text, ChildChoiceKind.Behaviour, null));
-        }
-    }
+    // The object's behaviour slot the state runs instead of a child, none taking it off
+    public void SetObjectSlot(string? slot) => Edit(state => script => BehaviourEdits.SetObjectSlot(script, state, slot));
 
     public void AddPacket()
     {
@@ -261,6 +206,7 @@ internal sealed partial class StateCardViewModel
     {
         if (Packet is { } packet)
         {
+            Canvas.CloseEditor(commit: true);
             Canvas.Edit(script => BehaviourEdits.SetPacketValue(script, packet, block, name, value));
         }
     }
@@ -271,12 +217,18 @@ internal sealed partial class StateCardViewModel
 
     internal IReadOnlyList<BlueprintMenuItem?> Menu()
     {
+        var slots = Enum.GetNames<ITwinBehaviourState.ObjectBehaviourSlots>().Select(slot => (BlueprintMenuItem?)new BlueprintMenuItem(slot, () => SetObjectSlot(slot))
+        {
+            IsChecked = IsObjectSlot && Syntax?.ObjectSlot?.Value == slot
+        }).ToList();
+        slots.Add(null);
+        slots.Add(new BlueprintMenuItem("None", () => SetObjectSlot(null)) { IsChecked = !IsObjectSlot, ToolTip = "The state runs no slot of the object's" });
         var menu = new List<BlueprintMenuItem?>
         {
-            new("Rename", StartRenaming) { Gesture = "F2" },
+            new("Rename", () => StartRenaming()) { Gesture = "F2" },
             new("Make it the start state", MakeStart) { IsEnabled = !IsStart, ToolTip = "[StartFrom]: the behaviour starts in this state" },
             null,
-            new("Add an 'if' body...", () => IsPickingCondition = true) { ToolTip = "A body whose condition is picked first" },
+            new("Add an 'if' body", () => AddIfBody()) { ToolTip = "A body whose condition is typed in a row under the others, the game's conditions offered" },
             new("Add an 'else' body", () => AddBody(BodyKind.Else)) { ToolTip = "The body that runs when no other passes" },
             new("Add the 'completion' body", () => AddBody(BodyKind.Completion))
             {
@@ -288,7 +240,11 @@ internal sealed partial class StateCardViewModel
             {
                 IsChecked = IsInterrupting, ToolTip = "The conditions are evaluated while the child behaviour runs, a passing body ends it"
             },
-            new("Child behaviour...", () => IsPickingChild = true) { ToolTip = "The behaviour or object slot the state runs as its child" },
+            new("Child behaviour", () => EditChild(pick: true))
+            {
+                ToolTip = "The behaviour the state runs as its child, typed on its chip, the behaviours offered (nothing for none)"
+            },
+            new("Object slot") { Children = slots, ToolTip = "The object's behaviour slot the state runs instead of a child" },
             null
         };
         if (Packet == null)
@@ -314,30 +270,38 @@ internal sealed partial class StateCardViewModel
     internal IReadOnlyList<BlueprintMenuItem?> RowMenu(int index)
     {
         var row = Rows[index];
+        var body = row.Syntax;
         var targets = Canvas.Cards.Select(card => (BlueprintMenuItem?)new BlueprintMenuItem(card.Name, () => SetExecute(index, card.Name))
         {
             IsChecked = row.Target == card.Name
         }).ToList();
         targets.Add(null);
         targets.Add(new BlueprintMenuItem("Nowhere", () => SetExecute(index, null)) { IsChecked = row.Target == null, ToolTip = "The body goes to no state" });
-        var menu = new List<BlueprintMenuItem?>
+        var menu = new List<BlueprintMenuItem?>();
+        if (row.Kind == BodyKind.If)
         {
-            new("Edit condition and values...", () => row.EditCondition())
+            menu.Add(new BlueprintMenuItem("Edit the condition", () => row.EditCondition(pick: true))
             {
-                ToolTip = "The body's kind, condition, threshold, window, weight and restart (a double click on its head)"
-            },
-            new("Edit commands...", () => row.EditCommands())
+                ToolTip = "The condition typed in the head, the game's conditions offered"
+            });
+            menu.Add(new BlueprintMenuItem("Comparison")
             {
-                ToolTip = "The body's commands one by one or as text (a double click on them)"
-            },
-            null,
-            new("Execute") { Children = targets, ToolTip = "The state the body goes to" },
-            new("Restart", () => SetRestart(index, !row.Restarts))
+                ToolTip = "What the condition's result passes the threshold by",
+                Children =
+                [
+                    new BlueprintMenuItem("> passes above the threshold", () => SetComparison(index, false)) { IsChecked = !row.IsNot },
+                    new BlueprintMenuItem("< passes below the threshold", () => SetComparison(index, true)) { IsChecked = row.IsNot }
+                ]
+            });
+        }
+        else
+        {
+            menu.Add(new BlueprintMenuItem("Make it an 'if' body", () => row.EditCondition(pick: true))
             {
-                IsChecked = row.Restarts, ToolTip = "restart = true: a jump to its own state enters it again, its child behaviour and timer starting over"
-            },
-            null
-        };
+                ToolTip = "Its condition typed in the head, the game's conditions offered: it's an 'if' body once one is"
+            });
+        }
+
         if (row.Kind != BodyKind.Else)
         {
             menu.Add(new BlueprintMenuItem("Make it an 'else' body", () => SetBodyKind(index, BodyKind.Else)));
@@ -349,11 +313,35 @@ internal sealed partial class StateCardViewModel
         }
 
         menu.Add(null);
+        if (row.Kind != BodyKind.If)
+        {
+            menu.Add(ValueItem(row, BodyValue.Threshold, body?.Threshold != null, "What the condition's result is compared with, 0.5 while it isn't written"));
+        }
+
+        menu.Add(ValueItem(row, BodyValue.Window, body?.Window != null, "The time window in seconds the event conditions read"));
+        menu.Add(ValueItem(row, BodyValue.Weight, body?.Weight != null, "What the passing body's result past its threshold is weighed by, 1 / threshold while it isn't written"));
+        menu.Add(new BlueprintMenuItem("Restart", () => SetRestart(index, !row.Restarts))
+        {
+            IsChecked = row.Restarts, ToolTip = "restart = true: a jump to its own state enters it again, its child behaviour and timer starting over"
+        });
+        menu.Add(null);
+        menu.Add(new BlueprintMenuItem("Add commands", () => row.AddCommands()) { ToolTip = "The body's commands typed in their place, on a new line after them" });
+        menu.Add(new BlueprintMenuItem("Execute") { Children = targets, ToolTip = "The state the body goes to" });
+        menu.Add(null);
         menu.Add(new BlueprintMenuItem("Move up", () => MoveBody(index, index - 1)) { IsEnabled = index > 0 });
         menu.Add(new BlueprintMenuItem("Move down", () => MoveBody(index, index + 1)) { IsEnabled = index < Rows.Count - 1 });
         menu.Add(null);
         menu.Add(new BlueprintMenuItem("Remove body", () => RemoveBody(index)));
         return menu;
+    }
+
+    // A value the body writes is taken out, one it doesn't is typed on its chip
+    private BlueprintMenuItem ValueItem(BodyRowViewModel row, BodyValue value, bool written, string tip)
+    {
+        var name = BodyRowViewModel.LabelOf(value).Trim();
+        return written
+            ? new BlueprintMenuItem($"Take the {name} out", () => RemoveValue(row.Index, value)) { ToolTip = tip }
+            : new BlueprintMenuItem($"Add a {name}", () => row.EditValue(value)) { ToolTip = $"{tip}: typed on its chip" };
     }
 
     internal void ShowPacketEditor(BehaviourSyntax? behaviour)
@@ -374,6 +362,10 @@ internal sealed partial class StateCardViewModel
         }
     }
 
-    // The state's edit by its name as it is when it's made
-    private bool Edit(Func<string, Func<AgentLabScript, ScriptChange>> edit) => Canvas.Edit(edit(Name));
+    // The state's edit by its name as it is when it's made, the field typed in place committed first
+    private bool Edit(Func<string, Func<AgentLabScript, ScriptChange>> edit)
+    {
+        Canvas.CloseEditor(commit: true);
+        return Canvas.Edit(edit(Name));
+    }
 }

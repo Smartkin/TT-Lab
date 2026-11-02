@@ -1,6 +1,5 @@
 using System;
 using System.ComponentModel;
-using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -10,9 +9,9 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 using AvaloniaEdit;
 using AvaloniaEdit.Document;
+using AvaloniaEdit.Editing;
 using AvaloniaEdit.Rendering;
 using TT_Lab.AgentLab;
 using TT_Lab.Commands;
@@ -21,21 +20,23 @@ using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 
 /// <summary>
-/// A node editor's line of script: an AvaloniaEdit editor of a field of the blueprint (<see cref="ScriptFieldViewModel"/>, its DataContext)
-/// with the script's completion, signatures, hover and Ctrl+click or F12 at the field's place (the field's <see cref="AgentLabTextContext"/>),
-/// coloured like the cards' lines, what doesn't read underlined and what's said of it under it (red, a warning amber). Enter commits (Ctrl+Enter
-/// for many lines), Escape closes the editor without committing, Tab goes to the next field committing this one. Ctrl+Z and Ctrl+Y undo
-/// and redo what's typed while there's any, the document's history otherwise: its key bindings come before the tabs' (Avalonia asks the
-/// focused element's first), which would undo the document under what's typed
+/// A part of a card typed in its place: an AvaloniaEdit editor of a field of the blueprint (<see cref="ScriptFieldViewModel"/>, its
+/// DataContext) in the font of what it's typed in place of, with the script's completion, signatures, hover and Ctrl+click or F12 at the
+/// field's place (the field's <see cref="AgentLabTextContext"/>), coloured like the cards' lines, what doesn't read underlined. What's said
+/// of it (red, a warning amber, a hint dim) is its <see cref="MessageText"/>, which the card puts under the line it's typed on. Enter commits
+/// (Ctrl+Enter for many lines, Tab too for one), Escape cancels, leaving it commits what reads: each shows the part again, but what doesn't read
+/// stays typed. Ctrl+Z and Ctrl+Y undo and redo what's typed while there's any, the document's history otherwise: its key bindings come before
+/// the tabs' (Avalonia asks the focused element's first), which would undo the document under what's typed
 /// </summary>
 internal sealed class InlineScriptEditor : UserControl
 {
-    private static readonly IImmutableSolidColorBrush FieldBackground = new ImmutableSolidColorBrush(Color.FromRgb(0x1E, 0x1E, 0x1E));
-    private static readonly IImmutableSolidColorBrush FieldBorder = new ImmutableSolidColorBrush(Color.FromRgb(0x3C, 0x3C, 0x46));
+    private static readonly IImmutableSolidColorBrush FieldBackground = new ImmutableSolidColorBrush(Color.FromRgb(0x1A, 0x1A, 0x20));
+    private static readonly IImmutableSolidColorBrush FieldBorder = new ImmutableSolidColorBrush(Color.FromRgb(0x4A, 0x4A, 0x5A));
     private static readonly IImmutableSolidColorBrush FocusBorder = new ImmutableSolidColorBrush(Color.FromRgb(0x00, 0x7A, 0xCC));
     private static readonly IImmutableSolidColorBrush PlaceholderBrush = new ImmutableSolidColorBrush(Color.FromRgb(0x6A, 0x6A, 0x78));
     private static readonly IImmutableSolidColorBrush ErrorBrush = new ImmutableSolidColorBrush(Colors.IndianRed);
     private static readonly IImmutableSolidColorBrush WarningBrush = new ImmutableSolidColorBrush(Colors.Goldenrod);
+    private static readonly IImmutableSolidColorBrush HintBrush = new ImmutableSolidColorBrush(Color.FromRgb(0x9C, 0x9C, 0xAC));
 
     private readonly TextEditor _editor;
     private readonly TextBlock _placeholder;
@@ -50,15 +51,13 @@ internal sealed class InlineScriptEditor : UserControl
     {
         _editor = new TextEditor
         {
-            FontFamily = CodeEditorView.Monospace,
-            FontSize = 12,
             Background = Brushes.Transparent,
             Foreground = CodeLine.BrushOf(CodeColor.Plain),
             ShowLineNumbers = false,
             WordWrap = false,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            MinHeight = 18,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            Padding = default,
             Options = new TextEditorOptions
             {
                 ConvertTabsToSpaces = true,
@@ -68,38 +67,39 @@ internal sealed class InlineScriptEditor : UserControl
                 HighlightCurrentLine = false
             }
         };
+        // The font of what it's typed in place of, so the text stays where it was
+        _editor.Bind(TemplatedControl.FontFamilyProperty, this.GetObservable(FontFamilyProperty));
+        _editor.Bind(TemplatedControl.FontSizeProperty, this.GetObservable(FontSizeProperty));
         _editor.TextArea.TextView.LineTransformers.Add(new CodeColorizer());
         _editor.TextArea.TextView.BackgroundRenderers.Add(_underline);
         _placeholder = new TextBlock
         {
-            FontFamily = CodeEditorView.Monospace,
-            FontSize = 12,
             Foreground = PlaceholderBrush,
             IsHitTestVisible = false,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(1, 1, 0, 0)
+            VerticalAlignment = VerticalAlignment.Top
         };
         var text = new Grid();
         text.Children.Add(_editor);
         text.Children.Add(_placeholder);
+        // Its border and padding left of where the text was
         _frame = new Border
         {
             Background = FieldBackground,
             BorderBrush = FieldBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(2),
-            Padding = new Thickness(4, 2),
+            Padding = new Thickness(1, 0),
+            Margin = new Thickness(-2, 0, 0, 0),
             Child = text
         };
-        _message = new TextBlock { FontSize = 11, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(2, 2, 0, 0) };
-        var panel = new StackPanel();
-        panel.Children.Add(_frame);
-        panel.Children.Add(_message);
-        Content = panel;
+        _message = new TextBlock { FontSize = 11, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        Content = _frame;
 
         _editor.TextChanged += OnTextChanged;
         _editor.TextArea.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        _editor.TextArea.GotFocus += OnGotFocus;
         _editor.TextArea.LostFocus += OnLostFocus;
+        _editor.TextArea.Caret.PositionChanged += OnCaretMoved;
         this.GetObservable(IsKeyboardFocusWithinProperty).Subscribe(focused => _frame.BorderBrush = focused ? FocusBorder : FieldBorder);
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Z, KeyModifiers.Control), Command = new RunCommand(Undo) });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Y, KeyModifiers.Control), Command = new RunCommand(Redo) });
@@ -108,6 +108,7 @@ internal sealed class InlineScriptEditor : UserControl
 
     internal TextEditor Editor => _editor;
 
+    // What's said of the field, which the card shows under the line it's typed on
     internal TextBlock MessageText => _message;
 
     internal AgentLabCodeCompletion? Completion { get; private set; }
@@ -117,6 +118,39 @@ internal sealed class InlineScriptEditor : UserControl
     internal AgentLabNavigation? Navigation { get; private set; }
 
     internal ScriptFieldViewModel? Field => _field;
+
+    /// <summary>
+    /// The field shown in its place: the caret where its field says (the text's end for none) and the focus in it when it had it; picking, its
+    /// text picked and its completion's list open
+    /// </summary>
+    public void Open()
+    {
+        if (_field is not { } field)
+        {
+            return;
+        }
+
+        var length = _editor.Document.TextLength;
+        if (field.HasFocus)
+        {
+            _editor.TextArea.Focus();
+        }
+
+        if (!field.Picks)
+        {
+            _editor.CaretOffset = Math.Clamp(field.Caret ?? length, 0, length);
+            return;
+        }
+
+        field.Picks = false;
+        _editor.CaretOffset = 0;
+        if (length > 0)
+        {
+            _editor.TextArea.Selection = Selection.Create(_editor.TextArea, 0, length);
+        }
+
+        Completion?.Show(length);
+    }
 
     /// <summary>
     /// The focus in the field, the caret at the end of its text
@@ -198,12 +232,14 @@ internal sealed class InlineScriptEditor : UserControl
         field.TextReset += OnTextReset;
         field.PropertyChanged += OnFieldChanged;
         _editor.IsReadOnly = field.IsReadOnly;
-        _editor.MaxHeight = field.IsMultiLine ? 320 : 96;
-        _editor.MinHeight = field.IsMultiLine ? 120 : 18;
+        _editor.MinWidth = field.IsMultiLine ? 0 : 16;
+        _editor.MaxHeight = field.IsMultiLine ? 320 : double.PositiveInfinity;
+        _editor.VerticalScrollBarVisibility = field.IsMultiLine ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden;
         Take(field.Text);
         // The script's completion, hover and navigation at the field's place, of the graph's version's definitions
         var definitions = field.Canvas.Definitions;
         Completion = new AgentLabCodeCompletion(_editor, definitions, false, field.ReferenceSuggestions, field.Context);
+        Completion.Closed += OnCompletionClosed;
         Hints = new AgentLabHoverHints(_editor, definitions, field.DescribeReference, field.Context);
         Navigation = new AgentLabNavigation(_editor, definitions, field.FindReference, field.OpenTarget, field.Context);
         ShowError();
@@ -227,6 +263,7 @@ internal sealed class InlineScriptEditor : UserControl
                 break;
             case nameof(ScriptFieldViewModel.Message):
             case nameof(ScriptFieldViewModel.IsWarning):
+            case nameof(ScriptFieldViewModel.IsHint):
                 ShowMessage();
                 break;
             case nameof(ScriptFieldViewModel.Placeholder):
@@ -274,6 +311,14 @@ internal sealed class InlineScriptEditor : UserControl
         ShowPlaceholder();
     }
 
+    private void OnCaretMoved(object? sender, EventArgs e)
+    {
+        if (!_taking && _field != null)
+        {
+            _field.Caret = _editor.CaretOffset;
+        }
+    }
+
     private void ShowError()
     {
         _underline.Error = _field?.Error;
@@ -285,7 +330,7 @@ internal sealed class InlineScriptEditor : UserControl
         var message = _field?.Message;
         _message.Text = message;
         _message.IsVisible = message != null;
-        _message.Foreground = _field?.IsWarning == true ? WarningBrush : ErrorBrush;
+        _message.Foreground = _field?.IsHint == true ? HintBrush : _field?.IsWarning == true ? WarningBrush : ErrorBrush;
     }
 
     private void ShowPlaceholder()
@@ -304,63 +349,57 @@ internal sealed class InlineScriptEditor : UserControl
         switch (e.Key)
         {
             case Key.Enter when !_field.IsMultiLine || e.KeyModifiers == KeyModifiers.Control:
+            case Key.Tab when !_field.IsMultiLine && (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.None:
                 e.Handled = true;
-                if (_field is CommandsTextFieldViewModel text)
-                {
-                    text.List.CommitText();
-                }
-                else
-                {
-                    _field.Commit();
-                }
-
+                _field.CommitAndClose();
                 break;
             // A parameter hint open closes first
             case Key.Escape when Completion?.SignatureWindow == null:
                 e.Handled = true;
                 _field.Escape();
                 break;
-            case Key.Tab when !_field.IsMultiLine && (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.None:
-                e.Handled = true;
-                _field.CommitIfItReads();
-                FocusNext(e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1);
-                break;
         }
     }
 
-    // The next or previous field of the editor it's in
-    private void FocusNext(int step)
+    private void OnGotFocus(object? sender, GotFocusEventArgs e)
     {
-        var fields = FormOf(this)?.GetVisualDescendants().OfType<InlineScriptEditor>().Where(field => field.IsEffectivelyVisible && field.IsEffectivelyEnabled).ToList();
-        if (fields == null || fields.Count < 2)
+        if (_field != null)
         {
-            return;
+            _field.HasFocus = true;
         }
-
-        var index = fields.IndexOf(this);
-        fields[((index + step) % fields.Count + fields.Count) % fields.Count].FocusText();
     }
 
-    // The focus going to another field of the same editor commits what reads; elsewhere (the completion's list) it's the editor closing that
-    // commits
+    // Leaving the field commits what reads and shows the part again, what doesn't read stays typed; the completion's list taking the focus is
+    // no leaving, the focus comes back once it closes
     private void OnLostFocus(object? sender, RoutedEventArgs e)
     {
         Dispatcher.UIThread.Post(() =>
         {
-            if (_field == null || _editor.TextArea.IsKeyboardFocusWithin || FormOf(this) is not { } form)
+            if (_field is not { IsOpen: true } field || _editor.TextArea.IsKeyboardFocusWithin)
             {
                 return;
             }
 
-            if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Visual focused && form.IsVisualAncestorOf(focused))
+            if (Completion?.CompletionWindow?.Child is InputElement { IsKeyboardFocusWithin: true })
             {
-                _field.CommitIfItReads();
+                return;
             }
+
+            field.HasFocus = false;
+            field.Leave();
         }, DispatcherPriority.Background);
     }
 
-    // The node editor the field is a part of
-    private static Control? FormOf(Visual field) => field.GetVisualAncestors().OfType<Control>().LastOrDefault(ancestor => ancestor is ConditionEditorView or CommandListView);
+    private void OnCompletionClosed()
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_field is { IsOpen: true, HasFocus: true } && VisualRoot != null && !_editor.TextArea.IsKeyboardFocusWithin)
+            {
+                _editor.TextArea.Focus();
+            }
+        }, DispatcherPriority.Background);
+    }
 
     // A wavy line under what keeps the text from reading, a short one where it ends too soon
     private sealed class ErrorUnderline : IBackgroundRenderer

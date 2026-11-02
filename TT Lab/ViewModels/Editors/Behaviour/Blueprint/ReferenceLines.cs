@@ -21,6 +21,19 @@ internal interface IReferenceLine
 }
 
 /// <summary>
+/// A line of a card's code whose parts a click types in their place (a body's head, a command): a pointer over one outlines it and shows
+/// what a click does there
+/// </summary>
+internal interface IEditableLine
+{
+    /// <summary>
+    /// The part of what the line shows at a place, where it's shown and whether a click switches it rather than typing it; none off the parts
+    /// or while the card can't be edited
+    /// </summary>
+    (int Start, int End, bool IsSwitch)? EditablePartAt(int shown);
+}
+
+/// <summary>
 /// What a card's line of code refers to under the pointer, looked for in the card's script at the line's place: a token at a time, moving
 /// within one asks nothing again
 /// </summary>

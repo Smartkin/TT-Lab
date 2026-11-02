@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using TT_Lab.AgentLab;
 using TT_Lab.Assets.Code;
 using Twinsanity.AgentLab;
@@ -7,29 +8,78 @@ using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
-// The node editors a row opens (BodyRowViewModel.EditCondition, EditCommands): one at a time, closed with its row and while the script doesn't
-// parse, following the canvas's check of the script; and what they, the code editor alike, ask the project of the references the script
-// writes (ScriptReferences, for the graph's asset)
+// The parts of the cards typed in their place (a row's or a card's ScriptFieldViewModel): one at a time, made when a part is clicked or a
+// menu asks for it, closed with its row or card and while the script doesn't parse, following the canvas's check of the script; and what
+// they, the code editor alike, ask the project of the references the script writes (ScriptReferences, for the graph's asset)
 internal sealed partial class BlueprintViewModel
 {
-    private BodyRowViewModel? _editing;
+    private ScriptFieldViewModel? _editing;
 
     // What opening what a reference found does, which the tests see: a default particle system in the default chunk's inspector, the rest in
     // its editor
     internal static Action<Assets.IAsset?, ScriptTarget> Open { get; set; } = ScriptTargets.Open;
 
-    // The row whose editor is open, null for none
-    internal BodyRowViewModel? EditingRow => _editing;
+    // The field typed in its part's place, null for none
+    internal ScriptFieldViewModel? EditingField => _editing;
 
-    // A row's editor opened: another row's closes, what's typed in it that reads committed
-    internal void EditorOpened(BodyRowViewModel row)
+    /// <summary>
+    /// Opens a field in its part's place, the one open closed first (what's typed in it committed when it reads, a card's name being typed over
+    /// renamed when it can be); none while the script doesn't parse or the field's element isn't there
+    /// </summary>
+    internal T? OpenEditor<T>(T field) where T : ScriptFieldViewModel
     {
-        if (_editing != null && _editing != row)
+        if (IsReadOnly)
         {
-            _editing.CloseEditor(true);
+            Notice = ReadOnlyNotice;
+            return null;
         }
 
-        _editing = row;
+        CloseEditor(commit: true);
+        // A rename made the cards over
+        foreach (var card in _cards.Where(card => card.IsRenaming).ToList())
+        {
+            if (!card.CommitRenaming())
+            {
+                card.CancelRenaming();
+            }
+        }
+
+        if (IsReadOnly || !_cards.Contains(field.Card) || (field.Row != null && !field.Card.Rows.Contains(field.Row)) || !field.Open())
+        {
+            field.Dispose();
+            return null;
+        }
+
+        _editing = field;
+        return field;
+    }
+
+    /// <summary>
+    /// Closes the field open, what's typed in it committed when told and it reads, dropped otherwise
+    /// </summary>
+    internal void CloseEditor(bool commit = false)
+    {
+        if (_editing != null)
+        {
+            CloseEditor(_editing, commit);
+        }
+    }
+
+    // A field closing (committed, cancelled, its element gone): its part shown again
+    internal void CloseEditor(ScriptFieldViewModel field, bool commit = false)
+    {
+        if (_editing != field)
+        {
+            return;
+        }
+
+        _editing = null;
+        if (commit)
+        {
+            field.CommitIfItReads();
+        }
+
+        field.Closed();
     }
 
     /// <summary>
@@ -52,11 +102,5 @@ internal sealed partial class BlueprintViewModel
 
     public void OpenTarget(ScriptTarget target) => Open(Asset, target);
 
-    private void CloseEditor()
-    {
-        _editing?.CloseEditor(false);
-        _editing = null;
-    }
-
-    private void RecheckEditor() => _editing?.Editor?.Recheck();
+    private void RecheckEditor() => _editing?.Recheck();
 }

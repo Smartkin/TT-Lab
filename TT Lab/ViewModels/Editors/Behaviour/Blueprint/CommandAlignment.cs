@@ -6,14 +6,14 @@ using TT_Lab.Tools.Engine.Patches;
 
 namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
-// Where a body's commands went when its text changed, which the commands' editors and what's typed in them follow: the commands of the same
-// text in the same order (the lines a diff keeps), then one of the same text elsewhere (dragged), then what's left between the same two kept
-// ones, in order (changed in place). A card's rows follow its bodies the same way
+// Where the elements of a list went when their texts changed, which what's shown of them follows (a card's rows its bodies, and the field typed
+// in a row's place with it): the elements of the same text in the same order (the lines a diff keeps), then one of the same text elsewhere
+// (moved), then what's left between the same two kept ones, in order (changed in place)
 internal static class CommandAlignment
 {
     internal readonly record struct Alignment(int[] Before, bool[] Moved);
 
-    // For each command after, the index it had before (-1 for a new one) and whether it left the order of the others (dragged)
+    // For each element after, the index it had before (-1 for a new one) and whether it left the order of the others (moved)
     public static Alignment Align(IReadOnlyList<string> before, IReadOnlyList<string> after)
     {
         var (removed, added) = LineDiff.Diff(before, after);
@@ -97,7 +97,7 @@ internal static class CommandAlignment
     // The items shown for the elements before (one each, in their order) made to follow them: the items of the elements gone go and are
     // forgotten, a moved element's item leaves its place and goes back in at its new one, new elements get an item made at their places, and
     // every item kept is told its element's place now. Only a moved element's item leaves the collection, so the views of the others stay (a
-    // command's line typed in keeps the focus, a row its open editor)
+    // row the field typed in its place, and the focus)
     public static void Apply<T>(ObservableCollection<T> items, Alignment alignment, Func<int, T> make, Action<T> forget, Action<T, int> keep)
     {
         var (before, moved) = alignment;

@@ -58,6 +58,9 @@ internal sealed class AgentLabCodeCompletion : IDisposable
     internal CompletionWindow? CompletionWindow => _completionWindow;
     internal OverloadInsightWindow? SignatureWindow => _signatureWindow;
 
+    // The list closed, whatever closed it
+    internal event Action? Closed;
+
     // How many rows of suggestions the editor keeps, which the tests count
     internal int RowCount => _rows.Count;
 
@@ -67,6 +70,20 @@ internal sealed class AgentLabCodeCompletion : IDisposable
 
     // The definitions suggested from, others once the project's change (its engine's AgentLab additions)
     public string ActionDefinitionsFile { get; set; }
+
+    /// <summary>
+    /// Opens the list for the caret's place, what Ctrl+Space does; what's picked takes the place of the text up to the end given (a field's
+    /// whole text picked to pick another)
+    /// </summary>
+    internal void Show(int? replacingTo = null)
+    {
+        _completionWindow?.Close();
+        ShowCompletion(_ => true, false);
+        if (replacingTo is { } end && _completionWindow != null)
+        {
+            _completionWindow.EndOffset = Math.Max(_completionWindow.EndOffset, end);
+        }
+    }
 
     public void Dispose()
     {
@@ -241,6 +258,8 @@ internal sealed class AgentLabCodeCompletion : IDisposable
             {
                 _completionWindow = null;
             }
+
+            Closed?.Invoke();
         };
         _completionWindow = window;
         window.Show();

@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text;
 using Avalonia;
+using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 using TT_Lab.Blueprints;
 using Twinsanity.AgentLab;
@@ -13,13 +14,16 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
 /// <summary>
 /// A state's card: its name and Start badge, its child behaviour or object slot and attributes, its control packet, the comment lines above
-/// it and a row per body. The card's sizes are <see cref="BlueprintMetrics"/>' (its view's are the same), so the layout's places fit it
+/// it and a row per body. The card's sizes are <see cref="BlueprintMetrics"/>' (its view's are the same), so the layout's places fit it,
+/// but for its packet's editor expanded and a part typed in its place, which grow it (a row's, or the card's own: its child, its object slot,
+/// the condition of an 'if' body being added, <see cref="Editing"/>)
 /// </summary>
 internal sealed partial class StateCardViewModel : BlueprintItemViewModel
 {
     // What the card shows of the script: the state's text and the comments above it. A card whose state's text is the same in a new model
     // only takes the new model's spans
     private string? _shownText;
+    private ScriptFieldViewModel? _editing;
 
     public StateCardViewModel(BlueprintViewModel canvas, string name) : base(canvas)
     {
@@ -87,6 +91,31 @@ internal sealed partial class StateCardViewModel : BlueprintItemViewModel
 
     public ObservableCollection<BodyRowViewModel> Rows { get; } = [];
 
+    /// <summary>
+    /// The field typed in the place of one of the card's own parts (its child, its object slot, a new body's condition), none for none: the
+    /// canvas has one open at a time
+    /// </summary>
+    public ScriptFieldViewModel? Editing
+    {
+        get => _editing;
+        internal set
+        {
+            if (_editing == value)
+            {
+                return;
+            }
+
+            _editing = value;
+            this.RaisePropertyChanged();
+            RaiseChips();
+        }
+    }
+
+    // The child's or slot's field shows on the chips' line, which shows for it while the state has no chips
+    public bool ShowsChips => HasChips || _editing is { Part: FieldPart.Child or FieldPart.Slot };
+
+    public bool ShowsChildChip => Child != null && _editing is not { Part: FieldPart.Child or FieldPart.Slot };
+
     // The model the card shows and its state in it
     internal AgentLabScript? Script { get; private set; }
 
@@ -119,6 +148,11 @@ internal sealed partial class StateCardViewModel : BlueprintItemViewModel
         IsStart = behaviour.StartState == state;
         ShowPacket(behaviour, state);
         ShowPacketEditor(behaviour);
+        // The field typed in the card's place reads its place in the script the card shows now, closed once it isn't there
+        if (_editing is { } field && !field.Follow())
+        {
+            Canvas.CloseEditor(field);
+        }
     }
 
     private void ShowState(AgentLabScript script, StateSyntax state)
@@ -126,7 +160,7 @@ internal sealed partial class StateCardViewModel : BlueprintItemViewModel
         Name = state.Name;
         if (state.ObjectSlot is { } slot)
         {
-            Child = $"Slot {slot.Value}";
+            Child = $"{SlotLabel}{slot.Value}";
             ChildHint = AgentLabCompletion.GetHover(slot.Value ?? string.Empty, 0, Canvas.Definitions) is { } hover
                 ? hover.Description
                 : $"Runs the object's behaviour of slot {slot.Value}";
@@ -147,6 +181,7 @@ internal sealed partial class StateCardViewModel : BlueprintItemViewModel
 
         IsInterrupting = state.Interrupting != null;
         HasChips = Child != null || IsInterrupting;
+        RaiseChips();
         var lines = state.LeadingComments.Take(BlueprintMetrics.MaxDescriptionLines).Select(comment => comment.Text.TrimStart('/').Trim()).ToList();
         Description = lines.Count == 0 ? null : string.Join("\n", lines);
         DescriptionHeight = lines.Count * BlueprintMetrics.DescriptionLineHeight;
@@ -155,9 +190,9 @@ internal sealed partial class StateCardViewModel : BlueprintItemViewModel
         Size = new Size(BlueprintMetrics.CardWidth, BlueprintMetrics.CardHeight(state));
     }
 
-    // Each body's row goes with its body wherever the change of the script put it (CommandAlignment of their texts, like a body's command
-    // editors), and so does the editor open on it: rows kept by their index made an undo moving bodies within the card show the open
-    // editor's row another body. The rows of bodies gone go, new bodies get one; only a moved body's row leaves its place in the card
+    // Each body's row goes with its body wherever the change of the script put it (CommandAlignment of their texts), and so does the field
+    // typed in its place: rows kept by their index made an undo moving bodies within the card put the field in another body's place. The rows
+    // of bodies gone go, new bodies get one; only a moved body's row leaves its place in the card
     private void ShowRows(AgentLabScript script, StateSyntax state)
     {
         var bodies = state.Bodies;
@@ -220,6 +255,12 @@ internal sealed partial class StateCardViewModel : BlueprintItemViewModel
         Problems = text;
         HasErrors = hasErrors;
         HasWarnings = !hasErrors && text != null;
+    }
+
+    private void RaiseChips()
+    {
+        this.RaisePropertyChanged(nameof(ShowsChips));
+        this.RaisePropertyChanged(nameof(ShowsChildChip));
     }
 
     private static string ShownText(AgentLabScript script, StateSyntax state)

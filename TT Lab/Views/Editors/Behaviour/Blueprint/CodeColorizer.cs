@@ -5,8 +5,8 @@ using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 
 /// <summary>
-/// Colours a node editor's line by its tokens the way the cards colour theirs (<see cref="ColoredCode"/>): a line is a value, a call or a
-/// command or two, which a grammar installed for every field would cost more than it shows
+/// Colours the lines of a part typed in a card's place by their tokens the way the cards colour theirs (<see cref="ColoredCode"/>): a line is a
+/// value, a call or a command or two, which a grammar installed for every field would cost more than it shows
 /// </summary>
 internal sealed class CodeColorizer : DocumentColorizingTransformer
 {

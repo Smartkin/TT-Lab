@@ -9,9 +9,10 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
 /// <summary>
 /// A command of a body's row, coloured by its tokens; its tooltip is what hovering the command's name in the code says, worked out once
-/// it's shown, or over a reference what the reference finds (Ctrl+click opens it)
+/// it's shown, or over a reference what the reference finds (Ctrl+click opens it). A click types the body's commands in their place, the
+/// caret where it was clicked
 /// </summary>
-internal sealed partial class CommandLineViewModel : ReactiveObject, IReferenceLine
+internal sealed partial class CommandLineViewModel : ReactiveObject, IReferenceLine, IEditableLine
 {
     private readonly PointedReference _pointed = new();
     private LazyTip? _tip;
@@ -67,6 +68,8 @@ internal sealed partial class CommandLineViewModel : ReactiveObject, IReferenceL
     }
 
     public bool OpenAt(int shown) => Syntax != null && PointedReference.Open(Row.Card, Syntax.Span.Start, Code, shown);
+
+    public (int Start, int End, bool IsSwitch)? EditablePartAt(int shown) => Row.Card.IsEditable && shown >= 0 && shown < Code.Text.Length ? (0, Code.Text.Length, false) : null;
 
     internal void ShowProblems(IReadOnlyList<(string Message, bool IsError)>? problems)
     {
