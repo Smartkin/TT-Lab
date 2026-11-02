@@ -26,12 +26,23 @@ internal static class BlueprintAutoLayout
         return new BlueprintLayout { States = Positions(shape.States, shape.Links, shape.StartState) };
     }
 
-    // The blueprint of nodes laid out from nothing: every node of the script placed, the loose ones aside (they keep theirs), frames and
-    // notes as they are. What unpacking writes and Auto-arrange makes
+    // The blueprint of nodes laid out from nothing: every node of the script placed, the loose ones in a row under them in their order,
+    // frames and notes as they are. What unpacking writes and Auto-arrange makes
     public static BlueprintLayout Layout(BlueprintGraph graph)
     {
         var layout = graph.Layout with { States = new Dictionary<string, BlueprintPoint>(), Nodes = new Dictionary<string, BlueprintPoint>() };
-        return layout.WithPositions(Arrange(graph));
+        var arranged = Arrange(graph);
+        layout = layout.WithPositions(arranged);
+        var placed = graph.Nodes.Where(node => arranged.ContainsKey(node.Key)).ToList();
+        var x = placed.Count > 0 ? placed.Min(node => arranged[node.Key].X) : 0;
+        var y = placed.Count > 0 ? BlueprintMetrics.SnapUp(placed.Max(node => arranged[node.Key].Y + node.Height) + BlueprintMetrics.LayerSeparation) : 0;
+        foreach (var loose in graph.Nodes.Where(node => node.IsLoose))
+        {
+            layout = layout.WithPosition(loose.Key, new BlueprintPoint(x, y));
+            x = BlueprintMetrics.SnapUp(x + loose.Width + BlueprintMetrics.NodeGap);
+        }
+
+        return layout;
     }
 
     // Where every node of the script goes (not the loose ones): MSAGL lays the behaviour's cluster (its node, its assigners left of it, the

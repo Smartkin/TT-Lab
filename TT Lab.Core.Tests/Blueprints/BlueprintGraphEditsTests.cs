@@ -514,6 +514,28 @@ public sealed class BlueprintGraphEditsTests
         Assert.All(graph.Nodes.Where(node => node.Key != State("Done")), node => Assert.Equal(node.Place, moved.Layout.PositionOf(node.Key)));
     }
 
+    // Auto-arrange lays the script's nodes out again and the loose ones in a row under them; placing what has no place keeps off them too
+    [Fact]
+    public void AutoArrangeKeepsTheLooseNodesClear()
+    {
+        var layout = BlueprintLayout.Empty.WithLoose(new BlueprintLooseNode("aaaaaaaa", BlueprintNodeKind.Command, "NextKey();", 0, 0))
+            .WithLoose(new BlueprintLooseNode("bbbbbbbb", BlueprintNodeKind.Condition, "IsCollidable()", 400, 0));
+        var graph = BlueprintGraph.Of(Script, layout);
+        BlueprintGraphTests.AssertNoOverlaps(graph);
+
+        var arranged = AutoArrange(graph);
+        Assert.Null(arranged.Change);
+        var after = arranged.GraphAfter(graph);
+        BlueprintGraphTests.AssertNoOverlaps(after);
+        var bottom = after.Nodes.Where(node => !node.IsLoose).Max(node => node.Place.Y + node.Height);
+        var first = after.Node(BlueprintNodeKey.Loose("aaaaaaaa"))!;
+        var second = after.Node(BlueprintNodeKey.Loose("bbbbbbbb"))!;
+        Assert.True(first.Place.Y > bottom && first.Place.Y == second.Place.Y && first.Place.X + first.Width < second.Place.X);
+        Assert.Equal(new BlueprintPoint(0, 0), after.Node(Behaviour)!.Place);
+        Assert.All(after.Nodes, node => Assert.Equal(BlueprintMetrics.Snap(node.Place), node.Place));
+        Assert.Equal(BlueprintAutoLayout.Layout(BlueprintGraph.Of(Script)).Nodes, arranged.Layout.Nodes);
+    }
+
     private static BlueprintPoint Offset(BlueprintPoint place) => new(place.X + BlueprintMetrics.GridSize * 2, place.Y + BlueprintMetrics.GridSize * 2);
 
     private static BlueprintNodeKey State(string state) => BlueprintNodeKey.State(state);

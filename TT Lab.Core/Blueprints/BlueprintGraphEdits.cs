@@ -488,6 +488,12 @@ internal static class BlueprintGraphEdits
         return new BlueprintEdit(unfolded ? $"Showed every pin of {node.Title}" : $"Folded {node.Title}'s pins", null, graph.Layout.WithUnfolded(key, unfolded), graph.Gaps);
     }
 
+    // Auto-arrange: the script's nodes laid out again, the loose ones in a row under them (BlueprintAutoLayout.Layout)
+    public static BlueprintEdit AutoArrange(BlueprintGraph graph)
+    {
+        return new BlueprintEdit("Arranged the blueprint", null, BlueprintAutoLayout.Layout(graph), graph.Gaps);
+    }
+
     // Nodes moved to their places (snapped by whoever moved them), every node placed from then on (decision 4)
     public static BlueprintEdit Move(BlueprintGraph graph, IReadOnlyDictionary<BlueprintNodeKey, BlueprintPoint> places)
     {
