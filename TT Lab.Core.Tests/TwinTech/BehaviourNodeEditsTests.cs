@@ -397,6 +397,28 @@ public class BehaviourNodeEditsTests
         }
     }
 
+    // A const naming another holds that one's value: written out (unwired, taken out) it's that value, not the other const's name, which left
+    // the place naming a const
+    [Fact]
+    public void AConstOfAConstIsWrittenOutAsTheValueItHolds()
+    {
+        var script = Parse(Base.Replace("   const COUNT = 3;\n", "   const COUNT = 3;\n   const AGAIN = COUNT;\n   const PLACE = CURRENT_SPACE;\n   const SAME = PLACE;\n")
+            .Replace("CounterValue(COUNT)", "CounterValue(AGAIN)"));
+        Assert.Equal("3", BehaviourEdits.ConstValue(script, "AGAIN"));
+        Assert.Equal("CURRENT_SPACE", BehaviourEdits.ConstValue(script, "SAME"));
+        Assert.Equal("2.5", BehaviourEdits.ConstValue(script, "SPEED"));
+        Assert.Null(BehaviourEdits.ConstValue(script, "NOTHING"));
+        Assert.Null(BehaviourEdits.ConstValue(Parse(Base.Replace("   const COUNT = 3;\n", "   const LOOP = ROUND;\n   const ROUND = LOOP;\n")), "LOOP"));
+
+        var space = ValueSite.OfPacketSetting("ControlPacket_1", "Space");
+        var wired = BehaviourEdits.SetValue(script, space, "SAME").NewScript;
+        Assert.Equal("SAME", ValueSites.TextOf(wired, space));
+        Assert.Equal("CURRENT_SPACE", ValueSites.TextOf(BehaviourEdits.WriteConstValue(wired, space).NewScript, space));
+        Assert.Contains("CounterValue(3)", BehaviourEdits.WriteConstValue(script, ValueSite.OfConditionParameter("Walk", 0)).NewText);
+        Assert.Equal("CURRENT_SPACE", ValueSites.TextOf(BehaviourEdits.RemoveConst(wired, "SAME").NewScript, space));
+        Assert.Contains("CounterValue(3)", BehaviourEdits.RemoveConst(script, "AGAIN").NewText);
+    }
+
     [Fact]
     public void ConstsAreAddedRenamedValuedAndRemovedWithTheirUses()
     {

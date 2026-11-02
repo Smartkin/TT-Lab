@@ -315,6 +315,13 @@ public sealed class BlueprintGraphEditsTests
         var deleted = Delete(after, [BlueprintNodeKey.Const("SPACE")]).ScriptAfter(after);
         Assert.Equal("WORLD_SPACE", ValueSites.TextOf(deleted, spaceSite));
         Assert.Null(deleted.Behaviour!.FindConst("SPACE"));
+        // One naming another const unwired writes the value it holds there, which no wire goes to
+        var again = BlueprintGraph.Of(BlueprintScripts.Parse(named.Text.Replace("   const SPACE = WORLD_SPACE;\n", "   const SPACE = WORLD_SPACE;\n   const AGAIN = SPACE;\n")
+            .Replace("Space = SPACE;", "Space = AGAIN;")));
+        Assert.Contains(again.WiresOf(setting), wire => wire.From == Out(BlueprintNodeKey.Const("AGAIN")));
+        var unwired = Unwire(again, setting).GraphAfter(again);
+        Assert.Equal("WORLD_SPACE", ValueSites.TextOf(unwired.Script, spaceSite));
+        Assert.Empty(unwired.WiresOf(setting));
         // Its value picked on the node: one of its enum's
         var value = Pin(BlueprintNodeKey.Const("SPACE"), BlueprintGraph.ConstValue);
         Assert.Equal("CURRENT_SPACE", SetValue(after, value, "CURRENT_SPACE").ScriptAfter(after).Behaviour!.FindConst("SPACE")!.ValueText);

@@ -676,6 +676,7 @@ public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.AddState(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string = null)
 public static Twinsanity.AgentLab.Syntax.AgentLabValueKind? Twinsanity.AgentLab.Syntax.BehaviourEdits.ConstKind(Twinsanity.AgentLab.Syntax.AgentLabScript, string, out string)
 public static System.Collections.Generic.IReadOnlyList<System.ValueTuple<Twinsanity.AgentLab.Syntax.ValueSite, Twinsanity.AgentLab.Syntax.TextSpan>> Twinsanity.AgentLab.Syntax.BehaviourEdits.ConstUses(Twinsanity.AgentLab.Syntax.AgentLabScript, string)
+public static string Twinsanity.AgentLab.Syntax.BehaviourEdits.ConstValue(Twinsanity.AgentLab.Syntax.AgentLabScript, string)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.CopyControlPacket(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string = null)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.CopyPacket(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string = null)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.CopyState(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string, string = null)
