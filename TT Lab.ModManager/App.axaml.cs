@@ -5,6 +5,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using ReactiveUI;
+using TT_Lab.Controls;
 using TT_Lab.Hosting;
 using TT_Lab.ModManager.Services;
 using TT_Lab.ModManager.ViewModels;
@@ -17,6 +18,7 @@ internal sealed class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        TtLabLook.Apply(this);
     }
 
     public override void OnFrameworkInitializationCompleted()

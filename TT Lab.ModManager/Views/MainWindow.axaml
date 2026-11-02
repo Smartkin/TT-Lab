@@ -6,6 +6,9 @@
         Title="{Binding Title}"
         Width="1280" Height="780" MinWidth="820" MinHeight="520"
         WindowStartupLocation="CenterScreen">
+    <Window.Styles>
+        <StyleInclude Source="/Look/MainWindow.axaml" />
+    </Window.Styles>
     <DockPanel>
         <!-- The disc bar: the game's disc, its release and check, the image to write, whether the mods can be installed -->
         <Border DockPanel.Dock="Top" Padding="12,10" BorderThickness="0,0,0,1" BorderBrush="#40808080">
@@ -95,8 +98,8 @@
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="x:String">
-                                                <Border Classes="Badge">
-                                                    <TextBlock Text="{Binding}" FontSize="11" />
+                                                <Border Classes="Badge" Margin="0,2,4,0">
+                                                    <TextBlock Text="{Binding}" />
                                                 </Border>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>

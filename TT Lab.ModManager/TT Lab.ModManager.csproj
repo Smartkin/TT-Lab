@@ -39,6 +39,8 @@
         <PackageReference Include="Avalonia" Version="11.3.12" />
         <PackageReference Include="Avalonia.Desktop" Version="11.3.12" />
         <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.12" />
+        <!-- TT Lab's look puts the Simple theme's controls over Fluent's -->
+        <PackageReference Include="Avalonia.Themes.Simple" Version="11.3.12" />
         <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.12" />
         <!-- Kept out of Release builds -->
         <PackageReference Include="Avalonia.Diagnostics" Version="11.3.12">
@@ -61,5 +63,11 @@
          assembly of TT Lab would bring the editor along -->
     <ItemGroup>
         <Compile Include="..\Shared\DBusShutdown.cs" Link="Util\DBusShutdown.cs" />
+    </ItemGroup>
+
+    <!-- TT Lab's look, from the same shared folder: App.axaml and the main window include its styles as /Look/... -->
+    <ItemGroup>
+        <Compile Include="..\Shared\Look\*.cs" Link="Look\%(Filename)%(Extension)" />
+        <AvaloniaXaml Include="..\Shared\Look\*.axaml" Link="Look\%(Filename)%(Extension)" />
     </ItemGroup>
 </Project>

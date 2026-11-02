@@ -1,0 +1,29 @@
+<!-- TT Lab's look, which the ModManager has too (TtLabLook.Apply): Fluent's resources under the Simple theme's controls, the dark variant, and the
+     classes both apps' views use. Every app compiles it from Shared/Look and includes it as /Look/TtLabLook.axaml before its own themes -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <FluentTheme />
+    <SimpleTheme />
+
+    <!-- A word in a box after a name, the project tree's Read-only badge -->
+    <Style Selector="Border.Badge">
+        <Setter Property="Background" Value="#5A5A5A" />
+        <Setter Property="CornerRadius" Value="3" />
+        <Setter Property="Padding" Value="4,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.Badge > TextBlock">
+        <Setter Property="FontSize" Value="10" />
+        <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="TextBlock.Heading">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+    <!-- What's wrong, in the red TT Lab's dialogues say it in -->
+    <Style Selector="TextBlock.Problem">
+        <Setter Property="Foreground" Value="#FFE06060" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+</Styles>
