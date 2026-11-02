@@ -37,8 +37,8 @@ internal sealed partial class BlueprintNodeViewModel : BlueprintItemViewModel
 
     public BlueprintNodeKey Key => Node.Key;
 
-    // Picked, or showing its folded pins, it's drawn over the nodes it grew onto
-    public override int Layer => IsSelected ? 2 : IsUnfolded ? 1 : 0;
+    // Picked, or showing pins at a new node's value, it's drawn over the nodes it grew onto
+    public override int Layer => IsSelected ? 2 : CanFold ? 1 : 0;
 
     public BlueprintNodeKind Kind => Node.Kind;
 
@@ -63,8 +63,9 @@ internal sealed partial class BlueprintNodeViewModel : BlueprintItemViewModel
     [Reactive(SetModifier = AccessModifier.Private)]
     private string? _problem;
 
+    // It shows pins at a new node's value, unfolded or kept shown (BlueprintGraph.Kept): its fold button folds them
     [Reactive(SetModifier = AccessModifier.Private)]
-    private bool _isUnfolded;
+    private bool _canFold;
 
     [Reactive(SetModifier = AccessModifier.Private)]
     private BlueprintPinViewModel? _headerInput;
@@ -153,9 +154,10 @@ internal sealed partial class BlueprintNodeViewModel : BlueprintItemViewModel
 
         IsLoose = node.IsLoose;
         Problem = node.Problem;
-        if (IsUnfolded != node.IsUnfolded)
+        var canFold = node.IsUnfolded || node.KeptCount > 0;
+        if (CanFold != canFold)
         {
-            IsUnfolded = node.IsUnfolded;
+            CanFold = canFold;
             this.RaisePropertyChanged(nameof(Layer));
         }
 

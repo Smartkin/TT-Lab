@@ -82,7 +82,8 @@ internal sealed partial class BlueprintViewModel
         {
             menu.Add(new BlueprintMenuItem("Show every pin", () => SetUnfolded(node, true)) { ToolTip = "Shows the pins at a new node's value it folds away" });
         }
-        else if (node.IsUnfolded)
+
+        if (node.CanFold)
         {
             menu.Add(new BlueprintMenuItem("Fold pins", () => SetUnfolded(node, false)) { ToolTip = "Folds the pins at a new node's value under Show N more" });
         }

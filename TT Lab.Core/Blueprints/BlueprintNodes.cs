@@ -113,6 +113,8 @@ internal sealed class BlueprintPin
     public bool IsDefault { get; init; }
     // Hidden under the node's "Show N more" (decision 5): at a new node's value, nothing wired to it, the node not unfolded
     public bool IsFolded { get; init; }
+    // Shown only because the canvas keeps it shown (BlueprintGraph.Kept): folding the node again folds it
+    public bool IsKept { get; init; }
     // Shown greyed, with why: a value the game doesn't read as it's set (RefListIndex of an assigner of another type, a completion body's
     // threshold, window and weight), a weight not written
     public string? WhyGrayed { get; init; }
@@ -184,6 +186,9 @@ internal sealed class BlueprintNode
     public IEnumerable<BlueprintPin> AllPins => Pins.Concat(Sections.SelectMany(section => section.Pins));
 
     public int FoldedCount => AllPins.Count(pin => pin.IsFolded);
+
+    // The pins folding it again would fold: the ones kept shown
+    public int KeptCount => AllPins.Count(pin => pin.IsKept);
 
     public override string ToString() => $"{Key} {Title}";
 }

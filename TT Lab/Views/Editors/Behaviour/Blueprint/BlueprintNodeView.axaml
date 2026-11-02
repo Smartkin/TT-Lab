@@ -24,7 +24,7 @@
                                      ToolTip.Tip="Enter renames it everywhere the script names it, Escape leaves it"/>
                         </Grid>
                         <TextBlock Grid.Column="2" Text="{Binding KindText}" Classes="nodeKind" ToolTip.Tip="{Binding Problem}"/>
-                        <Button x:Name="Fold" Grid.Column="3" Classes="nodeFold" Content="▴" IsVisible="{Binding IsUnfolded}"
+                        <Button x:Name="Fold" Grid.Column="3" Classes="nodeFold" Content="▴" IsVisible="{Binding CanFold}"
                                 ToolTip.Tip="Folds the pins at a new node's value under Show N more"/>
                         <ContentControl x:Name="HeaderOutput" Grid.Column="4" Content="{Binding HeaderOutput}" ContentTemplate="{DynamicResource OutputPin}"/>
                     </Grid>

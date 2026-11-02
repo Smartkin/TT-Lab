@@ -17,8 +17,8 @@ internal sealed record BlueprintEdit(string Description, ScriptChange? Change, B
     // The script after the edit, the graph's when it changes none
     public AgentLabScript ScriptAfter(BlueprintGraph graph) => Change?.NewScript ?? graph.Script;
 
-    // The graph after the edit
-    public BlueprintGraph GraphAfter(BlueprintGraph graph) => BlueprintGraph.Of(ScriptAfter(graph), Layout, Gaps);
+    // The graph after the edit, its pins kept shown the graph's
+    public BlueprintGraph GraphAfter(BlueprintGraph graph) => BlueprintGraph.Of(ScriptAfter(graph), Layout, Gaps, kept: graph.Kept);
 }
 
 // The gestures of a blueprint of nodes as edits of its script (BehaviourEdits, the script the one truth) and of its layout, each of the

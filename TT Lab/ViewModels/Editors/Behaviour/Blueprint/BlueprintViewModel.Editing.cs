@@ -347,7 +347,20 @@ internal sealed partial class BlueprintViewModel
         }
     }
 
-    public void SetUnfolded(BlueprintNodeViewModel node, bool unfolded) => Apply(graph => BlueprintGraphEdits.SetUnfolded(graph, node.Key, unfolded));
+    /// <summary>
+    /// Every pin of the node shown (a step of the layout), or the pins at a new node's value folded away again: the ones it keeps shown
+    /// (the canvas's own, no step) and, unfolded, the node folded (a step)
+    /// </summary>
+    public void SetUnfolded(BlueprintNodeViewModel node, bool unfolded)
+    {
+        if (!unfolded && _kept.RemoveWhere(pin => pin.Node == node.Key) > 0 && !node.Node.IsUnfolded)
+        {
+            Refresh();
+            return;
+        }
+
+        Apply(graph => BlueprintGraphEdits.SetUnfolded(graph, node.Key, unfolded));
+    }
 
     // The behaviour starts in the state
     public void MakeStart(BlueprintNodeViewModel state)

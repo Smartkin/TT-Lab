@@ -63,7 +63,8 @@ internal sealed partial class BlueprintGraph
         static string Indented(string lines, string indent) => string.Join("\n", lines.Replace("\r\n", "\n").Split('\n').Select(line => indent + line));
     }
 
-    private sealed class Builder(AgentLabScript script, AgentLabDefinitions definitions, BlueprintLayout layout, IReadOnlyList<BlueprintGap> gaps)
+    private sealed class Builder(AgentLabScript script, AgentLabDefinitions definitions, BlueprintLayout layout, IReadOnlyList<BlueprintGap> gaps,
+        IReadOnlySet<BlueprintPinKey> kept)
     {
         private readonly List<BlueprintNode> _nodes = [];
         private readonly List<BlueprintWire> _wires = [];
@@ -222,13 +223,15 @@ internal sealed partial class BlueprintGraph
                 {
                     Key = new BlueprintPinKey(key, Child), Label = "Child behaviour", Direction = BlueprintPinDirection.In,
                     Type = new BlueprintPinType(BlueprintPinKind.Reference, AgentLabReferenceKind.Behaviour.ToString()), Editor = BlueprintPinEditor.Reference, Value = child,
-                    IsDefault = child == null, IsFolded = !unfolded && child == null && state.ObjectSlot == null, WhyNoConstants = NoConstOnReference
+                    IsDefault = child == null, IsFolded = Folds(key, Child, !unfolded && child == null && state.ObjectSlot == null),
+                    IsKept = IsKept(key, Child, !unfolded && child == null && state.ObjectSlot == null), WhyNoConstants = NoConstOnReference
                 },
                 new()
                 {
                     Key = new BlueprintPinKey(key, Slot), Label = "Object slot", Direction = BlueprintPinDirection.In,
                     Type = new BlueprintPinType(BlueprintPinKind.Enum, "ObjectBehaviourSlot"), Editor = BlueprintPinEditor.Choices, Value = state.ObjectSlot?.Value,
-                    Choices = definitions.ObjectSlots, IsDefault = state.ObjectSlot == null, IsFolded = !unfolded && child == null && state.ObjectSlot == null,
+                    Choices = definitions.ObjectSlots, IsDefault = state.ObjectSlot == null, IsFolded = Folds(key, Slot, !unfolded && child == null && state.ObjectSlot == null),
+                    IsKept = IsKept(key, Slot, !unfolded && child == null && state.ObjectSlot == null),
                     WhyNoConstants = "An attribute takes a slot's name: the compiler takes no const there"
                 },
                 Switch(key, Interrupting, "Interrupting", state.Interrupting != null, false, unfolded, -1)
@@ -432,22 +435,28 @@ internal sealed partial class BlueprintGraph
                 Key = new BlueprintPinKey(node, name), Label = label, Direction = BlueprintPinDirection.In, Type = type, Editor = slot == null ? BlueprintPinEditor.Text : EditorOf(slot),
                 Section = section, Group = group, Description = slot?.Description, Site = site, Slot = slot, Value = value, NewValue = slot?.NewValue, Choices = slot?.Choices ?? [],
                 IsTagged = slot?.PropertyForm == AgentLabPropertyForm.Prop,
-                Reference = slot?.Reference, IsDefault = isDefault, IsFolded = !unfolded && !isConst && isDefault, WhyGrayed = whyGrayed,
+                Reference = slot?.Reference, IsDefault = isDefault, IsFolded = Folds(node, name, !unfolded && !isConst && isDefault),
+                IsKept = IsKept(node, name, !unfolded && !isConst && isDefault), WhyGrayed = whyGrayed,
                 WhyNoConstants = slot == null ? "The definitions don't say what it takes" : slot.WhyNoConstants
             };
         }
 
-        private static BlueprintPin Switch(BlueprintNodeKey node, string name, string label, bool on, bool newValue, bool unfolded, int section)
+        private BlueprintPin Switch(BlueprintNodeKey node, string name, string label, bool on, bool newValue, bool unfolded, int section)
         {
             var isDefault = on == newValue;
             return new BlueprintPin
             {
                 Key = new BlueprintPinKey(node, name), Label = label, Direction = BlueprintPinDirection.In, Type = BlueprintPinType.Bool, Editor = BlueprintPinEditor.CheckBox,
                 Section = section, Value = on ? "true" : "false", NewValue = newValue ? "true" : "false", IsDefault = isDefault,
-                IsFolded = !unfolded && isDefault && name != StarterSwitch,
+                IsFolded = Folds(node, name, !unfolded && isDefault && name != StarterSwitch), IsKept = IsKept(node, name, !unfolded && isDefault && name != StarterSwitch),
                 WhyNoConstants = NoConstOnSwitch
             };
         }
+
+        // A pin at a new node's value folds away but where the canvas keeps it shown
+        private bool Folds(BlueprintNodeKey node, string name, bool atNewValue) => atNewValue && !kept.Contains(new BlueprintPinKey(node, name));
+
+        private bool IsKept(BlueprintNodeKey node, string name, bool atNewValue) => atNewValue && kept.Contains(new BlueprintPinKey(node, name));
 
         private static BlueprintPin Structural(BlueprintNodeKey node, string name, string label, BlueprintPinDirection direction, BlueprintPinType type,
             int mostWires = 1, int section = -1, bool tagged = false)

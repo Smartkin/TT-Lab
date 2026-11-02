@@ -12,17 +12,19 @@ namespace TT_Lab.Blueprints;
 // naming consts), the layout's frames and notes. Every node has its place (the layout's, else worked out: BlueprintPlacement) and size
 internal sealed partial class BlueprintGraph
 {
+    private static readonly IReadOnlySet<BlueprintPinKey> NoneKept = new HashSet<BlueprintPinKey>();
     private readonly Dictionary<BlueprintNodeKey, BlueprintNode> _nodes = new();
     private readonly Dictionary<BlueprintPinKey, BlueprintPin> _pins = new();
     private readonly Dictionary<BlueprintPinKey, List<BlueprintWire>> _wiresOf = new();
 
-    private BlueprintGraph(AgentLabScript script, AgentLabDefinitions definitions, BlueprintLayout layout, IReadOnlyList<BlueprintGap> gaps, List<BlueprintNode> nodes,
-        List<BlueprintWire> wires)
+    private BlueprintGraph(AgentLabScript script, AgentLabDefinitions definitions, BlueprintLayout layout, IReadOnlyList<BlueprintGap> gaps,
+        IReadOnlySet<BlueprintPinKey> kept, List<BlueprintNode> nodes, List<BlueprintWire> wires)
     {
         Script = script;
         Definitions = definitions;
         Layout = layout;
         Gaps = gaps;
+        Kept = kept;
         Nodes = nodes;
         Wires = wires;
         foreach (var node in nodes)
@@ -56,20 +58,25 @@ internal sealed partial class BlueprintGraph
     // The layout as it's given, without the places worked out (PlacedLayout has them)
     public BlueprintLayout Layout { get; }
     public IReadOnlyList<BlueprintGap> Gaps { get; }
+    // The pins shown at a new node's value all the same: the canvas keeps a pin shown once it's shown, until its node is folded again
+    public IReadOnlySet<BlueprintPinKey> Kept { get; }
     public IReadOnlyList<BlueprintNode> Nodes { get; }
     public IReadOnlyList<BlueprintWire> Wires { get; }
     public IReadOnlyList<BlueprintGroup> Frames => Layout.Groups;
     public IReadOnlyList<BlueprintComment> Notes => Layout.Comments;
 
-    // The blueprint of a script (none's for one that doesn't parse), its layout (none: every place worked out) and the empty pins put into
-    // its lists; not placed, its nodes are only sized (what BlueprintAutoLayout lays out from nothing)
-    public static BlueprintGraph Of(AgentLabScript script, BlueprintLayout? layout = null, IReadOnlyList<BlueprintGap>? gaps = null, bool place = true)
+    // The blueprint of a script (none's for one that doesn't parse), its layout (none: every place worked out), the empty pins put into its
+    // lists and the pins kept shown at a new node's value; not placed, its nodes are only sized (what BlueprintAutoLayout lays out from
+    // nothing)
+    public static BlueprintGraph Of(AgentLabScript script, BlueprintLayout? layout = null, IReadOnlyList<BlueprintGap>? gaps = null, bool place = true,
+        IReadOnlySet<BlueprintPinKey>? kept = null)
     {
         layout ??= BlueprintLayout.Empty;
         gaps ??= [];
+        kept ??= NoneKept;
         var definitions = AgentLabDefinitions.Of(script);
-        var (nodes, wires) = new Builder(script, definitions, layout, gaps).Build();
-        var graph = new BlueprintGraph(script, definitions, layout, gaps, nodes, wires);
+        var (nodes, wires) = new Builder(script, definitions, layout, gaps, kept).Build();
+        var graph = new BlueprintGraph(script, definitions, layout, gaps, kept, nodes, wires);
         if (place)
         {
             BlueprintPlacement.Place(graph);

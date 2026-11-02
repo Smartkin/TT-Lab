@@ -63,6 +63,14 @@ public sealed class BlueprintGraphTests
         var unfolded = BlueprintGraph.Of(Script, BlueprintLayout.Empty.WithUnfolded(animation.Key, true)).Node(animation.Key)!;
         Assert.True(unfolded.IsUnfolded);
         Assert.Equal(0, unfolded.FoldedCount);
+        Assert.Equal(0, unfolded.KeptCount);
+
+        // Kept shown by the canvas: shown, as tall as it takes, folding the node folds it
+        var kept = BlueprintGraph.Of(Script, kept: new HashSet<BlueprintPinKey> { new(animation.Key, "arg:3") }).Node(animation.Key)!;
+        Assert.Equal((false, true), (kept.AllPins.Single(pin => pin.Key.Name == "arg:3").IsFolded, kept.AllPins.Single(pin => pin.Key.Name == "arg:3").IsKept));
+        Assert.Equal((15, 1), (kept.FoldedCount, kept.KeptCount));
+        Assert.Equal(BlueprintMetrics.Height(animation) + BlueprintMetrics.PinRowHeight, kept.Height);
+        Assert.False(animation.AllPins.Any(pin => pin.IsKept));
 
         var sense = graph.Node(BlueprintNodeKey.Command("Walk", 0, 1))!.Pins.Single(pin => pin.Key.Name == "arg:0");
         Assert.Equal((new BlueprintPinType(BlueprintPinKind.Hex), BlueprintPinEditor.Hex, "0x00000004"), (sense.Type, sense.Editor, sense.Value));

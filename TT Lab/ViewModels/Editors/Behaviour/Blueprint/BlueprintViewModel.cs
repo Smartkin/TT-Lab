@@ -36,6 +36,9 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
     private BlueprintGraph? _graph;
     // The empty pins put into lists: the canvas's own, never in the layout
     private IReadOnlyList<BlueprintGap> _gaps = [];
+    // The pins kept shown at a new node's value: a pin shown stays shown (typing its new node's value took its row from under the pointer)
+    // until its node is folded again or the canvas is opened again; the canvas's own, never in the layout
+    private HashSet<BlueprintPinKey> _kept = [];
     // An edit of the canvas gives the gaps after it, which the model it makes doesn't remap
     private IReadOnlyList<BlueprintGap>? _gapsOfEdit;
     // The text the session's diagnostics are of
@@ -337,7 +340,12 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
         var map = before != null && !ReferenceEquals(before.Script, script) ? BlueprintContinuity.MapOf(before.Script, script, before.Layout) : BlueprintKeyMaps.Same;
         _gaps = _gapsOfEdit ?? BlueprintKeyMaps.Remap(_gaps, map);
         _gapsOfEdit = null;
-        _graph = BlueprintGraph.Of(script, layout, _gaps);
+        if (before != null)
+        {
+            _kept = KeptAfter(before, map);
+        }
+
+        _graph = BlueprintGraph.Of(script, layout, _gaps, kept: _kept);
         ShowNodes(map);
         ShowWires();
         ShowFrames(layout.Groups);
@@ -370,6 +378,35 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
 
     // A new graph is shown, which the gestures waiting for it go on with
     internal event Action? GraphShown;
+
+    // The pins kept shown under their nodes' keys in the new graph, with every pin the graph before showed of its own (not at a new node's
+    // value: shown because their node was unfolded they fold with it, and undoing the unfolding folds them)
+    private HashSet<BlueprintPinKey> KeptAfter(BlueprintGraph before, Func<BlueprintNodeKey, BlueprintNodeKey?> map)
+    {
+        var kept = new HashSet<BlueprintPinKey>();
+        foreach (var pin in _kept)
+        {
+            if (map(pin.Node) is { } node)
+            {
+                kept.Add(new BlueprintPinKey(node, pin.Name));
+            }
+        }
+
+        foreach (var node in before.Nodes)
+        {
+            if (map(node.Key) is not { } key)
+            {
+                continue;
+            }
+
+            foreach (var pin in node.AllPins.Where(pin => pin.Editor != BlueprintPinEditor.None && !pin.IsFolded && !pin.IsDefault))
+            {
+                kept.Add(new BlueprintPinKey(key, pin.Key.Name));
+            }
+        }
+
+        return kept;
+    }
 
     // A node of the new graph is shown by the view model of the old node of its kind at its place (an edit keeps the places of the nodes it
     // renumbers and puts a new one at a place of its own: an assigner put before another of the same text was taken for that one by the

@@ -591,12 +591,12 @@ public sealed class BlueprintNodeEditTests : IDisposable
         Assert.Equal($"Show {folded} more", more.Text);
         var button = Within<Button>(view, animation, candidate => candidate.DataContext == more);
         _editors.Click(button);
-        Assert.True(animation.IsUnfolded);
+        Assert.True(animation.CanFold);
         Assert.Empty(animation.Rows.OfType<BlueprintMoreRowViewModel>());
         Assert.Equal(animation.Pins.Count(pin => !BlueprintMetrics.InHeader(pin.Pin)), animation.Rows.OfType<BlueprintPinViewModel>().Count());
         WaitFor(() => Within<BlueprintNodeView>(view, animation).Bounds.Height == BlueprintMetrics.Height(animation.Node));
         _editors.Click(Within<Button>(view, animation, candidate => candidate.Name == "Fold"));
-        Assert.False(animation.IsUnfolded);
+        Assert.False(animation.CanFold);
         Assert.Single(animation.Rows.OfType<BlueprintMoreRowViewModel>());
         Assert.Equal(["Made speed the const SPEED", $"Showed every pin of {animation.Title}", $"Folded {animation.Title}'s pins"], StepNames(document.History));
         Assert.Contains("         DoAnimation({slotCount = 1}, 0.2, 1.0, 0.0, 0.0, {});\n", session.Text);
@@ -605,6 +605,47 @@ public sealed class BlueprintNodeEditTests : IDisposable
         document.History.Undo();
         Assert.Equal(script, session.Text);
         Assert.True(speed.ShowsEditor);
+    }
+
+    // A pin shown stays shown when its value becomes a new node's (its row left from under the pointer, the node shrank): its node can be
+    // folded again, by its fold button, which no step takes; a canvas opened again folds it
+    [AvaloniaFact]
+    public void APinStaysShownUntilItsNodeIsFoldedAgain()
+    {
+        var (document, session, view, canvas) = Show(Script);
+        var move = Node(canvas, "command:Idle/0/0");
+        Reveal(view, move);
+        var speed = move.PinNamed(BlueprintGraph.ArgumentPin(0))!;
+        Assert.Contains(speed, move.Rows);
+        Assert.False(move.CanFold);
+        var height = move.Size.Height;
+
+        TypeInto(EditorOf(view, speed).Box!, "0.0");
+        _editors.Press(Key.Enter);
+        Assert.Contains("NowMoveForwards(0.0);", session.Text);
+        Assert.True(speed.Pin.IsDefault);
+        Assert.Contains(speed, move.Rows);
+        Assert.Equal(height, move.Size.Height);
+        Assert.True(move.CanFold);
+        Assert.Equal(1, Steps(document.History));
+
+        // Another edit keeps it shown
+        Assert.True(canvas.Apply(graph => BlueprintGraphEdits.Move(graph, new Dictionary<BlueprintNodeKey, BlueprintPoint> { [move.Key] = new(move.Node.Place.X + 16, move.Node.Place.Y) })));
+        Assert.Contains(speed, move.Rows);
+
+        // A canvas opened again folds it
+        using (var again = new BlueprintViewModel(session, document, null))
+        {
+            Assert.True(again.NodeOf(move.Key)!.PinNamed(BlueprintGraph.ArgumentPin(0))!.Pin.IsFolded);
+        }
+
+        // Folded again by its button: no step of the history
+        var steps = Steps(document.History);
+        _editors.Click(Within<Button>(view, move, candidate => candidate.Name == "Fold"));
+        Assert.DoesNotContain(speed, move.Rows);
+        Assert.True(speed.Pin.IsFolded);
+        Assert.False(move.CanFold);
+        Assert.Equal(steps, Steps(document.History));
     }
 
     // The canvas's keys: Delete takes the picked nodes out (the start state after asking), F2 types the picked node's name over, Ctrl+D makes
