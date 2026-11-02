@@ -12,6 +12,9 @@ namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 // the field typed in place committed first; and its parts typed in their place (BlueprintViewModel.OpenEditor)
 internal sealed partial class StateCardViewModel
 {
+    // What a slot's chip says before its name
+    internal const string SlotLabel = "Slot ";
+
     private string _renameText = string.Empty;
 
     // The card's name is being typed over: Enter renames the state, Escape leaves it
@@ -133,9 +136,6 @@ internal sealed partial class StateCardViewModel
 
     // A click on the Interrupting chip switches it off
     internal Action? InterruptingClick() => IsEditable ? () => SetInterrupting(false) : null;
-
-    // What a slot's chip says before its name
-    internal const string SlotLabel = "Slot ";
 
     public void MakeStart() => Edit(state => script => BehaviourEdits.SetStartState(script, state));
 

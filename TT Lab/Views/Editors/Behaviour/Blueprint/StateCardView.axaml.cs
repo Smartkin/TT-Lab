@@ -241,8 +241,7 @@ internal partial class StateCardView : UserControl
     // The line of the card's code under the pointer whose references it finds (a body's head, a command) and the place of what it shows there
     private (IReferenceLine Line, int Index)? ReferenceLineAt(PointerEventArgs e)
     {
-        var code = this.GetVisualDescendants().OfType<CodeLine>()
-            .FirstOrDefault(line => line.DataContext is IReferenceLine && line.IsEffectivelyVisible && new Rect(line.Bounds.Size).Contains(e.GetPosition(line)));
+        var code = this.GetVisualDescendants().OfType<CodeLine>().FirstOrDefault(line => line.DataContext is IReferenceLine && FieldPlacement.IsOver(line, e));
         return code is { DataContext: IReferenceLine line } && code.IndexAt(e.GetPosition(code)) is { } index ? (line, code.ShownOffset + index) : null;
     }
 }

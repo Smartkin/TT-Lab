@@ -32,8 +32,6 @@ internal sealed class ValueFieldViewModel : ScriptFieldViewModel
         _ => FieldPart.Weight
     };
 
-    public string Name => Value.ToString().ToLowerInvariant();
-
     protected override string? Read(AgentLabScript script)
     {
         return BodyOf(script, Place) is { } body && (Value != BodyValue.Threshold || (body.Kind == BodyKind.If) == _inHead)

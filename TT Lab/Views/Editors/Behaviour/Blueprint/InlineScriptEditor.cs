@@ -152,15 +152,6 @@ internal sealed class InlineScriptEditor : UserControl
         Completion?.Show(length);
     }
 
-    /// <summary>
-    /// The focus in the field, the caret at the end of its text
-    /// </summary>
-    public void FocusText()
-    {
-        _editor.TextArea.Focus();
-        _editor.CaretOffset = _editor.Document.TextLength;
-    }
-
     // Ctrl+Z: what's typed in the field while there is any, else the document's history
     internal void Undo()
     {
