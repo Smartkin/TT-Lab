@@ -1649,6 +1649,14 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
     private Object VisitStarterNode(IAgentLabTreeNode node)
     {
         var starterNode = (StarterNode)node;
+        Check(starterNode, () =>
+        {
+            // The game reads every starter's first assigner (the graph it starts is its), never counting them
+            if (starterNode.Body.Children.Count == 0)
+            {
+                throw ErrorAt("A starter needs an assigner, the game reads its first: take the starter out instead", starterNode, starterNode.OpenBrace);
+            }
+        });
         Visit(starterNode.Body);
         
         return null;

@@ -138,10 +138,17 @@ public static partial class BehaviourEdits
     /// <summary>
     /// Takes the starter's assigner of the index out
     /// </summary>
+    /// <exception cref="AgentLabEditException">It's the starter's only assigner: the game reads every starter's first, a starter without
+    /// one is taken out (<see cref="RemoveStarter"/>)</exception>
     public static ScriptChange RemoveAssigner(AgentLabScript script, int index)
     {
         var editing = new Editing(script);
         AssignerAt(editing.Behaviour, index);
+        if (editing.Behaviour.Starter.Assigners.Count == 1)
+        {
+            throw new AgentLabEditException("The starter's only assigner stays: the game reads every starter's first, take the starter out instead");
+        }
+
         var lines = editing.Lines;
         var edits = editing.NewEdits();
         Remove(edits, lines, ItemsOf(lines, editing.Behaviour.Starter.Assigners.Select(element => element.Span)), index);

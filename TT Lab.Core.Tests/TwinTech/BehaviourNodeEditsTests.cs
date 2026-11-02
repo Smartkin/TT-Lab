@@ -506,6 +506,28 @@ public class BehaviourNodeEditsTests
         Assert.Throws<ArgumentException>(() => rename.Then(window));
     }
 
+    // The game reads every starter's first assigner without counting them: the only one stays, and a starter of none doesn't compile
+    [Fact]
+    public void AStarterKeepsAnAssigner()
+    {
+        var one = Parse("behaviour TEST {\n   starter {\n      assigner = {\n         AssignType = ME;\n      }\n   }\n   state A() {\n   }\n}\n");
+        Assert.Equal("The starter's only assigner stays: the game reads every starter's first, take the starter out instead",
+            Assert.Throws<AgentLabEditException>(() => BehaviourEdits.RemoveAssigner(one, 0)).Message);
+        Assert.Single(Parse(Changed(BehaviourEdits.RemoveAssigner(Parse(Base), 0))).Behaviour!.Starter!.Assigners);
+
+        const string Empty = "behaviour TEST {\n   starter {\n   }\n   state A() {\n   }\n}\n";
+        var diagnosed = AgentLabCompiler.Diagnose(Empty, Definitions);
+        Assert.Equal(("A starter needs an assigner, the game reads its first: take the starter out instead", 2), (diagnosed.FirstError!.Message, diagnosed.FirstError.Line));
+        var graphs = new DefaultGraphResolver();
+        graphs.AddNewGraphRef("TEST", 12);
+        var result = AgentLabCompiler.Compile(Empty, new AgentLabCompiler.CompilerOptions
+        {
+            Command = new PS2CommandDesc(), CommandPack = new PS2CommandPackDesc(), State = new PS2StateDesc(), StateBody = new PS2StateBodyDesc(), Graph = new PS2GraphDesc(),
+            ActionDefinitionsFile = Definitions, Resolver = new DefaultCompilerResolver(graphs)
+        });
+        Assert.True(result.CompilerStatus.IsError);
+    }
+
     // A const of a tagged literal goes only where a tagged argument does, the compiler takes it nowhere else; and a const's name goes
     // only where the compiler takes it, a value past what the place holds refused with the compiler's reason
     [Fact]

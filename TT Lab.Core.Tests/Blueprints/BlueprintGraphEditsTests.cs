@@ -276,6 +276,29 @@ public sealed class BlueprintGraphEditsTests
         Assert.Equal(["ME"], AssignTypes(SetValue(offGraph, Pin(Behaviour, BlueprintGraph.StarterSwitch), "true").ScriptAfter(offGraph)));
     }
 
+    // The game reads every starter's first assigner: the only one isn't unwired, deleted or taken out with its pin; another takes its place
+    // by its wire's end, wired in before it goes loose
+    [Fact]
+    public void TheStartersOnlyAssignerStays()
+    {
+        var script = BlueprintScripts.Parse("behaviour TEST {\n   starter {\n      assigner = {\n         AssignType = ME;\n      }\n   }\n   state A() {\n   }\n}\n");
+        var layout = BlueprintLayout.Empty.WithLoose(new BlueprintLooseNode("aaaaaaaa", BlueprintNodeKind.Assigner,
+            "assigner = {\n   AssignType = GLOBAL_AGENT;\n   RefListIndex = 3;\n}", -400, 0));
+        var graph = BlueprintGraph.Of(script, layout);
+        const string Why = "The starter's only assigner stays: turn Starts on its own off to take the starter out";
+
+        Assert.Equal(Why, Assert.Throws<AgentLabEditException>(() => Unwire(graph, Out(BlueprintNodeKey.Assigner(0)))).Message);
+        Assert.Equal(Why, Assert.Throws<AgentLabEditException>(() => Delete(graph, [BlueprintNodeKey.Assigner(0)])).Message);
+        Assert.Equal(Why, Assert.Throws<AgentLabEditException>(() => RemovePin(graph, Pin(Behaviour, BlueprintGraph.AssignerPin(0)))).Message);
+        Assert.Equal(Why, Assert.Throws<AgentLabEditException>(() => Delete(Placed(), [BlueprintNodeKey.Assigner(0), BlueprintNodeKey.Assigner(1)])).Message);
+
+        var rewired = Rewire(graph, new BlueprintWire(Out(BlueprintNodeKey.Assigner(0)), Pin(Behaviour, BlueprintGraph.AssignerPin(0))),
+            Out(BlueprintNodeKey.Loose("aaaaaaaa")));
+        Assert.Equal(["GLOBAL_AGENT"], AssignTypes(rewired.ScriptAfter(graph)));
+        Assert.Equal("assigner = {\n   AssignType = ME;\n}", Assert.Single(rewired.Layout.Loose).Text);
+        Assert.Null(SetValue(graph, Pin(Behaviour, BlueprintGraph.StarterSwitch), "false").ScriptAfter(graph).Behaviour!.Starter);
+    }
+
     [Fact]
     public void NodesAreAddedDeletedDuplicatedRenamedAndReplaced()
     {
