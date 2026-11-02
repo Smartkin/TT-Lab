@@ -306,7 +306,7 @@ internal static class BlueprintGraphEdits
     // An assigner, the object itself: wired into the behaviour's pin of assigners when one is given, else loose at the place
     public static BlueprintEdit AddAssigner(BlueprintGraph graph, BlueprintPoint place, BlueprintPinKey? into = null)
     {
-        var text = AgentLabFormat.Text(AgentLabFormat.NewAssigner(), string.Empty, "   ", "\n").TrimEnd('\n');
+        var text = AgentLabFormat.Text(AgentLabFormat.NewAssigner(), string.Empty, graph.Script.IndentUnit, "\n").TrimEnd('\n');
         return AddLoose(graph, BlueprintNodeKind.Assigner, text, place, into, "Added an assigner");
     }
 

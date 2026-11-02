@@ -124,7 +124,7 @@ public static partial class BehaviourEdits
             throw new AgentLabEditException($"The starter has {starter.Assigners.Count} assigners, none go in at {index}");
         }
 
-        var written = assigner == null ? AgentLabFormat.Text(AgentLabFormat.NewAssigner(), string.Empty, "   ", "\n") : CheckAssigner(assigner);
+        var written = assigner == null ? AgentLabFormat.Text(AgentLabFormat.NewAssigner(), string.Empty, script.IndentUnit, "\n") : CheckAssigner(assigner);
         editing.EnsureLineBased(e => BehaviourBlock(e.Behaviour), e => StarterBlock(e.Behaviour.Starter));
         starter = editing.Behaviour.Starter;
         var lines = editing.Lines;

@@ -276,6 +276,10 @@ public sealed class BlueprintGraphEditsTests
         Assert.Equal(BlueprintScripts.Graph, Wire(unwired, Out(BlueprintNodeKey.Loose(node.Id)), Pin(Behaviour, BlueprintGraph.AssignerPin(1))).ScriptAfter(unwired).Text);
 
         Assert.Equal(["ME", "ME", "GLOBAL_AGENT"], AssignTypes(AddAssigner(graph, default, Pin(Behaviour, BlueprintGraph.AssignerPin(0))).ScriptAfter(graph)));
+        // Indented the script's way, loose too
+        var tabs = BlueprintGraph.Of(BlueprintScripts.Parse("behaviour B {\n\tstarter {\n\t\tassigner = {\n\t\t\tAssignType = ME;\n\t\t}\n\t}\n\tstate A() {\n\t}\n}\n"));
+        Assert.Equal("assigner = {\n\tAssignType = ME;\n}", Assert.Single(AddAssigner(tabs, default).Layout.Loose).Text);
+        Assert.Contains("\t\tassigner = {\n\t\t\tAssignType = ME;\n\t\t}\n\t\tassigner", AddAssigner(tabs, default, Pin(Behaviour, BlueprintGraph.AssignerPin(0))).ScriptAfter(tabs).Text);
 
         // The starter switched off keeps its assigners loose; on, it has one, the object itself
         var off = SetValue(graph, Pin(Behaviour, BlueprintGraph.StarterSwitch), "false");

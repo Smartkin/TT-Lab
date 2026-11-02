@@ -578,6 +578,16 @@ public class BehaviourNodeEditsTests
         Assert.Equal("2.0", Written(plain, "2"));
     }
 
+    // A new assigner is indented the script's way
+    [Fact]
+    public void ANewAssignerIsIndentedTheScriptsWay()
+    {
+        var tabs = Parse("behaviour B {\n\tstarter {\n\t\tassigner = {\n\t\t\tAssignType = ME;\n\t\t}\n\t}\n\tstate A() {\n\t}\n}\n");
+        Assert.Equal("behaviour B {\n\tstarter {\n\t\tassigner = {\n\t\t\tAssignType = ME;\n\t\t}\n\t\tassigner = {\n\t\t\tAssignType = ME;\n\t\t}\n\t}\n\tstate A() {\n\t}\n}\n",
+            Changed(BehaviourEdits.InsertAssigner(tabs, 1)));
+        Assert.Contains("      assigner = {\n         AssignType = ME;\n      }\n   }", Changed(BehaviourEdits.InsertAssigner(Parse(Base), 2)));
+    }
+
     // A control packet's name is the behaviour's like a state's: no command's, condition's, enum value's or built-in's, which the compiler
     // gives a redefinition's error
     [Fact]
