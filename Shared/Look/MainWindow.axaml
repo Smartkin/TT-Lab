@@ -1,0 +1,8 @@
+<!-- The main window's text, TT Lab's shell and the ModManager's window: included in the window's own styles, where it takes over from
+     the themes' sizes (dialogues keep them) -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style Selector="TextBlock">
+        <Setter Property="FontSize" Value="14" />
+    </Style>
+</Styles>

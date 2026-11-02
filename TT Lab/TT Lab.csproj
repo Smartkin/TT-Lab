@@ -147,6 +147,12 @@
       <Compile Include="..\Shared\DBusShutdown.cs" Link="Util\DBusShutdown.cs" />
     </ItemGroup>
 
+    <!-- TT Lab's look, which the ModManager compiles too: App.axaml and the shell include its styles as /Look/... -->
+    <ItemGroup>
+      <Compile Include="..\Shared\Look\*.cs" Link="Look\%(Filename)%(Extension)" />
+      <AvaloniaXaml Include="..\Shared\Look\*.axaml" Link="Look\%(Filename)%(Extension)" />
+    </ItemGroup>
+
     <ItemGroup>
       <EmbeddedResource Include="AgentLab/agentlab.tmLanguage.json" LogicalName="TT_Lab.AgentLab.agentlab.tmLanguage.json" />
       <AvaloniaResource Include="Images/AfroGod.png" />
