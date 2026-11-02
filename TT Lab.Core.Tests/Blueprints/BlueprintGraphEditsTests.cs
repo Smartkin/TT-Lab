@@ -149,6 +149,23 @@ public sealed class BlueprintGraphEditsTests
         Assert.Equal(BodyKind.Else, moved.ScriptAfter(graph).Behaviour!.FindState("Idle")!.Bodies[1].Kind);
     }
 
+    // A const the code put where a value of another type goes (the compiler takes an integer where a float goes) is wired and marked; no
+    // gesture makes such a wire, and it's unwired by its ends
+    [Fact]
+    public void AConstsWireIntoAPinOfAnotherTypeIsMarked()
+    {
+        var text = BlueprintScripts.Graph.Replace("         window = 0.2;\n", "         window = COUNT;\n");
+        Assert.False(AgentLabCompiler.Diagnose(text, BlueprintScripts.Definitions).HasErrors);
+        var graph = BlueprintGraph.Of(BlueprintScripts.Parse(text));
+        var window = Pin(State("Idle"), BlueprintGraph.SectionPin(2, "window"));
+
+        var wire = Assert.Single(graph.WiresOf(window));
+        Assert.Equal("COUNT is an integer, Window takes a float", wire.Mismatch);
+        Assert.All(graph.Wires.Where(other => other != wire), other => Assert.Null(other.Mismatch));
+        Assert.Equal(wire.Mismatch, graph.CanWire(Out(BlueprintNodeKey.Const("COUNT")), window));
+        Assert.Equal("3.0", ValueSites.TextOf(Unwire(graph, new BlueprintWire(wire.From, wire.To)).ScriptAfter(graph), ValueSite.OfBody(ValueSiteKind.Window, "Idle", 2)));
+    }
+
     // Every const of every kind wired into every pin of a value it fits: the script compiles; the tagged ones only where tagged values go
     [Fact]
     public void ConstsGoOnlyWhereTheCompilerTakesThem()

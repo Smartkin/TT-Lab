@@ -125,12 +125,13 @@ internal sealed partial class BlueprintGraph
                 _nodes.Add(LooseNode(loose));
             }
 
-            // The values naming consts are wired to them
+            // The values naming consts are wired to them, marked where the const isn't of the pin's type
+            var constOutputs = _nodes.Where(node => node.Kind == BlueprintNodeKind.Const).ToDictionary(node => node.Title, node => node.Pins[1]);
             foreach (var pin in _nodes.SelectMany(node => node.AllPins))
             {
-                if (pin.Site != null && pin.TakesConstants && pin.Value != null && _consts.ContainsKey(pin.Value))
+                if (pin.Site != null && pin.TakesConstants && pin.Value != null && constOutputs.TryGetValue(pin.Value, out var output))
                 {
-                    _wires.Add(new BlueprintWire(new BlueprintPinKey(BlueprintNodeKey.Const(pin.Value), Out), pin.Key));
+                    _wires.Add(new BlueprintWire(output.Key, pin.Key) { Mismatch = WhyNotConstInto(pin.Value, output, pin) });
                 }
             }
 

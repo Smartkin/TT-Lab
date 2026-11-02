@@ -87,7 +87,9 @@ internal static class BlueprintGraphEdits
     // unwired from the script is kept loose where it is (decision 3); a const's value is written where it was wired (decision 2)
     public static BlueprintEdit Unwire(BlueprintGraph graph, BlueprintWire wire)
     {
-        if (!graph.WiresOf(wire.To).Contains(wire))
+        // The graph's own, whatever it says of itself
+        wire = graph.WiresOf(wire.To).FirstOrDefault(candidate => candidate.Joins(wire.From, wire.To));
+        if (wire == default)
         {
             throw new AgentLabEditException("The blueprint has no such wire");
         }
@@ -120,7 +122,9 @@ internal static class BlueprintGraphEdits
     // other output wired to the input in place of the one (a command or assigner taking its place, which goes loose)
     public static BlueprintEdit Rewire(BlueprintGraph graph, BlueprintWire wire, BlueprintPinKey moved)
     {
-        if (!graph.WiresOf(wire.To).Contains(wire))
+        // The graph's own, whatever it says of itself
+        wire = graph.WiresOf(wire.To).FirstOrDefault(candidate => candidate.Joins(wire.From, wire.To));
+        if (wire == default)
         {
             throw new AgentLabEditException("The blueprint has no such wire");
         }

@@ -188,8 +188,14 @@ internal sealed class BlueprintNode
     public override string ToString() => $"{Key} {Title}";
 }
 
-// A wire from an output to an input
-internal readonly record struct BlueprintWire(BlueprintPinKey From, BlueprintPinKey To);
+// A wire from an output to an input. A const's wire the code made into a pin of another type (an integer const where a float goes, which
+// the compiler takes) says why it isn't one CanWire would make, for the canvas to mark it
+internal readonly record struct BlueprintWire(BlueprintPinKey From, BlueprintPinKey To)
+{
+    public string? Mismatch { get; init; }
+
+    public bool Joins(BlueprintPinKey from, BlueprintPinKey to) => From == from && To == to;
+}
 
 // An empty pin put into a numbered list before the element of the index (a body's commands by its state and body, the starter's assigners
 // with no state), which a node wired into it goes at; session state, never in the layout
