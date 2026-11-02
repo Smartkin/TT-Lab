@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Logging;
@@ -511,6 +512,58 @@ public sealed class BlueprintViewTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(layout, editor.Session.Layout);
         Render();
         Assert.Equal(from, ContainerOf(view, walk).Location);
+    }
+
+    // Ctrl pressed or let go of during a drag switches its snapping: pressed halfway, the node goes on freely and lands where it's let go of;
+    // let go of halfway, it lands on the grid
+    [AvaloniaFact]
+    public void CtrlSwitchesSnappingDuringADrag()
+    {
+        Preferences.SetPreference(UiPreferences.BlueprintSnap, true);
+        var (_, editor) = _editors.Open(Walk, BehaviourGraphData.LayoutOf(Walk));
+        var view = _editors.Show(editor, BehaviourEditorMode.Blueprint);
+        var walk = editor.Blueprint!.StateNode("Walk")!;
+        ShowArea(view, walk.Bounds);
+
+        DragSwitchingCtrl(_editors.NodePlace(view, walk), new Vector(40, 30), new Vector(77, 53), true);
+        Assert.False(walk.Location.X % BlueprintMetrics.GridSize == 0 && walk.Location.Y % BlueprintMetrics.GridSize == 0, $"{walk.Location} is on the grid");
+
+        // Pressed away from the last press, it's no double click typing the name over
+        ShowArea(view, walk.Bounds);
+        DragSwitchingCtrl(_editors.NodePlace(view, walk) + new Vector(40, 0), new Vector(36, 28), new Vector(91, 67), false);
+        Assert.Equal(0, walk.Location.X % BlueprintMetrics.GridSize);
+        Assert.Equal(0, walk.Location.Y % BlueprintMetrics.GridSize);
+
+        // A drag from the place by the first move, Ctrl pressed (or let go of) and the second move, let go of there
+        void DragSwitchingCtrl(Point from, Vector first, Vector second, bool pressing)
+        {
+            var window = _editors.Window;
+            var before = pressing ? RawInputModifiers.None : RawInputModifiers.Control;
+            var after = pressing ? RawInputModifiers.Control : RawInputModifiers.None;
+            window.MouseMove(from, before);
+            Render();
+            window.MouseDown(from, MouseButton.Left, before);
+            window.MouseMove(from + first, before);
+            Render();
+            if (pressing)
+            {
+                window.KeyPress(Key.LeftCtrl, RawInputModifiers.Control, PhysicalKey.ControlLeft, null);
+            }
+            else
+            {
+                window.KeyRelease(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, null);
+            }
+
+            window.MouseMove(from + second, after);
+            Render();
+            window.MouseUp(from + second, MouseButton.Left, after);
+            if (pressing)
+            {
+                window.KeyRelease(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, null);
+            }
+
+            Render();
+        }
     }
 
     // The grid under the canvas: its lines every 16 units (darker every 128) follow the panning and the zoom, only those in view drawn, the

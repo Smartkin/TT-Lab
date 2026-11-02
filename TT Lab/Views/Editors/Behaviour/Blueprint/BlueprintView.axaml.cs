@@ -86,6 +86,10 @@ internal partial class BlueprintView : UserControl
         AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel, true);
         AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Bubble, true);
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
+        // Ctrl pressed or let go of during a drag switches its snapping, the key or the pointer's next move telling
+        AddHandler(KeyDownEvent, (_, e) => SnapForCtrl(e, true), RoutingStrategies.Tunnel, true);
+        AddHandler(KeyUpEvent, (_, e) => SnapForCtrl(e, false), RoutingStrategies.Tunnel, true);
+        AddHandler(PointerMovedEvent, (_, e) => SnapDrags(e.KeyModifiers.HasFlag(KeyModifiers.Control)), RoutingStrategies.Tunnel, true);
         // A wire's drag ended, made or given up on: the pins shown as they are
         Editor.AddHandler(Connector.PendingConnectionCompletedEvent, (_, _) => _canvas?.EndWire(), RoutingStrategies.Bubble, true);
         ChoicesPopup.Opened += (_, _) => Dispatcher.UIThread.Post(ChoicesList.FocusSearch, DispatcherPriority.Loaded);
@@ -360,6 +364,24 @@ internal partial class BlueprintView : UserControl
             : null;
     }
 
+    private void SnapForCtrl(KeyEventArgs e, bool pressed)
+    {
+        if (e.Key is Key.LeftCtrl or Key.RightCtrl)
+        {
+            SnapDrags(pressed);
+        }
+    }
+
+    // Dragged nodes, frames and notes snap to the grid but with Ctrl held or snapping off
+    private void SnapDrags(bool ctrl)
+    {
+        var cell = _canvas is { Snaps: true } && !ctrl ? (uint)BlueprintMetrics.GridSize : 1u;
+        if (Editor.GridCellSize != cell)
+        {
+            Editor.SnapTo(cell);
+        }
+    }
+
     // A press outside what's being typed ends the typing (its box loses the focus) and gives the canvas the focus; one starting a drag
     // snaps it to the grid but with Ctrl held
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -375,7 +397,7 @@ internal partial class BlueprintView : UserControl
         if (_canvas != null)
         {
             _canvas.PressModifiers = e.KeyModifiers;
-            Editor.GridCellSize = _canvas.Snaps && !e.KeyModifiers.HasFlag(KeyModifiers.Control) ? (uint)BlueprintMetrics.GridSize : 1u;
+            SnapDrags(e.KeyModifiers.HasFlag(KeyModifiers.Control));
         }
 
         if (IsTyping(e.Source))
