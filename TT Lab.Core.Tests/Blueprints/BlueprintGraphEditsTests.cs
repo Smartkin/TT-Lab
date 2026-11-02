@@ -218,7 +218,14 @@ public sealed class BlueprintGraphEditsTests
         var script = made.ScriptAfter(graph);
         Assert.Equal("0.2", script.Behaviour!.FindConst("BLEND_TIME")!.ValueText);
         Assert.Equal("BLEND_TIME", ValueSites.TextOf(script, ValueSite.OfArgument("Idle", 1, 0, 1)));
-        Assert.True(made.Layout.PositionOf(BlueprintNodeKey.Const("BLEND_TIME"))!.Value.X < graph.Node(animation)!.Place.X);
+        // Its right a column's gap left of the node, its output within half a grid cell of the pin's height
+        var constPlace = made.Layout.PositionOf(BlueprintNodeKey.Const("BLEND_TIME"))!.Value;
+        var node = graph.Node(animation)!;
+        Assert.InRange(node.Place.X - BlueprintMetrics.ColumnGap - (constPlace.X + BlueprintMetrics.Width(BlueprintNodeKind.Const)), -BlueprintMetrics.GridSize / 2,
+            BlueprintMetrics.GridSize / 2);
+        var constNode = made.GraphAfter(graph).Node(BlueprintNodeKey.Const("BLEND_TIME"))!;
+        Assert.InRange(constPlace.Y + BlueprintMetrics.PinOffset(constNode, Out(BlueprintNodeKey.Const("BLEND_TIME")))!.Value - (node.Place.Y + BlueprintMetrics.PinOffset(node, Pin(animation, "arg:1"))!.Value),
+            -BlueprintMetrics.GridSize / 2, BlueprintMetrics.GridSize / 2);
         Assert.Contains(new BlueprintWire(Out(BlueprintNodeKey.Const("BLEND_TIME")), Pin(animation, "arg:1")), made.GraphAfter(graph).WiresOf(Pin(animation, "arg:1")));
         Assert.Equal("Made blendTime the const BLEND_TIME", made.Description);
         Assert.Throws<AgentLabEditException>(() => MakeConstant(graph, Pin(animation, "arg:2")));
@@ -254,6 +261,16 @@ public sealed class BlueprintGraphEditsTests
 
         // New ones of a type's value; no place takes an enum's
         Assert.Equal("0.0", AddConst(graph, new BlueprintPinType(BlueprintPinKind.Float), default).ScriptAfter(graph).Behaviour!.FindConst("FLOAT")!.ValueText);
+
+        // Into a pin, its output where the wire was let go of, no nearer the pin's node than a column's gap
+        var target = graph.Node(BlueprintNodeKey.Command("Idle", 1, 0))!;
+        var far = new BlueprintPoint(target.Place.X - 400, target.Place.Y + 40);
+        var intoFar = AddConst(graph, new BlueprintPinType(BlueprintPinKind.Float), far, Pin(target.Key, "arg:1"));
+        var farPlace = intoFar.Layout.PositionOf(BlueprintNodeKey.Const("BLEND_TIME"))!.Value;
+        Assert.InRange(farPlace.X + BlueprintMetrics.Width(BlueprintNodeKind.Const) - far.X, -BlueprintMetrics.GridSize / 2, BlueprintMetrics.GridSize / 2);
+        var near = AddConst(graph, new BlueprintPinType(BlueprintPinKind.Float), new BlueprintPoint(target.Place.X - 10, target.Place.Y), Pin(target.Key, "arg:1"));
+        Assert.True(near.Layout.PositionOf(BlueprintNodeKey.Const("BLEND_TIME"))!.Value.X + BlueprintMetrics.Width(BlueprintNodeKind.Const)
+                    <= target.Place.X - BlueprintMetrics.ColumnGap + BlueprintMetrics.GridSize / 2);
         Assert.Equal("Angle(0.0)", AddConst(graph, new BlueprintPinType(BlueprintPinKind.Angle), default).ScriptAfter(graph).Behaviour!.FindConst("ANGLE")!.ValueText);
         Assert.Throws<AgentLabEditException>(() => AddConst(graph, new BlueprintPinType(BlueprintPinKind.Enum, "Space"), default));
     }

@@ -240,9 +240,10 @@ internal static class BlueprintGraphEdits
 
         var value = pin.Value ?? pin.Slot?.NewValue ?? pin.Slot?.DefaultValue ?? throw new AgentLabEditException($"{pin.Label} has no value to make a const of");
         var name = BehaviourEdits.NewConstName(graph.Script, pin.Slot?.Name ?? pin.Label, graph.Definitions.ActionDefinitionsFile);
+        // Left of the node a column's gap (right against it the wire was a tiny Z), its output (in its header) level with the pin
         var node = graph.Node(key.Node)!;
-        var place = BlueprintMetrics.Snap(new BlueprintPoint(node.Place.X - BlueprintMetrics.Width(BlueprintNodeKind.Const) - BlueprintMetrics.NodeGap,
-            node.Place.Y + (BlueprintMetrics.PinOffset(node, key) ?? 0) - BlueprintMetrics.NodeHeaderHeight));
+        var place = BlueprintMetrics.Snap(new BlueprintPoint(node.Place.X - BlueprintMetrics.Width(BlueprintNodeKind.Const) - BlueprintMetrics.ColumnGap,
+            node.Place.Y + (BlueprintMetrics.PinOffset(node, key) ?? 0) - BlueprintMetrics.NodePadding - BlueprintMetrics.NodeHeaderHeight / 2));
         var added = BehaviourEdits.AddConst(graph.Script, name, ConstValueOf(pin.Type, value), graph.Definitions.ActionDefinitionsFile);
         var withConst = new BlueprintEdit(added.Description, added, graph.PlacedLayout().WithPosition(BlueprintNodeKey.Const(name), place), graph.Gaps);
         var wired = SetValue(withConst.GraphAfter(graph), key, name);
@@ -314,14 +315,18 @@ internal static class BlueprintGraphEdits
         return AddLoose(graph, BlueprintNodeKind.Assigner, text, place, into, "Added an assigner");
     }
 
-    // A const at the place: of the pin's value and wired into it when a pin is given (named after it), else of the type's new value
+    // A const at the place: of the pin's value and wired into it when a pin is given (named after it, its output at the place, where the wire
+    // was let go of, but no nearer the pin's node than a column's gap), else of the type's new value
     public static BlueprintEdit AddConst(BlueprintGraph graph, BlueprintPinType type, BlueprintPoint place, BlueprintPinKey? into = null)
     {
         if (into is { } pin)
         {
             var made = MakeConstant(graph, pin);
             var name = made.ScriptAfter(graph).Behaviour!.Consts[^1].Name;
-            return made with { Layout = made.Layout.WithPosition(BlueprintNodeKey.Const(name), BlueprintMetrics.Snap(place)) };
+            var width = BlueprintMetrics.Width(BlueprintNodeKind.Const);
+            var x = Math.Min(place.X - width, graph.Node(pin.Node)!.Place.X - BlueprintMetrics.ColumnGap - width);
+            var at = BlueprintMetrics.Snap(new BlueprintPoint(x, place.Y - BlueprintMetrics.NodePadding - BlueprintMetrics.NodeHeaderHeight / 2));
+            return made with { Layout = made.Layout.WithPosition(BlueprintNodeKey.Const(name), at) };
         }
 
         var value = type.Kind switch
