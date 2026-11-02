@@ -31,14 +31,12 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
-        <!-- Trimmed before the title is: a const's names its enum, AccelerationFunction's too -->
+        <!-- Never trimmed, the title is: a const's names its enum, whose node is as wide as the enum's name takes (BlueprintMetrics) -->
         <Style Selector="TextBlock.nodeKind">
             <Setter Property="Foreground" Value="#B0E6E6EC"/>
             <Setter Property="FontSize" Value="10"/>
             <Setter Property="Margin" Value="4,0"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="MaxWidth" Value="120"/>
-            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
         <Style Selector="TextBox.renameBox">
             <Setter Property="MinHeight" Value="0"/>

@@ -27,9 +27,6 @@ internal static class BlueprintMetrics
     public const int NodeGap = 32;
     public const int ColumnGap = 64;
 
-    // A const of an enum's: its header names the enum too
-    private const int EnumConstWidth = 288;
-
     public static int Width(BlueprintNodeKind kind)
     {
         return kind switch
@@ -44,10 +41,19 @@ internal static class BlueprintMetrics
         };
     }
 
-    public static int Width(BlueprintNode node) => node.ConstEnum != null ? EnumConstWidth : Width(node.Kind);
+    public static int Width(BlueprintNode node) => node.ConstEnum is { } enumName ? EnumConstWidth(enumName) : Width(node.Kind);
 
     // The width of a const whose value is of the type
-    public static int ConstWidth(BlueprintPinType type) => type.Kind == BlueprintPinKind.Enum ? EnumConstWidth : Width(BlueprintNodeKind.Const);
+    public static int ConstWidth(BlueprintPinType type) => type.Kind == BlueprintPinKind.Enum ? EnumConstWidth(type.Name ?? "") : Width(BlueprintNodeKind.Const);
+
+    // A const of an enum's header names the enum whole beside its title: as wide as both take with the name a new one gets (the enum's in
+    // upper snake case, ACCELERATION_FUNCTION), at about 5 wide a character of the kind's text and 8.5 of the title's, 64 for its pins and
+    // margins; a longer title is trimmed
+    private static int EnumConstWidth(string enumName)
+    {
+        var newName = enumName.Length + enumName.Skip(1).Count(char.IsUpper);
+        return Math.Max(288, SnapUp((int)Math.Ceiling(64 + 5 * ("Const · ".Length + enumName.Length) + 8.5 * newName)));
+    }
 
     // The node's height: its title, the rows of the pins it shows (a packed argument's fields under its name), its sections each with its
     // head, "Show N more" when it folds pins away and a state's Add body

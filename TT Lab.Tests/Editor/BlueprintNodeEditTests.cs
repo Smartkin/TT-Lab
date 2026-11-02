@@ -357,6 +357,33 @@ public sealed class BlueprintNodeEditTests : IDisposable
         Assert.Equal(2, Steps(document.History));
     }
 
+    // A const of an enum's header names its enum whole, the longest's too, beside the name a new one gets; a longer title is trimmed
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEnumsConstNamesItsEnumWhole(bool appLook)
+    {
+        var consts = new Dictionary<string, string>
+        {
+            ["SPACE"] = "WORLD_SPACE", ["MOTION"] = "SMOOTH_PATH", ["CONTINUOUS_ROTATE"] = "NATURAL_ROLL", ["ACCELERATION_FUNCTION"] = "SMOOTH_CURVE",
+            ["AXES"] = "Z_NATURAL", ["ASSIGN_TYPE"] = "GLOBAL_AGENT", ["ACCELERATION_FUNCTION_OF_THE_PACKET"] = "SMOOTH_CURVE"
+        };
+        var script = Script.Replace("behaviour COM_WALK {\n", "behaviour COM_WALK {\n" + string.Concat(consts.Select(constant => $"   const {constant.Key} = {constant.Value};\n")) + "\n");
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var view = _editors.Show(editor, BehaviourEditorMode.Blueprint, 1600, 1000, appLook);
+        var canvas = editor.Blueprint!;
+        foreach (var (name, value) in consts)
+        {
+            var constant = Node(canvas, $"const:{name}");
+            Reveal(view, constant);
+            var kind = Within<TextBlock>(view, constant, text => text.Classes.Contains("nodeKind"));
+            var title = Within<TextBlock>(view, constant, text => text.Name == "Title");
+            Assert.Equal($"Const · {canvas.Graph!.Definitions.EnumOf(value)}", kind.Text);
+            Assert.DoesNotContain(kind.TextLayout.TextLines, line => line.HasCollapsed);
+            Assert.Equal(name.EndsWith("_OF_THE_PACKET", StringComparison.Ordinal), title.TextLayout.TextLines.Any(line => line.HasCollapsed));
+        }
+    }
+
     // Every enum a place takes is a const's node type of its own: the canvas's Add const here lists them by name next to the number and bool
     // consts, a new one is named after its enum with what a new packet has there, its header names the enum in its colour and its value is a
     // choice of its values; wired into a packet's setting the script names it there, unwired its value is written back, and a wire let go of
