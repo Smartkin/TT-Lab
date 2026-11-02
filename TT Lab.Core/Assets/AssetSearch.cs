@@ -70,9 +70,11 @@ internal sealed class AssetSearch
         var found = new List<Found>();
         for (var index = 0; index < _entries.Count; index++)
         {
-            if ((index & 0xFFF) == 0)
+            // A search a newer one replaced (every key typed into Open Asset) ends without an exception: one leaving TT Lab's code for
+            // the task's broke into a debugger stopping on user-unhandled exceptions at every key
+            if ((index & 0xFFF) == 0 && token.IsCancellationRequested)
             {
-                token.ThrowIfCancellationRequested();
+                return [];
             }
 
             var entry = _entries[index];

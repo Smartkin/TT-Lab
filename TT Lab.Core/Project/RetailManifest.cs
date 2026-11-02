@@ -86,15 +86,19 @@ internal static class RetailManifest
         var files = Directory.Exists(folder) ? FilesOf(folder).ToList() : [];
         var changed = new ConcurrentBag<string>();
         var checkedFiles = 0;
-        await Parallel.ForEachAsync(files, cancel, async (file, token) =>
+        // Read and hashed synchronously on the pool's threads: hashing every file through async reads told an attached debugger of a
+        // cross-thread dependency at every step of every file (each a stop of the process netcoredbg answers), and the check of a project's
+        // game's files after it opened kept the whole of TT Lab crawling under one for minutes
+        var options = new ParallelOptions { CancellationToken = cancel, MaxDegreeOfParallelism = Environment.ProcessorCount };
+        await Task.Run(() => Parallel.ForEach(files, options, file =>
         {
-            if (recorded.TryGetValue(file.Path, out var entry) && !await IsSameAsync(file.FullPath, entry, token))
+            if (recorded.TryGetValue(file.Path, out var entry) && !IsSame(file.FullPath, entry))
             {
                 changed.Add(file.Path);
             }
 
             progress?.Report((double)Interlocked.Increment(ref checkedFiles) / files.Count);
-        });
+        }), cancel);
 
         var present = files.Select(file => file.Path).ToHashSet(StringComparer.Ordinal);
         return new Differences(true, Sorted(changed), Sorted(present.Where(path => !recorded.ContainsKey(path))),
@@ -153,10 +157,10 @@ internal static class RetailManifest
         return new Entry(stream.Length, Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant());
     }
 
-    private static async Task<bool> IsSameAsync(string file, Entry entry, CancellationToken cancel)
+    private static bool IsSame(string file, Entry entry)
     {
-        await using var stream = File.OpenRead(file);
-        return stream.Length == entry.Length && Convert.ToHexString(await SHA256.HashDataAsync(stream, cancel)).ToLowerInvariant() == entry.Sha256;
+        using var stream = File.OpenRead(file);
+        return stream.Length == entry.Length && Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant() == entry.Sha256;
     }
 
     // The same bytes for the same files: the paths in ordinal order, no time in the gzip header (.NET writes none). Written next to the
