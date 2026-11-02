@@ -540,9 +540,8 @@ public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.ReferenceNumber(l
 public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.ReferenceValue(Twinsanity.AgentLab.AgentLabReferenceSpec, long, string)
 public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.RestartStatement(bool)
 public const string Twinsanity.AgentLab.Syntax.AgentLabFormat.SettingsHead = "settings {"
-public const string Twinsanity.AgentLab.Syntax.AgentLabFormat.SkipFirstBodyAttribute = "[SkipFirstBody]"
 public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.StartFromAttribute(string)
-public static System.Collections.Generic.IReadOnlyList<string> Twinsanity.AgentLab.Syntax.AgentLabFormat.StateAttributes(string, string, bool, bool)
+public static System.Collections.Generic.IReadOnlyList<string> Twinsanity.AgentLab.Syntax.AgentLabFormat.StateAttributes(string, string, bool)
 public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.StateHeader(string, string)
 public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.StateName(int)
 public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.Text(System.Collections.Generic.IEnumerable<Twinsanity.AgentLab.Syntax.FormattedLine>, string, string, string)
@@ -599,12 +598,11 @@ public string Twinsanity.AgentLab.Syntax.ArgumentSyntax.Text { get; }
 public override string Twinsanity.AgentLab.Syntax.ArgumentSyntax.ToString()
 public enum Twinsanity.AgentLab.Syntax.AttributeKind : int
 public Twinsanity.AgentLab.Syntax.AttributeKind.ControlPacket = 3
-public Twinsanity.AgentLab.Syntax.AttributeKind.GlobalIndex = 7
+public Twinsanity.AgentLab.Syntax.AttributeKind.GlobalIndex = 6
 public Twinsanity.AgentLab.Syntax.AttributeKind.GraphPriority = 2
-public Twinsanity.AgentLab.Syntax.AttributeKind.InstanceType = 8
+public Twinsanity.AgentLab.Syntax.AttributeKind.InstanceType = 7
 public Twinsanity.AgentLab.Syntax.AttributeKind.Interrupting = 5
 public Twinsanity.AgentLab.Syntax.AttributeKind.Priority = 1
-public Twinsanity.AgentLab.Syntax.AttributeKind.SkipFirstBody = 6
 public Twinsanity.AgentLab.Syntax.AttributeKind.StartFrom = 0
 public Twinsanity.AgentLab.Syntax.AttributeKind.UseObjectSlot = 4
 public sealed class Twinsanity.AgentLab.Syntax.AttributeSyntax
@@ -642,7 +640,6 @@ public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.SetPacketValue(Twinsanity.AgentLab.Syntax.AgentLabScript, string, Twinsanity.AgentLab.Syntax.PacketBlock, string, string)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.SetPriority(Twinsanity.AgentLab.Syntax.AgentLabScript, int?)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.SetRestart(Twinsanity.AgentLab.Syntax.AgentLabScript, string, int, bool)
-public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.SetSkipFirstBody(Twinsanity.AgentLab.Syntax.AgentLabScript, string, bool)
 public static Twinsanity.AgentLab.Syntax.ScriptChange Twinsanity.AgentLab.Syntax.BehaviourEdits.SetStartState(Twinsanity.AgentLab.Syntax.AgentLabScript, string)
 public static System.Collections.Generic.IReadOnlyList<string> Twinsanity.AgentLab.Syntax.BehaviourEdits.WhyNotStateName(Twinsanity.AgentLab.Syntax.AgentLabScript, string, string, string = null)
 public sealed class Twinsanity.AgentLab.Syntax.BehaviourSyntax
@@ -791,7 +788,6 @@ public string Twinsanity.AgentLab.Syntax.StateSyntax.Name { get; }
 public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.StateSyntax.NameSpan { get; }
 public Twinsanity.AgentLab.Syntax.AttributeSyntax Twinsanity.AgentLab.Syntax.StateSyntax.ObjectSlot { get; }
 public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.StateSyntax.OpenBrace { get; }
-public Twinsanity.AgentLab.Syntax.AttributeSyntax Twinsanity.AgentLab.Syntax.StateSyntax.SkipFirstBody { get; }
 public Twinsanity.AgentLab.Syntax.TextSpan Twinsanity.AgentLab.Syntax.StateSyntax.Span { get; }
 public override string Twinsanity.AgentLab.Syntax.StateSyntax.ToString()
 public readonly struct Twinsanity.AgentLab.Syntax.TextEdit : System.IEquatable<Twinsanity.AgentLab.Syntax.TextEdit>
@@ -1257,7 +1253,6 @@ public static float Twinsanity.TwinsanityInterchange.Common.AgentLab.TwinBehavio
 public const ushort Twinsanity.TwinsanityInterchange.Common.AgentLab.TwinBehaviourCondition.ElseConditionIndex = 2
 public int Twinsanity.TwinsanityInterchange.Common.AgentLab.TwinBehaviourCondition.GetLength()
 public bool Twinsanity.TwinsanityInterchange.Common.AgentLab.TwinBehaviourCondition.IsPlainElse { get; }
-public bool Twinsanity.TwinsanityInterchange.Common.AgentLab.TwinBehaviourCondition.IsPlainNext { get; }
 public const ushort Twinsanity.TwinsanityInterchange.Common.AgentLab.TwinBehaviourCondition.NextConditionIndex = 0
 public bool Twinsanity.TwinsanityInterchange.Common.AgentLab.TwinBehaviourCondition.NotGate
 public ushort Twinsanity.TwinsanityInterchange.Common.AgentLab.TwinBehaviourCondition.Parameter
@@ -3116,7 +3111,6 @@ public void Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.
 public int Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab.PS2BehaviourStateBody.GetLength()
 public bool Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab.PS2BehaviourStateBody.HasStateJump { get; set; }
 public bool Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab.PS2BehaviourStateBody.IsCompletionBody { get; set; }
-public bool Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab.PS2BehaviourStateBody.IsPlainCompletion { get; }
 public int Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab.PS2BehaviourStateBody.JumpToState { get; set; }
 public void Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab.PS2BehaviourStateBody.Read(System.IO.BinaryReader, int)
 public void Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab.PS2BehaviourStateBody.ReadText(System.IO.StreamReader)

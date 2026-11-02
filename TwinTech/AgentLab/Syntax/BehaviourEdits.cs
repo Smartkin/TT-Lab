@@ -229,7 +229,7 @@ public static partial class BehaviourEdits
     }
 
     /// <summary>
-    /// Takes the body out of the state; the state's first body taking <c>[SkipFirstBody]</c> with it
+    /// Takes the body out of the state
     /// </summary>
     public static ScriptChange RemoveBody(AgentLabScript script, string state, int body)
     {
@@ -238,14 +238,6 @@ public static partial class BehaviourEdits
         BodyAt(owner, body);
         var lines = editing.Lines;
         var edits = editing.NewEdits();
-        if (body == 0)
-        {
-            foreach (var attribute in owner.Attributes.Where(attribute => attribute.Kind == AttributeKind.SkipFirstBody))
-            {
-                RemoveAttribute(edits, lines, attribute);
-            }
-        }
-
         Remove(edits, lines, ItemsOf(lines, owner.Bodies.Select(b => b.Span)), body);
         editing.Apply(edits);
         return editing.Finish($"Removed body {body} of {state}");
@@ -328,8 +320,8 @@ public static partial class BehaviourEdits
     }
 
     /// <summary>
-    /// Makes the body an else body or the state's completion body (only its first can be, which takes the place of
-    /// <c>[SkipFirstBody]</c>): the head made the keyword, an if body's threshold other than 0.5 written as <c>threshold = value;</c>
+    /// Makes the body an else body or the state's completion body (only its first can be): the head made the keyword, an if body's
+    /// threshold other than 0.5 written as <c>threshold = value;</c>
     /// </summary>
     /// <exception cref="AgentLabEditException">A completion body that isn't the state's first</exception>
     public static ScriptChange SetBodyKind(AgentLabScript script, string state, int body, BodyKind kind)
@@ -359,17 +351,8 @@ public static partial class BehaviourEdits
             target = editing.Body(state, body);
         }
 
-        var owner = editing.State(state);
         var lines = editing.Lines;
         var edits = editing.NewEdits();
-        if (kind == BodyKind.Completion)
-        {
-            foreach (var attribute in owner.Attributes.Where(attribute => attribute.Kind == AttributeKind.SkipFirstBody))
-            {
-                RemoveAttribute(edits, lines, attribute);
-            }
-        }
-
         edits.Replace(target.HeadSpan, kind == BodyKind.Else ? AgentLabFormat.ElseKeyword : AgentLabFormat.CompletionKeyword);
         if (threshold != null)
         {
@@ -626,15 +609,6 @@ public static partial class BehaviourEdits
     {
         return SetStateFlag(script, state, AttributeKind.Interrupting, interrupting, AgentLabFormat.InterruptingAttribute,
             interrupting ? $"Made {state} interrupting" : $"Made {state} not interrupting");
-    }
-
-    /// <summary>
-    /// Puts <c>[SkipFirstBody]</c> on the state where the decompiler writes it, or takes it off
-    /// </summary>
-    public static ScriptChange SetSkipFirstBody(AgentLabScript script, string state, bool skipFirstBody)
-    {
-        return SetStateFlag(script, state, AttributeKind.SkipFirstBody, skipFirstBody, AgentLabFormat.SkipFirstBodyAttribute,
-            skipFirstBody ? $"Made the first body of {state} run on completion" : $"Made the first body of {state} a body like the others");
     }
 
     /// <summary>
@@ -1021,7 +995,7 @@ public static partial class BehaviourEdits
     }
 
     // A state's attribute put in where the decompiler writes it: before the first of the state's attributes that comes after it in its
-    // order (packet, slot, interrupting, skip first body), else before the state's keyword
+    // order (packet, slot, interrupting), else before the state's keyword
     private static void InsertStateAttribute(EditList edits, Lines lines, StateSyntax state, AttributeKind kind, string attribute)
     {
         var later = state.Attributes.FirstOrDefault(a => StateAttributeOrder(a.Kind) > StateAttributeOrder(kind));
@@ -1035,8 +1009,7 @@ public static partial class BehaviourEdits
             AttributeKind.ControlPacket => 0,
             AttributeKind.UseObjectSlot => 1,
             AttributeKind.Interrupting => 2,
-            AttributeKind.SkipFirstBody => 3,
-            _ => 4
+            _ => 3
         };
     }
 
@@ -1347,10 +1320,9 @@ public static partial class BehaviourEdits
     // A text put in among others' tokens has no comment: it would run to its line's end over them
     private static bool HasComment(string text) => SyntaxModelBuilder.Comments(AgentLabLexer.Tokenize(text)).Count > 0;
 
-    // A completion block or [SkipFirstBody] makes the state's first body run on completion
     private static bool HasCompletionBody(StateSyntax state)
     {
-        return state.SkipFirstBody != null || (state.Bodies.Count > 0 && state.Bodies[0].Kind == BodyKind.Completion);
+        return state.Bodies.Count > 0 && state.Bodies[0].Kind == BodyKind.Completion;
     }
 
     // Whether the threshold is the 0.5 an else or completion body has without a statement

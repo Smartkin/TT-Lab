@@ -31,10 +31,6 @@
                             ToolTip.Tip="Interrupting: the state's conditions are evaluated while its child behaviour runs, a passing body ends it">
                         <TextBlock Text="Interrupting"/>
                     </Border>
-                    <Border Classes="blueprintChip" IsVisible="{Binding SkipsFirstBody}"
-                            ToolTip.Tip="SkipFirstBody: the first body only runs when the control packet or child behaviour finishes">
-                        <TextBlock Text="Skip first body"/>
-                    </Border>
                 </StackPanel>
                 <DockPanel x:Name="PacketLine" Height="24" Margin="8,0" IsVisible="{Binding Packet, Converter={x:Static ObjectConverters.IsNotNull}}"
                            ToolTip.Tip="{Binding PacketHint}" Background="Transparent">

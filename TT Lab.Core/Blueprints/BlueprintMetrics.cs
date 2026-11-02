@@ -12,7 +12,7 @@ internal static class BlueprintMetrics
     public const int CardPadding = 8;
     // The state's name and the Start badge
     public const int HeaderHeight = 32;
-    // The child behaviour or object slot, and the Interrupting and SkipFirstBody chips
+    // The child behaviour or object slot, and the Interrupting chip
     public const int ChipLineHeight = 24;
     // The control packet's summary, collapsed
     public const int PacketLineHeight = 24;
@@ -49,7 +49,7 @@ internal static class BlueprintMetrics
     public static int RowsTop(StateSyntax state)
     {
         var top = CardPadding + HeaderHeight;
-        if (state.Child.Reference != null || state.ObjectSlot != null || state.Interrupting != null || state.SkipFirstBody != null)
+        if (state.Child.Reference != null || state.ObjectSlot != null || state.Interrupting != null)
         {
             top += ChipLineHeight;
         }

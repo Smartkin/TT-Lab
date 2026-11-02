@@ -36,7 +36,7 @@ public struct AgentLabToken
         StartFrom, // "StartFrom"
         NonBlocking, // "NonBlocking", refused: the old name of Interrupting
         Interrupting, // "Interrupting"
-        SkipFirstBody, // "SkipFirstBody"
+        SkipFirstBody, // "SkipFirstBody", refused: a state's first body run on completion is written as completion { }
         UseObjectSlot, // "UseObjectSlot"
         ControlPacket, // "ControlPacket"
         GlobalIndex, // "GlobalIndex"
