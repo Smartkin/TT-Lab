@@ -542,7 +542,7 @@ public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.RestartStatement(
 public const string Twinsanity.AgentLab.Syntax.AgentLabFormat.SettingsHead = "settings {"
 public const string Twinsanity.AgentLab.Syntax.AgentLabFormat.SkipFirstBodyAttribute = "[SkipFirstBody]"
 public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.StartFromAttribute(string)
-public static System.Collections.Generic.IReadOnlyList<string> Twinsanity.AgentLab.Syntax.AgentLabFormat.StateAttributes(string, string, bool, bool)
+public static System.Collections.Generic.IReadOnlyList<string> Twinsanity.AgentLab.Syntax.AgentLabFormat.StateAttributes(string, string, bool)
 public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.StateHeader(string, string)
 public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.StateName(int)
 public static string Twinsanity.AgentLab.Syntax.AgentLabFormat.Text(System.Collections.Generic.IEnumerable<Twinsanity.AgentLab.Syntax.FormattedLine>, string, string, string)
@@ -1257,7 +1257,6 @@ public static float Twinsanity.TwinsanityInterchange.Common.AgentLab.TwinBehavio
 public const ushort Twinsanity.TwinsanityInterchange.Common.AgentLab.TwinBehaviourCondition.ElseConditionIndex = 2
 public int Twinsanity.TwinsanityInterchange.Common.AgentLab.TwinBehaviourCondition.GetLength()
 public bool Twinsanity.TwinsanityInterchange.Common.AgentLab.TwinBehaviourCondition.IsPlainElse { get; }
-public bool Twinsanity.TwinsanityInterchange.Common.AgentLab.TwinBehaviourCondition.IsPlainNext { get; }
 public const ushort Twinsanity.TwinsanityInterchange.Common.AgentLab.TwinBehaviourCondition.NextConditionIndex = 0
 public bool Twinsanity.TwinsanityInterchange.Common.AgentLab.TwinBehaviourCondition.NotGate
 public ushort Twinsanity.TwinsanityInterchange.Common.AgentLab.TwinBehaviourCondition.Parameter
@@ -3116,7 +3115,6 @@ public void Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.
 public int Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab.PS2BehaviourStateBody.GetLength()
 public bool Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab.PS2BehaviourStateBody.HasStateJump { get; set; }
 public bool Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab.PS2BehaviourStateBody.IsCompletionBody { get; set; }
-public bool Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab.PS2BehaviourStateBody.IsPlainCompletion { get; }
 public int Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab.PS2BehaviourStateBody.JumpToState { get; set; }
 public void Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab.PS2BehaviourStateBody.Read(System.IO.BinaryReader, int)
 public void Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.AgentLab.PS2BehaviourStateBody.ReadText(System.IO.StreamReader)

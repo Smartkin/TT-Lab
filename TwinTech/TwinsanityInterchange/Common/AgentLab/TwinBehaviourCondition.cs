@@ -91,11 +91,6 @@ namespace Twinsanity.TwinsanityInterchange.Common.AgentLab
         public Boolean IsPlainElse => ConditionIndex == ElseConditionIndex && (Parameter == 0 || !ReadsParameter) && !NotGate;
 
         /// <summary>
-        /// Whether the condition is the always passing one the game's scripts give the completion bodies
-        /// </summary>
-        public Boolean IsPlainNext => ConditionIndex == NextConditionIndex && (Parameter == 0 || !ReadsParameter) && !NotGate;
-
-        /// <summary>
         /// Whether the condition's check reads its parameter, scripts only have the parameter then
         /// </summary>
         public Boolean ReadsParameter => PS2BehaviourGraph.GetAgentLabDefs().GetCondition(ConditionIndex) is not { Parameter: null };

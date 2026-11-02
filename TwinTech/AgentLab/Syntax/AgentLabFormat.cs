@@ -329,12 +329,12 @@ public static class AgentLabFormat
     }
 
     /// <summary>
-    /// A state's attributes in the decompiler's order, a line each: its control packet, its object slot, <see cref="InterruptingAttribute"/>
-    /// and <see cref="SkipFirstBodyAttribute"/>; null leaves the packet or slot out
+    /// A state's attributes in the decompiler's order, a line each: its control packet, its object slot and <see cref="InterruptingAttribute"/>;
+    /// null leaves the packet or slot out
     /// </summary>
-    public static IReadOnlyList<string> StateAttributes(string controlPacket, string objectSlot, bool interrupting, bool skipFirstBody)
+    public static IReadOnlyList<string> StateAttributes(string controlPacket, string objectSlot, bool interrupting)
     {
-        var attributes = new List<string>(4);
+        var attributes = new List<string>(3);
         if (controlPacket != null)
         {
             attributes.Add(ControlPacketAttribute(controlPacket));
@@ -348,11 +348,6 @@ public static class AgentLabFormat
         if (interrupting)
         {
             attributes.Add(InterruptingAttribute);
-        }
-
-        if (skipFirstBody)
-        {
-            attributes.Add(SkipFirstBodyAttribute);
         }
 
         return attributes;

@@ -674,6 +674,61 @@ public class AgentLabTests
         Assert.Contains("first body", status.Message);
     }
 
+    // The game never evaluates the condition of a state's first body run on completion (state bit 10): whatever the bytes hold there (an
+    // if of a parameter, an else, an inverted condition), the body is a completion block of its threshold, window and weight, which
+    // compiles back to the always passing condition. A state without bodies has none to write the bit with, it's left out
+    [Fact]
+    public void FirstBodiesRunOnCompletionAreCompletionBlocksWhateverTheirCondition()
+    {
+        var graph = new PS2BehaviourGraph { Name = "TEST" };
+        graph.SetID(12);
+        var conditions = new[]
+        {
+            new TwinBehaviourCondition { ConditionIndex = 40, Parameter = 2, NotGate = true, Threshold = 0.25f, Weight = 8.0f, TimeWindow = 0.2f },
+            new TwinBehaviourCondition { ConditionIndex = TwinBehaviourCondition.ElseConditionIndex, Threshold = 1.0f, Weight = 1.0f },
+            new TwinBehaviourCondition { ConditionIndex = TwinBehaviourCondition.NextConditionIndex, NotGate = true, Threshold = 0.5f, Weight = 2.0f },
+            new TwinBehaviourCondition { ConditionIndex = 1, Threshold = 0.5f, Weight = 2.0f, TimeWindow = 1.5f }
+        };
+        graph.ScriptStates = conditions.Select((condition, i) => (ITwinBehaviourState)new PS2BehaviourState
+        {
+            HasCompletionBody = true,
+            Bodies =
+            [
+                new PS2BehaviourStateBody { Condition = condition, RestartsState = i == 0, HasStateJump = true, JumpToState = (i + 1) % conditions.Length },
+                new PS2BehaviourStateBody { Condition = new TwinBehaviourCondition { ConditionIndex = 1, NotGate = true, Threshold = 0.5f, Weight = 2.0f } }
+            ]
+        }).Append(new PS2BehaviourState { HasCompletionBody = true }).ToList();
+        var bytes = Bytes(graph);
+        var read = new PS2BehaviourGraph();
+        read.Read(new BinaryReader(new MemoryStream(bytes)), bytes.Length);
+
+        var script = AgentLabDecompiler.Decompile(read).ReplaceLineEndings("\n");
+
+        Assert.Contains("   state State_0() {\n      completion {\n         threshold = 0.25;\n         window = 0.2;\n         weight = 8.0;\n         restart = true;\n" +
+                        "         execute State_1;\n      }\n      if IsCollidable() < 0.5 {\n      }\n   }\n", script);
+        Assert.Contains("   state State_1() {\n      completion {\n         threshold = 1.0;\n         execute State_2;\n      }\n", script);
+        Assert.Contains("   state State_2() {\n      completion {\n         execute State_3;\n      }\n", script);
+        Assert.Contains("   state State_3() {\n      completion {\n         window = 1.5;\n         execute State_0;\n      }\n", script);
+        Assert.Contains("   state State_4() {\n   }\n", script);
+        Assert.DoesNotContain("[", script.Replace("[StartFrom(State_0)]\n[Priority(0)]\n", ""));
+        var result = AgentLabCompiler.Compile(script, Ps2Options("TEST", 12));
+        Assert.False(result.CompilerStatus.IsError, result.CompilerStatus.Message + "\n" + script);
+        var compiled = result.Get<ITwinBehaviourGraph>();
+        compiled.SetID(12);
+        // What the bytes are with the conditions the game never evaluates made the completion block's, and the bit of no body left out
+        foreach (var state in read.ScriptStates.Take(conditions.Length))
+        {
+            var condition = state.Bodies[0].Condition;
+            (condition.ConditionIndex, condition.Parameter, condition.NotGate) = (TwinBehaviourCondition.NextConditionIndex, 0, false);
+        }
+
+        read.ScriptStates.Last().HasCompletionBody = false;
+        read.SetID(12);
+        Assert.Equal(Bytes(read), Bytes(compiled));
+        Assert.Equal(conditions.Select(condition => (condition.Threshold, condition.TimeWindow, condition.Weight)),
+            compiled.ScriptStates.Take(conditions.Length).Select(state => (state.Bodies[0].Condition.Threshold, state.Bodies[0].Condition.TimeWindow, state.Bodies[0].Condition.Weight)));
+    }
+
     // DoAnimation is (flags, tfloat, tfloat, tfloat, float, slots): tagged values are a literal of their type or Prop(index) of the instance's properties
     [Fact]
     public void ArgumentsAreEncodedByTheParametersType()
