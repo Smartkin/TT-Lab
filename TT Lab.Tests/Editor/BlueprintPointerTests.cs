@@ -1,30 +1,49 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using TT_Lab.AssetData.Code.Behaviour;
+using TT_Lab.Assets;
+using TT_Lab.Assets.Code;
 using TT_Lab.Blueprints;
 using TT_Lab.Tests.Support;
+using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Behaviour;
 using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 using TT_Lab.Views.Editors.Behaviour;
+using TT_Lab.Views.Editors.Behaviour.Blueprint;
+using Twinsanity.AgentLab.Syntax;
 using static TT_Lab.Tests.Support.BlueprintEditors;
 
 namespace TT_Lab.Tests.Editor;
 
 // The canvas's pointer, the way Unreal's graphs take it: a drag with the right or middle button pans the canvas wherever on it it starts (the
 // empty canvas, a node, a pin, a pin's editor, a wire, a frame, a note), a right click without moving opens the menu of what it's on and never
-// with a pan, and a text box being typed in keeps its own menu
+// with a pan, and a text box being typed in keeps its own menu. A click anywhere on a node's controls (a combo box, a check box, a button, a
+// switch) opens or works them, a press on them never dragging their node
 [Collection(ProjectCollection.Name)]
 public sealed class BlueprintPointerTests : IDisposable
 {
+    private readonly Action<IAsset?, ScriptTarget> _open = BlueprintViewModel.Open;
     private readonly BlueprintEditors _editors = new();
 
-    public void Dispose() => _editors.Dispose();
+    public void Dispose()
+    {
+        BlueprintViewModel.Open = _open;
+        _editors.Dispose();
+    }
 
     // Everything's script with a frame and a note of the layout's, away from its nodes
     private (BehaviourEditorView View, BlueprintViewModel Canvas) Show()
+    {
+        var (_, _, view, canvas) = Show(false);
+        return (view, canvas);
+    }
+
+    private (DocumentViewModel Document, BehaviourScriptSession Session, BehaviourEditorView View, BlueprintViewModel Canvas) Show(bool appLook)
     {
         var script = Everything();
         var layout = BehaviourGraphData.LayoutOf(script) with
@@ -32,9 +51,9 @@ public sealed class BlueprintPointerTests : IDisposable
             Groups = [new BlueprintGroup("frame", "Patrol", 0, 4000, 420, 320)],
             Comments = [new BlueprintComment("note", "Watch the gate", 600, 4000, 220)]
         };
-        var (_, editor) = _editors.Open(script, layout);
-        var view = _editors.Show(editor, BehaviourEditorMode.Blueprint, 1600, 1000);
-        return (view, editor.Blueprint!);
+        var (document, editor) = _editors.Open(script, layout);
+        var view = _editors.Show(editor, BehaviourEditorMode.Blueprint, 1600, 1000, appLook);
+        return (document, editor.Session!, view, editor.Blueprint!);
     }
 
     private static BlueprintNodeViewModel Node(BlueprintViewModel canvas, string key) => canvas.NodeOf(BlueprintNodeKey.Parse(key)!.Value)!;
@@ -240,5 +259,114 @@ public sealed class BlueprintPointerTests : IDisposable
         Assert.False(flyout.IsOpen);
         Assert.Null(view.Blueprint.Menu);
         Assert.True(box.IsFocused);
+    }
+
+    // A click on the middle of a node's controls, in the tests' look and in the app's (the Simple theme's controls, whose combo box has an
+    // arrow taking presses of its own): a combo box opens its list (its arrow alone did: Nodify's container took the press and the pointer from
+    // it) and a pick there is one step, a check box, a switch to an instance's value, a reference's button and its open button, Show N more,
+    // the fold button and Add body act; a press on any of them dragged never moves its node
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AClickOnTheMiddleOfANodesControlsWorksThem(bool appLook)
+    {
+        var look = _editors.AddGraph("COM_LOOK", BehaviourGraphData.Template);
+        var opened = new List<ScriptTarget>();
+        BlueprintViewModel.Open = (_, target) => opened.Add(target);
+        var (document, session, view, canvas) = Show(appLook);
+        var packet = Node(canvas, "packet:ControlPacket_0");
+        Reveal(view, packet);
+
+        // Show N more, then the fold button
+        _editors.Click(Within<Button>(view, packet, button => button.DataContext is BlueprintMoreRowViewModel));
+        Assert.True(packet.CanFold, "Show N more didn't unfold the packet");
+        Reveal(view, packet);
+        _editors.Click(Within<Button>(view, packet, button => button.Name == "Fold"));
+        Assert.False(packet.CanFold, "The fold button didn't fold the packet");
+        canvas.SetUnfolded(packet, true);
+        Reveal(view, packet);
+        var steps = Steps(document.History);
+
+        // A setting's combo box opens from its middle and a pick in its list is a step
+        var space = EditorOf(view, packet.PinNamed(BlueprintGraph.SettingPin("Space"))!).ChoiceBox!;
+        AssertNoDrag(view, packet, space);
+        _editors.Click(space);
+        WaitFor(() => space.IsDropDownOpen, "A click on the middle of the combo box didn't open its list");
+        var item = Assert.IsAssignableFrom<Control>(space.ContainerFromIndex(space.Items.IndexOf("CURRENT_SPACE")));
+        ClickInItsWindow(item);
+        WaitFor(() => session.Text.Contains("Space = CURRENT_SPACE;"), "The pick in the list wasn't written");
+        Assert.Equal(steps + 1, Steps(document.History));
+        Assert.False(space.IsDropDownOpen);
+
+        // A setting's check box
+        var translates = EditorOf(view, packet.PinNamed(BlueprintGraph.SettingPin("Translates"))!).Check!;
+        AssertNoDrag(view, packet, translates);
+        _editors.Click(translates);
+        Assert.Contains("Translates = true;", session.Text);
+
+        // An instance's float switched to a value
+        var speed = EditorOf(view, packet.PinNamed(BlueprintGraph.DataPin("MoveSpeed"))!).PropertySwitch!;
+        AssertNoDrag(view, packet, speed);
+        _editors.Click(speed);
+        Assert.DoesNotContain("InstanceFloat[2]", session.Text);
+
+        // An assigner's combo box
+        var assigner = Node(canvas, "assigner:1");
+        Reveal(view, assigner);
+        var type = EditorOf(view, assigner.PinNamed("AssignType")!).ChoiceBox!;
+        AssertNoDrag(view, assigner, type);
+        _editors.Click(type);
+        WaitFor(() => type.IsDropDownOpen, "A click on the middle of the assigner's combo box didn't open its list");
+        type.IsDropDownOpen = false;
+        Render();
+
+        // A state's child: its button opens the list, the arrow next to it what it names; Add body
+        var idle = canvas.StateNode("Idle")!;
+        Reveal(view, idle);
+        var child = EditorOf(view, idle.PinNamed(BlueprintGraph.Child)!);
+        AssertNoDrag(view, idle, child.ReferenceButton!);
+        _editors.Click(child.ReferenceButton!);
+        Assert.Same(idle.PinNamed(BlueprintGraph.Child), canvas.Choices?.Pin);
+        canvas.CloseChoices();
+        Render();
+        _editors.Click(child.OpenButton!);
+        Assert.Same(look, Assert.Single(opened).Asset);
+        var bodies = idle.Sections.Count;
+        _editors.Click(Within<Button>(view, idle, button => button.DataContext is BlueprintAddBodyRowViewModel));
+        Assert.Equal(bodies + 1, canvas.StateNode("Idle")!.Sections.Count);
+    }
+
+    // Pressed in the control's middle, moved and let go of: its node stays where it is
+    private void AssertNoDrag(BehaviourEditorView view, BlueprintNodeViewModel node, Control control)
+    {
+        var place = node.Location;
+        var from = _editors.Middle(control);
+        Render();
+        _editors.Window.MouseMove(from);
+        Render();
+        _editors.Window.MouseDown(from, MouseButton.Left);
+        _editors.Window.MouseMove(from + new Vector(40, 30), RawInputModifiers.LeftMouseButton);
+        _editors.Window.MouseMove(from + new Vector(80, 60), RawInputModifiers.LeftMouseButton);
+        _editors.Window.MouseUp(from + new Vector(80, 60), MouseButton.Left);
+        Render();
+        Assert.Equal(place, node.Location);
+        if (control is ComboBox { IsDropDownOpen: true } combo)
+        {
+            combo.IsDropDownOpen = false;
+            Render();
+        }
+    }
+
+    // A click on a control of a popup (a combo box's list), whose window is its own in the headless session
+    private static void ClickInItsWindow(Control control)
+    {
+        Render();
+        var root = Assert.IsAssignableFrom<TopLevel>(control.GetVisualRoot());
+        var middle = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), root)!.Value;
+        root.MouseMove(middle);
+        Render();
+        root.MouseDown(middle, MouseButton.Left);
+        root.MouseUp(middle, MouseButton.Left);
+        Render();
     }
 }

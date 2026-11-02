@@ -144,9 +144,12 @@
             <Setter Property="Margin" Value="2,0,0,0"/>
             <Setter Property="FontSize" Value="10"/>
         </Style>
+        <!-- As wide as its box: stretched over the row, the Simple theme's check box took no press right of its box, which picked and
+             dragged the node -->
         <Style Selector="CheckBox.pinCheck">
             <Setter Property="MinHeight" Value="0"/>
             <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
         </Style>
         <Style Selector="ComboBox.pinChoices">
             <Setter Property="MinHeight" Value="0"/>

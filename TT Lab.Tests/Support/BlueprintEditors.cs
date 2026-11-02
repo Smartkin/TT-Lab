@@ -274,10 +274,12 @@ internal sealed class BlueprintEditors : IDisposable
     }
 
     // The editor in a window, its view once it's loaded and its canvas's nodes are laid out, every node's view made (the ones the canvas doesn't
-    // show are made while the UI thread is idle)
-    public BehaviourEditorView Show(BehaviourEditorViewModel editor, BehaviourEditorMode mode = BehaviourEditorMode.Both, int width = 1200, int height = 900)
+    // show are made while the UI thread is idle). The app's look puts the Simple theme's controls over the tests' Fluent ones, as TT Lab's look
+    // does: their templates differ (Simple's combo box has an arrow of its own taking presses, Fluent's hasn't)
+    public BehaviourEditorView Show(BehaviourEditorViewModel editor, BehaviourEditorMode mode = BehaviourEditorMode.Both, int width = 1200, int height = 900,
+        bool appLook = false)
     {
-        var view = ShowFirstLayout(editor, mode, width, height);
+        var view = ShowFirstLayout(editor, mode, width, height, appLook);
         WaitFor(() => view.IsLoaded);
         WaitFor(() => Containers(view).Count() == editor.Blueprint!.Items.Count && Containers(view).All(container => container.Bounds.Height > 0));
         WaitFor(() => Nodes(view).All(node => node.IsMade));
@@ -285,11 +287,17 @@ internal sealed class BlueprintEditors : IDisposable
     }
 
     // The editor in a window as the window's first layout pass leaves it
-    public BehaviourEditorView ShowFirstLayout(BehaviourEditorViewModel editor, BehaviourEditorMode mode, int width = 1200, int height = 900)
+    public BehaviourEditorView ShowFirstLayout(BehaviourEditorViewModel editor, BehaviourEditorMode mode, int width = 1200, int height = 900,
+        bool appLook = false)
     {
         editor.Mode = mode;
         _window?.Close();
         _window = new Window { Content = new ContentControl { Content = editor }, Width = width, Height = height };
+        if (appLook)
+        {
+            _window.Styles.Add(new Avalonia.Themes.Simple.SimpleTheme());
+        }
+
         _window.Show();
         return _window.GetVisualDescendants().OfType<BehaviourEditorView>().Single();
     }
