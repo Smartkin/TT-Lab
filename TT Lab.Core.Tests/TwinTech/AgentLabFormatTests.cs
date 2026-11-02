@@ -11,11 +11,13 @@ namespace TT_Lab.Tests.TwinTech;
 public class AgentLabFormatTests
 {
     // The decompiler's text of the made-up graph: a starter, packets of float, integer and an instance's float data, a completion body
-    // with values, an inverted if with a weight, a condition's parameter, an else body with its threshold and window, an object slot,
-    // [SkipFirstBody], children by name, a reserved word and a reference with a double quote. It's what the decompiler wrote before it
-    // went through AgentLabFormat but for State_3's reference: that was "a"b", a string that doesn't read, and is in single quotes
-    // since (AgentLabFormat.Reference). The round trip harness showed the retail scripts' text didn't change (the hashes of every script
-    // lossless --save-scripts writes of the three discs, before and after); this text only pins what the decompiler writes now
+    // with values, an inverted if with a weight, a condition's parameter, an else body with its threshold and window, an object slot, a
+    // first body run on completion whose stored condition isn't the completion block's, children by name, a reserved word and a reference
+    // with a double quote. It's what the decompiler wrote before it went through AgentLabFormat but for State_3's reference: that was
+    // "a"b", a string that doesn't read, and is in single quotes since (AgentLabFormat.Reference); and for State_2's first body, an if
+    // body under [SkipFirstBody] until the completion block took every first body run on completion. The round trip harness showed the
+    // retail scripts' text didn't change (the hashes of every script lossless --save-scripts writes of the three discs, before and after);
+    // this text only pins what the decompiler writes now
     private static readonly string Decompiled = """
         [StartFrom(State_1)]
         [Priority(1)]
@@ -116,9 +118,8 @@ public class AgentLabFormatTests
            }
 
            [ControlPacket(ControlPacket_2)]
-           [SkipFirstBody]
            state State_2("state") {
-              if IsCollidable() > 0.5 {
+              completion {
                  execute State_3;
               }
            }
@@ -186,15 +187,14 @@ public class AgentLabFormatTests
         }
 
         lines.Add(new FormattedLine(0, ""));
-        var firstIsCompletion = state.Bodies.Count > 0 && (state.Bodies[0].Condition == null || state.Bodies[0].Condition.IsPlainNext);
         var slot = state.UsesObjectSlot ? ((ITwinBehaviourState.ObjectBehaviourSlots)state.BehaviourIndexOrSlot).ToString() : null;
-        lines.AddRange(AgentLabFormat.StateAttributes(packet, slot, state.Interrupting, state.HasCompletionBody && !firstIsCompletion).Select(attribute => new FormattedLine(0, attribute)));
+        lines.AddRange(AgentLabFormat.StateAttributes(packet, slot, state.Interrupting).Select(attribute => new FormattedLine(0, attribute)));
         lines.Add(new FormattedLine(0, AgentLabFormat.StateHeader(AgentLabFormat.StateName(index), state.UsesObjectSlot ? null : AgentLabFormat.ChildReference(state.BehaviourIndexOrSlot, child))));
         for (var j = 0; j < state.Bodies.Count; j++)
         {
             var body = state.Bodies[j];
             var condition = body.Condition;
-            if (state.HasCompletionBody && j == 0 && condition.IsPlainNext)
+            if (state.HasCompletionBody && j == 0)
             {
                 lines.Add(new FormattedLine(1, AgentLabFormat.CompletionHead));
                 lines.AddRange(AgentLabFormat.BodyValues(condition.Threshold, condition.TimeWindow, condition.Weight, body.RestartsState, true).Select(value => new FormattedLine(2, value)));
@@ -308,8 +308,8 @@ public class AgentLabFormatTests
         Assert.Equal(("COM_X", "12", "\"state\"", (string?)null), (AgentLabFormat.ChildReference(12, "COM_X"), AgentLabFormat.ChildReference(12, null),
             AgentLabFormat.ChildReference(3, "state"), AgentLabFormat.ChildReference(AgentLabFormat.NoChild, "COM_X")));
         Assert.Equal("state S(12) {", AgentLabFormat.StateHeader("S", AgentLabFormat.ChildReference(12, null)));
-        Assert.Equal(["[ControlPacket(P)]", "[UseObjectSlot(OnTouch)]", "[Interrupting]", "[SkipFirstBody]"], AgentLabFormat.StateAttributes("P", "OnTouch", true, true));
-        Assert.Empty(AgentLabFormat.StateAttributes(null, null, false, false));
+        Assert.Equal(["[ControlPacket(P)]", "[UseObjectSlot(OnTouch)]", "[Interrupting]"], AgentLabFormat.StateAttributes("P", "OnTouch", true));
+        Assert.Empty(AgentLabFormat.StateAttributes(null, null, false));
         Assert.Equal(("State_3", "ControlPacket_3", "restart = false;"), (AgentLabFormat.StateName(3), AgentLabFormat.ControlPacketName(3), AgentLabFormat.RestartStatement(false)));
         // a line's indent is its depth's units past the one given, an empty line has none
         Assert.Equal("\tA {\r\n\r\n\t    B;\r\n", AgentLabFormat.Text([new FormattedLine(0, "A {"), new FormattedLine(3, ""), new FormattedLine(2, "B;")], "\t", "  ", "\r\n"));
@@ -331,7 +331,7 @@ public class AgentLabFormatTests
         var random = new PS2BehaviourStateBody { Condition = Condition(3, 0.25f, 1e30f, notGate: true), HasStateJump = true, JumpToState = 0 };
         var looking = new PS2BehaviourStateBody { Condition = new TwinBehaviourCondition { ConditionIndex = 40, Parameter = 2, Threshold = 0.5f, Weight = 2.0f } };
         var state1 = new PS2BehaviourState { UsesObjectSlot = true, BehaviourIndexOrSlot = 3, Bodies = [random, looking] };
-        // a first body run on completion that isn't a completion block
+        // a first body run on completion whose condition isn't the completion block's: the game never evaluates it
         var skipped = new PS2BehaviourStateBody { Condition = Condition(1, 0.5f, 2.0f), HasStateJump = true, JumpToState = 3 };
         var state2 = new PS2BehaviourState { HasCompletionBody = true, BehaviourIndexOrSlot = 9, ControlPacket = Packet(-1.0f, 0), Bodies = [skipped] };
         var state3 = new PS2BehaviourState { BehaviourIndexOrSlot = 5 };

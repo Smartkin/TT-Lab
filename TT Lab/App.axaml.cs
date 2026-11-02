@@ -31,8 +31,7 @@ internal partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
-        ComboBoxDropDowns.KeepScrollRequestsInside();
-        Styles.Add(ToolTips.FitInWindows());
+        TtLabLook.Apply(this);
     }
 
     public override void OnFrameworkInitializationCompleted()

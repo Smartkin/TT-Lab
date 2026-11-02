@@ -213,13 +213,12 @@ public class BehaviourEditsTests
     }
 
     [Fact]
-    public void ABodyGoesWithItsLinesAndAFirstOneWithSkipFirstBody()
+    public void ABodyGoesWithItsLines()
     {
         Assert.Equal(Replaced(Base, IfBody, ""), Edit(Base, script => BehaviourEdits.RemoveBody(script, "Idle", 1)));
         Assert.Equal(Replaced(Base, "      completion {\n         execute Walk;\n      }\n", ""), Edit(Base, script => BehaviourEdits.RemoveBody(script, "Idle", 0)));
-        var skipping = Replaced(Base, "   [ControlPacket(ControlPacket_1)]\n", "   [ControlPacket(ControlPacket_1)]\n   [SkipFirstBody]\n");
         Assert.Equal(Replaced(Base, "      if Random() < 0.25 {\n         SetKey({index = 1});\n         NextKey();\n         execute Idle;\n      }\n", ""),
-            Edit(skipping, script => BehaviourEdits.RemoveBody(script, "Walk", 0)));
+            Edit(Base, script => BehaviourEdits.RemoveBody(script, "Walk", 0)));
     }
 
     [Fact]
@@ -258,10 +257,9 @@ public class BehaviourEditsTests
         Assert.Equal(Replaced(Base, "      completion {\n", "      else {\n"), Edit(Base, script => BehaviourEdits.SetBodyKind(script, "Idle", 0, BodyKind.Else)));
         // 0.5 is what an else has without a statement
         Assert.Equal(Replaced(Base, "      if IsCollidable() > 0.5 {\n", "      else {\n"), Edit(Base, script => BehaviourEdits.SetBodyKind(script, "Idle", 1, BodyKind.Else)));
-        // a completion block marks the first body itself, [SkipFirstBody] goes
-        var skipping = Replaced(Base, "   [ControlPacket(ControlPacket_1)]\n", "   [ControlPacket(ControlPacket_1)]\n   [SkipFirstBody]\n");
+        // the first body made the completion block, which runs it on completion
         Assert.Equal(Replaced(Base, "      if Random() < 0.25 {\n", "      completion {\n         threshold = 0.25;\n"),
-            Edit(skipping, script => BehaviourEdits.SetBodyKind(script, "Walk", 0, BodyKind.Completion)));
+            Edit(Base, script => BehaviourEdits.SetBodyKind(script, "Walk", 0, BodyKind.Completion)));
         Assert.True(BehaviourEdits.SetBodyKind(AgentLabScript.Parse(Base), "Idle", 0, BodyKind.Completion).IsEmpty);
     }
 
@@ -410,13 +408,14 @@ public class BehaviourEditsTests
         Assert.Equal(Replaced(Base, "   [ControlPacket(ControlPacket_1)]\n", "   [ControlPacket(ControlPacket_1)]\n   [Interrupting]\n"), Edit(Base, script => BehaviourEdits.SetInterrupting(script, "Walk", true)));
         Assert.Equal(Replaced(Base, "   [Interrupting]\n", ""), Edit(Base, script => BehaviourEdits.SetInterrupting(script, "Idle", false)));
         Assert.True(BehaviourEdits.SetInterrupting(AgentLabScript.Parse(Base), "Idle", true).IsEmpty);
-        Assert.Equal(Replaced(Base, "   [Interrupting]\n", "   [Interrupting]\n   [SkipFirstBody]\n"), Edit(Base, script => BehaviourEdits.SetSkipFirstBody(script, "Idle", true)));
-        Assert.Equal(Replaced(Base, "   state Done() {\n", "   [SkipFirstBody]\n   state Done() {\n"), Edit(Base, script => BehaviourEdits.SetSkipFirstBody(script, "Done", true)));
+        Assert.Equal(Replaced(Base, "   state Done() {\n", "   [Interrupting]\n   state Done() {\n"), Edit(Base, script => BehaviourEdits.SetInterrupting(script, "Done", true)));
         // an attribute on its state's line: before what comes after it in the order, on that line
         var inline = Replaced(Base, "   [Interrupting]\n   state Idle", "   [Interrupting] state Idle");
         Assert.Equal(Replaced(inline, "   [Interrupting] state Idle", "   [UseObjectSlot(OnTouch)]\n   [Interrupting] state Idle").Replace("Idle(\"7\")", "Idle()"),
             Edit(inline, script => BehaviourEdits.SetObjectSlot(script, "Idle", "OnTouch")));
-        Assert.Equal(Replaced(inline, "   [Interrupting] state Idle", "   [Interrupting] [SkipFirstBody] state Idle"), Edit(inline, script => BehaviourEdits.SetSkipFirstBody(script, "Idle", true)));
+        var inlinePacket = Replaced(Base, "   [ControlPacket(ControlPacket_1)]\n   state Walk", "   [ControlPacket(ControlPacket_1)] state Walk");
+        Assert.Equal(Replaced(inlinePacket, "   [ControlPacket(ControlPacket_1)] state Walk", "   [ControlPacket(ControlPacket_1)] [Interrupting] state Walk"),
+            Edit(inlinePacket, script => BehaviourEdits.SetInterrupting(script, "Walk", true)));
         Assert.Equal(Replaced(inline, "   [Interrupting] state Idle", "   state Idle"), Edit(inline, script => BehaviourEdits.SetInterrupting(script, "Idle", false)));
     }
 
@@ -642,7 +641,7 @@ public class BehaviourEditsTests
                     AssertInverse(text, s => BehaviourEdits.SetChild(s, state.Name, 4321), s => SetChildAsWritten(s, state.Name, state.Child));
                 }
 
-                var completion = state.SkipFirstBody != null || state.Bodies.FirstOrDefault()?.Kind == BodyKind.Completion;
+                var completion = state.Bodies.FirstOrDefault()?.Kind == BodyKind.Completion;
                 for (var i = completion ? 1 : 0; i < state.Bodies.Count - 1; i++)
                 {
                     var from = i;

@@ -176,7 +176,7 @@ public class AgentLabCompletionTests
     [Fact]
     public void AttributesDependOnWhatTheyAreFor()
     {
-        Assert.Equal(["Interrupting", "SkipFirstBody", "UseObjectSlot", "ControlPacket"], Texts(Complete("<attribute>", "[|")));
+        Assert.Equal(["Interrupting", "UseObjectSlot", "ControlPacket"], Texts(Complete("<attribute>", "[|")));
 
         var topLevel = AgentLabCompletion.GetCompletions("[", 1, ActionDefinitions).Items;
         Assert.Equal(["StartFrom", "Priority", "GraphPriority", "GlobalIndex", "InstanceType"], Texts(topLevel));

@@ -49,9 +49,6 @@ internal sealed partial class StateCardViewModel : BlueprintItemViewModel
     private bool _isInterrupting;
 
     [Reactive]
-    private bool _skipsFirstBody;
-
-    [Reactive]
     private string? _packet;
 
     [Reactive]
@@ -149,8 +146,7 @@ internal sealed partial class StateCardViewModel : BlueprintItemViewModel
         }
 
         IsInterrupting = state.Interrupting != null;
-        SkipsFirstBody = state.SkipFirstBody != null;
-        HasChips = Child != null || IsInterrupting || SkipsFirstBody;
+        HasChips = Child != null || IsInterrupting;
         var lines = state.LeadingComments.Take(BlueprintMetrics.MaxDescriptionLines).Select(comment => comment.Text.TrimStart('/').Trim()).ToList();
         Description = lines.Count == 0 ? null : string.Join("\n", lines);
         DescriptionHeight = lines.Count * BlueprintMetrics.DescriptionLineHeight;

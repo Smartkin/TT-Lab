@@ -512,18 +512,12 @@ public sealed class BlueprintStructureEditTests : IDisposable
         Assert.True(walk.IsInterrupting);
         Assert.True(ItemOf(RightClick(view, TitleOf(view, walk)), "Interrupting").IsChecked);
 
-        // [SkipFirstBody] and a 'completion' body are the same: either keeps the other from being added
-        Choose(RightClick(view, TitleOf(view, walk)), "Skip first body");
-        Assert.True(walk.SkipsFirstBody);
-        Assert.False(ItemOf(RightClick(view, TitleOf(view, walk)), "Add the 'completion' body").IsEnabled);
-        Choose(RightClick(view, TitleOf(view, walk)), "Skip first body");
-        Assert.False(walk.SkipsFirstBody);
+        // The 'completion' body goes first, a state has one at most
         Choose(RightClick(view, TitleOf(view, walk)), "Add the 'completion' body");
         Assert.Equal("completion", walk.Rows[0].Head.Text);
         var menu = RightClick(view, TitleOf(view, walk));
         Assert.False(ItemOf(menu, "Add the 'completion' body").IsEnabled);
-        Assert.False(ItemOf(menu, "Skip first body").IsEnabled);
-        Assert.True(ItemOf(menu, "Skip first body").IsChecked);
+        Assert.DoesNotContain("Skip first body", menu.ItemsSource!.OfType<MenuItem>().Select(item => item.Header as string));
         menu.Close();
 
         Choose(RightClick(view, TitleOf(view, walk)), "Add an 'if' body...");
@@ -540,13 +534,10 @@ public sealed class BlueprintStructureEditTests : IDisposable
 
         var state = AgentLabScript.Parse(session.Text).Behaviour!.FindState("Walk")!;
         Assert.NotNull(state.Interrupting);
-        Assert.Null(state.SkipFirstBody);
         Assert.Equal([BodyKind.Completion, BodyKind.Else, BodyKind.If], state.Bodies.Select(body => body.Kind));
         Assert.Equal([
             "Made Walk the start state",
             "Made Walk interrupting",
-            "Made the first body of Walk run on completion",
-            "Made the first body of Walk a body like the others",
             "Added a completion body to Walk",
             "Added an if body to Walk"
         ], StepNames(document.History));

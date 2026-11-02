@@ -241,7 +241,6 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
                                              // Three
                                              // Four
                                              [ControlPacket(P)]
-                                             [SkipFirstBody]
                                              state Full(COM_X) {
                                                 if IsCollidable() > 0.5 {
                                                    DestroyMe();

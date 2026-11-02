@@ -35,9 +35,6 @@ public sealed class StateSyntax
                 case AttributeKind.Interrupting:
                     Interrupting = attribute;
                     break;
-                case AttributeKind.SkipFirstBody:
-                    SkipFirstBody = attribute;
-                    break;
             }
         }
     }
@@ -102,11 +99,6 @@ public sealed class StateSyntax
     /// [Interrupting], null when the state isn't
     /// </summary>
     public AttributeSyntax Interrupting { get; }
-
-    /// <summary>
-    /// [SkipFirstBody], null when the state doesn't
-    /// </summary>
-    public AttributeSyntax SkipFirstBody { get; }
 
     /// <summary>
     /// The bodies in their order, none when the state ends the behaviour
