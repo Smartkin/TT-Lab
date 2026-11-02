@@ -108,12 +108,6 @@ public static class AgentLabFormat
     public const string InterruptingAttribute = "[Interrupting]";
 
     /// <summary>
-    /// The attribute making a state's first body run only when its control packet or child behaviour finishes, for a first body that
-    /// can't be written as a completion block
-    /// </summary>
-    public const string SkipFirstBodyAttribute = "[SkipFirstBody]";
-
-    /// <summary>
     /// The head of a control packet's settings block
     /// </summary>
     public const string SettingsHead = "settings {";

@@ -93,7 +93,6 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         Visitors.Add(typeof(ControlPacketAttributeNode), VisitControlPacketAttribute);
         Visitors.Add(typeof(InterruptingAttributeNode), VisitNoop);
         Visitors.Add(typeof(TaggedLiteralNode), VisitTaggedLiteral);
-        Visitors.Add(typeof(SkipFirstBodyAttributeNode), VisitNoop);
         Visitors.Add(typeof(StateExecuteNode), VisitStateExecute);
         Visitors.Add(typeof(ControlPacketListNode), VisitControlPacketList);
         Visitors.Add(typeof(ControlPacketNode), VisitControlPacket);
@@ -283,7 +282,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
         for (var i = 0; i < attributes.Count; i++)
         {
             var attribute = attributes[i];
-            if (attribute is not (InterruptingAttributeNode or SkipFirstBodyAttributeNode or UseObjectSlotAttributeNode or ControlPacketAttributeNode))
+            if (attribute is not (InterruptingAttributeNode or UseObjectSlotAttributeNode or ControlPacketAttributeNode))
             {
                 Warn($"A state takes no {AttributeName(attribute)}, it's left out", attribute);
             }

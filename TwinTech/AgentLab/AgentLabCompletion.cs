@@ -400,7 +400,7 @@ public static class AgentLabCompletion
 
     private static readonly string[] BehaviourAttributes = { "StartFrom", "Priority", "GraphPriority" };
     private static readonly string[] LibraryAttributes = { "GlobalIndex", "InstanceType" };
-    private static readonly string[] StateAttributes = { "Interrupting", "SkipFirstBody", "UseObjectSlot", "ControlPacket" };
+    private static readonly string[] StateAttributes = { "Interrupting", "UseObjectSlot", "ControlPacket" };
     private static readonly HashSet<string> StarterNames = new() { "AssignType", "AssignLocality", "AssignStatus", "AssignPreference", "RefListIndex" };
     private static readonly HashSet<string> AttributeEnums = new() { "ObjectBehaviourSlot", "InstanceType" };
 
@@ -599,7 +599,6 @@ public static class AgentLabCompletion
         ["Priority"] = "[Priority(n)] the starter's priority: a behaviour started with a higher one takes over a running one",
         ["GraphPriority"] = "[GraphPriority(n)] the graph's own priority (0, 1 or 3)",
         ["Interrupting"] = "[Interrupting] the state's conditions keep being evaluated while its child behaviour runs, a passing body ends it",
-        ["SkipFirstBody"] = "[SkipFirstBody] the first body is the completion body (the same as writing completion { })",
         ["UseObjectSlot"] = "[UseObjectSlot(Slot)] the child behaviour is the one the object has in that event slot",
         ["ControlPacket"] = "[ControlPacket(Name)] the state moves the object the way the packet says while it lasts",
         ["GlobalIndex"] = "[GlobalIndex(n)] index of the library in the game's global storage",

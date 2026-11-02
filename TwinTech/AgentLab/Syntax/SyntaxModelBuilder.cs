@@ -243,7 +243,6 @@ internal sealed class SyntaxModelBuilder
             ControlPacketAttributeNode packet => Attribute(AttributeKind.ControlPacket, node, Of(packet.Token)),
             UseObjectSlotAttributeNode slot => Attribute(AttributeKind.UseObjectSlot, node, slot.SlotName.Span),
             InterruptingAttributeNode => Attribute(AttributeKind.Interrupting, node, null),
-            SkipFirstBodyAttributeNode => Attribute(AttributeKind.SkipFirstBody, node, null),
             GlobalIndexAttributeNode globalIndex => Attribute(AttributeKind.GlobalIndex, node, globalIndex.Index.Span),
             InstanceTypeAttributeNode instanceType => Attribute(AttributeKind.InstanceType, node, instanceType.Key.Span),
             _ => throw new InvalidOperationException($"The syntax model has no attribute of {node.GetType().Name}")

@@ -64,10 +64,8 @@ internal sealed partial class StateCardViewModel
         }
     }
 
-    // Its first body runs on completion: the 'completion' body or [SkipFirstBody], the same bit of the state
-    public bool HasCompletionBody => SkipsFirstBody || StartsWithCompletion;
-
-    private bool StartsWithCompletion => Rows.Count > 0 && Rows[0].Kind == BodyKind.Completion;
+    // Its first body is the 'completion' body, run on completion
+    public bool HasCompletionBody => Rows.Count > 0 && Rows[0].Kind == BodyKind.Completion;
 
     // The control packet's editor is shown under its line
     public bool IsPacketExpanded
@@ -151,8 +149,6 @@ internal sealed partial class StateCardViewModel
     public void SetRestart(int index, bool restart) => Edit(state => script => BehaviourEdits.SetRestart(script, state, index, restart));
 
     public void SetInterrupting(bool interrupting) => Edit(state => script => BehaviourEdits.SetInterrupting(script, state, interrupting));
-
-    public void SetSkipFirstBody(bool skip) => Edit(state => script => BehaviourEdits.SetSkipFirstBody(script, state, skip));
 
     /// <summary>
     /// What the child behaviour picker offers: no child, the behaviours the graph's scripts can name (what the code editor suggests in a state's
@@ -285,21 +281,12 @@ internal sealed partial class StateCardViewModel
             new("Add the 'completion' body", () => AddBody(BodyKind.Completion))
             {
                 IsEnabled = !HasCompletionBody,
-                ToolTip = SkipsFirstBody ? "[SkipFirstBody]: the first body runs on completion already"
-                    : StartsWithCompletion ? "The state has its 'completion' body"
-                    : "The first body, run when the control packet or child behaviour finishes"
+                ToolTip = HasCompletionBody ? "The state has its 'completion' body" : "The first body, run when the control packet or child behaviour finishes"
             },
             null,
             new("Interrupting", () => SetInterrupting(!IsInterrupting))
             {
                 IsChecked = IsInterrupting, ToolTip = "The conditions are evaluated while the child behaviour runs, a passing body ends it"
-            },
-            new("Skip first body", () => SetSkipFirstBody(!SkipsFirstBody))
-            {
-                IsChecked = HasCompletionBody,
-                IsEnabled = !StartsWithCompletion,
-                ToolTip = StartsWithCompletion ? "Its first body is the 'completion' body, which only runs when the control packet or child behaviour finishes"
-                    : "The first body only runs when the control packet or child behaviour finishes"
             },
             new("Child behaviour...", () => IsPickingChild = true) { ToolTip = "The behaviour or object slot the state runs as its child" },
             null

@@ -698,8 +698,9 @@ public class AgentLabParser : IDisposable
                 break;
             case AgentLabToken.TokenType.NonBlocking:
                 throw Error("[NonBlocking] was renamed, write [Interrupting]");
-            case AgentLabToken.TokenType.Interrupting:
             case AgentLabToken.TokenType.SkipFirstBody:
+                throw Error("[SkipFirstBody] is gone: write the state's first body as completion { ... }");
+            case AgentLabToken.TokenType.Interrupting:
             case AgentLabToken.TokenType.UseObjectSlot:
             case AgentLabToken.TokenType.ControlPacket:
                 node = StateAttribute();
@@ -1517,10 +1518,6 @@ public class AgentLabParser : IDisposable
             case AgentLabToken.TokenType.Interrupting:
                 EatToken(AgentLabToken.TokenType.Interrupting);
                 attribute = new InterruptingAttributeNode();
-                break;
-            case AgentLabToken.TokenType.SkipFirstBody:
-                EatToken(AgentLabToken.TokenType.SkipFirstBody);
-                attribute = new SkipFirstBodyAttributeNode();
                 break;
             case AgentLabToken.TokenType.UseObjectSlot:
                 attribute = UseObjectSlot();

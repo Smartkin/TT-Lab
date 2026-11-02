@@ -339,6 +339,7 @@ public class AgentLabTests
     [Theory]
     [InlineData("   [Interrupting]\n", "   [NonBlocking]\n", 4, 5, "[NonBlocking] was renamed, write [Interrupting]")]
     [InlineData("   [Interrupting]\n", "   [Unknown(0x40)]\n   [Interrupting]\n", 4, 5, "[Unknown(n)] held state bits the game never reads, remove it")]
+    [InlineData("   [Interrupting]\n", "   [Interrupting]\n   [SkipFirstBody]\n", 5, 5, "[SkipFirstBody] is gone: write the state's first body as completion { ... }")]
     [InlineData("if Else() > 0.5", "if Else() >= 0.5", 6, 17, "Write >, the game only compares greater than")]
     [InlineData("if Else() > 0.5", "if Else() <= 0.5", 6, 17, "Write <, the game only compares less than")]
     [InlineData("window = 0;", "interval = 0;", 7, 10, "interval was renamed, write window")]
@@ -715,7 +716,8 @@ public class AgentLabTests
         Assert.False(result.CompilerStatus.IsError, result.CompilerStatus.Message + "\n" + script);
         var compiled = result.Get<ITwinBehaviourGraph>();
         compiled.SetID(12);
-        // What the bytes are with the conditions the game never evaluates made the completion block's, and the bit of no body left out
+        // The bytes with the conditions the game never evaluates made the completion block's (their threshold, window and weight kept), and
+        // the bit of no body left out
         foreach (var state in read.ScriptStates.Take(conditions.Length))
         {
             var condition = state.Bodies[0].Condition;
@@ -725,8 +727,6 @@ public class AgentLabTests
         read.ScriptStates.Last().HasCompletionBody = false;
         read.SetID(12);
         Assert.Equal(Bytes(read), Bytes(compiled));
-        Assert.Equal(conditions.Select(condition => (condition.Threshold, condition.TimeWindow, condition.Weight)),
-            compiled.ScriptStates.Take(conditions.Length).Select(state => (state.Bodies[0].Condition.Threshold, state.Bodies[0].Condition.TimeWindow, state.Bodies[0].Condition.Weight)));
     }
 
     // DoAnimation is (flags, tfloat, tfloat, tfloat, float, slots): tagged values are a literal of their type or Prop(index) of the instance's properties
