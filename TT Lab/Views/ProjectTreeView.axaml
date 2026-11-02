@@ -112,6 +112,11 @@
                                 ToolTip.Tip="{Binding RowTip}">
                             <TextBlock Text="Overridden" FontSize="10" Foreground="Black"/>
                         </Border>
+                        <!-- What the project added to one of the game's chunks -->
+                        <Border x:Name="AddedBadge" IsVisible="{Binding IsAddition}" Background="#FF7FD18B" CornerRadius="3" Margin="6,0,0,0" Padding="4,0" VerticalAlignment="Center"
+                                ToolTip.Tip="{Binding RowTip}">
+                            <TextBlock Text="Added" FontSize="10" Foreground="Black"/>
+                        </Border>
                     </StackPanel>
                     </Border>
                 </TreeDataTemplate>

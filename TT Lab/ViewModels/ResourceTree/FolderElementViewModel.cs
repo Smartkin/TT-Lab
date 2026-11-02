@@ -50,7 +50,7 @@ internal class FolderElementViewModel : ResourceTreeElementViewModel
     /// <summary>
     /// A chunk's row's group of the instances taken out of it, none while there's none
     /// </summary>
-    internal TakenOutGroupViewModel? TakenOut { get; private set; }
+    internal TakenOutGroupViewModel? TakenOut { get; private protected set; }
 
     // A group of what's taken out of the chunk while there's any, made again when that changes
     internal void RefreshTakenOut(IReadOnlyList<IAsset>? takenOut = null)

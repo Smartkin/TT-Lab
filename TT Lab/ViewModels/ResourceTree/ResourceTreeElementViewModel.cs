@@ -552,6 +552,19 @@ internal async void StartDeletingAsset()
     internal bool IsTakenOut => ChunkTakeOut.IsTakenOut(_asset);
 
     /// <summary>
+    /// What the project added to one of the game's or a mod's chunks: an asset of its own package extending the chunk's
+    /// </summary>
+    internal bool IsAddition => AddedTo != null;
+
+    private LevelChunk? AddedTo => _asset is { Extends: not null, IsInternal: false } && ProjectContext.Current?.BasePackage?.URI == _asset.Package ? LevelChunk.Owning(_asset) : null;
+
+    /// <summary>
+    /// A row of the project's package's listing of what it changed of the other packages (<see cref="OverridesListing"/>), the listing's own
+    /// for an asset the tree has a row of elsewhere
+    /// </summary>
+    internal virtual bool IsOverrideListing => false;
+
+    /// <summary>
     /// The row's tooltip: what the game's packages being read-only and the project's overrides make of the asset
     /// </summary>
     internal string? RowTip
@@ -577,6 +590,11 @@ internal async void StartDeletingAsset()
                 lines.Add($"Overridden in {project}: {OverrideMarks.Describe(kinds)}");
             }
 
+            if (AddedTo is { } addedTo)
+            {
+                lines.Add($"Added to {addedTo.Alias} in {project}");
+            }
+
             if (IsTakenOut && LevelChunk.Owning(_asset) is { } chunk)
             {
                 lines.Add($"Taken out of {chunk.Alias}: Put back puts it among its resources again");
@@ -598,9 +616,12 @@ internal async void StartDeletingAsset()
             .Select(layer => project.LoadedMods.FirstOrDefault(mod => mod.Id == layer.Layer.Name)?.Manifest.Name ?? layer.Layer.Name).Distinct().ToList();
     }
 
-    // What the project's overrides make of the row changed (OverrideStore.LayerChanged, through the tree's controller)
+    // What the project's overrides make of the row changed (OverrideStore.LayerChanged, through the tree's controller): its name too, which
+    // reverting puts back
     internal virtual void RefreshMarks()
     {
+        NotifyOfPropertyChange(nameof(Alias));
+        NotifyOfPropertyChange(nameof(IsAddition));
         NotifyOfPropertyChange(nameof(IsReadOnlyPackageAsset));
         NotifyOfPropertyChange(nameof(ShowsLock));
         NotifyOfPropertyChange(nameof(LockText));

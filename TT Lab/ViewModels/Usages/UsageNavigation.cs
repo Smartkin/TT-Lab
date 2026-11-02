@@ -29,9 +29,40 @@ internal static class UsageNavigation
             return;
         }
 
-        if (Editors is not { } editors)
+        if (await OpenEditorOfAsync(asset) is not var (document, root))
         {
             return;
+        }
+
+        var node = NodeAt(root, asset, row.Usage.Location) ?? root;
+        if (document.DocumentModel is LevelChunk)
+        {
+            document.OpenInspector(root, node);
+            return;
+        }
+
+        document.Root.Reveal(node);
+    }
+
+    /// <summary>
+    /// Opens a level chunk's resource in its chunk's scene inspecting it (the project tree's listing of the project's changes), the startup
+    /// chunk's in its own editor
+    /// </summary>
+    public static async Task OpenInspectingAsync(IAsset asset)
+    {
+        if (await OpenEditorOfAsync(asset) is var (document, root) && document.DocumentModel is LevelChunk && asset is not LevelChunk)
+        {
+            document.OpenInspector(root);
+        }
+    }
+
+    // The editor of the asset opened, a level chunk's resource's chunk's scene, and the asset's node in it once it's loaded: none when it
+    // doesn't load or the chunk doesn't list the resource
+    private static async Task<(DocumentViewModel Document, PropertyNode Root)?> OpenEditorOfAsync(IAsset asset)
+    {
+        if (Editors is not { } editors)
+        {
+            return null;
         }
 
         // A level chunk's resources are edited in its scene, the startup chunk's in their own editors
@@ -47,23 +78,11 @@ internal static class UsageNavigation
 
         if (await LoadedDocumentOf(editors, opened) is not { } document)
         {
-            return;
+            return null;
         }
 
         var root = opened == asset ? document.PropertyGraph.Root : document.FindChunkResource(asset.URI);
-        if (root == null)
-        {
-            return;
-        }
-
-        var node = NodeAt(root, asset, row.Usage.Location) ?? root;
-        if (document.DocumentModel is LevelChunk)
-        {
-            document.OpenInspector(root, node);
-            return;
-        }
-
-        document.Root.Reveal(node);
+        return root == null ? null : (document, root);
     }
 
     private static async Task<DocumentViewModel?> LoadedDocumentOf(EditorsViewModel editors, IAsset asset)
