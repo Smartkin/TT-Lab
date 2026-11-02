@@ -150,6 +150,28 @@ public sealed class BlueprintViewTests(ITestOutputHelper output) : IDisposable
         WaitFor(() => DrawnWires(view).Count == canvas.Connections.Count, "Framing every node didn't draw every wire");
     }
 
+    // The wires go under the nodes: where one passes under a node, a press there is the node's
+    [AvaloniaFact]
+    public void TheWiresGoUnderTheNodes()
+    {
+        var script = Guard();
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var view = _editors.Show(editor, BehaviourEditorMode.Blueprint, 1600, 1000);
+        var canvas = editor.Blueprint!;
+        var wire = canvas.Connections.First(connection => connection.IsFlow);
+        var point = _editors.WirePoint(view, wire);
+        var canvasView = view.Blueprint.Editor;
+        var onCanvas = canvasView.ViewportLocation + _editors.Window.TranslatePoint(point, canvasView)!.Value / canvasView.ViewportZoom;
+
+        var node = canvas.Nodes.First(candidate => candidate.Kind == BlueprintNodeKind.Command && candidate != wire.From.Node && candidate != wire.To.Node);
+        node.Location = new Point(onCanvas.X - 40, onCanvas.Y - 12);
+        WaitFor(() => Nodes(view).Single(lazy => lazy.Node == node).IsMade);
+        Render();
+
+        var hit = _editors.Window.InputHitTest(point) as Visual;
+        Assert.True(hit != null && ContainerOf(view, node).IsVisualAncestorOf(hit), $"A press where {wire} passes under {node} hit {hit}");
+    }
+
     // A const's wire the code made into a pin of another type (an integer const where a float goes, which the compiler takes) is shown dashed,
     // why in its tooltip; the canvas makes no such wire
     [AvaloniaFact]

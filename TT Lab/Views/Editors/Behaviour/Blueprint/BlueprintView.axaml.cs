@@ -66,6 +66,15 @@ internal partial class BlueprintView : UserControl
         };
         // Wires' ends move with their nodes, which a layout pass places (a node moved, made or shown anew)
         Editor.LayoutUpdated += (_, _) => ShowWires();
+        // The wires go under the nodes: drawn over them (where Nodify's template puts them, its theme's style meaning to put them under
+        // doesn't reach the part, nor does a style of ours) they crossed headers and pins and took the presses meant for the pins under them
+        Editor.TemplateApplied += (_, e) =>
+        {
+            if (e.NameScope.Find<Control>("PART_ConnectionsHost") is { } wires)
+            {
+                wires.ZIndex = -1;
+            }
+        };
         Minimap.Zoom += (zoom, at) => Editor.ZoomAtPosition(zoom, at);
         // The canvas's keys (Fit, Home, F2, Delete, Ctrl+D) reach it once a click anywhere in it gave it the focus. They're no key bindings:
         // Avalonia hands those a key before the focused element, and Delete, F2 and Home typed into a name or a value took nodes out
@@ -355,6 +364,7 @@ internal partial class BlueprintView : UserControl
         {
             _rightPressedAt = e.GetPosition(this);
         }
+
 
         if (_canvas != null)
         {

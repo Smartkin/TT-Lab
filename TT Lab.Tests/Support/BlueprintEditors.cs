@@ -380,6 +380,26 @@ internal sealed class BlueprintEditors : IDisposable
         Render();
     }
 
+    // A point of the window where a click hits the wire, not a node over it (the wires go under the nodes): along its curve from its middle
+    public Point WirePoint(Visual view, BlueprintWireViewModel wire)
+    {
+        Render();
+        var connection = view.GetVisualDescendants().OfType<Connection>().Single(control => control.DataContext == wire);
+        var shape = connection.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Shape>().First();
+        var geometry = shape.RenderedGeometry ?? throw new InvalidOperationException($"{wire} isn't drawn");
+        for (var i = 0; i <= 18; i++)
+        {
+            var fraction = 0.5 + (i % 2 == 0 ? 1 : -1) * (i / 2) * 0.05;
+            if (geometry.TryGetPointAtDistance(geometry.ContourLength * fraction, out var point) && shape.TranslatePoint(point, Window) is { } at &&
+                Window.InputHitTest(at) is Visual hit && (hit == connection || connection.IsVisualAncestorOf(hit)))
+            {
+                return at;
+            }
+        }
+
+        throw new InvalidOperationException($"No point of {wire} hits it");
+    }
+
     // A place of the canvas with room below and right of it, away from the nodes, frames, notes and the minimap, in the window
     public Point EmptyPlace(BehaviourEditorView view, double width = 40, double height = 40)
     {

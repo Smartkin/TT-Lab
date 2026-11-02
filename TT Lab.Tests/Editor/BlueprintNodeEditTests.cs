@@ -353,10 +353,9 @@ public sealed class BlueprintNodeEditTests : IDisposable
         Assert.Equal(1, Steps(document.History));
         Assert.False(next.IsConnected);
 
-        // The wire of Walk's body back to Idle, clicked halfway: the middle of its ends is on its curve
+        // The wire of Walk's body back to Idle, clicked where no node is over it
         var wire = canvas.Connections.Single(connection => connection.From.Node == walk && connection.To == idle.HeaderInput);
-        var middle = new Point((wire.From.Anchor.X + wire.To.Anchor.X) / 2, (wire.From.Anchor.Y + wire.To.Anchor.Y) / 2);
-        _editors.ClickAt(_editors.WindowPointOf(view, middle), modifiers: RawInputModifiers.Alt);
+        _editors.ClickAt(_editors.WirePoint(view, wire), modifiers: RawInputModifiers.Alt);
         Assert.Equal(2, Steps(document.History));
         Assert.Equal(Script.Replace("         execute Walk;\n", string.Empty).Replace("         ClearTrail();\n         execute Idle;\n", "         ClearTrail();\n"), session.Text);
         document.History.Undo();
