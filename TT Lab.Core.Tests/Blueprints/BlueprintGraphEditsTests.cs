@@ -225,6 +225,11 @@ public sealed class BlueprintGraphEditsTests
         Assert.Equal(Placed().Node(BlueprintNodeKey.Const("SPEED"))!.Place, renamed.Layout.PositionOf(BlueprintNodeKey.Const("VELOCITY")));
         Assert.Equal("3", ValueSites.TextOf(Delete(graph, [BlueprintNodeKey.Const("COUNT")]).ScriptAfter(graph), ValueSite.OfConditionParameter("Walk", 0)));
 
+        // One of an operation is written out in parentheses
+        var sum = BlueprintGraph.Of(BlueprintScripts.Parse(BlueprintScripts.Graph.Replace("const COUNT = 3;", "const COUNT = 1 + 2;")));
+        Assert.Contains("CounterValue((1 + 2))", Delete(sum, [BlueprintNodeKey.Const("COUNT")]).ScriptAfter(sum).Text);
+        Assert.Contains("CounterValue((1 + 2))", Unwire(sum, Out(BlueprintNodeKey.Const("COUNT"))).ScriptAfter(sum).Text);
+
         // A value of another kind than its uses take is refused, saying where
         Assert.StartsWith("COUNT can't be 2.5, where it's used: ",
             Assert.Throws<AgentLabEditException>(() => SetValue(graph, Pin(BlueprintNodeKey.Const("COUNT"), BlueprintGraph.ConstValue), "2.5")).Message);

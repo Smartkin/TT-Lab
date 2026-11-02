@@ -506,6 +506,27 @@ public class BehaviourNodeEditsTests
         Assert.Throws<ArgumentException>(() => rename.Then(window));
     }
 
+    // A const of an operation written out where it's used is the operation in parentheses, which compiles to what the const did
+    [Fact]
+    public void AConstOfAnOperationIsWrittenOutInParentheses()
+    {
+        var text = Replaced(Replaced(Replaced(Replaced(Replaced(Base, "   const COUNT = 3;\n", "   const COUNT = 1 + 2;\n   const HALF = 0.25 + 0.25;\n"),
+                    "SetKey({index = 1});", "SetKey({index = COUNT});"), "RefListIndex = 3;", "RefListIndex = COUNT;"), "MoveSpeed = 2.5;", "MoveSpeed = HALF;"),
+            "         window = 0.2;\n", "         window = HALF;\n");
+        var script = Parse(text);
+        Assert.False(AgentLabCompiler.Diagnose(script.Text, Definitions).HasErrors);
+        var withConsts = Compiled(script.Text);
+
+        var removed = Changed(BehaviourEdits.RemoveConst(Parse(Changed(BehaviourEdits.RemoveConst(script, "COUNT"))), "HALF"));
+        Assert.Contains("CounterValue((1 + 2))", removed);
+        Assert.Contains("SetKey({index = (1 + 2)});", removed);
+        Assert.Contains("RefListIndex = (1 + 2);", removed);
+        Assert.Contains("MoveSpeed = (0.25 + 0.25);", removed);
+        Assert.Contains("window = (0.25 + 0.25);", removed);
+        Assert.Equal(withConsts, Compiled(removed));
+        Assert.Contains("CounterValue((1 + 2))", Changed(BehaviourEdits.WriteConstValue(script, ValueSite.OfConditionParameter("Walk", 0))));
+    }
+
     // A const's value goes everywhere the const is used: another kind of value is refused naming the first use the compiler refuses it at
     [Fact]
     public void AConstsValueStaysOneItsUsesTake()

@@ -445,17 +445,15 @@ public static partial class BehaviourEdits
     private static string ConstValueFor(ConstSyntax constant, ValueSlot slot)
     {
         var value = constant.ValueText.Trim();
-        if (slot == null)
-        {
-            return value;
-        }
-
-        if (TaggedLiteral.Match(value) is { Success: true } tagged && TagOf(tagged.Groups[1].Value) == slot.Kind && slot.PropertyForm == AgentLabPropertyForm.Prop)
+        if (slot != null && TaggedLiteral.Match(value) is { Success: true } tagged && TagOf(tagged.Groups[1].Value) == slot.Kind &&
+            slot.PropertyForm == AgentLabPropertyForm.Prop)
         {
             value = tagged.Groups[2].Value;
         }
 
-        return slot.Format(value, out _) ?? value;
+        // An operation goes where a value does in parentheses
+        var formatted = slot == null || slot.Kind == AgentLabValueKind.Expression ? null : slot.Format(value, out _);
+        return formatted ?? (IsOneWord(value) ? value : $"({value})");
     }
 
     private static AgentLabValueKind? TagOf(string tag)
