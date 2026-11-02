@@ -600,6 +600,20 @@ public class BehaviourNodeEditsTests
         Assert.Equal("2.0", Written(plain, "2"));
     }
 
+    // What a new command or condition writes compiles, in both versions
+    [Theory]
+    [InlineData("ActionDefinitionsPs2.lab")]
+    [InlineData("ActionDefinitionsXbox.lab")]
+    public void NewCommandsAndConditionsCompile(string definitions)
+    {
+        var all = AgentLabDefinitions.Of(definitions);
+        var failures = all.Commands.Select(command => (command.NewText, Text: $"behaviour TEST {{\n   state A() {{\n      else {{\n         {command.NewText}\n      }}\n   }}\n}}\n"))
+            .Concat(all.Conditions.Select(condition => (NewText: condition.NewCall, Text: $"behaviour TEST {{\n   state A() {{\n      if {condition.NewCall} > 0.5 {{\n      }}\n   }}\n}}\n")))
+            .Select(made => (made.NewText, Diagnosed: AgentLabCompiler.Diagnose(made.Text, definitions)))
+            .Where(made => made.Diagnosed.HasErrors).Select(made => $"{made.NewText}: {made.Diagnosed.FirstError!.Message}").ToList();
+        Assert.Empty(failures);
+    }
+
     // An element kept outside of the script with its lines: the comment lines above it and its trailing comment, put back where it goes
     [Fact]
     public void AnElementsLinesKeepItsComments()
