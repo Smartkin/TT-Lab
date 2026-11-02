@@ -5,6 +5,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives.PopupPositioning;
@@ -34,6 +35,7 @@ internal partial class BlueprintView : UserControl
     // Connection.GetBezierControlPoints), with its arrow and stroke a little more every way
     private const double WireReach = 100;
     private const double WireMargin = 32;
+    private static readonly PropertyInfo? CaptureWithin = typeof(NodifyEditor).GetProperty(nameof(NodifyEditor.IsMouseCaptureWithin));
 
     // The nodes whose views aren't made yet (LazyNode)
     private readonly List<LazyNode> _unmade = [];
@@ -365,6 +367,7 @@ internal partial class BlueprintView : UserControl
             _rightPressedAt = e.GetPosition(this);
         }
 
+        ForgetStaleCapture(point.Properties);
 
         if (_canvas != null)
         {
@@ -380,6 +383,21 @@ internal partial class BlueprintView : UserControl
         if (!IsKeyboardFocusWithin || IsTyping(TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement()))
         {
             Focus();
+        }
+    }
+
+    // Nodify's editor keeps the press's capture to itself while one of its parts holds the pointer (IsMouseCaptureWithin), which only that
+    // part sets back as it lets go: a wire or connector an edit took out of the canvas during its press or drag (Alt and a click, a command
+    // made loose or moved by its output) never does, and the editor took no press of its own again (no panning, no rubber band) until a
+    // node's press set it back. A press of the first button held starts a gesture, nothing of Nodify's holds the pointer then. The setter is
+    // internal: recheck it after updating Nodify
+    private void ForgetStaleCapture(PointerPointProperties properties)
+    {
+        var held = (properties.IsLeftButtonPressed ? 1 : 0) + (properties.IsRightButtonPressed ? 1 : 0) + (properties.IsMiddleButtonPressed ? 1 : 0) +
+                   (properties.IsXButton1Pressed ? 1 : 0) + (properties.IsXButton2Pressed ? 1 : 0);
+        if (held == 1 && Editor.IsMouseCaptureWithin)
+        {
+            CaptureWithin?.SetValue(Editor, false);
         }
     }
 

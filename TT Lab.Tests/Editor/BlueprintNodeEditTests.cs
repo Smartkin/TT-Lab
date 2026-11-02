@@ -434,6 +434,76 @@ public sealed class BlueprintNodeEditTests : IDisposable
         Assert.StartsWith("Rewired", document.History.Current.Description);
     }
 
+    // A gesture whose edit takes the pin or wire it started on out of the canvas (Alt and a click on a wire or a command's output, a loose
+    // command wired in by its output, a command moved by its output, a command's wire picked up with Ctrl) leaves the canvas taking presses:
+    // a drag with the right button still moves what it shows
+    [AvaloniaFact]
+    public void TheCanvasPansAfterGesturesThatTakeTheirPartAway()
+    {
+        var (_, session, view, canvas) = Show(Script);
+        var idle = canvas.StateNode("Idle")!;
+        var walk = canvas.StateNode("Walk")!;
+        Reveal(view, idle, walk);
+        AssertPans(view);
+
+        // Alt and a click on a wire
+        var wire = canvas.Connections.Single(connection => connection.From.Node == walk && connection.To == idle.HeaderInput);
+        Reveal(view, idle, walk);
+        _editors.ClickAt(_editors.WirePoint(view, wire), modifiers: RawInputModifiers.Alt);
+        Assert.DoesNotContain(wire, canvas.Connections);
+        AssertPans(view);
+
+        // Alt and a click on a command's output: the command loose
+        var move = canvas.Nodes.Single(node => node.Title == "NowMoveForwards");
+        Reveal(view, move, idle);
+        _editors.Click(ConnectorOf(view, move.HeaderOutput!), modifiers: RawInputModifiers.Alt);
+        var loose = canvas.Nodes.Single(node => node.Title == "NowMoveForwards");
+        Assert.True(loose.IsLoose);
+        AssertPans(view);
+
+        // A command's wire picked up by its output with Ctrl and moved to the loose command's: NextKey loose, NowMoveForwards in its place
+        var nextKey = canvas.Nodes.Single(node => node.Title == "NextKey");
+        Reveal(view, nextKey, loose);
+        _editors.DragWire(view, nextKey.HeaderOutput!, PinPoint(view, loose.HeaderOutput!), RawInputModifiers.Control);
+        Assert.Contains("      if IsCollidable() > 0.5 {\n         NowMoveForwards(1.0);\n         execute Walk;", session.Text);
+        nextKey = canvas.Nodes.Single(node => node.Title == "NextKey");
+        Assert.True(nextKey.IsLoose);
+        AssertPans(view);
+
+        // The loose command wired in by its output
+        Reveal(view, nextKey, walk);
+        _editors.DragWire(view, nextKey.HeaderOutput!, PinPoint(view, EmptyCommandPin(walk)));
+        Assert.Contains("         ClearTrail();\n         NextKey();\n", session.Text);
+        AssertPans(view);
+
+        // A command moved by its output
+        var clear = canvas.Nodes.Single(node => node.Title == "ClearTrail");
+        Reveal(view, clear, idle);
+        _editors.DragWire(view, clear.HeaderOutput!, PinPoint(view, EmptyCommandPin(idle)));
+        Assert.Contains("         NowMoveForwards(1.0);\n         ClearTrail();\n         execute Walk;", session.Text);
+        AssertPans(view);
+
+        static BlueprintPinViewModel EmptyCommandPin(BlueprintNodeViewModel state) =>
+            state.Pins.First(pin => pin.Pin.IsEmptySlot && pin.Type == BlueprintPinType.Command && !pin.Pin.IsFolded);
+    }
+
+    // A drag with the right button over an empty place moves what the canvas shows
+    private void AssertPans(BehaviourEditorView view)
+    {
+        var editor = view.Blueprint.Editor;
+        var before = editor.ViewportLocation;
+        var from = _editors.EmptyPlace(view, 120, 80);
+        var to = from + new Vector(60, 40);
+        _editors.Window.MouseMove(from);
+        Render();
+        _editors.Window.MouseDown(from, MouseButton.Right);
+        _editors.Window.MouseMove(from + new Vector(30, 20));
+        _editors.Window.MouseMove(to);
+        _editors.Window.MouseUp(to, MouseButton.Right);
+        Render();
+        Assert.True(before != editor.ViewportLocation, "A drag with the right button didn't move what the canvas shows");
+    }
+
     // A pin's menu makes a const of its value, named after it and wired into it, one step; a node unfolded shows every pin, folded again its
     // pins at a new node's value go under Show N more
     [AvaloniaFact]
