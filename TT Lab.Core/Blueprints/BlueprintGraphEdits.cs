@@ -812,11 +812,12 @@ internal static class BlueprintGraphEdits
             BlueprintNodeKind.Command => state?.Bodies.FirstOrDefault()?.Commands.FirstOrDefault()?.Span,
             BlueprintNodeKind.Condition => state?.Bodies.FirstOrDefault()?.Condition?.CallSpan,
             _ => script.Behaviour?.Starter?.Assigners.FirstOrDefault()?.Span
-        };
-        return BehaviourEdits.ElementText(script, element ?? throw new AgentLabEditException($"{node.Title} wouldn't read after the edit"));
+        } ?? throw new AgentLabEditException($"{node.Title} wouldn't read after the edit");
+        return node.Kind == BlueprintNodeKind.Condition ? BehaviourEdits.ElementText(script, element) : BehaviourEdits.ElementLines(script, element);
     }
 
-    // The text a node is kept as loose: a loose node's own, a script's element's as ElementText keeps it
+    // The text a node is kept as loose: a loose node's own, a script's element's as ElementLines keeps it (a command or assigner with its
+    // comments), a condition's call
     private static string TextOf(BlueprintGraph graph, BlueprintNode node)
     {
         if (node.IsLoose)
@@ -824,9 +825,12 @@ internal static class BlueprintGraphEdits
             return graph.Layout.FindLoose(node.Key.Name)!.Text;
         }
 
-        return node.Kind is BlueprintNodeKind.Command or BlueprintNodeKind.Condition or BlueprintNodeKind.Assigner
-            ? BehaviourEdits.ElementText(graph.Script, node.Span!.Value)
-            : throw new AgentLabEditException($"A {node.Kind.ToString().ToLowerInvariant()} isn't kept loose");
+        return node.Kind switch
+        {
+            BlueprintNodeKind.Command or BlueprintNodeKind.Assigner => BehaviourEdits.ElementLines(graph.Script, node.Span!.Value),
+            BlueprintNodeKind.Condition => BehaviourEdits.ElementText(graph.Script, node.Span!.Value),
+            _ => throw new AgentLabEditException($"A {node.Kind.ToString().ToLowerInvariant()} isn't kept loose")
+        };
     }
 
     // A command of another definition with the values of the pins of the same names and types the node has

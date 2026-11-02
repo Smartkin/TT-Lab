@@ -42,6 +42,40 @@ public static partial class BehaviourEdits
     }
 
     /// <summary>
+    /// The text of an element of the script with its lines as it's kept outside of it, like <see cref="ElementText"/>: the comment lines
+    /// right above it and its trailing comment with it, what moving it takes along (<see cref="InsertCommands"/> and
+    /// <see cref="InsertAssigner"/> put them back). An element sharing a line with another is its own text
+    /// </summary>
+    public static string ElementLines(AgentLabScript script, TextSpan span)
+    {
+        if (script == null)
+        {
+            throw new ArgumentNullException(nameof(script));
+        }
+
+        var lines = new Lines(script);
+        var item = ItemOf(lines, span);
+        if (!item.IsLineBased)
+        {
+            return ElementText(script, span);
+        }
+
+        var indent = lines.Indent(lines.Of(span.Start));
+        var result = new StringBuilder();
+        foreach (var line in lines.TextOf(item.First, item.Last).Replace("\r\n", "\n").TrimEnd('\n').Split('\n'))
+        {
+            if (result.Length > 0)
+            {
+                result.Append('\n');
+            }
+
+            result.Append(line.StartsWith(indent, StringComparison.Ordinal) ? line[indent.Length..] : line.TrimStart());
+        }
+
+        return result.ToString().TrimEnd();
+    }
+
+    /// <summary>
     /// Moves a command with its lines to another body (of the same state or another), before the target body's command of the index (after
     /// its last for the number of commands); within its body it's <see cref="MoveCommand(AgentLabScript, string, int, int, int)"/>
     /// </summary>
@@ -315,11 +349,6 @@ public static partial class BehaviourEdits
         if (script.Error != null || script.Behaviour?.Starter?.Assigners.Count != 1)
         {
             throw new AgentLabEditException($"{assigner} isn't an assigner{(script.Error == null ? string.Empty : $", {script.Error}")}");
-        }
-
-        if (HasComment(assigner) && !assigner.TrimEnd().EndsWith('}'))
-        {
-            throw new AgentLabEditException($"{assigner} has a comment after it, it would take in what's after it");
         }
 
         return assigner;

@@ -470,6 +470,16 @@ public sealed class BlueprintGraphEditsTests
         var wiredIn = Wire(withoutCount.GraphAfter(operation), Out(BlueprintNodeKey.Loose("aaaaaaaa")), Commands("Walk", 0, 0));
         Assert.False(AgentLabCompiler.Diagnose(wiredIn.ScriptAfter(withoutCount.GraphAfter(operation)).Text, BlueprintScripts.Definitions).HasErrors);
 
+        // Its comments go with it, and come back with it; edited loose, it keeps them
+        var commented = BlueprintGraph.Of(BlueprintScripts.Parse(BlueprintScripts.Graph.Replace("         SetKey({index = 1});\n",
+            "         // the key\n         SetKey({index = 1}); // after\n")));
+        var keyLoose = Unwire(commented, Commands("Walk", 0, 0));
+        Assert.Equal("// the key\nSetKey({index = 1}); // after", Assert.Single(keyLoose.Layout.Loose).Text);
+        var keyGraph = keyLoose.GraphAfter(commented);
+        var keyNode = BlueprintNodeKey.Loose(keyLoose.Layout.Loose[0].Id);
+        Assert.Equal("// the key\nSetKey({index = 2}); // after", Assert.Single(SetValue(keyGraph, Pin(keyNode, "arg:0.index"), "2").Layout.Loose).Text);
+        Assert.Equal(commented.Script.Text, Wire(keyGraph, Out(keyNode), Commands("Walk", 0, 0)).ScriptAfter(keyGraph).Text);
+
         // Kept by the layout's file
         var read = BlueprintLayoutFile.Parse(BlueprintLayoutFile.ToText(wired.Layout));
         Assert.Equal(wired.Layout.Loose, read.Loose);

@@ -600,6 +600,28 @@ public class BehaviourNodeEditsTests
         Assert.Equal("2.0", Written(plain, "2"));
     }
 
+    // An element kept outside of the script with its lines: the comment lines above it and its trailing comment, put back where it goes
+    [Fact]
+    public void AnElementsLinesKeepItsComments()
+    {
+        var script = Parse(Replaced(Replaced(Base, "         SetKey({index = 1});\n", "         // the key\n         SetKey({index = 1}); // after\n"),
+            "      assigner = {\n         AssignType = ME;\n      }\n", "      // the object\n      assigner = {\n         AssignType = ME;\n      }\n"));
+        var walk = script.Behaviour!.FindState("Walk")!.Bodies[0];
+        Assert.Equal("// the key\nSetKey({index = 1}); // after", BehaviourEdits.ElementLines(script, walk.Commands[0].Span));
+        Assert.Equal("TurnSenseOff(0x00000004);", BehaviourEdits.ElementLines(script, walk.Commands[1].Span));
+        var assigner = BehaviourEdits.ElementLines(script, script.Behaviour.Starter!.Assigners[0].Span);
+        Assert.Equal("// the object\nassigner = {\n   AssignType = ME;\n}", assigner);
+        // Sharing its line, its own text
+        var shared = Parse(Replaced(Base, "         NextKey();\n         execute Walk;", "         NextKey(); NextKey();\n         execute Walk;"));
+        Assert.Equal("NextKey();", BehaviourEdits.ElementLines(shared, shared.Behaviour!.FindState("Idle")!.Bodies[1].Commands[1].Span));
+
+        // Put back, they're where they were
+        var removed = BehaviourEdits.RemoveCommand(script, "Walk", 0, 0).NewScript;
+        Assert.Equal(script.Text, Changed(BehaviourEdits.InsertCommands(removed, "Walk", 0, 0, "// the key\nSetKey({index = 1}); // after")));
+        var withoutAssigner = BehaviourEdits.RemoveAssigner(script, 0).NewScript;
+        Assert.Equal(script.Text, Changed(BehaviourEdits.InsertAssigner(withoutAssigner, 0, assigner)));
+    }
+
     // A new assigner is indented the script's way
     [Fact]
     public void ANewAssignerIsIndentedTheScriptsWay()
