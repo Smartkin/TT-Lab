@@ -130,9 +130,9 @@ internal static class OverrideMarks
             return false;
         }
 
-        if (Hashes.TryGetValue(path, out var kept) && kept.Length == file.Length && kept.Written == file.LastWriteTimeUtc)
+        if (Compared(path, file) is { } kept)
         {
-            return string.Equals(kept.Sha256, sha256, StringComparison.OrdinalIgnoreCase);
+            return string.Equals(kept, sha256, StringComparison.OrdinalIgnoreCase);
         }
 
         if (BelowDataFile(asset) is not { Exists: true } below || below.Length != file.Length)
@@ -141,6 +141,29 @@ internal static class OverrideMarks
         }
 
         return file.Length > MostBytesReadQuickly || IsSameBytes(path, sha256);
+    }
+
+    /// <summary>
+    /// Whether <see cref="Of(IAsset, bool)"/> without reading big files takes the project's data file of the asset for the data below without
+    /// having read it: a big one as long as it whose bytes nothing compared since it was written. <see cref="Of(IAsset)"/> reads it, the
+    /// bytes it compares kept for the look without reading after it
+    /// </summary>
+    public static bool IsUnread(IAsset asset)
+    {
+        if (ProjectContext.Current?.Overrides.ProjectOverrideOf(asset) is not { ReplacementPath: { } path, Override.Data: not null })
+        {
+            return false;
+        }
+
+        var file = new FileInfo(path);
+        return file.Exists && file.Length > MostBytesReadQuickly && Compared(path, file) == null && BelowDataFile(asset) is { Exists: true } below
+            && below.Length == file.Length;
+    }
+
+    // The SHA-256 of the file's bytes while it's as they were when they were compared
+    private static string? Compared(string path, FileInfo file)
+    {
+        return Hashes.TryGetValue(path, out var kept) && kept.Length == file.Length && kept.Written == file.LastWriteTimeUtc ? kept.Sha256 : null;
     }
 
     // The data the project's data file takes the place of: a mod's, else the asset's own in its package

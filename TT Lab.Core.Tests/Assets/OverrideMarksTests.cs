@@ -53,7 +53,7 @@ public sealed class OverrideMarksTests : IDisposable
 
     // Without reading big data files (the project tree's listing) a data file of another length than the game's is the project's own, one of
     // its length whose bytes weren't compared yet is read when it's small and taken for the game's when it's big, like the copy of a model
-    // Blender edits; what the writer wrote it compared
+    // Blender edits, unread (IsUnread) until something compares it; what the writer wrote it compared
     [Fact]
     public void TheMarksWithoutReadingBigFilesReadOnlySmallOnes()
     {
@@ -72,8 +72,12 @@ public sealed class OverrideMarksTests : IDisposable
         }
 
         Assert.Equal(OverrideKinds.DataFile, OverrideMarks.Of(small, readsBigFiles: false));
+        Assert.False(OverrideMarks.IsUnread(small));
         Assert.Equal(OverrideKinds.None, OverrideMarks.Of(big, readsBigFiles: false));
+        // Taken for the game's unread, which comparing it settles
+        Assert.True(OverrideMarks.IsUnread(big));
         Assert.Equal(OverrideKinds.DataFile, OverrideMarks.Of(big));
+        Assert.False(OverrideMarks.IsUnread(big));
         Assert.Equal(OverrideKinds.DataFile, OverrideMarks.Of(big, readsBigFiles: false));
 
         var bigReplacement = _project.Project.Overrides.ReplacementPath(big)!;

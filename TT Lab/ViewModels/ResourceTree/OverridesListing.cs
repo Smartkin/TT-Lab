@@ -16,7 +16,8 @@ namespace TT_Lab.ViewModels.ResourceTree;
 /// </summary>
 /// <remarks>
 /// The rows are the listing's own (<see cref="ResourceTreeElementViewModel.IsOverrideListing"/>): the tree's row of an asset is under one
-/// parent. Built once the tree is, then changed by what changes (<see cref="Changed"/>), on the thread changing the tree; it reads no data
+/// parent. Built once the tree is, then changed by what changes (<see cref="Changed"/>), on the thread changing the tree; it reads no data but small data files,
+/// big ones it can't tell from the game's by their length the controller compares off the UI thread (<see cref="TakeUnread"/>)
 /// </remarks>
 internal sealed class OverridesListing
 {
@@ -26,6 +27,8 @@ internal sealed class OverridesListing
     // The assets of each chunk whose project override has something of its own
     private readonly Dictionary<LevelChunk, HashSet<IAsset>> _overridden = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<ListedFolderViewModel> _folders = [];
+    // The assets whose data files were taken for the data below without being read (OverrideMarks.IsUnread), for the controller to compare
+    private readonly HashSet<IAsset> _unread = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
     /// Every listed asset and chunk worked out again, the rows that stay kept: once the tree is built and synced
@@ -173,6 +176,18 @@ internal sealed class OverridesListing
         _chunks.Clear();
         _overridden.Clear();
         _folders.Clear();
+        _unread.Clear();
+    }
+
+    /// <summary>
+    /// The assets the last passes took for the data below without reading their data files (big ones as long as it), to be compared off the
+    /// UI thread and followed as changed: an edit keeping a big file's length (a sound's samples) went unlisted until something compared it
+    /// </summary>
+    internal IReadOnlyList<IAsset> TakeUnread()
+    {
+        var unread = _unread.ToList();
+        _unread.Clear();
+        return unread;
     }
 
     // A pass over the open project, none without its package's row: a composed project has no package of its own
@@ -192,8 +207,27 @@ internal sealed class OverridesListing
         return new Pass(project, packageRow);
     }
 
-    // What the project's override has something of its own of, a data file compared without reading big ones (OverrideMarks.Of)
-    private static bool IsOverridden(IAsset asset) => PackageAccess.IsLayered(asset) && OverrideMarks.Of(asset, readsBigFiles: false) != OverrideKinds.None;
+    // What the project's override has something of its own of, a data file compared without reading big ones (OverrideMarks.Of); a big one
+    // taken for the data below unread is kept for the controller to compare
+    private bool IsOverridden(IAsset asset)
+    {
+        if (!PackageAccess.IsLayered(asset))
+        {
+            return false;
+        }
+
+        if (OverrideMarks.Of(asset, readsBigFiles: false) != OverrideKinds.None)
+        {
+            return true;
+        }
+
+        if (OverrideMarks.IsUnread(asset))
+        {
+            _unread.Add(asset);
+        }
+
+        return false;
+    }
 
     private HashSet<IAsset> Owned(LevelChunk chunk)
     {

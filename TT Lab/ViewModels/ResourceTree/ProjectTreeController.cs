@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Caliburn.Micro;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Overrides;
@@ -24,6 +26,8 @@ internal sealed class ProjectTreeController : IDisposable
     private readonly object _changesLock = new();
     private readonly HashSet<IAsset> _changes = new(ReferenceEqualityComparer.Instance);
     private bool _followPosted;
+    // The assets whose data files are being compared off the UI thread (OverridesListing.TakeUnread), on the UI thread
+    private readonly HashSet<IAsset> _comparing = new(ReferenceEqualityComparer.Instance);
 
     private BindableCollection<ResourceTreeElementViewModel> _projectTree = new();
     private readonly BindableCollection<ResourceTreeElementViewModel> _internalTree = new();
@@ -160,6 +164,7 @@ internal sealed class ProjectTreeController : IDisposable
         ForgetChanges();
         _listing.Clear();
         Listing(listing => listing.Rebuild());
+        CompareUnread();
         Follow(ProjectContext.Current?.AssetManager);
         _eventAggregator.PublishOnUIThreadAsync(new ProjectManagerMessage(nameof(ProjectTree)));
     }
@@ -333,7 +338,50 @@ internal sealed class ProjectTreeController : IDisposable
         var takenOut = ChunkTakeOut.TakenOutOf(chunks);
         RefreshTakenOut(takenOut);
         Listing(listing => listing.Changed(assets, takenOut));
+        CompareUnread();
         RefreshTreeSearch();
+    }
+
+    // The data files the listing took for the data below without reading them (big ones as long as it) are read off the UI thread, their
+    // bytes kept for the marks (OverrideMarks.Of), then followed like a change of them: listed once they turn out the project's own
+    private void CompareUnread()
+    {
+        var unread = _listing.TakeUnread().Where(_comparing.Add).ToList();
+        if (unread.Count == 0 || ProjectContext.Current is not { } project)
+        {
+            return;
+        }
+
+        Task.Run(() =>
+        {
+            var compared = new List<IAsset>();
+            foreach (var asset in unread)
+            {
+                if (ProjectContext.Current != project)
+                {
+                    break;
+                }
+
+                try
+                {
+                    OverrideMarks.Of(asset);
+                    compared.Add(asset);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    // Being written or gone: what writes it tells the listing again
+                }
+            }
+
+            MainThread.Current.Post(() =>
+            {
+                _comparing.ExceptWith(unread);
+                if (ProjectContext.Current == project && compared.Count > 0)
+                {
+                    FollowLater(compared);
+                }
+            }, background: true);
+        });
     }
 
     // A sync read what changed outside the overrides too: a chunk saved in legacy mode, additions and folders on the disk
@@ -344,6 +392,7 @@ internal sealed class ProjectTreeController : IDisposable
             var takenOut = ChunkTakeOut.TakenOutOf(project.AssetManager.GetAllAssetsOf<LevelChunk>());
             RefreshTakenOut(takenOut);
             Listing(listing => listing.Rebuild(takenOut));
+            CompareUnread();
         }
 
         DoSearch();
@@ -374,6 +423,7 @@ internal sealed class ProjectTreeController : IDisposable
         _root = null;
         ForgetChanges();
         _listing.Clear();
+        _comparing.Clear();
         Follow(null);
         ProjectTree.Clear();
         _internalTree.Clear();

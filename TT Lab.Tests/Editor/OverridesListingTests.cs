@@ -2,11 +2,13 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using TT_Lab.AssetData.Code;
+using TT_Lab.AssetData.Code.Behaviour;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Commands;
 using TT_Lab.Project;
 using TT_Lab.ServiceProviders;
@@ -362,6 +364,36 @@ public sealed class OverridesListingTests : IDisposable
         _project.Tree.SearchAsset = "beach";
         var chunkRow = Assert.IsType<ListedChunkViewModel>(Shown(assets, Project.BasePackage.Name, RetailPackages.Ps2, "levels", "earth", "hub", "beach"));
         Assert.Empty(chunkRow.Children!);
+    }
+
+    // A big data file as long as the game's that changed while the project was closed (a sound's samples edited, a model Blender exported) is
+    // taken for the game's while the tree looks without reading it, then read off the UI thread and listed once it isn't the game's bytes
+    [AvaloniaFact]
+    public async Task ABigDataFileAsLongAsTheGamesIsListedOnceItsComparedInTheBackground()
+    {
+        var walk = _project.Add(new BehaviourGraph(), "COM_WALK", 0x12);
+        walk.SetData(new BehaviourGraphData(walk) { Graph = $"behaviour COM_WALK {{}}\n// a{new string(' ', 300 * 1024)}" });
+        WriteRetail();
+        var data = ((IAsset)walk).GetData<BehaviourGraphData>();
+        data.Graph = data.Graph.Replace("// a", "// b");
+        walk.Save();
+        Pump();
+        Assert.Equal(OverrideKinds.DataFile, OverrideMarks.Of(walk, readsBigFiles: false));
+        Assert.IsType<ListedAssetViewModel>(Row(ProjectRow, RetailPackages.GlobalPs2, "BehaviourGraph", "COM_WALK"));
+
+        // Written outside TT Lab in place of what it wrote while the project was closed, nothing compared the new bytes
+        var replacement = Project.Overrides.ReplacementPath(walk)!;
+        File.WriteAllText(replacement, File.ReadAllText(replacement).Replace("// b", "// c"));
+        File.SetLastWriteTimeUtc(replacement, File.GetLastWriteTimeUtc(replacement).AddMinutes(1));
+        await _project.ReopenAsync();
+        var reopened = _project.AssetManager.GetAsset(walk.URI);
+        Assert.True(OverrideMarks.IsUnread(reopened));
+        _project.BuildProjectTree();
+
+        await Until(() => !OverrideMarks.IsUnread(reopened) && Lists(ProjectRow, RetailPackages.GlobalPs2)
+                          && Lists(Row(ProjectRow, RetailPackages.GlobalPs2), "BehaviourGraph")
+                          && Lists(Row(ProjectRow, RetailPackages.GlobalPs2, "BehaviourGraph"), "COM_WALK"));
+        Assert.Same(reopened, Row(ProjectRow, RetailPackages.GlobalPs2, "BehaviourGraph", "COM_WALK").Asset);
     }
 
     // A mod's asset the project overrides is listed under a group of the mod's package like the game's
