@@ -25,7 +25,8 @@ internal sealed record BlueprintEdit(string Description, ScriptChange? Change, B
 // graph as it's shown and refused with an AgentLabEditException saying why: wiring, unwiring and rewiring (a node unwired from the script
 // is kept loose in the layout with its text and place, a loose node wired in goes into the script, decision 3), a value typed into a pin,
 // a const made of a pin, nodes added, deleted, duplicated (loose copies), renamed and replaced, bodies, the completion switch, the lists'
-// empty pins, folding and moving. A node renumbered by an edit keeps its place (BlueprintKeyMaps)
+// empty pins, folding and moving. A node renumbered by an edit keeps its place (BlueprintKeyMaps), and a gesture placing a node of the
+// script makes every node's place as it's shown the layout's (PlacedLayout: a place of its own among places worked out would move them)
 internal static class BlueprintGraphEdits
 {
     // Wires the output to the input (either can be given first): the start state, a body's execute, a state's packet, a condition into a
@@ -236,7 +237,7 @@ internal static class BlueprintGraphEdits
         var place = BlueprintMetrics.Snap(new BlueprintPoint(node.Place.X - BlueprintMetrics.Width(BlueprintNodeKind.Const) - BlueprintMetrics.NodeGap,
             node.Place.Y + (BlueprintMetrics.PinOffset(node, key) ?? 0) - BlueprintMetrics.NodeHeaderHeight));
         var added = BehaviourEdits.AddConst(graph.Script, name, ConstValueOf(pin.Type, value), graph.Definitions.ActionDefinitionsFile);
-        var withConst = new BlueprintEdit(added.Description, added, graph.Layout.WithPosition(BlueprintNodeKey.Const(name), place), graph.Gaps);
+        var withConst = new BlueprintEdit(added.Description, added, graph.PlacedLayout().WithPosition(BlueprintNodeKey.Const(name), place), graph.Gaps);
         var wired = SetValue(withConst.GraphAfter(graph), key, name);
         return Join(withConst, wired) with { Description = $"Made {pin.Label} the const {name}" };
     }
@@ -280,7 +281,7 @@ internal static class BlueprintGraphEdits
     {
         var change = BehaviourEdits.AddState(graph.Script, graph.Definitions.ActionDefinitionsFile, name);
         var added = change.NewScript.Behaviour!.States[^1].Name;
-        return new BlueprintEdit(change.Description, change, graph.Layout.WithPosition(BlueprintNodeKey.State(added), BlueprintMetrics.Snap(place)), graph.Gaps);
+        return new BlueprintEdit(change.Description, change, graph.PlacedLayout().WithPosition(BlueprintNodeKey.State(added), BlueprintMetrics.Snap(place)), graph.Gaps);
     }
 
     // A command of the name with every argument at what a new node has: wired into a body's pin of commands when one is given (at its
@@ -328,7 +329,7 @@ internal static class BlueprintGraphEdits
         };
         var constName = BehaviourEdits.NewConstName(graph.Script, type.Kind.ToString(), graph.Definitions.ActionDefinitionsFile);
         var change = BehaviourEdits.AddConst(graph.Script, constName, value, graph.Definitions.ActionDefinitionsFile);
-        return new BlueprintEdit(change.Description, change, graph.Layout.WithPosition(BlueprintNodeKey.Const(constName), BlueprintMetrics.Snap(place)), graph.Gaps);
+        return new BlueprintEdit(change.Description, change, graph.PlacedLayout().WithPosition(BlueprintNodeKey.Const(constName), BlueprintMetrics.Snap(place)), graph.Gaps);
     }
 
     // A control packet at the place: no state's, or the state's whose Packet pin is given (declared right above a state that had none, the
@@ -352,7 +353,7 @@ internal static class BlueprintGraphEdits
         }
 
         var name = NewPacketOf(graph.Script, change);
-        return new BlueprintEdit(change.Description, change, graph.Layout.WithPosition(BlueprintNodeKey.Packet(name), BlueprintMetrics.Snap(place)), graph.Gaps);
+        return new BlueprintEdit(change.Description, change, graph.PlacedLayout().WithPosition(BlueprintNodeKey.Packet(name), BlueprintMetrics.Snap(place)), graph.Gaps);
     }
 
     // Copies of the nodes the offset away: commands, conditions and assigners loose (decision 3), a state with its bodies, their conditions
@@ -369,7 +370,7 @@ internal static class BlueprintGraphEdits
         var states = nodes.Where(node => node.Kind == BlueprintNodeKind.State).Select(node => node.Title).ToHashSet(StringComparer.Ordinal);
         var change = (ScriptChange?)null;
         var script = graph.Script;
-        var layout = graph.Layout;
+        var layout = graph.PlacedLayout();
         BlueprintPoint Moved(BlueprintNode node) => new(node.Place.X + dx, node.Place.Y + dy);
         void Then(ScriptChange next)
         {
@@ -571,7 +572,7 @@ internal static class BlueprintGraphEdits
             var inserted = BehaviourEdits.InsertCommands(graph.Script, state, body, at, TextOf(graph, source));
             var map = BlueprintKeyMaps.InsertedCommand(state, body, at);
             var key = BlueprintNodeKey.Command(state, body, at);
-            var layout = BlueprintKeyMaps.Remap(graph.Layout, map).WithoutLoose(source.Key.Name).WithPosition(key, source.Place).WithUnfolded(key, source.IsUnfolded);
+            var layout = BlueprintKeyMaps.Remap(graph.PlacedLayout(), map).WithoutLoose(source.Key.Name).WithPosition(key, source.Place).WithUnfolded(key, source.IsUnfolded);
             return new BlueprintEdit(description, inserted, layout, BlueprintKeyMaps.Remap(gaps, map));
         }
 
@@ -583,7 +584,7 @@ internal static class BlueprintGraphEdits
 
         var moved = BlueprintKeyMaps.MovedCommand(from.Name, from.Body, from.Index, state, body, at);
         var change = BehaviourEdits.MoveCommand(graph.Script, from.Name, from.Body, from.Index, state, body, at);
-        var placed = BlueprintKeyMaps.Remap(graph.Layout, moved).WithPosition(moved(from)!.Value, source.Place);
+        var placed = BlueprintKeyMaps.Remap(graph.PlacedLayout(), moved).WithPosition(moved(from)!.Value, source.Place);
         return new BlueprintEdit(description, change, placed, BlueprintKeyMaps.Remap(gaps, moved));
     }
 
@@ -609,7 +610,7 @@ internal static class BlueprintGraphEdits
         var syntax = current.Script.Behaviour!.FindState(state)!.Bodies[body];
         var threshold = syntax.Threshold?.Text ?? AgentLabFormat.Float(TwinBehaviourCondition.DefaultThreshold);
         var change = BehaviourEdits.SetCondition(current.Script, state, body, call.Name, call.ParameterText, syntax.Kind == BodyKind.If && syntax.IsNot, threshold);
-        var layout = current.Layout;
+        var layout = current.PlacedLayout();
         if (source.IsLoose)
         {
             layout = layout.WithoutLoose(source.Key.Name);
@@ -634,7 +635,7 @@ internal static class BlueprintGraphEdits
             var inserted = BehaviourEdits.InsertAssigner(graph.Script, at, TextOf(graph, source));
             var map = BlueprintKeyMaps.InsertedAssigner(at);
             var key = BlueprintNodeKey.Assigner(at);
-            var layout = BlueprintKeyMaps.Remap(graph.Layout, map).WithoutLoose(source.Key.Name).WithPosition(key, source.Place).WithUnfolded(key, source.IsUnfolded);
+            var layout = BlueprintKeyMaps.Remap(graph.PlacedLayout(), map).WithoutLoose(source.Key.Name).WithPosition(key, source.Place).WithUnfolded(key, source.IsUnfolded);
             return new BlueprintEdit("Wired an assigner in", inserted, layout, BlueprintKeyMaps.Remap(gaps, map));
         }
 
@@ -648,7 +649,7 @@ internal static class BlueprintGraphEdits
 
         var moved = BlueprintKeyMaps.MovedAssigner(index, to);
         var change = BehaviourEdits.MoveAssigner(graph.Script, index, to);
-        return new BlueprintEdit("Moved an assigner", change, BlueprintKeyMaps.Remap(graph.Layout, moved).WithPosition(BlueprintNodeKey.Assigner(to), source.Place),
+        return new BlueprintEdit("Moved an assigner", change, BlueprintKeyMaps.Remap(graph.PlacedLayout(), moved).WithPosition(BlueprintNodeKey.Assigner(to), source.Place),
             BlueprintKeyMaps.Remap(gaps, moved));
     }
 

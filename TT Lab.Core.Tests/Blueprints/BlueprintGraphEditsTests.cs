@@ -367,6 +367,29 @@ public sealed class BlueprintGraphEditsTests
         Assert.Equal(("DoAnimation", "SPEED"), (node.Title, node.Pins.Single(pin => pin.Key.Name == "arg:4").Value));
     }
 
+    // A node of the script given a place of its own makes every node's place as it's shown the layout's: among places worked out, it
+    // would move the others
+    [Fact]
+    public void PlacingANodeKeepsTheOthersWhereTheyAreShown()
+    {
+        var graph = BlueprintGraph.Of(Script);
+        var shown = graph.PlacedLayout();
+
+        var added = AddState(graph, new BlueprintPoint(-800, -800));
+        Assert.All(graph.Nodes, node => Assert.Equal(node.Place, added.Layout.PositionOf(node.Key)));
+        var after = added.GraphAfter(graph);
+        Assert.All(graph.Nodes, node => Assert.Equal(node.Place, after.Node(node.Key)!.Place));
+
+        var loose = AddCommand(graph, "NextKey", new BlueprintPoint(-800, -800));
+        var wired = Wire(loose.GraphAfter(graph), Out(BlueprintNodeKey.Loose(loose.Layout.Loose[0].Id)), Commands("Idle", 2, 0));
+        var wiredGraph = wired.GraphAfter(loose.GraphAfter(graph));
+        Assert.All(graph.Nodes, node => Assert.Equal(node.Place, wiredGraph.Node(node.Key)!.Place));
+
+        // A gesture of the script alone keeps the layout as it was
+        Assert.Equal(graph.Layout, SetValue(graph, Pin(Command("Idle", 1, 0), "arg:3"), "1.5").Layout);
+        Assert.NotEqual(graph.Layout, shown);
+    }
+
     [Fact]
     public void FoldingAndMovingAreTheLayoutsAlone()
     {

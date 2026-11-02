@@ -418,7 +418,7 @@ internal sealed partial class BlueprintGraph
             return new BlueprintPin
             {
                 Key = new BlueprintPinKey(node, name), Label = label, Direction = BlueprintPinDirection.In, Type = type, Editor = slot == null ? BlueprintPinEditor.Text : EditorOf(slot),
-                Section = section, Group = group, Description = slot?.Description, Site = site, Slot = slot, Value = value, Choices = slot?.Choices ?? [],
+                Section = section, Group = group, Description = slot?.Description, Site = site, Slot = slot, Value = value, NewValue = slot?.NewValue, Choices = slot?.Choices ?? [],
                 Reference = slot?.Reference, IsDefault = isDefault, IsFolded = !unfolded && !isConst && isDefault, IsGrayed = grayed,
                 WhyNoConstants = slot == null ? "The definitions don't say what it takes" : slot.WhyNoConstants
             };
@@ -430,7 +430,8 @@ internal sealed partial class BlueprintGraph
             return new BlueprintPin
             {
                 Key = new BlueprintPinKey(node, name), Label = label, Direction = BlueprintPinDirection.In, Type = BlueprintPinType.Bool, Editor = BlueprintPinEditor.CheckBox,
-                Section = section, Value = on ? "true" : "false", IsDefault = isDefault, IsFolded = !unfolded && isDefault && name != StarterSwitch,
+                Section = section, Value = on ? "true" : "false", NewValue = newValue ? "true" : "false", IsDefault = isDefault,
+                IsFolded = !unfolded && isDefault && name != StarterSwitch,
                 WhyNoConstants = NoConstOnSwitch
             };
         }

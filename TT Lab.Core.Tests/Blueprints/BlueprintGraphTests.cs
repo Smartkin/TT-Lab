@@ -316,6 +316,15 @@ public sealed class BlueprintGraphTests
         Assert.True(largestTime < TimeSpan.FromSeconds(1), $"59 states took {largestTime}");
         Assert.True(allTime < TimeSpan.FromSeconds(30), $"{scripts.Count} graphs took {allTime}");
 
+        // Its graph made again for a model of its script, as the canvas does for every edit: a fraction of the 500 ms it opens in
+        var parsed = BlueprintScripts.Parse(largest);
+        BlueprintGraph.Of(parsed, laid);
+        watch.Restart();
+        var graph = BlueprintGraph.Of(parsed, laid);
+        var graphTime = watch.Elapsed;
+        Assert.True(graph.Nodes.Count(node => node.Kind == BlueprintNodeKind.Command) > 150);
+        Assert.True(graphTime < TimeSpan.FromMilliseconds(100), $"The graph of 59 states took {graphTime}");
+
         static BlueprintLayout BehaviourGraphDataLayout(string script) => TT_Lab.AssetData.Code.Behaviour.BehaviourGraphData.LayoutOf(script, BlueprintScripts.Definitions);
     }
 

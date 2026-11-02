@@ -105,6 +105,8 @@ internal sealed class BlueprintPin
     public ValueSlot? Slot { get; init; }
     // As the script has it written, null for nothing written
     public string? Value { get; init; }
+    // What a new node has there (null: nothing written)
+    public string? NewValue { get; init; }
     public IReadOnlyList<string> Choices { get; init; } = [];
     public AgentLabReferenceSpec? Reference { get; init; }
     // Whether it holds what a new node has there (0, false, not given, a reference's none)
