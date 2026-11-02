@@ -373,21 +373,28 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
         Assert.Contains(reason, error.Message);
     }
 
-    // The cards' format had the states' places, frames and notes: read, it has no other node's place
+    // The cards' format had the states' places, frames and notes: read, its frames and notes stay and its places, the cards', go, so the
+    // graph is arranged the way a new unpack's is
     [Fact]
-    public void ALayoutOfTheCardsFormatReadsIntoItsStates()
+    public void ALayoutOfTheCardsFormatKeepsItsFramesAndNotesAlone()
     {
         var read = BlueprintLayoutFile.Parse("""
-                                             { "Format": 1, "States": { "Idle": { "X": 4, "Y": 8 } },
-                                               "Groups": [ { "Id": "g", "Title": "T", "X": 0, "Y": 0, "Width": 5, "Height": 5 } ], "Comments": [] }
+                                             { "Format": 1, "States": { "Idle": { "X": 4, "Y": 8 }, "Walk": { "X": 424, "Y": 8 } },
+                                               "Groups": [ { "Id": "g", "Title": "T", "X": 0, "Y": 0, "Width": 5, "Height": 5 } ],
+                                               "Comments": [ { "Id": "c", "Text": "N", "X": 2, "Y": 3, "Width": 9 } ] }
                                              """);
 
-        Assert.Equal(new BlueprintPoint(4, 8), read.PositionOf(BlueprintNodeKey.State("Idle")));
+        Assert.Empty(read.States);
         Assert.Empty(read.Nodes);
         Assert.Empty(read.Loose);
         Assert.Empty(read.Unfolded);
         Assert.Single(read.Groups);
+        Assert.Single(read.Comments);
         Assert.Contains("\"Format\": 2", BlueprintLayoutFile.ToText(read));
+
+        var script = BlueprintScripts.Parse(BlueprintScripts.Graph);
+        var arranged = BlueprintGraph.Of(script, BlueprintLayout.Empty);
+        Assert.Equal(arranged.Nodes.Select(node => node.Place), BlueprintGraph.Of(script, read).Nodes.Select(node => node.Place));
     }
 
     [Fact]
@@ -399,7 +406,7 @@ public sealed class BlueprintLayoutTests(ITestOutputHelper output)
 
         var read = BlueprintLayoutFile.Parse("""
                                              // A comment is no layout's
-                                             { "Format": 1, "Zoom": 2, "States": { "A": { "X": 1, "Y": 2, "Collapsed": true } },
+                                             { "Format": 2, "Zoom": 2, "States": { "A": { "X": 1, "Y": 2, "Collapsed": true } },
                                                "Groups": [ { "Id": "g", "Title": "2026-10-20", "X": 0, "Y": 0, "Width": 5, "Height": 5, "Color": "red" } ] }
                                              // Nor is one after it
                                              """);

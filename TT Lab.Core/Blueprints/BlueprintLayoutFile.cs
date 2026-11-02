@@ -13,7 +13,9 @@ namespace TT_Lab.Blueprints;
 // after every line, the states and nodes in the natural order of their names, UTF-8 without a byte order mark, through a temporary file
 // moved into place, so a layout is always the same bytes. Reading text that isn't JSON is a JsonException, JSON that isn't a layout an
 // InvalidDataException saying where; what a layout doesn't have (another key) is passed over. Format 1 (the cards') had the states' places,
-// frames and notes; format 2 adds the other nodes' places by their keys, the loose nodes and the nodes shown unfolded
+// frames and notes; format 2 adds the other nodes' places by their keys, the loose nodes and the nodes shown unfolded. A format 1 file's
+// frames and notes are read and its states' places dropped: they were the cards' (420 apart, made for another canvas), the nodes the cards
+// didn't have were pushed into tall stacks between them, and such a graph is arranged the way a new unpack's is
 internal static class BlueprintLayoutFile
 {
     public const string Extension = ".blab";
@@ -100,6 +102,11 @@ internal static class BlueprintLayoutFile
         }
 
         var states = PlacesOf(json, "States", "states", name => $"state {name}");
+        if (number == 1)
+        {
+            states.Clear();
+        }
+
         var nodes = PlacesOf(json, "Nodes", "nodes", key => BlueprintNodeKey.Parse(key) is { Kind: not (BlueprintKeyKind.State or BlueprintKeyKind.Loose) }
             ? $"node {key}"
             : throw new InvalidDataException($"A blueprint layout's node {key} isn't a key of a node it keeps a place of"));
