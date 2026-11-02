@@ -16,9 +16,7 @@
         x:DataType="viewmodels:ShellViewModel"
         Title="{Binding WindowTitle}" Height="720" Width="1280" MinWidth="854" MinHeight="480">
     <Window.Styles>
-        <Style Selector="TextBlock">
-            <Setter Property="FontSize" Value="14"/>
-        </Style>
+        <StyleInclude Source="/Look/MainWindow.axaml"/>
     </Window.Styles>
     <Grid x:Name="MainWindowGrid" RowDefinitions="Auto,*">
         <!-- The menus' commands are registered (TT_Lab.Commands: ShellMenus, DockPanels), a submenu of commands is keyed by

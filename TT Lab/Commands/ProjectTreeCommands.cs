@@ -52,12 +52,14 @@ internal sealed class ProjectTreeCommands : ICommandSet
         }, isChecked: row => ((PackageElementViewModel)row).IsPackageEnabled);
     }
 
-    // What every asset's row offers: the rows of assets and of folders that aren't a chunk's or locked (packages' folders are locked)
+    // What every asset's row offers: the rows of assets and of folders that aren't a chunk's or locked (packages' folders are locked), a row
+    // of the project's package's listing of its changes like its asset's own row
     private static bool HasAssetItems(ResourceTreeElementViewModel row) => row switch
     {
         FolderElementViewModel folder => !folder.IsChunkFolder && !folder.IsLocked,
+        ListedAssetViewModel listed => !listed.IsChunksOwnPart,
         DiscFileElementViewModel or ChunkElementViewModel or ChunkLinksElementViewModel or CollisionElementViewModel or DynamicSceneryElementViewModel
-            or ParticlesElementViewModel or SceneryElementViewModel or TakenOutGroupViewModel => false,
+            or ParticlesElementViewModel or SceneryElementViewModel or TakenOutGroupViewModel or ListedFolderViewModel => false,
         _ => true,
     };
 

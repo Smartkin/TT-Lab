@@ -36,11 +36,6 @@ public enum AttributeKind
     Interrupting,
 
     /// <summary>
-    /// [SkipFirstBody], a state's first body run only when its control packet or child behaviour finishes
-    /// </summary>
-    SkipFirstBody,
-
-    /// <summary>
     /// [GlobalIndex(n)], a library's place in the game's table
     /// </summary>
     GlobalIndex,

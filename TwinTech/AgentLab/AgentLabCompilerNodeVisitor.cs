@@ -442,9 +442,6 @@ internal class AgentLabCompilerNodeVisitor : NodeVisitor
                 case InterruptingAttributeNode:
                     state.Interrupting = true;
                     break;
-                case SkipFirstBodyAttributeNode:
-                    state.HasCompletionBody = true;
-                    break;
                 case UseObjectSlotAttributeNode:
                     state.UsesObjectSlot = true;
                     state.BehaviourIndexOrSlot = (short)(ITwinBehaviourState.ObjectBehaviourSlots)Visit(attribute);

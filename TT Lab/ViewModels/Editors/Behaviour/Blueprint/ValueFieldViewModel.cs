@@ -5,22 +5,39 @@ using Twinsanity.AgentLab.Syntax;
 namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
 /// <summary>
-/// A body's threshold, window or weight as it's written: committed through <see cref="BehaviourEdits.SetBodyValue"/> (an 'if' body's threshold
-/// in its head, the others as statements where the decompiler writes them), nothing taking a statement out. Empty, it shows what the body
-/// has without one (an else or completion body's 0.5, the weight's 1 / threshold, greyed)
+/// A body's threshold, window or weight as it's written, typed in its place (an 'if' body's threshold in its head, the others on their chips):
+/// committed through <see cref="BehaviourEdits.SetBodyValue"/> (the statements where the decompiler writes them), nothing taking a statement
+/// out. Empty, it shows what the body has without one (an else or completion body's 0.5, the weight's 1 / threshold, greyed)
 /// </summary>
 internal sealed class ValueFieldViewModel : ScriptFieldViewModel
 {
-    public ValueFieldViewModel(BodyRowViewModel row, BodyValue value) : base(row, FragmentKind.Factor)
+    // The threshold is typed in the head of an 'if' body, on its chip otherwise: a body of another kind is another place
+    private readonly bool _inHead;
+
+    public ValueFieldViewModel(BodyRowViewModel row, BodyValue value) : base(row.Card, row, FragmentKind.Factor)
     {
         Value = value;
+        _inHead = value == BodyValue.Threshold && row.Kind == BodyKind.If;
     }
 
     public BodyValue Value { get; }
 
-    public string Name => Value.ToString().ToLowerInvariant();
+    // An 'if' body's threshold, typed in its head
+    public bool IsInHead => _inHead;
 
-    protected override string? Read(AgentLabScript script) => BodyOf(script, Place) is { } body ? ValueOf(body, Value)?.Text ?? string.Empty : null;
+    public override FieldPart Part => Value switch
+    {
+        BodyValue.Threshold => FieldPart.Threshold,
+        BodyValue.Window => FieldPart.Window,
+        _ => FieldPart.Weight
+    };
+
+    protected override string? Read(AgentLabScript script)
+    {
+        return BodyOf(script, Place) is { } body && (Value != BodyValue.Threshold || (body.Kind == BodyKind.If) == _inHead)
+            ? ValueOf(body, Value)?.Text ?? string.Empty
+            : null;
+    }
 
     protected override AgentLabTextContext? ContextIn(AgentLabScript script)
     {
@@ -46,7 +63,7 @@ internal sealed class ValueFieldViewModel : ScriptFieldViewModel
     // An 'if' body's threshold is in its head, it can't go
     protected override FieldError? WhyNot(string text)
     {
-        return text.Trim().Length == 0 && Value == BodyValue.Threshold && Row.Kind == BodyKind.If
+        return text.Trim().Length == 0 && Value == BodyValue.Threshold && Row!.Kind == BodyKind.If
             ? new FieldError("An 'if' body's threshold is in its head, it can't be left out", 0, 0)
             : null;
     }
@@ -55,8 +72,8 @@ internal sealed class ValueFieldViewModel : ScriptFieldViewModel
     {
         Placeholder = Value switch
         {
-            BodyValue.Threshold => Row.Kind == BodyKind.If ? null : "0.5",
-            BodyValue.Weight => $"1/{(BodyOf(script, Place)?.Threshold?.Text ?? "0.5")}",
+            BodyValue.Threshold => Row!.Kind == BodyKind.If ? null : ConditionFieldViewModel.DefaultThreshold,
+            BodyValue.Weight => $"1/{(BodyOf(script, Place)?.Threshold?.Text ?? ConditionFieldViewModel.DefaultThreshold)}",
             _ => "none"
         };
     }

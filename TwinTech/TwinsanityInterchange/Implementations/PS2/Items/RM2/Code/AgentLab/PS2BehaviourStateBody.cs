@@ -45,14 +45,11 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
             return;
         }
 
-        /// <summary>
-        /// Whether the body decompiles to a completion block, which compiles back to the always passing condition
-        /// </summary>
-        public Boolean IsPlainCompletion => IsCompletionBody && (Condition == null || Condition.IsPlainNext);
-
         public void Decompile(IResolver resolver, StreamWriter writer, int tabs = 0)
         {
-            if (IsPlainCompletion)
+            // The game never evaluates the condition of a state's first body run on completion: whatever it holds, the body is a
+            // completion block of its threshold, window and weight, which compiles back to the always passing condition
+            if (IsCompletionBody)
             {
                 StringUtils.WriteLineTabulated(writer, AgentLabFormat.CompletionHead, tabs);
                 Condition?.DecompileValues(writer, tabs + 1, true);

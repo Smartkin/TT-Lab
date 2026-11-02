@@ -66,15 +66,15 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code.Ag
 
             writer.WriteLine();
 
+            // The first body is written as the completion block, which is what gives the state its bit back. A state without bodies has
+            // none to write it with and loses the bit, with which the game would read a first body the state doesn't have
             for (var i = 0; i < Bodies.Count; i++)
             {
                 Bodies[i].IsCompletionBody = HasCompletionBody && i == 0;
             }
 
-            // A completion block marks the first body, the attribute is only for a first body that can't be written as one
-            var firstIsCompletionBlock = Bodies.Count > 0 && (Bodies[0].Condition == null || Bodies[0].Condition.IsPlainNext);
             var slot = UsesObjectSlot ? ((ITwinBehaviourState.ObjectBehaviourSlots)BehaviourIndexOrSlot).ToString() : null;
-            foreach (var attribute in AgentLabFormat.StateAttributes(ControlPacket?.Name, slot, Interrupting, HasCompletionBody && !firstIsCompletionBlock))
+            foreach (var attribute in AgentLabFormat.StateAttributes(ControlPacket?.Name, slot, Interrupting))
             {
                 StringUtils.WriteLineTabulated(writer, attribute, tabs);
             }

@@ -106,7 +106,6 @@ public class AgentLabSyntaxModelTests
         Assert.Equal([null, "OnTouch", null, null], states.Select(state => state.ObjectSlot?.Value));
         Assert.Equal(["ControlPacket_0", null, "ControlPacket_2", null], states.Select(state => state.ControlPacket?.Value));
         Assert.Equal([true, false, false, false], states.Select(state => state.Interrupting != null));
-        Assert.All(states, state => Assert.Null(state.SkipFirstBody));
         Assert.Equal([AttributeKind.ControlPacket, AttributeKind.Interrupting], states[0].Attributes.Select(attribute => attribute.Kind));
         Assert.Equal("state State_0(COM_CHILD)", Text(Script, states[0].HeaderSpan));
         Assert.Equal(["{", "}"], new[] { states[0].OpenBrace, states[0].CloseBrace }.Select(brace => Text(Script, brace)));
@@ -386,7 +385,7 @@ public class AgentLabSyntaxModelTests
     public void AttributesAreTakenLikeTheParserAndCompilerTakeThem()
     {
         const string text = "[Priority(1)]\n[StartFrom(T)]\n[Priority(2)]\n[StartFrom(S)]\nbehaviour A {\n   const X = 1;\n   const Y = (X + 1) * 2;\n" +
-                            "   [ControlPacket(P)]\n   [UseObjectSlot(OnSpawn)]\n   [ControlPacket(Q)]\n   [UseObjectSlot(OnTouch)]\n   [SkipFirstBody]\n" +
+                            "   [ControlPacket(P)]\n   [UseObjectSlot(OnSpawn)]\n   [ControlPacket(Q)]\n   [UseObjectSlot(OnTouch)]\n   [Interrupting]\n" +
                             "   state S(COM_X) {\n   }\n   state T('single') {\n   }\n   packet P {\n      data {\n         Yaw = 1;\n      }\n   }\n}\n";
 
         var script = AgentLabScript.Parse(text);
@@ -397,8 +396,8 @@ public class AgentLabSyntaxModelTests
         Assert.Equal(4, behaviour.Attributes.Count);
         var state = behaviour.States[0];
         Assert.Equal(("Q", "OnTouch"), (state.ControlPacket!.Value, state.ObjectSlot!.Value));
-        Assert.Equal("[SkipFirstBody]", Text(text, state.SkipFirstBody!.Span));
-        Assert.Null(state.SkipFirstBody.ValueSpan);
+        Assert.Equal("[Interrupting]", Text(text, state.Interrupting!.Span));
+        Assert.Null(state.Interrupting.ValueSpan);
         Assert.Equal(("single", false, "'single'"), (behaviour.States[1].Child.Reference, behaviour.States[1].Child.IsName, Text(text, behaviour.States[1].Child.Span)));
         Assert.Equal([("X", "1", "const X = 1;"), ("Y", "(X + 1) * 2", "const Y = (X + 1) * 2;")],
             behaviour.Consts.Select(constant => (constant.Name, constant.ValueText, Text(text, constant.Span))));

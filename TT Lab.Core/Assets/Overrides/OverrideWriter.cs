@@ -297,6 +297,7 @@ internal static class OverrideWriter
         if (existing != null && FileListing.Sha256OfFile(existing) == bytes)
         {
             File.Delete(temporary);
+            OverrideMarks.Remember(existing, bytes);
             return (new OverrideReplacement(Path.GetFileName(existing), belowBytes), null);
         }
 
@@ -307,6 +308,7 @@ internal static class OverrideWriter
         }
 
         File.Move(temporary, target, true);
+        OverrideMarks.Remember(target, bytes);
         return (new OverrideReplacement(Path.GetFileName(target), belowBytes), target);
     }
 
@@ -354,12 +356,14 @@ internal static class OverrideWriter
             File.Copy(below, temporary, true);
             File.Move(temporary, target, true);
             AssetFileStamps.Record(target);
+            var belowBytes = FileListing.Sha256OfFile(below);
+            OverrideMarks.Remember(target, belowBytes);
             var file = new OverrideFile
             {
                 Asset = asset.URI,
                 Type = TypeKeys.KeyOf(asset.GetType()),
                 Delta = own?.Override.Delta ?? new OverrideDelta(),
-                Data = new OverrideReplacement(Path.GetFileName(target), FileListing.Sha256OfFile(below)),
+                Data = new OverrideReplacement(Path.GetFileName(target), belowBytes),
                 Sidecars = own?.Override.Sidecars ?? new SortedDictionary<string, OverrideDelta>(StringComparer.Ordinal)
             };
             file.Write(path);

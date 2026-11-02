@@ -6,7 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
+using Avalonia.Layout;
 using Avalonia.VisualTree;
 using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 using Twinsanity.AgentLab.Syntax;
@@ -15,8 +15,13 @@ namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 
 internal partial class BodyRowView : UserControl
 {
+    // What's put into the row for the field typed in a part's place
+    private readonly FieldPlacement _field = new();
     private bool _dragging;
     private BodyRowViewModel? _row;
+    // The head shown before and after a part of it typed in its place
+    private CodeLine? _before;
+    private CodeLine? _after;
 
     public BodyRowView()
     {
@@ -26,13 +31,12 @@ internal partial class BodyRowView : UserControl
         Handle.PointerMoved += OnHandleMoved;
         Handle.PointerReleased += OnHandleReleased;
         Handle.PointerCaptureLost += (_, _) => EndDrag();
-        // A double click edits what's clicked: the head and values in the condition's editor, the commands in their list. Nodify's container
-        // takes the pointer as it's pressed, so the gestures raise DoubleTapped on it and not on what's clicked: the press's click count tells
+        // A click on a part types it in its place once the button's let go of without dragging the card (Nodify's container takes the press)
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Bubble, true);
     }
 
-    // The flyout of the row's editor while it's open
-    internal Flyout? EditorFlyout { get; private set; }
+    // The field's editor while one is typed in a part's place of the row
+    internal InlineScriptEditor? FieldEditor => _field.Editor;
 
     private BodyRowViewModel? Model => DataContext as BodyRowViewModel;
 
@@ -50,98 +54,190 @@ internal partial class BodyRowView : UserControl
             _row.PropertyChanged += OnRowChanged;
         }
 
-        ShowEditor();
+        ShowField();
     }
 
     private void OnRowChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(BodyRowViewModel.Editor))
+        switch (e.PropertyName)
         {
-            ShowEditor();
+            case nameof(BodyRowViewModel.Editing):
+                ShowField();
+                break;
+            case nameof(BodyRowViewModel.Head):
+                ShowAround();
+                break;
         }
     }
 
-    // What's under the pointer goes by where it is, not by the press's source: the row's own border takes presses of parts whose picture
-    // is being drawn anew (the row picked by the first click)
-    private void OnPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (e.ClickCount != 2 || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Model is not { } row)
-        {
-            return;
-        }
-
-        bool In(Visual part) => part.IsEffectivelyVisible && new Rect(part.Bounds.Size).Contains(e.GetPosition(part));
-        var line = Commands.GetVisualDescendants().OfType<CodeLine>().FirstOrDefault(In)?.DataContext as CommandLineViewModel;
-        Action? edit = In(HeadText) ? () => row.EditCondition()
-            : In(WindowChip) ? () => row.EditCondition(BodyValue.Window)
-            : In(WeightChip) ? () => row.EditCondition(BodyValue.Weight)
-            : In(Values) ? () => row.EditCondition()
-            : line != null ? () => row.EditCommands(row.Commands.IndexOf(line) is >= 0 and var at ? at : null)
-            : In(MoreText) ? () => row.EditCommands()
-            : null;
-        // Once the press is done with, the flyout taking the focus after it
-        if (edit != null)
-        {
-            Dispatcher.UIThread.Post(edit);
-        }
-    }
-
-    // A row moved to another place of its card (its body moved, an undo putting it back) gets a view there: the editor open on it shows
-    // again at that view, the one it had went with the old view
+    // A row moved to another place of its card (its body moved, an undo putting it back) gets a view there: the field typed in its place
+    // shows again in that view, the one it had went with the old view
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
-        ShowEditor();
+        ShowField();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        HideEditor();
+        HideField();
         base.OnDetachedFromVisualTree(e);
     }
 
-    // The flyout of the row's editor opened and closed with it; closed by a click elsewhere, the editor commits what's typed and reads. The
-    // view hiding it (showing another row's or none, leaving the tree) leaves the editor open on its row
-    private void ShowEditor()
+    // What's under the pointer goes by where it is, not by the press's source: the row's own border takes presses of parts whose picture is
+    // being drawn anew (the row picked by the press)
+    private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
-        var editor = Model?.Editor;
-        if (EditorFlyout is { } open && (editor == null || ((Control)open.Content!).DataContext != editor))
-        {
-            HideEditor();
-        }
-
-        if (editor == null || EditorFlyout != null || VisualRoot == null)
+        if (e.Handled || e.KeyModifiers != KeyModifiers.None || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Model is not { } row)
         {
             return;
         }
 
-        Control content = editor is CommandListViewModel list ? new CommandListView { DataContext = list } : new ConditionEditorView { DataContext = editor };
-        var flyout = new Flyout { Content = content, Placement = PlacementMode.Bottom };
-        flyout.Closed += (_, _) =>
+        if (ClickAt(e, row) is { } click)
         {
-            if (EditorFlyout != flyout)
-            {
-                return;
-            }
-
-            EditorFlyout = null;
-            // A popup closes itself as its target leaves the tree: that's the view going away, not the editor
-            if (VisualRoot != null && Model == editor.Row && editor.Row.Editor == editor)
-            {
-                editor.Row.CloseEditor(true);
-            }
-        };
-        EditorFlyout = flyout;
-        flyout.ShowAt(editor is CommandListViewModel && Commands.IsVisible && editor.Row.Commands.Count > 0 ? Commands : Head);
+            this.FindAncestorOfType<BlueprintView>()?.ArmClick(e, row.Card, click);
+        }
     }
 
-    private void HideEditor()
+    private Action? ClickAt(PointerEventArgs e, BodyRowViewModel row)
     {
-        if (EditorFlyout is { } open)
+        bool In(Visual part) => FieldPlacement.IsOver(part, e);
+
+        foreach (var line in HeadLines())
         {
-            EditorFlyout = null;
-            open.Hide();
+            if (In(line) && line.IndexAt(e.GetPosition(line)) is { } under)
+            {
+                return row.HeadClick(line.ShownOffset + under, line.ShownOffset + (line.CaretAt(e.GetPosition(line)) ?? under));
+            }
         }
+
+        if (In(ThresholdChip))
+        {
+            return row.ValueClick(BodyValue.Threshold, CaretIn(ThresholdChip, e));
+        }
+
+        if (In(WindowChip))
+        {
+            return row.ValueClick(BodyValue.Window, CaretIn(WindowChip, e));
+        }
+
+        if (In(WeightChip))
+        {
+            return row.ValueClick(BodyValue.Weight, CaretIn(WeightChip, e));
+        }
+
+        if (In(RestartChip))
+        {
+            return row.RestartClick();
+        }
+
+        if (Commands.GetVisualDescendants().OfType<CodeLine>().FirstOrDefault(In) is { DataContext: CommandLineViewModel command } code)
+        {
+            return row.CommandClick(command, code.CaretAt(e.GetPosition(code)) ?? command.Code.Text.Length);
+        }
+
+        return In(More) ? row.MoreClick() : null;
+    }
+
+    // The head's lines of the row: its own, or what's shown around a part of it typed in its place
+    private IEnumerable<CodeLine> HeadLines()
+    {
+        yield return HeadText;
+        if (_before is { } before && before.DataContext == Model)
+        {
+            yield return before;
+        }
+
+        if (_after is { } after && after.DataContext == Model)
+        {
+            yield return after;
+        }
+    }
+
+    private static int CaretIn(Border chip, PointerEventArgs e) => FieldPlacement.CaretIn((TextBlock)chip.Child!, e);
+
+    // The field typed in a part's place shown there: in the head between what's shown around it, on a value's chip, over the commands; and
+    // what's said of it under the line. Made once a part is clicked, gone with it
+    private void ShowField()
+    {
+        var field = VisualRoot == null ? null : Model?.Editing;
+        if (field == _field.Field)
+        {
+            return;
+        }
+
+        HideField();
+        if (field == null || Model is not { } row)
+        {
+            return;
+        }
+
+        var editor = _field.Start(field);
+        var message = editor.MessageText;
+        if (row.IsEditingHead)
+        {
+            editor.FontSize = HeadText.FontSize;
+            _before = new CodeLine { FontSize = HeadText.FontSize };
+            _after = new CodeLine { FontSize = HeadText.FontSize };
+            ShowAround();
+            var line = new StackPanel { Orientation = Orientation.Horizontal, ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center };
+            line.Children.Add(_before);
+            line.Children.Add(editor);
+            line.Children.Add(_after);
+            Grid.SetColumn(line, 1);
+            _field.Add(Head, Head.Children.Count, line);
+            message.Margin = new Thickness(14, 0, 6, 2);
+            _field.Add(Lines, Lines.Children.IndexOf(Head) + 1, message);
+        }
+        else if (field is ValueFieldViewModel value)
+        {
+            var chip = value.Value switch
+            {
+                BodyValue.Threshold => ThresholdChip,
+                BodyValue.Window => WindowChip,
+                _ => WeightChip
+            };
+            var shown = (TextBlock)chip.Child!;
+            editor.FontSize = shown.FontSize;
+            var label = new TextBlock { Text = BodyRowViewModel.LabelOf(value.Value), Foreground = shown.Foreground, FontSize = shown.FontSize, VerticalAlignment = VerticalAlignment.Center };
+            var typing = new Border { Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { label, editor } } };
+            typing.Classes.Add("blueprintValue");
+            _field.Add(Values, Values.Children.IndexOf(chip), typing);
+            message.Margin = new Thickness(14, 0, 6, 2);
+            _field.Add(Lines, Lines.Children.IndexOf(Values) + 1, message);
+        }
+        else
+        {
+            editor.FontSize = HeadText.FontSize;
+            editor.Margin = new Thickness(14, 0, 6, 0);
+            var at = Lines.Children.IndexOf(Commands);
+            _field.Add(Lines, at, editor);
+            message.Margin = new Thickness(14, 1, 6, 2);
+            _field.Add(Lines, at + 1, message);
+        }
+    }
+
+    // What the head shows around the part typed in its place, a head made an 'if' one's no part of the row's: its references and parts aren't
+    // the row's
+    private void ShowAround()
+    {
+        if (_before == null || _after == null || _field.Field is not { } field || Model is not { } row)
+        {
+            return;
+        }
+
+        var (before, after, afterAt) = row.HeadAround(field);
+        _before.Code = before;
+        _after.Code = after;
+        _after.ShownOffset = afterAt ?? 0;
+        _before.DataContext = _after.DataContext = afterAt == null ? null : row;
+    }
+
+    private void HideField()
+    {
+        _field.Clear();
+        _before = null;
+        _after = null;
     }
 
     private void OnHandlePressed(object? sender, PointerPressedEventArgs e)

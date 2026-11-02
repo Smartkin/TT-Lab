@@ -1,9 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:util="clr-namespace:TT_Lab.Util"
-             x:Class="TT_Lab.App" x:ClassModifier="internal"
-             RequestedThemeVariant="Dark">
-             <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
+             x:Class="TT_Lab.App" x:ClassModifier="internal">
 
     <Application.DataTemplates>
         <util:ViewLocator/>
@@ -18,9 +16,10 @@
         </ResourceDictionary>
     </Application.Resources>
     
+    <!-- The look TT Lab shares with the ModManager (Shared/Look: Fluent under Simple, TtLabLook.Apply the dark variant and the rest), then the
+         themes of TT Lab's own controls -->
     <Application.Styles>
-        <FluentTheme />
-        <SimpleTheme />
+        <StyleInclude Source="/Look/TtLabLook.axaml"/>
         <DockSimpleTheme CacheDocumentTabContent="True"/>
         <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml"/>
         <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml"/>

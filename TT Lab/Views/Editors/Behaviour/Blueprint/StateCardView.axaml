@@ -5,16 +5,19 @@
              xmlns:views="clr-namespace:TT_Lab.Views.Editors.Behaviour.Blueprint"
              x:DataType="blueprint:StateCardViewModel"
              x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.StateCardView" x:ClassModifier="internal">
-    <!-- Every height is BlueprintMetrics', so the layout's places fit the card (until its packet's editor is expanded) -->
-    <Grid>
+    <!-- Every height is BlueprintMetrics', so the layout's places fit the card (until its packet's editor is expanded or a part is typed in its
+         place). A click on the name, the child or an object slot types it in its place, on Interrupting switches it off -->
+    <Grid Classes.editableCard="{Binding IsEditable}">
         <Border x:Name="Card" Classes="blueprintCard" Classes.highlighted="{Binding IsHighlighted}" Width="300" Padding="0,8">
-            <StackPanel>
+            <StackPanel x:Name="CardLines">
                 <Grid x:Name="Header" Height="32" ColumnDefinitions="Auto,*,Auto">
                     <nodify:Connector x:Name="Input" Grid.Column="0" Margin="8,0,6,0" IsConnected="True" IsEnabled="{Binding IsEditable}"
                                       Anchor="{Binding InputAnchor, Mode=OneWayToSource}"
                                       ToolTip.Tip="Where the bodies jumping to the state are wired to"/>
-                    <TextBlock x:Name="Title" Grid.Column="1" Text="{Binding Name}" Classes="blueprintTitle" ToolTip.Tip="{Binding Problems}"
-                               IsVisible="{Binding !IsRenaming}"/>
+                    <Border x:Name="TitleBox" Grid.Column="1" Classes="blueprintEditable" Background="Transparent" HorizontalAlignment="Left"
+                            VerticalAlignment="Center" IsVisible="{Binding !IsRenaming}">
+                        <TextBlock x:Name="Title" Text="{Binding Name}" Classes="blueprintTitle" ToolTip.Tip="{Binding Problems}"/>
+                    </Border>
                     <TextBox x:Name="RenameBox" Grid.Column="1" Text="{Binding RenameText}" IsVisible="{Binding IsRenaming}" MinHeight="0" Padding="4,1"
                              VerticalAlignment="Center" Classes.invalid="{Binding RenameError, Converter={x:Static ObjectConverters.IsNotNull}}"
                              ToolTip.Tip="Enter renames the state everywhere the script names it, Escape leaves it"/>
@@ -22,18 +25,14 @@
                         <TextBlock Text="Start"/>
                     </Border>
                 </Grid>
-                <StackPanel x:Name="Chips" Height="24" Orientation="Horizontal" Spacing="4" Margin="8,0" IsVisible="{Binding HasChips}">
-                    <Border x:Name="ChildChip" Classes="blueprintChip child" IsVisible="{Binding Child, Converter={x:Static ObjectConverters.IsNotNull}}"
+                <StackPanel x:Name="Chips" Height="24" Orientation="Horizontal" Spacing="4" Margin="8,0" IsVisible="{Binding ShowsChips}">
+                    <Border x:Name="ChildChip" Classes="blueprintChip child blueprintEditable" IsVisible="{Binding ShowsChildChip}"
                             ToolTip.Tip="{Binding ChildHint}">
                         <TextBlock Text="{Binding Child}" MaxWidth="180"/>
                     </Border>
-                    <Border Classes="blueprintChip" IsVisible="{Binding IsInterrupting}"
-                            ToolTip.Tip="Interrupting: the state's conditions are evaluated while its child behaviour runs, a passing body ends it">
+                    <Border x:Name="InterruptingChip" Classes="blueprintChip blueprintSwitch" IsVisible="{Binding IsInterrupting}"
+                            ToolTip.Tip="Interrupting: the state's conditions are evaluated while its child behaviour runs, a passing body ends it. A click takes it off">
                         <TextBlock Text="Interrupting"/>
-                    </Border>
-                    <Border Classes="blueprintChip" IsVisible="{Binding SkipsFirstBody}"
-                            ToolTip.Tip="SkipFirstBody: the first body only runs when the control packet or child behaviour finishes">
-                        <TextBlock Text="Skip first body"/>
                     </Border>
                 </StackPanel>
                 <DockPanel x:Name="PacketLine" Height="24" Margin="8,0" IsVisible="{Binding Packet, Converter={x:Static ObjectConverters.IsNotNull}}"

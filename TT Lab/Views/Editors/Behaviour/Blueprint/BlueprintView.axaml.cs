@@ -15,13 +15,15 @@ using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 
 /// <summary>
-/// A behaviour graph's blueprint on Nodify's canvas: pan and zoom, pick and drag cards, frames and notes, wire a row's pin to a card, and
-/// the context menus of what's right clicked
+/// A behaviour graph's blueprint on Nodify's canvas: pan and zoom, pick and drag cards, frames and notes, wire a row's pin to a card, a click
+/// on a part of a card typing it in its place, and the context menus of what's right clicked
 /// </summary>
 internal partial class BlueprintView : UserControl
 {
     // How long the cards made while the UI thread is idle take at a time, the frame after it measuring them
     private static readonly TimeSpan IdleMaking = TimeSpan.FromMilliseconds(4);
+    // How far the pointer goes between press and release on a part for a click typing it, past which it dragged the card
+    private const double ClickReach = 4;
 
     // The cards whose views aren't made yet (LazyCard)
     private readonly List<LazyCard> _unmade = [];
@@ -47,6 +49,8 @@ internal partial class BlueprintView : UserControl
     }
 
     private Point? _rightPressedAt;
+    // What the last press on a part of a card does once its button's let go of where it was pressed, the card where it was
+    private (Point At, StateCardViewModel Card, Point Location, Action Edit)? _click;
 
     // The context menu open last, which the tests click through
     internal ContextMenu? Menu { get; private set; }
@@ -93,6 +97,12 @@ internal partial class BlueprintView : UserControl
     }
 
     internal void Forget(LazyCard card) => _unmade.Remove(card);
+
+    /// <summary>
+    /// A press on a part of a card a click types (or switches): it does once the button's let go of without the card dragged. Nodify's
+    /// container takes the press, so the card is picked, and a drag from the part moves it
+    /// </summary>
+    internal void ArmClick(PointerEventArgs e, StateCardViewModel card, Action edit) => _click = (e.GetPosition(this), card, card.Location, edit);
 
     // What the canvas shows, in its own coordinates: none until it's laid out
     private Rect? ShownArea()
@@ -167,6 +177,7 @@ internal partial class BlueprintView : UserControl
     // A press outside what's being typed ends the typing (its box loses the focus) and gives the canvas the focus
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        _click = null;
         if (e.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.RightButtonPressed)
         {
             _rightPressedAt = e.GetPosition(this);
@@ -188,6 +199,18 @@ internal partial class BlueprintView : UserControl
     // in a card, a frame or a note
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        if (e.InitialPressMouseButton == MouseButton.Left && _click is { } click)
+        {
+            _click = null;
+            var went = e.GetPosition(this) - click.At;
+            if (went.X * went.X + went.Y * went.Y <= ClickReach * ClickReach && click.Card.Location == click.Location)
+            {
+                click.Edit();
+            }
+
+            return;
+        }
+
         if (e.InitialPressMouseButton != MouseButton.Right || _rightPressedAt is not { } pressed || _canvas == null)
         {
             return;
@@ -248,10 +271,10 @@ internal partial class BlueprintView : UserControl
             return;
         }
 
-        // Enter edits the head and values of the row picked
+        // Enter types the row picked's condition in its place, or its commands
         if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None } && _canvas.PickedRow is { } pickedRow)
         {
-            pickedRow.EditCondition();
+            pickedRow.EditFirstPart();
             e.Handled = true;
             return;
         }
@@ -273,12 +296,13 @@ internal partial class BlueprintView : UserControl
         e.Handled = true;
     }
 
-    // In a text box or a choice of the canvas (a card's name, a packet's values, the priorities), which takes the keys
+    // In a text box or a choice of the canvas (a card's name, a part typed in its place, a packet's values, the priorities), which takes the
+    // keys
     private bool IsTyping(object? element)
     {
         for (var visual = element as Visual; visual != null && visual != this; visual = visual.GetVisualParent())
         {
-            if (visual is TextBox or ComboBox or AutoCompleteBox)
+            if (visual is TextBox or ComboBox or AutoCompleteBox or InlineScriptEditor)
             {
                 return true;
             }

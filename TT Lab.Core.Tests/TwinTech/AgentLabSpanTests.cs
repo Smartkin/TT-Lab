@@ -40,7 +40,6 @@ public class AgentLabSpanTests
         "   // Waits\n" +
         "   [ControlPacket(ControlPacket_0)]\n" +
         "   [Interrupting]\n" +
-        "   [SkipFirstBody]\n" +
         "   state State_0(COM_CHILD) {\n" +
         "      completion {\n" +
         "         restart = true;\n" +
@@ -130,14 +129,13 @@ public class AgentLabSpanTests
         Assert.Equal(Slice(Script, "[StartFrom", "   }\n}"), Text(Script, tree));
         Assert.Equal(("TEST", "{", "}"), (Text(Script, Prop<AgentLabToken>(tree, "Token")), Text(Script, Prop<AgentLabToken>(tree, "OpenBrace")), Text(Script, Prop<AgentLabToken>(tree, "CloseBrace"))));
         Assert.Equal((Script.IndexOf("{\n   const"), Script.LastIndexOf('}')), (Prop<AgentLabToken>(tree, "OpenBrace").Start, Prop<AgentLabToken>(tree, "CloseBrace").Start));
-        Assert.Equal(["[StartFrom(State_0)]\n[Priority(1)]\n[GraphPriority(3)]", "[ControlPacket(ControlPacket_0)]\n   [Interrupting]\n   [SkipFirstBody]", "[UseObjectSlot(OnTouch)]"],
+        Assert.Equal(["[StartFrom(State_0)]\n[Priority(1)]\n[GraphPriority(3)]", "[ControlPacket(ControlPacket_0)]\n   [Interrupting]", "[UseObjectSlot(OnTouch)]"],
             Texts(Script, tree, "AttributeListNode"));
         Assert.Equal(["[StartFrom(State_0)]"], Texts(Script, tree, "StartFromAttributeNode"));
         Assert.Equal(["[Priority(1)]"], Texts(Script, tree, "PriorityAttributeNode"));
         Assert.Equal(["[GraphPriority(3)]"], Texts(Script, tree, "GraphPriorityAttributeNode"));
         Assert.Equal(["[ControlPacket(ControlPacket_0)]"], Texts(Script, tree, "ControlPacketAttributeNode"));
         Assert.Equal(["[Interrupting]"], Texts(Script, tree, "InterruptingAttributeNode"));
-        Assert.Equal(["[SkipFirstBody]"], Texts(Script, tree, "SkipFirstBodyAttributeNode"));
         Assert.Equal(["[UseObjectSlot(OnTouch)]"], Texts(Script, tree, "UseObjectSlotAttributeNode"));
         Assert.Equal(["OnTouch"], Texts(Script, tree, "ObjectSlotNameNode"));
         Assert.Equal("State_0", Text(Script, Prop<AgentLabToken>(Single(tree, "StartFromAttributeNode"), "Token")));
@@ -186,7 +184,7 @@ public class AgentLabSpanTests
         Assert.Equal([(null, null), ("(", ")"), (null, null)], conditions.Select(condition =>
             (Prop<AgentLabToken?>(condition, "LeftParen") is { } left ? Text(Script, left) : null, Prop<AgentLabToken?>(condition, "RightParen") is { } right ? Text(Script, right) : null)));
         var completion = Prop<AgentLabToken>(conditions[0], "Token");
-        Assert.Equal((Script.IndexOf("completion"), "completion".Length, 30, 7), (completion.Start, completion.Length, completion.Line, completion.Column));
+        Assert.Equal((Script.IndexOf("completion"), "completion".Length, 29, 7), (completion.Start, completion.Length, completion.Line, completion.Column));
     }
 
     [Fact]

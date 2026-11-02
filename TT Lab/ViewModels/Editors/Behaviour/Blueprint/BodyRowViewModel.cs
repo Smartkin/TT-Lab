@@ -11,16 +11,33 @@ using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
+// What a part of an 'if' body's head is
+internal enum HeadPartKind
+{
+    Name,
+    Parameter,
+    Comparison,
+    Threshold
+}
+
+// A part of an 'if' body's head: what it is, where it's shown (what a pointer over it outlines, the parentheses with the parameter) and where
+// its field's text is in the head's code
+internal readonly record struct HeadPart(HeadPartKind Kind, int ShownStart, int ShownEnd, int Start, int End);
+
 /// <summary>
-/// A body's row of its state's card: its head, its window, weight and restart, its first commands and the pin wired to the card its
-/// <c>execute</c> goes to (a jump to its own state is a loop on the row). Its head's references are described and opened like a command
-/// line's (<see cref="IReferenceLine"/>)
+/// A body's row of its state's card: its head, its threshold (an else or completion body's), window, weight and restart, its first commands and
+/// the pin wired to the card its <c>execute</c> goes to (a jump to its own state is a loop on the row). Its parts are typed in their place
+/// once clicked (<see cref="Editing"/>, the canvas's one field: the head's condition, parameter and threshold, a value's chip, the commands as
+/// one text), the comparison and the restart switched by a click. Its head's references are described and opened like a command line's
+/// (<see cref="IReferenceLine"/>)
 /// </summary>
-internal sealed partial class BodyRowViewModel : ReactiveObject, IReferenceLine
+internal sealed partial class BodyRowViewModel : ReactiveObject, IReferenceLine, IEditableLine
 {
     private readonly PointedReference _pointed = new();
     private LazyTip? _headTip;
     private bool _isSelected;
+    private ScriptFieldViewModel? _editing;
+    private IReadOnlyList<HeadPart>? _headParts;
 
     public BodyRowViewModel(StateCardViewModel card)
     {
@@ -37,6 +54,10 @@ internal sealed partial class BodyRowViewModel : ReactiveObject, IReferenceLine
 
     [Reactive]
     private ColoredCode _head = ColoredCode.Empty;
+
+    // An else or completion body's threshold as it's written, none while it isn't (an 'if' body's is in its head)
+    [Reactive]
+    private string? _threshold;
 
     [Reactive]
     private string? _window;
@@ -80,10 +101,6 @@ internal sealed partial class BodyRowViewModel : ReactiveObject, IReferenceLine
 
     public ObservableCollection<CommandLineViewModel> Commands { get; } = [];
 
-    // The node editor open on the row (its condition and values, or its commands), made when it's opened
-    [Reactive(SetModifier = AccessModifier.Private)]
-    private IBodyEditor? _editor;
-
     public bool IsSelected
     {
         get => _isSelected;
@@ -91,43 +108,42 @@ internal sealed partial class BodyRowViewModel : ReactiveObject, IReferenceLine
     }
 
     /// <summary>
-    /// Opens the editor of the body's head and values, the value given getting the focus first; none while the blueprint is read-only
+    /// The field typed in the place of one of the row's parts, none for none (the canvas has one open at a time)
     /// </summary>
-    public ConditionEditorViewModel? EditCondition(BodyValue? focus = null) => Open(() => new ConditionEditorViewModel(this, focus));
-
-    /// <summary>
-    /// Opens the editor of the body's commands, the command of the index getting the focus first (the new command's line for none)
-    /// </summary>
-    public CommandListViewModel? EditCommands(int? focus = null) => Open(() => new CommandListViewModel(this, focus));
-
-    /// <summary>
-    /// Closes the row's editor: what's typed in it and reads committed when it was left, dropped otherwise (Escape, the row or its script gone)
-    /// </summary>
-    public void CloseEditor(bool commit)
+    public ScriptFieldViewModel? Editing
     {
-        if (Editor is not { } editor)
+        get => _editing;
+        internal set
         {
-            return;
-        }
+            if (_editing == value)
+            {
+                return;
+            }
 
-        Editor = null;
-        editor.Close(commit);
+            _editing = value;
+            this.RaisePropertyChanged();
+            RaiseShown();
+        }
     }
 
-    private T? Open<T>(Func<T> make) where T : class, IBodyEditor
-    {
-        if (!Card.IsEditable || Syntax == null)
-        {
-            Card.Canvas.Notice = BlueprintViewModel.ReadOnlyNotice;
-            return null;
-        }
+    // A head part is typed in place of the head's line
+    public bool IsEditingHead => _editing is ConditionFieldViewModel or ValueFieldViewModel { IsInHead: true };
 
-        CloseEditor(true);
-        Card.Canvas.EditorOpened(this);
-        var editor = make();
-        Editor = editor;
-        return editor;
-    }
+    public bool ShowsHead => !IsEditingHead;
+
+    // The parts typed in their place aren't shown meanwhile
+    public bool ShowsThreshold => Threshold != null && _editing is not ValueFieldViewModel { Part: FieldPart.Threshold, IsInHead: false };
+
+    public bool ShowsWindow => Window != null && _editing is not { Part: FieldPart.Window };
+
+    public bool ShowsWeight => _editing is not { Part: FieldPart.Weight };
+
+    public bool ShowsCommands => _editing is not { Part: FieldPart.Commands };
+
+    public bool ShowsMore => More != null && ShowsCommands;
+
+    // The head's comparison passes below the threshold
+    public bool IsNot => Syntax?.IsNot == true;
 
     // The head's hover hint and what's wrong with the body, worked out once it's shown
     public LazyTip HeadTip => _headTip ??= new LazyTip(MakeHeadTip);
@@ -142,9 +158,129 @@ internal sealed partial class BodyRowViewModel : ReactiveObject, IReferenceLine
     // The connection of the row's execute, none for none or to its own state
     internal ConnectionViewModel? Connection { get; set; }
 
+    /// <summary>
+    /// The head's condition typed in its place (an else or completion body's head made an 'if' one's, which it is once a condition is
+    /// committed), the caret at a place of its name or the end; picked, its text picked and its completion's list open
+    /// </summary>
+    public ConditionFieldViewModel? EditCondition(int? caret = null, bool pick = false) => Open(new ConditionFieldViewModel(this, false) { Caret = caret, Picks = pick });
+
+    public ConditionFieldViewModel? EditParameter(int? caret = null) => Open(new ConditionFieldViewModel(this, true) { Caret = caret });
+
+    // A value typed in its place, a value the body doesn't write added so
+    public ValueFieldViewModel? EditValue(BodyValue value, int? caret = null) => Open(new ValueFieldViewModel(this, value) { Caret = caret });
+
+    /// <summary>
+    /// The body's commands typed as one text over their lines, the caret at a place of the command of the index (its column in its text), at
+    /// the end for none
+    /// </summary>
+    public CommandsTextFieldViewModel? EditCommands(int? command = null, int column = 0) => Open(new CommandsTextFieldViewModel(this, command, column));
+
+    // The commands' text with a new last line to type on
+    public CommandsTextFieldViewModel? AddCommands() => Open(new CommandsTextFieldViewModel(this, addsLine: true));
+
+    // Enter on the row picked: an 'if' body's condition, else the commands
+    public ScriptFieldViewModel? EditFirstPart() => Kind == BodyKind.If ? EditCondition() : EditCommands();
+
+    /// <summary>
+    /// What a click on the head does at a place of what it shows (the character under the pointer) with the caret's place nearest it: the
+    /// part's field with its caret there, the comparison switched; null off the parts, an else's or a completion's head, or while the card
+    /// can't be edited
+    /// </summary>
+    internal Action? HeadClick(int under, int caret)
+    {
+        if (!Card.IsEditable || HeadPartAt(under) is not { } part)
+        {
+            return null;
+        }
+
+        var at = Math.Clamp(Head.SourceAt(caret) - part.Start, 0, part.End - part.Start);
+        return part.Kind switch
+        {
+            HeadPartKind.Name => () => EditCondition(at),
+            HeadPartKind.Parameter => () => EditParameter(at),
+            HeadPartKind.Threshold => () => EditValue(BodyValue.Threshold, at),
+            _ => () => Card.SwitchComparison(this)
+        };
+    }
+
+    // A click on a command line at a place of what it shows: the commands typed, the caret there
+    internal Action? CommandClick(CommandLineViewModel line, int caret)
+    {
+        var index = Commands.IndexOf(line);
+        return Card.IsEditable && index >= 0 ? () => EditCommands(index, line.Code.SourceAt(caret)) : null;
+    }
+
+    // "+N more": every command typed, the caret at the first the row didn't show
+    internal Action? MoreClick() => Card.IsEditable ? () => EditCommands(BlueprintMetrics.MaxCommandLines) : null;
+
+    // A click on a value's chip at a place of what it shows ("window 0.2"): its field, the caret there in its value
+    internal Action? ValueClick(BodyValue value, int caret)
+    {
+        if (!Card.IsEditable)
+        {
+            return null;
+        }
+
+        var written = value switch
+        {
+            BodyValue.Threshold => Syntax?.Threshold?.Text,
+            BodyValue.Window => Syntax?.Window?.Text,
+            _ => Syntax?.Weight?.Text
+        };
+        var at = written == null ? 0 : Math.Clamp(caret - LabelOf(value).Length, 0, written.Length);
+        return () => EditValue(value, at);
+    }
+
+    // The restart chip switched off
+    internal Action? RestartClick() => Card.IsEditable ? () => Card.SetRestart(Index, false) : null;
+
+    // What a value's chip says before the value
+    internal static string LabelOf(BodyValue value) => $"{value.ToString().ToLowerInvariant()} ";
+
+    public (int Start, int End, bool IsSwitch)? EditablePartAt(int shown) =>
+        Card.IsEditable && HeadPartAt(shown) is { } part ? (part.ShownStart, part.ShownEnd, part.Kind == HeadPartKind.Comparison) : null;
+
+    /// <summary>
+    /// What the head shows around the part a field is typed in: before it, after it and where that starts in what the head shows (none for a
+    /// head made an 'if' one, whose code the head doesn't have)
+    /// </summary>
+    internal (ColoredCode Before, ColoredCode After, int? AfterAt) HeadAround(ScriptFieldViewModel field)
+    {
+        if (field is ConditionFieldViewModel { IsPendingIf: true })
+        {
+            var (before, after) = HeadAroundCondition(Syntax?.Threshold?.Text ?? ConditionFieldViewModel.DefaultThreshold);
+            return (before, after, null);
+        }
+
+        var body = Syntax;
+        var span = field.Part switch
+        {
+            FieldPart.Condition => body?.Condition?.NameSpan,
+            FieldPart.Parameter => body?.Condition?.ParameterSpan,
+            _ => body?.Threshold?.ValueSpan
+        };
+        if (body == null || span is not { } part)
+        {
+            return (Head, ColoredCode.Empty, null);
+        }
+
+        var start = Head.ShownAt(part.Start - body.HeadSpan.Start);
+        var end = Head.ShownAt(part.End - body.HeadSpan.Start);
+        return (Head.Slice(0, start), Head.Slice(end, Head.Text.Length), end);
+    }
+
+    // What an 'if' body's head shows around a condition typed before the head has one: "if " and "() > threshold"
+    internal static (ColoredCode Before, ColoredCode After) HeadAroundCondition(string threshold)
+    {
+        const string name = "Condition";
+        var head = ColoredCode.Of($"if {name}() > {threshold}");
+        return (head.Slice(0, 3), head.Slice(3 + name.Length, head.Text.Length));
+    }
+
     internal void Show(AgentLabScript script, BodySyntax body)
     {
         Syntax = body;
+        _headParts = null;
         ShownText = script.Text.Substring(body.Span.Start, body.Span.Length);
         Index = body.Index;
         Kind = body.Kind;
@@ -154,15 +290,16 @@ internal sealed partial class BodyRowViewModel : ReactiveObject, IReferenceLine
             Head = ColoredCode.Of(head);
         }
 
-        Window = body.Window == null ? null : $"window {body.Window.Text}";
+        Threshold = body.Kind != BodyKind.If && body.Threshold != null ? $"{LabelOf(BodyValue.Threshold)}{body.Threshold.Text}" : null;
+        Window = body.Window == null ? null : $"{LabelOf(BodyValue.Window)}{body.Window.Text}";
         if (body.Weight != null)
         {
-            Weight = $"weight {body.Weight.Text}";
+            Weight = $"{LabelOf(BodyValue.Weight)}{body.Weight.Text}";
             IsWeightDefault = false;
         }
         else
         {
-            Weight = $"weight 1/{body.Threshold?.Text ?? "0.5"}";
+            Weight = $"{LabelOf(BodyValue.Weight)}1/{body.Threshold?.Text ?? ConditionFieldViewModel.DefaultThreshold}";
             IsWeightDefault = true;
         }
 
@@ -193,13 +330,15 @@ internal sealed partial class BodyRowViewModel : ReactiveObject, IReferenceLine
         More = body.Commands.Count > shown ? $"+{body.Commands.Count - shown} more" : null;
         _pointed.Forget();
         ResetTip();
-        Editor?.Follow();
+        RaiseShown();
+        FollowEditing();
     }
 
     // The same text in a new model: only its spans move
     internal void Retarget(BodySyntax body)
     {
         Syntax = body;
+        _headParts = null;
         for (var i = 0; i < Commands.Count; i++)
         {
             Commands[i].Retarget(body.Commands[i]);
@@ -207,7 +346,7 @@ internal sealed partial class BodyRowViewModel : ReactiveObject, IReferenceLine
 
         _pointed.Forget();
         ResetTip();
-        Editor?.Follow();
+        FollowEditing();
     }
 
     // The pointer over the head
@@ -234,6 +373,87 @@ internal sealed partial class BodyRowViewModel : ReactiveObject, IReferenceLine
         HasErrors = hasErrors;
         HasWarnings = !hasErrors && text != null;
         ResetTip();
+    }
+
+    private T? Open<T>(T field) where T : ScriptFieldViewModel => Syntax == null ? null : Card.Canvas.OpenEditor(field);
+
+    // The field typed in the row's place reads its place in the script the row shows now, closed once it isn't there
+    private void FollowEditing()
+    {
+        if (_editing is { } field && !field.Follow())
+        {
+            Card.Canvas.CloseEditor(field);
+        }
+    }
+
+    private void RaiseShown()
+    {
+        this.RaisePropertyChanged(nameof(IsEditingHead));
+        this.RaisePropertyChanged(nameof(ShowsHead));
+        this.RaisePropertyChanged(nameof(ShowsThreshold));
+        this.RaisePropertyChanged(nameof(ShowsWindow));
+        this.RaisePropertyChanged(nameof(ShowsWeight));
+        this.RaisePropertyChanged(nameof(ShowsCommands));
+        this.RaisePropertyChanged(nameof(ShowsMore));
+    }
+
+    // The head's part at a place of what it shows, none for the part typed in its place (what's shown around it is the head's)
+    private HeadPart? HeadPartAt(int shown)
+    {
+        foreach (var part in _headParts ??= MakeHeadParts())
+        {
+            if (shown >= part.ShownStart && shown < part.ShownEnd)
+            {
+                return IsTyped(part.Kind) ? null : part;
+            }
+        }
+
+        return null;
+    }
+
+    private bool IsTyped(HeadPartKind kind) => kind switch
+    {
+        HeadPartKind.Name => _editing is ConditionFieldViewModel { IsParameter: false },
+        HeadPartKind.Parameter => _editing is ConditionFieldViewModel { IsParameter: true },
+        HeadPartKind.Threshold => _editing is ValueFieldViewModel { IsInHead: true },
+        _ => false
+    };
+
+    // An 'if' body's head's parts: its condition's name, what's in its parentheses with them (the name's for a condition that reads none and
+    // has none written), its comparison and its threshold
+    private IReadOnlyList<HeadPart> MakeHeadParts()
+    {
+        if (Syntax is not { Kind: BodyKind.If, Condition: { } condition } body)
+        {
+            return [];
+        }
+
+        var head = body.HeadSpan.Start;
+        var parts = new List<HeadPart>(4);
+        void Add(HeadPartKind kind, TextSpan shown, TextSpan field) =>
+            parts.Add(new HeadPart(kind, Head.ShownAt(shown.Start - head), Head.ShownAt(shown.End - head), field.Start - head, field.End - head));
+
+        if (condition.ParameterText != null || ConditionFieldViewModel.ReadsParameter(condition.Name, Card.Canvas.Definitions))
+        {
+            Add(HeadPartKind.Name, condition.NameSpan, condition.NameSpan);
+            Add(HeadPartKind.Parameter, TextSpan.FromBounds(condition.NameSpan.End, condition.CallSpan.End), condition.ParameterSpan);
+        }
+        else
+        {
+            Add(HeadPartKind.Name, condition.CallSpan, condition.NameSpan);
+        }
+
+        if (body.ComparisonSpan is { } comparison)
+        {
+            Add(HeadPartKind.Comparison, comparison, comparison);
+        }
+
+        if (body.Threshold is { InHead: true } threshold)
+        {
+            Add(HeadPartKind.Threshold, threshold.ValueSpan, threshold.ValueSpan);
+        }
+
+        return parts;
     }
 
     private void ResetTip()

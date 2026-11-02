@@ -311,8 +311,8 @@ public sealed class BlueprintViewTests : IDisposable
         Assert.Equal(from, ContainerOf(view, walk).Location);
     }
 
-    // Showing the blueprint (its frames, notes, a packet's editor, the child behaviour picker and a card's name being typed), switching modes
-    // and locking it log no binding warnings
+    // Showing the blueprint (its frames, notes, a packet's editor, a card's name, child and a row's commands typed in their place), switching
+    // modes and locking it log no binding warnings
     [AvaloniaFact]
     public void TheBlueprintShowsWithoutBindingErrors()
     {
@@ -338,9 +338,11 @@ public sealed class BlueprintViewTests : IDisposable
             Render();
             WaitFor(() => window.GetVisualDescendants().OfType<PacketEditorView>().Any());
             idle.CancelRenaming();
-            idle.IsPickingChild = true;
+            idle.EditChild(pick: true);
             Render();
-            idle.IsPickingChild = false;
+            idle.Rows[0].EditCommands();
+            Render();
+            editor.Blueprint.CloseEditor();
             editor.Blueprint.Frames[0].StartRenaming();
             editor.Blueprint.Notes[0].StartEditing();
             Render();
@@ -412,28 +414,32 @@ public sealed class BlueprintViewTests : IDisposable
         }
     }
 
-    // A picker asked of a card the canvas hasn't made yet opens once its view is made: the view is made in the change asking for it, which it
-    // never heard, so the picker never opened and the card went on asking for it
+    // A part typed in its place on a card the canvas hasn't made yet shows once its view is made, the focus in it: the view is made in the
+    // change asking for it, which it never hears. One at a time: another card's opening closes it
     [AvaloniaFact]
-    public void APickerAskedOfACardNotMadeYetOpens()
+    public void APartTypedOnACardNotMadeYetShows()
     {
         var script = Largest();
         var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
         var view = _editors.ShowFirstLayout(editor, BehaviourEditorMode.Blueprint);
-        var (child, condition) = (editor.Blueprint!.Cards[^1], editor.Blueprint.Cards[^2]);
+        var canvas = editor.Blueprint!;
+        var (child, commands) = (canvas.Cards[^1], canvas.Cards[^2]);
         Assert.False(Cards(view).Single(card => card.Card == child).IsMade);
-        Assert.False(Cards(view).Single(card => card.Card == condition).IsMade);
+        Assert.False(Cards(view).Single(card => card.Card == commands).IsMade);
 
-        child.IsPickingChild = true;
-        condition.IsPickingCondition = true;
+        var field = child.EditChild();
 
-        WaitFor(() => Within<StateCardView>(view, child).ChildFlyout is { IsOpen: true }, "The child behaviour picker never opened");
-        WaitFor(() => Within<StateCardView>(view, condition).ConditionFlyout is { IsOpen: true }, "The condition picker never opened");
-        Within<StateCardView>(view, child).ChildFlyout!.Hide();
-        Within<StateCardView>(view, condition).ConditionFlyout!.Hide();
-        Render();
-        Assert.False(child.IsPickingChild);
-        Assert.False(condition.IsPickingCondition);
+        Assert.NotNull(field);
+        WaitFor(() => Within<StateCardView>(view, child).FieldEditor is { IsLoaded: true } shown && shown.Field == field && shown.Editor.TextArea.IsKeyboardFocusWithin,
+            "The child's field never showed");
+
+        var lines = commands.Rows[0].EditCommands();
+        Assert.False(field!.IsOpen);
+        Assert.Null(child.Editing);
+        WaitFor(() => Within<BodyRowView>(view, commands, row => row.DataContext == commands.Rows[0]).FieldEditor is { IsLoaded: true } shown && shown.Field == lines,
+            "The commands' field never showed");
+        Assert.Null(Within<StateCardView>(view, child).FieldEditor);
+        Assert.Same(lines, canvas.EditingField);
     }
 
     // The largest graph's blueprint shows within the bound the design gives a headless run (300 ms to the first frame in the app): the

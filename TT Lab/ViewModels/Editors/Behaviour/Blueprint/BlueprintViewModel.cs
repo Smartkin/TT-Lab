@@ -250,6 +250,11 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
 
     internal void RemoveCard(StateCardViewModel card)
     {
+        if (_editing?.Card == card)
+        {
+            CloseEditor(_editing);
+        }
+
         Items.Remove(card);
         _cards.Remove(card);
         foreach (var row in card.Rows)
@@ -263,14 +268,13 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
         }
     }
 
-    // A row no card shows any more (its card gone, its body taken out): its wire and its editor go with it and it's neither highlighted nor
-    // picked
+    // A row no card shows any more (its card gone, its body taken out): its wire and the field typed in its place go with it and it's neither
+    // highlighted nor picked
     internal void ForgetRow(BodyRowViewModel row)
     {
-        row.CloseEditor(false);
-        if (_editing == row)
+        if (_editing?.Row == row)
         {
-            _editing = null;
+            CloseEditor(_editing);
         }
 
         if (row.Connection != null)

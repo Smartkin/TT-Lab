@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using TT_Lab.Assets;
@@ -10,11 +11,14 @@ namespace TT_Lab.ViewModels.ResourceTree;
 /// </summary>
 internal sealed class TakenOutGroupViewModel : ResourceTreeElementViewModel
 {
-    internal TakenOutGroupViewModel(LevelChunk chunk, Folder chunkFolder, IReadOnlyList<IAsset> takenOut, ResourceTreeElementViewModel parent)
+    /// <param name="rowOf">The row of an instance under the group, its own row (<see cref="ResourceTreeRows"/>) unless given: the project's
+    /// package's listing of its changes has rows of its own (<see cref="OverridesListing"/>)</param>
+    internal TakenOutGroupViewModel(LevelChunk chunk, Folder chunkFolder, IReadOnlyList<IAsset> takenOut, ResourceTreeElementViewModel parent,
+        Func<IAsset, ResourceTreeElementViewModel, ResourceTreeElementViewModel>? rowOf = null)
         : base(GroupOf(chunk, chunkFolder, takenOut), parent)
     {
         Chunk = chunk;
-        SetChildren(takenOut.Select(instance => instance.GetResourceTreeElement(this)).ToList());
+        SetChildren(takenOut.Select(instance => rowOf?.Invoke(instance, this) ?? instance.GetResourceTreeElement(this)).ToList());
     }
 
     public LevelChunk Chunk { get; }

@@ -184,7 +184,8 @@ internal class ProjectTreeViewModel : Document, IHandle<ProjectManagerMessage>
     /// <summary>
     /// The rows from the top of the tree down to the asset's, or down to the row of what holds it when the tree doesn't list it: the
     /// chunk's for what's in its folder (its instances, the default chunk's collision surfaces, a scenery's materials and pictures), the
-    /// owner's for a part of another asset, the package's folder for a package. Null when nothing holding it has a row either
+    /// owner's for a part of another asset, the package's folder for a package. Null when nothing holding it has a row either. The rows of
+    /// the project's package's listing of what it changed are passed over: an asset is where its package has it
     /// </summary>
     internal static List<ResourceTreeElementViewModel>? RowPathFor(IAsset asset, IEnumerable<ResourceTreeElementViewModel> tree)
     {
@@ -193,7 +194,7 @@ internal class ProjectTreeViewModel : Document, IHandle<ProjectManagerMessage>
         for (IAsset? holder = asset; holder != null && looked.Add(holder.URI); holder = HolderOf(holder))
         {
             var shown = ShownAs(holder);
-            if (PathTo(roots, row => row.GetInternalChildren(), row => row.Asset.URI == shown.URI) is { } path)
+            if (PathTo(roots, row => row.GetInternalChildren()?.Where(child => !child.IsOverrideListing), row => row.Asset.URI == shown.URI) is { } path)
             {
                 return path;
             }

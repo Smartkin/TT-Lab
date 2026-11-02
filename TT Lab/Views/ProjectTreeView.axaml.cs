@@ -181,7 +181,8 @@ internal partial class ProjectTreeView : ReactiveUserControl<ProjectTreeViewMode
     // The folder row under the pointer that takes what's dragged
     private ResourceTreeElementViewModel? FolderRowTaking(IAsset asset, Visual hit)
     {
-        if (_destinations == null || _destinations.Item != RowItemOf(asset) || RowUnder(hit) is not { Asset: Folder folder } row)
+        // The rows of the project's package's listing of its changes are the game's folders and chunks or no folders at all, nothing moves there
+        if (_destinations == null || _destinations.Item != RowItemOf(asset) || RowUnder(hit) is not { Asset: Folder folder, IsOverrideListing: false } row)
         {
             return null;
         }
