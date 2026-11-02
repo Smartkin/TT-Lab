@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:blueprint="clr-namespace:TT_Lab.ViewModels.Editors.Behaviour.Blueprint"
+             x:DataType="blueprint:BlueprintChoicesViewModel"
+             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.BlueprintSearchList" x:ClassModifier="internal">
+    <!-- A searchable list: every word typed in an entry's name or description; the arrows move the highlight, Enter or a click picks, Escape
+         closes it -->
+    <Border Classes="searchList" Width="320">
+        <DockPanel MaxHeight="360">
+            <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" Classes="searchTitle"/>
+            <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Text="{Binding Search}" Watermark="Search the names and descriptions" Margin="0,0,0,4"/>
+            <ListBox x:Name="Results" ItemsSource="{Binding Shown}" SelectedItem="{Binding Highlighted}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="blueprint:BlueprintChoice">
+                        <TextBlock Text="{Binding Text}" ToolTip.Tip="{Binding Description}" TextTrimming="CharacterEllipsis"/>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+    </Border>
+</UserControl>

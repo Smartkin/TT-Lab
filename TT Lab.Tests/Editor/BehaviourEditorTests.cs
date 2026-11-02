@@ -23,7 +23,7 @@ namespace TT_Lab.Tests.Editor;
 
 // A behaviour graph's editor in its document's side pane: Code, Blueprint or Both (an editor preference, so is the split), sharing the
 // document's session of the script with its code editor. The session checks the script once per pause for both, F2 renames a state in the
-// text and the layout in one step, a rename typed in the code takes the card along in the typing's step, an edit of the blueprint is never
+// text and the layout in one step, a rename typed in the code takes the state's node along in the typing's step, an edit of the blueprint is never
 // part of the typing, and the code editor applies the session's edits instead of the difference of the texts
 [Collection(ProjectCollection.Name)]
 public sealed class BehaviourEditorTests : IDisposable
@@ -168,14 +168,14 @@ public sealed class BehaviourEditorTests : IDisposable
     }
 
     // The view is laid out for its mode from its first layout pass, before it's loaded and activated: in Code mode the blueprint's canvas
-    // lays no card out (that pass made and measured the card of every state) until the blueprint shows; the code's view is made in every
+    // lays no node out (that pass made and measured the node of every element) until the blueprint shows; the code's view is made in every
     // mode, of no height until the view is loaded where it isn't shown, and gets the script's text
     [AvaloniaFact]
     public void TheModeIsLaidOutFromTheFirstLayoutPass()
     {
         Preferences.SetPreference(UiPreferences.BehaviourEditorMode, "Code");
         var script = BlueprintEditors.Largest(20);
-        var (_, editor) = Open(BehaviourGraphData.CardLayoutOf(script), script);
+        var (_, editor) = Open(BehaviourGraphData.LayoutOf(script), script);
         var view = ShowFirstLayout(editor);
 
         Assert.False(view.IsLoaded);
@@ -184,30 +184,30 @@ public sealed class BehaviourEditorTests : IDisposable
         Assert.NotNull(view.CodeEditor);
         WaitFor(() => view.IsLoaded && view.CodeEditor!.Document.Text == script);
         Assert.Empty(BlueprintEditors.Containers(view));
-        Assert.Equal(20, editor.Blueprint!.Cards.Count);
+        Assert.Equal(20, editor.Blueprint!.Nodes.Count(node => node.Kind == BlueprintNodeKind.State));
 
         editor.Mode = BehaviourEditorMode.Blueprint;
-        WaitFor(() => BlueprintEditors.Containers(view).Count() == 20);
+        WaitFor(() => BlueprintEditors.Containers(view).Count() == editor.Blueprint!.Items.Count);
         Assert.False(view.CodeHalf.IsVisible);
 
         Preferences.SetPreference(UiPreferences.BehaviourEditorMode, "Blueprint");
-        (_, editor) = Open(BehaviourGraphData.CardLayoutOf(script), script);
+        (_, editor) = Open(BehaviourGraphData.LayoutOf(script), script);
         view = ShowFirstLayout(editor);
         Assert.True(view.BlueprintHalf.IsVisible);
         Assert.True(view.CodeHalf.IsVisible);
         Assert.Equal(new GridLength(0), view.Halves.RowDefinitions[2].Height);
         Assert.NotNull(view.CodeEditor);
-        Assert.Equal(20, BlueprintEditors.Containers(view).Count());
+        Assert.Equal(editor.Blueprint!.Items.Count, BlueprintEditors.Containers(view).Count());
         WaitFor(() => view.IsLoaded && view.CodeEditor!.Document.Text == script);
         Assert.False(view.CodeHalf.IsVisible);
     }
 
     // F2 on an execute's target opens the rename box, which says why a name taken can't be the state's; Enter renames the state in the
-    // text and its card in the layout, one step, which one undo takes back
+    // text and its node in the layout, one step, which one undo takes back
     [AvaloniaFact]
     public void F2RenamesTheStateInTheTextAndTheLayoutInOneStep()
     {
-        var layout = BehaviourGraphData.CardLayoutOf(Script);
+        var layout = BehaviourGraphData.LayoutOf(Script);
         var (document, editor) = Open(layout);
         var code = ShowCode(editor);
         var session = editor.Session!;
@@ -241,12 +241,12 @@ public sealed class BehaviourEditorTests : IDisposable
         Assert.Equal(["Idle", "Walk"], session.Current!.Behaviour!.States.Select(state => state.Name));
     }
 
-    // Typing a state's new name in the code takes its card along once the typing pauses, part of the typing's step: one undo takes back
+    // Typing a state's new name in the code takes its node along once the typing pauses, part of the typing's step: one undo takes back
     // the text and the layout
     [AvaloniaFact]
-    public void ARenameTypedInTheCodeTakesTheCardAlong()
+    public void ARenameTypedInTheCodeTakesTheNodeAlong()
     {
-        var layout = BehaviourGraphData.CardLayoutOf(Script);
+        var layout = BehaviourGraphData.LayoutOf(Script);
         var (document, editor) = Open(layout);
         var session = editor.Session!;
         var typed = Script.Replace("Walk()", "Stroll()").Replace("execute Walk", "execute Stroll");
@@ -269,7 +269,7 @@ public sealed class BehaviourEditorTests : IDisposable
     [AvaloniaFact]
     public void ABlueprintEditIsntPartOfTheTyping()
     {
-        var (document, editor) = Open(BehaviourGraphData.CardLayoutOf(Script));
+        var (document, editor) = Open(BehaviourGraphData.LayoutOf(Script));
         var session = editor.Session!;
         var typed = Script + "// Walks around\n";
         Type(document, typed);
@@ -289,7 +289,7 @@ public sealed class BehaviourEditorTests : IDisposable
     [AvaloniaFact]
     public void TheScriptIsCheckedOncePerPause()
     {
-        var (_, editor) = Open(BehaviourGraphData.CardLayoutOf(Script));
+        var (_, editor) = Open(BehaviourGraphData.LayoutOf(Script));
         var code = ShowCode(editor);
         var session = editor.Session!;
         var checks = session.Diagnoses;
@@ -306,7 +306,7 @@ public sealed class BehaviourEditorTests : IDisposable
         Assert.Equal(checks + 1, session.Diagnoses);
         Assert.Equal(0, editor.Code.Checks);
         Assert.Equal(AgentLabCompiler.CompilerStatus.Of(session.Diagnostics).Message, editor.Code.CodeStatus.Message);
-        // a typed rename: the card went along, and the execute naming the old name is the error
+        // a typed rename: the node went along, and the execute naming the old name is the error
         Assert.NotNull(session.Layout!.PositionOf("Walking"));
         Assert.Contains("Walk", editor.Code.CodeStatus.Message);
         var watch = Stopwatch.StartNew();

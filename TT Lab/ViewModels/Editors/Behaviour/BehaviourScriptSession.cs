@@ -23,8 +23,8 @@ namespace TT_Lab.ViewModels.Editors.Behaviour;
 /// </summary>
 /// <remarks>
 /// Typing is parsed on the task pool once it pauses, then checked once for both; undo, redo and the session's own edits are parsed right
-/// away. An edit of the blueprint is a step of the document's history of its own, never part of the typing before it, and a rename typed in
-/// the code takes the layout's card along in the typing's step
+/// away. An edit of the blueprint is a step of the document's history of its own, never part of the typing before it, and what typing
+/// changes of the script carries the layout's places along in the typing's step (a state renamed, a command moved down by one typed above)
 /// </remarks>
 internal sealed class BehaviourScriptSession : IDisposable
 {
@@ -40,7 +40,7 @@ internal sealed class BehaviourScriptSession : IDisposable
     private readonly CompositeDisposable _disposables = new();
     private string? _parsedText;
     private AgentLabScript? _current;
-    // The history's entry the typing went into, which the layout's card follows a rename in
+    // The history's entry the typing went into, which the layout's places follow the typing in
     private UndoHistory.Entry? _typingEntry;
     private bool _isApplying;
     private bool _disposed;
@@ -159,28 +159,41 @@ internal sealed class BehaviourScriptSession : IDisposable
     }
 
     /// <summary>
-    /// The layout every state has a place in: the graph's own with what it lacks placed, what a first edit of the layout makes the graph's
-    /// (the states placed automatically aren't written until then)
+    /// Makes an edit of the script, one step of the document's history named after the edit, the layout's places of the states it renamed
+    /// (and of their nodes) following. An edit the script can't take is an <see cref="AgentLabEditException"/>, which changes nothing
     /// </summary>
-    public BlueprintLayout PlacedLayout()
+    public ScriptChange Apply(Func<AgentLabScript, ScriptChange> edit)
     {
-        var script = LastGood ?? EnsureCurrent();
-        return BlueprintPlacement.PlaceMissing(BlueprintGraphShape.Of(script), Layout ?? BlueprintLayout.Empty);
+        var change = edit(EnsureCurrent());
+        Apply(change, Layout is { } own ? Renamed(own, change.Renames) : null, change.Description);
+        return change;
     }
 
     /// <summary>
-    /// Makes an edit of the script, and of the layout when given (handed the placed layout, the states the edit renamed following),
-    /// one step of the document's history named after the edit. An edit the script can't take is an <see cref="AgentLabEditException"/>,
-    /// which changes nothing
+    /// A gesture of the blueprint (<see cref="BlueprintGraphEdits"/>) made: its change of the script and its layout together, or its layout
+    /// alone, one step of the document's history named after it. The edit is of the script as it is now (<see cref="EnsureCurrent"/>)
     /// </summary>
-    public ScriptChange Apply(Func<AgentLabScript, ScriptChange> edit, Func<BlueprintLayout, BlueprintLayout>? layout = null)
+    public void Apply(BlueprintEdit edit)
     {
-        var script = EnsureCurrent();
-        var change = edit(script);
-        var newLayout = layout != null ? layout(Renamed(PlacedLayout(), change.Renames)) : Layout is { } own ? Renamed(own, change.Renames) : null;
-        if (change.IsEmpty && Equals(newLayout, Layout))
+        if (edit.ChangesScript)
         {
-            return change;
+            if (edit.Change!.OldText != Text)
+            {
+                throw new AgentLabEditException("The script changed while the edit was made");
+            }
+
+            Apply(edit.Change, edit.Layout, edit.Description);
+            return;
+        }
+
+        ApplyLayout(edit.Description, edit.Layout);
+    }
+
+    private void Apply(ScriptChange change, BlueprintLayout? newLayout, string description)
+    {
+        if (change.IsEmpty && (newLayout == null || Equals(newLayout, Layout)))
+        {
+            return;
         }
 
         // Typing goes on changing its step until something else changes, an edit of the blueprint is never part of it
@@ -189,10 +202,10 @@ internal sealed class BehaviourScriptSession : IDisposable
         try
         {
             LastChange = change;
-            using (_document.History.BeginGroup(change.Description))
+            using (_document.History.BeginGroup(description))
             {
                 _graph.SetValue(change.NewText);
-                if (_layout != null && !Equals(newLayout, Layout))
+                if (_layout != null && newLayout != null && !Equals(newLayout, Layout))
                 {
                     _layout.SetValue(newLayout);
                 }
@@ -210,7 +223,6 @@ internal sealed class BehaviourScriptSession : IDisposable
         _typingEntry = null;
         ModelChanged?.Invoke(before, change.NewScript, change.Renames);
         Check(change.NewText);
-        return change;
     }
 
     /// <summary>
@@ -231,7 +243,7 @@ internal sealed class BehaviourScriptSession : IDisposable
     }
 
     /// <summary>
-    /// Renames the state everywhere the script names it, its card following
+    /// Renames the state everywhere the script names it, its node and the nodes of what's in it keeping their places
     /// </summary>
     public ScriptChange RenameState(string state, string newName)
     {
@@ -251,11 +263,12 @@ internal sealed class BehaviourScriptSession : IDisposable
         _checks.Dispose();
     }
 
+    // The places of the states renamed and of their conditions and commands under their new names
     private static BlueprintLayout Renamed(BlueprintLayout layout, IReadOnlyDictionary<string, string> renames)
     {
         foreach (var (from, to) in renames)
         {
-            layout = layout.WithRenamedState(from, to);
+            layout = BlueprintKeyMaps.Remap(layout, BlueprintKeyMaps.RenamedState(from, to));
         }
 
         return layout;
@@ -299,8 +312,9 @@ internal sealed class BehaviourScriptSession : IDisposable
 
     private void OnLayoutChanged() => LayoutChanged?.Invoke();
 
-    // A typed rename takes the card along as part of the typing's step while that's still the history's last one, undone with it. The
-    // states renamed are told from the last model that parsed: a rename typed through a syntax error is one all the same
+    // What's typed carries the layout's places along (BlueprintContinuity.Carry: a state renamed, the nodes the text renumbered) as part of
+    // the typing's step while that's still the history's last one, undone with it. It's told from the last model that parsed: a rename typed
+    // through a syntax error is one all the same
     private void Take(string text, AgentLabScript script, bool typed)
     {
         var before = _current;
@@ -316,7 +330,7 @@ internal sealed class BehaviourScriptSession : IDisposable
         if (typed && lastGood != null && script.Error == null)
         {
             renames = BlueprintContinuity.Renames(lastGood, script);
-            if (renames.Count > 0 && Layout is { } layout && _layout?.Graph is { } graph && _document.History.Current == _typingEntry)
+            if (Layout is { } layout && _layout?.Graph is { } graph && _document.History.Current == _typingEntry)
             {
                 var carried = BlueprintContinuity.Carry(lastGood, script, layout);
                 if (!Equals(carried, layout))

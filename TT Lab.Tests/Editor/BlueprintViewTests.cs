@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Logging;
 using Avalonia.VisualTree;
 using Nodify;
@@ -11,16 +12,19 @@ using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels.Editors.Behaviour;
 using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 using TT_Lab.Views.Editors.Behaviour.Blueprint;
+using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.Syntax;
+using Xunit.Abstractions;
 using static TT_Lab.Tests.Support.BlueprintEditors;
 
 namespace TT_Lab.Tests.Editor;
 
-// A behaviour graph's blueprint in its editor's side pane: a card per state where the layout has it, a row per body wired to the card it
-// goes to, following the document's session of the script (typing, undo, the blueprint's own edits), locked read-only on the last model that
-// parsed while the script doesn't, what's wrong marked where it is, picking scrolling the code and the code's caret highlighting
+// A behaviour graph's blueprint of nodes in its editor's side pane: a node per element of the script, its pins typed and coloured by what they
+// take, wired the way the script wires them, following the document's session of the script (typing, undo, the blueprint's own edits) with
+// the nodes kept by their keys, locked read-only on the last model that parsed while the script doesn't, what's wrong marked on the node and
+// pin it's in, picking scrolling the code and the code's caret highlighting, nodes dragged on the grid, their views made as the canvas shows them
 [Collection(ProjectCollection.Name)]
-public sealed class BlueprintViewTests : IDisposable
+public sealed class BlueprintViewTests(ITestOutputHelper output) : IDisposable
 {
     private const string Walk =
         "[StartFrom(Idle)]\n" +
@@ -40,150 +44,226 @@ public sealed class BlueprintViewTests : IDisposable
         "}\n";
 
     private readonly BlueprintEditors _editors = new();
+    private readonly bool _snaps = Preferences.GetPreference<bool>(UiPreferences.BlueprintSnap);
 
-    public void Dispose() => _editors.Dispose();
+    public void Dispose()
+    {
+        Preferences.SetPreference(UiPreferences.BlueprintSnap, _snaps);
+        _editors.Dispose();
+    }
 
-    // Every state a card, every body a row of it, every execute to another state a wire; the cards are as tall as the metrics say, which the
-    // layout's places go by
+    private static BlueprintNodeViewModel Node(BlueprintViewModel canvas, string key) => canvas.NodeOf(BlueprintNodeKey.Parse(key)!.Value)!;
+
+    private static BlueprintPinViewModel Pin(BlueprintViewModel canvas, string node, string pin) => Node(canvas, node).PinNamed(pin)!;
+
+    // Every element of the script a node and every wire of the script one between the pins it joins, coloured by the output's type; the pins
+    // typed, shaped and coloured by what they take, the ones at a new node's value folded away; the nodes where the graph places them and as
+    // big as the metrics make them, their pins' anchors where the metrics put them before their views are made
     [AvaloniaFact]
-    public void CardsRowsAndConnectionsMatchTheScript()
+    public void NodesPinsAndWiresMatchTheScript()
     {
         _editors.AddGraph("COM_LOOK", BehaviourGraphData.Template);
         var script = Guard();
-        var (_, editor) = _editors.Open(script, BehaviourGraphData.CardLayoutOf(script));
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
         var view = _editors.Show(editor);
         var canvas = editor.Blueprint!;
+        var graph = canvas.Graph!;
 
-        Assert.Equal(["Idle", "Walk", "Done"], canvas.Cards.Select(card => card.Name));
         Assert.Equal("COM_GUARD: 3 states", canvas.Status);
-        var (idle, walk, done) = (canvas.Cards[0], canvas.Cards[1], canvas.Cards[2]);
-        Assert.True(idle.IsStart);
-        Assert.False(walk.IsStart);
-        Assert.Equal("COM_LOOK", idle.Child);
-        Assert.False(idle.IsObjectSlot);
-        Assert.Equal("ControlPacket_0", idle.Packet);
-        Assert.Equal("shared with Walk", idle.PacketSharedWith);
-        Assert.Contains("Space = ", idle.PacketHint);
-        Assert.Equal("Waits for the player\nto come close", idle.Description);
-        Assert.Equal(2, idle.Rows.Count);
-        var (ifRow, elseRow) = (idle.Rows[0], idle.Rows[1]);
-        Assert.Equal("if IsCollidable() > 0.5", ifRow.Head.Text);
-        Assert.Equal(CodeColor.Keyword, ifRow.Head.Runs[0].Color);
-        Assert.Equal(CodeColor.Function, ifRow.Head.Runs.Single(run => run.Text == "IsCollidable").Color);
-        Assert.Equal("window 0.2", ifRow.Window);
-        Assert.Equal("weight 2.0", ifRow.Weight);
-        Assert.False(ifRow.IsWeightDefault);
-        Assert.Equal("Walk", ifRow.Target);
-        Assert.Equal("NextKey();", Assert.Single(ifRow.Commands).Code.Text);
-        Assert.Null(ifRow.More);
-        Assert.Equal("else", elseRow.Head.Text);
-        Assert.Equal("weight 1/0.5", elseRow.Weight);
-        Assert.True(elseRow.IsWeightDefault);
-        Assert.True(elseRow.Restarts);
-        Assert.True(elseRow.IsSelfLoop);
-        Assert.Equal("Slot OnSpawn", walk.Child);
-        Assert.True(walk.IsObjectSlot);
-        Assert.True(walk.IsInterrupting);
-        Assert.Equal("shared with Idle", walk.PacketSharedWith);
-        var completion = Assert.Single(walk.Rows);
-        Assert.Equal("completion", completion.Head.Text);
-        Assert.Equal(4, completion.Commands.Count);
-        Assert.Equal("+1 more", completion.More);
-        Assert.True(done.EndsBehaviour);
-        Assert.Empty(done.Rows);
-        // The jump to its own state is a loop on its row, no wire
-        Assert.Equal(["Idle[0] → Walk", "Walk[0] → Done"], canvas.Connections.Select(connection => connection.ToString()));
-        Assert.Equal(2, view.GetVisualDescendants().OfType<Connection>().Count());
+        Assert.Equal(graph.Nodes.Select(node => node.Key), canvas.Nodes.Select(node => node.Key));
+        Assert.Equal(["behaviour", "packet:ControlPacket_0", "state:Idle", "condition:Idle/0", "command:Idle/0/0", "state:Walk", "command:Walk/0/0",
+            "command:Walk/0/1", "command:Walk/0/2", "command:Walk/0/3", "command:Walk/0/4", "state:Done"], canvas.Nodes.Select(node => node.Key.ToString()));
+        var idle = Node(canvas, "state:Idle");
+        Assert.Equal("Idle", idle.Title);
+        Assert.Equal("State", idle.KindText);
+        Assert.Equal(2, idle.Sections.Count);
+        Assert.Equal(["If", "Else"], idle.Sections.Select(section => section.Title));
+        Assert.Equal("On completion", Node(canvas, "state:Walk").Sections.Single().Title);
+        Assert.Equal("COM_LOOK", idle.PinNamed(BlueprintGraph.Child)!.ReferenceText);
+        Assert.Equal("Command", Node(canvas, "command:Idle/0/0").KindText);
+        Assert.Contains("NextKey", Node(canvas, "command:Idle/0/0").Title);
 
-        var model = AgentLabScript.Parse(script);
-        var places = BehaviourGraphData.CardLayoutOf(script);
-        foreach (var card in canvas.Cards)
+        // The pins' types, their shapes and colours
+        var input = idle.PinNamed(BlueprintGraph.In)!;
+        Assert.Same(input, idle.HeaderInput);
+        Assert.Equal(BlueprintPinShape.Arrow, input.Shape);
+        Assert.Equal(BlueprintLook.BrushOf(BlueprintPinType.Flow), input.Brush);
+        var packetPin = idle.PinNamed(BlueprintGraph.PacketPin)!;
+        Assert.Equal(BlueprintPinShape.Square, packetPin.Shape);
+        Assert.Equal(BlueprintLook.Packet, ((Avalonia.Media.ISolidColorBrush)packetPin.Brush).Color);
+        var weight = idle.PinNamed(BlueprintGraph.SectionPin(0, "weight"))!;
+        Assert.Equal(BlueprintPinShape.Circle, weight.Shape);
+        Assert.Equal(BlueprintLook.Float, ((Avalonia.Media.ISolidColorBrush)weight.Brush).Color);
+        Assert.Equal("2.0", weight.Text);
+        var slot = Pin(canvas, "state:Walk", BlueprintGraph.Slot);
+        Assert.Equal(BlueprintLook.Enum, ((Avalonia.Media.ISolidColorBrush)slot.Brush).Color);
+        Assert.StartsWith("Enum ObjectBehaviourSlot", slot.ToolTip);
+        Assert.Equal("OnSpawn", slot.SelectedChoice);
+        Assert.Equal("true", Pin(canvas, "state:Walk", BlueprintGraph.Interrupting).Pin.Value);
+        Assert.True(Pin(canvas, "state:Walk", BlueprintGraph.Interrupting).IsChecked);
+
+        // Folded pins aren't rows; a state's restart of an else body is shown, its window isn't written
+        var restart = idle.PinNamed(BlueprintGraph.SectionPin(1, "restart"))!;
+        Assert.Contains(restart, idle.Rows);
+        Assert.True(restart.IsChecked);
+        Assert.DoesNotContain(idle.PinNamed(BlueprintGraph.SectionPin(1, "window")), idle.Rows);
+        Assert.Contains(idle.Rows, row => row is BlueprintMoreRowViewModel);
+        Assert.Equal(graph.Node(idle.Key)!.FoldedCount, idle.Node.FoldedCount);
+
+        // The script's wires: the start, the executes, the packet, the condition and the commands
+        Assert.Equal(graph.Wires.Count, canvas.Connections.Count);
+        Assert.Contains(canvas.Connections, wire => wire.From.Key.Name == BlueprintGraph.Start && wire.To == input);
+        Assert.Contains(canvas.Connections, wire => wire.From.Node.Key == BlueprintNodeKey.Packet("ControlPacket_0") && wire.To == packetPin);
+        Assert.All(canvas.Connections, wire => Assert.Equal(wire.From.Brush, wire.Brush));
+        Assert.Equal(canvas.Connections.Count, view.GetVisualDescendants().OfType<Connection>().Count());
+        Assert.All(canvas.Connections, wire => Assert.True(wire.From.IsConnected && wire.To.IsConnected));
+
+        // Where the graph places them, as big as the metrics make them, their pins' anchors where the metrics put them
+        foreach (var node in canvas.Nodes)
         {
-            Assert.Equal(BlueprintMetrics.CardHeight(model.Behaviour!.FindState(card.Name)!), Within<StateCardView>(view, card).Bounds.Height);
-            Assert.Equal(BlueprintMetrics.CardWidth, Within<StateCardView>(view, card).Bounds.Width);
-            var place = places.PositionOf(card.Name)!.Value;
-            Assert.Equal(new Point(place.X, place.Y), ContainerOf(view, card).Location);
+            var model = graph.Node(node.Key)!;
+            Assert.Equal(new Point(model.Place.X, model.Place.Y), ContainerOf(view, node).Location);
+            var nodeView = Within<BlueprintNodeView>(view, node);
+            Assert.Equal(BlueprintMetrics.Height(model), nodeView.Bounds.Height);
+            Assert.Equal(BlueprintMetrics.Width(model.Kind), nodeView.Bounds.Width);
         }
 
-        // A wire goes from its row's pin to the card's input
-        var wire = view.GetVisualDescendants().OfType<Connection>().Single(connection => connection.DataContext == canvas.Connections[0]);
-        Assert.Equal(ifRow.OutputAnchor, wire.Source);
-        Assert.Equal(walk.InputAnchor, wire.Target);
-        Assert.True(ifRow.OutputAnchor.X > ContainerOf(view, idle).Location.X + 250);
-        Assert.True(walk.InputAnchor.X < ContainerOf(view, walk).Location.X + 40);
-        // A card not made yet puts them where its connectors do, below whatever its head shows
-        Assert.All(canvas.Cards, card =>
+        var anchors = canvas.Nodes.SelectMany(node => node.Pins).Where(pin => pin.IsConnected).ToDictionary(pin => pin, pin => pin.Anchor);
+        foreach (var node in canvas.Nodes)
         {
-            var (input, pins) = LazyCard.AnchorsOf(card);
-            Assert.Equal(card.InputAnchor, input);
-            Assert.Equal(card.Rows.Select(row => row.OutputAnchor), pins);
-        });
+            LazyNode.PlaceAnchors(node);
+        }
 
-        // Hovering a command says what hovering its name in the code says
-        Assert.Contains("NextKey", ifRow.Commands[0].Tip.ToString());
-        Assert.Contains("IsCollidable", ifRow.HeadTip.ToString());
-        Assert.Same(ifRow.Commands[0].Tip, ToolTip.GetTip(Within<CodeLine>(view, idle, line => line.Code?.Text == "NextKey();")));
+        Assert.All(anchors, pair => Assert.Equal(pair.Value, pair.Key.Anchor));
+        var wire = view.GetVisualDescendants().OfType<Connection>().Single(connection => ((BlueprintWireViewModel)connection.DataContext!).To == packetPin);
+        Assert.Equal(packetPin.Anchor, wire.Target);
+        Assert.True(packetPin.Anchor.X < ContainerOf(view, idle).Location.X + 16);
     }
 
-    // Typing a state in, renaming it and undoing: the cards follow each model, a rename (typed, undone, redone) keeping its card where it was
-    [AvaloniaFact]
-    public void TheCardsFollowTypingAndUndo()
+    // The pins' colours are told apart on TT Lab's dark look, every pair of them by more than the least difference the eye notices well, the
+    // command's sky blue from the object reference's blue and the int's cyan from the enums' teal especially, each standing out from a node's
+    // body
+    [Fact]
+    public void ThePinsColoursAreToldApart()
     {
-        var (document, editor) = _editors.Open(Walk, BehaviourGraphData.CardLayoutOf(Walk));
-        _editors.Show(editor, BehaviourEditorMode.Blueprint);
+        var colours = new Dictionary<string, Avalonia.Media.Color>
+        {
+            ["flow"] = BlueprintLook.Flow, ["command"] = BlueprintLook.Command, ["condition"] = BlueprintLook.Condition, ["packet"] = BlueprintLook.Packet,
+            ["assigner"] = BlueprintLook.Assigner, ["float"] = BlueprintLook.Float, ["int"] = BlueprintLook.Int, ["bool"] = BlueprintLook.Bool,
+            ["angle"] = BlueprintLook.Angle, ["hex"] = BlueprintLook.Hex, ["enum"] = BlueprintLook.Enum, ["object"] = BlueprintLook.ObjectReference,
+            ["surface"] = BlueprintLook.SurfaceReference, ["particle"] = BlueprintLook.ParticleReference, ["behaviour"] = BlueprintLook.BehaviourReference,
+            ["text"] = BlueprintLook.Text
+        };
+        foreach (var (first, one) in colours)
+        {
+            Assert.True(Contrast(one, BlueprintLook.NodeBody) >= 3, $"{first} doesn't stand out from a node's body");
+            foreach (var (second, other) in colours.Where(pair => string.CompareOrdinal(pair.Key, first) > 0))
+            {
+                Assert.True(Distance(one, other) >= 0.1, $"{first} and {second} are {Distance(one, other):0.000} apart");
+            }
+        }
+
+        Assert.True(Distance(BlueprintLook.Command, BlueprintLook.ObjectReference) >= 0.2);
+        Assert.True(Distance(BlueprintLook.Int, BlueprintLook.Enum) >= 0.2);
+        Assert.Equal(BlueprintLook.Enum, BlueprintLook.ColourOf(new BlueprintPinType(BlueprintPinKind.Enum, "Space")));
+        Assert.Equal(BlueprintLook.ObjectReference, BlueprintLook.ColourOf(new BlueprintPinType(BlueprintPinKind.Reference, nameof(AgentLabReferenceKind.Object))));
+        Assert.Equal(BlueprintLook.SurfaceReference, BlueprintLook.ColourOf(new BlueprintPinType(BlueprintPinKind.Reference, nameof(AgentLabReferenceKind.CollisionSurface))));
+        Assert.Equal(BlueprintLook.ParticleReference, BlueprintLook.ColourOf(new BlueprintPinType(BlueprintPinKind.Reference, nameof(AgentLabReferenceKind.ParticleSystem))));
+
+        // OKLab, the eye's evenly spaced colours
+        static double Distance(Avalonia.Media.Color one, Avalonia.Media.Color other)
+        {
+            var (l1, a1, b1) = OkLab(one);
+            var (l2, a2, b2) = OkLab(other);
+            return Math.Sqrt((l1 - l2) * (l1 - l2) + (a1 - a2) * (a1 - a2) + (b1 - b2) * (b1 - b2));
+        }
+
+        static (double L, double A, double B) OkLab(Avalonia.Media.Color colour)
+        {
+            var (r, g, b) = (Linear(colour.R), Linear(colour.G), Linear(colour.B));
+            var l = Math.Cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+            var m = Math.Cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+            var s = Math.Cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+            return (0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+                0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s);
+        }
+
+        static double Contrast(Avalonia.Media.Color one, Avalonia.Media.Color other)
+        {
+            var (lighter, darker) = (Luminance(one), Luminance(other));
+            if (lighter < darker)
+            {
+                (lighter, darker) = (darker, lighter);
+            }
+
+            return (lighter + 0.05) / (darker + 0.05);
+        }
+
+        static double Luminance(Avalonia.Media.Color colour) => 0.2126 * Linear(colour.R) + 0.7152 * Linear(colour.G) + 0.0722 * Linear(colour.B);
+
+        static double Linear(byte channel)
+        {
+            var c = channel / 255.0;
+            return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+    }
+
+    // Typing in the code: a state typed in is a node more, a rename typed keeps the node (its view model) where it was, and what typing
+    // renumbers keeps its place too (a command typed above another); undo and redo follow the history the same way
+    [AvaloniaFact]
+    public void TheNodesFollowTypingAndUndo()
+    {
+        var script = Guard();
+        var (document, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        _editors.Show(editor, BehaviourEditorMode.Both);
         var canvas = editor.Blueprint!;
         var session = editor.Session!;
-        var (idle, walk) = (canvas.Cards[0], canvas.Cards[1]);
+        var walk = Node(canvas, "state:Walk");
         var walkPlace = walk.Location;
+        var nextKey = Node(canvas, "command:Idle/0/0");
+        var nextKeyPlace = nextKey.Location;
 
-        var added = Walk.Replace("   }\n}\n", "   }\n\n\n   state Run() {\n   }\n}\n");
+        var added = script.Replace("   state Done() {\n   }\n", "   state Done() {\n   }\n\n\n   state Run() {\n   }\n");
         Type(document, added);
-        WaitFor(() => canvas.Cards.Count == 3);
-        Assert.Same(idle, canvas.Cards[0]);
-        Assert.Same(walk, canvas.Cards[1]);
-        Assert.Equal("Run", canvas.Cards[2].Name);
-        Assert.True(canvas.Cards[2].EndsBehaviour);
-        // The caret moved elsewhere: the rename is a typing step of its own
+        WaitFor(() => canvas.StateNode("Run") != null);
+        Assert.Same(walk, Node(canvas, "state:Walk"));
         document.History.CloseStep();
 
-        var renamed = added.Replace("Walk()", "Stroll()").Replace("execute Walk", "execute Stroll");
+        var renamed = added.Replace("state Walk()", "state Stroll()").Replace("execute Walk", "execute Stroll");
         Type(document, renamed);
-        WaitFor(() => walk.Name == "Stroll");
-        Assert.Same(walk, canvas.Cards[1]);
+        WaitFor(() => canvas.StateNode("Stroll") != null);
+        Assert.Same(walk, canvas.StateNode("Stroll"));
         Assert.Equal(walkPlace, walk.Location);
-        Assert.Equal("Stroll", idle.Rows[0].Target);
-        Assert.Same(walk, canvas.Connections.Single(connection => connection.Source == idle.Rows[0]).Target);
+        Assert.Equal(walkPlace, new Point(session.Layout!.PositionOf("Stroll")!.Value.X, session.Layout.PositionOf("Stroll")!.Value.Y));
+        Assert.Contains(canvas.Connections, wire => wire.To == walk.HeaderInput && wire.From.Node.Key == BlueprintNodeKey.State("Idle"));
+        document.History.CloseStep();
+
+        // A command typed above NextKey: NextKey is the body's second command now, its node where it was
+        var typedAbove = renamed.Replace("         NextKey();\n         execute Stroll;", "         ClearTrail();\n         NextKey();\n         execute Stroll;");
+        Type(document, typedAbove);
+        WaitFor(() => canvas.NodeOf(BlueprintNodeKey.Command("Idle", 0, 1)) != null);
+        Assert.Same(nextKey, Node(canvas, "command:Idle/0/1"));
+        Assert.Equal(nextKeyPlace, nextKey.Location);
+        Assert.Equal("ClearTrail", Node(canvas, "command:Idle/0/0").Title);
 
         document.History.Undo();
-
+        Assert.Equal(renamed, session.Text);
+        Assert.Same(nextKey, Node(canvas, "command:Idle/0/0"));
+        Assert.Equal(nextKeyPlace, nextKey.Location);
+        document.History.Undo();
         Assert.Equal(added, session.Text);
-        Assert.Equal(["Idle", "Walk", "Run"], canvas.Cards.Select(card => card.Name));
-        Assert.Same(walk, canvas.Cards[1]);
+        Assert.Same(walk, Node(canvas, "state:Walk"));
+        Assert.Equal(walkPlace, walk.Location);
         document.History.Redo();
-        Assert.Equal(["Idle", "Stroll", "Run"], canvas.Cards.Select(card => card.Name));
-        Assert.Same(walk, canvas.Cards[1]);
-        document.History.Undo();
-        document.History.Undo();
-        Assert.Equal(Walk, session.Text);
-        Assert.Equal(["Idle", "Walk"], canvas.Cards.Select(card => card.Name));
-        Assert.Same(walk, canvas.Cards[1]);
-        document.History.Redo();
-        document.History.Redo();
-
-        // A body typed into a state is a row more of its card
-        var withBody = renamed.Replace("   state Run() {\n   }", "   state Run() {\n      else {\n         execute Idle;\n      }\n   }");
-        Type(document, withBody);
-        WaitFor(() => canvas.Cards[2].Rows.Count == 1);
-        Assert.Equal("Idle", canvas.Cards[2].Rows[0].Target);
-        Assert.False(canvas.Cards[2].EndsBehaviour);
+        Assert.Same(walk, Node(canvas, "state:Stroll"));
     }
 
-    // A script that doesn't parse locks the blueprint on the last model that did: the banner says where it stopped, nothing can be dragged or
-    // wired, and Show in code shows the code with its caret at the error
+    // A script that doesn't parse locks the blueprint on the last model that did: the banner says where it stopped, nothing can be dragged,
+    // wired or typed, and Show in code shows the code with its caret at the error
     [AvaloniaFact]
     public void AScriptThatDoesntParseLocksTheBlueprint()
     {
-        var (document, editor) = _editors.Open(Walk, BehaviourGraphData.CardLayoutOf(Walk));
+        var (document, editor) = _editors.Open(Walk, BehaviourGraphData.LayoutOf(Walk));
         var view = _editors.Show(editor, BehaviourEditorMode.Blueprint);
         var canvas = editor.Blueprint!;
         var broken = Walk.Replace("execute Walk;", "execute Walk");
@@ -193,11 +273,11 @@ public sealed class BlueprintViewTests : IDisposable
         WaitFor(() => canvas.IsReadOnly);
         Assert.StartsWith("Line 6, column", canvas.Banner);
         Assert.EndsWith("The blueprint shows the script as it last parsed.", canvas.Banner);
-        Assert.Equal(["Idle", "Walk"], canvas.Cards.Select(card => card.Name));
-        Assert.Equal("Walk", canvas.Cards[0].Rows[0].Target);
+        Assert.NotNull(canvas.StateNode("Walk"));
         WaitFor(() => view.Blueprint.Banner.IsVisible);
         Assert.All(Containers(view), container => Assert.False(container.IsDraggable));
         Assert.All(view.GetVisualDescendants().OfType<Connector>(), connector => Assert.False(connector.IsEnabled));
+        Assert.All(view.GetVisualDescendants().OfType<PinEditor>(), pinEditor => Assert.False(pinEditor.IsEnabled));
 
         _editors.Click(view.Blueprint.ShowInCode);
 
@@ -209,9 +289,11 @@ public sealed class BlueprintViewTests : IDisposable
         WaitFor(() => !canvas.IsReadOnly);
         Assert.Null(canvas.Banner);
         Assert.All(Containers(view), container => Assert.True(container.IsDraggable));
+        Assert.All(view.GetVisualDescendants().OfType<PinEditor>(), pinEditor => Assert.True(pinEditor.IsEnabled));
     }
 
-    // What's wrong with a script that parses is on the command, row or card it's in, every one of it; what's in no state is the canvas's
+    // What's wrong with a script that parses marks the node it's in and the pin or body: a command the game hasn't got, an execute to a state
+    // there isn't, a child nothing has; what's in no node is the canvas's
     [AvaloniaFact]
     public void WhatsWrongIsMarkedWhereItIs()
     {
@@ -230,129 +312,192 @@ public sealed class BlueprintViewTests : IDisposable
         var (_, editor) = _editors.Open(script);
         var view = _editors.Show(editor);
         var canvas = editor.Blueprint!;
-        var idle = canvas.Cards.Single();
-        var row = idle.Rows.Single();
+        var idle = Node(canvas, "state:Idle");
+        var unknown = Node(canvas, "command:Idle/0/1");
 
-        WaitFor(() => row.Commands[1].HasErrors && row.HasErrors && idle.Problems != null && canvas.Problems != null);
-        Assert.False(row.Commands[0].HasErrors);
-        Assert.Contains("NoSuchCommand", row.Commands[1].Problems);
-        Assert.Contains("NoSuchCommand", row.Commands[1].Tip.ToString());
-        Assert.Contains("Lost", row.Problems);
-        Assert.Contains("Lost", row.HeadTip.ToString());
+        WaitFor(() => unknown.HasErrors && idle.HasErrors && idle.Sections[0].HasErrors);
+        Assert.False(Node(canvas, "command:Idle/0/0").HasErrors);
+        Assert.Contains("NoSuchCommand", unknown.Problems);
+        Assert.Contains("NoSuchCommand", unknown.TitleTip);
+        Assert.Contains("Lost", idle.Sections[0].Problems);
+        Assert.Contains("Lost", idle.Sections[0].Tip);
         Assert.Contains("COM_NOWHERE", idle.Problems);
-        Assert.Contains("Nowhere", canvas.Problems);
-        WaitFor(() => Within<StateCardView>(view, idle).GetVisualDescendants().OfType<Border>().Count(border => border.Classes.Contains("blueprintMark")
-            && (border.Classes.Contains("error") || border.Classes.Contains("warning"))) >= 3);
+        var child = idle.PinNamed(BlueprintGraph.Child)!;
+        Assert.Null(child.Problems);
+        Assert.Contains("Nowhere", Node(canvas, "const:Speed").Problems);
+        WaitFor(() => Within<BlueprintNodeView>(view, unknown).GetVisualDescendants().OfType<Border>().Any(border => border.Classes.Contains("blueprintMark")
+            && border.Classes.Contains("error")));
     }
 
-    // Picking a row scrolls the code to its body, the code's caret and focus staying where they are; the caret put in a body highlights it
-    // and its state
+    // Picking a node scrolls the code to it, the code's caret and focus staying where they are; the caret put in a command highlights it, and
+    // put in a body its state and the body's section
     [AvaloniaFact]
     public void PickingScrollsTheCodeAndTheCaretHighlights()
     {
-        // The start state is the last of the script's text, its card at the canvas's corner
-        var script = Largest(30).Replace("behaviour COM_LARGEST", "[StartFrom(State_29)]\nbehaviour COM_LARGEST");
-        var (_, editor) = _editors.Open(script, BehaviourGraphData.CardLayoutOf(script));
+        var script = Largest(30);
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
         var view = _editors.Show(editor, BehaviourEditorMode.Both, 1200, 700);
         var canvas = editor.Blueprint!;
         WaitFor(() => view.CodeEditor is { } code && code.TextArea.TextView.VisualLinesValid);
         var code = view.CodeEditor!;
-        var start = canvas.Cards.Single(card => card.IsStart);
         var top = code.TextArea.TextView.VerticalOffset;
+        var far = canvas.StateNode("State_29")!;
 
-        _editors.Click(Within<CodeLine>(view, start, line => line.Code?.Text == "else"));
+        canvas.SelectOnly([far]);
 
-        Assert.Same(start.Rows[1], canvas.PickedRow);
-        Assert.True(start.Rows[1].IsSelected);
-        WaitFor(() => code.TextArea.TextView.VerticalOffset > top + 100);
-        var body = AgentLabScript.Parse(script).Behaviour!.FindState("State_29")!.Bodies[1];
-        var line = code.Document.GetLineByOffset(body.Span.Start).LineNumber;
-        Assert.InRange(line, code.TextArea.TextView.VisualLines[0].FirstDocumentLine.LineNumber, code.TextArea.TextView.VisualLines[^1].LastDocumentLine.LineNumber);
+        var state = AgentLabScript.Parse(script).Behaviour!.FindState("State_29")!;
+        var line = code.Document.GetLineByOffset(state.Span.Start).LineNumber;
+        WaitFor(() => code.TextArea.TextView.VerticalOffset > top + 100 && code.TextArea.TextView.VisualLinesValid &&
+                      code.TextArea.TextView.VisualLines[0].FirstDocumentLine.LineNumber <= line && line <= code.TextArea.TextView.VisualLines[^1].LastDocumentLine.LineNumber,
+            "The code didn't scroll to the state picked");
         Assert.Equal(0, code.CaretOffset);
         Assert.False(code.TextArea.IsKeyboardFocusWithin);
 
+        // The pick by a click on the node's title
+        var near = canvas.StateNode("State_0")!;
+        ShowArea(view, near.Bounds);
+        _editors.ClickAt(_editors.NodePlace(view, near));
+        Assert.True(near.IsSelected);
+        WaitFor(() => code.TextArea.TextView.VerticalOffset < top + 50);
+
         var third = AgentLabScript.Parse(script).Behaviour!.FindState("State_2")!;
         code.CaretOffset = third.Bodies[1].Commands[0].Span.Start;
-
-        var card = canvas.CardOf("State_2")!;
-        Assert.True(card.IsHighlighted);
-        Assert.True(card.Rows[1].IsHighlighted);
-        Assert.False(card.Rows[0].IsHighlighted);
-        Assert.Equal(1, canvas.Cards.Count(other => other.IsHighlighted));
+        var command = Node(canvas, "command:State_2/1/0");
+        Assert.True(command.IsHighlighted);
+        Assert.Equal(1, canvas.Nodes.Count(other => other.IsHighlighted));
+        code.CaretOffset = third.Bodies[1].Execute!.Span.Start;
+        var state2 = canvas.StateNode("State_2")!;
+        Assert.True(state2.IsHighlighted);
+        Assert.True(state2.Sections[1].IsHighlighted);
+        Assert.False(state2.Sections[0].IsHighlighted);
+        Assert.False(command.IsHighlighted);
         code.CaretOffset = 0;
-        Assert.False(card.IsHighlighted);
+        Assert.False(state2.IsHighlighted);
     }
 
-    // Dragging a card writes its place into the layout once the drag ends, one step of the history, which undo takes back with the card
+    // Dragging a node writes its place into the layout once the drag ends, one step of the history, on the grid: with Ctrl held it goes where
+    // it's let go of, and so it does with snapping off. Undo takes the node back
     [AvaloniaFact]
-    public void DraggingACardIsOneLayoutStep()
+    public void ADraggedNodeIsOneLayoutStepOnTheGrid()
     {
-        var layout = BehaviourGraphData.CardLayoutOf(Walk);
+        Preferences.SetPreference(UiPreferences.BlueprintSnap, true);
+        var layout = BehaviourGraphData.LayoutOf(Walk);
         var (document, editor) = _editors.Open(Walk, layout);
         var view = _editors.Show(editor, BehaviourEditorMode.Blueprint);
         var canvas = editor.Blueprint!;
-        var walk = canvas.Cards[1];
+        var walk = canvas.StateNode("Walk")!;
         var from = walk.Location;
+        Assert.True(canvas.Snaps);
+        Assert.True(view.Blueprint.Snap.IsChecked);
+        ShowArea(view, walk.Bounds);
 
-        _editors.Drag(Within<TextBlock>(view, walk, text => text.Name == "Title"), new Vector(80, 60));
+        _editors.Drag(_editors.NodePlace(view, walk), _editors.NodePlace(view, walk) + new Vector(83, 61));
 
         Assert.NotEqual(from, walk.Location);
+        Assert.Equal(0, walk.Location.X % BlueprintMetrics.GridSize);
+        Assert.Equal(0, walk.Location.Y % BlueprintMetrics.GridSize);
         Assert.Equal(1, Steps(document.History));
         Assert.Equal("Moved Walk", document.History.Current.Description);
         Assert.Equal(BlueprintViewModel.Round(walk.Location), editor.Session!.Layout!.PositionOf("Walk"));
-        Assert.Equal(walk.Location, ContainerOf(view, walk).Location);
         Assert.Equal(Walk, editor.Session.Text);
 
-        document.History.Undo();
+        // Ctrl held: where it's let go of, by whole pixels
+        var snapped = walk.Location;
+        _editors.Drag(_editors.NodePlace(view, walk), _editors.NodePlace(view, walk) + new Vector(37, 23), RawInputModifiers.Control);
+        Assert.NotEqual(snapped, walk.Location);
+        Assert.False(walk.Location.X % BlueprintMetrics.GridSize == 0 && walk.Location.Y % BlueprintMetrics.GridSize == 0, $"{walk.Location} is on the grid");
+        Assert.Equal(2, Steps(document.History));
 
+        // Snapping off: the same
+        _editors.Click(view.Blueprint.Snap);
+        Assert.False(Preferences.GetPreference<bool>(UiPreferences.BlueprintSnap));
+        var free = walk.Location;
+        _editors.Drag(_editors.NodePlace(view, walk), _editors.NodePlace(view, walk) + new Vector(53, 41));
+        Assert.NotEqual(free, walk.Location);
+        Assert.False(walk.Location.X % BlueprintMetrics.GridSize == 0 && walk.Location.Y % BlueprintMetrics.GridSize == 0, $"{walk.Location} is on the grid");
+
+        document.History.Undo();
+        document.History.Undo();
+        document.History.Undo();
         Assert.Equal(from, walk.Location);
         Assert.Equal(layout, editor.Session.Layout);
         Render();
         Assert.Equal(from, ContainerOf(view, walk).Location);
     }
 
-    // Showing the blueprint (its frames, notes, a packet's editor, a card's name, child and a row's commands typed in their place), switching
-    // modes and locking it log no binding warnings
+    // The grid under the canvas: its lines every 16 units (darker every 128) follow the panning and the zoom, only those in view drawn, the
+    // closest of them left out zoomed far out
+    [AvaloniaFact]
+    public void TheGridFollowsTheCanvas()
+    {
+        var (_, editor) = _editors.Open(Walk, BehaviourGraphData.LayoutOf(Walk));
+        var view = _editors.Show(editor, BehaviourEditorMode.Blueprint, 1200, 900);
+        var grid = view.Blueprint.GridLines;
+        var canvas = view.Blueprint.Editor;
+        WaitFor(() => grid.Drawn.Minor > 0);
+        Assert.Equal(canvas.Bounds.Size, grid.Bounds.Size);
+        Assert.Equal(canvas.ViewportLocation, grid.ViewportLocation);
+        var (minor, major) = grid.Drawn;
+        var lines = (grid.Bounds.Width + grid.Bounds.Height) / BlueprintMetrics.GridSize;
+        Assert.InRange(minor + major, lines - 4, lines + 8);
+
+        canvas.ViewportZoom = 0.25;
+        WaitFor(() => grid.ViewportZoom == 0.25 && grid.Drawn.Minor == 0);
+        Assert.True(grid.Drawn.Major > 0);
+
+        canvas.ViewportZoom = 2;
+        canvas.ViewportLocation = new Point(3000, -2000);
+        WaitFor(() => grid.ViewportLocation == new Point(3000, -2000) && grid.ViewportZoom == 2);
+        Render();
+        Assert.InRange(grid.Drawn.Minor + grid.Drawn.Major, (grid.Bounds.Width + grid.Bounds.Height) / 32 - 4, (grid.Bounds.Width + grid.Bounds.Height) / 32 + 8);
+    }
+
+    // Showing the blueprint (its nodes and pins of every editor, a list open, frames, notes, a node's name typed over), switching modes and
+    // locking it log no binding warnings
     [AvaloniaFact]
     public void TheBlueprintShowsWithoutBindingErrors()
     {
-        var script = Guard();
-        var layout = BehaviourGraphData.CardLayoutOf(script) with
+        var script = Everything();
+        var layout = BehaviourGraphData.LayoutOf(script) with
         {
             Groups = [new BlueprintGroup("frame", "Patrol", -40, -60, 420, 320)],
             Comments = [new BlueprintComment("note", "Watch the gate", 900, 0, 220)]
         };
         var (document, editor) = _editors.Open(script, layout);
         var sink = Logger.Sink;
-        var window = new Window { Width = 1200, Height = 900 };
+        var window = new Window { Width = 1600, Height = 1000 };
         var errors = new BindingErrors(window);
         Logger.Sink = errors;
         try
         {
             window.Content = new ContentControl { Content = editor };
             window.Show();
-            WaitFor(() => window.GetVisualDescendants().OfType<ItemContainer>().Count() == 5);
-            var idle = editor.Blueprint!.CardOf("Idle")!;
-            idle.IsPacketExpanded = true;
+            var canvas = editor.Blueprint!;
+            WaitFor(() => window.GetVisualDescendants().OfType<ItemContainer>().Count() == canvas.Items.Count);
+            WaitFor(() => window.GetVisualDescendants().OfType<LazyNode>().All(node => node.IsMade));
+            foreach (var node in canvas.Nodes.Where(node => node.Node.FoldedCount > 0).ToList())
+            {
+                canvas.SetUnfolded(node, true);
+            }
+
+            Render();
+            var idle = canvas.StateNode("Idle")!;
             idle.StartRenaming();
             Render();
-            WaitFor(() => window.GetVisualDescendants().OfType<PacketEditorView>().Any());
             idle.CancelRenaming();
-            idle.EditChild(pick: true);
+            canvas.OpenReferenceChoices(idle.PinNamed(BlueprintGraph.Child)!);
             Render();
-            idle.Rows[0].EditCommands();
+            canvas.CloseChoices();
+            canvas.Frames[0].StartRenaming();
+            canvas.Notes[0].StartEditing();
             Render();
-            editor.Blueprint.CloseEditor();
-            editor.Blueprint.Frames[0].StartRenaming();
-            editor.Blueprint.Notes[0].StartEditing();
-            Render();
-            editor.Blueprint.Notes[0].CancelEditing();
-            editor.Blueprint.Frames[0].CancelRenaming();
+            canvas.Notes[0].CancelEditing();
+            canvas.Frames[0].CancelRenaming();
             editor.Mode = BehaviourEditorMode.Blueprint;
             Render();
-            Type(document, script.Replace("execute Done;", "execute Done"));
+            Type(document, document.PropertyGraph.Find("Root.AssetData.Graph")!.GetValue<string>()!.Replace("execute Walk;", "execute Walk"));
             WaitFor(() => editor.Blueprint!.IsReadOnly);
-            Type(document, script);
+            Type(document, document.PropertyGraph.Find("Root.AssetData.Graph")!.GetValue<string>()!.Replace("execute Walk\n", "execute Walk;\n"));
             WaitFor(() => !editor.Blueprint!.IsReadOnly);
             editor.Mode = BehaviourEditorMode.Code;
             Render();
@@ -369,108 +514,99 @@ public sealed class BlueprintViewTests : IDisposable
         Assert.Empty(errors.Lines);
     }
 
-    // A card's view is made once the canvas shows the card, the others a few at a time while the UI thread is idle: making every card of
-    // the largest graph took most of the time opening it. Until then a card is as big as the metrics make it, its anchors where its
-    // connectors put them once it's made
+    // A node's view is made once the canvas shows the node, the others a few at a time while the UI thread is idle: Nodify measures every
+    // item. Until then a node is as big as the metrics make it, its pins' anchors where its connectors put them once it's made, and a node
+    // moved meanwhile takes them along
     [AvaloniaFact]
-    public void CardsAreMadeOnceTheCanvasShowsThem()
+    public void NodesAreMadeOnceTheCanvasShowsThem()
     {
-        var script = Largest();
-        var (_, editor) = _editors.Open(script, BehaviourGraphData.CardLayoutOf(script));
+        var script = Sized(59, 173, 28);
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
         var view = _editors.ShowFirstLayout(editor, BehaviourEditorMode.Blueprint);
         var canvas = editor.Blueprint!;
         var shown = new Rect(view.Blueprint.Editor.ViewportLocation, view.Blueprint.Editor.ViewportSize);
-        var made = Cards(view).Where(card => card.IsMade).Select(card => card.Card!).ToList();
+        var made = Nodes(view).Where(node => node.IsMade).Select(node => node.Node!).ToList();
 
-        Assert.Equal(59, Cards(view).Count());
-        Assert.InRange(made.Count, 1, 20);
-        Assert.All(canvas.Cards, card => Assert.Equal(card.Bounds.Intersects(shown), made.Contains(card)));
-        Assert.All(Cards(view).Where(card => !card.IsMade), card => Assert.Equal(card.Card!.Size, card.Bounds.Size));
-        var estimated = canvas.Cards.ToDictionary(card => card, LazyCard.AnchorsOf);
-        AssertAnchors(estimated);
+        Assert.Equal(canvas.Nodes.Count, Nodes(view).Count());
+        Assert.InRange(made.Count, 1, canvas.Nodes.Count / 3);
+        Assert.All(canvas.Nodes, node => Assert.Equal(node.Bounds.Intersects(shown), made.Contains(node)));
+        Assert.All(Nodes(view).Where(node => !node.IsMade), node => Assert.Equal(node.Node!.Size, node.Bounds.Size));
+        var estimated = Anchors(canvas);
 
-        WaitFor(() => Cards(view).All(card => card.IsMade));
-        AssertAnchors(estimated);
-        var model = AgentLabScript.Parse(script);
-        Assert.All(canvas.Cards, card => Assert.Equal(BlueprintMetrics.CardHeight(model.Behaviour!.FindState(card.Name)!), Within<StateCardView>(view, card).Bounds.Height));
+        WaitFor(() => Nodes(view).All(node => node.IsMade));
+        Assert.Equal(estimated, Anchors(canvas));
 
-        // A card moved while its view isn't made takes its anchors along, the connectors' are the same once it's made
-        var far = canvas.Cards.Last();
+        var far = canvas.Nodes.Last(node => node.Kind == BlueprintNodeKind.State);
         view = _editors.ShowFirstLayout(editor, BehaviourEditorMode.Blueprint);
-        Assert.False(Cards(view).Single(card => card.Card == far).IsMade);
-        far.Location += new Vector(40, 30);
-        estimated = canvas.Cards.ToDictionary(card => card, LazyCard.AnchorsOf);
-        AssertAnchors(estimated);
-        WaitFor(() => Cards(view).All(card => card.IsMade));
-        AssertAnchors(estimated);
+        Assert.False(Nodes(view).Single(node => node.Node == far).IsMade);
+        far.Location += new Vector(48, 32);
+        estimated = Anchors(canvas);
+        WaitFor(() => Nodes(view).All(node => node.IsMade));
+        Assert.Equal(estimated, Anchors(canvas));
 
-        static void AssertAnchors(Dictionary<StateCardViewModel, (Point Input, IReadOnlyList<Point> Pins)> anchors)
-        {
-            foreach (var (card, (input, pins)) in anchors)
-            {
-                Assert.Equal(input, card.InputAnchor);
-                Assert.Equal(pins, card.Rows.Select(row => row.OutputAnchor));
-            }
-        }
+        // The wired pins' anchors, by their keys
+        static Dictionary<string, Point> Anchors(BlueprintViewModel canvas) =>
+            canvas.Nodes.SelectMany(node => node.Pins).Where(pin => pin.IsConnected).ToDictionary(pin => pin.Key.ToString(), pin => pin.Anchor);
     }
 
-    // A part typed in its place on a card the canvas hasn't made yet shows once its view is made, the focus in it: the view is made in the
-    // change asking for it, which it never hears. One at a time: another card's opening closes it
+    // The game's largest graph's blueprint (59 states, 173 commands, 28 packets) shows warm within 500 ms and a median one's (5 states, 6
+    // commands, a packet) within 150 ms (twice that in a Debug build): the canvas's view model made of the session's model (its graph, nodes,
+    // pins and wires), the canvas in a window, its first layout, which makes the nodes the canvas shows, and its first frame, the other nodes
+    // made once the UI thread is idle after it. And an edit's round trip (the edit, the script set, its model, the graph shown) within 500 ms
     [AvaloniaFact]
-    public void APartTypedOnACardNotMadeYetShows()
+    public void GraphsOfRetailSizesShowQuickly()
     {
-        var script = Largest();
-        var (_, editor) = _editors.Open(script, BehaviourGraphData.CardLayoutOf(script));
-        var view = _editors.ShowFirstLayout(editor, BehaviourEditorMode.Blueprint);
+#if DEBUG
+        const int slower = 2;
+#else
+        const int slower = 1;
+#endif
+        var largest = Sized(59, 173, 28);
+        var median = Sized(5, 6, 1);
+        Measure(largest);
+        Measure(median);
+        var largestTime = Measure(largest);
+        var medianTime = Measure(median);
+        output.WriteLine($"Largest {largestTime.TotalMilliseconds:0} ms, median {medianTime.TotalMilliseconds:0} ms");
+        Assert.True(largestTime < TimeSpan.FromMilliseconds(500 * slower), $"The largest graph took {largestTime.TotalMilliseconds} ms to show");
+        Assert.True(medianTime < TimeSpan.FromMilliseconds(150 * slower), $"A median graph took {medianTime.TotalMilliseconds} ms to show");
+
+        var (_, editor) = _editors.Open(largest, BehaviourGraphData.LayoutOf(largest));
+        var view = _editors.Show(editor, BehaviourEditorMode.Blueprint, 1600, 1000);
         var canvas = editor.Blueprint!;
-        var (child, commands) = (canvas.Cards[^1], canvas.Cards[^2]);
-        Assert.False(Cards(view).Single(card => card.Card == child).IsMade);
-        Assert.False(Cards(view).Single(card => card.Card == commands).IsMade);
-
-        var field = child.EditChild();
-
-        Assert.NotNull(field);
-        WaitFor(() => Within<StateCardView>(view, child).FieldEditor is { IsLoaded: true } shown && shown.Field == field && shown.Editor.TextArea.IsKeyboardFocusWithin,
-            "The child's field never showed");
-
-        var lines = commands.Rows[0].EditCommands();
-        Assert.False(field!.IsOpen);
-        Assert.Null(child.Editing);
-        WaitFor(() => Within<BodyRowView>(view, commands, row => row.DataContext == commands.Rows[0]).FieldEditor is { IsLoaded: true } shown && shown.Field == lines,
-            "The commands' field never showed");
-        Assert.Null(Within<StateCardView>(view, child).FieldEditor);
-        Assert.Same(lines, canvas.EditingField);
-    }
-
-    // The largest graph's blueprint shows within the bound the design gives a headless run (300 ms to the first frame in the app): the
-    // window's first layout, which makes only the cards the canvas shows, the view loaded, which activates it, and its first frame, the
-    // other cards made once the UI thread is idle after it (RenderFirstFrame leaves that work, which a plain Render does too). And an edit's
-    // round trip (the edit, the script set, its model, the cards diffed) within its own (30 ms in the app)
-    [AvaloniaFact]
-    public void TheLargestGraphShowsAndEditsQuickly()
-    {
-        var script = Largest();
-        var (_, editor) = _editors.Open(script, BehaviourGraphData.CardLayoutOf(script));
+        var state = canvas.StateNode("State_30")!;
         var watch = Stopwatch.StartNew();
-        var view = _editors.ShowFirstLayout(editor, BehaviourEditorMode.Blueprint, 1600, 1000);
-        var madeFirst = Cards(view).Count(card => card.IsMade);
-        RenderFirstFrame(view);
-        var shown = watch.Elapsed;
-        Assert.Equal(59, editor.Blueprint!.Cards.Count);
-        Assert.True(shown < TimeSpan.FromSeconds(3), $"The blueprint of 59 states took {shown.TotalMilliseconds} ms to show");
-        Assert.InRange(madeFirst, 1, 30);
-        Assert.Contains(Cards(view), card => !card.IsMade);
-        WaitFor(() => Cards(view).All(card => card.IsMade));
-
-        var card = editor.Blueprint.CardOf("State_30")!;
-        var row = card.Rows[0];
-        watch.Restart();
-        editor.Session!.Apply(model => BehaviourEdits.InsertCommands(model, "State_30", 0, 0, "ClearFocus();"));
+        Assert.True(canvas.Apply(graph => BlueprintGraphEdits.AddCommand(graph, "ClearFocus", new BlueprintPoint(0, 0),
+            graph.Node(state.Key)!.Sections[0].Pins.First(pin => pin.IsEmptySlot).Key)));
         Render();
         var edited = watch.Elapsed;
-        Assert.Equal(4, row.Commands.Count);
-        Assert.Equal("ClearFocus();", row.Commands[0].Code.Text);
-        Assert.Same(card, editor.Blueprint.CardOf("State_30"));
-        Assert.True(edited < TimeSpan.FromSeconds(1), $"An edit's round trip took {edited.TotalMilliseconds} ms");
+        output.WriteLine($"An edit's round trip {edited.TotalMilliseconds:0} ms");
+        Assert.Same(state, canvas.StateNode("State_30"));
+        Assert.True(edited < TimeSpan.FromMilliseconds(500 * slower), $"An edit's round trip took {edited.TotalMilliseconds} ms");
+        Assert.Equal(canvas.Nodes.Count, Nodes(view).Count());
+
+        // The canvas of the script's document opened in a window of its own, to its first frame
+        TimeSpan Measure(string script)
+        {
+            var graph = _editors.AddGraph($"COM_SIZE_{Guid.NewGuid():N}"[..20], script, BehaviourGraphData.LayoutOf(script));
+            var (_, opened) = _editors.Open(graph);
+            _ = opened.Session;
+            var watch = Stopwatch.StartNew();
+            var blueprint = opened.Blueprint!;
+            var window = new Window { Width = 1600, Height = 1000, Content = new BlueprintView { DataContext = blueprint } };
+            try
+            {
+                window.Show();
+                RenderFirstFrame((Control)window.Content);
+                var time = watch.Elapsed;
+                Assert.Equal(AgentLabScript.Parse(script).Behaviour!.States.Count, blueprint.Nodes.Count(node => node.Kind == BlueprintNodeKind.State));
+                Assert.Contains(Nodes(window), node => node.IsMade);
+                return time;
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
     }
 }

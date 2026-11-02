@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:nodify="https://miroiu.github.io/nodify"
+             xmlns:blueprint="clr-namespace:TT_Lab.ViewModels.Editors.Behaviour.Blueprint"
+             xmlns:views="clr-namespace:TT_Lab.Views.Editors.Behaviour.Blueprint"
+             x:DataType="blueprint:BlueprintNodeViewModel"
+             x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.BlueprintNodeView" x:ClassModifier="internal">
+    <!-- Every height is BlueprintMetrics', so the pins' rows are where the metrics put them: the title's 32 under 8 of padding, a pin's 24, a
+         packed argument's name 24, a body's head 32 under a gap of 8, Show N more 24, Add body 32. The pins' theme and the rows' templates are
+         the canvas's (BlueprintView), made once for every node -->
+    <Grid>
+        <Border x:Name="Body" Classes="blueprintNode" Classes.highlighted="{Binding IsHighlighted}" Classes.loose="{Binding IsLoose}"
+                Width="{Binding Size.Width}" Height="{Binding Size.Height}" ClipToBounds="True">
+            <DockPanel>
+                <Border x:Name="Header" DockPanel.Dock="Top" Height="40" Padding="0,8,0,0" Background="{Binding HeaderBrush}" CornerRadius="4,4,0,0">
+                    <Grid Height="32" ColumnDefinitions="16,*,Auto,Auto,16">
+                        <ContentControl x:Name="HeaderInput" Grid.Column="0" Content="{Binding HeaderInput}" ContentTemplate="{DynamicResource InputPin}"/>
+                        <Grid Grid.Column="1" Margin="4,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="Title" Text="{Binding Title}" Classes="nodeTitle" IsVisible="{Binding !IsRenaming}" ToolTip.Tip="{Binding TitleTip}"/>
+                            <TextBox x:Name="RenameBox" Text="{Binding RenameText}" IsVisible="{Binding IsRenaming}" Classes="renameBox"
+                                     Classes.invalid="{Binding RenameError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                     ToolTip.Tip="Enter renames it everywhere the script names it, Escape leaves it"/>
+                        </Grid>
+                        <TextBlock Grid.Column="2" Text="{Binding KindText}" Classes="nodeKind" ToolTip.Tip="{Binding Problem}"/>
+                        <Button x:Name="Fold" Grid.Column="3" Classes="nodeFold" Content="▴" IsVisible="{Binding IsUnfolded}"
+                                ToolTip.Tip="Folds the pins at a new node's value under Show N more"/>
+                        <ContentControl x:Name="HeaderOutput" Grid.Column="4" Content="{Binding HeaderOutput}" ContentTemplate="{DynamicResource OutputPin}"/>
+                    </Grid>
+                </Border>
+                <ItemsControl x:Name="Rows" ItemsSource="{Binding Rows}"/>
+            </DockPanel>
+        </Border>
+        <Border Classes="blueprintMark" Classes.error="{Binding HasErrors}" Classes.warning="{Binding HasWarnings}"/>
+        <!-- Why the name typed can't be the node's, over the node: it keeps its size -->
+        <Border x:Name="RenameErrorBox" VerticalAlignment="Top" Margin="8,42,8,0" Padding="6,3" CornerRadius="3" Background="#FF5A2C2C"
+                IsVisible="{Binding RenameError, Converter={x:Static ObjectConverters.IsNotNull}}" IsHitTestVisible="False">
+            <TextBlock x:Name="RenameErrorText" Text="{Binding RenameError}" TextWrapping="Wrap" Foreground="#FFF0D8D8" FontSize="11"/>
+        </Border>
+    </Grid>
+</UserControl>

@@ -9,115 +9,169 @@
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
              Focusable="True"
              x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.BlueprintView" x:ClassModifier="internal">
-    <!-- The cards' looks: styles here reach every card, row and line once instead of every card's own -->
+    <!-- The nodes' looks: styles here reach every node, row and pin once instead of every node's own -->
     <UserControl.Styles>
-        <Style Selector="Border.blueprintCard">
+        <Style Selector="Border.blueprintNode">
             <Setter Property="Background" Value="#FF26262E"/>
-            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="BorderBrush" Value="#FF3A3A46"/>
+            <Setter Property="BorderThickness" Value="0"/>
         </Style>
-        <Style Selector="Border.blueprintCard.highlighted">
+        <Style Selector="Border.blueprintNode.highlighted">
             <Setter Property="Background" Value="#FF2F3248"/>
         </Style>
-        <Style Selector="TextBlock.blueprintTitle">
-            <Setter Property="Foreground" Value="#FFE6E6EC"/>
+        <!-- Wired nowhere: kept, not run -->
+        <Style Selector="Border.blueprintNode.loose">
+            <Setter Property="Opacity" Value="0.6"/>
+        </Style>
+        <Style Selector="TextBlock.nodeTitle">
+            <Setter Property="Foreground" Value="#FFF0F0F4"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
-        <Style Selector="TextBlock.blueprintText">
+        <Style Selector="TextBlock.nodeKind">
+            <Setter Property="Foreground" Value="#B0E6E6EC"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Margin" Value="4,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBox.renameBox">
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Padding" Value="4,1"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style Selector="Button.nodeFold">
+            <Setter Property="Padding" Value="4,0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Height" Value="18"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.pinLabel">
             <Setter Property="Foreground" Value="#FFD4D4D8"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="2,0,0,0"/>
+            <Setter Property="MaxWidth" Value="130"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
-        <Style Selector="TextBlock.blueprintDim">
-            <Setter Property="Foreground" Value="#FF8C8C99"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        <!-- A value the game doesn't read as it's set, why in its tooltip -->
+        <Style Selector="Grid.pinRow.grayed">
+            <Setter Property="Opacity" Value="0.45"/>
         </Style>
-        <Style Selector="TextBlock.blueprintDescription">
-            <Setter Property="Foreground" Value="#FF7E9A6E"/>
+        <!-- While a wire is dragged, a pin it doesn't fit -->
+        <Style Selector="Grid.pinRow.dim">
+            <Setter Property="Opacity" Value="0.25"/>
+        </Style>
+        <Style Selector="nodify|Connector.dim">
+            <Setter Property="Opacity" Value="0.25"/>
+        </Style>
+        <Style Selector="Grid.pinRow.error">
+            <Setter Property="Background" Value="#40CD5C5C"/>
+        </Style>
+        <Style Selector="Grid.pinRow.warning">
+            <Setter Property="Background" Value="#40DAA520"/>
+        </Style>
+        <Style Selector="TextBlock.groupRow">
+            <Setter Property="Foreground" Value="#FF9A9AA8"/>
             <Setter Property="FontStyle" Value="Italic"/>
-            <Setter Property="LineHeight" Value="16"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="18,0,8,0"/>
+            <Setter Property="Padding" Value="0,5,0,0"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
-        <Style Selector="Border.blueprintStart">
-            <Setter Property="Background" Value="#FF2E6B3A"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="7,1"/>
-            <Setter Property="Margin" Value="0,0,8,0"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-        <Style Selector="Border.blueprintStart > TextBlock">
-            <Setter Property="Foreground" Value="#FFE6F4E8"/>
-            <Setter Property="FontSize" Value="11"/>
-        </Style>
-        <Style Selector="Border.blueprintChip">
-            <Setter Property="Background" Value="#FF3A3A48"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="7,1"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-        <Style Selector="Border.blueprintChip.child">
-            <Setter Property="Background" Value="#FF34465F"/>
-        </Style>
-        <Style Selector="Border.blueprintChip > TextBlock">
-            <Setter Property="Foreground" Value="#FFD4D4D8"/>
-            <Setter Property="FontSize" Value="11"/>
-            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-        </Style>
-        <Style Selector="Border.blueprintRow">
+        <Style Selector="Border.section">
             <Setter Property="Background" Value="#FF30303A"/>
-            <Setter Property="CornerRadius" Value="2"/>
         </Style>
-        <Style Selector="Border.blueprintRow.highlighted">
+        <Style Selector="Border.section.highlighted">
             <Setter Property="Background" Value="#FF3A3D58"/>
         </Style>
-        <Style Selector="Border.blueprintRow.picked">
-            <Setter Property="Background" Value="#FF3F4C68"/>
+        <Style Selector="Border.section.error">
+            <Setter Property="BorderBrush" Value="IndianRed"/>
+            <Setter Property="BorderThickness" Value="1"/>
         </Style>
-        <Style Selector="TextBlock.blueprintHandle">
-            <Setter Property="Foreground" Value="#FF6A6A78"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
+        <Style Selector="Border.section.warning">
+            <Setter Property="BorderBrush" Value="Goldenrod"/>
+            <Setter Property="BorderThickness" Value="1"/>
         </Style>
-        <Style Selector="TextBlock.blueprintLoop">
-            <Setter Property="Foreground" Value="#FF8C8C99"/>
-            <Setter Property="FontSize" Value="15"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
+        <Style Selector="Border.section.dropTarget">
+            <Setter Property="BorderBrush" Value="#FF6E9BD6"/>
+            <Setter Property="BorderThickness" Value="0,2,0,0"/>
         </Style>
-        <Style Selector="TextBlock.blueprintLoop.restarts">
-            <Setter Property="Foreground" Value="#FF6E9BD6"/>
-        </Style>
-        <Style Selector="Border.blueprintValue">
-            <Setter Property="Background" Value="#FF2A2A33"/>
-            <Setter Property="CornerRadius" Value="3"/>
-            <Setter Property="Padding" Value="5,0"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-        <Style Selector="Border.blueprintValue > TextBlock">
-            <Setter Property="Foreground" Value="#FFB5CEA8"/>
-            <Setter Property="FontSize" Value="11"/>
-        </Style>
-        <Style Selector="Border.blueprintValue.unwritten > TextBlock">
-            <Setter Property="Foreground" Value="#FF6A6A78"/>
-        </Style>
-        <!-- A part a click types in its place (or switches) outlined under the pointer while its card can be edited, the outline outside it so
-             the card keeps its sizes (a body's head and command lines draw theirs, CodeLine) -->
-        <Style Selector="Grid.editableCard Border.blueprintEditable:pointerover">
-            <Setter Property="BoxShadow" Value="0 0 0 1 #A0B4B4CC"/>
-            <Setter Property="Cursor" Value="Ibeam"/>
-        </Style>
-        <Style Selector="Grid.editableCard Border.blueprintSwitch:pointerover">
-            <Setter Property="BoxShadow" Value="0 0 0 1 #A0B4B4CC"/>
-            <Setter Property="Cursor" Value="Hand"/>
-        </Style>
-        <Style Selector="views|CodeLine">
+        <Style Selector="TextBlock.sectionTitle">
+            <Setter Property="Foreground" Value="#FFE6E6EC"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="4,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="TextBlock.sectionHandle">
+            <Setter Property="Foreground" Value="#FF8A8A98"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="4,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="SizeNorthSouth"/>
+        </Style>
+        <Style Selector="Button.moreRow, Button.addBody">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="8,2"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#FFA8A8B8"/>
+        </Style>
+        <Style Selector="TextBox.pinBox">
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="Padding" Value="4,0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBox.pinBox.invalid">
+            <Setter Property="BorderBrush" Value="IndianRed"/>
+        </Style>
+        <Style Selector="ToggleButton.pinProperty">
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="Padding" Value="3,0"/>
+            <Setter Property="Margin" Value="2,0,0,0"/>
+            <Setter Property="FontSize" Value="10"/>
+        </Style>
+        <Style Selector="CheckBox.pinCheck">
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+        <Style Selector="ComboBox.pinChoices">
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="Padding" Value="4,0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        </Style>
+        <Style Selector="Button.pinReference">
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="Padding" Value="4,0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+        <Style Selector="Button.pinOpen">
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="Padding" Value="4,0"/>
+            <Setter Property="Margin" Value="2,0,0,0"/>
+            <Setter Property="FontSize" Value="11"/>
         </Style>
         <Style Selector="Border.blueprintMark">
             <Setter Property="IsHitTestVisible" Value="False"/>
-            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="CornerRadius" Value="4"/>
             <Setter Property="BorderThickness" Value="0"/>
         </Style>
         <Style Selector="Border.blueprintMark.warning">
@@ -128,44 +182,137 @@
             <Setter Property="BorderBrush" Value="IndianRed"/>
             <Setter Property="BorderThickness" Value="1.5"/>
         </Style>
-        <Style Selector="Border.blueprintDrop">
-            <Setter Property="Height" Value="2"/>
-            <Setter Property="Background" Value="#FF6E9BD6"/>
-            <Setter Property="IsHitTestVisible" Value="False"/>
-        </Style>
-        <Style Selector="Border.blueprintRow.dragged">
-            <Setter Property="Opacity" Value="0.55"/>
-        </Style>
-        <Style Selector="TextBox.invalid">
-            <Setter Property="BorderBrush" Value="IndianRed"/>
-        </Style>
         <Style Selector="Border.blueprintNote">
             <Setter Property="Background" Value="#FF4A4530"/>
             <Setter Property="CornerRadius" Value="3"/>
             <Setter Property="Padding" Value="6"/>
         </Style>
+        <!-- The flow's wires end in an arrow, the others don't -->
+        <Style Selector="nodify|Connection">
+            <Setter Property="ArrowEnds" Value="None"/>
+        </Style>
+        <Style Selector="nodify|Connection.flow">
+            <Setter Property="ArrowEnds" Value="End"/>
+        </Style>
+        <Style Selector="Border.searchList">
+            <Setter Property="Background" Value="#FF26262E"/>
+            <Setter Property="BorderBrush" Value="#FF50505E"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Padding" Value="6"/>
+        </Style>
+        <Style Selector="TextBlock.searchTitle">
+            <Setter Property="Foreground" Value="#FFB0B0B8"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
     </UserControl.Styles>
+    <UserControl.Resources>
+        <!-- A pin's connector: an arrow for the flow, a square for a command, condition, packet or assigner, a circle for a value, outlined and
+             filled once it's wired. Its middle is its anchor: an input's 8 into the node, an output's 8 short of its right -->
+        <ControlTheme x:Key="Pin" TargetType="nodify:Connector">
+            <Setter Property="Width" Value="14"/>
+            <Setter Property="Height" Value="14"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="Halo" Background="{TemplateBinding Background}" CornerRadius="7">
+                        <Panel>
+                            <Path x:Name="PART_Connector" Width="10" Height="10" Stretch="Fill" StrokeThickness="1.5" Stroke="{TemplateBinding Foreground}"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Path x:Name="Filled" Width="10" Height="10" Stretch="Fill" Fill="{TemplateBinding Foreground}" IsVisible="{TemplateBinding IsConnected}"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Panel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^.circle /template/ Path">
+                <Setter Property="Data" Value="M5,0 A5,5 0 1 1 5,10 A5,5 0 1 1 5,0 Z"/>
+            </Style>
+            <Style Selector="^.square /template/ Path">
+                <Setter Property="Data" Value="M0,0 L10,0 L10,10 L0,10 Z"/>
+            </Style>
+            <Style Selector="^.arrow /template/ Path">
+                <Setter Property="Data" Value="M0,0 L10,5 L0,10 Z"/>
+            </Style>
+            <!-- While a wire is dragged, a pin it fits -->
+            <Style Selector="^.fits /template/ Border#Halo">
+                <Setter Property="Background" Value="#66FFFFFF"/>
+            </Style>
+        </ControlTheme>
+        <DataTemplate x:Key="InputPin" x:DataType="blueprint:BlueprintPinViewModel">
+            <nodify:Connector Theme="{StaticResource Pin}" Margin="1,0,0,0" HorizontalAlignment="Left" IsConnected="{Binding IsConnected}"
+                              Anchor="{Binding Anchor, Mode=OneWayToSource}" Foreground="{Binding Brush}" IsEnabled="{Binding IsEditable}"
+                              Classes.arrow="{Binding IsArrow}" Classes.square="{Binding IsSquare}" Classes.circle="{Binding IsCircle}"
+                              Classes.fits="{Binding LightsUp}" Classes.dim="{Binding Dims}" ToolTip.Tip="{Binding Tip}"/>
+        </DataTemplate>
+        <DataTemplate x:Key="OutputPin" x:DataType="blueprint:BlueprintPinViewModel">
+            <nodify:Connector Theme="{StaticResource Pin}" Margin="0,0,1,0" HorizontalAlignment="Right" IsConnected="{Binding IsConnected}"
+                              Anchor="{Binding Anchor, Mode=OneWayToSource}" Foreground="{Binding Brush}" IsEnabled="{Binding IsEditable}"
+                              Classes.arrow="{Binding IsArrow}" Classes.square="{Binding IsSquare}" Classes.circle="{Binding IsCircle}"
+                              Classes.fits="{Binding LightsUp}" Classes.dim="{Binding Dims}" ToolTip.Tip="{Binding Tip}"/>
+        </DataTemplate>
+    </UserControl.Resources>
+    <!-- A node's rows (BlueprintNodeView's), found up from every node -->
+    <UserControl.DataTemplates>
+        <DataTemplate DataType="blueprint:BlueprintPinViewModel">
+            <Grid Height="24" ColumnDefinitions="16,Auto,*" Background="Transparent" Classes="pinRow" Classes.grayed="{Binding IsGrayed}"
+                  Classes.dim="{Binding Dims}" Classes.error="{Binding HasErrors}" Classes.warning="{Binding HasWarnings}">
+                <nodify:Connector Grid.Column="0" Theme="{StaticResource Pin}" Margin="1,0,0,0" HorizontalAlignment="Left"
+                                  IsVisible="{Binding HasConnector}" IsConnected="{Binding IsConnected}" Anchor="{Binding Anchor, Mode=OneWayToSource}"
+                                  Foreground="{Binding Brush}" IsEnabled="{Binding IsEditable}" Classes.arrow="{Binding IsArrow}"
+                                  Classes.square="{Binding IsSquare}" Classes.circle="{Binding IsCircle}" Classes.fits="{Binding LightsUp}"
+                                  ToolTip.Tip="{Binding Tip}"/>
+                <TextBlock Grid.Column="1" Text="{Binding Label}" Classes="pinLabel" ToolTip.Tip="{Binding Tip}"/>
+                <views:PinEditor Grid.Column="2" Margin="6,0,8,0"/>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="blueprint:BlueprintGroupRowViewModel">
+            <TextBlock Height="24" Text="{Binding Name}" Classes="groupRow"/>
+        </DataTemplate>
+        <DataTemplate DataType="blueprint:BlueprintSectionViewModel">
+            <Border Margin="0,8,0,0" Height="32" Classes="section" Classes.highlighted="{Binding IsHighlighted}" Classes.error="{Binding HasErrors}"
+                    Classes.warning="{Binding HasWarnings}">
+                <Grid ColumnDefinitions="16,Auto,*,Auto,16">
+                    <ContentControl Grid.Column="0" Content="{Binding Condition}" ContentTemplate="{StaticResource InputPin}"/>
+                    <TextBlock Grid.Column="1" Text="⠿" Classes="sectionHandle" ToolTip.Tip="Dragged up or down, the body goes there among the state's"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Title}" Classes="sectionTitle" ToolTip.Tip="{Binding Tip}"/>
+                    <TextBlock Grid.Column="3" Text="Next" Classes="pinLabel" ToolTip.Tip="Where the body goes once it ran: drag to a state's In"/>
+                    <ContentControl Grid.Column="4" Content="{Binding Next}" ContentTemplate="{StaticResource OutputPin}"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+        <DataTemplate DataType="blueprint:BlueprintMoreRowViewModel">
+            <Button Height="24" Content="{Binding Text}" Classes="moreRow" ToolTip.Tip="Shows the pins at a new node's value, folded away"/>
+        </DataTemplate>
+        <DataTemplate DataType="blueprint:BlueprintAddBodyRowViewModel">
+            <Button Height="32" Content="Add body" Classes="addBody" ToolTip.Tip="An else body after the state's last"/>
+        </DataTemplate>
+    </UserControl.DataTemplates>
     <DockPanel>
         <Border DockPanel.Dock="Top" Background="#FF22222A" Padding="6,3">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
-                    <TextBlock Text="Priority" VerticalAlignment="Center" Foreground="#FFB0B0B8"/>
-                    <TextBox x:Name="PriorityBox" Text="{Binding Priority, Mode=OneWay}" Width="48" MinHeight="0" Padding="4,1" VerticalAlignment="Center"
-                             IsEnabled="{Binding !IsReadOnly}"
-                             ToolTip.Tip="[Priority(n)]: the starter's priority, a behaviour started with a higher one takes over a running one. Nothing takes it off (Enter)"/>
-                    <TextBlock Text="Graph" VerticalAlignment="Center" Foreground="#FFB0B0B8"/>
-                    <TextBox x:Name="GraphPriorityBox" Text="{Binding GraphPriority, Mode=OneWay}" Width="48" MinHeight="0" Padding="4,1" VerticalAlignment="Center"
-                             IsEnabled="{Binding !IsReadOnly}"
-                             ToolTip.Tip="[GraphPriority(n)]: the graph's own priority next to its starter's. Nothing takes it off (Enter)"/>
                     <Button x:Name="ArrangeButton" Content="Arrange" Command="{Binding AutoArrangeCommand}" Padding="8,2" IsEnabled="{Binding !IsReadOnly}"
-                            ToolTip.Tip="Lays every card out anew the way unpacking lays graphs out"/>
+                            ToolTip.Tip="Lays every node out anew the way unpacking lays graphs out"/>
                     <Button x:Name="ResetLayout" Content="Reset layout" Command="{Binding ResetLayoutCommand}" Padding="8,2" IsVisible="{Binding CanResetLayout}"
-                            IsEnabled="{Binding !IsReadOnly}" ToolTip.Tip="Puts the cards, frames and notes back where the game's graph has them"/>
-                    <Button x:Name="Fit" Content="Fit" Command="{Binding FitCommand}" Padding="8,2" ToolTip.Tip="Frames every card (Ctrl+0)"/>
-                    <Button x:Name="Home" Content="Home" Command="{Binding HomeCommand}" Padding="8,2" ToolTip.Tip="Goes to the state the behaviour starts in (Home)"/>
+                            IsEnabled="{Binding !IsReadOnly}" ToolTip.Tip="Puts the nodes, frames and notes back where the game's graph has them"/>
+                    <Button x:Name="Fit" Content="Fit" Command="{Binding FitCommand}" Padding="8,2" ToolTip.Tip="Frames every node (Ctrl+0)"/>
+                    <Button x:Name="Home" Content="Home" Command="{Binding HomeCommand}" Padding="8,2"
+                            ToolTip.Tip="Goes to the behaviour's node and the state it starts in (Home)"/>
+                    <ToggleButton x:Name="Snap" Content="Snap" IsChecked="{Binding Snaps}" Padding="8,2"
+                                  ToolTip.Tip="Dragged nodes, frames and notes snap to the grid (Ctrl held while dragging moves them freely)"/>
                     <ToggleButton x:Name="Map" Content="Map" IsChecked="{Binding ShowsMinimap}" Padding="8,2" ToolTip.Tip="Shows the minimap"/>
                 </StackPanel>
-                <TextBlock x:Name="Status" Text="{Binding Status}" VerticalAlignment="Center" Foreground="#FFB0B0B8" TextTrimming="CharacterEllipsis"/>
+                <Grid>
+                    <TextBlock x:Name="Status" Text="{Binding Status}" VerticalAlignment="Center" Foreground="#FFB0B0B8" TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNull}}"/>
+                    <TextBlock x:Name="HintText" Text="{Binding Hint}" VerticalAlignment="Center" Foreground="#FFF0D890" TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="{Binding Hint}"/>
+                </Grid>
             </DockPanel>
         </Border>
         <Border x:Name="Banner" DockPanel.Dock="Top" Background="#FF5A2C2C" Padding="8,4"
@@ -187,20 +334,23 @@
                 IsVisible="{Binding Problems, Converter={x:Static ObjectConverters.IsNotNull}}">
             <TextBlock Text="{Binding Problems}" TextWrapping="Wrap" Foreground="#FFE8C8A8" MaxHeight="60" TextTrimming="CharacterEllipsis"/>
         </Border>
-        <Grid>
+        <Grid x:Name="Canvas">
+            <views:BlueprintGrid x:Name="GridLines" ViewportLocation="{Binding #Editor.ViewportLocation}" ViewportZoom="{Binding #Editor.ViewportZoom}"/>
             <nodify:NodifyEditor x:Name="Editor"
+                                 Background="Transparent"
                                  ItemsSource="{Binding Items}"
                                  Connections="{Binding Connections}"
                                  PendingConnection="{Binding PendingConnection}"
                                  ItemsDragCompletedCommand="{Binding ItemsDragCompletedCommand}"
+                                 ConnectionStartedCommand="{Binding StartWireCommand}"
                                  ConnectionCompletedCommand="{Binding ConnectCommand}"
                                  DisconnectConnectorCommand="{Binding DisconnectCommand}"
-                                 RemoveConnectionCommand="{Binding DisconnectCommand}"
+                                 RemoveConnectionCommand="{Binding RemoveWireCommand}"
                                  MinViewportZoom="0.1" MaxViewportZoom="2">
                 <nodify:NodifyEditor.DataTemplates>
-                    <!-- A card's view is made once the canvas shows it, or the UI thread is idle -->
-                    <DataTemplate DataType="blueprint:StateCardViewModel">
-                        <views:LazyCard/>
+                    <!-- A node's view is made once the canvas shows it, or the UI thread is idle -->
+                    <DataTemplate DataType="blueprint:BlueprintNodeViewModel">
+                        <views:LazyNode/>
                     </DataTemplate>
                     <DataTemplate DataType="blueprint:GroupFrameViewModel">
                         <views:GroupFrameView/>
@@ -217,36 +367,28 @@
                     </ControlTheme>
                 </nodify:NodifyEditor.ItemContainerTheme>
                 <nodify:NodifyEditor.ConnectionTemplate>
-                    <DataTemplate x:DataType="blueprint:ConnectionViewModel">
-                        <nodify:Connection Source="{Binding Source.OutputAnchor}" Target="{Binding Target.InputAnchor}"
-                                           Stroke="#FF6E9BD6" Fill="#FF6E9BD6" StrokeThickness="2" ArrowEnds="End" Direction="Forward"/>
+                    <DataTemplate x:DataType="blueprint:BlueprintWireViewModel">
+                        <nodify:Connection Source="{Binding From.Anchor}" Target="{Binding To.Anchor}" Stroke="{Binding Brush}" Fill="{Binding Brush}"
+                                           StrokeThickness="2" Direction="Forward" Classes.flow="{Binding IsFlow}"/>
                     </DataTemplate>
                 </nodify:NodifyEditor.ConnectionTemplate>
                 <nodify:NodifyEditor.PendingConnectionTemplate>
-                    <DataTemplate x:DataType="blueprint:PendingConnectionViewModel">
+                    <DataTemplate x:DataType="blueprint:PendingWireViewModel">
                         <nodify:PendingConnection Source="{Binding Source, Mode=OneWayToSource}" Target="{Binding Target, Mode=OneWayToSource}"
-                                                  EnablePreview="True" AllowOnlyConnectors="False"/>
+                                                  TargetAnchor="{Binding TargetAnchor, Mode=OneWayToSource}" Stroke="{Binding Brush}"
+                                                  EnablePreview="True" AllowOnlyConnectors="True"/>
                     </DataTemplate>
                 </nodify:NodifyEditor.PendingConnectionTemplate>
             </nodify:NodifyEditor>
             <TextBlock x:Name="Empty" Text="{Binding EmptyText}" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
                        Foreground="#FF9090A0" TextWrapping="Wrap" IsVisible="{Binding EmptyText, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-            <nodify:Minimap x:Name="Minimap" ItemsSource="{Binding Items}" Width="180" Height="120" Margin="8"
-                            HorizontalAlignment="Right" VerticalAlignment="Bottom" IsVisible="{Binding ShowsMinimap}"
-                            ViewportLocation="{Binding #Editor.ViewportLocation, Mode=TwoWay}" ViewportSize="{Binding #Editor.ViewportSize}">
-                <nodify:Minimap.ItemTemplate>
-                    <DataTemplate x:DataType="blueprint:BlueprintItemViewModel">
-                        <Border Background="#806E9BD6"/>
-                    </DataTemplate>
-                </nodify:Minimap.ItemTemplate>
-                <nodify:Minimap.ItemContainerTheme>
-                    <ControlTheme TargetType="nodify:MinimapItem" BasedOn="{StaticResource {x:Type nodify:MinimapItem}}" x:DataType="blueprint:BlueprintItemViewModel">
-                        <Setter Property="Location" Value="{Binding Location}"/>
-                        <Setter Property="Width" Value="{Binding Size.Width}"/>
-                        <Setter Property="Height" Value="{Binding Size.Height}"/>
-                    </ControlTheme>
-                </nodify:Minimap.ItemContainerTheme>
-            </nodify:Minimap>
+            <views:BlueprintMinimap x:Name="Minimap" Items="{Binding Items}" Width="180" Height="120" Margin="8"
+                                    HorizontalAlignment="Right" VerticalAlignment="Bottom" IsVisible="{Binding ShowsMinimap}"
+                                    ViewportLocation="{Binding #Editor.ViewportLocation, Mode=TwoWay}" ViewportSize="{Binding #Editor.ViewportSize}"/>
+            <!-- The searchable list open: at a place of the canvas or under a pin's box -->
+            <Popup x:Name="ChoicesPopup" IsLightDismissEnabled="True">
+                <views:BlueprintSearchList x:Name="ChoicesList"/>
+            </Popup>
         </Grid>
     </DockPanel>
 </UserControl>
