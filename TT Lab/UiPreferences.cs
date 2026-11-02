@@ -40,6 +40,8 @@ internal static class UiPreferences
     public static readonly string ModAuthor = Register("ModAuthor", "");
     // Whether the blueprint's canvas shows its minimap
     public static readonly string BlueprintMinimap = Register("BlueprintMinimap", true);
+    // Whether the blueprint's nodes, frames and notes snap to its grid when they're dragged (Ctrl held moves them freely)
+    public static readonly string BlueprintSnap = Register("BlueprintSnap", true);
 
     private static string Register(string key, object value)
     {

@@ -110,6 +110,10 @@ public sealed class BlueprintDataTests : IDisposable
 
     private static List<string> StatesOf(string script) => AgentLabScript.Parse(script).Behaviour!.States.Select(state => state.Name).ToList();
 
+    // The keys' text of every node of the script but its states, in order
+    internal static List<string> NodeKeysOf(string script) => BlueprintGraph.Of(AgentLabScript.Parse(script, "ActionDefinitionsPs2.lab")).Nodes
+        .Where(node => node.Kind != BlueprintNodeKind.State).Select(node => node.Key.ToString()).Order(StringComparer.Ordinal).ToList();
+
     // A graph of the game as the PS2 version's chunks have it, compiled from its script
     private static ITwinBehaviourGraph Compiled(string name, UInt32 id, string script)
     {
@@ -184,10 +188,12 @@ public sealed class BlueprintDataTests : IDisposable
             Assert.Contains(Path.GetRelativePath(Path.Combine(first, "assets", package), blab).Replace(Path.DirectorySeparatorChar, '/'), listed.Keys);
         }
 
-        // The walk's three states, the start leftmost
+        // The walk's nodes, the behaviour's at (0, 0), its states right of it, the start leftmost
         var walk = BlueprintLayoutFile.Read(Assert.Single(Directory.GetFiles(Path.Combine(first, "assets"), "COM_WALK.blab", SearchOption.AllDirectories)));
-        Assert.Equal(new BlueprintPoint(0, 0), walk.PositionOf("State_0"));
-        Assert.All(walk.States.Values, position => Assert.True(position.X >= 0));
+        Assert.Equal(new BlueprintPoint(0, 0), walk.PositionOf(BlueprintNodeKey.Behaviour));
+        Assert.All(walk.States.Values, position => Assert.True(position.X > 0));
+        Assert.Equal(walk.States.Values.Min(position => position.X), walk.PositionOf("State_0")!.Value.X);
+        Assert.Contains("command:State_0/0/0", walk.Nodes.Keys);
     }
 
     // Made of the template, a graph has the template's states laid out, which its first save writes
@@ -201,7 +207,9 @@ public sealed class BlueprintDataTests : IDisposable
         var layout = Data(graph).Blueprint!;
         Assert.Same(BehaviourGraphData.TemplateBlueprint, layout);
         Assert.Equal(["NextState", "StartingState"], layout.States.Keys.Order(StringComparer.Ordinal));
-        Assert.Equal(new BlueprintPoint(0, 0), layout.PositionOf("StartingState"));
+        Assert.Equal(new BlueprintPoint(0, 0), layout.PositionOf(BlueprintNodeKey.Behaviour));
+        Assert.True(layout.PositionOf("StartingState")!.Value.X < layout.PositionOf("NextState")!.Value.X);
+        Assert.Equal(BlueprintDataTests.NodeKeysOf(BehaviourGraphData.Template), layout.Nodes.Keys.Order(StringComparer.Ordinal));
         graph.Serialize(SerializationFlags.SaveData);
         Assert.Equal(BlueprintLayoutFile.ToText(layout), File.ReadAllText(BlabOf(graph)));
     }
@@ -246,7 +254,7 @@ public sealed class BlueprintDataTests : IDisposable
         Assert.Contains("Gone", BlueprintLayoutFile.Read(BlabOf(graph)).States.Keys);
     }
 
-    // Moving a card of a game's graph writes only the override's Sidecars: the script is the game's, so is the graph's ID and its data's
+    // Moving a node of a game's graph writes only the override's Sidecars: the script is the game's, so is the graph's ID and its data's
     // fingerprint, and the game's files stay as they were. Opened again, the graph has the layout moved
     [Fact]
     public void ALayoutOnlyEditOfAGamesGraphIsItsOverridesSidecars()

@@ -1,56 +1,102 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nodify;
+using Nodify.Compatibility;
+using TT_Lab.Blueprints;
 using TT_Lab.Controls;
 using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
 namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 
 /// <summary>
-/// A behaviour graph's blueprint on Nodify's canvas: pan and zoom, pick and drag cards, frames and notes, wire a row's pin to a card, a click
-/// on a part of a card typing it in its place, and the context menus of what's right clicked
+/// A behaviour graph's blueprint of nodes on Nodify's canvas over its grid: pan and zoom, pick and drag nodes, frames and notes (snapped to
+/// the grid unless Ctrl is held or snapping is off), wire pins by dragging, a value typed into a pin, the searchable lists and the context
+/// menus of what's right clicked
 /// </summary>
 internal partial class BlueprintView : UserControl
 {
-    // How long the cards made while the UI thread is idle take at a time, the frame after it measuring them
+    // How long the nodes made while the UI thread is idle take at a time, the frame after it measuring them
     private static readonly TimeSpan IdleMaking = TimeSpan.FromMilliseconds(4);
-    // How far the pointer goes between press and release on a part for a click typing it, past which it dragged the card
-    private const double ClickReach = 4;
+    // Zoomed out further, a node's text is too small to read: the nodes coming into view are left to the idle making, drawn as boxes until
+    // then (made at once, every node of a large graph framed whole took seconds)
+    private const double LeastMakingZoom = 0.3;
+    private const double HomeMargin = 32;
+    // How far a wire's curve can leave the box of its ends: sideways by up to half their distance across, at least 100 (Nodify's
+    // Connection.GetBezierControlPoints), with its arrow and stroke a little more every way
+    private const double WireReach = 100;
+    private const double WireMargin = 32;
+    private static readonly PropertyInfo? CaptureWithin = typeof(NodifyEditor).GetProperty(nameof(NodifyEditor.IsMouseCaptureWithin));
 
-    // The cards whose views aren't made yet (LazyCard)
-    private readonly List<LazyCard> _unmade = [];
+    // The nodes whose views aren't made yet (LazyNode)
+    private readonly List<LazyNode> _unmade = [];
+    // The canvas's wires Nodify draws: the ones whose curves can reach what it shows or a quarter of the view past it, the others once the
+    // view comes near them. Nodify makes a control of every wire it's given, which took most of a large graph's opening
+    private readonly ObservableCollection<BlueprintWireViewModel> _shownWires = [];
+    private readonly HashSet<BlueprintWireViewModel> _shown = [];
     private BlueprintViewModel? _canvas;
     private bool _makingLater;
+    // The canvas opened on its home (the behaviour's node and the state it starts in) once it got its size
+    private bool _homeShown;
+    private Point? _rightPressedAt;
+
+    static BlueprintView()
+    {
+        // Ctrl and a drag picks a wired pin's wires up: Nodify starts and ends a wire on the left button without keys alone
+        EditorGestures.Mappings.Connector.Connect.Value = new AnyGesture(new MouseGesture(MouseAction.LeftClick),
+            new MouseGesture(MouseAction.LeftClick, KeyModifiers.Control));
+    }
 
     public BlueprintView()
     {
         InitializeComponent();
-        Editor.ViewportUpdated += (_, _) => MakeShownCards();
-        Minimap.Zoom += OnMinimapZoom;
-        PriorityBox.KeyDown += OnPriorityKeyDown;
-        PriorityBox.LostFocus += (_, _) => CommitPriority(PriorityBox);
-        GraphPriorityBox.KeyDown += OnPriorityKeyDown;
-        GraphPriorityBox.LostFocus += (_, _) => CommitPriority(GraphPriorityBox);
-        // The canvas's keys (Fit, Home, F2, Delete) reach it once a click anywhere in it gave it the focus. They're no key bindings: Avalonia
-        // hands those a key before the focused element, and Delete, F2 and Home typed into a card's name or a packet's value took cards out
+        Editor.Connections = _shownWires;
+        Editor.ViewportUpdated += (_, _) =>
+        {
+            ShowHomeFirst();
+            MakeShownNodes();
+            ShowWires();
+        };
+        // Wires' ends move with their nodes, which a layout pass places (a node moved, made or shown anew)
+        Editor.LayoutUpdated += (_, _) => ShowWires();
+        // The wires go under the nodes: drawn over them (where Nodify's template puts them, its theme's style meaning to put them under
+        // doesn't reach the part, nor does a style of ours) they crossed headers and pins and took the presses meant for the pins under them
+        Editor.TemplateApplied += (_, e) =>
+        {
+            if (e.NameScope.Find<Control>("PART_ConnectionsHost") is { } wires)
+            {
+                wires.ZIndex = -1;
+            }
+        };
+        Minimap.Zoom += (zoom, at) => Editor.ZoomAtPosition(zoom, at);
+        // The canvas's keys (Fit, Home, F2, Delete, Ctrl+D) reach it once a click anywhere in it gave it the focus. They're no key bindings:
+        // Avalonia hands those a key before the focused element, and Delete, F2 and Home typed into a name or a value took nodes out
         AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel, true);
         AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Bubble, true);
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
-        // Delete takes the focused card's container out of the tree, which drops the focus: the next key went nowhere
+        // Ctrl pressed or let go of during a drag switches its snapping, the key or the pointer's next move telling
+        AddHandler(KeyDownEvent, (_, e) => SnapForCtrl(e, true), RoutingStrategies.Tunnel, true);
+        AddHandler(KeyUpEvent, (_, e) => SnapForCtrl(e, false), RoutingStrategies.Tunnel, true);
+        AddHandler(PointerMovedEvent, (_, e) => SnapDrags(e.KeyModifiers.HasFlag(KeyModifiers.Control)), RoutingStrategies.Tunnel, true);
+        // A wire's drag ended, made or given up on: the pins shown as they are
+        Editor.AddHandler(Connector.PendingConnectionCompletedEvent, (_, _) => _canvas?.EndWire(), RoutingStrategies.Bubble, true);
+        ChoicesPopup.Opened += (_, _) => Dispatcher.UIThread.Post(ChoicesList.FocusSearch, DispatcherPriority.Loaded);
+        ChoicesPopup.Closed += (_, _) => _canvas?.CloseChoices();
+        // Delete takes the focused node's container out of the tree, which drops the focus: the next key went nowhere
         FocusKeeper.KeepFocusIn(this);
     }
-
-    private Point? _rightPressedAt;
-    // What the last press on a part of a card does once its button's let go of where it was pressed, the card where it was
-    private (Point At, StateCardViewModel Card, Point Location, Action Edit)? _click;
 
     // The context menu open last, which the tests click through
     internal ContextMenu? Menu { get; private set; }
@@ -61,48 +107,148 @@ internal partial class BlueprintView : UserControl
         if (_canvas != null)
         {
             _canvas.FitRequested -= OnFitRequested;
-            _canvas.BringIntoViewRequested -= OnBringIntoViewRequested;
+            _canvas.HomeRequested -= OnHomeRequested;
+            _canvas.MenuRequested -= OnMenuRequested;
+            _canvas.PropertyChanged -= OnCanvasChanged;
+            _canvas.Connections.CollectionChanged -= OnWiresChanged;
         }
 
         _canvas = DataContext as BlueprintViewModel;
+        _homeShown = false;
         if (_canvas != null)
         {
             _canvas.FitRequested += OnFitRequested;
-            _canvas.BringIntoViewRequested += OnBringIntoViewRequested;
+            _canvas.HomeRequested += OnHomeRequested;
+            _canvas.MenuRequested += OnMenuRequested;
+            _canvas.PropertyChanged += OnCanvasChanged;
+            _canvas.Connections.CollectionChanged += OnWiresChanged;
         }
+
+        ShowWires();
+        ShowChoices();
     }
 
-    /// <summary>
-    /// A card whose view isn't made: made now when the canvas shows it, else once the UI thread is idle
-    /// </summary>
-    internal void Track(LazyCard card)
+    private void OnWiresChanged(object? sender, NotifyCollectionChangedEventArgs e) => ShowWires();
+
+    // The wires whose curves can reach what the canvas shows, the ones that can't any more taken out; none until the canvas is laid out
+    private void ShowWires()
     {
-        if (card.IsMade)
+        if (_canvas == null || ShownArea() is not { } shown)
+        {
+            _shownWires.Clear();
+            _shown.Clear();
+            return;
+        }
+
+        // Most layout passes change nothing of them: the wires are only gone over then
+        var near = shown.Inflate(new Thickness(shown.Width / 4, shown.Height / 4));
+        var reaching = 0;
+        foreach (var wire in _canvas.Connections)
+        {
+            var reaches = CanReach(wire, near);
+            if (reaches != _shown.Contains(wire))
+            {
+                reaching = -1;
+                break;
+            }
+
+            reaching += reaches ? 1 : 0;
+        }
+
+        if (reaching == _shown.Count)
         {
             return;
         }
 
-        if (!_unmade.Contains(card))
+        var wanted = _canvas.Connections.Where(wire => CanReach(wire, near)).ToHashSet();
+        for (var i = _shownWires.Count - 1; i >= 0; i--)
         {
-            _unmade.Add(card);
+            if (!wanted.Contains(_shownWires[i]))
+            {
+                _shown.Remove(_shownWires[i]);
+                _shownWires.RemoveAt(i);
+            }
         }
 
-        if (ShownArea() is { } shown && card.Card is { } model && model.Bounds.Intersects(shown))
+        foreach (var wire in _canvas.Connections)
         {
-            card.Make();
+            if (wanted.Contains(wire) && _shown.Add(wire))
+            {
+                _shownWires.Add(wire);
+            }
+        }
+    }
+
+    // Whether the wire's curve can reach the area: the box of its ends, wider by how far the curve can leave them
+    internal static bool CanReach(BlueprintWireViewModel wire, Rect area)
+    {
+        var from = wire.From.Anchor;
+        var to = wire.To.Anchor;
+        var across = Math.Max(WireReach, Math.Abs(to.X - from.X) / 2) + WireMargin;
+        var box = new Rect(Math.Min(from.X, to.X) - across, Math.Min(from.Y, to.Y) - WireMargin, Math.Abs(to.X - from.X) + 2 * across,
+            Math.Abs(to.Y - from.Y) + 2 * WireMargin);
+        return box.Intersects(area);
+    }
+
+    /// <summary>
+    /// A node whose view isn't made: made now when the canvas shows it, else once the UI thread is idle
+    /// </summary>
+    internal void Track(LazyNode node)
+    {
+        if (node.IsMade)
+        {
+            return;
+        }
+
+        if (!_unmade.Contains(node))
+        {
+            _unmade.Add(node);
+        }
+
+        if (Editor.ViewportZoom >= LeastMakingZoom && ShownArea() is { } shown && node.Node is { } model && model.Bounds.Intersects(shown))
+        {
+            node.Make();
             return;
         }
 
         MakeLater();
     }
 
-    internal void Forget(LazyCard card) => _unmade.Remove(card);
+    internal void Forget(LazyNode node) => _unmade.Remove(node);
 
-    /// <summary>
-    /// A press on a part of a card a click types (or switches): it does once the button's let go of without the card dragged. Nodify's
-    /// container takes the press, so the card is picked, and a drag from the part moves it
-    /// </summary>
-    internal void ArmClick(PointerEventArgs e, StateCardViewModel card, Action edit) => _click = (e.GetPosition(this), card, card.Location, edit);
+    // The first time the canvas has its size it shows its home at its top left, a little in: the nodes the graph places above and left of
+    // the behaviour's node otherwise hid what it starts with
+    private void ShowHomeFirst()
+    {
+        if (_homeShown || HomeArea() is not { } home || Editor.ViewportSize.Width <= 0 || Editor.ViewportSize.Height <= 0)
+        {
+            return;
+        }
+
+        _homeShown = true;
+        Editor.ViewportLocation = new Point(home.X - HomeMargin, home.Y - HomeMargin);
+    }
+
+    // The behaviour's node and the state it starts in where they both fit in the canvas's view, else the behaviour's node
+    private Rect? HomeArea()
+    {
+        if (_canvas?.Home() is not var (behaviour, start))
+        {
+            return null;
+        }
+
+        var both = start is { } state ? behaviour.Union(state) : behaviour;
+        var room = Editor.ViewportSize;
+        return both.Width + 2 * HomeMargin <= room.Width && both.Height + 2 * HomeMargin <= room.Height ? both : behaviour;
+    }
+
+    private void OnHomeRequested()
+    {
+        if (HomeArea() is { } home)
+        {
+            Editor.BringIntoView(home.Inflate(HomeMargin));
+        }
+    }
 
     // What the canvas shows, in its own coordinates: none until it's laid out
     private Rect? ShownArea()
@@ -111,19 +257,19 @@ internal partial class BlueprintView : UserControl
         return size.Width > 0 && size.Height > 0 ? new Rect(Editor.ViewportLocation, size) : null;
     }
 
-    // The cards coming into what the canvas shows are made right away: told while the canvas is laid out, they're laid out in the same pass
-    private void MakeShownCards()
+    // The nodes coming into what the canvas shows are made right away: told while the canvas is laid out, they're laid out in the same pass
+    private void MakeShownNodes()
     {
-        if (_unmade.Count == 0 || ShownArea() is not { } shown)
+        if (_unmade.Count == 0 || Editor.ViewportZoom < LeastMakingZoom || ShownArea() is not { } shown)
         {
             return;
         }
 
-        foreach (var card in _unmade.ToList())
+        foreach (var node in _unmade.ToList())
         {
-            if (card.Card is { } model && model.Bounds.Intersects(shown))
+            if (node.Node is { } model && model.Bounds.Intersects(shown))
             {
-                card.Make();
+                node.Make();
             }
         }
     }
@@ -136,12 +282,12 @@ internal partial class BlueprintView : UserControl
         }
 
         _makingLater = true;
-        Dispatcher.UIThread.Post(MakeIdleCards, DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(MakeIdleNodes, DispatcherPriority.Background);
     }
 
-    // The cards nearest to what the canvas shows first, a few at a time, so the frames in between stay short. One without its card yet is
+    // The nodes nearest to what the canvas shows first, a few at a time, so the frames in between stay short. One without its node yet is
     // tracked again once it has it
-    private void MakeIdleCards()
+    private void MakeIdleNodes()
     {
         _makingLater = false;
         if (VisualRoot == null)
@@ -149,12 +295,12 @@ internal partial class BlueprintView : UserControl
             return;
         }
 
-        _unmade.RemoveAll(card => card.Card == null);
+        _unmade.RemoveAll(node => node.Node == null);
         var middle = ShownArea()?.Center ?? default;
         var watch = Stopwatch.StartNew();
         while (_unmade.Count > 0)
         {
-            var nearest = _unmade.MinBy(card => DistanceSquared(card.Card!.Bounds.Center, middle))!;
+            var nearest = _unmade.MinBy(node => DistanceSquared(node.Node!.Bounds.Center, middle))!;
             nearest.Make();
             _unmade.Remove(nearest);
             if (watch.Elapsed >= IdleMaking)
@@ -170,17 +316,88 @@ internal partial class BlueprintView : UserControl
 
     private void OnFitRequested() => Editor.FitToScreen();
 
-    private void OnBringIntoViewRequested(Rect area) => Editor.BringIntoView(area);
+    private void OnCanvasChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(BlueprintViewModel.Choices))
+        {
+            ShowChoices();
+        }
+    }
 
-    private void OnMinimapZoom(object sender, ZoomEventArgs e) => Editor.ZoomAtPosition(e.Zoom, e.Location);
+    // The searchable list the canvas opened: under its pin's box, else at its place of the canvas (the view's middle without one)
+    private void ShowChoices()
+    {
+        if (_canvas?.Choices is not { } choices)
+        {
+            ChoicesPopup.IsOpen = false;
+            ChoicesList.DataContext = null;
+            return;
+        }
 
-    // A press outside what's being typed ends the typing (its box loses the focus) and gives the canvas the focus
+        ChoicesList.DataContext = choices;
+        if (choices.Pin is { } pin && PinEditorOf(pin) is { } editor)
+        {
+            ChoicesPopup.PlacementTarget = editor;
+            ChoicesPopup.Placement = PlacementMode.BottomEdgeAlignedLeft;
+        }
+        else
+        {
+            var zoom = Editor.ViewportZoom;
+            var at = choices.Place is { } place
+                ? new Point((place.X - Editor.ViewportLocation.X) * zoom, (place.Y - Editor.ViewportLocation.Y) * zoom)
+                : new Point(Editor.Bounds.Width / 2, Editor.Bounds.Height / 2);
+            ChoicesPopup.PlacementTarget = Editor;
+            ChoicesPopup.Placement = PlacementMode.AnchorAndGravity;
+            ChoicesPopup.PlacementAnchor = PopupAnchor.TopLeft;
+            ChoicesPopup.PlacementGravity = PopupGravity.BottomRight;
+            ChoicesPopup.PlacementRect = new Rect(at, new Size(1, 1));
+        }
+
+        ChoicesPopup.IsOpen = true;
+    }
+
+    // The pin's editor where its node's view is made
+    internal PinEditor? PinEditorOf(BlueprintPinViewModel pin)
+    {
+        return Editor.ContainerFromItem(pin.Node) is Control container
+            ? container.GetVisualDescendants().OfType<PinEditor>().FirstOrDefault(editor => editor.Pin == pin)
+            : null;
+    }
+
+    private void SnapForCtrl(KeyEventArgs e, bool pressed)
+    {
+        if (e.Key is Key.LeftCtrl or Key.RightCtrl)
+        {
+            SnapDrags(pressed);
+        }
+    }
+
+    // Dragged nodes, frames and notes snap to the grid but with Ctrl held or snapping off
+    private void SnapDrags(bool ctrl)
+    {
+        var cell = _canvas is { Snaps: true } && !ctrl ? (uint)BlueprintMetrics.GridSize : 1u;
+        if (Editor.GridCellSize != cell)
+        {
+            Editor.SnapTo(cell);
+        }
+    }
+
+    // A press outside what's being typed ends the typing (its box loses the focus) and gives the canvas the focus; one starting a drag
+    // snaps it to the grid but with Ctrl held
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        _click = null;
-        if (e.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.RightButtonPressed)
+        var point = e.GetCurrentPoint(this);
+        if (point.Properties.PointerUpdateKind == PointerUpdateKind.RightButtonPressed)
         {
             _rightPressedAt = e.GetPosition(this);
+        }
+
+        ForgetStaleCapture(point.Properties);
+
+        if (_canvas != null)
+        {
+            _canvas.PressModifiers = e.KeyModifiers;
+            SnapDrags(e.KeyModifiers.HasFlag(KeyModifiers.Control));
         }
 
         if (IsTyping(e.Source))
@@ -194,23 +411,26 @@ internal partial class BlueprintView : UserControl
         }
     }
 
+    // Nodify's editor keeps the press's capture to itself while one of its parts holds the pointer (IsMouseCaptureWithin), which only that
+    // part sets back as it lets go: a wire or connector an edit took out of the canvas during its press or drag (Alt and a click, a command
+    // made loose or moved by its output) never does, and the editor took no press of its own again (no panning, no rubber band) until a
+    // node's press set it back. A press of the first button held starts a gesture, nothing of Nodify's holds the pointer then. The setter is
+    // internal: recheck it after updating Nodify
+    private void ForgetStaleCapture(PointerPointProperties properties)
+    {
+        var held = (properties.IsLeftButtonPressed ? 1 : 0) + (properties.IsRightButtonPressed ? 1 : 0) + (properties.IsMiddleButtonPressed ? 1 : 0) +
+                   (properties.IsXButton1Pressed ? 1 : 0) + (properties.IsXButton2Pressed ? 1 : 0);
+        if (held == 1 && Editor.IsMouseCaptureWithin)
+        {
+            CaptureWithin?.SetValue(Editor, false);
+        }
+    }
+
     // The menu of what's under the pointer once the right button is let go of without panning the canvas, as Nodify has context menus open.
     // Nodify's item containers take the pointer when it's pressed and handle its release, so Avalonia raises no ContextRequested for what's
-    // in a card, a frame or a note
+    // in a node, a frame or a note
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (e.InitialPressMouseButton == MouseButton.Left && _click is { } click)
-        {
-            _click = null;
-            var went = e.GetPosition(this) - click.At;
-            if (went.X * went.X + went.Y * went.Y <= ClickReach * ClickReach && click.Card.Location == click.Location)
-            {
-                click.Edit();
-            }
-
-            return;
-        }
-
         if (e.InitialPressMouseButton != MouseButton.Right || _rightPressedAt is not { } pressed || _canvas == null)
         {
             return;
@@ -227,16 +447,16 @@ internal partial class BlueprintView : UserControl
             return;
         }
 
-        OpenMenu(TargetOf(hit), Editor.GetLocationInsideEditor(e.GetPosition(Editor), Editor), hit as Control ?? Editor);
+        OpenMenu(_canvas.MenuFor(TargetOf(hit), Editor.GetLocationInsideEditor(e.GetPosition(Editor), Editor)), hit as Control ?? Editor);
         e.Handled = true;
     }
 
-    // What a menu is of: the row, command line, card, wire, frame or note the element is part of, none for the canvas
+    // What a menu is of: the pin, body's head, row, node, wire, frame or note the element is part of, none for the canvas
     private object? TargetOf(Visual element)
     {
         for (var visual = element; visual != null && visual != Editor; visual = visual.GetVisualParent())
         {
-            if (visual is StyledElement { DataContext: BodyRowViewModel or CommandLineViewModel or BlueprintItemViewModel or ConnectionViewModel } styled)
+            if (visual is StyledElement { DataContext: BlueprintPinViewModel or BlueprintRowViewModel or BlueprintItemViewModel or BlueprintWireViewModel } styled)
             {
                 return styled.DataContext;
             }
@@ -245,12 +465,15 @@ internal partial class BlueprintView : UserControl
         return null;
     }
 
-    private void OpenMenu(object? target, Point at, Control anchor)
+    private void OpenMenu(IReadOnlyList<BlueprintMenuItem?> entries, Control anchor)
     {
-        var menu = new ContextMenu { ItemsSource = MenuItems(_canvas!.MenuFor(target, at)) };
+        var menu = new ContextMenu { ItemsSource = MenuItems(entries) };
         Menu = menu;
         menu.Open(anchor);
     }
+
+    // What a wire let go of over nothing offers, at the pointer
+    private void OnMenuRequested(IReadOnlyList<BlueprintMenuItem?> entries) => OpenMenu(entries, Editor);
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
@@ -259,23 +482,20 @@ internal partial class BlueprintView : UserControl
             return;
         }
 
-        // The menu key: the menu of the row picked or the one item picked, else the canvas's at the view's middle
+        // The menu key: the menu of the one item picked, else the canvas's at the view's middle
         if (TopLevel.GetTopLevel(this)?.PlatformSettings?.HotkeyConfiguration.OpenContextMenu.Exists(gesture => gesture.Matches(e)) == true)
         {
             var picked = _canvas.Items.Where(item => item.IsSelected).ToList();
-            var target = (object?)_canvas.PickedRow ?? (picked.Count == 1 ? picked[0] : null);
+            var target = picked.Count == 1 ? picked[0] : null;
             var middle = Editor.ViewportLocation + new Point(Editor.ViewportSize.Width / 2, Editor.ViewportSize.Height / 2);
-            var item = target is BodyRowViewModel row ? row.Card : target;
-            OpenMenu(target, middle, item != null && Editor.ContainerFromItem(item) is Control container ? container : Editor);
+            OpenMenu(_canvas.MenuFor(target, middle), target != null && Editor.ContainerFromItem(target) is Control container ? container : Editor);
             e.Handled = true;
             return;
         }
 
-        // Enter types the row picked's condition in its place, or its commands
-        if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None } && _canvas.PickedRow is { } pickedRow)
+        if (e is { Key: Key.Escape, KeyModifiers: KeyModifiers.None })
         {
-            pickedRow.EditFirstPart();
-            e.Handled = true;
+            e.Handled = _canvas.Escape();
             return;
         }
 
@@ -285,6 +505,7 @@ internal partial class BlueprintView : UserControl
             (Key.Home, KeyModifiers.None) => _canvas.HomeCommand,
             (Key.F2, KeyModifiers.None) => _canvas.RenameCommand,
             (Key.Delete, KeyModifiers.None) => _canvas.DeleteCommand,
+            (Key.D, KeyModifiers.Control) => _canvas.DuplicateCommand,
             _ => null
         };
         if (command == null)
@@ -296,15 +517,19 @@ internal partial class BlueprintView : UserControl
         e.Handled = true;
     }
 
-    // In a text box or a choice of the canvas (a card's name, a part typed in its place, a packet's values, the priorities), which takes the
-    // keys
-    private bool IsTyping(object? element)
+    // In a text box or a choice of the canvas (a node's name, a pin's value, a list's search, a frame's title, a note), which takes the keys
+    internal bool IsTyping(object? element)
     {
-        for (var visual = element as Visual; visual != null && visual != this; visual = visual.GetVisualParent())
+        for (var visual = element as Visual; visual != null; visual = visual.GetVisualParent())
         {
-            if (visual is TextBox or ComboBox or AutoCompleteBox or InlineScriptEditor)
+            if (visual is TextBox or ComboBox or AutoCompleteBox or BlueprintSearchList)
             {
                 return true;
+            }
+
+            if (visual == this)
+            {
+                return false;
             }
         }
 
@@ -316,35 +541,6 @@ internal partial class BlueprintView : UserControl
         if (_canvas != null)
         {
             _canvas.Notice = null;
-        }
-    }
-
-    private void OnPriorityKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter && sender is TextBox box)
-        {
-            CommitPriority(box);
-            e.Handled = true;
-        }
-    }
-
-    // The field shows the script's priority after it: what's refused goes back, the binding doesn't give the same value again
-    private void CommitPriority(TextBox box)
-    {
-        if (_canvas == null)
-        {
-            return;
-        }
-
-        if (box == PriorityBox)
-        {
-            _canvas.SetPriority(box.Text);
-            box.SetCurrentValue(TextBox.TextProperty, _canvas.Priority);
-        }
-        else
-        {
-            _canvas.SetGraphPriority(box.Text);
-            box.SetCurrentValue(TextBox.TextProperty, _canvas.GraphPriority);
         }
     }
 
@@ -364,7 +560,7 @@ internal partial class BlueprintView : UserControl
             }
 
             var item = new MenuItem { Header = entry.Header, IsEnabled = entry.IsEnabled };
-            if (entry.Gesture != null)
+            if (entry.Gesture != null && !entry.Gesture.EndsWith("Click", StringComparison.Ordinal))
             {
                 item.InputGesture = KeyGesture.Parse(entry.Gesture);
             }
@@ -377,7 +573,7 @@ internal partial class BlueprintView : UserControl
 
             if (entry.ToolTip != null)
             {
-                ToolTip.SetTip(item, entry.ToolTip);
+                ToolTip.SetTip(item, entry.Gesture != null && entry.Gesture.EndsWith("Click", StringComparison.Ordinal) ? $"{entry.ToolTip} ({entry.Gesture})" : entry.ToolTip);
             }
 
             if (entry.Children != null)

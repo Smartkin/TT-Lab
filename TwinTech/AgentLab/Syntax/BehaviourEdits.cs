@@ -84,10 +84,49 @@ public static partial class BehaviourEdits
     }
 
     /// <summary>
-    /// Takes the state out with its own control packet, every <c>execute</c> of a body going to it and a <c>[StartFrom]</c> naming it
-    /// (the first state starts the behaviour then)
+    /// Copies the state under a new name (<see cref="NewStateName"/> when none is given) after the last state: its lines (the comment lines
+    /// right above it, its attributes and bodies) with its name and the <c>execute</c>s going to it replaced, its control packet shared
+    /// with it
     /// </summary>
-    public static ScriptChange RemoveState(AgentLabScript script, string state)
+    /// <exception cref="AgentLabEditException">The new name can't be a state's (<see cref="WhyNotStateName"/>)</exception>
+    public static ScriptChange CopyState(AgentLabScript script, string state, string actionDefinitionsFile, string newName = null)
+    {
+        var editing = new Editing(script);
+        editing.State(state);
+        newName ??= NewStateName(script, actionDefinitionsFile);
+        var reasons = WhyNotStateName(script, newName, actionDefinitionsFile);
+        if (reasons.Count > 0)
+        {
+            throw new AgentLabEditException($"A state can't be named {newName}: {string.Join("; ", reasons)}");
+        }
+
+        editing.EnsureLineBased(e => BehaviourBlock(e.Behaviour));
+        var source = editing.State(state);
+        var lines = editing.Lines;
+        var item = ItemOf(lines, source.Span);
+        // The behaviour takes lines of its own, so a state sharing its lines shares them with a member: it's copied alone at its indent
+        var indent = lines.Indent(lines.Of(source.Span.Start));
+        var start = item.IsLineBased ? lines.Start(item.First) : source.Span.Start - indent.Length;
+        var text = item.IsLineBased ? lines.TextOf(item.First, item.Last) : indent + lines.Text.Substring(source.Span.Start, source.Span.Length) + lines.NewLine;
+        // From the last name on, so the places before stay
+        var names = source.Bodies.Where(body => body.Execute?.Target == state).Select(body => body.Execute.TargetSpan).Append(source.NameSpan)
+            .OrderByDescending(span => span.Start);
+        foreach (var name in names)
+        {
+            text = text[..(name.Start - start)] + newName + text[(name.Start - start + name.Length)..];
+        }
+        var states = StateItems(lines, editing.Behaviour);
+        var edits = editing.NewEdits();
+        Insert(edits, lines, states, states.Count, text, StateSeparators, lines.Of(editing.Behaviour.CloseBrace.Start));
+        editing.Apply(edits);
+        return editing.Finish($"Copied state {state} as {newName}");
+    }
+
+    /// <summary>
+    /// Takes the state out with its own control packet (unless it's to be kept, a blueprint's packet node), every <c>execute</c> of a body
+    /// going to it and a <c>[StartFrom]</c> naming it (the first state starts the behaviour then)
+    /// </summary>
+    public static ScriptChange RemoveState(AgentLabScript script, string state, bool keepPacket = false)
     {
         var editing = new Editing(script);
         var behaviour = editing.Behaviour;
@@ -95,6 +134,13 @@ public static partial class BehaviourEdits
         var lines = editing.Lines;
         var items = StateItems(lines, behaviour);
         var item = items[removed.Index];
+        if (keepPacket)
+        {
+            // Its packet declared right above it stays, the blank lines between them are the ones before the state
+            item.Top = item.First;
+            item.Mid = 0;
+        }
+
         var edits = editing.NewEdits();
         foreach (var attribute in behaviour.Attributes.Where(attribute => attribute.Kind == AttributeKind.StartFrom && attribute.Value == state))
         {
@@ -112,7 +158,7 @@ public static partial class BehaviourEdits
         Remove(edits, lines, items, removed.Index);
         editing.Apply(edits);
         // A packet of its own declared elsewhere goes once nothing uses it
-        if (removed.ControlPacket?.Value is { } packet && item.Top == item.First)
+        if (!keepPacket && removed.ControlPacket?.Value is { } packet && item.Top == item.First)
         {
             RemoveUnusedPacket(editing, packet);
         }
@@ -158,14 +204,26 @@ public static partial class BehaviourEdits
     }
 
     /// <summary>
-    /// Makes the state the one the behaviour starts in: <c>[StartFrom]</c>'s state replaced, or the attribute put in as the behaviour's first
+    /// Makes the state the one the behaviour starts in: <c>[StartFrom]</c>'s state replaced, or the attribute put in as the behaviour's first;
+    /// null takes the attribute off, the first state starting the behaviour
     /// </summary>
     public static ScriptChange SetStartState(AgentLabScript script, string state)
     {
         var editing = new Editing(script);
         var behaviour = editing.Behaviour;
-        editing.State(state);
         var edits = editing.NewEdits();
+        if (state == null)
+        {
+            foreach (var attribute in behaviour.Attributes.Where(attribute => attribute.Kind == AttributeKind.StartFrom))
+            {
+                RemoveAttribute(edits, editing.Lines, attribute);
+            }
+
+            editing.Apply(edits);
+            return editing.Finish("Made the first state the start state");
+        }
+
+        editing.State(state);
         if (behaviour.StartFrom != null)
         {
             edits.Replace(behaviour.StartFrom.ValueSpan.Value, state);
@@ -712,7 +770,7 @@ public static partial class BehaviourEdits
 
     /// <summary>
     /// Gives the state a control packet: the decompiler's new packet (<see cref="AgentLabFormat.NewControlPacket"/>) declared right above
-    /// the state and <c>[ControlPacket(name)]</c>, <see cref="NewControlPacketName"/> when no name is given
+    /// the state and <c>[ControlPacket(name)]</c>, <see cref="NewControlPacketName(AgentLabScript, string)"/> when no name is given
     /// </summary>
     /// <exception cref="AgentLabEditException">The state has a control packet, or the name can't be a packet's</exception>
     public static ScriptChange AddControlPacket(AgentLabScript script, string state, string name = null)
@@ -725,7 +783,7 @@ public static partial class BehaviourEdits
         }
 
         name ??= NewControlPacketName(script, state);
-        CheckPacketName(editing.Behaviour, name);
+        CheckPacketName(editing.Script, name);
         var description = $"Gave {state} the control packet {name}";
         return AddPacket(editing, state, AgentLabFormat.NewControlPacket(name), name, null, description);
     }
@@ -764,7 +822,7 @@ public static partial class BehaviourEdits
 
     /// <summary>
     /// Gives the state a copy of the control packet it shares with other states: the declaration copied under a new name
-    /// (<see cref="NewControlPacketName"/> when none is given) right above the state, its <c>[ControlPacket]</c> naming the copy
+    /// (<see cref="NewControlPacketName(AgentLabScript, string)"/> when none is given) right above the state, its <c>[ControlPacket]</c> naming the copy
     /// </summary>
     /// <exception cref="AgentLabEditException">The state has no packet, no other state uses it, or the name can't be a packet's</exception>
     public static ScriptChange CopyControlPacket(AgentLabScript script, string state, string name = null)
@@ -779,7 +837,7 @@ public static partial class BehaviourEdits
         }
 
         name ??= NewControlPacketName(script, state);
-        CheckPacketName(editing.Behaviour, name);
+        CheckPacketName(editing.Script, name);
         return AddPacket(editing, state, null, name, shared, $"Gave {state} a copy of {shared}, {name}");
     }
 

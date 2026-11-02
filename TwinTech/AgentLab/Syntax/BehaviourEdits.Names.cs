@@ -25,10 +25,117 @@ public static partial class BehaviourEdits
     /// <param name="renaming">The state being renamed, whose own name it can keep</param>
     public static IReadOnlyList<string> WhyNotStateName(AgentLabScript script, string name, string actionDefinitionsFile, string renaming = null)
     {
+        return WhyNotName(script, name, actionDefinitionsFile, renaming, "A state");
+    }
+
+    /// <summary>
+    /// Why a const of the script can't be named so, none when it can: what a state's name can't be (<see cref="WhyNotStateName"/>), none and
+    /// any among the words AgentLab keeps for itself
+    /// </summary>
+    /// <param name="script">The script the const is in, null for the names it doesn't decide</param>
+    /// <param name="name">The name</param>
+    /// <param name="actionDefinitionsFile">The definitions the script compiles with, null or empty for none</param>
+    /// <param name="renaming">The const being renamed, whose own name it can keep</param>
+    public static IReadOnlyList<string> WhyNotConstName(AgentLabScript script, string name, string actionDefinitionsFile, string renaming = null)
+    {
+        return WhyNotName(script, name, actionDefinitionsFile, renaming, "A const");
+    }
+
+    /// <summary>
+    /// Why a control packet of the script can't be named so, none when it can: what a state's name can't be (<see cref="WhyNotStateName"/>),
+    /// a command's, condition's, enum value's or built-in's name included, which the compiler gives the packet a redefinition's error for
+    /// </summary>
+    /// <param name="script">The script the packet is in, null for the names it doesn't decide</param>
+    /// <param name="name">The name</param>
+    /// <param name="actionDefinitionsFile">The definitions the script compiles with, null or empty for none</param>
+    /// <param name="renaming">The packet being renamed, whose own name it can keep</param>
+    public static IReadOnlyList<string> WhyNotPacketName(AgentLabScript script, string name, string actionDefinitionsFile, string renaming = null)
+    {
+        return WhyNotName(script, name, actionDefinitionsFile, renaming, "A control packet");
+    }
+
+    /// <summary>
+    /// The name a new const made of a value's place gets: the place's name in capitals with words split by underscores (blendTime is
+    /// BLEND_TIME), numbered from 2 (BLEND_TIME_2) past what a const can't be named (<see cref="WhyNotConstName"/>)
+    /// </summary>
+    public static string NewConstName(AgentLabScript script, string place, string actionDefinitionsFile)
+    {
+        var name = UpperSnake(place);
+        if (WhyNotConstName(script, name, actionDefinitionsFile).Count == 0)
+        {
+            return name;
+        }
+
+        for (var number = 2;; number++)
+        {
+            var numbered = $"{name}_{number.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+            if (WhyNotConstName(script, numbered, actionDefinitionsFile).Count == 0)
+            {
+                return numbered;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The name a new control packet of no state gets: <c>ControlPacket_N</c> like the decompiler's, N the number of packets or the next
+    /// number of a name nothing of the behaviour has
+    /// </summary>
+    /// <exception cref="AgentLabEditException">The script isn't a behaviour graph's that reads</exception>
+    public static string NewControlPacketName(AgentLabScript script)
+    {
+        var behaviour = new Editing(script).Behaviour;
+        for (var number = behaviour.ControlPackets.Count;; number++)
+        {
+            var name = AgentLabFormat.ControlPacketName(number);
+            if (!WhatHasTheName(behaviour, name).Any())
+            {
+                return name;
+            }
+        }
+    }
+
+    // A word of a place's name in capitals, words split where a capital follows a small letter or digit (and before the last capital of a
+    // run of them followed by a small letter), anything but letters and digits an underscore, a digit first after one
+    internal static string UpperSnake(string place)
+    {
+        var text = new System.Text.StringBuilder();
+        for (var i = 0; i < (place ?? string.Empty).Length; i++)
+        {
+            var character = place[i];
+            if (!char.IsLetterOrDigit(character))
+            {
+                if (text.Length > 0 && text[^1] != '_')
+                {
+                    text.Append('_');
+                }
+
+                continue;
+            }
+
+            if (char.IsUpper(character) && text.Length > 0 && text[^1] != '_' &&
+                (char.IsLower(place[i - 1]) || char.IsDigit(place[i - 1]) || (i + 1 < place.Length && char.IsLower(place[i + 1]) && char.IsUpper(place[i - 1]))))
+            {
+                text.Append('_');
+            }
+
+            text.Append(char.ToUpperInvariant(character));
+        }
+
+        var name = text.ToString().Trim('_');
+        if (name.Length == 0)
+        {
+            return "VALUE";
+        }
+
+        return char.IsDigit(name[0]) ? "_" + name : name;
+    }
+
+    private static IReadOnlyList<string> WhyNotName(AgentLabScript script, string name, string actionDefinitionsFile, string renaming, string what)
+    {
         var reasons = new List<string>();
         if (string.IsNullOrEmpty(name))
         {
-            reasons.Add("A state needs a name");
+            reasons.Add($"{what} needs a name");
             return reasons;
         }
 
@@ -140,18 +247,13 @@ public static partial class BehaviourEdits
         }
     }
 
-    // A control packet's name is a name of the behaviour like a state's; the names a script can't have the compiler tells
-    private static void CheckPacketName(BehaviourSyntax behaviour, string name)
+    // A control packet's name is a name of the behaviour like a state's, read with the definitions the script was
+    private static void CheckPacketName(AgentLabScript script, string name, string renaming = null)
     {
-        if (!AgentLabLexer.IsIdentifier(name) || AgentLabLexer.IsReservedKeyword(name))
+        var reasons = WhyNotPacketName(script, name, script.ActionDefinitionsFile, renaming);
+        if (reasons.Count > 0)
         {
-            throw new AgentLabEditException($"A control packet can't be named {name}: a name starts with a letter or _, has only letters, digits and _ and isn't a word AgentLab keeps for itself");
-        }
-
-        var taken = WhatHasTheName(behaviour, name).ToList();
-        if (taken.Count > 0)
-        {
-            throw new AgentLabEditException($"A control packet can't be named {name}: {string.Join("; ", taken)}");
+            throw new AgentLabEditException($"A control packet can't be named {name}: {string.Join("; ", reasons)}");
         }
     }
 

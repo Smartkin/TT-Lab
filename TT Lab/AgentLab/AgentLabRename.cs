@@ -16,7 +16,7 @@ namespace TT_Lab.AgentLab;
 /// <summary>
 /// F2 on a state's name, an <c>execute</c>'s target or the <c>[StartFrom]</c> argument opens a box under it for the state's new name: what
 /// keeps the name from being one shows as it's typed (<see cref="BehaviourEdits.WhyNotStateName"/>), Enter renames the state everywhere
-/// the script names it through the document's session of the script (one step of the history, its blueprint card following), Escape or a
+/// the script names it through the document's session of the script (one step of the history, its blueprint node following), Escape or a
 /// click elsewhere leaves it
 /// </summary>
 internal sealed class AgentLabRename : IDisposable

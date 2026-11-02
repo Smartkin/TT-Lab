@@ -13,7 +13,7 @@
             <RadioButton x:Name="CodeMode" GroupName="BehaviourEditorMode" Content="Code" IsChecked="{Binding IsCodeMode}"
                          ToolTip.Tip="The script's code alone"/>
             <RadioButton x:Name="BlueprintMode" GroupName="BehaviourEditorMode" Content="Blueprint" IsChecked="{Binding IsBlueprintMode}"
-                         ToolTip.Tip="The script's states as cards of a blueprint alone"/>
+                         ToolTip.Tip="The script as a blueprint of nodes alone"/>
             <RadioButton x:Name="BothMode" GroupName="BehaviourEditorMode" Content="Both" IsChecked="{Binding IsBothMode}"
                          ToolTip.Tip="The blueprint above the code, the splitter between them moves"/>
         </StackPanel>

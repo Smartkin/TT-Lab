@@ -95,9 +95,11 @@ internal class BehaviourGraphData : AbstractAssetData, ISidecarData
     internal static BlueprintLayout TemplateBlueprint => TemplateLayout.Value;
 
     /// <summary>
-    /// A script's blueprint laid out from nothing, an empty one for a script that doesn't parse
+    /// A script's blueprint of nodes laid out from nothing, read with the definitions given (the PS2 version's without), an empty one for a
+    /// script that doesn't parse
     /// </summary>
-    internal static BlueprintLayout LayoutOf(string script) => BlueprintAutoLayout.Layout(BlueprintGraphShape.Of(AgentLabScript.Parse(script)));
+    internal static BlueprintLayout LayoutOf(string script, string? definitions = null) =>
+        BlueprintAutoLayout.Layout(BlueprintGraph.Of(AgentLabScript.Parse(script, definitions ?? TT_Lab.Project.ProjectAgentLab.GamePs2), place: false));
     
     public BehaviourGraphData(IAsset asset) : base(asset)
     {
@@ -166,7 +168,7 @@ internal class BehaviourGraphData : AbstractAssetData, ISidecarData
         Graph = ScriptDecompiler.Decompile(Owner, GetTwinItem<ITwinBehaviourGraph>(), _starter, _chunkScripts == null ? null : _chunkScripts.GraphNamed);
         _chunkScripts = null;
         // Written with the script: every graph of the game has its .blab
-        Blueprint = LayoutOf(Graph);
+        Blueprint = LayoutOf(Graph, TT_Lab.Project.Project.GetActionDefinitionsFile(Owner));
     }
 
     // A build compiles a behaviour for every chunk using it and again when writing objects' slots. Compiling only depends on the

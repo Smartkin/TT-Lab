@@ -29,7 +29,7 @@ internal partial class BehaviourEditorView : DocumentBaseView<BehaviourEditorVie
     // The code half's editor once it's made, null before and inline
     internal TextEditor? CodeEditor => (CodeHalf.Presenter?.Child as CodeEditorView)?.Editor;
 
-    // Laid out for its mode before its first layout pass: activation comes after it, and that pass measured the blueprint's every card in
+    // Laid out for its mode before its first layout pass: activation comes after it, and that pass measured the blueprint's every node in
     // Code mode too
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -124,7 +124,7 @@ internal partial class BehaviourEditorView : DocumentBaseView<BehaviourEditorVie
         }, DispatcherPriority.Loaded);
     }
 
-    // A card or row picked: the code scrolls to it, its caret and the focus staying where they are
+    // A node picked: the code scrolls to it, its caret and the focus staying where they are
     private void Reveal(int offset)
     {
         if (ViewModel is not { ShowsCode: true } || CodeEditor is not { } code)

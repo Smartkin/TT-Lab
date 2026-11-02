@@ -8,7 +8,7 @@ namespace Twinsanity.AgentLab.Syntax;
 public sealed class BehaviourSyntax
 {
     internal BehaviourSyntax(string name, TextSpan nameSpan, TextSpan span, TextSpan openBrace, TextSpan closeBrace, IReadOnlyList<AttributeSyntax> attributes,
-        IReadOnlyList<StateSyntax> states, IReadOnlyList<ControlPacketSyntax> controlPackets, IReadOnlyList<ConstSyntax> consts, TextSpan? starter)
+        IReadOnlyList<StateSyntax> states, IReadOnlyList<ControlPacketSyntax> controlPackets, IReadOnlyList<ConstSyntax> consts, StarterSyntax starter)
     {
         Name = name;
         NameSpan = nameSpan;
@@ -107,9 +107,9 @@ public sealed class BehaviourSyntax
     public IReadOnlyList<ConstSyntax> Consts { get; }
 
     /// <summary>
-    /// The starter block, from its keyword to its closing brace, null when the behaviour has none
+    /// The starter with its assigners, null when the behaviour has none
     /// </summary>
-    public TextSpan? Starter { get; }
+    public StarterSyntax Starter { get; }
 
     /// <summary>
     /// The first state of the name, null when there's none
@@ -121,6 +121,22 @@ public sealed class BehaviourSyntax
             if (state.Name == name)
             {
                 return state;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The first const of the name, null when there's none
+    /// </summary>
+    public ConstSyntax FindConst(string name)
+    {
+        foreach (var constant in Consts)
+        {
+            if (constant.Name == name)
+            {
+                return constant;
             }
         }
 

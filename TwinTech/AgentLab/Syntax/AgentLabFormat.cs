@@ -471,6 +471,87 @@ public static class AgentLabFormat
     }
 
     /// <summary>
+    /// The line a starter starts with
+    /// </summary>
+    public const string StarterHead = "starter {";
+
+    /// <summary>
+    /// The line an assigner of a starter starts with
+    /// </summary>
+    public const string AssignerHead = "assigner = {";
+
+    /// <summary>
+    /// <c>Name = value;</c>, a field of a starter's assigner
+    /// </summary>
+    public static string AssignerField(string name, string value)
+    {
+        return $"{name} = {value};";
+    }
+
+    /// <summary>
+    /// An assigner's lines as the decompiler writes them: its type, its RefListIndex when it has one (<see cref="TwinBehaviourAssigner.NoRefListIndex"/>
+    /// it hasn't) and the values the game never reads where they aren't their defaults
+    /// </summary>
+    public static IReadOnlyList<FormattedLine> Assigner(TwinBehaviourAssigner assigner)
+    {
+        if (assigner == null)
+        {
+            throw new ArgumentNullException(nameof(assigner));
+        }
+
+        var lines = new List<FormattedLine> { new(0, AssignerHead), new(1, AssignerField(nameof(TwinBehaviourAssigner.AssignType), assigner.AssignType.ToString())) };
+        if (assigner.RefListIndex != TwinBehaviourAssigner.NoRefListIndex)
+        {
+            lines.Add(new FormattedLine(1, AssignerField(nameof(TwinBehaviourAssigner.RefListIndex), assigner.RefListIndex.ToString(CultureInfo.InvariantCulture))));
+        }
+
+        if (assigner.AssignLocality != TwinBehaviourAssigner.AssignLocalityID.ANYWHERE)
+        {
+            lines.Add(new FormattedLine(1, AssignerField(nameof(TwinBehaviourAssigner.AssignLocality), assigner.AssignLocality.ToString())));
+        }
+
+        if (assigner.AssignStatus != TwinBehaviourAssigner.AssignStatusID.ANYSTATE)
+        {
+            lines.Add(new FormattedLine(1, AssignerField(nameof(TwinBehaviourAssigner.AssignStatus), assigner.AssignStatus.ToString())));
+        }
+
+        if (assigner.AssignPreference != TwinBehaviourAssigner.AssignPreferenceID.ANYHOW)
+        {
+            lines.Add(new FormattedLine(1, AssignerField(nameof(TwinBehaviourAssigner.AssignPreference), assigner.AssignPreference.ToString())));
+        }
+
+        lines.Add(new FormattedLine(0, CloseBrace));
+        return lines;
+    }
+
+    /// <summary>
+    /// A new assigner: the object itself (<c>AssignType = ME;</c>), what a <see cref="TwinBehaviourAssigner"/> made anew is
+    /// </summary>
+    public static IReadOnlyList<FormattedLine> NewAssigner()
+    {
+        return Assigner(new TwinBehaviourAssigner());
+    }
+
+    /// <summary>
+    /// A new starter: one assigner, the object itself running the behaviour
+    /// </summary>
+    public static IReadOnlyList<FormattedLine> NewStarter()
+    {
+        var lines = new List<FormattedLine> { new(0, StarterHead) };
+        lines.AddRange(NewAssigner().Select(line => new FormattedLine(line.Depth + 1, line.Text)));
+        lines.Add(new FormattedLine(0, CloseBrace));
+        return lines;
+    }
+
+    /// <summary>
+    /// <c>const NAME = value;</c>, the value as it's written
+    /// </summary>
+    public static string ConstDeclaration(string name, string value)
+    {
+        return $"const {name} = {value};";
+    }
+
+    /// <summary>
     /// The settings of a control packet as the decompiler writes them, every one in its order
     /// </summary>
     public static IReadOnlyList<KeyValuePair<string, string>> PacketSettings(TwinBehaviourControlPacket packet)

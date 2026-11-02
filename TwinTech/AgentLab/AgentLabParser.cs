@@ -196,6 +196,8 @@ public class AgentLabParser : IDisposable
     // production over the whole text
     internal IAgentLabTreeNode ParseFactor() => Whole(Factor());
 
+    internal IAgentLabTreeNode ParseExpression() => Whole(Expression());
+
     internal ConditionNode ParseCondition() => Whole(Condition());
 
     internal ActionListNode ParseActionList() => Whole(ActionList());
@@ -1029,10 +1031,12 @@ public class AgentLabParser : IDisposable
     {
         var start = Begin();
         EatToken(AgentLabToken.TokenType.Starter);
+        var openBrace = _currentToken;
         EatToken(AgentLabToken.TokenType.OpenBracket);
         var body = StarterBody();
+        var closeBrace = _currentToken;
         EatToken(AgentLabToken.TokenType.CloseBracket);
-        return Close(new StarterNode(body), start);
+        return Close(new StarterNode(body) { OpenBrace = openBrace, CloseBrace = closeBrace }, start);
     }
 
     private StarterBodyNode StarterBody()
@@ -1051,12 +1055,13 @@ public class AgentLabParser : IDisposable
         var start = Begin();
         EatToken(AgentLabToken.TokenType.Assigner);
         EatToken(AgentLabToken.TokenType.Assign);
+        var assignerNode = new StarterAssignerNode { OpenBrace = _currentToken };
         EatToken(AgentLabToken.TokenType.OpenBracket);
-        var assignerNode = new StarterAssignerNode();
         while (_currentToken.Type == AgentLabToken.TokenType.Identifier)
         {
             assignerNode.Children.Add(StarterAssign());
         }
+        assignerNode.CloseBrace = _currentToken;
         EatToken(AgentLabToken.TokenType.CloseBracket);
 
         return Close(assignerNode, start);

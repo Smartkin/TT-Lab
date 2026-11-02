@@ -14,33 +14,42 @@ using Twinsanity.AgentLab.Syntax;
 namespace TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 
 /// <summary>
-/// A behaviour graph's blueprint: a card per state where the layout has it, a row per body wired to the card its <c>execute</c> goes to,
-/// the layout's frames and notes. It follows the document's session of the script (<see cref="BlueprintDiff"/>): a script that doesn't
-/// parse locks it read-only on the last one that did, with the error and a way to it in the code, and what's wrong with a script that parses
-/// marks the cards, rows and commands it's in. Picking a card or a row scrolls the code to it, the caret in the code highlights what it's
-/// in, and moving cards, frames and notes is a step of the layout once the drag ends
+/// A behaviour graph's blueprint of nodes (<see cref="BlueprintGraph"/>): a node per element of the script and per loose node of the
+/// layout, wired the way the script wires them, and the layout's frames and notes. It follows the document's session of the script: each
+/// model makes a new graph (with the layout and the empty pins put into lists, which are the canvas's own), whose nodes and pins are shown
+/// by the view models of their keys, so what's picked, focused and made of the views stays through edits and typed code. A script that
+/// doesn't parse locks it read-only on the last one that did, with the error and a way to it in the code, and what's wrong with a script
+/// that parses marks the node and pin it's in. Picking a node scrolls the code to it and the caret in the code highlights the node it's in
 /// </summary>
 internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
 {
-    private static readonly IReadOnlyDictionary<string, string> NoRenames = new Dictionary<string, string>();
-
     private readonly BehaviourScriptSession _session;
     private readonly DocumentViewModel _document;
-    private readonly List<StateCardViewModel> _cards = [];
-    private readonly Dictionary<string, StateCardViewModel> _cardsByName = new(StringComparer.Ordinal);
+    private readonly Dictionary<BlueprintNodeKey, BlueprintNodeViewModel> _nodes = new();
+    private readonly List<BlueprintNodeViewModel> _nodeList = [];
+    // The node view models the last refresh made: the nodes it hadn't had before (an edit's new ones, the others kept by their keys)
+    private readonly List<BlueprintNodeViewModel> _madeNodes = [];
+    private readonly Dictionary<BlueprintWire, BlueprintWireViewModel> _wires = new();
     private readonly List<GroupFrameViewModel> _frames = [];
     private readonly List<CanvasNoteViewModel> _notes = [];
-    // The model the cards show: the session's last one that parsed
-    private AgentLabScript? _shown;
+    // The graph the nodes show: of the session's last model that parsed
+    private BlueprintGraph? _graph;
+    // The empty pins put into lists: the canvas's own, never in the layout
+    private IReadOnlyList<BlueprintGap> _gaps = [];
+    // The pins kept shown at a new node's value: a pin shown stays shown (typing its new node's value took its row from under the pointer)
+    // until its node is folded again or the canvas is opened again; the canvas's own, never in the layout
+    private HashSet<BlueprintPinKey> _kept = [];
+    // An edit of the canvas gives the gaps after it, which the model it makes doesn't remap
+    private IReadOnlyList<BlueprintGap>? _gapsOfEdit;
     // The text the session's diagnostics are of
     private string? _diagnosedText;
     private int? _caret;
-    private StateCardViewModel? _highlightedCard;
-    private BodyRowViewModel? _highlightedRow;
-    private BodyRowViewModel? _pickedRow;
+    private BlueprintNodeViewModel? _highlighted;
+    private BlueprintSectionViewModel? _highlightedSection;
     private int _errorOffset;
-    // Placing the states the layout has no place for runs a layout of them, the same one until the script or the layout changes
-    private (AgentLabScript? Script, BlueprintLayout? Layout, BlueprintLayout Placed)? _placed;
+    // A new model or layout waits for the edit or the history's step making it to be done with both
+    private bool _refreshDue;
+    private bool _applying;
     private bool _disposed;
 
     public BlueprintViewModel(BehaviourScriptSession session, DocumentViewModel document, IAsset? asset)
@@ -62,18 +71,19 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
         session.ModelChanged += OnModelChanged;
         session.DiagnosticsChanged += OnDiagnosticsChanged;
         session.LayoutChanged += OnLayoutChanged;
-        Take(script, NoRenames);
+        _document.History.Changed += OnHistoryChanged;
+        Take(script);
     }
 
-    // Frames first, so cards lie over them, then cards, then notes
+    // Frames first, so nodes lie over them, then nodes, then notes
     public ObservableCollection<BlueprintItemViewModel> Items { get; } = [];
 
-    public ObservableCollection<ConnectionViewModel> Connections { get; } = [];
+    public ObservableCollection<BlueprintWireViewModel> Connections { get; } = [];
 
-    public PendingConnectionViewModel PendingConnection { get; } = new();
+    public PendingWireViewModel PendingConnection { get; } = new();
 
-    // In the script's order
-    public IReadOnlyList<StateCardViewModel> Cards => _cards;
+    // In the graph's order
+    public IReadOnlyList<BlueprintNodeViewModel> Nodes => _nodeList;
 
     public IReadOnlyList<GroupFrameViewModel> Frames => _frames;
 
@@ -87,7 +97,11 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
 
     internal DocumentViewModel Document => _document;
 
-    // The script doesn't parse: the cards show the last model that did and nothing is edited
+    internal BlueprintGraph? Graph => _graph;
+
+    internal IReadOnlyList<BlueprintGap> Gaps => _gaps;
+
+    // The script doesn't parse: the nodes show the last model that did and nothing is edited
     [Reactive(SetModifier = AccessModifier.Private)]
     private bool _isReadOnly;
 
@@ -97,7 +111,7 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
     [Reactive(SetModifier = AccessModifier.Private)]
     private string _status = string.Empty;
 
-    // What's wrong with the script outside of its states
+    // What's wrong with the script outside of its nodes
     [Reactive(SetModifier = AccessModifier.Private)]
     private string? _problems;
 
@@ -128,95 +142,73 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
 
     public ReactiveCommand<object?, Unit> ItemsDragCompletedCommand { get; }
 
-    // What the view does of the canvas's commands: frame every card, bring an area into view
+    // What the view does of Fit: frame every node
     public event Action? FitRequested;
 
-    public event Action<Rect>? BringIntoViewRequested;
-
-    // The script's error, the place the code puts its caret at
+    // The script's error or a node, the place the code puts its caret at
     public event Action<int>? ShowInCodeRequested;
 
-    // A card or row picked, the place the code scrolls to without moving its caret
+    // A node picked, the place the code scrolls to without moving its caret
     public event Action<int>? RevealRequested;
 
-    public StateCardViewModel? CardOf(string name) => _cardsByName.GetValueOrDefault(name);
+    public BlueprintNodeViewModel? NodeOf(BlueprintNodeKey key) => _nodes.GetValueOrDefault(key);
+
+    public BlueprintNodeViewModel? StateNode(string name) => NodeOf(BlueprintNodeKey.State(name));
+
+    public BlueprintPinViewModel? PinOf(BlueprintPinKey key) => NodeOf(key.Node)?.PinOf(key);
 
     /// <summary>
-    /// The caret of the code is at the offset: the state and body it's in get highlighted while the model is the text's
+    /// The caret of the code is at the offset: the node it's in (a command or condition before its state) and a state's body get
+    /// highlighted while the graph is the text's
     /// </summary>
     public void HighlightAt(int offset)
     {
         _caret = offset;
-        if (_session.Current is not { Error: null } current || current != _shown)
+        if (_session.Current is not { Error: null } current || _graph?.Script != current)
         {
             return;
         }
 
-        var (state, body, _) = current.ElementAt(offset);
-        var card = state == null ? null : CardOf(state.Name);
-        var row = card != null && body != null && card.Syntax == state && body.Index < card.Rows.Count ? card.Rows[body.Index] : null;
-        if (_highlightedCard != card)
+        var node = NodeAt(offset);
+        var section = node?.Kind == BlueprintNodeKind.State ? node.Sections.FirstOrDefault(body => body.Syntax?.Span.Contains(offset) == true) : null;
+        if (_highlighted != node)
         {
-            if (_highlightedCard != null)
+            if (_highlighted != null)
             {
-                _highlightedCard.IsHighlighted = false;
+                _highlighted.IsHighlighted = false;
             }
 
-            _highlightedCard = card;
-            if (card != null)
+            _highlighted = node;
+            if (node != null)
             {
-                card.IsHighlighted = true;
+                node.IsHighlighted = true;
             }
         }
 
-        if (_highlightedRow != row)
+        if (_highlightedSection != section)
         {
-            if (_highlightedRow != null)
+            if (_highlightedSection != null)
             {
-                _highlightedRow.IsHighlighted = false;
+                _highlightedSection.IsHighlighted = false;
             }
 
-            _highlightedRow = row;
-            if (row != null)
+            _highlightedSection = section;
+            if (section != null)
             {
-                row.IsHighlighted = true;
+                section.IsHighlighted = true;
             }
         }
     }
 
     /// <summary>
-    /// A card picked: the code scrolls to its state
+    /// A node picked: the code scrolls to it
     /// </summary>
-    public void PickCard(StateCardViewModel card)
+    public void Pick(BlueprintNodeViewModel node)
     {
-        Pick(null);
-        Reveal(card, card.Offset);
-    }
-
-    /// <summary>
-    /// A row picked: it's the canvas's picked row and the code scrolls to its body
-    /// </summary>
-    public void PickRow(BodyRowViewModel row)
-    {
-        Pick(row);
-        Reveal(row.Card, row.Syntax?.Span.Start ?? row.Card.Offset);
-    }
-
-    public BodyRowViewModel? PickedRow => _pickedRow;
-
-    /// <summary>
-    /// Opens the behaviour the card's state runs as its child (a name, a string or a number finding one), what Ctrl+click on it in the code
-    /// opens
-    /// </summary>
-    public void OpenChild(StateCardViewModel card)
-    {
-        if (card.IsObjectSlot || card.Script is not { } script || card.Syntax?.Child is not { Reference: not null } child ||
-            AgentLabCompletion.GetReference(script.Text, child.Span.Start, Definitions) is not { } reference || FindReference(reference) is not { } target)
+        if (node.Span is { } span && _graph?.Script.Text == _session.Text)
         {
-            return;
+            RevealRequested?.Invoke(span.Start);
         }
-
-        OpenTarget(target);
     }
 
     public void Dispose()
@@ -227,135 +219,88 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
         }
 
         _disposed = true;
-        CloseEditor();
+        CloseChoices();
         _session.ModelChanged -= OnModelChanged;
         _session.DiagnosticsChanged -= OnDiagnosticsChanged;
         _session.LayoutChanged -= OnLayoutChanged;
+        _document.History.Changed -= OnHistoryChanged;
     }
 
     internal void OnItemSelected(BlueprintItemViewModel item)
     {
-        if (_pickedRow != null && item is StateCardViewModel card && _pickedRow.Card != card && !_pickedRow.Card.IsSelected)
+        if (item is BlueprintNodeViewModel node)
         {
-            Pick(null);
+            Pick(node);
         }
     }
 
-    internal void AddCard(StateCardViewModel card)
+    // The deepest node the offset is in: a command, condition or assigner before the state or starter it's in
+    private BlueprintNodeViewModel? NodeAt(int offset)
     {
-        card.IsEditable = !IsReadOnly;
-        Items.Insert(_frames.Count + _cards.Count, card);
-        _cards.Add(card);
+        BlueprintNodeViewModel? found = null;
+        foreach (var node in _nodeList)
+        {
+            if (node.Span is not { } span || !span.Contains(offset))
+            {
+                continue;
+            }
+
+            if (found == null || found.Span!.Value.Length > span.Length)
+            {
+                found = node;
+            }
+        }
+
+        return found;
     }
 
-    internal void RemoveCard(StateCardViewModel card)
-    {
-        if (_editing?.Card == card)
-        {
-            CloseEditor(_editing);
-        }
-
-        Items.Remove(card);
-        _cards.Remove(card);
-        foreach (var row in card.Rows)
-        {
-            ForgetRow(row);
-        }
-
-        if (_highlightedCard == card)
-        {
-            _highlightedCard = null;
-        }
-    }
-
-    // A row no card shows any more (its card gone, its body taken out): its wire and the field typed in its place go with it and it's neither
-    // highlighted nor picked
-    internal void ForgetRow(BodyRowViewModel row)
-    {
-        if (_editing?.Row == row)
-        {
-            CloseEditor(_editing);
-        }
-
-        if (row.Connection != null)
-        {
-            Connections.Remove(row.Connection);
-            row.Connection = null;
-        }
-
-        if (_highlightedRow == row)
-        {
-            _highlightedRow = null;
-        }
-
-        if (_pickedRow == row)
-        {
-            _pickedRow = null;
-        }
-    }
-
-    // The cards in the script's order after a diff
-    internal void SetCards(IReadOnlyList<StateCardViewModel> cards)
-    {
-        _cards.Clear();
-        _cards.AddRange(cards);
-        _cardsByName.Clear();
-        foreach (var card in cards)
-        {
-            _cardsByName[card.Name] = card;
-        }
-    }
-
-    /// <summary>
-    /// The layout with every state of the script the cards show placed: the graph's own, the states it has no place for placed around them
-    /// </summary>
-    internal BlueprintLayout PlacedLayout()
-    {
-        var script = _session.LastGood;
-        var layout = _session.Layout;
-        if (_placed is { } placed && ReferenceEquals(placed.Script, script) && ReferenceEquals(placed.Layout, layout))
-        {
-            return placed.Placed;
-        }
-
-        var made = _session.PlacedLayout();
-        _placed = (script, layout, made);
-        return made;
-    }
-
-    // A rename undone or redone is one too: its card stays
     private void OnModelChanged(AgentLabScript? before, AgentLabScript after, IReadOnlyDictionary<string, string> renames)
     {
-        if (renames.Count == 0 && _shown != null && after.Error == null)
-        {
-            renames = BlueprintContinuity.Renames(_shown, after);
-        }
-
-        Take(after, renames);
+        Take(after);
     }
 
     private void OnDiagnosticsChanged()
     {
         _diagnosedText = _session.Text;
-        if (_shown != null && _shown.Text == _diagnosedText && _session.Diagnostics is { } diagnostics)
+        if (_graph != null && _graph.Script.Text == _diagnosedText && _session.Diagnostics is { } diagnostics)
         {
             ShowDiagnostics(diagnostics);
         }
     }
 
-    private void OnLayoutChanged() => ShowLayout();
+    // The layout of a model still to come waits for it (typing carries the layout along before the model's told, a rename from the code
+    // sets the script and then the layout): shown with the script before, a renamed state lost its place and its node. A text known not to
+    // parse brings no model, its layout's shown at once
+    private void OnLayoutChanged()
+    {
+        if (_graph != null && _session.Text != _graph.Script.Text && _session.Current is not { Error: not null })
+        {
+            return;
+        }
 
-    // A script that doesn't parse locks the cards on the last one that did, which a canvas opened on it shows from the start
-    private void Take(AgentLabScript script, IReadOnlyDictionary<string, string> renames)
+        RefreshSoon();
+    }
+
+    // An undo or redo is done with the script and the layout both
+    private void OnHistoryChanged()
+    {
+        if (_refreshDue && !_applying && !_document.History.IsApplying)
+        {
+            Refresh();
+        }
+    }
+
+    // A script that doesn't parse locks the canvas on the last one that did, which a canvas opened on it shows from the start
+    private void Take(AgentLabScript script)
     {
         if (script.Error is { } error)
         {
             Lock(error);
-            if (_shown == null && _session.LastGood is { } good)
+            if (_graph == null && _session.LastGood != null)
             {
-                Show(good, NoRenames);
+                RefreshSoon();
             }
-            else if (_shown == null)
+            else if (_graph == null)
             {
                 Status = "The script doesn't parse";
                 EmptyText = "The script doesn't parse yet: the blueprint shows it once it does";
@@ -365,17 +310,51 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
         }
 
         Unlock();
-        Show(script, renames);
+        RefreshSoon();
     }
 
-    private void Show(AgentLabScript script, IReadOnlyDictionary<string, string> renames)
+    private void RefreshSoon()
     {
-        _shown = script;
-        BlueprintDiff.Apply(this, script, renames);
+        if (_applying || _document.History.IsApplying)
+        {
+            _refreshDue = true;
+            return;
+        }
+
+        Refresh();
+    }
+
+    // The graph of the session's last model that parsed, its layout and the gaps: the nodes kept by their keys (those of the model before
+    // followed to theirs in this one, BlueprintContinuity.MapOf), the gaps following them
+    private void Refresh()
+    {
+        _refreshDue = false;
+        if (_disposed || _session.LastGood is not { } script)
+        {
+            return;
+        }
+
+        var layout = _session.Layout ?? BlueprintLayout.Empty;
+        // A rename is told against the layout the nodes were shown with: the new one has the state's place under its new name
+        var before = _graph;
+        var map = before != null && !ReferenceEquals(before.Script, script) ? BlueprintContinuity.MapOf(before.Script, script, before.Layout) : BlueprintKeyMaps.Same;
+        _gaps = _gapsOfEdit ?? BlueprintKeyMaps.Remap(_gaps, map);
+        _gapsOfEdit = null;
+        if (before != null)
+        {
+            _kept = KeptAfter(before, map);
+        }
+
+        _graph = BlueprintGraph.Of(script, layout, _gaps, kept: _kept);
+        ShowNodes(map);
+        ShowWires();
+        ShowFrames(layout.Groups);
+        ShowNotes(layout.Comments);
         if (script.Behaviour is { } behaviour)
         {
-            Status = $"{behaviour.Name}: {_cards.Count} state{(_cards.Count == 1 ? string.Empty : "s")}";
-            EmptyText = _cards.Count == 0 ? "The behaviour has no states" : null;
+            var states = _graph.States.Count();
+            Status = $"{behaviour.Name}: {states} state{(states == 1 ? string.Empty : "s")}";
+            EmptyText = null;
         }
         else
         {
@@ -383,8 +362,7 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
             EmptyText = "Not a behaviour, the blueprint shows behaviours";
         }
 
-        ShowLayout();
-        ShowPriorities();
+        CanResetLayout = WhyNotResetLayout() == null;
         if (_diagnosedText == script.Text && _session.Diagnostics is { } diagnostics)
         {
             ShowDiagnostics(diagnostics);
@@ -396,67 +374,134 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
         }
     }
 
-    private void ShowDiagnostics(AgentLabDiagnostics diagnostics)
+    // The pins kept shown under their nodes' keys in the new graph, with every pin the graph before showed of its own (not at a new node's
+    // value: shown because their node was unfolded they fold with it, and undoing the unfolding folds them)
+    private HashSet<BlueprintPinKey> KeptAfter(BlueprintGraph before, Func<BlueprintNodeKey, BlueprintNodeKey?> map)
     {
-        if (_shown == null || diagnostics.SyntaxError != null)
+        var kept = new HashSet<BlueprintPinKey>();
+        foreach (var pin in _kept)
         {
-            return;
-        }
-
-        var elsewhere = BlueprintDiff.Mark(this, _shown, diagnostics);
-        Problems = elsewhere.Count == 0 ? null : string.Join("\n", elsewhere);
-        RecheckEditor();
-    }
-
-    private void Lock(AgentLabSyntaxError error)
-    {
-        _errorOffset = error.Offset;
-        Banner = $"Line {error.Line}, column {error.Column}: {error.Message}. The blueprint shows the script as it last parsed.";
-        if (IsReadOnly)
-        {
-            return;
-        }
-
-        IsReadOnly = true;
-        CloseEditor();
-        SetEditable(false);
-    }
-
-    private void Unlock()
-    {
-        Banner = null;
-        if (!IsReadOnly)
-        {
-            return;
-        }
-
-        IsReadOnly = false;
-        SetEditable(true);
-    }
-
-    private void SetEditable(bool editable)
-    {
-        foreach (var item in Items)
-        {
-            item.IsEditable = editable;
-        }
-    }
-
-    // The cards where the layout places them, the layout's frames and notes by their IDs
-    private void ShowLayout()
-    {
-        var placed = PlacedLayout();
-        foreach (var card in _cards)
-        {
-            if (placed.PositionOf(card.Name) is { } position)
+            if (map(pin.Node) is { } node)
             {
-                card.Location = new Point(position.X, position.Y);
+                kept.Add(new BlueprintPinKey(node, pin.Name));
             }
         }
 
-        var layout = _session.Layout ?? BlueprintLayout.Empty;
-        ShowFrames(layout.Groups);
-        ShowNotes(layout.Comments);
+        foreach (var node in before.Nodes)
+        {
+            if (map(node.Key) is not { } key)
+            {
+                continue;
+            }
+
+            foreach (var pin in node.AllPins.Where(pin => pin.Editor != BlueprintPinEditor.None && !pin.IsFolded && !pin.IsDefault))
+            {
+                kept.Add(new BlueprintPinKey(key, pin.Key.Name));
+            }
+        }
+
+        return kept;
+    }
+
+    // A node of the new graph is shown by the view model of the old node of its kind at its place (an edit keeps the places of the nodes it
+    // renumbers and puts a new one at a place of its own: an assigner put before another of the same text was taken for that one by the
+    // keys), else by the one its key maps to, else by a new one
+    private void ShowNodes(Func<BlueprintNodeKey, BlueprintNodeKey?> map)
+    {
+        var byPlace = _nodeList.ToLookup(node => (node.Kind, node.Node.Place));
+        var byKey = new Dictionary<BlueprintNodeKey, BlueprintNodeViewModel>();
+        foreach (var node in _nodeList)
+        {
+            if (map(node.Key) is { } key)
+            {
+                byKey.TryAdd(key, node);
+            }
+        }
+
+        var takers = new Dictionary<BlueprintNodeKey, BlueprintNodeViewModel>();
+        var taken = new HashSet<BlueprintNodeViewModel>();
+        foreach (var model in _graph!.Nodes)
+        {
+            var atPlace = byPlace[(model.Kind, model.Place)].Where(node => !taken.Contains(node)).ToList();
+            if ((atPlace.FirstOrDefault(node => node.Title == model.Title) ?? atPlace.FirstOrDefault()) is { } node && takers.TryAdd(model.Key, node))
+            {
+                taken.Add(node);
+            }
+        }
+
+        foreach (var model in _graph.Nodes)
+        {
+            if (!takers.ContainsKey(model.Key) && byKey.TryGetValue(model.Key, out var node) && taken.Add(node))
+            {
+                takers[model.Key] = node;
+            }
+        }
+
+        var shown = new List<BlueprintNodeViewModel>(_graph.Nodes.Count);
+        _nodes.Clear();
+        _madeNodes.Clear();
+        foreach (var model in _graph.Nodes)
+        {
+            if (_nodes.ContainsKey(model.Key))
+            {
+                continue;
+            }
+
+            if (!takers.TryGetValue(model.Key, out var node))
+            {
+                node = new BlueprintNodeViewModel(this, model) { IsEditable = !IsReadOnly };
+                Items.Insert(_frames.Count + shown.Count, node);
+                _madeNodes.Add(node);
+            }
+
+            node.Show(model, _graph);
+            _nodes[model.Key] = node;
+            shown.Add(node);
+        }
+
+        foreach (var gone in _nodeList.Where(node => !_nodes.TryGetValue(node.Key, out var kept) || kept != node).ToList())
+        {
+            Items.Remove(gone);
+            if (_highlighted == gone)
+            {
+                _highlighted = null;
+            }
+        }
+
+        _nodeList.Clear();
+        _nodeList.AddRange(shown);
+    }
+
+    // The graph's wires between the pins showing their ends, those kept that are the same
+    private void ShowWires()
+    {
+        var wanted = new Dictionary<BlueprintWire, (BlueprintPinViewModel From, BlueprintPinViewModel To)>();
+        foreach (var wire in _graph!.Wires)
+        {
+            if (PinOf(wire.From) is { } from && PinOf(wire.To) is { } to)
+            {
+                wanted.TryAdd(wire, (from, to));
+            }
+        }
+
+        foreach (var (wire, shown) in _wires.ToList())
+        {
+            if (!wanted.TryGetValue(wire, out var pins) || pins.From != shown.From || pins.To != shown.To)
+            {
+                Connections.Remove(shown);
+                _wires.Remove(wire);
+            }
+        }
+
+        foreach (var (wire, pins) in wanted)
+        {
+            if (!_wires.ContainsKey(wire))
+            {
+                var shown = new BlueprintWireViewModel(wire, pins.From, pins.To);
+                _wires[wire] = shown;
+                Connections.Add(shown);
+            }
+        }
     }
 
     private void ShowFrames(IReadOnlyList<BlueprintGroup> groups)
@@ -505,85 +550,112 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
         }
     }
 
-    // What the drag moved, one step of the layout: the states the layout placed by itself become the graph's own with it
-    private void CommitMoves()
+    // What's wrong with the script on the node and pin (or a state's body) it's in, every one of it; what's in no node is the canvas's
+    private void ShowDiagnostics(AgentLabDiagnostics diagnostics)
     {
+        if (_graph == null || diagnostics.SyntaxError != null)
+        {
+            return;
+        }
+
+        var nodes = new Dictionary<BlueprintNodeViewModel, List<(string, bool)>>();
+        var pins = new Dictionary<BlueprintPinViewModel, List<(string, bool)>>();
+        var sections = new Dictionary<BlueprintSectionViewModel, List<(string, bool)>>();
+        var elsewhere = new List<string>();
+        foreach (var (diagnostic, isError) in diagnostics.Errors.Select(error => (error, true)).Concat(diagnostics.Warnings.Select(warning => (warning, false))))
+        {
+            var problem = (diagnostic.Message, isError);
+            var node = diagnostic.Offset >= 0 ? NodeAt(diagnostic.Offset) : null;
+            if (node == null)
+            {
+                elsewhere.Add(diagnostic.Line > 0 ? $"Line {diagnostic.Line}: {diagnostic.Message}" : diagnostic.Message);
+                continue;
+            }
+
+            Add(nodes, node, problem);
+            var pin = node.Pins.FirstOrDefault(candidate => candidate.Pin.Site is { } site && ValueSites.SpanOf(_graph.Script, site) is { } span &&
+                                                            (span.Contains(diagnostic.Offset) || (span.IsEmpty && span.Start == diagnostic.Offset)));
+            if (pin != null)
+            {
+                Add(pins, pin, problem);
+            }
+            else if (node.Sections.FirstOrDefault(section => section.Syntax?.Span.Contains(diagnostic.Offset) == true) is { } section)
+            {
+                Add(sections, section, problem);
+            }
+        }
+
+        foreach (var node in _nodeList)
+        {
+            node.ShowProblems(nodes.GetValueOrDefault(node));
+            foreach (var pin in node.Pins)
+            {
+                pin.ShowProblems(pins.GetValueOrDefault(pin));
+            }
+
+            foreach (var section in node.Sections)
+            {
+                section.ShowProblems(sections.GetValueOrDefault(section));
+            }
+        }
+
+        Problems = elsewhere.Count == 0 ? null : string.Join("\n", elsewhere);
+    }
+
+    private static void Add<T>(Dictionary<T, List<(string, bool)>> marks, T element, (string, bool) problem) where T : notnull
+    {
+        if (!marks.TryGetValue(element, out var list))
+        {
+            marks[element] = list = [];
+        }
+
+        list.Add(problem);
+    }
+
+    private void Lock(AgentLabSyntaxError error)
+    {
+        _errorOffset = error.Offset;
+        Banner = $"Line {error.Line}, column {error.Column}: {error.Message}. The blueprint shows the script as it last parsed.";
         if (IsReadOnly)
         {
             return;
         }
 
-        var layout = PlacedLayout();
-        var moved = new List<string>();
-        foreach (var card in _cards)
-        {
-            var place = Round(card.Location);
-            if (layout.PositionOf(card.Name) != place)
-            {
-                layout = layout.WithState(card.Name, place);
-                moved.Add(card.Name);
-            }
-        }
-
-        var groups = _frames.Select(frame => frame.ToGroup()).ToList();
-        var comments = _notes.Select(note => note.ToComment()).ToList();
-        var framesMoved = groups.Where(group => layout.Groups.FirstOrDefault(old => old.Id == group.Id) is not { } old || old != group).ToList();
-        var notesMoved = comments.Count(comment => layout.Comments.FirstOrDefault(old => old.Id == comment.Id) is not { } old || old != comment);
-        layout = layout with { Groups = groups, Comments = comments };
-        var parts = new List<string>();
-        if (moved.Count > 0)
-        {
-            parts.Add(moved.Count == 1 ? moved[0] : $"{moved.Count} cards");
-        }
-
-        if (framesMoved.Count > 0)
-        {
-            parts.Add(framesMoved.Count == 1 ? $"frame {framesMoved[0].Title}" : $"{framesMoved.Count} frames");
-        }
-
-        if (notesMoved > 0)
-        {
-            parts.Add(notesMoved == 1 ? "a note" : $"{notesMoved} notes");
-        }
-
-        if (parts.Count > 0)
-        {
-            _session.ApplyLayout($"Moved {string.Join(" and ", parts)}", layout);
-        }
-
-        // Whole pixels, the layout's
-        ShowLayout();
+        IsReadOnly = true;
+        CloseChoices();
+        SetEditable(false);
     }
 
-    internal static BlueprintPoint Round(Point point) => new((int)Math.Round(point.X), (int)Math.Round(point.Y));
-
-    private void Pick(BodyRowViewModel? row)
+    private void Unlock()
     {
-        if (_pickedRow == row)
+        Banner = null;
+        if (!IsReadOnly)
         {
             return;
         }
 
-        if (_pickedRow != null)
-        {
-            _pickedRow.IsSelected = false;
-        }
-
-        _pickedRow = row;
-        if (row != null)
-        {
-            row.IsSelected = true;
-        }
+        IsReadOnly = false;
+        SetEditable(true);
     }
 
-    // Only into the text the cards show: while what was typed last isn't parsed, their places are another text's
-    private void Reveal(StateCardViewModel card, int offset)
+    private void SetEditable(bool editable)
     {
-        if (card.Script != null && card.Script.Text == _session.Text)
+        foreach (var item in Items)
         {
-            RevealRequested?.Invoke(offset);
+            item.IsEditable = editable;
+            if (item is BlueprintNodeViewModel node)
+            {
+                if (!editable)
+                {
+                    node.CancelRenaming();
+                }
+
+                node.RaiseEditable();
+            }
         }
     }
+
+    internal static BlueprintPoint Round(Point point) => new((int)Math.Round(point.X), (int)Math.Round(point.Y));
 
     private void ShowInCode()
     {
@@ -595,11 +667,35 @@ internal sealed partial class BlueprintViewModel : ReactiveObject, IDisposable
         ShowInCodeRequested?.Invoke(_errorOffset);
     }
 
-    private void GoHome()
+    /// <summary>
+    /// The code shown with its caret at the node, the focus in it
+    /// </summary>
+    public void ShowNodeInCode(BlueprintNodeViewModel node)
     {
-        if ((_cards.FirstOrDefault(card => card.IsStart) ?? _cards.FirstOrDefault()) is { } start)
+        if (node.Span is { } span && _graph?.Script.Text == _session.Text)
         {
-            BringIntoViewRequested?.Invoke(start.Bounds);
+            ShowInCodeRequested?.Invoke(span.Start);
         }
     }
+
+    /// <summary>
+    /// Where the behaviour's node and the state it starts in are, what Home brings into view and the canvas opens on (the behaviour's node
+    /// alone where both don't fit); none without nodes
+    /// </summary>
+    public (Rect Behaviour, Rect? Start)? Home()
+    {
+        var behaviour = NodeOf(BlueprintNodeKey.Behaviour) ?? _nodeList.FirstOrDefault();
+        if (behaviour == null)
+        {
+            return null;
+        }
+
+        var start = _graph?.Script.Behaviour?.StartState is { } state ? StateNode(state.Name)?.Bounds : null;
+        return (behaviour.Bounds, start);
+    }
+
+    private void GoHome() => HomeRequested?.Invoke();
+
+    // Home asked for: the view brings the behaviour's node and the state it starts in into view (Home)
+    public event Action? HomeRequested;
 }

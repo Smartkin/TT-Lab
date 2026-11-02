@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 
 namespace Twinsanity.AgentLab.Syntax;
 
@@ -57,6 +58,59 @@ public sealed class ScriptChange
     /// Whether the change leaves the text as it was
     /// </summary>
     public bool IsEmpty => Edits.Count == 0;
+
+    /// <summary>
+    /// This change and then the next one, made of this one's script, as one change of this one's text: its edits make the next one's text
+    /// of this one's old text, the states renamed by both followed through
+    /// </summary>
+    /// <param name="next">A change of <see cref="NewText"/></param>
+    /// <param name="description">What both do, the two descriptions joined when none is given</param>
+    /// <exception cref="ArgumentException">The next change isn't of this one's text</exception>
+    public ScriptChange Then(ScriptChange next, string description = null)
+    {
+        if (next == null)
+        {
+            throw new ArgumentNullException(nameof(next));
+        }
+
+        if (next.OldText != NewText)
+        {
+            throw new ArgumentException("The next change isn't of the text this one makes", nameof(next));
+        }
+
+        var edits = Edits.Count == 0 ? next.Edits : next.Edits.Count == 0 ? Edits : TextEdit.Compose(OldText, Edits, next.Edits);
+        var renames = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (from, to) in Renames)
+        {
+            renames[from] = next.Renames.TryGetValue(to, out var again) ? again : to;
+        }
+
+        foreach (var (from, to) in next.Renames)
+        {
+            if (!Renames.Values.Contains(from))
+            {
+                renames.TryAdd(from, to);
+            }
+        }
+
+        foreach (var unchanged in renames.Where(rename => rename.Key == rename.Value).Select(rename => rename.Key).ToList())
+        {
+            renames.Remove(unchanged);
+        }
+
+        return new ScriptChange(OldText, next.NewScript, edits, description ?? Join(Description, next.Description), renames.Count == 0 ? null : renames);
+    }
+
+    // The same change under another name
+    internal ScriptChange WithDescription(string description)
+    {
+        return new ScriptChange(OldText, NewScript, Edits, description, Renames);
+    }
+
+    private static string Join(string first, string second)
+    {
+        return first.Length == 0 ? second : second.Length == 0 ? first : $"{first}, {second}";
+    }
 
     /// <summary>
     /// The description and how many edits it takes, for debugging

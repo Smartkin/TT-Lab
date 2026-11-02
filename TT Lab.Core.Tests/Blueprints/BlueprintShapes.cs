@@ -1,77 +1,28 @@
 using TT_Lab.Blueprints;
-using Twinsanity.AgentLab.Syntax;
 
 namespace TT_Lab.Tests.Blueprints;
+
+// What MSAGL lays out of a graph: its boxes' sizes, the jumps between them and where it starts (the first box when nothing says)
+internal sealed record LayoutShape(IReadOnlyList<BlueprintStateShape> States, IReadOnlyList<BlueprintLink> Links, string? StartState)
+{
+    // The boxes' places, a layout's states
+    public BlueprintLayout Layout() => new() { States = BlueprintAutoLayout.Positions(States, Links, StartState) };
+}
 
 // Made-up graphs to lay out
 internal static class BlueprintShapes
 {
-    public const string Script = """
-                                 [StartFrom(Idle)]
-                                 behaviour TEST_GRAPH {
-                                    packet ControlPacket_0 {
-                                       settings {
-                                          Space = WORLD;
-                                       }
-                                       data {
-                                       }
-                                    }
+    // Every box's width, a state's card's of before, which the golden layouts were made with
+    public const int Width = 300;
 
-                                    // Waits for the player
-                                    // to come close
-                                    [ControlPacket(ControlPacket_0)]
-                                    state Idle(COM_WAIT) {
-                                       if IsCollidable() > 0.5 {
-                                          window = 0.2;
-                                          DestroyMe();
-                                          execute Chase;
-                                       }
-                                       else {
-                                          execute Idle;
-                                       }
-                                    }
-
-
-                                    [Interrupting]
-                                    state Chase() {
-                                       if IsCollidable() < 0.5 {
-                                          DestroyMe();
-                                          DestroyMe();
-                                          DestroyMe();
-                                          DestroyMe();
-                                          DestroyMe();
-                                          DestroyMe();
-                                          execute Idle;
-                                       }
-                                       if IsCollidable() > 0.25 {
-                                          execute Attack;
-                                       }
-                                    }
-
-
-                                    state Attack() {
-                                       completion {
-                                          execute Chase;
-                                       }
-                                       else {
-                                          execute Nowhere;
-                                       }
-                                    }
-
-
-                                    state Done() {
-                                    }
-                                 }
-                                 """;
-
-    public static BlueprintGraphShape Shape(string? start, (string Name, int Height)[] states, params (string From, string To)[] links)
+    public static LayoutShape Shape(string? start, (string Name, int Height)[] states, params (string From, string To)[] links)
     {
-        return new BlueprintGraphShape(states.Select(state => new BlueprintStateShape(state.Name, BlueprintMetrics.CardWidth, state.Height)),
-            links.Select(link => new BlueprintLink(link.From, link.To)), start);
+        return new LayoutShape(states.Select(state => new BlueprintStateShape(state.Name, Width, state.Height)).ToList(),
+            links.Select(link => new BlueprintLink(link.From, link.To)).ToList(), start ?? (states.Length > 0 ? states[0].Name : null));
     }
 
     // The graphs the golden layouts are of, made in the process that wrote them
-    public static IReadOnlyDictionary<string, BlueprintGraphShape> Golden { get; } = new Dictionary<string, BlueprintGraphShape>
+    public static IReadOnlyDictionary<string, LayoutShape> Golden { get; } = new Dictionary<string, LayoutShape>
     {
         // Retail graphs mostly go on from state to state and back to the first
         ["chain"] = Shape("State_0", [("State_0", 120), ("State_1", 96), ("State_2", 180), ("State_3", 64)],
@@ -81,12 +32,11 @@ internal static class BlueprintShapes
         // A state nothing reaches from the start whose own jumps go further than the start's
         ["unreached"] = Shape("State_0", [("State_0", 70), ("State_1", 70), ("State_2", 70), ("State_3", 70), ("State_4", 70)],
             ("State_0", "State_4"), ("State_1", "State_2"), ("State_2", "State_3"), ("State_3", "State_4")),
-        ["unlinked"] = Shape(null, [("A", 64), ("B", 128), ("C", 64), ("D", 96)]),
-        ["script"] = BlueprintGraphShape.Of(AgentLabScript.Parse(Script))
+        ["unlinked"] = Shape(null, [("A", 64), ("B", 128), ("C", 64), ("D", 96)])
     };
 
     // Of the sizes of retail graphs (a median of 5 states, at most 59), mostly one body a state going on to the next state
-    public static BlueprintGraphShape Random(Random random, int? count = null)
+    public static LayoutShape Random(Random random, int? count = null)
     {
         count ??= random.NextDouble() switch
         {

@@ -9,7 +9,7 @@ using Twinsanity.AgentLab;
 namespace TT_Lab.AgentLab;
 
 /// <summary>
-/// Opens what a script's reference found (Ctrl+click or F12 in the code editor, a blueprint's fields and its cards' lines): a default
+/// Opens what a script's reference found (Ctrl+click or F12 in the code editor, a blueprint's reference pins): a default
 /// particle system in the default chunk's inspector, anything else in its editor
 /// </summary>
 internal static class ScriptTargets

@@ -344,7 +344,7 @@ public sealed class AgentLabScript
         var first = int.MaxValue;
         if (Behaviour.Starter is { } starter)
         {
-            first = starter.Start;
+            first = starter.Span.Start;
         }
 
         if (Behaviour.Consts.Count > 0)

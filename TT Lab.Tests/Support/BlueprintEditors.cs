@@ -15,6 +15,7 @@ using TT_Lab.Assets.Code;
 using TT_Lab.Blueprints;
 using TT_Lab.ViewModels.Editors;
 using TT_Lab.ViewModels.Editors.Behaviour;
+using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
 using TT_Lab.Views.Editors.Behaviour;
 using TT_Lab.Views.Editors.Behaviour.Blueprint;
 using Twinsanity.AgentLab.Syntax;
@@ -22,8 +23,7 @@ using Twinsanity.AgentLab.Syntax;
 namespace TT_Lab.Tests.Support;
 
 // Behaviour graphs' editors of a test project shown in a window with their blueprints, and what the blueprint tests drive them with: clicks
-// and drags by what the compositor got last (at a character of a card's text too), keys, menus, the canvas's containers and their controls,
-// the history's steps
+// and drags by what the compositor got last, keys, menus, the canvas's containers, nodes, pins and their controls, the history's steps
 internal sealed class BlueprintEditors : IDisposable
 {
     private readonly string _mode = Preferences.GetPreference<string>(UiPreferences.BehaviourEditorMode);
@@ -94,6 +94,104 @@ internal sealed class BlueprintEditors : IDisposable
                "}\n";
     }
 
+    // A script of every kind of node and pin: a starter of two assigners, consts, a packet's data of an instance's float, a state of a child
+    // behaviour with a completion, an if and an else body, a condition with a parameter, packed arguments, a tagged value of a const and one of
+    // an instance's property, a hex word, references to an object, a collision surface and a particle system, and a state of an object slot
+    public static string Everything()
+    {
+        return "[StartFrom(Idle)]\n" +
+               "[Priority(1)]\n" +
+               "behaviour COM_EVERYTHING {\n" +
+               "   starter {\n" +
+               "      assigner = {\n" +
+               "         AssignType = ME;\n" +
+               "      }\n" +
+               "      assigner = {\n" +
+               "         AssignType = GLOBAL_AGENT;\n" +
+               "         RefListIndex = 3;\n" +
+               "      }\n" +
+               "   }\n" +
+               "\n" +
+               "   const SPEED = 2.5;\n" +
+               "   const COUNT = 3;\n" +
+               "\n" +
+               "   packet ControlPacket_0 {\n" +
+               "      data {\n" +
+               "         MoveSpeed = InstanceFloat[2];\n" +
+               "      }\n" +
+               "   }\n" +
+               "\n" +
+               "   [ControlPacket(ControlPacket_0)]\n" +
+               "   [Interrupting]\n" +
+               "   state Idle(COM_LOOK) {\n" +
+               "      completion {\n" +
+               "         execute Walk;\n" +
+               "      }\n" +
+               "      if IsCollidable() > 0.5 {\n" +
+               "         window = 0.2;\n" +
+               "         DoAnimation({slotCount = 1, blendTimeGiven = true}, 0.2, SPEED, 0.0, 0.0, {slots1 = 255});\n" +
+               "         NowMoveForwards(Prop(2));\n" +
+               "         ModifyCounter({counter = 1}, 2, {id = any});\n" +
+               "         TurnSenseOff(0x00000004);\n" +
+               "         execute Walk;\n" +
+               "      }\n" +
+               "      else {\n" +
+               "         restart = true;\n" +
+               "         execute Idle;\n" +
+               "      }\n" +
+               "   }\n" +
+               "\n" +
+               "\n" +
+               "   [UseObjectSlot(OnSpawn)]\n" +
+               "   state Walk() {\n" +
+               "      if CounterValue(COUNT) < 0.25 {\n" +
+               "         DoParticle({system = 0}, {}, 1.0, 2.0, 3.0, 4.0);\n" +
+               "         SetSurface({surface = 0});\n" +
+               "         execute Idle;\n" +
+               "      }\n" +
+               "   }\n" +
+               "}\n";
+    }
+
+    // A graph of the given size: commands spread over the states' bodies as evenly as they go (two bodies a state), a packet of its own for
+    // each of the first states up to the packets' count, each state's first body going to the next state and its second back to the first.
+    // The game's largest graph has 59 states, 173 commands and 28 packets, a median one 5 states, 6 commands and a packet
+    public static string Sized(int states, int commands, int packets)
+    {
+        var script = new StringBuilder("behaviour COM_SIZED {\n");
+        var names = new[] { "NextKey();", "ClearTrail();", "StopMoving();", "ClearFocus();", "ToggleState();", "ClearWobble();" };
+        var command = 0;
+        for (var i = 0; i < states; i++)
+        {
+            if (i < packets)
+            {
+                script.Append($"   packet ControlPacket_{i} {{\n      data {{\n         MoveSpeed = 1.5;\n      }}\n   }}\n\n");
+                script.Append($"   [ControlPacket(ControlPacket_{i})]\n");
+            }
+
+            script.Append($"   state State_{i}() {{\n");
+            for (var body = 0; body < 2; body++)
+            {
+                script.Append(body == 0 ? "      if IsCollidable() > 0.5 {\n" : "      else {\n");
+                var count = commands / (states * 2) + ((i * 2 + body) < commands % (states * 2) ? 1 : 0);
+                for (var c = 0; c < count; c++, command++)
+                {
+                    script.Append("         ").Append(names[command % names.Length]).Append('\n');
+                }
+
+                script.Append($"         execute State_{(body == 0 ? (i + 1) % states : 0)};\n      }}\n");
+            }
+
+            script.Append("   }\n");
+            if (i < states - 1)
+            {
+                script.Append("\n\n");
+            }
+        }
+
+        return script.Append("}\n").ToString();
+    }
+
     // A graph of 59 states by default, the largest of the game's: each with two bodies of three commands, chained to the next and back to the
     // first
     public static string Largest(int states = 59)
@@ -124,7 +222,7 @@ internal sealed class BlueprintEditors : IDisposable
     }
 
     // Until the view is loaded, which activates it, then its first frame: each time the jobs a frame waits for and a render, never the work
-    // left for when the UI thread is idle (Background priority, below Input: a blueprint's cards the canvas doesn't show), which Render does
+    // left for when the UI thread is idle (Background priority, below Input: a blueprint's nodes the canvas doesn't show), which Render does
     public static void RenderFirstFrame(Control view)
     {
         var watch = Stopwatch.StartNew();
@@ -175,14 +273,14 @@ internal sealed class BlueprintEditors : IDisposable
         return (document, Assert.IsType<BehaviourEditorViewModel>(Assert.Single(document.SideEditors)));
     }
 
-    // The editor in a window, its view once it's loaded and its canvas's cards are laid out, every card's view made (the ones the canvas doesn't
+    // The editor in a window, its view once it's loaded and its canvas's nodes are laid out, every node's view made (the ones the canvas doesn't
     // show are made while the UI thread is idle)
     public BehaviourEditorView Show(BehaviourEditorViewModel editor, BehaviourEditorMode mode = BehaviourEditorMode.Both, int width = 1200, int height = 900)
     {
         var view = ShowFirstLayout(editor, mode, width, height);
         WaitFor(() => view.IsLoaded);
         WaitFor(() => Containers(view).Count() == editor.Blueprint!.Items.Count && Containers(view).All(container => container.Bounds.Height > 0));
-        WaitFor(() => Cards(view).All(card => card.IsMade));
+        WaitFor(() => Nodes(view).All(node => node.IsMade));
         return view;
     }
 
@@ -198,8 +296,21 @@ internal sealed class BlueprintEditors : IDisposable
 
     public static IEnumerable<ItemContainer> Containers(Visual view) => view.GetVisualDescendants().OfType<ItemContainer>();
 
-    // The cards on the canvas, their views made or not yet
-    public static IEnumerable<LazyCard> Cards(Visual view) => view.GetVisualDescendants().OfType<LazyCard>();
+    // The nodes on the canvas, their views made or not yet
+    public static IEnumerable<LazyNode> Nodes(Visual view) => view.GetVisualDescendants().OfType<LazyNode>();
+
+    // The wires Nodify draws
+    public static HashSet<BlueprintWireViewModel> DrawnWires(Visual view) =>
+        view.GetVisualDescendants().OfType<Connection>().Select(connection => (BlueprintWireViewModel)connection.DataContext!).ToHashSet();
+
+    // The wires the canvas draws: the ones whose curves can reach what it shows or a quarter of the view past it
+    public static HashSet<BlueprintWireViewModel> ReachableWires(BehaviourEditorView view)
+    {
+        var editor = view.Blueprint.Editor;
+        var shown = new Rect(editor.ViewportLocation, editor.ViewportSize);
+        var near = shown.Inflate(new Thickness(shown.Width / 4, shown.Height / 4));
+        return ((BlueprintViewModel)view.Blueprint.DataContext!).Connections.Where(wire => BlueprintView.CanReach(wire, near)).ToHashSet();
+    }
 
     public static ItemContainer ContainerOf(Visual view, object item) => Containers(view).Single(container => container.DataContext == item);
 
@@ -227,28 +338,101 @@ internal sealed class BlueprintEditors : IDisposable
         Render();
     }
 
-    // Where a click puts the caret before a character of a text (one past its last for its end): just right of where the character starts
-    public Point CaretPlace(TextBlock text, int index)
+    // A place of a node that picks it, no part of it: its title
+    public Point NodePlace(Visual view, object node)
     {
         Render();
-        var at = text.TextLayout.HitTestTextPosition(index);
-        return text.TranslatePoint(new Point(at.X + 1 + text.Padding.Left, at.Center.Y + text.Padding.Top), Window)!.Value;
+        var title = Within<TextBlock>(view, node, text => text.Name == "Title");
+        return title.TranslatePoint(new Point(Math.Min(8, title.Bounds.Width / 2), title.Bounds.Height / 2), Window)!.Value;
     }
 
-    // A place of a card that picks it, no part of it: its top padding
-    public Point CardPlace(Visual view, object card)
+    // The connector of a pin where its node's view is made
+    public static Connector ConnectorOf(Visual view, BlueprintPinViewModel pin) =>
+        ContainerOf(view, pin.Node).GetVisualDescendants().OfType<Connector>().Single(connector => connector.DataContext == pin);
+
+    // The editor of a pin's value where its node's view is made
+    public static PinEditor EditorOf(Visual view, BlueprintPinViewModel pin) =>
+        ContainerOf(view, pin.Node).GetVisualDescendants().OfType<PinEditor>().Single(editor => editor.Pin == pin);
+
+    // Where a point of the canvas is in the window
+    public Point WindowPointOf(BehaviourEditorView view, Point canvasPoint)
     {
         Render();
-        var border = Within<Border>(view, card, border => border.Name == "Card");
-        return border.TranslatePoint(new Point(border.Bounds.Width / 2, 4), Window)!.Value;
+        var editor = view.Blueprint.Editor;
+        var zoom = editor.ViewportZoom;
+        var inEditor = new Point((canvasPoint.X - editor.ViewportLocation.X) * zoom, (canvasPoint.Y - editor.ViewportLocation.Y) * zoom);
+        return editor.TranslatePoint(inEditor, Window)!.Value;
     }
 
-    // A place of the canvas below the cards, away from the minimap
-    public Point CanvasPlace(BehaviourEditorView view)
+    // A wire dragged out of a pin's connector and let go of at a place of the window, with the keys given held all along
+    public void DragWire(Visual view, BlueprintPinViewModel pin, Point to, RawInputModifiers modifiers = RawInputModifiers.None)
     {
         Render();
-        var canvas = view.Blueprint.Editor;
-        return canvas.TranslatePoint(new Point(40, canvas.Bounds.Height - 40), Window)!.Value;
+        var from = Middle(ConnectorOf(view, pin));
+        Window.MouseMove(from, modifiers);
+        Render();
+        Window.MouseDown(from, MouseButton.Left, modifiers);
+        Window.MouseMove(from + (to - from) / 4, modifiers);
+        Render();
+        Window.MouseMove(to, modifiers);
+        Render();
+        Window.MouseUp(to, MouseButton.Left, modifiers);
+        Render();
+    }
+
+    // A point of the window where a click hits the wire, not a node over it (the wires go under the nodes): along its curve from its middle
+    public Point WirePoint(Visual view, BlueprintWireViewModel wire)
+    {
+        Render();
+        var connection = view.GetVisualDescendants().OfType<Connection>().Single(control => control.DataContext == wire);
+        var shape = connection.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Shape>().First();
+        var geometry = shape.RenderedGeometry ?? throw new InvalidOperationException($"{wire} isn't drawn");
+        for (var i = 0; i <= 18; i++)
+        {
+            var fraction = 0.5 + (i % 2 == 0 ? 1 : -1) * (i / 2) * 0.05;
+            if (geometry.TryGetPointAtDistance(geometry.ContourLength * fraction, out var point) && shape.TranslatePoint(point, Window) is { } at &&
+                Window.InputHitTest(at) is Visual hit && (hit == connection || connection.IsVisualAncestorOf(hit)))
+            {
+                return at;
+            }
+        }
+
+        throw new InvalidOperationException($"No point of {wire} hits it");
+    }
+
+    // A place of the canvas with room below and right of it, away from the nodes, frames, notes and the minimap, in the window
+    public Point EmptyPlace(BehaviourEditorView view, double width = 40, double height = 40)
+    {
+        Render();
+        var taken = Containers(view).Select(container => WindowBounds(container).Inflate(16)).Append(WindowBounds(view.Blueprint.Minimap).Inflate(16)).ToList();
+        var canvas = WindowBounds(view.Blueprint.Editor).Deflate(24);
+        for (var y = canvas.Top; y + height < canvas.Bottom; y += 20)
+        {
+            for (var x = canvas.Left; x + width < canvas.Right; x += 20)
+            {
+                var room = new Rect(x, y, width, height);
+                if (!taken.Any(rect => rect.Intersects(room)))
+                {
+                    return room.TopLeft;
+                }
+            }
+        }
+
+        throw new InvalidOperationException("The canvas has no empty place");
+    }
+
+    public Rect WindowBounds(Visual control)
+    {
+        var corner = control.TranslatePoint(default, Window)!.Value;
+        var far = control.TranslatePoint(new Point(control.Bounds.Width, control.Bounds.Height), Window)!.Value;
+        return new Rect(corner, far);
+    }
+
+    // What the canvas shows moved to an area of it, a little in
+    public static void ShowArea(BehaviourEditorView view, Rect area)
+    {
+        view.Blueprint.Editor.ViewportLocation = new Point(area.X - 32, area.Y - 32);
+        Render();
     }
 
     // The menu right clicking at the place opens, the one open before closed first
@@ -303,6 +487,10 @@ internal sealed class BlueprintEditors : IDisposable
             Key.F2 => PhysicalKey.F2,
             Key.Home => PhysicalKey.Home,
             Key.Back => PhysicalKey.Backspace,
+            Key.D => PhysicalKey.D,
+            Key.Down => PhysicalKey.ArrowDown,
+            Key.Up => PhysicalKey.ArrowUp,
+            Key.A => PhysicalKey.A,
             _ => throw new ArgumentOutOfRangeException(nameof(key))
         };
         Window.KeyPress(key, modifiers, physical, null);
@@ -321,21 +509,21 @@ internal sealed class BlueprintEditors : IDisposable
     }
 
     // Pressed on the control, moved in two steps (past Nodify's threshold) and let go of the given way from where it started
-    public void Drag(Visual control, Vector by)
+    public void Drag(Visual control, Vector by, RawInputModifiers modifiers = RawInputModifiers.None)
     {
         Render();
         var start = Middle(control);
-        Drag(start, start + by);
+        Drag(start, start + by, modifiers);
     }
 
-    public void Drag(Point from, Point to)
+    public void Drag(Point from, Point to, RawInputModifiers modifiers = RawInputModifiers.None)
     {
-        Window.MouseMove(from);
+        Window.MouseMove(from, modifiers);
         Render();
-        Window.MouseDown(from, MouseButton.Left);
-        Window.MouseMove(from + (to - from) / 4);
-        Window.MouseMove(to);
-        Window.MouseUp(to, MouseButton.Left);
+        Window.MouseDown(from, MouseButton.Left, modifiers);
+        Window.MouseMove(from + (to - from) / 4, modifiers);
+        Window.MouseMove(to, modifiers);
+        Window.MouseUp(to, MouseButton.Left, modifiers);
         Render();
     }
 

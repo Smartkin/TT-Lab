@@ -26,7 +26,12 @@ public enum FragmentKind
     /// <summary>
     /// What a state's parentheses hold: a behaviour's name, a string, or nothing
     /// </summary>
-    BehaviourReference
+    BehaviourReference,
+
+    /// <summary>
+    /// Any value, operations of values included: a const's (2 * SPEED, -0.5)
+    /// </summary>
+    Expression
 }
 
 /// <summary>
@@ -72,6 +77,9 @@ public sealed class AgentLabFragment
                 case FragmentKind.Factor:
                     value = builder.Value(parser.ParseFactor());
                     break;
+                case FragmentKind.Expression:
+                    value = builder.Value(parser.ParseExpression());
+                    break;
                 case FragmentKind.ConditionCall:
                     condition = builder.Condition(parser.ParseCondition());
                     break;
@@ -112,7 +120,7 @@ public sealed class AgentLabFragment
     public AgentLabSyntaxError Error { get; }
 
     /// <summary>
-    /// The value of a <see cref="FragmentKind.Factor"/> fragment, null for another kind or an error
+    /// The value of a <see cref="FragmentKind.Factor"/> or <see cref="FragmentKind.Expression"/> fragment, null for another kind or an error
     /// </summary>
     public ArgumentSyntax Value { get; }
 

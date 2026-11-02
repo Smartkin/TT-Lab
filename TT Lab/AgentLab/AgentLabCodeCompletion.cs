@@ -35,20 +35,18 @@ internal sealed class AgentLabCodeCompletion : IDisposable
     private readonly Dictionary<RowKey, AgentLabCompletionData> _rows = new();
     private static readonly char[] LineEnds = ['\n', '\r'];
 
-    /// <param name="editor">The editor of the script or a part of it</param>
+    /// <param name="editor">The editor of the script</param>
     /// <param name="actionDefinitionsFile">The definitions suggested from</param>
     /// <param name="commandsOnly">Whether the script can only be a list of commands, like an object's command pack</param>
     /// <param name="references">What the script can refer to of a kind (behaviours, objects, collision surfaces, particle systems), which
     /// only the editor knows, asked where a value of the kind starts</param>
-    /// <param name="context">The script the editor's text is a part of, null for the whole script</param>
     public AgentLabCodeCompletion(TextEditor editor, string actionDefinitionsFile, bool commandsOnly = false,
-        Func<AgentLabReferenceKind, IEnumerable<AgentLabCompletionItem>>? references = null, AgentLabTextContext? context = null)
+        Func<AgentLabReferenceKind, IEnumerable<AgentLabCompletionItem>>? references = null)
     {
         _editor = editor;
         ActionDefinitionsFile = actionDefinitionsFile;
         _commandsOnly = commandsOnly;
         _references = references;
-        Context = context;
         _editor.TextArea.TextEntering += OnTextEntering;
         _editor.TextArea.TextEntered += OnTextEntered;
         _editor.TextArea.Caret.PositionChanged += OnCaretMoved;
@@ -64,26 +62,8 @@ internal sealed class AgentLabCodeCompletion : IDisposable
     // How many rows of suggestions the editor keeps, which the tests count
     internal int RowCount => _rows.Count;
 
-    // The script the editor's text is a part of, null when it's the whole script: what's suggested and the parameters shown are the
-    // script's at the caret's place in it
-    public AgentLabTextContext? Context { get; set; }
-
     // The definitions suggested from, others once the project's change (its engine's AgentLab additions)
     public string ActionDefinitionsFile { get; set; }
-
-    /// <summary>
-    /// Opens the list for the caret's place, what Ctrl+Space does; what's picked takes the place of the text up to the end given (a field's
-    /// whole text picked to pick another)
-    /// </summary>
-    internal void Show(int? replacingTo = null)
-    {
-        _completionWindow?.Close();
-        ShowCompletion(_ => true, false);
-        if (replacingTo is { } end && _completionWindow != null)
-        {
-            _completionWindow.EndOffset = Math.Max(_completionWindow.EndOffset, end);
-        }
-    }
 
     public void Dispose()
     {
@@ -179,12 +159,7 @@ internal sealed class AgentLabCodeCompletion : IDisposable
     private void OnCaretMoved(object? sender, EventArgs e) => UpdateSignature(true);
 
     // The script and the caret's place in it
-    private (string Script, int Offset) AtCaret()
-    {
-        var text = _editor.Document.Text;
-        var caret = _editor.CaretOffset;
-        return Context?.InScript(text, caret) ?? (text, caret);
-    }
+    private (string Script, int Offset) AtCaret() => (_editor.Document.Text, _editor.CaretOffset);
 
     private bool IsStartOfWord()
     {
@@ -217,20 +192,17 @@ internal sealed class AgentLabCodeCompletion : IDisposable
     private void ShowCompletion(Func<IReadOnlyList<AgentLabCompletionItem>, bool> shouldShow, bool closeWhenWordIsDeleted)
     {
         var document = _editor.Document;
-        var caret = _editor.CaretOffset;
         var (script, offset) = AtCaret();
         var result = AgentLabCompletion.GetCompletions(script, offset, ActionDefinitionsFile, _commandsOnly, _references);
-        var items = Context == null ? result.Items : result.Items.Where(Context.Offers).ToList();
+        var items = result.Items;
         if (items.Count == 0 || !shouldShow(items))
         {
             return;
         }
 
-        // The word completed can't start before the editor's text
-        var start = Context == null ? result.StartOffset : Math.Clamp(Context.ToEditor(result.StartOffset), 0, caret);
         var window = new CompletionWindow(_editor.TextArea)
         {
-            StartOffset = start,
+            StartOffset = result.StartOffset,
             CloseWhenCaretAtBeginning = closeWhenWordIsDeleted,
             MinWidth = 280
         };
@@ -281,7 +253,7 @@ internal sealed class AgentLabCodeCompletion : IDisposable
             }
         }
 
-        window.CompletionList.SelectItem(document.GetText(start, caret - start));
+        window.CompletionList.SelectItem(document.GetText(result.StartOffset, offset - result.StartOffset));
     }
 
     private void OnSuggestionReleased(object? sender, PointerReleasedEventArgs e)

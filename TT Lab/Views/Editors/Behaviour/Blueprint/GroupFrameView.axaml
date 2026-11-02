@@ -4,13 +4,13 @@
              xmlns:blueprint="clr-namespace:TT_Lab.ViewModels.Editors.Behaviour.Blueprint"
              x:DataType="blueprint:GroupFrameViewModel"
              x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.GroupFrameView" x:ClassModifier="internal">
-    <!-- Dragged by its header it moves the cards within it, Nodify's resize thumb resizes it -->
+    <!-- Dragged by its header it moves the nodes within it, Nodify's resize thumb resizes it -->
     <nodify:GroupingNode x:Name="Frame" ActualSize="{Binding Size, Mode=TwoWay}" CanResize="{Binding IsEditable}"
                          ResizeCompletedCommand="{Binding ResizedCommand}">
         <nodify:GroupingNode.Header>
             <Grid>
                 <TextBlock x:Name="Title" Text="{Binding Title}" IsVisible="{Binding !IsRenaming}" Foreground="#FFE6E6EC" FontWeight="SemiBold"
-                           ToolTip.Tip="A frame: double click or F2 renames it, dragging its title moves it with its cards"/>
+                           ToolTip.Tip="A frame: double click or F2 renames it, dragging its title moves it with its nodes"/>
                 <TextBox x:Name="RenameBox" Text="{Binding RenameText}" IsVisible="{Binding IsRenaming}" MinHeight="0" Padding="4,1"/>
             </Grid>
         </nodify:GroupingNode.Header>
