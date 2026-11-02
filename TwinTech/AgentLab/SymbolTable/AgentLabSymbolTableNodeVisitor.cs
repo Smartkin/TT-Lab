@@ -1769,6 +1769,7 @@ internal class AgentLabSymbolTableNodeVisitor : NodeVisitor
 
         // Const types should be determined by this point
         var indexType = Visit(array.Index) as AgentLabSymbol;
+        CheckNoEnumValue(array.Index, indexType, $"the index of {array.Name}", "an integer", array.Token);
         AssertType(SymbolTable.Lookup(nameof(AgentLabToken.TokenType.IntegerType)), indexType, array.Index, array.Token);
         
         return arraySymbol.StorageType;

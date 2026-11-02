@@ -222,6 +222,8 @@ public class AgentLabCheckAndCompileTests
     [InlineData("AssignType = PLACE;", "PLACE is a value of Space, AssignType takes a value of AssignType", "PLACE")]
     [InlineData("MoveSpeed = PLACE;", "PLACE is a value of Space, MoveSpeed takes a float", "PLACE")]
     [InlineData("KeyIndex = PLACE;", "PLACE is a value of Space, KeyIndex takes an integer", "PLACE")]
+    [InlineData("MoveSpeed = InstanceFloat[PLACE];", "PLACE is a value of Space, the index of InstanceFloat takes an integer", "PLACE")]
+    [InlineData("MoveSpeed = InstanceFloat[CURRENT_SPACE];", "CURRENT_SPACE is a value of Space, the index of InstanceFloat takes an integer", "CURRENT_SPACE")]
     [InlineData("RefListIndex = PLACE;", "PLACE is a value of Space, RefListIndex takes an integer", "PLACE")]
     public void AnEnumsPlaceTakesItsOwnEnumsValues(string line, string message, string at)
     {
