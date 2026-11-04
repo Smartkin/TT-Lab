@@ -15,7 +15,9 @@ namespace TT_Lab.Views.Editors.Behaviour.Blueprint;
 /// <summary>
 /// The blueprint's minimap: every node, frame and note drawn as a rectangle of the canvas scaled into it with the part the canvas shows
 /// outlined, one control drawing them all (a control per item, Nodify's minimap, took most of the time opening a large graph). Pressing or
-/// dragging in it moves what the canvas shows there, the wheel zooms the canvas
+/// dragging in it moves what the canvas shows there, the wheel zooms the canvas. The outline is a child of its own: drawing every item again
+/// at each move of the canvas's view was a third of what a pan over the largest graph allocated, collections that paused the pan. The items
+/// are drawn again when they change or their mapping does (the view left their area)
 /// </summary>
 internal sealed class BlueprintMinimap : Control
 {
@@ -35,13 +37,21 @@ internal sealed class BlueprintMinimap : Control
     private static readonly IBrush NoteFill = new ImmutableSolidColorBrush(Color.FromRgb(0x4A, 0x45, 0x30));
 
     private readonly List<BlueprintItemViewModel> _followed = [];
+    private readonly Outline _outline = new() { IsHitTestVisible = false };
     private INotifyCollectionChanged? _collection;
     private bool _dragging;
+    // The area of every item (none until it's asked for again), and the area the items were last drawn mapped from
+    private Rect? _itemsArea;
+    private Rect? _drawnArea;
 
     static BlueprintMinimap()
     {
-        AffectsRender<BlueprintMinimap>(ViewportLocationProperty, ViewportSizeProperty);
         ClipToBoundsProperty.OverrideDefaultValue<BlueprintMinimap>(true);
+    }
+
+    public BlueprintMinimap()
+    {
+        VisualChildren.Add(_outline);
     }
 
     public IList<BlueprintItemViewModel>? Items
@@ -65,6 +75,11 @@ internal sealed class BlueprintMinimap : Control
     // A zoom of the canvas asked for by the wheel: the factor and the canvas's point it's about
     public event Action<double, Point>? Zoom;
 
+    // How many times the items were drawn, and the outline of what the canvas shows (the tests')
+    internal int ItemDraws { get; private set; }
+
+    internal Rect? ShownOutline => _outline.Shown;
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -75,6 +90,10 @@ internal sealed class BlueprintMinimap : Control
         else if (change.Property == IsVisibleProperty)
         {
             Follow(IsVisible ? Items : null);
+        }
+        else if (change.Property == ViewportLocationProperty || change.Property == ViewportSizeProperty || change.Property == BoundsProperty)
+        {
+            ShowViewport();
         }
     }
 
@@ -94,7 +113,10 @@ internal sealed class BlueprintMinimap : Control
     {
         var bounds = new Rect(Bounds.Size);
         context.DrawRectangle(Ground, Edge, bounds.Deflate(0.5));
-        if (Transform() is not { } transform)
+        var mapping = Transform();
+        _drawnArea = mapping?.Area;
+        ItemDraws++;
+        if (mapping is not { } transform)
         {
             return;
         }
@@ -115,8 +137,18 @@ internal sealed class BlueprintMinimap : Control
                     break;
             }
         }
+    }
 
-        context.DrawRectangle(null, Shown, transform.Map(new Rect(ViewportLocation, ViewportSize)));
+    // What the canvas shows outlined, the items drawn again when their mapping changes
+    private void ShowViewport()
+    {
+        var transform = Transform();
+        if (transform?.Area != _drawnArea)
+        {
+            InvalidateVisual();
+        }
+
+        _outline.Show(transform?.Map(new Rect(ViewportLocation, ViewportSize)));
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -188,16 +220,27 @@ internal sealed class BlueprintMinimap : Control
             return null;
         }
 
-        var area = new Rect(ViewportLocation, ViewportSize);
-        foreach (var item in _followed)
+        if (_itemsArea == null && _followed.Count > 0)
         {
-            area = area.Union(item.Bounds);
+            var items = _followed[0].Bounds;
+            foreach (var item in _followed)
+            {
+                items = items.Union(item.Bounds);
+            }
+
+            _itemsArea = items;
+        }
+
+        var area = new Rect(ViewportLocation, ViewportSize);
+        if (_itemsArea is { } itemsArea)
+        {
+            area = area.Union(itemsArea);
         }
 
         area = area.Inflate(AreaMargin);
         var scale = Math.Min(size.Width / area.Width, size.Height / area.Height);
         var offset = new Point((size.Width - area.Width * scale) / 2 - area.X * scale, (size.Height - area.Height * scale) / 2 - area.Y * scale);
-        return new Mapping(scale, offset);
+        return new Mapping(area, scale, offset);
     }
 
     // Every item of the canvas's list followed while the minimap shows, a change of where one is or how big drawing it again
@@ -215,9 +258,11 @@ internal sealed class BlueprintMinimap : Control
         }
 
         _followed.Clear();
+        _itemsArea = null;
         if (items == null || VisualRoot == null)
         {
             InvalidateVisual();
+            ShowViewport();
             return;
         }
 
@@ -234,6 +279,7 @@ internal sealed class BlueprintMinimap : Control
         }
 
         InvalidateVisual();
+        ShowViewport();
     }
 
     private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e) => Follow(Items);
@@ -242,11 +288,38 @@ internal sealed class BlueprintMinimap : Control
     {
         if (e.PropertyName is nameof(BlueprintItemViewModel.Location) or nameof(BlueprintItemViewModel.Size))
         {
+            _itemsArea = null;
             InvalidateVisual();
+            ShowViewport();
         }
     }
 
-    private readonly record struct Mapping(double Scale, Point Offset)
+    // The outline of what the canvas shows
+    private sealed class Outline : Control
+    {
+        internal Rect? Shown { get; private set; }
+
+        public void Show(Rect? shown)
+        {
+            if (shown == Shown)
+            {
+                return;
+            }
+
+            Shown = shown;
+            InvalidateVisual();
+        }
+
+        public override void Render(DrawingContext context)
+        {
+            if (Shown is { } shown)
+            {
+                context.DrawRectangle(null, BlueprintMinimap.Shown, shown);
+            }
+        }
+    }
+
+    private readonly record struct Mapping(Rect Area, double Scale, Point Offset)
     {
         public Rect Map(Rect rect) => new(rect.X * Scale + Offset.X, rect.Y * Scale + Offset.Y, Math.Max(1, rect.Width * Scale), Math.Max(1, rect.Height * Scale));
 

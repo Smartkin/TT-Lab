@@ -705,6 +705,75 @@ public sealed class BlueprintViewTests(ITestOutputHelper output) : IDisposable
     // What Avalonia's compositor goes over every frame (every visual of the window, hidden ones too) stays what the canvas shows while it pans
     // across a graph of the game's largest size whose every node's view is made: a made view farther from what the canvas shows than half of
     // it around is taken out of the canvas, and put back before the canvas comes to it, the same view
+    // The minimap draws its items again only when they change or their mapping does (the view left their area): moving the view within it only
+    // moves the outline, drawing every item at every move of a pan was a third of what the pan allocated
+    [AvaloniaFact]
+    public void PanningMovesTheMinimapsOutlineAlone()
+    {
+        var script = Sized(59, 173, 28);
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var view = _editors.Show(editor, BehaviourEditorMode.Blueprint, 1600, 1000);
+        var canvas = editor.Blueprint!;
+        canvas.ShowsMinimap = true;
+        var minimap = view.Blueprint.Minimap;
+        var canvasView = view.Blueprint.Editor;
+        var graph = canvas.Nodes.Select(node => node.Bounds).Aggregate((all, bounds) => all.Union(bounds));
+        canvasView.ViewportLocation = new Point(graph.Center.X - canvasView.ViewportSize.Width / 2, graph.Center.Y - canvasView.ViewportSize.Height / 2);
+        Render();
+        var draws = minimap.ItemDraws;
+        Assert.True(draws > 0, "The minimap drew nothing");
+        for (var i = 0; i < 5; i++)
+        {
+            var outline = minimap.ShownOutline;
+            canvasView.ViewportLocation += new Vector(40, 25);
+            Render();
+            Assert.NotEqual(outline, minimap.ShownOutline);
+        }
+
+        Assert.Equal(draws, minimap.ItemDraws);
+
+        canvasView.ViewportLocation = new Point(graph.Right + 5000, graph.Bottom + 5000);
+        Render();
+        Assert.True(minimap.ItemDraws > draws, "The view leaving the items' area didn't draw them again at their new scale");
+    }
+
+    // The views the idle making made are collected once every one is made and the canvas is left alone: the Server GC TT Lab runs with promoted
+    // them all at its next collection, a fifth of a second's pause in the middle of a pan. A pan going on puts it off
+    [AvaloniaFact]
+    public async Task TheViewsMadeWhileIdleAreCollectedWhileTheCanvasIsLeftAlone()
+    {
+        var script = Sized(59, 173, 28);
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var view = _editors.Show(editor, BehaviourEditorMode.Blueprint, 1600, 1000);
+        var blueprint = view.Blueprint;
+        WaitFor(() => Nodes(view).All(node => node.IsMade), "The idle making didn't make every view");
+
+        // Held through a pan, nothing's collected. Waited for awaiting: a dispatcher timer only ticks while the dispatcher runs
+        var place = _editors.EmptyPlace(view, 80, 60);
+        _editors.Window.MouseMove(place);
+        _editors.Window.MouseDown(place, MouseButton.Right);
+        _editors.Window.MouseMove(place + new Vector(30, 20), RawInputModifiers.RightMouseButton);
+        var held = Stopwatch.StartNew();
+        while (held.Elapsed < TimeSpan.FromSeconds(2))
+        {
+            Render();
+            await Task.Delay(20);
+        }
+
+        Assert.Equal(0, blueprint.Settles);
+
+        _editors.Window.MouseUp(place + new Vector(30, 20), MouseButton.Right);
+        var left = Stopwatch.StartNew();
+        while (blueprint.Settles == 0)
+        {
+            Assert.True(left.Elapsed < TimeSpan.FromSeconds(10), "The views made while idle weren't collected once the canvas was left alone");
+            Render();
+            await Task.Delay(20);
+        }
+
+        Assert.Equal(1, blueprint.Settles);
+    }
+
     [AvaloniaFact]
     public void MadeViewsFarFromWhatTheCanvasShowsLeaveIt()
     {
