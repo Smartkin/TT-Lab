@@ -213,6 +213,32 @@ public sealed class BlueprintStructureEditTests : IDisposable
         Assert.Equal(BehaviourGraphData.LayoutOf(Walk), session.Layout);
     }
 
+    // A frame's resize thumb is a grip of lines drawn in its bottom right corner, no letter of a font (Nodify's theme writes a "p" of Marlett,
+    // a font of Windows, which other systems show as a "p"), and dragged it resizes the frame
+    [AvaloniaFact]
+    public void AFramesResizeGripIsDrawnInItsCorner()
+    {
+        var (document, editor) = Editors.Open(Walk, BehaviourGraphData.LayoutOf(Walk) with { Groups = [new BlueprintGroup("frame", "Patrol", -800, -600, 420, 320)] });
+        var (_, session, view, canvas) = Show(document, editor);
+        var frame = Assert.Single(canvas.Frames);
+        ShowArea(view, frame.Bounds);
+        var thumb = Within<Thumb>(view, frame, control => control.Name == "PART_ResizeThumb");
+        Assert.True(thumb.IsVisible);
+        Assert.Empty(thumb.GetVisualDescendants().OfType<TextBlock>());
+        var grip = Assert.Single(thumb.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>());
+        Assert.True(grip.Data!.Bounds is { Width: > 8, Height: > 8 }, $"The grip is drawn {grip.Data.Bounds}");
+        var corner = Editors.WindowBounds(Within<GroupingNode>(view, frame)).BottomRight;
+        var drawn = Editors.WindowBounds(grip);
+        Assert.InRange(corner.X - drawn.Right, 0, 8);
+        Assert.InRange(corner.Y - drawn.Bottom, 0, 8);
+
+        var size = frame.Size;
+        Editors.Drag(thumb, new Vector(64, 48));
+        Assert.Equal("Resized frame Patrol", document.History.Current.Description);
+        Assert.True(frame.Size.Width > size.Width && frame.Size.Height > size.Height, $"The frame is {frame.Size}, it was {size}");
+        Assert.Equal(frame.ToGroup(), Assert.Single(session.Layout!.Groups));
+    }
+
     // Saving writes the script into the graph's .lab and its layout into its .blab, what the session has
     [AvaloniaFact]
     public void SavingWritesTheScriptAndItsLayout()

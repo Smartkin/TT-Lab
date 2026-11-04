@@ -154,14 +154,18 @@ public sealed class BlueprintPointerTests : IDisposable
     {
         var (view, canvas) = Show();
         var editor = view.Blueprint.Editor;
-        var box = EditorOf(view, Node(canvas, "command:Idle/1/0").PinNamed(BlueprintGraph.ArgumentPin(1))!).Box!;
+        var animation = Node(canvas, "command:Idle/1/0");
+        var box = EditorOf(view, animation.PinNamed(BlueprintGraph.ArgumentPin(1))!).Box!;
         foreach (var (where, place) in Places(view, canvas))
         {
             foreach (var button in new[] { MouseButton.Right, MouseButton.Middle })
             {
-                var from = place();
+                // Typed in, its node stays in the canvas wherever the canvas goes
+                Reveal(view, animation);
                 box.Focus();
                 Render();
+                Assert.True(box.IsFocused);
+                var from = place();
                 Assert.True(box.IsFocused);
                 var before = editor.ViewportLocation;
                 var by = new Vector(60, 40);

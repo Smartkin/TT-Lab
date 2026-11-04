@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using TT_Lab.ViewModels.Editors.Behaviour.Blueprint;
@@ -13,6 +15,14 @@ internal partial class GroupFrameView : UserControl
     public GroupFrameView()
     {
         InitializeComponent();
+        // Nodify's template sets its thumb's template as the part's own value, which no style of ours takes the place of
+        Frame.TemplateApplied += (_, e) =>
+        {
+            if (e.NameScope.Find<Thumb>("PART_ResizeThumb") is { } thumb)
+            {
+                thumb.Template = (IControlTemplate)Resources["ResizeGrip"]!;
+            }
+        };
         Title.DoubleTapped += (_, _) => _frame?.StartRenaming();
         RenameBox.AddHandler(KeyDownEvent, OnRenameKeyDown, RoutingStrategies.Tunnel);
         RenameBox.LostFocus += (_, _) =>

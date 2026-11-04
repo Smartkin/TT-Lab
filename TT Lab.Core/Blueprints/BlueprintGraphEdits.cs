@@ -214,6 +214,12 @@ internal static class BlueprintGraphEdits
             throw new AgentLabEditException($"{pin.Label} takes no value");
         }
 
+        // A tagged literal const's number, written in its tag
+        if (pin.Tag is { } tag)
+        {
+            value = TaggedLiterals.Write(tag, value ?? string.Empty, pin.Label, out var why) ?? throw new AgentLabEditException(why!);
+        }
+
         return node.IsLoose
             ? LooseEdit(graph, node, script => BehaviourEdits.SetValue(script, site, value), description)
             : Script(graph, BehaviourEdits.SetValue(graph.Script, site, value), description);
@@ -424,7 +430,9 @@ internal static class BlueprintGraphEdits
                     break;
                 case BlueprintNodeKind.Const:
                     var name = BehaviourEdits.NewConstName(script, node.Title, graph.Definitions.ActionDefinitionsFile);
-                    Then(BehaviourEdits.AddConst(script, name, node.Pins[0].Value!, graph.Definitions.ActionDefinitionsFile));
+                    // As it's written, a tagged literal with its tag
+                    var written = graph.Script.Behaviour!.FindConst(node.Title)!.ValueText;
+                    Then(BehaviourEdits.AddConst(script, name, written, graph.Definitions.ActionDefinitionsFile));
                     layout = layout.WithPosition(BlueprintNodeKey.Const(name), Moved(node));
                     break;
             }

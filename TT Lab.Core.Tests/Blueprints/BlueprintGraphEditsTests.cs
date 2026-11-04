@@ -203,6 +203,54 @@ public sealed class BlueprintGraphEditsTests
         Assert.Null(graph.CanWire(Out(BlueprintNodeKey.Const("SPEED")), Pin(Command("Idle", 1, 0), "arg:1")));
     }
 
+    // A const of a tagged literal (Angle(x), Float(x), Int(x)) shows and takes its number alone, an angle's in degrees, checked like a tagged
+    // argument's number, and the script keeps the literal: typed into it, made of a tagged angle argument, a new angle const's, a copy's. Its
+    // type and wiring stay its tag's
+    [Fact]
+    public void ATaggedConstsValueIsItsNumber()
+    {
+        var text = BlueprintScripts.Graph
+            .Replace("   const COUNT = 3;\n", "   const COUNT = 3;\n   const TURN = Angle(90.0);\n   const TAGGED = Float(1.5);\n   const COUNTED = Int(2);\n")
+            .Replace("         NextKey();\n         execute Walk;", "         NextKey();\n         SetCamera({}, 30.0, 0.0);\n         execute Walk;");
+        var graph = BlueprintGraph.Of(BlueprintScripts.Parse(text));
+        BlueprintPin ValuePin(BlueprintGraph of, string name) => of.Pin(Pin(BlueprintNodeKey.Const(name), BlueprintGraph.ConstValue))!;
+        string Written(BlueprintEdit edit, BlueprintGraph of, string name) => edit.ScriptAfter(of).Behaviour!.FindConst(name)!.ValueText;
+
+        Assert.Equal(("90.0", "Angle", BlueprintPinEditor.Number), (ValuePin(graph, "TURN").Value, ValuePin(graph, "TURN").Tag, ValuePin(graph, "TURN").Editor));
+        Assert.Equal(("1.5", "Float"), (ValuePin(graph, "TAGGED").Value, ValuePin(graph, "TAGGED").Tag));
+        Assert.Equal(("2", "Int"), (ValuePin(graph, "COUNTED").Value, ValuePin(graph, "COUNTED").Tag));
+        Assert.Equal(("2.5", null), (ValuePin(graph, "SPEED").Value, ValuePin(graph, "SPEED").Tag));
+        Assert.StartsWith("In degrees", ValuePin(graph, "TURN").Description);
+
+        var turn = ValuePin(graph, "TURN").Key;
+        Assert.Equal("Angle(45.0)", Written(SetValue(graph, turn, "45"), graph, "TURN"));
+        Assert.Equal("Angle(-12.5)", Written(SetValue(graph, turn, " -12.5 "), graph, "TURN"));
+        Assert.Equal("Value takes a number of degrees, not ninety", Assert.Throws<AgentLabEditException>(() => SetValue(graph, turn, "ninety")).Message);
+        Assert.Equal("Value takes a number of degrees, not Angle(45.0)", Assert.Throws<AgentLabEditException>(() => SetValue(graph, turn, "Angle(45.0)")).Message);
+        Assert.Equal("Value needs a value", Assert.Throws<AgentLabEditException>(() => SetValue(graph, turn, "")).Message);
+        Assert.Equal("Float(0.25)", Written(SetValue(graph, ValuePin(graph, "TAGGED").Key, ".25"), graph, "TAGGED"));
+        Assert.Equal("Int(16)", Written(SetValue(graph, ValuePin(graph, "COUNTED").Key, "0x10"), graph, "COUNTED"));
+        Assert.Equal("Value takes -268435456 to 268435455, not 268435456",
+            Assert.Throws<AgentLabEditException>(() => SetValue(graph, ValuePin(graph, "COUNTED").Key, "268435456")).Message);
+        Assert.Equal("Value takes an integer, not 1.5", Assert.Throws<AgentLabEditException>(() => SetValue(graph, ValuePin(graph, "COUNTED").Key, "1.5")).Message);
+
+        // A tagged angle wires only into a tagged angle argument, the type and wiring of before
+        var output = graph.Pin(Out(BlueprintNodeKey.Const("TURN")))!;
+        Assert.Equal((new BlueprintPinType(BlueprintPinKind.Angle), true), (output.Type, output.IsTagged));
+        var pitch = Pin(Command("Idle", 1, 2), BlueprintGraph.ArgumentPin(1));
+        Assert.Null(graph.CanWire(output.Key, pitch));
+        Assert.Contains("SetCamera({}, TURN, 0.0);", Wire(graph, output.Key, pitch).ScriptAfter(graph).Text);
+
+        // Made of a tagged angle argument, a new angle const, a copy: the literal written, the number shown
+        var made = MakeConstant(graph, pitch);
+        Assert.Equal("Angle(30.0)", Written(made, graph, "PITCH"));
+        Assert.Equal(("30.0", "Angle"), (ValuePin(made.GraphAfter(graph), "PITCH").Value, ValuePin(made.GraphAfter(graph), "PITCH").Tag));
+        var added = AddConst(graph, new BlueprintPinType(BlueprintPinKind.Angle), default);
+        Assert.Equal("Angle(0.0)", Written(added, graph, "ANGLE"));
+        Assert.Equal("0.0", ValuePin(added.GraphAfter(graph), "ANGLE").Value);
+        Assert.Equal("Angle(90.0)", Written(Duplicate(graph, [BlueprintNodeKey.Const("TURN")]), graph, "TURN_2"));
+    }
+
     // Where a const doesn't go the code, the edits and the canvas say so in the same words: each describes its own kinds (the compiler's
     // types, the edits' value kinds, the pins' types), which have to keep in step
     [Theory]

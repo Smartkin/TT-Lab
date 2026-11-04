@@ -4,7 +4,17 @@
              xmlns:blueprint="clr-namespace:TT_Lab.ViewModels.Editors.Behaviour.Blueprint"
              x:DataType="blueprint:GroupFrameViewModel"
              x:Class="TT_Lab.Views.Editors.Behaviour.Blueprint.GroupFrameView" x:ClassModifier="internal">
-    <!-- Dragged by its header it moves the nodes within it, Nodify's resize thumb resizes it -->
+    <UserControl.Resources>
+        <!-- The resize thumb's grip, three diagonal lines in the corner: Nodify's theme writes a "p" of Marlett, a font of Windows, which other
+             systems show as a "p" -->
+        <ControlTemplate x:Key="ResizeGrip" TargetType="Thumb">
+            <Border x:Name="Grip" Width="20" Height="20" Background="Transparent" Cursor="BottomRightCorner">
+                <Path Data="M 11,1 L 1,11 M 11,5 L 5,11 M 11,9 L 9,11" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5"
+                      StrokeLineCap="Round" Opacity="0.8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,3,3"/>
+            </Border>
+        </ControlTemplate>
+    </UserControl.Resources>
+    <!-- Dragged by its header it moves the nodes within it, its thumb's grip in the bottom right corner resizes it -->
     <nodify:GroupingNode x:Name="Frame" ActualSize="{Binding Size, Mode=TwoWay}" CanResize="{Binding IsEditable}"
                          ResizeCompletedCommand="{Binding ResizedCommand}">
         <nodify:GroupingNode.Header>
