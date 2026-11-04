@@ -299,7 +299,10 @@ internal sealed class BlueprintEditors : IDisposable
         }
 
         _window.Show();
-        return _window.GetVisualDescendants().OfType<BehaviourEditorView>().Single();
+        var view = _window.GetVisualDescendants().OfType<BehaviourEditorView>().Single();
+        // A right click's menu opens as its button is let go of: the clicks of the tests come one after the other within any bounce window
+        view.Blueprint.BounceWindow = TimeSpan.Zero;
+        return view;
     }
 
     public static IEnumerable<ItemContainer> Containers(Visual view) => view.GetVisualDescendants().OfType<ItemContainer>();

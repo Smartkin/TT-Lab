@@ -286,6 +286,84 @@ public sealed class BlueprintPointerTests : IDisposable
         Assert.Same(shown, view.Blueprint.Menu);
     }
 
+    // A mouse switch that bounces lets go of its button for a moment while it's held, the X server handing TT Lab a release and a press: a press
+    // of the button coming back within the bounce window (by the events' times) is the same press. A right press that bounced before it moved
+    // opens no menu and pans once it moves, a pan that bounced carries on without the threshold again, and a click's menu opens once the window
+    // passed without the button coming back. Waited for awaiting: a dispatcher timer only ticks while the dispatcher runs
+    [AvaloniaFact]
+    public async Task ABouncingButtonIsOnePress()
+    {
+        var (view, canvas) = Show();
+        var blueprint = view.Blueprint;
+        blueprint.BounceWindow = BlueprintView.DefaultBounceWindow;
+        var editor = blueprint.Editor;
+        var animation = Node(canvas, "command:Idle/1/0");
+        Reveal(view, animation);
+        var from = _editors.NodePlace(view, animation);
+        var held = RawInputModifiers.RightMouseButton;
+
+        // Bounced as it was pressed, then dragged
+        var before = editor.ViewportLocation;
+        _editors.Window.MouseMove(from);
+        Render();
+        _editors.Window.MouseDown(from, MouseButton.Right);
+        _editors.Window.MouseUp(from, MouseButton.Right);
+        _editors.Window.MouseDown(from, MouseButton.Right);
+        await PastTheWindow();
+        Assert.Null(blueprint.Menu);
+        _editors.Window.MouseMove(from + new Vector(15, 10), held);
+        _editors.Window.MouseMove(from + new Vector(60, 40), held);
+        _editors.Window.MouseUp(from + new Vector(60, 40), MouseButton.Right);
+        await PastTheWindow();
+        AssertPanned(view, before, new Vector(60, 40), "A drag whose press bounced");
+        Assert.Null(blueprint.Menu);
+
+        // Bounced in a pan, the pointer moving on while the button was let go of and less than the threshold after it came back
+        Reveal(view, animation);
+        from = _editors.NodePlace(view, animation);
+        before = editor.ViewportLocation;
+        _editors.Window.MouseMove(from);
+        Render();
+        _editors.Window.MouseDown(from, MouseButton.Right);
+        _editors.Window.MouseMove(from + new Vector(30, 20), held);
+        _editors.Window.MouseUp(from + new Vector(30, 20), MouseButton.Right);
+        _editors.Window.MouseMove(from + new Vector(33, 22));
+        _editors.Window.MouseDown(from + new Vector(33, 22), MouseButton.Right);
+        _editors.Window.MouseMove(from + new Vector(40, 26), held);
+        _editors.Window.MouseUp(from + new Vector(40, 26), MouseButton.Right);
+        await PastTheWindow();
+        AssertPanned(view, before, new Vector(40, 26), "A pan whose button bounced");
+        Assert.Null(blueprint.Menu);
+
+        // A click: no menu as it's let go of, the menu of what it's on once the window passed
+        Reveal(view, animation);
+        from = _editors.NodePlace(view, animation);
+        _editors.Window.MouseMove(from);
+        Render();
+        _editors.Window.MouseDown(from, MouseButton.Right);
+        _editors.Window.MouseUp(from, MouseButton.Right);
+        Assert.Null(blueprint.Menu);
+        for (var waited = 0; blueprint.Menu == null && waited < 250; waited++)
+        {
+            Render();
+            await Task.Delay(20);
+        }
+
+        ItemOf(Assert.IsType<ContextMenu>(blueprint.Menu), "Replace with...");
+        Assert.True(animation.IsSelected);
+
+        async Task PastTheWindow()
+        {
+            for (var waited = TimeSpan.Zero; waited < BlueprintView.DefaultBounceWindow * 3; waited += TimeSpan.FromMilliseconds(20))
+            {
+                Render();
+                await Task.Delay(20);
+            }
+
+            Render();
+        }
+    }
+
     // A pan whose pointer the canvas lost (a dialog opening mid-drag, the system taking the pointer) leaves the pointer alone: the moves go on
     // to what they're over and the next press starts afresh, a node dragging, its release (should it still come) opening nothing
     [AvaloniaFact]
