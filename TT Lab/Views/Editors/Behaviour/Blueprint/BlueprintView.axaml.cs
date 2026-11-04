@@ -36,14 +36,6 @@ internal partial class BlueprintView : UserControl
     // Zoomed out further, a node's text is too small to read: the nodes coming into view are left to the idle making, drawn as boxes until
     // then (made at once, every node of a large graph framed whole took seconds)
     private const double LeastMakingZoom = 0.3;
-    // A mouse switch that bounces lets go of its button for a moment while it's held: the X server hands TT Lab a release and a press of the
-    // button a few to tens of milliseconds apart, past what libinput's debouncing (12 and 25 ms) takes out. A press of the button a gesture
-    // was let go of that comes within this long of the release, by the events' own times, is the same gesture going on: a pan carries on,
-    // a right click's menu waits for it. A bounce let go of a right press before it moved opened the menu as the button was pressed, and one
-    // in a pan stopped it until the pointer went past the threshold again
-    internal static readonly TimeSpan DefaultBounceWindow = TimeSpan.FromMilliseconds(60);
-    // A press of the button coming back after the window but this soon is logged too, to tell how long a switch's bounces are
-    private const ulong LateBounceMs = 250;
     // How far around what the canvas shows a made node's view is put back in it (a quarter of the view each way) and how far out it's taken
     // out of it (half of the view): between them a view stays as it is, so a pan going back and forth doesn't take it out and put it back
     private const double ShowAround = 0.25;
@@ -66,12 +58,8 @@ internal partial class BlueprintView : UserControl
     private bool _makingLater;
     // The canvas opened on its home (the behaviour's node and the state it starts in) once it got its size
     private bool _homeShown;
-    // The right or middle button held down on the canvas: a pan once it moves past Nodify's threshold, else a click. Let go of, it waits for
-    // its button to come back (a bouncing switch) until the bounce window passes (EndGesture)
+    // The right or middle button held down on the canvas: a pan once it moves past Nodify's threshold, else a click
     private PanGesture? _pan;
-    private DispatcherTimer? _letGo;
-    // The button a gesture was let go of last and when, by the X server's clock (LateBounceMs)
-    private (MouseButton Button, ulong At)? _lastLetGo;
     // The pointer pressed or moved over the canvas last, and what the menu open last was opened on: a view holding either stays in the canvas
     private IPointer? _pointer;
     private Control? _menuAnchor;
@@ -128,14 +116,9 @@ internal partial class BlueprintView : UserControl
         AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel, true);
         AddHandler(PointerMovedEvent, OnPointerMoved, RoutingStrategies.Tunnel, true);
         AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Tunnel, true);
-        // A gesture's release lets the pointer go itself, a gesture let go of waits for its button (EndGesture)
         Editor.PointerCaptureLost += (_, _) =>
         {
-            if (_pan is { IsLetGo: false } held)
-            {
-                held.GiveUp();
-            }
-
+            _pan?.GiveUp();
             HoldHitTests(false);
         };
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
@@ -152,9 +135,6 @@ internal partial class BlueprintView : UserControl
 
     // The context menu open last, which the tests click through
     internal ContextMenu? Menu { get; private set; }
-
-    // How long a gesture let go of waits for its button to come back (the tests' is none, but where they test it)
-    internal TimeSpan BounceWindow { get; set; } = DefaultBounceWindow;
 
     // How many times the views the idle making made were collected (Settle; the tests')
     internal int Settles { get; private set; }
@@ -581,17 +561,6 @@ internal partial class BlueprintView : UserControl
         var point = e.GetCurrentPoint(this);
         _pointer = e.Pointer;
         _lastInput = Stopwatch.GetTimestamp();
-        if (_pan is { IsLetGo: true } letGo)
-        {
-            if (ComesBack(letGo, e, point.Properties))
-            {
-                return;
-            }
-
-            EndGesture();
-        }
-
-        LogLateBounce(e, point.Properties);
         ForgetStaleCapture(point.Properties);
         // A gesture given up waited for its button's release, which may never come: a press starts afresh
         if (_pan is { IsGivenUp: true })
@@ -626,71 +595,32 @@ internal partial class BlueprintView : UserControl
     // it started. The canvas holds the pointer, so the wheel still zooms during a pan and Nodify's own pan never starts
     private bool StartPan(PointerPressedEventArgs e, PointerPointProperties properties, IInputElement? focused)
     {
-        var button = PanButtonOf(properties);
+        var button = properties.PointerUpdateKind switch
+        {
+            PointerUpdateKind.RightButtonPressed => MouseButton.Right,
+            PointerUpdateKind.MiddleButtonPressed => MouseButton.Middle,
+            _ => MouseButton.None
+        };
         if (_canvas == null || button == MouseButton.None || e.Handled || ButtonsHeld(properties) != 1 || e.Source is not Visual source ||
             (source != Editor && !Editor.IsVisualAncestorOf(source)))
         {
             return false;
         }
 
-        _pan = new PanGesture(e.Pointer, button, e.GetPosition(this), e.Timestamp, source,
-            focused is TextBox box && IsWithin(source, box) ? box : null);
+        _pan = new PanGesture(e.Pointer, button, e.GetPosition(this), source, focused is TextBox box && IsWithin(source, box) ? box : null);
         e.Pointer.Capture(Editor);
         e.Handled = true;
         return true;
     }
 
-    private static MouseButton PanButtonOf(PointerPointProperties properties) => properties.PointerUpdateKind switch
-    {
-        PointerUpdateKind.RightButtonPressed => MouseButton.Right,
-        PointerUpdateKind.MiddleButtonPressed => MouseButton.Middle,
-        _ => MouseButton.None
-    };
-
-    // The button of a gesture let go of pressed again within the bounce window: the gesture goes on as if it was never let go of (its switch
-    // bounced), the canvas holding the pointer again and taking the press. What the pointer moved meanwhile the next move of a pan catches up
-    private bool ComesBack(PanGesture pan, PointerPressedEventArgs e, PointerPointProperties properties)
-    {
-        if (pan.LetGoBy is not { } release || e.Pointer != pan.Pointer || PanButtonOf(properties) != pan.Button || ButtonsHeld(properties) != 1 ||
-            e.Timestamp < release.Timestamp || TimeSpan.FromMilliseconds(e.Timestamp - release.Timestamp) > BounceWindow)
-        {
-            return false;
-        }
-
-        Log.WriteLine($"Blueprint canvas: the {pan.Button} button was let go of {release.Timestamp - pan.PressedTime} ms into its press and pressed " +
-                      $"again {e.Timestamp - release.Timestamp} ms later, taken as the same press (its switch bouncing)", Log.LogType.Trace);
-        _letGo?.Stop();
-        pan.GoOn();
-        e.Pointer.Capture(Editor);
-        e.Handled = true;
-        return true;
-    }
-
-    // A press of the button a gesture was let go of coming back after the bounce window, but soon after
-    private void LogLateBounce(PointerPressedEventArgs e, PointerPointProperties properties)
-    {
-        if (_lastLetGo is not { } last)
-        {
-            return;
-        }
-
-        _lastLetGo = null;
-        if (PanButtonOf(properties) == last.Button && e.Timestamp >= last.At && e.Timestamp - last.At <= LateBounceMs)
-        {
-            Log.WriteLine($"Blueprint canvas: the {last.Button} button was pressed again {e.Timestamp - last.At} ms after it was let go of, a press " +
-                          $"of its own (the bounce window is {BounceWindow.TotalMilliseconds} ms)", Log.LogType.Trace);
-        }
-    }
-
-    // A pan's moves are its own while the canvas holds the pointer; once it lost it they go to what they're over, and so do the moves after
-    // its button was let go of: should the button come back (ComesBack), the pan's next move catches them up. A mouse reports its moves
+    // A pan's moves are its own while the canvas holds the pointer; once it lost it they go to what they're over. A mouse reports its moves
     // faster than frames come (up to 1000 a second), and every move of the view has Nodify make its transforms again and the canvas go over
     // its nodes and wires, so the view moves once a frame by the moves since (ApplyPan), and a pan's moves aren't hit-tested (HoldHitTests)
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
         _pointer = e.Pointer;
         _lastInput = Stopwatch.GetTimestamp();
-        if (_pan is not { IsGivenUp: false, IsLetGo: false } pan || e.Pointer != pan.Pointer)
+        if (_pan is not { IsGivenUp: false } pan || e.Pointer != pan.Pointer)
         {
             SnapDrags(e.KeyModifiers.HasFlag(KeyModifiers.Control));
             return;
@@ -759,68 +689,35 @@ internal partial class BlueprintView : UserControl
         }
     }
 
-    // The right or middle button let go of: the gesture ends once the bounce window passed without the button coming back (EndGesture)
+    // The right or middle button let go of: a pan ends, a click of the right opens the menu of what it's on (the pin, body's head, row, node,
+    // wire, frame, note or the canvas, picking a node, frame or note that isn't, as Nodify's containers did), a text box being typed in its own
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         _lastInput = Stopwatch.GetTimestamp();
-        if (_pan is not { IsLetGo: false } pan || e.Pointer != pan.Pointer || e.InitialPressMouseButton != pan.Button)
-        {
-            return;
-        }
-
-        e.Handled = true;
-        // What it moved since the last frame
-        MoveView(pan);
-        HoldHitTests(false);
-        pan.LetGo(e);
-        if (pan.IsGivenUp || BounceWindow <= TimeSpan.Zero)
-        {
-            EndGesture();
-            return;
-        }
-
-        if (_letGo == null)
-        {
-            // Below the input's priority: a press of the button waiting to be handled comes first
-            _letGo = new DispatcherTimer(DispatcherPriority.Background);
-            _letGo.Tick += (_, _) => EndGesture();
-        }
-
-        _letGo.Interval = BounceWindow;
-        _letGo.Stop();
-        _letGo.Start();
-    }
-
-    // The gesture let go of ends: a pan is over, a right click opens the menu of what it was pressed on (the pin, body's head, row, node, wire,
-    // frame, note or the canvas, picking a node, frame or note that isn't, as Nodify's containers did), a text box being typed in its own
-    private void EndGesture()
-    {
-        _letGo?.Stop();
-        if (_pan is not { LetGoBy: { } release } pan)
+        if (_pan is not { } pan || e.Pointer != pan.Pointer || e.InitialPressMouseButton != pan.Button)
         {
             return;
         }
 
         _pan = null;
-        _lastLetGo = (pan.Button, release.Timestamp);
-        if (pan.IsPanning || pan.IsGivenUp || pan.Button != MouseButton.Right || _canvas == null || VisualRoot == null)
+        e.Handled = true;
+        // What it moved since the last frame
+        MoveView(pan);
+        HoldHitTests(false);
+        if (pan.IsPanning || pan.IsGivenUp || pan.Button != MouseButton.Right || _canvas == null)
         {
             return;
         }
 
         if (pan.TypedIn is { } box)
         {
-            if (TopLevel.GetTopLevel(box) != null)
-            {
-                box.RaiseEvent(new ContextRequestedEventArgs(release));
-            }
-
+            box.RaiseEvent(new ContextRequestedEventArgs(e));
             return;
         }
 
         var target = TargetOf(pan.Source);
         _canvas.PickForMenu(target);
-        OpenMenu(_canvas.MenuFor(target, Editor.GetLocationInsideEditor(release.GetPosition(Editor), Editor)), pan.Source as Control ?? Editor);
+        OpenMenu(_canvas.MenuFor(target, Editor.GetLocationInsideEditor(e.GetPosition(Editor), Editor)), pan.Source as Control ?? Editor);
     }
 
     // Nodify's editor keeps the press's capture to itself while one of its parts holds the pointer (IsMouseCaptureWithin), which only that
@@ -1001,11 +898,10 @@ internal partial class BlueprintView : UserControl
         private Point _last;
         private Point _at;
 
-        public PanGesture(IPointer pointer, MouseButton button, Point pressedAt, ulong pressedTime, Visual source, TextBox? typedIn)
+        public PanGesture(IPointer pointer, MouseButton button, Point pressedAt, Visual source, TextBox? typedIn)
         {
             Pointer = pointer;
             Button = button;
-            PressedTime = pressedTime;
             Source = source;
             TypedIn = typedIn;
             _pressedAt = pressedAt;
@@ -1016,18 +912,6 @@ internal partial class BlueprintView : UserControl
         public IPointer Pointer { get; }
 
         public MouseButton Button { get; }
-
-        // When the button was pressed, by the X server's clock
-        public ulong PressedTime { get; }
-
-        // The release of its button, while the gesture waits for the button to come back (a bouncing switch)
-        public PointerReleasedEventArgs? LetGoBy { get; private set; }
-
-        public bool IsLetGo => LetGoBy != null;
-
-        public void LetGo(PointerReleasedEventArgs release) => LetGoBy = release;
-
-        public void GoOn() => LetGoBy = null;
 
         public Visual Source { get; }
 
