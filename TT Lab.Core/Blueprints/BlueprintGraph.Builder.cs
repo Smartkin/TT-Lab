@@ -192,10 +192,13 @@ internal sealed partial class BlueprintGraph
             var type = _consts[constant.Name];
             var site = ValueSite.OfConst(constant.Name);
             var slot = ValueSites.SlotOf(script, site)!;
+            // A tagged literal's number alone, as a tagged argument's is shown, the script keeping its tag
+            var tagged = TaggedLiterals.TryRead(constant.ValueText, out var tag, out var number);
             var value = new BlueprintPin
             {
                 Key = new BlueprintPinKey(key, ConstValue), Label = "Value", Direction = BlueprintPinDirection.In, Type = type, Editor = EditorOf(type),
-                Site = site, Slot = slot, Value = constant.ValueText, WhyNoConstants = slot.WhyNoConstants, Choices = Choices(type)
+                Site = site, Slot = slot, Value = tagged ? number : constant.ValueText, Tag = tagged ? tag : null,
+                Description = tagged ? TaggedLiterals.Describe(tag) : null, WhyNoConstants = slot.WhyNoConstants, Choices = Choices(type)
             };
             return new BlueprintNode
             {

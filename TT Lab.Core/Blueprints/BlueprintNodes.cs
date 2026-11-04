@@ -103,8 +103,10 @@ internal sealed class BlueprintPin
     public string? Description { get; init; }
     public ValueSite? Site { get; init; }
     public ValueSlot? Slot { get; init; }
-    // As the script has it written, null for nothing written
+    // As the script has it written, null for nothing written; a tagged literal const's value its number alone (Tag)
     public string? Value { get; init; }
+    // A const's value of a tagged literal (Float(x), Int(x), Angle(x)): the tag the script writes the number in (TaggedLiterals)
+    public string? Tag { get; init; }
     // What a new node has there (null: nothing written)
     public string? NewValue { get; init; }
     public IReadOnlyList<string> Choices { get; init; } = [];

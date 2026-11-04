@@ -695,6 +695,45 @@ public sealed class BlueprintNodeEditTests : IDisposable
         Assert.True(speed.ShowsEditor);
     }
 
+    // A tagged angle argument made a const: its node's value box shows and takes the number of degrees alone, like the argument's box, checked
+    // as it's typed (what doesn't read never committed), and the script keeps writing Angle(value)
+    [AvaloniaFact]
+    public void AnAngleConstShowsAndTakesItsDegrees()
+    {
+        var script = Script.Replace("         NextKey();\n", "         NextKey();\n         SetCamera({}, 30.0, 0.0);\n");
+        var (document, session, view, canvas) = Show(script);
+        var pitch = Pin(canvas, "command:Idle/0/2", BlueprintGraph.ArgumentPin(1));
+        Reveal(view, pitch.Node);
+        Assert.Equal("30.0", EditorOf(view, pitch).Box!.Text);
+
+        Choose(_editors.RightClick(view, ConnectorOf(view, pitch)), "Make a constant");
+        Assert.Contains("   const PITCH = Angle(30.0);\n", session.Text);
+        Assert.Contains("SetCamera({}, PITCH, 0.0);", session.Text);
+        var value = Node(canvas, "const:PITCH").PinNamed(BlueprintGraph.ConstValue)!;
+        Reveal(view, value.Node);
+        Assert.False(value.CanBeProperty);
+        Assert.StartsWith("Angle: In degrees", value.ToolTip);
+        var box = EditorOf(view, value).Box!;
+        Assert.Equal("30.0", box.Text);
+
+        TypeInto(box, "45");
+        _editors.Press(Key.Enter);
+        Assert.Contains("   const PITCH = Angle(45.0);\n", session.Text);
+        Assert.Equal("45.0", EditorOf(view, value).Box!.Text);
+        Assert.Equal(2, Steps(document.History));
+
+        TypeInto(EditorOf(view, value).Box!, "Angle(60)");
+        Assert.Equal("Value takes a number of degrees, not Angle(60)", value.TypedError);
+        _editors.Press(Key.Enter);
+        Assert.Contains("   const PITCH = Angle(45.0);\n", session.Text);
+        Assert.Equal(2, Steps(document.History));
+        _editors.Press(Key.Escape);
+        Assert.Equal("45.0", EditorOf(view, value).Box!.Text);
+        TypeInto(EditorOf(view, value).Box!, "45.0");
+        _editors.Press(Key.Enter);
+        Assert.Equal(2, Steps(document.History));
+    }
+
     // A pin shown stays shown when its value becomes a new node's (its row left from under the pointer, the node shrank): its node can be
     // folded again, by its fold button, which no step takes; a canvas opened again folds it
     [AvaloniaFact]

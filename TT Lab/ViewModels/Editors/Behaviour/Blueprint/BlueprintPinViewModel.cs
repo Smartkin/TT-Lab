@@ -388,6 +388,13 @@ internal sealed partial class BlueprintPinViewModel : BlueprintRowViewModel
             return Pin.Slot is not { } empty || empty.IsOptional || empty.DefaultValue != null ? null : $"{Pin.Label} needs a value";
         }
 
+        // A tagged literal const's number alone, its tag the script's
+        if (Pin.Tag is { } tag)
+        {
+            value = TaggedLiterals.Number(tag, typed, Pin.Label, out var wrong);
+            return wrong;
+        }
+
         if (Pin.Slot is not { } slot)
         {
             value = typed;
@@ -403,6 +410,11 @@ internal sealed partial class BlueprintPinViewModel : BlueprintRowViewModel
         if (value == null || Pin.Value == null)
         {
             return value == Pin.Value;
+        }
+
+        if (Pin.Tag is { } tag)
+        {
+            return TaggedLiterals.Number(tag, Pin.Value, Pin.Label, out _) == value;
         }
 
         return Pin.Slot?.SameValue(value, Pin.Value) ?? value == Pin.Value;
