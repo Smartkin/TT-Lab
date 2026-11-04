@@ -33,6 +33,10 @@ internal partial class BlueprintView : UserControl
     // Zoomed out further, a node's text is too small to read: the nodes coming into view are left to the idle making, drawn as boxes until
     // then (made at once, every node of a large graph framed whole took seconds)
     private const double LeastMakingZoom = 0.3;
+    // How far around what the canvas shows a made node's view is put back in it (a quarter of the view each way) and how far out it's taken
+    // out of it (half of the view): between them a view stays as it is, so a pan going back and forth doesn't take it out and put it back
+    private const double ShowAround = 0.25;
+    private const double HideAround = 0.5;
     private const double HomeMargin = 32;
     // How far a wire's curve can leave the box of its ends: sideways by up to half their distance across, at least 100 (Nodify's
     // Connection.GetBezierControlPoints), with its arrow and stroke a little more every way
@@ -40,7 +44,8 @@ internal partial class BlueprintView : UserControl
     private const double WireMargin = 32;
     private static readonly PropertyInfo? CaptureWithin = typeof(NodifyEditor).GetProperty(nameof(NodifyEditor.IsMouseCaptureWithin));
 
-    // The nodes whose views aren't made yet (LazyNode)
+    // Every node on the canvas, its view made or not, and the ones whose views aren't made yet (LazyNode)
+    private readonly HashSet<LazyNode> _nodes = [];
     private readonly List<LazyNode> _unmade = [];
     // The canvas's wires Nodify draws: the ones whose curves can reach what it shows or a quarter of the view past it, the others once the
     // view comes near them. Nodify makes a control of every wire it's given, which took most of a large graph's opening
@@ -52,6 +57,9 @@ internal partial class BlueprintView : UserControl
     private bool _homeShown;
     // The right or middle button held down on the canvas: a pan once it moves past Nodify's threshold, else a click
     private PanGesture? _pan;
+    // The pointer pressed or moved over the canvas last, and what the menu open last was opened on: a view holding either stays in the canvas
+    private IPointer? _pointer;
+    private Control? _menuAnchor;
 
     static BlueprintView()
     {
@@ -68,10 +76,16 @@ internal partial class BlueprintView : UserControl
         {
             ShowHomeFirst();
             MakeShownNodes();
+            ShowNearNodes();
             ShowWires();
         };
-        // Wires' ends move with their nodes, which a layout pass places (a node moved, made or shown anew)
-        Editor.LayoutUpdated += (_, _) => ShowWires();
+        // Wires' ends move with their nodes, which a layout pass places (a node moved, made or shown anew), and a node moved or made far from
+        // what the canvas shows has its view taken out of it
+        Editor.LayoutUpdated += (_, _) =>
+        {
+            ShowNearNodes();
+            ShowWires();
+        };
         // The wires go under the nodes: drawn over them (where Nodify's template puts them, its theme's style meaning to put them under
         // doesn't reach the part, nor does a style of ours) they crossed headers and pins and took the presses meant for the pins under them
         Editor.TemplateApplied += (_, e) =>
@@ -193,10 +207,12 @@ internal partial class BlueprintView : UserControl
     }
 
     /// <summary>
-    /// A node whose view isn't made: made now when the canvas shows it, else once the UI thread is idle
+    /// A node of the canvas: its view made now when the canvas shows it, else once the UI thread is idle; a made one's view in the canvas while
+    /// it's near what the canvas shows (<see cref="ShowNearNodes"/>)
     /// </summary>
     internal void Track(LazyNode node)
     {
+        _nodes.Add(node);
         if (node.IsMade)
         {
             return;
@@ -216,7 +232,86 @@ internal partial class BlueprintView : UserControl
         MakeLater();
     }
 
-    internal void Forget(LazyNode node) => _unmade.Remove(node);
+    internal void Made(LazyNode node) => _unmade.Remove(node);
+
+    internal void Forget(LazyNode node)
+    {
+        _nodes.Remove(node);
+        _unmade.Remove(node);
+    }
+
+    // The made views near what the canvas shows in it, the ones far from it out of it (LazyNode): Avalonia's compositor goes over every
+    // visual of the window each frame, hidden ones too, and with every view a pan around a large graph made in the canvas, each frame of a pan
+    // took the render thread longer than a frame, so the pan stopped and caught up. Zoomed out past where a node's text can be read, the views
+    // coming near are put back while the UI thread is idle, nearest first, like the nodes not made yet: Fit brings every view near at once.
+    // A view that's held (IsHeld) stays in
+    private void ShowNearNodes()
+    {
+        if (_nodes.Count == 0 || ShownArea() is not { } shown)
+        {
+            return;
+        }
+
+        var near = Around(shown, ShowAround);
+        var far = Around(shown, HideAround);
+        var waiting = false;
+        foreach (var node in _nodes)
+        {
+            if (!node.IsMade || node.Node is not { } model)
+            {
+                continue;
+            }
+
+            var bounds = model.Bounds;
+            if (!node.IsShown && bounds.Intersects(near))
+            {
+                if (Editor.ViewportZoom >= LeastMakingZoom)
+                {
+                    node.Show();
+                }
+                else
+                {
+                    waiting = true;
+                }
+            }
+            else if (node.IsShown && !bounds.Intersects(far) && !IsHeld(node))
+            {
+                node.Hide();
+            }
+        }
+
+        if (waiting)
+        {
+            MakeLater();
+        }
+    }
+
+    // A node whose view stays in the canvas wherever it is: the focus is in it (a value typed, a choice open), it's being renamed, something
+    // in it holds the pointer (a wire or a body dragged out of it), its pin's list or its menu is open
+    private bool IsHeld(LazyNode node)
+    {
+        if (node.View is not { } view)
+        {
+            return false;
+        }
+
+        return view.IsKeyboardFocusWithin || node.Node is { IsRenaming: true } || IsWithin(_pointer?.Captured, view) ||
+               (_canvas?.Choices?.Pin is { } pin && pin.Node == node.Node) || (Menu is { IsOpen: true } && IsWithin(_menuAnchor, view));
+    }
+
+    // The made views out of the canvas that are near what it shows, waiting for the idle making to put them back
+    private IEnumerable<LazyNode> WaitingNodes()
+    {
+        if (ShownArea() is not { } shown)
+        {
+            return [];
+        }
+
+        var near = Around(shown, ShowAround);
+        return _nodes.Where(node => node is { IsMade: true, IsShown: false, Node: { } model } && model.Bounds.Intersects(near));
+    }
+
+    private static Rect Around(Rect shown, double share) => shown.Inflate(new Thickness(shown.Width * share, shown.Height * share));
 
     // The first time the canvas has its size it shows its home at its top left, a little in: the nodes the graph places above and left of
     // the behaviour's node otherwise hid what it starts with
@@ -278,7 +373,7 @@ internal partial class BlueprintView : UserControl
 
     private void MakeLater()
     {
-        if (_makingLater || _unmade.Count == 0)
+        if (_makingLater || (_unmade.Count == 0 && !WaitingNodes().Any()))
         {
             return;
         }
@@ -287,8 +382,9 @@ internal partial class BlueprintView : UserControl
         Dispatcher.UIThread.Post(MakeIdleNodes, DispatcherPriority.Background);
     }
 
-    // The nodes nearest to what the canvas shows first, a few at a time, so the frames in between stay short. One without its node yet is
-    // tracked again once it has it
+    // The views waiting to be put back in the canvas, then the nodes not made, nearest to what the canvas shows first, a few at a time, so
+    // the frames in between stay short. One without its node yet is tracked again once it has it. A node made far from what the canvas shows
+    // has its view taken out of it once it's laid out (ShowNearNodes): made, templated and measured, it's put back quickly
     private void MakeIdleNodes()
     {
         _makingLater = false;
@@ -300,6 +396,16 @@ internal partial class BlueprintView : UserControl
         _unmade.RemoveAll(node => node.Node == null);
         var middle = ShownArea()?.Center ?? default;
         var watch = Stopwatch.StartNew();
+        foreach (var waiting in WaitingNodes().OrderBy(node => DistanceSquared(node.Node!.Bounds.Center, middle)).ToList())
+        {
+            waiting.Show();
+            if (watch.Elapsed >= IdleMaking)
+            {
+                MakeLater();
+                return;
+            }
+        }
+
         while (_unmade.Count > 0)
         {
             var nearest = _unmade.MinBy(node => DistanceSquared(node.Node!.Bounds.Center, middle))!;
@@ -389,6 +495,7 @@ internal partial class BlueprintView : UserControl
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         var point = e.GetCurrentPoint(this);
+        _pointer = e.Pointer;
         ForgetStaleCapture(point.Properties);
         // A gesture given up waited for its button's release, which may never come: a press starts afresh
         if (_pan is { IsGivenUp: true })
@@ -444,6 +551,7 @@ internal partial class BlueprintView : UserControl
     // A pan's moves are its own while the canvas holds the pointer; once it lost it they go to what they're over
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
+        _pointer = e.Pointer;
         SnapDrags(e.KeyModifiers.HasFlag(KeyModifiers.Control));
         if (_pan is not { IsGivenUp: false } pan || e.Pointer != pan.Pointer)
         {
@@ -527,6 +635,7 @@ internal partial class BlueprintView : UserControl
     {
         var menu = new ContextMenu { ItemsSource = MenuItems(entries) };
         Menu = menu;
+        _menuAnchor = anchor;
         menu.Open(anchor);
     }
 

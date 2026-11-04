@@ -307,6 +307,9 @@ internal sealed class BlueprintEditors : IDisposable
     // The nodes on the canvas, their views made or not yet
     public static IEnumerable<LazyNode> Nodes(Visual view) => view.GetVisualDescendants().OfType<LazyNode>();
 
+    // A node's made view, in the canvas or taken out of it (far from what the canvas shows)
+    public static BlueprintNodeView ViewOf(Visual view, BlueprintNodeViewModel node) => Nodes(view).Single(lazy => lazy.Node == node).View!;
+
     // The wires Nodify draws
     public static HashSet<BlueprintWireViewModel> DrawnWires(Visual view) =>
         view.GetVisualDescendants().OfType<Connection>().Select(connection => (BlueprintWireViewModel)connection.DataContext!).ToHashSet();

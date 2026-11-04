@@ -54,9 +54,21 @@ internal sealed partial class BlueprintPinViewModel : BlueprintRowViewModel
 
     public BlueprintPinShape Shape => BlueprintLook.ShapeOf(Pin.Type);
 
-    // Where its connector is on the canvas, which its wires go from or to: its connector's once its node's view is made, the metrics' until then
-    [Reactive]
     private Point _anchor;
+
+    // Where its connector is on the canvas, which its wires go from or to: its connector's while its node's view is in the canvas, the metrics'
+    // while it isn't made or is out of it (PlaceAnchor), when what a connector writes is passed over
+    public Point Anchor
+    {
+        get => _anchor;
+        set
+        {
+            if (!Node.AnchorsByMetrics)
+            {
+                this.RaiseAndSetIfChanged(ref _anchor, value);
+            }
+        }
+    }
 
     [Reactive(SetModifier = AccessModifier.Private)]
     private bool _isConnected;
@@ -292,6 +304,9 @@ internal sealed partial class BlueprintPinViewModel : BlueprintRowViewModel
             this.RaisePropertyChanged(property);
         }
     }
+
+    // Where the metrics put the anchor while its node's view isn't in the canvas
+    internal void PlaceAnchor(Point anchor) => this.RaiseAndSetIfChanged(ref _anchor, anchor, nameof(Anchor));
 
     internal void ShowConnected(bool connected)
     {

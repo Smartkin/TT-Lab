@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Logging;
+using Avalonia.Rendering.Composition;
 using Avalonia.VisualTree;
 using Nodify;
 using TT_Lab.AssetData.Code.Behaviour;
@@ -129,7 +130,7 @@ public sealed class BlueprintViewTests(ITestOutputHelper output) : IDisposable
         {
             var model = graph.Node(node.Key)!;
             Assert.Equal(new Point(model.Place.X, model.Place.Y), ContainerOf(view, node).Location);
-            var nodeView = Within<BlueprintNodeView>(view, node);
+            var nodeView = ViewOf(view, node);
             Assert.Equal(BlueprintMetrics.Height(model), nodeView.Bounds.Height);
             Assert.Equal(BlueprintMetrics.Width(model), nodeView.Bounds.Width);
         }
@@ -700,6 +701,200 @@ public sealed class BlueprintViewTests(ITestOutputHelper output) : IDisposable
         static Dictionary<string, Point> Anchors(BlueprintViewModel canvas) =>
             canvas.Nodes.SelectMany(node => node.Pins).Where(pin => pin.IsConnected).ToDictionary(pin => pin.Key.ToString(), pin => pin.Anchor);
     }
+
+    // What Avalonia's compositor goes over every frame (every visual of the window, hidden ones too) stays what the canvas shows while it pans
+    // across a graph of the game's largest size whose every node's view is made: a made view farther from what the canvas shows than half of
+    // it around is taken out of the canvas, and put back before the canvas comes to it, the same view
+    [AvaloniaFact]
+    public void MadeViewsFarFromWhatTheCanvasShowsLeaveIt()
+    {
+        var script = Sized(59, 173, 28);
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var view = _editors.Show(editor, BehaviourEditorMode.Blueprint, 1600, 1000);
+        var canvas = editor.Blueprint!;
+        var canvasView = view.Blueprint.Editor;
+        var nodes = Nodes(view).ToList();
+        Render();
+        var made = nodes.ToDictionary(node => node.Node!, node => node.View!);
+        // What the canvas had every view in it: its visuals but the views', and every view's
+        var everyView = Visuals(canvasView) - nodes.Where(node => node.IsShown).Sum(node => Visuals(node.View!)) + made.Values.Sum(Visuals);
+
+        var graph = canvas.Nodes.Select(node => node.Bounds).Aggregate((all, bounds) => all.Union(bounds));
+        var size = canvasView.ViewportSize;
+        var (most, mostShown, steps) = (0, 0, 0);
+        for (var y = graph.Top - size.Height / 2; y < graph.Bottom; y += size.Height)
+        {
+            for (var x = graph.Left - size.Width / 2; x < graph.Right; x += size.Width)
+            {
+                canvasView.ViewportLocation = new Point(x, y);
+                Render();
+                steps++;
+                var shown = new Rect(canvasView.ViewportLocation, canvasView.ViewportSize);
+                var far = shown.Inflate(new Thickness(shown.Width / 2, shown.Height / 2));
+                foreach (var node in nodes)
+                {
+                    var bounds = node.Node!.Bounds;
+                    Assert.True(!bounds.Intersects(shown) || node.IsShown, $"{node.Node} is in view at {shown} but its view isn't in the canvas");
+                    Assert.True(bounds.Intersects(far) || !node.IsShown, $"{node.Node} is far from {shown} but its view is in the canvas");
+                }
+
+                var visuals = Visuals(canvasView);
+                Assert.Equal(visuals, CompositionVisuals(canvasView));
+                most = Math.Max(most, visuals);
+                mostShown = Math.Max(mostShown, nodes.Count(node => node.IsShown));
+            }
+        }
+
+        output.WriteLine($"{steps} places: at most {mostShown} of {nodes.Count} views and {most} visuals in the canvas, {everyView} with every view in it");
+        Assert.True(most < everyView / 2, $"The canvas had {most} visuals, {everyView} with every view in it");
+        Assert.All(nodes, node => Assert.Same(made[node.Node!], node.View));
+    }
+
+    // A view out of the canvas keeps its wires at its pins: its connectors, which have no place in the canvas then, don't put its anchors at
+    // its container's corner when a pin of it gets wired, an edit moving it (a move, its undo, arranging every node) moves them, and once it's
+    // back its connectors put them where the metrics did
+    [AvaloniaFact]
+    public void AViewOutOfTheCanvasKeepsItsWiresAtItsPins()
+    {
+        var script = Sized(59, 173, 28);
+        var (document, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var view = _editors.Show(editor, BehaviourEditorMode.Blueprint, 1600, 1000);
+        var canvas = editor.Blueprint!;
+        var packet = canvas.NodeOf(BlueprintNodeKey.Packet("ControlPacket_27"))!;
+        ShowArea(view, canvas.StateNode("State_0")!.Bounds);
+        var lazy = Nodes(view).Single(node => node.Node == packet);
+        Assert.True(lazy is { IsMade: true, IsShown: false });
+
+        // Its MoveSpeed made a const and wired to it
+        var speed = packet.PinNamed(BlueprintGraph.DataPin("MoveSpeed"))!;
+        Assert.False(speed.IsConnected);
+        Assert.True(canvas.Apply(graph => BlueprintGraphEdits.MakeConstant(graph, speed.Key)));
+        Render();
+        Assert.True(speed.IsConnected);
+        Assert.False(lazy.IsShown);
+        Assert.Equal(Placed(packet), Anchors(packet));
+
+        // Moved, the move undone, every node arranged anew
+        var before = Anchors(packet);
+        var to = new BlueprintPoint((int)packet.Location.X + 160, (int)packet.Location.Y + 64);
+        Assert.True(canvas.Apply(graph => BlueprintGraphEdits.Move(graph, new Dictionary<BlueprintNodeKey, BlueprintPoint> { [packet.Key] = to })));
+        Render();
+        Assert.False(lazy.IsShown);
+        Assert.Equal(before.ToDictionary(pair => pair.Key, pair => pair.Value + new Vector(160, 64)), Anchors(packet));
+        Assert.Equal(Placed(packet), Anchors(packet));
+        document.History.Undo();
+        Render();
+        Assert.Equal(before, Anchors(packet));
+        Assert.True(canvas.Apply(BlueprintGraphEdits.AutoArrange));
+        Render();
+        Assert.False(lazy.IsShown);
+        Assert.Equal(Placed(packet), Anchors(packet));
+        Assert.All(Nodes(view).Where(node => node is { IsMade: true, IsShown: false }), node => Assert.Equal(Placed(node.Node!), Anchors(node.Node!)));
+
+        // Back in the canvas, its connectors put its anchors where the metrics did
+        var placed = Anchors(packet);
+        ShowArea(view, packet.Bounds);
+        WaitFor(() => lazy.IsShown);
+        Render();
+        Assert.Equal(placed, Anchors(packet));
+        Assert.Contains(canvas.Connections, wire => wire.To == speed);
+
+        // The wired pins' anchors as they are, and as the metrics put them
+        static Dictionary<string, Point> Anchors(BlueprintNodeViewModel node) =>
+            node.Pins.Where(pin => pin.IsConnected).ToDictionary(pin => pin.Key.ToString(), pin => pin.Anchor);
+
+        static Dictionary<string, Point> Placed(BlueprintNodeViewModel node)
+        {
+            var anchors = Anchors(node);
+            LazyNode.PlaceAnchors(node);
+            var placed = Anchors(node);
+            foreach (var pin in node.Pins.Where(pin => pin.IsConnected))
+            {
+                pin.PlaceAnchor(anchors[pin.Key.ToString()]);
+            }
+
+            return placed;
+        }
+    }
+
+    // A view typed in stays in the canvas wherever it goes, with what's typed; once the focus left it, it's taken out when the canvas goes on
+    [AvaloniaFact]
+    public void AViewTypedInStaysInTheCanvasWhereverItGoes()
+    {
+        var script = Everything();
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var view = _editors.Show(editor, BehaviourEditorMode.Blueprint, 1600, 1000);
+        var canvas = editor.Blueprint!;
+        var canvasView = view.Blueprint.Editor;
+        var animation = canvas.NodeOf(BlueprintNodeKey.Command("Idle", 1, 0))!;
+        ShowArea(view, animation.Bounds);
+        var lazy = Nodes(view).Single(node => node.Node == animation);
+        var nodeView = lazy.View;
+        var box = EditorOf(view, animation.PinNamed(BlueprintGraph.ArgumentPin(1))!).Box!;
+        box.Focus();
+        box.SelectAll();
+        _editors.TypeKeys("0.75");
+
+        canvasView.ViewportLocation += new Vector(20000, 12000);
+        Render();
+        Assert.True(lazy.IsShown);
+        Assert.True(box.IsFocused);
+        Assert.Equal("0.75", box.Text);
+
+        view.Blueprint.Focus();
+        canvasView.ViewportLocation += new Vector(16, 0);
+        Render();
+        Assert.False(box.IsFocused);
+        Assert.False(lazy.IsShown);
+        ShowArea(view, animation.Bounds);
+        Assert.True(lazy.IsShown);
+        Assert.Same(nodeView, lazy.View);
+        Assert.Equal("0.75", box.Text);
+    }
+
+    // Putting a made view back in the canvas costs less than making it: made, templated and measured once, it's only measured and drawn again
+    [AvaloniaFact]
+    public void PuttingAViewBackCostsLessThanMakingIt()
+    {
+        var script = Sized(59, 173, 28);
+        var (_, editor) = _editors.Open(script, BehaviourGraphData.LayoutOf(script));
+        var view = _editors.ShowFirstLayout(editor, BehaviourEditorMode.Blueprint, 1600, 1000);
+        RenderFirstFrame(view);
+        var canvasView = view.Blueprint.Editor;
+        var shown = new Rect(canvasView.ViewportLocation, canvasView.ViewportSize);
+        var away = shown.Inflate(new Thickness(shown.Width / 2, shown.Height / 2));
+        var far = Nodes(view).Where(node => !node.IsMade && !node.Node!.Bounds.Intersects(away)).Take(60).ToList();
+        Assert.Equal(60, far.Count);
+
+        var watch = Stopwatch.StartNew();
+        foreach (var node in far)
+        {
+            node.Make();
+        }
+
+        RenderFirstFrame(view);
+        var making = watch.Elapsed;
+        Assert.All(far, node => Assert.True(node is { IsMade: true, IsShown: false }));
+
+        watch.Restart();
+        foreach (var node in far)
+        {
+            node.Show();
+        }
+
+        RenderFirstFrame(view);
+        var putting = watch.Elapsed;
+        Assert.All(far, node => Assert.False(node.IsShown));
+        output.WriteLine($"Making 60 views {making.TotalMilliseconds:0} ms, putting them back {putting.TotalMilliseconds:0} ms");
+        Assert.True(putting < making, $"Putting 60 views back took {putting.TotalMilliseconds} ms, making them {making.TotalMilliseconds} ms");
+    }
+
+    // The visuals under one, and what the compositor goes over under it: its composition visual's children, theirs and so on
+    private static int Visuals(Visual visual) => 1 + visual.GetVisualDescendants().Count();
+
+    private static int CompositionVisuals(Visual visual) => Count(ElementComposition.GetElementVisual(visual));
+
+    private static int Count(CompositionVisual? visual) => 1 + (visual is CompositionContainerVisual container ? container.Children.Sum(Count) : 0);
 
     // Fit frames a graph of the game's largest size whole, zoomed out past Nodify's least zoom: the nodes coming into view then aren't made
     // at once but drawn as boxes until the UI thread is idle, and the grid draws a line every 1024 units

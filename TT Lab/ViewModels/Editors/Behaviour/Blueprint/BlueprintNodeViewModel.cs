@@ -133,6 +133,10 @@ internal sealed partial class BlueprintNodeViewModel : BlueprintItemViewModel
     // The node's model is shown anew: the view's connectors work their anchors out again once it's arranged
     public event Action? Shown;
 
+    // Its view isn't in the canvas (not made yet, or taken out of it): the metrics place its pins' anchors (LazyNode), and what its view's
+    // connectors write is passed over, a connector out of the canvas putting its anchor at the container's corner
+    internal bool AnchorsByMetrics { get; set; }
+
     public BlueprintPinViewModel? PinOf(BlueprintPinKey key) => key.Node == Key ? _pins.GetValueOrDefault(key.Name) : null;
 
     public BlueprintPinViewModel? PinNamed(string name) => _pins.GetValueOrDefault(name);
