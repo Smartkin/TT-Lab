@@ -30,6 +30,9 @@ internal partial class BlueprintView : UserControl
 {
     // How long the nodes made while the UI thread is idle take at a time, the frame after it measuring them
     private static readonly TimeSpan IdleMaking = TimeSpan.FromMilliseconds(4);
+    // How long the canvas is left alone before the views the idle making made are collected (Settle), and how many make it worth it
+    private static readonly TimeSpan SettleAfterInput = TimeSpan.FromSeconds(1);
+    private const int SettleViews = 32;
     // Zoomed out further, a node's text is too small to read: the nodes coming into view are left to the idle making, drawn as boxes until
     // then (made at once, every node of a large graph framed whole took seconds)
     private const double LeastMakingZoom = 0.3;
@@ -66,6 +69,10 @@ internal partial class BlueprintView : UserControl
     private bool _hitTestsHeld;
     // A frame asked for to move the view by the pan's moves since it last moved (ApplyPan)
     private bool _panFrameAsked;
+    // The views the idle making made since they were last collected, when the canvas last had pointer input (Settle)
+    private int _madeSinceSettled;
+    private long _lastInput;
+    private DispatcherTimer? _settle;
 
     static BlueprintView()
     {
@@ -128,6 +135,9 @@ internal partial class BlueprintView : UserControl
 
     // The context menu open last, which the tests click through
     internal ContextMenu? Menu { get; private set; }
+
+    // How many times the views the idle making made were collected (Settle; the tests')
+    internal int Settles { get; private set; }
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -423,13 +433,55 @@ internal partial class BlueprintView : UserControl
             var nearest = _unmade.MinBy(node => DistanceSquared(node.Node!.Bounds.Center, middle))!;
             nearest.Make();
             _unmade.Remove(nearest);
+            _madeSinceSettled++;
             if (watch.Elapsed >= IdleMaking)
             {
                 break;
             }
         }
 
+        if (_unmade.Count == 0 && _madeSinceSettled >= SettleViews)
+        {
+            SettleWhenIdle();
+        }
+
         MakeLater();
+    }
+
+    // The views the idle making made stay in the young generations until collections promote them, which the Server GC TT Lab runs with
+    // (TT Lab.csproj, its dynamic adaptation down to a heap or two while little happens) does in one go: the first collection of the young
+    // generations after the largest graph's views were made copied 170 MB of them and paused every thread for 0.1 to 0.2 s, input and drawing
+    // included, in the middle of a pan. Once every view is made they're collected while nothing happens on the canvas, in a full collection:
+    // one of the young generations only left the views made last young, for the next one to copy mid-pan
+    private void SettleWhenIdle()
+    {
+        if (_settle == null)
+        {
+            _settle = new DispatcherTimer(DispatcherPriority.Background) { Interval = SettleAfterInput };
+            _settle.Tick += (_, _) => Settle();
+        }
+
+        _settle.Start();
+    }
+
+    private void Settle()
+    {
+        if (VisualRoot == null || _madeSinceSettled == 0)
+        {
+            _settle?.Stop();
+            return;
+        }
+
+        // Tried again a second later while the canvas pans, something holds the pointer (a drag) or the pointer moved over it lately
+        if (_pan != null || _pointer?.Captured != null || Stopwatch.GetElapsedTime(_lastInput) < SettleAfterInput)
+        {
+            return;
+        }
+
+        _settle?.Stop();
+        _madeSinceSettled = 0;
+        Settles++;
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true, false);
     }
 
     private static double DistanceSquared(Point from, Point to) => (from.X - to.X) * (from.X - to.X) + (from.Y - to.Y) * (from.Y - to.Y);
@@ -508,6 +560,7 @@ internal partial class BlueprintView : UserControl
     {
         var point = e.GetCurrentPoint(this);
         _pointer = e.Pointer;
+        _lastInput = Stopwatch.GetTimestamp();
         ForgetStaleCapture(point.Properties);
         // A gesture given up waited for its button's release, which may never come: a press starts afresh
         if (_pan is { IsGivenUp: true })
@@ -566,6 +619,7 @@ internal partial class BlueprintView : UserControl
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
         _pointer = e.Pointer;
+        _lastInput = Stopwatch.GetTimestamp();
         if (_pan is not { IsGivenUp: false } pan || e.Pointer != pan.Pointer)
         {
             SnapDrags(e.KeyModifiers.HasFlag(KeyModifiers.Control));
@@ -639,6 +693,7 @@ internal partial class BlueprintView : UserControl
     // wire, frame, note or the canvas, picking a node, frame or note that isn't, as Nodify's containers did), a text box being typed in its own
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        _lastInput = Stopwatch.GetTimestamp();
         if (_pan is not { } pan || e.Pointer != pan.Pointer || e.InitialPressMouseButton != pan.Button)
         {
             return;
