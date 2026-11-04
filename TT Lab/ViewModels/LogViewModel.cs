@@ -57,9 +57,11 @@ internal partial class LogViewModel : Document, IActivatableViewModel, IHandle<P
 
     public ViewModelActivator Activator { get; } = new();
     
-    public Stream SadEasterEgg => LabResources.Open("Images/SadTransparent.gif");
-    
-    public Boolean SadEasterEggVisibility => Preferences.GetPreference<Boolean>(UiPreferences.SillinessEnabled) && _projectManager.IsCreatingProject;
+    // The easter egg's GIF while a project is being made, none otherwise: a GifImage asks the compositor for the next frame for as long as
+    // it's in the visual tree, hidden or not, and every frame went over every control TT Lab had (a big blueprint's whole canvas)
+    public Stream? SadEasterEgg => Preferences.GetPreference<Boolean>(UiPreferences.SillinessEnabled) && _projectManager.IsCreatingProject
+        ? LabResources.Open("Images/SadTransparent.gif")
+        : null;
     
     public async Task HandleAsync(ProjectManagerMessage message, CancellationToken cancellationToken)
     {
@@ -68,7 +70,7 @@ internal partial class LogViewModel : Document, IActivatableViewModel, IHandle<P
             return;
         }
         
-        this.RaisePropertyChanged(nameof(SadEasterEggVisibility));
+        this.RaisePropertyChanged(nameof(SadEasterEgg));
 
         await Task.CompletedTask;
     }
