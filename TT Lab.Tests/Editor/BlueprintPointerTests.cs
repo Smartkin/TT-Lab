@@ -178,6 +178,52 @@ public sealed class BlueprintPointerTests : IDisposable
         }
     }
 
+    // A mouse reports its moves faster than frames come (up to 1000 a second): a pan moves the view once a frame, by every move since, and while
+    // it pans the canvas's nodes and wires aren't hit-tested (Avalonia hit-tests every pointer event, the pointer held or not), what's under the
+    // pointer is again once the pan ends
+    [AvaloniaFact]
+    public void APanMovesTheViewOnceAFrame()
+    {
+        var (view, canvas) = Show();
+        var editor = view.Blueprint.Editor;
+        var animation = Node(canvas, "command:Idle/1/0");
+        Reveal(view, animation);
+        var node = Nodes(view).Single(lazy => lazy.Node == animation);
+        var from = _editors.NodePlace(view, animation);
+        IPointer? pointer = null;
+        _editors.Window.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer, RoutingStrategies.Tunnel, true);
+        var updates = 0;
+        editor.ViewportUpdated += (_, _) => updates++;
+        var before = editor.ViewportLocation;
+        _editors.Window.MouseMove(from);
+        Render();
+        _editors.Window.MouseDown(from, MouseButton.Right);
+        // The moves a mouse reports between two frames, raised with no frame in between: the app's compositor holds the next frame back
+        // until it took the last, the tests' takes every frame at once and their input runs the dispatcher's jobs after every event
+        var held = new PointerPointProperties(RawInputModifiers.RightMouseButton, PointerUpdateKind.Other);
+        var at = from;
+        for (var i = 0; i < 20; i++)
+        {
+            at += new Vector(3, 2);
+            editor.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, editor, pointer!, _editors.Window, at, 0, held, KeyModifiers.None));
+        }
+
+        Assert.Equal(0, updates);
+        Render();
+        Assert.Equal(1, updates);
+        AssertPanned(view, before, at - from, "Twenty moves of a pan in a frame");
+        Assert.False(IsOn(node, _editors.NodePlace(view, animation)), "The node was hit-tested while the canvas panned");
+
+        _editors.Window.MouseUp(at, MouseButton.Right);
+        Render();
+        Assert.Equal(1, updates);
+        Assert.Null(view.Blueprint.Menu);
+        Assert.True(IsOn(node, _editors.NodePlace(view, animation)), "The node wasn't hit-tested once the pan ended");
+
+        bool IsOn(Visual target, Point place) =>
+            _editors.Window.InputHitTest(place) is Visual hit && (hit == target || target.IsVisualAncestorOf(hit));
+    }
+
     // A right click without moving (or moving less than Nodify's threshold) opens the menu of what it's on, picking the node, frame or note it's
     // in, and moves nothing; a middle click does nothing
     [AvaloniaFact]

@@ -30,8 +30,10 @@ internal sealed class LazyNode : Control
     private BlueprintNodeViewModel? _followed;
     private BlueprintView? _canvas;
     private BlueprintNodeView? _view;
+    // Its data context, which the canvas asks every node for at every move of its view (a property lookup each)
+    private BlueprintNodeViewModel? _node;
 
-    internal BlueprintNodeViewModel? Node => DataContext as BlueprintNodeViewModel;
+    internal BlueprintNodeViewModel? Node => _node;
 
     internal bool IsMade => _view != null;
 
@@ -111,6 +113,7 @@ internal sealed class LazyNode : Control
 
     protected override void OnDataContextChanged(EventArgs e)
     {
+        _node = DataContext as BlueprintNodeViewModel;
         base.OnDataContextChanged(e);
         if (IsShown)
         {
