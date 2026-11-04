@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:gif="clr-namespace:Avalonia.Labs.Gif;assembly=Avalonia.Labs.Gif"
+             xmlns:io="clr-namespace:System.IO;assembly=System.Runtime"
              xmlns:avaloniaEdit="https://github.com/avaloniaui/avaloniaedit"
              xmlns:viewModels="clr-namespace:TT_Lab.ViewModels"
              x:DataType="viewModels:LogViewModel"
@@ -10,6 +11,12 @@
              x:Class="TT_Lab.Views.LogView" x:ClassModifier="internal">
         <Grid>
             <avaloniaEdit:TextEditor AttachedToVisualTree="LogText_OnAttachedToVisualTree" x:Name="LogText" HorizontalScrollBarVisibility="Disabled" WordWrap="True" VerticalScrollBarVisibility="Auto" ShowLineNumbers="True" Watermark="Logs will be written here..." IsReadOnly="True"/>
-            <gif:GifImage Source="{Binding SadEasterEgg, FallbackValue={x:Null}}" Stretch="Uniform" HorizontalAlignment="Right" Margin="10, 10, 20, 10" IsVisible="{Binding SadEasterEggVisibility}"/>
+            <ContentControl Content="{Binding SadEasterEgg}" HorizontalAlignment="Right" Margin="10, 10, 20, 10">
+                <ContentControl.ContentTemplate>
+                    <DataTemplate x:DataType="io:Stream">
+                        <gif:GifImage Source="{Binding}" Stretch="Uniform"/>
+                    </DataTemplate>
+                </ContentControl.ContentTemplate>
+            </ContentControl>
         </Grid>
 </UserControl>

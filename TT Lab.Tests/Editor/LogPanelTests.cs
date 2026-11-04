@@ -1,8 +1,13 @@
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Labs.Gif;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using TT_Lab.Project;
+using TT_Lab.Project.Messages;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels;
+using TT_Lab.Views;
 
 namespace TT_Lab.Tests.Editor;
 
@@ -95,5 +100,38 @@ public sealed class LogPanelTests : IDisposable
 
         Assert.DoesNotContain("a debug line", _panel.Text.Text);
         Assert.DoesNotContain("a trace line", _panel.Text.Text);
+    }
+
+    // A GifImage asks the compositor for the next frame for as long as it's in the visual tree, hidden or not, and every frame went over
+    // every control TT Lab had: the panel's easter egg kept the render thread busy all the time, a big blueprint's canvas at every frame
+    [AvaloniaFact]
+    public async Task TheEasterEggIsOnlyMadeWhileItShows()
+    {
+        var silly = Preferences.GetPreference<bool>(UiPreferences.SillinessEnabled);
+        Preferences.SetPreference(UiPreferences.SillinessEnabled, true);
+        var projects = new ProjectManager();
+        var panel = new LogViewModel(new TestProject.NullEventAggregator(), projects);
+        var window = new Window { Width = 600, Height = 300, Content = new LogView { DataContext = panel } };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(window.GetVisualDescendants().OfType<GifImage>());
+
+            projects.IsCreatingProject = true;
+            await panel.HandleAsync(new ProjectManagerMessage(nameof(ProjectManager.IsCreatingProject)), CancellationToken.None);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Single(window.GetVisualDescendants().OfType<GifImage>());
+
+            projects.IsCreatingProject = false;
+            await panel.HandleAsync(new ProjectManagerMessage(nameof(ProjectManager.IsCreatingProject)), CancellationToken.None);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(window.GetVisualDescendants().OfType<GifImage>());
+        }
+        finally
+        {
+            window.Close();
+            Preferences.SetPreference(UiPreferences.SillinessEnabled, silly);
+        }
     }
 }
