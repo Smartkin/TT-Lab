@@ -60,6 +60,12 @@ internal partial class BlueprintView : UserControl
     // The pointer pressed or moved over the canvas last, and what the menu open last was opened on: a view holding either stays in the canvas
     private IPointer? _pointer;
     private Control? _menuAnchor;
+    // Nodify's hosts of the canvas's nodes and wires, which a pan takes out of hit testing (HoldHitTests)
+    private Control? _nodesHost;
+    private Control? _wiresHost;
+    private bool _hitTestsHeld;
+    // A frame asked for to move the view by the pan's moves since it last moved (ApplyPan)
+    private bool _panFrameAsked;
 
     static BlueprintView()
     {
@@ -90,9 +96,11 @@ internal partial class BlueprintView : UserControl
         // doesn't reach the part, nor does a style of ours) they crossed headers and pins and took the presses meant for the pins under them
         Editor.TemplateApplied += (_, e) =>
         {
-            if (e.NameScope.Find<Control>("PART_ConnectionsHost") is { } wires)
+            _nodesHost = e.NameScope.Find<Control>("PART_ItemsPresenter");
+            _wiresHost = e.NameScope.Find<Control>("PART_ConnectionsHost");
+            if (_wiresHost != null)
             {
-                wires.ZIndex = -1;
+                _wiresHost.ZIndex = -1;
             }
         };
         Minimap.Zoom += (zoom, at) => Editor.ZoomAtPosition(zoom, at);
@@ -101,7 +109,11 @@ internal partial class BlueprintView : UserControl
         AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel, true);
         AddHandler(PointerMovedEvent, OnPointerMoved, RoutingStrategies.Tunnel, true);
         AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Tunnel, true);
-        Editor.PointerCaptureLost += (_, _) => _pan?.GiveUp();
+        Editor.PointerCaptureLost += (_, _) =>
+        {
+            _pan?.GiveUp();
+            HoldHitTests(false);
+        };
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
         // Ctrl pressed or let go of during a drag switches its snapping, the key or the pointer's next move telling
         AddHandler(KeyDownEvent, (_, e) => SnapForCtrl(e, true), RoutingStrategies.Tunnel, true);
@@ -548,21 +560,78 @@ internal partial class BlueprintView : UserControl
         return true;
     }
 
-    // A pan's moves are its own while the canvas holds the pointer; once it lost it they go to what they're over
+    // A pan's moves are its own while the canvas holds the pointer; once it lost it they go to what they're over. A mouse reports its moves
+    // faster than frames come (up to 1000 a second), and every move of the view has Nodify make its transforms again and the canvas go over
+    // its nodes and wires, so the view moves once a frame by the moves since (ApplyPan), and a pan's moves aren't hit-tested (HoldHitTests)
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
         _pointer = e.Pointer;
-        SnapDrags(e.KeyModifiers.HasFlag(KeyModifiers.Control));
         if (_pan is not { IsGivenUp: false } pan || e.Pointer != pan.Pointer)
         {
+            SnapDrags(e.KeyModifiers.HasFlag(KeyModifiers.Control));
             return;
         }
 
         e.Handled = true;
-        var at = e.GetPosition(this);
-        if (pan.MovesBy(at) is { } moved)
+        if (!pan.MoveTo(e.GetPosition(this)))
+        {
+            return;
+        }
+
+        HoldHitTests(true);
+        if (_panFrameAsked)
+        {
+            return;
+        }
+
+        _panFrameAsked = true;
+        if (TopLevel.GetTopLevel(this) is { } top)
+        {
+            top.RequestAnimationFrame(_ => ApplyPan());
+        }
+        else
+        {
+            ApplyPan();
+        }
+    }
+
+    // Before the frame's layout: what's shown anew is laid out and drawn in the same frame
+    private void ApplyPan()
+    {
+        _panFrameAsked = false;
+        if (_pan is { } pan)
+        {
+            MoveView(pan);
+        }
+    }
+
+    private void MoveView(PanGesture pan)
+    {
+        if (pan.TakeMoves() is { } moved && moved != default)
         {
             Editor.ViewportLocation -= moved / Editor.ViewportZoom;
+        }
+    }
+
+    // While the canvas pans it holds the pointer, and its nodes and wires aren't hit-tested: Avalonia hit-tests every pointer event, captured
+    // or not, going over every visual of the window but the ones not hit-testable or clipped away, which took a third of a pan's time on a
+    // large graph. What's under the pointer is hit-tested again once the pan ends
+    private void HoldHitTests(bool panning)
+    {
+        if (_hitTestsHeld == panning)
+        {
+            return;
+        }
+
+        _hitTestsHeld = panning;
+        if (_nodesHost != null)
+        {
+            _nodesHost.IsHitTestVisible = !panning;
+        }
+
+        if (_wiresHost != null)
+        {
+            _wiresHost.IsHitTestVisible = !panning;
         }
     }
 
@@ -577,6 +646,9 @@ internal partial class BlueprintView : UserControl
 
         _pan = null;
         e.Handled = true;
+        // What it moved since the last frame
+        MoveView(pan);
+        HoldHitTests(false);
         if (pan.IsPanning || pan.IsGivenUp || pan.Button != MouseButton.Right || _canvas == null)
         {
             return;
@@ -767,7 +839,9 @@ internal partial class BlueprintView : UserControl
     private sealed class PanGesture
     {
         private readonly Point _pressedAt;
+        // Where the view was last moved for and where the pointer is
         private Point _last;
+        private Point _at;
 
         public PanGesture(IPointer pointer, MouseButton button, Point pressedAt, Visual source, TextBox? typedIn)
         {
@@ -777,6 +851,7 @@ internal partial class BlueprintView : UserControl
             TypedIn = typedIn;
             _pressedAt = pressedAt;
             _last = pressedAt;
+            _at = pressedAt;
         }
 
         public IPointer Pointer { get; }
@@ -796,23 +871,34 @@ internal partial class BlueprintView : UserControl
 
         public void GiveUp() => IsGivenUp = true;
 
-        // How far the pointer at the place moves the canvas's view: nothing until it's moved past Nodify's threshold from the press, then all
-        // the way at once and every move after it
-        public Vector? MovesBy(Point at)
+        // The pointer moved to the place: whether it pans, which it does once it's moved past Nodify's threshold from the press
+        public bool MoveTo(Point at)
         {
+            _at = at;
             if (!IsPanning)
             {
                 var threshold = NodifyEditor.HandleRightClickAfterPanningThreshold;
                 if ((at.X - _pressedAt.X) * (at.X - _pressedAt.X) + (at.Y - _pressedAt.Y) * (at.Y - _pressedAt.Y) <= threshold * threshold)
                 {
-                    return null;
+                    return false;
                 }
 
                 IsPanning = true;
             }
 
-            var moved = new Vector(at.X - _last.X, at.Y - _last.Y);
-            _last = at;
+            return true;
+        }
+
+        // How far the pointer moved the canvas's view since it was asked last: nothing until it pans, then all the way from the press at once
+        public Vector? TakeMoves()
+        {
+            if (!IsPanning)
+            {
+                return null;
+            }
+
+            var moved = new Vector(_at.X - _last.X, _at.Y - _last.Y);
+            _last = _at;
             return moved;
         }
     }
