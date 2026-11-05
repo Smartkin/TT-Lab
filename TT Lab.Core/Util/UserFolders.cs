@@ -2,8 +2,8 @@ using System;
 
 namespace TT_Lab.Util;
 
-// The folders of what's the user's rather than a project's, shared by TT Lab and the ModManager: logs, the tools and plugins installed, the
-// ModManager's caches and settings. On Windows they're under %LOCALAPPDATA%\TT Lab, on Linux under the XDG base directories, and
+// The folders of what's the user's rather than a project's, shared by TT Lab, the ModManager and the converter: logs, the tools and plugins
+// installed, the ModManager's caches and settings, the converter's settings. On Windows they're under %LOCALAPPDATA%\TT Lab, on Linux under the XDG base directories, and
 // TT_LAB_TOOLS and TT_LAB_PLUGINS move the tools and the plugins elsewhere. The environment is read on every access, so tests and real
 // checks can point them at folders of their own
 internal static class UserFolders
@@ -20,11 +20,13 @@ internal static class UserFolders
 
     public static string ModManagerSettingsFile => Current.ModManagerSettingsFile;
 
+    public static string ConverterSettingsFile => Current.ConverterSettingsFile;
+
     private static Folders Current => For(Environment.GetEnvironmentVariable, OperatingSystem.IsWindows(),
         () => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         () => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
 
-    internal sealed record Folders(string Data, string Logs, string Tools, string Plugins, string ModManagerData, string ModManagerSettingsFile);
+    internal sealed record Folders(string Data, string Logs, string Tools, string Plugins, string ModManagerData, string ModManagerSettingsFile, string ConverterSettingsFile);
 
     // The folders of an environment, a Windows one or a Linux one whatever system asks (the home and local application data folders only asked
     // for when the variables don't say). Like the XDG specification says of its variables, an empty or relative value is ignored: TT Lab
@@ -35,12 +37,14 @@ internal static class UserFolders
         string logs;
         string modManagerData;
         string modManagerSettingsFile;
+        string converterSettingsFile;
         if (windows)
         {
             data = Join(true, Absolute(variable("LOCALAPPDATA"), true) ?? localAppData(), "TT Lab");
             logs = Join(true, data, "Logs");
             modManagerData = Join(true, data, "ModManager");
             modManagerSettingsFile = Join(true, modManagerData, "settings.json");
+            converterSettingsFile = Join(true, data, "Converter", "settings.json");
         }
         else
         {
@@ -48,11 +52,12 @@ internal static class UserFolders
             logs = Join(false, XdgFolder(variable, "XDG_STATE_HOME", home, ".local", "state"), "tt-lab", "logs");
             modManagerData = Join(false, data, "modmanager");
             modManagerSettingsFile = Join(false, XdgFolder(variable, "XDG_CONFIG_HOME", home, ".config"), "tt-lab", "modmanager.json");
+            converterSettingsFile = Join(false, XdgFolder(variable, "XDG_CONFIG_HOME", home, ".config"), "tt-lab", "converter.json");
         }
 
         var tools = Absolute(variable("TT_LAB_TOOLS"), windows) ?? Join(windows, data, "tools");
         var plugins = Absolute(variable("TT_LAB_PLUGINS"), windows) ?? Join(windows, data, "plugins");
-        return new Folders(data, logs, tools, plugins, modManagerData, modManagerSettingsFile);
+        return new Folders(data, logs, tools, plugins, modManagerData, modManagerSettingsFile, converterSettingsFile);
     }
 
     private static string XdgFolder(Func<string, string?> variable, string name, Func<string> home, params string[] underHome)
