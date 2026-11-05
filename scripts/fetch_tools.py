@@ -2,10 +2,10 @@
 """Downloads the tools TT Lab ships next to its executable: the twinstudio tools (twinmusic, twinpss) of a release, and the decomp's
 sources at the commit TT Lab pins.
 
-Usage: fetch_tools.py [--os Windows|Linux] [--decomp] [--out <folder>] [--version <tag>]
+Usage: fetch_tools.py [--os Windows|Linux] [--tool <name>] [--decomp] [--out <folder>] [--version <tag>]
 
 --os fetches each twinstudio tool's zip of the release into <out>/<tool>/, which is where TT Lab looks for them (tools next to its
-executable). --decomp fetches the pinned commit of the decomp (TT Lab.Core/Tools/Engine/engine-pins.json) from GitHub into
+executable), --tool only that tool's (the converter ships twinpss alone). --decomp fetches the pinned commit of the decomp (TT Lab.Core/Tools/Engine/engine-pins.json) from GitHub into
 <out>/decomp/<commit>/ and checks its tree hash: GitHub's archives aren't the same bytes every time, their files are. The default <out>,
 TT Lab/tools, is git-ignored and copied to TT Lab's build output (TT Lab.csproj), where TT Lab looks for the shipped tree.
 """
@@ -159,6 +159,7 @@ def fetch_decomp(out, pins, opener=urllib.request.urlopen):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--os", help="Windows or Linux (GitHub's runner.os): fetch the twinstudio tools for it")
+    parser.add_argument("--tool", choices=TOOLS, help="only this one of the twinstudio tools")
     parser.add_argument("--decomp", action="store_true", help="fetch the decomp's sources at the commit TT Lab pins")
     parser.add_argument("--out", default=os.path.join("TT Lab", "tools"), help="the tools folder, tools/ next to TT Lab")
     parser.add_argument("--version", default="latest", help="a twinstudio release tag, the latest release by default")
@@ -172,7 +173,7 @@ def main(argv=None):
             print(f"No twinstudio build for {args.os}", file=sys.stderr)
             return 1
 
-        for tool in TOOLS:
+        for tool in (args.tool,) if args.tool else TOOLS:
             fetch(tool, os_name, args.version, args.out)
 
     if args.decomp:

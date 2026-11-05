@@ -106,7 +106,30 @@ internal static class AssetWriters
         return new JObject { ["ID"] = asset.ExportTwinID, ["Name"] = asset.Name, ["Data"] = data };
     }
 
-    public static JObject DataOf(IAsset asset) => JObject.FromObject(asset.GetData<AbstractAssetData>());
+    public static JObject DataOf(IAsset asset)
+    {
+        var data = JObject.FromObject(asset.GetData<AbstractAssetData>());
+        LeaveOutEditorValues(data);
+        return data;
+    }
+
+    // What TT Lab's editors have of a value, in every element and vector of the data: the name a document shows, and a vector's flag only vertex colors set
+    private static void LeaveOutEditorValues(JToken token)
+    {
+        if (token is JObject json)
+        {
+            json.Remove("DocumentName");
+            if (json["StoresColorWithAlphaBlend"] is JValue { Value: false })
+            {
+                json.Remove("StoresColorWithAlphaBlend");
+            }
+        }
+
+        foreach (var child in token.Children())
+        {
+            LeaveOutEditorValues(child);
+        }
+    }
 
     public static JToken Link(LabURI uri) => JToken.FromObject(uri);
 

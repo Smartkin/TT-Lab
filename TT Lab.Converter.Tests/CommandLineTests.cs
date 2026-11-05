@@ -95,6 +95,15 @@ public sealed class CommandLineTests : IDisposable
     }
 
     [Fact]
+    public void TheSelfTestToldOfAVersionWithoutExportPasses()
+    {
+        var tool = FakeTwinpss.WithoutExport(Path.Combine(_environment.Root, "tools"));
+        Assert.Equal(0, SelfTest.Run(_output, tool.Path));
+        Assert.Contains("note ", _output.ToString());
+        Assert.Contains("--export", _output.ToString());
+    }
+
+    [Fact]
     public void TheSelfTestFailsWithoutOne()
     {
         Assert.Equal(1, SelfTest.Run(_output, Path.Combine(_environment.Root, "no twinpss")));

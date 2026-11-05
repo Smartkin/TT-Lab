@@ -274,6 +274,38 @@ public sealed class SourceTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(_environment.Output, "XBOX")));
     }
 
+    // The game finds objects by their IDs: two mods' of one ID are told apart the way a build tells them apart, what refers to them following
+    [Fact]
+    public async Task ModsAssetsHaveTheIdsABuildGivesThem()
+    {
+        const uint shared = 0x500;
+        using var project = new TestProject();
+        project.Project.RecordRelease(TestMod.Ps2Pal);
+        new TestChunks(project, GamePlatform.PS2).Make("beach");
+        var first = new TestMod(project, "a.first");
+        var second = new TestMod(project, "b.second");
+        AddObject(project, "Crab", shared, first.Package());
+        var lobster = AddObject(project, "Lobster", shared, second.Package());
+        TestMod.InstallAll(first, second);
+        var request = new ConvertRequest { Input = project.Project.ProjectPath, Output = _environment.Output, Music = false, Videos = false };
+        project.Project.WriteProjectFile();
+
+        var result = await new GameConverter(project.Manager).RunAsync(request);
+        Assert.True(result.Succeeded, string.Join("; ", result.Steps.SelectMany(step => step.Problems ?? [step.Message])));
+        var ids = JObject.Parse(await File.ReadAllTextAsync(Path.Combine(_environment.Output, OutputFolder.IndexFile)))["Objects"]!;
+        Assert.Equal("res://a.first/GameObject/Crab", (string?)ids[shared.ToString()]![0]);
+        var given = (uint?)JObject.Parse(await File.ReadAllTextAsync(Path.Combine(_environment.Output, "b.second", "GameObject", "Lobster.json")))["ID"];
+        Assert.NotEqual(shared, given);
+        Assert.Equal(lobster.URI.ToString(), (string?)ids[given.ToString()!]![0]);
+    }
+
+    private static TT_Lab.Assets.Code.GameObject AddObject(TestProject project, string name, uint id, TT_Lab.Assets.Package package)
+    {
+        var gameObject = project.Add(new TT_Lab.Assets.Code.GameObject(), name, id, package);
+        gameObject.SetData(new TT_Lab.AssetData.Code.GameObjectData(gameObject) { Name = name.ToUpperInvariant() });
+        return gameObject;
+    }
+
     [Fact]
     public async Task AProjectWithoutTheGamesPackagesIsRefusedAndStaysAsItIs()
     {

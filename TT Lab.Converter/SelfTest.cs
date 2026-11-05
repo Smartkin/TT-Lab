@@ -9,8 +9,8 @@ using TT_Lab.Util;
 namespace TT_Lab.Converter;
 
 // --self-test, what CI runs on the published executable of each system without a display: every assembly the core and TwinTech reference, SkiaSharp
-// encoding a PNG, a second of noise encoded as an OGG and read back through its headers, and twinpss found with --export. 0 when everything
-// works, 1 otherwise, every check on the output
+// encoding a PNG, a second of noise encoded as an OGG and read back through its headers, and twinpss found. 0 when everything works, 1 otherwise,
+// every check on the output
 internal static class SelfTest
 {
     public static int Run(TextWriter output, string? twinpss = null)
@@ -35,9 +35,26 @@ internal static class SelfTest
                 ? null
                 : $"it reads back as {header.Channels} channels of {header.SampleRate} Hz, {header.Samples} samples";
         });
-        failed += Check(output, "twinpss is there and has --export", () => VideoConverter.WhyNotAsync(VideoConverter.FindTool(twinpss)).GetAwaiter().GetResult());
+        failed += Check(output, "twinpss is there", () => TwinpssProblem(output, twinpss));
         output.WriteLine(failed == 0 ? "Self-test passed" : $"Self-test failed: {failed} check{(failed > 1 ? "s" : "")}");
         return failed == 0 ? 0 : 1;
+    }
+
+    // Found is what the program needs of it to start: a release of it without --export (which CI fetches until there's one that has it) is told
+    private static string? TwinpssProblem(TextWriter output, string? twinpss)
+    {
+        var tool = VideoConverter.FindTool(twinpss);
+        if (tool == null || !File.Exists(tool))
+        {
+            return tool == null ? "tools/twinpss has none" : $"{tool} isn't there";
+        }
+
+        if (VideoConverter.WhyNotAsync(tool).GetAwaiter().GetResult() is { } why)
+        {
+            output.WriteLine($"note {why}");
+        }
+
+        return null;
     }
 
     // A check that says why it failed, or throws

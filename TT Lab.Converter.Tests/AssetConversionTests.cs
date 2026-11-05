@@ -230,6 +230,16 @@ public sealed class AssetConversionTests : IDisposable
     }
 
     [Fact]
+    public async Task WhatTheEditorsHaveOfAValueIsLeftOut()
+    {
+        await ConvertedAsync();
+        var chunk = File.ReadAllText(File_($"{Beach}/beach.json"));
+        Assert.DoesNotContain("DocumentName", chunk);
+        Assert.DoesNotContain("StoresColorWithAlphaBlend", chunk);
+        Assert.DoesNotContain("DocumentName", File.ReadAllText(File_("Global PS2/Material/CrateFace.json")));
+    }
+
+    [Fact]
     public async Task AnObjectsCommandsAreBytecodeNotText()
     {
         await ConvertedAsync();
@@ -316,6 +326,7 @@ public sealed class AssetConversionTests : IDisposable
         Assert.True(File.Exists(File_("Global PS2/Language/Loading/Loading.png")));
         Assert.Equal(4, psm["Data"]!["Parts"]!.Count());
         Assert.Equal("Tile 0 material", (string?)psm["Data"]!["Parts"]![0]!["Material"]!["Name"]);
+        Assert.DoesNotContain("TextureId", File.ReadAllText(File_("Global PS2/Language/Loading/Loading.json")));
         // Its parts' own files aren't written
         Assert.False(File.Exists(File_("Global PS2/Language/Loading/Tile 0.json")));
         Assert.Empty(Directory.GetFiles(_environment.Output, "Tile 0 texture.png", SearchOption.AllDirectories));

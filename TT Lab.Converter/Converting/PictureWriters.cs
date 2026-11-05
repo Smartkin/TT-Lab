@@ -3,6 +3,7 @@ using System.Linq;
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData.Global;
 using TT_Lab.AssetData.Graphics;
+using TT_Lab.AssetData.Graphics.Shaders;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Graphics;
@@ -91,10 +92,22 @@ internal static class PictureWriters
         return file;
     }
 
+    // Its shaders draw the part's picture, the texture they link to has no file of its own
     private static JToken MaterialOf(LabURI ptc)
     {
         var assets = AssetManager.Get();
         var material = assets.GetAssetData<PTCData>(ptc).MaterialID;
-        return material != LabURI.Empty && assets.DoesAssetExist(material) ? AssetWriters.Document(assets.GetAsset(material)) : JValue.CreateNull();
+        if (material == LabURI.Empty || !assets.DoesAssetExist(material))
+        {
+            return JValue.CreateNull();
+        }
+
+        var document = AssetWriters.Document(assets.GetAsset(material));
+        foreach (var shader in document["Data"]![nameof(MaterialData.Shaders)]!.Children<JObject>())
+        {
+            shader.Remove(nameof(LabShader.TextureId));
+        }
+
+        return document;
     }
 }
