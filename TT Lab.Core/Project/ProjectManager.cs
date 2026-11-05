@@ -27,6 +27,7 @@ namespace TT_Lab.Project
         private bool _workableProject = false;
         private Folder? _treeRoot;
         private ProjectTreeWatcher? _treeWatcher;
+        private bool _openedToRead;
 
         /// <summary>
         /// Asset data files written in the project, TT Lab's own writes included (<see cref="AssetFileStamps"/> tells them apart), on the UI thread
@@ -906,8 +907,9 @@ namespace TT_Lab.Project
 
         public void CloseProject()
         {
-            // The log of a composed project's build (the ModManager's install) stays to be read
-            var keepsLog = OpenedProject is { IsComposed: true };
+            // The log of a composed project's build (the ModManager's install) stays to be read, and a project's opened to be read (the converter's)
+            var keepsLog = OpenedProject is { IsComposed: true } || _openedToRead;
+            _openedToRead = false;
             ProjectClosing?.Invoke();
             StopTreeWatcher();
             AssetFileStamps.Clear();
@@ -927,7 +929,8 @@ namespace TT_Lab.Project
             StateChanged?.Invoke(nameof(ProjectOpened));
         }
 
-        internal void BuildProjectTree()
+        // A project opened to be read has nothing to follow
+        internal void BuildProjectTree(bool follows = true)
         {
             _mirroredChunks = null;
             var root = new Folder(OpenedProject!.Name)
@@ -943,7 +946,7 @@ namespace TT_Lab.Project
             ProjectFolders.TellBuilt(root);
             StopTreeWatcher();
             // What a composed project is put together of isn't its own to follow
-            if (OpenedProject is Project { IsComposed: true })
+            if (!follows || OpenedProject is Project { IsComposed: true })
             {
                 return;
             }
@@ -1136,6 +1139,84 @@ namespace TT_Lab.Project
             finally
             {
                 IsOpeningProject = false;
+            }
+        }
+
+        /// <summary>
+        /// Opens the project of the folder to read it (the converter's): at once on this thread, the open one closed first, and nothing of it is
+        /// written. What opening a project normally does to it stays undone, so a project needing it doesn't open: a
+        /// <see cref="ProjectException"/> says why (another project version, the mods it depends on or the game's packages not there, plugins this
+        /// program hasn't loaded). No watcher or link index follows it and <see cref="ProjectReady"/> isn't raised
+        /// </summary>
+        internal IProject OpenToRead(string folder)
+        {
+            if (OpenedProject != null)
+            {
+                CloseProject();
+            }
+
+            var projectFiles = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.tson") : [];
+            if (projectFiles.Length == 0)
+            {
+                throw new ProjectException($"There's no TT Lab project in {folder}");
+            }
+
+            IsOpeningProject = true;
+            try
+            {
+                CheckOpensUnchanged(projectFiles[0]);
+                _openedToRead = true;
+                Project.Deserialize(projectFiles[0], this);
+                BuildProjectTree(follows: false);
+                ProjectReadyAt = DateTime.UtcNow;
+                WorkableProject = true;
+                StateChanged?.Invoke(nameof(ProjectOpened));
+                return OpenedProject!;
+            }
+            catch
+            {
+                if (OpenedProject != null)
+                {
+                    CloseProject();
+                }
+
+                throw;
+            }
+            finally
+            {
+                IsOpeningProject = false;
+            }
+        }
+
+        // What keeps a project from opening without anything written into it. Another project version is left to its reading, which says why
+        private void CheckOpensUnchanged(string projectFile)
+        {
+            var stored = Project.ReadProjectFile(projectFile);
+            if (stored.Version != Project.CURRENT_VERSION)
+            {
+                return;
+            }
+
+            var missing = stored.Mods.Where(mod => !ProjectModFolders.Has(stored.ProjectPath, mod.Id)).Select(mod => $"{mod.Id} {mod.Version}").ToList();
+            if (missing.Count > 0)
+            {
+                throw new ProjectException($"{stored.Name} needs its mods in its mods folder, it doesn't have {string.Join(", ", missing)}: open it in TT Lab first");
+            }
+
+            if (ProjectPlugins.WhyNotOpenable(stored, Catalog) is { } why)
+            {
+                throw new ProjectException(why);
+            }
+
+            var check = RetailAssets.Of(projectFile, stored.Name, stored.Releases, stored.Mods);
+            if (check.Problem != null)
+            {
+                throw new ProjectException(check.Problem);
+            }
+
+            if (check.IsMissingAny)
+            {
+                throw new ProjectException($"{stored.Name} doesn't have the game's packages: open it in TT Lab first, which unpacks them");
             }
         }
 

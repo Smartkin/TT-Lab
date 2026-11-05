@@ -1,0 +1,292 @@
+using Newtonsoft.Json.Linq;
+using TT_Lab.Converter.Converting;
+using TT_Lab.Discs;
+using TT_Lab.Project;
+using TT_Lab.Tests.Support;
+using GamePlatform = TT_Lab.Project.Project.GamePlatform;
+
+namespace TT_Lab.Converter.Tests;
+
+// What a conversion takes and gives: a disc checked and unpacked into the ModManager's cache, a cache made here deleted unless it's kept, the Xbox
+// version refused, the output folder's rules, a rerun and a cancelled one
+[Collection(ProjectCollection.Name)]
+public sealed class SourceTests : IDisposable
+{
+    private readonly TestEnvironment _environment = new();
+    private readonly List<IDisposable> _disposables = [];
+
+    public void Dispose()
+    {
+        foreach (var disposable in _disposables)
+        {
+            disposable.Dispose();
+        }
+
+        _environment.Dispose();
+    }
+
+    private FakeDisc Disc(string? release = DiscRelease.Ps2Pal101, GamePlatform platform = GamePlatform.PS2)
+    {
+        var disc = new FakeDisc(platform, release)
+            .AddText("Startup\\LevelSelect.txt", "\"beach\"\t\"\"\t\"levels\\earth\\hub\\beach\"\r\n")
+            .AddChunk("Levels\\Earth\\Hub\\Beach.rm2")
+            .AddText("Language\\English\\Text.txt", "Hello~World");
+        _disposables.Add(disc);
+        return disc;
+    }
+
+    private ConvertRequest Request(string input, bool keep = false) => new()
+    {
+        Input = input, Output = _environment.Output, Music = false, Videos = false, KeepUnpacked = keep, DataFolder = _environment.DataFolder
+    };
+
+    private string Manifest => Path.Combine(_environment.Output, OutputFolder.ManifestFile);
+
+    private string Releases => Path.Combine(_environment.DataFolder, "releases");
+
+    private bool HasCache => Directory.Exists(Releases) && Directory.GetFiles(Releases, "release.json", SearchOption.AllDirectories).Length > 0;
+
+    [Fact]
+    public void ADiscIsCheckedAndNamed()
+    {
+        var check = ConvertSource.Check(Disc().Folder);
+        Assert.True(check.IsUsable);
+        Assert.Equal(InputKind.Disc, check.Kind);
+        Assert.Equal("PS2 PAL 1.01 (SLES_525.68), checked", check.Description);
+        Assert.Equal(DiscRelease.Ps2Pal101, check.Release!.Id);
+    }
+
+    [Fact]
+    public void AnNtscReleaseIsAReleaseToo()
+    {
+        var check = ConvertSource.Check(Disc(DiscRelease.Ps2Ntsc200).Folder);
+        Assert.True(check.IsUsable, check.Problem);
+        Assert.Equal(DiscRelease.Ps2Ntsc200, check.Release!.Id);
+    }
+
+    [Fact]
+    public void TheXboxVersionIsRefused()
+    {
+        var disc = new FakeDisc(GamePlatform.Xbox);
+        _disposables.Add(disc);
+        var check = ConvertSource.Check(disc.Folder);
+        Assert.False(check.IsUsable);
+        Assert.Contains("Xbox", check.Problem);
+    }
+
+    [Fact]
+    public async Task TheXboxVersionIsRefusedByAConversion()
+    {
+        var disc = new FakeDisc(GamePlatform.Xbox);
+        _disposables.Add(disc);
+        var failure = await Assert.ThrowsAsync<ConvertException>(() => new GameConverter().RunAsync(Request(disc.Folder)));
+        Assert.Contains("Xbox", failure.Message);
+        Assert.False(File.Exists(Manifest));
+    }
+
+    [Fact]
+    public void AFolderOfOtherFilesIsNoGame()
+    {
+        var folder = Path.Combine(_environment.Root, "Other");
+        Directory.CreateDirectory(folder);
+        var check = ConvertSource.Check(folder);
+        Assert.False(check.IsUsable);
+    }
+
+    [Fact]
+    public async Task ADiscIsUnpackedConvertedAndItsCacheGoes()
+    {
+        var result = await new GameConverter().RunAsync(Request(Disc().Folder));
+        Assert.True(result.Succeeded);
+        Assert.Equal(("disc", DiscRelease.Ps2Pal101), (result.Source.Kind, result.Source.ReleaseId));
+        var manifest = JObject.Parse(await File.ReadAllTextAsync(Manifest));
+        Assert.Equal(GameConverter.Format, (int?)manifest["Format"]);
+        Assert.Equal("2.0.0", (string?)manifest["Converter"]);
+        Assert.Equal("disc", (string?)manifest["Source"]!["Kind"]);
+        Assert.Equal(DiscRelease.Ps2Pal101, (string?)manifest["Source"]!["ReleaseId"]);
+        Assert.Equal("PS2 PAL 1.01", (string?)manifest["Source"]!["ReleaseName"]);
+        Assert.Equal("Done", (string?)manifest["Steps"]!["Assets"]!["State"]);
+        Assert.Equal("Skipped", (string?)manifest["Steps"]!["Music"]!["State"]);
+        Assert.Equal(1, (int?)manifest["Counts"]!["TextFile"] - 1);
+        Assert.True(File.Exists(Path.Combine(_environment.Output, "PS2", "levels", "earth", "hub", "beach", "beach.json")));
+        Assert.True(File.Exists(Path.Combine(_environment.Output, OutputFolder.IndexFile)));
+        Assert.False(File.Exists(Path.Combine(_environment.Output, OutputFolder.InProgressFile)));
+        Assert.False(HasCache);
+    }
+
+    [Fact]
+    public async Task AKeptCacheStaysAndOneThatWasThereStays()
+    {
+        var folder = Disc().Folder;
+        await new GameConverter().RunAsync(Request(folder, keep: true));
+        Assert.True(HasCache);
+        await new GameConverter().RunAsync(Request(folder));
+        Assert.True(HasCache);
+    }
+
+    [Fact]
+    public async Task TheDiscIsOnlyRead()
+    {
+        var disc = Disc();
+        var before = TestFolders.Files(disc.Folder);
+        await new GameConverter().RunAsync(Request(disc.Folder));
+        Assert.Equal(before, TestFolders.Files(disc.Folder));
+    }
+
+    [Fact]
+    public async Task ARunOverAFinishedFolderIsFine()
+    {
+        var folder = Disc().Folder;
+        await new GameConverter().RunAsync(Request(folder));
+        var stale = Path.Combine(_environment.Output, "PS2", "Stale.json");
+        await File.WriteAllTextAsync(stale, "{}");
+
+        var result = await new GameConverter().RunAsync(Request(folder));
+        Assert.True(result.Succeeded);
+        Assert.True(File.Exists(Manifest));
+        Assert.False(File.Exists(stale));
+    }
+
+    [Fact]
+    public async Task AFolderOfOtherFilesIsRefused()
+    {
+        Directory.CreateDirectory(_environment.Output);
+        var precious = Path.Combine(_environment.Output, "Holiday.jpg");
+        await File.WriteAllTextAsync(precious, "sun");
+        var failure = await Assert.ThrowsAsync<ConvertException>(() => new GameConverter().RunAsync(Request(Disc().Folder)));
+        Assert.Contains("other files", failure.Message);
+        Assert.True(File.Exists(precious));
+    }
+
+    [Fact]
+    public async Task AnotherProgramsManifestIsOtherFiles()
+    {
+        Directory.CreateDirectory(_environment.Output);
+        await File.WriteAllTextAsync(Manifest, "{ \"name\": \"something else\" }");
+        Assert.NotNull(OutputFolder.WhyNot(_environment.Output));
+    }
+
+    [Fact]
+    public void TheOutputCantBeInWhatItsMadeOf()
+    {
+        var disc = Disc().Folder;
+        Assert.NotNull(OutputFolder.WhyNotOver(disc, disc));
+        Assert.NotNull(OutputFolder.WhyNotOver(disc, Path.Combine(disc, "Out")));
+        Assert.NotNull(OutputFolder.WhyNotOver(disc, Path.GetDirectoryName(disc)!));
+        Assert.Null(OutputFolder.WhyNotOver(disc, _environment.Output));
+    }
+
+    [Fact]
+    public async Task ACancelledRunLeavesNoManifestAndTheNextOneTakesTheFolderOver()
+    {
+        var folder = Disc().Folder;
+        await new GameConverter().RunAsync(Request(folder));
+        using var cancel = new CancellationTokenSource();
+        var progress = new TT_Lab.Mods.Install.InlineProgress<ConvertProgress>(report =>
+        {
+            if (report.Step == ConvertStep.Assets)
+            {
+                cancel.Cancel();
+            }
+        });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new GameConverter().RunAsync(Request(folder), progress, cancel.Token));
+        Assert.False(File.Exists(Manifest));
+        Assert.Null(OutputFolder.WhyNot(_environment.Output));
+
+        var result = await new GameConverter().RunAsync(Request(folder));
+        Assert.True(result.Succeeded);
+        Assert.True(File.Exists(Manifest));
+    }
+
+    [Fact]
+    public async Task TheStepsLeftOutKeepTheirFiles()
+    {
+        var folder = Disc().Folder;
+        await new GameConverter().RunAsync(Request(folder));
+        var audio = Path.Combine(_environment.Output, OutputFolder.AudioFolder);
+        Directory.CreateDirectory(audio);
+        var kept = Path.Combine(audio, "audio.json");
+        await File.WriteAllTextAsync(kept, "{}");
+        await new GameConverter().RunAsync(Request(folder));
+        Assert.True(File.Exists(kept));
+    }
+
+    [Fact]
+    public async Task AVideoStepFailingLeavesTheOthersResults()
+    {
+        var disc = Disc();
+        Directory.CreateDirectory(Path.Combine(disc.Folder, "FMV"));
+        await File.WriteAllTextAsync(Path.Combine(disc.Folder, "FMV", "Intro.pss"), "intro");
+        var request = new ConvertRequest
+        {
+            Input = disc.Folder, Output = _environment.Output, Music = false, DataFolder = _environment.DataFolder, Twinpss = Path.Combine(_environment.Root, "no twinpss")
+        };
+        var result = await new GameConverter().RunAsync(request);
+        Assert.False(result.Succeeded);
+        Assert.Equal(StepState.Done, result.Steps.Single(step => step.Name == "Assets").State);
+        Assert.Equal(StepState.Failed, result.Steps.Single(step => step.Name == "Videos").State);
+        var manifest = JObject.Parse(await File.ReadAllTextAsync(Manifest));
+        Assert.Equal("Failed", (string?)manifest["Steps"]!["Videos"]!["State"]);
+        Assert.Contains("isn't there", (string?)manifest["Steps"]!["Videos"]!["Message"]);
+    }
+
+    [Fact]
+    public void AProjectIsNamed()
+    {
+        using var project = new TestProject(legacy: false);
+        project.Project.RecordRelease(TestMod.Ps2Pal);
+        project.Project.WriteProjectFile();
+        var check = ConvertSource.Check(project.Project.ProjectPath);
+        Assert.True(check.IsUsable, check.Problem);
+        Assert.Equal(InputKind.Project, check.Kind);
+        Assert.Equal("Project Test (PS2 PAL 1.01)", check.Description);
+    }
+
+    [Fact]
+    public void AProjectOfNoPs2VersionIsRefused()
+    {
+        using var project = new TestProject(legacy: false);
+        project.Project.WriteProjectFile();
+        var check = ConvertSource.Check(project.Project.ProjectPath);
+        Assert.False(check.IsUsable);
+        Assert.Contains("no PS2 version", check.Problem);
+    }
+
+    [Fact]
+    public async Task AProjectOfBothVersionsIsConvertedWithoutTheXboxOnes()
+    {
+        using var project = new TestProject(legacy: false);
+        project.Project.RecordRelease(TestMod.Ps2Pal);
+        using (RetailWrites.AllowAll())
+        {
+            var ps2 = project.Add(new TT_Lab.Assets.Code.GameObject(), "Crab", 1, project.Project.Ps2Package);
+            ps2.SetData(new TT_Lab.AssetData.Code.GameObjectData(ps2) { Name = "Crab" });
+            project.Project.XboxPackage.Enabled = true;
+            var xbox = project.Add(new TT_Lab.Assets.Code.GameObject(), "Rat", 2, project.Project.XboxPackage);
+            xbox.SetData(new TT_Lab.AssetData.Code.GameObjectData(xbox) { Name = "Rat" });
+            project.Project.Serialize();
+        }
+
+        project.Project.WriteProjectFile();
+        var result = await new GameConverter(project.Manager).RunAsync(new ConvertRequest { Input = project.Project.ProjectPath, Output = _environment.Output, Music = false, Videos = false });
+        Assert.True(result.Succeeded);
+        Assert.True(File.Exists(Path.Combine(_environment.Output, "PS2", "GameObject", "Crab.json")));
+        Assert.False(Directory.Exists(Path.Combine(_environment.Output, "XBOX")));
+    }
+
+    [Fact]
+    public async Task AProjectWithoutTheGamesPackagesIsRefusedAndStaysAsItIs()
+    {
+        using var project = new TestProject(legacy: false);
+        project.Project.RecordRelease(TestMod.Ps2Pal);
+        project.WriteRetail();
+        project.Project.WriteProjectFile();
+        var path = project.Project.ProjectPath;
+        Directory.Delete(Path.Combine(path, "assets", "PS2"), true);
+        Directory.Delete(Path.Combine(path, "assets", "Global PS2"), true);
+        var before = TestFolders.Files(path);
+        var failure = await Assert.ThrowsAsync<ConvertException>(() => new GameConverter(project.Manager).RunAsync(new ConvertRequest { Input = path, Output = _environment.Output }));
+        Assert.Contains("open it in TT Lab", failure.Message);
+        Assert.Equal(before, TestFolders.Files(path));
+    }
+}

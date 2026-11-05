@@ -1,0 +1,74 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net8.0</TargetFramework>
+        <AssemblyName>TT Lab Converter</AssemblyName>
+        <RootNamespace>TT_Lab.Converter</RootNamespace>
+        <Version>2.0.0</Version>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <ApplicationIcon>..\TT Lab\Images\tt_lab_logo_v6_2k.ico</ApplicationIcon>
+        <ApplicationManifest>app.manifest</ApplicationManifest>
+        <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+        <!-- Converting reads, compiles and encodes in parallel like a build does: server GC with dynamic adaptation (DATAS) -->
+        <ServerGarbageCollection>true</ServerGarbageCollection>
+        <GarbageCollectionAdaptationMode>1</GarbageCollectionAdaptationMode>
+        <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
+        <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+    </PropertyGroup>
+
+    <!-- Players run it without TT Lab or .NET: published for a runtime it's one executable with the runtime in it, the native libraries next to
+         it (NativeLibs.targets, Avalonia's and SkiaSharp's) and twinpss in tools/ -->
+    <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+        <PublishSingleFile>true</PublishSingleFile>
+        <SelfContained>true</SelfContained>
+        <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    </PropertyGroup>
+    <!-- Stack traces in the logs keep their line numbers without a symbols file next to the executable -->
+    <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+        <DebugType>embedded</DebugType>
+    </PropertyGroup>
+
+    <!-- The core's native PS2ImageMaker libraries, copied into the build's runtimes folders and next to a published executable -->
+    <Import Project="..\NativeLibs.targets" />
+
+    <!-- TT Lab.Core's packages published with it, which a publish leaves out otherwise, like TT Lab's (Publish.targets) -->
+    <Import Project="..\Publish.targets" />
+
+    <ItemGroup>
+        <PackageReference Include="Avalonia" Version="11.3.12" />
+        <PackageReference Include="Avalonia.Desktop" Version="11.3.12" />
+        <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.12" />
+        <!-- TT Lab's look puts the Simple theme's controls over Fluent's -->
+        <PackageReference Include="Avalonia.Themes.Simple" Version="11.3.12" />
+        <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.12" />
+        <!-- Kept out of Release builds -->
+        <PackageReference Include="Avalonia.Diagnostics" Version="11.3.12">
+            <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
+            <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
+        </PackageReference>
+        <!-- The music's OGG files, pure C#: only this program encodes them -->
+        <PackageReference Include="OggVorbisEncoder" Version="1.2.2" />
+        <PackageReference Include="ReactiveUI.Avalonia" Version="11.3.8" />
+    </ItemGroup>
+
+    <!-- The core alone, never TT Lab's editor -->
+    <ItemGroup>
+        <ProjectReference Include="..\TT Lab.Core\TT Lab.Core.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="TT Lab.Converter.Tests" />
+    </ItemGroup>
+
+    <!-- Avalonia's D-Bus connection let go of once the lifetime is over, the workaround TT Lab compiles too -->
+    <ItemGroup>
+        <Compile Include="..\Shared\DBusShutdown.cs" Link="Util\DBusShutdown.cs" />
+    </ItemGroup>
+
+    <!-- TT Lab's look, from the same shared folder: App.axaml and the main window include its styles as /Look/... -->
+    <ItemGroup>
+        <Compile Include="..\Shared\Look\*.cs" Link="Look\%(Filename)%(Extension)" />
+        <AvaloniaXaml Include="..\Shared\Look\*.axaml" Link="Look\%(Filename)%(Extension)" />
+    </ItemGroup>
+</Project>

@@ -1,0 +1,112 @@
+using TT_Lab.Converter.Converting;
+
+namespace TT_Lab.Converter.Tests;
+
+// The videos through a made-up twinpss: every PSS of the disc's FMV folder to the same path under FMV, what keeps the tool from running failing this
+// step alone, cancelling killing it
+public sealed class VideoConversionTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "TT Lab Tests", Guid.NewGuid().ToString("N"));
+
+    private string Disc => Path.Combine(_root, "disc");
+
+    private string Tools => Path.Combine(_root, "tools");
+
+    private OutputFolder Output => new(Path.Combine(_root, "out"));
+
+    public VideoConversionTests()
+    {
+        var bonus = Path.Combine(Disc, "FMV", "Bonus");
+        Directory.CreateDirectory(bonus);
+        File.WriteAllText(Path.Combine(Disc, "FMV", "H01_A.pss"), "intro");
+        File.WriteAllText(Path.Combine(bonus, "Bonus1.pss"), "bonus");
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_root))
+        {
+            Directory.Delete(_root, true);
+        }
+    }
+
+    [Fact]
+    public async Task EveryVideoGoesToItsPathUnderFmv()
+    {
+        var progress = new List<ConvertProgress>();
+        var result = await VideoConverter.RunAsync(Disc, FakeTwinpss.Working(Tools).Path, Output, new TT_Lab.Mods.Install.InlineProgress<ConvertProgress>(report =>
+        {
+            lock (progress)
+            {
+                progress.Add(report);
+            }
+        }), CancellationToken.None);
+        Assert.Equal(StepState.Done, result.State);
+        Assert.Equal(2, result.Count);
+        Assert.Equal("intro", File.ReadAllText(Output.FullPath("FMV/H01_A.mp4")).Trim());
+        Assert.Equal("bonus", File.ReadAllText(Output.FullPath("FMV/Bonus/Bonus1.mp4")).Trim());
+        Assert.Empty(Directory.GetFiles(Output.FullPath("FMV"), "*.partial", SearchOption.AllDirectories));
+        Assert.Contains(progress, report => report.Fraction is > 0 and < 1);
+        Assert.Equal(1, progress.Max(report => report.Fraction));
+    }
+
+    [Fact]
+    public async Task AFailingVideoSaysWhy()
+    {
+        var result = await VideoConverter.RunAsync(Disc, FakeTwinpss.Failing(Tools).Path, Output, null, CancellationToken.None);
+        Assert.Equal(StepState.Failed, result.State);
+        Assert.Equal(0, result.Count);
+        Assert.Equal(2, result.Problems!.Count);
+        Assert.Contains(result.Problems, problem => problem.Contains("H01_A.pss") && problem.Contains("that isn't a video"));
+        Assert.False(File.Exists(Output.FullPath("FMV/H01_A.mp4")));
+    }
+
+    [Fact]
+    public async Task AMissingToolFailsTheStep()
+    {
+        var result = await VideoConverter.RunAsync(Disc, Path.Combine(_root, "no twinpss"), Output, null, CancellationToken.None);
+        Assert.Equal(StepState.Failed, result.State);
+        Assert.Contains("isn't there", result.Message);
+    }
+
+    [Fact]
+    public async Task AVersionWithoutExportFailsTheStep()
+    {
+        var result = await VideoConverter.RunAsync(Disc, FakeTwinpss.WithoutExport(Tools).Path, Output, null, CancellationToken.None);
+        Assert.Equal(StepState.Failed, result.State);
+        Assert.Contains("--export", result.Message);
+    }
+
+    [Fact]
+    public async Task CancellingKillsTheToolAndLeavesNoPartOfAFile()
+    {
+        using var cancel = new CancellationTokenSource();
+        var run = VideoConverter.RunAsync(Disc, FakeTwinpss.Hanging(Tools).Path, Output, new TT_Lab.Mods.Install.InlineProgress<ConvertProgress>(_ => cancel.Cancel()), cancel.Token);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+        Assert.Empty(Directory.GetFiles(Output.FullPath("FMV"), "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task NoVideosIsASkippedStep()
+    {
+        Directory.Delete(Path.Combine(Disc, "FMV"), true);
+        var result = await VideoConverter.RunAsync(Disc, null, Output, null, CancellationToken.None);
+        Assert.Equal(StepState.Skipped, result.State);
+    }
+
+    [Fact]
+    public void TheToolIsTheOneAskedForTheEnvironmentsOrTheOneInTools()
+    {
+        var previous = Environment.GetEnvironmentVariable(VideoConverter.ToolVariable);
+        try
+        {
+            Environment.SetEnvironmentVariable(VideoConverter.ToolVariable, "from the environment");
+            Assert.Equal("given", VideoConverter.FindTool("given"));
+            Assert.Equal("from the environment", VideoConverter.FindTool(null));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(VideoConverter.ToolVariable, previous);
+        }
+    }
+}

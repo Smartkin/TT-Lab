@@ -65,6 +65,11 @@ internal sealed class RetailCache(string dataFolder)
     public string FolderOf(ReleaseRecord record) => Path.Combine(ReleasesFolder, $"{record.Id}-{record.DiscSha256[..12]}");
 
     /// <summary>
+    /// Whether the data folder has a cache of the release, whatever state it's in
+    /// </summary>
+    public bool Has(ReleaseRecord record) => File.Exists(Path.Combine(FolderOf(record), RecordFile));
+
+    /// <summary>
     /// Holds the release's cache until disposed, waiting while another install has it
     /// </summary>
     public async Task<IDisposable> LockAsync(ReleaseRecord record, IProgress<InstallProgress>? progress = null, CancellationToken cancel = default)
