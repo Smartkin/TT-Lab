@@ -145,6 +145,30 @@ public sealed class AssetCreationTests : IDisposable
         Assert.Equal(material.URI, _project.AssetManager.GetAssetData<MeshData>(nextScenery.Placements[0].Model).Materials[0]);
     }
 
+    // Its file is written once, with the chunk's metadata in it: without that the next opening fails on it
+    [AvaloniaFact]
+    public async Task AChunkFailingWhileItsMadeLeavesAProjectThatOpens()
+    {
+        AddCrash();
+        var surface = AddSurface();
+        surface.SetData(new CollisionSurfaceData(surface));
+        var levels = _project.GetFolder(_package, "levels");
+        _project.WriteRetail();
+
+        Assert.Throws<InvalidOperationException>(() => AssetFactory.CreateAsset(typeof(LevelChunk), levels, "broken", string.Empty,
+            TwinIdGeneratorServiceProvider.GetGenerator<LevelChunk>(), (Func<IAsset, AssetCreationStatus>)(asset =>
+            {
+                Assert.Equal(AssetCreationStatus.Success, AssetDataFactory.CreateChunkData(levels, asset));
+                throw new InvalidOperationException("Stopped on the way");
+            })));
+
+        var file = Path.Combine(_project.AssetsPath, _package.Name, "levels", "broken", "broken.json");
+        Assert.False(File.Exists(file));
+        Assert.True(Directory.Exists(Path.GetDirectoryName(file)));
+        var opened = await _project.ReopenAsync();
+        Assert.Empty(opened.AssetManager.GetAllAssetsOf<LevelChunk>().Where(chunk => chunk.Name == "broken"));
+    }
+
     [Fact]
     public void ChunksCanOnlyBeCreatedInTheLevelsFolder()
     {

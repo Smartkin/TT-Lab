@@ -155,6 +155,13 @@ internal static class EmbeddedAssets
 
         var file = FileOf(asset);
         WriteGuard.CheckReadOnly(file.Path);
+        // A chunk's first write has its metadata: a chunk of the project saved after what it has. Without a chunk it's a late save of what a
+        // deleted chunk had, or of a chunk being made in a batch that writes it: the file gets no element without its metadata
+        if (!file.HasHead() && asset.OwnerChunk is { } chunk)
+        {
+            chunk.Serialize();
+        }
+
         var place = PlaceOf(asset);
         if (file.Put(place, existing => ElementOf(asset, place, existing, data)))
         {

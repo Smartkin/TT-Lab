@@ -149,7 +149,7 @@ internal sealed class FileJournal
         CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         using (WriteGuard.Check(path))
         {
-            File.WriteAllBytes(path, bytes);
+            AtomicFile.WriteAllBytes(path, bytes);
         }
 
         Chunks.ChunkFiles.Forget(path);
@@ -317,7 +317,7 @@ internal sealed class FileJournal
             else
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.WriteAllBytes(path, written.Before);
+                AtomicFile.WriteAllBytes(path, written.Before);
             }
 
             Chunks.ChunkFiles.Forget(path);

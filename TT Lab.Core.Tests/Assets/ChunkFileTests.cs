@@ -185,6 +185,77 @@ public sealed class ChunkFileTests : IDisposable
         Assert.Equal(written, File.ReadAllBytes(chunk.MetadataFile));
     }
 
+    // A chunk's file doesn't read without the chunk's metadata: what's saved of a chunk that's gone has no file to go into
+    [Fact]
+    public void ALateSaveAfterAChunkIsDeletedLeavesNoFile()
+    {
+        var (chunk, assets) = AddChunk();
+        Project.Serialize();
+        var file = chunk.MetadataFile;
+        var position = assets.OfType<Position>().Single();
+        ((IAsset)position).GetData<PositionData>();
+        chunk.Delete();
+        Assert.False(File.Exists(file));
+
+        position.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+        chunk.Serialize();
+
+        Assert.False(File.Exists(file));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(file)!));
+    }
+
+    [Fact]
+    public void WhatsSavedBeforeItsChunkWaitsForNothingWithoutIt()
+    {
+        var position = Add(new Position { Chunk = Beach, LayoutID = 0 }, "Position 0", 0, asset => new PositionData(asset));
+
+        position.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+
+        Assert.False(File.Exists(position.MetadataFile));
+    }
+
+    // A chunk of the project saved after what it has: its metadata is written first, whatever the order
+    [Fact]
+    public void AChunksFirstWriteHasItsMetadata()
+    {
+        var (chunk, assets) = AddChunk();
+
+        assets[2].Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+
+        var file = JObject.Parse(Text(chunk));
+        Assert.Equal(chunk.URI.ToString(), (string?)file["URI"]!["_uri"]);
+    }
+
+    // What couldn't be written waits for the next save, whatever that one changes; another writer's file takes the place of what was waiting
+    [Fact]
+    public void AFailedWriteIsWrittenByTheNextSaveAndForgettingDropsIt()
+    {
+        var (chunk, assets) = AddChunk();
+        Project.Serialize();
+        var position = assets.OfType<Position>().Single();
+        var place = EmbeddedAssets.PlaceOf(position);
+        var file = Project.ChunkFiles.At(chunk.MetadataFile);
+        var written = File.ReadAllText(chunk.MetadataFile);
+        var changed = file.Find(place)! with { Alias = "Renamed" };
+        Project.LegacyMode = false;
+
+        Assert.ThrowsAny<ReadOnlyPackageException>(() => file.Put(place, _ => changed));
+        Assert.Equal(written, File.ReadAllText(chunk.MetadataFile));
+        // Read as it's waiting
+        Assert.Equal("Renamed", file.Find(place)!.Alias);
+
+        file.Forget();
+        Assert.Null(file.Find(place)!.Alias);
+        Assert.ThrowsAny<ReadOnlyPackageException>(() => file.Put(place, _ => changed));
+
+        using (RetailWrites.AllowAll())
+        {
+            Assert.False(file.Put(place, _ => changed));
+        }
+
+        Assert.Contains("\"Alias\": \"Renamed\"", File.ReadAllText(chunk.MetadataFile));
+    }
+
     private sealed class Failing(IAsset owner) : PathData(owner)
     {
         [Newtonsoft.Json.JsonProperty]

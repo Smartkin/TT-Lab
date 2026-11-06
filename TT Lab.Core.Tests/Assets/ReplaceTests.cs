@@ -572,6 +572,12 @@ public sealed class ReplaceTests : IDisposable
         var elsewhere = AddPackage("Elsewhere", Ps2);
         var modCrate = AddObject("Mod Crate", mod, target.URI);
         var distant = AddObject("Distant Apple", elsewhere);
+        var chunk = new LevelChunk(Ps2.URI, "a") { AdditionalPath = "levels/a" };
+        chunk.RegenerateUri();
+        _project.AssetManager.AddAsset(chunk);
+        var otherChunk = new LevelChunk(Ps2.URI, "b") { AdditionalPath = "levels/b" };
+        otherChunk.RegenerateUri();
+        _project.AssetManager.AddAsset(otherChunk);
         var instance = AddInstance("Instance", "levels/a");
         var otherInstance = AddInstance("Other Instance", "levels/b");
         var nearInstance = AddInstance("Near Instance", "levels/a");
@@ -579,9 +585,7 @@ public sealed class ReplaceTests : IDisposable
         var trigger = _project.Add(new Trigger { Chunk = "levels/a", LayoutID = 0 }, "Box", _nextId++, Ps2);
         trigger.SetData(new TriggerData(trigger) { Instances = [instance.URI] });
         Write(trigger);
-        var chunk = new LevelChunk(Ps2.URI, "a") { AdditionalPath = "levels/a", ChunkResources = [instance.URI, nearInstance.URI, trigger.URI] };
-        chunk.RegenerateUri();
-        _project.AssetManager.AddAsset(chunk);
+        chunk.ChunkResources = [instance.URI, nearInstance.URI, trigger.URI];
         Write(chunk);
         await StartIndex();
 

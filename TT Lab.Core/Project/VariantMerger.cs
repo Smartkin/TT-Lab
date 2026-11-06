@@ -11,6 +11,7 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Overrides;
+using TT_Lab.Util;
 
 namespace TT_Lab.Project;
 
@@ -483,7 +484,7 @@ internal sealed class VariantMerger(AssetManager assetManager, string assetsPath
 
         using (WriteGuard.Check(file))
         {
-            File.WriteAllText(file, builder.ToString());
+            AtomicFile.WriteAllText(file, builder.ToString(), new UTF8Encoding(false));
         }
 
         Assets.Chunks.ChunkFiles.Forget(file);

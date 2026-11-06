@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using Newtonsoft.Json.Linq;
 using TT_Lab.Assets.Overrides;
@@ -87,13 +88,13 @@ internal sealed class ChunkJsonFile(ChunkFiles files, string path)
     }
 
     /// <summary>
-    /// Whether the file is there or has changes waiting to be written
+    /// Whether it has the chunk's metadata, in the file or waiting to be written
     /// </summary>
-    public bool Exists()
+    public bool HasHead()
     {
         lock (_lock)
         {
-            return _changed != null || File.Exists(Path);
+            return Current()?.HasHead == true;
         }
     }
 
@@ -122,6 +123,7 @@ internal sealed class ChunkJsonFile(ChunkFiles files, string path)
     public bool Put(string place, Func<ChunkElement?, ChunkElement> element)
     {
         var changed = false;
+        bool isWaiting;
         lock (_lock)
         {
             var document = Current() ?? new ChunkDocument();
@@ -133,9 +135,11 @@ internal sealed class ChunkJsonFile(ChunkFiles files, string path)
                 _changed = document;
                 changed = true;
             }
+
+            isWaiting = _changed != null;
         }
 
-        if (changed)
+        if (isWaiting)
         {
             Changed();
         }
@@ -149,6 +153,7 @@ internal sealed class ChunkJsonFile(ChunkFiles files, string path)
     public bool Remove(string place)
     {
         bool removed;
+        bool isWaiting;
         lock (_lock)
         {
             var document = Current();
@@ -157,9 +162,11 @@ internal sealed class ChunkJsonFile(ChunkFiles files, string path)
             {
                 _changed = document;
             }
+
+            isWaiting = _changed != null;
         }
 
-        if (removed)
+        if (isWaiting)
         {
             Changed();
         }
@@ -199,7 +206,9 @@ internal sealed class ChunkJsonFile(ChunkFiles files, string path)
 
     /// <summary>
     /// Writes what's changed, through a file of its own moved into place: a file that doesn't get written whole stays what it was. A file
-    /// that has what's written already is left as it is
+    /// that has what's written already is left as it is, and what couldn't be written waits for the next save. A file is never written
+    /// without the chunk's metadata, which keeps the project from opening: what's saved into a chunk's file that isn't there, of a chunk
+    /// that was deleted, goes with a warning
     /// </summary>
     public void Flush()
     {
@@ -210,6 +219,13 @@ internal sealed class ChunkJsonFile(ChunkFiles files, string path)
                 return;
             }
 
+            if (!document.HasHead)
+            {
+                Log.WriteLine($"What was saved into {Path} is left out: the chunk has no file", Log.LogType.Warning);
+                Forget();
+                return;
+            }
+
             var text = document.ToText();
             var isSame = File.Exists(Path) && AssetLinks.ReadText(Path, AssetLinks.SharedReading).Text == text;
             if (!isSame)
@@ -217,19 +233,7 @@ internal sealed class ChunkJsonFile(ChunkFiles files, string path)
                 // What it's a write of is recorded by what changed of it: every asset of a chunk has its file
                 WriteGuard.CheckReadOnly(Path);
                 var folder = DirectoryCase.Create(System.IO.Path.GetDirectoryName(Path)!);
-                var target = System.IO.Path.Combine(folder, System.IO.Path.GetFileName(Path));
-                var temporary = $"{target}.{Guid.NewGuid():N}.tmp";
-                File.WriteAllText(temporary, text, Utf8);
-                try
-                {
-                    File.Move(temporary, target, true);
-                }
-                catch
-                {
-                    File.Delete(temporary);
-                    throw;
-                }
-
+                AtomicFile.WriteAllText(System.IO.Path.Combine(folder, System.IO.Path.GetFileName(Path)), text, Utf8);
                 AssetFileStamps.Record(Path);
                 if (_savedChunk != null && document.ChunkChanged)
                 {
@@ -237,6 +241,7 @@ internal sealed class ChunkJsonFile(ChunkFiles files, string path)
                 }
             }
 
+            document.NoteWritten();
             _changed = null;
             _savedChunk = null;
             Hold(document, new FileInfo(Path));
@@ -250,24 +255,14 @@ internal sealed class ChunkJsonFile(ChunkFiles files, string path)
     }
 
     /// <summary>
-    /// Something other than this wrote the file: what's kept of it goes
+    /// Something other than this wrote the file, or it went: what's kept of it goes, what was waiting to be written too
     /// </summary>
     public void Forget()
     {
         lock (_lock)
         {
-            _kept = null;
-        }
-    }
-
-    /// <summary>
-    /// The file went: nothing that was waiting to be written is
-    /// </summary>
-    public void Discard()
-    {
-        lock (_lock)
-        {
             _changed = null;
+            _savedChunk = null;
             _kept = null;
         }
     }
@@ -373,25 +368,31 @@ internal sealed class ChunkWriteBatch : IDisposable
         void Write();
     }
 
+    // A file that can't be written leaves the others to be: the first failure is thrown, the others told
     public void Dispose()
     {
         Batch.Value = null;
-        List<Exception>? failures = null;
+        Exception? failure = null;
         foreach (var write in _files.Keys.Select(file => (Action)file.Flush).Concat(_pending.Values.Select(pending => (Action)pending.Write)).ToList())
         {
             try
             {
                 write();
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ProjectException)
+            catch (Exception exception) when (exception is not OutOfMemoryException)
             {
-                (failures ??= []).Add(exception);
+                if (failure != null)
+                {
+                    Log.WriteLine(exception.Message, Log.LogType.Error);
+                }
+
+                failure ??= exception;
             }
         }
 
-        if (failures != null)
+        if (failure != null)
         {
-            throw failures.Count == 1 ? failures[0] : new AggregateException(failures);
+            ExceptionDispatchInfo.Capture(failure).Throw();
         }
     }
 }

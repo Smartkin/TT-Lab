@@ -254,6 +254,11 @@ public class LevelChunk : SerializableAsset
     /// </summary>
     public override void Serialize(SerializationFlags serializationFlags = SerializationFlags.None)
     {
+        if (MarkedForDeletion)
+        {
+            return;
+        }
+
         // A game's chunk saves into the project's override of it while its package is read-only
         if (OverrideWriter.Takes(this))
         {
@@ -291,7 +296,7 @@ public class LevelChunk : SerializableAsset
         base.Delete();
         if (KeepsElements && ProjectContext.Current is { } project)
         {
-            project.ChunkFiles.At(MetadataFile).Discard();
+            project.ChunkFiles.At(MetadataFile).Forget();
         }
     }
 

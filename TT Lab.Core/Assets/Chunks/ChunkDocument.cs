@@ -168,9 +168,11 @@ internal sealed class ChunkDocument
     public IReadOnlyList<ChunkElement> Elements => _elements;
 
     /// <summary>
-    /// Whether the chunk's metadata or what it lists changed, the last time saved metadata went into the file's text
+    /// Whether the chunk's metadata or what it lists changed since the file was written (<see cref="NoteWritten"/>)
     /// </summary>
     public bool ChunkChanged { get; private set; }
+
+    public void NoteWritten() => ChunkChanged = false;
 
     public ChunkElement? Find(string place) => _places.TryGetValue(place, out var index) ? _elements[index] : null;
 
@@ -179,7 +181,10 @@ internal sealed class ChunkDocument
     /// </summary>
     public string HeadJson => $"{{\n  {string.Join(",\n  ", _head)}\n}}";
 
-    public bool HasHead => _head.Count > 0;
+    /// <summary>
+    /// Whether it has the chunk's metadata, what a file of it has to have to read
+    /// </summary>
+    public bool HasHead => _head.Count > 0 || _savedChunk != null;
 
     /// <summary>
     /// Puts the element in the place of the one of its place, at the end of its list for a new one
@@ -225,7 +230,6 @@ internal sealed class ChunkDocument
 
     private void TakeSavedChunk()
     {
-        ChunkChanged = false;
         if (_savedChunk is not { } metadata)
         {
             return;
@@ -251,7 +255,7 @@ internal sealed class ChunkDocument
         var sorted = _elements.Select(element => element with { IsTakenOut = !order.ContainsKey(element.Place) })
             .OrderBy(element => order.GetValueOrDefault(element.Place, int.MaxValue)).ToList();
         var head = ParseText(Canonical(metadata.ToString(Formatting.Indented)))._head;
-        ChunkChanged = !head.SequenceEqual(_head) || !sorted.SequenceEqual(_elements);
+        ChunkChanged |= !head.SequenceEqual(_head) || !sorted.SequenceEqual(_elements);
         _elements.Clear();
         _elements.AddRange(sorted);
         IndexPlaces();

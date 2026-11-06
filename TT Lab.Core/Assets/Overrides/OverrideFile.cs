@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using TT_Lab.Util;
 
 namespace TT_Lab.Assets.Overrides;
 
@@ -314,20 +315,7 @@ internal sealed class OverrideFile
     /// <summary>
     /// Writes it to a file of its own and moves that into place, the folder has to be there (made through <c>DirectoryCase</c>)
     /// </summary>
-    public void Write(string path)
-    {
-        var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
-        File.WriteAllText(temporary, ToText(), Utf8);
-        try
-        {
-            File.Move(temporary, path, true);
-        }
-        catch
-        {
-            File.Delete(temporary);
-            throw;
-        }
-    }
+    public void Write(string path) => AtomicFile.WriteAllText(path, ToText(), Utf8);
 }
 
 /// <summary>

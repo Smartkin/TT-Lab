@@ -277,6 +277,7 @@ public sealed class ChunkTakeOutTests : IDisposable
         var crabObject = _project.Add(new GameObject(), "CRAB", 0x10, mine);
         crabObject.SetData(new GameObjectData(crabObject) { Name = "CRAB" });
         var crab = AddCrab("Crab 0", 0);
+        AddChunk(Beach, "beach", Project.Ps2Package, crab);
         WriteRetail();
         var retail = RetailFiles();
         ((IAsset)crab).GetData<ObjectInstanceData>().ObjectId = crabObject.URI;

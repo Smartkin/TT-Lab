@@ -8,6 +8,7 @@ using Newtonsoft.Json.Linq;
 using TT_Lab.Assets.Overrides;
 using TT_Lab.Attributes;
 using TT_Lab.Project;
+using TT_Lab.Util;
 
 namespace TT_Lab.Assets;
 
@@ -181,7 +182,7 @@ internal static class AssetLinks
 
         using (WriteGuard.Check(path))
         {
-            File.WriteAllText(path, text, new UTF8Encoding(bom));
+            AtomicFile.WriteAllText(path, text, new UTF8Encoding(bom));
         }
 
         Chunks.ChunkFiles.Forget(path);
@@ -200,9 +201,10 @@ internal static class AssetLinks
 
         using (WriteGuard.Check(path))
         {
-            File.WriteAllBytes(path, bytes);
+            AtomicFile.WriteAllBytes(path, bytes);
         }
 
+        Chunks.ChunkFiles.Forget(path);
         AssetFileStamps.Record(path);
         Project.Links.LinkIndex.Written(path);
     }
