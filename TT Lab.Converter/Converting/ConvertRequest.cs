@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 namespace TT_Lab.Converter.Converting;
 
 // What a conversion is asked for: the game's disc (an image or a folder of its files) or a TT Lab project's folder, the folder the PC files go
 // into and which steps run
-internal sealed class ConvertRequest
+internal sealed record ConvertRequest
 {
     public required string Input { get; init; }
 
@@ -26,6 +27,14 @@ internal sealed class ConvertRequest
 
     // Where the releases' caches are, the ModManager's data folder (UserFolders.ModManagerData) when none: a player with both unpacks once
     public string? DataFolder { get; init; }
+
+    public IReadOnlyList<string> Steps => OutputState.StepsOf(Assets, Music, Videos);
+
+    // The same request by absolute paths, twinpss found: opening the source moves the current directory, and a relative path means another place after it
+    public ConvertRequest WithFullPaths()
+    {
+        return this with { Input = Path.GetFullPath(Input), Output = Path.GetFullPath(Output), Twinpss = VideoConverter.FindTool(Twinpss) is { } tool ? Path.GetFullPath(tool) : null };
+    }
 }
 
 internal enum ConvertStep

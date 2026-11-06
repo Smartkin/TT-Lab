@@ -50,6 +50,25 @@ public sealed class OutputFilesTests
         Assert.Equal("P/Name.png", OutputFolder.PathOf(new LabURI("res://P//Name"), ".png"));
     }
 
+    [Theory]
+    [InlineData("PS2", true)]
+    [InlineData("Global PS2", true)]
+    [InlineData("a.first", true)]
+    [InlineData("Name.", true)]
+    [InlineData("", false)]
+    [InlineData(" ", false)]
+    [InlineData(".", false)]
+    [InlineData("..", false)]
+    [InlineData("...", false)]
+    [InlineData(".. ", false)]
+    [InlineData("a/b", false)]
+    [InlineData("a\\b", false)]
+    [InlineData("/a", false)]
+    public void APlainNameIsOneNameOfTheFolder(string name, bool isPlain)
+    {
+        Assert.Equal(isPlain, OutputFolder.IsPlainName(name));
+    }
+
     [Fact]
     public void JsonHasTheSameLinesOnEverySystem()
     {
@@ -69,6 +88,19 @@ public sealed class OutputFilesTests
         var wave = WaveFiles.WithLoop(Wave(), 1, 4);
         Assert.Equal((1, 4, 32000u, 8), Read(wave));
         Assert.Equal(wave.Length - 8, BitConverter.ToInt32(wave, 4));
+    }
+
+    [Fact]
+    public void ARateChangesTheRateAlone()
+    {
+        var wave = Wave();
+        var changed = WaveFiles.WithRate(wave, 15996);
+        Assert.Equal(15996u, WaveFiles.RateOf(changed));
+        Assert.Equal(32000u, WaveFiles.RateOf(wave));
+        Assert.Equal((-1, -1, 15996u, 8), Read(changed));
+        var blockAlign = BitConverter.ToUInt16(changed, 32);
+        Assert.Equal(15996u * blockAlign, BitConverter.ToUInt32(changed, 28));
+        Assert.Equal(wave.Length, changed.Length);
     }
 
     [Fact]

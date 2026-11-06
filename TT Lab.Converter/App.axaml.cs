@@ -36,7 +36,7 @@ internal sealed class App : Application
 
             var window = new MainWindow();
             var main = new MainViewModel(new AvaloniaDialogs(window), new GameConverterService());
-            window.DataContext = main;
+            window.Attach(main);
             window.Closed += (_, _) =>
             {
                 main.Dispose();

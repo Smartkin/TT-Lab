@@ -22,8 +22,6 @@ namespace TT_Lab.Converter.Converting;
 // others go on, the step fails once they're done
 internal static class AssetStep
 {
-    public const string StepName = "Assets";
-
     private const int ProblemsKept = 50;
 
     public sealed record Result(StepResult Step, IReadOnlyDictionary<string, int> Counts);
@@ -71,8 +69,8 @@ internal static class AssetStep
 
         var written = counts.Values.Sum();
         var step = problems.IsEmpty
-            ? new StepResult(StepName, StepState.Done, $"{written} assets", written)
-            : new StepResult(StepName, StepState.Failed, $"{problems.Count} of {work.Count} assets didn't convert", written, problems.Take(ProblemsKept).ToList());
+            ? new StepResult(OutputState.AssetsStep, StepState.Done, $"{written} assets", written)
+            : new StepResult(OutputState.AssetsStep, StepState.Failed, $"{problems.Count} of {work.Count} assets didn't convert", written, problems.Take(ProblemsKept).ToList());
         return new Result(step, counts);
     }
 

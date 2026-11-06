@@ -34,6 +34,8 @@ internal sealed class MainViewModel : ViewModelBase, IDisposable
     private bool _isProgressKnown;
     private string? _result;
     private bool _failed;
+    private bool _isStopping;
+    private bool _closesWhenStopped;
 
     public MainViewModel(IDialogs dialogs, IConverter converter)
     {
@@ -74,9 +76,12 @@ internal sealed class MainViewModel : ViewModelBase, IDisposable
             }
         });
         Convert = new Command(ConvertAsync, () => WhyNotConvert == null);
-        Cancel = new Command(() => _running?.Cancel(), () => IsConverting);
+        Cancel = new Command(Stop, () => IsConverting && !IsStopping);
         OpenOutput = new Command(() => _dialogs.OpenFolder(Output), () => Result != null && Directory.Exists(Output));
     }
+
+    // The window can go: it was closed while a conversion ran, and that has ended and cleaned up
+    public event Action? Stopped;
 
     public string Title => "TT Lab Converter";
 
@@ -195,6 +200,13 @@ internal sealed class MainViewModel : ViewModelBase, IDisposable
 
     public bool IsConverting => _running != null;
 
+    // Cancelled and still running: a conversion ends by cleaning up after itself
+    public bool IsStopping
+    {
+        get => _isStopping;
+        private set => Set(ref _isStopping, value);
+    }
+
     public string Step
     {
         get => _step;
@@ -262,7 +274,7 @@ internal sealed class MainViewModel : ViewModelBase, IDisposable
                 return "Tick what's converted";
             }
 
-            return OutputFolder.WhyNotOver(Input, Output) ?? OutputFolder.WhyNot(Output);
+            return OutputFolder.WhyNotOver(Input, Output) ?? OutputFolder.WhyNot(Output, OutputState.StepsOf(ConvertAssets, ConvertMusic, ConvertVideos));
         }
     }
 
@@ -316,6 +328,19 @@ internal sealed class MainViewModel : ViewModelBase, IDisposable
         }
     }
 
+    // The window is closing: true keeps it open, a conversion running stops first, which takes twinpss and the unpacked game with it, and Stopped says when
+    public bool StopToClose()
+    {
+        if (!IsConverting)
+        {
+            return false;
+        }
+
+        _closesWhenStopped = true;
+        Stop();
+        return true;
+    }
+
     public void Dispose()
     {
         _checking?.Cancel();
@@ -323,11 +348,21 @@ internal sealed class MainViewModel : ViewModelBase, IDisposable
         Log.Dispose();
     }
 
+    private void Stop()
+    {
+        _running?.Cancel();
+        IsStopping = true;
+        Step = "Stopping";
+        Message = "cleaning up, this can take a moment";
+        IsProgressKnown = false;
+        Refresh();
+    }
+
     private async Task ConvertAsync()
     {
         var request = new ConvertRequest
         {
-            Input = Input, Output = Output, Assets = ConvertAssets, Music = ConvertMusic, Videos = ConvertVideos, KeepUnpacked = KeepUnpacked
+            Input = Path.GetFullPath(Input), Output = Path.GetFullPath(Output), Assets = ConvertAssets, Music = ConvertMusic, Videos = ConvertVideos, KeepUnpacked = KeepUnpacked
         };
         using var running = new CancellationTokenSource();
         _running = running;
@@ -343,7 +378,7 @@ internal sealed class MainViewModel : ViewModelBase, IDisposable
         }
         catch (OperationCanceledException)
         {
-            Result = "Cancelled: the folder has no manifest, it isn't a complete conversion";
+            Result = OutputFolder.AfterCancelling(request.Output);
         }
         catch (ConvertException exception)
         {
@@ -354,7 +389,12 @@ internal sealed class MainViewModel : ViewModelBase, IDisposable
         finally
         {
             _running = null;
+            IsStopping = false;
             Refresh();
+            if (_closesWhenStopped)
+            {
+                Stopped?.Invoke();
+            }
         }
     }
 
@@ -368,6 +408,11 @@ internal sealed class MainViewModel : ViewModelBase, IDisposable
 
     private void Show(ConvertProgress progress)
     {
+        if (IsStopping)
+        {
+            return;
+        }
+
         Step = ConvertProgress.NameOf(progress.Step);
         Message = progress.Message;
         IsProgressKnown = progress.Fraction != null;

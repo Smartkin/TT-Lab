@@ -18,6 +18,7 @@ using TT_Lab.Tests.Support;
 using Twinsanity.Libraries;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Enumerations;
+using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 using Path = System.IO.Path;
 
@@ -286,6 +287,41 @@ public sealed class AssetConversionTests : IDisposable
         Assert.Equal(reader.BaseStream.Length - 8, BitConverter.ToUInt32(File.ReadAllBytes(File_("PS2/SoundEffect/Splash.wav")), 4));
     }
 
+    private void ChangeSound(Action<SoundEffect> change)
+    {
+        var sound = _project.Reopen().AssetManager.GetAsset<SoundEffect>(_sound.URI);
+        change(sound);
+        using (RetailWrites.AllowAll())
+        {
+            sound.Serialize();
+        }
+    }
+
+    // The inspector's Sample rate is the asset's pitch, which a build plays it at
+    [Fact]
+    public async Task ASoundIsAtTheRateItsPitchPlaysItAt()
+    {
+        ChangeSound(sound => sound.Pitch = ITwinSound.PitchOf(16000));
+        await ConvertedAsync();
+        using var reader = new BinaryReader(File.OpenRead(File_("PS2/SoundEffect/Splash.wav")));
+        byte[] pcm = [];
+        short channels = 0;
+        uint rate = 0;
+        Riff.LoadRiff(reader, ref pcm, ref channels, ref rate, out var loopStart, out var loopEnd);
+        Assert.Equal(15996u, rate);
+        Assert.Equal(new byte[280 * 2], pcm);
+        Assert.Equal((28, 196), (loopStart, loopEnd));
+    }
+
+    [Fact]
+    public async Task ASoundWhosePitchIsItsRatesIsItsFile()
+    {
+        ChangeSound(sound => sound.LoopStart = sound.LoopEnd = -1);
+        var wave = await File.ReadAllBytesAsync(_sound.FullDataPath);
+        await ConvertedAsync();
+        Assert.Equal(wave, await File.ReadAllBytesAsync(File_("PS2/SoundEffect/Splash.wav")));
+    }
+
     [Fact]
     public async Task AChunkHasItsElementsAndLinksWhatHasFilesOfItsOwn()
     {
@@ -448,11 +484,11 @@ public sealed class AssetConversionTests : IDisposable
         File.WriteAllText(Project.AssetManager.GetAsset(_graph.URI).FullDataPath, "this is no script");
         var result = await ConvertAsync();
         Assert.False(result.Succeeded);
-        var step = result.Steps.Single(step => step.Name == AssetStep.StepName);
+        var step = result.Steps.Single(step => step.Name == OutputState.AssetsStep);
         Assert.Equal(StepState.Failed, step.State);
         Assert.Contains(step.Problems!, problem => problem.Contains(_graph.URI.ToString()));
         Assert.True(File.Exists(File_("Global PS2/Texture/Crate.png")));
-        Assert.Equal("Failed", (string?)Json("manifest.json")["Steps"]![AssetStep.StepName]!["State"]);
+        Assert.Equal("Failed", (string?)Json("manifest.json")["Steps"]![OutputState.AssetsStep]!["State"]);
     }
 
     [Fact]

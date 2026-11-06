@@ -12,10 +12,11 @@ public sealed class VideoConversionTests : IDisposable
 
     private string Tools => Path.Combine(_root, "tools");
 
-    private OutputFolder Output => new(Path.Combine(_root, "out"));
+    private OutputFolder Output { get; }
 
     public VideoConversionTests()
     {
+        Output = new OutputFolder(Path.Combine(_root, "out"));
         var bonus = Path.Combine(Disc, "FMV", "Bonus");
         Directory.CreateDirectory(bonus);
         File.WriteAllText(Path.Combine(Disc, "FMV", "H01_A.pss"), "intro");
@@ -87,6 +88,45 @@ public sealed class VideoConversionTests : IDisposable
         var result = await VideoConverter.RunAsync(Disc, tool, Output, null, CancellationToken.None);
         Assert.Equal(StepState.Failed, result.State);
         Assert.Single(File.ReadAllLines($"{tool}.H01_A.pss"));
+    }
+
+    [Fact]
+    public async Task AToolFailingPartWayLeavesNothingAndIsntRunAgain()
+    {
+        var tool = FakeTwinpss.Refusing(Tools).Path;
+        var result = await VideoConverter.RunAsync(Disc, tool, Output, null, CancellationToken.None);
+        Assert.Equal(StepState.Failed, result.State);
+        Assert.Contains(result.Problems!, problem => problem.Contains("the disk is full"));
+        Assert.Empty(Directory.GetFiles(Output.FullPath("FMV"), "*", SearchOption.AllDirectories));
+        Assert.Single(File.ReadAllLines($"{tool}.H01_A.pss"));
+    }
+
+    // A crash can have said something first
+    [Fact]
+    public async Task ACrashThatSaidSomethingIsACrash()
+    {
+        var tool = FakeTwinpss.Crashing(Tools, "x264 [error]: something").Path;
+        var result = await VideoConverter.RunAsync(Disc, tool, Output, null, CancellationToken.None);
+        Assert.Equal(StepState.Failed, result.State);
+        Assert.Equal(3, File.ReadAllLines($"{tool}.H01_A.pss").Length);
+    }
+
+    [Fact]
+    public async Task ANoToolFileIsNoVideo()
+    {
+        var result = await VideoConverter.RunAsync(Disc, FakeTwinpss.WritingNothing(Tools).Path, Output, null, CancellationToken.None);
+        Assert.Equal(StepState.Failed, result.State);
+        Assert.False(File.Exists(Output.FullPath("FMV/H01_A.mp4")));
+    }
+
+    [Fact]
+    public async Task WhatKeepsItsFolderFromBeingMadeFailsTheVideos()
+    {
+        Directory.CreateDirectory(Output.Root);
+        File.WriteAllText(Output.FullPath("FMV"), "a file");
+        var result = await VideoConverter.RunAsync(Disc, FakeTwinpss.Working(Tools).Path, Output, null, CancellationToken.None);
+        Assert.Equal(StepState.Failed, result.State);
+        Assert.Equal(2, result.Problems!.Count);
     }
 
     [Fact]

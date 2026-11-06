@@ -11,6 +11,17 @@ internal static class WaveFiles
     private const int ChunkHeaderSize = 8;
     private const int SamplerSize = 60;
 
+    // The same samples played at another rate
+    public static byte[] WithRate(byte[] wave, uint rate)
+    {
+        var bytes = (byte[])wave.Clone();
+        var format = FormatChunk(wave);
+        var blockAlign = BitConverter.ToUInt16(wave, format + ChunkHeaderSize + 12);
+        BitConverter.TryWriteBytes(bytes.AsSpan(format + ChunkHeaderSize + 4), rate);
+        BitConverter.TryWriteBytes(bytes.AsSpan(format + ChunkHeaderSize + 8), rate * blockAlign);
+        return bytes;
+    }
+
     public static byte[] WithLoop(byte[] wave, int loopStart, int loopEnd)
     {
         if (loopStart < 0 || loopEnd <= loopStart)
@@ -58,15 +69,19 @@ internal static class WaveFiles
         return bytes;
     }
 
-    private static uint RateOf(byte[] wave)
+    public static uint RateOf(byte[] wave) => BitConverter.ToUInt32(wave, FormatChunk(wave) + ChunkHeaderSize + 4);
+
+    // Where its format chunk starts, as far as a PCM format has
+    private static int FormatChunk(byte[] wave)
     {
+        const int formatSize = 16;
         var position = HeaderSize;
         while (position + ChunkHeaderSize <= wave.Length)
         {
             var size = BitConverter.ToUInt32(wave, position + 4);
-            if (Encoding.ASCII.GetString(wave, position, 4) == "fmt " && size >= 8 && position + ChunkHeaderSize + 8 <= wave.Length)
+            if (Encoding.ASCII.GetString(wave, position, 4) == "fmt " && size >= formatSize && position + ChunkHeaderSize + formatSize <= wave.Length)
             {
-                return BitConverter.ToUInt32(wave, position + ChunkHeaderSize + 4);
+                return position;
             }
 
             position += ChunkHeaderSize + (int)Math.Min(size + (size & 1), int.MaxValue - position - ChunkHeaderSize);

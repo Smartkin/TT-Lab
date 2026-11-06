@@ -52,7 +52,7 @@ internal static class MusicConverter
         var names = BanksIn(discFolder);
         if (names.Count == 0)
         {
-            return new StepResult("Music", StepState.Skipped, "The game's files have no music banks");
+            return new StepResult(OutputState.MusicStep, StepState.Skipped, "The game's files have no music banks");
         }
 
         var folder = FolderOf(discFolder)!;
@@ -102,13 +102,13 @@ internal static class MusicConverter
             output.WriteJson($"{OutputFolder.AudioFolder}/{JsonFile}", json);
             var summary = $"{tracks.Count} tracks of {banks.Count} banks";
             return problems.IsEmpty
-                ? new StepResult("Music", StepState.Done, summary, tracks.Count)
-                : new StepResult("Music", StepState.Failed, $"{problems.Count} of the {summary} didn't convert", tracks.Count - problems.Count, problems.ToList());
+                ? new StepResult(OutputState.MusicStep, StepState.Done, summary, tracks.Count)
+                : new StepResult(OutputState.MusicStep, StepState.Failed, $"{problems.Count} of the {summary} didn't convert", tracks.Count - problems.Count, problems.ToList());
         }
         catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
         {
             Log.WriteLine($"The music didn't convert: {exception.Message}", Log.LogType.Error);
-            return new StepResult("Music", StepState.Failed, exception.Message);
+            return new StepResult(OutputState.MusicStep, StepState.Failed, exception.Message);
         }
         finally
         {

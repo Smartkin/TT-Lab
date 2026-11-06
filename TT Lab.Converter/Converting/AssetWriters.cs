@@ -4,6 +4,7 @@ using System.IO;
 using Newtonsoft.Json.Linq;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Interfaces;
+using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Code;
@@ -152,12 +153,19 @@ internal static class AssetWriters
         return file;
     }
 
-    // Its loop in a sampler chunk, the rate is the WAV's own
+    // Its loop in a sampler chunk. The rate is what it plays at: the asset's pitch, which the WAV has unless it's been changed in the inspector. The pitch of
+    // a rate is truncated, so the rate of a pitch is only worked out when they differ
     private static string WriteSound(ConversionContext context, IAsset asset, string stem)
     {
         var sound = (SoundEffect)asset;
+        var wave = File.ReadAllBytes(asset.FullDataPath);
+        if (ITwinSound.PitchOf(WaveFiles.RateOf(wave)) != sound.Pitch)
+        {
+            wave = WaveFiles.WithRate(wave, (uint)Math.Round(sound.Pitch * 48000.0 / 4096.0));
+        }
+
         var file = stem + ".wav";
-        context.Output.WriteBytes(file, WaveFiles.WithLoop(File.ReadAllBytes(asset.FullDataPath), sound.LoopStart, sound.LoopEnd));
+        context.Output.WriteBytes(file, WaveFiles.WithLoop(wave, sound.LoopStart, sound.LoopEnd));
         return file;
     }
 

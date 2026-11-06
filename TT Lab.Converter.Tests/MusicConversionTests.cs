@@ -14,7 +14,9 @@ public sealed class MusicConversionTests : IDisposable
 
     private string Disc => Path.Combine(_root, "disc");
 
-    private OutputFolder Output => new(Path.Combine(_root, "out"));
+    private OutputFolder? _output;
+
+    private OutputFolder Output => _output ??= new OutputFolder(Path.Combine(_root, "out"));
 
     public void Dispose()
     {

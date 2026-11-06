@@ -19,6 +19,8 @@ internal static class VideoConverter
     private const string VideosFolder = "FMV";
     private const string ExportSwitch = "--export";
     private const string ProgressPrefix = "progress ";
+    // What twinpss ends with saying why, any other failure is the process dying
+    private const int RefusedExitCode = 1;
     private const int MostTries = 3;
     private static readonly TimeSpan ProbeTime = TimeSpan.FromSeconds(10);
 
@@ -85,14 +87,14 @@ internal static class VideoConverter
         var videos = VideosIn(discFolder);
         if (videos.Count == 0)
         {
-            return new StepResult("Videos", StepState.Skipped, "The game's files have no videos");
+            return new StepResult(OutputState.VideosStep, StepState.Skipped, "The game's files have no videos");
         }
 
         var found = FindTool(tool);
         if (await WhyNotAsync(found, cancel) is { } why)
         {
             Log.WriteLine($"The videos didn't convert: {why}", Log.LogType.Error);
-            return new StepResult("Videos", StepState.Failed, why);
+            return new StepResult(OutputState.VideosStep, StepState.Failed, why);
         }
 
         var problems = new ConcurrentQueue<string>();
@@ -111,8 +113,8 @@ internal static class VideoConverter
 
         var summary = $"{videos.Count} videos";
         return problems.IsEmpty
-            ? new StepResult("Videos", StepState.Done, summary, videos.Count)
-            : new StepResult("Videos", StepState.Failed, $"{problems.Count} of the {summary} didn't convert", videos.Count - problems.Count, problems.ToList());
+            ? new StepResult(OutputState.VideosStep, StepState.Done, summary, videos.Count)
+            : new StepResult(OutputState.VideosStep, StepState.Failed, $"{problems.Count} of the {summary} didn't convert", videos.Count - problems.Count, problems.ToList());
     }
 
     // Every video of the disc's files, with its path from FMV ('/' between its folders) in upper case like the discs have it, whatever case a folder
@@ -135,8 +137,8 @@ internal static class VideoConverter
         progress?.Report(new ConvertProgress(ConvertStep.Videos, relative, shares.Sum() / shares.Length));
     }
 
-    // Why the video didn't convert, none when it did. twinpss says why when it can't convert a video: ending without a word it crashed, which encoding
-    // can on a computer stable otherwise, and the next try goes through
+    // Why the video didn't convert, none when it did. A twinpss that crashed gets another try, which encoding can on a computer stable otherwise: one that
+    // refused the video says why and would say it again
     private static async Task<string?> ConvertAsync(string tool, string source, OutputFolder output, string file, Action<double> report, CancellationToken cancel)
     {
         for (var tries = 1; ; tries++)
@@ -153,13 +155,13 @@ internal static class VideoConverter
 
     private static async Task<(string? Failure, bool Crashed)> TryConvertAsync(string tool, string source, OutputFolder output, string file, Action<double> report, CancellationToken cancel)
     {
-        var path = output.FullPath(file);
-        var partial = $"{path}.partial";
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        string? partial = null;
         string? lastError = null;
         Process? process = null;
         try
         {
+            var path = output.PathToWrite(file);
+            partial = $"{path}.partial";
             process = Start(tool, [ExportSwitch, source, partial]);
             process.ErrorDataReceived += (_, line) =>
             {
@@ -180,7 +182,7 @@ internal static class VideoConverter
             await process.WaitForExitAsync(cancel);
             if (process.ExitCode != 0 || !File.Exists(partial))
             {
-                return (lastError ?? $"twinpss ended with {process.ExitCode}", process.ExitCode != 0 && lastError == null);
+                return (lastError ?? $"twinpss ended with {process.ExitCode}", process.ExitCode is not (0 or RefusedExitCode));
             }
 
             File.Move(partial, path, true);
@@ -203,7 +205,7 @@ internal static class VideoConverter
         finally
         {
             process?.Dispose();
-            if (File.Exists(partial))
+            if (partial != null && File.Exists(partial))
             {
                 File.Delete(partial);
             }

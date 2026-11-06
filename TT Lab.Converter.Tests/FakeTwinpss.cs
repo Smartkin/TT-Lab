@@ -52,13 +52,31 @@ public sealed class FakeTwinpss
         """);
 
     // Crashes on every try, each leaving a line in the file next to it named after the video
-    public static FakeTwinpss Crashing(string folder) => Make(folder, true, """
+    public static FakeTwinpss Crashing(string folder, string? says = null) => Make(folder, true, $$"""
         echo try >> "$0.$(basename "$2")"
+        {{(says == null ? ":" : $"echo \"{says}\" >&2")}}
         exit 139
-        """, """
+        """, $"""
         echo try>>"%~f0.%~nx2"
+        {(says == null ? "rem" : $"echo {says} 1>&2")}
         exit /b 139
         """);
+
+    // Writes a part of its output, then fails saying why, each try leaving a line in the file next to it named after the video
+    public static FakeTwinpss Refusing(string folder) => Make(folder, true, """
+        echo try >> "$0.$(basename "$2")"
+        echo part > "$3"
+        echo "twinpss: the disk is full" >&2
+        exit 1
+        """, """
+        echo try>>"%~f0.%~nx2"
+        echo part > "%~3"
+        echo twinpss: the disk is full 1>&2
+        exit /b 1
+        """);
+
+    // Says it finished and wrote nothing
+    public static FakeTwinpss WritingNothing(string folder) => Make(folder, true, "exit 0", "exit /b 0");
 
     // Writes a part of its output and never ends, until it's killed
     public static FakeTwinpss Hanging(string folder) => Make(folder, true, """

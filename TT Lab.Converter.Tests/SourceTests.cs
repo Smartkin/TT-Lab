@@ -124,6 +124,84 @@ public sealed class SourceTests : IDisposable
         Assert.True(HasCache);
     }
 
+    private static (Task Waiting, IProgress<ConvertProgress> Progress) WaitingForTheLock()
+    {
+        var waiting = new TaskCompletionSource();
+        return (waiting.Task, new TT_Lab.Mods.Install.InlineProgress<ConvertProgress>(report =>
+        {
+            if (report.Message.StartsWith("Waiting for another install", StringComparison.Ordinal))
+            {
+                waiting.TrySetResult();
+            }
+        }));
+    }
+
+    private void MakeCache(string disc, TT_Lab.Mods.ReleaseRecord record)
+    {
+        using var source = DiscSource.Open(disc);
+        new TT_Lab.Mods.Install.RetailCache(_environment.DataFolder).Ensure(source, record, new ProjectManager());
+    }
+
+    // Whose it is was told before the lock was had: another process's finished meanwhile went with this conversion's
+    [Fact]
+    public async Task ACacheAnotherProcessMadeWhileItWaitedStays()
+    {
+        var folder = Disc().Folder;
+        var record = ConvertSource.Check(folder).Release!;
+        var cache = new TT_Lab.Mods.Install.RetailCache(_environment.DataFolder);
+        var (waiting, progress) = WaitingForTheLock();
+        var held = await cache.LockAsync(record);
+        var run = new GameConverter().RunAsync(Request(folder), progress);
+        await waiting;
+        MakeCache(folder, record);
+        held.Dispose();
+
+        Assert.True((await run).Succeeded);
+        Assert.True(HasCache);
+    }
+
+    // Cancelling waited for the lock again to delete what it never made
+    [Fact]
+    public async Task CancellingTheWaitForTheLockLeavesTheCacheAlone()
+    {
+        var folder = Disc().Folder;
+        var record = ConvertSource.Check(folder).Release!;
+        var cache = new TT_Lab.Mods.Install.RetailCache(_environment.DataFolder);
+        var (waiting, progress) = WaitingForTheLock();
+        using var cancel = new CancellationTokenSource();
+        var held = await cache.LockAsync(record);
+        var run = new GameConverter().RunAsync(Request(folder), progress, cancel.Token);
+        await waiting;
+        MakeCache(folder, record);
+        cancel.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(TimeSpan.FromSeconds(30)));
+        held.Dispose();
+        Assert.True(HasCache);
+    }
+
+    // A process waiting found the cache between the lock let go of and taken again to delete it, and lost it
+    [Fact]
+    public async Task WhatWaitsForTheLockFindsTheCacheGone()
+    {
+        var folder = Disc().Folder;
+        var record = ConvertSource.Check(folder).Release!;
+        var cache = new TT_Lab.Mods.Install.RetailCache(_environment.DataFolder);
+        Task<IDisposable>? waiter = null;
+        var progress = new TT_Lab.Mods.Install.InlineProgress<ConvertProgress>(report =>
+        {
+            if (report.Step == ConvertStep.Assets)
+            {
+                waiter ??= cache.LockAsync(record);
+            }
+        });
+
+        await new GameConverter().RunAsync(Request(folder), progress);
+
+        using var held = await waiter!;
+        Assert.False(cache.Has(record));
+    }
+
     [Fact]
     public async Task AChunkThatDoesntReadIsNamed()
     {

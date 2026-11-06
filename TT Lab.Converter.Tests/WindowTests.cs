@@ -220,6 +220,104 @@ public sealed class WindowTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task CancellingSaysItsStoppingUntilItHas()
+    {
+        var main = await ReadyAsync();
+        var release = new TaskCompletionSource<ConvertResult>();
+        IProgress<ConvertProgress>? reporter = null;
+        _converter.Run = (_, progress, _) =>
+        {
+            reporter = progress;
+            return release.Task;
+        };
+        var running = main.Convert.ExecuteAsync();
+        await main.Cancel.ExecuteAsync();
+        Assert.True(main.IsStopping);
+        Assert.Equal("Stopping", main.Step);
+        Assert.False(main.Cancel.CanExecute(null));
+        reporter!.Report(new ConvertProgress(ConvertStep.Music, "Music: track 7", 0.5));
+        Pump();
+        Assert.Equal("Stopping", main.Step);
+
+        release.SetCanceled();
+        await running;
+        Assert.False(main.IsStopping);
+        Assert.False(main.IsConverting);
+    }
+
+    // Gone at once, Main returned with the unpacked game left behind and twinpss running
+    [AvaloniaFact]
+    public async Task ClosingWhileItRunsStopsItFirstAndThenCloses()
+    {
+        var main = await ReadyAsync();
+        var release = new TaskCompletionSource<ConvertResult>();
+        var cancelled = false;
+        _converter.Run = (_, _, cancel) =>
+        {
+            cancel.Register(() => cancelled = true);
+            return release.Task;
+        };
+        var window = new MainWindow();
+        window.Attach(main);
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        window.Show();
+        var running = main.Convert.ExecuteAsync();
+
+        window.Close();
+        Pump();
+
+        Assert.True(cancelled);
+        Assert.False(closed);
+        Assert.True(window.IsVisible);
+        Assert.Equal("Stopping", main.Step);
+        Assert.Contains("Stopping", string.Concat(window.FindControl<TextBlock>("Step")!.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(run => run.Text)));
+
+        release.SetCanceled();
+        await running;
+        Pump();
+        Assert.True(closed);
+        Assert.False(window.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public async Task ClosingWithNothingRunningCloses()
+    {
+        var main = await ReadyAsync();
+        var window = new MainWindow();
+        window.Attach(main);
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        window.Show();
+        window.Close();
+        Pump();
+        Assert.True(closed);
+    }
+
+    [AvaloniaFact]
+    public async Task TheOutputTypedIsTakenFromWhereTheWindowStarted()
+    {
+        var main = await ReadyAsync();
+        main.Output = Path.Combine("typed", "out");
+        _converter.Run = (request, _, _) => Task.FromResult(Finished(request.Output));
+        await main.Convert.ExecuteAsync();
+        Assert.Equal(Path.GetFullPath(Path.Combine("typed", "out")), Assert.Single(_converter.Requests).Output);
+    }
+
+    [AvaloniaFact]
+    public async Task LeavingOutWhatDidntFinishTurnsConvertOff()
+    {
+        var main = await ReadyAsync();
+        Directory.CreateDirectory(_environment.Output);
+        await File.WriteAllTextAsync(Path.Combine(_environment.Output, OutputFolder.InProgressFile), new OutputState { Running = [OutputState.AssetsStep] }.ToJson(true).ToString());
+        main.Output = string.Empty;
+        main.Output = _environment.Output;
+        Assert.Null(main.WhyNotConvert);
+        main.ConvertAssets = false;
+        Assert.Contains("didn't finish its Assets", main.WhyNotConvert);
+    }
+
+    [AvaloniaFact]
     public async Task TheChoicesAreRemembered()
     {
         var main = await ReadyAsync();

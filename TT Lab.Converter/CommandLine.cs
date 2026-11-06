@@ -25,6 +25,7 @@ internal static class CommandLine
                                   --skip-assets      leaves out the textures, models, sounds, scripts and chunks
                                   --skip-music       leaves out the music and the voices
                                   --skip-videos      leaves out the videos
+                                                     (what a step left out has in the folder stays, of the same release)
                                   --keep-unpacked    keeps the game unpacked from the disc for the next conversion (and the ModManager)
                                   --twinpss <path>   the twinpss to convert the videos with, in place of tools/twinpss
                                   --self-test        checks the program works here and exits
@@ -182,7 +183,7 @@ internal static class CommandLine
         }
         catch (OperationCanceledException)
         {
-            error.WriteLine("Cancelled, the folder has no manifest");
+            error.WriteLine(OutputFolder.AfterCancelling(Path.GetFullPath(options.Output!)));
             return Failed;
         }
     }

@@ -162,16 +162,27 @@ internal sealed class RetailCache(string dataFolder)
 
         using (await FileLock.AcquireAsync(Path.Combine(full, LockFile), Timeout.InfiniteTimeSpan, cancel).ConfigureAwait(false))
         {
-            foreach (var entry in Directory.EnumerateFileSystemEntries(full).Where(entry => Path.GetFileName(entry) != LockFile).ToList())
+            DeleteContents(full);
+        }
+    }
+
+    /// <summary>
+    /// Deletes what a release's cache has for the one holding its lock (<see cref="LockAsync"/>), who gives it up after: there's no second wait
+    /// for the lock, and whoever waits on it finds the cache gone instead of finding it and then losing it
+    /// </summary>
+    public void ClearHeld(ReleaseRecord record) => DeleteContents(FolderOf(record));
+
+    private static void DeleteContents(string folder)
+    {
+        foreach (var entry in Directory.EnumerateFileSystemEntries(folder).Where(entry => Path.GetFileName(entry) != LockFile).ToList())
+        {
+            if (Directory.Exists(entry))
             {
-                if (Directory.Exists(entry))
-                {
-                    DeleteFolder(entry);
-                }
-                else
-                {
-                    File.Delete(entry);
-                }
+                DeleteFolder(entry);
+            }
+            else
+            {
+                File.Delete(entry);
             }
         }
     }

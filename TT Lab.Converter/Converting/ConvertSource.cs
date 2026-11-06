@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using TT_Lab.Assets;
 using TT_Lab.Discs;
 using TT_Lab.Mods;
 using TT_Lab.Mods.Install;
@@ -28,8 +29,8 @@ internal sealed record InputCheck(InputKind Kind, string Description, ReleaseRec
 
 // The game a conversion reads, open: a project read through the asset API whatever made it. A disc is unpacked into a release's cache of the
 // ModManager's data folder (a player with both programs unpacks once) and opened as a project of no mods, its lock held until the conversion is
-// over. A cache this conversion made goes at the end unless it's kept, one that was there stays
-internal sealed class ConvertSource : IAsyncDisposable
+// over. A cache this conversion made goes at the end, before the lock does, unless it's kept: one that was there when it got the lock stays
+internal sealed class ConvertSource : IDisposable
 {
     private const string ProjectExtension = "*.tson";
 
@@ -37,7 +38,7 @@ internal sealed class ConvertSource : IAsyncDisposable
     private readonly string? _directory;
     private RetailCache? _cache;
     private IDisposable? _held;
-    private string? _madeCache;
+    private ReleaseRecord? _madeCache;
 
     private ConvertSource(ProjectManager manager, string directory)
     {
@@ -125,7 +126,7 @@ internal sealed class ConvertSource : IAsyncDisposable
         }
         catch
         {
-            await source.DisposeAsync();
+            source.Dispose();
             throw;
         }
     }
@@ -148,6 +149,11 @@ internal sealed class ConvertSource : IAsyncDisposable
             throw new ConvertException(exception.Message, exception);
         }
 
+        if (Project.AssetManager.GetAllAssetsOf<Package>().FirstOrDefault(package => OutputFolder.IsReserved(package.Name)) is { } reserved)
+        {
+            throw new ConvertException($"The project has a package named {reserved.Name}, which would share a folder or file of the conversion's: rename it to convert the project");
+        }
+
         DiscFolder = Project.DiscContentPathPS2;
         Summary = new SourceSummary("project", check.Release?.Id, check.Release?.Name, Project.Name);
     }
@@ -164,10 +170,11 @@ internal sealed class ConvertSource : IAsyncDisposable
 
         var record = check.Release!;
         _cache = new RetailCache(request.DataFolder ?? UserFolders.ModManagerData);
-        // Taken before it's made: what a cancelled unpack left goes too
-        _madeCache = _cache.Has(record) || request.KeepUnpacked ? null : _cache.FolderOf(record);
         Report(progress, new InstallProgress(InstallPhase.Release, $"Preparing the game's files of {record.Name}"));
         _held = await _cache.LockAsync(record, new InlineProgress<InstallProgress>(step => Report(progress, step)), cancel);
+        // Told with the lock held, a cache another process finished while this one waited isn't this one's. Before it's made: what a cancelled unpack
+        // leaves goes too
+        _madeCache = _cache.Has(record) || request.KeepUnpacked ? null : record;
         CachedRelease release;
         using (var disc = DiscSource.Open(request.Input))
         {
@@ -189,30 +196,34 @@ internal sealed class ConvertSource : IAsyncDisposable
 
     private static void Report(IProgress<ConvertProgress>? progress, InstallProgress step) => progress?.Report(new ConvertProgress(ConvertStep.Source, step.Step, step.Fraction));
 
-    public async ValueTask DisposeAsync()
+    public void Dispose()
     {
         if (_manager.OpenedProject != null)
         {
             _manager.CloseProject();
         }
 
-        _held?.Dispose();
-        _held = null;
-        if (_madeCache != null)
-        {
-            try
-            {
-                await _cache!.ClearAsync(_madeCache);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                Log.WriteLine($"{_madeCache} couldn't be deleted: {exception.Message}", Log.LogType.Warning);
-            }
-        }
-
+        // Out of the cache first: Windows doesn't delete the current directory
         if (_directory != null && Directory.Exists(_directory))
         {
             Directory.SetCurrentDirectory(_directory);
         }
+
+        if (_madeCache != null)
+        {
+            try
+            {
+                _cache!.ClearHeld(_madeCache);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                Log.WriteLine($"{_cache!.FolderOf(_madeCache)} couldn't be deleted: {exception.Message}", Log.LogType.Warning);
+            }
+
+            _madeCache = null;
+        }
+
+        _held?.Dispose();
+        _held = null;
     }
 }
