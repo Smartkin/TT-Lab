@@ -75,7 +75,7 @@ internal sealed class MainViewModel : ViewModelBase, IDisposable
         });
         Convert = new Command(ConvertAsync, () => WhyNotConvert == null);
         Cancel = new Command(() => _running?.Cancel(), () => IsConverting);
-        OpenOutput = new Command(() => _dialogs.OpenFolder(Output), () => Result != null && !Failed && Directory.Exists(Output));
+        OpenOutput = new Command(() => _dialogs.OpenFolder(Output), () => Result != null && Directory.Exists(Output));
     }
 
     public string Title => "TT Lab Converter";

@@ -1075,7 +1075,15 @@ public class Project : IProject
         };
         using var ms = new System.IO.MemoryStream(data);
         using var reader = new System.IO.BinaryReader(ms);
-        chunk.Read(reader, (Int32)ms.Length);
+        try
+        {
+            chunk.Read(reader, (Int32)ms.Length);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            throw new ProjectException($"{path} can't be read: {ex.Message}", ex);
+        }
+
         return chunk;
     }
 

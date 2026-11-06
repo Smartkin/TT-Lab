@@ -125,6 +125,15 @@ public sealed class SourceTests : IDisposable
     }
 
     [Fact]
+    public async Task AChunkThatDoesntReadIsNamed()
+    {
+        var disc = Disc().Add("Levels\\Earth\\Hub\\Damaged.rm2", [0x01, 0x00, 0x00, 0x00, 0x05]);
+        var failure = await Assert.ThrowsAsync<ConvertException>(() => new GameConverter().RunAsync(Request(disc.Folder)));
+        Assert.Contains("Damaged.rm2 can't be read", failure.Message);
+        Assert.False(File.Exists(Manifest));
+    }
+
+    [Fact]
     public async Task TheDiscIsOnlyRead()
     {
         var disc = Disc();

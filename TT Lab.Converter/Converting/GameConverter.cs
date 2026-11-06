@@ -37,7 +37,7 @@ internal sealed class GameConverter(ProjectManager? manager = null)
         catch (Exception exception) when (exception is not (ConvertException or OperationCanceledException))
         {
             Log.WriteLine(exception.ToString(), Log.LogType.Debug);
-            throw new ConvertException($"The conversion failed: {exception.Message}", exception);
+            throw new ConvertException(string.Join(Environment.NewLine, ProjectManager.BuildFailureLines("The conversion failed", exception)), exception);
         }
     }
 
