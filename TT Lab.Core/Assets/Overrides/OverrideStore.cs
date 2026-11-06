@@ -187,7 +187,7 @@ internal sealed class OverrideStore
                 orphans.AddRange(overrides.Where(@override => type == null || TypeOf(@override) != type).Select(@override => @override.FilePath));
             }
 
-            return orphans.Order(StringComparer.Ordinal).ToList();
+            return orphans.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
         }
     }
 

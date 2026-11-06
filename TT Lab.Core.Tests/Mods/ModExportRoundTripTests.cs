@@ -1,3 +1,4 @@
+using System.Text;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Global;
 using TT_Lab.AssetData.Graphics;
@@ -7,11 +8,14 @@ using TT_Lab.AssetData.Instance.Scenery;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Graphics;
+using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Assets.Overrides;
 using TT_Lab.Extensions;
 using TT_Lab.Mods;
 using TT_Lab.Mods.Export;
 using TT_Lab.Project;
+using TT_Lab.ServiceProviders;
 using TT_Lab.Tests.Support;
 using TT_Lab.Util;
 using Twinsanity.TwinsanityInterchange.Common;
@@ -113,6 +117,67 @@ public sealed class ModExportRoundTripTests : IDisposable
         Assert.Equal(moon, ((IAsset)assets.GetAsset(new LabURI(material))).GetData<MaterialData>().Shaders[0].TextureId.ToString());
         Assert.Equal(pixels, ((IAsset)assets.GetAsset(new LabURI(moon))).GetData<TextureData>().GetPixels().ToArray());
         Assert.Equal("Moon's", ((IAsset)LanguageText(assets)).GetData<TextFileData>().Text);
+    }
+
+    // A chunk has one override file: what the mod changes of what the game's chunk's file keeps stays under the game's URIs, what it adds goes
+    // under the mod's, and a player's project reads and builds them like the author's. No asset of the chunk's has a file of its own in the mod
+    [Fact]
+    public async Task AModsChangesOfAGamesChunkAreItsOneFile()
+    {
+        const string Id = "smartkin.beach";
+        using var release = FakeRelease.Make();
+        LabURI links;
+        LabURI chunk;
+        string package;
+        SortedDictionary<string, string> built;
+        using (var author = Unpacked(release))
+        {
+            var assets = author.AssetManager;
+            var beach = assets.GetAllAssetsOf<LevelChunk>().Single(level => level.Name == "beach");
+            chunk = beach.URI;
+            var linksAsset = beach.ChunkResources.Select(assets.GetAsset).OfType<ChunkLinks>().Single();
+            links = linksAsset.URI;
+            ((IAsset)linksAsset).GetData<ChunkLinksData>().Links.Add(new ChunkLink { Path = beach.URI, Keep = 3 });
+            linksAsset.Save();
+            var added = (Position)AssetFactory.CreateAsset(typeof(Position), beach.GetChunkFolder(), "Added", string.Empty,
+                TwinIdGeneratorServiceProvider.GetGeneratorForChunk(typeof(Position), beach, Enums.Layouts.LAYER_1), asset =>
+                {
+                    var position = (Position)asset;
+                    position.Chunk = beach.AdditionalPath!;
+                    position.AdditionalPath = beach.AdditionalPath;
+                    position.RegenerateLinks();
+                    asset.SetData(new PositionData(asset) { Coords = new Vector3(4, 5, 6) });
+                    return AssetCreationStatus.Success;
+                }, Enums.Layouts.LAYER_1)!;
+            beach.ChunkResources.Add(added.URI);
+            added.Save();
+            beach.Save();
+            package = (await ExportAsync(author.Project, Info(Id, "Beach"), "beach.ttmod")).Path;
+            author.Manager.BuildProjectTree();
+            built = TestFolders.Files(author.Project.BuildFiles(GamePlatform.PS2, CancellationToken.None));
+        }
+
+        var moved = new LabURI($"res://{Id}/PS2/levels/earth/beach/Position/Layout_0/Added");
+        using (var mod = ModPackage.Open(package))
+        {
+            Assert.DoesNotContain(mod.Entries, entry => entry.Contains("/Position/", StringComparison.Ordinal) || entry.Contains("/ChunkLinks/", StringComparison.Ordinal));
+            var file = OverrideFile.Parse(Encoding.UTF8.GetString(mod.ReadEntry($"assets/{Id}/PS2/levels/earth/beach/beach.override", 1 << 20)));
+            Assert.Equal(chunk, file.Asset);
+            Assert.Equal([links.ToString()], file.Resources.Keys);
+            var element = Assert.Single(file.Added);
+            Assert.Equal((moved, new LabURI($"res://{Id}"), new LabURI("res://PS2")), (element.Uri, element.Package, element.Extends));
+            Assert.Contains(moved.ToString(), file.ToText());
+            Assert.DoesNotContain("res://Test", file.ToText());
+        }
+
+        using var player = Unpacked(release);
+        var project = await WithMods(player, package);
+
+        var assetsThere = project.AssetManager;
+        Assert.Equal(new Vector3(4, 5, 6).ToString(), ((IAsset)assetsThere.GetAsset(moved)).GetData<PositionData>().Coords.ToString());
+        Assert.Equal((Byte)3, ((IAsset)assetsThere.GetAsset(links)).GetData<ChunkLinksData>().Links.Single().Keep);
+        Assert.Contains(moved, assetsThere.GetAsset<LevelChunk>(chunk).ChunkResources);
+        Assert.Equal(built, TestFolders.Files(project.BuildFiles(GamePlatform.PS2, CancellationToken.None)));
     }
 
     // A package of the user's, which the project's own package depends on like on every package made in the project

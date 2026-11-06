@@ -41,7 +41,7 @@ public sealed class ChunkFileTests : IDisposable
     private (LevelChunk Chunk, List<SerializableAsset> Assets) AddChunk(string path = Beach)
     {
         var crate = AddObject("Crate", 0x10);
-        var links = Add(new ChunkLinks { Chunk = path }, "Chunk Links", 0, asset => new ChunkLinksData(asset));
+        var links = Add(new ChunkLinks { Chunk = path }, "Chunk Links", 0, asset => new ChunkLinksData(asset) { Links = [new ChunkLink { Path = crate.URI }] });
         var particles = Add(new Particles { Chunk = path }, "Particles", 0, asset => new ParticleData(asset));
         var instance = Add(new ObjectInstance { Chunk = path, LayoutID = 0 }, "Instance 0", 0, asset => new ObjectInstanceData(asset) { ObjectId = crate.URI });
         var other = Add(new ObjectInstance { Chunk = path, LayoutID = 3 }, "Instance 1", 0, asset => new ObjectInstanceData(asset) { ObjectId = crate.URI, Instances = [instance.URI] });
@@ -101,6 +101,23 @@ public sealed class ChunkFileTests : IDisposable
         var position = ((IAsset)reopened.GetAsset(assets.OfType<Position>().Single().URI)).GetData<PositionData>();
         Assert.Equal(1E+10f, position.Coords.X);
         Assert.Equal(0.1f, position.Coords.Y);
+    }
+
+    // The chunks' resources were more than half of a project's files
+    [Fact]
+    public void AChunksFolderHoldsNoFilesOfWhatItsFileKeeps()
+    {
+        var (chunk, _) = AddChunk();
+        var scenery = Add(new Scenery { Chunk = Beach }, "Scenery 0", 0, asset => new SceneryData(asset));
+        chunk.ChunkResources.Insert(0, scenery.URI);
+        Project.Serialize();
+
+        var folder = chunk.FullPath;
+        var files = Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(folder, file).Replace('\\', '/')).Order(StringComparer.Ordinal);
+
+        Assert.Equal(["Scenery/Scenery 0.json", "Scenery/Scenery 0.tlm", "beach.json"], files);
+        Assert.Equal(["Scenery"], Directory.GetDirectories(folder).Select(Path.GetFileName));
+        Assert.Equal([scenery.URI.ToString()], JObject.Parse(Text(chunk))[nameof(LevelChunk.ChunkResources)]!.Select(link => (string)link["_uri"]!));
     }
 
     [Fact]

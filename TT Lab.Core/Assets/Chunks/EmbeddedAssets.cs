@@ -261,7 +261,7 @@ internal static class EmbeddedAssets
     private static void Follow(IProject project, LevelChunk chunk, string path)
     {
         var assets = project.AssetManager;
-        var read = AssetFiles.ReadFile(path, project.Overrides).Skip(1).ToList();
+        var read = AssetFiles.ReadFile(path, project.Overrides, isOtherProgramsWrite: true).Skip(1).ToList();
         var uris = read.Select(asset => asset.URI).ToHashSet();
         LinkIndex.AssetsChanged(uris);
         foreach (var asset in read.Where(asset => !assets.DoesAssetExist(asset.URI)))

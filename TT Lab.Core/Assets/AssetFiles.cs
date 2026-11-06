@@ -46,9 +46,10 @@ internal static class AssetFiles
 
     /// <summary>
     /// The assets of an asset's file: its own, and for a chunk's file the assets it keeps, each with its layers' values (the way
-    /// <see cref="ReadMetadata(string, OverrideStore?, Type?)"/> reads one)
+    /// <see cref="ReadMetadata(string, OverrideStore?, Type?)"/> reads one). A chunk's file is the project's as it is, unless it's read
+    /// to see what another program wrote: the editors look at that file next
     /// </summary>
-    public static IReadOnlyList<IAsset> ReadFile(string path, OverrideStore? store)
+    public static IReadOnlyList<IAsset> ReadFile(string path, OverrideStore? store, bool isOtherProgramsWrite = false)
     {
         var json = File.ReadAllText(path);
         var header = JsonConvert.DeserializeObject<Header>(json);
@@ -62,7 +63,11 @@ internal static class AssetFiles
 
         var file = ProjectContext.Current!.ChunkFiles.At(path);
         var metadata = ChunkMetadata(file, out var elements);
-        AssetFileStamps.Record(path);
+        if (!isOtherProgramsWrite)
+        {
+            AssetFileStamps.Record(path);
+        }
+
         var chunk = Read(metadata.ToString(Formatting.None), type, store, header?.URI is { } uri ? layersOf(uri, type) : []);
         var assets = new List<IAsset>(elements.Count + 1) { chunk };
         var folder = ChunkElements.FolderOf(chunk.URI);
