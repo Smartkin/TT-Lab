@@ -18,7 +18,7 @@ public sealed class UserFoldersTests
         });
 
         Assert.Equal(new UserFolders.Folders("/data/tt-lab", "/state/tt-lab/logs", "/data/tt-lab/tools", "/data/tt-lab/plugins", "/data/tt-lab/modmanager",
-            "/config/tt-lab/modmanager.json"), folders);
+            "/config/tt-lab/modmanager.json", "/config/tt-lab/converter.json"), folders);
     }
 
     [Fact]
@@ -27,7 +27,8 @@ public sealed class UserFoldersTests
         var folders = Linux(new());
 
         Assert.Equal(new UserFolders.Folders("/home/me/.local/share/tt-lab", "/home/me/.local/state/tt-lab/logs", "/home/me/.local/share/tt-lab/tools",
-            "/home/me/.local/share/tt-lab/plugins", "/home/me/.local/share/tt-lab/modmanager", "/home/me/.config/tt-lab/modmanager.json"), folders);
+            "/home/me/.local/share/tt-lab/plugins", "/home/me/.local/share/tt-lab/modmanager", "/home/me/.config/tt-lab/modmanager.json",
+            "/home/me/.config/tt-lab/converter.json"), folders);
     }
 
     // TT Lab changes its current directory, a relative folder would move with it: the XDG specification ignores them
@@ -69,7 +70,7 @@ public sealed class UserFoldersTests
 
         Assert.Equal(new UserFolders.Folders("C:\\Users\\me\\AppData\\Local\\TT Lab", "C:\\Users\\me\\AppData\\Local\\TT Lab\\Logs",
             "C:\\Users\\me\\AppData\\Local\\TT Lab\\tools", "C:\\Users\\me\\AppData\\Local\\TT Lab\\plugins", "C:\\Users\\me\\AppData\\Local\\TT Lab\\ModManager",
-            "C:\\Users\\me\\AppData\\Local\\TT Lab\\ModManager\\settings.json"), folders);
+            "C:\\Users\\me\\AppData\\Local\\TT Lab\\ModManager\\settings.json", "C:\\Users\\me\\AppData\\Local\\TT Lab\\Converter\\settings.json"), folders);
     }
 
     [Fact]

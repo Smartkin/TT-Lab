@@ -61,7 +61,7 @@ jobs:
       - name: Test scripts
         run: python -m unittest discover -s scripts/tests -v
 
-      # Every test project of the solution (TT Lab.Tests, TT Lab.Core.Tests, TT Lab.ModManager.Tests), a results file each: one file name for all
+      # Every test project of the solution (TT Lab.Tests, TT Lab.Core.Tests, TT Lab.ModManager.Tests, TT Lab.Converter.Tests), a results file each: one file name for all
       # of them kept the last project's results alone. The online tests install the engine's real pins when asked (EngineToolsOnlineTests), the
       # only check of the Windows toolchain and its DLLs from here. A test running 20 minutes is taken for a hang (the slowest take about a
       # minute, the online install a few; a hang ran until the job's six hours were out): the test host is stopped, a mini dump of it and the
@@ -122,6 +122,20 @@ jobs:
           cp -r "Plugins/Sample/TtLab.Samples.Notes.Editor/bin/Release/net8.0/plugin" selftest-plugins/smartkin.notes
           "./$executable" --self-test --plugins selftest-plugins | cat
 
+      # The converter, which players run without TT Lab or .NET like the ModManager, with twinpss for the videos next to it in tools/
+      - name: Publish the converter
+        run: |
+          dotnet publish "TT Lab.Converter/TT Lab.Converter.csproj" -c Release -r ${{ matrix.runtime }} -o publish-converter
+          python scripts/fetch_tools.py --os ${{ runner.os }} --tool twinpss --out publish-converter/tools
+
+      # The published executable loads what it references, encodes a PNG and an OGG and finds twinpss, without a display. Piped: the Windows
+      # executable is a GUI one, its output only reaches a pipe. A twinstudio release without twinpss --export is a note, not a failure
+      - name: Converter self-test
+        run: |
+          executable="publish-converter/TT Lab Converter"
+          if [ "${{ runner.os }}" = "Windows" ]; then executable="$executable.exe"; fi
+          "./$executable" --self-test | cat
+
       # The plugin SDK (TTLab.PluginSdk.Core and .Editor: TT Lab's reference assemblies, its packages at its versions without their runtime
       # assets, the plugin build's MSBuild files and the assemblies TT Lab's publish has), the template (dotnet new ttlab-plugin) and the
       # sample's zip, of what the test step built
@@ -161,6 +175,13 @@ jobs:
         with:
           name: TT-Lab-ModManager-${{ matrix.runtime }}
           path: publish-modmanager
+          if-no-files-found: error
+
+      - name: Upload the converter
+        uses: actions/upload-artifact@v7
+        with:
+          name: TT-Lab-Converter-${{ matrix.runtime }}
+          path: publish-converter
           if-no-files-found: error
 
       # The plugin SDK, the template and the sample plugin once, of the Linux runner's build: a plugin built against either runner's runs on

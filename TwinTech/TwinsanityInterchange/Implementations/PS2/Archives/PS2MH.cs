@@ -12,6 +12,11 @@ namespace Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives
         private Int32 Interleave;
         internal List<MHRecord> Records;
 
+        /// <summary>
+        /// The bytes of a side's block of the bank's interleaved tracks
+        /// </summary>
+        internal Int32 BlockSize => Interleave;
+
         public PS2MH()
         {
             Records = new List<MHRecord>();

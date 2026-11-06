@@ -1,0 +1,8 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="TT_Lab.Converter.App" x:ClassModifier="internal">
+    <!-- TT Lab's look (Shared/Look): its themes and classes, TtLabLook.Apply the dark variant and the rest -->
+    <Application.Styles>
+        <StyleInclude Source="/Look/TtLabLook.axaml" />
+    </Application.Styles>
+</Application>

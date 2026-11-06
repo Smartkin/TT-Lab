@@ -132,6 +132,19 @@ class FetchDecompTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             fetch_tools.main([])
 
+    def test_a_tool_can_be_fetched_alone(self):
+        fetched = []
+        original = fetch_tools.fetch
+        fetch_tools.fetch = lambda tool, os_name, version, out: fetched.append(tool)
+        try:
+            self.assertEqual(0, fetch_tools.main(["--os", "Linux", "--tool", "twinpss", "--out", "tools"]))
+            self.assertEqual(["twinpss"], fetched)
+            fetched.clear()
+            self.assertEqual(0, fetch_tools.main(["--os", "Linux", "--out", "tools"]))
+            self.assertEqual(list(fetch_tools.TOOLS), fetched)
+        finally:
+            fetch_tools.fetch = original
+
 
 class PinsFileTests(unittest.TestCase):
     """The pins TT Lab embeds: a 40 hex digit commit, 64 hex digit hashes, both systems' archives, never a rolling release, the lock pinned"""
