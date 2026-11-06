@@ -232,9 +232,9 @@ internal static class EmbeddedAssets
 
     /// <summary>
     /// What another program wrote of the project's chunks' files (the project's watcher): what TT Lab wrote itself left alone, the assets of
-    /// elements that are new read into the project and the ones of elements that went taken out of it, but for what an open editor shows,
-    /// which the editors let go of as they read the file again. The editors read what's in the file themselves, asking about their unsaved
-    /// changes first
+    /// elements that are new read into the project and the ones of elements that went taken out of it, a chunk's list the file's, but for
+    /// what an open editor shows, which the editors let go of as they read the file again. The editors read what's in the file themselves,
+    /// asking about their unsaved changes first
     /// </summary>
     public static void FollowFiles(IProject project, IEnumerable<string> paths)
     {
@@ -283,6 +283,13 @@ internal static class EmbeddedAssets
             {
                 assets.RemoveAsset(gone);
             }
+        }
+
+        // What builds and saves go by: its list is the file's, what's taken out of the project isn't on it, what came into it is. A chunk an
+        // editor shows takes it as the editor reads the file again
+        if (Hosting.EditorHost.Current?.IsShown(chunk.URI) != true)
+        {
+            chunk.ReadSaved();
         }
     }
 

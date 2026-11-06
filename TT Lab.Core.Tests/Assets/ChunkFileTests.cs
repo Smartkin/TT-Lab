@@ -11,6 +11,9 @@ using TT_Lab.Assets.Overrides;
 using TT_Lab.Project;
 using TT_Lab.Tests.Support;
 using Twinsanity.TwinsanityInterchange.Common;
+using Twinsanity.TwinsanityInterchange.Enumerations;
+using Twinsanity.TwinsanityInterchange.Implementations.PS2;
+using Twinsanity.TwinsanityInterchange.Interfaces;
 using Path = System.IO.Path;
 
 namespace TT_Lab.Tests.Assets;
@@ -254,6 +257,53 @@ public sealed class ChunkFileTests : IDisposable
         }
 
         Assert.Contains("\"Alias\": \"Renamed\"", File.ReadAllText(chunk.MetadataFile));
+    }
+
+    private int BuiltPositions()
+    {
+        var files = Project.BuildFiles(TT_Lab.Project.Project.GamePlatform.PS2, CancellationToken.None);
+        var built = TestChunks.Read<PS2AnyTwinsanityRM2>(Path.Combine(files, "Levels", "earth", "beach.rm2"));
+        return built.GetItem<ITwinSection>(Constants.LEVEL_LAYOUT_1_SECTION).GetItem<ITwinSection>(Constants.LAYOUT_POSITIONS_SECTION).GetItemsAmount();
+    }
+
+    // No editor shows the chunk: what another program took out of its file or put in is what it saves and what's built
+    [Fact]
+    public void WhatAnotherProgramChangesOfAChunksFileIsWhatItSavesAndBuilds()
+    {
+        var (_, levels) = new TestChunks(_project, TT_Lab.Project.Project.GamePlatform.PS2).Make("beach");
+        var beach = levels["beach"];
+        var first = Add(new Position { Chunk = beach.AdditionalPath!, LayoutID = 0 }, "Position 0", 0, asset => new PositionData(asset));
+        var second = Add(new Position { Chunk = beach.AdditionalPath!, LayoutID = 0 }, "Position 1", 1, asset => new PositionData(asset));
+        beach.ChunkResources.AddRange([first.URI, second.URI]);
+        Project.Serialize();
+        Assert.Equal(2, BuiltPositions());
+        var path = beach.MetadataFile;
+
+        var file = JObject.Parse(File.ReadAllText(path));
+        var positions = (JArray)file["Layouts"]![0]!["Position"]!;
+        var element = (JObject)positions[1].DeepClone();
+        positions.RemoveAt(1);
+        File.WriteAllText(path, file.ToString());
+        _project.Manager.OnAssetFilesWritten([path]);
+
+        Assert.False(_project.AssetManager.DoesAssetExist(second.URI));
+        Assert.DoesNotContain(second.URI, beach.ChunkResources);
+        beach.Save();
+        Assert.Equal(1, BuiltPositions());
+
+        element["Name"] = "Position 7";
+        element["ID"] = 7;
+        file = JObject.Parse(File.ReadAllText(path));
+        ((JArray)file["Layouts"]![0]!["Position"]!).Add(element);
+        File.WriteAllText(path, file.ToString());
+        _project.Manager.OnAssetFilesWritten([path]);
+
+        var added = new LabURI($"{ChunkElements.FolderOf(beach.URI.ToString())}/Position/Layout_0/Position 7");
+        Assert.True(_project.AssetManager.DoesAssetExist(added));
+        Assert.Contains(added, beach.ChunkResources);
+        beach.Save();
+        Assert.Null(JObject.Parse(File.ReadAllText(path))["Layouts"]![0]!["Position"]![1]!["TakenOut"]);
+        Assert.Equal(2, BuiltPositions());
     }
 
     private sealed class Failing(IAsset owner) : PathData(owner)
