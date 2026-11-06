@@ -19,7 +19,8 @@ namespace TT_Lab.Assets;
 /// A level chunk, what the game loads as a piece of a level: the files the build writes of it under the game's Levels folder (its
 /// resources' RM and its scenery's SM; a version's default chunk, Startup's, has the RM alone) and what its scene in TT Lab edits. It lists
 /// its resources (<see cref="ChunkResources"/>), whose assets have the chunk's path as their <see cref="IAsset.Chunk"/> and their files in
-/// its folder. Plugins read chunks, TT Lab makes, edits and saves them
+/// its folder, but for what a level chunk's own file keeps: its layouts' instances, links and particles. Plugins read chunks, TT Lab makes,
+/// edits and saves them
 /// </summary>
 [SupportsViewport]
 public class LevelChunk : SerializableAsset
@@ -248,7 +249,8 @@ public class LevelChunk : SerializableAsset
     }
 
     /// <summary>
-    /// Writes the chunk's file (a chunk is its metadata, it has no data file); a game's chunk writes the project's override of it
+    /// Writes the chunk's file (a chunk is its metadata and what the file keeps of its resources, it has no data file); a game's chunk writes
+    /// the project's override of it
     /// </summary>
     public override void Serialize(SerializationFlags serializationFlags = SerializationFlags.None)
     {

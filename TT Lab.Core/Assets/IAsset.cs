@@ -188,7 +188,8 @@ public interface IAsset : IDocumentModel
     internal bool MarkedForDeletion { get; }
     
     /// <summary>
-    /// The full path of the asset's data file: of its package, or of the project's override replacing a game's or mod's asset's data
+    /// The full path of the asset's data file: of its package, or of the project's override replacing a game's or mod's asset's data. What
+    /// a level chunk's file keeps (its layouts' instances, links and particles) has that file
     /// </summary>
     String FullDataPath { get; }
     
