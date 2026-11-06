@@ -41,7 +41,7 @@ A link is `{"_uri": "res://PS2/GameObject/CRAB"}` wherever a value refers to ano
 | Texture | `<Name>.png` | RGBA, not premultiplied, its rows in the game's order. It's the picture at full range, twice what the GS is given: drawn like the game, a pixel is the PNG times the vertex color's bytes over 255 |
 | Material | `<Name>.json` | [A JSON resource](#json-resources) |
 | OGI (a model), skydome, scenery, save icon, the startup's meshes | `<Name>.tlm` | [TT Lab model files](TT%20Lab/BlenderTools/TLM.md), materials by links |
-| Sound effect | `<Name>.wav` | 16 bit PCM of its own rate, mono or stereo. A loop is a `smpl` chunk: a loop's end is the last sample played |
+| Sound effect | `<Name>.wav` | 16 bit PCM at the rate the game plays it at, mono or stereo. A loop is a `smpl` chunk: a loop's end is the last sample played |
 | Game object | `<Name>.json`, `<Name>.pack.bin` | A JSON resource and [its command pack](#behaviours) |
 | Behaviour graph | `<Name>.bin`, `<Name>.starter.bin` | [The graph](#behaviours), and its starter when it has one |
 | Behaviour command sequence | `<Name>.bin` | [The sequence](#behaviours) |
@@ -101,6 +101,30 @@ A resource kept as JSON, and every element of a chunk, is its ID, its name and i
 Enums and flags are their numbers (`TwinTech/TwinsanityInterchange/Enumerations/Enums.cs`). Vectors are `{"X", "Y", "Z"}` and `"W"` where they have one, matrices `{"Column1" ... "Column4"}`. A value of memory the
 game never reads can be a float JSON has no number for, written as the string `"NaN"`: 15 of them in the retail data, all in cameras' unread values. Shaders keep their vectors of leftover bytes as words, so those stay exact. A material's `Shaders` are in
 the order the game draws them, `TextureId` their link to a texture. Rotations of instances, triggers and cameras are degrees about X, then Y, then Z, and a trigger's `GameRotation` is the game's quaternion.
+
+A camera's `CameraLookAt` (the point it looks at) and `CameraPositioning` (where it stands) are `null` or a camera subtype, worked out from where the player is. Only their `$type` tells which, and nothing else in the JSON resources has one: it's the name of a class of TwinTech with its namespace and assembly,
+
+```json
+"CameraLookAt": {
+  "$type": "Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPoint, TwinTech",
+  "Point": { "X": 0.0, "Y": 0.0, "Z": 0.0, "W": 0.0 },
+  "Follow": 1,
+  "FollowRate": 0.0,
+  "Offset": 0.0
+}
+```
+
+so read the class's name between the last `.` and the `,`. Its other keys are that class's, in `TwinTech/TwinsanityInterchange/Common/CameraSubtypes/`, which says what they do:
+
+| Class | What it gives |
+|---|---|
+| `CameraPoint`, `CameraPoint2` | A point, or a share of the way or a distance from the target to it |
+| `CameraLine`, `CameraLine2` | A point on a line, the player's nearest or by the player's distance along it |
+| `CameraPath` | A point on a path, the AI paths' spline |
+| `CameraSpline` | A point on a spline of samples |
+| `CameraZone` | Where the player is in one flat box is where the camera goes in another |
+| `BossCamera` | A point around an arena, by the player's direction from its middle. The game's are all `CameraPositioning` |
+| `OrbitCamera`, `SplineArmCamera` | Nothing of the game's has them, the game's own read of them takes almost nothing. They can only come from a mod |
 
 ## Chunks
 
@@ -258,7 +282,7 @@ Note that isn't the order of the banks' names. Every other video (the logos, att
 
 ## The manifest
 
-`manifest.json` is the last file written. A folder without it is a conversion that didn't finish or was cancelled:
+`manifest.json` is the last file written. A folder without it is a conversion that didn't finish or was cancelled, and it says what the folder has, whichever conversion made it:
 
 ```json
 {
@@ -272,8 +296,13 @@ Note that isn't the order of the banks' names. Every other video (the logos, att
     "Music":  { "State": "Done", "Message": "410 tracks of 6 banks", "Count": 410 },
     "Videos": { "State": "Failed", "Message": "twinpss isn't there", "Count": 0 }
   },
-  "Warnings": []
+  "Warnings": [],
+  "Folders": [ "Audio", "FMV", "Global PS2", "PS2", "index.json" ]
 }
 ```
 
 `Source` of a project has its `Project` name too, and the release it was made from. A step is `Done`, `Skipped` or `Failed`, and what failed is named under its `Problems`: the other steps' files are fine. Reading a folder, check `Format` first.
+
+A conversion can leave steps out of what it runs. A step left out keeps its files and its entry here as they were, `Failed` included, and leaving out the assets keeps `Counts`, `Warnings` and `index.json`, leaving out the music keeps `Languages`. So `Skipped` means the folder has nothing of the step, and every step's files are of the release in `Source`: a conversion of another release refuses to leave out a step that has files. A step that didn't finish can't be left out either, the conversion refuses until it runs again.
+
+`Folders` is what's the converter's at the top of the folder, the only names a later conversion takes out. Anything else there isn't the game's and stays.

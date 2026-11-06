@@ -31,7 +31,7 @@ tt-lab-converter --input <image|folder|project> --output <folder> [--skip-assets
 
 The executable is called `TT Lab Converter`. It prints its progress on the standard output and errors on the standard error, and exits with 0 when everything converted, 1 when something didn't (`manifest.json` says which step) and 2 for bad arguments. On Windows it's a GUI program, so a batch file waits for it with `start /wait` and a script reads its output through a pipe.
 
-A disc is unpacked first, into the ModManager's folder if it hasn't been yet: a player with both programs unpacks once, `--keep-unpacked` keeps it for the next time and without it what this conversion unpacked is deleted at the end. The output folder has to be empty or one a conversion wrote. Videos need `tools/twinpss/` next to the converter, a twinpss that has `--export`.
+A disc is unpacked first, into the ModManager's folder if it hasn't been yet: a player with both programs unpacks once, `--keep-unpacked` keeps it for the next time and without it what this conversion unpacked is deleted at the end. The output folder has to be empty or one a conversion wrote: converting again replaces what the conversion wrote and leaves everything else in it alone, and a step left out keeps its files, as long as they're of the same release. Videos need `tools/twinpss/` next to the converter, a twinpss that has `--export`.
 
 # Building
 
