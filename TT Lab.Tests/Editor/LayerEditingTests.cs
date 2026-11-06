@@ -415,6 +415,7 @@ public sealed class LayerEditingTests : IDisposable
         shell.SetData(new GameObjectData(shell) { Name = "SHELL" });
         var crab = AddCrab();
         var instance = AddInstanceOf(crab);
+        AddBeach(instance);
         _project.WriteRetail();
         var document = Open(instance);
         var link = Assert.IsType<UriLinkViewModel>(Show(document, "Root.AssetData.ObjectId"));

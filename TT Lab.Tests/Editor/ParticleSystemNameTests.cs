@@ -44,11 +44,14 @@ public sealed class ParticleSystemNameTests : IDisposable
 
     private Particles AddChunkParticles(string name, string[] systems, string[] emitters, TT_Lab.Assets.Package? package = null)
     {
-        var particles = _project.Add(new Particles { Chunk = $"levels/{name.Split(' ')[0].ToLowerInvariant()}" }, name, package: package ?? _project.Project.Ps2Package);
+        var chunk = name.Split(' ')[0].ToLowerInvariant();
+        var chunkAsset = _project.Add(new LevelChunk { AdditionalPath = $"levels/{chunk}" }, chunk, package: package ?? _project.Project.Ps2Package);
+        var particles = _project.Add(new Particles { Chunk = $"levels/{chunk}" }, name, package: package ?? _project.Project.Ps2Package);
         var data = new ParticleData(particles);
         data.ParticleSystems.AddRange(systems.Select(system => new ParticleSystem { Name = system }));
         data.ParticleInstances.AddRange(emitters.Select(emitter => new ParticleSystemInstance { Name = emitter }));
         particles.SetData(data);
+        chunkAsset.ChunkResources.Add(particles.URI);
         return particles;
     }
 

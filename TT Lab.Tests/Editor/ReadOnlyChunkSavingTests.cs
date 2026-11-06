@@ -80,6 +80,7 @@ public sealed class ReadOnlyChunkSavingTests : IDisposable
         var caveData = new ParticleData(cave);
         caveData.ParticleInstances.Add(new ParticleSystemInstance { Name = "FIRE" });
         cave.SetData(caveData);
+        _project.Add(new LevelChunk { AdditionalPath = "levels/cave", ChunkResources = [cave.URI] }, "cave", package: _project.Project.Ps2Package);
         _project.WriteRetail();
         var retail = RetailFiles();
         Assert.False(cave.IsLoaded);
