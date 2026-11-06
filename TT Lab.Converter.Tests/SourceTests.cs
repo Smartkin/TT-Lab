@@ -242,10 +242,22 @@ public sealed class SourceTests : IDisposable
         Assert.Equal("Project Test (PS2 PAL 1.01)", check.Description);
     }
 
+    // A PS2 version of game files of no release TT Lab knows has none recorded
+    [Fact]
+    public void AProjectOfNoKnownReleaseIsStillConverted()
+    {
+        using var project = new TestProject(legacy: false);
+        project.Project.WriteProjectFile();
+        var check = ConvertSource.Check(project.Project.ProjectPath);
+        Assert.True(check.IsUsable, check.Problem);
+        Assert.Equal("Project Test (PS2)", check.Description);
+    }
+
     [Fact]
     public void AProjectOfNoPs2VersionIsRefused()
     {
         using var project = new TestProject(legacy: false);
+        project.Project.RecordRelease(new TT_Lab.Mods.ReleaseRecord("Xbox", DiscRelease.XboxPal, "Xbox PAL", "default.xbe", new string('a', 64), new string('b', 64)));
         project.Project.WriteProjectFile();
         var check = ConvertSource.Check(project.Project.ProjectPath);
         Assert.False(check.IsUsable);

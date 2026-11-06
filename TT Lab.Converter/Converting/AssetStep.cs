@@ -104,7 +104,15 @@ internal static class AssetStep
         Parallel.ForEach(pictures, new ParallelOptions { CancellationToken = cancel }, picture =>
         {
             using var scope = new AssetDataScope { IsDryRead = true };
-            parts.Add(PictureWriters.PartsOf(picture));
+            try
+            {
+                parts.Add(PictureWriters.PartsOf(picture));
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // Told as the picture's own failure once it's written
+                Log.WriteLine($"{picture.URI}'s parts can't be read: {exception.Message}", Log.LogType.Warning);
+            }
         });
 
         return parts.SelectMany(set => set).ToHashSet();

@@ -109,7 +109,12 @@ internal static class ChunkWriter
 
     private static bool Exists(ConversionContext context, LevelChunk chunk, LabURI uri)
     {
-        if (uri == LabURI.Empty || AssetManager.Get().DoesAssetExist(uri))
+        if (uri == LabURI.Empty)
+        {
+            return false;
+        }
+
+        if (AssetManager.Get().DoesAssetExist(uri))
         {
             return true;
         }

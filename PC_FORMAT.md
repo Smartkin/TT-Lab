@@ -11,14 +11,18 @@ is that nothing is packed into chunk files any more. A resource is a file, and r
 ```
 manifest.json                what was converted, written last: a folder without it isn't complete
 index.json                   game IDs to links
-Global PS2/                  the startup chunk's package: what every level has
+Global PS2/                  what the game has of itself: everything of the startup, what every level shares
+  Startup/  startup/default/ the startup's files, the default chunk
+  Extras/  Language/         the gallery, every language's pictures and texts
+  GameObject/ OGI/ Texture/ Material/ SoundEffect/ BehaviourGraph/ ...
 PS2/                         the levels' package
   levels/earth/hub/beach/
     beach.json               the chunk, its instances in it
     Scenery/Scenery 0.tlm    its scenery, collision and dynamic scenery included
     Texture/  Material/      its pictures and materials
     Own/                     its own versions of shared assets
-  GameObject/ OGI/ Texture/ Material/ SoundEffect/ BehaviourGraph/ ...
+  GameObject/ OGI/ Texture/ Material/ Skydome/ BehaviourGraph/ ...
+  SoundEffect/ SoundEffectEN/ SoundEffectFR/ ...  sounds, the ones a language has of its own under it
 Audio/                       music and voices
   audio.json
   Music/  English/  French/  German/  Italian/  Spanish/
@@ -131,7 +135,8 @@ A chunk is everything of one level file that isn't a file of its own:
 
 `Layouts` are the chunk's 8 layouts that have anything, in order, each list in the order the chunk lists them. `ID`s are the elements' places the way the game numbers them, so what a script calls an instance by works: the IDs have no gaps even where a mod took an instance out.
 
-The disc's chunks keep what they share in the shared files, and `ItemVersions` are the objects and sounds this chunk has versions of its own of (what its files have of them).
+`ItemVersions` lists the objects and sounds the chunk has on the disc. Where an ID has several resources (see [IDs](#ids)), the one in this list is the chunk's.
+
 **`Own`** is the chunk's own values of what it shares: the same asset with this chunk's values, a whole copy in the chunk's `Own` folder, written like the shared one (`.pack.bin` next to it). `Own` maps the shared link to the copy's file, relative to this folder. Inside a chunk, a link looks there first: on the beach `res://Global PS2/GameObject/AKUAKUCRATE_129` is `Own/GameObject/AKUAKUCRATE_129.json`, in another level the shared file.
 
 The default chunk (`Global PS2/startup/default/default.json`) is the startup's: it has no layouts or `Scenery`, and every resource it has is a link in its `Resources`, each a file of its own: the collision surfaces (every level's collision finds them by ID), the crates' instance templates, the startup's meshes the game's code finds by their IDs, and the default particles.
@@ -180,11 +185,11 @@ A font is its character table and its pages:
 
 ```jsonc
 {
-  "ID": 1234, "Name": "Arial",
+  "ID": 1234, "Name": "Arial_startup_fonts_arial.psf",
   "Data": {
     "FirstCharacter": 32,
     "CharacterData": [ { "PageUv": { "X": 1.5, "Y": 253.5 }, "Size": { "X": 11.0, "Y": 25.0 }, "FontPageSpecifier": 0 } ],
-    "Pages": [ { "File": "Global PS2/Startup/Fonts/Arial/0.png", "Material": { "ID": 1, "Name": "...", "Data": { /* a material without its texture's link */ } } } ]
+    "Pages": [ { "File": "Global PS2/Startup/Fonts/Arial_startup_fonts_arial.psf/0.png", "Material": { "ID": 1, "Name": "...", "Data": { /* a material without its texture's link */ } } } ]
   }
 }
 ```
@@ -195,16 +200,16 @@ A PSM is one picture or a set of them:
 
 ```jsonc
 {
-  "ID": 1234, "Name": "Loading3",
+  "ID": 1234, "Name": "Loading3_language_loading_loading3.psm",
   "Data": {
     "IsPicture": true, "Width": 512, "Height": 512,
-    "Picture": "Global PS2/Language/Loading/Loading3.png",
+    "Picture": "Global PS2/Language/Loading/Loading3_language_loading_loading3.psm.png",
     "Parts": [ { "Index": 0, "X": 0, "Y": 0, "Width": 128, "Height": 256, "Name": "...", "Material": { /* as a font's */ } } ]
   }
 }
 ```
 
-With `IsPicture` true the parts are tiles of `Picture`, the whole thing the right way up: the legal, loading, game over and credits screens, the gallery, the level titles. Otherwise (`Startup/Icons`, whose 40 icons the HUD draws one at a time) each part has a `File`, `<Name>/<index>.png`, the right way up, in the order the game keeps them, which is how the HUD names them; `X` and `Y` are only where TT Lab lays them out.
+With `IsPicture` true the parts are tiles of `Picture`, the whole thing the right way up: the legal, loading, game over and credits screens, the gallery, the level titles. Otherwise (`Global PS2/Startup/Icons_startup_icons.psm`, whose 40 icons the HUD draws one at a time) each part has a `File`, `<Name>/<index>.png`, the right way up, in the order the game keeps them, which is how the HUD names them; `X` and `Y` are only where TT Lab lays them out.
 Their parts have no files of their own, so `res://` links never lead to them: a material in a font or PSM has no `TextureId`, it draws its part.
 
 ## Audio
@@ -227,15 +232,15 @@ Their parts have no files of their own, so `res://` links never lead to them: a 
 }
 ```
 
-The banks are `Music` and one per language of the disc (`manifest.json`'s `Languages`), with the same 143 indexes on the PAL disc. The game plays a track of the music bank, and when that entry's `Kind` is `InVoiceBank` the same index of the language's bank instead (`StartTrack`). That's why those entries have no file. Files are Ogg Vorbis, named `<index:000>[ <name>].ogg`, a mono track's name is the one in its bank.
+The banks are `Music` and one per language of the disc (`manifest.json`'s `Languages`: `English`, `French`, `German`, `Italian` and `Spanish` on the PAL disc, `American` on the NTSC ones), each with the same 143 indexes. The game plays a track of the music bank, and when that entry's `Kind` is `InVoiceBank` the same index of the language's bank instead (`StartTrack`). That's why those entries have no file. Files are Ogg Vorbis, named `<index:000>[ <name>].ogg`, a mono track's name is the one in its bank.
 
 Records of one bank that are the same samples share a file: every `undefined` entry is the one placeholder record the banks have at the indexes they don't use, so `File` is the first index's for all of them. `Loop` is `{"Start", "Length"}` in samples when the track's ADPCM flags have a loop, which are also the file's `LOOPSTART` and `LOOPLENGTH` comments. None of the retail tracks has one: the game loops a track by the `loops` bit of the request playing it, from its start. `StreamValue` is where an interleaved track's data ends in its last block in bytes, which the OGG already ends at, kept for reference. Sound effects aren't here, they're the `.wav` resources.
 
 ## Videos
 
-`FMV/` has the disc's videos under the same paths, MP4 of H.264 video and AAC audio (`FMV/H01_A.mp4`, `FMV/Bonus/Bonus1.mp4`). The picture is the PSS's size at its frame rate, and it isn't always square pixels: 512x288 is the widescreen story, the others go on a 4:3 screen as the game's `g_Movies` table has them.
+`FMV/` has the disc's videos under the same paths in the disc's case, MP4 of H.264 video and AAC audio (`FMV/H01_A.mp4`, `FMV/Bonus/Bonus1.mp4`; the NTSC discs have them in upper case, `FMV/BONUS/BONUS1.mp4`, and a few more videos). The picture is the PSS's size at its frame rate, and it isn't always square pixels: 512x288 is the widescreen story, the others go on a 4:3 screen as the game's `g_Movies` table has them.
 
-A video has an audio stream per dub, in the PSS's order, so the picture is stored once. The story's videos have five, one per language, and the game picks by the language's number (`GameController::PlayMovie`: `audioChannels == 1 ? 0 : g_CurrentLanguage`), which goes:
+A video has an audio stream per dub, in the PSS's order, so the picture is stored once. The PAL disc's story videos have five, one per language, and the game picks by the language's number (`GameController::PlayMovie`: `audioChannels == 1 ? 0 : g_CurrentLanguage`), which goes:
 
 | Stream of audio | Language |
 |---|---|
@@ -245,7 +250,7 @@ A video has an audio stream per dub, in the PSS's order, so the picture is store
 | 3 | Spanish |
 | 4 | Italian |
 
-Note that isn't the banks' order. The others (the logos, attract, the bonus videos, the ending) have one stream for every language.
+Note that isn't the order of the banks' names. Every other video (the logos, attract, the bonus videos, the ending, and all of the NTSC discs') has one stream for every language.
 
 ## Models
 

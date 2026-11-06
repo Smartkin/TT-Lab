@@ -3067,6 +3067,42 @@ protected System.Type Twinsanity.TwinsanityInterchange.Implementations.Base.Base
 protected byte[] Twinsanity.TwinsanityInterchange.Implementations.Base.BaseTwinSection.extraData
 protected System.Collections.Generic.Dictionary<uint, System.Type> Twinsanity.TwinsanityInterchange.Implementations.Base.BaseTwinSection.idToClassDictionary
 protected bool Twinsanity.TwinsanityInterchange.Implementations.Base.BaseTwinSection.skip
+public sealed class Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBank : System.IDisposable
+public int Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBank.BlockSize { get; }
+public void Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBank.Dispose()
+public System.Collections.Generic.IReadOnlyList<Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry> Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBank.Entries { get; }
+public static Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBank Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBank.Open(string, string)
+public Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBank.ReadTrack(Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry)
+public sealed record Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry : System.IEquatable<Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry>
+public Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry.ctor(int, Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.PS2MB.RecordType, long, int, int, int, string)
+public Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry.<Clone>$()
+public void Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry.Deconstruct(out int, out Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.PS2MB.RecordType, out long, out int, out int, out int, out string)
+public bool Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry.Equals(Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry)
+public override bool Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry.Equals(object)
+public override int Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry.GetHashCode()
+public int Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry.Index { get; init; }
+public Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.PS2MB.RecordType Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry.Kind { get; init; }
+public string Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry.Name { get; init; }
+public long Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry.Offset { get; init; }
+public int Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry.SampleRate { get; init; }
+public int Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry.Size { get; init; }
+public int Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry.StreamValue { get; init; }
+public override string Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry.ToString()
+public static bool Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry.op_Equality(Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry, Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry)
+public static bool Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry.op_Inequality(Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry, Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicBankEntry)
+public sealed record Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples : System.IEquatable<Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples>
+public Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples.ctor(short[][], int, int)
+public Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples.<Clone>$()
+public short[][] Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples.Channels { get; init; }
+public void Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples.Deconstruct(out short[][], out int, out int)
+public bool Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples.Equals(Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples)
+public override bool Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples.Equals(object)
+public override int Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples.GetHashCode()
+public int Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples.LoopEnd { get; init; }
+public int Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples.LoopStart { get; init; }
+public override string Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples.ToString()
+public static bool Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples.op_Equality(Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples, Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples)
+public static bool Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples.op_Inequality(Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples, Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.MusicTrackSamples)
 public class Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.PS2BD : Twinsanity.TwinsanityInterchange.Interfaces.ITwinSerializable
 plugins can derive from Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.PS2BD
 public Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives.PS2BD.ctor(string, string)

@@ -107,6 +107,23 @@ public sealed class MusicConversionTests : IDisposable
         Assert.Equal(new[] { "Music", "English", "French" }, ((JObject)Audio()["Banks"]!).Properties().Select(property => property.Name));
     }
 
+    // The NTSC discs have every name in upper case
+    [Fact]
+    public void BanksHaveOneNameWhateverTheDiscsCase()
+    {
+        var folder = Path.Combine(Disc, "CRASH6");
+        TestMusicBanks.Write(folder, "MUSIC", InVoiceBank());
+        TestMusicBanks.Write(folder, "AMERICAN", Mono("H01", Samples(280)));
+        foreach (var file in Directory.GetFiles(folder))
+        {
+            File.Move(file, Path.ChangeExtension(file, Path.GetExtension(file).ToUpperInvariant()));
+        }
+
+        Assert.Equal(["Music", "American"], MusicConverter.BanksIn(Disc));
+        Assert.Equal(StepState.Done, Convert().State);
+        Assert.True(File.Exists(Output.FullPath("Audio/American/000 H01.ogg")));
+    }
+
     [Fact]
     public void ABadBankFailsTheStep()
     {

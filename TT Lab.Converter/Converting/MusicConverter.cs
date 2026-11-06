@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -32,18 +33,19 @@ internal static class MusicConverter
         public List<JObject> Entries { get; } = [];
     }
 
-    // The banks of a disc's files: the music's first, then the languages' voices
+    // The banks of a disc's files: the music's first, then the languages' voices. Named one way whatever case the release's disc has them in
+    // (Music.mh, MUSIC.MH): the port finds them by these names
     public static IReadOnlyList<string> BanksIn(string? discFolder)
     {
-        if (FolderOf(discFolder) is not { } folder)
-        {
-            return [];
-        }
-
-        return Directory.EnumerateFiles(folder).Where(file => HeaderExtension.Equals(Path.GetExtension(file), StringComparison.OrdinalIgnoreCase))
-            .Where(file => SamplesOf(file) != null).Select(file => Path.GetFileNameWithoutExtension(file)!).OrderBy(name => !name.Equals(MusicBankName, StringComparison.OrdinalIgnoreCase))
-            .ThenBy(name => name, StringComparer.Ordinal).ToList();
+        return FolderOf(discFolder) is { } folder ? HeadersIn(folder).Select(header => NameOf(header)).OrderBy(name => name != MusicBankName).ThenBy(name => name, StringComparer.Ordinal).ToList() : [];
     }
+
+    private static IEnumerable<string> HeadersIn(string folder)
+    {
+        return Directory.EnumerateFiles(folder).Where(file => HeaderExtension.Equals(Path.GetExtension(file), StringComparison.OrdinalIgnoreCase) && SamplesOf(file) != null);
+    }
+
+    private static string NameOf(string header) => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(Path.GetFileNameWithoutExtension(header).ToLowerInvariant());
 
     public static StepResult Run(string? discFolder, OutputFolder output, MemoryGate gate, IProgress<ConvertProgress>? progress, CancellationToken cancel)
     {
@@ -59,7 +61,7 @@ internal static class MusicConverter
         {
             foreach (var name in names)
             {
-                var header = Directory.EnumerateFiles(folder).First(file => Path.GetFileName(file).Equals(name + HeaderExtension, StringComparison.OrdinalIgnoreCase));
+                var header = HeadersIn(folder).First(file => NameOf(file) == name);
                 banks.Add(new Bank(name, MusicBank.Open(header, SamplesOf(header)!)));
             }
 
@@ -81,10 +83,11 @@ internal static class MusicConverter
                 {
                     Encode(track, output);
                 }
-                catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+                catch (Exception exception) when (exception is not OperationCanceledException)
                 {
-                    problems.Enqueue($"Track {track.Entry.Index} of {track.Bank.Name}: {exception.Message}");
-                    Log.WriteLine(problems.Last(), Log.LogType.Error);
+                    var problem = $"Track {track.Entry.Index} of {track.Bank.Name}: {exception.Message}";
+                    problems.Enqueue(problem);
+                    Log.WriteLine(problem, Log.LogType.Error);
                 }
                 finally
                 {

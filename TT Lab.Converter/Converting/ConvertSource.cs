@@ -92,12 +92,14 @@ internal sealed class ConvertSource : IAsyncDisposable
                 return new InputCheck(InputKind.Project, project.Name, null, $"{project.Name} is a project of TT Lab {project.Version}: open it in TT Lab {TT_Lab.Project.Project.CURRENT_VERSION} first");
             }
 
-            if (project.ReleaseOf(GamePlatform.PS2) is not { } release)
+            // A version of game files of no release TT Lab knows has none recorded, a project made without its disc none either
+            var release = project.ReleaseOf(GamePlatform.PS2);
+            if (release == null && project.ReleaseOf(GamePlatform.Xbox) != null && string.IsNullOrEmpty(project.DiscContentPathPS2))
             {
                 return new InputCheck(InputKind.Project, project.Name, null, $"{project.Name} has no PS2 version: the Xbox version can't be converted yet");
             }
 
-            return new InputCheck(InputKind.Project, $"Project {project.Name} ({release.Name})", release, null);
+            return new InputCheck(InputKind.Project, $"Project {project.Name} ({release?.Name ?? "PS2"})", release, null);
         }
         catch (Exception exception) when (exception is ProjectException or IOException or UnauthorizedAccessException)
         {
@@ -147,7 +149,7 @@ internal sealed class ConvertSource : IAsyncDisposable
         }
 
         DiscFolder = Project.DiscContentPathPS2;
-        Summary = new SourceSummary("project", check.Release!.Id, check.Release.Name, Project.Name);
+        Summary = new SourceSummary("project", check.Release?.Id, check.Release?.Name, Project.Name);
     }
 
     private async Task OpenDiscAsync(ConvertRequest request, IProgress<ConvertProgress>? progress, CancellationToken cancel)
@@ -162,7 +164,8 @@ internal sealed class ConvertSource : IAsyncDisposable
 
         var record = check.Release!;
         _cache = new RetailCache(request.DataFolder ?? UserFolders.ModManagerData);
-        var hadCache = _cache.Has(record);
+        // Taken before it's made: what a cancelled unpack left goes too
+        _madeCache = _cache.Has(record) || request.KeepUnpacked ? null : _cache.FolderOf(record);
         Report(progress, new InstallProgress(InstallPhase.Release, $"Preparing the game's files of {record.Name}"));
         _held = await _cache.LockAsync(record, new InlineProgress<InstallProgress>(step => Report(progress, step)), cancel);
         CachedRelease release;
@@ -176,11 +179,6 @@ internal sealed class ConvertSource : IAsyncDisposable
             {
                 throw new ConvertException($"The game's files of {record.Name} couldn't be unpacked: {exception.Message}", exception);
             }
-        }
-
-        if (!hadCache && !request.KeepUnpacked)
-        {
-            _madeCache = release.Folder;
         }
 
         progress?.Report(new ConvertProgress(ConvertStep.Source, "Opening the game's assets"));
