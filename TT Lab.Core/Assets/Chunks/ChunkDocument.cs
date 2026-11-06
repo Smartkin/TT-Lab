@@ -101,7 +101,7 @@ internal static class ChunkElements
     public static string FolderOf(string chunkUri) => chunkUri[..chunkUri.LastIndexOf('/')];
 
     /// <summary>
-    /// The part of a URI after the folder of a chunk, none for a URI of another folder
+    /// The layout of a place in a chunk, none for what has no layout
     /// </summary>
     public static int? LayoutOf(string place)
     {
@@ -109,6 +109,9 @@ internal static class ChunkElements
         return parts.Length == 3 && parts[1].StartsWith("Layout_", StringComparison.Ordinal) && int.TryParse(parts[1].AsSpan("Layout_".Length), out var layout) ? layout : null;
     }
 
+    /// <summary>
+    /// The part of a URI after the folder of a chunk, none for a URI of another folder
+    /// </summary>
     public static string? PlaceIn(string folderUri, string uri)
     {
         return uri.Length > folderUri.Length + 1 && uri[folderUri.Length] == '/' && uri.StartsWith(folderUri, StringComparison.Ordinal) ? uri[(folderUri.Length + 1)..] : null;
