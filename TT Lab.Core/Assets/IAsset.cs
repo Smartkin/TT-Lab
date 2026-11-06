@@ -198,6 +198,11 @@ public interface IAsset : IDocumentModel
     internal String FullPath { get; }
 
     /// <summary>
+    /// The file holding the asset's metadata: its own <c>&lt;Name&gt;.json</c>, its chunk's for an asset kept in its chunk's file
+    /// </summary>
+    internal String MetadataFile { get; }
+
+    /// <summary>
     /// The name the asset is shown and renamed by (the project tree, tabs, the inspector), plain ASCII
     /// </summary>
     [JsonProperty(Required = Required.AllowNull)]

@@ -141,7 +141,7 @@ internal static partial class ParticleSystemNames
     /// </summary>
     internal static IReadOnlyList<string> SavedSystemNamesOf(SerializableAsset asset)
     {
-        if (asset.IsLoaded && asset.AssetData is ParticleData data && !File.Exists(asset.FullDataPath))
+        if (asset.IsLoaded && asset.AssetData is ParticleData data && !HasDataFile(asset))
         {
             return data.ParticleSystems.Select(system => system.Name).ToList();
         }
@@ -156,6 +156,8 @@ internal static partial class ParticleSystemNames
             return [];
         }
     }
+
+    private static bool HasDataFile(SerializableAsset asset) => asset.IsEmbedded ? AssetFiles.HasMetadata(asset) : File.Exists(asset.FullDataPath);
 
     // A game's particles overridden in the project have the names their override gives (OverrideStore)
     private static string[] ReadNames(SerializableAsset asset)

@@ -430,9 +430,11 @@ public sealed class OverrideEngineTests
             folder.Delete(true);
         }
 
-        Assert.Throws<InvalidDataException>(() => OverrideFile.Parse(text.Replace("\"Format\": 1", "\"Format\": 2")));
-        Assert.Throws<InvalidDataException>(() => OverrideFile.Parse("""{ "Format": 1, "Type": "TT_Lab.Assets.LevelChunk" }"""));
-        Assert.ThrowsAny<JsonException>(() => OverrideFile.Parse("""{ "Format": 1, "Format": 1 }"""));
+        Assert.Throws<InvalidDataException>(() => OverrideFile.Parse(text.Replace("\"Format\": 2", "\"Format\": 3")));
+        // What an earlier build wrote, a chunk's assets' overrides in files of their own
+        Assert.Contains("Create the project again", Assert.Throws<InvalidDataException>(() => OverrideFile.Parse(text.Replace("\"Format\": 2", "\"Format\": 1"))).Message);
+        Assert.Throws<InvalidDataException>(() => OverrideFile.Parse("""{ "Format": 2, "Type": "TT_Lab.Assets.LevelChunk" }"""));
+        Assert.ThrowsAny<JsonException>(() => OverrideFile.Parse("""{ "Format": 2, "Format": 2 }"""));
     }
 
     private static JObject EmptyOverrideFile() => new OverrideFile { Asset = new LabURI($"{Beach}/beach"), Type = TypeKeys.KeyOf(typeof(LevelChunk)) }.ToJson();

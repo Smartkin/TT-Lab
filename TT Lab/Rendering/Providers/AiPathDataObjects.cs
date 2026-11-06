@@ -13,7 +13,7 @@ internal sealed class AiPathDataObjects : ViewportObjectProvider<AiPathData>
 {
     public override List<ViewportObject> GetViewportObjects(AiPathData data, ViewportContext viewportContext, PropertyNode property)
     {
-        var visual = new AiPathVisual(viewportContext.RenderContext, $"{data.GetOwner().FullDataPath}_AI_PATH");
+        var visual = new AiPathVisual(viewportContext.RenderContext, $"{data.GetOwner().URI}_AI_PATH");
         UpdateEnds(data, visual);
         var dependencies = new[] { property.Find($"[data].AssetData.{nameof(AiPathData.PathBegin)}"), property.Find($"[data].AssetData.{nameof(AiPathData.PathEnd)}") }
             .OfType<PropertyNode>().ToList();

@@ -13,7 +13,8 @@ namespace TT_Lab.Assets.Overrides;
 /// <summary>
 /// A layer's override of one asset, <c>&lt;Name&gt;.override</c>: its <see cref="OverrideDelta"/>, the data file next to it that takes
 /// the place of data that isn't JSON, and the deltas of the asset's sidecars by their extensions (<see cref="IAsset.SidecarExtensions"/>),
-/// which never count for the build (<see cref="GameHash"/>)
+/// which never count for the build (<see cref="GameHash"/>). A chunk's also holds what the layer changes of the assets the chunk's file keeps
+/// (<see cref="Resources"/>) and what it added to the chunk (<see cref="Added"/>): a chunk has one override file
 /// </summary>
 /// <remarks>
 /// Written indented with a line feed after every line, the delta's maps in the ordinal order of their keys and values in the order the
@@ -24,10 +25,13 @@ namespace TT_Lab.Assets.Overrides;
 /// </remarks>
 internal sealed class OverrideFile
 {
-    public const int CurrentFormat = 1;
+    // Format 2 keeps a chunk's assets in the chunk's override, and files of format 1 are of projects whose chunks' assets are in files of their own
+    public const int CurrentFormat = 2;
     public const string Extension = ".override";
 
     private const string SidecarsSection = "Sidecars";
+    private const string ResourcesSection = "Resources";
+    private const string AddedSection = "Added";
     private static readonly UTF8Encoding Utf8 = new(false);
 
     public int Format { get; init; } = CurrentFormat;
@@ -52,13 +56,30 @@ internal sealed class OverrideFile
     /// </summary>
     public SortedDictionary<string, OverrideDelta> Sidecars { get; init; } = new(StringComparer.Ordinal);
 
-    public bool IsEmpty => Delta.IsEmpty && Data == null && Sidecars.Values.All(sidecar => sidecar.IsEmpty);
+    /// <summary>
+    /// What the layer changes of the assets the chunk's file keeps, by their URIs, each by itself like a file of its own: a chunk's override
+    /// alone has any. Their deltas are the same as any asset's, what changes is where they're kept
+    /// </summary>
+    public SortedDictionary<string, OverrideFile> Resources { get; init; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// What the layer added to the chunk (<see cref="IAsset.Extends"/>), a whole asset each: its own package's, kept here because it's the
+    /// chunk's. In the order of their URIs
+    /// </summary>
+    public List<AddedElement> Added { get; init; } = [];
+
+    /// <summary>
+    /// Whether it changes anything of its own asset, whatever it holds of a chunk's
+    /// </summary>
+    public bool ChangesItsAsset => !Delta.IsEmpty || Data != null || Sidecars.Values.Any(sidecar => !sidecar.IsEmpty);
+
+    public bool IsEmpty => !ChangesItsAsset && Resources.Count == 0 && Added.Count == 0;
 
     /// <summary>
     /// Whether the build reads anything of it: values of the asset or a data file in place of its data. One of nothing but sidecars' changes
     /// is no layer of the asset for the build (<see cref="GameHash"/>)
     /// </summary>
-    public bool ChangesWhatsBuilt => !Delta.IsEmpty || Data != null;
+    public bool ChangesWhatsBuilt => !Delta.IsEmpty || Data != null || Resources.Values.Any(resource => resource.ChangesWhatsBuilt) || Added.Count > 0;
 
     public JObject ToJson()
     {
@@ -80,6 +101,23 @@ internal sealed class OverrideFile
             json[SidecarsSection] = new JObject(sidecars.Select(sidecar => new JProperty(sidecar.Key, sidecar.Value.ToJson())));
         }
 
+        if (Resources.Count > 0)
+        {
+            json[ResourcesSection] = new JObject(Resources.Select(resource => new JProperty(resource.Key, resource.Value.ToEntry())));
+        }
+
+        if (Added.Count > 0)
+        {
+            json[AddedSection] = new JArray(Added.OrderBy(element => element.Uri.ToString(), StringComparer.Ordinal).Select(element => element.ToJson()));
+        }
+
+        return json;
+    }
+
+    private JObject ToEntry()
+    {
+        var json = new JObject { ["Type"] = Type };
+        Delta.WriteTo(json);
         return json;
     }
 
@@ -122,6 +160,12 @@ internal sealed class OverrideFile
         if (format.Value is not long number || number > CurrentFormat)
         {
             throw new InvalidDataException($"An override file is of format {format}, made by a newer TT Lab (this one reads {CurrentFormat})");
+        }
+
+        if (number < CurrentFormat)
+        {
+            throw new InvalidDataException($"An override file is of format {format}, made by an earlier build of TT Lab. Create the project again from the game's files to use " +
+                                           "it with this version");
         }
 
         var uri = json["Asset"] switch
@@ -178,8 +222,52 @@ internal sealed class OverrideFile
             Type = (string)type!,
             Delta = OverrideDelta.FromJson(json),
             Data = data,
-            Sidecars = sidecars
+            Sidecars = sidecars,
+            Resources = ResourcesOf(json, asset),
+            Added = AddedOf(json, asset)
         };
+    }
+
+    // Checked like a file of its own: each names its asset and type, and what a chunk's override can't hold is what the store tells of as an orphan
+    private static SortedDictionary<string, OverrideFile> ResourcesOf(JObject json, string chunk)
+    {
+        var resources = new SortedDictionary<string, OverrideFile>(StringComparer.Ordinal);
+        if (json[ResourcesSection] is not { } section)
+        {
+            return resources;
+        }
+
+        if (section is not JObject entries)
+        {
+            throw new InvalidDataException($"The override of {chunk}'s {ResourcesSection} isn't an object of what it changes by the assets' URIs");
+        }
+
+        foreach (var (uri, entry) in entries)
+        {
+            if (!uri.StartsWith(AssetLinks.UriPrefix, StringComparison.Ordinal) || entry is not JObject resource || resource["Type"] is not JValue { Type: JTokenType.String } type)
+            {
+                throw new InvalidDataException($"The override of {chunk} has {uri} among its {ResourcesSection}, which doesn't name an asset and its type");
+            }
+
+            resources[uri] = new OverrideFile { Asset = new LabURI(uri), Type = (string)type!, Delta = OverrideDelta.FromJson(resource) };
+        }
+
+        return resources;
+    }
+
+    private static List<AddedElement> AddedOf(JObject json, string chunk)
+    {
+        if (json[AddedSection] is not { } section)
+        {
+            return [];
+        }
+
+        if (section is not JArray elements)
+        {
+            throw new InvalidDataException($"The override of {chunk}'s {AddedSection} isn't a list of assets");
+        }
+
+        return elements.Select(element => AddedElement.FromJson(element, chunk)).ToList();
     }
 
     // A dot and what a file's name can end with on every system
@@ -209,7 +297,10 @@ internal sealed class OverrideFile
 
             if (file.Sidecars.Count > 0)
             {
-                bytes = Utf8.GetBytes(new OverrideFile { Format = file.Format, Asset = file.Asset, Type = file.Type, Delta = file.Delta, Data = file.Data }.ToText());
+                bytes = Utf8.GetBytes(new OverrideFile
+                {
+                    Format = file.Format, Asset = file.Asset, Type = file.Type, Delta = file.Delta, Data = file.Data, Resources = file.Resources, Added = file.Added
+                }.ToText());
             }
         }
         catch (Exception exception) when (exception is JsonException or InvalidDataException)
@@ -236,6 +327,115 @@ internal sealed class OverrideFile
             File.Delete(temporary);
             throw;
         }
+    }
+}
+
+/// <summary>
+/// What a layer added to a chunk, an element of its override of the chunk: a whole asset of the layer's package (<see cref="Package"/>) that
+/// extends the package the chunk is of (<see cref="Extends"/>)
+/// </summary>
+internal sealed record AddedElement
+{
+    public required string Kind { get; init; }
+
+    public int? Layout { get; init; }
+
+    public required string Name { get; init; }
+
+    public required UInt32 Id { get; init; }
+
+    public required LabURI Uri { get; init; }
+
+    public required LabURI Package { get; init; }
+
+    public required LabURI Extends { get; init; }
+
+    public string? Variation { get; init; }
+
+    public string? Alias { get; init; }
+
+    public int? MovedToLayout { get; init; }
+
+    public JToken? Parameters { get; init; }
+
+    public JToken? Data { get; init; }
+
+    /// <summary>
+    /// The path of the chunk it's of when it's read: the chunk's own, which has the separators of the system the project was made on
+    /// </summary>
+    public string? Chunk { get; init; }
+
+    public JObject ToJson()
+    {
+        var json = new JObject { ["Type"] = Kind };
+        if (Layout != null)
+        {
+            json["Layout"] = Layout;
+        }
+
+        json["Name"] = Name;
+        json["ID"] = Id;
+        json["URI"] = Uri.ToString();
+        json["Package"] = Package.ToString();
+        json["Extends"] = Extends.ToString();
+        if (Variation != null)
+        {
+            json["Variation"] = Variation;
+        }
+
+        if (Alias != null)
+        {
+            json["Alias"] = Alias;
+        }
+
+        if (MovedToLayout != null)
+        {
+            json["LayoutID"] = MovedToLayout;
+        }
+
+        if (Parameters != null)
+        {
+            json["Parameters"] = Parameters.DeepClone();
+        }
+
+        if (Data != null)
+        {
+            json["Data"] = Data.DeepClone();
+        }
+
+        return json;
+    }
+
+    public static AddedElement FromJson(JToken token, string chunk)
+    {
+        if (token is not JObject json || Text(json, "Type") is not { } kind || Assets.Chunks.ChunkElements.TypeOf(kind) == null || Text(json, "Name") is not { Length: > 0 } name ||
+            json["ID"] is not JValue { Type: JTokenType.Integer } id || LinkOf(json, "URI") is not { } uri || LinkOf(json, "Package") is not { } package || LinkOf(json, "Extends") is not { } extends)
+        {
+            throw new InvalidDataException($"The override of {chunk} has what it added at {token.Path}, which doesn't say what asset it is");
+        }
+
+        return new AddedElement
+        {
+            Kind = kind,
+            Layout = json["Layout"] is JValue { Type: JTokenType.Integer } layout ? (int)layout : null,
+            Name = name,
+            Id = (UInt32)id,
+            Uri = uri,
+            Package = package,
+            Extends = extends,
+            Variation = Text(json, "Variation"),
+            Alias = Text(json, "Alias"),
+            MovedToLayout = json["LayoutID"] is JValue { Type: JTokenType.Integer } moved ? (int)moved : null,
+            Parameters = json["Parameters"]?.DeepClone(),
+            Data = json["Data"]?.DeepClone()
+        };
+    }
+
+    private static string? Text(JObject json, string name) => json[name] is JValue { Type: JTokenType.String } value ? (string)value! : null;
+
+    private static LabURI? LinkOf(JObject json, string name)
+    {
+        return Text(json, name) is { } uri && uri.StartsWith(AssetLinks.UriPrefix, StringComparison.Ordinal) ? new LabURI(uri) : null;
     }
 }
 

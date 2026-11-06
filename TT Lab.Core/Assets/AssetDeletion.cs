@@ -113,18 +113,22 @@ internal static class AssetDeletion
         }
 
         var folders = assetManager.GetAllAssetsOf<Folder>();
-        foreach (var deletedAsset in assetsToDelete)
+        // What's in a chunk's file goes out of it at once
+        using (Chunks.ChunkWriteBatch.Begin())
         {
-            foreach (var folder in folders)
+            foreach (var deletedAsset in assetsToDelete)
             {
-                folder.Children.Remove(deletedAsset.URI);
-            }
+                foreach (var folder in folders)
+                {
+                    folder.Children.Remove(deletedAsset.URI);
+                }
 
-            var aliases = PackAliasesOf(deletedAsset).ToList();
-            deletedAsset.Delete();
-            foreach (var alias in aliases)
-            {
-                assetManager.RemoveUri(alias);
+                var aliases = PackAliasesOf(deletedAsset).ToList();
+                deletedAsset.Delete();
+                foreach (var alias in aliases)
+                {
+                    assetManager.RemoveUri(alias);
+                }
             }
         }
 
@@ -357,10 +361,11 @@ internal static class AssetDeletion
                 return;
             }
 
+            // What's taken out of a chunk is in its file too
             var containedAssets = current switch
             {
                 Folder folder => folder.Children,
-                LevelChunk chunk => chunk.ChunkResources,
+                LevelChunk chunk => chunk.ChunkResources.Concat(ChunkTakeOut.TakenOutOf(chunk).Select(taken => taken.URI)).ToList(),
                 _ => []
             };
             foreach (var contained in containedAssets.Where(assetManager.DoesAssetExist).ToList())

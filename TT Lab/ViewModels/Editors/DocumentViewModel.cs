@@ -827,6 +827,8 @@ public partial class DocumentViewModel : ReactiveObject
             .Where(item => !item.WrittenBack).Distinct().ToList();
         try
         {
+            // A chunk's assets go into its file together
+            using var chunkFiles = TT_Lab.Assets.Chunks.ChunkWriteBatch.Begin();
             // What the chunk's views of shared assets differ in becomes the chunk's overrides, which get saved with the chunk
             foreach (var view in _changedAssets.OfType<SerializableAsset>().Where(asset => asset.OverriddenAsset != null))
             {

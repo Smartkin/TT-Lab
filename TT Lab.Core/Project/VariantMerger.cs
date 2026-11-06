@@ -459,6 +459,12 @@ internal sealed class VariantMerger(AssetManager assetManager, string assetsPath
                     break;
             }
         }
+
+        // What a chunk's file keeps of its assets links like their data files did
+        foreach (var chunk in assetManager.GetAllAssetsOf<LevelChunk>().Where(chunk => chunk.KeepsElements && File.Exists(chunk.MetadataFile)))
+        {
+            RedirectInText(chunk.MetadataFile, quoted);
+        }
     }
 
     private void RedirectInText(string file, Dictionary<string, string> quoted)
@@ -479,6 +485,8 @@ internal sealed class VariantMerger(AssetManager assetManager, string assetsPath
         {
             File.WriteAllText(file, builder.ToString());
         }
+
+        Assets.Chunks.ChunkFiles.Forget(file);
     }
 
     // Models keep the URIs of their materials as strings in their tree

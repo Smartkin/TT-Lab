@@ -164,7 +164,18 @@ internal static class ModExporter
                 var platform = VersionOf(project, asset);
                 Count(contents, platform).NewAssets++;
                 NoteChunk(contents, platform, asset);
-                var metadata = Path.Combine(asset.FullPath, $"{asset.Name}.json");
+                var metadata = asset.MetadataFile;
+                // The file of a chunk comes with the chunk, what's added to a chunk with the file of its override, one for all of them
+                if (asset is SerializableAsset { IsEmbedded: true })
+                {
+                    if (asset.Extends != null && RelativeTo(folder, metadata) is { } container && taken.Add(Path.GetFullPath(metadata)))
+                    {
+                        files.Add(new ExportFile(renamer.EntryOf(package.Name, container), Path.GetFullPath(metadata), ExportFileKind.Override, platform, asset));
+                    }
+
+                    continue;
+                }
+
                 foreach (var path in own)
                 {
                     if (RelativeTo(folder, path) is not { } relative)
@@ -234,8 +245,12 @@ internal static class ModExporter
             var platform = VersionOf(project, asset);
             Count(contents, platform).Overrides++;
             NoteChunk(contents, platform, asset);
-            files.Add(new ExportFile(renamer.EntryOf(basePackage.Name, relative), Path.GetFullPath(own.FilePath), ExportFileKind.Override, platform, asset) { DropsData = dropsData });
-            taken.Add(Path.GetFullPath(own.FilePath));
+            // A chunk's override file has all of the chunk's
+            if (taken.Add(Path.GetFullPath(own.FilePath)))
+            {
+                files.Add(new ExportFile(renamer.EntryOf(basePackage.Name, relative), Path.GetFullPath(own.FilePath), ExportFileKind.Override, platform, asset) { DropsData = dropsData });
+            }
+
             if (!dropsData && own.ReplacementPath != null && RelativeTo(baseFolder, own.ReplacementPath) is { } replacement)
             {
                 files.Add(new ExportFile(renamer.EntryOf(basePackage.Name, replacement), Path.GetFullPath(own.ReplacementPath), KindOf(own.ReplacementPath), platform, asset)

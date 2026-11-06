@@ -152,6 +152,7 @@ internal sealed class FileJournal
             File.WriteAllBytes(path, bytes);
         }
 
+        Chunks.ChunkFiles.Forget(path);
         AssetFileStamps.Record(path);
         LinkIndex.Written(path);
     }
@@ -193,6 +194,12 @@ internal sealed class FileJournal
             return;
         }
 
+        if (asset is SerializableAsset { IsEmbedded: true } embedded)
+        {
+            Overwrite(embedded.MetadataFile);
+            return;
+        }
+
         var folder = DirectoryCase.Resolve(asset.FullPath);
         Overwrite(Path.Combine(folder, $"{asset.Name}.json"));
         if (withData)
@@ -213,11 +220,14 @@ internal sealed class FileJournal
     {
         var store = ProjectContext.Current?.Overrides ?? throw new InvalidOperationException($"{asset.Alias}'s override can't be kept without a project");
         var own = store.ProjectOverrideOf(asset);
-        var path = own?.FilePath ?? OverrideStore.PathOf(store.Layers.Last(layer => layer.IsWritable), asset.URI);
+        var path = own?.FilePath ?? OverrideStore.PathOf(store.Layers.Last(layer => layer.IsWritable), asset);
         path = Path.Combine(DirectoryCase.Resolve(Path.GetDirectoryName(path)!), Path.GetFileName(path));
         CreateDirectory(Path.GetDirectoryName(path)!);
         Overwrite(path);
-        Overwrite(own?.ReplacementPath ?? Path.Combine(Path.GetDirectoryName(path)!, asset.Data));
+        if (asset is not SerializableAsset { IsEmbedded: true })
+        {
+            Overwrite(own?.ReplacementPath ?? Path.Combine(Path.GetDirectoryName(path)!, asset.Data));
+        }
     }
 
     /// <summary>

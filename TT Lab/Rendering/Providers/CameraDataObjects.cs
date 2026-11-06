@@ -24,7 +24,7 @@ internal sealed class CameraDataObjects : ViewportObjectProvider<CameraData>
         var size = vec3.Ones * 2.0f;
         var offset = -vec3.Ones;
         var owner = camera.GetOwner();
-        var editableObject = new EditableObject(viewportContext.RenderContext, visual, owner.FullDataPath, offset, size);
+        var editableObject = new EditableObject(viewportContext.RenderContext, visual, owner.URI, offset, size);
         color = System.Drawing.Color.FromKnownColor(System.Drawing.KnownColor.LightBlue);
         editableObject.SelectedColor = new vec4(color.R / 255.0f, color.G / 255.0f, color.B / 255.0f,  color.A / 255.0f * BufferGeneration.SelectedVolumeOpacity);
         editableObject.UnselectedColor = visual.Diffuse;
@@ -33,7 +33,7 @@ internal sealed class CameraDataObjects : ViewportObjectProvider<CameraData>
         editableObject.SetScale(camera.Trigger.Scale.ToGlm());
         editableObject.AddChild(viewportContext.EditingContext.CreateCameraBillboard());
 
-        var cameraPaths = new PolylineVisual(viewportContext.RenderContext, $"{owner.FullDataPath}_PATHS");
+        var cameraPaths = new PolylineVisual(viewportContext.RenderContext, $"{owner.URI}_PATHS");
         UpdateCameraPaths(camera, cameraPaths);
         var positionProperty = property.Find($"[data].AssetData.{nameof(CameraData.Trigger)}.{nameof(TriggerData.Position)}");
         var lookAtProperty = property.Find($"[data].AssetData.{nameof(CameraData.CameraLookAt)}");
@@ -68,12 +68,12 @@ internal sealed class CameraDataObjects : ViewportObjectProvider<CameraData>
         };
         if (lookAtProperty != null)
         {
-            objects.AddRange(CameraHandles.CreateHandles(viewportContext, property, lookAtProperty, camera.CameraLookAt, owner.FullDataPath + "_CAMERA1", PathGeometry.LookAtColor));
+            objects.AddRange(CameraHandles.CreateHandles(viewportContext, property, lookAtProperty, camera.CameraLookAt, owner.URI + "_CAMERA1", PathGeometry.LookAtColor));
         }
 
         if (positioningProperty != null)
         {
-            objects.AddRange(CameraHandles.CreateHandles(viewportContext, property, positioningProperty, camera.CameraPositioning, owner.FullDataPath + "_CAMERA2", PathGeometry.PositioningColor));
+            objects.AddRange(CameraHandles.CreateHandles(viewportContext, property, positioningProperty, camera.CameraPositioning, owner.URI + "_CAMERA2", PathGeometry.PositioningColor));
         }
 
         return objects;

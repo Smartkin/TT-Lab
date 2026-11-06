@@ -34,7 +34,7 @@ internal sealed class SceneryDataObjects : ViewportObjectProvider<SceneryData>
         }
 
         ApplyLights();
-        var editingObject = new EditableObject(renderContext, null, $"SCENERY_{owner.FullDataPath}")
+        var editingObject = new EditableObject(renderContext, null, $"SCENERY_{owner.URI}")
         {
             IsSelectable = false
         };
@@ -62,13 +62,13 @@ internal sealed class SceneryDataObjects : ViewportObjectProvider<SceneryData>
         {
             var dynamicSceneryVisual = new DynamicScenery(viewportContext.RenderContext, viewportContext.RenderContext.MeshService, AssetManager.Get().GetAssetData<DynamicSceneryData>(data.DynamicScenery));
             var dynamicSceneryEditingObject = new EditableObject(viewportContext.RenderContext, dynamicSceneryVisual,
-                $"DYNAMIC_SCENERY_{owner.FullDataPath}")
+                $"DYNAMIC_SCENERY_{owner.URI}")
             {
                 IsSelectable = false
             };
             result.Add(new ViewportObject(dynamicSceneryEditingObject, $"DYNAMIC_SCENERY_{property.Path}", property) { Category = ViewportObjectCategory.DynamicScenery });
             var boundsEditingObject = new EditableObject(viewportContext.RenderContext, new DynamicSceneryBounds(viewportContext.RenderContext, dynamicSceneryVisual),
-                $"DYNAMIC_SCENERY_BOUNDS_{owner.FullDataPath}")
+                $"DYNAMIC_SCENERY_BOUNDS_{owner.URI}")
             {
                 IsSelectable = false
             };
@@ -79,7 +79,7 @@ internal sealed class SceneryDataObjects : ViewportObjectProvider<SceneryData>
         {
             var collisionVisual = (Collision)viewportContext.RenderContext.MeshService.GetMesh(data.Collision).Model!;
             var collisionEditing =
-                new EditableObject(viewportContext.RenderContext, collisionVisual, $"COLLISION_{owner.FullDataPath}")
+                new EditableObject(viewportContext.RenderContext, collisionVisual, $"COLLISION_{owner.URI}")
                 {
                     IsSelectable = false
                 };
@@ -186,7 +186,7 @@ internal sealed class SceneryDataObjects : ViewportObjectProvider<SceneryData>
         }
 
         var top = new SceneryBoundsTop(halfSize);
-        var handle = new SceneryBoundsHandle(viewportContext.RenderContext, $"{data.GetOwner().FullDataPath}_BOUNDS");
+        var handle = new SceneryBoundsHandle(viewportContext.RenderContext, $"{data.GetOwner().URI}_BOUNDS");
         handle.SetPosition(top.ToPosition(center.GetValue()));
         handle.SetScale(SceneryBounds.HalfSizeOf(data));
         _ = new SceneryBoundsVisual(viewportContext.RenderContext, handle);
@@ -221,7 +221,7 @@ internal sealed class SceneryDataObjects : ViewportObjectProvider<SceneryData>
                 }
 
                 var billboard = viewportContext.EditingContext.CreateLightBillboard();
-                var editableObject = new EditableObject(renderContext, billboard, $"{owner.FullDataPath}_{list}{i}", -vec3.Ones, vec3.Ones * 2.0f);
+                var editableObject = new EditableObject(renderContext, billboard, $"{owner.URI}_{list}{i}", -vec3.Ones, vec3.Ones * 2.0f);
                 editableObject.SetPosition(new vec3(light.Position.X, light.Position.Y, light.Position.Z));
                 var visual = new SceneryLightVisual(renderContext, editableObject, light);
                 var directionNode = light is DirectionalLight or SpotLight ? lightNode.FindChild(".Direction") : null;

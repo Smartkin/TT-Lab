@@ -85,6 +85,12 @@ internal static class AssetFactory
     // of its place there
     private static (Folder Containing, Folder? Created, Folder? CreatedIn)? List(Folder folder, IAsset asset, bool isPlaced)
     {
+        // Its chunk's file keeps it, no folder has it
+        if (asset is SerializableAsset { IsEmbedded: true })
+        {
+            return null;
+        }
+
         if (asset.Extends != null)
         {
             if (!isPlaced)

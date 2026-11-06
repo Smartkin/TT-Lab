@@ -253,7 +253,17 @@ internal sealed class PackageRenamer
             Type = file.Type,
             Delta = RenameDelta(file.Delta, owner),
             Data = dropData ? null : file.Data,
-            Sidecars = file.Sidecars
+            Sidecars = file.Sidecars,
+            Resources = new SortedDictionary<string, OverrideFile>(file.Resources.ToDictionary(resource => Rename(resource.Key) ?? resource.Key, resource => RenameOverride(resource.Value, false)),
+                StringComparer.Ordinal),
+            Added = file.Added.Select(element => element with
+            {
+                Uri = Rename(element.Uri.ToString()) is { } uri ? new LabURI(uri) : element.Uri,
+                Package = Rename(element.Package.ToString()) is { } package ? new LabURI(package) : element.Package,
+                Extends = Rename(element.Extends.ToString()) is { } extended ? new LabURI(extended) : element.Extends,
+                Parameters = element.Parameters == null ? null : RenameToken(element.Parameters, owner),
+                Data = element.Data == null ? null : RenameToken(element.Data, owner)
+            }).ToList()
         };
     }
 

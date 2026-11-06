@@ -9,6 +9,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Serialization;
 using TT_Lab.AssetData;
+using TT_Lab.Assets.Chunks;
 using TT_Lab.Assets.Overrides;
 using TT_Lab.Project;
 
@@ -37,30 +38,189 @@ internal static class AssetFiles
     {
         var json = File.ReadAllText(path);
         var header = JsonConvert.DeserializeObject<Header>(json);
-        type ??= TypeKeys.ResolveAsset(header?.Type) ?? throw (header?.Type == null ? new ProjectException("it names no asset type") : new UnknownAssetTypeException(header.Type));
+        type ??= TypeOf(header);
+        RefuseOwnFile(path, type, header);
         var layers = store is { IsEmpty: false } && header?.URI is { } uri ? store.LayersOf(uri, type) : [];
-        return Read(json, type, store, layers);
+        return Read(type == typeof(LevelChunk) ? ChunkMetadata(path) : json, type, store, layers);
+    }
+
+    /// <summary>
+    /// The assets of an asset's file: its own, and for a chunk's file the assets it keeps, each with its layers' values (the way
+    /// <see cref="ReadMetadata(string, OverrideStore?, Type?)"/> reads one)
+    /// </summary>
+    public static IReadOnlyList<IAsset> ReadFile(string path, OverrideStore? store)
+    {
+        var json = File.ReadAllText(path);
+        var header = JsonConvert.DeserializeObject<Header>(json);
+        var type = TypeOf(header);
+        RefuseOwnFile(path, type, header);
+        var layersOf = (LabURI uri, Type assetType) => store is { IsEmpty: false } ? store.LayersOf(uri, assetType) : [];
+        if (type != typeof(LevelChunk))
+        {
+            return [Read(json, type, store, header?.URI is { } own ? layersOf(own, type) : [])];
+        }
+
+        var file = ProjectContext.Current!.ChunkFiles.At(path);
+        var metadata = ChunkMetadata(file, out var elements);
+        AssetFileStamps.Record(path);
+        var chunk = Read(metadata.ToString(Formatting.None), type, store, header?.URI is { } uri ? layersOf(uri, type) : []);
+        var assets = new List<IAsset>(elements.Count + 1) { chunk };
+        var folder = ChunkElements.FolderOf(chunk.URI);
+        foreach (var element in elements)
+        {
+            var elementType = ChunkElements.TypeOf(element.Kind)!;
+            var elementUri = new LabURI($"{folder}/{element.Place}");
+            var elementJson = EmbeddedAssets.Metadata(element, elementType, elementUri, chunk.Package, chunk.AdditionalPath!).ToString(Formatting.None);
+            assets.Add(Read(elementJson, elementType, store, layersOf(elementUri, elementType)));
+        }
+
+        return assets;
+    }
+
+    /// <summary>
+    /// The asset of what a layer added to a chunk, read like a chunk's file's with what later layers change of it
+    /// </summary>
+    internal static IAsset ReadAdded(AddedResource added, OverrideStore store)
+    {
+        var type = ChunkElements.TypeOf(added.Element.Kind)!;
+        return Read(EmbeddedAssets.Metadata(added.Element), type, store, store.IsEmpty ? [] : store.LayersOf(added.Element.Uri, type));
+    }
+
+    private static Type TypeOf(Header? header)
+    {
+        return TypeKeys.ResolveAsset(header?.Type) ?? throw (header?.Type == null ? new ProjectException("it names no asset type") : new UnknownAssetTypeException(header.Type));
+    }
+
+    // A chunk's assets are in its file: a file of one's own is a project of an earlier build of 2.0.0, which isn't read at all rather than read
+    // without what's in its chunks' files
+    private static void RefuseOwnFile(string path, Type type, Header? header)
+    {
+        if (ChunkElements.IsElement(type) && !string.IsNullOrEmpty(header?.Chunk) && !LevelChunk.IsDefaultChunk(header.Extends ?? header.Package ?? LabURI.Empty, header.Chunk))
+        {
+            throw new ProjectException($"The project was made by an earlier build of TT Lab, which kept what's in a chunk in files of their own ({path}). " +
+                                       "Create the project again from the game's files to use it with this version.");
+        }
+    }
+
+    // A chunk's metadata the way the rest of TT Lab knows it: every resource it has in its list, the file's own ones first, then what the
+    // file keeps in the order it keeps it but what's taken out of the chunk
+    private static JObject ChunkMetadata(ChunkJsonFile file, out IReadOnlyList<ChunkElement> elements)
+    {
+        var (head, kept) = file.Contents() ?? throw new FileNotFoundException($"{file.Path} isn't there", file.Path);
+        var metadata = ParseObject(head);
+        elements = kept;
+        if (kept.Count == 0)
+        {
+            return metadata;
+        }
+
+        if (metadata[nameof(LevelChunk.ChunkResources)] is not JArray listed || metadata["URI"]?["_uri"] is not JValue { Value: string uri })
+        {
+            throw new InvalidDataException($"{file.Path} keeps assets of a chunk, its metadata doesn't say which");
+        }
+
+        var known = listed.OfType<JObject>().Select(link => (string?)link["_uri"]).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var folder = ChunkElements.FolderOf(uri);
+        foreach (var element in kept.Where(element => !element.IsTakenOut))
+        {
+            var resource = $"{folder}/{element.Place}";
+            if (known.Add(resource))
+            {
+                listed.Add(new JObject { ["_uri"] = resource });
+            }
+        }
+
+        return metadata;
+    }
+
+    private static string ChunkMetadata(string path) => ChunkMetadata(ProjectContext.Current!.ChunkFiles.At(path), out _).ToString(Formatting.None);
+
+    /// <summary>
+    /// The asset's metadata as JSON the way its file has it: its own file, a chunk's full list of resources in it, an element of a chunk's file
+    /// made into what a file of its own would have
+    /// </summary>
+    internal static string MetadataTextOf(IAsset asset)
+    {
+        if (asset is SerializableAsset { IsEmbedded: true } embedded)
+        {
+            return EmbeddedAssets.MetadataOf(embedded);
+        }
+
+        return asset is LevelChunk { KeepsElements: true } ? ChunkMetadata(asset.MetadataFile) : File.ReadAllText(asset.MetadataFile);
+    }
+
+    /// <summary>
+    /// The asset read again from its file with its layers' values, the asset's own type's
+    /// </summary>
+    internal static IAsset ReadMetadata(IAsset asset, OverrideStore? store)
+    {
+        var type = asset.GetType();
+        return Read(MetadataTextOf(asset), type, store, store is { IsEmpty: false } ? store.LayersOf(asset.URI, type) : []);
+    }
+
+    /// <summary>
+    /// The asset read again from its file with the layers given put in, the ones below the project's for its baseline
+    /// </summary>
+    internal static IAsset ReadMetadata(IAsset asset, OverrideStore store, IReadOnlyList<LayerOverride> layers)
+    {
+        return Read(MetadataTextOf(asset), asset.GetType(), store, layers);
+    }
+
+    /// <summary>
+    /// Whether the asset's metadata is in its file: its own file is there, or the file of its chunk has it
+    /// </summary>
+    internal static bool HasMetadata(IAsset asset)
+    {
+        return asset is SerializableAsset { IsEmbedded: true } embedded ? EmbeddedAssets.Has(embedded) : File.Exists(asset.MetadataFile);
+    }
+
+    /// <summary>
+    /// The asset's data's JSON as text the way its own data file has it, without its layers' values: none of an asset without any
+    /// </summary>
+    internal static string? DataTextOf(IAsset asset)
+    {
+        if (asset is SerializableAsset { IsEmbedded: true } embedded)
+        {
+            return EmbeddedAssets.DataOf(embedded);
+        }
+
+        return File.Exists(asset.FullDataPath) ? AssetLinks.ReadText(asset.FullDataPath, AssetLinks.SharedReading).Text : null;
     }
 
     /// <summary>
     /// The metadata file's text with its layers' values merged in, the file's own text when it has none: what a copy of a game's asset is
     /// made of
     /// </summary>
-    internal static string EffectiveMetadataText(string path, OverrideStore? store, Type type)
+    internal static string EffectiveMetadataText(IAsset asset, OverrideStore? store)
     {
-        var json = File.ReadAllText(path);
-        var uri = JsonConvert.DeserializeObject<Header>(json)?.URI;
-        var layers = store is { IsEmpty: false } && uri != null ? store.LayersOf(uri, type) : [];
+        var json = MetadataTextOf(asset);
+        var type = asset.GetType();
+        var layers = store is { IsEmpty: false } ? store.LayersOf(asset.URI, type) : [];
         return layers.Count == 0 ? json : Merged(json, type, store!, layers);
     }
 
     /// <summary>
-    /// The asset of the metadata file with the layers given put in, the ones below the project's for its baseline
-    /// (<see cref="OverrideStore.Baseline"/>)
+    /// The asset of the metadata file of a package elsewhere (a fresh unpack's of the game's packages) without any layers: a chunk's with
+    /// its full list of resources, one of the assets a chunk's file keeps out of that file
     /// </summary>
-    internal static IAsset ReadMetadata(string path, Type type, OverrideStore store, IReadOnlyList<LayerOverride> layers)
+    internal static IAsset ReadMetadataIn(string path, IAsset asset, OverrideStore store)
     {
-        return Read(File.ReadAllText(path), type, store, layers);
+        var type = asset.GetType();
+        if (asset is SerializableAsset { IsEmbedded: true } embedded)
+        {
+            var element = EmbeddedAssets.MetadataIn(embedded, ChunkFiles.Elsewhere(path)) ?? throw new FileNotFoundException($"{asset.URI} isn't in {path}", path);
+            return Read(element, type, store, []);
+        }
+
+        return Read(asset is LevelChunk { KeepsElements: true } ? ChunkMetadata(ChunkFiles.Elsewhere(path), out _).ToString(Formatting.None) : File.ReadAllText(path), type, store, []);
+    }
+
+    /// <summary>
+    /// Whether a package's file elsewhere has the asset: its metadata's own file, an asset a chunk's file keeps in that file
+    /// </summary>
+    internal static bool HasMetadataIn(string path, IAsset asset)
+    {
+        return File.Exists(path) && (asset is not SerializableAsset { IsEmbedded: true } embedded || ChunkFiles.Elsewhere(path).Find(EmbeddedAssets.PlaceOf(embedded)) != null);
     }
 
     private static IAsset Read(string json, Type type, OverrideStore? store, IReadOnlyList<LayerOverride> layers)
@@ -147,6 +307,15 @@ internal static class AssetFiles
     }
 
     /// <summary>
+    /// JSON of any kind read keeping text that looks like a date as text, the way it's written
+    /// </summary>
+    internal static JToken ParseToken(string json)
+    {
+        using var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None };
+        return JToken.ReadFrom(reader);
+    }
+
+    /// <summary>
     /// A file's JSON read keeping text that looks like a date as text, the way it's written
     /// </summary>
     internal static JToken ReadJson(string path)
@@ -200,10 +369,15 @@ internal static class AssetFiles
             return [];
         }
 
+        if (own.IsEmbedded)
+        {
+            return EmbeddedAssets.Has(own) ? [own.MetadataFile] : [];
+        }
+
         // A composed project's packages are outside its folder, their paths rooted already
         string[] files =
         [
-            Path.Combine(own.FullPath, $"{own.Name}.json"),
+            own.MetadataFile,
             Path.Combine(ProjectContext.Current?.ProjectPath ?? string.Empty, own.RetailDataLoadPath),
             ..own.SidecarExtensions.Select(own.SidecarPath)
         ];
@@ -294,5 +468,11 @@ internal static class AssetFiles
         public string? Type { get; set; }
 
         public LabURI? URI { get; set; }
+
+        public LabURI? Package { get; set; }
+
+        public LabURI? Extends { get; set; }
+
+        public string? Chunk { get; set; }
     }
 }

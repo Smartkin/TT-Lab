@@ -524,9 +524,10 @@ internal static partial class AssetRelocation
         }
 
         var map = plan.Map.ToDictionary(pair => pair.Key.ToString(), pair => pair.Value.ToString());
+        var remapped = new HashSet<string>(AssetFileStamps.PathComparer);
         foreach (var asset in plan.Moved.Keys.Concat(plan.Linking.Metadata).Concat(plan.Linking.ModelFiles).Distinct())
         {
-            RemapDataFile(asset, map, journal);
+            RemapDataFile(asset, map, journal, remapped);
         }
 
         RewriteScripts(plan.Scripts, plan.Map, script => script, asset => asset, journal);
@@ -690,22 +691,38 @@ internal static partial class AssetRelocation
 
     private static string LastSegment(string path) => path[(path.LastIndexOf('/') + 1)..];
 
-    private static void RemapDataFile(IAsset asset, IReadOnlyDictionary<string, string> map, FileJournal journal)
+    // A file is remapped once, a chunk's assets share theirs: its links are text wherever they are in it
+    private static void RemapDataFile(IAsset asset, IReadOnlyDictionary<string, string> map, FileJournal journal, HashSet<string> remapped)
     {
-        if (asset is Folder or Package or LevelChunk or DiscFile)
+        if (asset is Folder or Package or DiscFile)
         {
+            return;
+        }
+
+        if (asset is LevelChunk chunk)
+        {
+            if (chunk.KeepsElements && !OverrideWriter.Takes(chunk) && File.Exists(chunk.MetadataFile) && remapped.Add(chunk.MetadataFile))
+            {
+                BeforeRewrite?.Invoke(chunk.MetadataFile);
+                AssetLinks.RemapJsonFile(chunk.MetadataFile, map, journal: journal);
+            }
+
             return;
         }
 
         // The game's asset keeps its links to what the project made in the project's override of it and the data file next to it
         if (OverrideWriter.Takes(asset))
         {
-            RemapOverride(asset, map, journal);
+            if (remapped.Add(OverrideStore.UriOfFile(asset).ToString()))
+            {
+                RemapOverride(asset, map, journal);
+            }
+
             return;
         }
 
         var path = asset.FullDataPath;
-        if (!File.Exists(path))
+        if (!File.Exists(path) || asset is SerializableAsset { IsEmbedded: true } && !remapped.Add(path))
         {
             return;
         }
@@ -739,7 +756,7 @@ internal static partial class AssetRelocation
     {
         var store = OpenedProject!.Overrides;
         bool changed;
-        lock (store.WriteLockOf(asset.URI))
+        lock (store.WriteLockOf(asset))
         {
             if (store.ProjectOverrideOf(asset) is not { } own)
             {
@@ -776,7 +793,7 @@ internal static partial class AssetRelocation
             return;
         }
 
-        var links = IsModelFile(asset) ? AssetLinks.UrisInModelFile(path) : HasJsonData(asset) ? AssetLinks.UrisIn(AssetLinks.ReadText(path).Text).ToList() : [];
+        var links = IsModelFile(asset) ? AssetLinks.UrisInModelFile(path) : HasJsonData(asset) ? AssetLinks.UrisIn(AssetFiles.DataTextOf(asset) ?? string.Empty).ToList() : [];
         if (links.Any(map.ContainsKey))
         {
             Log.WriteLine($"{asset.Alias}'s file in the game's package {asset.Package.GetPackageName()} links to what moved and keeps the old links, it's read-only " +

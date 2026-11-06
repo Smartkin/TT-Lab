@@ -26,7 +26,7 @@ internal sealed class AiPositionDataObjects : ViewportObjectProvider<AiPositionD
         // Same size as the billboard
         var size = vec3.Ones * 2.0f;
         var offset = -vec3.Ones;
-        var editableObject = new EditableObject(viewportContext.RenderContext, visual, owner.FullDataPath, offset, size);
+        var editableObject = new EditableObject(viewportContext.RenderContext, visual, owner.URI, offset, size);
         color = System.Drawing.Color.FromKnownColor(System.Drawing.KnownColor.LightBlue);
         editableObject.SelectedColor = new vec4(color.R / 255.0f, color.G / 255.0f, color.B / 255.0f,  color.A / 255.0f * 0.25f);
         editableObject.UnselectedColor = visual.Diffuse;
@@ -49,7 +49,7 @@ internal sealed class AiPositionDataObjects : ViewportObjectProvider<AiPositionD
 
         // The radius is dragged by a handle on its ring, whose distance from the position it takes
         var converter = new AiPositionRadiusHandle(coords);
-        var handle = new EditableObject(viewportContext.RenderContext, null, $"{owner.FullDataPath}_RADIUS", -vec3.Ones * RadiusHandleSize, vec3.Ones * RadiusHandleSize * 2.0f);
+        var handle = new EditableObject(viewportContext.RenderContext, null, $"{owner.URI}_RADIUS", -vec3.Ones * RadiusHandleSize, vec3.Ones * RadiusHandleSize * 2.0f);
         handle.SetPosition(converter.ToPosition(data.Radius));
         var ring = new AiPositionRadiusVisual(viewportContext.RenderContext, editableObject, handle, data.Radius);
         objects[0] = objects[0] with

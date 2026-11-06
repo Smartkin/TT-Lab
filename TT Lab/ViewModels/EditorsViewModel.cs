@@ -243,8 +243,8 @@ internal class EditorsViewModel
             asset.UnloadData();
         }
 
-        // An override changed changes the asset's metadata too, read again with its layers once no editor shows it
-        foreach (var asset in reread.Where(layered.Contains).OfType<SerializableAsset>())
+        // An override changed changes the asset's metadata too, read again with its layers once no editor shows it, and so does a chunk's file
+        foreach (var asset in reread.OfType<SerializableAsset>().Where(asset => layered.Contains(asset) || asset.IsEmbedded || asset is LevelChunk { KeepsElements: true }))
         {
             asset.ReadSaved();
         }
@@ -268,12 +268,22 @@ internal class EditorsViewModel
         {
             Log.WriteLine($"{NameAssets(reread)} changed outside TT Lab, reloaded {NameEditors(reloading)}");
         }
+
+        // A chunk's file is read a part at a time, it's the project's as it is once what it has is read
+        if (kept.Count == 0 && _projectManager.OpenedProject is { } project)
+        {
+            foreach (var path in written.Where(project.ChunkFiles.Knows))
+            {
+                AssetFileStamps.Record(path);
+            }
+        }
     }
 
     // The files an asset's data is read from, normalized: its data file and its sidecars (a behaviour graph's blueprint layout)
     private static IEnumerable<string> DataFilesOf(IAsset asset)
     {
-        yield return AssetFileStamps.Normalize(asset.FullDataPath);
+        // A chunk has no data file, its file is one of its assets'
+        yield return AssetFileStamps.Normalize(asset is LevelChunk { KeepsElements: true } ? asset.MetadataFile : asset.FullDataPath);
         if (asset is SerializableAsset own)
         {
             foreach (var extension in own.SidecarExtensions)

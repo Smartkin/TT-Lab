@@ -97,7 +97,9 @@ public sealed class AssetCreationTests : IDisposable
         Assert.True(chunk.SupportsViewport);
         var resources = chunk.ChunkResources.Select(_project.AssetManager.GetAsset).ToList();
         Assert.Equal([typeof(Scenery), typeof(ChunkLinks), typeof(Particles), typeof(ObjectInstance)], resources.Select(resource => resource.GetType()));
-        Assert.All(resources, resource => Assert.True(File.Exists(Path.Combine(resource.FullPath, $"{resource.Name}.json")), $"{resource.Name} wasn't saved"));
+        Assert.All(resources, resource => Assert.True(AssetFiles.HasMetadata(resource), $"{resource.Name} wasn't saved"));
+        // What the chunk's file keeps has no folders of its own
+        Assert.Equal(["Scenery"], Directory.GetDirectories(Path.GetDirectoryName(chunk.MetadataFile)!).Select(Path.GetFileName));
 
         var instance = resources.OfType<ObjectInstance>().Single();
         var instanceData = ((IAsset)instance).GetData<ObjectInstanceData>();

@@ -57,7 +57,7 @@ internal sealed class ChunkLinksDataObjects : ViewportObjectProvider<ChunkLinksD
         var link = data.Links[linkIdx];
         var hull = link.Hulls[hullIdx];
         var (offset, size) = GetBounds(hull);
-        var editableObject = new EditableObject(viewportContext.RenderContext, null, $"{data.GetOwner().FullDataPath}{linkIdx}_HULL_{hullIdx}", offset, size);
+        var editableObject = new EditableObject(viewportContext.RenderContext, null, $"{data.GetOwner().URI}{linkIdx}_HULL_{hullIdx}", offset, size);
         editableObject.Init();
         editableObject.SetLocalTransform(hull.Placement.ToGlm());
         var visual = new LinkHullVisual(viewportContext.RenderContext, editableObject, hull);
@@ -134,7 +134,7 @@ internal sealed class ChunkLinksDataObjects : ViewportObjectProvider<ChunkLinksD
 
         var size = vec3.Ones;
         var offset = -vec3.Ones * 0.5f;
-        var editableObject = new EditableObject(viewportContext.RenderContext, linkedSceneryRender, $"{data.GetOwner().FullDataPath}{linkIdx}", offset, size);
+        var editableObject = new EditableObject(viewportContext.RenderContext, linkedSceneryRender, $"{data.GetOwner().URI}{linkIdx}", offset, size);
         editableObject.Init();
         editableObject.SetLocalTransform(link.ChunkMatrix.ToGlm());
         var billboard = viewportContext.EditingContext.CreateChunkLinkBillboard();
@@ -173,7 +173,7 @@ internal sealed class ChunkLinksDataObjects : ViewportObjectProvider<ChunkLinksD
 
         var corners = new LoadWallCorners();
         // A thin box around the wall to pick it by
-        var editableObject = new EditableObject(viewportContext.RenderContext, null, $"{data.GetOwner().FullDataPath}{linkIdx}_LOAD_WALL", new vec3(-1.0f, -1.0f, -0.05f), new vec3(2.0f, 2.0f, 0.1f));
+        var editableObject = new EditableObject(viewportContext.RenderContext, null, $"{data.GetOwner().URI}{linkIdx}_LOAD_WALL", new vec3(-1.0f, -1.0f, -0.05f), new vec3(2.0f, 2.0f, 0.1f));
         editableObject.Init();
         editableObject.SetLocalTransform(corners.ToTransform(link.LoadingWall));
         // The visual adds itself to the object it's drawn with

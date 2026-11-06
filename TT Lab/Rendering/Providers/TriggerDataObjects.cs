@@ -22,7 +22,7 @@ internal sealed class TriggerDataObjects : ViewportObjectProvider<TriggerData>
         // The cube goes from -1 to 1 before the trigger's scale
         var size = vec3.Ones * 2.0f;
         var offset = -vec3.Ones;
-        var editableObject = new EditableObject(viewportContext.RenderContext, visual, trigger.GetOwner().FullDataPath, offset, size);
+        var editableObject = new EditableObject(viewportContext.RenderContext, visual, trigger.GetOwner().URI, offset, size);
         color = System.Drawing.Color.FromKnownColor(System.Drawing.KnownColor.Yellow);
         editableObject.SelectedColor = new vec4(color.R / 255.0f, color.G / 255.0f, color.B / 255.0f,  color.A / 255.0f * BufferGeneration.SelectedVolumeOpacity);
         editableObject.UnselectedColor = visual.Diffuse;

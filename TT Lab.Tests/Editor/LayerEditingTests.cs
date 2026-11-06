@@ -396,7 +396,7 @@ public sealed class LayerEditingTests : IDisposable
 
         ((IAsset)first).GetData<PositionData>().Coords = new Vector3(7, 8, 9);
         first.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
-        Assert.True(File.Exists(OverridePath(first.URI)));
+        Assert.True(File.Exists(OverridePath(chunk.URI)));
         Settle();
 
         Assert.True(coords.IsOverridden);

@@ -36,6 +36,11 @@ internal static class RetailPackages
     public static bool IsRetail(LabURI? uri) => Platform(uri) != null;
 
     /// <summary>
+    /// Whether the URI is one of the game's global packages' or an asset's in one
+    /// </summary>
+    public static bool IsGlobal(LabURI? uri) => uri?.GetPackageName() is GlobalPs2 or GlobalXbox;
+
+    /// <summary>
     /// The version of the game whose package the URI is or is in, null for the project's own packages
     /// </summary>
     public static GamePlatform? Platform(LabURI? uri) => uri?.GetPackageName() switch

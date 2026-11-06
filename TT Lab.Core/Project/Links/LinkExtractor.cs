@@ -48,7 +48,7 @@ public sealed class LinkHolder
             // The store's scan finds an override in a folder of its place named in another case (Startup and startup), so one pulled into
             // it while TT Lab was closed is read again. Not looked up in the file system: most of the game's assets have no override, and
             // DirectoryCase looks for a folder that isn't there again at every lookup, every holder of a kept index's opening
-            OverrideFile = overrides.ProjectOverrideOf(asset)?.FilePath ?? OverrideStore.PathOf(own, asset.URI);
+            OverrideFile = overrides.ProjectOverrideOf(asset)?.FilePath ?? OverrideStore.PathOf(own, asset);
         }
     }
 
@@ -100,7 +100,7 @@ public sealed class LinkHolder
     /// <summary>
     /// The asset's metadata file or the file itself
     /// </summary>
-    public string PrimaryFile => Asset != null ? System.IO.Path.Combine(Asset.FullPath, $"{Asset.Name}.json") : FullPathOf(File!);
+    public string PrimaryFile => Asset != null ? Asset.MetadataFile : FullPathOf(File!);
 
     /// <summary>
     /// The asset's data file, none for a file. A game's asset's is its override's data file when it has one

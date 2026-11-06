@@ -142,8 +142,46 @@ public class AssetManager
         foreach (var ass in assets)
         {
             _assets.Add(ass.Key, ass.Value);
+            ForgetChunkPlaces(ass.Value);
             Added?.Invoke(ass.Key, ass.Value);
         }
+    }
+
+    // A chunk's assets are asked for their chunk at every look at their files, the chunks by their home packages and paths are made once
+    private volatile Dictionary<(string Package, string Path), LevelChunk>? _chunkPlaces;
+    private int _chunksChanged;
+
+    private void ForgetChunkPlaces(IAsset asset)
+    {
+        if (asset is LevelChunk)
+        {
+            Interlocked.Increment(ref _chunksChanged);
+            _chunkPlaces = null;
+        }
+    }
+
+    /// <summary>
+    /// The chunk of the path in the (home) package, the first one's when two have it
+    /// </summary>
+    internal LevelChunk? ChunkAt(LabURI package, string path)
+    {
+        var places = _chunkPlaces;
+        if (places == null)
+        {
+            var version = Volatile.Read(ref _chunksChanged);
+            places = new Dictionary<(string, string), LevelChunk>();
+            foreach (var chunk in _assets.GetValuesByType(typeof(LevelChunk)).OfType<LevelChunk>().Where(chunk => chunk.AdditionalPath != null))
+            {
+                places.TryAdd((chunk.HomePackage().ToString(), chunk.AdditionalPath!), chunk);
+            }
+
+            if (version == Volatile.Read(ref _chunksChanged))
+            {
+                _chunkPlaces = places;
+            }
+        }
+
+        return places.GetValueOrDefault((package.ToString(), path));
     }
 
     /// <summary>
@@ -168,6 +206,7 @@ public class AssetManager
         }
 
         _assets.Add(uri, asset);
+        ForgetChunkPlaces(asset);
         Added?.Invoke(uri, asset);
     }
 
@@ -190,6 +229,7 @@ public class AssetManager
         }
 
         _assets.Add(uri, asset);
+        ForgetChunkPlaces(asset);
         Added?.Invoke(uri, asset);
     }
     
@@ -296,6 +336,7 @@ public class AssetManager
         }
 
         _assets.Remove(asset.URI);
+        ForgetChunkPlaces(asset);
         Removed?.Invoke(asset.URI, asset);
     }
 

@@ -222,26 +222,22 @@ public sealed class ReplaceTests : IDisposable
         chunk.RegenerateUri();
         _project.AssetManager.AddAsset(chunk);
         chunk.Serialize();
-        var file = Path.Combine(chunk.FullPath, $"{chunk.Name}.json");
         await StartIndex();
 
         var resources = await Plan(first, second);
         var resource = Assert.Single(resources.Usages);
         Assert.True(resource.IsAllowed, resource.Reason);
-        var expected = AssetFiles.ParseObject(File.ReadAllText(file));
-        expected[nameof(LevelChunk.ChunkResources)]![0]!["_uri"] = second.URI.ToString();
         await ReplaceExecutor.RunAsync(resources, resources.Usages);
-        Assert.True(JToken.DeepEquals(expected, AssetFiles.ParseObject(File.ReadAllText(file))));
         Assert.Equal([second.URI], chunk.ChunkResources);
+        Assert.Equal([second.URI], ((LevelChunk)AssetFiles.ReadMetadata(chunk, null)).ChunkResources);
 
         var slots = await Plan(wumpa, apple);
         Assert.Equal(2, slots.Usages.Count);
         var own = slots.Usages.Single(usage => usage.Holder == chunk.URI.ToString());
         Assert.True(own.IsAllowed, own.Reason);
-        expected[nameof(LevelChunk.Overrides)]![0]![nameof(AssetOverride.Values)]![OwnSlot]!["_uri"] = apple.URI.ToString();
         await ReplaceExecutor.RunAsync(slots, [own]);
 
-        Assert.True(JToken.DeepEquals(expected, AssetFiles.ParseObject(File.ReadAllText(file))));
+        Assert.Equal(apple.URI.ToString(), (string?)((LevelChunk)AssetFiles.ReadMetadata(chunk, null)).Overrides[0].Values[OwnSlot]["_uri"]);
         Assert.Equal(apple.URI.ToString(), (string?)chunk.Overrides[0].Values[OwnSlot]["_uri"]);
         Assert.Equal([wumpa.URI], SlotsIn(crate.FullDataPath));
         Assert.Contains(chunk.URI.ToString(), (await _index!.HoldersOf([apple.URI])).Select(link => link.Holder));

@@ -193,6 +193,10 @@ internal static class ReplaceExecutor
                     journal.WriteText(path, EditScriptStrings(text, edits, asset), bom);
                     break;
                 }
+                case JsonWay when asset is SerializableAsset { IsEmbedded: true } embedded:
+                    journal.Overwrite(path);
+                    Assets.Chunks.EmbeddedAssets.SaveDataText(embedded, EditJson(Assets.Chunks.EmbeddedAssets.DataOf(embedded)!, edits, AssetLinks.QuoteNewtonsoft));
+                    break;
                 case JsonWay:
                 {
                     var (text, bom) = AssetLinks.ReadText(path);
@@ -206,6 +210,18 @@ internal static class ReplaceExecutor
             }
 
             dataChanged = true;
+        }
+
+        // A chunk's file keeps nothing that links of what it keeps but in its data, its references are worked out of that
+        if (asset is SerializableAsset { IsEmbedded: true } kept)
+        {
+            kept.ReadSaved();
+            if (asset.IsLoaded)
+            {
+                asset.UnloadData();
+            }
+
+            return;
         }
 
         var metadata = AssetFiles.ParseObject(JsonConvert.SerializeObject(asset, Formatting.Indented));
@@ -227,7 +243,17 @@ internal static class ReplaceExecutor
 
         if (metadata.ToString(Formatting.Indented) is var after && after != before)
         {
-            journal.WriteText(Path.Combine(asset.FullPath, $"{asset.Name}.json"), after, false);
+            if (asset is LevelChunk { KeepsElements: true } chunk)
+            {
+                // What it lists is in its file, which keeps the assets it has
+                journal.Overwrite(chunk.MetadataFile);
+                project.ChunkFiles.At(chunk.MetadataFile).SaveChunk(metadata, chunk);
+            }
+            else
+            {
+                journal.WriteText(asset.MetadataFile, after, false);
+            }
+
             if (asset is SerializableAsset serializable)
             {
                 serializable.ReadSaved();
@@ -395,7 +421,7 @@ internal static class ReplaceExecutor
         project.Overrides.Refresh(journal.Paths.Where(path => path.EndsWith(OverrideFile.Extension, StringComparison.OrdinalIgnoreCase)));
         foreach (var asset in assets.Distinct())
         {
-            if (asset is SerializableAsset serializable && File.Exists(Path.Combine(asset.FullPath, $"{asset.Name}.json")))
+            if (asset is SerializableAsset serializable && AssetFiles.HasMetadata(asset))
             {
                 serializable.ReadSaved();
             }

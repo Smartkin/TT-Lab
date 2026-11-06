@@ -184,6 +184,7 @@ internal static class AssetLinks
             File.WriteAllText(path, text, new UTF8Encoding(bom));
         }
 
+        Chunks.ChunkFiles.Forget(path);
         AssetFileStamps.Record(path);
         Project.Links.LinkIndex.Written(path);
     }

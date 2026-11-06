@@ -35,13 +35,19 @@ internal sealed class ProjectTreeWatcher : IDisposable
     private readonly Subject<bool> _changes = new();
     private readonly IDisposable _subscription;
     private readonly string _root;
+    private readonly Func<string, bool>? _isDataFile;
     private readonly HashSet<string> _written = [];
     private readonly Subject<bool> _writes = new();
     private readonly IDisposable _writesSubscription;
 
-    public ProjectTreeWatcher(string projectPath, Action sync, Action<IReadOnlyCollection<string>>? dataWritten = null)
+    /// <param name="projectPath">The project's folder</param>
+    /// <param name="sync">What's run once changes of what the tree shows stop</param>
+    /// <param name="dataWritten">What's told of the data files written once their writes stop</param>
+    /// <param name="isDataFile">What says a JSON file keeps assets' data: a chunk's</param>
+    public ProjectTreeWatcher(string projectPath, Action sync, Action<IReadOnlyCollection<string>>? dataWritten = null, Func<string, bool>? isDataFile = null)
     {
         _root = Path.GetFullPath(projectPath);
+        _isDataFile = isDataFile;
         _rootWatcher = new FileSystemWatcher(_root)
         {
             IncludeSubdirectories = false,
@@ -205,7 +211,7 @@ internal sealed class ProjectTreeWatcher : IDisposable
     {
         var relative = Path.GetRelativePath(_root, fullPath);
         var first = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
-        return string.Equals(first, AssetsDirectory, StringComparison.OrdinalIgnoreCase) && AssetFileKinds.IsDataFile(fullPath);
+        return string.Equals(first, AssetsDirectory, StringComparison.OrdinalIgnoreCase) && (AssetFileKinds.IsDataFile(fullPath) || _isDataFile?.Invoke(fullPath) == true);
     }
 
     // The files the tree shows: asset files and the disc's music archives and videos

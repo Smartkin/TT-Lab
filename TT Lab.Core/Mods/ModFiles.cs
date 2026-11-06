@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Chunks;
 using TT_Lab.Assets.Overrides;
 using TT_Lab.Project;
 
@@ -150,9 +151,27 @@ internal static class ModFiles
             CheckPlace(folder, file, package, header.Uri, header, problems);
         }
 
+        if (type == typeof(LevelChunk))
+        {
+            CheckElements(name, file, problems);
+        }
+
         if (header.Extends != null && !RetailPackages.IsRetail(new LabURI(header.Extends)) && !IsPackageOf(header.Extends, dependencyPackages))
         {
             problems.Add($"{name} extends {header.Extends}, which is neither one of the game's packages nor a package of a mod it depends on");
+        }
+    }
+
+    // What a chunk's file keeps: its elements' URIs are made of the chunk's and their names, which is all reading one takes from the file
+    private static void CheckElements(string name, string file, Problems problems)
+    {
+        try
+        {
+            ChunkDocument.Parse(File.ReadAllText(file));
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or JsonException)
+        {
+            problems.Add($"{name} can't be read: {exception.Message}");
         }
     }
 
@@ -229,6 +248,8 @@ internal static class ModFiles
             problems.Add($"{name} overrides {@override.Asset} as {@override.Type}, which isn't a type TT Lab makes assets of");
         }
 
+        CheckChunkEntries(name, @override, package, dependencyPackages, problems);
+
         if (@override.Data is { } data)
         {
             if (data.File.Length == 0 || data.File is "." or ".." || data.File.IndexOfAny(['/', '\\']) >= 0 || Path.GetFileName(data.File) != data.File)
@@ -238,6 +259,46 @@ internal static class ModFiles
             else if (!File.Exists(Path.Combine(Path.GetDirectoryName(file)!, data.File)))
             {
                 problems.Add($"{name} names its data file {data.File}, which isn't there");
+            }
+        }
+    }
+
+    // What a chunk's override changes of the chunk's assets is of the chunk's folder, what it adds to the chunk its own package's
+    private static void CheckChunkEntries(string name, OverrideFile @override, string package, IReadOnlyCollection<string> dependencyPackages, Problems problems)
+    {
+        foreach (var resource in @override.Resources.Values)
+        {
+            if (!OverrideStore.IsOfChunk(@override.Asset, resource.Asset))
+            {
+                problems.Add($"{name} changes {resource.Asset}, which isn't of the chunk {@override.Asset}");
+            }
+
+            if (TypeKeys.ResolveAsset(resource.Type) == null)
+            {
+                problems.Add($"{name} overrides {resource.Asset} as {resource.Type}, which isn't a type TT Lab makes assets of");
+            }
+        }
+
+        foreach (var element in @override.Added)
+        {
+            if (element.Package.ToString() != $"{AssetLinks.UriPrefix}{package}" || element.Uri.GetPackageName() != package)
+            {
+                problems.Add($"{name} adds {element.Uri}, which isn't of its package {package}");
+            }
+
+            if (!OverrideStore.IsOfChunk(@override.Asset, element.Uri) || element.Extends != new LabURI($"{AssetLinks.UriPrefix}{@override.Asset.GetPackageName()}"))
+            {
+                problems.Add($"{name} adds {element.Uri}, which isn't of the chunk {@override.Asset}");
+            }
+
+            if (!RetailPackages.IsRetail(element.Extends) && !IsPackageOf(element.Extends.ToString(), dependencyPackages))
+            {
+                problems.Add($"{name} extends {element.Extends}, which is neither one of the game's packages nor a package of a mod it depends on");
+            }
+
+            if (element.Name.IndexOfAny(['/', '\\']) >= 0 || element.Name is "." or ".." || element.Uri.ToString().EndsWith($"/{element.Name}", StringComparison.Ordinal) != string.IsNullOrEmpty(element.Variation))
+            {
+                problems.Add($"{name} adds {element.Uri}, its name {element.Name} isn't its URI's");
             }
         }
     }

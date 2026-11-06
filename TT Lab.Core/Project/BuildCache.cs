@@ -375,8 +375,12 @@ internal sealed class BuildCache
                 hash.AppendData(Encoding.UTF8.GetBytes($"names:{names.Key}"));
             }
 
-            var dataPath = asset is Folder or Package ? null : asset.FullDataPath;
-            if (dataPath != null && File.Exists(dataPath))
+            // Of a chunk's file what's the asset's: a chunk linking the chunk isn't built again for its other assets
+            if (asset is SerializableAsset { IsEmbedded: true } embedded)
+            {
+                hash.AppendData(Encoding.UTF8.GetBytes(Assets.Chunks.EmbeddedAssets.DataOf(embedded) ?? string.Empty));
+            }
+            else if ((asset is Folder or Package ? null : asset.FullDataPath) is { } dataPath && File.Exists(dataPath))
             {
                 hash.AppendData(Encoding.UTF8.GetBytes(GetFileHash(dataPath)));
             }
