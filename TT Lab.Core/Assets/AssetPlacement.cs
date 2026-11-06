@@ -92,7 +92,7 @@ internal static class AssetPlacement
         var uri = asset.URI.ToString();
         var prefix = $"{asset.Package}/{extended.GetPackageName()}/";
         var twin = uri.StartsWith(prefix, System.StringComparison.Ordinal) ? new LabURI($"{extended}/{uri[prefix.Length..]}") : null;
-        if (twin != null && AssetManager.Get().DoesAssetExist(twin) || File.Exists(Path.Combine(serializable.FullPath, $"{asset.Name}{OverrideFile.Extension}")))
+        if (twin != null && AssetManager.Get().DoesAssetExist(twin) || !serializable.IsEmbedded && File.Exists(Path.Combine(serializable.FullPath, $"{asset.Name}{OverrideFile.Extension}")))
         {
             return $"{asset.Alias} would be where the project keeps its override of the game's {asset.Name} in {extended.GetPackageName()}: give it another name";
         }

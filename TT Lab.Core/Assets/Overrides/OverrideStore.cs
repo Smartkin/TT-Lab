@@ -137,6 +137,8 @@ internal sealed class OverrideStore
     private volatile IReadOnlyList<OverrideLayer>? _layers;
     private volatile IReadOnlyList<string> _unlayered = [];
     private volatile Dictionary<LabURI, AddedResource> _added = new();
+    // What override files that went held: the place of a chunk's says only the chunk
+    private readonly ConcurrentDictionary<string, LabURI[]> _heldByGoneFiles = new(AssetFileStamps.PathComparer);
     // The project's assets are read, the overrides of what it doesn't have are orphans
     private volatile bool _assetsRead;
 
@@ -1025,9 +1027,11 @@ internal sealed class OverrideStore
                 {
                     changed.UnionWith(before.Keys);
                     changed.UnionWith(addedBefore.Select(addition => addition.Element.Uri));
+                    _heldByGoneFiles[file] = before.Keys.Concat(addedBefore.Select(addition => addition.Element.Uri)).ToArray();
                     continue;
                 }
 
+                _heldByGoneFiles.TryRemove(file, out _);
                 var (entries, additions, leftOut) = Read(layer, file, @override);
                 if (leftOut)
                 {
@@ -1088,7 +1092,7 @@ internal sealed class OverrideStore
 
         _baselines.Forget(changed);
         // What links to what, the link index's, follows the files
-        LinkIndex.OverridesChanged(changed);
+        LinkIndex.AssetsChanged(changed);
         return changed;
     }
 
@@ -1135,8 +1139,10 @@ internal sealed class OverrideStore
         }
 
         var assets = _project.AssetManager;
-        var changed = Refresh(overrides).Where(assets.DoesAssetExist).Select(assets.GetAsset).Where(asset => !asset.IsInternal).ToList();
+        var refreshed = Refresh(overrides);
         var editors = EditorHost.Current;
+        FollowAdditions(refreshed, editors);
+        var changed = refreshed.Where(assets.DoesAssetExist).Select(assets.GetAsset).Where(asset => !asset.IsInternal).ToList();
         foreach (var asset in changed.Where(asset => editors?.IsShown(asset.URI) != true))
         {
             lock (WriteLockOf(asset))
@@ -1155,9 +1161,31 @@ internal sealed class OverrideStore
         return changed;
     }
 
+    // What a chunk's override adds are assets of the project: the elements its file got are read into it, the ones it lost go but for what an
+    // editor shows, which lets go of them reading the file again
+    private void FollowAdditions(IEnumerable<LabURI> changed, IEditorHost? editors)
+    {
+        var assets = _project.AssetManager;
+        foreach (var uri in changed)
+        {
+            var exists = assets.DoesAssetExist(uri);
+            if (!exists && AddedOf(uri) is { } added)
+            {
+                var chunk = assets.DoesAssetExist(added.Chunk) && assets.GetAsset(added.Chunk) is LevelChunk { AdditionalPath: { } path } ? path : added.Chunk.GetFilePathInPackage();
+                var asset = AssetFiles.ReadAdded(added with { Element = added.Element with { Chunk = chunk } }, this);
+                assets.AddAsset(asset);
+                asset.PostDeserialize();
+            }
+            else if (exists && AddedOf(uri) == null && assets.GetAsset(uri) is SerializableAsset { IsEmbedded: true, Extends: not null } gone && editors?.IsShown(uri) != true)
+            {
+                assets.RemoveAsset(gone);
+            }
+        }
+    }
+
     /// <summary>
     /// The assets whose layers' files (override files and data files taking the place of theirs) the paths are, an override file that
-    /// isn't there any more by its place
+    /// isn't there any more by its place and what it held
     /// </summary>
     public IReadOnlyCollection<IAsset> AssetsOfFiles(IEnumerable<string> paths)
     {
@@ -1172,6 +1200,11 @@ internal sealed class OverrideStore
             if (UriAt(path) is { } uri)
             {
                 uris.Add(uri);
+            }
+
+            if (_heldByGoneFiles.TryGetValue(path, out var held))
+            {
+                uris.UnionWith(held);
             }
         }
 

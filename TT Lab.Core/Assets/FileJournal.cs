@@ -177,6 +177,7 @@ internal sealed class FileJournal
             File.Delete(path);
         }
 
+        Chunks.ChunkFiles.Forget(path);
         AssetFileStamps.RecordDeleted(path);
         LinkIndex.Written(path);
     }
@@ -319,6 +320,7 @@ internal sealed class FileJournal
                 File.WriteAllBytes(path, written.Before);
             }
 
+            Chunks.ChunkFiles.Forget(path);
             AssetFileStamps.Record(path);
             LinkIndex.Written(path);
         }, path);

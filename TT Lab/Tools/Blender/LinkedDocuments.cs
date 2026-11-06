@@ -252,7 +252,7 @@ internal static class LinkedDocuments
     private static void ReadSaved(IAsset asset, DocumentViewModel closed)
     {
         // Like opening the project reads it, a game's asset with its overrides' values, every member replaced
-        if (asset is SerializableAsset serializable && System.IO.File.Exists(System.IO.Path.Combine(asset.FullPath, $"{asset.Name}.json")))
+        if (asset is SerializableAsset serializable && AssetFiles.HasMetadata(serializable))
         {
             serializable.ReadSaved();
         }

@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TT_Lab.Assets.Overrides;
 using TT_Lab.Project;
+using TT_Lab.Project.Links;
 
 namespace TT_Lab.Assets.Chunks;
 
@@ -262,6 +263,7 @@ internal static class EmbeddedAssets
         var assets = project.AssetManager;
         var read = AssetFiles.ReadFile(path, project.Overrides).Skip(1).ToList();
         var uris = read.Select(asset => asset.URI).ToHashSet();
+        LinkIndex.AssetsChanged(uris);
         foreach (var asset in read.Where(asset => !assets.DoesAssetExist(asset.URI)))
         {
             assets.AddAsset(asset);

@@ -209,8 +209,9 @@ internal sealed class LinkIndex
         index.EnqueueNamesOf(asset);
     }
 
-    // The project's overrides of the game's assets changed (the store read their files again): the assets are read again with them
-    internal static void OverridesChanged(IEnumerable<LabURI> assets)
+    // The project's overrides of the game's assets changed (the store read their files again) or another program wrote the chunk's file that
+    // keeps them: the assets are read again
+    internal static void AssetsChanged(IEnumerable<LabURI> assets)
     {
         if (Current is not { } index || !index.IsCurrentProject)
         {

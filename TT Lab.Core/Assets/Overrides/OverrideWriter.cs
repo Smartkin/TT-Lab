@@ -490,6 +490,7 @@ internal static class OverrideWriter
             {
                 var layer = store.Layers.Last(each => each.IsWritable);
                 var path = store.AddedOf(asset.URI)?.FilePath ?? OverrideStore.PathOf(layer, asset);
+                path = Path.Combine(DirectoryCase.Resolve(Path.GetDirectoryName(path)!), Path.GetFileName(path));
                 CheckPlace(layer, asset, path);
                 ChunkOverride.Of(store, layer, path, OverrideStore.UriOfFile(asset)).SetAddition(asset, data == null ? null : AssetFiles.ParseToken(data));
             }
@@ -547,7 +548,6 @@ internal static class OverrideWriter
                 }
 
                 _changed.Add(asset);
-                Queue();
             }
         }
 
@@ -561,7 +561,6 @@ internal static class OverrideWriter
                     Asset = _file.Asset, Type = _file.Type, Delta = own.Delta, Data = own.Data, Sidecars = own.Sidecars, Resources = _file.Resources, Added = _file.Added
                 };
                 _changed.Add(chunk);
-                Queue();
             }
         }
 
@@ -572,7 +571,6 @@ internal static class OverrideWriter
             {
                 _file = new OverrideFile { Asset = _file.Asset, Type = _file.Type, Added = _file.Added };
                 _changed.Add(chunk);
-                Queue();
             }
         }
 
@@ -599,7 +597,6 @@ internal static class OverrideWriter
                     Parameters = asset.Parameters.Values.All(value => value == null) ? null : JToken.FromObject(asset.Parameters),
                     Data = data ?? existing?.Data
                 });
-                Queue();
             }
         }
 
@@ -608,11 +605,8 @@ internal static class OverrideWriter
             lock (this)
             {
                 _file.Added.RemoveAll(element => element.Uri == asset.URI);
-                Queue();
             }
         }
-
-        private void Queue() => ChunkWriteBatch.Current!.Pending(path, () => this);
 
         public void Write()
         {
