@@ -19,6 +19,7 @@ internal static class VideoConverter
     private const string VideosFolder = "FMV";
     private const string ExportSwitch = "--export";
     private const string ProgressPrefix = "progress ";
+    private const int MostTries = 3;
     private static readonly TimeSpan ProbeTime = TimeSpan.FromSeconds(10);
 
     // The twinpss a conversion runs: the one asked for, the environment's, else the one in tools/ next to the converter
@@ -114,7 +115,8 @@ internal static class VideoConverter
             : new StepResult("Videos", StepState.Failed, $"{problems.Count} of the {summary} didn't convert", videos.Count - problems.Count, problems.ToList());
     }
 
-    // Every video of the disc's files, with its path from FMV ('/' between its folders)
+    // Every video of the disc's files, with its path from FMV ('/' between its folders) in upper case like the discs have it, whatever case a folder
+    // of the disc's files has them in: the port finds a video at one path wherever it was converted from
     private static List<(string Source, string Relative)> VideosIn(string? discFolder)
     {
         if (discFolder == null || !Directory.Exists(discFolder) ||
@@ -124,7 +126,7 @@ internal static class VideoConverter
         }
 
         return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Where(file => ".pss".Equals(Path.GetExtension(file), StringComparison.OrdinalIgnoreCase))
-            .Select(file => (file, Path.GetRelativePath(folder, file).Replace(Path.DirectorySeparatorChar, '/'))).OrderBy(video => video.Item2, StringComparer.Ordinal).ToList();
+            .Select(file => (file, Path.GetRelativePath(folder, file).Replace(Path.DirectorySeparatorChar, '/').ToUpperInvariant())).OrderBy(video => video.Item2, StringComparer.Ordinal).ToList();
     }
 
     private static void Report(double[] shares, int index, double share, string relative, IProgress<ConvertProgress>? progress)
@@ -133,8 +135,23 @@ internal static class VideoConverter
         progress?.Report(new ConvertProgress(ConvertStep.Videos, relative, shares.Sum() / shares.Length));
     }
 
-    // Why the video didn't convert, none when it did
+    // Why the video didn't convert, none when it did. twinpss says why when it can't convert a video: ending without a word it crashed, which encoding
+    // can on a computer stable otherwise, and the next try goes through
     private static async Task<string?> ConvertAsync(string tool, string source, OutputFolder output, string file, Action<double> report, CancellationToken cancel)
+    {
+        for (var tries = 1; ; tries++)
+        {
+            var (failure, crashed) = await TryConvertAsync(tool, source, output, file, report, cancel);
+            if (!crashed || tries == MostTries)
+            {
+                return failure;
+            }
+
+            Log.WriteLine($"{file}: {failure}, trying again", Log.LogType.Warning);
+        }
+    }
+
+    private static async Task<(string? Failure, bool Crashed)> TryConvertAsync(string tool, string source, OutputFolder output, string file, Action<double> report, CancellationToken cancel)
     {
         var path = output.FullPath(file);
         var partial = $"{path}.partial";
@@ -163,12 +180,12 @@ internal static class VideoConverter
             await process.WaitForExitAsync(cancel);
             if (process.ExitCode != 0 || !File.Exists(partial))
             {
-                return lastError ?? $"twinpss ended with {process.ExitCode}";
+                return (lastError ?? $"twinpss ended with {process.ExitCode}", process.ExitCode != 0 && lastError == null);
             }
 
             File.Move(partial, path, true);
             report(1);
-            return null;
+            return (null, false);
         }
         catch (OperationCanceledException)
         {
@@ -181,7 +198,7 @@ internal static class VideoConverter
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            return exception.Message;
+            return (exception.Message, false);
         }
         finally
         {

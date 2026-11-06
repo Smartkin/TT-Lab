@@ -26,7 +26,7 @@ PS2/                         the levels' package
 Audio/                       music and voices
   audio.json
   Music/  English/  French/  German/  Italian/  Spanish/
-FMV/                         videos, the disc's paths
+FMV/                         videos, the disc's paths in upper case
 ```
 
 A project's own packages are folders next to `PS2`, under their names, and they work the same way. A mod's too.
@@ -238,7 +238,7 @@ Records of one bank that are the same samples share a file: every `undefined` en
 
 ## Videos
 
-`FMV/` has the disc's videos under the same paths in the disc's case, MP4 of H.264 video and AAC audio (`FMV/H01_A.mp4`, `FMV/Bonus/Bonus1.mp4`; the NTSC discs have them in upper case, `FMV/BONUS/BONUS1.mp4`, and a few more videos). The picture is the PSS's size at its frame rate, and it isn't always square pixels: 512x288 is the widescreen story, the others go on a 4:3 screen as the game's `g_Movies` table has them.
+`FMV/` has the disc's videos under the same paths, MP4 of H.264 video and AAC audio (`FMV/H01_A.mp4`, `FMV/BONUS/BONUS1.mp4`). The names are in upper case, the way the discs have them, whatever case a folder of the disc's files had: only the extension is in lower case. The picture is the PSS's size at its frame rate, and it isn't always square pixels: 512x288 is the widescreen story, the others go on a 4:3 screen as the game's `g_Movies` table has them.
 
 A video has an audio stream per dub, in the PSS's order, so the picture is stored once. The PAL disc's story videos have five, one per language, and the game picks by the language's number (`GameController::PlayMovie`: `audioChannels == 1 ? 0 : g_CurrentLanguage`), which goes:
 

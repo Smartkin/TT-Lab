@@ -44,7 +44,7 @@ public sealed class VideoConversionTests : IDisposable
         Assert.Equal(StepState.Done, result.State);
         Assert.Equal(2, result.Count);
         Assert.Equal("intro", File.ReadAllText(Output.FullPath("FMV/H01_A.mp4")).Trim());
-        Assert.Equal("bonus", File.ReadAllText(Output.FullPath("FMV/Bonus/Bonus1.mp4")).Trim());
+        Assert.Equal("bonus", File.ReadAllText(Output.FullPath("FMV/BONUS/BONUS1.mp4")).Trim());
         Assert.Empty(Directory.GetFiles(Output.FullPath("FMV"), "*.partial", SearchOption.AllDirectories));
         Assert.Contains(progress, report => report.Fraction is > 0 and < 1);
         Assert.Equal(1, progress.Max(report => report.Fraction));
@@ -57,8 +57,36 @@ public sealed class VideoConversionTests : IDisposable
         Assert.Equal(StepState.Failed, result.State);
         Assert.Equal(0, result.Count);
         Assert.Equal(2, result.Problems!.Count);
-        Assert.Contains(result.Problems, problem => problem.Contains("H01_A.pss") && problem.Contains("that isn't a video"));
+        Assert.Contains(result.Problems, problem => problem.Contains("H01_A.PSS") && problem.Contains("that isn't a video"));
         Assert.False(File.Exists(Output.FullPath("FMV/H01_A.mp4")));
+    }
+
+    [Fact]
+    public async Task AToolThatCrashedIsRunAgain()
+    {
+        var result = await VideoConverter.RunAsync(Disc, FakeTwinpss.CrashingOnce(Tools).Path, Output, null, CancellationToken.None);
+        Assert.Equal(StepState.Done, result.State);
+        Assert.Equal(2, result.Count);
+        Assert.Equal("intro", File.ReadAllText(Output.FullPath("FMV/H01_A.mp4")).Trim());
+    }
+
+    [Fact]
+    public async Task AToolThatKeepsCrashingFailsItsVideo()
+    {
+        var tool = FakeTwinpss.Crashing(Tools).Path;
+        var result = await VideoConverter.RunAsync(Disc, tool, Output, null, CancellationToken.None);
+        Assert.Equal(StepState.Failed, result.State);
+        Assert.Contains(result.Problems!, problem => problem.Contains("H01_A.PSS") && problem.Contains("139"));
+        Assert.Equal(3, File.ReadAllLines($"{tool}.H01_A.pss").Length);
+    }
+
+    [Fact]
+    public async Task AVideoThatIsntOneIsntTriedAgain()
+    {
+        var tool = FakeTwinpss.Failing(Tools).Path;
+        var result = await VideoConverter.RunAsync(Disc, tool, Output, null, CancellationToken.None);
+        Assert.Equal(StepState.Failed, result.State);
+        Assert.Single(File.ReadAllLines($"{tool}.H01_A.pss"));
     }
 
     [Fact]

@@ -23,13 +23,41 @@ public sealed class FakeTwinpss
         exit /b 0
         """);
 
-    // Fails on every video, saying why on stderr
+    // Fails on every video, saying why on stderr, each try leaving a line in the file next to it named after the video
     public static FakeTwinpss Failing(string folder) => Make(folder, true, """
+        echo try >> "$0.$(basename "$2")"
         echo "twinpss: that isn't a video" >&2
         exit 1
         """, """
+        echo try>>"%~f0.%~nx2"
         echo twinpss: that isn't a video 1>&2
         exit /b 1
+        """);
+
+    // Crashes on a video's first try, the way a process killed by a signal ends
+    public static FakeTwinpss CrashingOnce(string folder) => Make(folder, true, """
+        if [ ! -e "$0.$(basename "$2")" ]; then
+            : > "$0.$(basename "$2")"
+            exit 139
+        fi
+        cp "$2" "$3"
+        exit 0
+        """, """
+        if not exist "%~f0.%~nx2" (
+            type nul > "%~f0.%~nx2"
+            exit /b 139
+        )
+        copy /y "%~2" "%~3" >nul
+        exit /b 0
+        """);
+
+    // Crashes on every try, each leaving a line in the file next to it named after the video
+    public static FakeTwinpss Crashing(string folder) => Make(folder, true, """
+        echo try >> "$0.$(basename "$2")"
+        exit 139
+        """, """
+        echo try>>"%~f0.%~nx2"
+        exit /b 139
         """);
 
     // Writes a part of its output and never ends, until it's killed
