@@ -31,9 +31,11 @@ public sealed class ChunkExternalChangeTests : IDisposable
 
     private TT_Lab.Project.Project Project => _project.Project;
 
+    private EditorsViewModel _editors = null!;
+
     private Window ShowEditors()
     {
-        _ = new EditorsViewModel(new ScenesEditorsViewModel(), new ResourcesEditorsViewModel(), Locator.Current.GetService<ProjectManager>()!);
+        _editors = new EditorsViewModel(new ScenesEditorsViewModel(), new ResourcesEditorsViewModel(), Locator.Current.GetService<ProjectManager>()!);
         var window = new Window { Content = new TextBlock(), Width = 200, Height = 100 };
         window.Show();
         return window;
@@ -101,6 +103,26 @@ public sealed class ChunkExternalChangeTests : IDisposable
 
         Assert.False(position.IsLoaded);
         Assert.Equal(7f, XOf(position));
+        window.Close();
+    }
+
+    // What TT Lab changed outside the editors of a chunk they're told to show again: a chunk has no data file, its file is what's looked at
+    [AvaloniaFact]
+    public async Task EditorsToldAChunkChangedReadItsFile()
+    {
+        var (chunk, _) = await Task.Run(OwnChunk);
+        var window = ShowEditors();
+        // Shown by no tab here, the tests have no scenes: what counts as an editor's is what's loaded
+        chunk.SetData(new DummyData(chunk));
+        Assert.True(chunk.IsLoaded);
+        var file = chunk.MetadataFile;
+        File.WriteAllText(file, File.ReadAllText(file).Replace("\"Alias\": \"beach\"", "\"Alias\": \"The beach\""));
+        AssetFileStamps.Record(file);
+
+        await _editors.ShowChangedAssets([chunk]);
+
+        Assert.Equal("The beach", chunk.Alias);
+        Assert.False(chunk.IsLoaded);
         window.Close();
     }
 

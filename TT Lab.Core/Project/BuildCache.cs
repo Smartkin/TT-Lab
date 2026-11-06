@@ -100,10 +100,11 @@ internal sealed class BuildCache
         var asFiles = new Dictionary<LabURI, (AbstractAssetData Data, long Edits)>();
         if (loaded.Count > 0 && Hosting.EditorHost.Current is { } editors)
         {
+            var files = new AssetFileStamps.Pass();
             foreach (var asset in loaded)
             {
                 if (asset is SerializableAsset { IsUnsaved: false, LoadedData: { Disposed: false } data } && data.Edits is var edits && !data.HasUnsavedEdits
-                    && AssetFileStamps.IsAsRecorded(asset.FullDataPath))
+                    && files.IsAsRecorded(asset.FullDataPath))
                 {
                     asFiles[asset.URI] = (data, edits);
                 }

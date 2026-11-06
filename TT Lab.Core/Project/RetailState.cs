@@ -61,7 +61,8 @@ internal static class RetailState
         if (orphans.Count > 0)
         {
             return $"{Counted(orphans.Count, "override")} of the project {(orphans.Count == 1 ? "names an asset" : "name assets")} it doesn't have " +
-                   $"({Named(orphans.Select(Path.GetFileName).OfType<string>().ToList())}): delete {(orphans.Count == 1 ? "it" : "them")} or bring the assets back";
+                   $"({Named(orphans.Select(Path.GetFileName).OfType<string>().ToList())}): take what names them out of {(orphans.Count == 1 ? "it" : "them")}, " +
+                   "deleting a chunk's override takes everything changed and added in the chunk with it, or bring the assets back";
         }
 
         return null;

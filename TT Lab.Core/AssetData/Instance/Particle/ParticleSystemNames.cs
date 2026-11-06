@@ -184,8 +184,7 @@ internal static partial class ParticleSystemNames
         }
         else
         {
-            using var reader = new JsonTextReader(File.OpenText(path));
-            data = JObject.Load(reader);
+            data = AssetFiles.DataTextOf(asset) is { } text ? AssetFiles.ParseToken(text) : null;
         }
 
         var names = data?[nameof(ParticleData.ParticleSystems)]?.Select(system => (string?)system[nameof(ParticleSystem.Name)] ?? string.Empty).ToArray() ?? [];

@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 
@@ -78,6 +79,26 @@ internal static class AssetFileStamps
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return false;
+        }
+    }
+
+    /// <summary>
+    /// One look at many assets' files, each file asked about once: a chunk's file keeps thousands of them, and a file written a moment ago
+    /// is hashed whole for each
+    /// </summary>
+    internal sealed class Pass
+    {
+        private readonly Dictionary<string, bool> _known = new(PathComparer);
+
+        public bool IsAsRecorded(string path)
+        {
+            if (!_known.TryGetValue(path, out var known))
+            {
+                known = AssetFileStamps.IsAsRecorded(path);
+                _known[path] = known;
+            }
+
+            return known;
         }
     }
 

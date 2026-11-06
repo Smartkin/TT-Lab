@@ -646,6 +646,8 @@ public class Project : IProject
     {
         foreach (var added in Overrides.Added)
         {
+            // What's loaded of them is what the file has, like what's read of a data file
+            AssetFileStamps.Record(added.FilePath);
             var path = assets.GetValueOrDefault(added.Chunk) is LevelChunk { AdditionalPath: { } chunkPath } ? chunkPath : ChunkPathOf(added.Chunk);
             var asset = AssetFiles.ReadAdded(added with { Element = added.Element with { Chunk = path } }, Overrides);
             if (!assets.TryAdd(asset.URI, asset))

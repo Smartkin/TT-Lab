@@ -12,6 +12,7 @@ using TT_Lab.Assets.Overrides;
 using TT_Lab.Project;
 using TT_Lab.Project.Links;
 using TT_Lab.ServiceProviders;
+using TT_Lab.Tests.Build;
 using TT_Lab.Tests.Support;
 using TT_Lab.Util;
 using Twinsanity.TwinsanityInterchange.Common;
@@ -476,6 +477,35 @@ public sealed class ChunkOverrideTests : IDisposable
         Assert.All(instances.Skip(1), instance => Assert.DoesNotContain(target.URI, ((IAsset)instance).GetData<ObjectInstanceData>().Instances));
     }
 
+    // A chunk's scene open for Play has its resources loaded: what's added to the chunk is what its override has once the project is opened, like
+    // what's read of a data file, and the chunk isn't built again for nothing
+    [Fact]
+    public void AChunkWithAdditionsIsntBuiltAgainWithNothingChanged()
+    {
+        Dictionary<string, LevelChunk> levels;
+        using (RetailWrites.AllowAll())
+        {
+            (_, levels) = new TestChunks(_project, TT_Lab.Project.Project.GamePlatform.PS2).Make("beach");
+        }
+
+        _project.WriteRetail();
+        levels["beach"].GetChunkFolder().Mark |= FolderMark.IsChunk;
+        var added = MakeIn(levels["beach"], "Position 2");
+        levels["beach"].ChunkResources.Add(added.URI);
+        levels["beach"].Save();
+        AssetFileStamps.Clear();
+        var opened = _project.Reopen();
+        _project.Manager.BuildProjectTree();
+        var chunk = opened.AssetManager.GetAsset<LevelChunk>(levels["beach"].URI);
+        var addition = opened.AssetManager.GetAsset(added.URI);
+        addition.GetData<PositionData>();
+        using var editors = BuildCacheTests.ShowingEditors.Show(added.URI);
+
+        Assert.Equal(["beach"], BuiltChunks.Packing(opened, chunk));
+        Assert.True(addition.IsLoaded);
+        Assert.Empty(BuiltChunks.Packing(opened, chunk));
+    }
+
     // Another flow saving what this batch doesn't, its file written while the batch is on: the batch's write keeps what that one wrote
     [Fact]
     public void ParallelSavesKeepEachOthersEntries()
@@ -570,6 +600,27 @@ public sealed class ChunkOverrideTests : IDisposable
 
         Assert.Equal(Path.GetFullPath(path), Path.GetFullPath(Assert.Single(opened.Overrides.Orphans)));
         Assert.Equal(5f, XOf(first.URI));
+    }
+
+    // A chunk's override holds much else, deleting it isn't what's to be done about one thing it names
+    [Fact]
+    public async Task WhyNotExportableSaysNotToDeleteAChunksOverrideWhole()
+    {
+        var (chunk, first, _) = GameChunk();
+        RetailManifest.Write(Project, RetailPackages.Names);
+        MoveTo(first, 5);
+        var path = OverridePath(chunk);
+        var gone = new LabURI($"res://PS2/{Beach}/Position/Layout_0/Position 7");
+        var file = OverrideFile.Read(path);
+        file.Resources[gone.ToString()] = new OverrideFile { Asset = gone, Type = TypeKeys.KeyOf(typeof(Position)), Delta = Coords(1) };
+        file.Write(path);
+        _project.Reopen();
+
+        var why = await RetailState.WhyNotExportableAsync(_project.Project);
+
+        Assert.Contains("beach.override", why);
+        Assert.Contains("take what names them out of it", why);
+        Assert.DoesNotContain("delete it", why);
     }
 
     [Fact]

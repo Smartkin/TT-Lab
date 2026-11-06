@@ -137,6 +137,34 @@ internal sealed class OverrideFile
         return text.ToString();
     }
 
+    private static string EarlierFormat(string format)
+    {
+        return $"An override file is of format {format}, made by an earlier build of TT Lab. Create the project again from the game's files to use it with this version";
+    }
+
+    /// <summary>
+    /// Why the text is of an override file no project of this TT Lab has, none when it isn't: what's made of a project that's refused anyway
+    /// is said before anything is unpacked for it
+    /// </summary>
+    public static string? WhyOfAnEarlierFormat(string text)
+    {
+        using var reader = new JsonTextReader(new StringReader(text));
+        while (reader.Read())
+        {
+            if (reader.TokenType == JsonToken.PropertyName && (string?)reader.Value == "Format")
+            {
+                return reader.Read() && reader.Value is long format && format < CurrentFormat ? EarlierFormat(format.ToString(CultureInfo.InvariantCulture)) : null;
+            }
+
+            if (reader.TokenType == JsonToken.PropertyName)
+            {
+                reader.Skip();
+            }
+        }
+
+        return null;
+    }
+
     public static OverrideFile Parse(string text)
     {
         // Text that looks like a date stays text, and a key given twice is a mistake rather than the second one
@@ -165,8 +193,7 @@ internal sealed class OverrideFile
 
         if (number < CurrentFormat)
         {
-            throw new InvalidDataException($"An override file is of format {format}, made by an earlier build of TT Lab. Create the project again from the game's files to use " +
-                                           "it with this version");
+            throw new InvalidDataException(EarlierFormat(format.ToString()));
         }
 
         var uri = json["Asset"] switch

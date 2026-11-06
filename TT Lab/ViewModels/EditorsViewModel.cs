@@ -99,10 +99,10 @@ internal class EditorsViewModel
     {
         foreach (var asset in assets)
         {
-            _forced.Add(AssetFileStamps.Normalize(asset.FullDataPath));
+            _forced.Add(AssetFileStamps.Normalize(DataFileOf(asset)));
         }
 
-        return Reload(assets.Select(asset => asset.FullDataPath).ToList(), true);
+        return Reload(assets.Select(DataFileOf).ToList(), true);
     }
 
     // What TT Lab wrote itself that the editors take anyway
@@ -269,21 +269,23 @@ internal class EditorsViewModel
             Log.WriteLine($"{NameAssets(reread)} changed outside TT Lab, reloaded {NameEditors(reloading)}");
         }
 
-        // A chunk's file is read a part at a time, it's the project's as it is once what it has is read
+        // A chunk's file and what's added in its overrides are read a part at a time: they're the project's as they are once what they have is
         if (kept.Count == 0 && _projectManager.OpenedProject is { } project)
         {
-            foreach (var path in written.Where(project.ChunkFiles.Knows))
+            foreach (var path in written.Where(path => project.ChunkFiles.Knows(path) || path.EndsWith(Assets.Overrides.OverrideFile.Extension, StringComparison.OrdinalIgnoreCase)))
             {
                 AssetFileStamps.Record(path);
             }
         }
     }
 
+    // A chunk has no data file, its file is one of its assets'
+    private static string DataFileOf(IAsset asset) => asset is LevelChunk { KeepsElements: true } ? asset.MetadataFile : asset.FullDataPath;
+
     // The files an asset's data is read from, normalized: its data file and its sidecars (a behaviour graph's blueprint layout)
     private static IEnumerable<string> DataFilesOf(IAsset asset)
     {
-        // A chunk has no data file, its file is one of its assets'
-        yield return AssetFileStamps.Normalize(asset is LevelChunk { KeepsElements: true } ? asset.MetadataFile : asset.FullDataPath);
+        yield return AssetFileStamps.Normalize(DataFileOf(asset));
         if (asset is SerializableAsset own)
         {
             foreach (var extension in own.SidecarExtensions)

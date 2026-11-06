@@ -107,6 +107,42 @@ internal static class AssetFiles
         }
     }
 
+    /// <summary>
+    /// Why the file of a project's package is of a project made by an earlier build of TT Lab, none when it isn't: what opening the project
+    /// would refuse it for, said before the game's packages are unpacked for it. What doesn't read is left to the opening
+    /// </summary>
+    internal static string? WhyOfAnEarlierBuild(string path)
+    {
+        try
+        {
+            if (path.EndsWith(OverrideFile.Extension, StringComparison.OrdinalIgnoreCase))
+            {
+                return OverrideFile.WhyOfAnEarlierFormat(File.ReadAllText(path));
+            }
+
+            if (!path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || !path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(ChunkElements.Keys.Contains))
+            {
+                return null;
+            }
+
+            var header = JsonConvert.DeserializeObject<Header>(File.ReadAllText(path));
+            if (TypeKeys.ResolveAsset(header?.Type) is { } type)
+            {
+                RefuseOwnFile(path, type, header);
+            }
+
+            return null;
+        }
+        catch (ProjectException exception)
+        {
+            return exception.Message;
+        }
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     // A chunk's metadata the way the rest of TT Lab knows it: every resource it has in its list, the file's own ones first, then what the
     // file keeps in the order it keeps it but what's taken out of the chunk
     private static JObject ChunkMetadata(ChunkJsonFile file, out IReadOnlyList<ChunkElement> elements)

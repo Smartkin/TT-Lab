@@ -227,8 +227,26 @@ public sealed class BuildCacheTests : IDisposable
         Assert.True(Load().IsUpToDate(Key, [_output]));
     }
 
+    // A chunk's file keeps thousands of assets, and one written a moment ago is hashed whole to tell it from another program's write of its
+    // length: a look at many of them asks about it once
+    [Fact]
+    public void ALookAtManyAssetsAsksAboutTheirFileOnce()
+    {
+        var path = Path.Combine(_project.Project.ProjectPath, "build", "chunk.json");
+        File.WriteAllText(path, "first");
+        AssetFileStamps.Record(path);
+        var pass = new AssetFileStamps.Pass();
+        Assert.True(pass.IsAsRecorded(path));
+
+        File.WriteAllText(path, "other");
+        File.SetLastWriteTimeUtc(path, File.GetLastWriteTimeUtc(path));
+
+        Assert.True(pass.IsAsRecorded(path));
+        Assert.False(new AssetFileStamps.Pass().IsAsRecorded(path));
+    }
+
     // Editors showing an asset, the core's editor host until it's disposed. They're asked about every loaded asset
-    private sealed class ShowingEditors(LabURI shown) : IEditorHost, IDisposable
+    internal sealed class ShowingEditors(LabURI shown) : IEditorHost, IDisposable
     {
         private readonly IEditorHost? _before = EditorHost.Current;
 

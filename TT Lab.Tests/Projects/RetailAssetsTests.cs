@@ -280,6 +280,28 @@ public sealed class RetailAssetsTests : IDisposable
         Assert.Equal(before, File.ReadAllBytes(ProjectFile));
     }
 
+    // A project of the builds before chunks kept their assets in their files is refused by its reading, nothing is unpacked into it first
+    [Theory]
+    [InlineData("assets/Test/PS2/levels/beach/ObjectInstance/Layout_0/Crab.json",
+        """{ "Type": "TT_Lab.Assets.Instance.ObjectInstance", "Chunk": "levels/beach", "Package": { "_uri": "res://Test" }, "Extends": { "_uri": "res://PS2" } }""")]
+    [InlineData("assets/Test/PS2/levels/beach/beach.override", """{ "Format": 1, "Asset": { "_uri": "res://PS2/levels/beach/beach" }, "Type": "TT_Lab.Assets.LevelChunk" }""")]
+    public async Task AProjectOfAnEarlierBuildWithoutTheGamesPackagesIsntGivenThem(string file, string text)
+    {
+        TakeOutTheGamesPackages();
+        var path = Path.Combine(_project.Project.ProjectPath, file.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+        var before = File.ReadAllBytes(ProjectFile);
+
+        var host = await OpenWithTheGamesFilesAtHand();
+
+        Assert.Contains("Create the project again", Assert.Single(host.Errors));
+        Assert.Empty(host.Asked);
+        Assert.False(Directory.Exists(Path.Combine(_project.Project.ProjectPath, "disc", "ps2")));
+        Assert.All(RetailPackages.Names, name => Assert.False(Directory.Exists(Path.Combine(Assets, name))));
+        Assert.Equal(before, File.ReadAllBytes(ProjectFile));
+    }
+
     // The first builds of 2.0.0 named them after the project as well: such a project is made again, not given a second copy of them
     [Fact]
     public async Task AProjectWhoseGamesPackagesAreNamedAfterItIsntGivenThemAgain()

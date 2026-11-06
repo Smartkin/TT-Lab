@@ -225,6 +225,8 @@ internal static class LegacyConversion
         // A chunk's override file, what the project's has of it to begin with: what's worked out goes into it
         public OverrideFile Chunk(string path, LabURI chunk)
         {
+            // The same file whichever way it's named: the writer's place of it and the file an asset of the chunk says
+            path = AssetFileStamps.Normalize(path);
             if (!Chunks.TryGetValue(path, out var file))
             {
                 file = File.Exists(path) ? OverrideFile.Read(path) : new OverrideFile { Asset = chunk, Type = TypeKeys.KeyOf(typeof(LevelChunk)) };
@@ -238,7 +240,7 @@ internal static class LegacyConversion
         public void TakeChunk(string path, OverrideFile own)
         {
             var file = Chunk(path, own.Asset);
-            Chunks[path] = new OverrideFile
+            Chunks[AssetFileStamps.Normalize(path)] = new OverrideFile
             {
                 Asset = file.Asset, Type = file.Type, Delta = own.Delta, Data = own.Data, Sidecars = own.Sidecars, Resources = file.Resources, Added = file.Added
             };
@@ -354,10 +356,11 @@ internal static class LegacyConversion
         // of what didn't change as it was
         foreach (var (stray, copy) in moved.Where(move => move.Moved.IsEmbedded))
         {
+            var layout = ChunkElements.LayoutOf(EmbeddedAssets.PlaceOf(copy));
             plan.Chunk(copy.MetadataFile, OverrideStore.UriOfFile(copy)).Added.Add(new AddedElement
             {
                 Kind = copy.Type.Name,
-                Layout = ChunkElements.LayoutOf(EmbeddedAssets.PlaceOf(copy)),
+                Layout = layout,
                 Name = copy.InvariantName,
                 Id = copy.ID,
                 Uri = copy.URI,
@@ -365,6 +368,7 @@ internal static class LegacyConversion
                 Extends = copy.Extends!,
                 Variation = string.IsNullOrEmpty(copy.Variation) ? null : copy.Variation,
                 Alias = copy.Alias == copy.InvariantName ? null : copy.Alias,
+                MovedToLayout = copy.LayoutID == layout ? null : copy.LayoutID,
                 Parameters = copy.Parameters.Values.All(value => value == null) ? null : Newtonsoft.Json.Linq.JToken.FromObject(copy.Parameters),
                 Data = EmbeddedAssets.DataOf(stray) is { } data ? AssetFiles.ParseToken(data) : null
             });

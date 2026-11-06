@@ -3,6 +3,7 @@ using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Instance;
+using TT_Lab.AssetData.Instance.Particle;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Chunks;
 using TT_Lab.Assets.Code;
@@ -257,6 +258,24 @@ public sealed class ChunkFileTests : IDisposable
         }
 
         Assert.Contains("\"Alias\": \"Renamed\"", File.ReadAllText(chunk.MetadataFile));
+    }
+
+    // What a level's systems are named is in its chunk's file: read as if that was its data the chunk has no systems, and a name stays taken
+    [Fact]
+    public void TheNamesOfAnUnloadedLevelsSystemsAreReadFromItsChunksFile()
+    {
+        var particles = Add(new Particles { Chunk = Beach }, "Particles", 0, asset =>
+        {
+            var data = new ParticleData(asset);
+            data.ParticleSystems.Add(new ParticleSystem { Name = "SPLASH" });
+            return data;
+        });
+        _project.Add(new LevelChunk { AdditionalPath = Beach, ChunkResources = [particles.URI] }, "beach", 0, Project.Ps2Package);
+        Project.Serialize();
+        Assert.False(particles.IsLoaded);
+
+        Assert.Equal(["SPLASH"], ParticleSystemNames.SystemNamesOf(particles));
+        Assert.Equal("SPLASH_2", ParticleSystemNames.MakeUnique("SPLASH", particles, new ParticleSystem()));
     }
 
     private int BuiltPositions()
