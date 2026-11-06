@@ -222,6 +222,23 @@ public sealed class ChunkOverrideTests : IDisposable
         Assert.Equal(2, OverrideFile.Read(path).Resources.Count);
     }
 
+    // Saved again before the batch wrote the file, the asset's data's values aren't the store's yet
+    [Fact]
+    public void AnAssetSavedTwiceInABatchKeepsWhatItsFirstSaveHad()
+    {
+        var (chunk, first, _) = GameChunk();
+        using (ChunkWriteBatch.Begin())
+        {
+            MoveTo(first, 5);
+            first.Alias = "Moved";
+            first.Serialize();
+        }
+
+        var entry = OverrideFile.Read(OverridePath(chunk)).Resources[first.URI.ToString()];
+        Assert.Contains("AssetData.Coords.X", entry.Delta.Set.Keys);
+        Assert.Equal("Moved", (string?)entry.Delta.Set["Alias"]);
+    }
+
     // A mod's values under the project's, each in its layer's one file of the chunk. What the mod added is the mod's: the project's edit of it is
     // the project's override of it
     [Fact]

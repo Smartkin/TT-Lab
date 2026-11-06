@@ -133,19 +133,19 @@ internal static class OverrideWriter
                                                "unpack the game's packages again", asset.Package);
         }
 
-        var delta = LayerDiff.Of(store.Baseline(asset, hasJsonData), current, rules);
-        if (!hasJsonData && own != null)
-        {
-            Keep(own.Data, delta);
-        }
-
         // What a chunk's file keeps goes into the chunk's override wherever a file of its own was put by hand
         var path = (asset.IsEmbedded ? own?.Chunk == null ? null : own.FilePath : own?.FilePath) ?? OverrideStore.PathOf(layer, asset);
         path = Path.Combine(DirectoryCase.Resolve(Path.GetDirectoryName(path)!), Path.GetFileName(path));
         CheckPlace(layer, asset, path);
-        if (asset.IsEmbedded)
+        var pending = asset.IsEmbedded ? ChunkOverride.Of(store, layer, path, OverrideStore.UriOfFile(asset)) : null;
+        var delta = LayerDiff.Of(store.Baseline(asset, hasJsonData), current, rules);
+        if (!hasJsonData && (pending?.SavedDataOf(asset) ?? own?.Data) is { } kept)
         {
-            var pending = ChunkOverride.Of(store, layer, path, OverrideStore.UriOfFile(asset));
+            Keep(kept, delta);
+        }
+
+        if (pending != null)
+        {
             pending.SetResource(asset, new OverrideFile { Asset = asset.URI, Type = TypeKeys.KeyOf(asset.GetType()), Delta = delta });
             return false;
         }
@@ -524,7 +524,7 @@ internal static class OverrideWriter
     // what changed is told. Made when something of the chunk is saved, of what the file has
     private sealed class ChunkOverride(OverrideStore store, OverrideLayer layer, string path, OverrideFile file) : ChunkWriteBatch.IPending
     {
-        private readonly List<IAsset> _changed = [];
+        private readonly HashSet<IAsset> _changed = [];
         private OverrideFile _file = file;
 
         public static ChunkOverride Of(OverrideStore store, OverrideLayer layer, string path, LabURI chunk)
@@ -532,6 +532,15 @@ internal static class OverrideWriter
             var batch = ChunkWriteBatch.Current ?? throw new InvalidOperationException($"{path} is written within a batch");
             return batch.Pending(path, () => new ChunkOverride(store, layer, path, File.Exists(path) ? OverrideFile.Read(path)
                 : new OverrideFile { Asset = chunk, Type = TypeKeys.KeyOf(typeof(LevelChunk)) }));
+        }
+
+        // What's saved of the asset's data's values on the way, none while nothing is: the store has them once the file is written
+        public OverrideDelta? SavedDataOf(SerializableAsset asset)
+        {
+            lock (this)
+            {
+                return !_changed.Contains(asset) ? null : _file.Resources.GetValueOrDefault(asset.URI.ToString())?.Delta.SplitData().Data ?? new OverrideDelta();
+            }
         }
 
         public void SetResource(SerializableAsset asset, OverrideFile? resource)
@@ -635,7 +644,7 @@ internal static class OverrideWriter
 
             if (changed && _changed.Count > 0)
             {
-                store.TellLayerChanged(_changed.Distinct().ToList());
+                store.TellLayerChanged(_changed.ToList());
             }
         }
     }
