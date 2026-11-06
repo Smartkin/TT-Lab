@@ -239,6 +239,29 @@ public sealed class ChunkOverrideTests : IDisposable
         Assert.Equal("Moved", (string?)entry.Delta.Set["Alias"]);
     }
 
+    // Another flow saving what this batch doesn't, its file written while the batch is on: the batch's write keeps what that one wrote
+    [Fact]
+    public void ParallelSavesKeepEachOthersEntries()
+    {
+        var (chunk, first, second) = GameChunk();
+        using (ChunkWriteBatch.Begin())
+        {
+            MoveTo(first, 5);
+            Task elsewhere;
+            using (ExecutionContext.SuppressFlow())
+            {
+                elsewhere = Task.Run(() => MoveTo(second, 6));
+            }
+
+            elsewhere.GetAwaiter().GetResult();
+            Assert.Equal([second.URI.ToString()], OverrideFile.Read(OverridePath(chunk)).Resources.Keys);
+        }
+
+        Assert.Equal(new[] { first.URI.ToString(), second.URI.ToString() }.Order(StringComparer.Ordinal), OverrideFile.Read(OverridePath(chunk)).Resources.Keys);
+        _project.Reopen();
+        Assert.Equal((5f, 6f), (XOf(first.URI), XOf(second.URI)));
+    }
+
     // A mod's values under the project's, each in its layer's one file of the chunk. What the mod added is the mod's: the project's edit of it is
     // the project's override of it
     [Fact]

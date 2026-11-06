@@ -520,18 +520,31 @@ internal static class OverrideWriter
         return true;
     }
 
-    // A chunk's override file on its way: what's saved goes into its text, the batch on the flow writes it once, the store reads it again and
-    // what changed is told. Made when something of the chunk is saved, of what the file has
+    // A chunk's override file on its way: what a batch saves of it is written once, when the batch ends, the store reads it again and what changed
+    // is told. Saved steps go into the file as it is when it's written, under the chunk's lock: another flow can have written it since this one
+    // first read it, and what this batch didn't save stays what that flow made it. Made when something of the chunk is saved, of what the file has
     private sealed class ChunkOverride(OverrideStore store, OverrideLayer layer, string path, OverrideFile file) : ChunkWriteBatch.IPending
     {
         private readonly HashSet<IAsset> _changed = [];
+        private readonly List<Func<OverrideFile, OverrideFile>> _steps = [];
+        // The file as this batch sees it, what's asked of what it saved
         private OverrideFile _file = file;
 
         public static ChunkOverride Of(OverrideStore store, OverrideLayer layer, string path, LabURI chunk)
         {
             var batch = ChunkWriteBatch.Current ?? throw new InvalidOperationException($"{path} is written within a batch");
-            return batch.Pending(path, () => new ChunkOverride(store, layer, path, File.Exists(path) ? OverrideFile.Read(path)
-                : new OverrideFile { Asset = chunk, Type = TypeKeys.KeyOf(typeof(LevelChunk)) }));
+            return batch.Pending(path, () => new ChunkOverride(store, layer, path, Read(path, chunk)));
+        }
+
+        private static OverrideFile Read(string path, LabURI chunk)
+        {
+            return File.Exists(path) ? OverrideFile.Read(path) : new OverrideFile { Asset = chunk, Type = TypeKeys.KeyOf(typeof(LevelChunk)) };
+        }
+
+        private void Take(Func<OverrideFile, OverrideFile> step)
+        {
+            _file = step(_file);
+            _steps.Add(step);
         }
 
         // What's saved of the asset's data's values on the way, none while nothing is: the store has them once the file is written
@@ -545,17 +558,22 @@ internal static class OverrideWriter
 
         public void SetResource(SerializableAsset asset, OverrideFile? resource)
         {
+            var uri = asset.URI.ToString();
             lock (this)
             {
-                if (resource is { IsEmpty: false })
+                Take(file =>
                 {
-                    _file.Resources[asset.URI.ToString()] = resource;
-                }
-                else
-                {
-                    _file.Resources.Remove(asset.URI.ToString());
-                }
+                    if (resource is { IsEmpty: false })
+                    {
+                        file.Resources[uri] = resource;
+                    }
+                    else
+                    {
+                        file.Resources.Remove(uri);
+                    }
 
+                    return file;
+                });
                 _changed.Add(asset);
             }
         }
@@ -565,10 +583,10 @@ internal static class OverrideWriter
         {
             lock (this)
             {
-                _file = new OverrideFile
+                Take(file => new OverrideFile
                 {
-                    Asset = _file.Asset, Type = _file.Type, Delta = own.Delta, Data = own.Data, Sidecars = own.Sidecars, Resources = _file.Resources, Added = _file.Added
-                };
+                    Asset = file.Asset, Type = file.Type, Delta = own.Delta, Data = own.Data, Sidecars = own.Sidecars, Resources = file.Resources, Added = file.Added
+                });
                 _changed.Add(chunk);
             }
         }
@@ -578,42 +596,52 @@ internal static class OverrideWriter
         {
             lock (this)
             {
-                _file = new OverrideFile { Asset = _file.Asset, Type = _file.Type, Added = _file.Added };
+                Take(file => new OverrideFile { Asset = file.Asset, Type = file.Type, Added = file.Added });
                 _changed.Add(chunk);
             }
         }
 
         public void SetAddition(SerializableAsset asset, JToken? data)
         {
+            var place = EmbeddedAssets.PlaceOf(asset);
+            var layout = ChunkElements.LayoutOf(place);
+            var element = new AddedElement
+            {
+                Kind = asset.Type.Name,
+                Layout = layout,
+                Name = asset.InvariantName,
+                Id = asset.ID,
+                Uri = asset.URI,
+                Package = asset.Package,
+                Extends = asset.Extends!,
+                Variation = string.IsNullOrEmpty(asset.Variation) ? null : asset.Variation,
+                Alias = asset.Alias == asset.InvariantName ? null : asset.Alias,
+                MovedToLayout = asset.LayoutID == layout ? null : asset.LayoutID,
+                Parameters = asset.Parameters.Values.All(value => value == null) ? null : JToken.FromObject(asset.Parameters),
+                Data = data
+            };
             lock (this)
             {
-                var existing = _file.Added.Find(element => element.Uri == asset.URI);
-                var place = EmbeddedAssets.PlaceOf(asset);
-                var layout = ChunkElements.LayoutOf(place);
-                _file.Added.Remove(existing!);
-                _file.Added.Add(new AddedElement
+                Take(file =>
                 {
-                    Kind = asset.Type.Name,
-                    Layout = layout,
-                    Name = asset.InvariantName,
-                    Id = asset.ID,
-                    Uri = asset.URI,
-                    Package = asset.Package,
-                    Extends = asset.Extends!,
-                    Variation = string.IsNullOrEmpty(asset.Variation) ? null : asset.Variation,
-                    Alias = asset.Alias == asset.InvariantName ? null : asset.Alias,
-                    MovedToLayout = asset.LayoutID == layout ? null : asset.LayoutID,
-                    Parameters = asset.Parameters.Values.All(value => value == null) ? null : JToken.FromObject(asset.Parameters),
-                    Data = data ?? existing?.Data
+                    var existing = file.Added.Find(added => added.Uri == element.Uri);
+                    file.Added.Remove(existing!);
+                    file.Added.Add(element with { Data = data ?? existing?.Data });
+                    return file;
                 });
             }
         }
 
         public void RemoveAddition(SerializableAsset asset)
         {
+            var uri = asset.URI;
             lock (this)
             {
-                _file.Added.RemoveAll(element => element.Uri == asset.URI);
+                Take(file =>
+                {
+                    file.Added.RemoveAll(element => element.Uri == uri);
+                    return file;
+                });
             }
         }
 
@@ -622,14 +650,15 @@ internal static class OverrideWriter
             var changed = false;
             lock (store.WriteLockOf(_file.Asset))
             {
-                if (_file.IsEmpty)
+                var written = _steps.Aggregate(Read(path, _file.Asset), (current, step) => step(current));
+                if (written.IsEmpty)
                 {
                     changed = Delete(path);
                 }
-                else if (!File.Exists(path) || File.ReadAllText(path) != _file.ToText())
+                else if (!File.Exists(path) || File.ReadAllText(path) != written.ToText())
                 {
                     DirectoryCase.Create(Path.GetDirectoryName(path)!);
-                    _file.Write(path);
+                    written.Write(path);
                     AssetFileStamps.Record(path);
                     changed = true;
                 }
