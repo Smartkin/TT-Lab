@@ -107,12 +107,18 @@ public abstract class SerializableAsset : IAsset
     // project's anywhere
     private protected virtual String LoadPath => InProject(Path.Combine(PackageRootOf(Package), URI.GetFilePathInPackage().Replace('/', Path.DirectorySeparatorChar)));
     /// <summary>
+    /// Whether the asset is kept in its chunk's file rather than files of its own: a chunk's layout instances, links and particles, not the
+    /// default chunk's (<see cref="Chunks.EmbeddedAssets"/>). <see cref="MetadataFile"/> and <see cref="FullDataPath"/> are then the chunk's
+    /// file, or what a layer added to a read-only chunk that layer's override of the chunk, and <see cref="FullPath"/> the chunk's folder
+    /// </summary>
+    internal virtual bool IsEmbedded => false;
+    /// <summary>
     /// The data file <see cref="GetData"/> loads (<see cref="AbstractAssetData.Load"/>), relative to the project's folder: the asset's own in
     /// its package, or the data file of the project's override taking its place
     /// </summary>
     // A data file of an override of the game's asset takes the place of the asset's own (OverrideStore), the metadata stays where it is
     protected String DataLoadPath => ProjectContext.Current?.Overrides.ReplacementLoadPath(this) ?? RetailDataLoadPath;
-    internal String RetailDataLoadPath => Path.Combine(LoadPath, Data);
+    internal virtual String RetailDataLoadPath => Path.Combine(LoadPath, Data);
 
     /// <summary>
     /// The ID of the section of a chunk's files the asset's item goes into (TwinTech's <c>Constants</c>): a plugin's type, no item of TT Lab's
@@ -167,6 +173,11 @@ public abstract class SerializableAsset : IAsset
     /// <inheritdoc/>
     public String FullDataPath => InProjectFolder(DataLoadPath);
     internal String FullPath => InProjectFolder(LoadPath);
+
+    /// <summary>
+    /// The file holding the asset's metadata
+    /// </summary>
+    internal virtual String MetadataFile => Path.Combine(FullPath, $"{Name}.json");
 
     // A sidecar is next to the asset's own data file, where its package has it: a data file of the project's override taking that one's place
     // never moves it, the override keeps its changes of the sidecar as a delta
@@ -237,6 +248,9 @@ public abstract class SerializableAsset : IAsset
     /// <inheritdoc/>
     public String Chunk { get; set; }
 
+    // The chunk the asset is one of, by its home package and path
+    internal LevelChunk? OwnerChunk => string.IsNullOrEmpty(Chunk) ? null : ProjectContext.Current?.AssetManager?.ChunkAt(this.HomePackage(), Chunk);
+
     /// <inheritdoc/>
     [Editable(Editor = EditorKeys.Layout)]
     [EditorParam(EditorParams.ExplicitOrder, -4)]
@@ -285,6 +299,7 @@ public abstract class SerializableAsset : IAsset
     IReadOnlyList<String> IAsset.SidecarExtensions => SidecarExtensions;
     bool IAsset.MarkedForDeletion => MarkedForDeletion;
     String IAsset.FullPath => FullPath;
+    String IAsset.MetadataFile => MetadataFile;
     Dictionary<String, Object?> IAsset.Parameters => Parameters;
     Boolean IAsset.IsInternal { get => IsInternal; set => IsInternal = value; }
     IAsset? IAsset.InternalOwner { get => InternalOwner; set => InternalOwner = value; }
@@ -330,14 +345,14 @@ public abstract class SerializableAsset : IAsset
         URI = new LabURI($"{Package}/{PathInPackage.Replace('\\', '/')}/{Name}");
     }
 
-    private static string InProject(string path)
+    private protected static string InProject(string path)
     {
         return ProjectContext.Current?.ProjectPath is { } projectPath ? DirectoryCase.Resolve(projectPath, path) : path;
     }
 
     // A path in the project's folder, one of a package outside it (a composed project's) as it is. Joined as text: a URI of an empty folder in
     // its path ("res://P//Name") made a rooted path of its own, which was in the project all the same
-    private static string InProjectFolder(string path)
+    private protected static string InProjectFolder(string path)
     {
         var project = ProjectContext.Current!;
         return project.IsComposed && Path.IsPathFullyQualified(path) ? path : $"{project.ProjectPath}/{path}";
@@ -495,11 +510,17 @@ public abstract class SerializableAsset : IAsset
             return;
         }
 
+        if (IsEmbedded)
+        {
+            SaveEmbedded(serializationFlags, edits);
+            return;
+        }
+
         // What isn't taken into an override of the project's never goes into a read-only package (an internal asset of one). In legacy mode
         // what's written of the game's assets is recorded
         WriteGuard.CheckReadOnly(FullPath);
         var path = DirectoryCase.Create(FullPath);
-        using var legacyWrite = LegacyWrites.Watch(this, [Path.Combine(path, $"{Name}.json"), Path.Combine(path, Data), ..SidecarExtensions.Select(extension => Path.Combine(path, $"{Name}{extension}"))]);
+        using var legacyWrite = LegacyWrites.Watch(this, [MetadataFile, Path.Combine(path, Data), ..SidecarExtensions.Select(extension => Path.Combine(path, $"{Name}{extension}"))]);
         
         // Created or loaded data needs to be saved on disk but then disposed of since we are not going to need it
         // unless user wishes to edit the exact asset
@@ -520,6 +541,25 @@ public abstract class SerializableAsset : IAsset
         using (BinaryWriter writer = new(fs))
         {
             writer.Write(json.ToCharArray());
+        }
+
+        IsUnsaved = false;
+        Project.Links.LinkIndex.Saved(this);
+    }
+
+    // Its element in the file of its chunk: its data's JSON with the rest, or the data the file has. Written before what's done with the data
+    // once it's saved, a failed write leaves the data as it is. Its references aren't stored, they're worked out of the data when it's read
+    private void SaveEmbedded(SerializationFlags serializationFlags, long edits)
+    {
+        if (!MarkedForDeletion)
+        {
+            Chunks.EmbeddedAssets.Save(this, IsLoaded && serializationFlags.HasFlag(SerializationFlags.SaveData) ? AssetData!.ToJsonText() : null);
+        }
+
+        FinishSave(serializationFlags, edits);
+        if (MarkedForDeletion)
+        {
+            return;
         }
 
         IsUnsaved = false;
@@ -573,7 +613,7 @@ public abstract class SerializableAsset : IAsset
     /// </summary>
     internal void ReadSaved()
     {
-        var saved = AssetFiles.ReadMetadata(Path.Combine(FullPath, $"{Name}.json"), ProjectContext.Current?.Overrides, GetType());
+        var saved = AssetFiles.ReadMetadata(this, ProjectContext.Current?.Overrides);
         AssetFiles.CopySerialized(saved, this);
         // What the index read of the metadata in memory, unsaved changes included, is read again
         Project.Links.LinkIndex.Saved(this);
@@ -606,18 +646,25 @@ public abstract class SerializableAsset : IAsset
 
         // Its own files, its sidecars with them, not the data file of an override of the project's, which goes with the override
         var project = ProjectContext.Current!;
-        string[] files = [Path.Combine(FullPath, $"{Name}.json"), Path.Combine(project.ProjectPath, RetailDataLoadPath), ..SidecarExtensions.Select(SidecarPath)];
-        using (LegacyWrites.Watch(this, files))
+        if (IsEmbedded)
         {
-            foreach (var file in files.Where(File.Exists))
+            Chunks.EmbeddedAssets.Remove(this);
+        }
+        else
+        {
+            string[] files = [MetadataFile, Path.Combine(project.ProjectPath, RetailDataLoadPath), ..SidecarExtensions.Select(SidecarPath)];
+            using (LegacyWrites.Watch(this, files))
             {
-                WriteGuard.CheckReadOnly(file);
-                File.Delete(file);
+                foreach (var file in files.Where(File.Exists))
+                {
+                    WriteGuard.CheckReadOnly(file);
+                    File.Delete(file);
+                }
             }
         }
 
         bool hadOverride;
-        lock (project.Overrides.WriteLockOf(URI))
+        lock (project.Overrides.WriteLockOf(this))
         {
             hadOverride = OverrideWriter.DeleteOwn(project.Overrides, this);
         }

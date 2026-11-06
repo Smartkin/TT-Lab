@@ -150,6 +150,18 @@ internal static class LegacyWrites
     }
 
     /// <summary>
+    /// Records an asset of the game's packages that's written in place whose element of a chunk's file changed: the file is every asset's of
+    /// the chunk, and it's written once for all of them. Nothing while it's no write to record
+    /// </summary>
+    internal static void RecordSave(IAsset asset)
+    {
+        if (!RetailWrites.AreAllowed && ProjectContext.Current is { LegacyMode: true } project && PackageAccess.IsLayered(asset))
+        {
+            Record(project, asset.URI);
+        }
+    }
+
+    /// <summary>
     /// Watches the files of an asset of the game's packages the open project writes in place, recording the asset once it's disposed when
     /// they changed: none when the write isn't one to record (another package's asset, not in legacy mode, unpacking) or the asset is
     /// recorded already

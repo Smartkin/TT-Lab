@@ -81,7 +81,8 @@ public sealed class BuildFailureTests : IDisposable
         var failure = Assert.Throws<BuildException>(() => _project.Project.WriteChunk(new PS2ItemFactory(), cache, beach, outputs, false));
 
         Assert.Equal("AI Navigation Position 0 of beach", failure.What);
-        Assert.Contains($"{position.Data} can't be read", failure.Message);
+        Assert.Contains($"{TT_Lab.Assets.Chunks.EmbeddedAssets.PlaceOf(position)} in ", failure.Message);
+        Assert.Contains("can't be read", failure.Message);
         Assert.Contains("Required property 'Radius' not found", failure.Message);
         Assert.False(File.Exists(outputs[0]));
     }

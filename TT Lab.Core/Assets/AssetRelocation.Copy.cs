@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData;
+using TT_Lab.Assets.Chunks;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Instance;
@@ -223,7 +224,7 @@ internal static partial class AssetRelocation
         var variation = project.BasePackage.ID.ToString();
         foreach (var original in set.Assets)
         {
-            if (!File.Exists(Path.Combine(original.FullPath, $"{original.Name}.json")))
+            if (!AssetFiles.HasMetadata(original))
             {
                 Log.WriteLine($"{original.Alias} isn't saved, it isn't copied", Log.LogType.Warning);
                 continue;
@@ -364,9 +365,13 @@ internal static partial class AssetRelocation
                 plan.PackageCopy = CopyPackage(original, plan.TopName, journal);
             }
 
-            foreach (var copy in plan.Copies)
+            // The copies of a chunk's assets go into the file of the chunk's copy
+            using (ChunkWriteBatch.Begin())
             {
-                CopyFiles(copy, map, scripted.Contains(copy.Original), journal);
+                foreach (var copy in plan.Copies)
+                {
+                    CopyFiles(plan, copy, map, scripted.Contains(copy.Original), journal);
+                }
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException or ProjectException)
@@ -428,9 +433,15 @@ internal static partial class AssetRelocation
 
     // The copy's data file with the copies' links and its asset from the original's file under its own name and place. A game's asset is
     // copied as its layers make it, its overrides' values in it and its data the file one has in place of its own (FullDataPath)
-    private static void CopyFiles(AssetCopy copy, IReadOnlyDictionary<string, string> map, bool isScripted, FileJournal journal)
+    private static void CopyFiles(CopyPlan plan, AssetCopy copy, IReadOnlyDictionary<string, string> map, bool isScripted, FileJournal journal)
     {
         var original = copy.Original;
+        if (original is SerializableAsset { IsEmbedded: true } kept)
+        {
+            CopyElement(plan, copy, kept, map);
+            return;
+        }
+
         var store = OpenedProject!.Overrides;
         var directory = AbsoluteDirectory(copy.Package.GetPackageName(), copy.Directory);
         journal.CreateDirectory(directory);
@@ -497,7 +508,7 @@ internal static partial class AssetRelocation
             AssetLinks.WriteText(copySidecar, SidecarFiles.ToText(sidecar), false);
         }
 
-        var json = AssetFiles.EffectiveMetadataText(Path.Combine(original.FullPath, $"{original.Name}.json"), store, original.GetType());
+        var json = AssetFiles.EffectiveMetadataText(original, store);
         var asset = (IAsset)Activator.CreateInstance(original.GetType())!;
         asset.Deserialize(AssetLinks.Remap(json, map, AssetLinks.QuoteNewtonsoft) ?? json);
         asset.InvariantName = copy.InvariantName;
@@ -528,6 +539,28 @@ internal static partial class AssetRelocation
         var file = Path.Combine(directory, $"{copy.Name}.json");
         journal.Created(file);
         asset.Serialize();
+        copy.Made = asset;
+    }
+
+    // An asset a chunk's file keeps goes into the file of the copy of its chunk, as its layers make it with the copies' links
+    private static void CopyElement(CopyPlan plan, AssetCopy copy, SerializableAsset original, IReadOnlyDictionary<string, string> map)
+    {
+        var store = OpenedProject!.Overrides;
+        var chunk = plan.Copies.FirstOrDefault(other => other.Original == LevelChunk.Owning(original)) ?? throw new IOException($"{original.Alias} isn't copied with its chunk");
+        var json = AssetFiles.EffectiveMetadataText(original, store);
+        var asset = (SerializableAsset)Activator.CreateInstance(original.GetType())!;
+        asset.Deserialize(AssetLinks.Remap(json, map, AssetLinks.QuoteNewtonsoft) ?? json);
+        asset.InvariantName = copy.InvariantName;
+        asset.Alias = copy.Alias;
+        asset.Variation = copy.Variation;
+        asset.ID = copy.Id;
+        asset.Extends = null;
+        Apply(asset, copy.Place, copy.Uri);
+        var layered = store.DataValuesOf(original).Count > 0;
+        var data = layered ? store.EffectiveDataDocument(original)?.ToString(Newtonsoft.Json.Formatting.Indented) : EmbeddedAssets.DataOf(original);
+        data = data == null ? null : AssetLinks.Remap(data, map, AssetLinks.QuoteNewtonsoft) ?? data;
+        var file = Path.Combine(AbsoluteDirectory(chunk.Package.GetPackageName(), chunk.Directory), $"{chunk.Name}.json");
+        EmbeddedAssets.Copy(asset, OpenedProject!.ChunkFiles.At(file), data, !layered);
         copy.Made = asset;
     }
 

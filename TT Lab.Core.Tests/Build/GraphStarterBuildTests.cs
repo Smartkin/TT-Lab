@@ -59,6 +59,7 @@ public sealed class GraphStarterBuildTests : IDisposable
 
     private ObjectInstance AddInstance(GameObject gameObject, BehaviourGraph spawnScript)
     {
+        _project.Add(new LevelChunk { AdditionalPath = "levels/test" }, "test", 0, Project.Ps2Package);
         var instance = _project.Add(new ObjectInstance { Chunk = "levels/test", LayoutID = 0 }, "Instance 0", 0, Project.Ps2Package);
         instance.SetData(new ObjectInstanceData(instance) { ObjectId = gameObject.URI, SpawnScript = spawnScript.URI, IntProperties = [0, 255] });
         instance.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData);

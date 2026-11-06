@@ -5,6 +5,7 @@ using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData;
+using TT_Lab.Assets.Chunks;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Overrides;
 using TT_Lab.Attributes;
@@ -18,7 +19,8 @@ namespace TT_Lab.Assets;
 /// A level chunk, what the game loads as a piece of a level: the files the build writes of it under the game's Levels folder (its
 /// resources' RM and its scenery's SM; a version's default chunk, Startup's, has the RM alone) and what its scene in TT Lab edits. It lists
 /// its resources (<see cref="ChunkResources"/>), whose assets have the chunk's path as their <see cref="IAsset.Chunk"/> and their files in
-/// its folder. Plugins read chunks, TT Lab makes, edits and saves them
+/// its folder, but for what a level chunk's own file keeps: its layouts' instances, links and particles. Plugins read chunks, TT Lab makes,
+/// edits and saves them
 /// </summary>
 [SupportsViewport]
 public class LevelChunk : SerializableAsset
@@ -105,12 +107,7 @@ public class LevelChunk : SerializableAsset
     // resource), by its home package and path: a plugin's kind, which isn't an instance, got a tab of its own
     internal static LevelChunk? Owning(IAsset asset)
     {
-        if (asset is not SerializableAsset { Chunk: not null })
-        {
-            return null;
-        }
-
-        return AssetManager.Get().GetAllAssetsOf<LevelChunk>().FirstOrDefault(chunk => chunk.Owns(asset));
+        return asset is SerializableAsset { Chunk: { } path } ? AssetManager.Get().ChunkAt(asset.HomePackage(), path) : null;
     }
 
     /// <summary>
@@ -122,7 +119,7 @@ public class LevelChunk : SerializableAsset
         get
         {
             var project = ProjectContext.Current;
-            if (project == null || !Name.Equals("default", StringComparison.InvariantCultureIgnoreCase))
+            if (project == null || !Name.Equals(DefaultName, StringComparison.InvariantCultureIgnoreCase))
             {
                 return false;
             }
@@ -130,6 +127,22 @@ public class LevelChunk : SerializableAsset
             return Package == project.GlobalPackagePS2.URI || Package == project.GlobalPackageXbox.URI;
         }
     }
+
+    private const string DefaultName = "default";
+
+    /// <summary>
+    /// Whether the chunk of the path in the package is a version's default chunk, known without the chunk or the opened project: what's in it
+    /// keeps files of its own
+    /// </summary>
+    internal static bool IsDefaultChunk(LabURI package, string path)
+    {
+        return RetailPackages.IsGlobal(package) && path[(path.LastIndexOfAny(['/', '\\']) + 1)..].Equals(DefaultName, StringComparison.InvariantCultureIgnoreCase);
+    }
+
+    /// <summary>
+    /// Whether its file keeps its resources' elements: every level chunk, not a default chunk
+    /// </summary>
+    internal bool KeepsElements => !string.IsNullOrEmpty(AdditionalPath) && !IsDefaultChunk(Package, AdditionalPath);
 
     /// <summary>
     /// Lets go of the chunk's resources' data as well as its own
@@ -195,6 +208,7 @@ public class LevelChunk : SerializableAsset
     /// </summary>
     public override void Save()
     {
+        using var batch = ChunkWriteBatch.Begin();
         var assetManager = AssetManager.Get();
         var allCurrentAssets = ChunkResources.Select(assetManager.GetAsset).ToList();
         // A new resource the writer takes (in a game's package) has no files of the game's to override and is refused, before the chunk is
@@ -235,10 +249,16 @@ public class LevelChunk : SerializableAsset
     }
 
     /// <summary>
-    /// Writes the chunk's file (a chunk is its metadata, it has no data file); a game's chunk writes the project's override of it
+    /// Writes the chunk's file (a chunk is its metadata and what the file keeps of its resources, it has no data file); a game's chunk writes
+    /// the project's override of it
     /// </summary>
     public override void Serialize(SerializationFlags serializationFlags = SerializationFlags.None)
     {
+        if (MarkedForDeletion)
+        {
+            return;
+        }
+
         // A game's chunk saves into the project's override of it while its package is read-only
         if (OverrideWriter.Takes(this))
         {
@@ -251,8 +271,14 @@ public class LevelChunk : SerializableAsset
         WriteGuard.CheckReadOnly(FullPath);
         var path = DirectoryCase.Create(FullPath);
         var file = Path.Combine(path, $"{Name}.json");
-        using var legacyWrite = LegacyWrites.Watch(this, file);
+        if (KeepsElements)
+        {
+            ProjectContext.Current!.ChunkFiles.At(file).SaveChunk(JObject.FromObject(this), this);
+            Project.Links.LinkIndex.Saved(this);
+            return;
+        }
 
+        using var legacyWrite = LegacyWrites.Watch(this, file);
         var json = JsonConvert.SerializeObject(this, Formatting.Indented);
         using (FileStream fs = new(file, FileMode.Create, FileAccess.Write))
         using (BinaryWriter writer = new(fs))
@@ -262,6 +288,16 @@ public class LevelChunk : SerializableAsset
         }
 
         Project.Links.LinkIndex.Saved(this);
+    }
+
+    // What was waiting to be written of its file goes with it
+    internal override void Delete()
+    {
+        base.Delete();
+        if (KeepsElements && ProjectContext.Current is { } project)
+        {
+            project.ChunkFiles.At(MetadataFile).Forget();
+        }
     }
 
     internal Folder GetChunkFolder()

@@ -59,10 +59,11 @@ public sealed class ReadOnlyChunkSavingTests : IDisposable
 
         Assert.Equal(retail, RetailFiles());
         var layer = _project.Project.Overrides.Layers.Single(each => each.IsWritable);
-        Assert.True(File.Exists(OverrideStore.PathOf(layer, moved.URI)));
-        Assert.False(File.Exists(OverrideStore.PathOf(layer, kept.URI)));
-        Assert.False(File.Exists(OverrideStore.PathOf(layer, chunk.URI)));
-        Assert.Equal(["AssetData.Coords.X", "AssetData.Coords.Y", "AssetData.Coords.Z"], OverrideFile.Read(OverrideStore.PathOf(layer, moved.URI)).Delta.Set.Keys);
+        // One file of the chunk with an entry of what changed, the chunk itself changing nothing
+        var written = OverrideFile.Read(OverrideStore.PathOf(layer, chunk.URI));
+        Assert.True(written.Delta.IsEmpty);
+        Assert.Equal([moved.URI.ToString()], written.Resources.Keys);
+        Assert.Equal(["AssetData.Coords.X", "AssetData.Coords.Y", "AssetData.Coords.Z"], written.Resources[moved.URI.ToString()].Delta.Set.Keys);
         Assert.False(document.IsDirty);
     }
 
@@ -79,6 +80,7 @@ public sealed class ReadOnlyChunkSavingTests : IDisposable
         var caveData = new ParticleData(cave);
         caveData.ParticleInstances.Add(new ParticleSystemInstance { Name = "FIRE" });
         cave.SetData(caveData);
+        _project.Add(new LevelChunk { AdditionalPath = "levels/cave", ChunkResources = [cave.URI] }, "cave", package: _project.Project.Ps2Package);
         _project.WriteRetail();
         var retail = RetailFiles();
         Assert.False(cave.IsLoaded);
@@ -87,7 +89,7 @@ public sealed class ReadOnlyChunkSavingTests : IDisposable
 
         Assert.Equal(retail, RetailFiles());
         var layer = _project.Project.Overrides.Layers.Single(each => each.IsWritable);
-        var written = OverrideFile.Read(OverrideStore.PathOf(layer, cave.URI));
+        var written = OverrideFile.Read(OverrideStore.PathOf(layer, (IAsset)cave)).Resources[cave.URI.ToString()];
         Assert.Equal("BLAZE", (string)written.Delta.Set["AssetData.ParticleInstances[0].Name"]!);
         Assert.Equal(["BLAZE"], ((IAsset)cave).GetData<ParticleData>().ParticleInstances.Select(emitter => emitter.Name));
     }

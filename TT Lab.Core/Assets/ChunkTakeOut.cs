@@ -148,11 +148,14 @@ internal static class ChunkTakeOut
         }
 
         var byUri = instances.ToDictionary(instance => instance.URI);
-        foreach (var (dependent, required) in again)
+        using (Chunks.ChunkWriteBatch.Begin())
         {
-            var own = required.ToDictionary(uri => uri, uri => PlaceholderAssets.GetOrCreateFor(byUri[uri], dependent));
-            dependent.FixDeletedReferences(new DeletedReferenceFixer(removed, own));
-            dependent.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData | SerializationFlags.FixReferences);
+            foreach (var (dependent, required) in again)
+            {
+                var own = required.ToDictionary(uri => uri, uri => PlaceholderAssets.GetOrCreateFor(byUri[uri], dependent));
+                dependent.FixDeletedReferences(new DeletedReferenceFixer(removed, own));
+                dependent.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData | SerializationFlags.FixReferences);
+            }
         }
 
         Log.WriteLine($"Took {names} out of {string.Join(", ", instances.Select(LevelChunk.Owning).OfType<LevelChunk>().Distinct().Select(chunk => chunk.Alias))} " +

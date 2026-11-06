@@ -56,7 +56,9 @@ public sealed class HomePackageTests : IDisposable
         var added = AddTo(Project.XboxPackage, InstanceAt(Beach), "Crab 0", 0);
 
         Assert.Equal($"res://Test/XBOX/{Beach}/ObjectInstance/Layout_0/Crab 0", added.URI.ToString());
-        Assert.Equal($"Test/XBOX/{Beach}/ObjectInstance/Layout_0", Path.GetRelativePath(_project.AssetsPath, added.FullPath).Replace('\\', '/'));
+        // The project's override of the chunk keeps it
+        Assert.Equal($"Test/XBOX/{Beach}", Path.GetRelativePath(_project.AssetsPath, added.FullPath).Replace('\\', '/'));
+        Assert.Equal($"Test/XBOX/{Beach}/beach.override", Path.GetRelativePath(_project.AssetsPath, added.MetadataFile).Replace('\\', '/'));
         Assert.Equal(Project.XboxPackage.URI, added.HomePackage());
         Assert.Equal(GamePlatform.Xbox, Project.VersionOf(added));
         Assert.Equal("ActionDefinitionsXbox.lab", TT_Lab.Project.Project.GetActionDefinitionsFile(added));

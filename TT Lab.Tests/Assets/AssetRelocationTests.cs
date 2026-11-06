@@ -386,7 +386,7 @@ public sealed class AssetRelocationTests : IDisposable
         foreach (var asset in inChunk)
         {
             Assert.StartsWith($"res://{Ps2.Name}/levels/ice/beach", asset.URI.ToString());
-            Assert.True(File.Exists(JsonPath(asset)), $"{asset.Name} has no file");
+            Assert.True(AssetFiles.HasMetadata(asset), $"{asset.Name} has no file");
             if (asset is SerializableInstance instance)
             {
                 Assert.Equal("levels/ice/beach", instance.Chunk);

@@ -24,6 +24,9 @@ internal static class AssetFactory
     {
         Debug.Assert(type.IsAssignableTo(typeof(IAsset)), $"The type {type.Name} must implement IAsset");
         var newAsset = NewAsset(type, folder, name, variation, idGenerator, layout, place);
+        // A chunk's resources are made before it's written, and its file is written once with its metadata in it: what's made of a chunk that
+        // fails on the way leaves no file, which wouldn't read
+        using var chunkFile = type == typeof(LevelChunk) ? Chunks.ChunkWriteBatch.Begin() : null;
         var dataCreationResult = dataCreator?.Invoke(newAsset);
         if (dataCreationResult is AssetCreationStatus.Failed)
         {
@@ -85,6 +88,12 @@ internal static class AssetFactory
     // of its place there
     private static (Folder Containing, Folder? Created, Folder? CreatedIn)? List(Folder folder, IAsset asset, bool isPlaced)
     {
+        // Its chunk's file keeps it, no folder has it
+        if (asset is SerializableAsset { IsEmbedded: true })
+        {
+            return null;
+        }
+
         if (asset.Extends != null)
         {
             if (!isPlaced)

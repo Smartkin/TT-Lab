@@ -97,7 +97,9 @@ public sealed class AssetCreationTests : IDisposable
         Assert.True(chunk.SupportsViewport);
         var resources = chunk.ChunkResources.Select(_project.AssetManager.GetAsset).ToList();
         Assert.Equal([typeof(Scenery), typeof(ChunkLinks), typeof(Particles), typeof(ObjectInstance)], resources.Select(resource => resource.GetType()));
-        Assert.All(resources, resource => Assert.True(File.Exists(Path.Combine(resource.FullPath, $"{resource.Name}.json")), $"{resource.Name} wasn't saved"));
+        Assert.All(resources, resource => Assert.True(AssetFiles.HasMetadata(resource), $"{resource.Name} wasn't saved"));
+        // What the chunk's file keeps has no folders of its own
+        Assert.Equal(["Scenery"], Directory.GetDirectories(Path.GetDirectoryName(chunk.MetadataFile)!).Select(Path.GetFileName));
 
         var instance = resources.OfType<ObjectInstance>().Single();
         var instanceData = ((IAsset)instance).GetData<ObjectInstanceData>();
@@ -141,6 +143,30 @@ public sealed class AssetCreationTests : IDisposable
         var next = CreateChunk(_project.GetFolder(_package, "levels"), "nextlevel")!;
         var nextScenery = ((IAsset)next.ChunkResources.Select(_project.AssetManager.GetAsset).OfType<Scenery>().Single()).GetData<SceneryData>();
         Assert.Equal(material.URI, _project.AssetManager.GetAssetData<MeshData>(nextScenery.Placements[0].Model).Materials[0]);
+    }
+
+    // Its file is written once, with the chunk's metadata in it: without that the next opening fails on it
+    [AvaloniaFact]
+    public async Task AChunkFailingWhileItsMadeLeavesAProjectThatOpens()
+    {
+        AddCrash();
+        var surface = AddSurface();
+        surface.SetData(new CollisionSurfaceData(surface));
+        var levels = _project.GetFolder(_package, "levels");
+        _project.WriteRetail();
+
+        Assert.Throws<InvalidOperationException>(() => AssetFactory.CreateAsset(typeof(LevelChunk), levels, "broken", string.Empty,
+            TwinIdGeneratorServiceProvider.GetGenerator<LevelChunk>(), (Func<IAsset, AssetCreationStatus>)(asset =>
+            {
+                Assert.Equal(AssetCreationStatus.Success, AssetDataFactory.CreateChunkData(levels, asset));
+                throw new InvalidOperationException("Stopped on the way");
+            })));
+
+        var file = Path.Combine(_project.AssetsPath, _package.Name, "levels", "broken", "broken.json");
+        Assert.False(File.Exists(file));
+        Assert.True(Directory.Exists(Path.GetDirectoryName(file)));
+        var opened = await _project.ReopenAsync();
+        Assert.Empty(opened.AssetManager.GetAllAssetsOf<LevelChunk>().Where(chunk => chunk.Name == "broken"));
     }
 
     [Fact]

@@ -146,6 +146,10 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
             {
                 ReadLayered(fullPath, project.Overrides, layers, settings);
             }
+            else if (Embedded is { } embedded)
+            {
+                ReadEmbedded(embedded, settings);
+            }
             else
             {
                 LoadInternal(fullPath, settings);
@@ -154,14 +158,46 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
             ReadSidecars(project, fullPath);
             Tools.Blender.TakenExports.After(fullPath, exported);
             // After what loading wrote itself (materials made in Blender added to the project), the project's watcher doesn't take it for
-            // another program's change
-            AssetFileStamps.Record(fullPath);
+            // another program's change. An asset read of a chunk's file says nothing of the rest of the file, what its file holds of what
+            // another program wrote may have been read before it
+            if (Embedded == null)
+            {
+                AssetFileStamps.Record(fullPath);
+            }
         }
         catch (JsonException ex)
         {
-            // Newtonsoft only says where in the file, which of thousands of files it was is what finds it
-            throw new JsonSerializationException($"{dataPath} can't be read: {ex.Message}", ex);
+            // Newtonsoft only says where in the file, which of thousands of files it was is what finds it, and where in the file a chunk's
+            // file's data is its own place
+            var what = Embedded is { } embedded ? $"{Assets.Chunks.EmbeddedAssets.PlaceOf(embedded)} in {dataPath}" : dataPath;
+            throw new JsonSerializationException($"{what} can't be read: {ex.Message}", ex);
         }
+    }
+
+    // The owner when it's kept in its chunk's file, none of the kinds there has a format of its own
+    private SerializableAsset? Embedded => Owner is SerializableAsset { IsEmbedded: true } embedded ? embedded : null;
+
+    private void ReadEmbedded(SerializableAsset embedded, JsonSerializerSettings? settings)
+    {
+        var text = Assets.Chunks.EmbeddedAssets.DataOf(embedded) ?? throw new System.IO.FileNotFoundException($"{embedded.MetadataFile} has no data of {embedded.URI}", embedded.MetadataFile);
+        using var jsonReader = new JsonTextReader(new System.IO.StringReader(text));
+        JsonSerializer.Create(TwinTypeBinder.ReadSettings(settings)).Populate(jsonReader, this);
+        OnRead();
+        DisposedValue = false;
+    }
+
+    // The JSON of the owner's data file, an embedded owner's in its chunk's file there
+    private JToken ReadDocument(string fullPath)
+    {
+        if (Embedded is not { } embedded)
+        {
+            return AssetFiles.ReadJson(fullPath);
+        }
+
+        var element = AssetFileStamps.PathComparer.Equals(System.IO.Path.GetFullPath(fullPath), System.IO.Path.GetFullPath(embedded.MetadataFile))
+            ? Assets.Chunks.EmbeddedAssets.DataOf(embedded)
+            : Assets.Chunks.ChunkFiles.Elsewhere(fullPath).Find(Assets.Chunks.EmbeddedAssets.PlaceOf(embedded))?.Data;
+        return AssetFiles.ParseToken(element ?? throw new System.IO.FileNotFoundException($"{fullPath} has no data of {embedded.URI}", fullPath));
     }
 
     // The layers with values of the owner's data, when it's the owner's data file that's read and the data is kept as JSON the default way:
@@ -249,7 +285,7 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
         settings = TwinTypeBinder.ReadSettings(settings);
         try
         {
-            Fill(this, store.WithDataValues(AssetFiles.ReadJson(fullPath), Owner, GetType(), layers), settings);
+            Fill(this, store.WithDataValues(ReadDocument(fullPath), Owner, GetType(), layers), settings);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -260,7 +296,7 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
             }
 
             throw AssetFiles.FaultOf(layers, exception,
-                count => Fill(AnotherOfItsClass()!, store.WithDataValues(AssetFiles.ReadJson(fullPath), Owner, GetType(), layers.Take(count).ToList()), settings));
+                count => Fill(AnotherOfItsClass()!, store.WithDataValues(ReadDocument(fullPath), Owner, GetType(), layers.Take(count).ToList()), settings));
         }
 
         OnRead();
@@ -340,6 +376,12 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
         Project.Links.LinkIndex.Written(fullPath);
         SaveSidecars(fullPath);
     }
+
+    /// <summary>
+    /// The data's JSON the way its data file would have it, what a chunk's file keeps of an asset it keeps. What doesn't serialize throws here,
+    /// before anything of the file changed
+    /// </summary>
+    internal string ToJsonText() => JsonConvert.SerializeObject(this, Formatting.Indented);
 
     internal virtual string GetStringified()
     {

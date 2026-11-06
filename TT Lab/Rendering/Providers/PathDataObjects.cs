@@ -26,7 +26,7 @@ internal sealed class PathDataObjects : ViewportObjectProvider<PathData>
             // Same size as the billboard
             var size = vec3.Ones * 2.0f;
             var offset = -vec3.Ones;
-            var editableObject = new EditableObject(viewportContext.RenderContext, visual, $"{owner.FullDataPath}{pointIdx}", offset, size);
+            var editableObject = new EditableObject(viewportContext.RenderContext, visual, $"{owner.URI}{pointIdx}", offset, size);
             color = System.Drawing.Color.FromKnownColor(System.Drawing.KnownColor.LightBlue);
             editableObject.SelectedColor = new vec4(color.R / 255.0f, color.G / 255.0f, color.B / 255.0f,  color.A / 255.0f * 0.25f);
             editableObject.UnselectedColor = visual.Diffuse;
@@ -48,7 +48,7 @@ internal sealed class PathDataObjects : ViewportObjectProvider<PathData>
             return viewportObjects;
         }
 
-        var spline = new PolylineVisual(viewportContext.RenderContext, $"{owner.FullDataPath}_SPLINE");
+        var spline = new PolylineVisual(viewportContext.RenderContext, $"{owner.URI}_SPLINE");
         spline.SetGeometry(PathGeometry.CreatePath(data.Points));
         var pointCount = data.Points.Count;
         viewportObjects.Add(new ViewportObject(spline, $"PATH_{property.Path}", property)

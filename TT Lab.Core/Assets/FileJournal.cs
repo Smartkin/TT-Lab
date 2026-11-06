@@ -149,9 +149,10 @@ internal sealed class FileJournal
         CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         using (WriteGuard.Check(path))
         {
-            File.WriteAllBytes(path, bytes);
+            AtomicFile.WriteAllBytes(path, bytes);
         }
 
+        Chunks.ChunkFiles.Forget(path);
         AssetFileStamps.Record(path);
         LinkIndex.Written(path);
     }
@@ -176,6 +177,7 @@ internal sealed class FileJournal
             File.Delete(path);
         }
 
+        Chunks.ChunkFiles.Forget(path);
         AssetFileStamps.RecordDeleted(path);
         LinkIndex.Written(path);
     }
@@ -190,6 +192,12 @@ internal sealed class FileJournal
         if (OverrideWriter.Takes(asset))
         {
             KeepOverrideOf(asset);
+            return;
+        }
+
+        if (asset is SerializableAsset { IsEmbedded: true } embedded)
+        {
+            Overwrite(embedded.MetadataFile);
             return;
         }
 
@@ -213,11 +221,14 @@ internal sealed class FileJournal
     {
         var store = ProjectContext.Current?.Overrides ?? throw new InvalidOperationException($"{asset.Alias}'s override can't be kept without a project");
         var own = store.ProjectOverrideOf(asset);
-        var path = own?.FilePath ?? OverrideStore.PathOf(store.Layers.Last(layer => layer.IsWritable), asset.URI);
+        var path = own?.FilePath ?? OverrideStore.PathOf(store.Layers.Last(layer => layer.IsWritable), asset);
         path = Path.Combine(DirectoryCase.Resolve(Path.GetDirectoryName(path)!), Path.GetFileName(path));
         CreateDirectory(Path.GetDirectoryName(path)!);
         Overwrite(path);
-        Overwrite(own?.ReplacementPath ?? Path.Combine(Path.GetDirectoryName(path)!, asset.Data));
+        if (asset is not SerializableAsset { IsEmbedded: true })
+        {
+            Overwrite(own?.ReplacementPath ?? Path.Combine(Path.GetDirectoryName(path)!, asset.Data));
+        }
     }
 
     /// <summary>
@@ -306,13 +317,19 @@ internal sealed class FileJournal
             else
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.WriteAllBytes(path, written.Before);
+                AtomicFile.WriteAllBytes(path, written.Before);
             }
 
+            Chunks.ChunkFiles.Forget(path);
             AssetFileStamps.Record(path);
             LinkIndex.Written(path);
         }, path);
     }
+
+    /// <summary>
+    /// The override files it wrote, made or moved: what's read again once it's done or taken back (<see cref="OverrideStore.ReadRewritten"/>)
+    /// </summary>
+    public IReadOnlyCollection<string> OverrideFiles => Paths.Where(path => path.EndsWith(OverrideFile.Extension, StringComparison.OrdinalIgnoreCase)).ToList();
 
     /// <summary>
     /// Every file and folder the journal knows of: what was written, made and moved

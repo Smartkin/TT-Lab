@@ -188,7 +188,8 @@ public interface IAsset : IDocumentModel
     internal bool MarkedForDeletion { get; }
     
     /// <summary>
-    /// The full path of the asset's data file: of its package, or of the project's override replacing a game's or mod's asset's data
+    /// The full path of the asset's data file: of its package, or of the project's override replacing a game's or mod's asset's data. What
+    /// a level chunk's file keeps (its layouts' instances, links and particles) has that file
     /// </summary>
     String FullDataPath { get; }
     
@@ -196,6 +197,11 @@ public interface IAsset : IDocumentModel
     /// Full system path to asset
     /// </summary>
     internal String FullPath { get; }
+
+    /// <summary>
+    /// The file holding the asset's metadata: its own <c>&lt;Name&gt;.json</c>, its chunk's for an asset kept in its chunk's file
+    /// </summary>
+    internal String MetadataFile { get; }
 
     /// <summary>
     /// The name the asset is shown and renamed by (the project tree, tabs, the inspector), plain ASCII

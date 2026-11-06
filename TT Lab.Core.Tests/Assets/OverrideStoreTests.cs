@@ -45,6 +45,8 @@ public sealed class OverrideStoreTests : IDisposable
 
     private string OverridePath(LabURI asset) => OverrideStore.PathOf(_project.Project.Overrides.Layers.Single(layer => layer.IsWritable), asset);
 
+    private static readonly LabURI BeachUri = new($"res://PS2/{Beach}/beach");
+
     // An override file where the project's override of the asset goes, or elsewhere
     private string WriteOverride(LabURI asset, Type type, OverrideDelta delta, OverrideReplacement? data = null, string? path = null)
     {
@@ -54,7 +56,21 @@ public sealed class OverrideStoreTests : IDisposable
         return path;
     }
 
-    private string WriteOverride(IAsset asset, OverrideDelta delta, OverrideReplacement? data = null) => WriteOverride(asset.URI, asset.GetType(), delta, data);
+    private string WriteOverride(IAsset asset, OverrideDelta delta, OverrideReplacement? data = null)
+    {
+        if (asset is not SerializableAsset { IsEmbedded: true })
+        {
+            return WriteOverride(asset.URI, asset.GetType(), delta, data);
+        }
+
+        // A chunk's override file has what it changes of the chunk's assets
+        var path = OverridePath(BeachUri);
+        var file = File.Exists(path) ? OverrideFile.Read(path) : new OverrideFile { Asset = BeachUri, Type = TypeKeys.KeyOf(typeof(LevelChunk)) };
+        file.Resources[asset.URI.ToString()] = new OverrideFile { Asset = asset.URI, Type = TypeKeys.KeyOf(asset.GetType()), Delta = delta };
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        file.Write(path);
+        return path;
+    }
 
     private static OverrideDelta Values(params (string Path, JToken Value)[] values)
     {
@@ -149,6 +165,7 @@ public sealed class OverrideStoreTests : IDisposable
         trigger.SetData(new TriggerData(trigger));
         var camera = _project.Add(new Camera { Chunk = Beach, LayoutID = 1 }, "Camera", 2, _project.Project.Ps2Package);
         camera.SetData(new CameraData(camera) { BlendTime = 1 });
+        AddBeach(trigger.URI, camera.URI);
         _project.Project.Serialize();
         var triggerValues = Values(("AssetData.Header", 0x950));
         var instances = new ListDelta();
@@ -177,6 +194,7 @@ public sealed class OverrideStoreTests : IDisposable
     {
         var trigger = _project.Add(new Trigger { Chunk = Beach, LayoutID = 0 }, "Box", 1, _project.Project.Ps2Package);
         trigger.SetData(new TriggerData(trigger));
+        AddBeach(trigger.URI);
         _project.Project.Serialize();
         var values = new OverrideDelta();
         var instances = new ListDelta();
@@ -323,6 +341,7 @@ public sealed class OverrideStoreTests : IDisposable
         trigger.SetData(new TriggerData(trigger));
         var own = _project.Add(new GameObject(), "Own", 0x11, _project.Project.BasePackage);
         own.SetData(new GameObjectData(own) { Name = "OWN" });
+        AddBeach(trigger.URI);
         _project.Project.Serialize();
         var layerRoot = _project.Project.Overrides.Layers.Single().Root;
         var misplaced = WriteOverride(crab.URI, typeof(GameObject), Values(("Alias", "Moved crab")), path: Path.Combine(layerRoot, "Elsewhere", "Crab.override"));
@@ -537,6 +556,7 @@ public sealed class OverrideStoreTests : IDisposable
     {
         var camera = _project.Add(new Camera { Chunk = Beach, LayoutID = 1 }, "Camera", 2, _project.Project.Ps2Package);
         camera.SetData(new CameraData(camera) { CameraPositioning = new Twinsanity.TwinsanityInterchange.Common.CameraSubtypes.CameraPoint() });
+        AddBeach(camera.URI);
         _project.Project.Serialize();
         WriteOverride(camera, Values(("Alias", "The project's camera")));
         var opened = Reopen().AssetManager.GetAsset<Camera>(camera.URI);
@@ -556,6 +576,7 @@ public sealed class OverrideStoreTests : IDisposable
         var data = new ParticleData(particles);
         data.ParticleSystems.AddRange([new ParticleSystem { Name = "SMOKE" }, new ParticleSystem { Name = "DUST" }]);
         particles.SetData(data);
+        AddBeach(particles.URI);
         _project.Project.Serialize();
         WriteOverride(particles, Values(("AssetData.ParticleSystems[1].Name", "SAND")));
         ParticleSystemNames.Clear();
@@ -600,6 +621,7 @@ public sealed class OverrideStoreTests : IDisposable
         var crab = AddCrab();
         var trigger = _project.Add(new Trigger { Chunk = Beach, LayoutID = 0 }, "Box", 1, _project.Project.Ps2Package);
         trigger.SetData(new TriggerData(trigger));
+        AddBeach(trigger.URI);
         _project.Project.Serialize();
         var crabPath = WriteOverride(crab, Values(("Alias", "First")));
         var store = Reopen().Overrides;

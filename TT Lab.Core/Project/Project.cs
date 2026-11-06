@@ -132,6 +132,7 @@ public class Project : IProject
     bool IProject.LegacyMode { get => LegacyMode; set => LegacyMode = value; }
     string IProject.ProjectPath => ProjectPath;
     OverrideStore IProject.Overrides => Overrides;
+    TT_Lab.Assets.Chunks.ChunkFiles IProject.ChunkFiles => ChunkFiles;
     IReadOnlyList<ProjectMod> IProject.Mods => Mods;
     IReadOnlyList<LoadedMod> IProject.LoadedMods => LoadedMods;
     bool IProject.IsComposed => IsComposed;
@@ -284,6 +285,8 @@ public class Project : IProject
 
     internal OverrideStore Overrides { get; }
 
+    internal TT_Lab.Assets.Chunks.ChunkFiles ChunkFiles { get; } = new();
+
     private ProjectAgentLab? _agentLab;
 
     // The AgentLab definitions of the project's scripts, the PS2 version's with what its engine sources add
@@ -365,21 +368,25 @@ public class Project : IProject
         System.IO.Directory.SetCurrentDirectory("assets");
         var assetsToSerialize = AssetManager.GetAssets().Where(asset => !asset.IsInternal && isWritten?.Invoke(asset) != true && ModOf(asset.Package) == null).ToList();
         var startAsset = DateTime.Now;
-        Parallel.ForEach(assetsToSerialize, asset =>
+        // A chunk's assets go into its file together
+        using (TT_Lab.Assets.Chunks.ChunkWriteBatch.Begin())
         {
-#if !DEBUG
-            try
+            Parallel.ForEach(assetsToSerialize, asset =>
             {
-#endif
-            asset.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
 #if !DEBUG
-            }
-            catch (Exception ex)
-            {
-                Log.WriteLine($"Error serializing {asset.Name}: {ex.Message}");
-            }
+                try
+                {
 #endif
-        });
+                asset.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+#if !DEBUG
+                }
+                catch (Exception ex)
+                {
+                    Log.WriteLine($"Error serializing {asset.Name}: {ex.Message}");
+                }
+#endif
+            });
+        }
 
         Log.WriteLine($"Serialized assets in {(DateTime.Now - startAsset)}");
         
@@ -621,6 +628,8 @@ public class Project : IProject
                 }
             }
         }
+
+        ReadAdditions(assets);
         AssetManager.AddAllAssets(assets);
         Overrides.CheckAssets(AssetManager);
         Log.WriteLine("Post processing the assets...");
@@ -631,6 +640,25 @@ public class Project : IProject
 
         return assets;
     }
+
+    // What the layers added to chunks, kept in their overrides of the chunks: assets of their packages like any other
+    private void ReadAdditions(Dictionary<LabURI, IAsset> assets)
+    {
+        foreach (var added in Overrides.Added)
+        {
+            // What's loaded of them is what the file has, like what's read of a data file
+            AssetFileStamps.Record(added.FilePath);
+            var path = assets.GetValueOrDefault(added.Chunk) is LevelChunk { AdditionalPath: { } chunkPath } ? chunkPath : ChunkPathOf(added.Chunk);
+            var asset = AssetFiles.ReadAdded(added with { Element = added.Element with { Chunk = path } }, Overrides);
+            if (!assets.TryAdd(asset.URI, asset))
+            {
+                Log.WriteLine($"{asset.URI} is in the project twice, what {added.FilePath} added is left out", Log.LogType.Warning);
+            }
+        }
+    }
+
+    // A chunk's path of its URI
+    private static string ChunkPathOf(LabURI chunk) => chunk.GetFilePathInPackage();
 
     // The game's packages are found by their URIs whatever folders they're in
     private void TakeRetailPackages(IReadOnlyDictionary<LabURI, IAsset> assets)

@@ -433,13 +433,11 @@ public sealed class PrefabLibraryTests : IDisposable
         var placed = _library.PlaceGroup(prefab, other);
         viewport.PlaceInstances(placed.Select(item => ((IAsset)item.Instance, (vec3?)null)).ToList(), "Placed Crate and spot");
 
-        // In the folders their files go in, on disk as well
+        // The chunk's file keeps them: no folder lists them, none is made for them
         foreach (var (instance, _) in placed)
         {
-            var folder = FolderHolding(other.GetChunkFolder(), instance.URI);
-            Assert.NotNull(folder);
-            Assert.EndsWith($"/second/{instance.Type.Name}/Layout_{instance.LayoutID}", folder!.GetPath());
-            Assert.True(Directory.Exists(instance.FullPath));
+            Assert.Null(FolderHolding(other.GetChunkFolder(), instance.URI));
+            Assert.False(Directory.Exists(Path.Combine(instance.FullPath, instance.Type.Name)));
         }
 
         // Other files changing sync the tree before the chunk gets saved
@@ -452,12 +450,12 @@ public sealed class PrefabLibraryTests : IDisposable
         foreach (var (instance, _) in placed)
         {
             Assert.Same(instance, _project.AssetManager.GetAsset(instance.URI));
-            Assert.True(File.Exists(Path.Combine(instance.FullPath, $"{instance.Name}.json")));
-            Assert.Single(FolderHolding(other.GetChunkFolder(), instance.URI)!.Children, uri => uri == instance.URI);
+            Assert.True(AssetFiles.HasMetadata(instance));
         }
 
         // Closing the tab of a saved chunk reads it back and releases its resources
-        other.Deserialize(File.ReadAllText(Path.Combine(other.FullPath, $"{other.Name}.json")));
+        other.ReadSaved();
+        Assert.All(placed, item => Assert.Contains(item.Instance.URI, other.ChunkResources));
         other.Dispose();
     }
 }

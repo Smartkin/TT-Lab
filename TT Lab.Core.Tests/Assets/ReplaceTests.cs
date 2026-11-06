@@ -222,26 +222,22 @@ public sealed class ReplaceTests : IDisposable
         chunk.RegenerateUri();
         _project.AssetManager.AddAsset(chunk);
         chunk.Serialize();
-        var file = Path.Combine(chunk.FullPath, $"{chunk.Name}.json");
         await StartIndex();
 
         var resources = await Plan(first, second);
         var resource = Assert.Single(resources.Usages);
         Assert.True(resource.IsAllowed, resource.Reason);
-        var expected = AssetFiles.ParseObject(File.ReadAllText(file));
-        expected[nameof(LevelChunk.ChunkResources)]![0]!["_uri"] = second.URI.ToString();
         await ReplaceExecutor.RunAsync(resources, resources.Usages);
-        Assert.True(JToken.DeepEquals(expected, AssetFiles.ParseObject(File.ReadAllText(file))));
         Assert.Equal([second.URI], chunk.ChunkResources);
+        Assert.Equal([second.URI], ((LevelChunk)AssetFiles.ReadMetadata(chunk, null)).ChunkResources);
 
         var slots = await Plan(wumpa, apple);
         Assert.Equal(2, slots.Usages.Count);
         var own = slots.Usages.Single(usage => usage.Holder == chunk.URI.ToString());
         Assert.True(own.IsAllowed, own.Reason);
-        expected[nameof(LevelChunk.Overrides)]![0]![nameof(AssetOverride.Values)]![OwnSlot]!["_uri"] = apple.URI.ToString();
         await ReplaceExecutor.RunAsync(slots, [own]);
 
-        Assert.True(JToken.DeepEquals(expected, AssetFiles.ParseObject(File.ReadAllText(file))));
+        Assert.Equal(apple.URI.ToString(), (string?)((LevelChunk)AssetFiles.ReadMetadata(chunk, null)).Overrides[0].Values[OwnSlot]["_uri"]);
         Assert.Equal(apple.URI.ToString(), (string?)chunk.Overrides[0].Values[OwnSlot]["_uri"]);
         Assert.Equal([wumpa.URI], SlotsIn(crate.FullDataPath));
         Assert.Contains(chunk.URI.ToString(), (await _index!.HoldersOf([apple.URI])).Select(link => link.Holder));
@@ -563,6 +559,42 @@ public sealed class ReplaceTests : IDisposable
         return sequence;
     }
 
+    // A chunk's assets written alone was the whole file for each
+    [Fact]
+    public async Task ReplacingALinkOfManyOfAChunksAssetsWritesItsFileOnce()
+    {
+        var target = AddObject("Wumpa");
+        var replacement = AddObject("Apple");
+        var chunk = new LevelChunk(Ps2.URI, "a") { AdditionalPath = "levels/a" };
+        chunk.RegenerateUri();
+        _project.AssetManager.AddAsset(chunk);
+        var instances = Enumerable.Range(0, 6).Select(index =>
+        {
+            var instance = AddInstance($"Instance {index}", "levels/a");
+            ((IAsset)instance).GetData<ObjectInstanceData>().ObjectId = target.URI;
+            return Write(instance);
+        }).ToList();
+        chunk.ChunkResources = [..instances.Select(instance => instance.URI)];
+        Write(chunk);
+        await StartIndex();
+        var plan = await Plan(target, replacement);
+        var writes = 0;
+        AtomicFile.Written = written => writes += written == chunk.MetadataFile ? 1 : 0;
+
+        try
+        {
+            await ReplaceExecutor.RunAsync(plan, plan.Usages);
+        }
+        finally
+        {
+            AtomicFile.Written = null;
+        }
+
+        Assert.Equal(1, writes);
+        Assert.All(instances, instance => Assert.Equal(replacement.URI, ((IAsset)instance).GetData<ObjectInstanceData>().ObjectId));
+        Assert.All(instances, instance => Assert.Contains(replacement.URI, instance.References));
+    }
+
     // A link is left with the reason its field gives (another version's, out of its chunk, a package its holder doesn't depend on, what a
     // chunk lists already), and so is one whose holder has unsaved changes in an editor, a linked Blender's included, whose document isn't let
     // go of with them; a chunk's instance is replaced by its chunk's
@@ -576,6 +608,12 @@ public sealed class ReplaceTests : IDisposable
         var elsewhere = AddPackage("Elsewhere", Ps2);
         var modCrate = AddObject("Mod Crate", mod, target.URI);
         var distant = AddObject("Distant Apple", elsewhere);
+        var chunk = new LevelChunk(Ps2.URI, "a") { AdditionalPath = "levels/a" };
+        chunk.RegenerateUri();
+        _project.AssetManager.AddAsset(chunk);
+        var otherChunk = new LevelChunk(Ps2.URI, "b") { AdditionalPath = "levels/b" };
+        otherChunk.RegenerateUri();
+        _project.AssetManager.AddAsset(otherChunk);
         var instance = AddInstance("Instance", "levels/a");
         var otherInstance = AddInstance("Other Instance", "levels/b");
         var nearInstance = AddInstance("Near Instance", "levels/a");
@@ -583,9 +621,7 @@ public sealed class ReplaceTests : IDisposable
         var trigger = _project.Add(new Trigger { Chunk = "levels/a", LayoutID = 0 }, "Box", _nextId++, Ps2);
         trigger.SetData(new TriggerData(trigger) { Instances = [instance.URI] });
         Write(trigger);
-        var chunk = new LevelChunk(Ps2.URI, "a") { AdditionalPath = "levels/a", ChunkResources = [instance.URI, nearInstance.URI, trigger.URI] };
-        chunk.RegenerateUri();
-        _project.AssetManager.AddAsset(chunk);
+        chunk.ChunkResources = [instance.URI, nearInstance.URI, trigger.URI];
         Write(chunk);
         await StartIndex();
 

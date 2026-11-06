@@ -75,6 +75,7 @@ public sealed class AssetDeletionTests : IDisposable
     [Fact]
     public async Task AssetsWithoutPlaceholdersCantBeDeletedWhileRequired()
     {
+        _project.Add(new LevelChunk { AdditionalPath = "levels/test" }, "test");
         var start = _project.Add(new AiPosition { Chunk = "levels/test", AdditionalPath = "levels/test", LayoutID = 6 }, "Start", 0x1);
         start.SetData(new AiPositionData(start));
         start.Serialize(SerializationFlags.SaveData);
@@ -92,6 +93,7 @@ public sealed class AssetDeletionTests : IDisposable
     public async Task RequiredAssetsAreReplacedWithPlaceholders()
     {
         var crash = Create<GameObject>("Crash", AssetDataFactory.CreateGameObjectData);
+        _project.Add(new LevelChunk { AdditionalPath = Path.Combine("levels", "test") }, "test");
         var instance = new ObjectInstance { Chunk = Path.Combine("levels", "test"), LayoutID = 0 };
         _project.Add(instance, "Instance 0");
         instance.SetData(new ObjectInstanceData(instance) { ObjectId = crash.URI });
@@ -141,6 +143,7 @@ public sealed class AssetDeletionTests : IDisposable
     {
         var first = Create<GameObject>("First", AssetDataFactory.CreateGameObjectData);
         var second = Create<GameObject>("Second", AssetDataFactory.CreateGameObjectData);
+        _project.Add(new LevelChunk { AdditionalPath = Path.Combine("levels", "test") }, "test");
         var instance = new ObjectInstance { Chunk = Path.Combine("levels", "test"), LayoutID = 0 };
         _project.Add(instance, "Instance 0");
         var otherInstance = new ObjectInstance { Chunk = Path.Combine("levels", "test"), LayoutID = 0 };

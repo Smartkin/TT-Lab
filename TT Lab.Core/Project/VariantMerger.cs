@@ -11,6 +11,7 @@ using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Overrides;
+using TT_Lab.Util;
 
 namespace TT_Lab.Project;
 
@@ -459,6 +460,12 @@ internal sealed class VariantMerger(AssetManager assetManager, string assetsPath
                     break;
             }
         }
+
+        // What a chunk's file keeps of its assets links like their data files did
+        foreach (var chunk in assetManager.GetAllAssetsOf<LevelChunk>().Where(chunk => chunk.KeepsElements && File.Exists(chunk.MetadataFile)))
+        {
+            RedirectInText(chunk.MetadataFile, quoted);
+        }
     }
 
     private void RedirectInText(string file, Dictionary<string, string> quoted)
@@ -477,8 +484,10 @@ internal sealed class VariantMerger(AssetManager assetManager, string assetsPath
 
         using (WriteGuard.Check(file))
         {
-            File.WriteAllText(file, builder.ToString());
+            AtomicFile.WriteAllText(file, builder.ToString(), new UTF8Encoding(false));
         }
+
+        Assets.Chunks.ChunkFiles.Forget(file);
     }
 
     // Models keep the URIs of their materials as strings in their tree

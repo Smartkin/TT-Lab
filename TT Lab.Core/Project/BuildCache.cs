@@ -100,10 +100,11 @@ internal sealed class BuildCache
         var asFiles = new Dictionary<LabURI, (AbstractAssetData Data, long Edits)>();
         if (loaded.Count > 0 && Hosting.EditorHost.Current is { } editors)
         {
+            var files = new AssetFileStamps.Pass();
             foreach (var asset in loaded)
             {
                 if (asset is SerializableAsset { IsUnsaved: false, LoadedData: { Disposed: false } data } && data.Edits is var edits && !data.HasUnsavedEdits
-                    && AssetFileStamps.IsAsRecorded(asset.FullDataPath))
+                    && files.IsAsRecorded(asset.FullDataPath))
                 {
                     asFiles[asset.URI] = (data, edits);
                 }
@@ -375,8 +376,12 @@ internal sealed class BuildCache
                 hash.AppendData(Encoding.UTF8.GetBytes($"names:{names.Key}"));
             }
 
-            var dataPath = asset is Folder or Package ? null : asset.FullDataPath;
-            if (dataPath != null && File.Exists(dataPath))
+            // Of a chunk's file what's the asset's: a chunk linking the chunk isn't built again for its other assets
+            if (asset is SerializableAsset { IsEmbedded: true } embedded)
+            {
+                hash.AppendData(Encoding.UTF8.GetBytes(Assets.Chunks.EmbeddedAssets.DataOf(embedded) ?? string.Empty));
+            }
+            else if ((asset is Folder or Package ? null : asset.FullDataPath) is { } dataPath && File.Exists(dataPath))
             {
                 hash.AppendData(Encoding.UTF8.GetBytes(GetFileHash(dataPath)));
             }

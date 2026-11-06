@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Newtonsoft.Json;
 using TT_Lab.AssetData;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Chunks;
 using TT_Lab.Assets.Overrides;
 using TT_Lab.Hosting;
 using TT_Lab.Project.Prefabs;
@@ -199,7 +200,8 @@ internal static class LegacyConversion
             }
 
             packages.Add(package);
-            assets.UnionWith(AssetsOfFiles(project, package, differences.Changed.Concat(differences.Extra)).Select(asset => asset.URI.ToString()));
+            // A chunk's file that changed is every asset's it keeps, what changed of them is what's recorded
+            assets.UnionWith(AssetsOfFiles(project, package, differences.Changed.Concat(differences.Extra)).Where(asset => !asset.IsEmbedded).Select(asset => asset.URI.ToString()));
         }
 
         var ordered = RetailPackages.Names.Where(packages.Contains).ToList();
@@ -214,10 +216,35 @@ internal static class LegacyConversion
         public List<(string From, string To)> Copies { get; } = [];
         public HashSet<string> Deleted { get; } = new(AssetFileStamps.PathComparer);
         public List<string> Remapped { get; } = [];
+        public Dictionary<string, OverrideFile> Chunks { get; } = new(AssetFileStamps.PathComparer);
         public Dictionary<string, string> Map { get; } = new(StringComparer.Ordinal);
         public int Overrides { get; set; }
         public int Strays { get; set; }
         public string? Refusal { get; set; }
+
+        // A chunk's override file, what the project's has of it to begin with: what's worked out goes into it
+        public OverrideFile Chunk(string path, LabURI chunk)
+        {
+            // The same file whichever way it's named: the writer's place of it and the file an asset of the chunk says
+            path = AssetFileStamps.Normalize(path);
+            if (!Chunks.TryGetValue(path, out var file))
+            {
+                file = File.Exists(path) ? OverrideFile.Read(path) : new OverrideFile { Asset = chunk, Type = TypeKeys.KeyOf(typeof(LevelChunk)) };
+                Chunks[path] = file;
+            }
+
+            return file;
+        }
+
+        // The chunk's own part of its override file, the rest as it is
+        public void TakeChunk(string path, OverrideFile own)
+        {
+            var file = Chunk(path, own.Asset);
+            Chunks[AssetFileStamps.Normalize(path)] = new OverrideFile
+            {
+                Asset = file.Asset, Type = file.Type, Delta = own.Delta, Data = own.Data, Sidecars = own.Sidecars, Resources = file.Resources, Added = file.Added
+            };
+        }
     }
 
     // The project open again in legacy mode: every changed asset of the game's packages against its fresh unpack
@@ -249,6 +276,7 @@ internal static class LegacyConversion
         }
 
         var overrides = new List<(string Path, OverrideFile File)>();
+        var chunkEntries = 0;
         var strays = new List<SerializableAsset>();
         var gone = new List<SerializableAsset>();
         steps.Report("Working out the project's overrides");
@@ -256,17 +284,26 @@ internal static class LegacyConversion
         {
             cancel.ThrowIfCancellationRequested();
             var freshMetadata = FreshPathOf(project, fresh, MetadataPathOf(asset));
-            if (!File.Exists(freshMetadata))
+            if (!AssetFiles.HasMetadataIn(freshMetadata, asset))
             {
+                // What's in a chunk's file a fresh unpack's file doesn't have was made there: the file of its chunk is the game's, the manifests
+                // can't tell of what's in it
                 var package = asset.Package.GetPackageName();
                 var made = notUnpacked[package];
-                (made == null || made.Contains(InPackage(PackageFolder(project.ProjectPath, package), MetadataPathOf(asset))) ? strays : gone).Add(asset);
+                (asset.IsEmbedded || made == null || made.Contains(InPackage(PackageFolder(project.ProjectPath, package), MetadataPathOf(asset))) ? strays : gone).Add(asset);
                 continue;
             }
 
             if (OverrideOf(project, store, layer, asset, freshMetadata, fresh, plan) is { } written)
             {
-                overrides.Add(written);
+                if (asset.IsEmbedded || asset is LevelChunk { KeepsElements: true })
+                {
+                    chunkEntries++;
+                }
+                else
+                {
+                    overrides.Add(written);
+                }
             }
         }
 
@@ -294,11 +331,11 @@ internal static class LegacyConversion
         var clashing = new List<string>();
         foreach (var stray in strays)
         {
-            var copy = (SerializableAsset)AssetFiles.ReadMetadata(MetadataPathOf(stray), stray.GetType(), store, []);
+            var copy = (SerializableAsset)AssetFiles.ReadMetadata(stray, store, []);
             copy.Package = project.BasePackage.URI;
             copy.Extends = stray.Package;
             copy.RegenerateUri();
-            if (assets.DoesAssetExist(copy.URI) || File.Exists(Path.Combine(copy.FullPath, $"{copy.Name}.json")))
+            if (assets.DoesAssetExist(copy.URI) || !copy.IsEmbedded && File.Exists(copy.MetadataFile))
             {
                 clashing.Add(stray.Alias);
             }
@@ -315,14 +352,48 @@ internal static class LegacyConversion
             return plan;
         }
 
+        // A chunk's override file holds what changed of the chunk, of the assets its file keeps and what was made in it, what the project's has
+        // of what didn't change as it was
+        foreach (var (stray, copy) in moved.Where(move => move.Moved.IsEmbedded))
+        {
+            var layout = ChunkElements.LayoutOf(EmbeddedAssets.PlaceOf(copy));
+            plan.Chunk(copy.MetadataFile, OverrideStore.UriOfFile(copy)).Added.Add(new AddedElement
+            {
+                Kind = copy.Type.Name,
+                Layout = layout,
+                Name = copy.InvariantName,
+                Id = copy.ID,
+                Uri = copy.URI,
+                Package = copy.Package,
+                Extends = copy.Extends!,
+                Variation = string.IsNullOrEmpty(copy.Variation) ? null : copy.Variation,
+                Alias = copy.Alias == copy.InvariantName ? null : copy.Alias,
+                MovedToLayout = copy.LayoutID == layout ? null : copy.LayoutID,
+                Parameters = copy.Parameters.Values.All(value => value == null) ? null : Newtonsoft.Json.Linq.JToken.FromObject(copy.Parameters),
+                Data = EmbeddedAssets.DataOf(stray) is { } data ? AssetFiles.ParseToken(data) : null
+            });
+        }
+
+        foreach (var (path, file) in plan.Chunks)
+        {
+            if (file.IsEmpty)
+            {
+                plan.Deleted.Add(Path.GetFullPath(path));
+            }
+            else
+            {
+                plan.Files.Add((path, Remapped(file.ToText(), plan.Map)));
+            }
+        }
+
         foreach (var (path, file) in overrides)
         {
             plan.Files.Add((path, Remapped(file.ToText(), plan.Map)));
         }
 
-        foreach (var (stray, copy) in moved)
+        foreach (var (stray, copy) in moved.Where(move => !move.Moved.IsEmbedded))
         {
-            plan.Files.Add((Path.Combine(copy.FullPath, $"{copy.Name}.json"), Remapped(JsonConvert.SerializeObject(copy, Formatting.Indented), plan.Map)));
+            plan.Files.Add((copy.MetadataFile, Remapped(JsonConvert.SerializeObject(copy, Formatting.Indented), plan.Map)));
             var data = Path.Combine(project.ProjectPath, stray.RetailDataLoadPath);
             if (File.Exists(data))
             {
@@ -335,7 +406,7 @@ internal static class LegacyConversion
             }
         }
 
-        plan.Overrides = overrides.Count;
+        plan.Overrides = overrides.Count + chunkEntries;
         plan.Strays = moved.Count;
         if (plan.Map.Count > 0)
         {
@@ -359,7 +430,7 @@ internal static class LegacyConversion
         // The data the project has: the override's data file takes the place of the one in the game's package
         var current = own?.ReplacementPath ?? inPlace;
         var freshData = FreshPathOf(project, fresh, inPlace);
-        var below = AssetFiles.ReadMetadata(freshMetadata, asset.GetType(), store, []);
+        var below = AssetFiles.ReadMetadataIn(freshMetadata, asset, store);
         AbstractAssetData? belowData = null;
         AbstractAssetData? data = null;
         if (isJson && File.Exists(current) && File.Exists(freshData))
@@ -371,7 +442,21 @@ internal static class LegacyConversion
 
         var delta = LayerDiff.Of(OverrideDocuments.Package(below, belowData), OverrideDocuments.Package(asset, data), ListRules.For(asset, data));
         belowData?.Dispose();
-        var path = own?.FilePath ?? OverrideStore.PathOf(layer, asset.URI);
+        var path = own?.FilePath ?? OverrideStore.PathOf(layer, asset);
+        if (asset.IsEmbedded)
+        {
+            var chunkFile = plan.Chunk(path, OverrideStore.UriOfFile(asset));
+            if (delta.IsEmpty)
+            {
+                chunkFile.Resources.Remove(asset.URI.ToString());
+                return null;
+            }
+
+            var entry = new OverrideFile { Asset = asset.URI, Type = TypeKeys.KeyOf(asset.GetType()), Delta = delta };
+            chunkFile.Resources[asset.URI.ToString()] = entry;
+            return (path, entry);
+        }
+
         OverrideReplacement? replacement = null;
         // The data the override's data file has is all the fresh unpack's or all in the values, else it stays
         var replacementNeeded = true;
@@ -414,6 +499,12 @@ internal static class LegacyConversion
         }
 
         var file = new OverrideFile { Asset = asset.URI, Type = TypeKeys.KeyOf(asset.GetType()), Delta = delta, Data = replacement, Sidecars = SidecarsOf(project, store, asset, fresh) };
+        if (asset is LevelChunk { KeepsElements: true })
+        {
+            plan.TakeChunk(path, file);
+            return file.IsEmpty ? null : (path, file);
+        }
+
         if (!file.IsEmpty)
         {
             return (path, file);
@@ -613,7 +704,7 @@ internal static class LegacyConversion
     private static string Remapped(string json, IReadOnlyDictionary<string, string> map) => map.Count == 0 ? json : AssetLinks.Remap(json, map, AssetLinks.QuoteNewtonsoft) ?? json;
 
     // The assets of the package whose metadata or data files are the files (by their paths in the package's folder, '/' between)
-    private static IEnumerable<IAsset> AssetsOfFiles(IProject project, string package, IEnumerable<string> files)
+    private static IEnumerable<SerializableAsset> AssetsOfFiles(IProject project, string package, IEnumerable<string> files)
     {
         var wanted = files.ToHashSet(StringComparer.Ordinal);
         if (wanted.Count == 0)
@@ -640,7 +731,7 @@ internal static class LegacyConversion
 
     private static string InPackage(string folder, string path) => Path.GetRelativePath(folder, path).Replace(Path.DirectorySeparatorChar, '/');
 
-    private static string MetadataPathOf(SerializableAsset asset) => Path.Combine(asset.FullPath, $"{asset.Name}.json");
+    private static string MetadataPathOf(SerializableAsset asset) => asset.MetadataFile;
 
     private static string FreshPathOf(IProject project, string fresh, string path) => Path.Combine(fresh, Path.GetRelativePath(project.ProjectPath, path));
 

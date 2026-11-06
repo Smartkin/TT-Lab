@@ -47,7 +47,7 @@ internal sealed class LayerSession
             return true;
         }
 
-        if (asset is SerializableAsset { IsUnsaved: true } || !File.Exists(Path.Combine(asset.FullPath, $"{asset.Name}.json")))
+        if (asset is SerializableAsset { IsUnsaved: true } || !AssetFiles.HasMetadata(asset))
         {
             return false;
         }

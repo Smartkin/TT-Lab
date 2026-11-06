@@ -103,6 +103,11 @@ namespace TT_Lab.Project
         internal Assets.Overrides.OverrideStore Overrides { get; }
 
         /// <summary>
+        /// The chunks' JSON files as the project reads and writes them
+        /// </summary>
+        internal Assets.Chunks.ChunkFiles ChunkFiles { get; }
+
+        /// <summary>
         /// The mods the project depends on, in the order their layers apply in (what each depends on before it), extracted read-only into
         /// the project's mods folder
         /// </summary>

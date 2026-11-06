@@ -148,10 +148,20 @@ internal static class ModConflicts
     // The asset's own metadata file, and its data file's JSON when its data is kept as JSON the default way (what layers have values of)
     private static JObject Document(TT_Lab.Project.Project project, IAsset asset, out Type? dataType)
     {
-        var document = AssetFiles.ParseObject(File.ReadAllText(Path.Combine(asset.FullPath, $"{asset.Name}.json")));
+        var document = AssetFiles.ParseObject(AssetFiles.MetadataTextOf(asset));
         dataType = AssetFiles.DataTypeOf(asset);
         if (dataType != null && AssetOverrides.CanOverrideData(dataType) && asset is SerializableAsset serializable)
         {
+            if (serializable.IsEmbedded)
+            {
+                if (Assets.Chunks.EmbeddedAssets.DataOf(serializable) is { } text)
+                {
+                    document[AssetOverrides.DataProperty] = AssetFiles.ParseToken(text);
+                }
+
+                return document;
+            }
+
             var data = Path.Combine(project.ProjectPath, serializable.RetailDataLoadPath);
             if (File.Exists(data))
             {

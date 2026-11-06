@@ -31,7 +31,7 @@ public sealed class ChunkTakeOutTests : IDisposable
 
     private OverrideStore Store => Project.Overrides;
 
-    private string OverridePath(IAsset asset) => OverrideStore.PathOf(Store.Layers.Single(layer => layer.IsWritable), asset.URI);
+    private string OverridePath(IAsset asset) => OverrideStore.PathOf(Store.Layers.Single(layer => layer.IsWritable), asset);
 
     private T AddInstance<T>(string name, UInt32 id, Func<IAsset, AbstractAssetData> data, string chunk = Beach, int layout = 0, Package? package = null)
         where T : SerializableInstance, new()
@@ -111,9 +111,10 @@ public sealed class ChunkTakeOutTests : IDisposable
         beach.Save();
 
         Assert.Equal(retail, RetailFiles());
-        Assert.True(File.Exists(Path.Combine(_project.AssetsPath, "Test", "PS2", Beach, "ObjectInstance", "Layout_0", "Crab 2.json")));
+        Assert.False(Directory.Exists(Path.Combine(_project.AssetsPath, "Test", "PS2", Beach, "ObjectInstance")));
         var chunkOverride = OverrideFile.Read(OverridePath(beach));
         Assert.Equal([added.URI], chunkOverride.Delta.Lists[nameof(LevelChunk.ChunkResources)].Add.Select(element => new LabURI((string)element["_uri"]!)));
+        Assert.Equal([added.URI], chunkOverride.Added.Select(element => element.Uri));
 
         var opened = _project.Reopen();
         var reopened = opened.AssetManager.GetAsset<ObjectInstance>(added.URI);
@@ -174,14 +175,16 @@ public sealed class ChunkTakeOutTests : IDisposable
         Assert.True(ChunkTakeOut.IsTakenOut(crab));
         Assert.Equal([crab], ChunkTakeOut.TakenOutOf(beach));
         Assert.Equal([other.URI, box.URI], beach.ChunkResources);
-        Assert.Equal([crab.URI.ToString()], OverrideFile.Read(OverridePath(beach)).Delta.Lists[nameof(LevelChunk.ChunkResources)].Remove);
-        Assert.Equal([crab.URI.ToString()], OverrideFile.Read(OverridePath(box)).Delta.Lists[$"{AssetOverrides.DataProperty}.{nameof(TriggerData.Instances)}"].Remove);
-        Assert.Equal([crab.URI.ToString()], OverrideFile.Read(OverridePath(other)).Delta.Lists[$"{AssetOverrides.DataProperty}.{nameof(ObjectInstanceData.Instances)}"].Remove);
+        var chunkOverride = OverrideFile.Read(OverridePath(beach));
+        Assert.Equal([crab.URI.ToString()], chunkOverride.Delta.Lists[nameof(LevelChunk.ChunkResources)].Remove);
+        Assert.Equal([crab.URI.ToString()], chunkOverride.Resources[box.URI.ToString()].Delta.Lists[$"{AssetOverrides.DataProperty}.{nameof(TriggerData.Instances)}"].Remove);
+        Assert.Equal([crab.URI.ToString()], chunkOverride.Resources[other.URI.ToString()].Delta.Lists[$"{AssetOverrides.DataProperty}.{nameof(ObjectInstanceData.Instances)}"].Remove);
         // Taken out, it keeps its ID
         Assert.Equal(2U, TwinIdGeneratorServiceProvider.GetGeneratorForChunk<ObjectInstance>(beach, Enums.Layouts.LAYER_1).GenerateTwinId());
 
         var opened = _project.Reopen();
-        Assert.Equal([other.URI, box.URI], opened.AssetManager.GetAsset<LevelChunk>(beach.URI).ChunkResources);
+        // In the order the chunk's file keeps them
+        Assert.Equal([box.URI, other.URI], opened.AssetManager.GetAsset<LevelChunk>(beach.URI).ChunkResources);
         Assert.Equal([other.URI], ((IAsset)opened.AssetManager.GetAsset<Trigger>(box.URI)).GetData<TriggerData>().Instances);
         Assert.Empty(((IAsset)opened.AssetManager.GetAsset<ObjectInstance>(other.URI)).GetData<ObjectInstanceData>().Instances);
         Assert.True(ChunkTakeOut.IsTakenOut(opened.AssetManager.GetAsset(crab.URI)));
@@ -274,6 +277,7 @@ public sealed class ChunkTakeOutTests : IDisposable
         var crabObject = _project.Add(new GameObject(), "CRAB", 0x10, mine);
         crabObject.SetData(new GameObjectData(crabObject) { Name = "CRAB" });
         var crab = AddCrab("Crab 0", 0);
+        AddChunk(Beach, "beach", Project.Ps2Package, crab);
         WriteRetail();
         var retail = RetailFiles();
         ((IAsset)crab).GetData<ObjectInstanceData>().ObjectId = crabObject.URI;
@@ -286,6 +290,6 @@ public sealed class ChunkTakeOutTests : IDisposable
         Assert.Equal($"res://Test/PS2/GameObject/{PlaceholderAssets.PlaceholderName}", placeholder.ToString());
         var made = _project.AssetManager.GetAsset<GameObject>(placeholder);
         Assert.Equal(Project.Ps2Package.URI, made.Extends);
-        Assert.Equal(placeholder, new LabURI((string)OverrideFile.Read(OverridePath(crab)).Delta.Set[$"{AssetOverrides.DataProperty}.{nameof(ObjectInstanceData.ObjectId)}"]!["_uri"]!));
+        Assert.Equal(placeholder, new LabURI((string)OverrideFile.Read(OverridePath(crab)).Resources[crab.URI.ToString()].Delta.Set[$"{AssetOverrides.DataProperty}.{nameof(ObjectInstanceData.ObjectId)}"]!["_uri"]!));
     }
 }

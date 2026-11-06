@@ -781,7 +781,8 @@ public sealed class OverrideWriterTests : IDisposable
         Assert.Empty(ProjectLayerFiles());
 
         position.Save();
-        Assert.Equal(["PS2/levels/earth/hub/beach/Position/Layout_0/Position 0.override"], ProjectLayerFiles());
+        Assert.Equal(["PS2/levels/earth/hub/beach/beach.override"], ProjectLayerFiles());
+        Assert.Equal([position.URI.ToString()], OverrideFile.Read(Path.Combine(ProjectLayer, "PS2", "levels", "earth", "hub", "beach", "beach.override")).Resources.Keys);
     }
 
     // A new project keeps what it changes of the game's assets in its overrides, and a project's file without the setting is of a project

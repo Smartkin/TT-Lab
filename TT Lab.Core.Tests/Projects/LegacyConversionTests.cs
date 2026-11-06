@@ -236,6 +236,26 @@ public sealed class LegacyConversionTests : IDisposable
         Assert.Null(await RetailState.WhyNotExportableAsync(project));
     }
 
+    // What's made in a chunk in legacy mode and moved to another layout in the inspector stays there, its URI keeping its first layout, and goes
+    // into the override of the chunk with what's changed of the chunk
+    [Fact]
+    public async Task AnInstanceMadeInLegacyModeKeepsTheLayoutItWasMovedTo()
+    {
+        UnpackAndChangeInPlace();
+        var moved = _project.AssetManager.GetAsset<ObjectInstance>(new LabURI($"res://PS2/{Beach}/ObjectInstance/Layout_0/Crab 1"));
+        moved.LayoutID = 3;
+        moved.Serialize();
+        Manager.AskLegacySwitchOff = _ => Task.FromResult(LegacySwitchOff.Convert);
+
+        Assert.True(await LegacyConversion.TurnOffAsync(Manager));
+
+        Assert.Equal(3, Opened.AssetManager.GetAllAssetsOf<ObjectInstance>().Single(instance => instance.InvariantName == "Crab 1").LayoutID);
+        var overrides = Directory.GetFiles(Path.Combine(_project.AssetsPath, "Test", "PS2", Beach.Replace('/', Path.DirectorySeparatorChar)), "*.override");
+        var file = OverrideFile.Read(Assert.Single(overrides));
+        Assert.Single(file.Added);
+        Assert.NotEmpty(file.Delta.Lists);
+    }
+
     [Fact]
     public async Task TheDiscsMusicAndVideosDontKeepLegacyModeOn()
     {

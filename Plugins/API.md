@@ -160,7 +160,7 @@ An asset of a project: its metadata (what it is, where, its name, URI and game I
 - `public string ExportFileName { get; }`: The name of the file `IAsset.ExportToFile` writes into its directory
 - `public void ExportToFile(TT_Lab.Assets.Factory.ITwinItemFactory, string)`: Writes the asset as a file of the game, `IAsset.ExportFileName` in the directory: what the build does with a global package's Startup, Extras and Language assets that aren't `IAsset.SkipExport`. Called on the build's threads
 - `public uint ExportTwinID { get; }`: The ID the build gives the asset's item: `IAsset.ID`, unless the build works it out (graphics of their data, a layout's elements of their place in the chunk being built, a mod's asset of an ID another layer's asset has). Read it while building, it can depend on what's being built
-- `public string FullDataPath { get; }`: The full path of the asset's data file: of its package, or of the project's override replacing a game's or mod's asset's data
+- `public string FullDataPath { get; }`: The full path of the asset's data file: of its package, or of the project's override replacing a game's or mod's asset's data. What a level chunk's file keeps (its layouts' instances, links and particles) has that file
 - `public virtual T GetData<T>() where T : TT_Lab.AssetData.AbstractAssetData`: The asset's data, loaded from its file first when it isn't (on the calling thread, from any thread)
 - `public uint ID { get; set; }`: The game's ID of the item the asset is, unique among the items of its kind in a chunk of the game (other chunks and the other version reuse IDs): links between assets go by `IAsset.URI`, the build writes `IAsset.ExportTwinID`. TT Lab gives a new asset of a plugin's type the lowest ID free among the assets of its type
 - `public string IconPath { get; }`: The file name of the TT Lab icon the asset is shown with (`Common_Node.png` by default); a plugin's own picture is registered with TT Lab's `AssetIcons`
@@ -207,7 +207,7 @@ An asset's address in a project, `res://<package>/<folders>/<name>`: what assets
 
 *TT Lab.Core, core and editor parts*
 
-A level chunk, what the game loads as a piece of a level: the files the build writes of it under the game's Levels folder (its resources' RM and its scenery's SM; a version's default chunk, Startup's, has the RM alone) and what its scene in TT Lab edits. It lists its resources (`LevelChunk.ChunkResources`), whose assets have the chunk's path as their `IAsset.Chunk` and their files in its folder. Plugins read chunks, TT Lab makes, edits and saves them
+A level chunk, what the game loads as a piece of a level: the files the build writes of it under the game's Levels folder (its resources' RM and its scenery's SM; a version's default chunk, Startup's, has the RM alone) and what its scene in TT Lab edits. It lists its resources (`LevelChunk.ChunkResources`), whose assets have the chunk's path as their `IAsset.Chunk` and their files in its folder, but for what a level chunk's own file keeps: its layouts' instances, links and particles. Plugins read chunks, TT Lab makes, edits and saves them
 
 - `public LevelChunk()`: A chunk for reading one, what TT Lab makes chunks with
 - `public System.Collections.Generic.List<TT_Lab.Assets.LabURI> ChunkResources { get; set; }`: The URIs of what the chunk has, in its order: its layouts' instances, its scenery, links and particles, its raw items and the resources of a plugin's kinds a chunk's scene makes. Building the chunk resolves each into the chunk's files (`SerializableAsset.ResolveChunkResources`). TT Lab keeps it: change a chunk through its scene, never this list
@@ -218,7 +218,7 @@ A level chunk, what the game loads as a piece of a level: the files the build wr
 - `public bool IsGlobalDefaultChunk { get; }`: Whether it's a version's default chunk (Startup's `Default` in a global package): the game reads it as it boots and keeps it, it has no scenery file, and what it has is every level's (crates, wumpa fruit, the collision surfaces)
 - `public override void Save()`: Saves the chunk with its resources, what saving its scene does
 - `public override uint Section { get; }`: None, a chunk is files of its own, not an item of a section
-- `public override void Serialize(TT_Lab.Assets.SerializationFlags = 0)`: Writes the chunk's file (a chunk is its metadata, it has no data file); a game's chunk writes the project's override of it
+- `public override void Serialize(TT_Lab.Assets.SerializationFlags = 0)`: Writes the chunk's file (a chunk is its metadata and what the file keeps of its resources, it has no data file); a game's chunk writes the project's override of it
 - `public TT_Lab.Assets.LabURI Skydome { get; set; }`: The sky the chunk draws first, `LabURI.Empty` for none (a default chunk never has one)
 
 ### Package
@@ -259,7 +259,7 @@ What every asset type derives from, TT Lab's and a plugin's: the asset's metadat
 - `public string ExportFileName { get; }`: The name of the game's file `SerializableAsset.ExportToFile` writes, `<InvariantName>.<TwinDataExt>`
 - `public virtual void ExportToFile(TT_Lab.Assets.Factory.ITwinItemFactory, string)`: Writes `SerializableAsset.Export`'s item as the game's file `SerializableAsset.ExportFileName` in the directory: what the build does with a global package's Startup, Extras and Language assets that aren't `SerializableAsset.SkipExport`. Called on the build's threads
 - `public uint ExportTwinID { get; }`: The ID the build gives the asset's item: `IAsset.ID`, unless the build works it out (graphics of their data, a layout's elements of their place in the chunk being built, a mod's asset of an ID another layer's asset has). Read it while building, it can depend on what's being built
-- `public string FullDataPath { get; }`: The full path of the asset's data file: of its package, or of the project's override replacing a game's or mod's asset's data
+- `public string FullDataPath { get; }`: The full path of the asset's data file: of its package, or of the project's override replacing a game's or mod's asset's data. What a level chunk's file keeps (its layouts' instances, links and particles) has that file
 - `public abstract TT_Lab.AssetData.AbstractAssetData GetData()`: The asset's data: what `SerializableAsset.AssetData` has while it's loaded and not disposed, else data of the type's data class made with the asset as its owner and loaded from `SerializableAsset.DataLoadPath`. Called from any thread (see the class's example)
 - `public uint ID { get; set; }`: The game's ID of the item the asset is, unique among the items of its kind in a chunk of the game (other chunks and the other version reuse IDs): links between assets go by `IAsset.URI`, the build writes `IAsset.ExportTwinID`. TT Lab gives a new asset of a plugin's type the lowest ID free among the assets of its type
 - `public virtual string IconPath { get; }`: The file name of the TT Lab icon the asset is shown with, `Common_Node.png` unless a type gives another of TT Lab's; a plugin's own picture is registered with TT Lab's `AssetIcons`, which takes the place of this one
@@ -1337,7 +1337,7 @@ What reads links out of holders (`ILinkExtractor`), by the kind of links: TT Lab
 What keeps links: an asset of the project (its metadata and its data file), or a file of the project that isn't an asset (a prefab, a build profile). Its key is the asset's URI, or `file:` and the file's path in the project's folder
 
 - `public TT_Lab.Assets.IAsset Asset { get; }`: The asset holding the links, none for a file
-- `public string DataFile { get; }`: The asset's data file, none for a file. A game's asset's is its override's data file when it has one
+- `public string DataFile { get; }`: The asset's data file, none for a file. A game's asset's is its override's data file when it has one, an asset a chunk's file keeps (a layout's instances, the chunk's links and particles) has that file
 - `public string File { get; }`: The file's path in the project's folder ('/' between folders), none for an asset
 - `public string FullPathOf(string)`: The full path of a path in the project's folder ('/' or the system's separator between folders)
 - `public string Key { get; }`: The holder's key in the index: an asset's URI, or `file:` and the file's path in the project's folder
@@ -1360,7 +1360,7 @@ Where a holder keeps a link, read from it again when it's asked for
 - `public bool IsName { get; init; }`: A name the holder's scope finds the target by
 - `public string Kind { get; init; }`: The extractor that found it
 - `public string Path { get; init; }`: Its JSON path: in the asset's metadata, a JSON file, or a model file's JSON. A link object (`{"_uri": ...}`) is at the object's path
-- `public Twinsanity.AgentLab.Syntax.TextSpan? Span { get; init; }`: Where its text is in the file: the URI's string with its quotes, the name, in a model file its JSON's text. None for what's taken from the asset itself
+- `public Twinsanity.AgentLab.Syntax.TextSpan? Span { get; init; }`: Where its text is in the file: the URI's string with its quotes, the name, in a model file its JSON's text, for an asset a chunk's file keeps in its data's text. None for what's taken from the asset itself
 - `public Twinsanity.AgentLab.AgentLabReferenceSpec Spec { get; init; }`: What the place of a script's reference refers to: its kind, the values the game reads as none and any and whether it masks an object's ID, which values a name can compile to there. None for a link of anything but a script's reference
 - `public string SubKey { get; init; }`: What the link names of its target besides the target, the name the index keeps it by: a particle system of the default chunk's particles by its name, or `#` and its index for one written as its number. None for a link to an asset itself
 - `public string Text { get; init; }`: The URI or name as it's written

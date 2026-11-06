@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Chunks;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Instance;
@@ -57,6 +58,8 @@ internal sealed class CreationWriter(AssetManager assetManager, MemoryGate gate)
         var start = DateTime.Now;
         // What the scripts refer to of nothing is told once they're all decompiled
         using var unresolved = ScriptDecompiler.Collect();
+        // The assets of a chunk's file come in any order from any thread, its file is written once when they're all in
+        using var chunkFiles = ChunkWriteBatch.Begin();
         // Scripts name the default chunk's particle systems by the names its file has, which is written first
         var defaults = assetManager.GetAssets().OfType<DefaultParticles>().Where(asset => !asset.IsInternal && !IsWritten(asset)).ToList();
         foreach (var particles in defaults)

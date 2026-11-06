@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData;
+using TT_Lab.Assets.Chunks;
 using TT_Lab.Project;
 using TT_Lab.Project.Links;
 using TT_Lab.Util;
@@ -47,9 +48,12 @@ internal static class OverrideWriter
         CheckHasFiles(asset);
         var store = project.Overrides;
         bool changed;
-        lock (store.WriteLockOf(asset.URI))
+        using (ChunkWriteBatch.Begin())
         {
-            changed = Write(project, store, asset, flags);
+            lock (store.WriteLockOf(asset))
+            {
+                changed = Write(project, store, asset, flags);
+            }
         }
 
         if (changed)
@@ -74,9 +78,12 @@ internal static class OverrideWriter
         var hasJsonData = document.ContainsKey(AssetOverrides.DataProperty);
         var rules = ListRules.For(asset.GetType(), hasJsonData ? AssetFiles.DataTypeOf(asset) : null);
         bool changed;
-        lock (store.WriteLockOf(asset.URI))
+        using (ChunkWriteBatch.Begin())
         {
-            changed = Write(project, store, asset, document, rules, hasJsonData, data == null ? null : path => File.WriteAllBytes(path, data));
+            lock (store.WriteLockOf(asset))
+            {
+                changed = Write(project, store, asset, document, rules, hasJsonData, data == null ? null : path => File.WriteAllBytes(path, data));
+            }
         }
 
         if (changed)
@@ -93,7 +100,7 @@ internal static class OverrideWriter
     /// </summary>
     internal static void CheckHasFiles(SerializableAsset asset)
     {
-        if (!File.Exists(Path.Combine(asset.FullPath, $"{asset.Name}.json")))
+        if (!AssetFiles.HasMetadata(asset))
         {
             throw new ReadOnlyPackageException($"{asset.Alias} isn't in the files of the game's package {asset.Package.GetPackageName()}, which is read-only: " +
                                                "new assets go into your own packages, and the game's files come back by unpacking the game's packages again", asset.Package);
@@ -126,15 +133,23 @@ internal static class OverrideWriter
                                                "unpack the game's packages again", asset.Package);
         }
 
-        var delta = LayerDiff.Of(store.Baseline(asset, hasJsonData), current, rules);
-        if (!hasJsonData && own != null)
-        {
-            Keep(own.Data, delta);
-        }
-
-        var path = own?.FilePath ?? OverrideStore.PathOf(layer, asset.URI);
+        // What a chunk's file keeps goes into the chunk's override wherever a file of its own was put by hand
+        var path = (asset.IsEmbedded ? own?.Chunk == null ? null : own.FilePath : own?.FilePath) ?? OverrideStore.PathOf(layer, asset);
         path = Path.Combine(DirectoryCase.Resolve(Path.GetDirectoryName(path)!), Path.GetFileName(path));
         CheckPlace(layer, asset, path);
+        var pending = asset.IsEmbedded ? ChunkOverride.Of(store, layer, path, OverrideStore.UriOfFile(asset)) : null;
+        var delta = LayerDiff.Of(store.Baseline(asset, hasJsonData), current, rules);
+        if (!hasJsonData && (pending?.SavedDataOf(asset) ?? own?.Data) is { } kept)
+        {
+            Keep(kept, delta);
+        }
+
+        if (pending != null)
+        {
+            pending.SetResource(asset, new OverrideFile { Asset = asset.URI, Type = TypeKeys.KeyOf(asset.GetType()), Delta = delta });
+            return false;
+        }
+
         // Data that isn't saved keeps the override's data file as it names it, there or not
         var replacement = own?.ReplacementPath != null ? own.Override.Data : null;
         string? writtenReplacement = null;
@@ -151,6 +166,12 @@ internal static class OverrideWriter
         }
 
         var file = new OverrideFile { Asset = asset.URI, Type = TypeKeys.KeyOf(asset.GetType()), Delta = delta, Data = replacement, Sidecars = SidecarsOf(store, asset, own, sidecarData) };
+        if (asset is LevelChunk { KeepsElements: true } chunk)
+        {
+            ChunkOverride.Of(store, layer, path, chunk.URI).SetChunk(chunk, file);
+            return false;
+        }
+
         var overrideChanged = false;
         if (file.IsEmpty)
         {
@@ -329,7 +350,7 @@ internal static class OverrideWriter
 
         CheckHasFiles(asset);
         var store = project.Overrides;
-        lock (store.WriteLockOf(asset.URI))
+        lock (store.WriteLockOf(asset))
         {
             var layers = store.LayersOf(asset.URI, asset.GetType());
             var own = layers.LastOrDefault(over => over.Layer.IsWritable);
@@ -388,6 +409,25 @@ internal static class OverrideWriter
             return false;
         }
 
+        if (asset is SerializableAsset { IsEmbedded: true } or LevelChunk { KeepsElements: true })
+        {
+            using (ChunkWriteBatch.Begin())
+            {
+                var over = own[^1];
+                var pending = ChunkOverride.Of(store, over.Layer, over.FilePath, OverrideStore.UriOfFile(asset));
+                if (asset is LevelChunk chunk)
+                {
+                    pending.Revert(chunk);
+                }
+                else
+                {
+                    pending.SetResource((SerializableAsset)asset, null);
+                }
+            }
+
+            return true;
+        }
+
         foreach (var over in own)
         {
             Delete(over.FilePath);
@@ -434,6 +474,208 @@ internal static class OverrideWriter
         store.Refresh([own.FilePath]);
         DeleteEmptyFolders(Path.GetDirectoryName(own.FilePath)!, own.Layer.Root);
         return true;
+    }
+
+    /// <summary>
+    /// Writes what the project added to a chunk (<see cref="IAsset.Extends"/>) into its override of the chunk: with the data given, the
+    /// data it has without any
+    /// </summary>
+    internal static void SaveAddition(SerializableAsset asset, string? data)
+    {
+        var project = ProjectContext.Current ?? throw new InvalidOperationException($"{asset.Alias} can't be saved without a project");
+        var store = project.Overrides;
+        using (ChunkWriteBatch.Begin())
+        {
+            lock (store.WriteLockOf(asset))
+            {
+                var layer = store.Layers.Last(each => each.IsWritable);
+                var path = store.AddedOf(asset.URI)?.FilePath ?? OverrideStore.PathOf(layer, asset);
+                path = Path.Combine(DirectoryCase.Resolve(Path.GetDirectoryName(path)!), Path.GetFileName(path));
+                CheckPlace(layer, asset, path);
+                ChunkOverride.Of(store, layer, path, OverrideStore.UriOfFile(asset)).SetAddition(asset, data == null ? null : AssetFiles.ParseToken(data));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Takes what the project added to a chunk out of its override of the chunk: whether it had it
+    /// </summary>
+    internal static bool RemoveAddition(SerializableAsset asset)
+    {
+        var project = ProjectContext.Current ?? throw new InvalidOperationException($"{asset.Alias} can't be deleted without a project");
+        var store = project.Overrides;
+        if (store.AddedOf(asset.URI) is not { } added)
+        {
+            return false;
+        }
+
+        using (ChunkWriteBatch.Begin())
+        {
+            lock (store.WriteLockOf(asset))
+            {
+                ChunkOverride.Of(store, added.Layer, added.FilePath, added.Chunk).RemoveAddition(asset);
+            }
+        }
+
+        return true;
+    }
+
+    // A chunk's override file on its way: what a batch saves of it is written once, when the batch ends, the store reads it again and what changed
+    // is told. Saved steps go into the file as it is when it's written, under the chunk's lock: another flow can have written it since this one
+    // first read it, and what this batch didn't save stays what that flow made it. Made when something of the chunk is saved, of what the file has
+    private sealed class ChunkOverride(OverrideStore store, OverrideLayer layer, string path, OverrideFile file) : ChunkWriteBatch.IPending
+    {
+        private readonly HashSet<IAsset> _changed = [];
+        private readonly List<Func<OverrideFile, OverrideFile>> _steps = [];
+        // The file as this batch sees it, what's asked of what it saved
+        private OverrideFile _file = file;
+
+        public static ChunkOverride Of(OverrideStore store, OverrideLayer layer, string path, LabURI chunk)
+        {
+            var batch = ChunkWriteBatch.Current ?? throw new InvalidOperationException($"{path} is written within a batch");
+            return batch.Pending(path, () => new ChunkOverride(store, layer, path, Read(path, chunk)));
+        }
+
+        private static OverrideFile Read(string path, LabURI chunk)
+        {
+            return File.Exists(path) ? OverrideFile.Read(path) : new OverrideFile { Asset = chunk, Type = TypeKeys.KeyOf(typeof(LevelChunk)) };
+        }
+
+        private void Take(Func<OverrideFile, OverrideFile> step)
+        {
+            _file = step(_file);
+            _steps.Add(step);
+        }
+
+        // What's saved of the asset's data's values on the way, none while nothing is: the store has them once the file is written
+        public OverrideDelta? SavedDataOf(SerializableAsset asset)
+        {
+            lock (this)
+            {
+                return !_changed.Contains(asset) ? null : _file.Resources.GetValueOrDefault(asset.URI.ToString())?.Delta.SplitData().Data ?? new OverrideDelta();
+            }
+        }
+
+        public void SetResource(SerializableAsset asset, OverrideFile? resource)
+        {
+            var uri = asset.URI.ToString();
+            lock (this)
+            {
+                Take(file =>
+                {
+                    if (resource is { IsEmpty: false })
+                    {
+                        file.Resources[uri] = resource;
+                    }
+                    else
+                    {
+                        file.Resources.Remove(uri);
+                    }
+
+                    return file;
+                });
+                _changed.Add(asset);
+            }
+        }
+
+        // The chunk's own part, what it holds of the chunk's assets as it was
+        public void SetChunk(LevelChunk chunk, OverrideFile own)
+        {
+            lock (this)
+            {
+                Take(file => new OverrideFile
+                {
+                    Asset = file.Asset, Type = file.Type, Delta = own.Delta, Data = own.Data, Sidecars = own.Sidecars, Resources = file.Resources, Added = file.Added
+                });
+                _changed.Add(chunk);
+            }
+        }
+
+        // What was changed of the chunk goes, what was added to it stays until it's deleted: its assets keep their files
+        public void Revert(LevelChunk chunk)
+        {
+            lock (this)
+            {
+                Take(file => new OverrideFile { Asset = file.Asset, Type = file.Type, Added = file.Added });
+                _changed.Add(chunk);
+            }
+        }
+
+        public void SetAddition(SerializableAsset asset, JToken? data)
+        {
+            var place = EmbeddedAssets.PlaceOf(asset);
+            var layout = ChunkElements.LayoutOf(place);
+            var element = new AddedElement
+            {
+                Kind = asset.Type.Name,
+                Layout = layout,
+                Name = asset.InvariantName,
+                Id = asset.ID,
+                Uri = asset.URI,
+                Package = asset.Package,
+                Extends = asset.Extends!,
+                Variation = string.IsNullOrEmpty(asset.Variation) ? null : asset.Variation,
+                Alias = asset.Alias == asset.InvariantName ? null : asset.Alias,
+                MovedToLayout = asset.LayoutID == layout ? null : asset.LayoutID,
+                Parameters = asset.Parameters.Values.All(value => value == null) ? null : JToken.FromObject(asset.Parameters),
+                Data = data
+            };
+            lock (this)
+            {
+                Take(file =>
+                {
+                    var existing = file.Added.Find(added => added.Uri == element.Uri);
+                    file.Added.Remove(existing!);
+                    file.Added.Add(element with { Data = data ?? existing?.Data });
+                    return file;
+                });
+            }
+        }
+
+        public void RemoveAddition(SerializableAsset asset)
+        {
+            var uri = asset.URI;
+            lock (this)
+            {
+                Take(file =>
+                {
+                    file.Added.RemoveAll(element => element.Uri == uri);
+                    return file;
+                });
+            }
+        }
+
+        public void Write()
+        {
+            var changed = false;
+            lock (store.WriteLockOf(_file.Asset))
+            {
+                var written = _steps.Aggregate(Read(path, _file.Asset), (current, step) => step(current));
+                if (written.IsEmpty)
+                {
+                    changed = Delete(path);
+                }
+                else if (!File.Exists(path) || File.ReadAllText(path) != written.ToText())
+                {
+                    DirectoryCase.Create(Path.GetDirectoryName(path)!);
+                    written.Write(path);
+                    AssetFileStamps.Record(path);
+                    changed = true;
+                }
+
+                if (changed)
+                {
+                    store.Refresh([path]);
+                }
+
+                DeleteEmptyFolders(Path.GetDirectoryName(path)!, layer.Root);
+            }
+
+            if (changed && _changed.Count > 0)
+            {
+                store.TellLayerChanged(_changed.ToList());
+            }
+        }
     }
 
     // Whether there was a file to delete. Its deletion is TT Lab's, which the project's watcher hands back like another program's

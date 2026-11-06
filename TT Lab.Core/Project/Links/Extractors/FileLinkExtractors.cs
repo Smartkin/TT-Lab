@@ -22,33 +22,33 @@ internal sealed class JsonDataLinkExtractor : ILinkExtractor
 
     public void Extract(LinkHolder holder, LinkSink sink)
     {
-        var path = holder.DataFile!;
-        sink.File(path);
-        if (!File.Exists(path))
+        sink.File(holder.DataFile!);
+        if (AssetFiles.DataTextOf(holder.Asset!) is not { } text)
         {
             return;
         }
 
         var links = OverrideLinkExtractor.EffectiveData(holder) is { } effective
             ? OverrideLinkExtractor.LinksIn(effective).Select(link => link.Uri)
-            : AssetLinks.UrisIn(FileLinks.ReadText(path));
+            : AssetLinks.UrisIn(text);
         foreach (var uri in links)
         {
             sink.Link(uri);
         }
     }
 
+    // An asset a chunk's file keeps has its links' places in its data's text, not the file's
     public IEnumerable<LinkLocation> Locate(LinkHolder holder)
     {
         var path = holder.DataFile!;
-        if (!File.Exists(path))
+        if (AssetFiles.DataTextOf(holder.Asset!) is not { } text)
         {
             return [];
         }
 
         return OverrideLinkExtractor.EffectiveData(holder) is { } effective
             ? OverrideLinkExtractor.Locate(LinkExtractors.Data, holder.RelativePathOf(path), effective)
-            : FileLinks.InJson(LinkExtractors.Data, holder.RelativePathOf(path), FileLinks.ReadText(path));
+            : FileLinks.InJson(LinkExtractors.Data, holder.RelativePathOf(path), text);
     }
 }
 

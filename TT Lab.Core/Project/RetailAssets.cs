@@ -93,10 +93,22 @@ internal static class RetailAssets
             return new Check(projectName, [], $"The project has no package of its own, {projectName}, nor the game's packages.");
         }
 
+        // Unpacking takes a minute and writes the project's file: not for a project its reading refuses
+        if (WhyOfAnEarlierBuild(assets) is { } why)
+        {
+            return new Check(projectName, [], why);
+        }
+
         var required = RequiredVersions(assets, projectName);
         required.UnionWith(ModVersions(Path.GetDirectoryName(Path.GetFullPath(projectFile))!, mods ?? []));
         return new Check(projectName, platforms.Select(platform => new Version(platform, missing[platform].Global, required.Contains(platform), ReleaseOf(platform))).ToList(),
             null);
+    }
+
+    private static string? WhyOfAnEarlierBuild(string assets)
+    {
+        return Directory.EnumerateDirectories(assets).Where(package => !RetailPackages.Names.Contains(Path.GetFileName(package)))
+            .SelectMany(package => Directory.EnumerateFiles(package, "*", SearchOption.AllDirectories)).Select(AssetFiles.WhyOfAnEarlierBuild).FirstOrDefault(why => why != null);
     }
 
     public static string Describe(GamePlatform platform) => platform == GamePlatform.Xbox ? "Xbox" : "PS2";

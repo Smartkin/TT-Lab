@@ -19,6 +19,8 @@ public sealed class TestMod
 
     private readonly TestProject _project;
     private readonly List<(LabURI Asset, Type Type, OverrideDelta Delta, string? DataFile, byte[]? Data)> _overrides = [];
+    private readonly List<(LabURI Chunk, LabURI Asset, Type Type, OverrideDelta Delta)> _chunkEntries = [];
+    private readonly List<(LabURI Chunk, Func<string, AddedElement> Element)> _chunkAdditions = [];
 
     public TestMod(TestProject project, string id, params string[] packages)
     {
@@ -91,6 +93,24 @@ public sealed class TestMod
     internal TestMod Override(LabURI asset, Type type, OverrideDelta delta, string? dataFile = null, byte[]? data = null)
     {
         _overrides.Add((asset, type, delta, dataFile, data));
+        return this;
+    }
+
+    /// <summary>
+    /// The mod's override of an asset the chunk's file keeps, an entry of its override of the chunk
+    /// </summary>
+    internal TestMod OverrideInChunk(LabURI chunk, LabURI asset, Type type, OverrideDelta delta)
+    {
+        _chunkEntries.Add((chunk, asset, type, delta));
+        return this;
+    }
+
+    /// <summary>
+    /// What the mod adds to the chunk, an element of its override of the chunk: made of the mod's own package's URI
+    /// </summary>
+    internal TestMod AddToChunk(LabURI chunk, Func<string, AddedElement> element)
+    {
+        _chunkAdditions.Add((chunk, element));
         return this;
     }
 
@@ -220,6 +240,20 @@ public sealed class TestMod
             }
 
             new OverrideFile { Asset = asset, Type = TypeKeys.KeyOf(type), Delta = delta, Data = replacement }.Write(path);
+        }
+
+        foreach (var chunk in _chunkEntries.Select(entry => entry.Chunk).Concat(_chunkAdditions.Select(addition => addition.Chunk)).Distinct())
+        {
+            var file = new OverrideFile { Asset = chunk, Type = TypeKeys.KeyOf(typeof(LevelChunk)) };
+            foreach (var (_, asset, type, delta) in _chunkEntries.Where(entry => entry.Chunk == chunk))
+            {
+                file.Resources[asset.ToString()] = new OverrideFile { Asset = asset, Type = TypeKeys.KeyOf(type), Delta = delta };
+            }
+
+            file.Added.AddRange(_chunkAdditions.Where(addition => addition.Chunk == chunk).Select(addition => addition.Element($"res://{Id}")));
+            var path = OverrideStore.PathOf(layer, chunk);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            file.Write(path);
         }
     }
 }

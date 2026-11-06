@@ -99,10 +99,10 @@ internal class EditorsViewModel
     {
         foreach (var asset in assets)
         {
-            _forced.Add(AssetFileStamps.Normalize(asset.FullDataPath));
+            _forced.Add(AssetFileStamps.Normalize(DataFileOf(asset)));
         }
 
-        return Reload(assets.Select(asset => asset.FullDataPath).ToList(), true);
+        return Reload(assets.Select(DataFileOf).ToList(), true);
     }
 
     // What TT Lab wrote itself that the editors take anyway
@@ -243,8 +243,8 @@ internal class EditorsViewModel
             asset.UnloadData();
         }
 
-        // An override changed changes the asset's metadata too, read again with its layers once no editor shows it
-        foreach (var asset in reread.Where(layered.Contains).OfType<SerializableAsset>())
+        // An override changed changes the asset's metadata too, read again with its layers once no editor shows it, and so does a chunk's file
+        foreach (var asset in reread.OfType<SerializableAsset>().Where(asset => layered.Contains(asset) || asset.IsEmbedded || asset is LevelChunk { KeepsElements: true }))
         {
             asset.ReadSaved();
         }
@@ -268,12 +268,24 @@ internal class EditorsViewModel
         {
             Log.WriteLine($"{NameAssets(reread)} changed outside TT Lab, reloaded {NameEditors(reloading)}");
         }
+
+        // A chunk's file and what's added in its overrides are read a part at a time: they're the project's as they are once what they have is
+        if (kept.Count == 0 && _projectManager.OpenedProject is { } project)
+        {
+            foreach (var path in written.Where(path => project.ChunkFiles.Knows(path) || path.EndsWith(Assets.Overrides.OverrideFile.Extension, StringComparison.OrdinalIgnoreCase)))
+            {
+                AssetFileStamps.Record(path);
+            }
+        }
     }
+
+    // A chunk has no data file, its file is one of its assets'
+    private static string DataFileOf(IAsset asset) => asset is LevelChunk { KeepsElements: true } ? asset.MetadataFile : asset.FullDataPath;
 
     // The files an asset's data is read from, normalized: its data file and its sidecars (a behaviour graph's blueprint layout)
     private static IEnumerable<string> DataFilesOf(IAsset asset)
     {
-        yield return AssetFileStamps.Normalize(asset.FullDataPath);
+        yield return AssetFileStamps.Normalize(DataFileOf(asset));
         if (asset is SerializableAsset own)
         {
             foreach (var extension in own.SidecarExtensions)

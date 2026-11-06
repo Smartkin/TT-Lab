@@ -12,7 +12,7 @@ namespace TT_Lab.Project.Links;
 // its links and names as written. URIs, names and kinds are in tables the holders refer to by their places
 internal static class LinkIndexFile
 {
-    public const int FormatVersion = 2;
+    public const int FormatVersion = 3;
 
     // A holder's flags: its extraction failed, its links are only some of them
     private const int FailedFlag = 0x1;

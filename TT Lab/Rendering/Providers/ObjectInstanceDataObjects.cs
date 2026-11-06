@@ -17,7 +17,7 @@ internal sealed class ObjectInstanceDataObjects : ViewportObjectProvider<ObjectI
     public override List<ViewportObject> GetViewportObjects(ObjectInstanceData data, ViewportContext viewportContext, PropertyNode property)
     {
         var model = ModelOf(data, property);
-        var editableObject = CreateVisual(viewportContext.RenderContext, model, data.GetOwner().FullDataPath);
+        var editableObject = CreateVisual(viewportContext.RenderContext, model, data.GetOwner().URI);
         editableObject.SetPosition(data.Position.ToGlm());
         editableObject.SetRotation(new quat(data.Rotation.ToRadiansGlm()));
         var objectProperty = property.Find($"[data].AssetData.{nameof(ObjectInstanceData.ObjectId)}");

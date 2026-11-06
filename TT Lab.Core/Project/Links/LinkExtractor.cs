@@ -48,7 +48,7 @@ public sealed class LinkHolder
             // The store's scan finds an override in a folder of its place named in another case (Startup and startup), so one pulled into
             // it while TT Lab was closed is read again. Not looked up in the file system: most of the game's assets have no override, and
             // DirectoryCase looks for a folder that isn't there again at every lookup, every holder of a kept index's opening
-            OverrideFile = overrides.ProjectOverrideOf(asset)?.FilePath ?? OverrideStore.PathOf(own, asset.URI);
+            OverrideFile = overrides.ProjectOverrideOf(asset)?.FilePath ?? OverrideStore.PathOf(own, asset);
         }
     }
 
@@ -100,10 +100,11 @@ public sealed class LinkHolder
     /// <summary>
     /// The asset's metadata file or the file itself
     /// </summary>
-    public string PrimaryFile => Asset != null ? System.IO.Path.Combine(Asset.FullPath, $"{Asset.Name}.json") : FullPathOf(File!);
+    public string PrimaryFile => Asset != null ? Asset.MetadataFile : FullPathOf(File!);
 
     /// <summary>
-    /// The asset's data file, none for a file. A game's asset's is its override's data file when it has one
+    /// The asset's data file, none for a file. A game's asset's is its override's data file when it has one, an asset a chunk's file keeps
+    /// (a layout's instances, the chunk's links and particles) has that file
     /// </summary>
     public string? DataFile => Asset?.FullDataPath;
 
@@ -149,8 +150,8 @@ public sealed class LinkHolder
 /// <param name="File">The file it's in, by its path in the project's folder: an asset's metadata file for what's taken from the asset itself</param>
 /// <param name="Path">Its JSON path: in the asset's metadata, a JSON file, or a model file's JSON. A link object (<c>{"_uri": ...}</c>) is at the
 /// object's path</param>
-/// <param name="Span">Where its text is in the file: the URI's string with its quotes, the name, in a model file its JSON's text. None for
-/// what's taken from the asset itself</param>
+/// <param name="Span">Where its text is in the file: the URI's string with its quotes, the name, in a model file its JSON's text, for an asset a
+/// chunk's file keeps in its data's text. None for what's taken from the asset itself</param>
 /// <param name="Text">The URI or name as it's written</param>
 /// <param name="IsName">A name the holder's scope finds the target by</param>
 public sealed record LinkLocation(string Kind, string? File, string? Path, TextSpan? Span, string Text, bool IsName = false)

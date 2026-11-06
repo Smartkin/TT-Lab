@@ -953,7 +953,7 @@ namespace TT_Lab.Project
 
             try
             {
-                _treeWatcher = new ProjectTreeWatcher(assetRoot, SyncProjectTree, OnAssetFilesWritten);
+                _treeWatcher = new ProjectTreeWatcher(assetRoot, SyncProjectTree, OnAssetFilesWritten, path => OpenedProject?.ChunkFiles.Knows(path) == true);
             }
             catch (Exception ex)
             {
@@ -1007,6 +1007,7 @@ namespace TT_Lab.Project
             if (OpenedProject is { } project)
             {
                 project.Overrides.OnFilesChanged(paths);
+                Assets.Chunks.EmbeddedAssets.FollowFiles(project, paths);
                 var retail = paths.Where(path => File.Exists(path) && WriteGuard.RetailPackageOf(path, project) != null && !AssetFileStamps.IsAsRecorded(path)).ToList();
                 if (retail.Count > 0 && project.LegacyMode)
                 {
@@ -1377,7 +1378,7 @@ namespace TT_Lab.Project
                 // An asset whose file is in another directory only leaves this folder, the one its file is in lists it
                 if (!HasFile(child))
                 {
-                    assetManager.RemoveAsset(child);
+                    RemoveWithWhatsInItsFile(child);
                 }
 
                 changed = true;
@@ -1453,7 +1454,7 @@ namespace TT_Lab.Project
 
         private static bool HasFile(IAsset asset)
         {
-            return asset is SerializableAsset serializable && File.Exists(Path.Combine(serializable.FullPath, $"{serializable.Name}.json"));
+            return asset is SerializableAsset && AssetFiles.HasMetadata(asset);
         }
 
         private bool HoldsUnsaved(Folder folder)
@@ -1486,16 +1487,36 @@ namespace TT_Lab.Project
 
             try
             {
-                var asset = AssetFiles.ReadMetadata(fileInfo.FullName, OpenedProject.Overrides, type);
-                assetManager.AddAsset(asset);
-                asset.PostDeserialize();
-                return asset;
+                // A chunk's file brings the assets it keeps
+                var assets = AssetFiles.ReadFile(fileInfo.FullName, OpenedProject.Overrides);
+                foreach (var read in assets)
+                {
+                    assetManager.AddAsset(read);
+                    read.PostDeserialize();
+                }
+
+                return assets[0];
             }
             catch (Exception ex)
             {
                 Log.WriteLine($"Couldn't load {fileInfo.FullName} into the project tree: {ex.Message}", Log.LogType.Warning);
                 return null;
             }
+        }
+
+        // A chunk's file keeps assets no folder lists
+        private void RemoveWithWhatsInItsFile(IAsset asset)
+        {
+            var assetManager = OpenedProject!.AssetManager;
+            if (asset is LevelChunk chunk)
+            {
+                foreach (var kept in assetManager.GetAssets().Where(other => other is SerializableAsset { IsEmbedded: true } && chunk.Owns(other)).ToList())
+                {
+                    assetManager.RemoveAsset(kept);
+                }
+            }
+
+            assetManager.RemoveAsset(asset);
         }
 
         private void RemoveFolderTree(Folder folder)
@@ -1514,7 +1535,7 @@ namespace TT_Lab.Project
                     RemoveFolderTree(childFolder);
                 }
 
-                assetManager.RemoveAsset(child);
+                RemoveWithWhatsInItsFile(child);
             }
 
             folder.Children.Clear();
@@ -1580,9 +1601,7 @@ namespace TT_Lab.Project
         {
             try
             {
-                using var reader = new JsonTextReader(new StreamReader(fileInfo.FullName));
-                if (JsonSerializer.Create().Deserialize(reader) is not JObject deserialized || deserialized["Type"] is not JValue { Value: string typeKey }
-                    || deserialized["URI"]?.ToObject<LabURI>() is not { } assetUri)
+                if (ReadAssetKey(fileInfo) is not var (typeKey, assetUri))
                 {
                     return null;
                 }
@@ -1604,6 +1623,43 @@ namespace TT_Lab.Project
             {
                 return null;
             }
+        }
+
+        // What an asset's file says it is, read up to there: a chunk's file has the assets it keeps after its own metadata
+        private static (string Type, LabURI Uri)? ReadAssetKey(FileInfo fileInfo)
+        {
+            using var reader = new JsonTextReader(new StreamReader(fileInfo.FullName)) { DateParseHandling = DateParseHandling.None };
+            if (!reader.Read() || reader.TokenType != JsonToken.StartObject)
+            {
+                return null;
+            }
+
+            string? type = null;
+            LabURI? uri = null;
+            while (reader.Read() && reader.TokenType == JsonToken.PropertyName)
+            {
+                var name = (string)reader.Value!;
+                reader.Read();
+                if (name == "Type" && reader.TokenType == JsonToken.String)
+                {
+                    type = (string)reader.Value!;
+                }
+                else if (name == "URI" && reader.TokenType == JsonToken.StartObject)
+                {
+                    uri = JToken.ReadFrom(reader).ToObject<LabURI>();
+                }
+                else
+                {
+                    reader.Skip();
+                }
+
+                if (type != null && uri != null)
+                {
+                    return (type, uri);
+                }
+            }
+
+            return null;
         }
 
         private Folder ExploreNewFolder(Folder folder, DirectoryInfo directory, bool setFolderAsParent, bool loadAssets, FolderMark outside = 0)

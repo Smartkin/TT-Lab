@@ -35,13 +35,13 @@ internal sealed class DefaultParticleDataObjects : ViewportObjectProvider<Defaul
             var visual = viewportContext.EditingContext.CreateParticleBillboard();
             var color = System.Drawing.Color.FromKnownColor(System.Drawing.KnownColor.Blue);
             visual.Diffuse = new vec4(color.R / 255.0f, color.G / 255.0f, color.B / 255.0f, color.A / 255.0f * 0.5f);
-            var editableObject = new EditableObject(viewportContext.RenderContext, visual, $"{owner.FullDataPath}_SYSTEM_{i}", -vec3.Ones, vec3.Ones * 2.0f);
+            var editableObject = new EditableObject(viewportContext.RenderContext, visual, $"{owner.URI}_SYSTEM_{i}", -vec3.Ones, vec3.Ones * 2.0f);
             color = System.Drawing.Color.FromKnownColor(System.Drawing.KnownColor.LightBlue);
             editableObject.SelectedColor = new vec4(color.R / 255.0f, color.G / 255.0f, color.B / 255.0f, color.A / 255.0f * 0.25f);
             editableObject.UnselectedColor = visual.Diffuse;
             editableObject.SetPosition(new vec3((i % columns - (columns - 1) / 2.0f) * PreviewSpacing, 0.0f, -(i / columns + 1) * PreviewSpacing));
 
-            var emitter = new ParticleEmitter(viewportContext.RenderContext, $"{owner.FullDataPath}_SYSTEM_{i}_PARTICLES", pages, pageBlends, i);
+            var emitter = new ParticleEmitter(viewportContext.RenderContext, $"{owner.URI}_SYSTEM_{i}_PARTICLES", pages, pageBlends, i);
             emitter.Configure(data.ParticleSystems[i], still, true);
             editableObject.AddChild(emitter);
 

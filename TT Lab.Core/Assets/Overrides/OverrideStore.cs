@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData;
+using TT_Lab.Assets.Chunks;
 using TT_Lab.Hosting;
 using TT_Lab.Project;
 using TT_Lab.Project.Links;
@@ -35,8 +36,9 @@ internal sealed record OverrideLayer(string Name, LabURI Package, string Root, b
 internal sealed class LayerOverride
 {
     internal LayerOverride(OverrideLayer layer, string filePath, OverrideFile @override, OverrideDelta applicable, string? replacementPath,
-        string? replacementLoadPath, IReadOnlyDictionary<string, OverrideDelta>? sidecars = null)
+        string? replacementLoadPath, IReadOnlyDictionary<string, OverrideDelta>? sidecars = null, LabURI? chunk = null)
     {
+        Chunk = chunk;
         Layer = layer;
         FilePath = filePath;
         Override = @override;
@@ -51,7 +53,12 @@ internal sealed class LayerOverride
     public string FilePath { get; }
 
     /// <summary>
-    /// The file as it was read
+    /// The chunk whose override file it's in, for what a chunk's file keeps: it has no file of its own, several share a file
+    /// </summary>
+    public LabURI? Chunk { get; }
+
+    /// <summary>
+    /// The file as it was read, its entry of an asset a chunk's file keeps
     /// </summary>
     public OverrideFile Override { get; }
 
@@ -78,6 +85,11 @@ internal sealed class LayerOverride
     // Relative to the project's folder, like an asset's own data file
     internal string? ReplacementLoadPath { get; }
 }
+
+/// <summary>
+/// What a layer added to a chunk: where it's kept and its element
+/// </summary>
+internal sealed record AddedResource(OverrideLayer Layer, string FilePath, LabURI Chunk, AddedElement Element);
 
 /// <summary>
 /// An asset, or its data, that its own file reads into but the values of a layer's override don't: names the override's file
@@ -124,6 +136,9 @@ internal sealed class OverrideStore
     private volatile Dictionary<LabURI, LayerOverride[]> _index = new();
     private volatile IReadOnlyList<OverrideLayer>? _layers;
     private volatile IReadOnlyList<string> _unlayered = [];
+    private volatile Dictionary<LabURI, AddedResource> _added = new();
+    // What override files that went held: the place of a chunk's says only the chunk
+    private readonly ConcurrentDictionary<string, LabURI[]> _heldByGoneFiles = new(AssetFileStamps.PathComparer);
     // The project's assets are read, the overrides of what it doesn't have are orphans
     private volatile bool _assetsRead;
 
@@ -148,6 +163,16 @@ internal sealed class OverrideStore
     internal IReadOnlyCollection<LabURI> LayeredAssets => _index.Keys.ToList();
 
     /// <summary>
+    /// What the layers added to chunks, read with the project's assets
+    /// </summary>
+    internal IReadOnlyCollection<AddedResource> Added => _added.Values.ToList();
+
+    /// <summary>
+    /// What a layer added to a chunk of the URI, none when no layer did
+    /// </summary>
+    internal AddedResource? AddedOf(LabURI uri) => _added.GetValueOrDefault(uri);
+
+    /// <summary>
     /// The override files applied to nothing: of assets the project doesn't have, of another type than their asset, or of assets that
     /// aren't the game's, as the project's assets are now
     /// </summary>
@@ -162,7 +187,7 @@ internal sealed class OverrideStore
                 orphans.AddRange(overrides.Where(@override => type == null || TypeOf(@override) != type).Select(@override => @override.FilePath));
             }
 
-            return orphans.Order(StringComparer.Ordinal).ToList();
+            return orphans.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
         }
     }
 
@@ -198,6 +223,30 @@ internal sealed class OverrideStore
         return Path.Combine(layer.Root, asset.GetPackageName(), folder, $"{name}{OverrideFile.Extension}");
     }
 
+    /// <summary>
+    /// The place of a layer's override file of the asset's changes: its own, or its chunk's for an asset a chunk's file keeps
+    /// </summary>
+    public static string PathOf(OverrideLayer layer, IAsset asset) => PathOf(layer, UriOfFile(asset));
+
+    /// <summary>
+    /// The asset the override file holding the asset's changes is of: a chunk has one file of them
+    /// </summary>
+    internal static LabURI UriOfFile(IAsset asset)
+    {
+        if (asset is not SerializableAsset { IsEmbedded: true } embedded)
+        {
+            return asset.URI;
+        }
+
+        if (embedded.OwnerChunk is { } chunk)
+        {
+            return chunk.URI;
+        }
+
+        var path = embedded.Chunk.Replace('\\', '/');
+        return new LabURI($"{embedded.HomePackage()}/{path}/{path[(path.LastIndexOf('/') + 1)..]}");
+    }
+
     // The game's packages and the mods' are layered: an override of an asset of the project's own packages has nothing below it. A mod's layer
     // only overrides the assets of the mods it depends on, which come before it
     private bool CanOverride(OverrideLayer layer, LabURI asset)
@@ -219,6 +268,7 @@ internal sealed class OverrideStore
         var layers = MakeLayers();
         var read = new ConcurrentBag<(int Layer, LayerOverride Override)>();
         var unlayered = new ConcurrentBag<string>();
+        var added = new ConcurrentBag<AddedResource>();
         for (var i = 0; i < layers.Count; i++)
         {
             var layer = layers[i];
@@ -241,11 +291,18 @@ internal sealed class OverrideStore
                     throw new ProjectException($"{file} couldn't be read: {ex.Message}", ex);
                 }
 
-                if (Entry(layer, file, @override) is { } entry)
+                var (entries, additions, leftOut) = Read(layer, file, @override);
+                foreach (var entry in entries)
                 {
                     read.Add((layerIndex, entry));
                 }
-                else
+
+                foreach (var addition in additions)
+                {
+                    added.Add(addition);
+                }
+
+                if (leftOut)
                 {
                     unlayered.Add(file);
                 }
@@ -263,14 +320,75 @@ internal sealed class OverrideStore
             _layers = layers;
             _index = index;
             _unlayered = unlayered.Order(StringComparer.Ordinal).ToList();
+            _added = added.OrderBy(addition => addition.FilePath, StringComparer.Ordinal).GroupBy(addition => addition.Element.Uri).ToDictionary(group => group.Key, group => group.First());
             _assetsRead = false;
         }
 
         _baselines.Clear();
     }
 
+    // What an override file has: its asset's override, what it changes of what the chunk's file keeps each by itself, what it added to the
+    // chunk, and whether it has anything that isn't applied (it's told as an orphan)
+    private (List<LayerOverride> Entries, List<AddedResource> Added, bool LeftOut) Read(OverrideLayer layer, string file, OverrideFile @override)
+    {
+        var entries = new List<LayerOverride>();
+        var added = new List<AddedResource>();
+        var leftOut = false;
+        var isOnlyChunks = !@override.ChangesItsAsset && (@override.Resources.Count > 0 || @override.Added.Count > 0);
+        if (!isOnlyChunks || !CanOverride(layer, @override.Asset))
+        {
+            if (Entry(layer, file, @override) is { } own)
+            {
+                entries.Add(own);
+            }
+            else
+            {
+                leftOut = true;
+            }
+        }
+
+        foreach (var resource in @override.Resources.Values)
+        {
+            if (!IsOfChunk(@override.Asset, resource.Asset))
+            {
+                Tell($"outside|{file}|{resource.Asset}", $"{file} changes {resource.Asset}, which isn't of the chunk {@override.Asset}: it's kept and not applied");
+                leftOut = true;
+            }
+            else if (Entry(layer, file, resource, @override.Asset) is { } entry)
+            {
+                entries.Add(entry);
+            }
+            else
+            {
+                leftOut = true;
+            }
+        }
+
+        foreach (var element in @override.Added)
+        {
+            if (element.Package != layer.Package || !IsOfChunk(@override.Asset, element.Uri))
+            {
+                Tell($"outside|{file}|{element.Uri}", $"{file} adds {element.Uri}, which isn't {layer.Name}'s or isn't of the chunk {@override.Asset}: it's kept and not read");
+                leftOut = true;
+                continue;
+            }
+
+            added.Add(new AddedResource(layer, file, @override.Asset, element));
+        }
+
+        return (entries, added, leftOut);
+    }
+
+    // Whether the URI is in the folder of the chunk: its package's, or what a layer added to it under the name of the package the chunk is of
+    internal static bool IsOfChunk(LabURI chunk, LabURI uri)
+    {
+        var folder = chunk.GetFilePathInPackage();
+        var path = uri.GetFilePathInPackage();
+        return folder.Length > 0 && (path.StartsWith($"{folder}/", StringComparison.Ordinal) || path.StartsWith($"{chunk.GetPackageName()}/{folder}/", StringComparison.Ordinal));
+    }
+
     // The file of a layer's override of one of the game's assets, none for another asset
-    private LayerOverride? Entry(OverrideLayer layer, string file, OverrideFile @override)
+    private LayerOverride? Entry(OverrideLayer layer, string file, OverrideFile @override, LabURI? chunk = null)
     {
         if (!CanOverride(layer, @override.Asset))
         {
@@ -300,7 +418,7 @@ internal sealed class OverrideStore
         }
 
         return new LayerOverride(layer, file, @override, Applicable(file, @override), replacement,
-            replacement == null ? null : Path.GetRelativePath(_project.ProjectPath, replacement), ApplicableSidecars(file, @override));
+            replacement == null ? null : Path.GetRelativePath(_project.ProjectPath, replacement), ApplicableSidecars(file, @override), chunk);
     }
 
     // The sidecars' changes of the extensions the asset's type keeps, the others told and left out. Their paths are the sidecar's own JSON's,
@@ -341,7 +459,7 @@ internal sealed class OverrideStore
         var applicable = Applicable(@override.Delta, path => FirstMember(path) is not { } member || OverrideDocuments.IsValue(assetType, member), rules, leftOut, null);
         if (leftOut.Count > 0)
         {
-            Tell($"left out|{file}", $"{file} changes what no override of {@override.Asset} changes, or has what isn't a link to an asset where it has links, " +
+            Tell($"left out|{file}|{@override.Asset}", $"{file} changes what no override of {@override.Asset} changes, or has what isn't a link to an asset where it has links, " +
                                      $"which is left out: {string.Join(", ", leftOut)}");
         }
 
@@ -441,7 +559,7 @@ internal sealed class OverrideStore
     private LayerOverride Choose(List<LayerOverride> files)
     {
         var asset = files[0].Override.Asset;
-        var expected = PathOf(files[0].Layer, asset);
+        var expected = PathOf(files[0].Layer, files[0].Chunk ?? asset);
         var ordered = files.OrderBy(file => IsAt(file.FilePath, expected) ? 0 : 1).ThenBy(file => file.FilePath, StringComparer.Ordinal).ToList();
         var chosen = ordered[0];
         foreach (var other in ordered.Skip(1))
@@ -649,14 +767,28 @@ internal sealed class OverrideStore
     /// </summary>
     public JToken? EffectiveDataDocument(IAsset asset, Type? dataType = null)
     {
-        var path = asset.FullDataPath;
-        if (!File.Exists(path))
+        JToken data;
+        if (asset is SerializableAsset { IsEmbedded: true } embedded)
         {
-            return null;
+            if (EmbeddedAssets.DataOf(embedded) is not { } text)
+            {
+                return null;
+            }
+
+            data = AssetFiles.ParseToken(text);
+        }
+        else
+        {
+            var path = asset.FullDataPath;
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+
+            data = AssetFiles.ReadJson(path);
         }
 
         var layers = DataValuesOf(asset);
-        var data = AssetFiles.ReadJson(path);
         return layers.Count == 0 ? data : WithDataValues(data, asset, dataType ?? AssetFiles.DataTypeOf(asset), layers);
     }
 
@@ -791,7 +923,7 @@ internal sealed class OverrideStore
     {
         var type = asset.GetType();
         var below = LayersOf(asset.URI, type).Where(layer => !layer.Layer.IsWritable).ToList();
-        var metadataPath = Path.Combine(asset.FullPath, $"{asset.Name}.json");
+        var metadataPath = asset.MetadataFile;
         var dataType = withData ? AssetFiles.DataTypeOf(asset) : null;
         string? dataPath = null;
         if (dataType != null && AssetOverrides.CanOverrideData(dataType) && asset is SerializableAsset serializable)
@@ -821,7 +953,7 @@ internal sealed class OverrideStore
             return (JObject)kept.DeepClone();
         }
 
-        var detached = AssetFiles.ReadMetadata(metadataPath, type, this, below);
+        var detached = AssetFiles.ReadMetadata(asset, this, below);
         AbstractAssetData? data = null;
         if (dataPath != null)
         {
@@ -849,6 +981,7 @@ internal sealed class OverrideStore
             var layers = Layers;
             var index = _index.ToDictionary(pair => pair.Key, pair => pair.Value.ToList());
             var unlayered = _unlayered.ToList();
+            var added = new Dictionary<LabURI, AddedResource>(_added);
             foreach (var file in files.Select(Path.GetFullPath).Distinct(AssetFileStamps.PathComparer))
             {
                 var layer = layers.FirstOrDefault(layer => IsUnder(file, layer.Root));
@@ -872,46 +1005,81 @@ internal sealed class OverrideStore
                 }
 
                 unlayered.RemoveAll(other => AssetFileStamps.PathComparer.Equals(other, file));
+                // What the file had by its assets: a chunk's override has many, only the ones that changed count
+                var before = new Dictionary<LabURI, LayerOverride>();
                 foreach (var (uri, overrides) in index)
                 {
-                    if (overrides.RemoveAll(other => AssetFileStamps.PathComparer.Equals(Path.GetFullPath(other.FilePath), file)) > 0)
+                    var had = overrides.Find(other => AssetFileStamps.PathComparer.Equals(Path.GetFullPath(other.FilePath), file));
+                    if (had != null)
                     {
-                        changed.Add(uri);
+                        before[uri] = had;
+                        overrides.Remove(had);
                     }
+                }
+
+                var addedBefore = added.Values.Where(addition => AssetFileStamps.PathComparer.Equals(Path.GetFullPath(addition.FilePath), file)).ToList();
+                foreach (var addition in addedBefore)
+                {
+                    added.Remove(addition.Element.Uri);
                 }
 
                 if (@override == null)
                 {
+                    changed.UnionWith(before.Keys);
+                    changed.UnionWith(addedBefore.Select(addition => addition.Element.Uri));
+                    _heldByGoneFiles[file] = before.Keys.Concat(addedBefore.Select(addition => addition.Element.Uri)).ToArray();
                     continue;
                 }
 
-                if (Entry(layer, file, @override) is not { } entry)
+                _heldByGoneFiles.TryRemove(file, out _);
+                var (entries, additions, leftOut) = Read(layer, file, @override);
+                if (leftOut)
                 {
                     unlayered.Add(file);
-                    continue;
                 }
 
-                changed.Add(@override.Asset);
-                read.Add(entry);
-                if (!index.TryGetValue(@override.Asset, out var list))
+                foreach (var entry in entries)
                 {
-                    list = [];
-                    index[@override.Asset] = list;
+                    var uri = entry.Override.Asset;
+                    if (!before.Remove(uri, out var had) || !IsSame(had, entry))
+                    {
+                        changed.Add(uri);
+                    }
+
+                    read.Add(entry);
+                    if (!index.TryGetValue(uri, out var list))
+                    {
+                        list = [];
+                        index[uri] = list;
+                    }
+
+                    var sameLayer = list.FindIndex(other => other.Layer == layer);
+                    if (sameLayer >= 0)
+                    {
+                        list[sameLayer] = Choose([list[sameLayer], entry]);
+                        continue;
+                    }
+
+                    list.Add(entry);
+                    list.Sort((first, second) => IndexOf(layers, first.Layer).CompareTo(IndexOf(layers, second.Layer)));
                 }
 
-                var sameLayer = list.FindIndex(other => other.Layer == layer);
-                if (sameLayer >= 0)
+                changed.UnionWith(before.Keys);
+                foreach (var addition in additions)
                 {
-                    list[sameLayer] = Choose([list[sameLayer], entry]);
-                    continue;
+                    added[addition.Element.Uri] = addition;
+                    if (addedBefore.Find(other => other.Element.Uri == addition.Element.Uri) is not { } had || !IsSame(had.Element, addition.Element))
+                    {
+                        changed.Add(addition.Element.Uri);
+                    }
                 }
 
-                list.Add(entry);
-                list.Sort((first, second) => IndexOf(layers, first.Layer).CompareTo(IndexOf(layers, second.Layer)));
+                changed.UnionWith(addedBefore.Select(addition => addition.Element.Uri).Where(uri => !added.ContainsKey(uri)));
             }
 
             _index = index.Where(pair => pair.Value.Count > 0).ToDictionary(pair => pair.Key, pair => pair.Value.ToArray());
             _unlayered = unlayered.Order(StringComparer.Ordinal).ToList();
+            _added = added;
         }
 
         if (_assetsRead)
@@ -924,9 +1092,18 @@ internal sealed class OverrideStore
 
         _baselines.Forget(changed);
         // What links to what, the link index's, follows the files
-        LinkIndex.OverridesChanged(changed);
+        LinkIndex.AssetsChanged(changed);
         return changed;
     }
+
+    // Whether an entry read again of a file says what it did, the file having changed for another of its assets
+    private static bool IsSame(LayerOverride first, LayerOverride second)
+    {
+        return first.Chunk == second.Chunk && first.Override.Type == second.Override.Type && first.Override.Delta.IsSameAs(second.Override.Delta) &&
+               first.Override.Data == second.Override.Data && first.Override.Sidecars.Count == 0 && second.Override.Sidecars.Count == 0;
+    }
+
+    private static bool IsSame(AddedElement first, AddedElement second) => first.ToJson().ToString(Formatting.None) == second.ToJson().ToString(Formatting.None);
 
     private static int IndexOf(IReadOnlyList<OverrideLayer> layers, OverrideLayer layer)
     {
@@ -956,17 +1133,24 @@ internal sealed class OverrideStore
     public IReadOnlyCollection<IAsset> OnFilesChanged(IEnumerable<string> paths)
     {
         var overrides = paths.Where(path => path.EndsWith(OverrideFile.Extension, StringComparison.OrdinalIgnoreCase) && !AssetFileStamps.IsAsRecorded(path)).ToList();
-        if (overrides.Count == 0)
-        {
-            return [];
-        }
+        return overrides.Count == 0 ? [] : ReadRewritten(overrides);
+    }
 
+    /// <summary>
+    /// Takes override files written as text past the store (a move's links, a journal taken back, another program): the files read again,
+    /// what they added and lost followed, the metadata of the assets that changed read again in place with the layers below and their data
+    /// let go of unless an editor shows them, and <see cref="LayerChanged"/> told. The assets whose layers changed
+    /// </summary>
+    internal IReadOnlyCollection<IAsset> ReadRewritten(IReadOnlyCollection<string> files)
+    {
         var assets = _project.AssetManager;
-        var changed = Refresh(overrides).Where(assets.DoesAssetExist).Select(assets.GetAsset).Where(asset => !asset.IsInternal).ToList();
+        var refreshed = Refresh(files);
         var editors = EditorHost.Current;
+        FollowAdditions(refreshed, editors);
+        var changed = refreshed.Where(assets.DoesAssetExist).Select(assets.GetAsset).Where(asset => !asset.IsInternal).ToList();
         foreach (var asset in changed.Where(asset => editors?.IsShown(asset.URI) != true))
         {
-            lock (WriteLockOf(asset.URI))
+            lock (WriteLockOf(asset))
             {
                 (asset as SerializableAsset)?.ReadSaved();
             }
@@ -982,9 +1166,31 @@ internal sealed class OverrideStore
         return changed;
     }
 
+    // What a chunk's override adds are assets of the project: the elements its file got are read into it, the ones it lost go but for what an
+    // editor shows, which lets go of them reading the file again
+    private void FollowAdditions(IEnumerable<LabURI> changed, IEditorHost? editors)
+    {
+        var assets = _project.AssetManager;
+        foreach (var uri in changed)
+        {
+            var exists = assets.DoesAssetExist(uri);
+            if (!exists && AddedOf(uri) is { } added)
+            {
+                var chunk = assets.DoesAssetExist(added.Chunk) && assets.GetAsset(added.Chunk) is LevelChunk { AdditionalPath: { } path } ? path : added.Chunk.GetFilePathInPackage();
+                var asset = AssetFiles.ReadAdded(added with { Element = added.Element with { Chunk = chunk } }, this);
+                assets.AddAsset(asset);
+                asset.PostDeserialize();
+            }
+            else if (exists && AddedOf(uri) == null && assets.GetAsset(uri) is SerializableAsset { IsEmbedded: true, Extends: not null } gone && editors?.IsShown(uri) != true)
+            {
+                assets.RemoveAsset(gone);
+            }
+        }
+    }
+
     /// <summary>
     /// The assets whose layers' files (override files and data files taking the place of theirs) the paths are, an override file that
-    /// isn't there any more by its place
+    /// isn't there any more by its place and what it held
     /// </summary>
     public IReadOnlyCollection<IAsset> AssetsOfFiles(IEnumerable<string> paths)
     {
@@ -993,11 +1199,17 @@ internal sealed class OverrideStore
         var uris = _index.Where(pair => pair.Value.Any(layer => wanted.Contains(Path.GetFullPath(layer.FilePath))
                                                                  || layer.ReplacementPath != null && wanted.Contains(Path.GetFullPath(layer.ReplacementPath))))
             .Select(pair => pair.Key).ToHashSet();
+        uris.UnionWith(_added.Values.Where(addition => wanted.Contains(Path.GetFullPath(addition.FilePath))).Select(addition => addition.Element.Uri));
         foreach (var path in wanted.Where(path => path.EndsWith(OverrideFile.Extension, StringComparison.OrdinalIgnoreCase)))
         {
             if (UriAt(path) is { } uri)
             {
                 uris.Add(uri);
+            }
+
+            if (_heldByGoneFiles.TryGetValue(path, out var held))
+            {
+                uris.UnionWith(held);
             }
         }
 
@@ -1017,7 +1229,12 @@ internal sealed class OverrideStore
     }
 
     /// <summary>
-    /// What writes the asset's overrides holds while it does
+    /// What writes the asset's overrides holds while it does: one per chunk for what's in a chunk's override file
+    /// </summary>
+    internal object WriteLockOf(IAsset asset) => WriteLockOf(UriOfFile(asset));
+
+    /// <summary>
+    /// What writes the override file of the URI's asset holds while it does
     /// </summary>
     internal object WriteLockOf(LabURI uri) => _writeLocks.GetOrAdd(uri, _ => new object());
 
@@ -1040,38 +1257,53 @@ internal sealed class OverrideStore
             return false;
         }
 
+        // A chunk's file holds what the chunk's override changes of the assets the chunk's file keeps, they go with it
+        var reverted = ResourcesOverridden(asset).Prepend(asset).ToList();
         var editors = EditorHost.Current;
-        if (editors != null && !await editors.CloseEditorsReferencing(new HashSet<LabURI> { asset.URI }))
+        if (editors != null && !await editors.CloseEditorsReferencing(reverted.Select(each => each.URI).ToHashSet()))
         {
             Log.WriteLine($"Reverting {asset.Alias} was cancelled.");
             return false;
         }
 
-        lock (WriteLockOf(asset.URI))
+        lock (WriteLockOf(asset))
         {
             if (!OverrideWriter.DeleteOwn(this, asset))
             {
                 return false;
             }
 
-            if (asset is SerializableAsset serializable)
+            foreach (var serializable in reverted.OfType<SerializableAsset>())
             {
                 serializable.ReadSaved();
             }
         }
 
-        if (editors?.IsShown(asset.URI) != true)
+        foreach (var each in reverted.Where(each => editors?.IsShown(each.URI) != true))
         {
-            asset.UnloadData();
+            each.UnloadData();
         }
 
-        TellLayerChanged([asset]);
+        TellLayerChanged(reverted);
         if (editors != null)
         {
-            MainThread.Current.Post(() => _ = editors.ShowChangedAssets([asset]));
+            MainThread.Current.Post(() => _ = editors.ShowChangedAssets(reverted));
         }
 
         return true;
+    }
+
+    // What the project's override file of the chunk changes of the assets the chunk's file keeps, none of any other asset
+    private List<IAsset> ResourcesOverridden(IAsset asset)
+    {
+        if (asset is not LevelChunk chunk)
+        {
+            return [];
+        }
+
+        var assets = _project.AssetManager;
+        return _index.Values.SelectMany(overrides => overrides).Where(entry => entry.Layer.IsWritable && entry.Chunk == chunk.URI).Select(entry => entry.Override.Asset)
+            .Where(assets.DoesAssetExist).Select(assets.GetAsset).ToList();
     }
 
     /// <summary>
@@ -1094,7 +1326,7 @@ internal sealed class OverrideStore
             return false;
         }
 
-        lock (WriteLockOf(asset.URI))
+        lock (WriteLockOf(asset))
         {
             if (!OverrideWriter.DropSidecar(this, asset, extension))
             {

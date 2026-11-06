@@ -625,7 +625,7 @@ internal static partial class AssetRelocation
             else if (HasJsonData(asset))
             {
                 var store = OpenedProject!.Overrides;
-                var json = store.DataValuesOf(asset).Count > 0 ? store.EffectiveDataDocument(asset)!.ToString() : AssetLinks.ReadText(dataPath).Text;
+                var json = store.DataValuesOf(asset).Count > 0 ? store.EffectiveDataDocument(asset)!.ToString() : AssetFiles.DataTextOf(asset) ?? string.Empty;
                 uris.UnionWith(AssetLinks.UrisIn(json).Select(uri => new LabURI(uri)));
             }
         }
