@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using TT_Lab.Assets;
 using TT_Lab.Project;
+using TT_Lab.Util;
 
 namespace TT_Lab.Tools.Blender;
 
@@ -54,7 +55,7 @@ internal static class BlendFiles
     /// </summary>
     public static void Forget(Guid project, LabURI model, string blend)
     {
-        Update(model, all => all[project.ToString()] is JsonObject models && models[model.ToString()]?.GetValue<string>() is { } remembered && IsSameFile(remembered, blend)
+        Update(model, all => all[project.ToString()] is JsonObject models && models[model.ToString()]?.GetValue<string>() is { } remembered && RealPaths.IsSameFile(remembered, blend)
                              && models.Remove(model.ToString()));
     }
 
@@ -92,7 +93,7 @@ internal static class BlendFiles
             var changed = false;
             foreach (var (model, remembered) in models.ToList())
             {
-                if (remembered?.GetValue<string>() is { } file && IsSameFile(file, blend))
+                if (remembered?.GetValue<string>() is { } file && RealPaths.IsSameFile(file, blend))
                 {
                     models.Remove(model);
                     changed = true;
@@ -101,41 +102,6 @@ internal static class BlendFiles
 
             return changed;
         });
-    }
-
-    public static bool IsSameFile(string path, string other)
-    {
-        try
-        {
-            return AssetFileStamps.PathComparer.Equals(RealPath(path), RealPath(other));
-        }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            return false;
-        }
-    }
-
-    // The path with its symbolic links followed: a file reached through a link to its folder is that file
-    private static string RealPath(string path)
-    {
-        var full = System.IO.Path.GetFullPath(path);
-        var root = System.IO.Path.GetPathRoot(full) ?? string.Empty;
-        var current = root;
-        foreach (var part in full[root.Length..].Split(System.IO.Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
-        {
-            var next = System.IO.Path.Combine(current, part);
-            try
-            {
-                FileSystemInfo info = Directory.Exists(next) ? new DirectoryInfo(next) : new FileInfo(next);
-                current = info.ResolveLinkTarget(true)?.FullName ?? next;
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                current = next;
-            }
-        }
-
-        return current;
     }
 
     // Read, changed and written with the file kept to itself: every TT Lab of this computer writes it, one after the other

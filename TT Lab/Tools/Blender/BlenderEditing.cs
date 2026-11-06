@@ -136,7 +136,7 @@ internal static class BlenderEditing
 
         // A linked Blender has it open: the model is picked there, a second Blender would save the file over the first's
         if (Locator.Current.GetService<BlenderLinkServer>()?.Sessions.FirstOrDefault(session => session.IsWelcomed && session.BlendPath.Length > 0
-                && BlendFiles.IsSameFile(session.BlendPath, blend)) is { } open)
+                && RealPaths.IsSameFile(session.BlendPath, blend)) is { } open)
         {
             open.Push(new JsonObject { ["type"] = "use_for", ["model"] = asset.FullDataPath, ["asset_type"] = type, ["name"] = asset.Alias });
             Log.WriteLine($"{blend} is open in Blender: its model replaces {asset.Alias} there, when TT Lab can take it");

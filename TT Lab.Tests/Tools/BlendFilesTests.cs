@@ -1,6 +1,7 @@
 using TT_Lab.Assets;
 using TT_Lab.Tests.Support;
 using TT_Lab.Tools.Blender;
+using TT_Lab.Util;
 
 namespace TT_Lab.Tests.Tools;
 
@@ -63,8 +64,8 @@ public sealed class BlendFilesTests : IDisposable
             return;
         }
 
-        Assert.True(BlendFiles.IsSameFile(Path.Combine(linked, "x.blend"), Path.Combine(real, "x.blend")));
-        Assert.False(BlendFiles.IsSameFile(Path.Combine(linked, "y.blend"), Path.Combine(real, "x.blend")));
+        Assert.True(RealPaths.IsSameFile(Path.Combine(linked, "x.blend"), Path.Combine(real, "x.blend")));
+        Assert.False(RealPaths.IsSameFile(Path.Combine(linked, "y.blend"), Path.Combine(real, "x.blend")));
     }
 
     // The blend file has no model of a project any more: none of its models opens it, the other projects' still do
