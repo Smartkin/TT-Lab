@@ -141,12 +141,15 @@ internal static class AssetDeletion
         // Placeholders are made only after the deletion since they could otherwise end up in a deleted folder. A holder kept in the project's
         // overrides (one of the game's assets) gets the project's placeholders, nothing's made in a read-only package
         var placeholders = new HashSet<LabURI>();
-        foreach (var (dependent, required) in again.Placeholders)
+        using (Chunks.ChunkWriteBatch.Begin())
         {
-            var own = required.ToDictionary(uri => uri, uri => PlaceholderAssets.GetOrCreateFor(deletedByUri[uri], dependent));
-            placeholders.UnionWith(own.Keys);
-            dependent.FixDeletedReferences(new DeletedReferenceFixer(deletedAssets, own));
-            dependent.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData | SerializationFlags.FixReferences);
+            foreach (var (dependent, required) in again.Placeholders)
+            {
+                var own = required.ToDictionary(uri => uri, uri => PlaceholderAssets.GetOrCreateFor(deletedByUri[uri], dependent));
+                placeholders.UnionWith(own.Keys);
+                dependent.FixDeletedReferences(new DeletedReferenceFixer(deletedAssets, own));
+                dependent.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData | SerializationFlags.FixReferences);
+            }
         }
 
         foreach (var (holder, materials) in again.Materials)

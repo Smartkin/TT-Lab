@@ -559,6 +559,42 @@ public sealed class ReplaceTests : IDisposable
         return sequence;
     }
 
+    // A chunk's assets written alone was the whole file for each
+    [Fact]
+    public async Task ReplacingALinkOfManyOfAChunksAssetsWritesItsFileOnce()
+    {
+        var target = AddObject("Wumpa");
+        var replacement = AddObject("Apple");
+        var chunk = new LevelChunk(Ps2.URI, "a") { AdditionalPath = "levels/a" };
+        chunk.RegenerateUri();
+        _project.AssetManager.AddAsset(chunk);
+        var instances = Enumerable.Range(0, 6).Select(index =>
+        {
+            var instance = AddInstance($"Instance {index}", "levels/a");
+            ((IAsset)instance).GetData<ObjectInstanceData>().ObjectId = target.URI;
+            return Write(instance);
+        }).ToList();
+        chunk.ChunkResources = [..instances.Select(instance => instance.URI)];
+        Write(chunk);
+        await StartIndex();
+        var plan = await Plan(target, replacement);
+        var writes = 0;
+        AtomicFile.Written = written => writes += written == chunk.MetadataFile ? 1 : 0;
+
+        try
+        {
+            await ReplaceExecutor.RunAsync(plan, plan.Usages);
+        }
+        finally
+        {
+            AtomicFile.Written = null;
+        }
+
+        Assert.Equal(1, writes);
+        Assert.All(instances, instance => Assert.Equal(replacement.URI, ((IAsset)instance).GetData<ObjectInstanceData>().ObjectId));
+        Assert.All(instances, instance => Assert.Contains(replacement.URI, instance.References));
+    }
+
     // A link is left with the reason its field gives (another version's, out of its chunk, a package its holder doesn't depend on, what a
     // chunk lists already), and so is one whose holder has unsaved changes in an editor, a linked Blender's included, whose document isn't let
     // go of with them; a chunk's instance is replaced by its chunk's

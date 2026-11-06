@@ -73,27 +73,43 @@ internal static class ReplaceExecutor
         var wroteFiles = false;
         try
         {
-            foreach (var group in toDo.GroupBy(usage => usage.Holder))
+            // The holders of a chunk's file go into it together, each written alone was the whole file for each. What's in it is theirs once it's
+            // written, they're read again then
+            var written = new List<IAsset>();
+            using (Chunks.ChunkWriteBatch.Begin())
             {
-                BeforeWrite?.Invoke(group.Key);
-                if (LinkHolder.IsFileKey(group.Key))
+                foreach (var group in toDo.GroupBy(usage => usage.Holder))
                 {
-                    WriteFile(project, group.ToList(), journal);
-                    wroteFiles = true;
-                    continue;
-                }
+                    BeforeWrite?.Invoke(group.Key);
+                    if (LinkHolder.IsFileKey(group.Key))
+                    {
+                        WriteFile(project, group.ToList(), journal);
+                        wroteFiles = true;
+                        continue;
+                    }
 
-                var asset = project.AssetManager.GetAsset(new LabURI(group.Key));
-                changed.Add(asset);
-                var written = group.Select(usage => usage.Key).ToHashSet(StringComparer.Ordinal);
-                var remaining = again.Usages.Where(usage => usage.Holder == group.Key && !written.Contains(usage.Key)).ToList();
-                if (OverrideWriter.Takes(asset))
-                {
-                    WriteOverride((SerializableAsset)asset, group.ToList(), journal);
+                    var asset = project.AssetManager.GetAsset(new LabURI(group.Key));
+                    changed.Add(asset);
+                    var replaced = group.Select(usage => usage.Key).ToHashSet(StringComparer.Ordinal);
+                    var remaining = again.Usages.Where(usage => usage.Holder == group.Key && !replaced.Contains(usage.Key)).ToList();
+                    if (OverrideWriter.Takes(asset))
+                    {
+                        WriteOverride((SerializableAsset)asset, group.ToList(), journal);
+                        written.Add(asset);
+                    }
+                    else if (WriteInPlace(project, asset, group.ToList(), remaining, again.Replacement, journal))
+                    {
+                        written.Add(asset);
+                    }
                 }
-                else
+            }
+
+            foreach (var asset in written.OfType<SerializableAsset>())
+            {
+                asset.ReadSaved();
+                if (asset.IsLoaded)
                 {
-                    WriteInPlace(project, asset, group.ToList(), remaining, again.Replacement, journal);
+                    asset.UnloadData();
                 }
             }
         }
@@ -164,8 +180,8 @@ internal static class ReplaceExecutor
 
     // A user's asset, or a game's one legacy mode writes in place: its files written over where the links are (an object's command pack in its
     // data's string), its metadata (its links, a chunk's own values of objects' packs, and its references, which say what its data links to)
-    // written the way saving it writes it and read again into it
-    private static void WriteInPlace(IProject project, IAsset asset, List<ReplaceUsage> usages, List<ReplaceUsage> remaining, LabURI replacement, FileJournal journal)
+    // written the way saving it writes it and read again into it. Whether it's for the batch writing a chunk's file to read it again
+    private static bool WriteInPlace(IProject project, IAsset asset, List<ReplaceUsage> usages, List<ReplaceUsage> remaining, LabURI replacement, FileJournal journal)
     {
         var dataChanged = false;
         // A file's links of each way of writing them apart: an object's data has its links and its command pack's references. The packs' last:
@@ -213,15 +229,9 @@ internal static class ReplaceExecutor
         }
 
         // A chunk's file keeps nothing that links of what it keeps but in its data, its references are worked out of that
-        if (asset is SerializableAsset { IsEmbedded: true } kept)
+        if (asset is SerializableAsset { IsEmbedded: true })
         {
-            kept.ReadSaved();
-            if (asset.IsLoaded)
-            {
-                asset.UnloadData();
-            }
-
-            return;
+            return true;
         }
 
         var metadata = AssetFiles.ParseObject(JsonConvert.SerializeObject(asset, Formatting.Indented));
@@ -248,12 +258,10 @@ internal static class ReplaceExecutor
                 // What it lists is in its file, which keeps the assets it has
                 journal.Overwrite(chunk.MetadataFile);
                 project.ChunkFiles.At(chunk.MetadataFile).SaveChunk(metadata, chunk);
-            }
-            else
-            {
-                journal.WriteText(asset.MetadataFile, after, false);
+                return true;
             }
 
+            journal.WriteText(asset.MetadataFile, after, false);
             if (asset is SerializableAsset serializable)
             {
                 serializable.ReadSaved();
@@ -264,6 +272,8 @@ internal static class ReplaceExecutor
         {
             asset.UnloadData();
         }
+
+        return false;
     }
 
     // What an asset links to (its references, which say what its data links to): what's written is linked, what's written over isn't once
@@ -333,11 +343,6 @@ internal static class ReplaceExecutor
 
         journal.KeepOverrideOf(asset);
         OverrideWriter.SaveEdited(asset, document, bytes);
-        asset.ReadSaved();
-        if (asset.IsLoaded)
-        {
-            asset.UnloadData();
-        }
     }
 
     private static string EditJson(string text, List<ReplaceUsage> usages, Func<string, string> quote)

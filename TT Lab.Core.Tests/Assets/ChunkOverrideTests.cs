@@ -370,6 +370,112 @@ public sealed class ChunkOverrideTests : IDisposable
         Assert.Equal(old, ((IAsset)game).GetData<ObjectInstanceData>().ObjectId);
     }
 
+    // The writes of the file while the work runs
+    private static async Task<int> WritesOf(string path, Func<Task> work)
+    {
+        var writes = 0;
+        AtomicFile.Written = written =>
+        {
+            if (AssetFileStamps.PathComparer.Equals(Path.GetFullPath(written), Path.GetFullPath(path)))
+            {
+                Interlocked.Increment(ref writes);
+            }
+        };
+
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            AtomicFile.Written = null;
+        }
+
+        return writes;
+    }
+
+    // The game's chunk of instances that link to the crate through the chunk's override, the same file holding them all
+    private (LevelChunk Chunk, List<ObjectInstance> Instances, GameObject Crate) ChunkOfInstancesLinkingACrate(int count)
+    {
+        var crate = _project.Add(new GameObject(), "Crate", 0x50, Project.BasePackage);
+        crate.SetData(new GameObjectData(crate) { Name = "CRATE" });
+        var instances = new List<ObjectInstance>();
+        for (var i = 0; i < count; i++)
+        {
+            var instance = _project.Add(new ObjectInstance { Chunk = Beach, AdditionalPath = Beach, LayoutID = 0 }, $"Instance {i}", (UInt32)i, Project.Ps2Package);
+            instance.SetData(new ObjectInstanceData(instance));
+            instances.Add(instance);
+        }
+
+        var chunk = AddBeach([..instances]);
+        _project.WriteRetail();
+        _project.Manager.BuildProjectTree();
+        _project.Manager.WorkableProject = true;
+        using (ChunkWriteBatch.Begin())
+        {
+            foreach (var instance in instances)
+            {
+                ((IAsset)instance).GetData<ObjectInstanceData>().ObjectId = crate.URI;
+                instance.Serialize(SerializationFlags.SaveData | SerializationFlags.FixReferences);
+            }
+        }
+
+        return (chunk, instances, crate);
+    }
+
+    // Each holder of a chunk's override written alone was the whole file for each
+    [Fact]
+    public async Task ReplacingALinkOfManyOfAChunksAssetsWritesItsFileOnce()
+    {
+        var (chunk, instances, crate) = ChunkOfInstancesLinkingACrate(6);
+        var box = _project.Add(new GameObject(), "Box", 0x51, Project.BasePackage);
+        box.SetData(new GameObjectData(box) { Name = "BOX" });
+        box.Serialize(SerializationFlags.SaveData);
+        var index = await ProjectLinks.IndexAsync();
+        await index.HoldersOf([crate.URI]);
+        var plan = await TT_Lab.Assets.Replace.ReplacePlan.MakeAsync(crate.URI, box.URI);
+
+        var writes = await WritesOf(OverridePath(chunk), () => TT_Lab.Assets.Replace.ReplaceExecutor.RunAsync(plan, plan.Usages));
+
+        Assert.Equal(1, writes);
+        Assert.All(instances, instance => Assert.Equal(box.URI, ((IAsset)instance).GetData<ObjectInstanceData>().ObjectId));
+        Assert.All(instances, instance => Assert.Contains(box.URI, instance.References));
+    }
+
+    [Fact]
+    public async Task DeletingWhatManyOfAChunksAssetsLinkToWritesItsFileOnce()
+    {
+        var (chunk, instances, crate) = ChunkOfInstancesLinkingACrate(6);
+        await ProjectLinks.IndexAsync();
+
+        var writes = await WritesOf(OverridePath(chunk), () => AssetDeletion.DeleteAsync(crate));
+
+        Assert.Equal(1, writes);
+        Assert.All(instances, instance => Assert.NotEqual(crate.URI, ((IAsset)instance).GetData<ObjectInstanceData>().ObjectId));
+    }
+
+    [Fact]
+    public async Task TakingOutWhatManyOfAChunksAssetsLinkToWritesItsFileOnce()
+    {
+        var (chunk, instances, _) = ChunkOfInstancesLinkingACrate(6);
+        var target = instances[0];
+        using (ChunkWriteBatch.Begin())
+        {
+            foreach (var instance in instances.Skip(1))
+            {
+                ((IAsset)instance).GetData<ObjectInstanceData>().Instances = [target.URI];
+                instance.Serialize(SerializationFlags.SaveData | SerializationFlags.FixReferences);
+            }
+        }
+
+        await ProjectLinks.IndexAsync();
+
+        var writes = await WritesOf(OverridePath(chunk), () => ChunkTakeOut.TakeOutAsync([target]));
+
+        Assert.Equal(1, writes);
+        Assert.All(instances.Skip(1), instance => Assert.DoesNotContain(target.URI, ((IAsset)instance).GetData<ObjectInstanceData>().Instances));
+    }
+
     // Another flow saving what this batch doesn't, its file written while the batch is on: the batch's write keeps what that one wrote
     [Fact]
     public void ParallelSavesKeepEachOthersEntries()
