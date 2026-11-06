@@ -418,7 +418,7 @@ internal static class ReplaceExecutor
     /// </summary>
     internal static void ReadAgain(IProject project, IEnumerable<IAsset> assets, FileJournal journal)
     {
-        project.Overrides.Refresh(journal.Paths.Where(path => path.EndsWith(OverrideFile.Extension, StringComparison.OrdinalIgnoreCase)));
+        project.Overrides.ReadRewritten(journal.OverrideFiles);
         foreach (var asset in assets.Distinct())
         {
             if (asset is SerializableAsset serializable && AssetFiles.HasMetadata(asset))

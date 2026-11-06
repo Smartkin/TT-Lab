@@ -511,16 +511,20 @@ internal static partial class AssetRelocation
     // written where it went), their data files, scripts, prefabs and build profiles
     private static void Rewrite(MovePlan plan, IReadOnlyList<IAsset> rewritten, FileJournal journal)
     {
-        foreach (var asset in rewritten)
+        // What's saved of a chunk's assets goes into its files once, and before their links are rewritten as text
+        using (Chunks.ChunkWriteBatch.Begin())
         {
-            if (asset is Folder or DiscFile || !AssetLinks.RemapMetadata(asset, plan.Map) && !plan.Moved.ContainsKey(asset))
+            foreach (var asset in rewritten)
             {
-                continue;
-            }
+                if (asset is Folder or DiscFile || !AssetLinks.RemapMetadata(asset, plan.Map) && !plan.Moved.ContainsKey(asset))
+                {
+                    continue;
+                }
 
-            BeforeRewrite?.Invoke(asset.URI.ToString());
-            journal.KeepSaveOf(asset, false);
-            asset.Serialize();
+                BeforeRewrite?.Invoke(asset.URI.ToString());
+                journal.KeepSaveOf(asset, false);
+                asset.Serialize();
+            }
         }
 
         var map = plan.Map.ToDictionary(pair => pair.Key.ToString(), pair => pair.Value.ToString());
@@ -536,6 +540,9 @@ internal static partial class AssetRelocation
             BeforeRewrite?.Invoke(file);
             AssetLinks.RemapFile(file, map, journal);
         }
+
+        // Once they're all rewritten: a chunk's override is many assets', what rewrote it first left the others nothing to change
+        OpenedProject!.Overrides.ReadRewritten(journal.OverrideFiles);
     }
 
     // What moving changes of the project in memory before what links to what moves is written, put back when that fails once the journal put
@@ -596,7 +603,7 @@ internal static partial class AssetRelocation
                 }
             }
 
-            OpenedProject!.Overrides.Refresh(journal.Paths.Where(path => path.EndsWith(OverrideFile.Extension, StringComparison.OrdinalIgnoreCase)));
+            OpenedProject!.Overrides.ReadRewritten(journal.OverrideFiles);
             foreach (var (asset, _, _) in _assets)
             {
                 if (asset.IsLoaded)
@@ -701,7 +708,7 @@ internal static partial class AssetRelocation
 
         if (asset is LevelChunk chunk)
         {
-            if (chunk.KeepsElements && !OverrideWriter.Takes(chunk) && File.Exists(chunk.MetadataFile) && remapped.Add(chunk.MetadataFile))
+            if (chunk.KeepsElements && !OverrideWriter.Takes(chunk) && File.Exists(chunk.MetadataFile) && remapped.Add(Path.GetFullPath(chunk.MetadataFile)))
             {
                 BeforeRewrite?.Invoke(chunk.MetadataFile);
                 AssetLinks.RemapJsonFile(chunk.MetadataFile, map, journal: journal);
@@ -713,16 +720,12 @@ internal static partial class AssetRelocation
         // The game's asset keeps its links to what the project made in the project's override of it and the data file next to it
         if (OverrideWriter.Takes(asset))
         {
-            if (remapped.Add(OverrideStore.UriOfFile(asset).ToString()))
-            {
-                RemapOverride(asset, map, journal);
-            }
-
+            RemapOverride(asset, map, journal, remapped);
             return;
         }
 
         var path = asset.FullDataPath;
-        if (!File.Exists(path) || asset is SerializableAsset { IsEmbedded: true } && !remapped.Add(path))
+        if (!File.Exists(path) || asset is SerializableAsset { IsEmbedded: true } && !remapped.Add(Path.GetFullPath(path)))
         {
             return;
         }
@@ -751,11 +754,11 @@ internal static partial class AssetRelocation
     }
 
     // The project's override of the game's asset as text, what its values link to, and the data file of the override: the game's files are
-    // read-only and have no links to what the project made. The store reads it again and what shows the asset follows
-    private static void RemapOverride(IAsset asset, IReadOnlyDictionary<string, string> map, FileJournal journal)
+    // read-only and have no links to what the project made. A chunk's override is rewritten once for all it holds, the store reads every
+    // override once they're all rewritten and what shows them follows
+    private static void RemapOverride(IAsset asset, IReadOnlyDictionary<string, string> map, FileJournal journal, HashSet<string> remapped)
     {
         var store = OpenedProject!.Overrides;
-        bool changed;
         lock (store.WriteLockOf(asset))
         {
             if (store.ProjectOverrideOf(asset) is not { } own)
@@ -764,23 +767,17 @@ internal static partial class AssetRelocation
                 return;
             }
 
-            BeforeRewrite?.Invoke(own.FilePath);
-            changed = AssetLinks.RemapJsonFile(own.FilePath, map, journal: journal);
+            if (remapped.Add(Path.GetFullPath(own.FilePath)))
+            {
+                BeforeRewrite?.Invoke(own.FilePath);
+                AssetLinks.RemapJsonFile(own.FilePath, map, journal: journal);
+            }
+
             if (own.ReplacementPath is { } replacement && File.Exists(replacement))
             {
-                changed |= IsModelFile(asset) ? AssetLinks.RemapModelFile(replacement, map, journal: journal)
+                _ = IsModelFile(asset) ? AssetLinks.RemapModelFile(replacement, map, journal: journal)
                     : HasJsonData(asset) && AssetLinks.RemapJsonFile(replacement, map, journal: journal);
             }
-
-            if (changed)
-            {
-                store.Refresh([own.FilePath]);
-            }
-        }
-
-        if (changed)
-        {
-            store.TellLayerChanged([asset]);
         }
     }
 

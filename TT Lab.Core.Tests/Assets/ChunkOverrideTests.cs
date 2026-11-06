@@ -1,13 +1,16 @@
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData;
+using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Chunks;
+using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Assets.Overrides;
 using TT_Lab.Project;
+using TT_Lab.Project.Links;
 using TT_Lab.ServiceProviders;
 using TT_Lab.Tests.Support;
 using TT_Lab.Util;
@@ -26,8 +29,25 @@ public sealed class ChunkOverrideTests : IDisposable
     private const string ModId = "smartkin.beach";
 
     private readonly TestProject _project = new(legacy: false);
+    private readonly Func<string, string, IReadOnlyList<string>, Task<int?>> _ask = AssetRelocation.Ask;
+    private string _said = string.Empty;
 
-    public void Dispose() => _project.Dispose();
+    public ChunkOverrideTests()
+    {
+        AssetRelocation.Ask = (title, message, answers) =>
+        {
+            _said += $"{title}: {message}\n";
+            return Task.FromResult<int?>(answers.Count == 0 ? null : 0);
+        };
+    }
+
+    public void Dispose()
+    {
+        AssetRelocation.Ask = _ask;
+        AssetRelocation.BeforeRewrite = null;
+        LinkIndex.Current?.Stop();
+        _project.Dispose();
+    }
 
     private TT_Lab.Project.Project Project => _project.Project;
 
@@ -237,6 +257,117 @@ public sealed class ChunkOverrideTests : IDisposable
         var entry = OverrideFile.Read(OverridePath(chunk)).Resources[first.URI.ToString()];
         Assert.Contains("AssetData.Coords.X", entry.Delta.Set.Keys);
         Assert.Equal("Moved", (string?)entry.Delta.Set["Alias"]);
+    }
+
+    // A game's chunk, an instance of it the project pointed at a crate of its own and one the project added linking the crate: one file, both links
+    private (ObjectInstance Game, ObjectInstance Added, GameObject Crate, Folder Moved) ChunkLinkingACrate()
+    {
+        var crate = _project.Add(new GameObject(), "Crate", 0x50, Project.BasePackage);
+        crate.SetData(new GameObjectData(crate) { Name = "CRATE" });
+        var game = _project.Add(new ObjectInstance { Chunk = Beach, AdditionalPath = Beach, LayoutID = 0 }, "Instance 0", 0, Project.Ps2Package);
+        game.SetData(new ObjectInstanceData(game));
+        var chunk = AddBeach(game);
+        _project.WriteRetail();
+        Directory.CreateDirectory(Path.Combine(ProjectLayer, "Crates"));
+        Directory.CreateDirectory(Path.Combine(ProjectLayer, "Moved"));
+        _project.Manager.BuildProjectTree();
+        _project.Manager.WorkableProject = true;
+        ((IAsset)game).GetData<ObjectInstanceData>().ObjectId = crate.URI;
+        game.Save();
+        var added = (ObjectInstance)AssetFactory.CreateAsset(typeof(ObjectInstance), chunk.GetChunkFolder(), "Added", string.Empty,
+            TwinIdGeneratorServiceProvider.GetGeneratorForChunk(typeof(ObjectInstance), chunk, Enums.Layouts.LAYER_1), asset =>
+            {
+                var instance = (ObjectInstance)asset;
+                instance.Chunk = chunk.AdditionalPath!;
+                instance.AdditionalPath = chunk.AdditionalPath;
+                instance.RegenerateLinks();
+                asset.SetData(new ObjectInstanceData(asset) { ObjectId = crate.URI });
+                return AssetCreationStatus.Success;
+            }, Enums.Layouts.LAYER_1)!;
+        chunk.ChunkResources.Add(added.URI);
+        chunk.Save();
+        added.Serialize(SerializationFlags.SaveData | SerializationFlags.FixReferences);
+        return (game, added, crate, _project.GetFolder(Project.BasePackage, "Moved"));
+    }
+
+    private void CheckAllLinkTo(ObjectInstance game, ObjectInstance added, LabURI crate, string file)
+    {
+        Assert.Contains(crate.ToString(), Store.AddedOf(added.URI)!.Element.Data!.ToString());
+        Assert.Equal(crate, ((IAsset)added).GetData<ObjectInstanceData>().ObjectId);
+        Assert.Equal(crate, ((IAsset)game).GetData<ObjectInstanceData>().ObjectId);
+        Assert.Contains(crate, added.References);
+
+        // Saved again it keeps the link
+        added.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData | SerializationFlags.FixReferences);
+        game.Serialize(SerializationFlags.SaveData | SerializationFlags.PreserveData);
+        var text = File.ReadAllText(file);
+        Assert.Contains(crate.ToString(), text);
+        Assert.DoesNotContain("res://Test/GameObject/Crate", text);
+
+        var opened = _project.Reopen();
+        foreach (var instance in new IAsset[] { game, added })
+        {
+            var link = ((IAsset)opened.AssetManager.GetAsset(instance.URI)).GetData<ObjectInstanceData>().ObjectId;
+            Assert.Equal(crate, link);
+            Assert.True(opened.AssetManager.DoesAssetExist(link));
+        }
+    }
+
+    // A chunk's override rewritten as text by a move: the store and what reads it follow, whichever of what it holds was remapped first
+    [Fact]
+    public async Task WhatAChunksOverrideLinksFollowsAMove()
+    {
+        var (game, added, crate, moved) = ChunkLinkingACrate();
+        var file = added.MetadataFile;
+
+        Assert.True(await AssetRelocation.MoveAsync(crate, moved), _said);
+
+        Assert.Equal("res://Test/Moved/Crate", crate.URI.ToString());
+        CheckAllLinkTo(game, added, crate.URI, file);
+    }
+
+    [Fact]
+    public async Task WhatAChunksOverrideLinksFollowsARenamedFolder()
+    {
+        var (game, added, crate, moved) = ChunkLinkingACrate();
+        Assert.True(await AssetRelocation.MoveAsync(crate, _project.GetFolder(Project.BasePackage, "Crates")), _said);
+        var file = added.MetadataFile;
+
+        Assert.True(await AssetRelocation.RenameAsync(_project.GetFolder(Project.BasePackage, "Crates"), "Boxes"), _said);
+
+        Assert.Equal("res://Test/Boxes/Crate", crate.URI.ToString());
+        CheckAllLinkTo(game, added, crate.URI, file);
+        _ = moved;
+    }
+
+    // A move failing once the override was rewritten: the journal puts the file back, the store has what's in it
+    [Fact]
+    public async Task AFailedMoveLeavesTheStoreWithWhatsPutBack()
+    {
+        var (game, added, crate, moved) = ChunkLinkingACrate();
+        var old = crate.URI;
+        var file = added.MetadataFile;
+        var written = File.ReadAllText(file);
+        Directory.CreateDirectory(Path.Combine(Project.ProjectPath, "prefabs"));
+        var prefab = Path.Combine(Project.ProjectPath, "prefabs", "Crate.json");
+        File.WriteAllText(prefab, $$"""{ "Data": { "ObjectId": { "_uri": "{{old}}" } } }""");
+        AssetRelocation.BeforeRewrite = rewritten =>
+        {
+            if (rewritten == prefab)
+            {
+                Assert.Contains("res://Test/Moved/Crate", File.ReadAllText(file));
+                throw new IOException("The disk is full");
+            }
+        };
+
+        Assert.False(await AssetRelocation.MoveAsync(crate, moved));
+
+        Assert.Contains("The disk is full", _said);
+        Assert.Equal(written, File.ReadAllText(file));
+        Assert.Equal(old, crate.URI);
+        Assert.Contains(old.ToString(), Store.AddedOf(added.URI)!.Element.Data!.ToString());
+        Assert.Equal(old, ((IAsset)added).GetData<ObjectInstanceData>().ObjectId);
+        Assert.Equal(old, ((IAsset)game).GetData<ObjectInstanceData>().ObjectId);
     }
 
     // Another flow saving what this batch doesn't, its file written while the batch is on: the batch's write keeps what that one wrote

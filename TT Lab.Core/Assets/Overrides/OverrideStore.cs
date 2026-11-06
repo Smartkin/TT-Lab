@@ -1133,13 +1133,18 @@ internal sealed class OverrideStore
     public IReadOnlyCollection<IAsset> OnFilesChanged(IEnumerable<string> paths)
     {
         var overrides = paths.Where(path => path.EndsWith(OverrideFile.Extension, StringComparison.OrdinalIgnoreCase) && !AssetFileStamps.IsAsRecorded(path)).ToList();
-        if (overrides.Count == 0)
-        {
-            return [];
-        }
+        return overrides.Count == 0 ? [] : ReadRewritten(overrides);
+    }
 
+    /// <summary>
+    /// Takes override files written as text past the store (a move's links, a journal taken back, another program): the files read again,
+    /// what they added and lost followed, the metadata of the assets that changed read again in place with the layers below and their data
+    /// let go of unless an editor shows them, and <see cref="LayerChanged"/> told. The assets whose layers changed
+    /// </summary>
+    internal IReadOnlyCollection<IAsset> ReadRewritten(IReadOnlyCollection<string> files)
+    {
         var assets = _project.AssetManager;
-        var refreshed = Refresh(overrides);
+        var refreshed = Refresh(files);
         var editors = EditorHost.Current;
         FollowAdditions(refreshed, editors);
         var changed = refreshed.Where(assets.DoesAssetExist).Select(assets.GetAsset).Where(asset => !asset.IsInternal).ToList();

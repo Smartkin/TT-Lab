@@ -327,6 +327,11 @@ internal sealed class FileJournal
     }
 
     /// <summary>
+    /// The override files it wrote, made or moved: what's read again once it's done or taken back (<see cref="OverrideStore.ReadRewritten"/>)
+    /// </summary>
+    public IReadOnlyCollection<string> OverrideFiles => Paths.Where(path => path.EndsWith(OverrideFile.Extension, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    /// <summary>
     /// Every file and folder the journal knows of: what was written, made and moved
     /// </summary>
     public IEnumerable<string> Paths => _overwritten.Select(written => written.Path).Concat(_createdFiles).Concat(_moves.SelectMany(move => new[] { move.From, move.To }))
