@@ -24,13 +24,15 @@ parts a copy of their own.
 What TT Lab makes of a material or picture made in Blender knows it by its Blender ID, given in the undo step that makes it: undo and redo
 bring it back with its ID, which finds the URI TT Lab gave it (link_sync._undone), and TT Lab answers a material it made of the ID again
 with that one. Given when the link first sent it, the steps before had none: undone to one of them, the material was sent as a new one and
-TT Lab made another material of it."""
+TT Lab made another material of it. A material of Blender's New button gets its ID a step after it's made: undone to that step it has none,
+it gets the same one again (material_settings.give_id) and what the timer gives it then is no undo step, which took the steps to redo and
+brought every further undo back to the same step."""
 
 import os
 import typing
-import uuid
 
 import bpy
+from bpy.app.handlers import persistent
 
 from . import gs_material
 from . import material_settings
@@ -84,8 +86,8 @@ def make_twin_tech(material: bpy.types.Material, skin: bool, root: typing.Option
     image = picture_of(material)
     material_settings.load(material, gs_material.new_material(material.name, skin=skin, textured=image is not None, blended=is_blended(material),
                                                                global_package=_global_package(root)))
-    if not material.get(tlm_blender.URI_PROPERTY) and not material.get(tlm_blender.BLENDER_ID_PROPERTY):
-        material[tlm_blender.BLENDER_ID_PROPERTY] = uuid.uuid4().hex
+    if not material.get(tlm_blender.URI_PROPERTY):
+        material_settings.give_id(material)
 
     if image is not None:
         material_settings.picture_identity(image, assign=True)
@@ -337,7 +339,7 @@ def as_made_in_blender(material: bpy.types.Material) -> None:
         if key in material:
             del material[key]
 
-    material[tlm_blender.BLENDER_ID_PROPERTY] = uuid.uuid4().hex
+    material_settings.give_own_id(material)
     if material_settings.is_managed(material):
         material_settings.settings_of(material).known = False
 
@@ -446,6 +448,16 @@ def split_rigid(material: bpy.types.Material, root: typing.Optional[bpy.types.Ob
 
 # The scene's changes (checks.note_change) the timer looked at last
 _looked_at = [-1]
+# Whether undo or redo came since the timer looked last
+_after_undo = [False]
+
+
+@persistent
+def _note_undo(*_: typing.Any) -> None:
+    from . import checks
+
+    _after_undo[0] = True
+    checks.note_change()
 
 
 def _roots() -> typing.List[bpy.types.Object]:
@@ -474,13 +486,15 @@ def _make_new_materials_twin_tech() -> float:
         return 1.0
 
     _looked_at[0] = checks._changes[0]
+    undone = _after_undo[0]
+    _after_undo[0] = False
     copies = split_copies()
     roots = _roots()
     made = [material for root in roots for material in make_drawn_twin_tech(root)]
     _give_vertex_colors(made)
     pictured = [material for material, _ in {name: entry for root in roots for name, entry in _drawn(root).items()}.values()
                 if material_settings.take_node_pictures(material)]
-    if made or copies or pictured:
+    if (made or copies or pictured) and not undone:
         with bpy.context.temp_override(window=windows[0]):
             bpy.ops.ed.undo_push(message="Twin Tech settings for %s" % ", ".join(material.name for material in copies + made + pictured))
 
@@ -491,7 +505,15 @@ def register():
     if not bpy.app.timers.is_registered(_make_new_materials_twin_tech):
         bpy.app.timers.register(_make_new_materials_twin_tech, first_interval=1.0, persistent=True)
 
+    for handlers in (bpy.app.handlers.undo_post, bpy.app.handlers.redo_post):
+        if _note_undo not in handlers:
+            handlers.append(_note_undo)
+
 
 def unregister():
     if bpy.app.timers.is_registered(_make_new_materials_twin_tech):
         bpy.app.timers.unregister(_make_new_materials_twin_tech)
+
+    for handlers in (bpy.app.handlers.undo_post, bpy.app.handlers.redo_post):
+        if _note_undo in handlers:
+            handlers.remove(_note_undo)

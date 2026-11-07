@@ -44,6 +44,9 @@ from . import tlm_blender
 
 # How long a material has to stay unchanged before what changed is sent, and how often the scene looks for TT Lab
 QUIET = 0.3
+# The modes what changed of materials goes to TT Lab from, what comes from TT Lab waits for Object Mode. Not the painting ones: a picture
+# changing with every stroke would be read again and again
+SENDS_IN = ("OBJECT", "EDIT", "POSE")
 LOOK_EVERY = 3.0
 # On the scene, the blend file's UUID TT Lab knows it by
 BLEND_PROPERTY = "ttt_blend_uuid"
@@ -586,12 +589,12 @@ def _identify_drawn(root: bpy.types.Object) -> None:
         if not material_settings.is_managed(material):
             continue
 
-        if not material.get(tlm_blender.URI_PROPERTY) and not material.get(tlm_blender.BLENDER_ID_PROPERTY):
-            material[tlm_blender.BLENDER_ID_PROPERTY] = uuid.uuid4().hex
+        if not material.get(tlm_blender.URI_PROPERTY):
+            material_settings.give_id(material)
 
         for item in material_settings.settings_of(material).shaders:
-            if item.image is not None and not item.image.get(material_settings.TEXTURE_URI_PROPERTY) and not item.image.get(material_settings.IMAGE_ID_PROPERTY):
-                item.image[material_settings.IMAGE_ID_PROPERTY] = uuid.uuid4().hex
+            if item.image is not None and not item.image.get(material_settings.TEXTURE_URI_PROPERTY):
+                material_settings.give_id(item.image)
 
 
 def _held_paths() -> typing.List[str]:
@@ -725,13 +728,13 @@ def _tell(level: str, text: str) -> None:
 
 # Taking what TT Lab tells
 
-def _idle() -> bool:
+def _idle(modes: typing.Tuple[str, ...] = ("OBJECT",)) -> bool:
     window = bpy.context.window_manager.windows[0] if bpy.context.window_manager and bpy.context.window_manager.windows else None
     if window is not None and len(getattr(window, "modal_operators", [])) > 0:
         return False
 
     active = bpy.context.view_layer.objects.active if bpy.context.view_layer is not None else None
-    return active is None or active.mode == "OBJECT"
+    return active is None or active.mode in modes
 
 
 def _undo_push(message: str) -> None:
@@ -1109,19 +1112,17 @@ def _make_material(link: Link, material: bpy.types.Material, root: bpy.types.Obj
     if material.name in link.making or _make_pictures(link, material, root):
         return
 
-    if not material.get(tlm_blender.BLENDER_ID_PROPERTY):
-        material[tlm_blender.BLENDER_ID_PROPERTY] = uuid.uuid4().hex
-
+    blender_id = material_settings.give_id(material)
     files: typing.List[bpy.types.Image] = []
     shown = material_settings.shown(material, files, lambda image: False)
     data, _, _ = gs_material.changes(material_settings.base_of(material), shown, False)
     entry_images = [{"name": image.name, "blender_id": image.get(material_settings.IMAGE_ID_PROPERTY, ""), "uri": image.get(material_settings.TEXTURE_URI_PROPERTY, "")}
                     for image in files]
     link.making.add(material.name)
-    link.client.send({"type": "create_material", "owner": link.models.get(root.name, ""), "blender_id": material[tlm_blender.BLENDER_ID_PROPERTY],
-                      "name": material.name, "data": data, "images": entry_images},
-                     answered=lambda header, payload, name=material.name, blender_id=material[tlm_blender.BLENDER_ID_PROPERTY]:
-                     _material_made(link, name, blender_id, header, data, shown))
+    held = sorted({other[tlm_blender.URI_PROPERTY] for other in bpy.data.materials if other.get(tlm_blender.URI_PROPERTY)})
+    link.client.send({"type": "create_material", "owner": link.models.get(root.name, ""), "blender_id": blender_id, "name": material.name, "data": data,
+                      "images": entry_images, "held": held},
+                     answered=lambda header, payload, name=material.name, blender_id=blender_id: _material_made(link, name, blender_id, header, data, shown))
 
 
 def _material_made(link: Link, name: str, blender_id: str, header: typing.Dict[str, typing.Any], data: typing.Dict[str, typing.Any],
@@ -1154,14 +1155,11 @@ def _make_picture(link: Link, image: bpy.types.Image, root: bpy.types.Object) ->
         _tell("WARNING", "The picture %s can't be read (%s): what draws it is made without it until it can" % (image.name, image.filepath or "it has no file"))
         return
 
-    if not image.get(material_settings.IMAGE_ID_PROPERTY):
-        image[material_settings.IMAGE_ID_PROPERTY] = uuid.uuid4().hex
-
+    blender_id = material_settings.give_id(image)
     link.making.add(image.name)
     digest = hashlib.sha256(png).hexdigest()
-    link.client.send({"type": "create_picture", "owner": link.models.get(root.name, ""), "blender_id": image[material_settings.IMAGE_ID_PROPERTY], "name": image.name},
-                     png, answered=lambda header, payload, name=image.name, blender_id=image[material_settings.IMAGE_ID_PROPERTY]:
-                     _picture_made(link, name, blender_id, header, digest))
+    link.client.send({"type": "create_picture", "owner": link.models.get(root.name, ""), "blender_id": blender_id, "name": image.name},
+                     png, answered=lambda header, payload, name=image.name, blender_id=blender_id: _picture_made(link, name, blender_id, header, digest))
 
 
 def _picture_made(link: Link, name: str, blender_id: str, header: typing.Dict[str, typing.Any], digest: str) -> None:
@@ -1226,6 +1224,12 @@ def _send_renames(link: Link, drawn: typing.List[typing.Tuple[bpy.types.Material
             continue
 
         if not block.name.isascii():
+            continue
+
+        # A copy has the URI of what it was copied from until it's split off (materials.split_copies): the one of the name TT Lab knows is it
+        material = isinstance(block, bpy.types.Material)
+        named = (bpy.data.materials if material else bpy.data.images).get(known)
+        if named is not None and named.get(tlm_blender.URI_PROPERTY if material else material_settings.TEXTURE_URI_PROPERTY) == uri:
             continue
 
         link.names[uri] = block.name
@@ -1341,8 +1345,10 @@ def tick() -> float:
                 _tell("ERROR", "%s replaced %s in TT Lab, but: %s (%s), the system console has the details" % (root_name, name, error, type(error).__name__))
 
     for link in _links.values():
-        if link.welcomed and not link.client.closed and _idle():
+        if link.welcomed and not link.client.closed and _idle(SENDS_IN):
             _send_changes(link)
+
+        if link.welcomed and not link.client.closed and _idle():
             try:
                 _replace_models(link)
             except Exception:  # noqa: BLE001 - a model failing never ends the timer

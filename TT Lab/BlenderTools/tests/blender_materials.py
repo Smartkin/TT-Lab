@@ -176,6 +176,8 @@ def check_import_and_sync(directory):
     lit.blending = True
     gloss.alpha_reference = 50
     settings.game_name = "FUR"
+    check(material.name == "FUR", "the Game Name left the material named %s" % material.name)
+    material.name = "Crash Fur"
     entry = export(root, model)[0]
     check(entry.get("changed") == [["Name"], ["Shaders", 0, "ABlending"], ["Shaders", 1, "AlphaValueToBeComparedTo"]], "what Blender changed is %s" % entry.get("changed"))
     data = entry["data"]
@@ -284,6 +286,7 @@ def check_animation(directory, fixture=None):
     picture.pixels = [1.0, 0.0, 0.0, 1.0] * 16
     material_settings.settings_of(material).shaders[0].image = picture
     material_settings.settings_of(material).game_name = "FUR"
+    material.name = "Crash Fur"
     file_path = fixture or path
     entry = export(root, file_path)[0]
     check(entry["data"]["Shaders"][0]["Image"] == 0 and entry["images"][0]["name"] == "Painted", "the painted picture isn't in the file")

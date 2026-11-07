@@ -188,7 +188,7 @@ public sealed class TlmMaterials(TlmFile file, IAsset? owner = null)
         // Made in Blender, or made of Blender's and deleted in TT Lab since
         if (blenderId != null || string.IsNullOrEmpty(text))
         {
-            var found = blenderId == null ? null : BlenderAssets.FindMaterial(owner, blenderId, use, !dry);
+            var found = blenderId == null ? null : BlenderAssets.FindMaterial(owner, blenderId, use, !dry) ?? BlenderAssets.FindLeftOver(owner, name, blenderId, use, UrisInFile(), !dry);
             if (found != null)
             {
                 if (!dry && Brings(entry) && _taken.Add(found.URI))
@@ -204,6 +204,11 @@ public sealed class TlmMaterials(TlmFile file, IAsset? owner = null)
 
         Log.WriteLine($"The project has no material {text}, {owner.Name} draws it with a plain one", Log.LogType.Warning);
         return CreatePlaceholder(owner, name, use);
+    }
+
+    private HashSet<LabURI> UrisInFile()
+    {
+        return file.Materials.OfType<JsonObject>().Select(entry => entry.GetString("uri")).Where(uri => !string.IsNullOrEmpty(uri)).Select(uri => new LabURI(uri!)).ToHashSet();
     }
 
     // The settings or pictures a material of the file brings from Blender

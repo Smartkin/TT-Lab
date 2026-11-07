@@ -40,7 +40,7 @@ an answer, `re`, the `id` of the message it answers. An answer that failed is `{
 | `get_picture` | `uri` | | `picture`: `name` (the texture's), the PNG as the payload |
 | `create_picture` | `owner` (the model's URI), `blender_id`, `name` | PNG | `created`: `uri`. The model's picture of the Blender ID when it has one already, which takes the PNG |
 | `update_picture` | `uri` | PNG | `ok` |
-| `create_material` | `owner`, `blender_id`, `name`, `data`, `images` (like TLM.md's, `blender_id` and `uri` without `png`) | | `created`: `uri`. The model's material of the Blender ID when it has one already, which takes the data |
+| `create_material` | `owner`, `blender_id`, `name`, `data`, `images` (like TLM.md's, `blender_id` and `uri` without `png`), `held` (the URIs of the materials the blend file has) | | `created`: `uri`. The model's material of the Blender ID when it has one already, which takes the data, else its material of the name and kind that isn't among `held` and nothing else draws (left behind by an undo or a material deleted in Blender), which takes the Blender ID too |
 | `update_material` | `uri`, `data`, `changed`, `shader_sources`, `images` (TLM.md) | | `ok` |
 | `rename` | `uri`, `name` (plain ASCII, a picture's without its file's extension) | | `ok`: `uri` |
 | `check_model` | `uri` | model file | `checked`: `problems` (`text`, `refused`, `objects`) |
@@ -62,6 +62,10 @@ materials by their URIs (TT Lab has them as Blender shows them), only one the li
 (TLM.md). What `link_model` says is `missing` (deleted in TT Lab while Blender was closed, another project's) Blender makes again, the
 model's own. `drop` (the blend file closed without saving) takes back what Blender made or changed since it was saved: the materials and
 pictures it made go, the ones it changed lose its steps since anyone else's (see below). A closed socket without `drop` does the same.
+
+What Blender changes of materials goes to TT Lab from Object, Edit and Pose Mode (`SENDS_IN`, not the painting modes, where pictures keep
+changing), what TT Lab sends waits for Object Mode. The Twin Tech Material panel's Game Name renames Blender's material, which `rename` makes
+the asset's name (a name Blender has already gets its number there, the Game Name stays).
 
 What Blender makes is the project's at once (in the project tree, marked as Blender's), unsaved: it has no files until `save`. What it
 changes goes into the asset's document as a step of its history, "From Blender: ..." (the asset's tab once it loaded, else a document of
@@ -153,5 +157,10 @@ Each material and image keeps its URI, its Blender ID and the snapshot of what T
 image's `ttt_png_confirmed`). One made in Blender gets its Blender ID in the undo step making it (a copy made a model's own, a material
 made Twin Tech, a picture given to a shader): undo and redo bring it back with it, the URI TT Lab gave the ID is put back (what TT Lab
 answered isn't in Blender's undo), and `create_material` or `create_picture` of it again gets the one TT Lab made. Given when it was first
-sent, the steps before had none, and undoing to one of them made TT Lab make another material of it. Linking again merges three ways with the snapshot as the base: what Blender changed since goes to TT Lab,
+sent, the steps before had none, and undoing to one of them made TT Lab make another material of it. A material of Blender's New button
+has no ID in the step making it, it gets it a moment after (the timer's own step): undone to that step it gets the same one again, by its
+`session_uid`, which undo keeps (`material_settings.give_id`), and what the timer gives it after an undo is no step of its own, which took
+the steps to redo and brought every further undo back to the same step. A material Blender no longer has is its model's still (undone
+past the New button, deleted in Blender): a new one of its name is that one (`create_material`'s `held`), not one numbered next to it.
+Linking again merges three ways with the snapshot as the base: what Blender changed since goes to TT Lab,
 what TT Lab changed comes into Blender.

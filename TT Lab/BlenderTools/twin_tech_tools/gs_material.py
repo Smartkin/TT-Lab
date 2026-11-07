@@ -366,7 +366,7 @@ def uri_of(value: typing.Any) -> str:
 
 
 MATERIAL_FIELDS = [
-    Field("Name", "game_name", "text", "Game Name", "The material's name in the game's files (ASCII)"),
+    Field("Name", "game_name", "text", "Game Name", "The material's name in the game's files (ASCII). Blender's material and TT Lab's asset take it too"),
     Field("DmaChainIndex", "render_bucket", "bucket", "Render Bucket",
           "Which of the game's 28 render buckets the material's draws go into, drawn in bucket order: 0 skydomes, 2 opaque scenery and "
           "objects, 3 opaque global objects, 6-19 alpha-blended (later ones draw over earlier ones), 22 particles, 24 the UI, 26 fonts. "
