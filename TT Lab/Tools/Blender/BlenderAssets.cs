@@ -458,10 +458,11 @@ public static class BlenderAssets
     /// The name of a new asset of Blender's: a picture's without its file's extension, plain ASCII, the package's assets of the kind having
     /// no other of the name in any case (the files of two named apart only by case are the same file on Windows)
     /// </summary>
-    public static string UniqueName<T>(LabURI package, string name, bool picture = false) where T : IAsset
+    public static string UniqueName<T>(LabURI package, string name, bool picture = false, IAsset? renamed = null) where T : IAsset
     {
         var cleaned = CleanedName(name, picture);
-        var taken = AssetManager.Get().GetAllAssetsOf<T>().Where(asset => asset.Package == package).Select(asset => asset.InvariantName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var taken = AssetManager.Get().GetAllAssetsOf<T>().Where(asset => asset.Package == package && !ReferenceEquals(asset, renamed)).Select(asset => asset.InvariantName)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var candidate = cleaned;
         for (var number = 2; taken.Contains(candidate); number++)
         {
@@ -469,6 +470,84 @@ public static class BlenderAssets
         }
 
         return candidate;
+    }
+
+    /// <summary>
+    /// A material made in Blender that has no file yet is named after its new name in its URI too (its file's name once it's saved), while
+    /// nothing but Blender links to it. The URI it had, none when it keeps it
+    /// </summary>
+    public static LabURI? TakeNameForFile(IAsset asset)
+    {
+        if (asset is not Material { IsUnsaved: true, IsInternal: false } material || !string.IsNullOrEmpty(material.Variation) || !IsMadeInBlender(asset))
+        {
+            return null;
+        }
+
+        var name = UniqueName<Material>(asset.Package, asset.Alias, renamed: asset);
+        if (name == material.InvariantName || IsLinkedTo(asset))
+        {
+            return null;
+        }
+
+        var assetManager = AssetManager.Get();
+        var from = asset.URI;
+        var listing = AssetRelocation.FolderListing(asset);
+        var was = material.InvariantName;
+        material.InvariantName = name;
+        asset.RegenerateLinks();
+        var to = asset.URI;
+        asset.URI = from;
+        if (to.ToString() != $"{from.ToString()[..from.ToString().LastIndexOf('/')]}/{name}" || assetManager.DoesAssetExist(to))
+        {
+            // Its type would put it elsewhere than it is: it stays where it is
+            material.InvariantName = was;
+            return null;
+        }
+
+        assetManager.RemoveAsset(asset);
+        asset.URI = to;
+        assetManager.AddAsset(to, asset);
+        if (listing != null)
+        {
+            listing.Children[listing.Children.IndexOf(from)] = to;
+        }
+
+        LinkedDocuments.Moved(from, to);
+        Locator.Current.GetService<EditorsViewModel>()?.FollowRecentlyClosed(new Dictionary<LabURI, LabURI> { [from] = to });
+        Log.WriteLine($"{asset.Alias} made in Blender is at {to} now, it has no file yet");
+        return from;
+    }
+
+    // What links to an asset of Blender's that has no file yet besides Blender: what assets keep in themselves (not the folder listing it),
+    // the file of the model it was made for (a sync wrote the model and didn't get to save it) and the open documents' steps (a model
+    // Blender wrote while the document had unsaved changes)
+    private static bool IsLinkedTo(IAsset asset)
+    {
+        var assetManager = AssetManager.Get();
+        if (assetManager.GetAssets().Any(other => other != asset && !other.IsInternal && other is not (Folder or Package or DiscFile)
+                                                  && AssetLinks.MetadataLinks(other).Contains(asset.URI)))
+        {
+            return true;
+        }
+
+        var owner = new LabURI(asset.Parameters[OwnerParameter]!.ToString()!);
+        if (assetManager.DoesAssetExist(owner))
+        {
+            try
+            {
+                var path = assetManager.GetAsset(owner).FullDataPath;
+                if (AssetLinks.IsModelFile(path) && File.Exists(path) && AssetLinks.UrisInModelFile(path).Contains(asset.URI.ToString()))
+                {
+                    return true;
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return true;
+            }
+        }
+
+        return UndoHistory.KeepsLinkTo(asset.URI);
     }
 
     private static string CleanedName(string name, bool picture)

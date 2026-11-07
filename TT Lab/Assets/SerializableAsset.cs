@@ -141,6 +141,10 @@ public abstract class SerializableAsset : IAsset
     // Made in TT Lab and not written yet, like an instance placed in a chunk before the chunk gets saved: the project tree keeps it
     // while it has no file
     public bool IsUnsaved { get; internal set; }
+
+    // Made in Blender and not written yet (Blender's file saved or synced writes it): the project has it for the link, the tree, Open Asset and
+    // the link browsers don't show it until then
+    public bool IsHiddenUntilSaved { get; internal set; }
     public List<LabURI> References { get; set; } = [];
     public String Variation { get; set; }
 
@@ -324,6 +328,32 @@ public abstract class SerializableAsset : IAsset
         }
 
         IsUnsaved = false;
+        if (IsHiddenUntilSaved)
+        {
+            IsHiddenUntilSaved = false;
+            ShowInTree();
+        }
+    }
+
+    // In the folder listing it, whose row builds its rows of the folder's list once it's made
+    private void ShowInTree()
+    {
+        void Show()
+        {
+            if (AssetManager.Get().GetAllAssetsOf<Folder>().FirstOrDefault(folder => folder.Children.Contains(URI)) is { } listing)
+            {
+                listing.GetResourceTreeElement().AddNewChild(GetResourceTreeElement());
+            }
+        }
+
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            Show();
+        }
+        else
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(Show);
+        }
     }
 
     public virtual void Deserialize(String json)

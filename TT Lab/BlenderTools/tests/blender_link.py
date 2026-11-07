@@ -281,6 +281,59 @@ def the_game_name_renames_the_material(fake, root_name):
     slot.material = before
 
 
+def renaming_names_the_game_and_the_file(fake, root_name):
+    """A material renamed in Blender gives the game's name its name, and TT Lab names the file of one it made after it while it has none:
+    the URI ends in the new name, what's sent of it then goes there. Undone and redone, TT Lab follows; a copy keeps the game's name."""
+    def skin():
+        return next(child for child in tlm_blender._descendants(bpy.data.objects[root_name]) if tlm_blender.role_of(child) == "skin")
+
+    def uri_of(name):
+        return "res://%s/Material/%s" % (PACKAGE, name)
+
+    def renamed(uri, name):
+        return any(header["uri"] == uri and header["name"] == name for header, _ in fake.of("rename"))
+
+    slot = skin().material_slots[0]
+    before = slot.material
+    material = bpy.data.materials.new("Material")
+    name = material.name
+    slot.material = material
+    materials.make_drawn_twin_tech(bpy.data.objects[root_name])
+    check(tick_until(lambda: material.get(tlm_blender.URI_PROPERTY) == uri_of(name)), "TT Lab didn't make %s" % name)
+    settings = material_settings.settings_of(material)
+    check(tick_until(lambda: settings.blender_name == name), "the material's name wasn't looked at")
+    bpy.ops.ed.undo_push(message="Made")
+
+    material.name = "another_name"
+    bpy.ops.ed.undo_push(message="Renamed")
+    check(tick_until(lambda: settings.game_name == "another_name"), "the rename left the Game Name %s" % settings.game_name)
+    check(tick_until(lambda: material.get(tlm_blender.URI_PROPERTY) == uri_of("another_name")), "the URI stayed %s" % material.get(tlm_blender.URI_PROPERTY))
+    link = link_sync.link_of(bpy.data.objects[root_name])
+    check(link.names.get(uri_of("another_name")) == "another_name" and uri_of(name) not in link.names, "the link knows %s" % link.names)
+    check(tick_until(lambda: any(header["data"].get("Name") == "another_name" for header, _ in fake.of("update_material"))), "the Game Name wasn't sent")
+    asked = [header["type"] for header, _ in fake.received]
+    after = [header for header, _ in fake.received[len(asked) - asked[::-1].index("rename"):] if header["type"] == "update_material"]
+    check(all(header["uri"] != uri_of(name) for header in after), "what was sent after the rename went to the old URI")
+
+    # Undone, the material has the URI it had before TT Lab's answer: it's the one TT Lab has at the new URI, which follows the old name
+    bpy.ops.ed.undo()
+    material = bpy.data.materials[name]
+    check(tick_until(lambda: renamed(uri_of("another_name"), name)), "undo's name wasn't sent for TT Lab's URI: %s" % [header for header, _ in fake.of("rename")])
+    check(tick_until(lambda: material.get(tlm_blender.URI_PROPERTY) == uri_of(name)), "undo left the URI %s" % material.get(tlm_blender.URI_PROPERTY))
+    check(material_settings.settings_of(material).game_name == name, "undo left the Game Name %s" % material_settings.settings_of(material).game_name)
+    bpy.ops.ed.redo()
+    material = bpy.data.materials["another_name"]
+    check(tick_until(lambda: material.get(tlm_blender.URI_PROPERTY) == uri_of("another_name")), "redo left the URI %s" % material.get(tlm_blender.URI_PROPERTY))
+    check(tick_until(lambda: material_settings.settings_of(material).game_name == "another_name"), "redo left the Game Name %s" % material_settings.settings_of(material).game_name)
+
+    # A copy (Blender's numbers it) isn't a rename: it keeps the game's name
+    copy = material.copy()
+    check(tick_until(lambda: material_settings.settings_of(copy).blender_name == copy.name), "the copy wasn't looked at")
+    check(material_settings.settings_of(copy).game_name == "another_name", "the copy's Game Name is %s" % material_settings.settings_of(copy).game_name)
+    bpy.data.materials.remove(copy)
+    skin().material_slots[0].material = before
+
+
 def a_copy_doesnt_rename_what_it_was_copied_from(fake, root_name):
     """A copy has the URI of what it was copied from until the timer splits it off: drawn in its place meanwhile, it was taken for it renamed,
     and the project's material got the copy's name."""
@@ -447,6 +500,7 @@ def main():
         undo_and_redo_keep_what_tt_lab_made(fake, root_name)
         undoing_keeps_a_new_materials_id(fake, root_name)
         the_game_name_renames_the_material(fake, root_name)
+        renaming_names_the_game_and_the_file(fake, root_name)
         a_copy_doesnt_rename_what_it_was_copied_from(fake, root_name)
         syncing_writes_every_animation(fake, root_name)
         root = bpy.data.objects[root_name]

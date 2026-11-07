@@ -230,6 +230,8 @@ public partial class UriLinkViewModel : DocumentDataViewModel<LabURI>
             }
         }
 
+        // What Blender made has no file until Blender's is saved
+        resourcesToBrowse.RemoveAll(uri => assetManager.DoesAssetExist(uri) && assetManager.GetAsset(uri) is SerializableAsset { IsHiddenUntilSaved: true });
         if (_browseExcludeWhen != null)
         {
             resourcesToBrowse.RemoveAll(IsExcludedFromBrowsing);

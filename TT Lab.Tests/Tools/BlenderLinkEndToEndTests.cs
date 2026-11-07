@@ -143,7 +143,7 @@ public sealed class BlenderLinkEndToEndTests : IDisposable
         Assert.Equal(6u, JsonNode.Parse(await File.ReadAllTextAsync(changed.FullDataPath))!["DmaChainIndex"]!.GetValue<UInt32>());
         var painted = _project.AssetManager.GetAsset<Material>(new LabURI(seen["material"]!.GetValue<string>()));
         var picture = _project.AssetManager.GetAsset<Texture>(new LabURI(seen["picture"]!.GetValue<string>()));
-        Assert.Equal("Varnished", painted.Alias);
+        Assert.Equal(("Varnished", "Varnished", "Varnished.data"), (painted.Alias, DataOf<MaterialData>(painted).Name, Path.GetFileName(painted.FullDataPath)));
         Assert.False(painted.IsUnsaved || picture.IsUnsaved);
         Assert.True(File.Exists(painted.FullDataPath) && File.Exists(picture.FullDataPath));
         Assert.Equal((model.URI.ToString(), model.URI.ToString()), (painted.Parameters[BlenderAssets.OwnerParameter]?.ToString(), picture.Parameters[BlenderAssets.OwnerParameter]?.ToString()));

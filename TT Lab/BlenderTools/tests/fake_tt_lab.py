@@ -118,6 +118,8 @@ class _Server:
         self.unknown: typing.Set[str] = set()
         self.link_answers: typing.Dict[str, typing.Tuple[typing.List[typing.Any], typing.List[typing.Any]]] = {}
         self.revision = 0
+        # The materials made and not saved yet: renamed, TT Lab names their files after the new name
+        self.unsaved: typing.Set[str] = set()
         # TT Lab's revision of each model by its file (the one it was made with until a write or a conflict), and the models TT Lab changed
         # since their files: what Blender read of a file isn't TT Lab's model then
         self.revisions: typing.Dict[str, str] = {}
@@ -235,7 +237,27 @@ class _Server:
 
         if kind in ("create_picture", "create_material"):
             folder = "Texture" if kind == "create_picture" else "Material"
-            return {"type": "created", "uri": "res://%s/%s/%s" % (self.config["package"], folder, header["name"])}, b""
+            uri = "res://%s/%s/%s" % (self.config["package"], folder, header["name"])
+            if kind == "create_material":
+                self.unsaved.add(uri)
+
+            return {"type": "created", "uri": uri}, b""
+
+        if kind == "save":
+            # A sync saves what Blender made, a save without one what it changed
+            if header.get("sync", True):
+                self.unsaved.clear()
+
+            return {"type": "ok"}, b""
+
+        if kind == "rename":
+            uri = header["uri"]
+            if uri in self.unsaved:
+                self.unsaved.discard(uri)
+                uri = "res://%s/Material/%s" % (self.config["package"], header["name"])
+                self.unsaved.add(uri)
+
+            return {"type": "ok", "uri": uri}, b""
 
         if kind == "new_model_targets":
             return {"type": "targets", "folders": [{"uri": "res://%s/OGI" % self.config["package"], "label": "OGI"}]}, b""

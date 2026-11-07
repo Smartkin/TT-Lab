@@ -93,6 +93,10 @@ class Link:
         self.paths: typing.Dict[str, str] = {}
         self.revisions: typing.Dict[str, str] = {}
         self.made: typing.Dict[str, str] = {}
+        # The URIs TT Lab moved what it made of Blender's away from, to its Blender ID (the URI another is made at later is that one's), and
+        # the URIs being renamed: what's sent of a material waits for its URI
+        self.left: typing.Dict[str, str] = {}
+        self.renaming: typing.Set[str] = set()
         # The linked models TT Lab changed since Blender read them, by name: undo takes the mark back too
         self.changed: typing.Set[str] = set()
         # The root each name's revision and mark are of (its ttt_uid): undo bringing back another model of the name (the one Take TT Lab's
@@ -814,16 +818,15 @@ def _take(link: Link, header: typing.Dict[str, typing.Any], payload: bytes) -> t
         if block is None:
             return None
 
-        new_uri = header.get("new_uri", uri)
-        block[tlm_blender.URI_PROPERTY if isinstance(block, bpy.types.Material) else material_settings.TEXTURE_URI_PROPERTY] = new_uri
+        new_uri = str(header.get("new_uri", uri))
+        _take_uri(link, block, uri, new_uri)
         if header.get("name"):
             block.name = header["name"]
+            if isinstance(block, bpy.types.Material):
+                # TT Lab's name, the game's stays what it was
+                material_settings.seen(block)
 
-        link.names.pop(uri, None)
         link.names[new_uri] = block.name
-        if uri in link.state:
-            link.state[new_uri] = link.state.pop(uri)
-
         return "From TT Lab: %s renamed" % block.name
 
     if kind == "deleted":
@@ -1072,7 +1075,7 @@ def _send_changes(link: Link) -> None:
     now = time.time()
     drawn = _linked_materials(link)
     for material, root in drawn:
-        if not material_settings.is_managed(material) or material.name in link.sending:
+        if not material_settings.is_managed(material) or material.name in link.sending or material.get(tlm_blender.URI_PROPERTY) in link.renaming:
             continue
 
         if not material.get(tlm_blender.URI_PROPERTY):
@@ -1233,15 +1236,50 @@ def _send_renames(link: Link, drawn: typing.List[typing.Tuple[bpy.types.Material
             continue
 
         link.names[uri] = block.name
+        link.renaming.add(uri)
         link.client.send({"type": "rename", "uri": uri, "name": block.name},
                          answered=lambda header, payload, uri=uri: _renamed(link, uri, header))
 
 
 def _renamed(link: Link, uri: str, header: typing.Dict[str, typing.Any]) -> None:
-    if header.get("type") == "ok":
-        link.unsaved.add(uri)
-    else:
+    link.renaming.discard(uri)
+    if header.get("type") != "ok":
         print("TT Lab didn't rename %s: %s" % (uri, header.get("text", header.get("type"))))
+        return
+
+    # A material of Blender's no file has yet is named after it in its URI too
+    new_uri = str(header.get("uri") or uri)
+    if new_uri != uri:
+        _take_uri(link, _material_of(link, uri), uri, new_uri)
+
+    link.unsaved.add(new_uri)
+
+
+def _take_uri(link: Link, block: typing.Any, uri: str, new_uri: str) -> None:
+    """TT Lab keeps the material or picture by another URI (moved, or a material of Blender's no file has yet renamed): what the link knows
+    of it goes by the new one. Undo giving the block the old URI back gives it the new one again (_undone)."""
+    if block is not None:
+        material = isinstance(block, bpy.types.Material)
+        block[tlm_blender.URI_PROPERTY if material else material_settings.TEXTURE_URI_PROPERTY] = new_uri
+        identity = block.get(tlm_blender.BLENDER_ID_PROPERTY if material else material_settings.IMAGE_ID_PROPERTY, "")
+        if identity and uri != new_uri:
+            link.made[identity] = new_uri
+            link.left[uri] = identity
+
+    if uri == new_uri:
+        return
+
+    for kept in (link.names, link.state):
+        if uri in kept:
+            kept[new_uri] = kept.pop(uri)
+
+    if uri in link.unsaved:
+        link.unsaved.discard(uri)
+        link.unsaved.add(new_uri)
+
+    for blender_id, made in list(link.made.items()):
+        if made == uri:
+            link.made[blender_id] = new_uri
 
 
 def _send_pictures(link: Link, drawn: typing.List[typing.Tuple[bpy.types.Material, bpy.types.Object]]) -> None:
@@ -1282,6 +1320,12 @@ def _picture_updated(link: Link, name: str, header: typing.Dict[str, typing.Any]
 
 def tick() -> float:
     now = time.time()
+    # Linked or not, before what TT Lab told is taken (it can rename what was renamed)
+    try:
+        material_settings.follow_names()
+    except Exception:  # noqa: BLE001 - never the timer's end
+        traceback.print_exc()
+
     if now - _last_look[0] >= LOOK_EVERY:
         _last_look[0] = now
         try:
@@ -1569,25 +1613,28 @@ def _write_models(force: bool, skip: typing.Collection[str], only: typing.Option
     finally:
         _saving[0] = False
 
-    _save_assets()
+    _save_assets(True)
     return refused
 
 
 def save_assets() -> None:
-    """TT Lab saves what Blender made and changed of the project's materials and pictures, which it has already (unsaved until then): the
-    blend file being saved keeps them as TT Lab has them, so closing Blender doesn't take back what the blend file keeps (a picture painted,
-    taken back, was taken for changed in TT Lab when the blend file was opened again). Writing the models is syncing's (write_models)."""
+    """TT Lab saves what Blender changed of the project's materials and pictures (unsaved until then): the blend file being saved keeps
+    them as TT Lab has them, so closing Blender doesn't take back what the blend file keeps (a picture painted, taken back, was taken for
+    changed in TT Lab when the blend file was opened again). What Blender made is saved, and shows in TT Lab, once it's synced: closed
+    before, TT Lab drops it and the blend file's materials and pictures of it are made again when it's linked next. Writing the models is
+    syncing's (write_models)."""
     _wait_for_answers()
-    _save_assets()
+    _save_assets(False)
 
 
-def _save_assets() -> None:
+def _save_assets(synced: bool) -> None:
     for link in _links.values():
         if not link.welcomed or link.client.closed:
             continue
 
-        if link.unsaved:
-            link.client.send({"type": "save", "uris": sorted(uri for uri in link.unsaved if uri)})
+        # A sync saves what a save before it left (what Blender made) even when nothing changed since
+        if link.unsaved or synced:
+            link.client.send({"type": "save", "uris": sorted(uri for uri in link.unsaved if uri), "sync": synced})
             link.unsaved.clear()
 
         _confirm_taken(link)
@@ -1869,7 +1916,7 @@ def _undone(*_: typing.Any) -> None:
         for block, key, identity in [(material, tlm_blender.URI_PROPERTY, tlm_blender.BLENDER_ID_PROPERTY) for material in bpy.data.materials] + \
                 [(image, material_settings.TEXTURE_URI_PROPERTY, material_settings.IMAGE_ID_PROPERTY) for image in bpy.data.images]:
             made = link.made.get(block.get(identity, ""))
-            if made and not block.get(key):
+            if made and (not block.get(key) or block.get(key) != made and link.left.get(block.get(key)) == block.get(identity)):
                 block[key] = made
 
         for material, _ in _linked_materials(link):

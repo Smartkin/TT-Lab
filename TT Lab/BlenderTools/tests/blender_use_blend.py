@@ -1279,13 +1279,17 @@ def check_sync_settings(fake, paths, directory):
         save_hook.SYNC_ON_SAVE = "MANUAL"
         check(writes(bpy.ops.wm.save_mainfile) == 0 and not asked(), "saving with Only Manually wrote the model or asked")
         check(any(picture_uri in header.get("uris", []) for header, _ in fake.of("save")[saves:]), "saving without syncing didn't have TT Lab save the picture painted")
+        # What Blender made waits for the sync
+        check(all(header.get("sync") is False for header, _ in fake.of("save")[saves:]), "saving without syncing had TT Lab save what Blender made")
         save_hook.SYNC_ON_SAVE = "ASK"
         check(writes(bpy.ops.wm.save_mainfile) == 0, "saving with Prompt to Sync on Save wrote the model before asking")
         check(asked(), "saving with Prompt to Sync on Save didn't ask")
         bpy.app.timers.unregister(save_hook._ask_to_sync)
         saved = os.stat(blend).st_mtime_ns
         time.sleep(0.05)
+        saves = len(fake.of("save"))
         check(writes(bpy.ops.ttt.sync_after_save) == 1, "Sync didn't write the model")
+        check(any(header.get("sync") is True for header, _ in fake.of("save")[saves:]), "Sync didn't have TT Lab save what Blender made")
         check(os.stat(blend).st_mtime_ns != saved, "the blend file wasn't saved again after syncing")
         check(not asked(), "saving the blend file again asked again")
         # The blend file saved again keeps the revision TT Lab gave the model written (read from a copy: Blender loads nothing of the open file)

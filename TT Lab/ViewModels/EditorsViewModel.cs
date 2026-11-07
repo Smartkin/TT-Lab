@@ -485,6 +485,11 @@ public class EditorsViewModel
             link.TellMoved(moved);
         }
 
+        FollowRecentlyClosed(moved);
+    }
+
+    public void FollowRecentlyClosed(IReadOnlyDictionary<LabURI, LabURI> moved)
+    {
         var changed = false;
         for (var i = 0; i < _recentlyClosed.Count; i++)
         {

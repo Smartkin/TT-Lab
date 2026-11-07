@@ -86,6 +86,7 @@ public class ResourceTreeElementViewModel : PropertyChangedBase
         var myChildren = folder.Children;
         var children = (from child in myChildren
             let c = AssetManager.Get().GetAsset(child)
+            where c is not SerializableAsset { IsHiddenUntilSaved: true }
             select c.GetResourceTreeElement(this)).OrderBy(element => element.Asset is Folder ? 0 : 1);
         _children = new BindableCollection<ResourceTreeElementViewModel>(children);
         _internalChildren = new List<ResourceTreeElementViewModel>(_children);

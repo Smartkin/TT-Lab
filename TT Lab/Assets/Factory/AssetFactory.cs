@@ -56,13 +56,19 @@ public static class AssetFactory
         }
         else if (type != typeof(Folder) && newAsset is SerializableAsset unsavedAsset)
         {
-            // A layout's instance is written when the chunk it was made for gets saved
+            // A layout's instance is written when the chunk it was made for gets saved. What Blender made shows once it's written
             unsavedAsset.IsUnsaved = true;
+            unsavedAsset.IsHiddenUntilSaved = unsaved && layout is null;
         }
 
         // The tree shows the new asset, or the first folder made for it
         var parent = (createdIn ?? containingFolder).GetResourceTreeElement();
         IAsset treeAsset = createdFolder ?? newAsset;
+        if (treeAsset is SerializableAsset { IsHiddenUntilSaved: true })
+        {
+            return newAsset;
+        }
+
         parent.AddNewChild(treeAsset.GetResourceTreeElement(parent));
         
         return newAsset;
