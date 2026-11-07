@@ -319,20 +319,24 @@ internal sealed class BlenderLinkAssets(BlenderLinkSession session)
         var owner = AssetOf<IAsset>(frame, "owner");
         var settings = WithPictures(Object(frame, "data"), frame.Header["images"] as JsonArray, owner.Package, Name(frame));
         var blenderId = OptionalText(frame, "blender_id");
-        if (MadeFor<Material>(owner, blenderId, TlmMaterials.BlenderMaterialParameter) is { } made)
+        var probe = new MaterialData(owner);
+        probe.PopulateFrom(settings.ToJsonString());
+        var use = TlmMaterials.DrawsSkins(probe) ? TlmMaterialUse.Skin : TlmMaterialUse.Rigid;
+        var made = MadeFor<Material>(owner, blenderId, TlmMaterials.BlenderMaterialParameter)
+                   ?? (blenderId == null ? null : BlenderAssets.FindLeftOver(owner, Name(frame), blenderId, use, Uris(frame, "held").ToHashSet()));
+        if (made != null)
         {
             await ApplyMaterial(made, settings, null, null);
+            _used[made.URI] = made.Alias;
             return (new JsonObject { ["type"] = "created", ["uri"] = made.URI.ToString() }, null);
         }
 
-        var probe = new MaterialData(owner);
-        probe.PopulateFrom(settings.ToJsonString());
         var material = BlenderAssets.CreateMaterial(owner, Name(frame), asset =>
         {
             var data = new MaterialData(asset);
             data.PopulateFrom(settings.ToJsonString());
             return data;
-        }, blenderId, TlmMaterials.DrawsSkins(probe) ? TlmMaterialUse.Skin : TlmMaterialUse.Rigid, unsaved: true);
+        }, blenderId, use, unsaved: true);
         _made.Add(material.URI);
         _used[material.URI] = material.Alias;
         return (new JsonObject { ["type"] = "created", ["uri"] = material.URI.ToString() }, null);

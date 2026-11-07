@@ -662,6 +662,60 @@ public sealed class BlenderLinkTests : IDisposable
         return _project.AssetManager.GetAsset<Material>(new LabURI(created.Header["uri"]!.GetValue<string>()));
     }
 
+    private async Task<LabURI> Created(TestBlender blender, OGI model, Material like, string id, string name, params LabURI[] held)
+    {
+        var created = await blender.Ask(new JsonObject
+        {
+            ["type"] = "create_material", ["owner"] = model.URI.ToString(), ["blender_id"] = id, ["name"] = name, ["data"] = MaterialJson(like), ["images"] = new JsonArray(),
+            ["held"] = new JsonArray(held.Select(uri => (JsonNode)JsonValue.Create(uri.ToString())).ToArray())
+        });
+        return new LabURI(created.Header["uri"]!.GetValue<string>());
+    }
+
+    // A Blender material undone and made anew (Blender gives it another ID) is the one Blender made before, not one numbered next to it
+    [AvaloniaFact]
+    public async Task ANewMaterialOfALeftOversNameIsThatMaterial()
+    {
+        var blender = await Link();
+        var (model, checker, _) = await LinkModel(blender);
+        var painted = await MadeMaterial(blender, model, checker, "painted");
+
+        Assert.Equal(painted.URI, await Created(blender, model, checker, "painted again", "painted"));
+        Assert.Equal("painted again", painted.Parameters[TlmMaterials.BlenderMaterialParameter]?.ToString());
+        Assert.Single(_project.AssetManager.GetAllAssetsOf<Material>(), material => material.Parameters.ContainsKey(BlenderAssets.OwnerParameter));
+    }
+
+    // Blender still has it, its own of the name renamed there and not told yet: that's another material
+    [AvaloniaFact]
+    public async Task ANewMaterialIsntOneBlenderStillHas()
+    {
+        var blender = await Link();
+        var (model, checker, _) = await LinkModel(blender);
+        var painted = await MadeMaterial(blender, model, checker, "painted");
+
+        var other = await Created(blender, model, checker, "other", "painted", painted.URI);
+
+        Assert.NotEqual(painted.URI, other);
+        Assert.Equal("painted", painted.Parameters[TlmMaterials.BlenderMaterialParameter]?.ToString());
+    }
+
+    // Another model's material of the name, and one of the model's another model's file draws, stay what they are
+    [AvaloniaFact]
+    public async Task ANewMaterialLeavesWhatOthersUseAlone()
+    {
+        var blender = await Link();
+        var (model, checker, _) = await LinkModel(blender);
+        var painted = await MadeMaterial(blender, model, checker, "painted");
+        var other = (OGI)AssetFactory.CreateAsset(typeof(OGI), _project.GetFolder(_package, "Graphics"), "Other", string.Empty, TwinIdGeneratorServiceProvider.GetGenerator<OGI>(),
+            AssetDataFactory.CreateOgiData)!;
+
+        Assert.NotEqual(painted.URI, await Created(blender, other, checker, "another's", "painted"));
+
+        await File.WriteAllBytesAsync(other.FullDataPath, Drawing(other, painted));
+        Assert.NotEqual(painted.URI, await Created(blender, model, checker, "drawn elsewhere", "painted"));
+        Assert.Equal("painted", painted.Parameters[TlmMaterials.BlenderMaterialParameter]?.ToString());
+    }
+
     // What Blender made that a model TT Lab took draws is saved with it: a drop doesn't take it from under the model's file
     [AvaloniaFact]
     public async Task WhatATakenModelDrawsStaysThroughADrop()

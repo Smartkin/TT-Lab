@@ -71,6 +71,44 @@ internal static class BlenderAssets
     }
 
     /// <summary>
+    /// The material a new one of Blender's of the name stands for: the model's own of the kind, one Blender no longer has (held: what it
+    /// has) and nothing else draws, left behind by an undo or a material deleted there. It takes the Blender ID (unless it's only looked
+    /// for): the new one got numbered next to it
+    /// </summary>
+    public static Material? FindLeftOver(IAsset owner, string name, string blenderId, TlmMaterialUse use, IReadOnlySet<LabURI> held, bool adopt = true)
+    {
+        if (IsShared(blenderId))
+        {
+            return null;
+        }
+
+        var wanted = CleanedName(name, false);
+        return MainThread.Current.Invoke(() =>
+        {
+            var candidates = AssetManager.Get().GetAllAssetsOf<Material>().Where(material => !material.IsInternal && IsOwnedBy(material, owner)
+                && string.Equals(material.Alias, wanted, StringComparison.OrdinalIgnoreCase) && !held.Contains(material.URI) && UseOf(material) == use).ToList();
+            if (candidates.Count == 0)
+            {
+                return null;
+            }
+
+            // The model's own file drew it, what Blender writes next draws this one
+            var used = UsersOf(candidates, owner, [owner]);
+            var found = candidates.FirstOrDefault(material => !used(material));
+            if (found != null && adopt)
+            {
+                found.Parameters[TlmMaterials.BlenderMaterialParameter] = blenderId;
+                if (found is SerializableAsset { IsUnsaved: false })
+                {
+                    ((IAsset)found).Serialize();
+                }
+            }
+
+            return found;
+        });
+    }
+
+    /// <summary>
     /// The texture made of the Blender picture for the model, one an add-on made before pictures were kept per model is the model's
     /// from now on
     /// </summary>
@@ -426,14 +464,7 @@ internal static class BlenderAssets
     /// </summary>
     public static string UniqueName<T>(AssetPlacement.Place place, string name, bool picture = false) where T : IAsset
     {
-        var cleaned = picture ? WithoutPictureExtension(name) : name.Trim();
-
-        cleaned = RigidModelData.SanitizeName(NameRules.ToAscii(cleaned).Replace('?', '_')).Trim();
-        if (cleaned.Length == 0)
-        {
-            cleaned = picture ? "Blender picture" : "Blender material";
-        }
-
+        var cleaned = CleanedName(name, picture);
         var taken = AssetManager.Get().GetAllAssetsOf<T>().Where(asset => asset.Package == place.Package || place.Extends != null && asset.Package == place.Extends)
             .Select(asset => asset.InvariantName).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var candidate = cleaned;
@@ -443,6 +474,13 @@ internal static class BlenderAssets
         }
 
         return candidate;
+    }
+
+    private static string CleanedName(string name, bool picture)
+    {
+        var cleaned = picture ? WithoutPictureExtension(name) : name.Trim();
+        cleaned = RigidModelData.SanitizeName(NameRules.ToAscii(cleaned).Replace('?', '_')).Trim();
+        return cleaned.Length > 0 ? cleaned : picture ? "Blender picture" : "Blender material";
     }
 
     /// <summary>
