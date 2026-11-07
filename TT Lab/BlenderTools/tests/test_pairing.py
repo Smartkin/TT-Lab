@@ -86,6 +86,32 @@ class SuggestTests(unittest.TestCase):
             self.assertEqual([], pairing.problems(crash(), target, pairing.suggest(crash(), target)), bones)
 
 
+class KeptPairsTests(unittest.TestCase):
+    """A table the skeletons changed under: the pairs that still stand stay, the rest are guessed around them."""
+
+    def test_the_rest_are_guessed_around_what_stands(self):
+        human = rig(HUMAN, 2.0)
+        whole = pairing.suggest(crash(), human)
+        kept = {bone: joint for bone, joint in whole.items() if bone not in ("hand_l", "foot_r")}
+
+        self.assertEqual(whole, pairing.suggest(crash(), human, kept=kept))
+
+    def test_a_bone_kept_as_a_new_joint_stays_one_with_what_is_under_it(self):
+        pairs = pairing.suggest(crash(), rig(HUMAN), kept={"upperarm_l": None})
+
+        self.assertEqual((None, None, None), (pairs["upperarm_l"], pairs["lowerarm_l"], pairs["hand_l"]))
+        self.assertEqual("arm.R", pairs["upperarm_r"])
+
+    def test_a_kept_joint_goes_to_no_other_bone(self):
+        pairs = pairing.suggest(crash(), rig(HUMAN), kept={"neck_01": "arm.L"})
+
+        self.assertEqual("arm.L", pairs["neck_01"])
+        self.assertNotIn("arm.L", [joint for bone, joint in pairs.items() if bone != "neck_01"])
+
+    def test_a_kept_pair_of_a_bone_gone_is_dropped(self):
+        self.assertNotIn("gone", pairing.suggest(crash(), rig(HUMAN), kept={"gone": "hips"}))
+
+
 class ProblemTests(unittest.TestCase):
     def test_one_spine_bone_where_the_model_has_two_is_refused(self):
         # The arms and neck hang off the rig's only spine bone, Crash's off his second
@@ -125,6 +151,20 @@ class ShapeTests(unittest.TestCase):
     def test_shape_keys_pair_by_name_then_in_order(self):
         self.assertEqual({"Blink": "Blink", "Frown": "Smile", "Wink": "Angry", "Extra": None},
                          pairing.pair_shapes(["Smile", "Blink", "Angry"], ["Blink", "Frown", "Wink", "Extra"]))
+
+    def test_kept_pairs_stay_and_the_rest_are_paired_around_them(self):
+        self.assertEqual({"Blink": "Angry", "Frown": None, "Wink": "Smile"},
+                         pairing.pair_shapes(["Smile", "Blink", "Angry"], ["Blink", "Frown", "Wink"], {"Blink": "Angry", "Frown": None}))
+
+
+class SortTests(unittest.TestCase):
+    def test_numbers_go_by_their_value_case_does_not_count_and_empty_names_go_last(self):
+        names = ["Joint 10", "", "joint 2", "Arm", "Joint 1", ""]
+
+        places = pairing.sorted_places(names)
+
+        self.assertEqual(["Arm", "Joint 1", "joint 2", "Joint 10", "", ""], [names[places.index(place)] for place in range(len(names))])
+        self.assertEqual([4, 5], [places[1], places[5]], "empty names stay in their order")
 
 
 if __name__ == "__main__":
