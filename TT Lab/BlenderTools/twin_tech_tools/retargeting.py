@@ -19,7 +19,7 @@
 
 The rig is an armature of the scene (made a model when it isn't part of one) or a model file's. Its table says which of the model's joints
 each of its bones stands for (pairing: literally a subtree of the model's skeleton, the rest new joints at rest), and is kept with its
-armature. Retargeting renames and numbers the bones as their joints with their settings and IDs, gives the rig a copy of every animation of
+armature: picking the rig fills it in, and it's fitted to the skeletons when they change under it (fit_table). Retargeting renames and numbers the bones as their joints with their settings and IDs, gives the rig a copy of every animation of
 the model under its name and ID, carries the model's exit points and hulls onto the bones of their joints (the rig's own of the same place
 win, what followed a joint no bone stands for goes to the nearest one that does) and deletes the model's animations. Nothing else of the
 model changes: it keeps its place, name, file and link to TT Lab (the rig took them over and the model was kept hidden before). What
@@ -83,6 +83,15 @@ def set_table(armature: bpy.types.Object, pairs: pairing.Pairs) -> None:
         row.joint = pairs.get(bone.name) or ""
 
 
+def set_shape_table(rig: bpy.types.Object, pairs: typing.Dict[str, typing.Optional[str]]) -> None:
+    rows = rig.data.ttt_shape_pairs
+    rows.clear()
+    for shape, source in pairs.items():
+        row = rows.add()
+        row.shape = shape
+        row.source = source or ""
+
+
 def guess(source_armature: bpy.types.Object, rig: bpy.types.Object) -> pairing.Pairs:
     pairs = pairing.suggest(skeleton_of(source_armature), skeleton_of(rig))
     set_table(rig, pairs)
@@ -93,6 +102,36 @@ def shape_names(root: typing.Optional[bpy.types.Object]) -> typing.List[str]:
     shape = tlm_blender.shape_object_of(root) if root is not None else None
     keys = shape.data.shape_keys if shape is not None else None
     return [block.name for block in list(keys.key_blocks)[1:]] if keys is not None else []
+
+
+def _standing(rows: typing.Any, key: str, value: str, keys: typing.Collection[str], values: typing.Collection[str]) -> typing.Dict[str, typing.Optional[str]]:
+    """The rows of a table that are of what's there, by their keys, a row of nothing as None."""
+    return {getattr(row, key): getattr(row, value) or None for row in rows
+            if getattr(row, key) in keys and (not getattr(row, value) or getattr(row, value) in values)}
+
+
+def _standing_pairs(source_armature: bpy.types.Object, rig: bpy.types.Object) -> pairing.Pairs:
+    return _standing(rig.data.ttt_pairs, "bone", "joint", set(bone.name for bone in rig.data.bones), set(bone.name for bone in source_armature.data.bones))
+
+
+def _standing_shapes(source_root: bpy.types.Object, rig: bpy.types.Object) -> typing.Dict[str, typing.Optional[str]]:
+    return _standing(rig.data.ttt_shape_pairs, "shape", "source", shape_names(tlm_blender.find_root(rig)), shape_names(source_root))
+
+
+def table_fits(source_root: bpy.types.Object, rig: bpy.types.Object) -> bool:
+    """Whether the rig's tables have a row of every bone and shape key it has, and only of those and the model's joints and shape keys."""
+    pairs = _standing_pairs(tlm_blender.armature_of(source_root), rig)
+    shapes = _standing_shapes(source_root, rig)
+    return (len(rig.data.ttt_pairs) == len(pairs) == len(rig.data.bones)
+            and len(rig.data.ttt_shape_pairs) == len(shapes) == len(shape_names(tlm_blender.find_root(rig))))
+
+
+def fit_table(source_root: bpy.types.Object, rig: bpy.types.Object, anew: bool = False) -> None:
+    """Fits the rig's tables to its and the model's bones and shape keys as they are now: the pairs that still stand stay, none of them
+    anew, and the rest are guessed."""
+    source_armature = tlm_blender.armature_of(source_root)
+    set_table(rig, pairing.suggest(skeleton_of(source_armature), skeleton_of(rig), kept={} if anew else _standing_pairs(source_armature, rig)))
+    set_shape_table(rig, pairing.pair_shapes(shape_names(source_root), shape_names(tlm_blender.find_root(rig)), {} if anew else _standing_shapes(source_root, rig)))
 
 
 def problems(source_root: bpy.types.Object, rig: bpy.types.Object) -> typing.List[str]:

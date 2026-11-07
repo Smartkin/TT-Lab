@@ -16,8 +16,10 @@
 # Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
 """The Twin Tech Animation Retargeting panel: the rig the model's animations go to, the table of the joint each of its bones stands for, which
-it keeps, and Retarget (retargeting)."""
+it keeps, and Retarget (retargeting). Picking a rig fills its tables in, and they follow the skeletons: drawing can't change data, so what
+it finds out of date is fitted right after."""
 
+import fnmatch
 import os
 import textwrap
 import typing
@@ -29,6 +31,9 @@ from . import pairing
 from . import retargeting
 from . import tlm
 from . import tlm_blender
+
+# The models whose rigs' tables are about to be fitted
+_fitting: typing.Set[str] = set()
 
 
 class TTT_PairRow(bpy.types.PropertyGroup):
@@ -61,29 +66,126 @@ def rig_of(root: bpy.types.Object) -> typing.Optional[bpy.types.Object]:
     return rig if rig is not None and rig.name in bpy.data.objects and _is_rig(root, rig) else None
 
 
+def _rig_picked(root: bpy.types.Object, context: bpy.types.Context) -> None:
+    rig = rig_of(root)
+    if rig is not None and tlm_blender.armature_of(root) is not None:
+        # A table that doesn't work for this model was another's
+        retargeting.fit_table(root, rig, anew=bool(retargeting.problems(root, rig)))
+
+
+def _fit_later(root: bpy.types.Object) -> None:
+    if root.name in _fitting:
+        return
+
+    name = root.name
+    _fitting.add(name)
+
+    def fit() -> None:
+        _fitting.discard(name)
+        model = bpy.data.objects.get(name)
+        rig = rig_of(model) if model is not None else None
+        if rig is None or tlm_blender.armature_of(model) is None or retargeting.table_fits(model, rig):
+            return
+
+        retargeting.fit_table(model, rig)
+        for window in bpy.context.window_manager.windows:
+            for area in window.screen.areas:
+                area.tag_redraw()
+
+    bpy.app.timers.register(fit, first_interval=0.0, persistent=True)
+
+
 def _wrapped(layout: typing.Any, text: str, icon: str, width: int = 60) -> None:
     column = layout.column(align=True)
     for index, line in enumerate(textwrap.wrap(text, width)):
         column.label(text=line, icon=icon if index == 0 else "BLANK1")
 
 
-class TTT_UL_Pairs(bpy.types.UIList):
+def _draw_table(layout: typing.Any, rig: bpy.types.Object, list_type: typing.Any, table: str, rows: int) -> None:
+    """The table under the titles of its columns, which sort it."""
+    column = layout.column(align=True)
+    split = column.split(factor=list_type.first_column, align=True)
+    sorted_by = getattr(rig.data, table + "_sort")
+    for name, title in zip(list_type.columns, ("Target: Rig", "Source: Model")):
+        button = split.operator(TTT_OT_SortTable.bl_idname, text=title, icon="SORTALPHA", depress=name == sorted_by)
+        button.table = table
+        button.column = name
+
+    column.template_list(list_type.__name__, "", rig.data, table, rig.data, table + "_index", rows=rows)
+
+
+class _NamesTable:
+    """A table of two columns of names, in its bones' or shape keys' order until a column's title sorts it. The rows have no name of their
+    own, which is all UIList's own search and sorting go by."""
+
+    def filter_items(self, context, data, propname):
+        rows = getattr(data, propname)
+        sorted_by = getattr(data, propname + "_sort")
+        order = pairing.sorted_places([getattr(row, sorted_by) for row in rows]) if sorted_by else []
+        if not self.filter_name:
+            return [], order
+
+        pattern = "*%s*" % self.filter_name.casefold()
+        return [self.bitflag_filter_item if any(fnmatch.fnmatchcase(getattr(row, column).casefold(), pattern) for column in self.columns) else 0 for row in rows], order
+
+    def draw_filter(self, context, layout):
+        row = layout.row(align=True)
+        row.prop(self, "filter_name", text="")
+        row.prop(self, "use_filter_invert", text="", icon="ARROW_LEFTRIGHT", toggle=True)
+
+
+class TTT_UL_Pairs(_NamesTable, bpy.types.UIList):
+    columns = ("bone", "joint")
+    # The joints' search fields take most of what they're given for their icons, at the Properties editor's width a joint's name needs this
+    first_column = 0.4
+
     def draw_item(self, context, layout, data, item, icon, active_data, active_property, index=0, flt_flag=0):
         root = _model(context)
         source = tlm_blender.armature_of(root) if root is not None else None
-        row = layout.row(align=True)
-        row.label(text=item.bone, icon="BONE_DATA")
+        split = layout.split(factor=self.first_column, align=True)
+        split.label(text=item.bone)
         if source is not None:
-            row.prop_search(item, "joint", source.data, "bones", text="", icon="GROUP_BONE")
+            split.prop_search(item, "joint", source.data, "bones", text="", icon="GROUP_BONE")
         else:
-            row.prop(item, "joint", text="")
+            split.prop(item, "joint", text="")
 
 
-class TTT_UL_ShapePairs(bpy.types.UIList):
+class TTT_UL_ShapePairs(_NamesTable, bpy.types.UIList):
+    columns = ("shape", "source")
+    first_column = 0.5
+
     def draw_item(self, context, layout, data, item, icon, active_data, active_property, index=0, flt_flag=0):
-        row = layout.row(align=True)
-        row.label(text=item.shape, icon="SHAPEKEY_DATA")
-        row.prop(item, "source", text="")
+        root = _model(context)
+        shape = tlm_blender.shape_object_of(root) if root is not None else None
+        keys = shape.data.shape_keys if shape is not None else None
+        split = layout.split(factor=self.first_column, align=True)
+        split.label(text=item.shape)
+        if keys is not None:
+            split.prop_search(item, "source", keys, "key_blocks", text="", icon="SHAPEKEY_DATA")
+        else:
+            split.prop(item, "source", text="")
+
+
+class TTT_OT_SortTable(bpy.types.Operator):
+    """Sorts the table by the names of this column, Joint 2 before Joint 10 and empty ones last. Clicked again, the table is back in the order of the rig's bones"""
+
+    bl_idname = "ttt.sort_table"
+    bl_label = "Sort the Table"
+    bl_options = {"INTERNAL"}
+
+    table: bpy.props.StringProperty(options={"HIDDEN"})
+    column: bpy.props.StringProperty(options={"HIDDEN"})
+
+    @classmethod
+    def poll(cls, context):
+        root = _model(context)
+        return root is not None and rig_of(root) is not None
+
+    def execute(self, context):
+        data = rig_of(_model(context)).data
+        setting = self.table + "_sort"
+        setattr(data, setting, "" if getattr(data, setting) == self.column else self.column)
+        return {"FINISHED"}
 
 
 class TTT_OT_ImportRig(bpy.types.Operator, ImportHelper):
@@ -119,7 +221,6 @@ class TTT_OT_ImportRig(bpy.types.Operator, ImportHelper):
             bpy.data.actions.remove(action)
 
         root.ttt_retarget_rig = rig
-        retargeting.guess(tlm_blender.armature_of(root), rig)
         # The panel is the model's
         for selected in context.selected_objects:
             selected.select_set(False)
@@ -218,14 +319,7 @@ class TTT_OT_PairShapes(bpy.types.Operator):
         root = _model(context)
         rig = rig_of(root)
         rig_root = tlm_blender.find_root(rig)
-        pairs = pairing.pair_shapes(retargeting.shape_names(root), retargeting.shape_names(rig_root))
-        rows = rig.data.ttt_shape_pairs
-        rows.clear()
-        for shape, source in pairs.items():
-            row = rows.add()
-            row.shape = shape
-            row.source = source or ""
-
+        retargeting.set_shape_table(rig, pairing.pair_shapes(retargeting.shape_names(root), retargeting.shape_names(rig_root)))
         return {"FINISHED"}
 
 
@@ -258,18 +352,17 @@ class TTT_PT_Retargeting(bpy.types.Panel):
             layout.label(text="Pick the armature the model's animations go to, or import a model file's", icon="INFO")
             return
 
-        rows = rig.data.ttt_pairs
-        if len(rows) == 0:
-            layout.label(text="The table is empty: guess the pairs", icon="INFO")
+        if not retargeting.table_fits(root, rig):
+            _fit_later(root)
 
-        layout.template_list("TTT_UL_Pairs", "", rig.data, "ttt_pairs", rig.data, "ttt_pairs_index", rows=8)
+        _draw_table(layout, rig, TTT_UL_Pairs, "ttt_pairs", 8)
         layout.operator(TTT_OT_GuessPairs.bl_idname, icon="AUTO")
         for problem in retargeting.problems(root, rig):
             _wrapped(layout, problem, "ERROR")
 
         if retargeting.shape_names(root) and retargeting.shape_names(tlm_blender.find_root(rig)):
             layout.label(text="Shape Keys", icon="SHAPEKEY_DATA")
-            layout.template_list("TTT_UL_ShapePairs", "", rig.data, "ttt_shape_pairs", rig.data, "ttt_shape_pairs_index", rows=3)
+            _draw_table(layout, rig, TTT_UL_ShapePairs, "ttt_shape_pairs", 3)
             layout.operator(TTT_OT_PairShapes.bl_idname, icon="AUTO")
 
         # What a retarget couldn't carry over to the rig's model
@@ -285,12 +378,16 @@ def register():
     bpy.types.Armature.ttt_pairs_index = bpy.props.IntProperty(options={"HIDDEN"})
     bpy.types.Armature.ttt_shape_pairs = bpy.props.CollectionProperty(type=TTT_ShapeRow)
     bpy.types.Armature.ttt_shape_pairs_index = bpy.props.IntProperty(options={"HIDDEN"})
-    bpy.types.Object.ttt_retarget_rig = bpy.props.PointerProperty(type=bpy.types.Object, name="Rig", poll=_is_rig,
+    # The columns the tables are sorted by, none for the order of the bones and shape keys
+    bpy.types.Armature.ttt_pairs_sort = bpy.props.StringProperty(options={"HIDDEN"})
+    bpy.types.Armature.ttt_shape_pairs_sort = bpy.props.StringProperty(options={"HIDDEN"})
+    bpy.types.Object.ttt_retarget_rig = bpy.props.PointerProperty(type=bpy.types.Object, name="Rig", poll=_is_rig, update=_rig_picked,
                                                                   description="The armature the model's animations go to")
 
 
 def unregister():
-    for owner, name in ((bpy.types.Armature, "ttt_pairs"), (bpy.types.Armature, "ttt_pairs_index"), (bpy.types.Armature, "ttt_shape_pairs"),
-                        (bpy.types.Armature, "ttt_shape_pairs_index"), (bpy.types.Object, "ttt_retarget_rig")):
+    for owner, name in ((bpy.types.Armature, "ttt_pairs"), (bpy.types.Armature, "ttt_pairs_index"), (bpy.types.Armature, "ttt_pairs_sort"),
+                        (bpy.types.Armature, "ttt_shape_pairs"), (bpy.types.Armature, "ttt_shape_pairs_index"), (bpy.types.Armature, "ttt_shape_pairs_sort"),
+                        (bpy.types.Object, "ttt_retarget_rig")):
         if hasattr(owner, name):
             delattr(owner, name)

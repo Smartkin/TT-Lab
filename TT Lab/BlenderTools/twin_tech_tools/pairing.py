@@ -22,9 +22,11 @@ and every other paired bone is under the bone paired with its joint's parent. A 
 bone under one standing for no joint stands for none either: such bones are new joints, at rest. Pairs that break that are refused,
 nothing is retargeted with them. Certain pairs (a bone of the joint's index, or named like it) come first, the others are guessed by
 which way the bones and what's under them rest from their parents, against the joints' (whatever size and wherever the rig is, a rig
-of part of the model's skeleton too). Shape keys are paired by name, then in their order."""
+of part of the model's skeleton too). Shape keys are paired by name, then in their order. A table the skeletons changed under keeps the
+pairs that still stand and the rest are guessed around them."""
 
 import math
+import re
 import typing
 
 Vector = typing.Tuple[float, float, float]
@@ -95,11 +97,13 @@ def _certain(source: Skeleton, target: Skeleton, bone: str, joints: typing.List[
     return bone if bone in joints else None
 
 
-def suggest(source: Skeleton, target: Skeleton, reach: float = GUESS_REACH) -> Pairs:
+def suggest(source: Skeleton, target: Skeleton, reach: float = GUESS_REACH, kept: typing.Optional[Pairs] = None) -> Pairs:
     """The pairs to start the table with: the roots together, then every paired bone's children with its joint's children, certain pairs
     first, then the closest by where the bone and everything under it rest against the joint and everything under it, while they're
-    within the reach. The rest are new joints."""
-    pairs: Pairs = {name: None for name in target.names}
+    within the reach. The rest are new joints. The kept pairs stay as they are, a bone kept as a new joint too."""
+    kept = {bone: joint for bone, joint in (kept or {}).items() if bone in target.parent}
+    pairs: Pairs = {name: kept.get(name) for name in target.names}
+    taken = set(kept.values())
     roots, joint_roots = target.roots(), source.roots()
     if not roots or not joint_roots:
         return pairs
@@ -116,12 +120,16 @@ def suggest(source: Skeleton, target: Skeleton, reach: float = GUESS_REACH) -> P
 
         return _angle(bone_way, joint_way) + _angle(under_way, joint_under_way)
 
-    pending = [(roots[0], joint_roots[0])]
-    pairs[roots[0]] = joint_roots[0]
+    if roots[0] not in kept:
+        pairs[roots[0]] = joint_roots[0]
+
+    root_joint = pairs[roots[0]]
+    pending = [(roots[0], root_joint)] if root_joint is not None else []
     while pending:
         bone, joint = pending.pop(0)
-        children = list(target.children.get(bone, []))
-        free = list(source.children.get(joint, []))
+        children = [child for child in target.children.get(bone, []) if child not in kept]
+        pending.extend((child, kept[child]) for child in target.children.get(bone, []) if kept.get(child) is not None)
+        free = [other for other in source.children.get(joint, []) if other not in taken]
         for child in list(children):
             found = _certain(source, target, child, free)
             if found is not None:
@@ -212,14 +220,34 @@ def nearest_paired(source: Skeleton, joint: str, pairs: Pairs) -> typing.Optiona
     return None
 
 
-def pair_shapes(source: typing.Sequence[str], target: typing.Sequence[str]) -> typing.Dict[str, typing.Optional[str]]:
-    """Every shape key of the rig's blend skin and the model's it plays the animations of: of the same name, then the free ones in order."""
+def pair_shapes(source: typing.Sequence[str], target: typing.Sequence[str], kept: typing.Optional[typing.Dict[str, typing.Optional[str]]] = None
+                ) -> typing.Dict[str, typing.Optional[str]]:
+    """Every shape key of the rig's blend skin and the model's it plays the animations of: the kept pairs, of the same name, then the free
+    ones in order."""
+    kept = kept or {}
+    taken = set(kept.values())
     result: typing.Dict[str, typing.Optional[str]] = {}
-    free = [name for name in source if name not in target]
+    free = [name for name in source if name not in target and name not in taken]
     for name in target:
-        if name in source:
+        if name in kept:
+            result[name] = kept[name]
+        elif name in source and name not in taken:
             result[name] = name
         else:
             result[name] = free.pop(0) if free else None
 
     return result
+
+
+def sorted_places(names: typing.Sequence[str]) -> typing.List[int]:
+    """Where each of the names goes sorted: numbers by their value (Joint 2 before Joint 10), whatever the case, empty names last."""
+    def key(index: int) -> typing.Tuple[bool, typing.List[typing.Union[str, int]]]:
+        # Every other part of such a split is a number
+        parts = re.split(r"(\d+)", names[index].casefold())
+        return not names[index], [int(part) if place % 2 else part for place, part in enumerate(parts)]
+
+    places = [0] * len(names)
+    for place, index in enumerate(sorted(range(len(names)), key=key)):
+        places[index] = place
+
+    return places
