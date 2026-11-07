@@ -70,9 +70,11 @@ def main():
         result["material"] = painted.get(tlm_blender.URI_PROPERTY, "")
         result["picture"] = picture.get(material_settings.TEXTURE_URI_PROPERTY, "")
 
-        # Renamed in Blender, renamed in TT Lab
+        # Renamed in Blender, renamed in TT Lab with the Game Name, and its file (it has none yet) named after it
         painted.name = "Varnished"
-        result["renamed"] = tick_until(lambda: link_sync.link_of(root).names.get(result["material"]) == "Varnished" and settled(root))
+        result["renamed"] = tick_until(lambda: painted.get(tlm_blender.URI_PROPERTY, "").endswith("/Varnished") and material_settings.settings_of(painted).game_name == "Varnished"
+                                       and link_sync.link_of(root).names.get(painted[tlm_blender.URI_PROPERTY]) == "Varnished" and settled(root))
+        result["material"] = painted.get(tlm_blender.URI_PROPERTY, "")
 
         revision = root.get(link_sync.REVISION_PROPERTY, "")
         bpy.ops.wm.save_as_mainfile(filepath=blend_path)

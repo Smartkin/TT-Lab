@@ -1,18 +1,22 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Avalonia.Headless.XUnit;
+using Newtonsoft.Json;
 using Splat;
+using TT_Lab.AssetData.Graphics;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Overrides;
+using TT_Lab.Assets.Replace;
 using TT_Lab.Project;
 using TT_Lab.ServiceProviders;
 using TT_Lab.Tests.Support;
 using TT_Lab.Tools.Blender;
 using TT_Lab.Util;
 using TT_Lab.ViewModels.Composite;
+using TT_Lab.ViewModels.ResourceTree;
 
 namespace TT_Lab.Tests.Tools;
 
@@ -198,5 +202,56 @@ public sealed class BlenderOverrideTests : IDisposable
         Assert.StartsWith(Path.Combine(_project.AssetsPath, "Test", "Global PS2"), Path.GetFullPath(((SerializableAsset)material).FullPath));
         // Models made in Blender go into folders of the user's packages only
         Assert.DoesNotContain(BlenderLinkAssets.NewModelFolders(), target => PackageAccess.IsRetail(target.Folder.Package));
+    }
+
+    // It takes its name for its file and shows once it's synced like what Blender makes for any model, in its place of the project's package:
+    // the names the game's assets have there aren't free, its file would be the project's override of one
+    [AvaloniaFact]
+    public async Task WhatBlenderMakesForTheGamesModelTakesItsNameAndShowsOnceItsSynced()
+    {
+        var model = CreateGamesModel("Crash");
+        var taken = _project.AssetManager.GetAllAssetsOf<Material>().First(material => material.Package == _project.Project.GlobalPackagePS2.URI);
+        var blender = await Link();
+        Assert.Equal("model", (await blender.Ask(new JsonObject { ["type"] = "link_model", ["path"] = model.FullDataPath })).Type);
+
+        async Task<LabURI> Named(LabURI uri, string name)
+        {
+            var answer = await blender.Ask(new JsonObject { ["type"] = "rename", ["uri"] = uri.ToString(), ["name"] = name });
+            Assert.Equal("ok", answer.Type);
+            return new LabURI(answer.Header["uri"]!.GetValue<string>());
+        }
+
+        var created = await blender.Ask(new JsonObject
+        {
+            ["type"] = "create_material", ["owner"] = model.URI.ToString(), ["blender_id"] = "material-1", ["name"] = "Material",
+            ["data"] = JsonNode.Parse(JsonConvert.SerializeObject(((IAsset)taken).GetData<MaterialData>())), ["images"] = new JsonArray()
+        });
+        var made = new LabURI(created.Header["uri"]!.GetValue<string>());
+        var material = _project.AssetManager.GetAsset<Material>(made);
+        Assert.Equal("res://Test/Global PS2/Material/Material", made.ToString());
+        var folder = AssetRelocation.FolderListing(material)!;
+        bool Shown() => folder.GetResourceTreeElement().GetInternalChildren()!.Any(row => row.Asset == material)
+                        || LinkRules.ModelMaterial.Candidates(HolderContext.None).Contains(material.URI) || ReplacePlan.Candidates(taken.URI).Contains(material.URI);
+
+        var numbered = await Named(made, taken.InvariantName);
+        Assert.Equal($"res://Test/Global PS2/Material/{taken.InvariantName} 2", numbered.ToString());
+        var uri = await Named(numbered, "wood");
+        Assert.Equal("res://Test/Global PS2/Material/wood", uri.ToString());
+        Assert.Same(material, _project.AssetManager.GetAsset(uri));
+        Assert.False(_project.AssetManager.DoesAssetExist(made) || _project.AssetManager.DoesAssetExist(numbered));
+        Assert.Equal([uri], folder.Children);
+        Assert.Equal(_project.Project.GlobalPackagePS2.URI, material.Extends);
+        Assert.False(Shown());
+
+        Assert.Equal("ok", (await blender.Ask(new JsonObject { ["type"] = "save", ["uris"] = new JsonArray(uri.ToString()), ["sync"] = false })).Type);
+        Assert.True(material.IsUnsaved);
+        Assert.False(Shown());
+        Assert.Equal("ok", (await blender.Ask(new JsonObject { ["type"] = "save", ["uris"] = new JsonArray(uri.ToString()), ["sync"] = true })).Type);
+
+        Assert.False(material.IsUnsaved || material.IsHiddenUntilSaved);
+        Assert.True(File.Exists(Path.Combine(_project.AssetsPath, "Test", "Global PS2", "Material", "wood.json")));
+        Assert.Single(folder.GetResourceTreeElement().GetInternalChildren()!, row => row.Asset == material);
+        Assert.Contains(uri, LinkRules.ModelMaterial.Candidates(HolderContext.None));
+        Assert.Contains(uri, ReplacePlan.Candidates(taken.URI));
     }
 }

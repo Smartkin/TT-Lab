@@ -81,8 +81,45 @@ def _game_name_changed(self: typing.Any, context: typing.Any) -> None:
     name = self.game_name.strip()
     if _suspended == 0 and name and isinstance(self.id_data, bpy.types.Material):
         self.id_data.name = name
+        # Another of the name gives it a number, which the game's name doesn't take
+        seen(self.id_data)
 
     _changed(self, context)
+
+
+def seen(material: bpy.types.Material) -> None:
+    """Blender's name of the material is what the game's name follows from: a name the add-on gave it isn't a rename."""
+    settings = settings_of(material)
+    if settings.blender_name != material.name:
+        settings.blender_name = material.name
+
+
+def follow_names() -> None:
+    """A material renamed in Blender gives the game's name its name (ASCII, as the game's files keep names), which link_sync sends TT Lab
+    with the asset's new name. A copy (Blender's, Make It This Model's Own, an append of a name the file has) keeps the game's name: the
+    material of the name it was last seen by is still there. The name is kept with the material, so undo takes it back with the name.
+    Looked at by the add-on's timer, Blender has no update for names."""
+    for material in bpy.data.materials:
+        if material.library is not None:
+            continue
+
+        settings = settings_of(material)
+        if not settings.managed or settings.blender_name == material.name:
+            continue
+
+        before = settings.blender_name
+        settings.blender_name = material.name
+        if not before or bpy.data.materials.get(before) is not None:
+            continue
+
+        name = gs_material.ascii_name(material.name)
+        if settings.game_name != name:
+            with suspended():
+                settings.game_name = name
+
+            from . import link_sync
+
+            link_sync.mark(material)
 
 
 def _image_changed(self: typing.Any, context: typing.Any) -> None:
@@ -178,6 +215,8 @@ def _material_annotations() -> typing.Dict[str, typing.Any]:
         "active_shader": bpy.props.IntProperty(options={"HIDDEN"}),
         "base": bpy.props.StringProperty(options={"HIDDEN"}, description="The settings the material was given or TT Lab last took, as JSON"),
         "known": bpy.props.BoolProperty(options={"HIDDEN"}, description="TT Lab has the base's settings: only what changed since is sent"),
+        "blender_name": bpy.props.StringProperty(options={"HIDDEN"}, description="Blender's name of the material when it was last looked at: "
+                                                                                 "renamed since, the game's name takes the new one"),
     })
     return annotations
 

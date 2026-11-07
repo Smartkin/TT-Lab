@@ -369,6 +369,141 @@ public sealed class BlenderLinkTests : IDisposable
         Assert.False(LinkMarks.IsLinked(model.URI));
     }
 
+    // What Blender makes has no file until Blender's is synced: the project tree, Open Asset and link browsers show it from then on. A save
+    // without a sync leaves it (but for a picture a material TT Lab has draws), dropped before, it never showed
+    [AvaloniaFact]
+    public async Task WhatBlenderMakesShowsOnceItsSynced()
+    {
+        var blender = await Link();
+        var (model, checker, _) = await LinkModel(blender);
+
+        async Task<Texture> Picture(string id)
+        {
+            var picture = await blender.Ask(new JsonObject { ["type"] = "create_picture", ["owner"] = model.URI.ToString(), ["blender_id"] = id, ["name"] = id + ".png" },
+                Png(16, 0xFF804020));
+            return _project.AssetManager.GetAsset<Texture>(new LabURI(picture.Header["uri"]!.GetValue<string>()));
+        }
+
+        JsonObject Save(bool synced) => new() { ["type"] = "save", ["uris"] = new JsonArray(), ["sync"] = synced };
+        bool InTree(IAsset asset, ResourceTreeElementViewModel row) => row.GetInternalChildren()!.Any(child => child.Asset == asset);
+        bool Shown(IAsset asset) => InTree(asset, AssetRelocation.FolderListing(asset)!.GetResourceTreeElement())
+                                    || AssetSearch.Of(_project.AssetManager.GetAssets()).Search(asset.Alias, 100).Any(found => found.Entry.Asset == asset);
+
+        var dropped = await MadeMaterial(blender, model, checker, "dropped");
+        var droppedPicture = await Picture("dropped picture");
+        Assert.False(Shown(dropped) || Shown(droppedPicture));
+        Assert.Equal("ok", (await blender.Ask(Save(false))).Type);
+        Assert.Equal("ok", (await blender.Ask(new JsonObject { ["type"] = "drop" })).Type);
+        Assert.False(_project.AssetManager.DoesAssetExist(dropped.URI) || _project.AssetManager.DoesAssetExist(droppedPicture.URI));
+
+        var painted = await MadeMaterial(blender, model, checker, "painted");
+        var texture = await Picture("painted picture");
+        // A picture Blender made that the project's material draws now
+        var wood = await Picture("wood");
+        var data = MaterialJson(checker);
+        data["Shaders"]![0]!.AsObject().Remove("TextureId");
+        data["Shaders"]![0]!["Image"] = 0;
+        Assert.Equal("ok", (await blender.Ask(new JsonObject
+        {
+            ["type"] = "update_material", ["uri"] = checker.URI.ToString(), ["data"] = data,
+            ["images"] = new JsonArray(new JsonObject { ["name"] = "wood.png", ["blender_id"] = "wood", ["uri"] = wood.URI.ToString() })
+        })).Type);
+        Assert.False(Shown(painted) || Shown(texture) || Shown(wood));
+        // A folder's rows made now leave it out too
+        var folder = AssetRelocation.FolderListing(painted)!;
+        var row = new FolderElementViewModel(folder.URI);
+        row.Init();
+        Assert.False(InTree(painted, row));
+
+        Assert.Equal("ok", (await blender.Ask(Save(false))).Type);
+
+        Assert.True(painted.IsUnsaved && texture.IsUnsaved && !Shown(painted) && !Shown(texture));
+        Assert.True(Shown(wood) && File.Exists(wood.FullDataPath) && File.Exists(checker.FullDataPath));
+        Assert.Contains(wood.URI.ToString(), File.ReadAllText(checker.FullDataPath));
+
+        Assert.Equal("ok", (await blender.Ask(Save(true))).Type);
+
+        Assert.True(Shown(painted) && Shown(texture));
+        Assert.False(painted.IsHiddenUntilSaved || texture.IsHiddenUntilSaved || painted.IsUnsaved);
+        Assert.Single(folder.GetResourceTreeElement().GetInternalChildren()!, child => child.Asset == painted);
+    }
+
+    // Blender's New makes "Material", renamed before it's saved its file is the new name's. Saved, a rename leaves the file where it is
+    [AvaloniaFact]
+    public async Task AMaterialWithoutAFileTakesItsNewNameForItsFile()
+    {
+        var blender = await Link();
+        var (model, checker, _) = await LinkModel(blender);
+        var made = await Created(blender, model, checker, "new", "Material");
+        var material = _project.AssetManager.GetAsset<Material>(made);
+        var folder = AssetRelocation.FolderListing(material)!;
+
+        var renamed = await blender.Ask(new JsonObject { ["type"] = "rename", ["uri"] = made.ToString(), ["name"] = "another_name" });
+
+        Assert.Equal("ok", renamed.Type);
+        var uri = new LabURI(renamed.Header["uri"]!.GetValue<string>());
+        Assert.Equal($"{made.ToString()[..made.ToString().LastIndexOf('/')]}/another_name", uri.ToString());
+        Assert.Equal(uri, material.URI);
+        Assert.Equal("another_name", material.Alias);
+        Assert.False(_project.AssetManager.DoesAssetExist(made));
+        Assert.Same(material, _project.AssetManager.GetAsset(uri));
+        Assert.Contains(uri, folder.Children);
+        Assert.DoesNotContain(made, folder.Children);
+        Assert.Contains(uri, _server!.Sessions.Single().Assets.Linked);
+        Assert.Equal("From Blender: Material renamed to another_name", LinkedDocuments.Find(material)!.Document.History.Current.Description);
+        Assert.Equal("ok", (await blender.Ask(UpdateBucket(material, 6))).Type);
+        Assert.Empty(blender.Pushed("renamed"));
+
+        Assert.Equal("ok", (await blender.Ask(new JsonObject { ["type"] = "save", ["uris"] = new JsonArray(uri.ToString()) })).Type);
+
+        Assert.False(material.IsUnsaved);
+        Assert.Equal("another_name.data", Path.GetFileName(material.FullDataPath));
+        Assert.Equal(6u, SavedBucket(material));
+        renamed = await blender.Ask(new JsonObject { ["type"] = "rename", ["uri"] = uri.ToString(), ["name"] = "third_name" });
+        Assert.Equal(uri.ToString(), renamed.Header["uri"]!.GetValue<string>());
+        Assert.Equal("third_name", material.Alias);
+        Assert.Equal(uri, material.URI);
+    }
+
+    // Two files of names apart only by case are one on Windows, and what Blender made goes with a drop by its new URI
+    [AvaloniaFact]
+    public async Task AMaterialRenamedWithoutAFileGetsAFreeName()
+    {
+        var blender = await Link();
+        var (model, checker, _) = await LinkModel(blender);
+        await Created(blender, model, checker, "first", "Fur");
+        var made = await Created(blender, model, checker, "second", "Material");
+
+        var renamed = await blender.Ask(new JsonObject { ["type"] = "rename", ["uri"] = made.ToString(), ["name"] = "fur" });
+
+        var uri = new LabURI(renamed.Header["uri"]!.GetValue<string>());
+        Assert.EndsWith("/fur 2", uri.ToString());
+        Assert.Equal("fur", _project.AssetManager.GetAsset(uri).Alias);
+        Assert.Equal("ok", (await blender.Ask(new JsonObject { ["type"] = "drop" })).Type);
+        Assert.False(_project.AssetManager.DoesAssetExist(uri));
+    }
+
+    // A model's unsaved step draws it by its URI: it keeps it
+    [AvaloniaFact]
+    public async Task AMaterialLinkedToWithoutAFileKeepsItsUri()
+    {
+        var blender = await Link();
+        var (model, checker, _) = await LinkModel(blender);
+        Assert.Equal("ok", (await blender.Ask(new JsonObject { ["type"] = "write_model", ["uri"] = model.URI.ToString(), ["revision"] = Sha256(File.ReadAllBytes(model.FullDataPath)) },
+            WithBox(model, 3f))).Type);
+        LinkedDocuments.Find(model)!.Document.Undo();
+        var painted = await MadeMaterial(blender, model, checker, "painted");
+        Assert.Equal("ok", (await blender.Ask(Replacing(model), Drawing(model, painted))).Type);
+        Assert.True(painted.IsUnsaved);
+        var uri = painted.URI;
+
+        var renamed = await blender.Ask(new JsonObject { ["type"] = "rename", ["uri"] = uri.ToString(), ["name"] = "another_name" });
+
+        Assert.Equal(uri.ToString(), renamed.Header["uri"]!.GetValue<string>());
+        Assert.Equal(uri, painted.URI);
+        Assert.Equal("another_name", painted.Alias);
+    }
+
     private static string Fixture(string name)
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

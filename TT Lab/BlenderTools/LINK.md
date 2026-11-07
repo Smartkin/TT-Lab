@@ -1,7 +1,7 @@
 # The Blender link
 
 The Blender add-on links a scene's models to the TT Lab that has their project open. Linked, what Blender makes and changes of the models'
-materials and pictures is the project's at once (unsaved, an undo step of TT Lab's), what TT Lab changes of them comes into Blender (an
+materials and pictures is the project's at once (unsaved, an undo step of TT Lab's; what Blender made only shows in TT Lab once it's synced), what TT Lab changes of them comes into Blender (an
 undo step of Blender's), and syncing writes the models through TT Lab: the Twin Tech Model panel's Sync with TT Lab, or saving the blend
 file as the extension's preference says (Prompt to Sync on Save, the default, asks once the blend file is saved; Always on Save; Only
 Manually). Every save has TT Lab save what Blender made and changed of the materials and pictures. Without a link syncing writes a model
@@ -42,10 +42,10 @@ an answer, `re`, the `id` of the message it answers. An answer that failed is `{
 | `update_picture` | `uri` | PNG | `ok` |
 | `create_material` | `owner`, `blender_id`, `name`, `data`, `images` (like TLM.md's, `blender_id` and `uri` without `png`), `held` (the URIs of the materials the blend file has) | | `created`: `uri`. The model's material of the Blender ID when it has one already, which takes the data, else its material of the name and kind that isn't among `held` and nothing else draws (left behind by an undo or a material deleted in Blender), which takes the Blender ID too |
 | `update_material` | `uri`, `data`, `changed`, `shader_sources`, `images` (TLM.md) | | `ok` |
-| `rename` | `uri`, `name` (plain ASCII, a picture's without its file's extension) | | `ok`: `uri` |
+| `rename` | `uri`, `name` (plain ASCII, a picture's without its file's extension) | | `ok`: `uri` (the new one when it took the name, see below) |
 | `check_model` | `uri` | model file | `checked`: `problems` (`text`, `refused`, `objects`) |
 | `write_model` | `uri`, `revision` (what Blender has of the model), `force`, `replacing` (a model of the blend file put in the model's place, with `name`, its name, and `blend`, the blend file) | model file | `ok`: `revision`, `problems`; `conflict`: `revision`, `changed`, when TT Lab's model isn't what the revision says Blender has and `force` isn't set; `refused`: `text`, `problems`, what keeps TT Lab from taking it (a file it can't read, what a character drawing it needs). A file of what TT Lab has already is no step and saves nothing. With `replacing` the other Blenders linking the model are told it's `released` |
-| `save` | `uris` (the materials and pictures Blender made or changed since it was saved last) | | `ok` |
+| `save` | `uris` (the materials and pictures Blender made or changed since it was saved last), `sync` (false: a save of the blend file without a sync) | | `ok` |
 | `drop` | | | `ok` |
 | `blend_saved` | `path` (the blend file), `models` (the URIs of the models the blend file has as TT Lab has them: linked, not changed in TT Lab since, not waiting to take another model's place), `released` (the data files of this project's models the blend file had models of and doesn't any more), `released_projects` (the UUIDs of other projects the blend file has no model of any more) | | `ok`: Edit in Blender opens it for the models listed, and no longer for the released ones it opened it for, nor for any model of the released projects (on every TT Lab the blend file is linked to) |
 | `open_asset` | `uri` | | `ok` |
@@ -54,9 +54,11 @@ an answer, `re`, the `id` of the message it answers. An answer that failed is `{
 | `create_model` | `name`, `folder` | model file (OGI, skydome or mesh) | `created`: `uri`, `path` (its data file, which Blender links by) |
 | `ping` | | | `ok` |
 
-A sync writes the models: `write_model` for every model, then `save`. A save of the blend file that doesn't sync sends only `save` (what
-Blender made and changed of materials and pictures, which TT Lab has already), so `drop` doesn't take back what the blend file keeps: a
-picture taken back was taken for changed in TT Lab when the blend file was opened again. A sync's prompt saves the blend file again
+A sync writes the models: `write_model` for every model, then `save` (always, what Blender made is saved then and shows in TT Lab from
+then on). A save of the blend file that doesn't sync sends only `save` with `sync` false: TT Lab saves what Blender changed of its materials
+and pictures, so `drop` doesn't take back what the blend file keeps (a picture taken back was taken for changed in TT Lab when the blend
+file was opened again), and of what Blender made only the pictures a material saved draws. The rest of what it made waits for the sync,
+closed before, TT Lab drops it, and linking the blend file again makes it again (`missing`). A sync's prompt saves the blend file again
 once TT Lab answered, so it keeps the revisions. A model's file names its
 materials by their URIs (TT Lab has them as Blender shows them), only one the link didn't make yet comes with its settings and pictures
 (TLM.md). What `link_model` says is `missing` (deleted in TT Lab while Blender was closed, another project's) Blender makes again, the
@@ -65,9 +67,16 @@ pictures it made go, the ones it changed lose its steps since anyone else's (see
 
 What Blender changes of materials goes to TT Lab from Object, Edit and Pose Mode (`SENDS_IN`, not the painting modes, where pictures keep
 changing), what TT Lab sends waits for Object Mode. The Twin Tech Material panel's Game Name renames Blender's material, which `rename` makes
-the asset's name (a name Blender has already gets its number there, the Game Name stays).
+the asset's name (a name Blender has already gets its number there, the Game Name stays), and a material renamed in Blender gives the Game
+Name its name (`material_settings.follow_names`, by the add-on's timer: the name it was last seen by is kept with the material, undo takes
+it back with the name; a copy, whose material of that name is still there, keeps the Game Name, so do TT Lab's renames). A material Blender
+made that has no file yet takes the name for its URI too (`BlenderAssets.TakeNameForFile`: Blender's New makes "Material", renamed before
+it's saved its file is the new name's), while nothing but Blender links to it (a model's file or an open document's step drawing it keeps
+it); the answer's `uri` is the new one, which the add-on gives the material and its link's records (`link_sync._take_uri`), the other
+Blenders are told `renamed`. Nothing of the material is sent while its rename isn't answered, and undo giving it the URI it had before
+gives it TT Lab's again (`Link.left`, by its Blender ID). Saved, a rename leaves its file where it is.
 
-What Blender makes is the project's at once (in the project tree, marked as Blender's), unsaved: it has no files until `save`. What it
+What Blender makes is the project's at once, unsaved and not shown (`SerializableAsset.IsHiddenUntilSaved`): it has no files until a sync's `save`, which shows it in the project tree, marked as Blender's. What it
 changes goes into the asset's document as a step of its history, "From Blender: ..." (the asset's tab once it loaded, else a document of
 no tab that the tab takes over when it opens, with its history), a picture as its data replaced whole, which the step keeps before and
 after as its PNG. A model written is a step of the model's document too, which keeps the model before it: undone, TT Lab has the model as

@@ -253,6 +253,18 @@ internal sealed class BlenderLinkServer : IDisposable
         }
     }
 
+    /// <summary>
+    /// An asset of Blender's that has no file yet took its new name for its URI: the Blenders keep it by the new one, the one renaming it
+    /// has it in the answer. What Blender changed of it stays
+    /// </summary>
+    internal void TellRenamed(IReadOnlyDictionary<LabURI, LabURI> renamed, BlenderLinkSession renaming)
+    {
+        foreach (var session in Sessions.Where(session => session.IsWelcomed))
+        {
+            session.Assets.TellMoved(renamed, session != renaming);
+        }
+    }
+
     private async Task AcceptAsync(TcpListener listener, CancellationToken token)
     {
         while (!token.IsCancellationRequested)

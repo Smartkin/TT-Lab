@@ -363,6 +363,17 @@ internal static class LinkedDocuments
     }
 
     /// <summary>
+    /// The asset has another URI (one of Blender's no file has yet renamed), its document of no tab with what Blender changed goes with it
+    /// </summary>
+    public static void Moved(LabURI from, LabURI to)
+    {
+        if (Headless.Remove(from, out var document))
+        {
+            Headless[to] = document;
+        }
+    }
+
+    /// <summary>
     /// The asset left the project
     /// </summary>
     public static void Forget(LabURI asset)

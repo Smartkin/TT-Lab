@@ -156,7 +156,8 @@ internal sealed class ReplacePlan
             return [];
         }
 
-        return assets.GetAllAssetUrisOf(assets.GetAsset(target).GetType()).Distinct().Where(candidate => WhyNotReplacement(target, candidate) == null).ToList();
+        return assets.GetAllAssetUrisOf(assets.GetAsset(target).GetType()).Distinct().Where(candidate => WhyNotReplacement(target, candidate) == null
+                                                                                                        && assets.GetAsset(candidate) is not SerializableAsset { IsHiddenUntilSaved: true }).ToList();
     }
 
     /// <summary>

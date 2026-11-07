@@ -44,8 +44,9 @@ internal static class AssetFactory
         }
         else if (type != typeof(Folder) && newAsset is SerializableAsset unsavedAsset)
         {
-            // A layout's instance is written when the chunk it was made for gets saved
+            // A layout's instance is written when the chunk it was made for gets saved. What Blender made shows once it's written
             unsavedAsset.IsUnsaved = true;
+            unsavedAsset.IsHiddenUntilSaved = unsaved && layout is null;
         }
 
         TellAdded(newAsset, listed);
@@ -117,10 +118,10 @@ internal static class AssetFactory
         return (containing, created, createdIn);
     }
 
-    // The tree shows the new asset, or the first folder made for it
+    // The tree shows the new asset, or the first folder made for it. What Blender made shows once it's written (SerializableAsset.ShowInTree)
     private static void TellAdded(IAsset asset, (Folder Containing, Folder? Created, Folder? CreatedIn)? listed)
     {
-        if (listed is var (containing, created, createdIn))
+        if (listed is var (containing, created, createdIn) && (created ?? asset) is not SerializableAsset { IsHiddenUntilSaved: true })
         {
             ProjectFolders.TellAdded(createdIn ?? containing, created ?? asset);
         }
