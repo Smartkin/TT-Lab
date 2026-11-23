@@ -560,10 +560,7 @@ class _FileMaterials:
             material[SENT_PROPERTY] = material_sync.with_sent(str(material.get(SENT_PROPERTY, "")), self.path, sequence, data, pictures)
 
     def _blender_id(self, material: bpy.types.Material, entry: typing.Dict[str, typing.Any]) -> None:
-        if not material.get(BLENDER_ID_PROPERTY):
-            material[BLENDER_ID_PROPERTY] = uuid.uuid4().hex
-
-        entry["blender_id"] = material[BLENDER_ID_PROPERTY]
+        entry["blender_id"] = material_settings.give_id(material)
 
     def _embed(self, material: bpy.types.Material, entry: typing.Dict[str, typing.Any]) -> None:
         """A material without the add-on's settings (a save icon's) goes into the file with its picture."""

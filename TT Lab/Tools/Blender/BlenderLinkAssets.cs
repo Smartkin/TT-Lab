@@ -90,7 +90,7 @@ internal sealed class BlenderLinkAssets(BlenderLinkSession session)
             "rename" => await Rename(frame),
             "check_model" => CheckModel(frame),
             "write_model" => await WriteModel(frame),
-            "save" => Save(),
+            "save" => Save(frame),
             "blend_saved" => BlendSaved(frame),
             "drop" => DropAnswer(),
             "open_asset" => OpenAsset(frame),
@@ -319,20 +319,24 @@ internal sealed class BlenderLinkAssets(BlenderLinkSession session)
         var owner = AssetOf<IAsset>(frame, "owner");
         var settings = WithPictures(Object(frame, "data"), frame.Header["images"] as JsonArray, owner.Package, Name(frame));
         var blenderId = OptionalText(frame, "blender_id");
-        if (MadeFor<Material>(owner, blenderId, TlmMaterials.BlenderMaterialParameter) is { } made)
+        var probe = new MaterialData(owner);
+        probe.PopulateFrom(settings.ToJsonString());
+        var use = TlmMaterials.DrawsSkins(probe) ? TlmMaterialUse.Skin : TlmMaterialUse.Rigid;
+        var made = MadeFor<Material>(owner, blenderId, TlmMaterials.BlenderMaterialParameter)
+                   ?? (blenderId == null ? null : BlenderAssets.FindLeftOver(owner, Name(frame), blenderId, use, Uris(frame, "held").ToHashSet()));
+        if (made != null)
         {
             await ApplyMaterial(made, settings, null, null);
+            _used[made.URI] = made.Alias;
             return (new JsonObject { ["type"] = "created", ["uri"] = made.URI.ToString() }, null);
         }
 
-        var probe = new MaterialData(owner);
-        probe.PopulateFrom(settings.ToJsonString());
         var material = BlenderAssets.CreateMaterial(owner, Name(frame), asset =>
         {
             var data = new MaterialData(asset);
             data.PopulateFrom(settings.ToJsonString());
             return data;
-        }, blenderId, TlmMaterials.DrawsSkins(probe) ? TlmMaterialUse.Skin : TlmMaterialUse.Rigid, unsaved: true);
+        }, blenderId, use, unsaved: true);
         _made.Add(material.URI);
         _used[material.URI] = material.Alias;
         return (new JsonObject { ["type"] = "created", ["uri"] = material.URI.ToString() }, null);
@@ -400,6 +404,15 @@ internal sealed class BlenderLinkAssets(BlenderLinkSession session)
 
             asset.GetResourceTreeElement().NotifyOfPropertyChange(nameof(IAsset.Alias));
             Changed(asset);
+        }
+
+        // A material it made that has no file yet: the name's its file's too, the URI answered is the new one
+        if (BlenderAssets.TakeNameForFile(asset) is { } from)
+        {
+            var renamed = new Dictionary<LabURI, LabURI> { [from] = asset.URI };
+            LinkedDocuments.Moved(from, asset.URI);
+            Locator.Current.GetService<ViewModels.EditorsViewModel>()?.FollowRecentlyClosed(renamed);
+            session.Server.TellRenamed(renamed, session);
         }
 
         if (_used.ContainsKey(asset.URI))
@@ -556,18 +569,25 @@ internal sealed class BlenderLinkAssets(BlenderLinkSession session)
         }
     }
 
-    private (JsonObject, byte[]?) Save()
+    // Blender's file saved without a sync saves what Blender changed of what TT Lab has, a sync what it made too (shown in the project from
+    // then on, SerializableAsset.IsHiddenUntilSaved). A picture it made that a material saved draws is saved with it: no file links to what
+    // has none
+    private (JsonObject, byte[]?) Save(LinkProtocol.Frame frame)
     {
         var assetManager = AssetManager.Get();
+        var synced = frame.Header["sync"] is not JsonValue sync || !sync.TryGetValue<bool>(out var flag) || flag;
+        var changed = _changed.Where(assetManager.DoesAssetExist).Select(assetManager.GetAsset).ToList();
+        var drawn = changed.OfType<Material>().SelectMany(TexturesOf).Select(texture => texture.URI).ToHashSet();
+        var made = _made.Where(uri => synced || drawn.Contains(uri)).ToList();
         using (Apply())
         {
-            foreach (var uri in _made.Concat(_changed).Distinct().Where(assetManager.DoesAssetExist).ToList())
+            foreach (var asset in made.Where(assetManager.DoesAssetExist).Select(assetManager.GetAsset).Concat(changed).Distinct().ToList())
             {
-                SaveAsset(assetManager.GetAsset(uri));
+                SaveAsset(asset);
             }
         }
 
-        _made.Clear();
+        _made.ExceptWith(made);
         _changed.Clear();
         return (Answer("ok"), null);
     }
@@ -858,9 +878,9 @@ internal sealed class BlenderLinkAssets(BlenderLinkSession session)
     }
 
     /// <summary>
-    /// The assets moved, the Blender keeps them by their new URIs
+    /// The assets moved, the Blender keeps them by their new URIs: told, unless it renamed it itself and has it in the answer
     /// </summary>
-    internal void TellMoved(IReadOnlyDictionary<LabURI, LabURI> moved)
+    internal void TellMoved(IReadOnlyDictionary<LabURI, LabURI> moved, bool tell = true)
     {
         var assetManager = AssetManager.Get();
         foreach (var (from, to) in moved)
@@ -879,7 +899,10 @@ internal sealed class BlenderLinkAssets(BlenderLinkSession session)
                 {
                     var path = assetManager.GetAsset(to).FullDataPath;
                     _paths[to] = path;
-                    session.Push(Moved(from, to, path));
+                    if (tell)
+                    {
+                        session.Push(Moved(from, to, path));
+                    }
                 }
             }
 
@@ -897,7 +920,10 @@ internal sealed class BlenderLinkAssets(BlenderLinkSession session)
             {
                 var alias = assetManager.DoesAssetExist(to) ? assetManager.GetAsset(to).Alias : name;
                 _used[to] = alias;
-                session.Push(new JsonObject { ["type"] = "renamed", ["uri"] = from.ToString(), ["new_uri"] = to.ToString(), ["name"] = alias });
+                if (tell)
+                {
+                    session.Push(new JsonObject { ["type"] = "renamed", ["uri"] = from.ToString(), ["new_uri"] = to.ToString(), ["name"] = alias });
+                }
             }
         }
     }

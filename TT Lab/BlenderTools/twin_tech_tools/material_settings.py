@@ -48,6 +48,9 @@ IMAGE_ID_PROPERTY = "ttt_blender_id"
 # The SHA-256 of the PNG TT Lab is known to have of the picture: it's only sent while it isn't that
 PNG_CONFIRMED_PROPERTY = "ttt_png_confirmed"
 TRACK_PROPS = ("anim_u", "anim_v", "anim_r", "anim_g", "anim_b", "anim_a")
+# The Blender IDs given, by the session UID of what has them, which undo keeps: undone past the step giving it its ID (a material made with
+# Blender's New button gets it a moment after), a material or picture gets the same one again. TT Lab knows it by it, another made another
+_given_ids: typing.Dict[int, str] = {}
 _SHADER_PATH = re.compile(r"^%s\.shaders\[(\d+)\]\.(.+)$" % PROPERTY)
 
 _suspended = 0
@@ -71,6 +74,52 @@ def _changed(self: typing.Any, context: typing.Any) -> None:
         from . import link_sync
 
         link_sync.mark(self.id_data)
+
+
+def _game_name_changed(self: typing.Any, context: typing.Any) -> None:
+    """Blender's material takes the game's name, which link_sync sends TT Lab as the asset's new name. Before it's marked: marks go by name."""
+    name = self.game_name.strip()
+    if _suspended == 0 and name and isinstance(self.id_data, bpy.types.Material):
+        self.id_data.name = name
+        # Another of the name gives it a number, which the game's name doesn't take
+        seen(self.id_data)
+
+    _changed(self, context)
+
+
+def seen(material: bpy.types.Material) -> None:
+    """Blender's name of the material is what the game's name follows from: a name the add-on gave it isn't a rename."""
+    settings = settings_of(material)
+    if settings.blender_name != material.name:
+        settings.blender_name = material.name
+
+
+def follow_names() -> None:
+    """A material renamed in Blender gives the game's name its name (ASCII, as the game's files keep names), which link_sync sends TT Lab
+    with the asset's new name. A copy (Blender's, Make It This Model's Own, an append of a name the file has) keeps the game's name: the
+    material of the name it was last seen by is still there. The name is kept with the material, so undo takes it back with the name.
+    Looked at by the add-on's timer, Blender has no update for names."""
+    for material in bpy.data.materials:
+        if material.library is not None:
+            continue
+
+        settings = settings_of(material)
+        if not settings.managed or settings.blender_name == material.name:
+            continue
+
+        before = settings.blender_name
+        settings.blender_name = material.name
+        if not before or bpy.data.materials.get(before) is not None:
+            continue
+
+        name = gs_material.ascii_name(material.name)
+        if settings.game_name != name:
+            with suspended():
+                settings.game_name = name
+
+            from . import link_sync
+
+            link_sync.mark(material)
 
 
 def _image_changed(self: typing.Any, context: typing.Any) -> None:
@@ -104,7 +153,7 @@ def _animation_toggled(self: typing.Any, context: typing.Any) -> None:
 
 
 def _field_property(field: gs_material.Field) -> typing.Any:
-    settings = {"name": field.label, "description": field.description, "update": _changed}
+    settings = {"name": field.label, "description": field.description, "update": _game_name_changed if field.prop == "game_name" else _changed}
     if field.kind == "enum":
         return bpy.props.EnumProperty(items=gs_material.enum_items(field.enum), **settings)
 
@@ -166,6 +215,8 @@ def _material_annotations() -> typing.Dict[str, typing.Any]:
         "active_shader": bpy.props.IntProperty(options={"HIDDEN"}),
         "base": bpy.props.StringProperty(options={"HIDDEN"}, description="The settings the material was given or TT Lab last took, as JSON"),
         "known": bpy.props.BoolProperty(options={"HIDDEN"}, description="TT Lab has the base's settings: only what changed since is sent"),
+        "blender_name": bpy.props.StringProperty(options={"HIDDEN"}, description="Blender's name of the material when it was last looked at: "
+                                                                                 "renamed since, the game's name takes the new one"),
     })
     return annotations
 
@@ -249,8 +300,20 @@ def picture_identity(image: bpy.types.Image, assign: bool = False) -> str:
     if not assign:
         return "image:" + image.name
 
-    image[IMAGE_ID_PROPERTY] = uuid.uuid4().hex
-    return "blender:" + image[IMAGE_ID_PROPERTY]
+    return "blender:" + give_id(image)
+
+
+def give_id(block: typing.Any) -> str:
+    """The material's or picture's Blender ID, given when it has none."""
+    if not block.get(IMAGE_ID_PROPERTY):
+        block[IMAGE_ID_PROPERTY] = _given_ids.setdefault(block.session_uid, uuid.uuid4().hex)
+
+    return block[IMAGE_ID_PROPERTY]
+
+
+def give_own_id(block: typing.Any) -> None:
+    """A Blender ID of its own in place of the one a copy has of what it was copied from."""
+    block[IMAGE_ID_PROPERTY] = _given_ids.setdefault(block.session_uid, uuid.uuid4().hex)
 
 
 def as_made_in_blender(image: bpy.types.Image) -> None:
@@ -260,7 +323,7 @@ def as_made_in_blender(image: bpy.types.Image) -> None:
         if key in image:
             del image[key]
 
-    image[IMAGE_ID_PROPERTY] = uuid.uuid4().hex
+    give_own_id(image)
 
 
 def _set_shader(item: TTT_ShaderSettings, values: typing.Dict[str, typing.Any]) -> None:

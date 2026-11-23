@@ -22,7 +22,7 @@ STATE = tempfile.mkdtemp(prefix="ttt_link_state_")
 os.environ["XDG_STATE_HOME"] = STATE
 
 import twin_tech_tools  # noqa: E402
-from twin_tech_tools import gs_material, link_sync, material_settings, save_hook, tlm, tlm_blender  # noqa: E402
+from twin_tech_tools import gs_material, link_sync, material_settings, materials, save_hook, tlm, tlm_blender  # noqa: E402
 from fake_tt_lab import FakeTTLab  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
@@ -208,6 +208,166 @@ def undo_and_redo_keep_what_tt_lab_made(fake, root_name):
     check(FUR in fake.of("link_model")[-1][0]["materials"], "linked again with %s" % fake.of("link_model")[-1][0]["materials"])
 
 
+def undoing_keeps_a_new_materials_id(fake, root_name):
+    """A material of Blender's New button has no Blender ID in the undo step making it, it gets one a moment after: undone to that step it
+    gets the same one again, which TT Lab made a material of, and no other is made."""
+    def body():
+        return next(child for child in tlm_blender._descendants(bpy.data.objects[root_name]) if tlm_blender.role_of(child) == "skin")
+
+    slot = body().material_slots[0]
+    before = slot.material
+    material = bpy.data.materials.new("Button New")
+    slot.material = material
+    bpy.ops.ed.undo_push(message="New")
+    materials.make_drawn_twin_tech(bpy.data.objects[root_name])
+    bpy.ops.ed.undo_push(message="Settings")
+    given = bpy.data.materials["Button New"][tlm_blender.BLENDER_ID_PROPERTY]
+    check(tick_until(lambda: bpy.data.materials["Button New"].get(tlm_blender.URI_PROPERTY)), "TT Lab didn't make the new material")
+    uri = bpy.data.materials["Button New"][tlm_blender.URI_PROPERTY]
+    made = len(fake.of("create_material"))
+
+    bpy.ops.ed.undo()
+    check(not bpy.data.materials["Button New"].get(tlm_blender.BLENDER_ID_PROPERTY), "the undo step had the Blender ID, nothing's tested")
+    materials.make_drawn_twin_tech(bpy.data.objects[root_name])
+    check(bpy.data.materials["Button New"][tlm_blender.BLENDER_ID_PROPERTY] == given, "undone, the material got another Blender ID")
+    check(tick_until(lambda: bpy.data.materials["Button New"].get(tlm_blender.URI_PROPERTY) == uri), "undone, the material isn't what TT Lab made")
+    sent = fake.of("create_material")[made:]
+    check(all(header["blender_id"] == given for header, _ in sent), "undone, it was sent as %s" % [header["blender_id"] for header, _ in sent])
+    body().material_slots[0].material = before
+
+
+def the_game_name_renames_the_material(fake, root_name):
+    """The Twin Tech Material panel's Game Name is the material's name: Blender's material takes it at once and TT Lab's asset follows, in Edit
+    Mode too, where nothing of it went to TT Lab until Object Mode. What comes from TT Lab doesn't rename anything."""
+    def skin():
+        return next(child for child in tlm_blender._descendants(bpy.data.objects[root_name]) if tlm_blender.role_of(child) == "skin")
+
+    def renamed_to(name):
+        return any(header.get("name") == name for header, _ in fake.of("rename"))
+
+    def game_name_sent(name):
+        return any(isinstance(header.get("data"), dict) and header["data"].get("Name") == name for header, _ in fake.of("update_material"))
+
+    slot = skin().material_slots[0]
+    before = slot.material
+    material = bpy.data.materials.new("Named")
+    slot.material = material
+    materials.make_drawn_twin_tech(bpy.data.objects[root_name])
+    check(tick_until(lambda: material.get(tlm_blender.URI_PROPERTY)), "TT Lab didn't make the new material")
+    settings = material_settings.settings_of(material)
+
+    settings.game_name = "GAME_NAME"
+    check(material.name == "GAME_NAME", "the Game Name left the material named %s" % material.name)
+    check(tick_until(lambda: renamed_to("GAME_NAME")), "TT Lab wasn't told the new name")
+    check(tick_until(lambda: game_name_sent("GAME_NAME")), "TT Lab wasn't sent the Game Name")
+
+    with material_settings.suspended():
+        settings.game_name = "FROM_TT_LAB"
+
+    check(material.name == "GAME_NAME", "a Game Name that isn't the user's renamed the material to %s" % material.name)
+    settings.game_name = "   "
+    check(material.name == "GAME_NAME", "an empty Game Name renamed the material to %s" % material.name)
+
+    bpy.context.view_layer.objects.active = skin()
+    bpy.ops.object.mode_set(mode="EDIT")
+    try:
+        settings.game_name = "IN_EDIT_MODE"
+        check(material.name == "IN_EDIT_MODE", "in Edit Mode the Game Name left the material named %s" % material.name)
+        check(tick_until(lambda: renamed_to("IN_EDIT_MODE")), "in Edit Mode TT Lab wasn't told the new name")
+        check(tick_until(lambda: game_name_sent("IN_EDIT_MODE")), "in Edit Mode TT Lab wasn't sent the Game Name")
+    finally:
+        bpy.ops.object.mode_set(mode="OBJECT")
+
+    slot.material = before
+
+
+def renaming_names_the_game_and_the_file(fake, root_name):
+    """A material renamed in Blender gives the game's name its name, and TT Lab names the file of one it made after it while it has none:
+    the URI ends in the new name, what's sent of it then goes there. Undone and redone, TT Lab follows; a copy keeps the game's name."""
+    def skin():
+        return next(child for child in tlm_blender._descendants(bpy.data.objects[root_name]) if tlm_blender.role_of(child) == "skin")
+
+    def uri_of(name):
+        return "res://%s/Material/%s" % (PACKAGE, name)
+
+    def renamed(uri, name):
+        return any(header["uri"] == uri and header["name"] == name for header, _ in fake.of("rename"))
+
+    slot = skin().material_slots[0]
+    before = slot.material
+    material = bpy.data.materials.new("Material")
+    name = material.name
+    slot.material = material
+    materials.make_drawn_twin_tech(bpy.data.objects[root_name])
+    check(tick_until(lambda: material.get(tlm_blender.URI_PROPERTY) == uri_of(name)), "TT Lab didn't make %s" % name)
+    settings = material_settings.settings_of(material)
+    check(tick_until(lambda: settings.blender_name == name), "the material's name wasn't looked at")
+    bpy.ops.ed.undo_push(message="Made")
+
+    material.name = "another_name"
+    bpy.ops.ed.undo_push(message="Renamed")
+    check(tick_until(lambda: settings.game_name == "another_name"), "the rename left the Game Name %s" % settings.game_name)
+    check(tick_until(lambda: material.get(tlm_blender.URI_PROPERTY) == uri_of("another_name")), "the URI stayed %s" % material.get(tlm_blender.URI_PROPERTY))
+    link = link_sync.link_of(bpy.data.objects[root_name])
+    check(link.names.get(uri_of("another_name")) == "another_name" and uri_of(name) not in link.names, "the link knows %s" % link.names)
+    check(tick_until(lambda: any(header["data"].get("Name") == "another_name" for header, _ in fake.of("update_material"))), "the Game Name wasn't sent")
+    asked = [header["type"] for header, _ in fake.received]
+    after = [header for header, _ in fake.received[len(asked) - asked[::-1].index("rename"):] if header["type"] == "update_material"]
+    check(all(header["uri"] != uri_of(name) for header in after), "what was sent after the rename went to the old URI")
+
+    # Undone, the material has the URI it had before TT Lab's answer: it's the one TT Lab has at the new URI, which follows the old name
+    bpy.ops.ed.undo()
+    material = bpy.data.materials[name]
+    check(tick_until(lambda: renamed(uri_of("another_name"), name)), "undo's name wasn't sent for TT Lab's URI: %s" % [header for header, _ in fake.of("rename")])
+    check(tick_until(lambda: material.get(tlm_blender.URI_PROPERTY) == uri_of(name)), "undo left the URI %s" % material.get(tlm_blender.URI_PROPERTY))
+    check(material_settings.settings_of(material).game_name == name, "undo left the Game Name %s" % material_settings.settings_of(material).game_name)
+    bpy.ops.ed.redo()
+    material = bpy.data.materials["another_name"]
+    check(tick_until(lambda: material.get(tlm_blender.URI_PROPERTY) == uri_of("another_name")), "redo left the URI %s" % material.get(tlm_blender.URI_PROPERTY))
+    check(tick_until(lambda: material_settings.settings_of(material).game_name == "another_name"), "redo left the Game Name %s" % material_settings.settings_of(material).game_name)
+
+    # A copy (Blender's numbers it) isn't a rename: it keeps the game's name
+    copy = material.copy()
+    check(tick_until(lambda: material_settings.settings_of(copy).blender_name == copy.name), "the copy wasn't looked at")
+    check(material_settings.settings_of(copy).game_name == "another_name", "the copy's Game Name is %s" % material_settings.settings_of(copy).game_name)
+    bpy.data.materials.remove(copy)
+    skin().material_slots[0].material = before
+
+
+def a_copy_doesnt_rename_what_it_was_copied_from(fake, root_name):
+    """A copy has the URI of what it was copied from until the timer splits it off: drawn in its place meanwhile, it was taken for it renamed,
+    and the project's material got the copy's name."""
+    root = bpy.data.objects[root_name]
+    original = next(child for child in tlm_blender._descendants(root) if tlm_blender.role_of(child) == "skin").material_slots[0].material
+    # Every part drawing it: the copy takes its place in what the model draws
+    slots = [slot for child in tlm_blender._descendants(root) if child.type == "MESH" for slot in child.material_slots if slot.material == original]
+    link = link_sync.link_of(root)
+    uri = original[tlm_blender.URI_PROPERTY]
+    link.names[uri] = original.name
+    renames = len(fake.of("rename"))
+    copy = original.copy()
+    for slot in slots:
+        slot.material = copy
+
+    link_sync._send_renames(link, link_sync._linked_materials(link))
+    check(tick_until(lambda: not link.client.pending()), "the link didn't settle")
+    check(len(fake.of("rename")) == renames, "the copy renamed the project's material: %s" % [header for header, _ in fake.of("rename")][renames:])
+    check(link.names[uri] == original.name, "the link took it for %s" % link.names[uri])
+
+    # Renamed for real it's told, with the copy gone
+    for slot in slots:
+        slot.material = original
+
+    bpy.data.materials.remove(copy)
+    name = original.name
+    original.name = name + " Renamed"
+    link_sync._send_renames(link, link_sync._linked_materials(link))
+    check(tick_until(lambda: len(fake.of("rename")) > renames), "the renamed material wasn't told")
+    original.name = name
+    link_sync._send_renames(link, link_sync._linked_materials(link))
+    check(tick_until(lambda: not link.client.pending()), "the link didn't settle")
+
+
 def syncing_writes_every_animation(fake, root_name):
     """Animations made in Blender and left for another one are the model's: syncing wrote only the one playing (Blender 5 doesn't stash the
     action it switches from, which was taken for deleted)."""
@@ -338,6 +498,10 @@ def main():
         # Undo makes the scene's blocks again, the root among them
         root_name = root.name
         undo_and_redo_keep_what_tt_lab_made(fake, root_name)
+        undoing_keeps_a_new_materials_id(fake, root_name)
+        the_game_name_renames_the_material(fake, root_name)
+        renaming_names_the_game_and_the_file(fake, root_name)
+        a_copy_doesnt_rename_what_it_was_copied_from(fake, root_name)
         syncing_writes_every_animation(fake, root_name)
         root = bpy.data.objects[root_name]
         use_for_another_model(fake, root, model, project_root, directory)

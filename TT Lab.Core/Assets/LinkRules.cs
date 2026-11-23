@@ -193,7 +193,9 @@ internal sealed record FieldRule
             _ => assets.GetAllAssetUrisOf(Kind),
         };
         // The project's lists have an asset once per URI it's kept under, a command sequence's pack aliases too
-        var candidates = found.Distinct().Where(uri => uri != LabURI.Empty && WhyNot(context, uri, LinkChecks.Takes) == null).ToList();
+        var candidates = found.Distinct().Where(uri => uri != LabURI.Empty && WhyNot(context, uri, LinkChecks.Takes) == null
+                                                       // What Blender made has no file until it's synced
+                                                       && assets.GetAsset(uri) is not SerializableAsset { IsHiddenUntilSaved: true }).ToList();
         if (IncludesEmpty)
         {
             candidates.Add(LabURI.Empty);

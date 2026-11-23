@@ -38,7 +38,7 @@ internal sealed class AssetSearch
         var all = assets.ToList();
         var levelChunks = all.OfType<LevelChunk>().Where(chunk => !chunk.IsGlobalDefaultChunk)
             .Select(chunk => (chunk.Package, chunk.AdditionalPath)).ToHashSet();
-        var entries = all.Where(asset => !asset.IsInternal && asset is not Folder and not DiscFile
+        var entries = all.Where(asset => !asset.IsInternal && asset is not Folder and not DiscFile and not SerializableAsset { IsHiddenUntilSaved: true }
                                          && !(asset is SerializableInstance { Chunk: { } path } instance && levelChunks.Contains((instance.Package, path))))
             .Select(asset => new Entry(asset, asset.Alias ?? asset.Name, WhereOf(asset)))
             .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)

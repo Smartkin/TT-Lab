@@ -10,6 +10,7 @@ using SharpHash.Checksum;
 using TT_Lab.AssetData;
 using TT_Lab.Assets.Overrides;
 using TT_Lab.Attributes;
+using TT_Lab.Hosting;
 using TT_Lab.Project;
 using TT_Lab.Util;
 using Twinsanity.TwinsanityInterchange.Interfaces;
@@ -280,6 +281,10 @@ public abstract class SerializableAsset : IAsset
     // Made in TT Lab and not written yet, like an instance placed in a chunk before the chunk gets saved: the project tree keeps it
     // while it has no file
     internal bool IsUnsaved { get; set; }
+
+    // Made in Blender and not written yet (Blender's file saved or synced writes it): the project has it for the link, the tree, Open Asset, the
+    // link browsers and Replace Everywhere's don't show it until then
+    internal bool IsHiddenUntilSaved { get; set; }
     internal List<LabURI> References { get; set; } = [];
 
     /// <inheritdoc/>
@@ -545,6 +550,32 @@ public abstract class SerializableAsset : IAsset
 
         IsUnsaved = false;
         Project.Links.LinkIndex.Saved(this);
+        if (IsHiddenUntilSaved)
+        {
+            IsHiddenUntilSaved = false;
+            ShowInTree();
+        }
+    }
+
+    // In the folder listing it: the tree makes its row there
+    private void ShowInTree()
+    {
+        void Show()
+        {
+            if (ProjectContext.Current != null && AssetRelocation.FolderListing(this) is { } listing)
+            {
+                ProjectFolders.TellAdded(listing, this);
+            }
+        }
+
+        if (MainThread.Current.CheckAccess())
+        {
+            Show();
+        }
+        else
+        {
+            MainThread.Current.Post(Show);
+        }
     }
 
     // Its element in the file of its chunk: its data's JSON with the rest, or the data the file has. Written before what's done with the data

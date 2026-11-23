@@ -13,11 +13,13 @@ the exported file puts them where they were, the exit points' frames (one scaled
 its joint, and on a rig whose forearms point other ways the ones following them move with them about their heads, the hull turned with
 its forearm, the exit point keeping its axes (the rig's bones turn in the world as their joints do). What follows no bone
 goes where it was in its model whatever the roots' places, a model moved and turned retargets with everything where it is on it, and a
-rig of bones named longer than 50 bytes retargets. Undone, the model has its animations back. Prints RETARGET OK."""
+rig of bones named longer than 50 bytes retargets. Undone, the model has its animations back. Picking a rig fills its tables in (what they had
+of another model goes), they fit themselves to skeletons that change under them, and their titles sort them. Prints RETARGET OK."""
 import math
 import os
 import sys
 import tempfile
+import types
 
 import bpy
 from mathutils import Matrix, Vector
@@ -573,6 +575,82 @@ def check_undo_gives_the_animations_back():
     check(animations == ["Walk", "Wave"] and tlm_blender.find_root(bpy.data.objects["Undone"]) is None, "undo gave the model %s" % animations)
 
 
+def _order(rig, table, column):
+    """The table's column in the order it's shown."""
+    listing = types.SimpleNamespace(filter_name="", bitflag_filter_item=1, columns=pairing_ui.TTT_UL_Pairs.columns)
+    _, order = pairing_ui.TTT_UL_Pairs.filter_items(listing, bpy.context, rig.data, table)
+    rows = getattr(rig.data, table)
+    return [getattr(rows[order.index(place)], column) for place in range(len(rows))] if order else [getattr(row, column) for row in rows]
+
+
+def _edit_bones(rig, change):
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    change(rig.data.edit_bones)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def check_tables_follow_the_skeletons():
+    model = _fresh_model()
+    armature = tlm_blender.armature_of(model)
+    heads = {bone.name: tuple(armature.matrix_world @ bone.head_local) for bone in armature.data.bones}
+    rig = _rig("Picked", {"base": heads["Joint 0"], "mid": heads["Joint 1"], "tip": heads["Joint 2"]}, {"base": None, "mid": "base", "tip": "mid"}, 1.0, (0.0, 0.0, 0.0))
+    guessed = {"base": "Joint 0", "mid": "Joint 1", "tip": "Joint 2"}
+    check(len(rig.data.ttt_pairs) == 0, "a new rig has a table")
+    model.ttt_retarget_rig = rig
+    check(retargeting.table_of(rig) == guessed, "picking the rig made the table %s" % retargeting.table_of(rig))
+    check(retargeting.table_fits(model, rig), "the table picking the rig made doesn't fit")
+
+    # The table of a rig that went to a model of more joints
+    _set_table(rig, {"tip": "Joint 40"})
+    check(not retargeting.table_fits(model, rig), "a joint the model doesn't have fits")
+    model.ttt_retarget_rig = None
+    model.ttt_retarget_rig = rig
+    check(retargeting.table_of(rig) == guessed, "picking the rig kept %s" % retargeting.table_of(rig))
+
+    # The user's pairs stay, the bone added gets guessed and the joint the model lost is guessed again
+    _set_table(rig, {"tip": None, "mid": "Joint 40"})
+
+    def add(bones):
+        added = bones.new("added")
+        added.head = Vector(heads["Joint 2"]) + Vector((0.0, 0.0, 0.001))
+        added.tail = added.head + Vector((0.0, 0.0, 0.05))
+        added.parent = bones["mid"]
+
+    _edit_bones(rig, add)
+    bpy.context.view_layer.objects.active = model
+    check(not retargeting.table_fits(model, rig), "a bone of no row fits")
+    retargeting.fit_table(model, rig)
+    check(retargeting.table_of(rig) == {"base": "Joint 0", "mid": "Joint 1", "tip": None, "added": "Joint 2"}, "the table fitted is %s" % retargeting.table_of(rig))
+    check(retargeting.table_fits(model, rig), "the table fitted doesn't fit")
+
+    # A bone gone leaves the table
+    _edit_bones(rig, lambda bones: bones.remove(bones["tip"]))
+    bpy.context.view_layer.objects.active = model
+    check(not retargeting.table_fits(model, rig), "the row of a bone gone fits")
+    retargeting.fit_table(model, rig)
+    check([row.bone for row in rig.data.ttt_pairs] == [bone.name for bone in rig.data.bones], "the rows are %s" % [row.bone for row in rig.data.ttt_pairs])
+
+    # The titles sort, the second click goes back to the bones' order
+    rows = rig.data.ttt_pairs
+    rows[0].joint, rows[1].joint, rows[2].joint = "Joint 10", "", "Joint 2"
+    bones = [row.bone for row in rows]
+    check(_order(rig, "ttt_pairs", "joint") == ["Joint 10", "", "Joint 2"], "an unsorted table is in the order %s" % _order(rig, "ttt_pairs", "joint"))
+    check(bpy.ops.ttt.sort_table(table="ttt_pairs", column="joint") == {"FINISHED"}, "the table wasn't sorted")
+    check(_order(rig, "ttt_pairs", "joint") == ["Joint 2", "Joint 10", ""], "sorted by joint it's in the order %s" % _order(rig, "ttt_pairs", "joint"))
+    check(bpy.ops.ttt.sort_table(table="ttt_pairs", column="bone") == {"FINISHED"}, "the table wasn't sorted")
+    check(_order(rig, "ttt_pairs", "bone") == sorted(bones), "sorted by bone it's in the order %s" % _order(rig, "ttt_pairs", "bone"))
+    check(bpy.ops.ttt.sort_table(table="ttt_pairs", column="bone") == {"FINISHED"} and rig.data.ttt_pairs_sort == "", "the second click left it sorted")
+
+    # The search goes through both columns: the rows have no name of their own
+    listing = types.SimpleNamespace(filter_name="JOINT 2", bitflag_filter_item=1, columns=pairing_ui.TTT_UL_Pairs.columns)
+    flags, _ = pairing_ui.TTT_UL_Pairs.filter_items(listing, bpy.context, rig.data, "ttt_pairs")
+    check(flags == [0, 0, 1], "searching a joint shows %s" % flags)
+    listing.filter_name = rows[1].bone
+    flags, _ = pairing_ui.TTT_UL_Pairs.filter_items(listing, bpy.context, rig.data, "ttt_pairs")
+    check(flags == [0, 1, 0], "searching a bone shows %s" % flags)
+
+
 def main():
     twin_tech_tools.register()
     _, turns, warnings = check_from_a_file()
@@ -583,6 +661,7 @@ def main():
     check_copies_on_no_bone_keep_their_place_in_the_model()
     check_a_moved_model_retargets_in_place()
     check_undo_gives_the_animations_back()
+    check_tables_follow_the_skeletons()
     print("RETARGET OK, warnings: %s" % (warnings or "none"))
 
 
