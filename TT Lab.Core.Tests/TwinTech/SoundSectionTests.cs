@@ -19,7 +19,8 @@ public class SoundSectionTests
     // A build puts the sounds in in the order its objects use them, and the code section sorts the records by their IDs once the samples are
     // laid out: their samples aren't in the records' order (they are in the game's files). Read back, every sound has its own samples, a
     // stereo sound both halves. Adding the lengths up in the records' order took other sounds' bytes, and creating a project from a game
-    // TT Lab built got most of its sounds garbled and cut short at an end block of another sound
+    // TT Lab built got most of its sounds garbled and cut short at an end block of another sound. The chunk written back as it was read and
+    // read again has them all too
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -38,10 +39,13 @@ public class SoundSectionTests
             written[id] = samples;
         }
 
-        var read = SoundsOf(Deserialize(new PS2AnyTwinsanityRM2(), Serialize(chunk)));
+        var readChunk = Deserialize(new PS2AnyTwinsanityRM2(), Serialize(chunk));
+        var writtenBack = SoundsOf(Deserialize(new PS2AnyTwinsanityRM2(), Serialize(readChunk)));
+        var read = SoundsOf(readChunk);
 
         Assert.Equal([0x05u, 0x10u, 0x15u, 0x20u, 0x30u], Enumerable.Range(0, read.GetItemsAmount()).Select(i => read.GetItem(i).GetID()));
         Assert.All(written, pair => Assert.Equal(pair.Value, read.GetItem<PS2AnySound>(pair.Key).Sound));
+        Assert.All(written, pair => Assert.Equal(pair.Value, writtenBack.GetItem<PS2AnySound>(pair.Key).Sound));
     }
 
     // The front end's sounds are a section of their own, written in the order they're in
