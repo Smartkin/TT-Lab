@@ -23,7 +23,7 @@ internal sealed class LevelSource
     {
         Chunk = chunk;
         IsDefault = chunk.IsGlobalDefaultChunk;
-        Path = IsDefault ? DefaultPath : string.Join('/', FoldersOf(chunk));
+        Path = IsDefault ? DefaultPath : string.Join('/', FoldersOf(chunk).Skip(1));
         var assets = AssetManager.Get();
         _items = chunk.ItemVersions.Where(assets.DoesAssetExist).Select(assets.GetAsset).GroupBy(asset => (asset.GetType(), asset.ID))
             .ToDictionary(group => group.Key, group => group.First().URI);
@@ -34,20 +34,17 @@ internal sealed class LevelSource
         }
     }
 
-    // Why the chunk can't be a level, none when it can: its path is its file's
-    public static string? WhyNotLevel(LevelChunk chunk)
+    // Whether the chunk is the default chunk or in a levels folder, where a build takes levels from
+    public static bool IsLevel(LevelChunk chunk)
     {
-        if (chunk.IsGlobalDefaultChunk)
-        {
-            return null;
-        }
-
-        var folders = FoldersOf(chunk);
-        return folders.Length == 0 ? "it isn't in a levels folder, where the game's levels are" : folders.All(EntryNames.IsPlain) ? null : $"{chunk.AdditionalPath} can't be a level's path";
+        return chunk.IsGlobalDefaultChunk || FoldersOf(chunk) is { Length: > 1 } folders && folders[0].Equals(Folder.LevelsFolderName, StringComparison.OrdinalIgnoreCase);
     }
 
+    // Whether the level's path can be its file's
+    public static bool HasPath(LevelChunk chunk) => chunk.IsGlobalDefaultChunk || FoldersOf(chunk).All(EntryNames.IsPlain);
+
     // The chunk's path has the separators of the system its project was made on
-    private static string[] FoldersOf(LevelChunk chunk) => (chunk.AdditionalPath ?? string.Empty).Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries).Skip(1).ToArray();
+    private static string[] FoldersOf(LevelChunk chunk) => (chunk.AdditionalPath ?? string.Empty).Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
 
     public LevelChunk Chunk { get; }
 

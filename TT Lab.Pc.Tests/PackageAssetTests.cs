@@ -118,13 +118,24 @@ public sealed class PackageAssetTests : IDisposable
     [Theory]
     [InlineData("levels/../../victim/notes")]
     [InlineData("levels/earth/What?")]
-    [InlineData("")]
-    [InlineData("levels")]
-    public void AChunkWhoseFileWouldLeadElsewhereIsNoLevel(string path)
+    public void AChunkWhoseFileWouldLeadElsewhereIsAProblem(string path)
     {
         var chunk = _project.Test.Add(new LevelChunk { AdditionalPath = path }, "loose", package: _project.Ps2);
         var package = _project.Make();
         Assert.Contains(package.Problems, problem => problem.Contains(chunk.URI));
+        Assert.Equal(["default", "earth/beach", "earth/hub"], package.Levels.Keys.Order(StringComparer.Ordinal));
+    }
+
+    // A build takes none from there either
+    [Theory]
+    [InlineData(null)]
+    [InlineData("levels")]
+    [InlineData("startup/other")]
+    public void AChunkOutsideALevelsFolderIsNoLevel(string? path)
+    {
+        var chunk = _project.Test.Add(new LevelChunk { AdditionalPath = path }, "loose", package: _project.Ps2);
+        var package = _project.Saved();
+        Assert.Contains(package.Warnings, warning => warning.Contains(chunk.URI));
         Assert.Equal(["default", "earth/beach", "earth/hub"], package.Levels.Keys.Order(StringComparer.Ordinal));
     }
 

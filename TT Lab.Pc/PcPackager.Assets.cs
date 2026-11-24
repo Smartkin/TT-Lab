@@ -63,13 +63,18 @@ internal sealed partial class PcPackager
         var levels = new List<LevelSource>();
         foreach (var chunk in chunks)
         {
-            if (LevelSource.WhyNotLevel(chunk) is { } why)
+            if (!LevelSource.IsLevel(chunk))
             {
-                Problem($"{chunk.URI}: {why}");
-                continue;
+                Warn($"{chunk.URI} isn't in a levels folder, where a build takes levels from: it's left out");
             }
-
-            levels.Add(new LevelSource(chunk));
+            else if (!LevelSource.HasPath(chunk))
+            {
+                Problem($"{chunk.URI}: {chunk.AdditionalPath} can't be a level's path");
+            }
+            else
+            {
+                levels.Add(new LevelSource(chunk));
+            }
         }
 
         foreach (var path in levels.GroupBy(level => level.Path, StringComparer.OrdinalIgnoreCase))
