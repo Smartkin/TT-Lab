@@ -305,7 +305,7 @@ public sealed class PcTargetTests : IDisposable
         var lines = failure.Message.Split('\n');
         Assert.Equal("The mods can't be made into the PC port's files:", lines[0]);
         Assert.Equal(5, lines.Count(line => line.StartsWith("res://PS2/BehaviourGraph/COM_BROKEN_", StringComparison.Ordinal)));
-        Assert.Equal("and 2 more, all of them are in the log", lines[^1]);
+        Assert.Equal("and 2 more, see the log", lines[^1]);
         Assert.Equal(last, File.ReadAllBytes(Mods));
         AssertNothingLeft();
     }

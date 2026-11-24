@@ -107,7 +107,7 @@ internal sealed class PcTarget : InstallTarget
         var told = problems.Take(MostProblemsTold).ToList();
         if (problems.Count > told.Count)
         {
-            told.Add($"and {problems.Count - told.Count} more, all of them are in the log");
+            told.Add($"and {problems.Count - told.Count} more, see the log");
         }
 
         throw new ModInstallException(InstallPhase.Package, $"The mods can't be made into the PC port's files:\n{string.Join('\n', told)}");
