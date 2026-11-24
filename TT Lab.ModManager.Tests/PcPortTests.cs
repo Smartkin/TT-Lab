@@ -326,8 +326,14 @@ public sealed class PcPortTests : IDisposable
         Assert.False(build.IsEffectivelyEnabled);
         Assert.False(window.FindControl<Button>("Play")!.IsEffectivelyEnabled);
 
-        TestConvertedGame.Make(Game);
+        // The game converted into the folder in another window, the folder is looked at again once this one is back
         main.Disc.Output = Game;
+        await main.Install.OutputLooked;
+        Pump();
+        Assert.Equal((true, "The folder isn't there: choose the folder the game was converted into"), (problem.IsVisible, problem.Text));
+        TestConvertedGame.Make(Game);
+        window.Activate();
+        Pump();
         await main.Install.OutputLooked;
         Pump();
         Assert.False(problem.IsVisible);
