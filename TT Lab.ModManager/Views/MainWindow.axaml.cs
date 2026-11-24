@@ -17,11 +17,21 @@ internal partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        // Back from converting the game into the PC port's folder
+        Activated += (_, _) => ViewModel?.Install.LookAtOutput();
         LoadOrderList.AddHandler(PointerPressedEvent, OnLoadOrderPressed, RoutingStrategies.Tunnel);
         LoadOrderList.AddHandler(PointerMovedEvent, OnLoadOrderMoved, RoutingStrategies.Tunnel);
         LoadOrderList.AddHandler(PointerReleasedEvent, (_, _) => _pressed = null, RoutingStrategies.Tunnel);
         LoadOrderList.AddHandler(DragDrop.DragOverEvent, OnLoadOrderDragOver);
         LoadOrderList.AddHandler(DragDrop.DropEvent, OnLoadOrderDrop);
+    }
+
+    // Closed while an install runs it stays until that stopped: gone, the program would end with the install's files half made
+    public void Attach(MainViewModel main)
+    {
+        DataContext = main;
+        Closing += (_, closing) => closing.Cancel = main.Install.StopToClose();
+        main.Install.Stopped += Close;
     }
 
     private MainViewModel? ViewModel => DataContext as MainViewModel;

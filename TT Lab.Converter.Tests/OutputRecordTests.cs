@@ -175,7 +175,7 @@ public sealed class OutputRecordTests : IDisposable
         var git = Path.Combine(Output, ".git", "config");
         var saves = Path.Combine(Output, "saves", "slot 1");
         var notes = Path.Combine(Output, "notes.txt");
-        var stale = Path.Combine(Output, "PS2", "Stale.json");
+        var stale = Path.Combine(Output, "Levels", "Stale.json");
         foreach (var file in new[] { git, saves, notes, stale })
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
@@ -209,7 +209,7 @@ public sealed class OutputRecordTests : IDisposable
     {
         await Run(Request(Disc()));
         var folders = ManifestJson["Folders"]!.Values<string>().ToList();
-        Assert.Equal(["FMV", "PS2", OutputFolder.IndexFile], folders);
+        Assert.Equal(["FMV", "Levels", "Resources.zip"], folders);
         Assert.False(File.Exists(Mark));
     }
 
@@ -224,6 +224,45 @@ public sealed class OutputRecordTests : IDisposable
         var mark = JObject.Parse(File.ReadAllText(Mark));
         Assert.Equal(Enumerable.Range(0, 16).Select(index => $"Package {index}").Order(StringComparer.Ordinal), mark["Folders"]!.Values<string>());
         Assert.Equal(OutputState.StepNames, mark["Running"]!.Values<string>());
+    }
+
+    [Fact]
+    public void AStreamedFilesNameIsInTheMark()
+    {
+        var output = new OutputFolder(Output);
+        output.Begin(new OutputState { Running = OutputState.StepNames });
+        output.WriteStream("Audio/Music/000.wav", stream =>
+        {
+            Assert.Equal(["Audio"], JObject.Parse(File.ReadAllText(Mark))["Folders"]!.Values<string>());
+            stream.Write([1, 2]);
+        });
+        Assert.Equal([1, 2], File.ReadAllBytes(Path.Combine(Output, "Audio", "Music", "000.wav")));
+    }
+
+    [Fact]
+    public void AStreamedFileThatFailsPartwayIsNoFile()
+    {
+        var output = new OutputFolder(Output);
+        output.Begin(new OutputState { Running = OutputState.StepNames });
+        var failure = Assert.Throws<IOException>(() => output.WriteStream("Audio/Music/000.wav", stream =>
+        {
+            stream.Write(new byte[1 << 20]);
+            throw new IOException("The disk is full");
+        }));
+        Assert.Equal("The disk is full", failure.Message);
+        Assert.Empty(Directory.GetFiles(Path.Combine(Output, "Audio"), "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public void AStreamedFileDoesntTakeOverWhatNoConversionWrote()
+    {
+        var output = new OutputFolder(Output);
+        output.Begin(new OutputState { Running = OutputState.StepNames });
+        var mine = Path.Combine(Output, "Audio", "File");
+        Directory.CreateDirectory(Path.GetDirectoryName(mine)!);
+        File.WriteAllText(mine, "mine");
+        Assert.Throws<IOException>(() => output.WriteStream("Audio/File", stream => stream.Write([1])));
+        Assert.Equal("mine", File.ReadAllText(mine));
     }
 
     [Fact]
@@ -329,8 +368,8 @@ public sealed class OutputRecordTests : IDisposable
         await Run(Request(disc));
         var outside = EmptyFolder("outside");
         await File.WriteAllTextAsync(Path.Combine(outside, "File"), "mine");
-        Directory.Delete(Path.Combine(Output, "PS2"), true);
-        if (!TryLink(Path.Combine(Output, "PS2"), outside))
+        Directory.Delete(Path.Combine(Output, "Levels"), true);
+        if (!TryLink(Path.Combine(Output, "Levels"), outside))
         {
             return;
         }
@@ -338,7 +377,7 @@ public sealed class OutputRecordTests : IDisposable
         Assert.True((await Run(Request(disc))).Succeeded);
         Assert.Equal("mine", await File.ReadAllTextAsync(Path.Combine(outside, "File")));
         Assert.Single(Directory.GetFiles(outside));
-        Assert.Null(new DirectoryInfo(Path.Combine(Output, "PS2")).LinkTarget);
+        Assert.Null(new DirectoryInfo(Path.Combine(Output, "Levels")).LinkTarget);
     }
 
     // Recorded it would be the next run's to delete
@@ -347,7 +386,7 @@ public sealed class OutputRecordTests : IDisposable
     {
         var disc = Disc();
         await Run(Request(disc, assets: false));
-        var mine = Path.Combine(Output, "PS2", "File");
+        var mine = Path.Combine(Output, "Levels", "File");
         Directory.CreateDirectory(Path.GetDirectoryName(mine)!);
         await File.WriteAllTextAsync(mine, "mine");
 
@@ -355,16 +394,15 @@ public sealed class OutputRecordTests : IDisposable
 
         Assert.False(result.Succeeded);
         Assert.Contains("no conversion wrote", string.Join(' ', result.Steps.Single(step => step.Name == OutputState.AssetsStep).Problems!));
-        Assert.DoesNotContain("PS2", ManifestJson["Folders"]!.Values<string>());
+        Assert.DoesNotContain("Levels", ManifestJson["Folders"]!.Values<string>());
         Assert.Equal("mine", await File.ReadAllTextAsync(mine));
     }
 
     [Theory]
-    [InlineData("Audio")]
-    [InlineData("audio")]
-    [InlineData("FMV")]
-    [InlineData("Fmv")]
-    public async Task APackageNamedLikeAStepsFolderIsRefused(string name)
+    [InlineData("Levels")]
+    [InlineData("levels")]
+    [InlineData("Mods")]
+    public async Task APackageNamedLikeAFolderOfTheFormatIsRefused(string name)
     {
         using var project = new TestProject(legacy: false);
         project.Project.RecordRelease(TestMod.Ps2Pal);
@@ -548,21 +586,23 @@ public sealed class OutputRecordTests : IDisposable
     }
 
     [Fact]
-    public async Task LeftOutAssetsKeepTheirCountsAndTheIndex()
+    public async Task LeftOutAssetsKeepTheirCountsAndThePackage()
     {
         var disc = Disc();
         await Run(Request(disc));
         var counts = ManifestJson["Counts"]!;
         var assets = ManifestJson["Steps"]!["Assets"]!;
-        var index = await File.ReadAllTextAsync(Path.Combine(Output, OutputFolder.IndexFile));
+        var package = await File.ReadAllBytesAsync(TestOutput.Package(Output));
+        var index = ManifestJson["Package"]!;
 
         Assert.True((await Run(Request(disc, assets: false))).Succeeded);
 
         Assert.NotEmpty(counts.Children());
         Assert.True(JToken.DeepEquals(counts, ManifestJson["Counts"]));
         Assert.True(JToken.DeepEquals(assets, ManifestJson["Steps"]!["Assets"]));
-        Assert.Equal(index, await File.ReadAllTextAsync(Path.Combine(Output, OutputFolder.IndexFile)));
-        Assert.Contains("PS2", ManifestJson["Folders"]!.Values<string>());
+        Assert.True(JToken.DeepEquals(index, ManifestJson["Package"]));
+        Assert.Equal(package, await File.ReadAllBytesAsync(TestOutput.Package(Output)));
+        Assert.Contains("Levels", ManifestJson["Folders"]!.Values<string>());
     }
 
     [Fact]
@@ -600,15 +640,5 @@ public sealed class OutputRecordTests : IDisposable
         Assert.Null(mark["Steps"]!["Assets"]);
         Assert.Contains("FMV", mark["Folders"]!.Values<string>());
         Assert.False(File.Exists(Manifest));
-    }
-
-    [Theory]
-    [InlineData("res://PS2/../../Outside")]
-    [InlineData("res://PS2/./Here")]
-    [InlineData("res://../Outside")]
-    [InlineData("res://PS2/a\\..\\b")]
-    public void AUriCantLeadOutOfTheFolder(string uri)
-    {
-        Assert.Throws<ConvertException>(() => OutputFolder.FolderPath(uri));
     }
 }

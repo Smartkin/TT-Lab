@@ -8,6 +8,7 @@ using TT_Lab.Assets;
 using TT_Lab.Discs;
 using TT_Lab.Mods;
 using TT_Lab.Mods.Install;
+using TT_Lab.Pc;
 using TT_Lab.Project;
 using TT_Lab.Util;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
@@ -149,7 +150,7 @@ internal sealed class ConvertSource : IDisposable
             throw new ConvertException(exception.Message, exception);
         }
 
-        if (Project.AssetManager.GetAllAssetsOf<Package>().FirstOrDefault(package => OutputFolder.IsReserved(package.Name)) is { } reserved)
+        if (Project.AssetManager.GetAllAssetsOf<Package>().FirstOrDefault(package => PcFormat.IsReserved(package.Name)) is { } reserved)
         {
             throw new ConvertException($"The project has a package named {reserved.Name}, which would share a folder or file of the conversion's: rename it to convert the project");
         }

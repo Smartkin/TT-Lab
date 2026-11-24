@@ -22,7 +22,7 @@ internal static class CommandLine
 
                                   --input <path>     the disc's image, the folder of its files, or a TT Lab project's folder
                                   --output <folder>  where the files go: an empty folder or one a conversion wrote
-                                  --skip-assets      leaves out the textures, models, sounds, scripts and chunks
+                                  --skip-assets      leaves out the resource package and the levels
                                   --skip-music       leaves out the music and the voices
                                   --skip-videos      leaves out the videos
                                                      (what a step left out has in the folder stays, of the same release)

@@ -23,6 +23,6 @@ internal class TextureResolver(bool isInScenery) : AssetResolver<ITwinTexture>
 
     protected override void Resolved(IAsset asset)
     {
-        ((Texture)asset).UnpackedIn.Add(ChunkPath);
+        ((Texture)asset).NoteUnpackedIn(ChunkPath);
     }
 }

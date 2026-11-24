@@ -17,11 +17,11 @@ The repository holds the editor (`TT Lab`), the library that reads and writes th
 - **Building**: PS2 archives and ISO images, Xbox disc images, build profiles that pick the levels to build, and a cache that only rebuilds what changed.
 - **Playing in PCSX2** from a level's viewport, rebuilt and reloaded after saving if you like, with a level select added to the PAL release's pause menu.
 - **Music and videos** opened with the twinstudio tools (twinmusic and twinpss).
-- **PC converter**: the game, or a project, as PNG, WAV, OGG, MP4, TT Lab model files and the game's bytecode for a PC port.
+- **PC converter**: the game, or a project, as one resource package of PNG, WAV, TT Lab model files and the game's bytecode, levels that say what they use of it, and WAV music and MP4 videos, for a PC port.
 
 # The PC converter
 
-TT Lab Converter turns the game into the files of a PC port: textures into PNG files, sound effects into WAV, models into TT Lab's `.tlm` format, music and voices into OGG, videos into MP4 and the game's behaviours into its own bytecode. Its output is written down in [PC_FORMAT.md](PC_FORMAT.md). It's a program of its own, you don't need TT Lab: it takes your copy of the PS2 version (a disc image or a folder of its files, any of the PAL 1.01, NTSC 1.00 and NTSC 2.00 releases) or a TT Lab project, so what a mod changes runs on the port.
+TT Lab Converter turns the game into the files of a PC port: every texture, model, sound, picture and script once in one resource package (PNG, TT Lab's `.tlm` format, WAV and the game's bytecode in a ZIP file), a small file per level that says what it uses of the package and where its things are, the music and voices as WAV files and the videos as MP4. Its output is written down in [PC_FORMAT.md](PC_FORMAT.md). It's a program of its own, you don't need TT Lab: it takes your copy of the PS2 version (a disc image or a folder of its files, any of the PAL 1.01, NTSC 1.00 and NTSC 2.00 releases) or a TT Lab project.
 
 Started plainly it opens a window. With arguments it runs in the terminal, for launchers and scripts:
 
@@ -32,6 +32,8 @@ tt-lab-converter --input <image|folder|project> --output <folder> [--skip-assets
 The executable is called `TT Lab Converter`. It prints its progress on the standard output and errors on the standard error, and exits with 0 when everything converted, 1 when something didn't (`manifest.json` says which step) and 2 for bad arguments. On Windows it's a GUI program, so a batch file waits for it with `start /wait` and a script reads its output through a pipe.
 
 A disc is unpacked first, into the ModManager's folder if it hasn't been yet: a player with both programs unpacks once, `--keep-unpacked` keeps it for the next time and without it what this conversion unpacked is deleted at the end. The output folder has to be empty or one a conversion wrote: converting again replaces what the conversion wrote and leaves everything else in it alone, and a step left out keeps its files, as long as they're of the same release. Videos need `tools/twinpss/` next to the converter, a twinpss that has `--export`.
+
+Mods for the port are installed with TT Lab ModManager: with Install into set to PC port it puts them together over the folder the game was converted into and writes `Mods.zip` there, which the port loads over the package.
 
 # Building
 

@@ -334,7 +334,7 @@ Each part is drawn with one material and becomes one of the game's submodels. Bl
 | `uv` | `f32` | 2 | UV as the game has it (V down) |
 | `twin_uv` | `f32` | 2 | The game's UV, used while `uv` only moved by rounding errors. Written by the add-on |
 | `uv_q` | `f32` | 1 | Q of rigid models' UVs, 1 when missing or 0 |
-| `color` | `u8` | 4 | RGBA exactly as the game has it |
+| `color` | `u8` | 4 | RGBA, the RGB as the game has it. A rigid part's alpha is the low 7 bits of the game's doubled and one more (127 is 255), its top bit is in `alpha_flags`; a skin's alpha is the game's byte |
 | `emit_color` | `u8` | 4 | Emit color of rigid models, the color the game's lit shaders (StandardLit, LitEnvironmentMap, LitReflectionSurface) light, the game's of the RGB of `color`. A part drawn with one has to have it, TT Lab warns about one without. The add-on's `EmitColor` color attribute, written for the parts that had it, the parts drawn with one of those shaders and every rigid part of a mesh none of whose parts had it (added in Blender). The add-on doesn't export a PS2 model with a mesh drawn with one of them without it |
 | `alpha_flags` | `u8` | 2 | Whether the color and the emit color are blended with their alpha |
 | `joints` | `u8` | 3 | A skin's joints of every vertex in the game's order |
@@ -356,6 +356,8 @@ scales them when it deforms the vertex.
 { "vertexes": <i32 view>, "batch_sizes": <i32 view>, "padding": "QuadWord", "ignores_facing": false,
   "joint_palette_sizes": <i32 view>, "joint_palettes": <i32 view>, "blend_shapes": <f32 view> }
 ```
+
+`vertexes` are the strips of every batch one after the other, `batch_sizes` how many each batch has: the index of a vertex of the part, or `~index` (negative) for one that draws no triangle with the two before it. `padding` is how the packets were padded (`QuadWord`, the NTSC releases' `NopPerByte`), `blend_shapes` a blend skin's 3 shape factors a batch, `joint_palette_sizes` and `joint_palettes` an Xbox skin's joints a strip and `ignores_facing` its strips', whose triangles don't all face one way.
 
 `compression`: `{ "PositionScale": 0.0001, "PositionOffset": [4], "UvScale": 0.0002, "UvOffset": [4] }`.
 

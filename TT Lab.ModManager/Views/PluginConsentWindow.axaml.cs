@@ -26,7 +26,7 @@ internal partial class PluginConsentWindow : Window
         var mods = consent.CarriedBy.Count == 0 ? "A mod" : string.Join(" and ", consent.CarriedBy);
         return $"{mods} {(consent.CarriedBy.Count > 1 ? "carry" : "carries")} the plugin {consent.Id} {consent.Version}, which runs code on this computer when the mods are " +
                "installed. Allow it only if you trust who made the mods.\n\nAllowed, it isn't asked about again for this part. Not allowed, the mods carrying it are " +
-               "turned off: Build Image makes the image without them.";
+               "turned off and the next install leaves them out.";
     }
 
     public static async Task<bool> AskAsync(Window owner, PluginConsent consent)

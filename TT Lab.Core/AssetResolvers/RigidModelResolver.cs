@@ -25,9 +25,25 @@ internal class RigidModelResolver(ModelResolver modelResolver, MaterialResolver 
         }
     }
 
+    // The game reuses the IDs of rigid models and models for other geometry in other chunks, under rigid models of the same bytes too: the gibs
+    // of Cortex's and Nina's fiery deaths are the same rigid models of other models
+    public override string IdentityOf(ITwinSection chunk, ITwinRigidModel item)
+    {
+        return $"{base.IdentityOf(chunk, item)} {modelResolver.IdentityOf(chunk, ModelOf(chunk, item))}";
+    }
+
     protected override IAsset CreateAsset(ITwinSection chunk, Package package, ITwinRigidModel item, bool needVariant, string variant)
     {
-        return new RigidModel(package.URI, needVariant, variant, item.GetID(), item.GetName(), item) { IsInternal = true };
+        return new RigidModel(package.URI, needVariant, variant, item.GetID(), item.GetName(), item)
+        {
+            IsInternal = true,
+            UnpackedParts = new() { [(typeof(Model), item.Model)] = modelResolver.GetResolvedUri(chunk, ModelOf(chunk, item))! }
+        };
+    }
+
+    private static ITwinModel ModelOf(ITwinSection chunk, ITwinRigidModel item)
+    {
+        return chunk.GetItem<ITwinSection>(Constants.LEVEL_GRAPHICS_SECTION).GetItem<ITwinSection>(Constants.GRAPHICS_MODELS_SECTION).GetItem<ITwinModel>(item.Model);
     }
 
     public override void FinalizeResolve()

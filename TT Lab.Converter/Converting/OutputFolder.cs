@@ -6,28 +6,28 @@ using System.Linq;
 using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using TT_Lab.Assets;
+using TT_Lab.Pc;
 using TT_Lab.Tools.Install;
 using TT_Lab.Util;
 
 namespace TT_Lab.Converter.Converting;
 
-// The folder the PC files go into. A URI is its path: res://PS2/levels/earth/hub/beach/beach is PS2/levels/earth/hub/beach/beach and an
-// extension. Files are written from content made before they're opened, JSON indented with LF endings on every system so two conversions
-// compare. A conversion marks the folder as it starts and takes the mark away with manifest.json as its last file, both with the record of the
+// The folder the PC files go into. Files are written from content made before they're opened, JSON indented with LF endings on every system so two
+// conversions compare. A conversion marks the folder as it starts and takes the mark away with manifest.json as its last file, both with the record of the
 // names at the top of the folder it wrote (OutputState): every write comes through Claim, which puts a name in the mark before anything of it is
 // made, and only what's recorded is ever taken out. A folder with a record is one a conversion may write again, one with anything else is refused
 internal sealed class OutputFolder(string root)
 {
-    public const string ManifestFile = "manifest.json";
-    public const string IndexFile = "index.json";
+    public const string ManifestFile = PcFormat.ManifestFile;
     public const string AudioFolder = "Audio";
     public const string VideoFolder = "FMV";
     // The mark of a conversion that didn't end: its files are the converter's, the next one takes them over
-    public const string InProgressFile = ".tt-lab-converter";
+    public const string InProgressFile = PcFormat.InProgressFile;
+
+    // What the package's contents are kept in until it's written
+    public const string SpoolFile = ".tt-lab-converter.spool";
 
     private const string ReplacingFile = ".tt-lab-converter.tmp";
-    private const string UriScheme = "res://";
 
     private readonly object _markLock = new();
     private readonly ConcurrentDictionary<string, byte> _claimed = new(StringComparer.Ordinal);
@@ -79,12 +79,6 @@ internal sealed class OutputFolder(string root)
         }
 
         return source.StartsWith(target + Path.DirectorySeparatorChar, comparison) ? "The output can't be a folder the game's files or the project are in" : null;
-    }
-
-    // What a package can't be called: it would share a step's folder, or be a file of the conversion's
-    public static bool IsReserved(string name)
-    {
-        return new[] { AudioFolder, VideoFolder, ManifestFile, IndexFile, InProgressFile, ReplacingFile }.Contains(name, StringComparer.OrdinalIgnoreCase);
     }
 
     // One name in a folder, not a way to somewhere else. Windows takes the dots and spaces off the end of a name
@@ -213,14 +207,27 @@ internal sealed class OutputFolder(string root)
         }
     }
 
-    // The file of a URI, relative to the output with '/' between its folders. An empty folder in a URI leads nowhere, and nothing leads out of the folder
-    public static string PathOf(LabURI uri, string extension) => $"{FolderPath(uri.ToString())}{extension}";
-
-    public static string FolderPath(string uri)
+    // Takes out a file that was only there for the conversion and that it made. One that can't go stays recorded, the next run takes it out
+    public void Release(string relative)
     {
-        var path = uri.StartsWith(UriScheme, StringComparison.Ordinal) ? uri[UriScheme.Length..] : uri;
-        var folders = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        return folders.All(IsPlainName) ? string.Join('/', folders) : throw new ConvertException($"{uri} leads out of the output folder");
+        if (!_claimed.ContainsKey(relative))
+        {
+            return;
+        }
+
+        try
+        {
+            File.Delete(FullPath(relative));
+            lock (_markLock)
+            {
+                _claimed.TryRemove(relative, out _);
+                WriteMark();
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Log.WriteLine($"{FullPath(relative)} couldn't be deleted: {exception.Message}", Log.LogType.Warning);
+        }
     }
 
     public string FullPath(string relative) => Path.Combine(Root, relative.Replace('/', Path.DirectorySeparatorChar));
@@ -232,6 +239,25 @@ internal sealed class OutputFolder(string root)
     public void WriteBytes(string relative, byte[] bytes) => File.WriteAllBytes(PathToWrite(relative), bytes);
 
     public void CopyFile(string source, string relative) => File.Copy(source, PathToWrite(relative), true);
+
+    // For content too big to make whole first, what it's made of read by then. What fails partway leaves no part of the file
+    public void WriteStream(string relative, Action<Stream> write)
+    {
+        var path = PathToWrite(relative);
+        var stream = File.Create(path);
+        try
+        {
+            using (stream)
+            {
+                write(stream);
+            }
+        }
+        catch
+        {
+            File.Delete(path);
+            throw;
+        }
+    }
 
     // Where a file goes, its folders made
     public string PathToWrite(string relative)

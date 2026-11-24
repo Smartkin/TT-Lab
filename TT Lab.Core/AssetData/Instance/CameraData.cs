@@ -258,6 +258,15 @@ internal class CameraData : AbstractAssetData
         }
     }
 
+    internal override void WorkOutBuiltValues()
+    {
+        UpdateDerivedValues();
+        CameraLookAt = Written(CameraLookAt);
+        CameraPositioning = Written(CameraPositioning);
+        KeepDerivedValues();
+        Trigger.WorkOutBuiltValues();
+    }
+
     public override ITwinItem Export(ITwinItemFactory factory)
     {
         UpdateDerivedValues();

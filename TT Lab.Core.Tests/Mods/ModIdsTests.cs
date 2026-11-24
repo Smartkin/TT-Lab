@@ -9,6 +9,7 @@ using TT_Lab.Mods;
 using TT_Lab.Tests.Support;
 using Twinsanity.AgentLab;
 using Twinsanity.AgentLab.Resolvers.Decompiler;
+using Twinsanity.Libraries;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2;
 using Twinsanity.TwinsanityInterchange.Interfaces;
@@ -97,6 +98,73 @@ public sealed class ModIdsTests : IDisposable
 
         Assert.Equal("LOBSTER", objects.GetItem<ITwinObject>(2).Name);
         Assert.Equal(new UInt16[] { 2 }, objects.GetItem<ITwinObject>(SharedId + 1).ObjectSlots);
+    }
+
+    // A chunk listing a mod's object as its own of the ID (Replace Everywhere put it in a game's place) has another mod's object of it besides
+    [Fact]
+    public void AChunksOwnObjectIsNoOtherModsOfItsId()
+    {
+        var chunks = new TestChunks(_project, GamePlatform.PS2);
+        var (_, levels) = chunks.Make("beach");
+        var beach = levels["beach"];
+        var first = new TestMod(_project, "a.first");
+        var second = new TestMod(_project, "b.second");
+        var crab = AddObject("Crab", SharedId, first.Package());
+        var lobster = AddObject("Lobster", SharedId, second.Package());
+        Place(beach, crab, 0);
+        Place(beach, lobster, 1);
+        beach.ItemVersions.Add(crab.URI);
+        TestMod.InstallAll(first, second);
+        _project.Reopen();
+        _project.Manager.BuildProjectTree();
+
+        var objects = BuiltObjects(Project.BuildFiles(GamePlatform.PS2, CancellationToken.None));
+
+        Assert.Equal([1, SharedId], Ids(objects));
+        Assert.Equal(("LOBSTER", "CRAB"), (objects.GetItem<ITwinObject>(1).Name, objects.GetItem<ITwinObject>(SharedId).Name));
+    }
+
+    private SoundEffect AddSound(string name, UInt32 id, Package package, byte sample)
+    {
+        var sound = _project.Add(new SoundEffect(), name, id, package);
+        var wave = Path.Combine(_project.Root, $"{name}.wav");
+        Directory.CreateDirectory(_project.Root);
+        short channels = 1;
+        uint rate = 22050;
+        using (var writer = new BinaryWriter(File.Create(wave)))
+        {
+            Riff.SaveRiff(writer, Enumerable.Repeat(sample, 280 * 2).ToArray(), ref channels, ref rate);
+        }
+
+        sound.SetData(new SoundEffectData(sound, wave));
+        return sound;
+    }
+
+    // Sounds too: the chunk has both, and each object's slot names its own. The later one was left out of the chunk, its own ID taken in it
+    [Fact]
+    public void TwoModsSoundsOfOneIdBuildWithIdsOfTheirOwn()
+    {
+        var chunks = new TestChunks(_project, GamePlatform.PS2);
+        var beach = chunks.Make("beach").Levels["beach"];
+        var first = new TestMod(_project, "a.first");
+        var second = new TestMod(_project, "b.second");
+        var snap = AddSound("Snap", SharedId, first.Package(), 0x11);
+        var click = AddSound("Click", SharedId, second.Package(), 0x22);
+        Place(beach, AddObject("Crab", SharedId, first.Package(), data => data.SoundSlots = [snap.URI]), 0);
+        Place(beach, AddObject("Lobster", SharedId + 1, second.Package(), data => data.SoundSlots = [click.URI]), 1);
+        TestMod.InstallAll(first, second);
+        _project.Reopen();
+        _project.Manager.BuildProjectTree();
+
+        var files = Project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+
+        var objects = BuiltObjects(files);
+        Assert.Equal(new UInt16[] { (UInt16)SharedId }, objects.GetItem<ITwinObject>(SharedId).SoundSlots);
+        Assert.Equal(new UInt16[] { 1 }, objects.GetItem<ITwinObject>(SharedId + 1).SoundSlots);
+        var rm2 = TestChunks.Read<PS2AnyTwinsanityRM2>(Path.Combine(files, "Levels", "earth", "beach.rm2"));
+        var sounds = rm2.GetItem<ITwinSection>(Constants.LEVEL_CODE_SECTION).GetItem<ITwinSection>(Constants.CODE_SOUND_EFFECTS_SECTION);
+        Assert.Equal([1, SharedId], Ids(sounds));
+        Assert.NotEqual(sounds.GetItem<ITwinSound>(1).Sound, sounds.GetItem<ITwinSound>(SharedId).Sound);
     }
 
     // Two mods of one name are two layers, told apart by their IDs the way builds rank them: their objects of one ID collide and the later

@@ -256,6 +256,29 @@ internal class ObjectInstanceData : AbstractAssetData
         }
     }
 
+    // The game reads every instance's second integer with no check, an instance without one (made in TT Lab before instances took their object's
+    // values) gets its object's
+    private (List<UInt32> Tagged, List<Single> Floats, List<Int32> Ints) WrittenProperties(GameObjectData? gameObject)
+    {
+        var tagged = TaggedProperties.Select(value => value.Bits).ToList();
+        if (gameObject == null || IntProperties.Count > ObjectTypes.NearDistanceProperty)
+        {
+            return (tagged, FloatProperties, IntProperties);
+        }
+
+        Log.WriteLine($"{Owner.Alias} has no near distance (its second integer), it's built with its object's properties filled in", Log.LogType.Warning);
+        return ObjectTypes.Fit(gameObject.Type, tagged, FloatProperties, IntProperties, gameObject.TaggedProperties.Select(value => value.Bits).ToList(),
+            gameObject.FloatProperties, gameObject.IntProperties);
+    }
+
+    internal override void WorkOutBuiltValues()
+    {
+        var (tagged, floats, ints) = WrittenProperties(ObjectData);
+        TaggedProperties = tagged.Select(bits => new TaggedProperty(bits)).ToList();
+        FloatProperties = floats;
+        IntProperties = ints;
+    }
+
     // Whole 65536ths of a turn, signed like the game's words; the game's angles come back exactly
     private static Int32 AngleUnits(Single degrees)
     {
@@ -271,20 +294,10 @@ internal class ObjectInstanceData : AbstractAssetData
         CheckCount("linked instances", Instances.Count, MaxLinkedInstances);
         CheckCount("positions", Positions.Count, MaxWaypoints);
         CheckCount("paths", Paths.Count, MaxWaypoints);
-        var taggedProperties = TaggedProperties.Select(value => value.Bits).ToList();
-        var floatProperties = FloatProperties;
-        var intProperties = IntProperties;
-        if (ObjectData is { } gameObject)
+        var gameObject = ObjectData;
+        var (taggedProperties, floatProperties, intProperties) = WrittenProperties(gameObject);
+        if (gameObject != null)
         {
-            // The game reads every instance's second integer with no check, an instance without one (made in TT Lab before instances took their
-            // object's values) gets its object's
-            if (intProperties.Count <= ObjectTypes.NearDistanceProperty)
-            {
-                (taggedProperties, floatProperties, intProperties) = ObjectTypes.Fit(gameObject.Type, taggedProperties, floatProperties, intProperties,
-                    gameObject.TaggedProperties.Select(value => value.Bits).ToList(), gameObject.FloatProperties, gameObject.IntProperties);
-                Log.WriteLine($"{Owner.Alias} has no near distance (its second integer), it's built with its object's properties filled in", Log.LogType.Warning);
-            }
-
             CheckForItsObject(gameObject, taggedProperties.Count, floatProperties.Count, intProperties);
         }
 

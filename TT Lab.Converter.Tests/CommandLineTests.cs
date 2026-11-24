@@ -104,6 +104,14 @@ public sealed class CommandLineTests : IDisposable
     }
 
     [Fact]
+    public void TheSelfTestToldOfATwinpssThatCouldntRunPasses()
+    {
+        var tool = FakeTwinpss.DyingAtOnce(Path.Combine(_environment.Root, "tools"), 127, "a library is missing");
+        Assert.Equal(0, SelfTest.Run(_output, tool.Path));
+        Assert.Contains($"note {tool.Path} couldn't run: a library is missing", _output.ToString());
+    }
+
+    [Fact]
     public void TheSelfTestFailsWithoutOne()
     {
         Assert.Equal(1, SelfTest.Run(_output, Path.Combine(_environment.Root, "no twinpss")));

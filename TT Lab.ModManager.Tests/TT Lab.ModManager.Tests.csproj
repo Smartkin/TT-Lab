@@ -22,6 +22,7 @@
     <ItemGroup>
         <ProjectReference Include="..\TT Lab.ModManager\TT Lab.ModManager.csproj" />
         <ProjectReference Include="..\TT Lab.Core\TT Lab.Core.csproj" />
+        <ProjectReference Include="..\TT Lab.Pc\TT Lab.Pc.csproj" />
         <ProjectReference Include="..\TwinTech\TwinTech.csproj" />
     </ItemGroup>
 

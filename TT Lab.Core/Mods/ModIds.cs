@@ -69,6 +69,11 @@ internal sealed class IdRemap
     /// </summary>
     public static UInt32 BuildIdOf(IAsset asset) => Current?.IdOf(asset) ?? asset.ID;
 
+    /// <summary>
+    /// What a chunk's item is found by in the build on this flow: two mods' assets of one ID are items of their own
+    /// </summary>
+    public static (Type Type, UInt32 Id) ItemOf(IAsset asset) => (asset.GetType(), BuildIdOf(asset));
+
     public IDisposable Use()
     {
         var previous = CurrentRemap.Value;

@@ -36,8 +36,9 @@ internal static class VideoConverter
         return string.IsNullOrWhiteSpace(variable) ? ExternalTools.FindExecutable(DiscFileTool.Video) : variable;
     }
 
-    // Why the tool can't convert, none when it can. Versions without --export never read their command line and open a window, which the wait ends
-    public static async Task<string?> WhyNotAsync(string? tool, CancellationToken cancel = default)
+    // Why the tool can't convert, none when it can. The first versions never read their command line and open a window, which the wait ends, the later
+    // ones without --export answer --help. A tool that fails at it couldn't run (a library it loads is missing), which tells nothing of its version
+    public static async Task<string?> WhyNotAsync(string? tool, CancellationToken cancel = default, TimeSpan? probeTime = null)
     {
         if (tool == null)
         {
@@ -53,10 +54,9 @@ internal static class VideoConverter
         {
             using var process = Start(tool, ["--help"]);
             var read = process.StandardOutput.ReadToEndAsync(cancel);
-            process.ErrorDataReceived += (_, _) => { };
-            process.BeginErrorReadLine();
+            var lastError = ReadLastError(process);
             using var time = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-            time.CancelAfter(ProbeTime);
+            time.CancelAfter(probeTime ?? ProbeTime);
             try
             {
                 await process.WaitForExitAsync(time.Token);
@@ -64,7 +64,7 @@ internal static class VideoConverter
             catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
             {
                 Kill(process);
-                return $"{tool} is a version without {ExportSwitch}, it didn't answer --help";
+                return $"{tool} didn't answer --help, which versions without {ExportSwitch} don't";
             }
             finally
             {
@@ -74,7 +74,12 @@ internal static class VideoConverter
                 }
             }
 
-            return (await read).Contains(ExportSwitch, StringComparison.Ordinal) ? null : $"{tool} is a version without {ExportSwitch}";
+            if ((await read).Contains(ExportSwitch, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            return process.ExitCode == 0 ? $"{tool} is a version without {ExportSwitch}" : $"{tool} couldn't run: {lastError() ?? $"it ended with {ExitCodeOf(process)}"}";
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
         {
@@ -156,20 +161,13 @@ internal static class VideoConverter
     private static async Task<(string? Failure, bool Crashed)> TryConvertAsync(string tool, string source, OutputFolder output, string file, Action<double> report, CancellationToken cancel)
     {
         string? partial = null;
-        string? lastError = null;
         Process? process = null;
         try
         {
             var path = output.PathToWrite(file);
             partial = $"{path}.partial";
             process = Start(tool, [ExportSwitch, source, partial]);
-            process.ErrorDataReceived += (_, line) =>
-            {
-                if (!string.IsNullOrWhiteSpace(line.Data))
-                {
-                    lastError = line.Data;
-                }
-            };
+            var lastError = ReadLastError(process);
             process.OutputDataReceived += (_, line) =>
             {
                 if (line.Data != null && line.Data.StartsWith(ProgressPrefix, StringComparison.Ordinal) && int.TryParse(line.Data.AsSpan(ProgressPrefix.Length), out var percent))
@@ -177,12 +175,11 @@ internal static class VideoConverter
                     report(percent / 100.0);
                 }
             };
-            process.BeginErrorReadLine();
             process.BeginOutputReadLine();
             await process.WaitForExitAsync(cancel);
             if (process.ExitCode != 0 || !File.Exists(partial))
             {
-                return (lastError ?? $"twinpss ended with {process.ExitCode}", process.ExitCode is not (0 or RefusedExitCode));
+                return (lastError() ?? $"twinpss ended with {ExitCodeOf(process)}", process.ExitCode is not (0 or RefusedExitCode));
             }
 
             File.Move(partial, path, true);
@@ -232,6 +229,24 @@ internal static class VideoConverter
 
         return Process.Start(info) ?? throw new IOException($"{tool} didn't start");
     }
+
+    // Reads what the process says on its standard error: its last line once it ended, none when it said nothing
+    private static Func<string?> ReadLastError(Process process)
+    {
+        string? last = null;
+        process.ErrorDataReceived += (_, line) =>
+        {
+            if (!string.IsNullOrWhiteSpace(line.Data))
+            {
+                last = line.Data.Trim();
+            }
+        };
+        process.BeginErrorReadLine();
+        return () => last;
+    }
+
+    // Windows' own failures are known by their hex (0xC0000135, a library that isn't there)
+    private static string ExitCodeOf(Process process) => process.ExitCode < 0 ? $"0x{process.ExitCode:X8}" : process.ExitCode.ToString();
 
     private static void Kill(Process process)
     {

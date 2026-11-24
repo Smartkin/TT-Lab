@@ -56,7 +56,7 @@ internal sealed record ConvertProgress(ConvertStep Step, string Message, double?
         ConvertStep.Assets => "Converting the assets",
         ConvertStep.Music => "Converting the music",
         ConvertStep.Videos => "Converting the videos",
-        ConvertStep.Index => "Writing the index",
+        ConvertStep.Index => "Writing the package",
         _ => "Done"
     };
 }
@@ -73,6 +73,10 @@ internal sealed record StepResult(string Name, StepState State, string Message, 
 
 // What the source was: a disc of a release or a project
 internal sealed record SourceSummary(string Kind, string? ReleaseId, string? ReleaseName, string? ProjectName);
+
+// The package a conversion wrote: the hash of its index, what a mod package says it's made over, and what it was made of, which a later run that left the
+// assets out doesn't change
+internal sealed record PackageState(string Index, SourceSummary Source);
 
 internal sealed record ConvertResult(string Output, SourceSummary Source, IReadOnlyList<StepResult> Steps, TimeSpan Elapsed)
 {

@@ -111,8 +111,8 @@ internal class SoundEffect : SerializableAsset
         try
         {
             var soundData = (SoundEffectData)GetData();
-            var item = soundData.ResolveChunkResources(factory, section, ID) as ITwinSound;
-            item?.SetID(ID);
+            var item = soundData.ResolveChunkResources(factory, section, ExportTwinID) as ITwinSound;
+            item?.SetID(ExportTwinID);
             item?.Compile();
             if (item != null)
             {

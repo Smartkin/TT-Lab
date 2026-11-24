@@ -201,6 +201,11 @@ internal class TriggerData : AbstractAssetData
         return Rotation.ToQuaternion();
     }
 
+    internal override void WorkOutBuiltValues()
+    {
+        GameRotation = QuaternionOfRotation();
+    }
+
     protected override void OnRead() => DeriveFromHeader();
 
     // Cameras keep their trigger in their own file, which never went through loading the trigger's

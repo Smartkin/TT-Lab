@@ -1,8 +1,10 @@
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Global;
+using TT_Lab.AssetData.Graphics;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
+using TT_Lab.Assets.Graphics;
 using TT_Lab.Project;
 using TT_Lab.Tests.Support;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Items.RM2.Code;
@@ -207,6 +209,49 @@ public sealed class VariantMergeTests : IDisposable
         Assert.DoesNotContain(variant.URI.ToString(), written);
         Assert.Contains(spawner.URI.ToString(), written);
         Assert.DoesNotContain(nest.URI.ToString(), written);
+    }
+
+    // A chunk's own picture of a texture is linked on the materials the chunk shares, not where a material of its own draws another texture
+    // (merging the other version's variants afterwards goes over this one's again)
+    [Fact]
+    public void AMaterialOfTheChunksOwnKeepsItsTextures()
+    {
+        var hub = new LevelChunk(_project.Project.Ps2Package.URI, "hubb") { AdditionalPath = "levels/earth/hub/hubb" };
+        hub.RegenerateUri();
+        _project.AssetManager.AddAsset(hub);
+        var shared = AddTexture("Grass", 0x30, string.Empty, 32);
+        var own = AddTexture("Grass", 0x30, "levels_earth_hub_hubb", 16);
+        var other = AddTexture("Rock", 0x31, string.Empty, 32);
+        var materials = Enumerable.Range(0, 3).Select(i => AddMaterial($"Material {i}", 0x40u + (UInt32)i, shared)).ToList();
+        var shaders = new JArray(new JObject { ["TextureId"] = Link(other.URI) }, new JObject { ["TextureId"] = Link(other.URI) });
+        hub.Overrides.Add(new AssetOverride { Asset = materials[0].URI, Values = { ["AssetData.RenderBucket"] = 3, ["AssetData.Shaders[0].TextureId"] = Link(other.URI) } });
+        hub.Overrides.Add(new AssetOverride { Asset = materials[1].URI, Values = { ["AssetData.Shaders"] = shaders } });
+
+        new VariantMerger(_project.AssetManager, _project.AssetsPath).Merge();
+
+        Assert.Equal(["AssetData.RenderBucket", "AssetData.Shaders[0].TextureId"], hub.GetOverride(materials[0].URI)!.Values.Keys);
+        Assert.Equal(other.URI.ToString(), (string)hub.GetOverride(materials[0].URI)!.Values["AssetData.Shaders[0].TextureId"]["_uri"]!);
+        Assert.Equal(["AssetData.Shaders"], hub.GetOverride(materials[1].URI)!.Values.Keys);
+        Assert.Equal(own.URI.ToString(), (string)Assert.Single(hub.GetOverride(materials[2].URI)!.Values).Value["_uri"]!);
+    }
+
+    private Texture AddTexture(string name, UInt32 id, string variation, int size)
+    {
+        var texture = _project.Add(new Texture { Variation = variation }, name, id, _project.Project.Ps2Package);
+        texture.SetData(TextureData.CreateSolidColor(texture, size, 0xFF808080));
+        texture.Serialize(SerializationFlags.SaveData);
+        return texture;
+    }
+
+    private Material AddMaterial(string name, UInt32 id, Texture texture)
+    {
+        var material = _project.Add(new Material(), name, id, _project.Project.Ps2Package);
+        var data = new MaterialData(material);
+        data.Shaders[0].TextureId = texture.URI;
+        material.SetData(data);
+        material.Serialize(SerializationFlags.SaveData);
+        material.References = [texture.URI];
+        return material;
     }
 
     private static JObject Link(LabURI uri) => new() { ["_uri"] = uri.ToString() };

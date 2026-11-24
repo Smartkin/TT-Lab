@@ -232,7 +232,19 @@ public sealed class LibraryTests : IDisposable
 
         public Task<string?> PickDiscImageAsync() => Task.FromResult(DiscImage);
 
-        public Task<string?> PickFolderAsync(string title, string? start = null) => Task.FromResult<string?>(null);
+        // What's picked for a folder, and what was asked for with where it started
+        public string? Folder { get; set; }
+
+        public List<(string Title, string? Start)> FoldersAsked { get; } = [];
+
+        // The folder dialog open until it's done
+        public Task<string?>? PickingFolder { get; set; }
+
+        public Task<string?> PickFolderAsync(string title, string? start = null)
+        {
+            FoldersAsked.Add((title, start));
+            return PickingFolder ?? Task.FromResult(Folder);
+        }
 
         public Task<string?> PickOutputImageAsync(string? suggested) => Task.FromResult<string?>(null);
 

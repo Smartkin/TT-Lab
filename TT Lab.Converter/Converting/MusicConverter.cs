@@ -8,14 +8,16 @@ using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives;
+using TT_Lab.Pc;
 using TT_Lab.Project;
+using TT_Lab.Pc.Documents;
 
 namespace TT_Lab.Converter.Converting;
 
-// The game's music and voices (Crash6's MH and MB banks) as OGG files under Audio/<bank>/ and Audio/audio.json. The game plays a track by its
+// The game's music and voices (Crash6's MH and MB banks) as WAV files under Audio/<bank>/ and Audio/audio.json. The game plays a track by its
 // index in a bank, so audio.json has an entry for every index: tracks of the same samples share a file (every repeated "undefined" entry is the
-// same record of the bank), and an entry of the music bank standing for a track of the language's bank has no file. Tracks are decoded and encoded
-// in parallel, a track's samples only kept while it's encoded
+// same record of the bank), and an entry of the music bank standing for a track of the language's bank has no file. Tracks are decoded and written
+// in parallel, a track's samples only kept while it's written
 internal static class MusicConverter
 {
     public const string JsonFile = "audio.json";
@@ -23,7 +25,6 @@ internal static class MusicConverter
     private const string HeaderExtension = ".mh";
     private const string SamplesExtension = ".mb";
     private const string MusicBankName = "Music";
-    private const int FileFormat = 1;
 
     private sealed record Bank(string Name, MusicBank Reader);
 
@@ -65,7 +66,7 @@ internal static class MusicConverter
                 banks.Add(new Bank(name, MusicBank.Open(header, SamplesOf(header)!)));
             }
 
-            var json = new JObject { ["Format"] = FileFormat };
+            var json = new JObject { ["Format"] = PcFormat.Number };
             var banksJson = new JObject();
             var tracks = new List<Track>();
             foreach (var bank in banks)
@@ -81,7 +82,7 @@ internal static class MusicConverter
                 gate.Enter();
                 try
                 {
-                    Encode(track, output);
+                    Write(track, output);
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
@@ -153,10 +154,10 @@ internal static class MusicConverter
         return new JObject { ["BlockSize"] = bank.Reader.BlockSize, ["Tracks"] = entries };
     }
 
-    private static void Encode(Track track, OutputFolder output)
+    private static void Write(Track track, OutputFolder output)
     {
         var samples = track.Bank.Reader.ReadTrack(track.Entry);
-        output.WriteBytes(track.File, OggFiles.Encode(samples.Channels, track.Entry.SampleRate, samples.LoopStart, samples.LoopEnd, SerialOf(track.File)));
+        output.WriteStream(track.File, stream => WaveFiles.Write(stream, samples.Channels, track.Entry.SampleRate, samples.LoopStart, samples.LoopEnd));
         if (samples.LoopStart < 0)
         {
             return;
@@ -168,22 +169,10 @@ internal static class MusicConverter
         }
     }
 
-    // FNV-1a of the file's path
-    private static int SerialOf(string file)
-    {
-        var hash = 2166136261;
-        foreach (var character in file)
-        {
-            hash = (hash ^ character) * 16777619;
-        }
-
-        return (int)hash;
-    }
-
     private static string FileOf(string bank, MusicBankEntry entry)
     {
         var name = string.IsNullOrEmpty(entry.Name) ? string.Empty : $" {FileNameOf(entry.Name)}";
-        return $"{OutputFolder.AudioFolder}/{bank}/{entry.Index:000}{name}.ogg";
+        return $"{OutputFolder.AudioFolder}/{bank}/{entry.Index:000}{name}.wav";
     }
 
     // Names in the game's banks are anyone's bytes

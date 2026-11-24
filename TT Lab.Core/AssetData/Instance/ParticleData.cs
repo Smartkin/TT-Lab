@@ -153,6 +153,14 @@ internal class ParticleData : AbstractAssetData
         }
     }
 
+    internal override void WorkOutBuiltValues()
+    {
+        foreach (var system in ParticleSystems)
+        {
+            system.WorkOutMaxParticleCount();
+        }
+    }
+
     public override ITwinItem Export(ITwinItemFactory factory)
     {
         CheckLoadedCounts();

@@ -26,7 +26,7 @@ internal class BehaviourResolver(UnpackedScripts scripts) : AssetResolver<ITwinB
 
             CreateAssetFromId(chunk, behaviours, package, itemId);
             // Made of this chunk's graph or of an earlier chunk's of the same script, a graph of another script of the ID being a variant
-            _chunkScripts.Resolved(itemId, GetResolvedUri(behaviours.GetItem<ITwinBehaviourGraph>(itemId))!);
+            _chunkScripts.Resolved(itemId, GetResolvedUri(chunk, behaviours.GetItem<ITwinBehaviourGraph>(itemId))!);
         }
     }
 

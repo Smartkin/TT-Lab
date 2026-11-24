@@ -1,8 +1,10 @@
 ﻿using TT_Lab.Attributes.EditorParamWrappers;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using Newtonsoft.Json.Linq;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Attributes;
@@ -448,6 +450,66 @@ internal class LabShader : IDocumentModel
     }
 
     public string DocumentName => ShaderName;
+
+    /// <summary>
+    /// What the game doesn't read of a shader's JSON with the values it has: the tools' leftovers, what the inspector grays out, what the GS
+    /// doesn't take of an alpha test or a blending that's off, and the names TT Lab makes of the others
+    /// </summary>
+    internal static IReadOnlyList<string> UnreadOf(JObject shader)
+    {
+        List<string> unread = [nameof(LeftoverVector), nameof(UnusedValue), nameof(UnusedFlag), nameof(ShaderName), nameof(DocumentName)];
+        if (Number(nameof(ATest)) == (Int32)AlphaTest.OFF)
+        {
+            unread.AddRange([nameof(ATestMethod), nameof(AlphaValueToBeComparedTo), nameof(ProcessMethodWhenAlphaTestFailed)]);
+        }
+
+        if (Number(nameof(DAlphaTest)) == (Int32)DestinationAlphaTest.OFF)
+        {
+            unread.Add(nameof(DAlphaTestMode));
+        }
+
+        string[] formula = [nameof(SpecOfColA), nameof(SpecOfColB), nameof(SpecOfAlphaC), nameof(SpecOfColD), nameof(FixedAlphaValue)];
+        if (Number(nameof(ABlending)) == (Int32)AlphaBlending.OFF && Number(nameof(AntiAliasing)) == 0)
+        {
+            unread.AddRange([nameof(AlphaRegSettingsIndex), nameof(UseCustomAlphaRegSettings), ..formula]);
+        }
+        else if (Number(nameof(UseCustomAlphaRegSettings)) == 0)
+        {
+            unread.AddRange(formula);
+        }
+        else
+        {
+            unread.Add(nameof(AlphaRegSettingsIndex));
+            if (Number(nameof(SpecOfAlphaC)) != (Int32)AlphaSpecMethod.FIX)
+            {
+                unread.Add(nameof(FixedAlphaValue));
+            }
+        }
+
+        if (Number(nameof(XScrollSettings)) < (Int32)XScrollFormula.Scroll && Number(nameof(YScrollSettings)) < (Int32)YScrollFormula.Scroll)
+        {
+            unread.Add(nameof(UvScroll));
+        }
+
+        if (Number(nameof(ShaderType)) == (Int32)TwinShader.Type.UnlitSkydome)
+        {
+            unread.Add(nameof(DepthTest));
+        }
+
+        if (shader[nameof(Animation)] is not JObject)
+        {
+            unread.Add(nameof(AnimationDrivesColor));
+        }
+        else if (Number(nameof(AnimationDrivesColor)) != 0)
+        {
+            unread.Add(nameof(ShaderColor));
+        }
+
+        return unread;
+
+        // A switch's is 0 or 1
+        Int64 Number(string name) => shader[name] is JValue { Value: not null } value ? (Int64)value : 0;
+    }
 
     // What the game only reads for some shader types or settings (the decomp's shaderclasses.cpp and shadersettings.cpp), grayed out while
     // it doesn't

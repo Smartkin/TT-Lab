@@ -8,21 +8,22 @@ using System.Threading.Tasks;
 using TT_Lab.Discs;
 using TT_Lab.Plugins;
 using TT_Lab.Project;
-using TT_Lab.Tools.Engine.Mods;
 using TT_Lab.Tools.Install;
-using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
 namespace TT_Lab.Mods.Install;
 
 /// <summary>
 /// What the player installs: the plan of the mods (<see cref="InstallPlan"/>, resolved on the disc), the disc (an image or a folder of its
-/// files), the image to write and the ModManager's data folder, where the release's cache and the extracted mods are kept
+/// files), what's made of them (the disc's image unless another target is given) and where it goes, the target's to say what that is (the
+/// image to write), and the ModManager's data folder, where the release's cache and the extracted mods are kept
 /// </summary>
 internal sealed class ModInstallRequest
 {
     public required InstallPlan Plan { get; init; }
 
     public required string Disc { get; init; }
+
+    public InstallTarget Target { get; init; } = new ImageTarget();
 
     public required string Output { get; init; }
 
@@ -35,10 +36,13 @@ internal sealed class ModInstallRequest
     public PluginConsentStore? Consents { get; init; }
 
     /// <summary>
-    /// Why the image can't be written where it's asked for, none when it can: over the game's disc it's made of or into the folder of its
-    /// files (nothing an install reads is written)
+    /// Why a file an install makes can't be written where it's asked for, none when it can: over the game's disc it's made of or into the
+    /// folder of its files (nothing an install reads is written)
     /// </summary>
-    public static string? WhyNotOutput(string disc, string output)
+    /// <param name="disc">The disc, an image or a folder of its files</param>
+    /// <param name="output">The file</param>
+    /// <param name="what">What it is, the way the reason starts with it</param>
+    public static string? WhyNotOutput(string disc, string output, string what = "The image")
     {
         if (string.IsNullOrWhiteSpace(disc) || string.IsNullOrWhiteSpace(output))
         {
@@ -46,23 +50,29 @@ internal sealed class ModInstallRequest
         }
 
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        var image = Path.GetFullPath(output);
+        var file = Path.GetFullPath(output);
         var source = Path.TrimEndingDirectorySeparator(Path.GetFullPath(disc));
-        if (string.Equals(image, source, comparison))
+        if (string.Equals(file, source, comparison))
         {
-            return "The image can't be written over the game's disc it's made of";
+            return $"{what} can't be written over the game's disc it's made of";
         }
 
-        return Directory.Exists(source) && image.StartsWith(source + Path.DirectorySeparatorChar, comparison)
-            ? "The image can't be written into the folder of the game's files it's made of"
+        return Directory.Exists(source) && file.StartsWith(source + Path.DirectorySeparatorChar, comparison)
+            ? $"{what} can't be written into the folder of the game's files it's made of"
             : null;
     }
 }
 
 /// <summary>
-/// What an install made: the image, the release it's made of, what the mods do to each other and how long it took
+/// What an install made: the file (the image), the release it's made of, what the mods do to each other and how long it took
 /// </summary>
-internal sealed record ModInstallResult(string Image, ReleaseRecord Release, ModConflictReport Conflicts, TimeSpan Elapsed);
+internal sealed record ModInstallResult(string Output, ReleaseRecord Release, ModConflictReport Conflicts, TimeSpan Elapsed)
+{
+    /// <summary>
+    /// What the target left out of the mods, a line each for the player
+    /// </summary>
+    public IReadOnlyList<string> LeftOut { get; init; } = [];
+}
 
 /// <summary>
 /// An install that failed, in the phase it failed in, the reason for the player in its message
@@ -78,13 +88,12 @@ internal sealed class ModInstallException(InstallPhase phase, string message, Ex
 }
 
 /// <summary>
-/// Installs mods on the player's disc into a new image (the mods design's 4.5): the plan checked, the release's cache made once (the disc's
-/// files and the game's packages unpacked of them, <see cref="RetailCache"/>), the mods extracted once (<see cref="ModStore"/>), all of them
-/// put together into a project (<see cref="InstallProject"/>), what keeps them from being installed together refused and the rest of what
-/// they do to each other listed (<see cref="ModConflicts"/>), the game's files built (the ones nothing changed in since the last install
-/// kept), the disc put together of the cache's files and the built ones with an engine mod's executable in place of the game's, and its image
-/// written. The image is written next to where it goes and moved there once whole: a failed or cancelled install leaves the last one as it
-/// was. Nothing the install reads is written: the player's disc is only read, the cache only by an unpack
+/// Installs mods on the player's disc (the mods design's 4.5): the plan checked, the release's cache made once (the disc's files and the
+/// game's packages unpacked of them, <see cref="RetailCache"/>), the mods extracted once (<see cref="ModStore"/>), all of them put together
+/// into a project (<see cref="InstallProject"/>), what keeps them from being installed together refused and the rest of what they do to each
+/// other listed (<see cref="ModConflicts"/>), and what the request's target makes of it (<see cref="InstallTarget"/>, a new image of the disc
+/// unless another is given). A failed or cancelled install leaves what the last one made as it was. Nothing the install reads is written: the
+/// player's disc is only read, the cache only by an unpack
 /// </summary>
 internal sealed class ModInstaller(ProjectManager? manager = null)
 {
@@ -124,17 +133,20 @@ internal sealed class ModInstaller(ProjectManager? manager = null)
         {
             Report(InstallPhase.Plan, "Checking the mods");
             var plan = request.Plan;
-            if ((plan.WhyNotReady ?? ModInstallRequest.WhyNotOutput(request.Disc, request.Output)) is { } whyNot)
+            var target = request.Target;
+            if ((plan.WhyNotReady ?? target.WhyNotOutput(plan, request.Disc, request.Output)) is { } whyNot)
             {
                 throw new ModInstallException(InstallPhase.Plan, whyNot);
             }
 
+            // Before the composed project moves the current directory
+            var output = Path.GetFullPath(request.Output);
             var detected = plan.Disc!.Release;
             var record = new ReleaseRecord(detected.Platform.ToString(), detected.Id, detected.Name, detected.Executable, detected.ExecutableSha256, plan.Disc.Fingerprint!);
             var cache = new RetailCache(request.DataFolder);
             using var disc = DiscSource.Open(request.Disc);
             CheckFreeSpace(request, disc, cache, record);
-            Log.WriteLine($"Installing {Mods(plan)} on {record.Name} into {request.Output}");
+            Log.WriteLine($"Installing {Mods(plan)} on {record.Name} into {output}");
 
             Report(InstallPhase.Release, $"Preparing the game's files of {record.Name}");
             held = await cache.LockAsync(record, progress, cancel).ConfigureAwait(false);
@@ -183,32 +195,25 @@ internal sealed class ModInstaller(ProjectManager? manager = null)
                 Log.WriteLine(conflict.Description, Log.LogType.Warning);
             }
 
-            Report(InstallPhase.Build, "Building the game's files");
-            var files = project.BuildFiles(release.Platform, cancel);
-
-            Report(InstallPhase.Image, "Putting the disc together");
-            if (release.Platform == GamePlatform.Xbox)
+            var made = target.Make(new InstallRun(project, release, plan, mods, output, new InlineProgress<InstallProgress>(step => Report(step.Phase, step.Step, step.Fraction)), cancel));
+            foreach (var line in made.LeftOut)
             {
-                project.WriteXboxImage(release.DiscFolder, files, release.StageFolder, request.Output, cancel);
-            }
-            else
-            {
-                var replacements = EngineExecutable(plan, mods, release);
-                project.WritePs2Image(release.DiscFolder, files, release.StageFolder, request.Output, replacements, cancel);
+                Log.WriteLine($"Left out: {line}", Log.LogType.Warning);
             }
 
-            Report(InstallPhase.Done, $"Made {request.Output}", 1);
-            Log.WriteLine($"Installed {Mods(plan)} on {record.Name} in {elapsed.Elapsed}: {request.Output}");
-            return new ModInstallResult(request.Output, record, conflicts, elapsed.Elapsed);
+            Report(InstallPhase.Done, $"Made {made.File}", 1);
+            Log.WriteLine($"Installed {Mods(plan)} on {record.Name} in {elapsed.Elapsed}: {made.File}");
+            return new ModInstallResult(made.File, record, conflicts, elapsed.Elapsed) { LeftOut = made.LeftOut };
         }
         catch (OperationCanceledException)
         {
-            Log.WriteLine("Installing was cancelled, the image is as it was", Log.LogType.Warning);
+            Log.WriteLine($"Installing was cancelled, {request.Target.Name} is as it was", Log.LogType.Warning);
             throw;
         }
         catch (Exception exception)
         {
-            var title = $"Installing failed while {InstallProgress.NameOf(phase).ToLowerInvariant()}";
+            var doing = InstallProgress.NameOf(phase);
+            var title = $"Installing failed while {char.ToLowerInvariant(doing[0])}{doing[1..]}";
             foreach (var line in ProjectManager.BuildFailureLines(title, exception))
             {
                 Log.WriteLine(line, Log.LogType.Error);
@@ -270,11 +275,11 @@ internal sealed class ModInstaller(ProjectManager? manager = null)
         return plan.Mods.Count == 0 ? "no mods" : string.Join(", ", plan.Mods.Select(mod => $"{mod.Manifest.Name} {mod.Version}"));
     }
 
-    // The image needs about the disc's room where it goes, a new cache about twice it more
+    // What the target needs, and about twice the disc's room for a new cache
     private static void CheckFreeSpace(ModInstallRequest request, IDiscSource disc, RetailCache cache, ReleaseRecord record)
     {
         var discBytes = disc.Files.Sum(file => file.Length);
-        var needs = new List<(string Folder, long Bytes)> { (Path.GetDirectoryName(Path.GetFullPath(request.Output))!, discBytes) };
+        var needs = request.Target.RoomNeeded(request, discBytes).ToList();
         if (!Directory.Exists(Path.Combine(cache.FolderOf(record), "retail")))
         {
             needs.Add((Path.GetFullPath(request.DataFolder), discBytes * 2));
@@ -319,42 +324,6 @@ internal sealed class ModInstaller(ProjectManager? manager = null)
         {
             return Path.GetPathRoot(path);
         }
-    }
-
-    // The engine mod's executable in place of the disc's (the last of the chain's patch applied to the game's, EngineInstall): the mod's files
-    // checked against its section first and the patched executable after, written into the install's build folder: none without an engine mod
-    private static IReadOnlyDictionary<string, string>? EngineExecutable(InstallPlan plan, IReadOnlyList<LoadedMod> mods, CachedRelease release)
-    {
-        if (plan.Engine.Mod is not { Engine: { } engine } mod)
-        {
-            return null;
-        }
-
-        var folder = mods.Single(loaded => loaded.Id == mod.Id).Root;
-        var problems = EngineInstall.Verify(mod.Name, engine, entry => File.Exists(EngineMods.FileOf(folder, entry)) ? File.OpenRead(EngineMods.FileOf(folder, entry)) : null);
-        if (problems.Count > 0)
-        {
-            throw new ModInstallException(InstallPhase.Image, string.Join("; ", problems));
-        }
-
-        var retail = File.ReadAllBytes(DiscStaging.PathFor(release.DiscFolder, engine.RetailExecutable.Name));
-        byte[] built;
-        try
-        {
-            using var patch = File.OpenRead(EngineMods.FileOf(folder, engine.BinaryPatch.File));
-            built = EngineInstall.BuildExecutable(mod.Name, engine, patch, retail);
-        }
-        catch (InvalidDataException exception)
-        {
-            throw new ModInstallException(InstallPhase.Image, exception.Message, exception);
-        }
-
-        // In the build folder: a folder named engine is a project's engine sources
-        var executable = Path.Combine(release.InstallFolder, "build", "engine", engine.RetailExecutable.Name);
-        Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
-        File.WriteAllBytes(executable, built);
-        Log.WriteLine($"{mod.Name}'s engine: {engine.RetailExecutable.Name} patched");
-        return new Dictionary<string, string> { [engine.RetailExecutable.Name] = executable };
     }
 
     private static void EmptyFolder(string folder)

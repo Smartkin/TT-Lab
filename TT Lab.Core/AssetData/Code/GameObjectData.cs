@@ -240,13 +240,14 @@ namespace TT_Lab.AssetData.Code
             {
                 TriggerBehaviours.Add(new ObjectTriggerBehaviourData(e, GraphOf(e.Starter)));
             }
+            // Objects link the models chunks share, the chunks with one of their own get it in its place
             ModelSlots = new List<ModelSlot>();
             for (var i = 0; i < gameObject.OGISlots.Count; i++)
             {
                 var ogi = gameObject.OGISlots[i];
                 ModelSlots.Add(new ModelSlot
                 {
-                    Ogi = ogi == 65535 ? LabURI.Empty : assetManager.GetUriByTwinId<OGI>(Owner, ogi),
+                    Ogi = ogi == 65535 ? LabURI.Empty : assetManager.GetSharedUriByTwinId<OGI>(Owner, ogi),
                     Animation = i < gameObject.AnimationSlots.Count ? gameObject.AnimationSlots[i] : ModelSlot.NoAnimation
                 });
             }
@@ -304,7 +305,7 @@ namespace TT_Lab.AssetData.Code
             RefOGIs = new List<LabURI>();
             foreach (var e in gameObject.RefOGIs)
             {
-                var uri = assetManager.GetUriByTwinId<OGI>(Owner, e);
+                var uri = assetManager.GetSharedUriByTwinId<OGI>(Owner, e);
                 Debug.Assert(uri != LabURI.Empty, "REFERENCES CAN NOT CONTAIN REFERENCE TO NULL DATA");
                 RefOGIs.Add(uri);
             }
@@ -423,6 +424,14 @@ namespace TT_Lab.AssetData.Code
             return AssetManager.Get().GetUriByTwinId<BehaviourGraph>(Owner, id);
         }
 
+        // Every instance reads its object's first model slot with no check (MakeObjectModelNode), an object without one gets one of none
+        private List<ModelSlot> WrittenModelSlots() => ModelSlots.Count > 0 ? ModelSlots : [new ModelSlot()];
+
+        internal override void WorkOutBuiltValues()
+        {
+            ModelSlots = WrittenModelSlots();
+        }
+
         public override ITwinItem Export(ITwinItemFactory factory)
         {
             CheckCount("trigger messages", TriggerBehaviours.Count, MaxSlots);
@@ -442,8 +451,7 @@ namespace TT_Lab.AssetData.Code
 
             CheckForItsType();
             var assetManager = AssetManager.Get();
-            // Every instance reads its object's first model slot with no check (MakeObjectModelNode), an object without one gets one of none
-            List<ModelSlot> modelSlots = ModelSlots.Count > 0 ? ModelSlots : [new ModelSlot()];
+            var modelSlots = WrittenModelSlots();
             using var ms = new MemoryStream();
             using var writer = new BinaryWriter(ms);
             writer.Write((Int32)Type);
@@ -833,7 +841,7 @@ namespace TT_Lab.AssetData.Code
 
             return base.ResolveChunkResources(factory, section, id, layoutId);
 
-            // The animation is the OGI's, it goes into the chunk with the ID it has there
+            // The animation is the OGI's, the chunk's own version of it where it has one, and goes into the chunk with the ID it has there
             UInt16 ResolveAnimation(ModelSlot slot)
             {
                 if (slot.Ogi == LabURI.Empty || slot.Animation == ModelSlot.NoAnimation || !assetManager.DoesAssetExist(slot.Ogi))
@@ -841,7 +849,14 @@ namespace TT_Lab.AssetData.Code
                     return ModelSlot.NoAnimation;
                 }
 
-                var exportId = assetManager.GetAssetData<OGIData>(slot.Ogi).ResolveAnimation(factory, animationSection, slot.Animation);
+                // A listing doesn't read the model, which has the animation by the slot's ID
+                if (factory.Resolution.Lister != null)
+                {
+                    return slot.Animation;
+                }
+
+                var ogi = assetManager.GetAsset<OGI>(slot.Ogi);
+                var exportId = (ogi.ChunkVersionOf(factory) ?? ogi).GetData<OGIData>().ResolveAnimation(factory, animationSection, slot.Animation);
                 return exportId is < ModelSlot.NoAnimation ? (UInt16)exportId.Value : ModelSlot.NoAnimation;
             }
         }
