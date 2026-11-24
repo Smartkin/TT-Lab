@@ -17,8 +17,6 @@ namespace TT_Lab.Pc;
 // path in a level (a model with another picture) it's another object there, which makes the ones linking it others too, until nothing changes
 internal sealed partial class PcPackager
 {
-    private const int MostRounds = 64;
-
     // What the PS2's chunk files are packed with, nothing of the object's
     private static readonly string[] LeftOut = [nameof(GameObjectData.BehaviourPack), nameof(GameObjectData.ReferencesResources), nameof(GameObjectData.GraphsWithoutStarter)];
 
@@ -107,15 +105,19 @@ internal sealed partial class PcPackager
         }
 
         var known = new Dictionary<string, (byte[] Bytes, Content Content)>(StringComparer.Ordinal);
-        var documents = new List<WrittenDocument>();
-        for (var round = 0; round < MostRounds; round++)
+        // A round only ever tells more of them apart, so there are no more rounds than objects
+        List<WrittenDocument> documents;
+        var rounds = contexts.Count + 2;
+        do
         {
             _cancel.ThrowIfCancellationRequested();
             documents = WriteDocuments(PcKinds.GameObject, contexts, datas, known);
-            if (!AssignRound(documents.Select(document => document.Content).ToList()))
-            {
-                break;
-            }
+        }
+        while (AssignRound(documents.Select(document => document.Content).ToList()) && --rounds > 0);
+
+        if (rounds == 0)
+        {
+            Problem("The game objects' links don't settle");
         }
 
         SetDocuments(PcKinds.GameObject, documents);
