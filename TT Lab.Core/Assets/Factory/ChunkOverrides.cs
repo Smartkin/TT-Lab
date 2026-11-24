@@ -12,7 +12,9 @@ namespace TT_Lab.Assets.Factory;
 /// <remarks>
 /// A view is made once per chunk, the chunk's resolution tells assets apart by their object
 /// </remarks>
-internal sealed class ChunkOverrides(IEnumerable<AssetOverride> overrides)
+/// <param name="overrides">The chunk's overrides</param>
+/// <param name="isLeaf">The assets whose data a listing of the chunk doesn't read (<see cref="ChunkLister.IsLeaf"/>), none in a build</param>
+internal sealed class ChunkOverrides(IEnumerable<AssetOverride> overrides, Func<IAsset, bool>? isLeaf = null)
 {
     private readonly Dictionary<LabURI, AssetOverride> _overrides = overrides.Where(@override => @override.Values.Count > 0)
         .GroupBy(@override => @override.Asset).ToDictionary(group => group.Key, group => group.Last());
@@ -40,7 +42,7 @@ internal sealed class ChunkOverrides(IEnumerable<AssetOverride> overrides)
 
         if (!_views.TryGetValue(asset.URI, out var view))
         {
-            view = AssetOverrides.CreateView(asset, @override.Values);
+            view = AssetOverrides.CreateView(asset, @override.Values, isLeaf?.Invoke(asset) == true);
             _views[asset.URI] = view;
         }
 

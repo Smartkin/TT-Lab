@@ -34,7 +34,7 @@ namespace TT_Lab.Project;
 /// TT Lab's project (<see cref="IProject"/>): public for its <see cref="GamePlatform"/>, everything else of it is TT Lab's. Plugins work with
 /// <see cref="IProject"/>
 /// </summary>
-public class Project : IProject
+public partial class Project : IProject
 {
     // 2.0.0 broke with 1.x without a migration: its projects are created again
     internal const string CURRENT_VERSION = "2.0.0";
@@ -1304,55 +1304,77 @@ public class Project : IProject
     {
         Log.WriteLine($"Writing {chunk.Alias}...");
         System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(outputs[0])!);
-        var factory = buildFactory.ForChunk();
-        factory.ChunkPath = chunk.AdditionalPath!;
-        factory.IsDefaultResolution = isDefault;
+        var factory = FactoryForChunk(buildFactory, chunk, isDefault);
         var steps = factory.Run?.Steps ?? [];
         var accessedAssets = new System.Collections.Concurrent.ConcurrentDictionary<IAsset, byte>();
         accessedAssets.TryAdd(chunk, 0);
         using (AssetManager.RecordAccessedAssets(accessedAssets))
         using (new AssetDataScope())
         {
-            // References to objects and sounds that differ between chunks get this chunk's versions
-            factory.ChunkVersions = chunk.ItemVersions.Where(AssetManager.DoesAssetExist).Select(AssetManager.GetAsset)
-                .GroupBy(asset => (asset.GetType(), asset.ID)).ToDictionary(group => group.Key, group => group.First().URI);
-            factory.Overrides = new ChunkOverrides(chunk.Overrides);
-            using var overrides = factory.Overrides.Use();
-            using var layoutIndexes = new LayoutIndexes(chunk.Alias, chunk.ChunkResources.Select(AssetManager.GetAsset)).Use();
-            var rm2 = isDefault ? factory.GenerateDefault() : factory.GenerateRM();
-            var sm2 = factory.GenerateSM();
-            factory.Chunk = new ChunkBuild(chunk, isDefault, factory.Platform, rm2, isDefault ? null : sm2, factory);
-            // Each file has its graphics, the disc has a texture of an ID in both
-            var retailIds = (Rm2: new RetailIds(), Sm2: new RetailIds());
-            foreach (var asset in chunk.ChunkResources.Select(AssetManager.GetAsset))
+            ResolveChunk(factory, chunk, build =>
             {
-                Log.WriteLine($"Writing {asset.Name} of {chunk.Alias}...", Log.LogType.Debug);
-                try
+                ChunkSlots.Apply(build);
+                // Still recording: what the steps read is in the chunk's entry of the cache like what its resources read
+                BuildSteps.ChunkResolved(steps, build);
+                ((BaseTwinSection)build.Resources).ChangeItemPosition(Constants.LEVEL_COLLISION_ITEM, 2);
+                ((BaseTwinSection)build.Resources).ChangeItemPosition(Constants.LEVEL_PARTICLES_ITEM, 2);
+                // Written before the scope ends, the items can still use the data they were made from
+                WriteSection(build.Resources, outputs[0]);
+                if (!isDefault)
                 {
-                    ResolveChunkResource(factory, chunk, asset, rm2, sm2, isDefault, retailIds);
+                    ((BaseTwinSection)build.Scenery!).ChangeItemPosition(Constants.SCENERY_SCENERY_ITEM, 1);
+                    WriteSection(build.Scenery, outputs[1]);
                 }
-                catch (Exception ex) when (ex is not BuildException)
-                {
-                    throw new BuildException($"{asset.Name} of {chunk.Alias}", ex);
-                }
-            }
-
-            ChunkSlots.Apply(factory.Chunk);
-            // Still recording: what the steps read is in the chunk's entry of the cache like what its resources read
-            BuildSteps.ChunkResolved(steps, factory.Chunk);
-            ((BaseTwinSection)rm2).ChangeItemPosition(Constants.LEVEL_COLLISION_ITEM, 2);
-            ((BaseTwinSection)rm2).ChangeItemPosition(Constants.LEVEL_PARTICLES_ITEM, 2);
-            // Written before the scope ends, the items can still use the data they were made from
-            WriteSection(rm2, outputs[0]);
-            if (!isDefault)
-            {
-                ((BaseTwinSection)sm2).ChangeItemPosition(Constants.SCENERY_SCENERY_ITEM, 1);
-                WriteSection(sm2, outputs[1]);
-            }
+            });
         }
 
         cache.Record($"chunk:{chunk.URI}", accessedAssets.Keys, outputs, factory.LinkedChunks, factory.Resolution.Animations, ChunkValues(steps, chunk, factory));
         Log.WriteLine($"Finished writing {chunk.Alias}");
+    }
+
+    private static ITwinItemFactory FactoryForChunk(ITwinItemFactory buildFactory, LevelChunk chunk, bool isDefault)
+    {
+        var factory = buildFactory.ForChunk();
+        factory.ChunkPath = chunk.AdditionalPath!;
+        factory.IsDefaultResolution = isDefault;
+        return factory;
+    }
+
+    // Resolves what the chunk has into its files' sections, what a build and a listing of it (ListChunk) both do, then does what's done with
+    // them while its own values and its layout elements' places are still the flow's
+    private void ResolveChunk(ITwinItemFactory factory, LevelChunk chunk, Action<ChunkBuild> resolved)
+    {
+        // References to objects and sounds that differ between chunks get this chunk's versions
+        factory.ChunkVersions = chunk.ItemVersions.Where(AssetManager.DoesAssetExist).Select(AssetManager.GetAsset)
+            .GroupBy(asset => (asset.GetType(), asset.ID)).ToDictionary(group => group.Key, group => group.First().URI);
+        var lister = factory.Resolution.Lister;
+        factory.Overrides = new ChunkOverrides(chunk.Overrides, lister == null ? null : ChunkLister.IsLeaf);
+        using var overrides = factory.Overrides.Use();
+        using var layoutIndexes = new LayoutIndexes(chunk.Alias, chunk.ChunkResources.Select(AssetManager.GetAsset)).Use();
+        var isDefault = factory.IsDefaultResolution;
+        var build = new ChunkBuild(chunk, isDefault, factory.Platform, isDefault ? factory.GenerateDefault() : factory.GenerateRM(), isDefault ? null : factory.GenerateSM(), factory);
+        factory.Chunk = build;
+        // Each file has its graphics, the disc has a texture of an ID in both
+        var retailIds = (Rm2: new RetailIds(), Sm2: new RetailIds());
+        foreach (var asset in chunk.ChunkResources.Select(AssetManager.GetAsset))
+        {
+            if (lister == null)
+            {
+                Log.WriteLine($"Writing {asset.Name} of {chunk.Alias}...", Log.LogType.Debug);
+            }
+
+            try
+            {
+                ResolveChunkResource(build, asset, retailIds);
+                lister?.Resolved(factory, asset);
+            }
+            catch (Exception ex) when (ex is not BuildException)
+            {
+                throw new BuildException($"{asset.Name} of {chunk.Alias}", ex);
+            }
+        }
+
+        resolved(build);
     }
 
     // What a chunk's file depends on besides assets: the build steps' fingerprints of it, for the PS2 version's the AgentLab definitions
@@ -1373,15 +1395,25 @@ public class Project : IProject
         return values;
     }
 
-    private void ResolveChunkResource(ITwinItemFactory factory, LevelChunk chunk, IAsset asset, ITwinSection rm2, ITwinSection sm2, bool isDefault,
-        (RetailIds Rm2, RetailIds Sm2) retailIds)
+    private void ResolveChunkResource(ChunkBuild build, IAsset asset, (RetailIds Rm2, RetailIds Sm2) retailIds)
     {
-        if (!isDefault && asset is Scenery or ChunkLinks)
+        var factory = build.Factory;
+        var rm2 = build.Resources;
+        if (!build.IsDefault && asset is Scenery or ChunkLinks)
         {
-            if (asset is Scenery scenery)
+            var sm2 = build.Scenery!;
+            if (asset is Scenery && factory.Resolution.Lister != null)
+            {
+                // A leaf: what it's made of is in its own file but for the sky, which is the chunk's
+                if (build.Chunk.Skydome != LabURI.Empty)
+                {
+                    AssetManager.GetAsset(build.Chunk.Skydome).ResolveChunkResources(factory, sm2);
+                }
+            }
+            else if (asset is Scenery scenery)
             {
                 var sceneryData = ((IAsset)scenery).GetData<SceneryData>();
-                sceneryData.SkydomeID = chunk.Skydome;
+                sceneryData.SkydomeID = build.Chunk.Skydome;
 
                 var collision = AssetManager.GetAsset(sceneryData.Collision);
                 using (retailIds.Rm2.Use())

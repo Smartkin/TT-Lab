@@ -435,9 +435,13 @@ internal static class AssetOverrides
     /// <remarks>
     /// Data that can't have values of its own is the asset's own, a view edits it for every chunk
     /// </remarks>
-    public static SerializableAsset CreateView(IAsset asset, IReadOnlyDictionary<string, JToken> values)
+    /// <param name="asset">The asset</param>
+    /// <param name="values">The values</param>
+    /// <param name="leavesData">Whether data that can't have values of its own isn't read for the view, which reads it once it's asked for it</param>
+    public static SerializableAsset CreateView(IAsset asset, IReadOnlyDictionary<string, JToken> values, bool leavesData = false)
     {
-        var data = asset.GetData<AbstractAssetData>();
+        var isLeft = leavesData && !asset.IsLoaded && AssetFiles.DataTypeOf(asset) is { } dataType && !CanOverrideData(dataType);
+        var data = isLeft ? null : asset.GetData<AbstractAssetData>();
         var readable = Readable(asset, data, values);
         var metadata = JObject.FromObject(asset);
         Apply(metadata, readable.Where(value => !IsDataPath(value.Key)));
@@ -445,6 +449,10 @@ internal static class AssetOverrides
         JsonConvert.PopulateObject(metadata.ToString(Formatting.None), view);
         view.OverriddenAsset = asset;
         view.HashSalt = asset.HashSalt;
+        if (data == null)
+        {
+            return view;
+        }
 
         if (!CanOverrideData(data.GetType()))
         {
@@ -470,7 +478,7 @@ internal static class AssetOverrides
     // link (a plain string, which LabURI would be made of and asserts the prefix of, ending a Debug build: ListRules.HasBadLink) is left out of
     // the view, told once. The override files' own values are checked as they're read (OverrideStore), these are the shared asset's values
     // nested in the chunk's
-    private static IReadOnlyCollection<KeyValuePair<string, JToken>> Readable(IAsset asset, AbstractAssetData data, IReadOnlyDictionary<string, JToken> values)
+    private static IReadOnlyCollection<KeyValuePair<string, JToken>> Readable(IAsset asset, AbstractAssetData? data, IReadOnlyDictionary<string, JToken> values)
     {
         if (values.Count == 0)
         {
