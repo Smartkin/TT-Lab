@@ -163,8 +163,8 @@ internal sealed class InstallViewModel : ViewModelBase
         try
         {
             var result = await _installer.RunAsync(request, new UiProgress(this), running.Token);
-            Show(new InstallProgress(InstallPhase.Done, $"Made {Path.GetFileName(result.Image)}", 1));
-            Result = $"Made {result.Image} in {result.Elapsed:hh\\:mm\\:ss}";
+            Show(new InstallProgress(InstallPhase.Done, $"Made {Path.GetFileName(result.Output)}", 1));
+            Result = $"Made {result.Output} in {result.Elapsed:hh\\:mm\\:ss}";
             Installed?.Invoke(result, plan);
         }
         catch (OperationCanceledException)

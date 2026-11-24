@@ -3,7 +3,8 @@ using System;
 namespace TT_Lab.Mods.Install;
 
 /// <summary>
-/// The phases of an install, in the order they come (<see cref="ModInstaller"/>)
+/// The phases of an install, in the order they come (<see cref="ModInstaller"/>), the ones after <see cref="Checks"/> its target's
+/// (<see cref="InstallTarget"/>)
 /// </summary>
 internal enum InstallPhase
 {
@@ -48,7 +49,12 @@ internal enum InstallPhase
     Image,
 
     /// <summary>
-    /// The image is made
+    /// What the mods change made into the PC port's files and written, in place of building the game's and the image
+    /// </summary>
+    Package,
+
+    /// <summary>
+    /// What the target makes is made
     /// </summary>
     Done
 }
@@ -71,6 +77,7 @@ internal sealed record InstallProgress(InstallPhase Phase, string Step, double? 
         InstallPhase.Checks => "Checking what the mods change",
         InstallPhase.Build => "Building the game's files",
         InstallPhase.Image => "Making the image",
+        InstallPhase.Package => "Making the PC port's files",
         _ => "Done"
     };
 }
