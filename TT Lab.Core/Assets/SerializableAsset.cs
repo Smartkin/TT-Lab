@@ -909,6 +909,11 @@ public abstract class SerializableAsset : IAsset
             var item = data.ResolveChunkResources(factory, section, ExportTwinID, LayoutID);
             PostResolveResources(factory, section, item);
             section.RemoveDuplicates(ExportTwinID);
+            if (item != null)
+            {
+                factory.Resolution.Lister?.Put(this);
+            }
+
             DisposeData();
         }
         finally

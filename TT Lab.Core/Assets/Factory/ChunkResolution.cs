@@ -21,6 +21,11 @@ internal sealed class ChunkResolution
     private readonly HashSet<LabURI> _resolvedUris = [];
 
     /// <summary>
+    /// What records the chunk's resources in a listing of the chunk (<see cref="Project.Project.ListChunk"/>), none in a build
+    /// </summary>
+    public ChunkLister? Lister { get; set; }
+
+    /// <summary>
     /// What the objects resolved into the chunk refer to, by the URI they were resolved with
     /// </summary>
     public Dictionary<LabURI, GameObject.ReferencedResourceUris> ObjectReferences { get; } = new();
@@ -107,6 +112,12 @@ internal sealed class ChunkResolution
     {
         if (_inProgress.Contains(asset) || _resolved.Contains((asset, section)))
         {
+            return false;
+        }
+
+        if (Lister?.Begin(asset, section) == true)
+        {
+            End(asset, section);
             return false;
         }
 

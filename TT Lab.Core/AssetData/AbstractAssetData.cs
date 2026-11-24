@@ -11,6 +11,7 @@ using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Overrides;
 using TT_Lab.Project;
 using TT_Lab.Util;
+using Twinsanity.TwinsanityInterchange.Implementations.Base;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 
 namespace TT_Lab.AssetData;
@@ -518,7 +519,8 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
             return null;
         }
 
-        var item = Export(factory);
+        // A listing's sections only tell which IDs they have (ChunkLister)
+        var item = factory.Resolution.Lister == null ? Export(factory) : new BaseTwinItem();
         section.AddItem(item);
         return item;
     }

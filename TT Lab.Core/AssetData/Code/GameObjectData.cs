@@ -841,6 +841,12 @@ namespace TT_Lab.AssetData.Code
                     return ModelSlot.NoAnimation;
                 }
 
+                // A listing doesn't read the model, which has the animation by the slot's ID
+                if (factory.Resolution.Lister != null)
+                {
+                    return slot.Animation;
+                }
+
                 var exportId = assetManager.GetAssetData<OGIData>(slot.Ogi).ResolveAnimation(factory, animationSection, slot.Animation);
                 return exportId is < ModelSlot.NoAnimation ? (UInt16)exportId.Value : ModelSlot.NoAnimation;
             }

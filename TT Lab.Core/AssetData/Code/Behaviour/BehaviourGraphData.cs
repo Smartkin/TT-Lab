@@ -248,6 +248,7 @@ internal class BehaviourGraphData : AbstractAssetData, ISidecarData
         if (!section.ContainsItem(starter.GetID()))
         {
             section.AddItem(starter);
+            factory.Resolution.Lister?.PutStarter(starter.GetID(), Owner.URI);
         }
     }
 
