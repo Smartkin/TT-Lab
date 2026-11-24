@@ -104,6 +104,8 @@ internal sealed partial class PcPackager
         }
 
         ListLevels();
+        ReadModels();
+        TakeDefaults();
         MakeTextures();
         MakeSounds();
         MakeMaterials();

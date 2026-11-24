@@ -40,7 +40,7 @@ internal sealed partial class PcPackager
 
     private void MakeTextures()
     {
-        MakePlain(_made.OfType<Texture>().ToList(), "Textures", 0.06, 0.14, PcKinds.Texture, ".png", false, texture => File.ReadAllBytes(((IAsset)texture).FullDataPath));
+        MakePlain(_made.OfType<Texture>().ToList(), "Textures", 0.07, 0.14, PcKinds.Texture, ".png", false, texture => File.ReadAllBytes(((IAsset)texture).FullDataPath));
     }
 
     // A level's own values of a sound (its rate, its loop) make it another
@@ -48,7 +48,7 @@ internal sealed partial class PcPackager
     {
         var made = new ConcurrentDictionary<(string Uri, string? Level), Content>();
         var sounds = _made.OfType<SoundEffect>().ToList();
-        ForEach(sounds.SelectMany(sound => Versions(sound)).ToList(), "Sound effects", 0.14, 0.2, version => version.Asset.URI, version =>
+        ForEach(sounds.SelectMany(sound => Versions(sound)).ToList(), "Sound effects", 0.14, 0.21, version => version.Asset.URI, version =>
         {
             made[(version.Asset.URI, version.Level?.Path)] = Add(SoundDocuments.Bytes(version.View), false);
         });
@@ -57,14 +57,14 @@ internal sealed partial class PcPackager
             .Select(context => ContentOf(context.Sound, context.Level, made[(context.Sound.URI, context.Version)], PcKinds.SoundEffect, ".wav")).ToList());
     }
 
-    // The asset as its levels have it, as no level does when none has it: each with the version it is there, its own values' where the level has some
+    // The asset as its levels have it, as no level does when none has it: each with the level whose values of it that is
     private static IEnumerable<(string? Level, string? Version)> Contexts(IAsset asset, IEnumerable<LevelSource> levels)
     {
         var has = false;
         foreach (var level in levels)
         {
             has = true;
-            yield return (level.Path, level.Values.ContainsKey(asset.URI) ? level.Path : null);
+            yield return (level.Path, level.VersionOf(asset.URI));
         }
 
         if (!has)
@@ -79,7 +79,7 @@ internal sealed partial class PcPackager
         yield return (asset, null, asset);
         foreach (var level in _levels)
         {
-            if (level.ViewOf(asset) is { } view)
+            if (level.VersionOf(asset.URI) == level.Path && level.ViewOf(asset) is { } view)
             {
                 yield return (asset, level, view);
             }
@@ -89,8 +89,7 @@ internal sealed partial class PcPackager
     // Materials are what the models and sceneries of the levels draw with
     private void MakeMaterials()
     {
-        ReadModels();
-        MakeDocuments(PcKinds.Material, _made.OfType<Material>().ToList(), "Materials", 0.22, 0.28, material => _levels.Where(level => level.Materials.Contains(material.URI)));
+        MakeDocuments(PcKinds.Material, _made.OfType<Material>().ToList(), "Materials", 0.21, 0.28, material => _levels.Where(level => level.Materials.Contains(material.URI)));
     }
 
     private void MakeSurfaces() => MakeDocuments(PcKinds.Surface, _made.OfType<CollisionSurface>().ToList(), "Collision surfaces", 0.28, 0.29, surface => LevelsWith(surface.URI));
@@ -99,11 +98,11 @@ internal sealed partial class PcPackager
     private void ReadModels()
     {
         var models = _made.Where(asset => PcKinds.IsModel(asset.GetType())).ToList();
-        ForEach(models, "Models", 0.2, 0.21, model => model.URI, model =>
+        ForEach(models, "Models", 0.05, 0.06, model => model.URI, model =>
         {
             _modelMaterials[model.URI] = ModelDocuments.MaterialsOf(TlmFile.ReadJson(model.FullDataPath)).OfType<string>().Distinct().ToList();
         });
-        ForEach(_levels, "Models", 0.21, 0.22, level => level.Chunk.URI, level =>
+        ForEach(_levels, "Models", 0.06, 0.07, level => level.Chunk.URI, level =>
         {
             foreach (var model in models.Where(model => level.Has(model.URI)))
             {

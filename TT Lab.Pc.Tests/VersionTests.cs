@@ -154,16 +154,85 @@ public sealed class VersionTests : IDisposable
         Assert.Equal(2, package.Paths(PcKinds.CommandPack).Count());
     }
 
-    // A level's copy of a startup object lists and holds nothing in the PS2's file, the game skips it: it's no version of the object
-    [Fact]
-    public void WhatThePs2sFilesArePackedWithIsNoVersion()
+    private void PutIntoTheDefaultChunk(GameObject gameObject)
     {
-        var crab = _project.AddObject("CRAB", 0x10, data => data.BehaviourPack = "ClearTrail();", _project.Global);
+        var template = _project.Test.Add(new InstanceTemplate { Chunk = "startup/default", LayoutID = 0 }, "Template", 0, _project.Global);
+        template.SetData(new TT_Lab.AssetData.Instance.InstanceTemplateData(template) { ObjectId = gameObject.URI });
+        _project.Default.ChunkResources.Add(template.URI);
+    }
+
+    // The game has the default chunk's resources loaded and skips a level's copy of one, whatever it has
+    [Fact]
+    public void WhatTheDefaultChunkHasIsEveryLevels()
+    {
+        var crab = _project.AddObject("CRAB", 0x10);
+        PutIntoTheDefaultChunk(crab);
+        _project.Place(Beach, crab);
+        _project.Place(Hub, crab, "Instance 1");
+        _project.SetOwn(_project.Default, crab, "AssetData.ExitPointCount", 4);
+        _project.SetOwn(_project.Default, crab, "AssetData.BehaviourPack", "ClearTrail();");
+        _project.SetOwn(Hub, crab, "AssetData.ExitPointCount", 7);
+        _project.SetOwn(Hub, crab, "AssetData.ReferencesResources", false);
+        var package = _project.Saved();
+        Assert.Equal(["GameObject/CRAB.json"], package.Paths(PcKinds.GameObject));
+        var json = package.Json("GameObject/CRAB.json");
+        Assert.Equal(4, (int)json["ExitPointCount"]!);
+        Assert.NotNull((string?)json["CommandPack"]);
+        Assert.Equal(["GameObject/CRAB.json", "GameObject/CRAB.json", "GameObject/CRAB.json"], new[] { "default", "earth/beach", "earth/hub" }.Select(level => (string?)package.Table(level)["Objects"]!["16"]));
+    }
+
+    // What the default chunk draws with, too
+    [Fact]
+    public void AMaterialTheDefaultChunkDrawsWithIsEveryLevels()
+    {
+        var (crab, _, material, _) = AddCrab();
+        PutIntoTheDefaultChunk(crab);
+        _project.Place(Beach, crab);
+        _project.Place(Hub, crab, "Instance 1");
+        _project.SetOwn(Hub, material, "AssetData.Shaders[0].TextureId", PackagedProject.LinkTo(_project.AddTexture("Gold", 0x99, 0xFFFFFF00)));
+        var package = _project.Saved();
+        Assert.Equal(["Material/Shell.json"], package.Paths(PcKinds.Material));
+        Assert.Equal(["Texture/Shell.png"], package.Table("earth/hub")["Textures"]!.Texts());
+    }
+
+    // A chunk's copy of an object another chunk has lists and holds nothing in the PS2's file
+    [Fact]
+    public void ACopyThatListsNothingHasTheCommandsOfOneThatDoes()
+    {
+        var crab = _project.AddObject("CRAB", 0x10, data => data.BehaviourPack = "ClearTrail();");
         _project.Place(Beach, crab);
         _project.Place(Hub, crab, "Instance 1");
         _project.SetOwn(Hub, crab, "AssetData.BehaviourPack", "");
         _project.SetOwn(Hub, crab, "AssetData.ReferencesResources", false);
-        Assert.Equal(["GameObject/CRAB.json"], _project.Saved().Paths(PcKinds.GameObject));
+        var package = _project.Saved();
+        Assert.Equal(["GameObject/CRAB.json"], package.Paths(PcKinds.GameObject));
+        Assert.NotNull((string?)package.Json("GameObject/CRAB.json")["CommandPack"]);
+    }
+
+    [Fact]
+    public void ACopyThatListsNothingAndComesFirstHasTheCommandsOfOneThatDoes()
+    {
+        var crab = _project.AddObject("CRAB", 0x10, data => data.ReferencesResources = false);
+        _project.Place(Beach, crab);
+        _project.Place(Hub, crab, "Instance 1");
+        _project.SetOwn(Hub, crab, "AssetData.BehaviourPack", "ClearTrail();");
+        _project.SetOwn(Hub, crab, "AssetData.ReferencesResources", true);
+        var package = _project.Saved();
+        Assert.Equal(["GameObject/CRAB.json"], package.Paths(PcKinds.GameObject));
+        Assert.NotNull((string?)package.Json("GameObject/CRAB.json")["CommandPack"]);
+    }
+
+    // One that lists its resources and holds no commands holds none
+    [Fact]
+    public void AnObjectWithoutCommandsInALevelIsAnotherThere()
+    {
+        var crab = _project.AddObject("CRAB", 0x10, data => data.BehaviourPack = "ClearTrail();");
+        _project.Place(Beach, crab);
+        _project.Place(Hub, crab, "Instance 1");
+        _project.SetOwn(Hub, crab, "AssetData.BehaviourPack", "");
+        var package = _project.Saved();
+        Assert.Equal(["GameObject/CRAB.json", "GameObject/CRAB_earth_hub.json"], package.Paths(PcKinds.GameObject));
+        Assert.Null((string?)package.Json("GameObject/CRAB_earth_hub.json")["CommandPack"]);
     }
 
     // The values spawned instances get are only in the files of the levels whose scripts spawn the object

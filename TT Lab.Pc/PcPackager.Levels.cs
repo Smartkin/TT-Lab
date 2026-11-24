@@ -20,7 +20,18 @@ internal sealed partial class PcPackager
 {
     private void ListLevels()
     {
-        ForEach(_levels, "What the levels use", 0, 0.06, level => level.Chunk.URI, level => level.SetListing(_source.Project.ListChunk(level.Chunk, _source.Factory)));
+        ForEach(_levels, "What the levels use", 0, 0.05, level => level.Chunk.URI, level => level.SetListing(_source.Project.ListChunk(level.Chunk, _source.Factory)));
+    }
+
+    private void TakeDefaults()
+    {
+        foreach (var defaults in _levels.Where(level => level.IsDefault))
+        {
+            foreach (var level in _levels.Where(level => !level.IsDefault))
+            {
+                level.TakeFrom(defaults);
+            }
+        }
     }
 
     private IReadOnlyDictionary<string, Content> MakeLevels()

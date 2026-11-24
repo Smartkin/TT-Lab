@@ -27,15 +27,15 @@ internal sealed partial class PcPackager
         [nameof(GameObjectData.InstanceStateFlags), nameof(GameObjectData.TaggedProperties), nameof(GameObjectData.FloatProperties), nameof(GameObjectData.IntProperties)];
 
     // An asset's data as a level has it, its links still assets' but for the entries it has the paths of already (an object's commands)
-    private sealed record ObjectData(JObject Json, IReadOnlyList<LabURI> Links, IReadOnlyList<string>? Entries = null)
-    {
-        public bool HasDefaults => DefaultValues.Any(name => Json[name] is JArray { Count: > 0 } || Json[name] is JValue { Type: JTokenType.Integer } value && Convert.ToInt64(value.Value) != 0);
-    }
+    private sealed record ObjectData(JObject Json, IReadOnlyList<LabURI> Links, IReadOnlyList<string>? Entries = null);
+
+    // An object's data read as a level has it, with its commands. A chunk's copy of an object it has from another chunk lists nothing and holds no commands
+    private sealed record ObjectVersion(JObject Json, Content? Pack, bool ListsResources);
 
     private void MakeObjects()
     {
         var objects = _made.OfType<GameObject>().ToList();
-        var read = new ConcurrentDictionary<(string Uri, string? Level), (JObject Json, Content? Pack)>();
+        var read = new ConcurrentDictionary<(string Uri, string? Level), ObjectVersion>();
         ForEach(objects.SelectMany(asset => Versions(asset)).ToList(), "Objects", 0.73, 0.8, version => version.Asset.URI, version =>
         {
             var json = JsonDocuments.DataOf(version.View);
@@ -44,8 +44,9 @@ internal sealed partial class PcPackager
                 json.Remove(name);
             }
 
-            var pack = BytesOf(version.View.GetData<GameObjectData>().GetCompiledPack(_source.Factory).ItemOf<ITwinBehaviourCommandPack>(version.View));
-            read[(version.Asset.URI, version.Level?.Path)] = (json, IsEmpty(pack) ? null : Add(pack));
+            var data = version.View.GetData<GameObjectData>();
+            var pack = BytesOf(data.GetCompiledPack(_source.Factory).ItemOf<ITwinBehaviourCommandPack>(version.View));
+            read[(version.Asset.URI, version.Level?.Path)] = new ObjectVersion(json, IsEmpty(pack) ? null : Add(pack), data.ReferencesResources);
         });
         var datas = new Dictionary<(string Uri, string? Level), ObjectData>();
         foreach (var asset in objects)
@@ -60,25 +61,27 @@ internal sealed partial class PcPackager
     private static bool IsEmpty(byte[] pack) => pack.All(value => value == 0);
 
     // What the levels have of an object, with the path of its commands. The game's tools kept the values spawned instances get only in the chunks whose
-    // scripts spawn the object: a version without any takes them from the first that has some, which is all that set most levels' versions apart
-    private void AddObject(GameObject asset, ConcurrentDictionary<(string Uri, string? Level), (JObject Json, Content? Pack)> read,
-        Dictionary<(string Uri, string? Level), ObjectData> datas)
+    // scripts spawn the object, and the commands only where the object lists its resources: a version without any takes them from the first that has some,
+    // which is all that set most levels' versions apart
+    private void AddObject(GameObject asset, ConcurrentDictionary<(string Uri, string? Level), ObjectVersion> read, Dictionary<(string Uri, string? Level), ObjectData> datas)
     {
         var versions = _levels.Select(level => (string?)level.Path).Prepend(null).Where(level => read.ContainsKey((asset.URI, level))).ToList();
-        var donor = versions.Select(level => new ObjectData(read[(asset.URI, level)].Json, [])).FirstOrDefault(data => data.HasDefaults)?.Json;
+        var defaults = versions.Select(level => read[(asset.URI, level)].Json).FirstOrDefault(HasDefaults);
+        var listed = versions.Select(level => read[(asset.URI, level)]).FirstOrDefault(version => version.ListsResources);
         foreach (var level in versions)
         {
-            var (json, pack) = read[(asset.URI, level)];
-            if (donor != null && !new ObjectData(json, []).HasDefaults)
+            var version = read[(asset.URI, level)];
+            var json = version.Json;
+            if (defaults != null && !HasDefaults(json))
             {
                 foreach (var name in DefaultValues)
                 {
-                    json[name] = donor[name]!.DeepClone();
+                    json[name] = defaults[name]!.DeepClone();
                 }
             }
 
             string? path = null;
-            if (pack != null)
+            if ((version.Pack ?? (version.ListsResources ? null : listed?.Pack)) is { } pack)
             {
                 path = $"{PcKinds.CommandPack}/{pack.Hash[..HashLength]}{PcKinds.BinaryExtension}";
                 SetEntry(path, PcKinds.CommandPack, pack);
@@ -87,6 +90,11 @@ internal sealed partial class PcPackager
             json["CommandPack"] = path;
             datas[(asset.URI, level)] = new ObjectData(json, JsonDocuments.LinksOf(json).ToList(), path != null ? [path] : null);
         }
+    }
+
+    private static bool HasDefaults(JObject json)
+    {
+        return DefaultValues.Any(name => json[name] is JArray { Count: > 0 } || json[name] is JValue { Type: JTokenType.Integer } value && Convert.ToInt64(value.Value) != 0);
     }
 
     private void AssignObjects(IReadOnlyList<GameObject> objects, Dictionary<(string Uri, string? Level), ObjectData> datas)
