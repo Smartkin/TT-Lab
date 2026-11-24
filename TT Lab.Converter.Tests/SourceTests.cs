@@ -107,9 +107,10 @@ public sealed class SourceTests : IDisposable
         Assert.Equal("PS2 PAL 1.01", (string?)manifest["Source"]!["ReleaseName"]);
         Assert.Equal("Done", (string?)manifest["Steps"]!["Assets"]!["State"]);
         Assert.Equal("Skipped", (string?)manifest["Steps"]!["Music"]!["State"]);
-        Assert.Equal(1, (int?)manifest["Counts"]!["TextFile"] - 1);
-        Assert.True(File.Exists(Path.Combine(_environment.Output, "PS2", "levels", "earth", "hub", "beach", "beach.json")));
-        Assert.True(File.Exists(Path.Combine(_environment.Output, OutputFolder.IndexFile)));
+        Assert.Equal(1, (int?)manifest["Counts"]!["Level"]);
+        Assert.True(File.Exists(TestOutput.LevelFile(_environment.Output, "earth/hub/beach")));
+        Assert.Contains("Language/English/Text.txt", TestOutput.Entries(_environment.Output));
+        Assert.Equal(DiscRelease.Ps2Pal101, (string?)TestOutput.Index(_environment.Output)["Release"]);
         Assert.False(File.Exists(Path.Combine(_environment.Output, OutputFolder.InProgressFile)));
         Assert.False(HasCache);
     }
@@ -225,7 +226,7 @@ public sealed class SourceTests : IDisposable
     {
         var folder = Disc().Folder;
         await new GameConverter().RunAsync(Request(folder));
-        var stale = Path.Combine(_environment.Output, "PS2", "Stale.json");
+        var stale = Path.Combine(_environment.Output, "Levels", "Stale.json");
         await File.WriteAllTextAsync(stale, "{}");
 
         var result = await new GameConverter().RunAsync(Request(folder));
@@ -369,8 +370,9 @@ public sealed class SourceTests : IDisposable
         project.Project.WriteProjectFile();
         var result = await new GameConverter(project.Manager).RunAsync(new ConvertRequest { Input = project.Project.ProjectPath, Output = _environment.Output, Music = false, Videos = false });
         Assert.True(result.Succeeded);
-        Assert.True(File.Exists(Path.Combine(_environment.Output, "PS2", "GameObject", "Crab.json")));
-        Assert.False(Directory.Exists(Path.Combine(_environment.Output, "XBOX")));
+        var entries = TestOutput.Entries(_environment.Output);
+        Assert.Contains("GameObject/Crab.json", entries);
+        Assert.DoesNotContain(entries, entry => entry.Contains("Rat"));
     }
 
     // The game finds objects by their IDs: two mods' of one ID are told apart the way a build tells them apart, what refers to them following
@@ -391,11 +393,11 @@ public sealed class SourceTests : IDisposable
 
         var result = await new GameConverter(project.Manager).RunAsync(request);
         Assert.True(result.Succeeded, string.Join("; ", result.Steps.SelectMany(step => step.Problems ?? [step.Message])));
-        var ids = JObject.Parse(await File.ReadAllTextAsync(Path.Combine(_environment.Output, OutputFolder.IndexFile)))["Objects"]!;
-        Assert.Equal("res://a.first/GameObject/Crab", (string?)ids[shared.ToString()]![0]);
-        var given = (uint?)JObject.Parse(await File.ReadAllTextAsync(Path.Combine(_environment.Output, "b.second", "GameObject", "Lobster.json")))["ID"];
-        Assert.NotEqual(shared, given);
-        Assert.Equal(lobster.URI.ToString(), (string?)ids[given.ToString()!]![0]);
+        var entries = TestOutput.Index(_environment.Output)["Entries"]!;
+        Assert.Equal([shared], entries["a.first/GameObject/Crab.json"]!["IDs"]!.Values<uint>());
+        var given = entries["b.second/GameObject/Lobster.json"]!;
+        Assert.NotEqual(shared, given["IDs"]!.Values<uint>().Single());
+        Assert.Equal([lobster.URI.ToString()], ((JObject)given["Uris"]!).Properties().Select(uri => uri.Name));
     }
 
     private static TT_Lab.Assets.Code.GameObject AddObject(TestProject project, string name, uint id, TT_Lab.Assets.Package package)

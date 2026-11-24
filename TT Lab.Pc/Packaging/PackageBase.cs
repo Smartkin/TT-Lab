@@ -11,9 +11,6 @@ namespace TT_Lab.Pc.Packaging;
 // A package that's already there and what another is made over: what its index says, which entry every asset has in it and what each holds
 internal sealed class PackageBase
 {
-    // Where what a mod changes in some levels of an asset the levels share goes
-    public const string SplitFolder = "Mods";
-
     private readonly Dictionary<string, PackageIndex.Entry> _entries;
     private readonly Dictionary<(string Uri, string? Level), string> _paths = new();
     private readonly Dictionary<(string Kind, string Hash), string> _contents = new();

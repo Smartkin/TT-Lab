@@ -231,7 +231,7 @@ internal sealed class PathBook(PackageBase? packageBase)
     {
         // What a mod makes of the game's assets in a level alone goes under the mods' folder, its own assets are under their packages'
         var isSplit = packageBase != null && content.Origin.Rank < 3;
-        var stem = isSplit ? $"{PackageBase.SplitFolder}/{content.Stem}" : content.Stem;
+        var stem = isSplit ? $"{PcFormat.SplitFolder}/{content.Stem}" : content.Stem;
         // A version is named after the first level having it, whether or not the plain name is free, and so is what a mod makes of one level's asset
         if (isMain && !(isSplit && (content.Origin.Level.Length > 0 || content.Level != null)))
         {

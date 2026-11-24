@@ -81,9 +81,6 @@ internal sealed class OutputFolder(string root)
         return source.StartsWith(target + Path.DirectorySeparatorChar, comparison) ? "The output can't be a folder the game's files or the project are in" : null;
     }
 
-    // What a package of a project can't be called: its assets would be among the levels, or what a mod package has of its own
-    public static bool IsReserved(string name) => new[] { PcFormat.LevelsFolder, "Mods" }.Contains(name, StringComparer.OrdinalIgnoreCase);
-
     // One name in a folder, not a way to somewhere else. Windows takes the dots and spaces off the end of a name
     public static bool IsPlainName(string name)
     {

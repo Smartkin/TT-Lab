@@ -14,9 +14,28 @@ internal static class PackageStep
 {
     public sealed record Result(StepResult Step, IReadOnlyDictionary<string, int> Counts, IReadOnlyList<string> Warnings, string? IndexHash);
 
+    // A step of its own that fails alone: the others run whatever keeps the package from being made
     public static Result Run(ConvertSource source, OutputFolder output, MemoryGate gate, IProgress<ConvertProgress>? progress, CancellationToken cancel)
     {
         var warnings = new List<string>();
+        try
+        {
+            return Make(source, output, warnings, gate, progress, cancel);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Log.WriteLine(exception.ToString(), Log.LogType.Debug);
+            var step = new StepResult(OutputState.AssetsStep, StepState.Failed, $"The package couldn't be made: {exception.Message}", 0, [exception.Message]);
+            return new Result(step, new Dictionary<string, int>(), warnings, null);
+        }
+        finally
+        {
+            output.Release(OutputFolder.SpoolFile);
+        }
+    }
+
+    private static Result Make(ConvertSource source, OutputFolder output, List<string> warnings, MemoryGate gate, IProgress<ConvertProgress>? progress, CancellationToken cancel)
+    {
         var tables = GameBinary.TablesOf(source, warnings);
         var request = new PcPackageSource
         {
@@ -27,23 +46,16 @@ internal static class PackageStep
             Tables = tables,
             IsUsersProject = source.Summary.Kind == "project"
         };
-        try
+        using var package = PcPackager.Make(request, gate, new InlineProgress<PcProgress>(step => progress?.Report(new ConvertProgress(ConvertStep.Assets, step.Message, step.Fraction))), cancel);
+        foreach (var (level, content) in package.Levels)
         {
-            using var package = PcPackager.Make(request, gate, new InlineProgress<PcProgress>(step => progress?.Report(new ConvertProgress(ConvertStep.Assets, step.Message, step.Fraction))), cancel);
-            foreach (var (level, content) in package.Levels)
-            {
-                cancel.ThrowIfCancellationRequested();
-                output.WriteBytes($"{PcFormat.LevelsFolder}/{level}.json", package.Store.Read(content));
-            }
+            cancel.ThrowIfCancellationRequested();
+            output.WriteBytes($"{PcFormat.LevelsFolder}/{level}.json", package.Store.Read(content));
+        }
 
-            progress?.Report(new ConvertProgress(ConvertStep.Index, $"Writing {PcFormat.PackageFile}"));
-            package.Write(output.PathToWrite(PcFormat.PackageFile), cancel);
-            return new Result(StepOf(package), package.Counts, [..warnings, ..package.Warnings], package.IndexContent.Hash);
-        }
-        finally
-        {
-            output.Release(OutputFolder.SpoolFile);
-        }
+        progress?.Report(new ConvertProgress(ConvertStep.Index, $"Writing {PcFormat.PackageFile}"));
+        package.Write(output.PathToWrite(PcFormat.PackageFile), cancel);
+        return new Result(StepOf(package), package.Counts, [..warnings, ..package.Warnings], package.IndexContent.Hash);
     }
 
     private static StepResult StepOf(PcPackage package)

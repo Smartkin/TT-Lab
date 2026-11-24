@@ -195,4 +195,21 @@ public sealed class PackagePathTests
         other["Format"] = 1;
         Assert.Throws<InvalidDataException>(() => PackageIndex.Parse(other));
     }
+
+    [Theory]
+    [InlineData("res://PS2/../../Outside")]
+    [InlineData("res://PS2/./Here")]
+    [InlineData("res://../Outside")]
+    [InlineData("res://PS2/a\\..\\b")]
+    public void AUriCantLeadOutOfThePackage(string uri)
+    {
+        Assert.Throws<InvalidOperationException>(() => EntryNames.PathOf(uri));
+    }
+
+    [Fact]
+    public void AUriIsItsPath()
+    {
+        Assert.Equal("MyMod/levels/earth/cave/Material/Rock", EntryNames.PathOf("res://MyMod/levels/earth/cave/Material/Rock"));
+        Assert.Equal("P/Name", EntryNames.PathOf("res://P//Name"));
+    }
 }

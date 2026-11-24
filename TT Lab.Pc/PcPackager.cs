@@ -123,7 +123,13 @@ internal sealed partial class PcPackager
     // the order of their URIs
     private List<IAsset> AssetsOf()
     {
-        var enabled = _assets.GetAllAssetsOf<Package>().ToDictionary(package => package.URI, package => package.Enabled);
+        var packages = _assets.GetAllAssetsOf<Package>();
+        if (packages.FirstOrDefault(package => PcFormat.IsReserved(package.Name)) is { } reserved)
+        {
+            throw new InvalidOperationException($"The package {reserved.Name} is named like a folder of the PC port's, give it another name");
+        }
+
+        var enabled = packages.ToDictionary(package => package.URI, package => package.Enabled);
         var assets = _assets.GetAssets().Where(asset => !asset.IsInternal && !PcKinds.IsNeverMade(asset.GetType()) && enabled.GetValueOrDefault(asset.Package)).ToList();
         var kept = assets.Where(asset => _source.Project.VersionOf(asset) == GamePlatform.PS2).DistinctBy(asset => (string)asset.URI, StringComparer.Ordinal)
             .OrderBy(asset => (string)asset.URI, StringComparer.Ordinal).ToList();
