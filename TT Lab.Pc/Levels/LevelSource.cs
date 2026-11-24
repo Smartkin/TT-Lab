@@ -96,11 +96,10 @@ internal sealed class LevelSource
     // The asset as the level has it, none when that's as it is
     public IAsset? ViewOf(IAsset asset) => Values.TryGetValue(asset.URI, out var values) ? AssetOverrides.CreateView(asset, values) : null;
 
-    // What the default chunk has the game has loaded before any level and skips a level's copy of: the level has it as the default chunk does, whatever its
-    // own values of it
-    public void TakeFrom(LevelSource defaults)
+    // What the default chunk has (isSame: the level's is the same item to the game) the level has as the default chunk does, whatever its own values of it
+    public void TakeFrom(LevelSource defaults, Func<LabURI, bool> isSame)
     {
-        foreach (var uri in Values.Keys.Concat(defaults.Values.Keys).Where(uri => defaults.Has(uri) || defaults.Materials.Contains(uri)).Distinct().ToList())
+        foreach (var uri in Values.Keys.Concat(defaults.Values.Keys).Where(uri => defaults.Has(uri) || defaults.Materials.Contains(uri)).Distinct().Where(isSame).ToList())
         {
             if (defaults.Values.TryGetValue(uri, out var values))
             {

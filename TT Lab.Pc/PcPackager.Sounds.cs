@@ -56,11 +56,14 @@ internal sealed partial class PcPackager
             }
 
             var stem = EntryNames.StemOfSpoken(sound.First, PcKinds.SoundEffect);
-            foreach (var level in _levels.Where(level => sound.Languages.Values.Any(asset => level.Has(asset.URI))).Select(level => (string?)level.Path).DefaultIfEmpty(null))
+            foreach (var level in _levels.Where(level => sound.Languages.Values.Any(asset => IsIn(level, asset.URI))).Select(level => (string?)level.Path).DefaultIfEmpty(null))
             {
                 if (PartsOf(sound, level) is { Count: > 0 } parts)
                 {
-                    contents.Add(new AssetContent(sound.Key, level, SpokenBase.ContentOf(parts), PcKinds.SoundEffect, stem, SoundExtension, Origin.Of(sound.First.URI)));
+                    contents.Add(new AssetContent(sound.Key, level, SpokenBase.ContentOf(parts), PcKinds.SoundEffect, stem, SoundExtension, Origin.Of(sound.First.URI))
+                    {
+                        Beside = path => sound.Languages.Keys.Select(language => EntryNames.WithLanguage(path, language))
+                    });
                 }
             }
         }
@@ -80,18 +83,13 @@ internal sealed partial class PcPackager
                     _paths.Set(asset.URI, level, languagePath);
                 }
 
-                if (!_entries.TryGetValue(languagePath, out var entry))
-                {
-                    if (_book.Take(languagePath) is { } taken)
-                    {
-                        Problem($"{asset.URI}: {taken} is another file's");
-                    }
-
-                    SetEntry(languagePath, PcKinds.SoundEffect, content);
-                }
-                else if (entry.Content != content)
+                if (_entries.TryGetValue(languagePath, out var entry) && entry.Content != content)
                 {
                     Problem($"{asset.URI}: {languagePath} is another sound's");
+                }
+                else
+                {
+                    SetEntry(languagePath, PcKinds.SoundEffect, content);
                 }
             }
         }

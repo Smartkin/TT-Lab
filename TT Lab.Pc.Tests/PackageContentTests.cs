@@ -174,6 +174,25 @@ public sealed class PackageContentTests : IDisposable
     }
 
     // The inspector's sample rate is the asset's pitch, which a build plays it at
+    // A graph's name can be what another's starter would be called
+    [Theory]
+    [InlineData("COM_CRAB.starter", "COM_CRAB")]
+    [InlineData("COM_CRAB", "COM_CRAB.starter")]
+    public void AStartersEntryIsNoGraphs(string first, string second)
+    {
+        var graphs = new[] { _project.AddGraph(first, 0x11), _project.AddGraph(second, 0x13) };
+        foreach (var graph in graphs)
+        {
+            ((IAsset)graph).GetData<BehaviourGraphData>().Graph = PackagedProject.Script;
+        }
+
+        var package = _project.Saved();
+        var entries = package.Json(PcFormat.IndexEntry)["Entries"]!;
+        Assert.Equal(2, package.Paths(PcKinds.Behaviour).Count(path => (string?)entries[path]!["Kind"] == PcKinds.Behaviour));
+        Assert.Equal(2, package.Paths(PcKinds.Behaviour).Count(path => (string?)entries[path]!["Kind"] == PcKinds.Starter));
+        Assert.Equal(4, package.Paths(PcKinds.Behaviour).Select(path => path.ToLowerInvariant()).Distinct().Count());
+    }
+
     [Fact]
     public void ASoundIsAtTheRateItsPitchPlaysItAtWithItsLoop()
     {

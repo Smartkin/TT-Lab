@@ -37,7 +37,7 @@ internal sealed partial class PcPackager
             if (IdOf(asset) is { } id)
             {
                 entry.Ids.Add(id);
-                if (asset is BehaviourGraph && entries.TryGetValue(StarterPathOf(path), out var starter))
+                if (asset is BehaviourGraph && entries.TryGetValue(PcKinds.StarterPathOf(path), out var starter))
                 {
                     starter.Uris[uri] = inLevels;
                 }
@@ -72,7 +72,7 @@ internal sealed partial class PcPackager
     private IEnumerable<string> UsedBy(LevelSource level)
     {
         var skydome = level.Chunk.Skydome == LabURI.Empty ? null : _paths[level.Chunk.Skydome, level.Path];
-        var starters = level.Listing!.Starters.Select(starter => _paths[starter.Graph, level.Path]).OfType<string>().Select(StarterPathOf);
+        var starters = level.Listing!.Starters.Select(starter => _paths[starter.Graph, level.Path]).OfType<string>().Select(PcKinds.StarterPathOf);
         var listed = level.Listing.Assets.Select(asset => _paths[asset.URI, level.Path]).OfType<string>().ToList();
         // An object's commands are the object's alone
         var packs = listed.Where(path => _entries.TryGetValue(path, out var entry) && entry.Kind == PcKinds.GameObject)

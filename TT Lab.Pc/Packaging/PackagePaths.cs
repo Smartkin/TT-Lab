@@ -92,7 +92,11 @@ internal sealed class PackagePaths
 }
 
 // An asset as a level has it (as no level does: no level), what it holds and the names its entry can have, the first one free is taken
-internal sealed record AssetContent(string Uri, string? Level, Content Content, string Kind, string Stem, string Extension, Origin Origin);
+internal sealed record AssetContent(string Uri, string? Level, Content Content, string Kind, string Stem, string Extension, Origin Origin)
+{
+    // The paths next to one that are the entry's too, which nothing else can have either: a graph's starter, a spoken sound's languages
+    public Func<string, IEnumerable<string>> Beside { get; init; } = _ => [];
+}
 
 // What's already there that contents are given paths over
 internal interface IBasePaths
@@ -161,7 +165,7 @@ internal sealed class PathBook(IBasePaths? packageBase)
 
     // A context starts with the path it has in the base. Where all of a path's are the same now they keep it, else the ones that are what the base has
     // (or most of them, when none is) do and the others get paths of their own; what the base has under another path of the kind takes that one
-    private static void KeepBase(IBasePaths package, IReadOnlyList<AssetContent> ordered, bool shared, Dictionary<AssetContent, string> given, Dictionary<string, string> pathOfContent)
+    private void KeepBase(IBasePaths package, IReadOnlyList<AssetContent> ordered, bool shared, Dictionary<AssetContent, string> given, Dictionary<string, string> pathOfContent)
     {
         // What each of the base's paths holds now
         var held = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -174,6 +178,11 @@ internal sealed class PathBook(IBasePaths? packageBase)
             foreach (var content in keeper)
             {
                 given[content] = path.Key;
+            }
+
+            foreach (var kept in keeper.First().Beside(path.Key).Append(path.Key))
+            {
+                _taken.TryAdd(kept, kept);
             }
 
             if (shared)
@@ -216,11 +225,18 @@ internal sealed class PathBook(IBasePaths? packageBase)
     {
         foreach (var candidate in Candidates(content, isMain, over != null))
         {
-            if (!_taken.ContainsKey(candidate) && over?.HasPath(candidate) != true)
+            var paths = content.Beside(candidate).Append(candidate).ToList();
+            if (paths.Any(path => _taken.ContainsKey(path) || over?.HasPath(path) == true))
             {
-                _taken[candidate] = candidate;
-                return candidate;
+                continue;
             }
+
+            foreach (var path in paths)
+            {
+                _taken[path] = path;
+            }
+
+            return candidate;
         }
 
         throw new InvalidOperationException("Every name is taken");

@@ -52,6 +52,8 @@ internal sealed partial class PcPackager
     private LevelSource? _default;
     // The game's languages by their numbers, none when its executable isn't there
     private readonly IReadOnlyList<string> _languages;
+    // What the startup's files link, whether or not the default chunk has it
+    private readonly HashSet<LabURI> _startupLinks = [];
     // What every model draws with, by its URI
     private readonly ConcurrentDictionary<string, IReadOnlyList<string>> _modelMaterials = new(StringComparer.Ordinal);
     private ConcurrentDictionary<(string Uri, string? Level), DocumentData> _materials = new();
@@ -92,6 +94,7 @@ internal sealed partial class PcPackager
     {
         FindAssets();
         ListLevels();
+        ReadFrontEnd();
         ReadModels();
         TakeDefaults();
         ReadMaterials();
@@ -193,7 +196,8 @@ internal sealed partial class PcPackager
 
     private AssetContent ContentOf(IAsset asset, string? level, Content content, string kind, string extension)
     {
-        return new AssetContent(asset.URI, level, content, kind, EntryNames.StemOf(asset, kind), extension, Origin.Of(asset.URI));
+        var made = new AssetContent(asset.URI, level, content, kind, EntryNames.StemOf(asset, kind), extension, Origin.Of(asset.URI));
+        return kind == PcKinds.Behaviour ? made with { Beside = path => [PcKinds.StarterPathOf(path)] } : made;
     }
 
     // The folder of a spoken sound's language, what the game calls it: English is the release's only language, when it has another name (American)
@@ -243,7 +247,9 @@ internal sealed partial class PcPackager
         return level != null && _levelsByPath.TryGetValue(level, out var source) && _known.TryGetValue(uri, out var asset) ? source.ItemOf(asset) : uri;
     }
 
-    private IEnumerable<LevelSource> LevelsWith(LabURI uri) => _levels.Where(level => level.Has(uri));
+    private IEnumerable<LevelSource> LevelsWith(LabURI uri) => _levels.Where(level => IsIn(level, uri));
+
+    private bool IsIn(LevelSource level, LabURI uri) => level.Has(uri) || level.IsDefault && _startupLinks.Contains(uri);
 
     private PcPackage Finish(IReadOnlyDictionary<string, Content> levels)
     {
@@ -269,7 +275,7 @@ internal sealed partial class PcPackager
             Problems = Kept(_problems.Order(StringComparer.Ordinal).ToList()),
             Warnings = _warnings.Distinct().Order(StringComparer.Ordinal).ToList(),
             Unknown = _unknown,
-            Untaken = _untaken.DistinctBy(model => (string)model.URI).ToList()
+            Untaken = _untaken.DistinctBy(model => (string)model.URI).OrderBy(model => (string)model.URI, StringComparer.Ordinal).ToList()
         };
     }
 }

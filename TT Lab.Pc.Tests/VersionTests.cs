@@ -3,8 +3,10 @@ using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
+using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Project;
 using TT_Lab.Tests.Support;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 
@@ -373,11 +375,14 @@ public sealed class VersionTests : IDisposable
         Assert.Equal(hub, (string?)package.Json("GameObject/RAT.json")["BehaviourSlots"]![0]);
     }
 
-    // The particles are the startup's, whatever a level has of its own of the material they're drawn with
+    // The particles are the startup's, drawn with its materials. A level's own material is its own there: a project's values make another material of it, the
+    // disc's versions are under one ID, and the game skips a level's copy of what the startup has
     [Theory]
-    [InlineData(false, 2)]
-    [InlineData(true, 5)]
-    public void TheDefaultParticlesAreDrawnWithTheDefaultChunksMaterials(bool isDefaults, int bucket)
+    [InlineData(false, false, 2, 5)]
+    [InlineData(true, false, 5, 2)]
+    [InlineData(false, true, 2, 2)]
+    [InlineData(true, true, 5, 5)]
+    public void TheDefaultParticlesMaterialIsALevelsOwnUnlessTheDiscHadItSo(bool isDefaults, bool isTheDiscs, int inTheStartup, int inTheHub)
     {
         var particles = _project.Test.Add(new DefaultParticles { Chunk = _project.Default.AdditionalPath! }, "Default Particles", 8, _project.Global);
         var textures = Enumerable.Range(0, 4).Select(page => _project.AddTexture($"Page {page}", 0x100 + (uint)page, 0xFF000000 + (uint)page * 0x40)).ToList();
@@ -392,13 +397,46 @@ public sealed class VersionTests : IDisposable
         var model = _project.AddOgi("Puff", 0x5, materials[0].URI);
         _project.Place(Hub, _project.AddObject("PUFF", 0x10, data => data.ModelSlots.Add(new ModelSlot { Ogi = model.URI })));
         _project.SetOwn(isDefaults ? _project.Default : Hub, materials[0], "AssetData.RenderBucket", 5);
-        var package = _project.Saved();
-        var drawn = (string?)package.Json("DefaultParticles/Default Particles.json")["MaterialIDs"]![0];
-        Assert.Equal(bucket, (int)package.Json(drawn!)["RenderBucket"]!);
+        _project.Save();
+        if (isTheDiscs)
+        {
+            Record();
+        }
+
+        var package = _project.Make();
+        Assert.Empty(package.Problems);
+        var drawn = (string)package.Json("DefaultParticles/Default Particles.json")["MaterialIDs"]![0]!;
+        Assert.Equal(inTheStartup, (int)package.Json(drawn)["RenderBucket"]!);
         Assert.Contains(drawn, package.Table("default")["Materials"]!.Texts());
-        // What the startup has every level has
-        Assert.Equal(["Material/Page 0.json", "Material/Page 1.json", "Material/Page 2.json", "Material/Page 3.json"], package.Paths(PcKinds.Material));
-        Assert.Equal(drawn, package.Model("OGI/Puff.tlm").Materials[0]!["uri"]!.GetValue<string>());
+        var inModel = package.Model((string)package.Table("earth/hub")["Models"]!["5"]!).Materials[0]!["uri"]!.GetValue<string>();
+        Assert.Equal(inTheHub, (int)package.Json(inModel)["RenderBucket"]!);
+        Assert.Equal(inTheStartup == inTheHub ? 4 : 5, package.Paths(PcKinds.Material).Count());
+    }
+
+    // What the disc's graphics are made of, its chunks' versions too, what unpacking records
+    private void Record()
+    {
+        using var writes = RetailWrites.AllowAll();
+        RetailIds.Record(_project.Test.AssetManager.GetAssets(), [_project.Default, .._project.Levels.Values]);
+    }
+
+    // The default chunk's models are drawn with its materials in every level, a model a level alone has with the level's own
+    [Fact]
+    public void AModelTheDefaultChunkHasIsDrawnWithItsMaterials()
+    {
+        var (crab, _, material, _) = AddCrab();
+        PutIntoTheDefaultChunk(crab);
+        var other = _project.AddOgi("Rat Model", 0x6, material.URI);
+        _project.Place(Beach, crab);
+        _project.Place(Hub, crab, "Instance 1");
+        _project.Place(Hub, _project.AddObject("RAT", 0x11, data => data.ModelSlots.Add(new ModelSlot { Ogi = other.URI })), "Instance 2", 1);
+        _project.SetOwn(Hub, material, "AssetData.RenderBucket", 5);
+        var package = _project.Saved();
+        Assert.Equal(["OGI/Crab Model.tlm", "OGI/Rat Model.tlm"], package.Paths(PcKinds.Model));
+        Assert.Equal("Material/Shell.json", package.Model("OGI/Crab Model.tlm").Materials[0]!["uri"]!.GetValue<string>());
+        Assert.Equal(5, (int)package.Json(package.Model("OGI/Rat Model.tlm").Materials[0]!["uri"]!.GetValue<string>())["RenderBucket"]!);
+        Assert.Equal(2, (int)package.Json("Material/Shell.json")["RenderBucket"]!);
+        Assert.Equal(["Material/Shell.json", "Material/Shell_earth_hub.json"], package.Table("earth/hub")["Materials"]!.Texts());
     }
 
     // A level's own rate of a sound is another sound

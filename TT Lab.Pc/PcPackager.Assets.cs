@@ -133,7 +133,7 @@ internal sealed partial class PcPackager
         ForEach(models, "Models", 0.05, 0.06, model => model.URI, model => _modelMaterials[model.URI] = Read(model));
         ForEach(_levels, "Models", 0.06, 0.07, level => level.Chunk.URI, level =>
         {
-            foreach (var model in models.Where(model => level.Has(model.URI)))
+            foreach (var model in models.Where(model => level.Has(model.URI) && (level.IsDefault || _default?.Has(model.URI) != true)))
             {
                 level.Materials.UnionWith(_modelMaterials.GetValueOrDefault(model.URI) ?? []);
             }

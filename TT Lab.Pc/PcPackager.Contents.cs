@@ -255,7 +255,8 @@ internal sealed partial class PcPackager
         MakeDocuments(PcKinds.Template, _made.OfType<InstanceTemplate>().ToList(), "Templates", 0.85, 0.86, template => LevelsWith(template.URI));
     }
 
-    // Models: the files with their materials in paths. A level where one of a model's materials is another draws another model
+    // Models: the files with their materials in paths. A level where one of a model's materials is another draws another model, but for a model the default
+    // chunk has: the game skips the level's copy of it, whatever the level has of its materials
     private void MakeModels()
     {
         foreach (var kind in _made.Where(asset => PcKinds.IsModel(asset.GetType())).GroupBy(asset => PcKinds.KindOf(asset.GetType())!, StringComparer.Ordinal).OrderBy(kind => kind.Key, StringComparer.Ordinal))
@@ -268,13 +269,14 @@ internal sealed partial class PcPackager
                 var known = new Dictionary<string, (Content Content, IReadOnlyList<string> Links)>(StringComparer.Ordinal);
                 foreach (var (level, _) in Contexts(asset, LevelsWith(asset.URI)))
                 {
-                    var links = materials.Select(material => _paths[material, level]).ToList();
+                    var drawnIn = _default?.Has(asset.URI) == true ? _default.Path : level;
+                    var links = materials.Select(material => _paths[material, drawnIn]).ToList();
                     var key = string.Join('\n', links);
                     if (!known.TryGetValue(key, out var content))
                     {
-                        content = (Add(ModelDocuments.Bytes(Read(bytes), uri => _paths[uri, level])), links.OfType<string>().Distinct().ToList());
+                        content = (Add(ModelDocuments.Bytes(Read(bytes), uri => _paths[uri, drawnIn])), links.OfType<string>().Distinct().ToList());
                         known[key] = content;
-                        foreach (var missing in materials.Where(material => _paths[material, level] == null).Distinct())
+                        foreach (var missing in materials.Where(material => _paths[material, drawnIn] == null).Distinct())
                         {
                             Warn($"{asset.URI} draws with {missing}, which isn't in the package");
                         }
@@ -312,7 +314,7 @@ internal sealed partial class PcPackager
         });
         foreach (var (graph, starter) in starters.Where(starter => _paths[starter.Key, null] != null))
         {
-            SetEntry(StarterPathOf(_paths[graph, null]!), PcKinds.Starter, starter);
+            SetEntry(PcKinds.StarterPathOf(_paths[graph, null]!), PcKinds.Starter, starter);
         }
 
         MakePlain(_made.OfType<BehaviourCommandsSequence>().ToList(), "Command sequences", 0.72, 0.73, PcKinds.CommandSequence, PcKinds.BinaryExtension, true, sequence =>
@@ -323,9 +325,6 @@ internal sealed partial class PcPackager
             return BytesOf(item);
         });
     }
-
-    // The starter's entry is next to its graph's
-    private static string StarterPathOf(string graph) => graph[..^PcKinds.BinaryExtension.Length] + PcKinds.StarterExtension;
 
     private void MakeRawItems()
     {

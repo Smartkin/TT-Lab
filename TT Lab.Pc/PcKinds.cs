@@ -124,6 +124,9 @@ internal static class PcKinds
     // The language of a spoken sound effect, none for the ones every language shares. English is what the release calls its own (the NTSC ones American)
     public static string? LanguageOf(Type type) => Languages.GetValueOrDefault(type);
 
+    // A starter's entry is next to its graph's
+    public static string StarterPathOf(string graph) => graph[..^BinaryExtension.Length] + StarterExtension;
+
     // Kinds whose entries stand for every asset of the same content, whichever level or name it has
     public static bool IsShared(string kind) => kind is Texture or SoundEffect or Material;
 }

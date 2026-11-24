@@ -54,17 +54,20 @@ public sealed class DiscFileTests : IDisposable
         Assert.Single(package.Entries.Keys, path => path.Equals("Language/Code/English.txt", StringComparison.OrdinalIgnoreCase));
     }
 
-    // What the startup links is the startup's, whatever a level has of its own
+    // What the startup plays is the startup's, whatever a level has of its own and whether or not the default chunk has it
     [Theory]
-    [InlineData(false, 196)]
-    [InlineData(true, 112)]
-    public void TheFrontEndsSoundsAreTheStartups(bool isDefaults, int loopEnd)
+    [InlineData(false, false, 196)]
+    [InlineData(true, false, 196)]
+    [InlineData(true, true, 112)]
+    public void TheFrontEndsSoundsAreTheStartups(bool isInTheDefaultChunk, bool isDefaults, int loopEnd)
     {
         var sound = _project.AddSound<SoundEffect>("Click", 0x30);
-        var crab = _project.AddObject("CRAB", 0x10, data => data.SoundSlots.Add(sound.URI));
-        _project.Place(_project.Levels["beach"], crab);
-        _project.Place(_project.Levels["hub"], crab, "Instance 1");
-        _project.Default.ChunkResources.Add(sound.URI);
+        _project.Place(_project.Levels["hub"], _project.AddObject("CRAB", 0x10, data => data.SoundSlots.Add(sound.URI)));
+        if (isInTheDefaultChunk)
+        {
+            _project.Default.ChunkResources.Add(sound.URI);
+        }
+
         _project.SetOwn(isDefaults ? _project.Default : _project.Levels["hub"], sound, "LoopEnd", 112);
         var library = _project.Test.Add(new UiSoundLibrary { GlobalPath = "Startup" }, "Frontend", 0, _project.Global);
         var data = new UiSoundLibraryData(library);
@@ -75,12 +78,19 @@ public sealed class DiscFileTests : IDisposable
 
         library.SetData(data);
         var package = _project.Saved();
-        Assert.Contains(package.Json("Startup/Frontend.json").Descendants().OfType<JValue>(), value => value.Value as string == "SoundEffect/Click.wav");
-        using var reader = new BinaryReader(new MemoryStream(package.Bytes("SoundEffect/Click.wav")));
+        var link = package.Json("Startup/Frontend.json").Descendants().OfType<JValue>().Select(value => value.Value as string).First(value => value?.EndsWith(".wav", StringComparison.Ordinal) == true);
+        Assert.Equal(loopEnd, LoopEndOf(package, link!));
+        // The hub has its own where the startup hasn't got the sound
+        Assert.Equal(isInTheDefaultChunk ? loopEnd : 112, LoopEndOf(package, (string)package.Table("earth/hub")["Sounds"]!["48"]!));
+    }
+
+    private static int LoopEndOf(PcPackage package, string path)
+    {
+        using var reader = new BinaryReader(new MemoryStream(package.Bytes(path)));
         byte[] samples = [];
         short channels = 0;
         uint rate = 0;
         Riff.LoadRiff(reader, ref samples, ref channels, ref rate, out _, out var loop);
-        Assert.Equal(loopEnd, loop);
+        return loop;
     }
 }

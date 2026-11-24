@@ -174,7 +174,7 @@ public sealed class SpokenSoundTests : IDisposable
 
     // A folder of a mod's named like a language
     [Fact]
-    public void ASoundWhereALanguagesWouldBeIsAProblem()
+    public void ASpokenSoundIsNamedSoThatEveryLanguageIsFree()
     {
         var mod = new TestMod(_project.Test, "MyMod");
         var (english, _) = AddSpoken("Howdy", 0x8040, package: mod.Package());
@@ -184,8 +184,10 @@ public sealed class SpokenSoundTests : IDisposable
         other.FolderInPackage = "SoundEffect/French";
         other.RegenerateUri();
         _project.Test.AssetManager.AddAsset(other);
-        _project.Save();
-        Assert.Contains(_project.Make(tables: TwoLanguages).Problems, problem => problem.Contains("MyMod/SoundEffect/French/Howdy.wav"));
+        var package = _project.Saved(tables: TwoLanguages);
+        Assert.Equal(["MyMod/SoundEffect/English/Howdy_earth_beach.wav", "MyMod/SoundEffect/French/Howdy.wav", "MyMod/SoundEffect/French/Howdy_earth_beach.wav"],
+            package.Entries.Keys.Where(path => path.EndsWith(".wav", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+        Assert.Equal("MyMod/SoundEffect/{language}/Howdy_earth_beach.wav", LinkIn(package, "earth/beach"));
     }
 
     // What a mod makes of a level's alone goes under the mods' folder, every language's

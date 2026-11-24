@@ -8,6 +8,7 @@ using TT_Lab.AssetData;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
+using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Project;
@@ -26,12 +27,42 @@ internal sealed partial class PcPackager
         Include(_levels.SelectMany(level => level.Assets).Select(uri => (string)uri).Distinct().Order(StringComparer.Ordinal));
     }
 
+    // What the default chunk has the game has loaded before any level, and skips a level's copy of its ID
     private void TakeDefaults()
     {
-        foreach (var level in _levels.Where(level => _default != null && !level.IsDefault))
+        if (_default != null)
         {
-            level.TakeFrom(_default!);
+            ForEach(_levels.Where(level => !level.IsDefault).ToList(), "What the startup has", 0.07, 0.07, level => level.Chunk.URI, level => level.TakeFrom(_default, uri => IsSameItem(uri, level)));
         }
+    }
+
+    // A build gives a material the ID of what it is, the disc's while it's one of the disc's: a level's own is the default chunk's item when both have one ID,
+    // which a project's own values aren't
+    private bool IsSameItem(LabURI uri, LevelSource level)
+    {
+        return _known.GetValueOrDefault(uri) is not Material material || IdIn(level) == IdIn(_default!);
+
+        uint IdIn(LevelSource source) => (source.ViewOf(material) ?? material).ExportTwinID;
+    }
+
+    // The sounds the front end plays are the startup's, which the default chunk needn't have
+    private void ReadFrontEnd()
+    {
+        foreach (var library in _made.OfType<UiSoundLibrary>())
+        {
+            using var scope = new AssetDataScope { IsDryRead = true };
+            try
+            {
+                _startupLinks.UnionWith(JsonDocuments.LinksOf(JsonDocuments.DataOf(library)));
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // Told as the library's own failure once it's made
+                Log.WriteLine($"{library.URI}'s sounds can't be read: {exception.Message}", Log.LogType.Warning);
+            }
+        }
+
+        Include(_startupLinks.Select(uri => (string)uri).Order(StringComparer.Ordinal));
     }
 
     private IReadOnlyDictionary<string, Content> MakeLevels()
@@ -127,9 +158,9 @@ internal sealed partial class PcPackager
         var json = new JObject();
         foreach (var (id, graph) in level.Listing!.Starters.OrderBy(starter => starter.Id))
         {
-            if (_paths[graph, level.Path] is { } path && _entries.ContainsKey(StarterPathOf(path)))
+            if (_paths[graph, level.Path] is { } path && _entries.ContainsKey(PcKinds.StarterPathOf(path)))
             {
-                json[id.ToString(CultureInfo.InvariantCulture)] = StarterPathOf(path);
+                json[id.ToString(CultureInfo.InvariantCulture)] = PcKinds.StarterPathOf(path);
             }
         }
 
