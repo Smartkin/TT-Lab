@@ -319,6 +319,30 @@ Records of one bank that are the same samples share a file: every `undefined` en
 
 A video has an audio stream per dub, in the PSS's order, so the picture is stored once. The PAL disc's story videos have five, one per language, and the game picks by the language's number (`GameController::PlayMovie`: `audioChannels == 1 ? 0 : g_CurrentLanguage`): stream `i` is `Tables.json`'s `Languages[i]`, on the PAL disc English, French, German, Spanish and Italian. Every other video (the logos, attract, the bonus videos, the ending, and all of the NTSC discs') has one stream for every language.
 
+## Mods
+
+`Mods.zip` is what the installed mods change of the game, written into the folder by TT Lab ModManager (its PC port target) and replaced by every install. The mods are put together there, in their load order, the way they are for the PS2: a port only loads the result. It's a ZIP file like `Resources.zip` with:
+
+- the entries the mods change, at their paths, and the ones they add: a mod's own assets are under its packages' folders, what a mod changes of the game's assets in some levels alone is under `Mods/`,
+- `Levels/<path>.json`, the whole file of every level that's changed or new,
+- `mod.json`:
+
+```jsonc
+{
+  "Format": 2,
+  "Release": "ps2-pal-1.01",
+  "Base": "a0d770a8...",                                                  // the Index.json it was made over: the manifest's Package.Index
+  "Mods": [ { "Id": "me.gold", "Name": "Gold crabs", "Version": "1.0.0" } ],  // in their load order
+  "LeftOut": [ "Gold crabs's engine changes: the PC port has its own code" ],
+  "Entries": { /* its entries, as Index.json has them */ },
+  "Levels": { /* its levels, as Index.json has them */ }
+}
+```
+
+To load it, check `Format` and that `Base` is the folder's: the game converted again can be another package, which the mods have to be installed over again. Then an entry of `Mods.zip` goes before the one of its path in `Resources.zip` and a level's file in it before the one in `Levels/`. Links don't change, they're the same paths in both. `LeftOut` is what of the mods isn't in it, a line each for the player: engine changes, what plugins do to the PS2's files and assets only a plugin knows.
+
+Mods go over the game itself. A folder converted from a project has that project's changes in its package and the ModManager refuses it.
+
 ## The manifest
 
 `manifest.json` is the last file written. A folder without it is a conversion that didn't finish or was cancelled, and it says what the folder has, whichever conversion made it:
