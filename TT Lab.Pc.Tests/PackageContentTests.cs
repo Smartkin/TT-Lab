@@ -41,7 +41,7 @@ public sealed class PackageContentTests : IDisposable
         var sound = _project.AddSound<SoundEffect>("Splash", 0x30);
         var sequence = _project.Test.Add(new BehaviourCommandsSequence(), "Library", 0x20, _project.Ps2);
         sequence.SetData(new BehaviourCommandsSequenceData(sequence));
-        _project.AddObject("CRAB", 0x10, crab =>
+        var gameObject = _project.AddObject("CRAB", 0x10, crab =>
         {
             crab.BehaviourPack = "ClearTrail();";
             crab.BehaviourSlots.Add(graph.URI);
@@ -51,7 +51,7 @@ public sealed class PackageContentTests : IDisposable
         var text = _project.Test.Add(new TextFile { GlobalPath = "Language/Code" }, "English", 0, _project.Global);
         text.SetData(new TextFileData(text, "Hello~World"));
         var template = _project.Test.Add(new InstanceTemplate { Chunk = "startup/default", LayoutID = 0 }, "Crate_Check", 1, _project.Global);
-        template.SetData(new InstanceTemplateData(template));
+        template.SetData(new InstanceTemplateData(template) { ObjectId = gameObject.URI });
         _project.Default.ChunkResources.Add(template.URI);
 
         var package = _project.Saved();

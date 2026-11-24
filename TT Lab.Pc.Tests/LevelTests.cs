@@ -100,7 +100,7 @@ public sealed class LevelTests : IDisposable
     public void TheDefaultChunkIsItsTableAlone()
     {
         var template = _project.Test.Add(new InstanceTemplate { Chunk = "startup/default", LayoutID = 0 }, "Crate_Check", 0, _project.Global);
-        template.SetData(new InstanceTemplateData(template));
+        template.SetData(new InstanceTemplateData(template) { ObjectId = _project.AddObject("CRATE", 0x15, package: _project.Global).URI });
         var surface = _project.Test.Add(new CollisionSurface { Chunk = "startup/default", LayoutID = 7 }, "SURF_FLOOR", 0, _project.Global);
         surface.SetData(new CollisionSurfaceData(surface));
         _project.Default.ChunkResources.AddRange([template.URI, surface.URI]);
