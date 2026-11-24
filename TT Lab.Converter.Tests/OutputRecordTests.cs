@@ -227,6 +227,45 @@ public sealed class OutputRecordTests : IDisposable
     }
 
     [Fact]
+    public void AStreamedFilesNameIsInTheMark()
+    {
+        var output = new OutputFolder(Output);
+        output.Begin(new OutputState { Running = OutputState.StepNames });
+        output.WriteStream("Audio/Music/000.wav", stream =>
+        {
+            Assert.Equal(["Audio"], JObject.Parse(File.ReadAllText(Mark))["Folders"]!.Values<string>());
+            stream.Write([1, 2]);
+        });
+        Assert.Equal([1, 2], File.ReadAllBytes(Path.Combine(Output, "Audio", "Music", "000.wav")));
+    }
+
+    [Fact]
+    public void AStreamedFileThatFailsPartwayIsNoFile()
+    {
+        var output = new OutputFolder(Output);
+        output.Begin(new OutputState { Running = OutputState.StepNames });
+        var failure = Assert.Throws<IOException>(() => output.WriteStream("Audio/Music/000.wav", stream =>
+        {
+            stream.Write(new byte[1 << 20]);
+            throw new IOException("The disk is full");
+        }));
+        Assert.Equal("The disk is full", failure.Message);
+        Assert.Empty(Directory.GetFiles(Path.Combine(Output, "Audio"), "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public void AStreamedFileDoesntTakeOverWhatNoConversionWrote()
+    {
+        var output = new OutputFolder(Output);
+        output.Begin(new OutputState { Running = OutputState.StepNames });
+        var mine = Path.Combine(Output, "Audio", "File");
+        Directory.CreateDirectory(Path.GetDirectoryName(mine)!);
+        File.WriteAllText(mine, "mine");
+        Assert.Throws<IOException>(() => output.WriteStream("Audio/File", stream => stream.Write([1])));
+        Assert.Equal("mine", File.ReadAllText(mine));
+    }
+
+    [Fact]
     public void TheMarkIsReplacedWhole()
     {
         var output = new OutputFolder(Output);

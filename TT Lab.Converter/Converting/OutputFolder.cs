@@ -233,6 +233,25 @@ internal sealed class OutputFolder(string root)
 
     public void CopyFile(string source, string relative) => File.Copy(source, PathToWrite(relative), true);
 
+    // For content too big to make whole first, what it's made of read by then. What fails partway leaves no part of the file
+    public void WriteStream(string relative, Action<Stream> write)
+    {
+        var path = PathToWrite(relative);
+        var stream = File.Create(path);
+        try
+        {
+            using (stream)
+            {
+                write(stream);
+            }
+        }
+        catch
+        {
+            File.Delete(path);
+            throw;
+        }
+    }
+
     // Where a file goes, its folders made
     public string PathToWrite(string relative)
     {

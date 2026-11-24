@@ -32,7 +32,7 @@
                 <CheckBox x:Name="ConvertAssets" Content="Assets" IsChecked="{Binding ConvertAssets}" Margin="0,0,16,0"
                           ToolTip.Tip="Textures, models, sound effects, scripts and the chunks" />
                 <CheckBox x:Name="ConvertMusic" Content="Music and voices" IsChecked="{Binding ConvertMusic}" Margin="0,0,16,0"
-                          ToolTip.Tip="The music and voice banks as OGG files" />
+                          ToolTip.Tip="The music and voice banks as WAV files" />
                 <CheckBox x:Name="ConvertVideos" Content="Videos" IsChecked="{Binding ConvertVideos}" Margin="0,0,16,0"
                           ToolTip.Tip="The game's videos as MP4 files, through twinpss in the tools folder" />
                 <CheckBox x:Name="KeepUnpacked" Content="Keep the unpacked game" IsChecked="{Binding KeepUnpacked}"
