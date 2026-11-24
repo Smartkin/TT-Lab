@@ -237,10 +237,13 @@ public sealed class LibraryTests : IDisposable
 
         public List<(string Title, string? Start)> FoldersAsked { get; } = [];
 
+        // The folder dialog open until it's done
+        public Task<string?>? PickingFolder { get; set; }
+
         public Task<string?> PickFolderAsync(string title, string? start = null)
         {
             FoldersAsked.Add((title, start));
-            return Task.FromResult(Folder);
+            return PickingFolder ?? Task.FromResult(Folder);
         }
 
         public Task<string?> PickOutputImageAsync(string? suggested) => Task.FromResult<string?>(null);

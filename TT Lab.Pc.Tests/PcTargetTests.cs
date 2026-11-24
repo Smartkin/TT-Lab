@@ -361,6 +361,40 @@ public sealed class PcTargetTests : IDisposable
         Assert.False(File.Exists(Mods));
     }
 
+    // Converted again while Mods.zip was made: what that was made over isn't there any more
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AGameConvertedAgainMeanwhileTakesNothing(bool isWhole)
+    {
+        Convert();
+        Install();
+        var last = File.ReadAllBytes(Mods);
+        Paint(_texture, 0xFF00FF00);
+
+        var failure = Assert.Throws<ModInstallException>(() => Install(progress: report =>
+        {
+            if (report.Step != "Writing Mods.zip")
+            {
+                return;
+            }
+
+            if (!isWhole)
+            {
+                TestConvertedGame.WriteManifest(Game, change: manifest => manifest["Steps"]!["Assets"]!["State"] = "Failed");
+                return;
+            }
+
+            Directory.Delete(Game, true);
+            TestConvertedGame.Make(Game);
+            File.WriteAllBytes(Mods, last);
+        }));
+
+        Assert.StartsWith("The game was converted into the folder again while Mods.zip was made: install the mods once more", failure.Message);
+        Assert.Equal(last, File.ReadAllBytes(Mods));
+        AssertNothingLeft();
+    }
+
     [Fact]
     public void TheStepsAreThePackagesPhase()
     {

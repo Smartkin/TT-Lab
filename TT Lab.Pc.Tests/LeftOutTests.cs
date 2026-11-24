@@ -52,9 +52,9 @@ public sealed class LeftOutTests
     [Fact]
     public void NothingIsLeftOutOfModsOfAssetsAlone()
     {
-        Assert.Empty(LeftOut.Of(Plan(Mod("a.one"), Mod("b.two")), [], []));
+        Assert.Empty(LeftOut.Of(Plan(Mod("a.one"), Mod("b.two")), [], [], []));
         // Nor of a plugin nothing is told to come of
-        Assert.Empty(LeftOut.Of(Plan(Mod("a.one", plugins: [Plugin("x.water")])), [], []));
+        Assert.Empty(LeftOut.Of(Plan(Mod("a.one", plugins: [Plugin("x.water")])), [], [], []));
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public sealed class LeftOutTests
     {
         var plan = Plan(Mod("a.base", Engine('1')), Mod("b.top", Engine('2', new EngineBase("a.base", "1.0.0", new string('1', 64))), dependency: "a.base"));
         Assert.Empty(plan.Problems);
-        Assert.Equal(["Mod a.base's engine changes: the PC port has its own code", "Mod b.top's engine changes: the PC port has its own code"], LeftOut.Of(plan, [], []));
+        Assert.Equal(["Mod a.base's engine changes: the PC port has its own code", "Mod b.top's engine changes: the PC port has its own code"], LeftOut.Of(plan, [], [], []));
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class LeftOutTests
         Assert.Equal([
             "What the plugin x.water 1.2.0 that Mod a.one and Mod b.two carry does to the PS2 game's files: the PC port has files of its own",
             "What the plugin y.sand 1.2.0 that Mod b.two carries does to the PS2 game's files: the PC port has files of its own"
-        ], LeftOut.Of(plan, [Info("x.water"), Info("y.sand")], []));
+        ], LeftOut.Of(plan, [Info("x.water"), Info("y.sand")], [], []));
     }
 
     // However many assets of it a mod has
@@ -83,6 +83,14 @@ public sealed class LeftOutTests
             "Mod a.one's Bubble assets: the PC port doesn't know them, only the plugin x.water 1.2.0 does",
             "Mod b.two's Bubble assets: the PC port doesn't know them, only the plugin x.water 1.2.0 does",
             "Mod b.two's Dune assets: the PC port doesn't know them"
-        ], LeftOut.Of(Plan(), [], [("Mod a.one", "Bubble", Info("x.water")), ("Mod a.one", "Bubble", Info("x.water")), ("Mod b.two", "Bubble", Info("x.water")), ("Mod b.two", "Dune", null)]));
+        ], LeftOut.Of(Plan(), [], [("Mod a.one", "Bubble", Info("x.water")), ("Mod a.one", "Bubble", Info("x.water")), ("Mod b.two", "Bubble", Info("x.water")), ("Mod b.two", "Dune", null)], []));
+    }
+
+    // What's only in a model's file until TT Lab reads it
+    [Fact]
+    public void AModelTtLabHasntReadIsToldOnce()
+    {
+        Assert.Equal(["What Blender made of Mod a.one's Crab Model: its project wasn't opened in TT Lab since"],
+            LeftOut.Of(Plan(Mod("a.one")), [], [], [("Mod a.one", "Crab Model"), ("Mod a.one", "Crab Model")]));
     }
 }

@@ -77,10 +77,21 @@ internal sealed class PcTarget : InstallTarget
         }, gate, new InlineProgress<PcProgress>(step => run.Report(InstallPhase.Package, step.Message, step.Fraction)), run.Cancel);
         CheckProblems(package.Problems);
         var unknown = package.Unknown.Select(asset => (NameOfModOf(run.Project, asset), asset.GetType().Name, PluginLoader.OwnerOf(asset.GetType())?.Info));
-        var leftOut = LeftOut.Of(run.Plan, BuildSteps.PluginsOf(run.Project), unknown);
+        var leftOut = LeftOut.Of(run.Plan, BuildSteps.PluginsOf(run.Project), unknown, package.Untaken.Select(model => (NameOfModOf(run.Project, model), model.Alias)));
         run.Report(InstallPhase.Package, $"Writing {PcFormat.ModsFile}");
-        Write(package, ModsPackage.EntriesOf(package, over, run.Plan.Mods.Select(mod => mod.Manifest), leftOut), file, run.Cancel);
+        Write(package, ModsPackage.EntriesOf(package, over, run.Plan.Mods.Select(mod => mod.Manifest), leftOut), file, () => CheckSame(run, over), run.Cancel);
         return new InstallOutcome(file, leftOut);
+    }
+
+    // What the mods were made over is still what the folder has
+    private static void CheckSame(InstallRun run, PackageBase over)
+    {
+        var why = WhyNotOver(run.Output, run.Plan.Disc!.Release, out var game);
+        if (why != null || PackageBase.HashOfIndex(game!.PackageFile) != over.IndexHash)
+        {
+            throw new ModInstallException(InstallPhase.Package,
+                $"The game was converted into the folder again while {PcFormat.ModsFile} was made: install the mods once more{(why == null ? string.Empty : $" ({why})")}");
+        }
     }
 
     private static string FileIn(string folder) => Path.Combine(folder, PcFormat.ModsFile);
@@ -123,8 +134,8 @@ internal sealed class PcTarget : InstallTarget
 
         try
         {
-            // Opened for writing and closed, nothing written
-            new FileStream(file, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete).Dispose();
+            // Opened for writing alone and closed, nothing written
+            new FileStream(file, FileMode.Open, FileAccess.Write, FileShare.None).Dispose();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -137,18 +148,19 @@ internal sealed class PcTarget : InstallTarget
         return new ModInstallException(InstallPhase.Package, $"{file} can't be replaced ({exception.Message}): is the game running?", exception);
     }
 
-    private static void Write(PcPackage package, IEnumerable<KeyValuePair<string, Content>> entries, string file, CancellationToken cancel)
+    private static void Write(PcPackage package, IEnumerable<KeyValuePair<string, Content>> entries, string file, Action check, CancellationToken cancel)
     {
         var part = file + ".part";
         try
         {
             package.Write(part, entries, cancel);
+            check();
             cancel.ThrowIfCancellationRequested();
             Replace(part, file);
         }
         catch
         {
-            Delete(part);
+            ResourceZip.Delete(part);
             throw;
         }
     }
@@ -162,18 +174,6 @@ internal sealed class PcTarget : InstallTarget
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             throw NotReplaceable(file, exception);
-        }
-    }
-
-    private static void Delete(string part)
-    {
-        try
-        {
-            File.Delete(part);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            Log.WriteLine($"{part} couldn't be deleted: {exception.Message}", Log.LogType.Warning);
         }
     }
 }

@@ -26,6 +26,14 @@ internal partial class MainWindow : Window
         LoadOrderList.AddHandler(DragDrop.DropEvent, OnLoadOrderDrop);
     }
 
+    // Closed while an install runs it stays until that stopped: gone, the program would end with the install's files half made
+    public void Attach(MainViewModel main)
+    {
+        DataContext = main;
+        Closing += (_, closing) => closing.Cancel = main.Install.StopToClose();
+        main.Install.Stopped += Close;
+    }
+
     private MainViewModel? ViewModel => DataContext as MainViewModel;
 
     private void OnLoadOrderPressed(object? sender, PointerPressedEventArgs e)

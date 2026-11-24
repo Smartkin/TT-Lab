@@ -145,9 +145,11 @@ public sealed class PcPortTests : IDisposable
         Assert.Equal(main.Install.WhyNotInstall, main.Install.OutputProblem);
         Assert.False(main.Install.Install.CanExecute(null));
 
+        // Nothing is said of it before it's known
         main.Disc.Output = Game;
-        Assert.Equal("The folder is being looked at", main.Install.WhyNotInstall);
+        Assert.Null(main.Install.WhyNotInstall);
         Assert.Null(main.Install.OutputProblem);
+        Assert.Equal(TargetOption.PcPort.InstallHint, main.Install.InstallHint);
         await main.Install.OutputLooked;
         Assert.Equal("The folder isn't there: choose the folder the game was converted into", main.Install.WhyNotInstall);
         Assert.Equal(main.Install.WhyNotInstall, main.Install.OutputProblem);
@@ -194,9 +196,182 @@ public sealed class PcPortTests : IDisposable
         main.Disc.Output = Path.Combine(_environment.Root, "Other");
         main.Install.LookAtOutput();
 
-        Assert.Equal("The folder is being looked at", main.Install.WhyNotInstall);
+        Assert.Null(main.Install.OutputProblem);
         await main.Install.OutputLooked;
         Assert.Equal("The folder isn't there: choose the folder the game was converted into", main.Install.WhyNotInstall);
+    }
+
+    // What an output is, told when the test says so
+    private sealed class SlowTarget : InstallTarget
+    {
+        public List<TaskCompletionSource<string?>> Asked { get; } = [];
+
+        public override string Name => "it";
+
+        public override bool ReadsOutput => true;
+
+        public override string? WhyNotOutput(InstallPlan plan, string disc, string output)
+        {
+            var asked = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            lock (Asked)
+            {
+                Asked.Add(asked);
+            }
+
+            return asked.Task.GetAwaiter().GetResult();
+        }
+
+        public override IReadOnlyList<(string Folder, long Bytes)> RoomNeeded(ModInstallRequest request, long discBytes) => [];
+
+        public override InstallOutcome Make(InstallRun run) => throw new NotSupportedException();
+
+        public TargetOption Option => new("Slow", "Slow", this) { Watermark = "", PickText = "", InstallText = "", InstallHint = "Installs it", WithoutThem = "" };
+
+        public async Task<TaskCompletionSource<string?>> AskedAsync(int count)
+        {
+            for (var i = 0; i < 1000; i++)
+            {
+                lock (Asked)
+                {
+                    if (Asked.Count >= count)
+                    {
+                        return Asked[count - 1];
+                    }
+                }
+
+                await Task.Delay(10);
+            }
+
+            throw new TimeoutException($"The output wasn't looked at {count} times");
+        }
+    }
+
+    // The same folder looked at twice: what the first look saw is nothing once the second one is back, however late it comes
+    [AvaloniaFact]
+    public async Task AnOlderLookAtTheFolderSaysNothing()
+    {
+        var target = new SlowTarget();
+        var main = Ready();
+        main.Disc.Target = target.Option;
+        var older = main.Install.OutputLooked;
+        var first = await target.AskedAsync(1);
+        main.Install.LookAtOutput();
+        var second = await target.AskedAsync(2);
+
+        second.SetResult(null);
+        await main.Install.OutputLooked;
+        Assert.Null(main.Install.OutputProblem);
+        first.SetResult("The conversion into the folder didn't finish");
+        await older;
+
+        Assert.Null(main.Install.OutputProblem);
+        Assert.True(main.Install.Install.CanExecute(null));
+    }
+
+    // The button clicked while the folder just typed is looked at: it installs once that's known, or says why it can't
+    [AvaloniaTheory]
+    [InlineData(null)]
+    [InlineData("The folder isn't there")]
+    public async Task AnInstallWaitsForTheLookAtTheFolder(string? problem)
+    {
+        var target = new SlowTarget();
+        var main = Ready();
+        main.Disc.Target = target.Option;
+        _installer.Run = (request, _) => Task.FromResult(new ModInstallResult(request.Output, TestEnvironment.Pal, new ModConflictReport([], [], []), TimeSpan.Zero));
+        Assert.True(main.Install.Install.CanExecute(null));
+
+        var installing = main.Install.Install.ExecuteAsync();
+        var asked = await target.AskedAsync(1);
+        Assert.Empty(_installer.Requests);
+        asked.SetResult(problem);
+        if (problem == null)
+        {
+            // Looked at again once it's installed
+            (await target.AskedAsync(2)).SetResult(null);
+        }
+
+        await installing;
+
+        Assert.Equal(problem == null ? 1 : 0, _installer.Requests.Count);
+        Assert.Equal(problem != null, main.Install.Failed);
+        if (problem != null)
+        {
+            Assert.Equal(problem, main.Install.Result);
+            Assert.False(main.Install.Install.CanExecute(null));
+        }
+
+        // The image's target is asked nothing, whatever is still looked at
+        main.Disc.Target = TargetOption.Image;
+        Assert.Equal("Choose where the image goes", main.Install.WhyNotInstall);
+    }
+
+    // Picked for what was shown when the dialog opened
+    [AvaloniaFact]
+    public async Task AFolderPickedOnceTheTargetIsAnotherIsStillThePcPorts()
+    {
+        var main = Ready();
+        main.Disc.Target = TargetOption.Image;
+        main.Disc.Output = "/out/Modded.iso";
+        main.Disc.Target = TargetOption.PcPort;
+        var picked = new TaskCompletionSource<string?>();
+        _dialogs.PickingFolder = picked.Task;
+
+        var picking = main.Disc.PickOutput.ExecuteAsync();
+        main.Disc.Target = TargetOption.Image;
+        picked.SetResult(Game);
+        await picking;
+
+        Assert.Equal("/out/Modded.iso", main.Disc.Output);
+        main.Disc.Target = TargetOption.PcPort;
+        Assert.Equal(Game, main.Disc.Output);
+    }
+
+    // The window stays until the install stopped, which leaves Mods.zip as it was
+    [AvaloniaFact]
+    public async Task ClosingTheWindowStopsAnInstallFirst()
+    {
+        TestConvertedGame.Make(Game);
+        var main = await ReadyOverAsync(Game);
+        var isStopped = new TaskCompletionSource();
+        _installer.Run = async (_, cancel) =>
+        {
+            await Task.Delay(Timeout.Infinite, cancel).ContinueWith(_ => { }, TaskScheduler.Default);
+            await isStopped.Task;
+            cancel.ThrowIfCancellationRequested();
+            throw new InvalidOperationException("It wasn't stopped");
+        };
+        var window = new MainWindow();
+        window.Attach(main);
+        var isClosed = false;
+        window.Closed += (_, _) => isClosed = true;
+        window.Show();
+        var installing = main.Install.Install.ExecuteAsync();
+        Assert.True(main.Install.IsInstalling);
+
+        window.Close();
+        window.Close();
+        Pump();
+        Assert.False(isClosed);
+        Assert.True(main.Install.IsInstalling);
+        isStopped.SetResult();
+        await installing;
+        Pump();
+
+        Assert.True(isClosed);
+        Assert.Equal("Cancelled, Mods.zip is as it was", main.Install.Result);
+    }
+
+    [AvaloniaFact]
+    public void ClosingTheWindowWithoutAnInstallClosesIt()
+    {
+        var window = new MainWindow();
+        window.Attach(Ready());
+        var isClosed = false;
+        window.Closed += (_, _) => isClosed = true;
+        window.Show();
+        window.Close();
+        Pump();
+        Assert.True(isClosed);
     }
 
     [AvaloniaFact]

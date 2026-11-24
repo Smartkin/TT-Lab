@@ -25,8 +25,11 @@ internal sealed class InstallViewModel : ViewModelBase
     private CancellationTokenSource? _running;
     private TargetOption? _installing;
     private OutputLook? _looked;
+    // Which look at the output is the newest
+    private int _look;
     private string? _whyNotOutput;
     private bool _isLooking;
+    private bool _closesWhenStopped;
     private string _phase = string.Empty;
     private string _step = string.Empty;
     private double _progress;
@@ -130,7 +133,7 @@ internal sealed class InstallViewModel : ViewModelBase
         }
     }
 
-    // A target that reads its output says what it was when it was last looked at
+    // A target that reads its output says what it was when it was last looked at, which an install waits for
     private string? WhyNotOutput
     {
         get
@@ -141,7 +144,7 @@ internal sealed class InstallViewModel : ViewModelBase
                 return target.WhyNotOutput(_model.Plan, _disc.Input, _disc.Output);
             }
 
-            return _isLooking ? "The folder is being looked at" : _whyNotOutput;
+            return _isLooking ? null : _whyNotOutput;
         }
     }
 
@@ -150,6 +153,22 @@ internal sealed class InstallViewModel : ViewModelBase
 
     // An install of the plan was refused or failed
     public event Action<ModInstallException, InstallPlan>? Refused;
+
+    // The install that StopToClose stopped is over
+    public event Action? Stopped;
+
+    // The window is closing: true keeps it open, an install running stops first, which leaves what the last one made as it was
+    public bool StopToClose()
+    {
+        if (_running == null)
+        {
+            return false;
+        }
+
+        _closesWhenStopped = true;
+        _running.Cancel();
+        return true;
+    }
 
     public void Detach()
     {
@@ -174,6 +193,7 @@ internal sealed class InstallViewModel : ViewModelBase
     {
         _isLooking |= _looked != look;
         _looked = look;
+        var number = ++_look;
         var plan = _model.Plan;
         string? why;
         try
@@ -185,8 +205,8 @@ internal sealed class InstallViewModel : ViewModelBase
             why = exception.Message;
         }
 
-        // Another one is looked at by now, or none
-        if (_looked != look)
+        // Another one is looked at by now, or the same once more, or none
+        if (number != _look)
         {
             return;
         }
@@ -198,6 +218,19 @@ internal sealed class InstallViewModel : ViewModelBase
 
     private async Task InstallAsync()
     {
+        // Clicked right after the folder was typed, which gave it: what it is is known once it's looked at
+        while (_isLooking)
+        {
+            await OutputLooked;
+        }
+
+        if (WhyNotInstall is { } why)
+        {
+            Result = why;
+            Failed = true;
+            return;
+        }
+
         var plan = _model.Plan;
         var option = _disc.Target;
         Result = null;
@@ -242,6 +275,10 @@ internal sealed class InstallViewModel : ViewModelBase
             _installing = null;
             Refresh();
             LookAtOutput();
+            if (_closesWhenStopped)
+            {
+                Stopped?.Invoke();
+            }
         }
     }
 
@@ -346,6 +383,8 @@ internal sealed class InstallViewModel : ViewModelBase
         if (look == null)
         {
             _looked = null;
+            _look++;
+            _isLooking = false;
         }
         else if (look != _looked)
         {

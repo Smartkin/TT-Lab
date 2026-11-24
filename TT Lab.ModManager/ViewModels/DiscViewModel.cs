@@ -53,10 +53,12 @@ internal sealed class DiscViewModel : ViewModelBase
         });
         PickOutput = new Command(async () =>
         {
+            // Whatever is shown once it's picked
+            var (target, platform) = (Target, Platform);
             var picked = IsImage ? _dialogs.PickOutputImageAsync(Output) : _dialogs.PickFolderAsync("The folder the game was converted into", Output);
             if (await picked is { } output)
             {
-                Output = output;
+                SetOutput(target, platform, output);
             }
         });
     }
@@ -110,23 +112,7 @@ internal sealed class DiscViewModel : ViewModelBase
     public string Output
     {
         get => _output;
-        set
-        {
-            if (!Set(ref _output, value))
-            {
-                return;
-            }
-
-            if (IsImage)
-            {
-                Remember(ModManagerSettings.OutputImages, value);
-            }
-            else
-            {
-                Preferences.SetPreference(ModManagerSettings.PcFolder, value);
-                ModManagerSettings.Save();
-            }
-        }
+        set => SetOutput(Target, Platform, value);
     }
 
     public string Status
@@ -189,7 +175,7 @@ internal sealed class DiscViewModel : ViewModelBase
                 ShowOutput();
             }
 
-            Remember(ModManagerSettings.DiscInputs, path);
+            Remember(ModManagerSettings.DiscInputs, Platform, path);
             var name = $"{release.Name} ({release.Executable})";
             var stamp = await Task.Run(() => StampOf(path), checking.Token);
             if (checking.IsCancellationRequested)
@@ -285,6 +271,26 @@ internal sealed class DiscViewModel : ViewModelBase
 
     private bool IsImage => Target == TargetOption.Image;
 
+    // A target's output, an image's of the version: remembered, and shown while it's the one that's shown
+    private void SetOutput(TargetOption target, string platform, string output)
+    {
+        var isShown = target == Target && (!IsImage || platform == Platform);
+        if (isShown && !Set(ref _output, output, nameof(Output)))
+        {
+            return;
+        }
+
+        if (target == TargetOption.Image)
+        {
+            Remember(ModManagerSettings.OutputImages, platform, output);
+        }
+        else
+        {
+            Preferences.SetPreference(ModManagerSettings.PcFolder, output);
+            ModManagerSettings.Save();
+        }
+    }
+
     // The output remembered of the target, the image's of the version shown
     private void ShowOutput()
     {
@@ -294,10 +300,10 @@ internal sealed class DiscViewModel : ViewModelBase
 
     private string Remembered(string key) => ModManagerSettings.Map(key).GetValueOrDefault(Platform, string.Empty);
 
-    private void Remember(string key, string value)
+    private static void Remember(string key, string platform, string value)
     {
         var values = ModManagerSettings.Map(key);
-        values[Platform] = value;
+        values[platform] = value;
         Preferences.SetPreference(key, values);
         ModManagerSettings.Save();
     }
