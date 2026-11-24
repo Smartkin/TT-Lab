@@ -7,6 +7,9 @@ internal static class PcFormat
 {
     public const int Number = 2;
 
+    public const string ManifestFile = "manifest.json";
+    // What the converter has in the folder in the manifest's place until a conversion is over
+    public const string InProgressFile = ".tt-lab-converter";
     public const string PackageFile = "Resources.zip";
     public const string ModsFile = "Mods.zip";
     public const string LevelsFolder = "Levels";

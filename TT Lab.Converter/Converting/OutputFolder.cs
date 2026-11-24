@@ -18,11 +18,11 @@ namespace TT_Lab.Converter.Converting;
 // made, and only what's recorded is ever taken out. A folder with a record is one a conversion may write again, one with anything else is refused
 internal sealed class OutputFolder(string root)
 {
-    public const string ManifestFile = "manifest.json";
+    public const string ManifestFile = PcFormat.ManifestFile;
     public const string AudioFolder = "Audio";
     public const string VideoFolder = "FMV";
     // The mark of a conversion that didn't end: its files are the converter's, the next one takes them over
-    public const string InProgressFile = ".tt-lab-converter";
+    public const string InProgressFile = PcFormat.InProgressFile;
 
     // What the package's contents are kept in until it's written
     public const string SpoolFile = ".tt-lab-converter.spool";

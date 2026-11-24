@@ -11,14 +11,11 @@ namespace TT_Lab.Pc.Mods;
 // manifest.json says and the package next to it
 internal sealed class ConvertedGame
 {
-    private const string ManifestFile = "manifest.json";
-    // What the converter has in the folder in the manifest's place until a conversion is over
-    private const string UnfinishedFile = ".tt-lab-converter";
     private const string ProjectKind = "project";
     private const string DoneState = "Done";
     private const string FailedState = "Failed";
 
-    private const string NotConverted = $"The folder's {ManifestFile} isn't a converted game's: choose the folder the game was converted into";
+    private const string NotConverted = $"The folder's {PcFormat.ManifestFile} isn't a converted game's: choose the folder the game was converted into";
 
     private readonly string? _releaseId;
     private readonly string? _releaseName;
@@ -41,10 +38,10 @@ internal sealed class ConvertedGame
             return "The folder isn't there: choose the folder the game was converted into";
         }
 
-        var file = Path.Combine(folder, ManifestFile);
+        var file = Path.Combine(folder, PcFormat.ManifestFile);
         if (!File.Exists(file))
         {
-            return File.Exists(Path.Combine(folder, UnfinishedFile))
+            return File.Exists(Path.Combine(folder, PcFormat.InProgressFile))
                 ? "The conversion into the folder didn't finish: convert the game again"
                 : "No game was converted into the folder: convert the game's disc into it with TT Lab Converter first";
         }
@@ -59,7 +56,7 @@ internal sealed class ConvertedGame
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return $"The folder's {ManifestFile} can't be read: {exception.Message}";
+            return $"The folder's {PcFormat.ManifestFile} can't be read: {exception.Message}";
         }
     }
 
@@ -109,7 +106,7 @@ internal sealed class ConvertedGame
 
         try
         {
-            return PackageBase.HashOfIndex(file) == index ? null : $"The folder's {PcFormat.PackageFile} isn't the one its {ManifestFile} tells of: convert the game again";
+            return PackageBase.HashOfIndex(file) == index ? null : $"The folder's {PcFormat.PackageFile} isn't the one its {PcFormat.ManifestFile} tells of: convert the game again";
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
         {

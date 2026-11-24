@@ -61,7 +61,7 @@ jobs:
       - name: Test scripts
         run: python -m unittest discover -s scripts/tests -v
 
-      # Every test project of the solution (TT Lab.Tests, TT Lab.Core.Tests, TT Lab.ModManager.Tests, TT Lab.Converter.Tests), a results file each: one file name for all
+      # Every test project of the solution (TT Lab.Tests, TT Lab.Core.Tests, TT Lab.Pc.Tests, TT Lab.ModManager.Tests, TT Lab.Converter.Tests), a results file each: one file name for all
       # of them kept the last project's results alone. The online tests install the engine's real pins when asked (EngineToolsOnlineTests), the
       # only check of the Windows toolchain and its DLLs from here. A test running 20 minutes is taken for a hang (the slowest take about a
       # minute, the online install a few; a hang ran until the job's six hours were out): the test host is stopped, a mini dump of it and the

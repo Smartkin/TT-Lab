@@ -33,6 +33,8 @@ The executable is called `TT Lab Converter`. It prints its progress on the stand
 
 A disc is unpacked first, into the ModManager's folder if it hasn't been yet: a player with both programs unpacks once, `--keep-unpacked` keeps it for the next time and without it what this conversion unpacked is deleted at the end. The output folder has to be empty or one a conversion wrote: converting again replaces what the conversion wrote and leaves everything else in it alone, and a step left out keeps its files, as long as they're of the same release. Videos need `tools/twinpss/` next to the converter, a twinpss that has `--export`.
 
+Mods for the port are installed with TT Lab ModManager: with Install into set to PC port it puts them together over the folder the game was converted into and writes `Mods.zip` there, which the port loads over the package.
+
 # Building
 
 TT Lab runs on Windows and Linux, on a graphics driver with OpenGL 4.6. You need:
