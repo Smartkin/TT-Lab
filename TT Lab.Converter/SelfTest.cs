@@ -47,7 +47,8 @@ internal static class SelfTest
         return failed == 0 ? 0 : 1;
     }
 
-    // Found is what the program needs of it to start: a release of it without --export (which CI fetches until there's one that has it) is told
+    // Found is what the program needs of it to start: one that can't convert (a release without --export, which CI fetches until there's one that has it,
+    // or one that couldn't run here) is told
     private static string? TwinpssProblem(TextWriter output, string? twinpss)
     {
         var tool = VideoConverter.FindTool(twinpss);

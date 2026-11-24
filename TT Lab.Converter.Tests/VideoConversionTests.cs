@@ -142,7 +142,40 @@ public sealed class VideoConversionTests : IDisposable
     {
         var result = await VideoConverter.RunAsync(Disc, FakeTwinpss.WithoutExport(Tools).Path, Output, null, CancellationToken.None);
         Assert.Equal(StepState.Failed, result.State);
-        Assert.Contains("--export", result.Message);
+        Assert.Contains("is a version without --export", result.Message);
+    }
+
+    // It was told as a version without --export
+    [Fact]
+    public async Task AToolThatDiesAtOnceIsToldWhatItSaidLast()
+    {
+        var tool = FakeTwinpss.DyingAtOnce(Tools, 127, "twinpss: libx264.so.165: no version information available", "twinpss: error while loading shared libraries: libavcodec.so.61").Path;
+        var result = await VideoConverter.RunAsync(Disc, tool, Output, null, CancellationToken.None);
+        Assert.Equal(StepState.Failed, result.State);
+        Assert.Equal($"{tool} couldn't run: twinpss: error while loading shared libraries: libavcodec.so.61", result.Message);
+    }
+
+    // Windows' loader says nothing but its exit code
+    [Fact]
+    public async Task AToolThatDiesWithoutAWordIsToldItsExitCode()
+    {
+        var (exitCode, told) = OperatingSystem.IsWindows() ? (unchecked((int)0xC0000135), "0xC0000135") : (127, "127");
+        var tool = FakeTwinpss.DyingAtOnce(Tools, exitCode).Path;
+        Assert.Equal($"{tool} couldn't run: it ended with {told}", await VideoConverter.WhyNotAsync(tool));
+    }
+
+    [Fact]
+    public async Task AToolWhoseUsageHasExportCanConvertWhateverItEndsWith()
+    {
+        Assert.Null(await VideoConverter.WhyNotAsync(FakeTwinpss.FailingItsHelp(Tools).Path));
+    }
+
+    [Fact]
+    public async Task AToolThatDoesntAnswerIsToldSo()
+    {
+        var why = await VideoConverter.WhyNotAsync(FakeTwinpss.NotAnswering(Tools).Path, probeTime: TimeSpan.FromMilliseconds(500));
+        Assert.Contains("didn't answer --help", why);
+        Assert.DoesNotContain("is a version without", why);
     }
 
     [Fact]

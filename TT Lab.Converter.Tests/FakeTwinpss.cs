@@ -1,7 +1,7 @@
 namespace TT_Lab.Converter.Tests;
 
 // A twinpss made up as a script of this system: --help says what it has, --export writes the output and prints its progress, or does what the test
-// wants of it instead
+// wants of it instead. What can't run or never answers does so whatever it's asked
 public sealed class FakeTwinpss
 {
     private FakeTwinpss(string path)
@@ -92,19 +92,41 @@ public sealed class FakeTwinpss
     // An older twinpss: --help doesn't name --export
     public static FakeTwinpss WithoutExport(string folder) => Make(folder, false, "exit 0", "exit /b 0");
 
+    // Dies as it starts with the exit code, saying the lines on stderr, the way a process does whose libraries are missing
+    public static FakeTwinpss DyingAtOnce(string folder, int exitCode, params string[] says) => Make(folder,
+        string.Join('\n', says.Select(line => $"echo \"{line}\" >&2").Append($"exit {exitCode}")),
+        string.Join('\n', says.Select(line => $"echo {line} 1>&2").Append($"exit /b {exitCode}")));
+
+    // Prints the usage --export is in and fails
+    public static FakeTwinpss FailingItsHelp(string folder) => Make(folder, """
+        echo "usage --export in out"
+        exit 2
+        """, """
+        echo usage --export in out
+        exit /b 2
+        """);
+
+    // The first versions: nothing's read of the command line, its window stays open
+    public static FakeTwinpss NotAnswering(string folder) => Make(folder, "exec sleep 60", "ping -n 60 127.0.0.1 >nul");
+
     private static FakeTwinpss Make(string folder, bool hasExport, string unix, string windows)
     {
-        Directory.CreateDirectory(folder);
         var help = hasExport ? "usage --export in out" : "usage";
+        return Make(folder, $"if [ \"$1\" = \"--help\" ]; then\necho \"{help}\"\nexit 0\nfi\n{unix}", $"if \"%1\"==\"--help\" (\necho {help}\nexit /b 0\n)\n{windows}");
+    }
+
+    private static FakeTwinpss Make(string folder, string unix, string windows)
+    {
+        Directory.CreateDirectory(folder);
         if (OperatingSystem.IsWindows())
         {
             var batch = System.IO.Path.Combine(folder, "twinpss.cmd");
-            File.WriteAllText(batch, $"@echo off\r\nif \"%1\"==\"--help\" (\r\necho {help}\r\nexit /b 0\r\n)\r\n{windows.ReplaceLineEndings("\r\n")}\r\n");
+            File.WriteAllText(batch, $"@echo off\r\n{windows.ReplaceLineEndings("\r\n")}\r\n");
             return new FakeTwinpss(batch);
         }
 
         var script = System.IO.Path.Combine(folder, "twinpss");
-        File.WriteAllText(script, $"#!/bin/sh\nif [ \"$1\" = \"--help\" ]; then\necho \"{help}\"\nexit 0\nfi\n{unix.ReplaceLineEndings("\n")}\n");
+        File.WriteAllText(script, $"#!/bin/sh\n{unix.ReplaceLineEndings("\n")}\n");
         File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         return new FakeTwinpss(script);
     }
