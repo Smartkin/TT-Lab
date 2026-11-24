@@ -47,8 +47,6 @@
             <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
             <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
         </PackageReference>
-        <!-- The music's OGG files, pure C#: only this program encodes them -->
-        <PackageReference Include="OggVorbisEncoder" Version="1.2.2" />
         <PackageReference Include="ReactiveUI.Avalonia" Version="11.3.8" />
     </ItemGroup>
 

@@ -17,11 +17,11 @@ The repository holds the editor (`TT Lab`), the library that reads and writes th
 - **Building**: PS2 archives and ISO images, Xbox disc images, build profiles that pick the levels to build, and a cache that only rebuilds what changed.
 - **Playing in PCSX2** from a level's viewport, rebuilt and reloaded after saving if you like, with a level select added to the PAL release's pause menu.
 - **Music and videos** opened with the twinstudio tools (twinmusic and twinpss).
-- **PC converter**: the game, or a project, as PNG, WAV, OGG, MP4, TT Lab model files and the game's bytecode for a PC port.
+- **PC converter**: the game, or a project, as PNG, WAV, MP4, TT Lab model files and the game's bytecode for a PC port.
 
 # The PC converter
 
-TT Lab Converter turns the game into the files of a PC port: textures into PNG files, sound effects into WAV, models into TT Lab's `.tlm` format, music and voices into OGG, videos into MP4 and the game's behaviours into its own bytecode. Its output is written down in [PC_FORMAT.md](PC_FORMAT.md). It's a program of its own, you don't need TT Lab: it takes your copy of the PS2 version (a disc image or a folder of its files, any of the PAL 1.01, NTSC 1.00 and NTSC 2.00 releases) or a TT Lab project, so what a mod changes runs on the port.
+TT Lab Converter turns the game into the files of a PC port: textures into PNG files, sound effects, music and voices into WAV, models into TT Lab's `.tlm` format, videos into MP4 and the game's behaviours into its own bytecode. Its output is written down in [PC_FORMAT.md](PC_FORMAT.md). It's a program of its own, you don't need TT Lab: it takes your copy of the PS2 version (a disc image or a folder of its files, any of the PAL 1.01, NTSC 1.00 and NTSC 2.00 releases) or a TT Lab project, so what a mod changes runs on the port.
 
 Started plainly it opens a window. With arguments it runs in the terminal, for launchers and scripts:
 

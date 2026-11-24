@@ -6,7 +6,7 @@ using Twinsanity.Libraries;
 
 namespace TT_Lab.Converter.Tests;
 
-// What the files are made of: URIs as paths, JSON the same on every system, a WAV's chunks with a loop put in
+// What the files are made of: URIs as paths, JSON the same on every system, a track's WAV and a sound's chunks with a loop put in
 public sealed class OutputFilesTests
 {
     private static byte[] Wave(params (string Id, byte[] Content)[] extra)
@@ -31,6 +31,31 @@ public sealed class OutputFilesTests
         var bytes = stream.ToArray();
         BitConverter.TryWriteBytes(bytes.AsSpan(4), bytes.Length - 8);
         return bytes;
+    }
+
+    private static short[][] Sides(int channels, int frames)
+    {
+        return Enumerable.Range(0, channels).Select(channel => Enumerable.Range(0, frames).Select(frame => (short)(frame * 7919 + channel * 40503)).ToArray()).ToArray();
+    }
+
+    private static byte[] Written(short[][] sides, int loopStart = -1, int loopEnd = -1)
+    {
+        using var stream = new MemoryStream();
+        WaveFiles.Write(stream, sides, 32000, loopStart, loopEnd);
+        return stream.ToArray();
+    }
+
+    // The same samples' file, put together whole
+    private static byte[] Whole(short[][] sides)
+    {
+        var channels = (short)sides.Length;
+        uint rate = 32000;
+        var frames = Enumerable.Range(0, sides[0].Length).SelectMany(frame => sides.SelectMany(side => BitConverter.GetBytes(side[frame]))).ToArray();
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        Riff.SaveRiff(writer, frames, ref channels, ref rate);
+        writer.Flush();
+        return stream.ToArray();
     }
 
     private static (int Start, int End, uint Rate, int Length) Read(byte[] wave)
@@ -73,6 +98,38 @@ public sealed class OutputFilesTests
     public void JsonHasTheSameLinesOnEverySystem()
     {
         Assert.Equal("{\n  \"A\": 1\n}\n", OutputFolder.ToText(new JObject { ["A"] = 1 }));
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(1, 4096)]
+    [InlineData(1, 10000)]
+    [InlineData(2, 1)]
+    [InlineData(2, 4097)]
+    [InlineData(2, 10000)]
+    public void ATracksFileIsTheOneRiffWrites(int channels, int frames)
+    {
+        var sides = Sides(channels, frames);
+        Assert.Equal(Whole(sides), Written(sides));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void ATracksLoopIsTheChunkASoundHas(int channels)
+    {
+        var sides = Sides(channels, 5000);
+        var wave = Written(sides, 28, 4984);
+        Assert.Equal(WaveFiles.WithLoop(Whole(sides), 28, 4984), wave);
+        Assert.Equal((28, 4984, 32000u, 5000 * channels * 2), Read(wave));
+    }
+
+    [Fact]
+    public void AnEmptyTrackIsAFileOfNoSamples()
+    {
+        var wave = Written(Sides(2, 0));
+        Assert.Equal((-1, -1, 32000u, 0), Read(wave));
+        Assert.Equal(Whole(Sides(2, 0)), wave);
     }
 
     [Fact]
