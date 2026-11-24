@@ -75,6 +75,7 @@ Only what scripts and bytecode name by a number has to be looked up, and a numbe
                           "171": { "English": "SoundEffect/English/L01_Cortex_highpath.wav", "French": "SoundEffect/French/L01_Cortex_highpath.wav" /* ... */ } },
     "CollisionSurfaces": {},
     "Templates":        {},
+    "CodeMeshes":       {},
     "Materials":        [ "Material/AC_AC1_lambert11_2C163A31.json" /* ... */ ],
     "Textures":         [ "Texture/AkuAku.png" /* ... */ ],
     "Meshes":           [ "Mesh/00623d5f618a1d58.tlm" /* ... */ ],
@@ -98,7 +99,7 @@ Only what scripts and bytecode name by a number has to be looked up, and a numbe
 
 **`Resources`** is everything the level uses, by kind: what the game's own chunk files of the level hold, no more and no less. What the game finds by an ID is by its ID, in decimal, and this is the only place an ID leads anywhere, because the game uses IDs again: 3 behaviours, 30 textures and 34 materials of the PAL disc are other things in other levels under the same ID. `Starters` have the IDs the game has for them, one before their graph's. `Materials`, `Textures` and `Meshes` are what's drawn with, reached through the models and the scenery, as lists: nothing in the game asks for one by its ID. `Other` is anything else.
 
-**The default chunk** (`Levels/default.json`) is what's always there: the global objects (crates, wumpa fruit) with their models, behaviours and sounds, the collision surfaces, the crates' templates and, in `Other`, the default particles. Its `Meshes` are the ones the game's code draws itself. It has no `Scenery`, `ChunkLinks`, `Particles` or `Layouts`. The game loads a level over it and skips what it has already: an ID is the default chunk's when it's in its table, else the level's.
+**The default chunk** (`Levels/default.json`) is what's always there: the global objects (crates, wumpa fruit) with their models, behaviours and sounds, the collision surfaces, the crates' templates, the meshes the game's code finds by their IDs (`CodeMeshes`, the shapes it draws shadows with) and, in `Other`, the default particles. It has no `Scenery`, `ChunkLinks`, `Particles` or `Layouts`. The game loads a level over it and skips what it has already: an ID is the default chunk's when it's in its table, else the level's.
 
 **An element** (`ChunkLinks`, `Particles`, everything in `Layouts`) is its ID, its name and [its data](#json-entries). `Layouts` are the level's 8 layouts that have anything, in order. An element's ID is its place among the elements of its kind and layout, which is what the game numbers them by and what scripts call instances by. It has no gaps, also where a mod took something out.
 

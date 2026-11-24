@@ -103,12 +103,21 @@ public sealed class LevelTests : IDisposable
         template.SetData(new InstanceTemplateData(template) { ObjectId = _project.AddObject("CRATE", 0x15, package: _project.Global).URI });
         var surface = _project.Test.Add(new CollisionSurface { Chunk = "startup/default", LayoutID = 7 }, "SURF_FLOOR", 0, _project.Global);
         surface.SetData(new CollisionSurfaceData(surface));
-        _project.Default.ChunkResources.AddRange([template.URI, surface.URI]);
+        // The game's code finds the default chunk's meshes by their IDs, the shapes it draws shadows with
+        var mesh = _project.AddMesh("Circle", _project.AddMaterial("Shadow", 0x9, _project.AddTexture("Shadow", 0x8, 0xFF000000).URI).URI);
+        mesh.ID = 3;
+        _project.Default.ChunkResources.AddRange([template.URI, surface.URI, mesh.URI]);
 
-        var level = _project.Saved().Level("default");
+        var package = _project.Saved();
+        var level = package.Level("default");
         Assert.Equal(["ID", "Name", "Path", "Resources"], level.Properties().Select(property => property.Name));
         Assert.Equal("InstanceTemplate/Crate_Check.json", (string?)level["Resources"]!["Templates"]!["0"]);
         Assert.Equal("CollisionSurface/SURF_FLOOR.json", (string?)level["Resources"]!["CollisionSurfaces"]!["0"]);
+        Assert.Equal("Mesh/Circle.tlm", (string?)level["Resources"]!["CodeMeshes"]!["3"]);
+        Assert.Empty(level["Resources"]!["Meshes"]!);
+        Assert.Equal(["Material/Shadow.json"], level["Resources"]!["Materials"]!.Texts());
+        Assert.Equal([3u], package.Json(PcFormat.IndexEntry)["Entries"]!["Mesh/Circle.tlm"]!["IDs"]!.Values<uint>());
+        Assert.Empty(package.Table("earth/beach")["CodeMeshes"]!);
     }
 
     // The same sound in the languages it's spoken in: an entry each, one link
