@@ -52,12 +52,7 @@ internal sealed class ChunkLister
         }
 
         // The IDs of the other leaves are made of their data
-        UInt32? id = asset switch
-        {
-            OGI => asset.ExportTwinID,
-            SoundEffect => asset.ID,
-            _ => null
-        };
+        UInt32? id = asset is OGI or SoundEffect ? asset.ExportTwinID : null;
         if (id == null)
         {
             Put(asset);
