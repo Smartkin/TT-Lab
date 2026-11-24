@@ -156,7 +156,7 @@ internal sealed partial class PcPackager
             }
 
             written.Add(new WrittenDocument(ContentOf(context.Asset, context.Level, made.Content, kind, PcKinds.JsonExtension), made.Bytes,
-                links.Select(PathOfLink).OfType<string>().ToList()));
+                links.Select(PathOfLink).OfType<string>().Concat(data.Entries ?? []).ToList()));
         }
 
         return written;

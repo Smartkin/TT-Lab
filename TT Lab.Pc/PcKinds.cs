@@ -53,20 +53,12 @@ internal static class PcKinds
         [typeof(SoundEffectJP)] = "Japanese"
     };
 
-    // Entries of the package made of the asset's data file as it is, models with their links rewritten
+    // Entries of the package made of the asset's model file, its links rewritten
     private static readonly Dictionary<Type, string> Models = new()
     {
         [typeof(OGI)] = Model,
         [typeof(Skydome)] = Skydome,
-        [typeof(Mesh)] = Mesh,
-        // Parts of models, kept whole in what they're part of: the game's don't come here (internal), a plugin's or a project's own could
-        [typeof(TT_Lab.Assets.Graphics.Model)] = "Model",
-        [typeof(RigidModel)] = "RigidModel",
-        [typeof(Skin)] = "Skin",
-        [typeof(BlendSkin)] = "BlendSkin",
-        [typeof(LodModel)] = "LodModel",
-        [typeof(Collision)] = Collision,
-        [typeof(DynamicScenery)] = DynamicScenery
+        [typeof(Mesh)] = Mesh
     };
 
     // Entries made of the data's JSON
@@ -114,8 +106,12 @@ internal static class PcKinds
     // Files of the levels' own
     private static readonly HashSet<Type> LevelTypes = [typeof(LevelChunk), typeof(Scenery)];
 
-    // What the port has no file of: TT Lab's own bookkeeping
-    private static readonly HashSet<Type> NeverMade = [typeof(Folder), typeof(Package), typeof(TT_Lab.Assets.DiscFile)];
+    // What has nothing of its own: TT Lab's bookkeeping, and what a model or a scenery is made of, which is in the file of what it's part of
+    private static readonly HashSet<Type> NeverMade =
+    [
+        typeof(Folder), typeof(Package), typeof(TT_Lab.Assets.DiscFile),
+        typeof(TT_Lab.Assets.Graphics.Model), typeof(RigidModel), typeof(Skin), typeof(BlendSkin), typeof(LodModel), typeof(Collision), typeof(DynamicScenery)
+    ];
 
     public static bool Knows(Type type) => KindOf(type) != null || IsLevels(type) || IsNeverMade(type);
 

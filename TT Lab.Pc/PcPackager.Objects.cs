@@ -26,8 +26,8 @@ internal sealed partial class PcPackager
     private static readonly string[] DefaultValues =
         [nameof(GameObjectData.InstanceStateFlags), nameof(GameObjectData.TaggedProperties), nameof(GameObjectData.FloatProperties), nameof(GameObjectData.IntProperties)];
 
-    // An object's data as a level has it, its links still assets'
-    private sealed record ObjectData(JObject Json, IReadOnlyList<LabURI> Links)
+    // An asset's data as a level has it, its links still assets' but for the entries it has the paths of already (an object's commands)
+    private sealed record ObjectData(JObject Json, IReadOnlyList<LabURI> Links, IReadOnlyList<string>? Entries = null)
     {
         public bool HasDefaults => DefaultValues.Any(name => Json[name] is JArray { Count: > 0 } || Json[name] is JValue { Type: JTokenType.Integer } value && Convert.ToInt64(value.Value) != 0);
     }
@@ -85,7 +85,7 @@ internal sealed partial class PcPackager
             }
 
             json["CommandPack"] = path;
-            datas[(asset.URI, level)] = new ObjectData(json, JsonDocuments.LinksOf(json).ToList());
+            datas[(asset.URI, level)] = new ObjectData(json, JsonDocuments.LinksOf(json).ToList(), path != null ? [path] : null);
         }
     }
 
