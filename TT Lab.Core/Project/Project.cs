@@ -1349,7 +1349,7 @@ public partial class Project : IProject
     {
         // References to objects and sounds that differ between chunks get this chunk's versions
         factory.ChunkVersions = chunk.ItemVersions.Where(AssetManager.DoesAssetExist).Select(AssetManager.GetAsset)
-            .GroupBy(asset => (asset.GetType(), asset.ID)).ToDictionary(group => group.Key, group => group.First().URI);
+            .GroupBy(IdRemap.ItemOf).ToDictionary(group => group.Key, group => group.First().URI);
         var lister = factory.Resolution.Lister;
         factory.Overrides = new ChunkOverrides(chunk.Overrides, lister == null ? null : ChunkLister.IsLeaf);
         using var overrides = factory.Overrides.Use();

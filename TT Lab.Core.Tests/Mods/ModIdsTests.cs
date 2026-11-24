@@ -100,6 +100,30 @@ public sealed class ModIdsTests : IDisposable
         Assert.Equal(new UInt16[] { 2 }, objects.GetItem<ITwinObject>(SharedId + 1).ObjectSlots);
     }
 
+    // A chunk listing a mod's object as its own of the ID (Replace Everywhere put it in a game's place) has another mod's object of it besides
+    [Fact]
+    public void AChunksOwnObjectIsNoOtherModsOfItsId()
+    {
+        var chunks = new TestChunks(_project, GamePlatform.PS2);
+        var (_, levels) = chunks.Make("beach");
+        var beach = levels["beach"];
+        var first = new TestMod(_project, "a.first");
+        var second = new TestMod(_project, "b.second");
+        var crab = AddObject("Crab", SharedId, first.Package());
+        var lobster = AddObject("Lobster", SharedId, second.Package());
+        Place(beach, crab, 0);
+        Place(beach, lobster, 1);
+        beach.ItemVersions.Add(crab.URI);
+        TestMod.InstallAll(first, second);
+        _project.Reopen();
+        _project.Manager.BuildProjectTree();
+
+        var objects = BuiltObjects(Project.BuildFiles(GamePlatform.PS2, CancellationToken.None));
+
+        Assert.Equal([1, SharedId], Ids(objects));
+        Assert.Equal(("LOBSTER", "CRAB"), (objects.GetItem<ITwinObject>(1).Name, objects.GetItem<ITwinObject>(SharedId).Name));
+    }
+
     private SoundEffect AddSound(string name, UInt32 id, Package package, byte sample)
     {
         var sound = _project.Add(new SoundEffect(), name, id, package);

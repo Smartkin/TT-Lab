@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using TT_Lab.Assets;
+using TT_Lab.Mods;
 using TT_Lab.Project;
 using TT_Lab.Pc.Packaging;
 using TT_Lab.Project.Build;
@@ -25,8 +26,7 @@ internal sealed class LevelSource
         IsDefault = chunk.IsGlobalDefaultChunk;
         Path = IsDefault ? DefaultPath : string.Join('/', FoldersOf(chunk).Skip(1));
         var assets = AssetManager.Get();
-        _items = chunk.ItemVersions.Where(assets.DoesAssetExist).Select(assets.GetAsset).GroupBy(asset => (asset.GetType(), asset.ID))
-            .ToDictionary(group => group.Key, group => group.First().URI);
+        _items = chunk.ItemVersions.Where(assets.DoesAssetExist).Select(assets.GetAsset).GroupBy(IdRemap.ItemOf).ToDictionary(group => group.Key, group => group.First().URI);
         foreach (var @override in chunk.Overrides.Where(@override => @override.Values.Count > 0 && AssetManager.Get().DoesAssetExist(@override.Asset)))
         {
             Values[@override.Asset] = @override.Values;
@@ -85,7 +85,7 @@ internal sealed class LevelSource
     }
 
     // What the level has in place of the asset: what it lists of the type and ID (its own variant of it), else the asset itself
-    public LabURI ItemOf(IAsset asset) => _items.GetValueOrDefault((asset.GetType(), asset.ID), asset.URI);
+    public LabURI ItemOf(IAsset asset) => _items.GetValueOrDefault(IdRemap.ItemOf(asset), asset.URI);
 
     // Whether a build puts the asset into the chunk
     public bool Has(LabURI uri) => _assets.Contains(uri);

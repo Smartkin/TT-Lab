@@ -973,7 +973,7 @@ public abstract class SerializableAsset : IAsset
     /// </summary>
     internal static bool IsChunksOwnVersion(Factory.ITwinItemFactory factory, IAsset asset)
     {
-        return factory.ChunkVersions != null && factory.ChunkVersions.TryGetValue((asset.GetType(), asset.ID), out var version) && version == asset.URI;
+        return factory.ChunkVersions != null && factory.ChunkVersions.TryGetValue(Mods.IdRemap.ItemOf(asset), out var version) && version == asset.URI;
     }
 
     /// <summary>
@@ -981,7 +981,7 @@ public abstract class SerializableAsset : IAsset
     /// </summary>
     internal IAsset? ChunkVersionOf(Factory.ITwinItemFactory factory)
     {
-        if (factory.ChunkVersions == null || !factory.ChunkVersions.TryGetValue((GetType(), ID), out var version) || version == URI)
+        if (factory.ChunkVersions == null || !factory.ChunkVersions.TryGetValue(Mods.IdRemap.ItemOf(this), out var version) || version == URI)
         {
             return null;
         }

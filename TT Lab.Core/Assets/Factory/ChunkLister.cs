@@ -83,7 +83,7 @@ internal sealed class ChunkLister
     public void Resolved(ITwinItemFactory factory, IAsset resource)
     {
         // What the chunk has a version of its own of began as its version
-        var began = _begun.Contains(resource.URI) || factory.ChunkVersions?.ContainsKey((resource.GetType(), resource.ID)) == true;
+        var began = _begun.Contains(resource.URI) || factory.ChunkVersions?.ContainsKey(Mods.IdRemap.ItemOf(resource)) == true;
         if (!began && resource is not RawItem { WrittenBack: false })
         {
             Put(resource);

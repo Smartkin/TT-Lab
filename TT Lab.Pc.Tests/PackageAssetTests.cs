@@ -184,6 +184,28 @@ public sealed class PackageAssetTests : IDisposable
         Assert.Contains("earth/beach", package.Levels.Keys);
     }
 
+    // Two mods' objects of one ID, one of them what a level lists as its own of it: the other is another, under the ID builds give it
+    [Fact]
+    public void ALevelsOwnObjectIsNoOtherModsOfItsId()
+    {
+        var first = new TestMod(_project.Test, "a.first");
+        var second = new TestMod(_project.Test, "b.second");
+        var crab = _project.AddObject("Crab", 0x500, package: first.Package());
+        _project.Place(Beach, crab);
+        _project.Place(Beach, _project.AddObject("Lobster", 0x500, package: second.Package()), "Instance 1", 1);
+        Beach.ItemVersions.Add(crab.URI);
+        TestMod.InstallAll(first, second);
+        _project.Test.Reopen();
+        _project.Test.Manager.BuildProjectTree();
+        var package = _project.Make();
+        Assert.Empty(package.Problems);
+        var objects = ((JObject)package.Table("earth/beach")["Objects"]!).Properties().ToDictionary(entry => entry.Name, entry => (string?)entry.Value);
+        Assert.Equal(["a.first/GameObject/Crab.json", "b.second/GameObject/Lobster.json"], objects.Values.Order(StringComparer.Ordinal));
+        Assert.Equal("a.first/GameObject/Crab.json", objects[0x500.ToString()]);
+        var instances = package.Level("earth/beach")["Layouts"]![0]!["ObjectInstance"]!.Select(instance => (string?)instance["Data"]!["ObjectId"]);
+        Assert.Equal(["a.first/GameObject/Crab.json", "b.second/GameObject/Lobster.json"], instances);
+    }
+
     // Linux takes names for files that Windows doesn't
     [Fact]
     public void AnEntryIsNamedTheWayEverySystemTakes()
