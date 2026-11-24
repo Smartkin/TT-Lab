@@ -10,9 +10,9 @@
         <StyleInclude Source="/Look/MainWindow.axaml" />
     </Window.Styles>
     <DockPanel>
-        <!-- The disc bar: the game's disc, its release and check, the image to write, whether the mods can be installed -->
+        <!-- The disc bar: the game's disc, its release and check, what the mods are installed into, whether they can be installed -->
         <Border DockPanel.Dock="Top" Padding="12,10" BorderThickness="0,0,0,1" BorderBrush="#40808080">
-            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Game disc" VerticalAlignment="Center" Margin="0,0,8,0" />
                 <ComboBox Grid.Row="0" Grid.Column="1" x:Name="Platform" ItemsSource="{Binding Disc.Platforms}" SelectedItem="{Binding Disc.Platform}"
                           MinWidth="80" Margin="0,0,8,0" ToolTip.Tip="The version of the game: each has its disc and image" />
@@ -27,17 +27,23 @@
                     <TextBlock x:Name="DiscStatus" Text="{Binding Disc.Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </DockPanel>
 
-                <TextBlock Grid.Row="2" Grid.Column="0" Text="Image to write" VerticalAlignment="Center" Margin="0,8,8,0" />
-                <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" x:Name="Output" Text="{Binding Disc.Output, UpdateSourceTrigger=LostFocus}" Margin="0,8,0,0"
-                         Watermark="Where the modded game's image goes" />
-                <Button Grid.Row="2" Grid.Column="3" Grid.ColumnSpan="2" Content="Save as..." Command="{Binding Disc.PickOutput}" Margin="8,8,0,0"
-                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Install into" VerticalAlignment="Center" Margin="0,8,8,0" />
+                <ComboBox Grid.Row="2" Grid.Column="1" x:Name="Target" ItemsSource="{Binding Disc.Targets}" SelectedItem="{Binding Disc.Target}"
+                          MinWidth="110" Margin="0,8,8,0" ToolTip.Tip="What the mods are installed into: a new image of the disc, or the PC port's files" />
+                <TextBox Grid.Row="2" Grid.Column="2" x:Name="Output" Text="{Binding Disc.Output, UpdateSourceTrigger=LostFocus}" Margin="0,8,0,0"
+                         Watermark="{Binding Disc.Target.Watermark}" />
+                <Button Grid.Row="2" Grid.Column="3" Grid.ColumnSpan="2" x:Name="PickOutput" Content="{Binding Disc.Target.PickText}" Command="{Binding Disc.PickOutput}"
+                        Margin="8,8,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
 
-                <DockPanel Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="5" Margin="0,10,0,0">
+                <!-- Why the PC port's folder can't take mods -->
+                <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="4" x:Name="OutputProblem" Classes="Problem" Text="{Binding Install.OutputProblem}" Margin="0,6,0,0"
+                           IsVisible="{Binding Install.OutputProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+                <DockPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="5" Margin="0,10,0,0">
                     <Button DockPanel.Dock="Right" Content="Settings..." Command="{Binding OpenSettings}" Margin="12,0,0,0" />
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-                        <Button x:Name="BuildImage" Content="Build image" Command="{Binding Install.Install}" Classes="accent"
-                                ToolTip.Tip="{Binding Install.WhyNotInstall, TargetNullValue='Installs the mods on the disc into the image'}" />
+                        <Button x:Name="BuildImage" Content="{Binding Disc.Target.InstallText}" Command="{Binding Install.Install}" Classes="accent"
+                                ToolTip.Tip="{Binding Install.InstallHint}" />
                         <Button x:Name="CancelInstall" Content="Cancel" Command="{Binding Install.Cancel}" IsVisible="{Binding Install.IsInstalling}" />
                         <Button x:Name="Play" Content="Play in PCSX2" Command="{Binding Install.Play}"
                                 ToolTip.Tip="{Binding Install.WhyNotPlay, TargetNullValue='Boots the image in PCSX2'}" />
@@ -46,7 +52,7 @@
                 </DockPanel>
 
                 <!-- The install's phase and progress while it runs, how it went once it's done -->
-                <DockPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="5" Margin="0,6,0,0">
+                <DockPanel Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="5" Margin="0,6,0,0">
                     <ProgressBar DockPanel.Dock="Right" Width="220" Minimum="0" Maximum="1" Value="{Binding Install.Progress}"
                                  IsIndeterminate="{Binding !Install.IsProgressKnown}" IsVisible="{Binding Install.IsInstalling}" Margin="8,0,0,0" />
                     <StackPanel>

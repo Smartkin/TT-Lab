@@ -47,6 +47,9 @@ internal sealed record PlanProblem(string Message, IReadOnlyList<string> Mods);
 // versions. Problems refuse the install, warnings don't. Installing comes later (ModInstaller): nothing here reads more than manifests
 internal sealed class InstallPlan
 {
+    // What a plan without mods warns of, the disc's image being what's made
+    public const string NoMods = "No mods are enabled: the image is the game as it is";
+
     // A choice of versions that changes the mods' dependencies settles in a few rounds, a pathological library is cut off
     private const int MostRounds = 32;
 
@@ -149,7 +152,7 @@ internal sealed class InstallPlan
             var plugins = ChoosePlugins(mods);
             if (_enabled.Count == 0)
             {
-                Warning("No mods are enabled: the image is the game as it is", []);
+                Warning(NoMods, []);
             }
 
             return new InstallPlan(mods, engine, plugins, _request.Disc, _problems, _warnings);

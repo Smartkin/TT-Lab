@@ -17,6 +17,8 @@ internal partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        // Back from converting the game into the PC port's folder
+        Activated += (_, _) => ViewModel?.Install.LookAtOutput();
         LoadOrderList.AddHandler(PointerPressedEvent, OnLoadOrderPressed, RoutingStrategies.Tunnel);
         LoadOrderList.AddHandler(PointerMovedEvent, OnLoadOrderMoved, RoutingStrategies.Tunnel);
         LoadOrderList.AddHandler(PointerReleasedEvent, (_, _) => _pressed = null, RoutingStrategies.Tunnel);
