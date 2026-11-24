@@ -258,7 +258,7 @@ internal static class EntryNames
 {
     // The path of an asset's entry without its extension: the game's assets by their kind and name, the disc's own files by their path on the disc, other
     // packages' assets by their URI, under their package's folder
-    public static string StemOf(IAsset asset, string kind)
+    public static string StemOf(IAsset asset, string kind, string? language = null)
     {
         if (!RetailPackages.IsRetail(asset.URI))
         {
@@ -273,7 +273,7 @@ internal static class EntryNames
 
         var name = PathOf(asset.URI);
         name = name[(name.LastIndexOf('/') + 1)..];
-        return PcKinds.LanguageOf(asset.GetType()) is { } language ? $"{kind}/{language}/{name}" : $"{kind}/{name}";
+        return language != null ? $"{kind}/{language}/{name}" : $"{kind}/{name}";
     }
 
     // A URI as a path: an empty folder in it leads nowhere, and nothing leads out of the package

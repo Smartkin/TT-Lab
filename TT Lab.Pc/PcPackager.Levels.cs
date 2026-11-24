@@ -126,7 +126,7 @@ internal sealed partial class PcPackager
         foreach (var sound in sounds.GroupBy(sound => sound.ExportTwinID).OrderBy(group => group.Key))
         {
             var id = sound.Key.ToString(CultureInfo.InvariantCulture);
-            foreach (var asset in sound.OrderBy(asset => PcKinds.LanguageOf(asset.GetType()), StringComparer.Ordinal))
+            foreach (var asset in sound.OrderBy(LanguageOf, StringComparer.Ordinal))
             {
                 if (_paths[asset.URI, level.Path] is not { } path)
                 {
@@ -134,7 +134,7 @@ internal sealed partial class PcPackager
                     continue;
                 }
 
-                if (PcKinds.LanguageOf(asset.GetType()) is not { } language)
+                if (LanguageOf(asset) is not { } language)
                 {
                     json[id] = path;
                 }

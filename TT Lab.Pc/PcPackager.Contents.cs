@@ -181,33 +181,20 @@ internal sealed partial class PcPackager
     // The disc's own files, at their paths on it
     private void MakeDiscFiles()
     {
-        var files = _made.Where(asset => asset is GlobalAsset && PcKinds.KindOf(asset.GetType()) == PcKinds.DiscFile && asset is not (PTC or UiSoundLibrary)).ToList();
-        MakeFiles(files, 0.29, 0.34, asset =>
+        var files = _made.Where(asset => PcKinds.KindOf(asset.GetType()) == PcKinds.DiscFile).ToList();
+        var made = new DiscFileEntries?[files.Count];
+        ForEach(Enumerable.Range(0, files.Count).ToList(), "The disc's files", 0.29, 0.34, index => files[index].URI, index =>
         {
+            var asset = files[index];
             var stem = EntryNames.StemOf(asset, PcKinds.DiscFile);
-            return asset switch
+            made[index] = asset switch
             {
                 TextFile => new DiscFileEntries($"{stem}.txt", Add(File.ReadAllBytes(asset.FullDataPath)), [], []),
                 SaveIcon => new DiscFileEntries(stem + PcKinds.ModelExtension, Add(File.ReadAllBytes(asset.FullDataPath)), [], []),
-                PSM => Pictures(stem, PictureDocuments.Psm(asset, stem)),
-                _ => Pictures(stem, PictureDocuments.Font(asset, stem))
+                UiSoundLibrary => SoundLibrary(asset, stem),
+                _ => Picture(asset, stem)
             };
         });
-
-        DiscFileEntries Pictures(string stem, (JObject Json, IReadOnlyList<(string Path, byte[] Png)> Pictures) made)
-        {
-            var pictures = made.Pictures.Select(picture => (picture.Path, Add(picture.Png, false))).ToList();
-            return new DiscFileEntries(stem + PcKinds.JsonExtension, AddJson(made.Json), pictures.Select(picture => picture.Path).ToList(), pictures);
-        }
-    }
-
-    // What a file of the disc's is made of: its entry, what that links and the entries next to it
-    private sealed record DiscFileEntries(string Path, Content Content, IReadOnlyList<string> Links, IReadOnlyList<(string Path, Content Content)> Others);
-
-    private void MakeFiles(IReadOnlyList<IAsset> files, double from, double to, Func<IAsset, DiscFileEntries> make)
-    {
-        var made = new DiscFileEntries?[files.Count];
-        ForEach(Enumerable.Range(0, files.Count).ToList(), "The disc's files", from, to, index => files[index].URI, index => made[index] = make(files[index]));
         for (var index = 0; index < files.Count; index++)
         {
             if (made[index] is not { } file)
@@ -225,26 +212,40 @@ internal sealed partial class PcPackager
         }
     }
 
-    // The decal's picture and the menus' sounds link what's made before them
+    private DiscFileEntries SoundLibrary(IAsset asset, string stem)
+    {
+        var links = new List<string>();
+        var json = JsonDocuments.DataOf(asset);
+        JsonDocuments.ReplaceLinks(json, uri => LinkOf(asset, uri, links));
+        return new DiscFileEntries(stem + PcKinds.JsonExtension, AddJson(json), links, []);
+    }
+
+    private DiscFileEntries Picture(IAsset asset, string stem)
+    {
+        var picture = $"{stem}.png";
+        var links = new List<string> { picture };
+        var document = PictureDocuments.Of(asset, picture, uri => LinkOf(asset, uri, links), Warn);
+        return new DiscFileEntries(stem + PcKinds.JsonExtension, AddJson(document.Json), links, [(picture, Add(document.Png, false))]);
+    }
+
+    // A link of what no level has another way, its path put into the list
+    private JToken LinkOf(IAsset asset, LabURI uri, List<string> links)
+    {
+        var link = Link(uri, null, asset.URI);
+        if (PathOfLink(link) is { } path)
+        {
+            links.Add(path);
+        }
+
+        return link;
+    }
+
+    // What a file of the disc's is made of: its entry, what that links and the entries next to it
+    private sealed record DiscFileEntries(string Path, Content Content, IReadOnlyList<string> Links, IReadOnlyList<(string Path, Content Content)> Others);
+
     private void MakeOtherDocuments()
     {
-        MakeFiles(_made.Where(asset => asset is PTC or UiSoundLibrary).ToList(), 0.83, 0.84, asset =>
-        {
-            var links = new List<string>();
-            var json = JsonDocuments.DataOf(asset);
-            JsonDocuments.ReplaceLinks(json, uri =>
-            {
-                var link = Link(uri, null, asset.URI);
-                if (PathOfLink(link) is { } path)
-                {
-                    links.Add(path);
-                }
-
-                return link;
-            });
-            return new DiscFileEntries(EntryNames.StemOf(asset, PcKinds.DiscFile) + PcKinds.JsonExtension, AddJson(json), links, []);
-        });
-        MakeDocuments(PcKinds.DefaultParticles, _made.OfType<DefaultParticles>().ToList(), "Default particles", 0.84, 0.85, particles => LevelsWith(particles.URI));
+        MakeDocuments(PcKinds.DefaultParticles, _made.OfType<DefaultParticles>().ToList(), "Default particles", 0.83, 0.85, particles => LevelsWith(particles.URI));
         MakeDocuments(PcKinds.Template, _made.OfType<InstanceTemplate>().ToList(), "Templates", 0.85, 0.86, template => LevelsWith(template.URI));
         // A default chunk's elements, which the game's have none of
         foreach (var kind in _made.Where(asset => LevelDocuments.IsElement(asset)).GroupBy(asset => PcKinds.KindOf(asset.GetType())!))

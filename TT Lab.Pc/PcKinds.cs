@@ -38,14 +38,14 @@ internal static class PcKinds
     public const string JsonExtension = ".json";
     public const string BinaryExtension = ".bin";
     public const string StarterExtension = ".starter.bin";
-    public const string PackExtension = ".pack.bin";
 
-    // Spoken sound effects by the languages' folders, whose links leave the language out
+    // Spoken sound effects are in their languages' folders, which links leave out
     public const string LanguageInPath = "{language}";
+    public const string English = "English";
 
     private static readonly Dictionary<Type, string> Languages = new()
     {
-        [typeof(SoundEffectEN)] = "English",
+        [typeof(SoundEffectEN)] = English,
         [typeof(SoundEffectFR)] = "French",
         [typeof(SoundEffectGR)] = "German",
         [typeof(SoundEffectIT)] = "Italian",
@@ -77,8 +77,6 @@ internal static class PcKinds
         [typeof(CollisionSurface)] = Surface,
         [typeof(InstanceTemplate)] = Template,
         [typeof(DefaultParticles)] = DefaultParticles,
-        [typeof(PTC)] = DiscFile,
-        [typeof(UiSoundLibrary)] = DiscFile,
         // A default chunk's own, a level chunk's are in its file
         [typeof(ObjectInstance)] = nameof(ObjectInstance),
         [typeof(Trigger)] = nameof(Trigger),
@@ -107,6 +105,8 @@ internal static class PcKinds
         [typeof(RawItem)] = RawItem,
         [typeof(PSM)] = DiscFile,
         [typeof(Font)] = DiscFile,
+        [typeof(PTC)] = DiscFile,
+        [typeof(UiSoundLibrary)] = DiscFile,
         [typeof(TextFile)] = DiscFile,
         [typeof(SaveIcon)] = DiscFile
     };
@@ -125,15 +125,13 @@ internal static class PcKinds
 
     public static bool IsModel(Type type) => Models.ContainsKey(type);
 
-    public static bool IsDocument(Type type) => Documents.ContainsKey(type);
-
     // The kind of the entry made of an asset type, none for what has none
     public static string? KindOf(Type type)
     {
         return Models.GetValueOrDefault(type) ?? Documents.GetValueOrDefault(type) ?? Others.GetValueOrDefault(type);
     }
 
-    // The language of a spoken sound effect, none for the ones every language shares
+    // The language of a spoken sound effect, none for the ones every language shares. English is what the release calls its own (the NTSC ones American)
     public static string? LanguageOf(Type type) => Languages.GetValueOrDefault(type);
 
     // Kinds whose entries stand for every asset of the same content, whichever level or name it has

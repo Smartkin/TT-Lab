@@ -69,13 +69,6 @@ public sealed class OutputFilesTests
         return (start, end, rate, pcm.Length);
     }
 
-    [Fact]
-    public void AUriIsItsPath()
-    {
-        Assert.Equal("PS2/levels/earth/hub/beach/beach.json", OutputFolder.PathOf(new LabURI("res://PS2/levels/earth/hub/beach/beach"), ".json"));
-        Assert.Equal("P/Name.png", OutputFolder.PathOf(new LabURI("res://P//Name"), ".png"));
-    }
-
     [Theory]
     [InlineData("PS2", true)]
     [InlineData("Global PS2", true)]

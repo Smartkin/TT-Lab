@@ -44,8 +44,7 @@ internal sealed partial class PcPackager
                 json.Remove(name);
             }
 
-            // A level's own values never change the commands: the pack is the asset's
-            var pack = BytesOf(((IAsset)version.Asset).GetData<GameObjectData>().GetCompiledPack(_source.Factory).ItemOf<ITwinBehaviourCommandPack>(version.Asset));
+            var pack = BytesOf(version.View.GetData<GameObjectData>().GetCompiledPack(_source.Factory).ItemOf<ITwinBehaviourCommandPack>(version.View));
             read[(version.Asset.URI, version.Level?.Path)] = (json, IsEmpty(pack) ? null : Add(pack));
         });
         var datas = new Dictionary<(string Uri, string? Level), ObjectData>();

@@ -43,6 +43,8 @@ internal sealed partial class PcPackager
     private readonly List<IAsset> _made;
     private readonly Dictionary<string, IAsset> _madeByUri;
     private readonly List<LevelSource> _levels;
+    // The game's languages by their numbers, none when its executable isn't there
+    private readonly IReadOnlyList<string> _languages;
     // What every model draws with, by its URI
     private readonly ConcurrentDictionary<string, IReadOnlyList<string>> _modelMaterials = new(StringComparer.Ordinal);
     // The paths spoken sounds are linked by
@@ -60,6 +62,7 @@ internal sealed partial class PcPackager
         _assets = source.Project.AssetManager;
         _store = new ContentStore(source.SpoolFile);
         _book = new PathBook(source.Base);
+        _languages = (source.Tables?["Languages"] as JArray)?.Values<string>().OfType<string>().ToList() ?? [];
         _spoken = new Lazy<HashSet<string>>(() => _made!.Where(asset => PcKinds.LanguageOf(asset.GetType()) != null).Select(asset => LinkPath(asset.URI, null)).OfType<string>().ToHashSet(StringComparer.Ordinal));
         try
         {
@@ -140,13 +143,23 @@ internal sealed partial class PcPackager
     // What gets entries: not the levels, what's in their files, nor what pictures and fonts are made of
     private List<IAsset> MadeOf(List<IAsset> assets)
     {
-        var parts = new ConcurrentBag<HashSet<LabURI>>();
-        Parallel.ForEach(assets.Where(asset => asset is PSM or Font), new ParallelOptions { CancellationToken = _cancel }, picture =>
+        var parts = PartsOfPictures(assets);
+        var defaults = _levels.Where(level => level.IsDefault).ToList();
+        return assets.Where(asset => !PcKinds.IsLevels(asset.GetType()) && !parts.Contains(asset.URI) &&
+                                     !(LevelDocuments.IsElement(asset) && !defaults.Any(level => level.Chunk.Owns(asset)))).ToList();
+    }
+
+    // The textures and materials pictures, fonts and single textures are put together of, which are in their PNGs and JSON. What something else uses too has
+    // its entries like any other
+    private HashSet<LabURI> PartsOfPictures(List<IAsset> assets)
+    {
+        var read = new ConcurrentBag<HashSet<LabURI>>();
+        Parallel.ForEach(assets.Where(IsPicture), new ParallelOptions { CancellationToken = _cancel }, picture =>
         {
             using var scope = new AssetDataScope { IsDryRead = true };
             try
             {
-                parts.Add(PictureDocuments.PartsOf(picture));
+                read.Add(PictureDocuments.PartsOf(picture));
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -155,11 +168,25 @@ internal sealed partial class PcPackager
             }
         });
 
-        var left = parts.SelectMany(set => set).ToHashSet();
-        var defaults = _levels.Where(level => level.IsDefault).ToList();
-        return assets.Where(asset => !PcKinds.IsLevels(asset.GetType()) && !left.Contains(asset.URI) &&
-                                     !(LevelDocuments.IsElement(asset) && !defaults.Any(level => level.Chunk.Owns(asset)))).ToList();
+        var parts = read.SelectMany(set => set).ToHashSet();
+        var used = assets.Where(asset => !IsPicture(asset) && !parts.Contains(asset.URI)).SelectMany(asset => asset.References)
+            .Concat(_levels.SelectMany(level => level.Chunk.Overrides).SelectMany(own => own.GetLinkedAssets()));
+        var pending = new Stack<LabURI>(used.Where(parts.Contains));
+        while (pending.TryPop(out var uri))
+        {
+            if (parts.Remove(uri))
+            {
+                foreach (var link in _assets.GetAsset(uri).References.Where(parts.Contains))
+                {
+                    pending.Push(link);
+                }
+            }
+        }
+
+        return parts;
     }
+
+    private static bool IsPicture(IAsset asset) => asset is PSM or Font or PTC;
 
     private static List<LevelSource> LevelsOf(IEnumerable<IAsset> assets)
     {
@@ -232,9 +259,16 @@ internal sealed partial class PcPackager
         }
     }
 
-    private static AssetContent ContentOf(IAsset asset, string? level, Content content, string kind, string extension)
+    private AssetContent ContentOf(IAsset asset, string? level, Content content, string kind, string extension)
     {
-        return new AssetContent(asset.URI, level, content, kind, EntryNames.StemOf(asset, kind), extension, Origin.Of(asset.URI));
+        return new AssetContent(asset.URI, level, content, kind, EntryNames.StemOf(asset, kind, LanguageOf(asset)), extension, Origin.Of(asset.URI));
+    }
+
+    // The folder of a spoken sound's language, what the game calls it: English is the release's only language, when it has another name (American)
+    private string? LanguageOf(IAsset asset)
+    {
+        var language = PcKinds.LanguageOf(asset.GetType());
+        return language == PcKinds.English && _languages.Count > 0 && !_languages.Contains(language) ? _languages[0] : language;
     }
 
     // A link as a level's entries and files have it: the entry's path, null for none, a pack of a command sequence, a level's file
@@ -268,7 +302,7 @@ internal sealed partial class PcPackager
     private string? LinkPath(string uri, string? level)
     {
         var path = _paths[uri, level];
-        return path != null && _madeByUri.TryGetValue(uri, out var asset) && PcKinds.LanguageOf(asset.GetType()) is { } language ? EntryNames.WithoutLanguage(path, language) : path;
+        return path != null && _madeByUri.TryGetValue(uri, out var asset) && LanguageOf(asset) is { } language ? EntryNames.WithoutLanguage(path, language) : path;
     }
 
     private IEnumerable<LevelSource> LevelsWith(LabURI uri) => _levels.Where(level => level.Has(uri));
