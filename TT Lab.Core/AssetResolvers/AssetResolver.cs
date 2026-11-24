@@ -20,7 +20,7 @@ internal abstract class AssetResolver<TTwinItem> : IAssetResolver where TTwinIte
     public MetaAsset? CreateAssetFromId(ITwinSection chunk, ITwinSection itemSection, Package package, uint itemId)
     {
         var twinItem = itemSection.GetItem<TTwinItem>(itemId);
-        var objectHash = GetTwinItemHash(twinItem);
+        var objectHash = IdentityOf(chunk, twinItem);
         if (IsAlreadyContained(objectHash))
         {
             // An earlier chunk's item of the same content is this chunk's asset too, but what it names by IDs is looked up in this chunk:
@@ -50,11 +50,20 @@ internal abstract class AssetResolver<TTwinItem> : IAssetResolver where TTwinIte
     }
 
     /// <summary>
-    /// The asset an item became, or the one an item with the same content became
+    /// The asset an item of the chunk became, or the one an item with the same content became
     /// </summary>
-    public LabURI? GetResolvedUri(TTwinItem item)
+    public LabURI? GetResolvedUri(ITwinSection chunk, TTwinItem item)
     {
-        return _byHash.TryGetValue(GetTwinItemHash(item), out var resolved) ? resolved.Uri : null;
+        return _byHash.TryGetValue(IdentityOf(chunk, item), out var resolved) ? resolved.Uri : null;
+    }
+
+    /// <summary>
+    /// What tells an item of the chunk from the other items of its ID: its content, and of a kind whose parts' IDs the game reuses for other
+    /// content in other chunks its parts' there
+    /// </summary>
+    public virtual string IdentityOf(ITwinSection chunk, TTwinItem item)
+    {
+        return GetTwinItemHash(item);
     }
 
     /// <summary>

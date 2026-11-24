@@ -44,7 +44,8 @@ public class LevelChunk : SerializableAsset
     [OverrideList(ListOverride.ByUri)]
     public List<LabURI> ChunkResources { get; set; } = [];
 
-    // The chunk's versions of the objects and sounds that differ between chunks, the build puts them in whatever references them
+    // The chunk's versions of the objects and sounds that differ between chunks, and of the OGIs it has another one of than most, the build
+    // puts them in whatever references them
     [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
     [OnReferenceDeleted(DeletedReferenceAction.Remove)]
     [OverrideList(ListOverride.ByUri)]

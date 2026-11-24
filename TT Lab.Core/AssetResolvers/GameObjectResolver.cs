@@ -16,6 +16,7 @@ internal class GameObjectResolver : AssetResolver<ITwinObject>
     private readonly OgiResolver _ogiResolver;
     private readonly SoundResolver _soundResolver = new();
     private readonly Dictionary<ushort, List<ushort>> _ogiToAnimations = new();
+    private readonly Dictionary<string, LevelChunk> _chunks = new(StringComparer.Ordinal);
 
     public GameObjectResolver(UnpackedScripts scripts)
     {
@@ -92,12 +93,13 @@ internal class GameObjectResolver : AssetResolver<ITwinObject>
         }
     }
 
-    // Objects and sounds that differ between chunks have a version for each, references to them get the one of the chunk being built
-    public List<LabURI> GetChunkVersions(ITwinSection chunk)
+    // Objects and sounds that differ between chunks have a version for each, references to them get the one of the chunk being built. The OGIs
+    // come once every chunk is read (FinalizeResolve), which tells the ones the chunks share
+    public void AddChunkVersions(LevelChunk levelChunk, ITwinSection chunk)
     {
         var code = chunk.GetItem<ITwinSection>(Constants.LEVEL_CODE_SECTION);
         var objects = code.GetItem<ITwinSection>(Constants.CODE_GAME_OBJECTS_SECTION);
-        var versions = Enumerable.Range(0, objects.GetItemsAmount()).Select(i => GetResolvedUri(objects.GetItem<ITwinObject>(objects.GetItem(i).GetID()))).ToList();
+        var versions = Enumerable.Range(0, objects.GetItemsAmount()).Select(i => GetResolvedUri(chunk, objects.GetItem<ITwinObject>(objects.GetItem(i).GetID()))).ToList();
         foreach (var (sectionId, resolve) in SoundSections())
         {
             if (!code.ContainsItem((UInt32)sectionId))
@@ -109,7 +111,8 @@ internal class GameObjectResolver : AssetResolver<ITwinObject>
             versions.AddRange(Enumerable.Range(0, section.GetItemsAmount()).Select(i => resolve(section, section.GetItem(i).GetID())));
         }
 
-        return versions.OfType<LabURI>().Distinct().ToList();
+        levelChunk.ItemVersions = versions.OfType<LabURI>().Distinct().ToList();
+        _chunks[ChunkPath] = levelChunk;
     }
 
     private (Int32, Func<ITwinSection, UInt32, LabURI?>)[] SoundSections() =>
@@ -179,6 +182,11 @@ internal class GameObjectResolver : AssetResolver<ITwinObject>
     {
         _ogiResolver.FinalizeResolve();
         _ogiResolver.AddAnimations(_ogiToAnimations);
+        foreach (var (chunkPath, ogi) in _ogiResolver.ChunkVersions)
+        {
+            _chunks[chunkPath].ItemVersions.Add(ogi);
+        }
+
         _soundResolver.FinalizeResolve();
         
         base.FinalizeResolve();

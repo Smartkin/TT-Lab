@@ -189,6 +189,16 @@ public abstract class SerializableAsset : IAsset
     internal string HashSalt { get; set; } = string.Empty;
     internal List<UInt32>? RetailFingerprints { get; set; }
     internal Dictionary<String, List<UInt32>>? RetailPartIds { get; set; }
+
+    // The paths of the chunks whose item became the asset as the game's files were unpacked, in the order they were read, none once the asset is
+    // read back: the game reuses IDs for other content in other chunks, and what's shared doesn't tell which chunks have it
+    internal IReadOnlyList<String> UnpackedIn => _unpackedIn ?? [];
+    private List<String>? _unpackedIn;
+
+    // The assets the parts its item names by their IDs are in the chunk it's unpacked from, which its import finds them as
+    // (AssetManager.GetUriByTwinId) and lets go of
+    internal Dictionary<(Type Type, UInt32 ID), LabURI>? UnpackedParts { get; set; }
+
     /// <inheritdoc/>
     // Assets identified by their data's hash have the ID of the chunk's view when the chunk being built has values of its own, and the
     // game's while they're made of what the disc's item was. The layout elements of the chunk being built are numbered the way the game
@@ -341,8 +351,23 @@ public abstract class SerializableAsset : IAsset
     private protected SerializableAsset(UInt32 id, String name, LabURI package, Boolean needVariant, String variant) : this(id, name)
     {
         Package = package;
-        Variation = needVariant ? variant.Replace('\\', '_').Replace('/', '_') : string.Empty;
+        SetVariation(needVariant ? variant : string.Empty);
+    }
+
+    // The chunk whose version of the item the asset is by its path, empty for the one that has no variation
+    internal void SetVariation(String chunkPath)
+    {
+        Variation = chunkPath.Replace('\\', '_').Replace('/', '_');
         Alias = Name;
+    }
+
+    internal void NoteUnpackedIn(String chunkPath)
+    {
+        _unpackedIn ??= [];
+        if (!_unpackedIn.Contains(chunkPath))
+        {
+            _unpackedIn.Add(chunkPath);
+        }
     }
 
     internal virtual void RegenerateUri()
@@ -768,6 +793,7 @@ public abstract class SerializableAsset : IAsset
         AssetData!.Import(Package, Variation, LayoutID);
         ExtractReferences(AssetData);
         AssetData.NullifyReference();
+        UnpackedParts = null;
     }
 
     /// <summary>
@@ -953,7 +979,7 @@ public abstract class SerializableAsset : IAsset
     /// <summary>
     /// The chunk being built's own version of the item when it differs from this one
     /// </summary>
-    private protected IAsset? ChunkVersionOf(Factory.ITwinItemFactory factory)
+    internal IAsset? ChunkVersionOf(Factory.ITwinItemFactory factory)
     {
         if (factory.ChunkVersions == null || !factory.ChunkVersions.TryGetValue((GetType(), ID), out var version) || version == URI)
         {

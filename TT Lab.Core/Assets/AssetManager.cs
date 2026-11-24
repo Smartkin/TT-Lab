@@ -360,12 +360,12 @@ public class AssetManager
         return ProjectContext.Current!.AssetManager;
     }
 
-    private LabURI GetUriByTwinId(LabURI package, Type type, IAsset requester, UInt32 id, int? layoutId = null)
+    private LabURI GetUriByTwinId(LabURI package, Type type, IAsset requester, UInt32 id, int? layoutId = null, bool findsVariants = true)
     {
         // Items that differ between chunks become a variant for each chunk after the first one. A requester finds the variants of its
         // chunk and the items without a variant, instances belong to their chunk without being variants
         var newAssets = NewAssetVariation?.Invoke();
-        var variation = VariationOf(requester, newAssets);
+        var variation = findsVariants ? VariationOf(requester, newAssets) : string.Empty;
         var candidates = _assets.GetValuesByTypeAndId(type, id).Where(f => (HasNoVariation(f, newAssets) || f.Variation == variation)
                                                                           && (layoutId != null || f.LayoutID == layoutId)).ToList();
         // The PS2 and Xbox versions' assets share IDs, only the ones of packages the requester's (home) package depends on count. Packages
@@ -495,6 +495,12 @@ public class AssetManager
     /// <returns>The URI, <see cref="LabURI.Empty"/> when the requester finds none</returns>
     public LabURI GetUriByTwinId<T>(IAsset requester, UInt32 id, int? layoutId = null) where T : IAsset
     {
+        // What's unpacked is made of its chunk's parts, the game reuses their IDs for others in other chunks
+        if (requester is SerializableAsset { UnpackedParts: { } parts } && parts.TryGetValue((typeof(T), id), out var part))
+        {
+            return part;
+        }
+
         var uri = GetUriByTwinId(requester.HomePackage(), typeof(T), requester, id, layoutId);
         // A build's output depends on the asset found whatever it does with the URI. Creation's lookup hook isn't told: unpacking finds assets
         // by their IDs for their URIs alone, and imports the internal ones a write reads as it gets them
@@ -504,6 +510,15 @@ public class AssetManager
         }
 
         return uri;
+    }
+
+    /// <summary>
+    /// The URI of the asset of the type with the game ID the requester refers to by it that has no variation: what links every chunk's version
+    /// of an item by the one the chunks share, a chunk getting its own in its place as it's built (<see cref="LevelChunk.ItemVersions"/>)
+    /// </summary>
+    internal LabURI GetSharedUriByTwinId<T>(IAsset requester, UInt32 id) where T : IAsset
+    {
+        return GetUriByTwinId(requester.HomePackage(), typeof(T), requester, id, findsVariants: false);
     }
 
     // Disallow obtaining URIs by pure strings publicly

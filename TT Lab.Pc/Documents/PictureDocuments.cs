@@ -224,38 +224,12 @@ internal static class PictureDocuments
         read.Remove(nameof(MaterialData.Name));
         foreach (var shader in read[nameof(MaterialData.Shaders)]!.Children<JObject>())
         {
-            shader.Remove(nameof(LabShader.LeftoverVector));
-            if (Is(shader[nameof(LabShader.ATest)], (int)TwinShader.AlphaTest.OFF))
+            foreach (var name in LabShader.UnreadOf(shader))
             {
-                Remove(shader, nameof(LabShader.ATestMethod), nameof(LabShader.AlphaValueToBeComparedTo), nameof(LabShader.ProcessMethodWhenAlphaTestFailed));
-            }
-
-            if (Is(shader[nameof(LabShader.DAlphaTest)], (int)TwinShader.DestinationAlphaTest.OFF))
-            {
-                Remove(shader, nameof(LabShader.DAlphaTestMode));
-            }
-
-            if (shader[nameof(LabShader.UseCustomAlphaRegSettings)] is JValue { Value: false })
-            {
-                Remove(shader, nameof(LabShader.SpecOfColA), nameof(LabShader.SpecOfColB), nameof(LabShader.SpecOfAlphaC), nameof(LabShader.SpecOfColD), nameof(LabShader.FixedAlphaValue));
-            }
-
-            if (Is(shader[nameof(LabShader.XScrollSettings)], (int)TwinShader.XScrollFormula.Disabled) && Is(shader[nameof(LabShader.YScrollSettings)], (int)TwinShader.YScrollFormula.Disabled))
-            {
-                Remove(shader, nameof(LabShader.UvScroll));
+                shader.Remove(name);
             }
         }
 
         return read;
-    }
-
-    private static bool Is(JToken? value, int number) => value is JValue { Type: JTokenType.Integer } integer && (long)integer == number;
-
-    private static void Remove(JObject json, params string[] names)
-    {
-        foreach (var name in names)
-        {
-            json.Remove(name);
-        }
     }
 }

@@ -31,6 +31,11 @@ internal class MaterialResolver(TextureResolver textureResolver, bool isInScener
         };
     }
 
+    protected override void Resolved(IAsset asset)
+    {
+        ((Material)asset).NoteUnpackedIn(ChunkPath);
+    }
+
     public override void FinalizeResolve()
     {
         textureResolver.FinalizeResolve();
