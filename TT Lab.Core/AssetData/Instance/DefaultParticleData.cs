@@ -71,6 +71,37 @@ internal class DefaultParticleData : ParticleData
     [EditorParam(EditorParams.MaxCount, MaxDecalTypes)]
     public List<DecalType> DecalTypes { get; set; } = new();
 
+    internal override void WorkOutBuiltValues()
+    {
+        base.WorkOutBuiltValues();
+        DecalTypeMarkers = WrittenMarkers();
+    }
+
+    // The markers tell the game which types follow, they have to agree with the list
+    private Int32[] WrittenMarkers()
+    {
+        var markers = CloneUtils.CloneArray(DecalTypeMarkers);
+        var typesWritten = 0;
+        for (var i = 0; i < markers.Length; i++)
+        {
+            if (markers[i] != 0 && typesWritten++ >= DecalTypes.Count)
+            {
+                markers[i] = 0;
+            }
+        }
+
+        for (var i = 0; i < markers.Length && typesWritten < DecalTypes.Count; i++)
+        {
+            if (markers[i] == 0)
+            {
+                markers[i] = -1;
+                typesWritten++;
+            }
+        }
+
+        return markers;
+    }
+
     public override ITwinItem Export(ITwinItemFactory factory)
     {
         CheckCount("decal types", DecalTypes.Count, MaxDecalTypes);
@@ -94,27 +125,7 @@ internal class DefaultParticleData : ParticleData
 
         writer.Write(UnusedDecalInt);
         DecalUvPacket.ToTwin().Write(writer);
-        // The markers tell the game which types follow, they have to agree with the list
-        var markers = CloneUtils.CloneArray(DecalTypeMarkers);
-        var typesWritten = 0;
-        for (var i = 0; i < markers.Length; i++)
-        {
-            if (markers[i] != 0 && typesWritten++ >= DecalTypes.Count)
-            {
-                markers[i] = 0;
-            }
-        }
-
-        for (var i = 0; i < markers.Length && typesWritten < DecalTypes.Count; i++)
-        {
-            if (markers[i] == 0)
-            {
-                markers[i] = -1;
-                typesWritten++;
-            }
-        }
-
-        foreach (var marker in markers)
+        foreach (var marker in WrittenMarkers())
         {
             writer.Write(marker);
         }

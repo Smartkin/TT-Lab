@@ -91,14 +91,19 @@ internal class ParticleSystem : IDocumentModel
         return TwinParticleSystem.ComputeMaxParticleCount(GenRate, ParticleLifeTime, OnTime, OnTimeRandom, OffTime, ParticleGhostsNum);
     }
 
+    // The game works it out again when it loads the system, the tools stored the same
+    internal void WorkOutMaxParticleCount()
+    {
+        MaxParticleCount = (UInt16)Math.Min(ComputeMaxParticleCount(), UInt16.MaxValue);
+    }
+
     public void Write(BinaryWriter writer)
     {
         var twinPs = new TwinParticleSystem();
         twinPs.Version = Version;
         twinPs.Name = ParticleNames.Join(Name, NameLeftover);
         twinPs.GenRate = GenRate;
-        // The game works it out again when it loads the system, the tools stored the same
-        MaxParticleCount = (UInt16)Math.Min(ComputeMaxParticleCount(), UInt16.MaxValue);
+        WorkOutMaxParticleCount();
         twinPs.MaxParticleCount = MaxParticleCount;
         twinPs.TimingOffset = TimingOffset;
         twinPs.OnTime = OnTime;

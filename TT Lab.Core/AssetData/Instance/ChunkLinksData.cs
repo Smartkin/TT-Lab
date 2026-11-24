@@ -46,6 +46,18 @@ internal class ChunkLinksData : AbstractAssetData
         }
     }
 
+    internal override void WorkOutBuiltValues()
+    {
+        foreach (var link in Links)
+        {
+            link.ObjectMatrix = link.WrittenObjectMatrix(out _);
+            foreach (var hull in link.Hulls)
+            {
+                hull.Source = hull.ToTwin().Hull;
+            }
+        }
+    }
+
     public override ITwinItem Export(ITwinItemFactory factory)
     {
         var assetManager = AssetManager.Get();

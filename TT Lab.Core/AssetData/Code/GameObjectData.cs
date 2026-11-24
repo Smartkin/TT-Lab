@@ -423,6 +423,14 @@ namespace TT_Lab.AssetData.Code
             return AssetManager.Get().GetUriByTwinId<BehaviourGraph>(Owner, id);
         }
 
+        // Every instance reads its object's first model slot with no check (MakeObjectModelNode), an object without one gets one of none
+        private List<ModelSlot> WrittenModelSlots() => ModelSlots.Count > 0 ? ModelSlots : [new ModelSlot()];
+
+        internal override void WorkOutBuiltValues()
+        {
+            ModelSlots = WrittenModelSlots();
+        }
+
         public override ITwinItem Export(ITwinItemFactory factory)
         {
             CheckCount("trigger messages", TriggerBehaviours.Count, MaxSlots);
@@ -442,8 +450,7 @@ namespace TT_Lab.AssetData.Code
 
             CheckForItsType();
             var assetManager = AssetManager.Get();
-            // Every instance reads its object's first model slot with no check (MakeObjectModelNode), an object without one gets one of none
-            List<ModelSlot> modelSlots = ModelSlots.Count > 0 ? ModelSlots : [new ModelSlot()];
+            var modelSlots = WrittenModelSlots();
             using var ms = new MemoryStream();
             using var writer = new BinaryWriter(ms);
             writer.Write((Int32)Type);

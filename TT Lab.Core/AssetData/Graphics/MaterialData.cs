@@ -137,6 +137,11 @@ internal class MaterialData : AbstractAssetData
         }
     }
 
+    internal override void WorkOutBuiltValues()
+    {
+        ActivatedShaders = DeriveActivatedShaders();
+    }
+
     public override ITwinItem Export(ITwinItemFactory factory)
     {
         CheckCount("shaders", Shaders.Count, MaxShaders);

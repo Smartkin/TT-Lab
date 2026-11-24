@@ -6,7 +6,6 @@ using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData;
-using TT_Lab.AssetData.Graphics;
 using TT_Lab.Assets;
 
 namespace TT_Lab.Pc.Documents;
@@ -17,17 +16,13 @@ internal static class JsonDocuments
     private const string LinkKey = "_uri";
     private const string TypeKey = "$type";
 
-    // The data with its links still TT Lab's ({"_uri": ...}), what its layers put in read through the asset
+    // The data with its links still TT Lab's ({"_uri": ...}), what its layers put in read through the asset and what a build works out as it writes the
+    // data worked out. The data is read for it alone (an AssetDataScope's)
     public static JObject DataOf(IAsset asset)
     {
         var data = asset.GetData<AbstractAssetData>();
+        data.WorkOutBuiltValues();
         var json = JObject.FromObject(data);
-        // What's stored needn't be the shaders' any more, a build writes it of them
-        if (data is MaterialData material)
-        {
-            json[nameof(MaterialData.ActivatedShaders)] = JToken.FromObject(material.DeriveActivatedShaders());
-        }
-
         LeaveOutEditorValues(json);
         return json;
     }

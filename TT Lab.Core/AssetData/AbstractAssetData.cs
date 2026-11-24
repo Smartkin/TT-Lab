@@ -512,6 +512,12 @@ public abstract class AbstractAssetData(IAsset owner) : IDocumentModel
     /// <returns>The item, its ID set by TT Lab afterwards</returns>
     public abstract ITwinItem Export(ITwinItemFactory factory);
 
+    // Puts what a build works out as it writes the data in place of what's stored (a chunk link's object matrix, a trigger's quaternion), which needn't
+    // go with the rest: values put together of layers don't. Only of data nobody else reads, the stored values are the project's (the PC package's)
+    internal virtual void WorkOutBuiltValues()
+    {
+    }
+
     internal virtual ITwinItem? ResolveChunkResources(ITwinItemFactory factory, ITwinSection section, uint id, int? layoutId = null)
     {
         if (section.ContainsItem(id))
