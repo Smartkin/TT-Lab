@@ -20,15 +20,16 @@ internal static class JsonDocuments
     // The data with its links still TT Lab's ({"_uri": ...}), what its layers put in read through the asset
     public static JObject DataOf(IAsset asset)
     {
-        var data = JObject.FromObject(asset.GetData<AbstractAssetData>());
+        var data = asset.GetData<AbstractAssetData>();
+        var json = JObject.FromObject(data);
         // What's stored needn't be the shaders' any more, a build writes it of them
-        if (asset.GetData<AbstractAssetData>() is MaterialData material)
+        if (data is MaterialData material)
         {
-            data[nameof(MaterialData.ActivatedShaders)] = JToken.FromObject(material.DeriveActivatedShaders());
+            json[nameof(MaterialData.ActivatedShaders)] = JToken.FromObject(material.DeriveActivatedShaders());
         }
 
-        LeaveOutEditorValues(data);
-        return data;
+        LeaveOutEditorValues(json);
+        return json;
     }
 
     // What TT Lab's editors have of a value, in every element and vector of the data: the name a document shows, and a vector's flag only vertex

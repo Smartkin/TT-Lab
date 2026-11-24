@@ -174,7 +174,7 @@ internal sealed partial class PcPackager
     private IEnumerable<string> Others(LevelSource level, IEnumerable<IAsset> listed)
     {
         return listed.Where(asset => asset is not (GameObject or OGI or BehaviourGraph or BehaviourCommandsSequence or SoundEffect or CollisionSurface or InstanceTemplate or Scenery)
-                                     && !LevelDocuments.IsElement(asset) || level.IsDefault && asset is DefaultParticles)
+                                     && !LevelDocuments.IsElement(asset))
             .Select(asset => _paths[asset.URI, level.Path]).OfType<string>()
             .Where(path => _entries.TryGetValue(path, out var entry) && entry.Kind is not (PcKinds.Material or PcKinds.Texture or PcKinds.Mesh or PcKinds.Skydome))
             .Distinct().Order(StringComparer.Ordinal);
