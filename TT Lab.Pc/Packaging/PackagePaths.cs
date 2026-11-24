@@ -165,11 +165,14 @@ internal sealed class PathBook(PackageBase? packageBase)
     // (or most of them, when none is) do and the others get paths of their own; what the base has under another path of the kind takes that one
     private void KeepBase(PackageBase package, IReadOnlyList<AssetContent> ordered, bool shared, Dictionary<AssetContent, string> given, Dictionary<string, string> pathOfContent)
     {
+        // What each of the base's paths holds now
+        var held = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var path in ordered.Select(content => (Content: content, Path: package.PathOf(content.Uri, content.Level))).Where(entry => entry.Path != null)
                      .GroupBy(entry => entry.Path!, entry => entry.Content, StringComparer.Ordinal))
         {
             var groups = path.GroupBy(content => content.Content.Hash, StringComparer.Ordinal).ToList();
             var keeper = groups.FirstOrDefault(group => group.Key == package.HashOf(path.Key)) ?? groups.OrderByDescending(group => group.Count()).First();
+            held[path.Key] = keeper.Key;
             foreach (var content in keeper)
             {
                 given[content] = path.Key;
@@ -195,9 +198,9 @@ internal sealed class PathBook(PackageBase? packageBase)
 
         foreach (var content in ordered.Where(content => !given.ContainsKey(content)))
         {
-            if (package.PathOfContent(content.Kind, content.Content.Hash) is { } same && !pathOfContent.ContainsKey(content.Content.Hash))
+            if (package.PathOfContent(content.Kind, content.Content.Hash) is { } same && held.GetValueOrDefault(same, content.Content.Hash) == content.Content.Hash)
             {
-                pathOfContent[content.Content.Hash] = same;
+                pathOfContent.TryAdd(content.Content.Hash, same);
             }
         }
     }

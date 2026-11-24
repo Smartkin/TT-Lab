@@ -65,7 +65,7 @@ internal sealed partial class PcPackager
     private static uint? IdOf(IAsset asset) => asset switch
     {
         GameObject or OGI or BehaviourGraph or BehaviourCommandsSequence or SoundEffect => asset.ExportTwinID,
-        Texture or Material or CollisionSurface or InstanceTemplate => asset.ID,
+        Texture or Material or Mesh or CollisionSurface or InstanceTemplate => asset.ID,
         _ => null
     };
 

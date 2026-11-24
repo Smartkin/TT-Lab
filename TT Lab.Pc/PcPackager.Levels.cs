@@ -8,6 +8,7 @@ using TT_Lab.AssetData;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Factory;
+using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Project;
 using TT_Lab.Pc.Documents;
@@ -20,7 +21,18 @@ internal sealed partial class PcPackager
 {
     private void ListLevels()
     {
-        ForEach(_levels, "What the levels use", 0, 0.06, level => level.Chunk.URI, level => level.SetListing(_source.Project.ListChunk(level.Chunk, _source.Factory)));
+        ForEach(_levels, "What the levels use", 0, 0.05, level => level.Chunk.URI, level => level.SetListing(_source.Project.ListChunk(level.Chunk, _source.Factory)));
+    }
+
+    private void TakeDefaults()
+    {
+        foreach (var defaults in _levels.Where(level => level.IsDefault))
+        {
+            foreach (var level in _levels.Where(level => !level.IsDefault))
+            {
+                level.TakeFrom(defaults);
+            }
+        }
     }
 
     private IReadOnlyDictionary<string, Content> MakeLevels()
@@ -66,14 +78,17 @@ internal sealed partial class PcPackager
             ["CommandSequences"] = ById(level, listed.OfType<BehaviourCommandsSequence>()),
             ["Sounds"] = Sounds(level, listed.OfType<SoundEffect>()),
             ["CollisionSurfaces"] = ById(level, listed.OfType<CollisionSurface>()),
-            ["Templates"] = ById(level, listed.OfType<InstanceTemplate>())
+            ["Templates"] = ById(level, listed.OfType<InstanceTemplate>()),
+            // The default chunk's, whose hard-coded IDs a build gives them too
+            ["CodeMeshes"] = ById(level, listed.OfType<Mesh>(), mesh => mesh.ID)
         };
+        var codeMeshes = ((JObject)table["CodeMeshes"]!).PropertyValues().Select(path => (string)path!).ToHashSet(StringComparer.Ordinal);
         var skydome = level.Chunk.Skydome == LabURI.Empty ? null : _paths[level.Chunk.Skydome, level.Path];
         var roots = listed.Select(asset => _paths[asset.URI, level.Path]).Append(skydome).Append(level.Collision).Append(level.DynamicScenery).OfType<string>().Concat(level.Meshes);
         var reached = Reached(roots);
         table["Materials"] = OfKind(reached, PcKinds.Material);
         table["Textures"] = OfKind(reached, PcKinds.Texture);
-        table["Meshes"] = new JArray(level.Meshes.Concat(OfKind(reached, PcKinds.Mesh).Values<string>()).Distinct().Order(StringComparer.Ordinal).Cast<object>().ToArray());
+        table["Meshes"] = new JArray(level.Meshes.Concat(OfKind(reached, PcKinds.Mesh).Values<string>().OfType<string>()).Except(codeMeshes).Order(StringComparer.Ordinal).Cast<object>().ToArray());
         table["Other"] = new JArray(Others(level, listed).Cast<object>().ToArray());
         table["Skydome"] = skydome;
         table["Collision"] = level.Collision;
@@ -81,10 +96,11 @@ internal sealed partial class PcPackager
         return table;
     }
 
-    private JObject ById<T>(LevelSource level, IEnumerable<T> assets) where T : IAsset
+    private JObject ById<T>(LevelSource level, IEnumerable<T> assets, Func<T, uint>? idOf = null) where T : IAsset
     {
         var json = new JObject();
-        foreach (var asset in assets.OrderBy(asset => asset.ExportTwinID))
+        idOf ??= asset => asset.ExportTwinID;
+        foreach (var asset in assets.OrderBy(idOf))
         {
             if (_paths[asset.URI, level.Path] is not { } path)
             {
@@ -92,7 +108,7 @@ internal sealed partial class PcPackager
                 continue;
             }
 
-            var id = asset.ExportTwinID.ToString(CultureInfo.InvariantCulture);
+            var id = idOf(asset).ToString(CultureInfo.InvariantCulture);
             if (json[id] is { } other && (string?)other != path)
             {
                 Problem($"{level.Chunk.Alias} has two assets of the ID {id}: {other} and {path}");

@@ -68,6 +68,21 @@ public sealed class OverlayTests : IDisposable
         Assert.Equal(first.IndexContent.Hash, package.IndexContent.Hash);
     }
 
+    // Levels' versions and what links them, objects linking each other among it
+    [Fact]
+    public void NothingChangedOfLevelsVersionsIsNothingDifferent()
+    {
+        var nest = _project.AddObject("NEST", 0x11, data => data.ObjectSlots.Add(_crab.URI));
+        ((IAsset)_crab).GetData<GameObjectData>().ObjectSlots.Add(nest.URI);
+        _project.SetOwn(Hub, _material, "AssetData.Shaders[0].TextureId", PackagedProject.LinkTo(_project.AddTexture("Gold", 0x9, 0xFFFFFF00)));
+        var first = _project.Saved();
+        Assert.Equal(["GameObject/CRAB.json", "GameObject/CRAB_earth_hub.json", "GameObject/NEST.json", "GameObject/NEST_earth_hub.json"], first.Paths(PcKinds.GameObject));
+        var (package, entries, levels) = Over(first.AsBase());
+        Assert.Empty(entries);
+        Assert.Empty(levels);
+        Assert.Equal(first.IndexContent.Hash, package.IndexContent.Hash);
+    }
+
     [Fact]
     public void AChangedPictureReplacesItsEntryAndNothingElseChanges()
     {
@@ -136,6 +151,22 @@ public sealed class OverlayTests : IDisposable
         var (package, entries, _) = Over(first);
         Assert.Equal(["RedMod/Material/Red.json"], entries);
         Assert.Equal("Texture/Shell.png", (string?)package.Json("RedMod/Material/Red.json")["Shaders"]![0]!["TextureId"]);
+    }
+
+    // What the base has of a picture isn't there anymore once its entry is another
+    [Fact]
+    public void WhatTheBaseHadOfAChangedEntryIsAnEntryOfItsOwn()
+    {
+        var first = _project.Saved().AsBase();
+        Paint(_texture, 0xFF00FF00);
+        var mod = new TestMod(_project.Test, "RedMod");
+        var red = _project.AddTexture("Red", 0x9, 0xFFFF0000, mod.Package());
+        _project.AddMaterial("Red", 0x9, red.URI, mod.Package());
+        var (package, entries, _) = Over(first);
+        Assert.Equal(["RedMod/Material/Red.json", "RedMod/Texture/Red.png", "Texture/Shell.png"], entries);
+        Assert.Equal("RedMod/Texture/Red.png", (string?)package.Json("RedMod/Material/Red.json")["Shaders"]![0]!["TextureId"]);
+        Assert.Equal(0xFFFF0000, package.Picture("RedMod/Texture/Red.png").Pixels[0]);
+        Assert.Equal(0xFF00FF00, package.Picture("Texture/Shell.png").Pixels[0]);
     }
 
     [Fact]
