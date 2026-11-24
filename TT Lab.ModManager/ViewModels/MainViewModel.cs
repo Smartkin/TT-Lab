@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using TT_Lab.ModManager.Services;
+using TT_Lab.Mods.Install;
 
 namespace TT_Lab.ModManager.ViewModels;
 
@@ -39,6 +41,7 @@ internal sealed class MainViewModel : ViewModelBase, IDisposable
             }
         };
         OpenSettings = new Command(OpenSettingsAsync);
+        Disc.PropertyChanged += OnDiscChanged;
         Model.Changed += OnModelChanged;
         Conflicts.Update(Model.Plan);
         Watch();
@@ -99,7 +102,7 @@ internal sealed class MainViewModel : ViewModelBase, IDisposable
                 return why;
             }
 
-            return plan.Mods.Count == 1 ? "Ready to make the image with 1 mod" : $"Ready to make the image with {plan.Mods.Count} mods";
+            return $"Ready to make {Disc.Target.Target.Name} with {plan.Mods.Count} {(plan.Mods.Count == 1 ? "mod" : "mods")}";
         }
     }
 
@@ -107,11 +110,12 @@ internal sealed class MainViewModel : ViewModelBase, IDisposable
 
     // Every problem and warning of the plan, a line each
     public IReadOnlyList<string> PlanMessages => Model.Plan.Problems.Select(problem => problem.Message)
-        .Concat(Model.Plan.Warnings.Select(warning => $"Warning: {warning.Message}")).ToList();
+        .Concat(Model.Plan.Warnings.Select(warning => $"Warning: {(warning.Message == InstallPlan.NoMods ? Disc.Target.NoMods : null) ?? warning.Message}")).ToList();
 
     public void Dispose()
     {
         _disposed = true;
+        Disc.PropertyChanged -= OnDiscChanged;
         Model.Changed -= OnModelChanged;
         Install.Detach();
         _watcher?.Dispose();
@@ -122,6 +126,15 @@ internal sealed class MainViewModel : ViewModelBase, IDisposable
 
     // The library read again, mods added or taken out
     public void Refresh() => Model.ReadLibrary();
+
+    private void OnDiscChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(DiscViewModel.Target))
+        {
+            Raise(nameof(PlanStatus));
+            Raise(nameof(PlanMessages));
+        }
+    }
 
     private void OnModelChanged()
     {

@@ -132,7 +132,7 @@ public sealed class ModInstallerTests : IDisposable
 
         var result = await installer.RunAsync(Request(release, plan), phases);
 
-        Assert.Equal(Output, result.Image);
+        Assert.Equal(Output, result.Output);
         using (var image = DiscSource.Open(Output))
         {
             Assert.Equal("Top's"u8.ToArray(), FromArchive(image, "Language\\English\\Text.txt", out var paths));

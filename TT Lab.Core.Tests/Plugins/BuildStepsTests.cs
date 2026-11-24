@@ -434,11 +434,13 @@ public sealed class BuildStepsTests : IDisposable
         try
         {
             Assert.Equal(["tests/a", "tests/z", "tests/late"], BuildSteps.For(Project).Select(step => step.Id));
+            Assert.Empty(BuildSteps.PluginsOf(Project));
 
             AddNote(Project.GlobalPackagePS2, "Note", "Wumpa");
             Assert.Equal(["tests/a", "tests/z", "tests.core/notes", "tests/late"], BuildSteps.For(Project).Select(step => step.Id));
             Assert.Null(ExtensionLedger.OwnerOfKey(nameof(BuildSteps), "tests/a"));
             Assert.Same(_plugin.Core.Info, ExtensionLedger.OwnerOfKey(nameof(BuildSteps), "tests.core/notes"));
+            Assert.Same(_plugin.Core.Info, Assert.Single(BuildSteps.PluginsOf(Project)));
         }
         finally
         {

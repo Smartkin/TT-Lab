@@ -12,9 +12,9 @@ using TT_Lab.Plugins;
 
 namespace TT_Lab.ModManager.ViewModels;
 
-// The disc bar's install: Build Image runs the plan the model has on the disc into the image the disc bar names (ModInstaller), its phase and
-// progress shown, Cancel stops it leaving the last image as it was, and Play boots a PS2 image in PCSX2 once it's there, asking for PCSX2's
-// executable when neither the settings nor the computer have one
+// The disc bar's install: Build Image runs the plan the model has on the disc into the image the disc bar names (ModInstaller), or Write Mods.zip
+// into the folder of the converted game for the PC port, its phase and progress shown, Cancel stops it leaving the last image (Mods.zip) as it was,
+// and Play boots a PS2 image in PCSX2 once it's there, asking for PCSX2's executable when neither the settings nor the computer have one
 internal sealed class InstallViewModel : ViewModelBase
 {
     private readonly ModManagerModel _model;
@@ -23,12 +23,19 @@ internal sealed class InstallViewModel : ViewModelBase
     private readonly IGameLauncher _launcher;
     private readonly IDialogs _dialogs;
     private CancellationTokenSource? _running;
+    private TargetOption? _installing;
+    private OutputLook? _looked;
+    private string? _whyNotOutput;
+    private bool _isLooking;
     private string _phase = string.Empty;
     private string _step = string.Empty;
     private double _progress;
     private bool _isProgressKnown;
     private string? _result;
     private bool _failed;
+
+    // What a target that reads its output is asked of it: it's looked at again once any of this changes
+    private sealed record OutputLook(TargetOption Target, string Disc, string? Release, string Output);
 
     public InstallViewModel(ModManagerModel model, DiscViewModel disc, IInstaller installer, IGameLauncher launcher, IDialogs dialogs)
     {
@@ -78,7 +85,7 @@ internal sealed class InstallViewModel : ViewModelBase
         private set => Set(ref _isProgressKnown, value);
     }
 
-    // How the last install went: the image made, or why not
+    // How the last install went: what it made, with what was left out of the mods, or why not
     public string? Result
     {
         get => _result;
@@ -91,33 +98,27 @@ internal sealed class InstallViewModel : ViewModelBase
         private set => Set(ref _failed, value);
     }
 
-    // Why Build Image is off: an install running, the plan's reason, no image to write or one over the disc
-    public string? WhyNotInstall
-    {
-        get
-        {
-            if (IsInstalling)
-            {
-                return "The image is being made";
-            }
+    // Why Build Image is off: an install running, the plan's reason, no image to write or one over the disc (the PC port's: what's wrong with
+    // the folder of the converted game)
+    public string? WhyNotInstall => _installing?.BeingMade ?? _model.Plan.WhyNotReady ?? WhyNotOutput;
 
-            if (_model.Plan.WhyNotReady is { } why)
-            {
-                return why;
-            }
+    // What Build Image does, why not while it's off
+    public string InstallHint => WhyNotInstall ?? _disc.Target.InstallHint;
 
-            return string.IsNullOrWhiteSpace(_disc.Output) ? "Choose where the image goes" : ModInstallRequest.WhyNotOutput(_disc.Input, _disc.Output);
-        }
-    }
+    // What's wrong with the output of a target that reads it (the PC port's folder), none while it's being looked at
+    public string? OutputProblem => _disc.Target.Target.ReadsOutput && !_isLooking ? _whyNotOutput : null;
 
-    // Why Play is off: an install running, an image of the Xbox version or none yet
+    // Done once the output has been looked at
+    public Task OutputLooked { get; private set; } = Task.CompletedTask;
+
+    // Why Play is off: an install running, the PC port's, an image of the Xbox version or none yet
     public string? WhyNotPlay
     {
         get
         {
-            if (IsInstalling)
+            if ((_installing?.BeingMade ?? _disc.Target.WhyNotPlay) is { } why)
             {
-                return "The image is being made";
+                return why;
             }
 
             if (_disc.Platform != "PS2")
@@ -129,7 +130,22 @@ internal sealed class InstallViewModel : ViewModelBase
         }
     }
 
-    // An install of the plan made its image, with what the mods do to each other
+    // A target that reads its output says what it was when it was last looked at
+    private string? WhyNotOutput
+    {
+        get
+        {
+            var target = _disc.Target.Target;
+            if (!target.ReadsOutput)
+            {
+                return target.WhyNotOutput(_model.Plan, _disc.Input, _disc.Output);
+            }
+
+            return _isLooking ? "The folder is being looked at" : _whyNotOutput;
+        }
+    }
+
+    // An install of the plan made what it makes, with what the mods do to each other
     public event Action<ModInstallResult, InstallPlan>? Installed;
 
     // An install of the plan was refused or failed
@@ -142,34 +158,77 @@ internal sealed class InstallViewModel : ViewModelBase
         _disc.PropertyChanged -= OnDiscChanged;
     }
 
+    // Looks at the output of a target that reads it again: what's there can have changed
+    public void LookAtOutput()
+    {
+        if (LookOf() is { } look)
+        {
+            OutputLooked = LookAtOutputAsync(look);
+        }
+    }
+
+    private OutputLook? LookOf() => _disc.Target.Target.ReadsOutput ? new OutputLook(_disc.Target, _disc.Input, _model.Plan.Disc?.Release.Id, _disc.Output) : null;
+
+    // Off the UI thread. What was said of the same output stays until it's looked at again
+    private async Task LookAtOutputAsync(OutputLook look)
+    {
+        _isLooking |= _looked != look;
+        _looked = look;
+        var plan = _model.Plan;
+        string? why;
+        try
+        {
+            why = await Task.Run(() => look.Target.Target.WhyNotOutput(plan, look.Disc, look.Output));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            why = exception.Message;
+        }
+
+        // Another one is looked at by now, or none
+        if (_looked != look)
+        {
+            return;
+        }
+
+        _isLooking = false;
+        _whyNotOutput = why;
+        RaiseAll();
+    }
+
     private async Task InstallAsync()
     {
         var plan = _model.Plan;
+        var option = _disc.Target;
         Result = null;
         Failed = false;
         var consents = ModManagerSettings.Consents;
         if (await AskPluginConsentsAsync(plan, consents) is { } declined)
         {
-            Result = declined;
+            Result = $"{declined}. {option.WithoutThem}";
             Failed = true;
             return;
         }
 
-        var request = new ModInstallRequest { Plan = plan, Disc = _disc.Input, Output = _disc.Output, DataFolder = ModManagerSettings.DataFolderPath, Consents = consents };
+        var request = new ModInstallRequest
+        {
+            Plan = plan, Disc = _disc.Input, Target = option.Target, Output = _disc.Output, DataFolder = ModManagerSettings.DataFolderPath, Consents = consents
+        };
         using var running = new CancellationTokenSource();
         _running = running;
+        _installing = option;
         Show(new InstallProgress(InstallPhase.Plan, "Checking the mods"));
         Refresh();
         try
         {
             var result = await _installer.RunAsync(request, new UiProgress(this), running.Token);
-            Show(new InstallProgress(InstallPhase.Done, $"Made {Path.GetFileName(result.Image)}", 1));
-            Result = $"Made {result.Image} in {result.Elapsed:hh\\:mm\\:ss}";
+            Show(new InstallProgress(InstallPhase.Done, $"Made {Path.GetFileName(result.Output)}", 1));
+            Result = string.Join('\n', result.LeftOut.Select(line => $"Left out: {line}").Prepend($"Made {result.Output} in {result.Elapsed:hh\\:mm\\:ss}"));
             Installed?.Invoke(result, plan);
         }
         catch (OperationCanceledException)
         {
-            Result = "Cancelled, the image is as it was";
+            Result = $"Cancelled, {option.Target.Name} is as it was";
         }
         catch (ModInstallException exception)
         {
@@ -180,7 +239,9 @@ internal sealed class InstallViewModel : ViewModelBase
         finally
         {
             _running = null;
+            _installing = null;
             Refresh();
+            LookAtOutput();
         }
     }
 
@@ -227,7 +288,7 @@ internal sealed class InstallViewModel : ViewModelBase
                     (names.Count > 1 ? "them" : "it");
         }
 
-        return told + ". Build Image makes the image without them";
+        return told;
     }
 
     private static string Join(IReadOnlyList<string> names) => names.Count <= 1 ? string.Concat(names) : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
@@ -273,7 +334,7 @@ internal sealed class InstallViewModel : ViewModelBase
 
     private void OnDiscChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(DiscViewModel.Output) or nameof(DiscViewModel.Platform) or nameof(DiscViewModel.Input))
+        if (e.PropertyName is nameof(DiscViewModel.Output) or nameof(DiscViewModel.Platform) or nameof(DiscViewModel.Input) or nameof(DiscViewModel.Target))
         {
             Refresh();
         }
@@ -281,8 +342,25 @@ internal sealed class InstallViewModel : ViewModelBase
 
     private void Refresh()
     {
+        var look = LookOf();
+        if (look == null)
+        {
+            _looked = null;
+        }
+        else if (look != _looked)
+        {
+            LookAtOutput();
+        }
+
+        RaiseAll();
+    }
+
+    private void RaiseAll()
+    {
         Raise(nameof(IsInstalling));
         Raise(nameof(WhyNotInstall));
+        Raise(nameof(InstallHint));
+        Raise(nameof(OutputProblem));
         Raise(nameof(WhyNotPlay));
         Install.RaiseCanExecuteChanged();
         Cancel.RaiseCanExecuteChanged();

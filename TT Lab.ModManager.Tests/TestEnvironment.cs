@@ -44,6 +44,8 @@ public sealed class TestEnvironment : IDisposable
         Preferences.SetPreference(ModManagerSettings.DiscInputs, new Dictionary<string, string>());
         Preferences.SetPreference(ModManagerSettings.OutputImages, new Dictionary<string, string>());
         Preferences.SetPreference(ModManagerSettings.DiscPlatform, "PS2");
+        Preferences.SetPreference(ModManagerSettings.InstallTarget, "Image");
+        Preferences.SetPreference(ModManagerSettings.PcFolder, "");
         Preferences.SetPreference(ModManagerSettings.Fingerprints, new Dictionary<string, string>());
     }
 

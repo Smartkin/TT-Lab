@@ -89,7 +89,7 @@ internal sealed class ConflictsViewModel : ViewModelBase
         Lines = shared.Select(pair => new ConflictLine($"{string.Join(" and ", pair.Value)} change {pair.Key}", false)).ToList();
         Summary = plan.Mods.Count < 2 ? string.Empty
             : shared.Count == 0 ? "The mods change none of the same assets."
-            : "The mods change the same assets: where they set the same values, the last in the load order wins. Building the image tells which values.";
+            : "The mods change the same assets: where they set the same values, the last in the load order wins. Installing them tells which values.";
     }
 
     // The assets a mod overrides: its own package's overrides are under its package's name of the asset's (assets/<id>/<package>/...)

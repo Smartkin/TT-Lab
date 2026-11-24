@@ -30,6 +30,10 @@ internal static class ModManagerSettings
     public static readonly string OutputImages = Register("OutputImages", new Dictionary<string, string>());
     public static readonly string DiscPlatform = Register("DiscPlatform", "PS2");
 
+    // What the mods are installed into (a TargetOption's key), and the folder of the converted game the PC port's are
+    public static readonly string InstallTarget = Register("InstallTarget", "Image");
+    public static readonly string PcFolder = Register("PcFolder", "");
+
     // The discs' fingerprints worked out, by what they were worked out of (an image's path, length and write time, a folder's files'), the
     // newest last: hashing a disc takes a while
     public static readonly string Fingerprints = Register("Fingerprints", new Dictionary<string, string>());

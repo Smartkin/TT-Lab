@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using Newtonsoft.Json.Linq;
+using TT_Lab.Assets;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Pc.Packaging;
 
@@ -55,6 +56,9 @@ internal sealed class PcPackage : IDisposable
     public required IReadOnlyList<string> Problems { get; init; }
 
     public required IReadOnlyList<string> Warnings { get; init; }
+
+    // The assets of types the port has no format for, only plugins have such: the package is without them
+    public required IReadOnlyList<IAsset> Unknown { get; init; }
 
     public Content IndexContent => Entries[PcFormat.IndexEntry];
 
