@@ -1,5 +1,6 @@
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData.Code;
+using TT_Lab.AssetData.Instance;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Graphics;
@@ -124,6 +125,92 @@ public sealed class VersionTests : IDisposable
         Assert.Equal("GameObject/CRAB_earth_hub.json", (string?)package.Json("GameObject/NEST_earth_hub.json")["ObjectSlots"]![0]);
         Assert.Equal("GameObject/ROCK.json", (string?)package.Table("earth/hub")["Objects"]!["18"]);
         Assert.Equal(5, package.Paths(PcKinds.GameObject).Count());
+    }
+
+    // Two levels where a circle of objects is another, the same in both
+    [Fact]
+    public void TheSameCircleOfObjectsInTwoLevelsIsOne()
+    {
+        var (crab, _, material, _) = AddCrab();
+        var nest = _project.AddObject("NEST", 0x11, data => data.ObjectSlots.Add(crab.URI));
+        ((IAsset)crab).GetData<GameObjectData>().ObjectSlots.Add(nest.URI);
+        _project.Place(Beach, crab);
+        _project.Place(Hub, crab, "Instance 1");
+        _project.Place(Pier, nest, "Instance 2");
+        var gold = PackagedProject.LinkTo(_project.AddTexture("Gold", 0x99, 0xFFFFFF00));
+        _project.SetOwn(Hub, material, "AssetData.Shaders[0].TextureId", gold);
+        _project.SetOwn(Pier, material, "AssetData.Shaders[0].TextureId", gold);
+        var package = _project.Saved();
+        Assert.Equal(["GameObject/CRAB.json", "GameObject/CRAB_earth_beach.json", "GameObject/NEST.json", "GameObject/NEST_earth_beach.json"], package.Paths(PcKinds.GameObject));
+        Assert.Equal("GameObject/NEST.json", (string?)package.Json("GameObject/CRAB.json")["ObjectSlots"]![0]);
+        Assert.Equal("GameObject/NEST_earth_beach.json", (string?)package.Json("GameObject/CRAB_earth_beach.json")["ObjectSlots"]![0]);
+        Assert.Equal("GameObject/CRAB_earth_beach.json", (string?)package.Table("earth/beach")["Objects"]!["16"]);
+        Assert.Equal(("GameObject/CRAB.json", "GameObject/CRAB.json"), ((string?)package.Table("earth/hub")["Objects"]!["16"], (string?)package.Table("earth/pier")["Objects"]!["16"]));
+    }
+
+    // Every object on the way to what's another in a level is another there
+    [Fact]
+    public void AChainOfObjectsIsAnotherWhereItsEndIs()
+    {
+        const int length = 60;
+        var (end, _, material, _) = AddCrab();
+        var chain = new List<GameObject> { end };
+        for (var index = 1; index < length; index++)
+        {
+            var next = chain[^1];
+            chain.Add(_project.AddObject($"LINK {index:00}", 0x100 + (uint)index, data => data.ObjectSlots.Add(next.URI)));
+        }
+
+        _project.Place(Beach, chain[^1]);
+        _project.Place(Pier, chain[^1], "Instance 1");
+        _project.Place(Hub, chain[^1], "Instance 2");
+        _project.SetOwn(Hub, material, "AssetData.Shaders[0].TextureId", PackagedProject.LinkTo(_project.AddTexture("Gold", 0x99, 0xFFFFFF00)));
+        var package = _project.Saved();
+        Assert.Equal(2 * length, package.Paths(PcKinds.GameObject).Count());
+        foreach (var (level, suffix) in new[] { ("earth/beach", ""), ("earth/pier", ""), ("earth/hub", "_earth_hub") })
+        {
+            var path = (string?)package.Table(level)["Objects"]![chain[^1].ID.ToString()];
+            foreach (var asset in chain.AsEnumerable().Reverse())
+            {
+                Assert.Equal($"GameObject/{asset.Name}{suffix}.json", path);
+                path = (string?)package.Json(path!)["ObjectSlots"]!.FirstOrDefault();
+            }
+        }
+    }
+
+    // What an object no level has links is what most levels have
+    [Fact]
+    public void WhatNoLevelHasLinksWhatMostLevelsHave()
+    {
+        var (crab, _, _, _) = AddCrab();
+        _project.AddObject("NEST", 0x11, data => data.ObjectSlots.Add(crab.URI));
+        _project.Place(Beach, crab);
+        _project.Place(Pier, crab, "Instance 1");
+        _project.Place(Hub, crab, "Instance 2");
+        _project.SetOwn(Pier, crab, "AssetData.ExitPointCount", 4);
+        _project.SetOwn(Hub, crab, "AssetData.ExitPointCount", 4);
+        var package = _project.Saved();
+        Assert.Equal(["GameObject/CRAB.json", "GameObject/CRAB_earth_beach.json", "GameObject/NEST.json"], package.Paths(PcKinds.GameObject));
+        Assert.Equal(4, (int)package.Json("GameObject/CRAB.json")["ExitPointCount"]!);
+        Assert.Equal("GameObject/CRAB.json", (string?)package.Json("GameObject/NEST.json")["ObjectSlots"]![0]);
+    }
+
+    // What a level lists of an ID is what everything in it has of the ID, its links lead there too
+    [Fact]
+    public void ALevelsOwnVariantIsWhatItsLinksLeadTo()
+    {
+        var shared = _project.AddSound<SoundEffect>("Step", 0x31);
+        var own = _project.AddSound<SoundEffect>("Step in the hub", 0x31);
+        var crab = _project.AddObject("CRAB", 0x10, data => data.SoundSlots.Add(shared.URI));
+        _project.Place(Beach, crab);
+        _project.Place(Pier, crab, "Instance 1");
+        _project.Place(Hub, crab, "Instance 2");
+        Hub.ItemVersions = [crab.URI, own.URI];
+        var package = _project.Saved();
+        Assert.Equal(("SoundEffect/Step.wav", "SoundEffect/Step in the hub.wav"), ((string?)package.Table("earth/beach")["Sounds"]!["49"], (string?)package.Table("earth/hub")["Sounds"]!["49"]));
+        Assert.Equal("SoundEffect/Step.wav", (string?)package.Json("GameObject/CRAB.json")["SoundSlots"]![0]);
+        Assert.Equal("GameObject/CRAB_earth_hub.json", (string?)package.Table("earth/hub")["Objects"]!["16"]);
+        Assert.Equal("SoundEffect/Step in the hub.wav", (string?)package.Json("GameObject/CRAB_earth_hub.json")["SoundSlots"]![0]);
     }
 
     // A level's own value that changes nothing is no version
@@ -284,6 +371,34 @@ public sealed class VersionTests : IDisposable
         Assert.NotEqual(package.Bytes(beach), package.Bytes(hub));
         Assert.Equal(beach, (string?)package.Json("GameObject/CRAB.json")["BehaviourSlots"]![0]);
         Assert.Equal(hub, (string?)package.Json("GameObject/RAT.json")["BehaviourSlots"]![0]);
+    }
+
+    // The particles are the startup's, whatever a level has of its own of the material they're drawn with
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 5)]
+    public void TheDefaultParticlesAreDrawnWithTheDefaultChunksMaterials(bool isDefaults, int bucket)
+    {
+        var particles = _project.Test.Add(new DefaultParticles { Chunk = _project.Default.AdditionalPath! }, "Default Particles", 8, _project.Global);
+        var textures = Enumerable.Range(0, 4).Select(page => _project.AddTexture($"Page {page}", 0x100 + (uint)page, 0xFF000000 + (uint)page * 0x40)).ToList();
+        var materials = textures.Select((texture, index) => _project.AddMaterial($"Page {index}", 0x200 + (uint)index, texture.URI)).ToList();
+        particles.SetData(new DefaultParticleData(particles)
+        {
+            TextureIDs = textures.Take(3).Select(texture => texture.URI).ToList(), MaterialIDs = materials.Take(3).Select(material => material.URI).ToList(),
+            DecalTextureID = textures[3].URI, DecalMaterialID = materials[3].URI
+        });
+        _project.Default.ChunkResources.Clear();
+        _project.Default.ChunkResources.Add(particles.URI);
+        var model = _project.AddOgi("Puff", 0x5, materials[0].URI);
+        _project.Place(Hub, _project.AddObject("PUFF", 0x10, data => data.ModelSlots.Add(new ModelSlot { Ogi = model.URI })));
+        _project.SetOwn(isDefaults ? _project.Default : Hub, materials[0], "AssetData.RenderBucket", 5);
+        var package = _project.Saved();
+        var drawn = (string?)package.Json("DefaultParticles/Default Particles.json")["MaterialIDs"]![0];
+        Assert.Equal(bucket, (int)package.Json(drawn!)["RenderBucket"]!);
+        Assert.Contains(drawn, package.Table("default")["Materials"]!.Texts());
+        // What the startup has every level has
+        Assert.Equal(["Material/Page 0.json", "Material/Page 1.json", "Material/Page 2.json", "Material/Page 3.json"], package.Paths(PcKinds.Material));
+        Assert.Equal(drawn, package.Model("OGI/Puff.tlm").Materials[0]!["uri"]!.GetValue<string>());
     }
 
     // A level's own rate of a sound is another sound

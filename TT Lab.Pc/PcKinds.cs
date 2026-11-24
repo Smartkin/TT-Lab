@@ -68,17 +68,7 @@ internal static class PcKinds
         [typeof(GameObject)] = GameObject,
         [typeof(CollisionSurface)] = Surface,
         [typeof(InstanceTemplate)] = Template,
-        [typeof(DefaultParticles)] = DefaultParticles,
-        // A default chunk's own, a level chunk's are in its file
-        [typeof(ObjectInstance)] = nameof(ObjectInstance),
-        [typeof(Trigger)] = nameof(Trigger),
-        [typeof(Camera)] = nameof(Camera),
-        [typeof(Position)] = nameof(Position),
-        [typeof(TT_Lab.Assets.Instance.Path)] = nameof(TT_Lab.Assets.Instance.Path),
-        [typeof(AiPosition)] = nameof(AiPosition),
-        [typeof(AiPath)] = nameof(AiPath),
-        [typeof(ChunkLinks)] = nameof(ChunkLinks),
-        [typeof(Particles)] = nameof(Particles)
+        [typeof(DefaultParticles)] = DefaultParticles
     };
 
     // Entries of other contents
@@ -103,8 +93,12 @@ internal static class PcKinds
         [typeof(SaveIcon)] = DiscFile
     };
 
-    // Files of the levels' own
-    private static readonly HashSet<Type> LevelTypes = [typeof(LevelChunk), typeof(Scenery)];
+    // Files of the levels' own and what's in them
+    private static readonly HashSet<Type> LevelTypes =
+    [
+        typeof(LevelChunk), typeof(Scenery), typeof(ObjectInstance), typeof(Trigger), typeof(Camera), typeof(Position), typeof(TT_Lab.Assets.Instance.Path), typeof(AiPosition), typeof(AiPath),
+        typeof(ChunkLinks), typeof(Particles)
+    ];
 
     // What has nothing of its own: TT Lab's bookkeeping, and what a model or a scenery is made of, which is in the file of what it's part of
     private static readonly HashSet<Type> NeverMade =

@@ -76,8 +76,7 @@ public sealed class ModsFolderTests : IDisposable
         Assert.Equal("The conversion into the folder didn't finish: convert the game again", WhyNot());
     }
 
-    [Fact]
-    public async Task AConvertedProjectTakesNoMods()
+    private async Task ConvertProjectAsync(bool assets = true)
     {
         using var project = new TestProject(legacy: false);
         project.Project.RecordRelease(TestMod.Ps2Pal);
@@ -89,7 +88,32 @@ public sealed class ModsFolderTests : IDisposable
             project.Project.WriteProjectFile();
         }
 
-        Assert.True((await new GameConverter(project.Manager).RunAsync(Request(project.Project.ProjectPath))).Succeeded);
+        await new GameConverter(project.Manager).RunAsync(Request(project.Project.ProjectPath, assets));
+    }
+
+    [Fact]
+    public async Task AConvertedProjectTakesNoMods()
+    {
+        await ConvertProjectAsync();
         Assert.Equal("The folder's game was converted from the TT Lab project Test, mods go over the game itself: convert the game's disc", WhyNot());
+    }
+
+    // The package is what it was made of, whatever the folder's last conversion made the rest of
+    [Fact]
+    public async Task AConvertedProjectWithTheDiscsMusicTakesNoMods()
+    {
+        using var release = FakeRelease.Make();
+        await ConvertProjectAsync();
+        await new GameConverter().RunAsync(Request(release.Folder, assets: false));
+        Assert.Equal("The folder's game was converted from the TT Lab project Test, mods go over the game itself: convert the game's disc", WhyNot());
+    }
+
+    [Fact]
+    public async Task AConvertedGameWithAProjectsMusicTakesMods()
+    {
+        using var release = FakeRelease.Make();
+        Assert.True((await new GameConverter().RunAsync(Request(release.Folder))).Succeeded);
+        await ConvertProjectAsync(assets: false);
+        Assert.Null(WhyNot());
     }
 }

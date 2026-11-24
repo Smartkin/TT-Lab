@@ -78,7 +78,7 @@ internal sealed class PackagedProject : IDisposable
     }
 
     // The package of the project as it's saved
-    public PcPackage Make(PackageBase? over = null, JObject? tables = null, bool isUsers = false)
+    public PcPackage Make(PackageBase? over = null, JObject? tables = null)
     {
         using var gate = new MemoryGate(8L << 30);
         using var ids = ModIds.Remap(Project, GamePlatform.PS2).Use();
@@ -89,8 +89,7 @@ internal sealed class PackagedProject : IDisposable
             SpoolFile = Path.Combine(_folder, $"{_packages.Count}.spool"),
             ReleaseId = "ps2-pal-1.01",
             Tables = tables,
-            Base = over,
-            IsUsersProject = isUsers
+            Base = over
         }, gate);
         _packages.Add(package);
         return package;
@@ -172,24 +171,28 @@ internal sealed class PackagedProject : IDisposable
         return gameObject;
     }
 
-    public T AddSound<T>(string name, uint id, string? folder = null) where T : SoundEffect, new()
+    // A sound of its name and language's own samples, or of the one given
+    public T AddSound<T>(string name, uint id, Package? package = null, byte? sample = null) where T : SoundEffect, new()
     {
-        var sound = Test.Add(new T { LoopStart = 28, LoopEnd = 196 }, name, id, Ps2);
-        var wave = Path.Combine(_folder, $"{typeof(T).Name}{name}.wav");
+        var sound = Test.Add(new T { LoopStart = 28, LoopEnd = 196 }, name, id, package ?? Ps2);
+        SetSamples(sound, sample ?? (byte)(typeof(T).Name.Sum(character => character) & 0xFF), sample ?? (byte)name.Length);
+        return sound;
+    }
+
+    public void SetSamples(SoundEffect sound, params byte[] samples)
+    {
         Directory.CreateDirectory(_folder);
+        var wave = Path.Combine(_folder, $"{Guid.NewGuid():N}.wav");
         short channels = 1;
         uint rate = 22050;
-        // A sample of each language's own, so no two are the same sound
         var pcm = new byte[280 * 2];
-        pcm[0] = (byte)(typeof(T).Name.Sum(character => character) & 0xFF);
-        pcm[1] = (byte)name.Length;
+        samples.CopyTo(pcm, 0);
         using (var writer = new BinaryWriter(File.Create(wave)))
         {
             Riff.SaveRiff(writer, pcm, ref channels, ref rate);
         }
 
         sound.SetData(new SoundEffectData(sound, wave));
-        return sound;
     }
 
     // A picture's part: a texture of the pixels (ARGB, the way up the game keeps it) and the material it's drawn with

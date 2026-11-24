@@ -39,6 +39,47 @@ public sealed class PackageFileTests : IDisposable
         Assert.Equal(0u, Crc32.Of([]));
     }
 
+    // What isn't whole isn't a package
+    [Fact]
+    public void AFileThatCantBeFinishedIsTakenOut()
+    {
+        using var store = NewStore();
+        var file = Path.Combine(_root, "Resources.zip");
+        var missing = ContentStore.ContentOf([1, 2, 3]);
+        Assert.Throws<InvalidOperationException>(() => ResourceZip.Write(file, store, [new("a.bin", store.Add([4, 5, 6], false)), new("b.bin", missing)]));
+        Assert.False(File.Exists(file));
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+        Assert.Throws<OperationCanceledException>(() => ResourceZip.Write(file, store, [new("a.bin", store.Add([4, 5, 6], false))], cancel.Token));
+        Assert.False(File.Exists(file));
+    }
+
+    // What's of the name can't be in the way: the package isn't written and it's left alone
+    [Fact]
+    public void AFolderWhereTheFileWouldBeStays()
+    {
+        using var store = NewStore();
+        var file = Path.Combine(_root, "Resources.zip");
+        Directory.CreateDirectory(Path.Combine(file, "mine"));
+        Assert.ThrowsAny<Exception>(() => ResourceZip.Write(file, store, [new("a.bin", store.Add([4, 5, 6], false))]));
+        Assert.True(Directory.Exists(Path.Combine(file, "mine")));
+    }
+
+    // The store's file taken out already is nothing that fails
+    [Fact]
+    public void AStoreWithoutItsFileIsLetGoOf()
+    {
+        var store = NewStore();
+        if (!OperatingSystem.IsWindows())
+        {
+            File.Delete(Path.Combine(_root, "spool"));
+            Directory.CreateDirectory(Path.Combine(_root, "spool"));
+        }
+
+        store.Add(Random(1, 100000), true);
+        store.Dispose();
+    }
+
     [Fact]
     public void AnyZipReaderReadsIt()
     {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData.Global;
@@ -31,7 +32,7 @@ internal static class PictureDocuments
     public static HashSet<LabURI> PartsOf(IAsset asset)
     {
         var parts = new HashSet<LabURI>();
-        foreach (var ptc in PtcsOf(asset))
+        foreach (var ptc in PtcsOf(asset).Where(AssetManager.Get().DoesAssetExist))
         {
             var data = AssetManager.Get().GetAssetData<PTCData>(ptc);
             parts.UnionWith([ptc, data.TextureID, data.MaterialID]);
@@ -44,6 +45,7 @@ internal static class PictureDocuments
     // The document of an asset whose PNG is at the path. link gives what a link to anything but the picture itself is written as
     public static Document Of(IAsset asset, string picture, Func<LabURI, JToken> link, Action<string> warn)
     {
+        CheckParts(asset);
         var (json, pixels) = asset switch
         {
             PSM => Psm(asset),
@@ -57,15 +59,30 @@ internal static class PictureDocuments
         return new Document(json, TextureData.EncodePng(pixels.Pixels, pixels.Width, pixels.Height));
     }
 
-    private static List<LabURI> PtcsOf(IAsset asset)
+    private static IReadOnlyList<LabURI> PtcsOf(IAsset asset) => asset switch
     {
-        var ptcs = asset switch
+        PSM => asset.GetData<PSMData>().PTCs,
+        Font => asset.GetData<FontData>().FontPages,
+        _ => [asset.URI]
+    };
+
+    // A picture is made of all its parts or not at all
+    private static void CheckParts(IAsset asset)
+    {
+        var assets = AssetManager.Get();
+        foreach (var ptc in PtcsOf(asset))
         {
-            PSM => asset.GetData<PSMData>().PTCs,
-            Font => asset.GetData<FontData>().FontPages,
-            _ => [asset.URI]
-        };
-        return ptcs.Where(AssetManager.Get().DoesAssetExist).ToList();
+            if (!assets.DoesAssetExist(ptc))
+            {
+                throw new InvalidDataException($"its part {ptc} isn't in the project");
+            }
+
+            var texture = assets.GetAssetData<PTCData>(ptc).TextureID;
+            if (!assets.DoesAssetExist(texture) || !assets.GetAssetData<TextureData>(texture).HasPixels)
+            {
+                throw new InvalidDataException($"its part {ptc} has no picture");
+            }
+        }
     }
 
     private static (JObject Json, Part Pixels) Psm(IAsset asset)

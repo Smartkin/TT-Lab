@@ -274,8 +274,11 @@ public sealed class PackageContentTests : IDisposable
             file.Save(ogi.FullDataPath);
         }
 
-        Assert.Contains(_project.Make(isUsers: true).Warnings, warning => warning.Contains(ogi.URI));
-        Assert.DoesNotContain(_project.Make().Warnings, warning => warning.Contains(ogi.URI));
+        var package = _project.Make();
+        Assert.Contains(package.Warnings, warning => warning.Contains(ogi.URI));
+        Assert.Equal(ogi, Assert.Single(package.Untaken));
+        // What's Blender's isn't the port's
+        Assert.False(package.Model("OGI/Crab.tlm").Json.ContainsKey("exported_by"));
     }
 
     [Fact]

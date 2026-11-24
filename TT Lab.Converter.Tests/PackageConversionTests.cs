@@ -118,6 +118,7 @@ public sealed class PackageConversionTests : IDisposable
         // What a mod package says it's made over
         Assert.Equal(ContentStore.ContentOf(TestOutput.Entry(Output, PcFormat.IndexEntry)).Hash, (string?)manifest["Package"]!["Index"]);
         Assert.Equal(PackageBase.Read(TestOutput.Package(Output)).IndexHash, (string?)manifest["Package"]!["Index"]);
+        Assert.True(JToken.DeepEquals(manifest["Source"], manifest["Package"]!["Source"]));
         Assert.Equal(1, (int?)manifest["Counts"]!["GameObject"]);
         Assert.Equal(2, (int?)manifest["Counts"]!["Level"]);
     }
@@ -204,6 +205,30 @@ public sealed class PackageConversionTests : IDisposable
         Assert.Equal(JTokenType.Null, Manifest["Package"]!.Type);
         Assert.True(Directory.Exists(Path.Combine(TestOutput.Package(Output), "mine")));
         Assert.Empty(Directory.GetFiles(Output, "*spool*"));
+    }
+
+    // A file of the name the contents are kept in isn't the converter's to delete
+    [Fact]
+    public async Task AFileWhereTheContentsWouldBeFailsTheStepAndStays()
+    {
+        await ConvertedAsync();
+        var file = Path.Combine(Output, OutputFolder.SpoolFile);
+        await File.WriteAllTextAsync(file, "mine");
+        var result = await ConvertAsync();
+        Assert.Equal(StepState.Failed, result.Steps.Single(step => step.Name == OutputState.AssetsStep).State);
+        Assert.Equal("mine", await File.ReadAllTextAsync(file));
+        Assert.DoesNotContain(OutputFolder.SpoolFile, Manifest["Folders"]!.Values<string>());
+        Assert.Equal(JTokenType.Null, Manifest["Package"]!.Type);
+    }
+
+    [Fact]
+    public async Task AFolderWhereTheContentsWouldBeFailsTheStepAndStays()
+    {
+        await ConvertedAsync();
+        Directory.CreateDirectory(Path.Combine(Output, OutputFolder.SpoolFile, "mine"));
+        var result = await ConvertAsync();
+        Assert.Equal(StepState.Failed, result.Steps.Single(step => step.Name == OutputState.AssetsStep).State);
+        Assert.True(Directory.Exists(Path.Combine(Output, OutputFolder.SpoolFile, "mine")));
     }
 
     [Fact]

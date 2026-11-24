@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
+using TT_Lab.AssetData.Instance;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Instance;
 using TT_Lab.Pc.Documents;
@@ -17,6 +18,17 @@ internal static class LevelDocuments
 
     // Whether the asset is in a level's file rather than an entry of its own
     public static bool IsElement(IAsset asset) => IsLayoutKind(asset) || asset is ChunkLinks or Particles && asset is not DefaultParticles;
+
+    // Whether there's something of the level's own: links without any and particles without any are nothing
+    public static bool HasElements(IEnumerable<IAsset> resources)
+    {
+        return resources.Any(resource => IsLayoutKind(resource) || resource is ChunkLinks && resource.GetData<ChunkLinksData>().Links.Count > 0 || HasParticles(resource));
+    }
+
+    private static bool HasParticles(IAsset resource)
+    {
+        return resource.GetType() == typeof(Particles) && resource.GetData<ParticleData>() is var particles && particles.ParticleSystems.Count + particles.ParticleInstances.Count > 0;
+    }
 
     private static bool IsLayoutKind(IAsset asset) => LayoutKinds.Contains(asset.GetType());
 

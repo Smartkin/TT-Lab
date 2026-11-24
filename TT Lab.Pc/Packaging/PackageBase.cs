@@ -10,7 +10,7 @@ using Newtonsoft.Json.Linq;
 namespace TT_Lab.Pc.Packaging;
 
 // A package that's already there and what another is made over: what its index says, which entry every asset has in it and what each holds
-internal sealed class PackageBase
+internal sealed class PackageBase : IBasePaths
 {
     private readonly Dictionary<string, PackageIndex.Entry> _entries;
     private readonly Dictionary<(string Uri, string? Level), string> _paths = new();

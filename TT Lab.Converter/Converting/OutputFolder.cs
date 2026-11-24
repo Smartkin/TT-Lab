@@ -207,16 +207,26 @@ internal sealed class OutputFolder(string root)
         }
     }
 
-    // Takes out a file that was only there for the conversion
+    // Takes out a file that was only there for the conversion and that it made. One that can't go stays recorded, the next run takes it out
     public void Release(string relative)
     {
-        File.Delete(FullPath(relative));
-        lock (_markLock)
+        if (!_claimed.ContainsKey(relative))
         {
-            if (_claimed.TryRemove(relative, out _))
+            return;
+        }
+
+        try
+        {
+            File.Delete(FullPath(relative));
+            lock (_markLock)
             {
+                _claimed.TryRemove(relative, out _);
                 WriteMark();
             }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Log.WriteLine($"{FullPath(relative)} couldn't be deleted: {exception.Message}", Log.LogType.Warning);
         }
     }
 

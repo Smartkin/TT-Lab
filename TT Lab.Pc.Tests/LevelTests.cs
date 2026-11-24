@@ -120,6 +120,33 @@ public sealed class LevelTests : IDisposable
         Assert.Empty(package.Table("earth/beach")["CodeMeshes"]!);
     }
 
+    // The game's default chunk has no elements. A project's can, and a build writes them
+    [Fact]
+    public void TheDefaultChunksElementsAreInItsFile()
+    {
+        var chunk = _project.Default;
+        var position = _project.Test.Add(new Position { Chunk = chunk.AdditionalPath!, LayoutID = 0 }, "Position 0", 0, _project.Global);
+        position.SetData(new PositionData(position));
+        var crab = _project.AddObject("CRAB", 0x10, package: _project.Global);
+        var instance = _project.Test.Add(new ObjectInstance { Chunk = chunk.AdditionalPath!, LayoutID = 0 }, "Instance 0", 0, _project.Global);
+        instance.SetData(new ObjectInstanceData(instance) { ObjectId = crab.URI, Positions = [position.URI] });
+        chunk.ChunkResources.AddRange([position.URI, instance.URI]);
+        var package = _project.Saved();
+        var element = package.Level("default")["Layouts"]![0]!["ObjectInstance"]![0]!;
+        Assert.Equal("GameObject/CRAB.json", (string?)element["Data"]!["ObjectId"]);
+        Assert.Equal((0, 0), ((int)element["Data"]!["Positions"]![0]!["Layout"]!, (int)element["Data"]!["Positions"]![0]!["ID"]!));
+        Assert.DoesNotContain(package.Entries.Keys, path => path.Contains("Position") || path.Contains("Instance 0"));
+        Assert.Empty(package.Table("default")["Other"]!);
+    }
+
+    [Fact]
+    public void AnElementListedTwiceIsThereOnce()
+    {
+        var instance = _project.Place(Beach, _project.AddObject("CRAB", 0x10));
+        Beach.ChunkResources.Add(instance.URI);
+        Assert.Single(_project.Saved().Level("earth/beach")["Layouts"]![0]!["ObjectInstance"]!);
+    }
+
     // The same sound in the languages it's spoken in: an entry each, one link
     [Fact]
     public void ASpokenSoundHasAPathPerLanguageAndOneLink()

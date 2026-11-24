@@ -74,6 +74,10 @@ internal sealed record StepResult(string Name, StepState State, string Message, 
 // What the source was: a disc of a release or a project
 internal sealed record SourceSummary(string Kind, string? ReleaseId, string? ReleaseName, string? ProjectName);
 
+// The package a conversion wrote: the hash of its index, what a mod package says it's made over, and what it was made of, which a later run that left the
+// assets out doesn't change
+internal sealed record PackageState(string Index, SourceSummary Source);
+
 internal sealed record ConvertResult(string Output, SourceSummary Source, IReadOnlyList<StepResult> Steps, TimeSpan Elapsed)
 {
     public bool Succeeded => Steps.All(step => step.State != StepState.Failed);

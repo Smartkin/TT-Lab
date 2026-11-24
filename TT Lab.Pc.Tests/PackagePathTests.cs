@@ -200,16 +200,44 @@ public sealed class PackagePathTests
     [InlineData("res://PS2/../../Outside")]
     [InlineData("res://PS2/./Here")]
     [InlineData("res://../Outside")]
-    [InlineData("res://PS2/a\\..\\b")]
+    [InlineData("res://PS2/.. /Outside")]
     public void AUriCantLeadOutOfThePackage(string uri)
     {
+        Assert.NotNull(EntryNames.WhyNotPath(uri));
         Assert.Throws<InvalidOperationException>(() => EntryNames.PathOf(uri));
     }
 
-    [Fact]
-    public void AUriIsItsPath()
+    // Windows can't have files of some names, and what's a separator there is a letter of a name elsewhere
+    [Theory]
+    [InlineData("res://MyMod/levels/earth/cave/Material/Rock", "MyMod/levels/earth/cave/Material/Rock")]
+    [InlineData("res://P//Name", "P/Name")]
+    [InlineData("res://P/Door: locked", "P/Door_ locked")]
+    [InlineData("res://P/a\\..\\b", "P/a_.._b")]
+    [InlineData("res://P/What?*<>|\"\t", "P/What_______")]
+    [InlineData("res://P/Dot./Name ", "P/Dot_/Name_")]
+    [InlineData("res://P/con/aux.txt", "P/con_/aux_.txt")]
+    [InlineData("res://P/console", "P/console")]
+    public void AUriIsItsPath(string uri, string path)
     {
-        Assert.Equal("MyMod/levels/earth/cave/Material/Rock", EntryNames.PathOf("res://MyMod/levels/earth/cave/Material/Rock"));
-        Assert.Equal("P/Name", EntryNames.PathOf("res://P//Name"));
+        Assert.Null(EntryNames.WhyNotPath(uri));
+        Assert.Equal(path, EntryNames.PathOf(uri));
+        Assert.True(path.Split('/').All(EntryNames.IsPlain));
+    }
+
+    [Fact]
+    public void ALanguagesFolderIsTheLastOne()
+    {
+        Assert.Equal("SoundEffect/French/Hello.wav", EntryNames.WithLanguage("SoundEffect/{language}/Hello.wav", "French"));
+        Assert.Equal("French/{language}/Hello.wav", EntryNames.WithoutLanguage("French/French/Hello.wav", "French"));
+        Assert.Null(EntryNames.WithoutLanguage("French/Hello/Hello.wav", "French"));
+        Assert.Null(EntryNames.WithoutLanguage("Hello.wav", "French"));
+    }
+
+    [Fact]
+    public void APathIsTakenWhateverItsCase()
+    {
+        var book = new PathBook(null);
+        Assert.Null(book.Take("Language/Code/English.txt"));
+        Assert.Equal("Language/Code/English.txt", book.Take("language/code/english.txt"));
     }
 }

@@ -32,13 +32,12 @@ internal static class ModelDocuments
 
         for (var index = 0; index < file.Materials.Count; index++)
         {
-            if (file.Materials[index] is JsonObject material && material[UriKey] is JsonValue uri)
-            {
-                var path = pathOf(uri.GetValue<string>());
-                file.Materials[index] = new JsonObject { [UriKey] = path, [NameKey] = path == null ? null : NameOf(path) };
-            }
+            // One a file of Blender's keeps in itself has no entry
+            var path = file.Materials[index]?[UriKey] is JsonValue uri ? pathOf(uri.GetValue<string>()) : null;
+            file.Materials[index] = new JsonObject { [UriKey] = path, [NameKey] = path == null ? null : NameOf(path) };
         }
 
+        file.Json.Remove(TlmMaterials.ExportedByKey);
         using var stream = new MemoryStream();
         file.WriteTo(stream);
         return stream.ToArray();

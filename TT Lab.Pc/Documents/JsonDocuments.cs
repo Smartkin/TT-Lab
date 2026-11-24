@@ -6,6 +6,7 @@ using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData;
+using TT_Lab.AssetData.Graphics;
 using TT_Lab.Assets;
 
 namespace TT_Lab.Pc.Documents;
@@ -20,6 +21,12 @@ internal static class JsonDocuments
     public static JObject DataOf(IAsset asset)
     {
         var data = JObject.FromObject(asset.GetData<AbstractAssetData>());
+        // What's stored needn't be the shaders' any more, a build writes it of them
+        if (asset.GetData<AbstractAssetData>() is MaterialData material)
+        {
+            data[nameof(MaterialData.ActivatedShaders)] = JToken.FromObject(material.DeriveActivatedShaders());
+        }
+
         LeaveOutEditorValues(data);
         return data;
     }

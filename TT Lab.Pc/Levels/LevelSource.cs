@@ -4,6 +4,7 @@ using System.Linq;
 using Newtonsoft.Json.Linq;
 using TT_Lab.Assets;
 using TT_Lab.Project;
+using TT_Lab.Pc.Packaging;
 using TT_Lab.Project.Build;
 
 namespace TT_Lab.Pc;
@@ -12,21 +13,41 @@ namespace TT_Lab.Pc;
 // its scenery's parts
 internal sealed class LevelSource
 {
+    private const string DefaultPath = "default";
+
     private readonly HashSet<LabURI> _assets = [];
     private readonly Dictionary<LabURI, string> _versions = [];
+    private readonly Dictionary<(Type Type, uint Id), LabURI> _items;
 
     public LevelSource(LevelChunk chunk)
     {
         Chunk = chunk;
         IsDefault = chunk.IsGlobalDefaultChunk;
-        // The chunk's path has the separators of the system its project was made on
-        Path = IsDefault ? "default" : string.Join('/', chunk.AdditionalPath!.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries).Skip(1));
+        Path = IsDefault ? DefaultPath : string.Join('/', FoldersOf(chunk));
+        var assets = AssetManager.Get();
+        _items = chunk.ItemVersions.Where(assets.DoesAssetExist).Select(assets.GetAsset).GroupBy(asset => (asset.GetType(), asset.ID))
+            .ToDictionary(group => group.Key, group => group.First().URI);
         foreach (var @override in chunk.Overrides.Where(@override => @override.Values.Count > 0 && AssetManager.Get().DoesAssetExist(@override.Asset)))
         {
             Values[@override.Asset] = @override.Values;
             _versions[@override.Asset] = Path;
         }
     }
+
+    // Why the chunk can't be a level, none when it can: its path is its file's
+    public static string? WhyNotLevel(LevelChunk chunk)
+    {
+        if (chunk.IsGlobalDefaultChunk)
+        {
+            return null;
+        }
+
+        var folders = FoldersOf(chunk);
+        return folders.Length == 0 ? "it isn't in a levels folder, where the game's levels are" : folders.All(EntryNames.IsPlain) ? null : $"{chunk.AdditionalPath} can't be a level's path";
+    }
+
+    // The chunk's path has the separators of the system its project was made on
+    private static string[] FoldersOf(LevelChunk chunk) => (chunk.AdditionalPath ?? string.Empty).Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries).Skip(1).ToArray();
 
     public LevelChunk Chunk { get; }
 
@@ -41,6 +62,9 @@ internal sealed class LevelSource
 
     // What a build puts into the chunk, none while it isn't listed (it failed)
     public ChunkListing? Listing { get; private set; }
+
+    // That and its sky
+    public IReadOnlyCollection<LabURI> Assets => _assets;
 
     // What the level's models and scenery draw with, by URIs
     public HashSet<string> Materials { get; } = new(StringComparer.Ordinal);
@@ -62,6 +86,9 @@ internal sealed class LevelSource
             _assets.Add(Chunk.Skydome);
         }
     }
+
+    // What the level has in place of the asset: what it lists of the type and ID (its own variant of it), else the asset itself
+    public LabURI ItemOf(IAsset asset) => _items.GetValueOrDefault((asset.GetType(), asset.ID), asset.URI);
 
     // Whether a build puts the asset into the chunk
     public bool Has(LabURI uri) => _assets.Contains(uri);

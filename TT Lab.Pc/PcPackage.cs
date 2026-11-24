@@ -28,9 +28,6 @@ internal sealed record PcPackageSource
 
     // The package this one goes over: what it has keeps its paths
     public PackageBase? Base { get; init; }
-
-    // Whether the models can be files another program wrote that TT Lab hasn't read yet, which is told
-    public bool IsUsersProject { get; init; }
 }
 
 // How a package's making goes: what it's doing and how far it got (0 to 1)
@@ -59,6 +56,9 @@ internal sealed class PcPackage : IDisposable
 
     // The assets of types the port has no format for, only plugins have such: the package is without them
     public required IReadOnlyList<IAsset> Unknown { get; init; }
+
+    // The models that are files the Blender add-on wrote that TT Lab hasn't read yet: what they're drawn with isn't all there
+    public required IReadOnlyList<IAsset> Untaken { get; init; }
 
     public Content IndexContent => Entries[PcFormat.IndexEntry];
 

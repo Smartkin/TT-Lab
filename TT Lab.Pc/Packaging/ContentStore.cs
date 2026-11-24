@@ -18,14 +18,13 @@ internal sealed class ContentStore : IDisposable
     private readonly object _lock = new();
     private readonly Dictionary<string, Stored> _contents = new(StringComparer.Ordinal);
     private readonly FileStream _spool;
-    private readonly string _spoolFile;
     private long _end;
 
     public ContentStore(string spoolFile)
     {
-        _spoolFile = spoolFile;
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(spoolFile))!);
-        _spool = new FileStream(spoolFile, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.None);
+        // Nothing buffered, so closing it has nothing to write that could fail
+        _spool = new FileStream(spoolFile, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
     }
 
     public static Content ContentOf(ReadOnlySpan<byte> bytes) => new(Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), bytes.Length);
@@ -119,7 +118,7 @@ internal sealed class ContentStore : IDisposable
 
             if (read == 0)
             {
-                throw new EndOfStreamException($"{_spoolFile} is shorter than it was written");
+                throw new EndOfStreamException($"{_spool.Name} is shorter than it was written");
             }
 
             target.Write(buffer, 0, read);
@@ -139,9 +138,5 @@ internal sealed class ContentStore : IDisposable
         return output.Length < bytes.Length ? output.ToArray() : null;
     }
 
-    public void Dispose()
-    {
-        _spool.Dispose();
-        File.Delete(_spoolFile);
-    }
+    public void Dispose() => _spool.Dispose();
 }

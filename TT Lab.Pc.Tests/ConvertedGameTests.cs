@@ -76,7 +76,9 @@ public sealed class ConvertedGameTests : IDisposable
     [InlineData("{ \"Format\": 2, \"Converter\": \"2.0.0\", \"Source\": \"disc\", \"Steps\": {} }")]
     [InlineData("{ \"Format\": \"two\", \"Converter\": \"2.0.0\", \"Source\": {}, \"Steps\": {} }")]
     [InlineData("{ \"Format\": null, \"Converter\": \"2.0.0\", \"Source\": {}, \"Steps\": {} }")]
-    [InlineData("{ \"Format\": 2, \"Converter\": \"2.0.0\", \"Source\": { \"Kind\": {} }, \"Steps\": {} }")]
+    [InlineData("{ \"Format\": 2, \"Converter\": \"2.0.0\", \"Source\": {}, \"Steps\": { \"Assets\": { \"State\": \"Done\" } } }")]
+    [InlineData("{ \"Format\": 2, \"Converter\": \"2.0.0\", \"Source\": {}, \"Steps\": { \"Assets\": { \"State\": \"Done\" } }, \"Package\": { \"Index\": \"0\" } }")]
+    [InlineData("{ \"Format\": 2, \"Converter\": \"2.0.0\", \"Source\": {}, \"Steps\": { \"Assets\": { \"State\": \"Done\" } }, \"Package\": { \"Source\": { \"Kind\": {} } } }")]
     [InlineData("{ \"Format\": 2, \"Converter\": \"2.0.0\", \"Source\": { \"Kind\": \"disc\" }, \"Steps\": { \"Assets\": { \"State\": [] } } }")]
     public void AManifestOfSomethingElse(string text)
     {
@@ -106,6 +108,17 @@ public sealed class ConvertedGameTests : IDisposable
     public void AConvertedProject()
     {
         Assert.Equal("The folder's game was converted from the TT Lab project Crabs, mods go over the game itself: convert the game's disc", WhyNot(manifest =>
+        {
+            manifest["Package"]!["Source"]!["Kind"] = "project";
+            manifest["Package"]!["Source"]!["Project"] = "Crabs";
+        }));
+    }
+
+    // The folder's last conversion made something else, the package stays what it was made of
+    [Fact]
+    public void AConvertedGameWhoseMusicIsAProjects()
+    {
+        Assert.Null(WhyNot(manifest =>
         {
             manifest["Source"]!["Kind"] = "project";
             manifest["Source"]!["Project"] = "Crabs";
@@ -183,7 +196,13 @@ public sealed class ConvertedGameTests : IDisposable
     [Fact]
     public void AManifestThatNamesNoPackage()
     {
-        Assert.Equal("The folder's Resources.zip isn't the one its manifest.json tells of: convert the game again", WhyNot(manifest => manifest["Package"] = null));
+        Assert.Equal("The folder's manifest.json isn't a converted game's: choose the folder the game was converted into", WhyNot(manifest => manifest["Package"] = null));
+    }
+
+    [Fact]
+    public void AManifestThatDoesntSayWhichPackage()
+    {
+        Assert.Equal("The folder's Resources.zip isn't the one its manifest.json tells of: convert the game again", WhyNot(manifest => ((JObject)manifest["Package"]!).Remove("Index")));
     }
 
     [Fact]

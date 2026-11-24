@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using TT_Lab.Assets.Factory;
 using TT_Lab.Mods.Install;
 using TT_Lab.Pc;
 using TT_Lab.Project;
-using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
 namespace TT_Lab.Converter.Converting;
 
@@ -15,12 +15,12 @@ internal static class PackageStep
     public sealed record Result(StepResult Step, IReadOnlyDictionary<string, int> Counts, IReadOnlyList<string> Warnings, string? IndexHash);
 
     // A step of its own that fails alone: the others run whatever keeps the package from being made
-    public static Result Run(ConvertSource source, OutputFolder output, MemoryGate gate, IProgress<ConvertProgress>? progress, CancellationToken cancel)
+    public static Result Run(ConvertSource source, ITwinItemFactory factory, OutputFolder output, MemoryGate gate, IProgress<ConvertProgress>? progress, CancellationToken cancel)
     {
         var warnings = new List<string>();
         try
         {
-            return Make(source, output, warnings, gate, progress, cancel);
+            return Make(source, factory, output, warnings, gate, progress, cancel);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -34,19 +34,20 @@ internal static class PackageStep
         }
     }
 
-    private static Result Make(ConvertSource source, OutputFolder output, List<string> warnings, MemoryGate gate, IProgress<ConvertProgress>? progress, CancellationToken cancel)
+    private static Result Make(ConvertSource source, ITwinItemFactory factory, OutputFolder output, List<string> warnings, MemoryGate gate, IProgress<ConvertProgress>? progress,
+        CancellationToken cancel)
     {
         var tables = GameBinary.TablesOf(source.DiscFolder, warnings);
         var request = new PcPackageSource
         {
             Project = source.Project,
-            Factory = source.Project.CreateFactory(GamePlatform.PS2),
+            Factory = factory,
             SpoolFile = output.PathToWrite(OutputFolder.SpoolFile),
             ReleaseId = source.Summary.ReleaseId,
-            Tables = tables,
-            IsUsersProject = source.Summary.Kind == "project"
+            Tables = tables
         };
-        using var package = PcPackager.Make(request, gate, new InlineProgress<PcProgress>(step => progress?.Report(new ConvertProgress(ConvertStep.Assets, step.Message, step.Fraction))), cancel);
+        var steps = new InlineProgress<PcProgress>(step => progress?.Report(new ConvertProgress(ConvertStep.Assets, step.Message, step.Fraction)));
+        using var package = PcPackager.Make(request, gate, steps, cancel);
         foreach (var (level, content) in package.Levels)
         {
             cancel.ThrowIfCancellationRequested();

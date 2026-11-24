@@ -27,8 +27,7 @@ internal sealed record OutputState
     // The format its files are in, another converter's can be another
     public int Format { get; init; } = GameConverter.Format;
 
-    // The hash of the package's index, what a mod package says it's made over, none without a package
-    public string? Package { get; init; }
+    public PackageState? Package { get; init; }
 
     public IReadOnlyDictionary<string, int> Counts { get; init; } = new Dictionary<string, int>();
 
@@ -113,11 +112,9 @@ internal sealed record OutputState
         {
             return new OutputState
             {
-                Source = json[nameof(Source)] is JObject source
-                    ? new SourceSummary((string?)source["Kind"] ?? string.Empty, (string?)source["ReleaseId"], (string?)source["ReleaseName"], (string?)source["Project"])
-                    : null,
+                Source = json[nameof(Source)] is JObject source ? ParseSource(source) : null,
                 Format = (int?)json[nameof(Format)] ?? 0,
-                Package = json[nameof(Package)] is JObject package ? (string?)package["Index"] : null,
+                Package = json[nameof(Package)] is JObject package ? ParsePackage(package) : null,
                 Steps = ParseSteps(json[nameof(Steps)]),
                 Counts = json[nameof(Counts)] is JObject counts ? counts.Properties().ToDictionary(count => count.Name, count => (int)count.Value) : new Dictionary<string, int>(),
                 Languages = json[nameof(Languages)] is { } languages ? Strings(languages) : [],
@@ -135,6 +132,16 @@ internal sealed record OutputState
     private static ConvertException Untrusted(string folder, string file, string why)
     {
         return new ConvertException($"{folder} can't take a conversion: its {file} can't be trusted ({why}), so what's a conversion's in it can't be told. Nothing was deleted, give another folder");
+    }
+
+    private static SourceSummary ParseSource(JObject source)
+    {
+        return new SourceSummary((string?)source["Kind"] ?? string.Empty, (string?)source["ReleaseId"], (string?)source["ReleaseName"], (string?)source["Project"]);
+    }
+
+    private static PackageState? ParsePackage(JObject package)
+    {
+        return (string?)package["Index"] is { } index && package[nameof(Source)] is JObject source ? new PackageState(index, ParseSource(source)) : null;
     }
 
     private static List<StepResult> ParseSteps(JToken? token)
@@ -221,7 +228,7 @@ internal sealed record OutputState
             [nameof(Format)] = GameConverter.Format,
             ["Converter"] = $"{version.Major}.{version.Minor}.{version.Build}",
             [nameof(Source)] = Source == null ? null : SourceToJson(Source),
-            [nameof(Package)] = Package == null ? null : new JObject { ["File"] = PcFormat.PackageFile, ["Index"] = Package },
+            [nameof(Package)] = Package == null ? null : new JObject { ["File"] = PcFormat.PackageFile, ["Index"] = Package.Index, [nameof(Source)] = SourceToJson(Package.Source) },
             [nameof(Languages)] = new JArray(Languages.Cast<object>().ToArray()),
             [nameof(Counts)] = new JObject(Counts.OrderBy(count => count.Key, StringComparer.Ordinal).Select(count => new JProperty(count.Key, count.Value))),
             [nameof(Steps)] = new JObject(Steps.Select(step => new JProperty(step.Name, StepToJson(step)))),

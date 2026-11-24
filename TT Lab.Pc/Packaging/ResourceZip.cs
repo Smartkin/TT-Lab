@@ -29,10 +29,35 @@ internal static class ResourceZip
 
     private readonly record struct Written(byte[] Name, ContentStore.Stored Stored, long Offset);
 
+    // What fails or is stopped partway leaves no part of the file
     public static void Write(string file, ContentStore store, IEnumerable<KeyValuePair<string, Content>> entries, CancellationToken cancel = default)
     {
-        using var stream = new FileStream(file, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20);
-        Write(stream, store, entries, cancel);
+        var stream = new FileStream(file, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20);
+        try
+        {
+            using (stream)
+            {
+                Write(stream, store, entries, cancel);
+            }
+        }
+        catch
+        {
+            Delete(file);
+            throw;
+        }
+    }
+
+    // Takes out a file that isn't wanted whole or in part, which fails nothing
+    public static void Delete(string file)
+    {
+        try
+        {
+            File.Delete(file);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Log.WriteLine($"{file} couldn't be deleted: {exception.Message}", Log.LogType.Warning);
+        }
     }
 
     public static void Write(Stream stream, ContentStore store, IEnumerable<KeyValuePair<string, Content>> entries, CancellationToken cancel = default)

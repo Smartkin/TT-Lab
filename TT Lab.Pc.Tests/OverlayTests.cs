@@ -197,6 +197,62 @@ public sealed class OverlayTests : IDisposable
         Assert.Equal((9, 4), ((int)package.Json("GameObject/CRAB_earth_hub.json")["JointIdCount"]!, (int)package.Json("GameObject/CRAB_earth_hub.json")["ExitPointCount"]!));
     }
 
+    // Objects linking each other in a circle, changed in most levels: the one level where nothing changed has what the base has at its paths
+    [Fact]
+    public void ObjectsThatAreAsTheyWereKeepTheirPathsHoweverFewLevelsHaveThem()
+    {
+        var nest = _project.AddObject("NEST", 0x11, data => data.ObjectSlots.Add(_crab.URI));
+        ((IAsset)_crab).GetData<GameObjectData>().ObjectSlots.Add(nest.URI);
+        using (TT_Lab.Project.RetailWrites.AllowAll())
+        {
+            foreach (var name in new[] { "cave", "dock" })
+            {
+                _project.Levels[name] = _project.Chunks.MakeLevel($"levels/earth/{name}", _project.Ps2);
+                _project.Place(_project.Levels[name], nest, $"Instance of {name}");
+            }
+        }
+
+        var first = _project.Saved();
+        Assert.Equal(["GameObject/CRAB.json", "GameObject/NEST.json"], first.Paths(PcKinds.GameObject));
+        foreach (var name in new[] { "beach", "cave", "dock" })
+        {
+            _project.SetOwn(_project.Levels[name], _crab, "AssetData.ExitPointCount", 4);
+        }
+
+        var (package, entries, levels) = Over(first.AsBase());
+        Assert.Equal(["Mods/GameObject/CRAB_earth_beach.json", "Mods/GameObject/NEST_earth_beach.json"], entries);
+        Assert.Equal(["earth/beach", "earth/cave", "earth/dock"], levels);
+        Assert.Equal("Mods/GameObject/NEST_earth_beach.json", (string?)package.Json("Mods/GameObject/CRAB_earth_beach.json")["ObjectSlots"]![0]);
+        Assert.Equal("Mods/GameObject/CRAB_earth_beach.json", (string?)package.Table("earth/dock")["Objects"]!["16"]);
+        Assert.Equal("GameObject/CRAB.json", (string?)package.Table("earth/hub")["Objects"]!["16"]);
+    }
+
+    // One of a circle changed in every level: it replaces its entry, what links it is as it was
+    [Fact]
+    public void AnObjectOfACircleChangedEverywhereReplacesItsEntryAlone()
+    {
+        var nest = _project.AddObject("NEST", 0x11, data => data.ObjectSlots.Add(_crab.URI));
+        ((IAsset)_crab).GetData<GameObjectData>().ObjectSlots.Add(nest.URI);
+        var first = _project.Saved().AsBase();
+        ((IAsset)nest).GetData<GameObjectData>().ExitPointCount = 3;
+        var (_, entries, levels) = Over(first);
+        Assert.Equal(["GameObject/NEST.json"], entries);
+        Assert.Empty(levels);
+    }
+
+    // Two levels' objects the base has apart that are the same now keep their entries
+    [Fact]
+    public void WhatTheBaseHasApartStaysApart()
+    {
+        _project.SetOwn(Hub, _crab, "AssetData.ExitPointCount", 4);
+        var first = _project.Saved().AsBase();
+        Hub.Overrides.Clear();
+        var (package, entries, levels) = Over(first);
+        Assert.Equal(["GameObject/CRAB_earth_hub.json"], entries);
+        Assert.Empty(levels);
+        Assert.Equal(package.Bytes("GameObject/CRAB.json"), package.Bytes("GameObject/CRAB_earth_hub.json"));
+    }
+
     [Fact]
     public void AnElementPutIntoALevelChangesItsFileAlone()
     {

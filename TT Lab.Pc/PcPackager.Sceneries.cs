@@ -36,7 +36,6 @@ internal sealed partial class PcPackager
                 return;
             }
 
-            CheckTaken(scenery);
             MakeScenery(level, scenery, ((IAsset)scenery).GetData<SceneryData>());
         });
     }

@@ -64,7 +64,7 @@ internal sealed class ConvertedGame
     {
         game = null;
         // Other programs' folders have files of the name too
-        if (manifest["Converter"] == null || manifest["Source"] is not JObject source || manifest["Steps"] is not JObject steps || (int?)manifest["Format"] is not { } format)
+        if (manifest["Converter"] == null || manifest["Source"] is not JObject || manifest["Steps"] is not JObject steps || (int?)manifest["Format"] is not { } format)
         {
             return NotConverted;
         }
@@ -72,11 +72,6 @@ internal sealed class ConvertedGame
         if (format != PcFormat.Number)
         {
             return $"The folder's game was converted by another version of TT Lab Converter (format {format}, mods go into format {PcFormat.Number}): convert the game again with this version's";
-        }
-
-        if ((string?)source["Kind"] == ProjectKind)
-        {
-            return $"The folder's game was converted from the TT Lab project {(string?)source["Project"]}, mods go over the game itself: convert the game's disc";
         }
 
         var assets = (string?)(steps["Assets"] as JObject)?["State"];
@@ -87,13 +82,24 @@ internal sealed class ConvertedGame
                 : "The conversion into the folder left the game's assets out: convert them too";
         }
 
-        var package = Path.Combine(folder, PcFormat.PackageFile);
-        if (WhyNotPackage(package, (string?)(manifest["Package"] as JObject)?["Index"]) is { } why)
+        // What the package was made of: the folder's last conversion can be another's that left the assets as they were
+        if (manifest["Package"] is not JObject package || package["Source"] is not JObject source)
+        {
+            return NotConverted;
+        }
+
+        if ((string?)source["Kind"] == ProjectKind)
+        {
+            return $"The folder's game was converted from the TT Lab project {(string?)source["Project"]}, mods go over the game itself: convert the game's disc";
+        }
+
+        var file = Path.Combine(folder, PcFormat.PackageFile);
+        if (WhyNotPackage(file, (string?)package["Index"]) is { } why)
         {
             return why;
         }
 
-        game = new ConvertedGame(package, (string?)source["ReleaseId"], (string?)source["ReleaseName"]);
+        game = new ConvertedGame(file, (string?)source["ReleaseId"], (string?)source["ReleaseName"]);
         return null;
     }
 

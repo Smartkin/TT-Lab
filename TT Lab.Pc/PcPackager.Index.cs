@@ -81,11 +81,12 @@ internal sealed partial class PcPackager
     }
 
     // Every link of every entry and level leads to an entry, a level's file to one that was made
-    private void Check(PackageIndex index, IReadOnlyDictionary<string, Content> levels)
+    private void Check(IReadOnlyDictionary<string, Content> levels)
     {
+        var spoken = _spokenPaths.All().Select(sound => sound.Path).ToHashSet(StringComparer.Ordinal);
         foreach (var (path, entry) in _entries.OrderBy(entry => entry.Key, StringComparer.Ordinal))
         {
-            foreach (var link in entry.Links.Where(link => !IsThere(link, levels)).Distinct())
+            foreach (var link in entry.Links.Where(link => !IsThere(link)).Distinct())
             {
                 Problem($"{path} links {link}, which isn't in the package");
             }
@@ -95,21 +96,26 @@ internal sealed partial class PcPackager
         {
             var json = JObject.Parse(System.Text.Encoding.UTF8.GetString(_store.Read(content)));
             foreach (var link in json.Descendants().OfType<JValue>().Where(value => value.Type == JTokenType.String).Select(value => (string)value.Value!)
-                         .Where(IsPath).Distinct().Where(link => !IsThere(link, levels)))
+                         .Where(IsPath).Distinct().Where(link => !IsThere(link)))
             {
                 Problem($"The level {path} uses {link}, which isn't in the package");
             }
         }
-    }
 
-    private bool IsThere(string path, IReadOnlyDictionary<string, Content> levels)
-    {
-        if (path.Contains(PcKinds.LanguageInPath, StringComparison.Ordinal))
+        // What the executable names that the disc doesn't have
+        foreach (var picture in PicturesOf(_source.Tables).Where(picture => !_entries.ContainsKey(picture)))
         {
-            return _spoken.Value.Contains(path);
+            Warn($"{PcFormat.TablesEntry} has {picture}, which isn't in the package");
         }
 
-        return _entries.ContainsKey(path) || LevelOfFile(path) is { } level && levels.ContainsKey(level);
+        bool IsThere(string path) => _entries.ContainsKey(path) || spoken.Contains(path) || LevelOfFile(path) is { } level && levels.ContainsKey(level);
+    }
+
+    // The pictures the tables have, every language's
+    private IEnumerable<string> PicturesOf(JObject? tables)
+    {
+        var pictures = tables?.Descendants().OfType<JProperty>().Where(property => property is { Name: "Picture", Value.Type: JTokenType.String }) ?? [];
+        return pictures.SelectMany(picture => _languages.Select(language => ((string)picture.Value!).Replace(PcKinds.LanguageInPath, language, StringComparison.Ordinal))).Distinct();
     }
 
     private static string? LevelOfFile(string path)

@@ -69,6 +69,7 @@ internal sealed class GameConverter(ProjectManager? manager = null)
         using var memoryGate = new MemoryGate((long)(Preferences.GetPreference<double>(Preferences.BuildMemoryBudget) * 1024 * 1024));
         // What the mods' later layers' assets are built with, none without mods
         using var givenIds = ModIds.Remap(source.Project, GamePlatform.PS2).Use();
+        var factory = source.Project.CreateFactory(GamePlatform.PS2);
         var output = new OutputFolder(request.Output);
         cancel.ThrowIfCancellationRequested();
         var state = OutputState.Starting(before, source.Summary, running);
@@ -79,7 +80,7 @@ internal sealed class GameConverter(ProjectManager? manager = null)
         if (request.Assets)
         {
             progress?.Report(new ConvertProgress(ConvertStep.Assets, "Converting the assets", 0));
-            package = PackageStep.Run(source, output, memoryGate, progress, cancel);
+            package = PackageStep.Run(source, factory, output, memoryGate, progress, cancel);
             steps.Add(package.Step);
         }
 
@@ -100,7 +101,7 @@ internal sealed class GameConverter(ProjectManager? manager = null)
         output.Finish(state with
         {
             Steps = results,
-            Package = package != null ? package.IndexHash : state.Package,
+            Package = package == null ? state.Package : package.IndexHash == null ? null : new PackageState(package.IndexHash, source.Summary),
             Counts = package?.Counts ?? state.Counts,
             Languages = request.Music ? MusicConverter.BanksIn(source.DiscFolder).Where(bank => !bank.Equals("Music", StringComparison.OrdinalIgnoreCase)).ToList() : state.Languages,
             Warnings = package?.Warnings ?? state.Warnings

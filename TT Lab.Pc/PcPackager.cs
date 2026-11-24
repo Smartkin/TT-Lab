@@ -40,16 +40,23 @@ internal sealed partial class PcPackager
     private readonly ConcurrentQueue<string> _warnings = new();
     // Objects' behaviour slots link a pack of a command sequence by a URI of its own, which has no entry: the sequence's has it
     private readonly Dictionary<string, (LabURI Sequence, uint Pack)> _commandPacks = new(StringComparer.Ordinal);
-    private readonly List<IAsset> _made;
-    private readonly Dictionary<string, IAsset> _madeByUri;
-    private readonly List<IAsset> _unknown = [];
-    private readonly List<LevelSource> _levels;
+    // Every asset the port can have a file of, whichever package it's in, and the ones that get entries
+    private readonly Dictionary<string, IAsset> _known = new(StringComparer.Ordinal);
+    private readonly List<IAsset> _made = [];
+    private readonly Dictionary<string, IAsset> _madeByUri = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _noPath = new(StringComparer.Ordinal);
+    private readonly List<LevelSource> _levels = [];
+    private readonly Dictionary<string, LevelSource> _levelsByPath = new(StringComparer.Ordinal);
+    // The file a link to a chunk leads to: one that's left out is another level's
+    private readonly Dictionary<string, string> _levelFiles = new(StringComparer.Ordinal);
+    private LevelSource? _default;
     // The game's languages by their numbers, none when its executable isn't there
     private readonly IReadOnlyList<string> _languages;
     // What every model draws with, by its URI
     private readonly ConcurrentDictionary<string, IReadOnlyList<string>> _modelMaterials = new(StringComparer.Ordinal);
-    // The paths spoken sounds are linked by
-    private readonly Lazy<HashSet<string>> _spoken;
+    private ConcurrentDictionary<(string Uri, string? Level), DocumentData> _materials = new();
+    private readonly ConcurrentQueue<IAsset> _untaken = new();
+    private readonly List<IAsset> _unknown = [];
 
     // An entry's kind, what it holds and the entries it's drawn or played with
     private sealed record EntryData(string Kind, Content Content, IReadOnlyList<string> Links);
@@ -64,19 +71,6 @@ internal sealed partial class PcPackager
         _store = new ContentStore(source.SpoolFile);
         _book = new PathBook(source.Base);
         _languages = (source.Tables?["Languages"] as JArray)?.Values<string>().OfType<string>().ToList() ?? [];
-        _spoken = new Lazy<HashSet<string>>(() => _made!.Where(asset => PcKinds.LanguageOf(asset.GetType()) != null).Select(asset => LinkPath(asset.URI, null)).OfType<string>().ToHashSet(StringComparer.Ordinal));
-        try
-        {
-            var all = AssetsOf();
-            _levels = LevelsOf(all);
-            _made = MadeOf(all);
-            _madeByUri = _made.ToDictionary(asset => (string)asset.URI, StringComparer.Ordinal);
-        }
-        catch
-        {
-            _store.Dispose();
-            throw;
-        }
     }
 
     // Runs on the caller's thread with parallel work, the build's IDs (ModIds) used by the caller
@@ -96,6 +90,13 @@ internal sealed partial class PcPackager
 
     private PcPackage Make()
     {
+        FindAssets();
+        ListLevels();
+        ReadModels();
+        TakeDefaults();
+        ReadMaterials();
+        LeaveOutPictureParts();
+        TellUntaken();
         foreach (var sequence in _made.OfType<BehaviourCommandsSequence>())
         {
             foreach (var (pack, link) in sequence.BehaviourGraphLinks)
@@ -104,9 +105,6 @@ internal sealed partial class PcPackager
             }
         }
 
-        ListLevels();
-        ReadModels();
-        TakeDefaults();
         MakeTextures();
         MakeSounds();
         MakeMaterials();
@@ -120,99 +118,6 @@ internal sealed partial class PcPackager
         MakeRawItems();
         var levels = MakeLevels();
         return Finish(levels);
-    }
-
-    // What the port gets of the project: no bookkeeping or what lives in other assets' files, the enabled packages like a build, the PS2 version alone, in
-    // the order of their URIs
-    private List<IAsset> AssetsOf()
-    {
-        var packages = _assets.GetAllAssetsOf<Package>();
-        if (packages.FirstOrDefault(package => PcFormat.IsReserved(package.Name)) is { } reserved)
-        {
-            throw new InvalidOperationException($"The package {reserved.Name} is named like a folder of the PC port's, give it another name");
-        }
-
-        var enabled = packages.ToDictionary(package => package.URI, package => package.Enabled);
-        var assets = _assets.GetAssets().Where(asset => !asset.IsInternal && !PcKinds.IsNeverMade(asset.GetType()) && enabled.GetValueOrDefault(asset.Package)).ToList();
-        var kept = assets.Where(asset => _source.Project.VersionOf(asset) == GamePlatform.PS2).DistinctBy(asset => (string)asset.URI, StringComparer.Ordinal)
-            .OrderBy(asset => (string)asset.URI, StringComparer.Ordinal).ToList();
-        if (kept.Count < assets.Count)
-        {
-            Log.WriteLine($"{assets.Count - kept.Count} assets of the Xbox version are left out, only the PS2 version is converted");
-        }
-
-        _unknown.AddRange(kept.Where(asset => !PcKinds.Knows(asset.GetType())));
-        foreach (var type in _unknown.Select(asset => asset.GetType()).Distinct())
-        {
-            Warn($"{TypeKeys.KeyOf(type)} assets aren't converted, the port has no format for what only a plugin knows");
-        }
-
-        return kept.Where(asset => PcKinds.Knows(asset.GetType())).ToList();
-    }
-
-    // What gets entries: not the levels, what's in their files, nor what pictures and fonts are made of
-    private List<IAsset> MadeOf(List<IAsset> assets)
-    {
-        var parts = PartsOfPictures(assets);
-        var defaults = _levels.Where(level => level.IsDefault).ToList();
-        return assets.Where(asset => !PcKinds.IsLevels(asset.GetType()) && !parts.Contains(asset.URI) &&
-                                     !(LevelDocuments.IsElement(asset) && !defaults.Any(level => level.Chunk.Owns(asset)))).ToList();
-    }
-
-    // The textures and materials pictures, fonts and single textures are put together of, which are in their PNGs and JSON. What something else uses too has
-    // its entries like any other
-    private HashSet<LabURI> PartsOfPictures(List<IAsset> assets)
-    {
-        var read = new ConcurrentBag<HashSet<LabURI>>();
-        Parallel.ForEach(assets.Where(IsPicture), new ParallelOptions { CancellationToken = _cancel }, picture =>
-        {
-            using var scope = new AssetDataScope { IsDryRead = true };
-            try
-            {
-                read.Add(PictureDocuments.PartsOf(picture));
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                // Told as the picture's own failure once it's made
-                Log.WriteLine($"{picture.URI}'s parts can't be read: {exception.Message}", Log.LogType.Warning);
-            }
-        });
-
-        var parts = read.SelectMany(set => set).ToHashSet();
-        var used = assets.Where(asset => !IsPicture(asset) && !parts.Contains(asset.URI)).SelectMany(asset => asset.References)
-            .Concat(_levels.SelectMany(level => level.Chunk.Overrides).SelectMany(own => own.GetLinkedAssets()));
-        var pending = new Stack<LabURI>(used.Where(parts.Contains));
-        while (pending.TryPop(out var uri))
-        {
-            if (parts.Remove(uri))
-            {
-                foreach (var link in _assets.GetAsset(uri).References.Where(parts.Contains))
-                {
-                    pending.Push(link);
-                }
-            }
-        }
-
-        return parts;
-    }
-
-    private static bool IsPicture(IAsset asset) => asset is PSM or Font or PTC;
-
-    // The levels by their paths, which the game finds them by: a build writes the first chunk of one
-    private List<LevelSource> LevelsOf(IEnumerable<IAsset> assets)
-    {
-        var levels = new List<LevelSource>();
-        foreach (var path in assets.OfType<LevelChunk>().Select(chunk => new LevelSource(chunk)).GroupBy(level => level.Path, StringComparer.OrdinalIgnoreCase))
-        {
-            var level = path.OrderBy(level => Origin.Of(level.Chunk.URI)).First();
-            levels.Add(level);
-            foreach (var other in path.Where(other => other != level))
-            {
-                Warn($"{other.Chunk.URI} is at the path of {level.Chunk.URI}, the game has one level at a path: it's left out");
-            }
-        }
-
-        return levels.OrderBy(level => level.Path, StringComparer.Ordinal).ToList();
     }
 
     private static IReadOnlyList<string> Kept(IReadOnlyList<string> problems)
@@ -277,9 +182,9 @@ internal sealed partial class PcPackager
     }
 
     // The paths of contents of a kind, then their entries. links gives what an asset as a level has it links, by paths
-    private void Assign(string kind, IReadOnlyList<AssetContent> contents, Func<AssetContent, IReadOnlyList<string>>? links = null)
+    private void Assign(string kind, IReadOnlyList<AssetContent> contents, Func<AssetContent, IReadOnlyList<string>>? links = null, IBasePaths? over = null)
     {
-        _book.Assign(contents, PcKinds.IsShared(kind), _paths);
+        _book.Assign(contents, PcKinds.IsShared(kind), _paths, over);
         foreach (var content in contents)
         {
             SetEntry(_paths[content.Uri, content.Level]!, kind, content.Content, links?.Invoke(content));
@@ -288,7 +193,7 @@ internal sealed partial class PcPackager
 
     private AssetContent ContentOf(IAsset asset, string? level, Content content, string kind, string extension)
     {
-        return new AssetContent(asset.URI, level, content, kind, EntryNames.StemOf(asset, kind, LanguageOf(asset)), extension, Origin.Of(asset.URI));
+        return new AssetContent(asset.URI, level, content, kind, EntryNames.StemOf(asset, kind), extension, Origin.Of(asset.URI));
     }
 
     // The folder of a spoken sound's language, what the game calls it: English is the release's only language, when it has another name (American)
@@ -316,20 +221,26 @@ internal sealed partial class PcPackager
             return path;
         }
 
-        if (_levels.Find(source => source.Chunk.URI == uri) is { } target)
+        if (_levelFiles.TryGetValue(uri, out var file))
         {
-            return target.File;
+            return file;
         }
 
         Warn($"{holder} links {uri}, which isn't in the package: the link is left empty");
         return JValue.CreateNull();
     }
 
-    // The path a link has: a spoken sound's leaves the language out
+    // The path a link has: the level's own version of what it links, and a spoken sound's leaves the language out
     private string? LinkPath(string uri, string? level)
     {
-        var path = _paths[uri, level];
-        return path != null && _madeByUri.TryGetValue(uri, out var asset) && LanguageOf(asset) is { } language ? EntryNames.WithoutLanguage(path, language) : path;
+        var linked = VersionIn(uri, level);
+        return _spokenUnits.TryGetValue(linked, out var unit) ? _spokenPaths[unit, level] : _paths[linked, level];
+    }
+
+    // What a link leads to in a level: the level's own of the type and ID when it lists one (LevelChunk.ItemVersions), like a build's
+    private string VersionIn(string uri, string? level)
+    {
+        return level != null && _levelsByPath.TryGetValue(level, out var source) && _known.TryGetValue(uri, out var asset) ? source.ItemOf(asset) : uri;
     }
 
     private IEnumerable<LevelSource> LevelsWith(LabURI uri) => _levels.Where(level => level.Has(uri));
@@ -338,7 +249,7 @@ internal sealed partial class PcPackager
     {
         Report("Writing the index", 0.97);
         var index = MakeIndex(levels);
-        Check(index, levels);
+        Check(levels);
         var entries = _entries.ToDictionary(entry => entry.Key, entry => entry.Value.Content, StringComparer.Ordinal);
         if (_source.Tables != null)
         {
@@ -357,7 +268,8 @@ internal sealed partial class PcPackager
             Counts = counts,
             Problems = Kept(_problems.Order(StringComparer.Ordinal).ToList()),
             Warnings = _warnings.Distinct().Order(StringComparer.Ordinal).ToList(),
-            Unknown = _unknown
+            Unknown = _unknown,
+            Untaken = _untaken.DistinctBy(model => (string)model.URI).ToList()
         };
     }
 }

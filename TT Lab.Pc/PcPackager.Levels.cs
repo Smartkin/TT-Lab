@@ -22,16 +22,15 @@ internal sealed partial class PcPackager
     private void ListLevels()
     {
         ForEach(_levels, "What the levels use", 0, 0.05, level => level.Chunk.URI, level => level.SetListing(_source.Project.ListChunk(level.Chunk, _source.Factory)));
+        // What a build puts into a level gets its entries whichever package it's in
+        Include(_levels.SelectMany(level => level.Assets).Select(uri => (string)uri).Distinct().Order(StringComparer.Ordinal));
     }
 
     private void TakeDefaults()
     {
-        foreach (var defaults in _levels.Where(level => level.IsDefault))
+        foreach (var level in _levels.Where(level => _default != null && !level.IsDefault))
         {
-            foreach (var level in _levels.Where(level => !level.IsDefault))
-            {
-                level.TakeFrom(defaults);
-            }
+            level.TakeFrom(_default!);
         }
     }
 
@@ -51,10 +50,11 @@ internal sealed partial class PcPackager
     private JObject Document(LevelSource level)
     {
         var chunk = level.Chunk;
-        var resources = chunk.ChunkResources.Where(uri => Exists(chunk, uri)).Select(_assets.GetAsset).ToList();
+        var resources = chunk.ChunkResources.Where(uri => Exists(chunk, uri)).Distinct().Select(_assets.GetAsset).ToList();
         using var indexes = new LayoutIndexes(chunk.Alias, resources).Use();
         var json = new JObject { ["ID"] = chunk.ExportTwinID, ["Name"] = chunk.Name, ["Path"] = level.Path, ["Resources"] = Table(level) };
-        if (level.IsDefault)
+        // The game's default chunk has none of it
+        if (level.IsDefault && !LevelDocuments.HasElements(resources))
         {
             return json;
         }
@@ -88,7 +88,8 @@ internal sealed partial class PcPackager
         var reached = Reached(roots);
         table["Materials"] = OfKind(reached, PcKinds.Material);
         table["Textures"] = OfKind(reached, PcKinds.Texture);
-        table["Meshes"] = new JArray(level.Meshes.Concat(OfKind(reached, PcKinds.Mesh).Values<string>().OfType<string>()).Except(codeMeshes).Order(StringComparer.Ordinal).Cast<object>().ToArray());
+        var meshes = level.Meshes.Concat(OfKind(reached, PcKinds.Mesh).Values<string>().OfType<string>());
+        table["Meshes"] = new JArray(meshes.Except(codeMeshes).Order(StringComparer.Ordinal).Cast<object>().ToArray());
         table["Other"] = new JArray(Others(level, listed).Cast<object>().ToArray());
         table["Skydome"] = skydome;
         table["Collision"] = level.Collision;

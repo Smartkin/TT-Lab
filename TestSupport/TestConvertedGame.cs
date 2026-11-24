@@ -37,12 +37,13 @@ public static class TestConvertedGame
     /// </summary>
     public static void WriteManifest(string folder, string releaseId = DiscRelease.Ps2Pal101, Action<JObject>? change = null)
     {
+        var source = new JObject { ["Kind"] = "disc", ["ReleaseId"] = releaseId, ["ReleaseName"] = DiscRelease.NameOf(releaseId) };
         var manifest = new JObject
         {
             ["Format"] = 2,
             ["Converter"] = "2.0.0",
-            ["Source"] = new JObject { ["Kind"] = "disc", ["ReleaseId"] = releaseId, ["ReleaseName"] = DiscRelease.NameOf(releaseId) },
-            ["Package"] = new JObject { ["File"] = PackageFile, ["Index"] = HashOf(Read(Path.Combine(folder, PackageFile), "Index.json")) },
+            ["Source"] = source,
+            ["Package"] = new JObject { ["File"] = PackageFile, ["Index"] = HashOf(Read(Path.Combine(folder, PackageFile), "Index.json")), ["Source"] = source.DeepClone() },
             ["Languages"] = new JArray(),
             ["Counts"] = new JObject(),
             ["Steps"] = new JObject { ["Assets"] = Step("Done"), ["Music"] = Step("Skipped"), ["Videos"] = Step("Failed") },

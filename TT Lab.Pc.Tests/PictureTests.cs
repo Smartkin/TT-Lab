@@ -5,6 +5,7 @@ using TT_Lab.AssetData.Graphics.Shaders;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Graphics;
+using TT_Lab.Project;
 using TT_Lab.Tests.Support;
 using Twinsanity.TwinsanityInterchange.Common;
 
@@ -156,6 +157,44 @@ public sealed class PictureTests : IDisposable
         Assert.Contains(package.Warnings, warning => warning.Contains(psm.URI));
         Assert.Equal((int)TwinShader.AlphaBlending.ON, (int)package.Json($"{Loading}.json")["Material"]!["Shaders"]![0]!["ABlending"]!);
     }
+
+    // A picture is made whole or not at all
+    [Fact]
+    public void APictureWithAPartMissingIsAProblem()
+    {
+        var parts = Tiles(4, 8, 8);
+        var psm = _project.AddPsm("Loading", "Language/Loading", parts);
+        _project.AddPsm("Other", "Language/Loading", _project.AddPart("Tile", "Language/Loading", 8, 8));
+        _project.Save();
+        using (RetailWrites.AllowAll())
+        {
+            File.Delete(Texture("Tile 2 texture").FullDataPath);
+        }
+
+        var package = _project.Make();
+        Assert.Contains(package.Problems, problem => problem.Contains(psm.URI));
+        Assert.DoesNotContain($"{Loading}.json", package.Entries.Keys);
+        Assert.DoesNotContain($"{Loading}.png", package.Entries.Keys);
+        Assert.Contains("Language/Loading/Other.png", package.Entries.Keys);
+    }
+
+    [Fact]
+    public void APartThatIsntThereIsAProblemWhateverElseLinksIt()
+    {
+        var psm = _project.AddPsm("Icons", "Startup", _project.AddPart("Icon", "Startup/Icons", 16, 16));
+        var texture = Texture("Icon texture");
+        var material = _project.AddMaterial("Sign", 6, texture.URI);
+        _project.AddTexture("Crate", 0x1234, 0xFFFF0000);
+        _project.Save();
+        _project.Test.AssetManager.RemoveAsset(texture);
+        var package = _project.Make();
+        Assert.Contains(package.Problems, problem => problem.Contains(psm.URI));
+        Assert.Contains(package.Warnings, warning => warning.Contains(material.URI));
+        Assert.Equal(["Texture/Crate.png"], package.Paths(PcKinds.Texture));
+        Assert.Equal(JTokenType.Null, package.Json("Material/Sign.json")["Shaders"]![0]!["TextureId"]!.Type);
+    }
+
+    private Texture Texture(string name) => _project.Test.AssetManager.GetAssets().OfType<Texture>().Single(texture => texture.Alias == name);
 
     // A modder's material can draw with an icon's texture, or an icon's material with another picture
     [Fact]
