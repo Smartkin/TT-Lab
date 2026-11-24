@@ -9,6 +9,9 @@ using TT_Lab.Mods;
 using Twinsanity.TwinsanityInterchange.Common;
 using Material = TT_Lab.Assets.Graphics.Material;
 using Twinsanity.TwinsanityInterchange.Enumerations;
+using Twinsanity.TwinsanityInterchange.Implementations.PS2;
+using Twinsanity.TwinsanityInterchange.Implementations.Xbox;
+using Twinsanity.TwinsanityInterchange.Interfaces;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 using Path = System.IO.Path;
 
@@ -41,7 +44,12 @@ public sealed class FakeRelease : IDisposable
 
     internal DetectedRelease Detected => new(Platform, Record.Id, Record.Name, Record.Executable, Record.ExecutableSha256);
 
-    public static FakeRelease Make(GamePlatform platform = GamePlatform.PS2)
+    public static FakeRelease Make(GamePlatform platform = GamePlatform.PS2) => Make(platform, ["beach"]);
+
+    /// <param name="levels">The levels under levels/earth, of a scenery of one triangle of collision each</param>
+    /// <param name="fill">Puts the game's items into a chunk's resource file before it goes on the disc, by the level's name ("Default" for the
+    /// default chunk)</param>
+    public static FakeRelease Make(GamePlatform platform, string[] levels, Action<string, ITwinSection>? fill = null)
     {
         var disc = new FakeDisc(platform);
         try
@@ -49,7 +57,7 @@ public sealed class FakeRelease : IDisposable
             using (var project = new TestProject())
             {
                 var chunks = new TestChunks(project, platform);
-                var (defaultChunk, _) = chunks.Make("beach");
+                var (defaultChunk, _) = chunks.Make(levels);
                 UseDefaultParticles(project, chunks.Global, defaultChunk);
                 UseDefaultSurfaces(project, defaultChunk);
                 var files = project.Project.BuildFiles(platform, CancellationToken.None);
@@ -58,7 +66,23 @@ public sealed class FakeRelease : IDisposable
                              .OrderBy(file => Path.GetRelativePath(files, file).StartsWith("Startup", StringComparison.Ordinal) ? 0 : 1)
                              .ThenBy(file => file, StringComparer.Ordinal))
                 {
-                    disc.Add(Path.GetRelativePath(files, file).Replace(Path.DirectorySeparatorChar, '\\'), File.ReadAllBytes(file));
+                    var path = Path.GetRelativePath(files, file).Replace(Path.DirectorySeparatorChar, '\\');
+                    if (fill == null || Path.GetExtension(file) is not (".rm2" or ".rmx"))
+                    {
+                        disc.Add(path, File.ReadAllBytes(file));
+                        continue;
+                    }
+
+                    var name = Path.GetFileNameWithoutExtension(file);
+                    ITwinSection chunk = (platform, name) switch
+                    {
+                        (GamePlatform.PS2, "Default") => TestChunks.Read<PS2Default>(file),
+                        (GamePlatform.PS2, _) => TestChunks.Read<PS2AnyTwinsanityRM2>(file),
+                        (_, "Default") => TestChunks.Read<XboxDefault>(file),
+                        _ => TestChunks.Read<XboxAnyTwinsanityRMX>(file)
+                    };
+                    fill(name, chunk);
+                    disc.Add(path, chunk);
                 }
             }
 

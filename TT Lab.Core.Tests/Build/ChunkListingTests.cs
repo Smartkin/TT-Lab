@@ -19,7 +19,9 @@ using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
 using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Implementations.Base;
+using Twinsanity.TwinsanityInterchange.Implementations.PS2;
 using Twinsanity.TwinsanityInterchange.Interfaces;
+using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 using Path = System.IO.Path;
 
@@ -500,6 +502,36 @@ public sealed class ChunkListingTests : IDisposable
             Assert.Equal(built, Kinds(listing));
             Assert.Equal(versions, listing.Assets.Where(asset => asset is GameObject or SoundEffect));
         }
+    }
+
+    // The chunk's own version of a model is in the place of the one its objects link, and plays its own animation of a slot's ID
+    [Fact]
+    public void TheChunksVersionOfAModelIsInThePlaceOfTheSharedOne()
+    {
+        var levels = MakeChunks("beach", "cave").Levels;
+        var shared = AddModel("Hero", 0x12);
+        var beachsOwn = AddModel("Hero_beach", 0x12);
+        ((OGIData)beachsOwn.GetData()).Animations[0].MainAnimation = TestAnimations.CreateTwinAnimation(3, 1, 0x99);
+        var hero = AddObject("HERO", 0x40, data => data.ModelSlots = Shows(shared));
+        Place(levels["beach"], hero);
+        Place(levels["cave"], hero);
+        levels["beach"].ItemVersions = [beachsOwn.URI];
+        Save();
+        var animations = new List<byte[]>();
+
+        foreach (var (name, version) in new[] { ("beach", beachsOwn), ("cave", shared) })
+        {
+            var built = Built(levels[name]);
+            var listing = List(levels[name]);
+
+            Assert.Equal(built, Kinds(listing));
+            Assert.Equal([version], listing.Assets.OfType<OGI>());
+            var code = TestChunks.Read<PS2AnyTwinsanityRM2>(Path.Combine(Project.GetBuildFilesPath(_platform), "Levels", "earth", $"{name}.rm2")).GetItem<ITwinSection>(Constants.LEVEL_CODE_SECTION);
+            var slot = code.GetItem<ITwinSection>(Constants.CODE_GAME_OBJECTS_SECTION).GetItem<ITwinObject>(hero.ID).AnimationSlots[0];
+            animations.Add(TestGeometry.Serialize(code.GetItem<ITwinSection>(Constants.CODE_ANIMATIONS_SECTION).GetItem<ITwinItem>(slot)));
+        }
+
+        Assert.NotEqual(animations[0], animations[1]);
     }
 
     // A build puts a surface's sounds in with the ones that aren't a language's, a spoken one too

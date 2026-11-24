@@ -23,7 +23,7 @@ namespace TT_Lab.Project;
 /// few values, a texture in its slot in the tools' memory or an object in its name, and a lot don't differ at all where it matters, like
 /// sounds whose records sit elsewhere in their chunk. Those become the chunk's override of the first chunk's asset and what referred to the
 /// variant refers to that asset instead. Variants whose data differs where it can't have values of its own (a picture of another size,
-/// other code) stay what they are
+/// other code, a model of other geometry) stay what they are
 /// </remarks>
 internal sealed class VariantMerger(AssetManager assetManager, string assetsPath)
 {
@@ -268,17 +268,11 @@ internal sealed class VariantMerger(AssetManager assetManager, string assetsPath
         _ => 3
     };
 
-    // Whether data that differs can be a chunk's values, data that isn't kept as JSON the default way can't
+    // Whether data that differs can be a chunk's values, data that isn't kept as JSON the default way can't. Told without loading it, a model's
+    // data makes its parts' assets
     private static bool CanHaveValuesOfData(IAsset asset)
     {
-        try
-        {
-            return AssetOverrides.CanOverrideData(asset.GetData<AbstractAssetData>().GetType());
-        }
-        finally
-        {
-            asset.UnloadData();
-        }
+        return AssetFiles.DataTypeOf(asset) is { } dataType && AssetOverrides.CanOverrideData(dataType);
     }
 
     /// <summary>
