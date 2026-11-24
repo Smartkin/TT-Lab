@@ -6,6 +6,8 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData;
+using TT_Lab.AssetData.Graphics;
+using TT_Lab.AssetData.Graphics.Shaders;
 using TT_Lab.AssetData.Graphics.TlModel;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
@@ -86,7 +88,13 @@ internal sealed class VariantMerger(AssetManager assetManager, string assetsPath
 
         foreach (var (variant, @base, sameData) in merges)
         {
-            // Variants no chunk uses went into no chunk, the models of the chunk they were found in are shared and found the asset by its ID
+            if (variant is Material material)
+            {
+                OverrideMaterial(material, @base, sameData, chunks, keptTextures, changedChunks);
+                continue;
+            }
+
+            // Variants no chunk uses went into no chunk
             if (!chunksUsing.TryGetValue(variant.URI, out var users))
             {
                 continue;
@@ -129,6 +137,76 @@ internal sealed class VariantMerger(AssetManager assetManager, string assetsPath
     }
 
     /// <summary>
+    /// Every chunk whose own material the variant was gets its values: models draw with it whose parts chunks share and link the asset, so
+    /// nothing of a chunk leads to the variant. What the game doesn't read of it with the settings it has stays the asset's. Its textures are
+    /// the chunk's own of their IDs, chunks of the same material can have other pictures of an ID
+    /// </summary>
+    private void OverrideMaterial(Material variant, IAsset @base, bool sameData, Dictionary<(LabURI, string), LevelChunk> chunks,
+        List<(IAsset Variant, IAsset Base)> keptTextures, HashSet<LevelChunk> changedChunks)
+    {
+        var (baseDocument, variantDocument) = GetDocuments(@base, variant, sameData);
+        TakeUnread(variantDocument, baseDocument);
+        foreach (var link in Links(variantDocument).ToList())
+        {
+            if (keptTextures.FirstOrDefault(kept => kept.Variant.URI.ToString() == (string)link["_uri"]!) is { Base: { } texture })
+            {
+                link["_uri"] = texture.URI.ToString();
+            }
+        }
+
+        // A chunk's own picture alone is linked on every material alike (LinkMaterialsToTextureVariants)
+        if (AssetOverrides.Diff(baseDocument, variantDocument).Count == 0)
+        {
+            return;
+        }
+
+        var textures = assetManager.GetAllAssetsOf<Texture>().Where(texture => string.IsNullOrEmpty(texture.AdditionalPath)).ToLookup(texture => texture.ID);
+        foreach (var chunk in ChunksUnpackedIn(variant, chunks))
+        {
+            var ownDocument = (JObject)variantDocument.DeepClone();
+            foreach (var link in Links(ownDocument).ToList())
+            {
+                var uri = new LabURI((string)link["_uri"]!);
+                if (assetManager.DoesAssetExist(uri) && assetManager.GetAsset(uri) is Texture texture && textures[texture.ID].FirstOrDefault(IsChunks) is { } own)
+                {
+                    link["_uri"] = Redirect(own.URI).ToString();
+                }
+            }
+
+            chunk.Overrides.Add(new AssetOverride { Asset = @base.URI, Values = AssetOverrides.Diff(baseDocument, ownDocument) });
+            changedChunks.Add(chunk);
+
+            bool IsChunks(Texture texture) => texture.UnpackedIn.Contains(chunk.AdditionalPath!) && assetManager.IsRelated(texture.HomePackage(), chunk.HomePackage());
+        }
+    }
+
+    // What the game doesn't read of the material is the base's
+    private static void TakeUnread(JObject material, JObject @base)
+    {
+        if (material[AssetOverrides.DataProperty] is not JObject data || @base[AssetOverrides.DataProperty] is not JObject baseData)
+        {
+            return;
+        }
+
+        data[nameof(MaterialData.Name)] = baseData[nameof(MaterialData.Name)]!.DeepClone();
+        foreach (var (shader, baseShader) in data[nameof(MaterialData.Shaders)]!.Children<JObject>().Zip(baseData[nameof(MaterialData.Shaders)]!.Children<JObject>()))
+        {
+            foreach (var name in LabShader.UnreadOf(shader))
+            {
+                shader[name] = baseShader[name]!.DeepClone();
+            }
+        }
+    }
+
+    // The chunks whose item the asset was as the game's files were unpacked, the one a variant is named after among them
+    private List<LevelChunk> ChunksUnpackedIn(SerializableAsset asset, Dictionary<(LabURI Package, string Variation), LevelChunk> chunks)
+    {
+        var variations = asset.UnpackedIn.Select(ToVariation).Append(asset.Variation).ToHashSet(StringComparer.Ordinal);
+        return chunks.Where(chunk => variations.Contains(chunk.Key.Variation) && assetManager.IsRelated(asset.HomePackage(), chunk.Key.Package))
+            .Select(chunk => chunk.Value).ToList();
+    }
+
+    /// <summary>
     /// A chunk's own picture of a texture ID other chunks have another picture of stays a variant (the game reuses IDs: a hub's 16x16
     /// texture is a 32x32 one elsewhere), and the materials it shares link to the base. The chunk gets the materials pointing at its
     /// picture as overrides, or it built with the other chunks' picture, and so does every other chunk of the same picture: the ones that
@@ -142,8 +220,7 @@ internal sealed class VariantMerger(AssetManager assetManager, string assetsPath
         var pictures = new List<(IAsset Variant, IAsset Base, List<LevelChunk> Users)>();
         foreach (var (variant, @base) in keptTextures)
         {
-            var users = ((variant as Texture)?.UnpackedIn.Select(ToVariation) ?? []).Prepend(variant.Variation).Distinct()
-                .Select(variation => chunks.GetValueOrDefault((variant.Package, variation))).OfType<LevelChunk>().ToList();
+            var users = ChunksUnpackedIn((SerializableAsset)variant, chunks);
             var picture = pictures.FirstOrDefault(kept => kept.Base == @base && HaveSameData(kept.Variant, variant) && OnlyLeftoversDiffer(kept.Variant, variant));
             if (picture.Variant == null)
             {
@@ -175,7 +252,8 @@ internal sealed class VariantMerger(AssetManager assetManager, string assetsPath
                         chunk.Overrides.Add(existing);
                     }
 
-                    foreach (var (path, value) in values)
+                    // A material of the chunk's own draws its own textures
+                    foreach (var (path, value) in values.Where(value => !existing.Values.Keys.Any(own => JsonPaths.Overlap(own, value.Key))))
                     {
                         existing.Values[path] = value.DeepClone();
                     }
@@ -280,6 +358,12 @@ internal sealed class VariantMerger(AssetManager assetManager, string assetsPath
     /// </summary>
     private SortedDictionary<string, JToken> GetOverrideValues(IAsset @base, IAsset variant, bool sameData)
     {
+        var (baseDocument, variantDocument) = GetDocuments(@base, variant, sameData);
+        return AssetOverrides.Diff(baseDocument, variantDocument);
+    }
+
+    private (JObject Base, JObject Variant) GetDocuments(IAsset @base, IAsset variant, bool sameData)
+    {
         AbstractAssetData? baseData = null;
         AbstractAssetData? variantData = null;
         try
@@ -294,7 +378,7 @@ internal sealed class VariantMerger(AssetManager assetManager, string assetsPath
             var variantDocument = AssetOverrides.GetDocument(variant, variantData);
             RedirectLinks(baseDocument);
             RedirectLinks(variantDocument);
-            return AssetOverrides.Diff(baseDocument, variantDocument);
+            return (baseDocument, variantDocument);
         }
         finally
         {

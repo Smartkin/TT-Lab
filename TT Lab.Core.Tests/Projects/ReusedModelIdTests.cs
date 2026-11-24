@@ -1,3 +1,4 @@
+using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData.Code;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
@@ -24,19 +25,26 @@ namespace TT_Lab.Tests.Projects;
 // The game reuses the IDs of rigid models and models for other geometry in other chunks, under OGIs (and rigid models) of the same bytes: the gibs of
 // Nina's and Cortex's fiery deaths. An OGI's content was its item's, and it found its parts by their IDs, the first chunk's: Nina's gibs were
 // Cortex's bodies in every chunk of the PAL version. An OGI is what its parts are in the chunk too, the one most chunks have is the asset of its
-// name and the chunks with another one list it
+// name and the chunks with another one list it. A material's ID is reused as well (lambert6 of two High Seas chunks and of the throne's): the
+// models drawing it are shared, so a chunk's own was lost, the chunk has its values of it now
 [Collection(ProjectCollection.Name)]
 public sealed class ReusedModelIdTests : IDisposable
 {
     private const UInt16 GibsId = 0x1010;
     private const UInt16 DeathId = 0x1011;
+    private const UInt16 CrateId = 0x1012;
     private const UInt16 GibsModelId = 0x7020;
     private const UInt16 DeathModelId = 0x7021;
+    private const UInt16 CrateModelId = 0x7022;
     private const UInt32 RigidModelId = 0x30;
     private const UInt32 ModelId = 0x40;
     private const UInt32 SkinId = 0x42;
     private const UInt32 BlendSkinId = 0x43;
     private const UInt32 MaterialId = 0x50;
+    private const UInt32 CrateMaterialId = 0x51;
+    private const UInt32 LidMaterialId = 0x52;
+    private const UInt32 TextureId = 0x60;
+    private const UInt32 OtherTextureId = 0x61;
 
     private readonly Dictionary<string, ITwinSection> _disc = [];
     private readonly string _elsewhere = Path.Combine(Path.GetTempPath(), "TT Lab Tests", Guid.NewGuid().ToString("N"));
@@ -113,12 +121,28 @@ public sealed class ReusedModelIdTests : IDisposable
         Add(Graphics(chunk), Constants.GRAPHICS_RIGID_MODELS_SECTION, rigidModelId, new PS2AnyRigidModel { Header = 257, Model = modelId, Materials = [material] });
     }
 
-    private static void AddMaterial(ITwinSection chunk, UInt32 id, UInt32 bucket)
+    // Without an alpha test the game reads neither its method nor its value, and the tools' leftover vector and the name never
+    private static void AddMaterial(ITwinSection chunk, UInt32 id, UInt32 bucket, UInt32 texture = 0, Byte unread = 0)
     {
         Add(Graphics(chunk), Constants.GRAPHICS_MATERIALS_SECTION, id, new PS2AnyMaterial
         {
-            Name = "lambert", RenderBucket = bucket, ActivatedShaders = Enums.AppliedShaders.StandardUnlit, Shaders = [new TwinShader { ShaderType = TwinShader.Type.StandardUnlit }]
+            Name = $"lambert{unread}", RenderBucket = bucket, ActivatedShaders = Enums.AppliedShaders.StandardUnlit,
+            Shaders =
+            [
+                new TwinShader
+                {
+                    ShaderType = TwinShader.Type.StandardUnlit, TextureId = texture, ATest = TwinShader.AlphaTest.OFF, AlphaValueToBeComparedTo = unread,
+                    ATestMethod = unread == 0 ? TwinShader.AlphaTestMethod.NEVER : TwinShader.AlphaTestMethod.ALWAYS, LeftoverVector = new Vector4(unread, 0, 0, 0)
+                }
+            ]
         });
+    }
+
+    private static void AddTexture(ITwinSection chunk, UInt32 id, Byte red, Byte blue)
+    {
+        var texture = new PS2AnyTexture();
+        texture.FromBitmap(Enumerable.Range(0, 16 * 16).Select(_ => new Color(red, 0, blue, 255)).ToList(), 16, ITwinTexture.TextureFunction.MODULATE, ITwinTexture.TexturePixelFormat.PSMT8);
+        Add(Graphics(chunk), Constants.GRAPHICS_TEXTURES_SECTION, id, texture);
     }
 
     // An object of an OGI drawn by the bodies, else the skins, and where it stands in the chunk
@@ -273,5 +297,88 @@ public sealed class ReusedModelIdTests : IDisposable
         var blendSkins = hubs.Select(hub => Convert.ToHexString(Item(hub, Constants.GRAPHICS_BLEND_SKINS_SECTION, BlendSkinId))).ToList();
         Assert.Equal([true, false, true, true], skins.Select(skin => skin == skins[0]));
         Assert.Equal([true, true, false, true], blendSkins.Select(skin => skin == blendSkins[0]));
+    }
+
+    // A crate's model is every hub's, so nothing of a hub leads to a variant of its materials. Their textures are red and blue, two pictures of one ID
+    private TT_Lab.Project.Project UnpackCrates(string[] hubs)
+    {
+        return Unpack(hubs, (hub, chunk) =>
+        {
+            if (!hubs.Contains(hub))
+            {
+                return;
+            }
+
+            var isBlue = hub is "hubb" or "hubd" or "hube";
+            AddTexture(chunk, TextureId, isBlue ? (Byte)0 : (Byte)255, isBlue ? (Byte)255 : (Byte)0);
+            AddTexture(chunk, OtherTextureId, 0, 64);
+            AddBody(chunk, RigidModelId, ModelId, 1, CrateMaterialId);
+            AddBody(chunk, RigidModelId + 1, ModelId + 1, 2, LidMaterialId);
+            AddMaterial(chunk, LidMaterialId, 2, TextureId);
+            AddMaterial(chunk, CrateMaterialId, hub is "hubc" or "hubd" or "hube" ? 3u : 2u, hub == "hube" ? OtherTextureId : TextureId, hub == "huba" ? (Byte)0 : (Byte)1);
+            AddObject(chunk, CrateId, CrateModelId, RigidModelId, RigidModelId + 1);
+        });
+    }
+
+    // The hubs whose material differs in what the game reads have their values of that, the others none: the first one's is the asset, the second's and
+    // the last one's only differ in what the game doesn't read. A material draws its hub's own picture, whichever texture it draws
+    [Fact]
+    public void AChunksOwnMaterialIsItsValuesOfWhatTheGameReads()
+    {
+        string[] hubs = ["huba", "hubb", "hubc", "hubd", "hube", "hubf"];
+
+        var project = UnpackCrates(hubs);
+
+        var crate = project.AssetManager.GetAllAssetsOf<Material>().Single(material => material.ID == CrateMaterialId).URI;
+        var lid = project.AssetManager.GetAllAssetsOf<Material>().Single(material => material.ID == LidMaterialId).URI;
+        var blue = project.AssetManager.GetAllAssetsOf<Texture>().Single(texture => texture.ID == TextureId && texture.Variation.Length > 0).URI;
+        var other = project.AssetManager.GetAllAssetsOf<Texture>().Single(texture => texture.ID == OtherTextureId).URI;
+        var bucket = ("AssetData.RenderBucket", "3");
+        (string, string) Link(LabURI texture) => ("AssetData.Shaders[0].TextureId", texture.ToString());
+        var expected = new Dictionary<string, Dictionary<LabURI, (string, string)[]>>
+        {
+            ["huba"] = [],
+            ["hubb"] = new() { [crate] = [Link(blue)], [lid] = [Link(blue)] },
+            ["hubc"] = new() { [crate] = [bucket] },
+            ["hubd"] = new() { [crate] = [bucket, Link(blue)], [lid] = [Link(blue)] },
+            ["hube"] = new() { [crate] = [bucket, Link(other)], [lid] = [Link(blue)] },
+            ["hubf"] = []
+        };
+        foreach (var hub in hubs)
+        {
+            var overrides = Level(project, hub).Overrides.ToDictionary(entry => entry.Asset, entry => entry.Values
+                .Select(value => (value.Key, value.Value is JObject link ? (string)link["_uri"]! : value.Value.ToString())).ToArray());
+            Assert.Equal(expected[hub].Keys.Order(), overrides.Keys.Order());
+            Assert.All(overrides, entry => Assert.Equal(expected[hub][entry.Key], entry.Value));
+        }
+    }
+
+    [Fact]
+    public void AChunkIsBuiltWithItsOwnMaterials()
+    {
+        string[] hubs = ["huba", "hubb", "hubc", "hubd", "hube", "hubf"];
+
+        var built = Build(UnpackCrates(hubs), hubs);
+
+        foreach (var hub in hubs)
+        {
+            var (discs, builts) = (Graphics(_disc[hub]), Graphics(built[hub]));
+            foreach (var id in new[] { CrateMaterialId, LidMaterialId })
+            {
+                var (disc, own) = (Materials(discs).GetItem<ITwinMaterial>(id), Materials(builts).GetItem<ITwinMaterial>(id));
+                Assert.Equal((disc.RenderBucket, Assert.Single(disc.Shaders).TextureId), (own.RenderBucket, Assert.Single(own.Shaders).TextureId));
+                Assert.Equal(IsBlue(discs, disc.Shaders[0].TextureId), IsBlue(builts, own.Shaders[0].TextureId));
+            }
+        }
+    }
+
+    private static ITwinSection Materials(ITwinSection graphics) => graphics.GetItem<ITwinSection>(Constants.GRAPHICS_MATERIALS_SECTION);
+
+    private static bool IsBlue(ITwinSection graphics, UInt32 texture)
+    {
+        var item = graphics.GetItem<ITwinSection>(Constants.GRAPHICS_TEXTURES_SECTION).GetItem<PS2AnyTexture>(texture);
+        item.CalculateData();
+        Assert.NotEqual(item.Colors[0].R > 0, item.Colors[0].B > 0);
+        return item.Colors[0].B > 0;
     }
 }
