@@ -36,7 +36,7 @@ internal static class PackageStep
 
     private static Result Make(ConvertSource source, OutputFolder output, List<string> warnings, MemoryGate gate, IProgress<ConvertProgress>? progress, CancellationToken cancel)
     {
-        var tables = GameBinary.TablesOf(source, warnings);
+        var tables = GameBinary.TablesOf(source.DiscFolder, warnings);
         var request = new PcPackageSource
         {
             Project = source.Project,

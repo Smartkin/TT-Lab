@@ -13,10 +13,10 @@ internal static class GameBinary
 {
     private const string SystemFile = "SYSTEM.CNF";
 
-    // The tables of the source's executable, none without one
-    public static JObject? TablesOf(ConvertSource source, List<string> warnings)
+    // The tables of the executable of the disc in the folder, none without one
+    public static JObject? TablesOf(string? discFolder, List<string> warnings)
     {
-        if (FileOf(source.DiscFolder) is not { } file)
+        if (FileOf(discFolder) is not { } file)
         {
             warnings.Add("The game's executable isn't there: the package has no Tables.json");
             return null;
