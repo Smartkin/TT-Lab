@@ -30,7 +30,7 @@
 
             <WrapPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="4" Margin="0,10,0,0">
                 <CheckBox x:Name="ConvertAssets" Content="Assets" IsChecked="{Binding ConvertAssets}" Margin="0,0,16,0"
-                          ToolTip.Tip="Textures, models, sound effects, scripts and the chunks" />
+                          ToolTip.Tip="Textures, models, sound effects, scripts and pictures in one resource package, and the levels" />
                 <CheckBox x:Name="ConvertMusic" Content="Music and voices" IsChecked="{Binding ConvertMusic}" Margin="0,0,16,0"
                           ToolTip.Tip="The music and voice banks as WAV files" />
                 <CheckBox x:Name="ConvertVideos" Content="Videos" IsChecked="{Binding ConvertVideos}" Margin="0,0,16,0"

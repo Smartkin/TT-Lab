@@ -194,9 +194,26 @@ internal sealed partial class PcPackager
 
     private static bool IsPicture(IAsset asset) => asset is PSM or Font or PTC;
 
-    private static List<LevelSource> LevelsOf(IEnumerable<IAsset> assets)
+    // The levels by their paths, which the game finds them by: a build writes the first chunk of one
+    private List<LevelSource> LevelsOf(IEnumerable<IAsset> assets)
     {
-        return assets.OfType<LevelChunk>().Select(chunk => new LevelSource(chunk)).OrderBy(level => level.Path, StringComparer.Ordinal).ToList();
+        var levels = new List<LevelSource>();
+        foreach (var path in assets.OfType<LevelChunk>().Select(chunk => new LevelSource(chunk)).GroupBy(level => level.Path, StringComparer.OrdinalIgnoreCase))
+        {
+            var level = path.OrderBy(level => Origin.Of(level.Chunk.URI)).First();
+            levels.Add(level);
+            foreach (var other in path.Where(other => other != level))
+            {
+                Warn($"{other.Chunk.URI} is at the path of {level.Chunk.URI}, the game has one level at a path: it's left out");
+            }
+        }
+
+        return levels.OrderBy(level => level.Path, StringComparer.Ordinal).ToList();
+    }
+
+    private static IReadOnlyList<string> Kept(IReadOnlyList<string> problems)
+    {
+        return problems.Count <= ProblemsKept ? problems : [..problems.Take(ProblemsKept), $"{problems.Count - ProblemsKept} more"];
     }
 
     private void Warn(string warning)
@@ -334,7 +351,7 @@ internal sealed partial class PcPackager
             Entries = entries,
             Levels = levels,
             Counts = counts,
-            Problems = _problems.Take(ProblemsKept).ToList(),
+            Problems = Kept(_problems.Order(StringComparer.Ordinal).ToList()),
             Warnings = _warnings.Distinct().Order(StringComparer.Ordinal).ToList()
         };
     }

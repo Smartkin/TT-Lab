@@ -292,4 +292,21 @@ public sealed class LevelTests : IDisposable
         Assert.DoesNotContain("earth/beach", package.Levels.Keys);
         Assert.Contains("earth/hub", package.Levels.Keys);
     }
+
+    // The game finds levels by their paths, a build writes the first of one
+    [Fact]
+    public void OneLevelIsMadeOfEachPath()
+    {
+        var mod = new TestMod(_project.Test, "OtherBeach");
+        LevelChunk other;
+        using (RetailWrites.AllowAll())
+        {
+            other = _project.Chunks.MakeLevel("levels/earth/Beach", mod.Package());
+        }
+
+        var package = _project.Saved();
+        Assert.Equal(Beach.URI.ToString(), package.Json(PcFormat.IndexEntry)["Levels"]!["earth/beach"]!["Uri"]);
+        Assert.Equal(3, package.Levels.Count);
+        Assert.Contains(package.Warnings, warning => warning.Contains(other.URI));
+    }
 }
