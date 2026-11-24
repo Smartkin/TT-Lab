@@ -24,7 +24,7 @@ Mods.zip                   what mods change, only with mods installed
 
 `Resources.zip` is a plain ZIP file: an entry is stored or deflated, no ZIP64, no encryption, names in UTF-8 with `/`. PNG and WAV entries are always stored, and a stored entry's bytes start at a multiple of 64 from the start of the file, so they can be read (or mapped) in place. The entries are sorted by their paths and all have the time 1980-01-01: the same input is the same file. No two paths are the same without regard to case, so it extracts on every system.
 
-Contents are in it once: a picture that 20 levels have is one entry. An entry's folder says what it is:
+Contents are in it once: a picture that 20 levels have is one entry. (What's at a path of its own, a level's collision, a spoken sound of a language or a disc's file, is there at each of them even where two are the same.) An entry's folder says what it is:
 
 | Entry | What it is |
 |---|---|
@@ -45,13 +45,14 @@ Contents are in it once: a picture that 20 levels have is one entry. An entry's 
 | `Tables.json` | [What the game keeps in its executable](#the-executables-tables) |
 | `Index.json` | [Every entry](#the-index) |
 
-Names are TT Lab's. When several different things have one name, the first has it and the others get the level they're from (`Texture/Texture DF14B867_earth_hub_hubd.png`) or a number after it. A name says nothing but where the entry is.
+Names are TT Lab's, with `_` for what a file's name can't have. When several different things have one name, the first has it and the others get the level they're from (`Texture/Texture DF14B867_earth_hub_hubd.png`) or a number after it. A name says nothing but where the entry is.
 
 ## Links
 
 A link is the path of an entry as a string, `"OGI/Crash.tlm"`, and `null` is no link (the game's 65535, an empty slot). It's the same entry wherever it's read: a link never depends on the level. These are different:
 
-- **A spoken sound** has `{language}` where its folder is: `"SoundEffect/{language}/L01_Cortex_highpath.wav"`. Put the language in, one of `Tables.json`'s `Languages`. Every spoken sound has every language of its release, under the same name.
+- **A spoken sound** has `{language}` where its folder is: `"SoundEffect/{language}/L01_Cortex_highpath.wav"`. Put the language in, one of `Tables.json`'s `Languages`. Every spoken sound of the game has every language of its release, under the same name. (A mod's needn't, which the manifest's `Warnings` say.)
+- **A behaviour** is its graph: `"BehaviourGraph/COM_CRASH_IDLE.bin"`. Where the game has a starter, an object's behaviour slots and trigger messages, an instance's spawn script, a template's starters, it's the `.starter.bin` next to the graph.
 - **A pack of a command sequence**, what an object's behaviour slot can have in place of a behaviour, is `{ "Sequence": "BehaviourCommandsSequence/Pickup_Wumpa.bin", "Pack": 570 }`.
 - **An element of a level**, an instance a trigger is linked to for one, is `{ "Layout": 0, "ID": 5 }`: the element of that ID in its kind's list of that layout of the same level.
 - **A level** is its file: `"Levels/earth/hub/pier.json"`.
@@ -85,8 +86,8 @@ Only what scripts and bytecode name by a number has to be looked up, and a numbe
     "DynamicScenery":   null
   },
   "Scenery":    { /* below */ },
-  "ChunkLinks": { "ID": 0, "Name": "Chunk Links", "Data": { "Links": [ /* ... */ ] } },
-  "Particles":  { "ID": 0, "Name": "Particles", "Data": { /* ... */ } },
+  "ChunkLinks": { "ID": 5, "Name": "Chunk Links", "Data": { "Links": [ /* ... */ ] } },
+  "Particles":  { "ID": 8, "Name": "Particles", "Data": { /* ... */ } },
   "Layouts": [
     {
       "Layout": 0,
@@ -97,11 +98,11 @@ Only what scripts and bytecode name by a number has to be looked up, and a numbe
 }
 ```
 
-**`Resources`** is everything the level uses, by kind: what the game's own chunk files of the level hold, no more and no less. What the game finds by an ID is by its ID, in decimal, and this is the only place an ID leads anywhere, because the game uses IDs again: 3 behaviours, 30 textures and 34 materials of the PAL disc are other things in other levels under the same ID. `Starters` have the IDs the game has for them, one before their graph's. `Materials`, `Textures` and `Meshes` are what's drawn with, reached through the models and the scenery, as lists: nothing in the game asks for one by its ID. `Other` is anything else.
+**`Resources`** is everything the level uses, by kind: what the game's own chunk files of the level hold, no more and no less. What the game finds by an ID is by its ID, in decimal, and this is the only place an ID leads anywhere, because the game uses IDs again: 3 behaviours, 30 textures and 34 materials of the PAL disc are other things in other levels under the same ID. `Starters` have the IDs the game has for them, one before their graph's but for two (3070 starts graph 3053, 3948 graph 3941). `Materials`, `Textures` and `Meshes` are what's drawn with, reached through the models and the scenery, as lists: nothing in the game asks for one by its ID, and what a chunk's files hold that nothing of the level is drawn with isn't in them. `Other` is anything else. A level's own `ID` is TT Lab's (the CRC-32 of its URI), the game's chunks have none.
 
-**The default chunk** (`Levels/default.json`) is what's always there: the global objects (crates, wumpa fruit) with their models, behaviours and sounds, the collision surfaces, the crates' templates, the meshes the game's code finds by their IDs (`CodeMeshes`, the shapes it draws shadows with) and, in `Other`, the default particles. It has no `Scenery`, `ChunkLinks`, `Particles` or `Layouts`. The game loads a level over it and skips what it has already: an ID is the default chunk's when it's in its table, else the level's.
+**The default chunk** (`Levels/default.json`) is what's always there: the global objects (crates, wumpa fruit) with their models, behaviours and sounds, the collision surfaces, the crates' templates, the meshes the game's code finds by their IDs (`CodeMeshes`, the shapes it draws shadows with) and, in `Other`, the default particles. It has no `Scenery`, `ChunkLinks`, `Particles` or `Layouts`, unless a project puts something of them into it. The game loads a level over it and skips what it has already: an ID is the default chunk's when it's in its table, else the level's.
 
-**An element** (`ChunkLinks`, `Particles`, everything in `Layouts`) is its ID, its name and [its data](#json-entries). `Layouts` are the level's 8 layouts that have anything, in order. An element's ID is its place among the elements of its kind and layout, which is what the game numbers them by and what scripts call instances by. It has no gaps, also where a mod took something out.
+**An element** (`ChunkLinks`, `Particles`, everything in `Layouts`) is its ID, its name and [its data](#json-entries). `ChunkLinks` and `Particles` have the IDs of their items in the chunk's file, 5 and 8. `Layouts` are the level's 8 layouts that have anything, in order. An element's ID is its place among the elements of its kind and layout, which is what the game numbers them by and what scripts call instances by. It has no gaps, also where a mod took something out.
 
 ### The scenery
 
@@ -125,7 +126,7 @@ Only what scripts and bytecode name by a number has to be looked up, and a numbe
 
 - **`Placements`** are the scenery's meshes where they stand, each a `Mesh` or a LOD. A LOD is its meshes from the closest (`Levels`) and the distances of `LodModelData`: the next mesh past each switch distance, one less of them than meshes (what's after is the tools' memory), nothing nearer than the nearest or past the farthest. `Matrix` is row by row for row vectors, its last four numbers the place. `BoundingBox` is the two corners the game has of it, X, Y, Z and W each.
 - **`Tree`** is the octree the game draws and collides by, in the game's order: a node, then its children in the order of their octants. `Path` is the octants from the root down, a digit each: bit 0 is X, bit 1 Y, bit 2 Z, a set bit the lower half. `Placements` are the indexes of what's in the node, its meshes first. A node culls by `BoundsMin` and `BoundsMax`, which hold everything under it, and the rest is as the game has it.
-- `Fog` is the number of a table of `Tables.json`. The lights have TwinTech's keys (`TwinTech/TwinsanityInterchange/Common/Lights`), `LightOrder` is the order the game lists them in when the file has one.
+- `Fog` is the number of a table of `Tables.json`. The lights have TwinTech's keys (`TwinTech/TwinsanityInterchange/Common/Lights`), `LightOrder` is the order the game lists them in when the file has one, two numbers a light: its place in the list of its kind, and the kind (0 ambient, 1 directional, 2 point, 3 spot).
 
 The level's collision is a [model file](#collisions) of its own, and so is its dynamic scenery (what moves by itself, `null` for a level without any).
 
@@ -162,7 +163,7 @@ The root of a JSON entry is its data, with TT Lab's names for the game's values,
 | Chunk links, particles | `AssetData/Instance/ChunkLinksData.cs`, `ParticleData.cs` |
 | Collision surface, instance template, default particles | `AssetData/Instance/CollisionSurfaceData.cs`, `InstanceTemplateData.cs`, `DefaultParticleData.cs` |
 
-Enums and flags are their numbers (`TwinTech/TwinsanityInterchange/Enumerations/Enums.cs`). Vectors are `{"X", "Y", "Z"}` and `"W"` where they have one, matrices `{"Column1" ... "Column4"}`. A value of memory the game never reads can be a float JSON has no number for, written as the string `"NaN"`: 15 of them in the retail data, all in cameras' unread values. Shaders keep their vectors of leftover bytes as words, so those stay exact. Rotations of instances, triggers and cameras are degrees about X, then Y, then Z, and a trigger's `GameRotation` is the game's quaternion.
+Enums and flags are their numbers (`TwinTech/TwinsanityInterchange/Enumerations/Enums.cs`), but for a LOD's `LodType`, which is its name. Lists of bytes are base64. Vectors are `{"X", "Y", "Z"}` and `"W"` where they have one, matrices `{"Column1" ... "Column4"}`. A value of memory the game never reads can be a float JSON has no number for, written as the string `"NaN"`: 15 of them in the retail data, all in cameras' unread values. Shaders keep their vectors (`LeftoverVector`, `ShaderColor`, `UvScroll`) as the bits of their floats, words, so leftovers that are no float stay exact. Rotations of instances, triggers and cameras are degrees about X, then Y, then Z, and a trigger's `GameRotation` is the game's quaternion.
 
 A camera's `CameraLookAt` (the point it looks at) and `CameraPositioning` (where it stands) are `null` or a camera subtype, worked out from where the player is. `Type` tells which:
 
@@ -218,11 +219,13 @@ Scripts are the game's bytecode, what the game's files have, so AgentLab in the 
 | `BehaviourCommandsSequence/<Name>.bin` | The sequence: its kind, slot, packs and command | `CodeModel::Read` (`ReadCodeModel`) |
 | `CommandPack/<hash>.bin` | An object's command pack | `ReadScriptPack` (`LoadScriptPack`) |
 
-Nothing has a header of the converter's: the first byte of an entry is the first byte the reader reads. Values the game never reads (arguments of commands a flag says aren't used, the tools' leftovers) are the same `0xCD` fill in every script rather than what each retail chunk had, and every other byte is the game's: on the PAL disc every graph, sequence and object's pack is a retail copy's script.
+Nothing has a header of the converter's: the first byte of an entry is the first byte the reader reads. Values the game never reads (arguments of commands a flag says aren't used, the tools' leftovers) are the same in every level rather than what each retail chunk had: a command's bits the game never reads are the tools' `0xCD` fill, and arguments a flag says aren't used are one retail copy's. Every other byte is the game's: on the PAL disc every graph, sequence and object's pack is a retail copy's script but for 28 graphs of none, whose conditions 572 lose a bit the game never reads.
+
+One copy stands for all levels, the way TT Lab has scripts. The tools wrote a few scripts with memory nothing had filled in values the game does read, so 77 of the PAL disc's scripts aren't the same bits in every chunk file: where they differ is never anything a script's author wrote.
 
 ## Sound effects
 
-A `.wav` is 16 bit PCM at the rate the game plays it at, mono or stereo. A loop is a `smpl` chunk: a loop's end is the last sample played.
+A `.wav` is 16 bit PCM at the rate the game plays it at, mono or stereo. (The game's rates are steps of 48000 / 4096 Hz, the files have the usual rate next to them: 22050 for 22042.97.) A loop is a `smpl` chunk: a loop's end is the last sample played.
 
 ## Pictures and fonts
 
@@ -239,7 +242,7 @@ The disc's pictures (PSM), fonts (PSF) and single textures (PTC) are one PNG and
 `Material` is a material like the entries of `Material/`, its texture the picture itself. The game's parts have a material each, which only differ in what the game doesn't read with the settings they have, so the first one's is all of them's.
 
 - **A picture**, the legal, loading, game over and credits screens, the gallery, the level titles, is the whole thing the right way up.
-- **Icons** (`Startup/Icons.json`) are the HUD's 40 icons on a sheet. `Parts` has them in the order the game numbers them, `{ "Name": "1up-crash", "X": 0, "Y": 0, "Width": 64, "Height": 64 }`, the rectangle in the PNG's pixels from its top left. An icon's edges go on 4 pixels around it, so drawing it with filtering takes nothing of its neighbours.
+- **Icons** (`Startup/Icons.json`) are the HUD's 40 icons on a sheet. `Parts` has them in the order the game numbers them, `{ "Name": "1up-crash", "X": 0, "Y": 0, "Width": 64, "Height": 64 }`, the rectangle in the PNG's pixels from its top left. An icon's edges go on 4 pixels around it, so drawing it with filtering takes nothing of its neighbours (not past the sheet's own edge, where there are none).
 - **A font** (`Startup/Fonts/Crash_Euro.json`) has its pages side by side, the right way up, and where each character's glyph is:
 
 ```jsonc
@@ -260,6 +263,7 @@ A character is at its code less `FirstCharacter`, `null` when the font has no gl
 
 | Key | What it is |
 |---|---|
+| `Format` | 2, the number in `manifest.json` |
 | `Fog` | 8 tables of 256 colors `[R, G, B, A]`, by a scenery's `Fog`. Entry `i` is for the depths with `i` in their bits 8 to 15 of a 24 bit depth below 65536 (nothing nearer is fogged): a pixel becomes `(pixel - color) * A / 128 + color`, so 128 leaves it as it is |
 | `Movies` | By the number scripts play a video by: `File` (in `FMV/`), `Widescreen`, `AudioStreams` (1 for every language, else one for each by its number), `Width`, `Height` |
 | `LevelTitles` | By the area play is in (what scripts' `SetPlayArea` sets): the title the pause menu shows, `Picture` with `{language}` |
@@ -268,7 +272,7 @@ A character is at its code less `FirstCharacter`, `null` when the font has no gl
 
 ## The index
 
-`Index.json` has every entry of the package but itself, for tools (the ModManager goes by it) and for finding what a thing is in TT Lab:
+`Index.json` has every entry of the package but itself and `Tables.json`, for tools (the ModManager goes by it) and for finding what a thing is in TT Lab:
 
 ```jsonc
 {
@@ -287,7 +291,7 @@ A character is at its code less `FirstCharacter`, `null` when the font has no gl
 }
 ```
 
-`Kind` is the entry's folder for the game's, and `Starter`, `CommandPack` and `DiscFile` for what those are.
+`Kind` is the entry's folder for the game's, and `Starter`, `CommandPack` and `DiscFile` for what those are. Starters and skies have no IDs here: a level's table has its starters' by theirs, and nothing finds a sky by one. `Levels` are the levels with the entry in their own table, or reached through it: what's the default chunk's is every level's, and only `default` is listed for it.
 
 ## Audio
 
@@ -352,7 +356,7 @@ Mods go over the game itself. A folder converted from a project has that project
   "Format": 2,
   "Converter": "2.0.0",
   "Source": { "Kind": "disc", "ReleaseId": "ps2-pal-1.01", "ReleaseName": "PS2 PAL 1.01" },
-  "Package": { "File": "Resources.zip", "Index": "a0d770a8..." },
+  "Package": { "File": "Resources.zip", "Index": "a0d770a8...", "Source": { "Kind": "disc", "ReleaseId": "ps2-pal-1.01", "ReleaseName": "PS2 PAL 1.01" } },
   "Languages": [ "English", "French", "German", "Italian", "Spanish" ],
   "Counts": { "BehaviourGraph": 1841, "GameObject": 565, "Level": 135, "Texture": 1461 },
   "Steps": {
@@ -365,7 +369,7 @@ Mods go over the game itself. A folder converted from a project has that project
 }
 ```
 
-`Package.Index` is the SHA-256 of `Index.json`'s bytes, which is what a mod package says it was made over. `Source` of a project has its `Project` name too, and the release it was made from. A step is `Done`, `Skipped` or `Failed`, and what failed is named under its `Problems`: the other steps' files are fine. Reading a folder, check `Format` first.
+`Package.Index` is the SHA-256 of `Index.json`'s bytes, which is what a mod package says it was made over. `Package.Source` is what the package was made of, `Source` what the folder's last conversion was of: they differ where that one left out the assets. `Source` of a project has its `Project` name too, and the release it was made from. A step is `Done`, `Skipped` or `Failed`, and what failed is named under its `Problems`: the other steps' files are fine. Reading a folder, check `Format` first.
 
 A conversion can leave steps out of what it runs. A step left out keeps its files and its entry here as they were, `Failed` included, and leaving out the assets keeps `Package`, `Counts` and `Warnings`, leaving out the music keeps `Languages`. So `Skipped` means the folder has nothing of the step, and every step's files are of the release in `Source`: a conversion of another release or format refuses to leave out a step that has files. A step that didn't finish can't be left out either, the conversion refuses until it runs again.
 
