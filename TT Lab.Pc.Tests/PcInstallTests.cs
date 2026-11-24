@@ -1,4 +1,6 @@
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using TT_Lab.AssetData.Instance;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Graphics;
@@ -11,6 +13,7 @@ using TT_Lab.Pc.Mods;
 using TT_Lab.Pc.Packaging;
 using TT_Lab.Project;
 using TT_Lab.Tests.Support;
+using Twinsanity.TwinsanityInterchange.Common;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 using Path = System.IO.Path;
 
@@ -42,8 +45,8 @@ public sealed class PcInstallTests : IDisposable
         }
     }
 
-    // Two mods of a library, made in an author's project of the release: a.base puts its text in the game's place, sets a value of a material and has a level of its
-    // own, b.top depends on it and puts its own text there
+    // Two mods of a library, made in an author's project of the release: a.base puts its text in the game's place, sets a value of a material, puts a position into
+    // the game's level and has a level of its own, b.top depends on it and puts its own text there
     private void MakeMods(FakeRelease release)
     {
         using var author = new TestProject(legacy: false);
@@ -58,6 +61,7 @@ public sealed class PcInstallTests : IDisposable
         _material = author.AssetManager.GetAllAssetsOf<Material>().OrderBy(material => material.URI.ToString(), StringComparer.Ordinal).First().URI;
         var bucket = new OverrideDelta();
         bucket.Set["AssetData.RenderBucket"] = 9;
+        var beach = author.AssetManager.GetAllAssetsOf<LevelChunk>().Single(chunk => !chunk.IsGlobalDefaultChunk);
         var first = new TestMod(author, "a.base") { Releases = [release.Record] }
             .Override(text.URI, typeof(TextFile), new OverrideDelta(), "Text.txt", "Base's"u8.ToArray())
             .Override(_material, typeof(Material), bucket);
@@ -65,8 +69,29 @@ public sealed class PcInstallTests : IDisposable
             .Override(text.URI, typeof(TextFile), new OverrideDelta(), "Text.txt", "Top's"u8.ToArray());
         new TestChunks(author, release.Platform).MakeLevel("levels/mods/crabland", first.Package(), author.AssetManager.GetAllAssetsOf<CollisionSurface>().Single());
         TestMod.InstallAll(first, second);
+        AddPosition(first, beach, author.Project.Ps2Package.URI);
         first.Pack(Path.Combine(Library, "a.base.ttmod"));
         second.Pack(Path.Combine(Library, "b.top.ttmod"));
+    }
+
+    // What the mod has of the game's level once it has a position in it: the position, which the level lists with what it had
+    private static void AddPosition(TestMod mod, LevelChunk chunk, LabURI package)
+    {
+        var layer = new OverrideLayer(mod.Id, new LabURI($"res://{mod.Id}"), Path.Combine(mod.Root, "assets", mod.Id), false);
+        var added = new LabURI($"res://{mod.Id}/PS2/levels/earth/beach/Position/Layout_0/Position 0");
+        var listed = new ListDelta();
+        listed.Add.Add(new JObject { ["_uri"] = added.ToString() });
+        var delta = new OverrideDelta();
+        delta.Lists[nameof(LevelChunk.ChunkResources)] = listed;
+        var file = new OverrideFile { Asset = chunk.URI, Type = TypeKeys.KeyOf(typeof(LevelChunk)), Delta = delta };
+        file.Added.Add(new AddedElement
+        {
+            Kind = nameof(Position), Layout = 0, Name = "Position 0", Id = 0, Uri = added, Package = layer.Package, Extends = package,
+            Data = JObject.Parse(JsonConvert.SerializeObject(new PositionData(chunk) { Coords = new Vector3(8, 0, 0) }))
+        });
+        var path = OverrideStore.PathOf(layer, chunk.URI);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        file.Write(path);
     }
 
     // The game converted the way the converter does, of the release's cache without mods
@@ -115,15 +140,17 @@ public sealed class PcInstallTests : IDisposable
 
         Assert.Equal((Mods, 0), (result.Output, result.LeftOut.Count));
         var material = over.PathOf(_material, null)!;
-        Assert.Equal(new[] { "Collision/mods/crabland.tlm", "Language/English/Text.txt", "Levels/mods/crabland.json", material, "mod.json" }.Order(StringComparer.Ordinal), TestConvertedGame.Entries(Mods));
-        // The last mod's text, the material with the mod's value, the mod's level on the game's surface
+        Assert.Equal(new[] { "Collision/mods/crabland.tlm", "Language/English/Text.txt", "Levels/earth/beach.json", "Levels/mods/crabland.json", material, "mod.json" }.Order(StringComparer.Ordinal),
+            TestConvertedGame.Entries(Mods));
+        // The last mod's text, the material with the mod's value, the game's level with what the mod put into it, the mod's level
         Assert.Equal("Top's"u8.ToArray(), TestConvertedGame.Read(Mods, "Language/English/Text.txt"));
         Assert.Equal(9, (int)TestConvertedGame.Json(Mods, material)["RenderBucket"]!);
+        Assert.Equal(8, (float)TestConvertedGame.Json(Mods, "Levels/earth/beach.json")["Layouts"]![0]!["Position"]![0]!["Data"]!["Coords"]!["X"]!);
         Assert.Equal("Collision/mods/crabland.tlm", (string?)TestConvertedGame.Json(Mods, "Levels/mods/crabland.json")["Resources"]!["Collision"]);
         var said = TestConvertedGame.Json(Mods, PcFormat.ModEntry);
         Assert.Equal((2, release.Record.Id, over.IndexHash), ((int)said["Format"]!, (string)said["Release"]!, (string)said["Base"]!));
         Assert.Equal(["a.base 1.0.0", "b.top 1.0.0"], said["Mods"]!.Select(mod => $"{mod["Id"]} {mod["Version"]}"));
-        Assert.Equal(["mods/crabland"], ((JObject)said["Levels"]!).Properties().Select(level => level.Name));
+        Assert.Equal(["earth/beach", "mods/crabland"], ((JObject)said["Levels"]!).Properties().Select(level => level.Name));
         // What the mods do to each other is told like any install's
         Assert.Equal((ModConflictKind.Replaced, "Mod b.top"), (Assert.Single(result.Conflicts.Conflicts).Kind, result.Conflicts.Conflicts[0].Winner));
         Assert.Equal([InstallPhase.Plan, InstallPhase.Release, InstallPhase.Mods, InstallPhase.Compose, InstallPhase.Checks, InstallPhase.Package, InstallPhase.Done], phases.Distinct());

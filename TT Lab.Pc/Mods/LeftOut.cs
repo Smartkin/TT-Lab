@@ -5,13 +5,12 @@ using TT_Lab.Plugins;
 
 namespace TT_Lab.Pc.Mods;
 
-// What the PC port takes nothing of in an install's mods, a line each for the player: engine changes, what plugins do to the PS2 game's files as they're built
-// (those whose steps a build would run) and the assets only plugins know, by their mod's name, their type's and their plugin
+// What the PC port takes nothing of in an install's mods, a line each for the player: engine changes (every mod's of a chain, though the last one's include the
+// others'), what plugins do to the PS2 game's files (the ones whose steps a build runs) and the assets only a plugin knows
 internal static class LeftOut
 {
     public static IReadOnlyList<string> Of(InstallPlan plan, IEnumerable<PluginInfo> buildPlugins, IEnumerable<(string Mod, string Type, PluginInfo? Plugin)> assets)
     {
-        // Of a chain of engine mods the last one's changes include the others'
         var lines = plan.Engine.Chain.Select(mod => $"{mod.Name}'s engine changes: the PC port has its own code").ToList();
         foreach (var plugin in buildPlugins)
         {
