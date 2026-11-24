@@ -100,6 +100,21 @@ public sealed class PackageAssetTests : IDisposable
         Assert.Equal("Levels/earth/cave.json", (string?)package.Level("earth/hub")["ChunkLinks"]!["Data"]!["Links"]![0]!["Path"]);
     }
 
+    [Fact]
+    public void ALevelNamedLikeTheDefaultChunkIsLeftOut()
+    {
+        var mod = new TestMod(_project.Test, "MyMod");
+        LevelChunk other;
+        using (RetailWrites.AllowAll())
+        {
+            other = _project.Chunks.MakeLevel("levels/Default", mod.Package());
+        }
+
+        var package = _project.Saved();
+        Assert.Equal(_project.Default.URI.ToString(), package.Json(PcFormat.IndexEntry)["Levels"]!["default"]!["Uri"]);
+        Assert.Contains(package.Warnings, warning => warning.Contains(other.URI));
+    }
+
     [Theory]
     [InlineData("levels/../../victim/notes")]
     [InlineData("levels/earth/What?")]

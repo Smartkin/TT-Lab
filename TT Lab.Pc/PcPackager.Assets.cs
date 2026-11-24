@@ -57,7 +57,7 @@ internal sealed partial class PcPackager
             .Where(package => project.GetPlatform(package) == GamePlatform.PS2 && _assets.DoesAssetExist(package) && _assets.GetAsset(package) is Package { Enabled: true }).ToList();
     }
 
-    // The levels by their paths, which the game finds them by: a build writes the first chunk of one, in its packages' order
+    // The levels by their paths, which the game finds them by: a build writes the first chunk of one, in its packages' order. The default chunk's is its own
     private void FindLevels(IEnumerable<LevelChunk> chunks)
     {
         var levels = new List<LevelSource>();
@@ -74,7 +74,7 @@ internal sealed partial class PcPackager
 
         foreach (var path in levels.GroupBy(level => level.Path, StringComparer.OrdinalIgnoreCase))
         {
-            var level = path.First();
+            var level = path.FirstOrDefault(level => level.IsDefault) ?? path.First();
             _levels.Add(level);
             foreach (var other in path)
             {
