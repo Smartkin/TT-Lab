@@ -26,7 +26,7 @@ internal static class JsonDocuments
 
     // What TT Lab's editors have of a value, in every element and vector of the data: the name a document shows, and a vector's flag only vertex
     // colors set. A value that can be of several classes (a camera's) tells which by the class's own name
-    private static void LeaveOutEditorValues(JToken token)
+    public static void LeaveOutEditorValues(JToken token)
     {
         if (token is JObject json)
         {
@@ -83,16 +83,66 @@ internal static class JsonDocuments
 
     private static LabURI UriOf(JObject link) => new((string)link[LinkKey]!);
 
-    // Indented with LF endings on every system, UTF-8 without a byte order mark: the same document is the same bytes
+    // Indented with LF endings on every system, UTF-8 without a byte order mark: the same document is the same bytes. Lists of numbers (matrixes, vectors) are
+    // on one line
     public static byte[] Bytes(JToken json)
     {
         using var text = new StringWriter { NewLine = "\n" };
         using (var writer = new JsonTextWriter(text) { Formatting = Formatting.Indented, Indentation = 2 })
         {
-            json.WriteTo(writer);
+            Write(writer, json);
         }
 
-        text.Write('\n');
-        return Encoding.UTF8.GetBytes(text.ToString());
+        return Encoding.UTF8.GetBytes($"{text}\n");
     }
+
+    private static void Write(JsonTextWriter writer, JToken token)
+    {
+        switch (token)
+        {
+            case JObject json:
+                writer.WriteStartObject();
+                OnOneLine(writer, json.Count > 0 && json.Properties().All(property => IsNumber(property.Value)), () =>
+                {
+                    foreach (var property in json.Properties())
+                    {
+                        writer.WritePropertyName(property.Name);
+                        Write(writer, property.Value);
+                    }
+
+                    writer.WriteEndObject();
+                });
+                break;
+            case JArray array:
+                writer.WriteStartArray();
+                OnOneLine(writer, array.Count > 0 && array.All(IsNumber), () =>
+                {
+                    foreach (var item in array)
+                    {
+                        Write(writer, item);
+                    }
+
+                    writer.WriteEndArray();
+                });
+                break;
+            default:
+                token.WriteTo(writer);
+                break;
+        }
+    }
+
+    private static void OnOneLine(JsonTextWriter writer, bool isOneLine, Action write)
+    {
+        var formatting = writer.Formatting;
+        if (isOneLine)
+        {
+            writer.Formatting = Formatting.None;
+        }
+
+        write();
+        writer.Formatting = formatting;
+    }
+
+    // Numbers, and the ones JSON has no number for ("NaN")
+    private static bool IsNumber(JToken token) => token.Type is JTokenType.Integer or JTokenType.Float;
 }

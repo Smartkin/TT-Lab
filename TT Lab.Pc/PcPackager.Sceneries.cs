@@ -191,6 +191,7 @@ internal sealed partial class PcPackager
         {
             var json = JObject.FromObject(light);
             json.Remove(nameof(Light.Type));
+            JsonDocuments.LeaveOutEditorValues(json);
             return json;
         }));
     }

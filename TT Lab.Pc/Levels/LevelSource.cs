@@ -50,6 +50,9 @@ internal sealed class LevelSource
     // What a build puts into the chunk, none while it isn't listed (it failed)
     public ChunkListing? Listing { get; private set; }
 
+    // What the level's models and scenery draw with, by URIs
+    public HashSet<string> Materials { get; } = new(StringComparer.Ordinal);
+
     public JObject? Scenery { get; set; }
 
     public SortedSet<string> Meshes { get; } = new(StringComparer.Ordinal);

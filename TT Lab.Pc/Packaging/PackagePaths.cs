@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using TT_Lab.Assets;
-using TT_Lab.Assets.Global;
 using TT_Lab.Project;
 
 namespace TT_Lab.Pc.Packaging;
@@ -133,6 +132,7 @@ internal sealed class PathBook(PackageBase? packageBase)
             KeepBase(packageBase, ordered, shared, given, pathOfContent);
         }
 
+        var main = MainContents(ordered);
         foreach (var content in ordered)
         {
             if (given.ContainsKey(content))
@@ -143,17 +143,21 @@ internal sealed class PathBook(PackageBase? packageBase)
             var key = KeyOf(content, shared);
             if (!pathOfContent.TryGetValue(key, out var path))
             {
-                path = NewPath(content);
+                path = NewPath(content, main[content.Uri] == content.Content.Hash);
                 pathOfContent[key] = path;
             }
 
             given[content] = path;
         }
 
-        // Every asset's own path first: a level's is only kept where it's another
-        foreach (var content in ordered.OrderBy(content => content.Level == null ? 0 : 1))
+        // An asset's own path is the one most levels have it at, the others are those levels' versions
+        foreach (var asset in ordered.GroupBy(content => content.Uri, StringComparer.Ordinal))
         {
-            paths.Set(content.Uri, content.Level, given[content]);
+            paths.Set(asset.Key, null, asset.GroupBy(content => given[content], StringComparer.Ordinal).MaxBy(path => path.Count())!.Key);
+            foreach (var content in asset.Where(content => content.Level != null))
+            {
+                paths.Set(content.Uri, content.Level, given[content]);
+            }
         }
     }
 
@@ -198,11 +202,18 @@ internal sealed class PathBook(PackageBase? packageBase)
         }
     }
 
+    // What most levels have of each asset, the first of them when several have as many: that one is the asset's, the others are versions of it
+    private static Dictionary<string, string> MainContents(IEnumerable<AssetContent> ordered)
+    {
+        return ordered.GroupBy(content => content.Uri, StringComparer.Ordinal)
+            .ToDictionary(asset => asset.Key, asset => asset.GroupBy(content => content.Content.Hash, StringComparer.Ordinal).MaxBy(group => group.Count())!.Key, StringComparer.Ordinal);
+    }
+
     private static string KeyOf(AssetContent content, bool shared) => shared ? content.Content.Hash : $"{content.Uri}\n{content.Content.Hash}";
 
-    private string NewPath(AssetContent content)
+    private string NewPath(AssetContent content, bool isMain)
     {
-        foreach (var candidate in Candidates(content))
+        foreach (var candidate in Candidates(content, isMain))
         {
             if (!IsTaken(candidate))
             {
@@ -216,18 +227,19 @@ internal sealed class PathBook(PackageBase? packageBase)
 
     private bool IsTaken(string path) => _taken.ContainsKey(path) || packageBase?.HasPath(path) == true;
 
-    private IEnumerable<string> Candidates(AssetContent content)
+    private IEnumerable<string> Candidates(AssetContent content, bool isMain)
     {
         // What a mod makes of the game's assets in a level alone goes under the mods' folder, its own assets are under their packages'
         var isSplit = packageBase != null && content.Origin.Rank < 3;
         var stem = isSplit ? $"{PackageBase.SplitFolder}/{content.Stem}" : content.Stem;
-        // A level's version of an asset of no level is named after the level, whether or not the plain name is free
-        if (content.Level == null && !(isSplit && content.Origin.Level.Length > 0))
+        // A version is named after the first level having it, whether or not the plain name is free, and so is what a mod makes of one level's asset
+        if (isMain && !(isSplit && (content.Origin.Level.Length > 0 || content.Level != null)))
         {
             yield return stem + content.Extension;
         }
 
-        var level = content.Level ?? content.Origin.Level;
+        // An asset of a level's folder is that level's whichever levels have it
+        var level = content.Origin.Level.Length > 0 ? content.Origin.Level : content.Level ?? string.Empty;
         var named = level.Length == 0 ? stem : $"{stem}_{level.Replace('/', '_')}";
         if (level.Length > 0)
         {
@@ -253,9 +265,10 @@ internal static class EntryNames
             return PathOf(asset.URI);
         }
 
-        if (kind == PcKinds.DiscFile && asset is GlobalAsset global)
+        // The folders of the package are the disc's, the file's name is the asset's without the variation
+        if (kind == PcKinds.DiscFile)
         {
-            return $"{global.GlobalPath.Replace('\\', '/').Trim('/')}/{global.InvariantName}";
+            return $"{asset.URI.GetFilePathInPackage()}/{asset.InvariantName}";
         }
 
         var name = PathOf(asset.URI);

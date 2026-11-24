@@ -36,18 +36,17 @@ internal sealed partial class PcPackager
     {
         var objects = _made.OfType<GameObject>().ToList();
         var read = new ConcurrentDictionary<(string Uri, string? Level), (JObject Json, Content? Pack)>();
-        ForEach(objects.SelectMany(asset => Contexts(asset)).ToList(), "Objects", 0.73, 0.8, context => context.Asset.URI, context =>
+        ForEach(objects.SelectMany(asset => Versions(asset)).ToList(), "Objects", 0.73, 0.8, version => version.Asset.URI, version =>
         {
-            var data = context.View.GetData<GameObjectData>();
-            var json = JsonDocuments.DataOf(context.View);
+            var json = JsonDocuments.DataOf(version.View);
             foreach (var name in LeftOut)
             {
                 json.Remove(name);
             }
 
             // A level's own values never change the commands: the pack is the asset's
-            var pack = BytesOf(((IAsset)context.Asset).GetData<GameObjectData>().GetCompiledPack(_source.Factory).ItemOf<ITwinBehaviourCommandPack>(context.Asset));
-            read[(context.Asset.URI, context.Level?.Path)] = (json, IsEmpty(pack) ? null : Add(pack));
+            var pack = BytesOf(((IAsset)version.Asset).GetData<GameObjectData>().GetCompiledPack(_source.Factory).ItemOf<ITwinBehaviourCommandPack>(version.Asset));
+            read[(version.Asset.URI, version.Level?.Path)] = (json, IsEmpty(pack) ? null : Add(pack));
         });
         var datas = new Dictionary<(string Uri, string? Level), ObjectData>();
         foreach (var asset in objects)
@@ -93,52 +92,26 @@ internal sealed partial class PcPackager
 
     private void AssignObjects(IReadOnlyList<GameObject> objects, Dictionary<(string Uri, string? Level), ObjectData> datas)
     {
-        // As no level has them, and as every level having them does
-        var contexts = objects.Where(asset => datas.ContainsKey((asset.URI, null)))
-            .SelectMany(asset => _levels.Where(level => level.Has(asset.URI)).Select(level => (string?)level.Path).Prepend(null).Select(level => (Asset: asset, Level: level))).ToList();
+        var contexts = objects.SelectMany(asset => Contexts(asset, LevelsWith(asset.URI)).Select(context => new DocumentContext(asset, context.Level, context.Version)))
+            .Where(context => datas.ContainsKey((context.Asset.URI, context.Version))).ToList();
         foreach (var asset in objects.Where(asset => datas.ContainsKey((asset.URI, null))))
         {
             _paths.Set(asset.URI, null, _source.Base?.PathOf(asset.URI, null) ?? EntryNames.StemOf(asset, PcKinds.GameObject) + PcKinds.JsonExtension);
         }
 
         var known = new Dictionary<string, (byte[] Bytes, Content Content)>(StringComparer.Ordinal);
-        List<AssetContent> contents = [];
-        var bytes = new Dictionary<AssetContent, (byte[] Bytes, IReadOnlyList<string> Links)>(ReferenceEqualityComparer.Instance);
+        var documents = new List<WrittenDocument>();
         for (var round = 0; round < MostRounds; round++)
         {
             _cancel.ThrowIfCancellationRequested();
-            contents = [];
-            bytes.Clear();
-            foreach (var (asset, level) in contexts)
-            {
-                var version = level != null && datas.ContainsKey((asset.URI, level)) ? level : null;
-                var data = datas[(asset.URI, version)];
-                var links = data.Links.Select(link => ObjectLink(link, level, asset)).ToList();
-                var key = $"{asset.URI}\n{version}\n{string.Join('\n', links.Select(link => link.ToString(Newtonsoft.Json.Formatting.None)))}";
-                if (!known.TryGetValue(key, out var made))
-                {
-                    var next = 0;
-                    var written = JsonDocuments.Bytes(JsonDocuments.WithLinks(data.Json, _ => links[next++]));
-                    made = (written, ContentStore.ContentOf(written));
-                    known[key] = made;
-                }
-
-                var content = ContentOf(asset, level, made.Content, PcKinds.GameObject, PcKinds.JsonExtension);
-                contents.Add(content);
-                bytes[content] = (made.Bytes, links.OfType<JValue>().Select(link => link.Value).OfType<string>().ToList());
-            }
-
-            if (!AssignRound(contents))
+            documents = WriteDocuments(PcKinds.GameObject, contexts, datas, known);
+            if (!AssignRound(documents.Select(document => document.Content).ToList()))
             {
                 break;
             }
         }
 
-        _book.Assign(contents, false, _paths);
-        foreach (var content in contents)
-        {
-            SetEntry(_paths[content.Uri, content.Level]!, PcKinds.GameObject, Add(bytes[content].Bytes), bytes[content].Links);
-        }
+        SetDocuments(PcKinds.GameObject, documents);
     }
 
     // Gives the objects the paths of these contents, whether any changed
@@ -148,6 +121,4 @@ internal sealed partial class PcPackager
         _book.Fork().Assign(contents, false, _paths);
         return contents.Where((content, index) => _paths[content.Uri, content.Level] != before[index]).Any();
     }
-
-    private JToken ObjectLink(LabURI link, string? level, GameObject holder) => Link(link, level, holder.URI);
 }

@@ -46,17 +46,35 @@ internal sealed partial class PcPackager
     // A level's own values of a sound (its rate, its loop) make it another
     private void MakeSounds()
     {
-        var contents = new ConcurrentBag<AssetContent>();
-        var work = _made.OfType<SoundEffect>().SelectMany(sound => Contexts(sound)).ToList();
-        ForEach(work, "Sound effects", 0.14, 0.2, context => context.Asset.URI, context =>
+        var made = new ConcurrentDictionary<(string Uri, string? Level), Content>();
+        var sounds = _made.OfType<SoundEffect>().ToList();
+        ForEach(sounds.SelectMany(sound => Versions(sound)).ToList(), "Sound effects", 0.14, 0.2, version => version.Asset.URI, version =>
         {
-            contents.Add(ContentOf(context.Asset, context.Level?.Path, Add(SoundDocuments.Bytes(context.View), false), PcKinds.SoundEffect, ".wav"));
+            made[(version.Asset.URI, version.Level?.Path)] = Add(SoundDocuments.Bytes(version.View), false);
         });
-        Assign(PcKinds.SoundEffect, contents.ToList());
+        Assign(PcKinds.SoundEffect, sounds.SelectMany(sound => Contexts(sound, LevelsWith(sound.URI)).Select(context => (Sound: sound, context.Level, context.Version)))
+            .Where(context => made.ContainsKey((context.Sound.URI, context.Version)))
+            .Select(context => ContentOf(context.Sound, context.Level, made[(context.Sound.URI, context.Version)], PcKinds.SoundEffect, ".wav")).ToList());
     }
 
-    // The asset as no level has it, and as every level with values of its own of it does
-    private IEnumerable<(IAsset Asset, LevelSource? Level, IAsset View)> Contexts(IAsset asset)
+    // The asset as its levels have it, as no level does when none has it: each with the version it is there, its own values' where the level has some
+    private static IEnumerable<(string? Level, string? Version)> Contexts(IAsset asset, IEnumerable<LevelSource> levels)
+    {
+        var has = false;
+        foreach (var level in levels)
+        {
+            has = true;
+            yield return (level.Path, level.Values.ContainsKey(asset.URI) ? level.Path : null);
+        }
+
+        if (!has)
+        {
+            yield return (null, null);
+        }
+    }
+
+    // The asset as it is, and as every level with values of its own of it has it
+    private IEnumerable<(IAsset Asset, LevelSource? Level, IAsset View)> Versions(IAsset asset)
     {
         yield return (asset, null, asset);
         foreach (var level in _levels)
@@ -68,35 +86,97 @@ internal sealed partial class PcPackager
         }
     }
 
-    private void MakeMaterials() => MakeDocuments(PcKinds.Material, _made.OfType<Material>().ToList(), "Materials", 0.2, 0.28);
-
-    private void MakeSurfaces() => MakeDocuments(PcKinds.Surface, _made.OfType<CollisionSurface>().ToList(), "Collision surfaces", 0.28, 0.29);
-
-    // Entries of the data's JSON with its links in paths, as no level has the asset and as the levels with values of their own of it do
-    private void MakeDocuments(string kind, IReadOnlyList<IAsset> assets, string what, double from, double to)
+    // Materials are what the models and sceneries of the levels draw with
+    private void MakeMaterials()
     {
-        var contents = new ConcurrentDictionary<(string Uri, string? Level), (AssetContent Content, IReadOnlyList<string> Links)>();
-        var work = assets.SelectMany(asset => Contexts(asset)).ToList();
-        ForEach(work, what, from, to, context => context.Asset.URI, context =>
-        {
-            var level = context.Level?.Path;
-            var links = new List<string>();
-            var json = JsonDocuments.DataOf(context.View);
-            JsonDocuments.ReplaceLinks(json, uri => Note(Link(uri, level, context.Asset.URI), links));
-            contents[(context.Asset.URI, level)] = (ContentOf(context.Asset, level, AddJson(json), kind, PcKinds.JsonExtension), links);
-        });
-        Assign(kind, contents.Values.Select(content => content.Content).ToList(), content => contents[(content.Uri, content.Level)].Links);
+        ReadModels();
+        MakeDocuments(PcKinds.Material, _made.OfType<Material>().ToList(), "Materials", 0.22, 0.28, material => _levels.Where(level => level.Materials.Contains(material.URI)));
     }
 
-    private static JToken Note(JToken link, List<string> links)
+    private void MakeSurfaces() => MakeDocuments(PcKinds.Surface, _made.OfType<CollisionSurface>().ToList(), "Collision surfaces", 0.28, 0.29, surface => LevelsWith(surface.URI));
+
+    // What every model draws with, and through them the levels
+    private void ReadModels()
     {
-        if (link is JValue { Value: string path })
+        var models = _made.Where(asset => PcKinds.IsModel(asset.GetType())).ToList();
+        ForEach(models, "Models", 0.2, 0.21, model => model.URI, model =>
         {
-            links.Add(path);
+            _modelMaterials[model.URI] = ModelDocuments.MaterialsOf(TlmFile.ReadJson(model.FullDataPath)).OfType<string>().Distinct().ToList();
+        });
+        ForEach(_levels, "Models", 0.21, 0.22, level => level.Chunk.URI, level =>
+        {
+            foreach (var model in models.Where(model => level.Has(model.URI)))
+            {
+                level.Materials.UnionWith(_modelMaterials.GetValueOrDefault(model.URI) ?? []);
+            }
+
+            foreach (var scenery in level.Chunk.ChunkResources.Where(_assets.DoesAssetExist).Select(_assets.GetAsset).OfType<Scenery>())
+            {
+                level.Materials.UnionWith(ModelDocuments.MaterialsOf(TlmFile.ReadJson(((IAsset)scenery).FullDataPath)).OfType<string>());
+            }
+        });
+    }
+
+    // Entries of the data's JSON with its links in paths, as the levels have the assets
+    private void MakeDocuments<T>(string kind, IReadOnlyList<T> assets, string what, double from, double to, Func<T, IEnumerable<LevelSource>> levelsOf) where T : IAsset
+    {
+        var datas = new ConcurrentDictionary<(string Uri, string? Level), ObjectData>();
+        ForEach(assets.SelectMany(asset => Versions(asset)).ToList(), what, from, to, version => version.Asset.URI, version =>
+        {
+            var json = JsonDocuments.DataOf(version.View);
+            datas[(version.Asset.URI, version.Level?.Path)] = new ObjectData(json, JsonDocuments.LinksOf(json).ToList());
+        });
+        var contexts = assets.SelectMany(asset => Contexts(asset, levelsOf(asset)).Select(context => new DocumentContext(asset, context.Level, context.Version)))
+            .Where(context => datas.ContainsKey((context.Asset.URI, context.Version))).ToList();
+        var known = new Dictionary<string, (byte[] Bytes, Content Content)>(StringComparer.Ordinal);
+        SetDocuments(kind, WriteDocuments(kind, contexts, datas, known));
+    }
+
+    // An asset as a level has it, and the level whose own values that is
+    private sealed record DocumentContext(IAsset Asset, string? Level, string? Version);
+
+    private sealed record WrittenDocument(AssetContent Content, byte[] Bytes, IReadOnlyList<string> Links);
+
+    // The documents of the contexts with the paths their links have now. The same document is only written once
+    private List<WrittenDocument> WriteDocuments(string kind, IReadOnlyList<DocumentContext> contexts, IReadOnlyDictionary<(string Uri, string? Level), ObjectData> datas,
+        Dictionary<string, (byte[] Bytes, Content Content)> known)
+    {
+        var written = new List<WrittenDocument>(contexts.Count);
+        foreach (var context in contexts)
+        {
+            var data = datas[(context.Asset.URI, context.Version)];
+            var links = data.Links.Select(link => Link(link, context.Level, context.Asset.URI)).ToList();
+            var key = $"{context.Asset.URI}\n{context.Version}\n{string.Join('\n', links.Select(link => link.ToString(Newtonsoft.Json.Formatting.None)))}";
+            if (!known.TryGetValue(key, out var made))
+            {
+                var next = 0;
+                var bytes = JsonDocuments.Bytes(JsonDocuments.WithLinks(data.Json, _ => links[next++]));
+                made = (bytes, ContentStore.ContentOf(bytes));
+                known[key] = made;
+            }
+
+            written.Add(new WrittenDocument(ContentOf(context.Asset, context.Level, made.Content, kind, PcKinds.JsonExtension), made.Bytes,
+                links.Select(PathOfLink).OfType<string>().ToList()));
         }
 
-        return link;
+        return written;
     }
+
+    private void SetDocuments(string kind, IReadOnlyList<WrittenDocument> documents)
+    {
+        _book.Assign(documents.Select(document => document.Content), PcKinds.IsShared(kind), _paths);
+        foreach (var document in documents)
+        {
+            SetEntry(_paths[document.Content.Uri, document.Content.Level]!, kind, Add(document.Bytes), document.Links);
+        }
+    }
+
+    private static string? PathOfLink(JToken link) => link switch
+    {
+        JValue { Value: string path } => path,
+        JObject json => (string?)json["Sequence"],
+        _ => null
+    };
 
     // The disc's own files, at their paths on it
     private void MakeDiscFiles()
@@ -152,15 +232,24 @@ internal sealed partial class PcPackager
         {
             var links = new List<string>();
             var json = JsonDocuments.DataOf(asset);
-            JsonDocuments.ReplaceLinks(json, uri => Note(Link(uri, null, asset.URI), links));
+            JsonDocuments.ReplaceLinks(json, uri =>
+            {
+                var link = Link(uri, null, asset.URI);
+                if (PathOfLink(link) is { } path)
+                {
+                    links.Add(path);
+                }
+
+                return link;
+            });
             return new DiscFileEntries(EntryNames.StemOf(asset, PcKinds.DiscFile) + PcKinds.JsonExtension, AddJson(json), links, []);
         });
-        MakeDocuments(PcKinds.DefaultParticles, _made.OfType<DefaultParticles>().ToList(), "Default particles", 0.84, 0.85);
-        MakeDocuments(PcKinds.Template, _made.OfType<InstanceTemplate>().ToList(), "Templates", 0.85, 0.86);
+        MakeDocuments(PcKinds.DefaultParticles, _made.OfType<DefaultParticles>().ToList(), "Default particles", 0.84, 0.85, particles => LevelsWith(particles.URI));
+        MakeDocuments(PcKinds.Template, _made.OfType<InstanceTemplate>().ToList(), "Templates", 0.85, 0.86, template => LevelsWith(template.URI));
         // A default chunk's elements, which the game's have none of
         foreach (var kind in _made.Where(asset => LevelDocuments.IsElement(asset)).GroupBy(asset => PcKinds.KindOf(asset.GetType())!))
         {
-            MakeDocuments(kind.Key, kind.ToList(), kind.Key, 0.86, 0.86);
+            MakeDocuments(kind.Key, kind.ToList(), kind.Key, 0.86, 0.86, element => LevelsWith(element.URI));
         }
     }
 
@@ -174,9 +263,9 @@ internal sealed partial class PcPackager
             {
                 CheckTaken(asset);
                 var bytes = File.ReadAllBytes(asset.FullDataPath);
-                var materials = ModelDocuments.MaterialsOf(Read(bytes).Json).OfType<string>().ToList();
+                var materials = _modelMaterials.GetValueOrDefault(asset.URI) ?? [];
                 var known = new Dictionary<string, (Content Content, IReadOnlyList<string> Links)>(StringComparer.Ordinal);
-                foreach (var level in LevelsWith(asset.URI).Select(source => (string?)source.Path).Prepend(null))
+                foreach (var (level, _) in Contexts(asset, LevelsWith(asset.URI)))
                 {
                     var links = materials.Select(material => _paths[material, level]).ToList();
                     var key = string.Join('\n', links);
@@ -230,7 +319,7 @@ internal sealed partial class PcPackager
 
             return BytesOf(item);
         });
-        foreach (var (graph, starter) in starters)
+        foreach (var (graph, starter) in starters.Where(starter => _paths[starter.Key, null] != null))
         {
             SetEntry(StarterPathOf(_paths[graph, null]!), PcKinds.Starter, starter);
         }

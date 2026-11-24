@@ -6,28 +6,28 @@ using System.Linq;
 using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using TT_Lab.Assets;
+using TT_Lab.Pc;
 using TT_Lab.Tools.Install;
 using TT_Lab.Util;
 
 namespace TT_Lab.Converter.Converting;
 
-// The folder the PC files go into. A URI is its path: res://PS2/levels/earth/hub/beach/beach is PS2/levels/earth/hub/beach/beach and an
-// extension. Files are written from content made before they're opened, JSON indented with LF endings on every system so two conversions
-// compare. A conversion marks the folder as it starts and takes the mark away with manifest.json as its last file, both with the record of the
+// The folder the PC files go into. Files are written from content made before they're opened, JSON indented with LF endings on every system so two
+// conversions compare. A conversion marks the folder as it starts and takes the mark away with manifest.json as its last file, both with the record of the
 // names at the top of the folder it wrote (OutputState): every write comes through Claim, which puts a name in the mark before anything of it is
 // made, and only what's recorded is ever taken out. A folder with a record is one a conversion may write again, one with anything else is refused
 internal sealed class OutputFolder(string root)
 {
     public const string ManifestFile = "manifest.json";
-    public const string IndexFile = "index.json";
     public const string AudioFolder = "Audio";
     public const string VideoFolder = "FMV";
     // The mark of a conversion that didn't end: its files are the converter's, the next one takes them over
     public const string InProgressFile = ".tt-lab-converter";
 
+    // What the package's contents are kept in until it's written
+    public const string SpoolFile = ".tt-lab-converter.spool";
+
     private const string ReplacingFile = ".tt-lab-converter.tmp";
-    private const string UriScheme = "res://";
 
     private readonly object _markLock = new();
     private readonly ConcurrentDictionary<string, byte> _claimed = new(StringComparer.Ordinal);
@@ -81,11 +81,8 @@ internal sealed class OutputFolder(string root)
         return source.StartsWith(target + Path.DirectorySeparatorChar, comparison) ? "The output can't be a folder the game's files or the project are in" : null;
     }
 
-    // What a package can't be called: it would share a step's folder, or be a file of the conversion's
-    public static bool IsReserved(string name)
-    {
-        return new[] { AudioFolder, VideoFolder, ManifestFile, IndexFile, InProgressFile, ReplacingFile }.Contains(name, StringComparer.OrdinalIgnoreCase);
-    }
+    // What a package of a project can't be called: its assets would be among the levels, or what a mod package has of its own
+    public static bool IsReserved(string name) => new[] { PcFormat.LevelsFolder, "Mods" }.Contains(name, StringComparer.OrdinalIgnoreCase);
 
     // One name in a folder, not a way to somewhere else. Windows takes the dots and spaces off the end of a name
     public static bool IsPlainName(string name)
@@ -213,14 +210,17 @@ internal sealed class OutputFolder(string root)
         }
     }
 
-    // The file of a URI, relative to the output with '/' between its folders. An empty folder in a URI leads nowhere, and nothing leads out of the folder
-    public static string PathOf(LabURI uri, string extension) => $"{FolderPath(uri.ToString())}{extension}";
-
-    public static string FolderPath(string uri)
+    // Takes out a file that was only there for the conversion
+    public void Release(string relative)
     {
-        var path = uri.StartsWith(UriScheme, StringComparison.Ordinal) ? uri[UriScheme.Length..] : uri;
-        var folders = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        return folders.All(IsPlainName) ? string.Join('/', folders) : throw new ConvertException($"{uri} leads out of the output folder");
+        File.Delete(FullPath(relative));
+        lock (_markLock)
+        {
+            if (_claimed.TryRemove(relative, out _))
+            {
+                WriteMark();
+            }
+        }
     }
 
     public string FullPath(string relative) => Path.Combine(Root, relative.Replace('/', Path.DirectorySeparatorChar));

@@ -56,7 +56,7 @@ internal sealed record ConvertProgress(ConvertStep Step, string Message, double?
         ConvertStep.Assets => "Converting the assets",
         ConvertStep.Music => "Converting the music",
         ConvertStep.Videos => "Converting the videos",
-        ConvertStep.Index => "Writing the index",
+        ConvertStep.Index => "Writing the package",
         _ => "Done"
     };
 }

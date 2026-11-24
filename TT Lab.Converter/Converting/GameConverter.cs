@@ -6,18 +6,19 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using TT_Lab.Mods;
+using TT_Lab.Pc;
 using TT_Lab.Project;
 using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
 namespace TT_Lab.Converter.Converting;
 
 // Turns the game's resources into the PC port's files (PC_FORMAT.md). The source opens first and nothing of the output is touched until everything
-// that can keep the conversion from running passed, then the assets, the music and the videos each run and report on their own, then index.json and
-// manifest.json: an output is complete only when manifest.json is there. A step failing leaves the others' results standing and the manifest says
+// that can keep the conversion from running passed, then the assets (the package and the levels), the music and the videos each run and report on
+// their own, then manifest.json: an output is complete only when it's there. A step failing leaves the others' results standing and the manifest says
 // which, a step left out keeps its files and its result; cancelling leaves no manifest once it started. Nothing the input has is written
 internal sealed class GameConverter(ProjectManager? manager = null)
 {
-    public const int Format = 1;
+    public const int Format = PcFormat.Number;
 
     private readonly ProjectManager _manager = manager ?? new ProjectManager();
 
@@ -69,19 +70,17 @@ internal sealed class GameConverter(ProjectManager? manager = null)
         // What the mods' later layers' assets are built with, none without mods
         using var givenIds = ModIds.Remap(source.Project, GamePlatform.PS2).Use();
         var output = new OutputFolder(request.Output);
-        var context = new ConversionContext(output, source.Project.CreateFactory(GamePlatform.PS2), source.Summary.Kind == "project");
         cancel.ThrowIfCancellationRequested();
         var state = OutputState.Starting(before, source.Summary, running);
         output.Begin(state);
         output.ClearForRun(running);
         var steps = new List<StepResult>();
-        IReadOnlyDictionary<string, int>? counts = null;
+        PackageStep.Result? package = null;
         if (request.Assets)
         {
             progress?.Report(new ConvertProgress(ConvertStep.Assets, "Converting the assets", 0));
-            var assets = AssetStep.Run(source.Project, context, memoryGate, progress, cancel);
-            counts = assets.Counts;
-            steps.Add(assets.Step);
+            package = PackageStep.Run(source, output, memoryGate, progress, cancel);
+            steps.Add(package.Step);
         }
 
         if (request.Music)
@@ -97,19 +96,14 @@ internal sealed class GameConverter(ProjectManager? manager = null)
         }
 
         cancel.ThrowIfCancellationRequested();
-        progress?.Report(new ConvertProgress(ConvertStep.Index, "Writing the index"));
-        if (request.Assets)
-        {
-            output.WriteJson(OutputFolder.IndexFile, context.Index.ToJson());
-        }
-
         var results = OutputState.StepNames.Select(name => steps.Find(step => step.Name == name) ?? state.LeftOut(name)).ToList();
         output.Finish(state with
         {
             Steps = results,
-            Counts = counts ?? state.Counts,
+            Package = package != null ? package.IndexHash : state.Package,
+            Counts = package?.Counts ?? state.Counts,
             Languages = request.Music ? MusicConverter.BanksIn(source.DiscFolder).Where(bank => !bank.Equals("Music", StringComparison.OrdinalIgnoreCase)).ToList() : state.Languages,
-            Warnings = request.Assets ? context.Warnings.Distinct().ToList() : state.Warnings
+            Warnings = package?.Warnings ?? state.Warnings
         });
         var result = new ConvertResult(output.Root, source.Summary, results, elapsed.Elapsed);
         Log.WriteLine($"Converted {request.Input} into {request.Output} in {elapsed.Elapsed}: " + string.Join(", ", results.Select(step => $"{step.Name} {step.State}")));

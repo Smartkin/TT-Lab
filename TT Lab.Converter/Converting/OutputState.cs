@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using TT_Lab.Pc;
 
 namespace TT_Lab.Converter.Converting;
 
@@ -22,6 +23,12 @@ internal sealed record OutputState
     public SourceSummary? Source { get; init; }
 
     public IReadOnlyList<StepResult> Steps { get; init; } = [];
+
+    // The format its files are in, another converter's can be another
+    public int Format { get; init; } = GameConverter.Format;
+
+    // The hash of the package's index, what a mod package says it's made over, none without a package
+    public string? Package { get; init; }
 
     public IReadOnlyDictionary<string, int> Counts { get; init; } = new Dictionary<string, int>();
 
@@ -109,6 +116,8 @@ internal sealed record OutputState
                 Source = json[nameof(Source)] is JObject source
                     ? new SourceSummary((string?)source["Kind"] ?? string.Empty, (string?)source["ReleaseId"], (string?)source["ReleaseName"], (string?)source["Project"])
                     : null,
+                Format = (int?)json[nameof(Format)] ?? 0,
+                Package = json[nameof(Package)] is JObject package ? (string?)package["Index"] : null,
                 Steps = ParseSteps(json[nameof(Steps)]),
                 Counts = json[nameof(Counts)] is JObject counts ? counts.Properties().ToDictionary(count => count.Name, count => (int)count.Value) : new Dictionary<string, int>(),
                 Languages = json[nameof(Languages)] is { } languages ? Strings(languages) : [],
@@ -160,9 +169,15 @@ internal sealed record OutputState
         return steps.FirstOrDefault(step => !StepNames.Contains(step)) is { } bad ? throw new InvalidDataException($"it lists \"{bad}\" as a step") : steps;
     }
 
-    // Why a run can't leave steps out of what it runs, none when it can: what didn't finish is anything, it has to run again
+    // Why a run can't leave steps out of what it runs, none when it can: what's in another format isn't this converter's, and what didn't finish is
+    // anything, it has to run again
     public string? WhyNotLeaveOut(IReadOnlyCollection<string> running)
     {
+        if (Format != GameConverter.Format && StepNames.Any(step => !running.Contains(step) && HasFilesOf(step)))
+        {
+            return $"The folder was converted into format {Format}, this converter makes format {GameConverter.Format}: convert everything, or give another folder";
+        }
+
         var unfinished = Running.Where(step => !running.Contains(step)).ToList();
         return unfinished.Count == 0 ? null : $"The last conversion into this folder didn't finish its {string.Join(", ", unfinished)}: convert it too, or give another folder";
     }
@@ -186,6 +201,7 @@ internal sealed record OutputState
     {
         Source = source,
         Steps = before?.Steps.Where(step => !running.Contains(step.Name)).ToList() ?? [],
+        Package = !running.Contains(AssetsStep) ? before?.Package : null,
         Counts = !running.Contains(AssetsStep) && before != null ? before.Counts : new Dictionary<string, int>(),
         Languages = !running.Contains(MusicStep) && before != null ? before.Languages : [],
         Warnings = !running.Contains(AssetsStep) && before != null ? before.Warnings : [],
@@ -202,9 +218,10 @@ internal sealed record OutputState
         var version = typeof(GameConverter).Assembly.GetName().Version!;
         var json = new JObject
         {
-            ["Format"] = GameConverter.Format,
+            [nameof(Format)] = GameConverter.Format,
             ["Converter"] = $"{version.Major}.{version.Minor}.{version.Build}",
             [nameof(Source)] = Source == null ? null : SourceToJson(Source),
+            [nameof(Package)] = Package == null ? null : new JObject { ["File"] = PcFormat.PackageFile, ["Index"] = Package },
             [nameof(Languages)] = new JArray(Languages.Cast<object>().ToArray()),
             [nameof(Counts)] = new JObject(Counts.OrderBy(count => count.Key, StringComparer.Ordinal).Select(count => new JProperty(count.Key, count.Value))),
             [nameof(Steps)] = new JObject(Steps.Select(step => new JProperty(step.Name, StepToJson(step)))),

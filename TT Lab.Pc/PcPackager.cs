@@ -43,6 +43,8 @@ internal sealed partial class PcPackager
     private readonly List<IAsset> _made;
     private readonly Dictionary<string, IAsset> _madeByUri;
     private readonly List<LevelSource> _levels;
+    // What every model draws with, by its URI
+    private readonly ConcurrentDictionary<string, IReadOnlyList<string>> _modelMaterials = new(StringComparer.Ordinal);
     // The paths spoken sounds are linked by
     private readonly Lazy<HashSet<string>> _spoken;
 
