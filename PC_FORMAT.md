@@ -98,7 +98,7 @@ Only what scripts and bytecode name by a number has to be looked up, and a numbe
 }
 ```
 
-**`Resources`** is everything the level uses, by kind: what the game's own chunk files of the level hold, no more and no less. What the game finds by an ID is by its ID, in decimal, and this is the only place an ID leads anywhere, because the game uses IDs again: 3 behaviours, 30 textures and 34 materials of the PAL disc are other things in other levels under the same ID. `Starters` have the IDs the game has for them, one before their graph's but for two (3070 starts graph 3053, 3948 graph 3941). `Materials`, `Textures` and `Meshes` are what's drawn with, reached through the models and the scenery, as lists: nothing in the game asks for one by its ID, and what a chunk's files hold that nothing of the level is drawn with isn't in them. `Other` is anything else. A level's own `ID` is TT Lab's (the CRC-32 of its URI), the game's chunks have none.
+**`Resources`** is everything the level uses, by kind: what the game's own chunk files of the level hold, no more and no less. What the game finds by an ID is by its ID, in decimal, and this is the only place an ID leads anywhere, because the game uses IDs again: 3 behaviours, 30 textures, 42 materials and 7 models of the PAL disc are other things in other levels under the same ID. `Starters` have the IDs the game has for them, one before their graph's but for two (3070 starts graph 3053, 3948 graph 3941). `Materials`, `Textures` and `Meshes` are what's drawn with, reached through the models and the scenery, as lists: nothing in the game asks for one by its ID, and what a chunk's files hold that nothing of the level is drawn with isn't in them. `Other` is anything else. A level's own `ID` is TT Lab's (the CRC-32 of its URI), the game's chunks have none.
 
 **The default chunk** (`Levels/default.json`) is what's always there: the global objects (crates, wumpa fruit) with their models, behaviours and sounds, the collision surfaces, the crates' templates, the meshes the game's code finds by their IDs (`CodeMeshes`, the shapes it draws shadows with) and, in `Other`, the default particles. It has no `Scenery`, `ChunkLinks`, `Particles` or `Layouts`, unless a project puts something of them into it. The game loads a level over it and skips what it has already: an ID is the default chunk's when it's in its table, else the level's.
 
@@ -132,7 +132,7 @@ The level's collision is a [model file](#collisions) of its own, and so is its d
 
 ## IDs and versions
 
-Links are always right, so a port only meets reused IDs through the tables. Where a level has another picture under a texture's ID than its other levels, everything that draws it is another entry there: the material, the models drawn with it, the objects with those models and the objects that spawn those. Such an entry is named after a level having it (`OGI/Nina_school_rooftop_buschase.tlm`), and the levels' tables and what's placed in them lead to it. The PAL disc has 8 such materials, 5 models and 4 objects.
+Links are always right, so a port only meets reused IDs through the tables. Where a level has another picture under a texture's ID than its other levels, everything that draws it is another entry there: the material, the models drawn with it, the objects with those models and the objects that spawn those. Such an entry is named after a level having it (`OGI/Nina_school_rooftop_buschase.tlm`), and the levels' tables and what's placed in them lead to it. So is what the game itself has another thing of under an ID: a model of two other bodies in 12 levels, a material that's drawn otherwise in two. On the PAL disc 9 materials, 7 models and 5 objects are more than one entry.
 
 What only differed between levels because of how the PS2's chunk files are packed is one entry. A level's copy of a startup object lists and holds nothing, the game skips it. The values spawned instances start with (`InstanceStateFlags` and the property lists) are only in the files of the levels whose scripts spawn the object: its entry always has them.
 
@@ -358,9 +358,9 @@ Mods go over the game itself. A folder converted from a project has that project
   "Source": { "Kind": "disc", "ReleaseId": "ps2-pal-1.01", "ReleaseName": "PS2 PAL 1.01" },
   "Package": { "File": "Resources.zip", "Index": "a0d770a8...", "Source": { "Kind": "disc", "ReleaseId": "ps2-pal-1.01", "ReleaseName": "PS2 PAL 1.01" } },
   "Languages": [ "English", "French", "German", "Italian", "Spanish" ],
-  "Counts": { "BehaviourGraph": 1841, "GameObject": 565, "Level": 135, "Texture": 1461 },
+  "Counts": { "BehaviourGraph": 1841, "GameObject": 568, "Level": 135, "Texture": 1461 },
   "Steps": {
-    "Assets": { "State": "Done", "Message": "19085 entries, 135 levels", "Count": 19085 },
+    "Assets": { "State": "Done", "Message": "19115 entries, 135 levels", "Count": 19115 },
     "Music":  { "State": "Done", "Message": "410 tracks of 6 banks", "Count": 410 },
     "Videos": { "State": "Failed", "Message": "twinpss isn't there", "Count": 0 }
   },
