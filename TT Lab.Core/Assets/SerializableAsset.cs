@@ -629,9 +629,15 @@ public abstract class SerializableAsset : IAsset
         {
             References.Clear();
             ExtractReferences(GetData());
-            DisposeData();
+            if (!serializationFlags.HasFlag(SerializationFlags.PreserveData))
+            {
+                DisposeData();
+            }
         }
     }
+
+    // What a save that kept the data leaves for once nothing else needs it
+    internal void LetGoOfData() => DisposeData();
 
     internal virtual void Deserialize(String json)
     {

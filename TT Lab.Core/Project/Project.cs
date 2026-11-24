@@ -393,7 +393,10 @@ public partial class Project : IProject
         // Data is kept until everything is written since exporting an asset can read the data of the ones it references
         var startUnload = DateTime.Now;
         Log.WriteLine($"Unloading all the loaded data...");
-        Parallel.ForEach(assetsToSerialize, asset => asset.Serialize(SerializationFlags.FixReferences));
+        // References are worked out of the data, read again where it isn't loaded, which can read the data of what it's made of (an OGI's of the
+        // materials it's drawn with): none is let go of while another can be reading it
+        Parallel.ForEach(assetsToSerialize, asset => asset.Serialize(SerializationFlags.FixReferences | SerializationFlags.PreserveData));
+        Parallel.ForEach(assetsToSerialize.OfType<SerializableAsset>(), asset => asset.LetGoOfData());
 
         // Internal assets were either temporary import assets that are merged into their owners by now or were recreated by loading
         // their owners above. They're never serialized so a reopened project doesn't have them either
