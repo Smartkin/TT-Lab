@@ -53,6 +53,8 @@
         <InternalsVisibleTo Include="TT Lab.Core.Tests" />
         <InternalsVisibleTo Include="TT Lab ModManager" />
         <InternalsVisibleTo Include="TT Lab.ModManager.Tests" />
+        <InternalsVisibleTo Include="TT Lab.Pc" />
+        <InternalsVisibleTo Include="TT Lab.Pc.Tests" />
         <InternalsVisibleTo Include="TT Lab Converter" />
         <InternalsVisibleTo Include="TT Lab.Converter.Tests" />
         <InternalsVisibleTo Include="Twinsanity Command Interface" />
