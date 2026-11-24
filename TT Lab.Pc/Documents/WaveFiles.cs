@@ -4,7 +4,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace TT_Lab.Converter.Converting;
+namespace TT_Lab.Pc.Documents;
 
 // The WAV files of tracks and sounds. A loop is in a sampler chunk, which audio tools and TT Lab read (Riff.LoadRiff): its first sample and its last one
 internal static class WaveFiles

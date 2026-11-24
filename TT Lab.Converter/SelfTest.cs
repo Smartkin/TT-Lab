@@ -5,6 +5,7 @@ using System.Linq;
 using SkiaSharp;
 using Twinsanity.Libraries;
 using TT_Lab.Converter.Converting;
+using TT_Lab.Pc.Documents;
 using TT_Lab.Util;
 
 namespace TT_Lab.Converter;

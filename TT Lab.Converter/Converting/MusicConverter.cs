@@ -10,6 +10,7 @@ using Newtonsoft.Json.Linq;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives;
 using TT_Lab.Pc;
 using TT_Lab.Project;
+using TT_Lab.Pc.Documents;
 
 namespace TT_Lab.Converter.Converting;
 
