@@ -1,7 +1,7 @@
 using System;
 using System.Buffers.Binary;
 
-namespace TT_Lab.Pc.Package;
+namespace TT_Lab.Pc.Packaging;
 
 // The CRC-32 of ZIP files, eight bytes at a time
 internal static class Crc32

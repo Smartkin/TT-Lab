@@ -4,7 +4,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Security.Cryptography;
 
-namespace TT_Lab.Pc.Package;
+namespace TT_Lab.Pc.Packaging;
 
 // What an entry holds: its SHA-256 in lowercase hex and its length. Equal contents are the same content
 internal sealed record Content(string Hash, long Size);

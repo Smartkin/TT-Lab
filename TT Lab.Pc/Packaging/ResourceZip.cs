@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 
-namespace TT_Lab.Pc.Package;
+namespace TT_Lab.Pc.Packaging;
 
 // Writes a package as a plain ZIP file: its entries sorted by their paths, all of one fixed time, so the same entries are the same file. An entry
 // that isn't deflated starts at a multiple of 64 bytes (its local header padded in an extra field), where a port can map it. No ZIP64: what doesn't

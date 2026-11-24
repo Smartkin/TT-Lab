@@ -1,0 +1,279 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TT_Lab.Assets;
+using TT_Lab.Assets.Global;
+using TT_Lab.Project;
+
+namespace TT_Lab.Pc.Packaging;
+
+// Where an asset of the game comes from, what its entry's name goes by when several entries want the same: the global package's first, then the levels'
+// package's, then the levels' own in the order of their paths, then other packages'
+internal readonly record struct Origin(int Rank, string Level) : IComparable<Origin>
+{
+    private const string LevelsFolder = "levels";
+
+    public static Origin Of(LabURI uri)
+    {
+        if (!RetailPackages.IsRetail(uri))
+        {
+            return new Origin(3, string.Empty);
+        }
+
+        if (RetailPackages.IsGlobal(uri))
+        {
+            return new Origin(0, string.Empty);
+        }
+
+        return LevelOf(uri) is { } level ? new Origin(2, level) : new Origin(1, string.Empty);
+    }
+
+    // The path of the level whose folder an asset of the game is in (res://PS2/levels/earth/hub/beach/Texture/Sand is of earth/hub/beach)
+    private static string? LevelOf(LabURI uri)
+    {
+        var folders = uri.GetFilePathInPackage().Split('/');
+        if (!folders[0].Equals(LevelsFolder, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        // The type's folder at the end, a layout's in it
+        var level = folders[1..^(folders[^1].StartsWith("Layout_", StringComparison.Ordinal) ? 2 : 1)];
+        return level.Length > 0 ? string.Join('/', level) : null;
+    }
+
+    public int CompareTo(Origin other)
+    {
+        var rank = Rank.CompareTo(other.Rank);
+        return rank != 0 ? rank : string.CompareOrdinal(Level, other.Level);
+    }
+}
+
+// The paths assets' entries have in the package, by the asset and the level: the path as no level has it, and what a level has otherwise (a version of it)
+internal sealed class PackagePaths
+{
+    private readonly Dictionary<string, string> _paths = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Uri, string Level), string> _versions = new();
+
+    public string? this[LabURI uri, string? level]
+    {
+        get
+        {
+            if (level != null && _versions.TryGetValue((uri, level), out var version))
+            {
+                return version;
+            }
+
+            return _paths.GetValueOrDefault(uri);
+        }
+    }
+
+    public string? this[string uri, string? level] => level != null && _versions.TryGetValue((uri, level), out var version) ? version : _paths.GetValueOrDefault(uri);
+
+    public void Set(string uri, string? level, string path)
+    {
+        if (level == null)
+        {
+            _paths[uri] = path;
+        }
+        else if (_paths.GetValueOrDefault(uri) == path)
+        {
+            _versions.Remove((uri, level));
+        }
+        else
+        {
+            _versions[(uri, level)] = path;
+        }
+    }
+
+    public IEnumerable<(string Uri, string? Level, string Path)> All()
+    {
+        return _paths.Select(path => (path.Key, (string?)null, path.Value)).Concat(_versions.Select(version => (version.Key.Uri, (string?)version.Key.Level, version.Value)));
+    }
+}
+
+// An asset as a level has it (as no level does: no level), what it holds and the names its entry can have, the first one free is taken
+internal sealed record AssetContent(string Uri, string? Level, Content Content, string Kind, string Stem, string Extension, Origin Origin);
+
+// Names entries: which paths are taken (whatever their case, so a package extracts on every system) and which path the contents of a kind get
+internal sealed class PathBook(PackageBase? packageBase)
+{
+    private readonly Dictionary<string, string> _taken = new(StringComparer.OrdinalIgnoreCase);
+
+    // The same paths taken, to try names with
+    public PathBook Fork()
+    {
+        var fork = new PathBook(packageBase);
+        foreach (var (path, taken) in _taken)
+        {
+            fork._taken[path] = taken;
+        }
+
+        return fork;
+    }
+
+    // Takes a path of its own that nothing else is to have
+    public void Take(string path)
+    {
+        if (!_taken.TryAdd(path, path) && _taken[path] != path)
+        {
+            throw new InvalidOperationException($"{path} and {_taken[path]} only differ in case");
+        }
+    }
+
+    // Gives every content a path. Contents of a shared kind have one path wherever they're the same; of the others an asset's contents are its own, and
+    // one path while they're the same. What the base package has keeps its path where it can
+    public void Assign(IEnumerable<AssetContent> contents, bool shared, PackagePaths paths)
+    {
+        var ordered = contents.OrderBy(content => content.Origin).ThenBy(content => content.Uri, StringComparer.Ordinal).ThenBy(content => content.Level, StringComparer.Ordinal).ToList();
+        var given = new Dictionary<AssetContent, string>(ReferenceEqualityComparer.Instance);
+        var pathOfContent = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (packageBase != null)
+        {
+            KeepBase(packageBase, ordered, shared, given, pathOfContent);
+        }
+
+        foreach (var content in ordered)
+        {
+            if (given.ContainsKey(content))
+            {
+                continue;
+            }
+
+            var key = KeyOf(content, shared);
+            if (!pathOfContent.TryGetValue(key, out var path))
+            {
+                path = NewPath(content);
+                pathOfContent[key] = path;
+            }
+
+            given[content] = path;
+        }
+
+        // Every asset's own path first: a level's is only kept where it's another
+        foreach (var content in ordered.OrderBy(content => content.Level == null ? 0 : 1))
+        {
+            paths.Set(content.Uri, content.Level, given[content]);
+        }
+    }
+
+    // A context starts with the path it has in the base. Where all of a path's are the same now they keep it, else the ones that are what the base has
+    // (or most of them, when none is) do and the others get paths of their own; what the base has under another path of the kind takes that one
+    private void KeepBase(PackageBase package, IReadOnlyList<AssetContent> ordered, bool shared, Dictionary<AssetContent, string> given, Dictionary<string, string> pathOfContent)
+    {
+        foreach (var path in ordered.Select(content => (Content: content, Path: package.PathOf(content.Uri, content.Level))).Where(entry => entry.Path != null)
+                     .GroupBy(entry => entry.Path!, entry => entry.Content, StringComparer.Ordinal))
+        {
+            var groups = path.GroupBy(content => content.Content.Hash, StringComparer.Ordinal).ToList();
+            var keeper = groups.FirstOrDefault(group => group.Key == package.HashOf(path.Key)) ?? groups.OrderByDescending(group => group.Count()).First();
+            foreach (var content in keeper)
+            {
+                given[content] = path.Key;
+            }
+
+            if (shared)
+            {
+                pathOfContent.TryAdd(keeper.Key, path.Key);
+            }
+            else
+            {
+                foreach (var uri in keeper.Select(content => content.Uri).Distinct())
+                {
+                    pathOfContent.TryAdd($"{uri}\n{keeper.Key}", path.Key);
+                }
+            }
+        }
+
+        if (!shared)
+        {
+            return;
+        }
+
+        foreach (var content in ordered.Where(content => !given.ContainsKey(content)))
+        {
+            if (package.PathOfContent(content.Kind, content.Content.Hash) is { } same && !pathOfContent.ContainsKey(content.Content.Hash))
+            {
+                pathOfContent[content.Content.Hash] = same;
+            }
+        }
+    }
+
+    private static string KeyOf(AssetContent content, bool shared) => shared ? content.Content.Hash : $"{content.Uri}\n{content.Content.Hash}";
+
+    private string NewPath(AssetContent content)
+    {
+        foreach (var candidate in Candidates(content))
+        {
+            if (!IsTaken(candidate))
+            {
+                _taken[candidate] = candidate;
+                return candidate;
+            }
+        }
+
+        throw new InvalidOperationException("Every name is taken");
+    }
+
+    private bool IsTaken(string path) => _taken.ContainsKey(path) || packageBase?.HasPath(path) == true;
+
+    private IEnumerable<string> Candidates(AssetContent content)
+    {
+        // What a mod makes of the game's assets in a level alone goes under the mods' folder, its own assets are under their packages'
+        var isSplit = packageBase != null && content.Origin.Rank < 3;
+        var stem = isSplit ? $"{PackageBase.SplitFolder}/{content.Stem}" : content.Stem;
+        // A level's version of an asset of no level is named after the level, whether or not the plain name is free
+        if (content.Level == null && !(isSplit && content.Origin.Level.Length > 0))
+        {
+            yield return stem + content.Extension;
+        }
+
+        var level = content.Level ?? content.Origin.Level;
+        var named = level.Length == 0 ? stem : $"{stem}_{level.Replace('/', '_')}";
+        if (level.Length > 0)
+        {
+            yield return named + content.Extension;
+        }
+
+        for (var number = 2; ; number++)
+        {
+            yield return $"{named}_{number}{content.Extension}";
+        }
+    }
+}
+
+// What assets' entries are called
+internal static class EntryNames
+{
+    // The path of an asset's entry without its extension: the game's assets by their kind and name, the disc's own files by their path on the disc, other
+    // packages' assets by their URI, under their package's folder
+    public static string StemOf(IAsset asset, string kind)
+    {
+        if (!RetailPackages.IsRetail(asset.URI))
+        {
+            return PathOf(asset.URI);
+        }
+
+        if (kind == PcKinds.DiscFile && asset is GlobalAsset global)
+        {
+            return $"{global.GlobalPath.Replace('\\', '/').Trim('/')}/{global.InvariantName}";
+        }
+
+        var name = PathOf(asset.URI);
+        name = name[(name.LastIndexOf('/') + 1)..];
+        return PcKinds.LanguageOf(asset.GetType()) is { } language ? $"{kind}/{language}/{name}" : $"{kind}/{name}";
+    }
+
+    // A URI as a path: an empty folder in it leads nowhere, and nothing leads out of the package
+    public static string PathOf(string uri)
+    {
+        const string scheme = "res://";
+        var path = uri.StartsWith(scheme, StringComparison.Ordinal) ? uri[scheme.Length..] : uri;
+        var folders = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return folders.All(IsPlain) ? string.Join('/', folders) : throw new InvalidOperationException($"{uri} leads out of the package");
+    }
+
+    private static bool IsPlain(string name) => name.TrimEnd('.', ' ').Length > 0 && name.IndexOfAny(['\\', '\0', ':']) < 0;
+
+    // A path that names its language as the links to it do
+    public static string WithoutLanguage(string path, string language) => path.Replace($"/{language}/", $"/{PcKinds.LanguageInPath}/", StringComparison.Ordinal);
+}

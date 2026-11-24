@@ -1,6 +1,6 @@
 using System.IO.Compression;
 using System.Text;
-using TT_Lab.Pc.Package;
+using TT_Lab.Pc.Packaging;
 
 namespace TT_Lab.Pc.Tests;
 
