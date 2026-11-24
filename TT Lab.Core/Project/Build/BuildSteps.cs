@@ -85,6 +85,9 @@ public static class BuildSteps
             .ToList();
     }
 
+    // The plugins whose steps those are
+    internal static IReadOnlyList<PluginInfo> PluginsOf(IProject project) => For(project).Select(OwnerOf).OfType<PluginInfo>().DistinctBy(plugin => plugin.Id).ToList();
+
     internal static void Starting(BuildRun run) => Each(run.Steps, step => step.Starting(run), null);
 
     internal static void FilesWritten(BuildRun run) => Each(run.Steps, step => step.FilesWritten(run), null);

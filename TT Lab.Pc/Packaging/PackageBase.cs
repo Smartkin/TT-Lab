@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -45,24 +46,49 @@ internal sealed class PackageBase
     // The SHA-256 of the index's bytes, what a mod package says it's made over
     public string IndexHash { get; }
 
+    // What the package has of the game's executable, none without it: its languages are what spoken sounds are named by
+    public JObject? Tables { get; init; }
+
     // A package's file. An InvalidDataException when it isn't one of this format
-    public static PackageBase Read(string file)
+    public static PackageBase Read(string file) => Read(file, zip =>
+    {
+        var index = BytesOf(zip, PcFormat.IndexEntry) ?? throw NoIndex();
+        var tables = BytesOf(zip, PcFormat.TablesEntry);
+        return new PackageBase(PackageIndex.Parse(ParseJson(index)), ContentStore.ContentOf(index).Hash) { Tables = tables == null ? null : ParseJson(tables) };
+    });
+
+    // The SHA-256 of a package's index alone, nothing of what it says read
+    public static string HashOfIndex(string file) => Read(file, zip => ContentStore.ContentOf(BytesOf(zip, PcFormat.IndexEntry) ?? throw NoIndex()).Hash);
+
+    private static T Read<T>(string file, Func<ZipArchive, T> read)
     {
         try
         {
             using var zip = ZipFile.OpenRead(file);
-            var entry = zip.GetEntry(PcFormat.IndexEntry) ?? throw new InvalidDataException($"it has no {PcFormat.IndexEntry}");
-            using var stream = entry.Open();
-            using var bytes = new MemoryStream();
-            stream.CopyTo(bytes);
-            var index = PackageIndex.Parse(JObject.Parse(System.Text.Encoding.UTF8.GetString(bytes.ToArray())));
-            return new PackageBase(index, ContentStore.ContentOf(bytes.ToArray()).Hash);
+            return read(zip);
         }
         catch (Exception exception) when (exception is JsonException or InvalidCastException or ArgumentException or FormatException or InvalidDataException or NullReferenceException)
         {
             throw new InvalidDataException($"{Path.GetFileName(file)} isn't a package of this converter: {exception.Message}", exception);
         }
     }
+
+    private static InvalidDataException NoIndex() => new($"it has no {PcFormat.IndexEntry}");
+
+    private static byte[]? BytesOf(ZipArchive zip, string path)
+    {
+        if (zip.GetEntry(path) is not { } entry)
+        {
+            return null;
+        }
+
+        using var stream = entry.Open();
+        using var bytes = new MemoryStream();
+        stream.CopyTo(bytes);
+        return bytes.ToArray();
+    }
+
+    private static JObject ParseJson(byte[] bytes) => JObject.Parse(Encoding.UTF8.GetString(bytes));
 
     public string? PathOf(string uri, string? level)
     {

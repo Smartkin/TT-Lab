@@ -42,6 +42,7 @@ internal sealed partial class PcPackager
     private readonly Dictionary<string, (LabURI Sequence, uint Pack)> _commandPacks = new(StringComparer.Ordinal);
     private readonly List<IAsset> _made;
     private readonly Dictionary<string, IAsset> _madeByUri;
+    private readonly List<IAsset> _unknown = [];
     private readonly List<LevelSource> _levels;
     // The game's languages by their numbers, none when its executable isn't there
     private readonly IReadOnlyList<string> _languages;
@@ -138,7 +139,8 @@ internal sealed partial class PcPackager
             Log.WriteLine($"{assets.Count - kept.Count} assets of the Xbox version are left out, only the PS2 version is converted");
         }
 
-        foreach (var type in kept.Where(asset => !PcKinds.Knows(asset.GetType())).Select(asset => asset.GetType()).Distinct())
+        _unknown.AddRange(kept.Where(asset => !PcKinds.Knows(asset.GetType())));
+        foreach (var type in _unknown.Select(asset => asset.GetType()).Distinct())
         {
             Warn($"{TypeKeys.KeyOf(type)} assets aren't converted, the port has no format for what only a plugin knows");
         }
@@ -335,7 +337,8 @@ internal sealed partial class PcPackager
             Levels = levels,
             Counts = counts,
             Problems = _problems.Take(ProblemsKept).ToList(),
-            Warnings = _warnings.Distinct().Order(StringComparer.Ordinal).ToList()
+            Warnings = _warnings.Distinct().Order(StringComparer.Ordinal).ToList(),
+            Unknown = _unknown
         };
     }
 }
