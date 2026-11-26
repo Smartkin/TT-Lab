@@ -1,0 +1,134 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using TT_Lab.AssetData.Cutscenes;
+using TT_Lab.Assets.Factory;
+using TT_Lab.Project;
+using TT_Lab.Project.Build;
+using Twinsanity.TwinsanityInterchange.Common.Cutscenes;
+using GamePlatform = TT_Lab.Project.Project.GamePlatform;
+
+namespace TT_Lab.Assets.Cutscenes;
+
+/// <summary>
+/// The build's part of cutscenes: every cutscene of the packages a build takes of the version (the project's own package and the ones it
+/// depends on, enabled) written as its parts, <c>CutScene\_nnn_ppp.cts</c> in the build folder (the PS2 version's archive is made of it,
+/// the Xbox version's files go onto its disc as they are), each kept while nothing it was baked of changed (a cache entry
+/// <c>cutscene:&lt;uri&gt;</c>, the parts' names carrying the number), and the part files no cutscene writes any more taken out (a cutscene
+/// gone, renumbered or shorter). The whole build, <c>BuildFiles</c> and Play's builds write them
+/// </summary>
+internal static class CutsceneFiles
+{
+    private const string CacheKeyPrefix = "cutscene:";
+
+    /// <summary>
+    /// The version's cutscenes a build writes, in their numbers' order
+    /// </summary>
+    public static IReadOnlyList<(Cutscene Cutscene, Int32? Number)> Built(TT_Lab.Project.Project project, GamePlatform platform)
+    {
+        var assets = project.AssetManager;
+        var packages = project.BasePackage.Dependencies.Append(project.BasePackage.URI).Distinct()
+            .Where(package => project.GetPlatform(package) == platform && assets.DoesAssetExist(package) && assets.GetAsset(package) is Package { Enabled: true })
+            .ToHashSet();
+        return CutsceneNumbers.Of(platform).Where(entry => packages.Contains(entry.Key.HomePackage()))
+            .OrderBy(entry => entry.Value ?? Int32.MaxValue).ThenBy(entry => entry.Key.URI.ToString(), StringComparer.Ordinal)
+            .Select(entry => (entry.Key, entry.Value)).ToList();
+    }
+
+    /// <summary>
+    /// Writes the version's cutscenes into the build folder and takes the parts nothing writes out of it
+    /// </summary>
+    /// <exception cref="BuildException">A cutscene the game can't play, or past the numbers a version has, naming it</exception>
+    public static void Write(TT_Lab.Project.Project project, GamePlatform platform, ITwinItemFactory factory, BuildCache cache, String filesPath, CancellationToken ct = default)
+    {
+        var folder = Path.Combine(filesPath, TwinCutscene.Folder);
+        var written = new HashSet<String>(StringComparer.OrdinalIgnoreCase);
+        var cutscenes = Built(project, platform);
+        var assets = project.AssetManager;
+        foreach (var (cutscene, number) in cutscenes)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (number is not { } given)
+            {
+                throw new BuildException(cutscene.Name, new InvalidOperationException(
+                    $"the {AssetVersions.Describe(platform)} version has numbers for {TwinCutsceneWord.MostCutscenes} cutscenes, its cutscenes past them can't be queued"));
+            }
+
+            var key = CacheKeyPrefix + cutscene.URI;
+            var accessed = new ConcurrentDictionary<IAsset, byte>();
+            using (assets.RecordAccessedAssets(accessed))
+            using (new AssetDataScope())
+            {
+                try
+                {
+                    var data = assets.GetAsset(cutscene.URI).GetData<CutsceneData>();
+                    var outputs = OutputsOf(folder, data, given);
+                    factory.Run?.Wrote(outputs);
+                    written.UnionWith(outputs);
+                    if (outputs.Count > 0 && cache.IsUpToDate(key, outputs))
+                    {
+                        Log.WriteLine($"{cutscene.Name} didn't change since the last build, keeping it", Log.LogType.Debug);
+                        continue;
+                    }
+
+                    Log.WriteLine($"Writing cutscene {cutscene.Name} as number {given}...");
+                    var parts = CutsceneBaker.PartFiles(data, given);
+                    Directory.CreateDirectory(folder);
+                    for (var part = 0; part < parts.Count; part++)
+                    {
+                        File.WriteAllBytes(Path.Combine(folder, TwinCutscene.FileName(given, part)), parts[part]);
+                    }
+
+                    cache.Record(key, accessed.Keys, outputs);
+                }
+                catch (Exception ex) when (ex is not BuildException and not OperationCanceledException)
+                {
+                    throw new BuildException(cutscene.Name, ex);
+                }
+            }
+        }
+
+        RemoveStaleParts(folder, written);
+    }
+
+    // The parts' files of the cutscene of the number, its length's count of them; none for a length the game can't have, which baking refuses
+    private static List<String> OutputsOf(String folder, CutsceneData data, Int32 number)
+    {
+        if (data.Frames is < 1 or > CutsceneData.MostFrames || data.WrittenFrames > CutsceneData.MostFrames)
+        {
+            return [];
+        }
+
+        var parts = TwinCutscene.PartFramesOf(data.WrittenFrames).Count;
+        return Enumerable.Range(0, parts).Select(part => Path.GetFullPath(Path.Combine(folder, TwinCutscene.FileName(number, part)))).ToList();
+    }
+
+    // A part no cutscene wrote is of a cutscene that's gone, got another number or fewer parts: the PS2 archive would have it and the game
+    // could read it as a part of another
+    private static void RemoveStaleParts(String folder, IReadOnlySet<String> written)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return;
+        }
+
+        foreach (var file in Directory.EnumerateFiles(folder).Where(file => TwinCutscene.TryParseFileName(Path.GetFileName(file), out _, out _)).ToList())
+        {
+            if (written.Contains(Path.GetFullPath(file)))
+            {
+                continue;
+            }
+
+            File.Delete(file);
+            Log.WriteLine($"Took {Path.GetFileName(file)} out of the build, no cutscene writes it any more", Log.LogType.Debug);
+        }
+
+        if (!Directory.EnumerateFileSystemEntries(folder).Any())
+        {
+            Directory.Delete(folder);
+        }
+    }
+}
