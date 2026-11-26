@@ -173,6 +173,19 @@ public static class TestElf
         Span<byte> At(uint address) => elf.AsSpan((int)(SegmentOffset + address - LoadAddress));
     }
 
+    // A retail release's executable as far as Play's patch and the recorded cutscenes' fixes (CutscenePatch) read it: RetailLike with the
+    // release's words where the fixes go, given the release's CRC
+    internal static byte[] CutsceneRetail(GameRelease release)
+    {
+        var elf = RetailLike(release);
+        foreach (var word in CutscenePatch.Of(release).Words)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(elf.AsSpan((int)(SegmentOffset + word.Address - LoadAddress)), word.Retail);
+        }
+
+        return WithCrc(elf, release.Crc);
+    }
+
     // A development build of the engine: its four symbols, the version word and the development build's CRC, without the symbols named
     public static byte[] Development(uint version = 1, uint? crc = DevelopmentBuild.Crc, params string[] without)
     {

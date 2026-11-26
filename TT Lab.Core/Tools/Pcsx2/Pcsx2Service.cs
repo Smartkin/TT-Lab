@@ -267,7 +267,13 @@ internal sealed class Pcsx2Service : IDisposable
 
             chunks.AddRange(LoadedChunksOf(_session).Select(path => FindChunk(project, path)).OfType<LevelChunk>());
             BuildChunks(project, chunks.Distinct().ToList());
-            changed.AddRange(DevFolder(project).CopyBuiltFiles(project.GetBuildFilesPath(GamePlatform.PS2)));
+            var folder = DevFolder(project);
+            changed.AddRange(folder.CopyBuiltFiles(project.GetBuildFilesPath(GamePlatform.PS2)));
+            // A cutscene built for the first time gives the retail executable the cutscenes' fixes, which boots the game again
+            if (!launch.Release.IsDevelopmentBuild && folder.WriteExecutable(launch.Release, project.DiscContentPathPS2!, launch.StartChunk))
+            {
+                changed.Add(Pcsx2DevFolder.GamePath(launch.Release.Executable));
+            }
         }, cancellation.Token);
         // What got into the folder counts whether the rest was built or not (the development build put in before the chunks failed): the game
         // booted again, by this reload or a later one, boots it. Its symbols moved with what changed, the game booted again is driven through
@@ -603,6 +609,15 @@ internal sealed class Pcsx2Service : IDisposable
         }
 
         BuildChunks(project, chunks.Distinct());
+        var extracted = folder.ExtractArchive(archive);
+        if (extracted > 0)
+        {
+            Log.WriteLine($"Took {extracted} files out of the archive in {archive} into {folder.FolderPath}");
+        }
+
+        folder.CopyBuiltFiles(project.GetBuildFilesPath(GamePlatform.PS2));
+        folder.CopySoundBanks(project.DiscContentPathPS2!);
+        // After the files: the retail executable gets the recorded cutscenes' fixes when the folder has cutscenes
         if (release.IsDevelopmentBuild)
         {
             folder.WriteDevelopmentBuild(developmentElf ?? throw new ArgumentNullException(nameof(developmentElf), "A development build plays its own executable"), startChunk);
@@ -612,14 +627,6 @@ internal sealed class Pcsx2Service : IDisposable
             folder.WriteExecutable(release, project.DiscContentPathPS2!, startChunk);
         }
 
-        var extracted = folder.ExtractArchive(archive);
-        if (extracted > 0)
-        {
-            Log.WriteLine($"Took {extracted} files out of the archive in {archive} into {folder.FolderPath}");
-        }
-
-        folder.CopyBuiltFiles(project.GetBuildFilesPath(GamePlatform.PS2));
-        folder.CopySoundBanks(project.DiscContentPathPS2!);
         if (levelSelect != null)
         {
             folder.WriteFile(LevelSelectPath, Encoding.Latin1.GetBytes(levelSelect));

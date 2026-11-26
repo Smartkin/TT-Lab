@@ -218,13 +218,15 @@ public sealed class DevelopmentBuildTests : IDisposable
         Assert.Throws<ArgumentException>(() => folder.WriteExecutable(release, _root, "Levels\\Earth\\Hub\\Beach"));
     }
 
-    // The game reads its executable and the start chunk only as it boots: a reload that changed them boots it again
+    // The game reads its executable and the start chunk only as it boots: a reload that changed them boots it again (a retail executable
+    // changes once the recorded cutscenes' fixes go into it)
     [Theory]
     [InlineData("SLES_525.68", true)]
     [InlineData("STARTCHUNK.TXT", true)]
     [InlineData("STARTUP/LEVELSELECT.TXT", true)]
     [InlineData("LEVELS/EARTH/HUB/BEACH.RM2", false)]
-    [InlineData("SLUS_209.09", false)]
+    [InlineData("SLUS_209.09", true)]
+    [InlineData("SLUS_209.10", false)]
     public void TheDevelopmentBuildAndItsStartChunkAreReadAtBoot(string gamePath, bool readAtBoot)
     {
         Assert.Equal(readAtBoot, Pcsx2DevFolder.IsReadAtBoot(gamePath));

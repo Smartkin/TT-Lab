@@ -27,9 +27,10 @@ internal sealed class Pcsx2DevFolder(string path)
     public static string GamePath(string relativePath) => relativePath.Replace('\\', '/').TrimStart('/').ToUpperInvariant();
 
     /// <summary>
-    /// The disc's executable (<see cref="GameRelease.Detect"/>) patched to start in the chunk
+    /// The disc's executable (<see cref="GameRelease.Detect"/>) patched to start in the chunk, with the recorded cutscenes' fixes
+    /// (<see cref="CutscenePatch"/>) when the folder has cutscenes: whether it changed
     /// </summary>
-    public void WriteExecutable(GameRelease release, string discContentPath, string startChunk)
+    public bool WriteExecutable(GameRelease release, string discContentPath, string startChunk)
     {
         if (release.IsDevelopmentBuild)
         {
@@ -37,7 +38,12 @@ internal sealed class Pcsx2DevFolder(string path)
         }
 
         var retail = File.ReadAllBytes(DiscPath.Find(discContentPath, release.Executable)!);
-        WriteIfChanged(ExecutablePath(release), GameExecutable.Patch(release, retail, startChunk));
+        if (CutscenePatch.HasCutscenes(FolderPath))
+        {
+            retail = CutscenePatch.Apply(release, retail);
+        }
+
+        return WriteIfChanged(ExecutablePath(release), GameExecutable.Patch(release, retail, startChunk));
     }
 
     /// <summary>
@@ -95,6 +101,8 @@ internal sealed class Pcsx2DevFolder(string path)
             }
         }
 
+        // An archive of no files writes nothing that makes the folder
+        Directory.CreateDirectory(FolderPath);
         File.WriteAllText(stampPath, stamp);
         return written;
     }
@@ -132,10 +140,12 @@ internal sealed class Pcsx2DevFolder(string path)
     /// <summary>
     /// Whether the game reads the file only as it boots (the decomp's <c>GameController::Starting</c>): the startup's files (the default
     /// chunk, its particles' decals, the icons, the font, the front end's sounds, the level select) and the language's texts, and the
-    /// development build itself and its start chunk. It reads the others when it needs them
+    /// executable (a retail one gets the recorded cutscenes' fixes once a cutscene is built) and the development build's start chunk. It
+    /// reads the others when it needs them
     /// </summary>
     public static bool IsReadAtBoot(string gamePath) => gamePath.StartsWith("STARTUP/") || gamePath.StartsWith("LANGUAGE/CODE/") || gamePath.StartsWith("LANGUAGE/AGENTLAB/") ||
-                                                       gamePath is DevelopmentBuild.Executable or DevelopmentBuild.StartChunkFile;
+                                                       gamePath is DevelopmentBuild.Executable or DevelopmentBuild.StartChunkFile ||
+                                                       GameRelease.All.Any(release => GamePath(release.Executable) == gamePath);
 
     /// <summary>
     /// The music and speech banks next to the archive (Crash6/*.mh and *.mb), which twinmusic edits

@@ -49,9 +49,10 @@ public sealed class FakeRelease : IDisposable
     /// <param name="levels">The levels under levels/earth, of a scenery of one triangle of collision each</param>
     /// <param name="fill">Puts the game's items into a chunk's resource file before it goes on the disc, by the level's name ("Default" for the
     /// default chunk)</param>
-    public static FakeRelease Make(GamePlatform platform, string[] levels, Action<string, ITwinSection>? fill = null)
+    /// <param name="executable">The PS2 executable in place of the made-up one (of the PAL release's CRC)</param>
+    public static FakeRelease Make(GamePlatform platform, string[] levels, Action<string, ITwinSection>? fill = null, byte[]? executable = null)
     {
-        var disc = new FakeDisc(platform);
+        var disc = executable == null ? new FakeDisc(platform) : new FakeDisc(platform, DiscRelease.Ps2Pal101, executable: executable);
         try
         {
             using (var project = new TestProject())
