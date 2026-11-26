@@ -88,8 +88,9 @@ internal sealed class CutsceneData : AbstractAssetData
     public Boolean PlaysOnce { get; set; }
 
     [JsonProperty(Required = Required.Always)]
-    [Editable(Hint = "The models the cutscene moves, a track each: the game has room for 32")]
+    [Editable(Hint = "The models the cutscene moves, a track each: the game has room for 32. An actor whose OGI is deleted goes")]
     [EditorParam(EditorParams.MaxCount, MostActors)]
+    [OnReferenceDeleted(DeletedReferenceAction.Remove)]
     public List<CutsceneActor> Actors { get; set; } = [];
 
     [JsonProperty(Required = Required.Always)]
@@ -350,7 +351,7 @@ internal sealed class CutsceneActor
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "OGI", Hint = "The model the actor is, which the queuing object has in the model slot below")]
     [EditorParam(EditorParams.BrowseType, typeof(OGI))]
-    [OnReferenceDeleted(DeletedReferenceAction.Remove)]
+    [OnReferenceDeleted(DeletedReferenceAction.Clear)]
     public LabURI Ogi { get; set; } = LabURI.Empty;
 
     [JsonProperty(Required = Required.Always)]

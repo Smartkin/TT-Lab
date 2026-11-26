@@ -82,6 +82,26 @@ public sealed class CutsceneTests : IDisposable
         Assert.DoesNotContain("Kept", JsonConvert.SerializeObject(new CutsceneData(cutscene)));
     }
 
+    // Deleting an actor's OGI takes the actor out, the queuing object and the preview's links are emptied
+    [Fact]
+    public void DeletingWhatACutsceneLinksFixesItsLinks()
+    {
+        var cutscene = AddCutscene("BEACH_INTRO");
+        var crash = new LabURI("res://PS2/OGI/Crash");
+        var data = new CutsceneData(cutscene)
+        {
+            QueuingObject = new LabURI("res://PS2/GameObject/QUEUER"),
+            PreviewChunk = new LabURI("res://PS2/levels/earth/beach/beach"),
+            Actors = [new CutsceneActor { Ogi = crash }, new CutsceneActor { Ogi = new LabURI("res://PS2/OGI/Aku") }]
+        };
+        var deleted = new HashSet<LabURI> { crash, data.QueuingObject, data.PreviewChunk };
+
+        new DeletedReferenceFixer(deleted, new Dictionary<LabURI, LabURI>()).FixObject(data);
+
+        Assert.Equal(["res://PS2/OGI/Aku"], data.Actors.Select(actor => actor.Ogi.ToString()));
+        Assert.Equal((LabURI.Empty, LabURI.Empty), (data.QueuingObject, data.PreviewChunk));
+    }
+
     [Fact]
     public void ChannelsHoldTheirEndsAndGoFromKeyToKey()
     {
