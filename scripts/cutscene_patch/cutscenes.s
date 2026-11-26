@@ -260,12 +260,18 @@ CutsceneQueueMusic:
     j       QueueMovie + 8
     lui     $v1, 0xFFF7
 
-# StopScriptMovie(controller), CancelVideo (182): a cutscene ended at once, music only as retail (stopped, faded)
+# StopScriptMovie(controller), CancelVideo (182): a cutscene queued, read, playing or paused ended at once; music only, or nothing
+# running, as retail (stopped, faded)
 CutsceneCancel:
     lw      $v0, BITS($a0)
     andi    $v1, $v0, MUSIC_ONLY
-    beqz    $v1, EndCutscene
-    ori     $v0, $v0, STOPPED
+    bnez    $v1, 1f
+    lw      $v1, STATE($a0)
+    addiu   $v1, $v1, -QUEUED
+    sltiu   $v1, $v1, PAUSED
+    bnez    $v1, EndCutscene
+    nop
+1:  ori     $v0, $v0, STOPPED
     sw      $v0, BITS($a0)
     b       CutsceneStopMusic
     sw      $zero, WAITED($a0)
