@@ -192,6 +192,60 @@ public sealed class CutsceneTests : IDisposable
         Assert.Equal([a, b, c, d, e], CutsceneNumbers.CutscenesOf(GamePlatform.PS2));
     }
 
+    private Cutscene MakeCutscene(string name, Package package)
+    {
+        var cutscene = _project.Add(new Cutscene(), name, 0, package);
+        Assert.Equal(AssetCreationStatus.Success, AssetDataFactory.CreateCutsceneData(cutscene));
+        return cutscene;
+    }
+
+    // A new cutscene keeps the lowest number free as it's made: making, renaming or deleting another never renumbers it, a chunk a build left
+    // out still queues the cutscene it named
+    [Fact]
+    public void ANewCutsceneKeepsTheNumberItsGiven()
+    {
+        var mod = AddPackage("Mod", Project.Ps2Package);
+        var first = MakeCutscene("M_FIRST", mod);
+        var second = MakeCutscene("N_SECOND", mod);
+        var earlier = MakeCutscene("A_EARLIER", mod);
+
+        Assert.Equal(new int?[] { 0, 1, 2 }, new[] { first, second, earlier }.Select(CutsceneNumbers.NumberOf));
+        _project.AssetManager.RemoveAsset(first);
+        Assert.Equal(new int?[] { 1, 2 }, new[] { second, earlier }.Select(CutsceneNumbers.NumberOf));
+        Assert.Equal(0, CutsceneNumbers.NumberOf(MakeCutscene("Z_LATER", mod)));
+        Assert.Equal(3, CutsceneNumbers.Free(GamePlatform.PS2));
+        Assert.Equal(4, CutsceneNumbers.Free(GamePlatform.PS2, taken: [3]));
+        Assert.Equal(1, CutsceneNumbers.Free(GamePlatform.PS2, second));
+    }
+
+    // A copy of a cutscene is given a number of its own, its original keeps its own
+    [Fact]
+    public async Task ADuplicateGetsANumberOfItsOwn()
+    {
+        var ask = AssetRelocation.Ask;
+        var askName = AssetRelocation.AskName;
+        AssetRelocation.Ask = (_, _, answers) => Task.FromResult<int?>(answers.Count == 0 ? null : answers.Count - 1);
+        AssetRelocation.AskName = request => Task.FromResult<AssetRelocation.NameAnswer?>(new AssetRelocation.NameAnswer(request.Suggested, true));
+        try
+        {
+            _project.Manager.WorkableProject = true;
+            var original = AddCutscene("INTRO", kept: 4);
+            original.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData);
+            _project.BuildProjectTree();
+
+            var copy = Assert.IsType<Cutscene>(await AssetRelocation.DuplicateAsync(original));
+
+            Assert.Equal((4, 0), (original.KeptNumber, copy.KeptNumber));
+            Assert.Equal(new int?[] { 4, 0 }, new[] { original, copy }.Select(CutsceneNumbers.NumberOf));
+        }
+        finally
+        {
+            AssetRelocation.Ask = ask;
+            AssetRelocation.AskName = askName;
+            TT_Lab.Project.Links.LinkIndex.Current?.Stop();
+        }
+    }
+
     [Fact]
     public void AVersionNumbersAThousandCutscenes()
     {

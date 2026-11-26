@@ -8,12 +8,14 @@ using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 namespace TT_Lab.Assets.Cutscenes;
 
 /// <summary>
-/// The numbers of a version's cutscenes (the <c>nnn</c> of <c>CutScene\_nnn_ppp.cts</c>, what QueueObjectVideo's word queues): every
-/// cutscene of the version in the project, whichever package and whether it's built, by its URI's order. A cutscene keeping a number (an
-/// unpacked one's, <see cref="Cutscene.KeptNumber"/>) has it while no cutscene before it kept it, then every other one gets the lowest
-/// number left, 0 to 999; past those a cutscene has none, which the build refuses. The same project gives the same numbers whatever is
-/// loaded, so scripts compiled anywhere, the build and the PC package agree. Nothing is recorded for a build (a chunk depends on the word
-/// its scripts compiled to, a cutscene's files on their names)
+/// The numbers of a version's cutscenes (the <c>nnn</c> of <c>CutScene\_nnn_ppp.cts</c>, what QueueObjectVideo's word queues). A cutscene
+/// keeps the number it's given as it's made or copied (<see cref="Free"/> into <see cref="Cutscene.KeptNumber"/>, an unpacked one the disc's),
+/// so making, renaming and deleting others never renumbers it: a chunk a build leaves out or Play didn't build keeps queuing the cutscene
+/// it named. Of every cutscene of the version in the project (whichever package, whether it's built), by its URI's order, one keeping a number
+/// has it while no cutscene before it kept it, then the others (a collision: a copy made outside TT Lab, a mod's) the lowest numbers left,
+/// 0 to 999; past those a cutscene has none, which the build refuses. The same project gives the same numbers whatever is loaded, so
+/// scripts compiled anywhere, the build and the PC package agree. Nothing is recorded for a build (a chunk depends on the word its scripts
+/// compiled to, a cutscene's files on their names)
 /// </summary>
 internal static class CutsceneNumbers
 {
@@ -53,6 +55,17 @@ internal static class CutsceneNumbers
         }
 
         return numbers;
+    }
+
+    /// <summary>
+    /// The lowest number no cutscene of the version has but the one given, nor the ones given, for a new cutscene to keep; none once a
+    /// version's 1000 are taken
+    /// </summary>
+    public static Int32? Free(GamePlatform version, Cutscene? except = null, IEnumerable<Int32>? taken = null)
+    {
+        var used = Of(version).Where(entry => !ReferenceEquals(entry.Key, except)).Select(entry => entry.Value).OfType<Int32>().Concat(taken ?? []).ToHashSet();
+        var free = Enumerable.Range(0, TwinCutsceneWord.MostCutscenes).FirstOrDefault(number => !used.Contains(number), -1);
+        return free < 0 ? null : free;
     }
 
     /// <summary>

@@ -114,19 +114,43 @@ internal sealed class Pcsx2DevFolder(string path)
     public bool WriteFile(string relativePath, byte[] bytes) => WriteIfChanged(Path.Combine(FolderPath, GamePath(relativePath)), bytes);
 
     /// <summary>
-    /// The build's files (build/archives, what a build packs into the archive) over the archive's, the game's paths of the ones that changed
+    /// The build's files (build/archives, what a build packs into the archive) over the archive's, the game's paths of the ones that changed.
+    /// With the game's own archive's files given, the cutscenes' parts the folder has that the build doesn't write any more go (an earlier
+    /// build's, copied or taken out of its archive: a cutscene gone, renumbered or shorter), never the game's own
     /// </summary>
-    public List<string> CopyBuiltFiles(string buildFilesPath)
+    public List<string> CopyBuiltFiles(string buildFilesPath, IReadOnlySet<string>? gamesOwn = null)
     {
-        if (!Directory.Exists(buildFilesPath))
+        var built = Directory.Exists(buildFilesPath)
+            ? Directory.EnumerateFiles(buildFilesPath, "*", SearchOption.AllDirectories).Select(file => (Source: file, GamePath: GamePath(Path.GetRelativePath(buildFilesPath, file)))).ToList()
+            : [];
+        var changed = built.Where(file => CopyIfChanged(file.Source, Path.Combine(FolderPath, file.GamePath))).Select(file => file.GamePath).ToList();
+        if (gamesOwn != null)
         {
-            return [];
+            RemoveStaleCutsceneParts(built.Select(file => file.GamePath).ToHashSet(), gamesOwn);
         }
 
-        return Directory.EnumerateFiles(buildFilesPath, "*", SearchOption.AllDirectories)
-            .Select(file => (Source: file, GamePath: GamePath(Path.GetRelativePath(buildFilesPath, file))))
-            .Where(file => CopyIfChanged(file.Source, Path.Combine(FolderPath, file.GamePath)))
-            .Select(file => file.GamePath).ToList();
+        return changed;
+    }
+
+    private void RemoveStaleCutsceneParts(IReadOnlySet<string> built, IReadOnlySet<string> gamesOwn)
+    {
+        var folder = Path.Combine(FolderPath, GamePath(Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.Folder));
+        if (!Directory.Exists(folder))
+        {
+            return;
+        }
+
+        foreach (var file in Directory.EnumerateFiles(folder))
+        {
+            var gamePath = GamePath(Path.GetRelativePath(FolderPath, file));
+            if (!Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.TryParseFileName(Path.GetFileName(file), out _, out _) || built.Contains(gamePath) || gamesOwn.Contains(gamePath))
+            {
+                continue;
+            }
+
+            File.Delete(file);
+            Log.WriteLine($"Took {gamePath} out of {FolderPath}, no cutscene of the project writes it", Log.LogType.Debug);
+        }
     }
 
     /// <summary>

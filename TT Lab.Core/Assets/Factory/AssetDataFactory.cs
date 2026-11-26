@@ -429,14 +429,21 @@ internal static class AssetDataFactory
         return AssetCreationStatus.Success;
     }
 
-    // A cutscene of 5 seconds with a shot behind the queuing instance looking at it, no actors and no music. The game's packages are
-    // read-only: a project adds cutscenes in its own package or a mod's
+    // A cutscene of 5 seconds with a shot behind the queuing instance looking at it, no actors and no music, keeping the lowest number its
+    // version has free (CutsceneNumbers). The game's packages are read-only: a project adds cutscenes in its own package or a mod's
     public static AssetCreationStatus CreateCutsceneData(IAsset asset)
     {
         if (RetailPackages.IsRetail(asset.Package))
         {
             Log.WriteLine($"Cutscenes are made in the project's own package or a mod's, {asset.Package?.GetPackageName()} is the game's. Cutscene wasn't created.", Log.LogType.Error);
             return AssetCreationStatus.Failed;
+        }
+
+        var cutscene = (Cutscenes.Cutscene)asset;
+        cutscene.KeptNumber ??= Cutscenes.CutsceneNumbers.Free(ProjectContext.Current!.VersionOf(asset), cutscene);
+        if (cutscene.KeptNumber == null)
+        {
+            Log.WriteLine($"Every number of the version is a cutscene's: {asset.Name} has none, the build refuses it", Log.LogType.Warning);
         }
 
         var shot = new AssetData.Cutscenes.CutsceneShot

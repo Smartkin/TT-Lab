@@ -393,6 +393,31 @@ public sealed class Pcsx2Tests : IDisposable
         Assert.Equal([3], File.ReadAllBytes(Path.Combine(folder.FolderPath, "CRASH6", "MUSIC.MB")));
     }
 
+    // A cutscene's parts the build doesn't write any more go from the folder (an earlier build's, copied or out of the last build's archive),
+    // the game's own archive's stay
+    [Fact]
+    public void CutscenePartsNoBuildWritesGoTheGamesOwnStay()
+    {
+        var disc = Path.Combine(_root, "disc");
+        var build = Path.Combine(_root, "build", "archives");
+        var folder = new Pcsx2DevFolder(Path.Combine(_root, "build", "pcsx2"));
+        WriteArchive(disc, ("CutScene\\_005_000.cts", [5]));
+        Directory.CreateDirectory(Path.Combine(build, "CutScene"));
+        File.WriteAllBytes(Path.Combine(build, "CutScene", "_000_000.cts"), [1]);
+        File.WriteAllBytes(Path.Combine(build, "CutScene", "_000_001.cts"), [2]);
+        folder.ExtractArchive(disc);
+        folder.CopyBuiltFiles(build, Pcsx2DevFolder.ArchiveFiles(disc));
+        var parts = Path.Combine(folder.FolderPath, "CUTSCENE");
+        File.WriteAllBytes(Path.Combine(parts, "NOTES.TXT"), [9]);
+
+        File.Delete(Path.Combine(build, "CutScene", "_000_001.cts"));
+        Assert.Empty(folder.CopyBuiltFiles(build));
+        Assert.True(File.Exists(Path.Combine(parts, "_000_001.CTS")));
+        Assert.Empty(folder.CopyBuiltFiles(build, Pcsx2DevFolder.ArchiveFiles(disc)));
+
+        Assert.Equal(["NOTES.TXT", "_000_000.CTS", "_005_000.CTS"], Directory.EnumerateFiles(parts).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public void AnNtscDiscsUpperCaseFoldersAreFound()
     {
