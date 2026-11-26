@@ -75,6 +75,51 @@ public sealed class CutsceneReferenceTests : IDisposable
         return gameObject;
     }
 
+    // Working the word out reads the cutscene's music without leaving its data loaded: loaded data no editor shows counts as changed, every
+    // build would bake it again
+    [Fact]
+    public void TheWordIsReadWithoutKeepingTheDataLoaded()
+    {
+        var intro = AddCutscene("BEACH_INTRO", track: 3);
+        intro.Serialize(SerializationFlags.SetDirectoryToAssets | SerializationFlags.SaveData);
+        Assert.False(intro.IsLoaded);
+
+        var lookup = ScriptReferences.Lookup(AddObject("QUEUER", 0x10), AgentLabReferenceKind.Cutscene, "BEACH_INTRO", true);
+
+        Assert.Equal(new TwinCutsceneWord { Number = 0, Track = 3 }.Pack(), lookup.Target!.Value);
+        Assert.Equal(lookup.Target.Value.ToString(), ScriptReferences.CurrentWordOf(intro.URI));
+        Assert.False(intro.IsLoaded);
+    }
+
+    // A cutscene no build writes isn't queued, the game would ask for a file it hasn't got: one of a package that's off, or that the project's
+    // package doesn't depend on
+    [Fact]
+    public void ACutsceneNoBuildWritesIsntQueued()
+    {
+        var off = AddPackage("Off");
+        Project.BasePackage.AddDependency(off.URI);
+        off.Enabled = false;
+        var apart = AddPackage("Apart");
+        AddCutscene("SHELVED", off);
+        AddCutscene("LONELY", apart);
+
+        Assert.Equal("SHELVED is of Off, which is off: no build writes it",
+            ScriptReferences.Lookup(AddObject("OFF_QUEUER", 0x10, off), AgentLabReferenceKind.Cutscene, "SHELVED", true).Error);
+        Assert.Equal("LONELY is of Apart, which the project's package doesn't depend on: no build writes it",
+            ScriptReferences.Lookup(AddObject("APART_QUEUER", 0x11, apart), AgentLabReferenceKind.Cutscene, "LONELY", true).Error);
+        off.Enabled = true;
+        Assert.NotNull(ScriptReferences.Lookup(AddObject("ON_QUEUER", 0x12, off), AgentLabReferenceKind.Cutscene, "SHELVED", true).Target);
+    }
+
+    private Package AddPackage(string name)
+    {
+        var package = new Package(name);
+        package.AddDependency(Project.Ps2Package.URI);
+        package.RegenerateUri();
+        _project.AssetManager.AddAsset(package);
+        return package;
+    }
+
     [Fact]
     public void TheOtherVersionsCutscenesArentQueued()
     {

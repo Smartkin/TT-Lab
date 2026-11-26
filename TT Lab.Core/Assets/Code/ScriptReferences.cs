@@ -646,12 +646,20 @@ internal static class ScriptReferences
         return TargetOf(kind, asset);
     }
 
-    // A cutscene past the numbers a version has can't be queued
+    // A cutscene past the numbers a version has can't be queued, nor one no build writes: the game would ask for a file it hasn't got
     private static string? WhyNotQueued(AgentLabReferenceKind kind, IAsset asset)
     {
-        return kind == AgentLabReferenceKind.Cutscene && asset is Cutscenes.Cutscene cutscene && Cutscenes.CutsceneNumbers.NumberOf(cutscene) == null
-            ? FormattableString.Invariant($"{asset.InvariantName} has no number: a version numbers {Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneWord.MostCutscenes} cutscenes")
-            : null;
+        if (kind != AgentLabReferenceKind.Cutscene || asset is not Cutscenes.Cutscene cutscene)
+        {
+            return null;
+        }
+
+        if (Cutscenes.CutsceneNumbers.NumberOf(cutscene) == null)
+        {
+            return FormattableString.Invariant($"{asset.InvariantName} has no number: a version numbers {Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneWord.MostCutscenes} cutscenes");
+        }
+
+        return ProjectContext.Current is TT_Lab.Project.Project project ? Cutscenes.CutsceneFiles.WhyNotBuilt(project, cutscene) : null;
     }
 
     private static ScriptTarget TargetOf(AgentLabReferenceKind kind, IAsset asset) =>
@@ -665,7 +673,10 @@ internal static class ScriptReferences
             return null;
         }
 
+        // Read in a scope of its own: loaded data of no editor counts as changed for every build from then on (BuildCache.LoadedData), and the
+        // cutscene would be baked again by every build
         using (AssetManager.Get().Unrecorded())
+        using (new AssetDataScope())
         {
             return ((IAsset)cutscene).GetData<AssetData.Cutscenes.CutsceneData>().WordOf(number);
         }

@@ -29,13 +29,34 @@ internal static class CutsceneFiles
     /// </summary>
     public static IReadOnlyList<(Cutscene Cutscene, Int32? Number)> Built(TT_Lab.Project.Project project, GamePlatform platform)
     {
-        var assets = project.AssetManager;
-        var packages = project.BasePackage.Dependencies.Append(project.BasePackage.URI).Distinct()
-            .Where(package => project.GetPlatform(package) == platform && assets.DoesAssetExist(package) && assets.GetAsset(package) is Package { Enabled: true })
-            .ToHashSet();
+        var packages = project.BuiltPackages(platform).Select(package => package.URI).ToHashSet();
         return CutsceneNumbers.Of(platform).Where(entry => packages.Contains(entry.Key.HomePackage()))
             .OrderBy(entry => entry.Value ?? Int32.MaxValue).ThenBy(entry => entry.Key.URI.ToString(), StringComparer.Ordinal)
             .Select(entry => (entry.Key, entry.Value)).ToList();
+    }
+
+    /// <summary>
+    /// Why a build of its version never writes the cutscene, none when it does: its package is off or the project's package doesn't depend on
+    /// it, so a script queuing it would ask the game for a file it hasn't got
+    /// </summary>
+    public static string? WhyNotBuilt(TT_Lab.Project.Project project, Cutscene cutscene)
+    {
+        var assets = project.AssetManager;
+        var home = cutscene.HomePackage();
+        if (home == null)
+        {
+            return $"{cutscene.InvariantName} is of no package, no build writes it";
+        }
+
+        if (project.BuiltPackages(project.VersionOf(cutscene)).Any(package => package.URI == home))
+        {
+            return null;
+        }
+
+        var name = assets.DoesAssetExist(home) ? assets.GetAsset(home).Name : home.GetPackageName();
+        return assets.DoesAssetExist(home) && assets.GetAsset(home) is Package { Enabled: false }
+            ? $"{cutscene.InvariantName} is of {name}, which is off: no build writes it"
+            : $"{cutscene.InvariantName} is of {name}, which the project's package doesn't depend on: no build writes it";
     }
 
     /// <summary>
@@ -123,7 +144,7 @@ internal static class CutsceneFiles
             }
 
             File.Delete(file);
-            Log.WriteLine($"Took {Path.GetFileName(file)} out of the build, no cutscene writes it any more", Log.LogType.Debug);
+            Log.WriteLine($"Took {TwinCutscene.Folder}/{Path.GetFileName(file)} out of the build, no cutscene of the project writes it");
         }
 
         if (!Directory.EnumerateFileSystemEntries(folder).Any())

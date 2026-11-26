@@ -2074,14 +2074,24 @@ public partial class Project : IProject
     // package's after the ones it depends on: chunks are made in the levels folder of any package, and the ones made in it were never built
     internal List<Folder> GetLevelsFolders(GamePlatform platform)
     {
-        return (from packageUri in BasePackage.Dependencies.Append(BasePackage.URI).Distinct()
-                where GetPlatform(packageUri) == platform
-                let package = AssetManager.GetAsset<Package>(packageUri)
-                where package.Enabled
+        return (from package in BuiltPackages(platform)
                 let folder = package.GetPackageFolder().Children.Where(AssetManager.DoesAssetExist).Select(AssetManager.GetAsset).OfType<Folder>()
                     .FirstOrDefault(child => child.Alias == Folder.LevelsFolderName)
                 where folder != null
                 select folder).ToList();
+    }
+
+    /// <summary>
+    /// The packages a build of the version takes, in its order: the ones the project's own package depends on and that one, enabled, of the
+    /// version. Their levels are built (<see cref="GetLevelsFolders"/>) and their cutscenes
+    /// </summary>
+    internal List<Package> BuiltPackages(GamePlatform platform)
+    {
+        return (from packageUri in BasePackage.Dependencies.Append(BasePackage.URI).Distinct()
+                where GetPlatform(packageUri) == platform
+                let package = AssetManager.GetAsset<Package>(packageUri)
+                where package.Enabled
+                select package).ToList();
     }
 
     // The chunks that changed since the last build with the files they're written to (jobs), and every chunk the build has by its cache key
