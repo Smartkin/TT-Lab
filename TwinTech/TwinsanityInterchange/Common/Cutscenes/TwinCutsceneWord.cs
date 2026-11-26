@@ -5,8 +5,7 @@ namespace Twinsanity.TwinsanityInterchange.Common.Cutscenes;
 /// <summary>
 /// The word QueueObjectVideo (command 180) is given, what the game TT Lab patches reads of it: the cutscene's number (the <c>nnn</c> of
 /// <c>CutScene\_nnn_ppp.cts</c>) in bits 0-9, the music's track (an index of the version's music bank) in bits 10-19, no music (20), the
-/// track looping (21), playing on after the cutscene's end (22), the level's music paused while it plays (23) and bit 24 set, which says the
-/// word is TT Lab's; bits 25-31 are 0. A word without bit 24 is the retail game's: the whole word is the number, track 1, faded out at the end
+/// track looping (21), playing on after the cutscene's end (22) and bit 24 set, which says the word is TT Lab's; bits 23 and 25-31 are 0. A word without bit 24 is the retail game's: the whole word is the number, track 1, faded out at the end
 /// </summary>
 public sealed class TwinCutsceneWord
 {
@@ -31,9 +30,9 @@ public sealed class TwinCutsceneWord
     private const Int32 NoMusicBit = 1 << 20;
     private const Int32 LoopsBit = 1 << 21;
     private const Int32 PlaysOnBit = 1 << 22;
-    private const Int32 PausesLevelMusicBit = 1 << 23;
     private const Int32 TtLabsBit = 1 << 24;
-    private const Int32 UnusedBits = unchecked((Int32)0xFE000000);
+    // Bit 23 was the level music paused, which the game can't do: it has no pause of one music slot
+    private const Int32 UnusedBits = unchecked((Int32)0xFE800000);
 
     /// <summary>
     /// The cutscene's number: 0 to 999 in TT Lab's words, the whole word in the retail game's
@@ -56,17 +55,12 @@ public sealed class TwinCutsceneWord
     public Boolean PlaysOn { get; init; }
 
     /// <summary>
-    /// The level's music is faded out while the cutscene plays and back in at its end, instead of playing on quietly
-    /// </summary>
-    public Boolean PausesLevelMusic { get; init; }
-
-    /// <summary>
     /// Whether the word is TT Lab's (bit 24), the game behaving as retail without it
     /// </summary>
     public Boolean IsTtLabs { get; init; } = true;
 
     /// <summary>
-    /// Bits 25-31 of a TT Lab word, which are 0 in what TT Lab writes
+    /// Bits 23 and 25-31 of a TT Lab word, which are 0 in what TT Lab writes
     /// </summary>
     public Int32 UnknownBits { get; init; }
 
@@ -103,11 +97,6 @@ public sealed class TwinCutsceneWord
             word |= PlaysOnBit;
         }
 
-        if (PausesLevelMusic)
-        {
-            word |= PausesLevelMusicBit;
-        }
-
         return word;
     }
 
@@ -127,7 +116,6 @@ public sealed class TwinCutsceneWord
             Track = (word & NoMusicBit) != 0 ? null : word >> TrackShift & TrackMask,
             Loops = (word & LoopsBit) != 0,
             PlaysOn = (word & PlaysOnBit) != 0,
-            PausesLevelMusic = (word & PausesLevelMusicBit) != 0,
             UnknownBits = word & UnusedBits
         };
     }

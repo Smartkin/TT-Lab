@@ -61,6 +61,7 @@ public Twinsanity.AgentLab.AgentLabCompletionKind.CollisionSurface = 12
 public Twinsanity.AgentLab.AgentLabCompletionKind.Condition = 4
 public Twinsanity.AgentLab.AgentLabCompletionKind.Constant = 8
 public Twinsanity.AgentLab.AgentLabCompletionKind.ControlPacket = 6
+public Twinsanity.AgentLab.AgentLabCompletionKind.Cutscene = 14
 public Twinsanity.AgentLab.AgentLabCompletionKind.EnumValue = 9
 public Twinsanity.AgentLab.AgentLabCompletionKind.Field = 2
 public Twinsanity.AgentLab.AgentLabCompletionKind.Keyword = 0
@@ -227,6 +228,7 @@ public Twinsanity.AgentLab.AgentLabReferenceForm.String = 1
 public enum Twinsanity.AgentLab.AgentLabReferenceKind : int
 public Twinsanity.AgentLab.AgentLabReferenceKind.Behaviour = 0
 public Twinsanity.AgentLab.AgentLabReferenceKind.CollisionSurface = 2
+public Twinsanity.AgentLab.AgentLabReferenceKind.Cutscene = 4
 public Twinsanity.AgentLab.AgentLabReferenceKind.Object = 1
 public Twinsanity.AgentLab.AgentLabReferenceKind.ParticleSystem = 3
 public sealed class Twinsanity.AgentLab.AgentLabReferenceLookup
@@ -1865,6 +1867,159 @@ public Twinsanity.TwinsanityInterchange.Common.Color Twinsanity.TwinsanityInterc
 public uint Twinsanity.TwinsanityInterchange.Common.Color.ToRGBA()
 public override string Twinsanity.TwinsanityInterchange.Common.Color.ToString()
 public void Twinsanity.TwinsanityInterchange.Common.Color.Write(System.IO.BinaryWriter)
+public class Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene : Twinsanity.TwinsanityInterchange.Interfaces.ITwinSerializable
+plugins can derive from Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.ctor()
+public const int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.AnimationFrames = 150
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneCameraTrack Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.Camera { get; set; }
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.Compile()
+public System.Collections.Generic.List<Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneEmitterTrack> Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.EmitterTracks { get; set; }
+public const string Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.Extension = ".cts"
+public static string Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.FileName(int, int)
+public const string Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.Folder = "CutScene"
+public ushort Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.Frames { get; set; }
+public const int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.FramesPerSecond = 25
+public static Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.FromBytes(byte[])
+public int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.GetLength()
+public System.Collections.Generic.List<Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneInstanceTrack> Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.InstanceTracks { get; set; }
+public const int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.MostTracks = 32
+public ushort Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.Number { get; set; }
+public ushort Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.Part { get; set; }
+public ushort Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.PartFrames { get; set; }
+public static System.Collections.Generic.IReadOnlyList<int> Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.PartFramesOf(int)
+public const int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.PartLength = 150
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.Read(System.IO.BinaryReader, int)
+public System.Collections.Generic.List<Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneSoundTrack> Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.SoundTracks { get; set; }
+public bool Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.StreamsNextPart { get; }
+public byte[] Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.ToBytes()
+public static bool Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.TryParseFileName(string, out int, out int)
+public uint Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.Unused { get; set; }
+public ushort Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.Unused08 { get; set; }
+public uint[] Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.Unused10 { get; set; }
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.Write(System.IO.BinaryWriter)
+public static int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutscene.WrittenFrames(int)
+public abstract class Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock<T> : Twinsanity.TwinsanityInterchange.Interfaces.ITwinSerializable where T : struct
+plugins can derive from Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock<T>
+protected Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.ctor()
+public int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.Channels { get; set; }
+public T[] Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.ChannelsAt(int)
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.Compile()
+public int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.EmptyLayout { get; set; }
+protected Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneJoint Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.FirstJoint()
+public System.Collections.Generic.List<T[]> Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.FrameValues { get; set; }
+public int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.Frames { get; }
+public int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.GetLength()
+protected abstract bool Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.IsSame(T, T)
+public System.Collections.Generic.List<Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneJoint> Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.Joints { get; set; }
+public int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.Layout { get; }
+public const int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.MostChannels = 15
+public const int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.MostJoints = 127
+public const int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.MostStaticValues = 2047
+public const int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.MostValuesAFrame = 1023
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.Read(System.IO.BinaryReader, int)
+protected abstract T Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.ReadValue(System.IO.BinaryReader)
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.SetFrames(System.Collections.Generic.IReadOnlyList<T[]>)
+public System.Collections.Generic.List<T> Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.StaticValues { get; set; }
+protected abstract int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.ValueSize { get; }
+public int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.ValuesAFrame { get; }
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.Write(System.IO.BinaryWriter)
+protected abstract void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock.WriteValue(System.IO.BinaryWriter, T)
+public class Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneCameraTrack : Twinsanity.TwinsanityInterchange.Interfaces.ITwinSerializable
+plugins can derive from Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneCameraTrack
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneCameraTrack.ctor()
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneCameraTrack.Compile()
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneShorts Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneCameraTrack.Cuts { get; set; }
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneFloats Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneCameraTrack.EndValues { get; set; }
+public int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneCameraTrack.GetLength()
+public const int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneCameraTrack.MostShots = 255
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneCameraTrack.Read(System.IO.BinaryReader, int)
+public System.Collections.Generic.List<Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneFloats> Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneCameraTrack.Shots { get; set; }
+public uint Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneCameraTrack.Unused { get; set; }
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneCameraTrack.Write(System.IO.BinaryWriter)
+public class Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneEmitterTrack : Twinsanity.TwinsanityInterchange.Interfaces.ITwinSerializable
+plugins can derive from Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneEmitterTrack
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneEmitterTrack.ctor()
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneEmitterTrack.Compile()
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneFloats Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneEmitterTrack.EndValues { get; set; }
+public int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneEmitterTrack.GetLength()
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneEmitterTrack.Read(System.IO.BinaryReader, int)
+public uint Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneEmitterTrack.Unused { get; set; }
+public ushort Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneEmitterTrack.Unused00 { get; set; }
+public byte Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneEmitterTrack.Unused02 { get; set; }
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneFloats Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneEmitterTrack.Values { get; set; }
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneEmitterTrack.Write(System.IO.BinaryWriter)
+public class Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneFloats : Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock<float>, Twinsanity.TwinsanityInterchange.Interfaces.ITwinSerializable
+plugins can derive from Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneFloats
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneFloats.ctor()
+protected override bool Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneFloats.IsSame(float, float)
+public static Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneFloats Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneFloats.OfFrames(System.Collections.Generic.IReadOnlyList<float[]>)
+protected override float Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneFloats.ReadValue(System.IO.BinaryReader)
+public float[] Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneFloats.Sample(int, float)
+protected override int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneFloats.ValueSize { get; }
+protected override void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneFloats.WriteValue(System.IO.BinaryWriter, float)
+public class Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneInstanceTrack : Twinsanity.TwinsanityInterchange.Interfaces.ITwinSerializable
+plugins can derive from Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneInstanceTrack
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneInstanceTrack.ctor()
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneShorts Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneInstanceTrack.BlendShapes { get; set; }
+public byte Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneInstanceTrack.BlendShapesByte { get; set; }
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneInstanceTrack.Compile()
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneFloats Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneInstanceTrack.EndValues { get; set; }
+public int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneInstanceTrack.GetLength()
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneShorts Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneInstanceTrack.Joints { get; set; }
+public ushort Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneInstanceTrack.ModelSlot { get; set; }
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneInstanceTrack.Read(System.IO.BinaryReader, int)
+public uint Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneInstanceTrack.Unused { get; set; }
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneShorts Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneInstanceTrack.Unused34 { get; set; }
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneShorts Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneInstanceTrack.Unused40 { get; set; }
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneFloats Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneInstanceTrack.Values { get; set; }
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneInstanceTrack.Write(System.IO.BinaryWriter)
+public class Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneJoint : Twinsanity.TwinsanityInterchange.Interfaces.ITwinSerializable
+plugins can derive from Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneJoint
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneJoint.ctor()
+public int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneJoint.ChannelCount { get; }
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneJoint.Compile()
+public ushort Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneJoint.Flags { get; set; }
+public ushort Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneJoint.FrameIndex { get; set; }
+public int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneJoint.GetLength()
+public bool Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneJoint.IsStatic(int)
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneJoint.Read(System.IO.BinaryReader, int)
+public ushort Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneJoint.StaticChannels { get; set; }
+public ushort Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneJoint.StaticIndex { get; set; }
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneJoint.Write(System.IO.BinaryWriter)
+public class Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneShorts : Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneBlock<short>, Twinsanity.TwinsanityInterchange.Interfaces.ITwinSerializable
+plugins can derive from Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneShorts
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneShorts.ctor()
+protected override bool Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneShorts.IsSame(short, short)
+public static Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneShorts Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneShorts.OfAnimationData(byte[])
+public static Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneShorts Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneShorts.OfFrames(System.Collections.Generic.IReadOnlyList<short[]>)
+protected override short Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneShorts.ReadValue(System.IO.BinaryReader)
+protected override int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneShorts.ValueSize { get; }
+protected override void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneShorts.WriteValue(System.IO.BinaryWriter, short)
+public class Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneSoundTrack : Twinsanity.TwinsanityInterchange.Interfaces.ITwinSerializable
+plugins can derive from Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneSoundTrack
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneSoundTrack.ctor()
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneSoundTrack.Compile()
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneFloats Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneSoundTrack.EndValues { get; set; }
+public int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneSoundTrack.GetLength()
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneSoundTrack.Read(System.IO.BinaryReader, int)
+public ushort Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneSoundTrack.SoundSlot { get; set; }
+public uint Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneSoundTrack.Unused { get; set; }
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneFloats Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneSoundTrack.Values { get; set; }
+public void Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneSoundTrack.Write(System.IO.BinaryWriter)
+public sealed class Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneWord
+public Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneWord.ctor()
+public static Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneWord Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneWord.Decode(int)
+public bool Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneWord.IsTtLabs { get; init; }
+public bool Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneWord.Loops { get; init; }
+public const int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneWord.MostCutscenes = 1000
+public const int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneWord.MostTracks = 1024
+public int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneWord.Number { get; init; }
+public static int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneWord.NumberOf(int)
+public int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneWord.Pack()
+public bool Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneWord.PlaysOn { get; init; }
+public const int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneWord.RetailTrack = 1
+public int? Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneWord.Track { get; init; }
+public int Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneWord.UnknownBits { get; init; }
 public class Twinsanity.TwinsanityInterchange.Common.DynamicScenery.AnimatedTransformation : Twinsanity.TwinsanityInterchange.Interfaces.ITwinSerializable
 plugins can derive from Twinsanity.TwinsanityInterchange.Common.DynamicScenery.AnimatedTransformation
 public Twinsanity.TwinsanityInterchange.Common.DynamicScenery.AnimatedTransformation.ctor(ushort)

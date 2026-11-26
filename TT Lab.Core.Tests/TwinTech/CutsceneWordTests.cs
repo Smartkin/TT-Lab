@@ -18,9 +18,9 @@ public class CutsceneWordTests
     [Fact]
     public void TheWordHoldsTheNumberAndTheMusicWhereThePatchReadsThem()
     {
-        var word = new TwinCutsceneWord { Number = 7, Track = 33, Loops = true, PausesLevelMusic = true }.Pack();
+        var word = new TwinCutsceneWord { Number = 7, Track = 33, Loops = true }.Pack();
 
-        Assert.Equal(7 | 33 << 10 | 1 << 21 | 1 << 23 | 1 << 24, word);
+        Assert.Equal(7 | 33 << 10 | 1 << 21 | 1 << 24, word);
         Assert.Equal(999 | 1 << 20 | 1 << 22 | 1 << 24, new TwinCutsceneWord { Number = 999, Track = null, PlaysOn = true }.Pack());
         Assert.Equal(1 << 24 | 0x3FF << 10, new TwinCutsceneWord { Number = 0, Track = 0x3FF }.Pack());
         Assert.Throws<InvalidOperationException>(() => new TwinCutsceneWord { Number = 1000 }.Pack());
@@ -30,17 +30,17 @@ public class CutsceneWordTests
     }
 
     [Theory]
-    [InlineData(0, 0, false, false, false)]
-    [InlineData(999, 1023, true, true, true)]
-    [InlineData(5, null, false, true, false)]
-    [InlineData(5, 1, true, false, true)]
-    public void AWordDecodesToWhatItWasPackedOf(int number, int? track, bool loops, bool playsOn, bool paused)
+    [InlineData(0, 0, false, false)]
+    [InlineData(999, 1023, true, true)]
+    [InlineData(5, null, false, true)]
+    [InlineData(5, 1, true, false)]
+    public void AWordDecodesToWhatItWasPackedOf(int number, int? track, bool loops, bool playsOn)
     {
-        var packed = new TwinCutsceneWord { Number = number, Track = track, Loops = loops, PlaysOn = playsOn, PausesLevelMusic = paused }.Pack();
+        var packed = new TwinCutsceneWord { Number = number, Track = track, Loops = loops, PlaysOn = playsOn }.Pack();
 
         var word = TwinCutsceneWord.Decode(packed);
 
-        Assert.Equal((number, track, loops, playsOn, paused, true, 0), (word.Number, word.Track, word.Loops, word.PlaysOn, word.PausesLevelMusic, word.IsTtLabs, word.UnknownBits));
+        Assert.Equal((number, track, loops, playsOn, true, 0), (word.Number, word.Track, word.Loops, word.PlaysOn, word.IsTtLabs, word.UnknownBits));
         Assert.Equal(packed, word.Pack());
         Assert.Equal(number, TwinCutsceneWord.NumberOf(packed));
     }
@@ -50,13 +50,13 @@ public class CutsceneWordTests
     {
         var retail = TwinCutsceneWord.Decode(0x123456);
 
-        Assert.Equal((0x123456, (int?)1, false, false, false, false), (retail.Number, retail.Track, retail.Loops, retail.PlaysOn, retail.PausesLevelMusic, retail.IsTtLabs));
+        Assert.Equal((0x123456, (int?)1, false, false, false), (retail.Number, retail.Track, retail.Loops, retail.PlaysOn, retail.IsTtLabs));
         Assert.Equal(0x123456, retail.Pack());
         Assert.Equal(12, TwinCutsceneWord.NumberOf(12));
-        // Bits past 24 of a TT Lab word come back as they were
-        var odd = TwinCutsceneWord.Decode(unchecked((int)0x81000005));
-        Assert.Equal((5, unchecked((int)0x80000000)), (odd.Number, odd.UnknownBits));
-        Assert.Equal(unchecked((int)0x81000005), odd.Pack());
+        // Bits 23 and past 24 of a TT Lab word come back as they were
+        var odd = TwinCutsceneWord.Decode(unchecked((int)0x81800005));
+        Assert.Equal((5, unchecked((int)0x80800000)), (odd.Number, odd.UnknownBits));
+        Assert.Equal(unchecked((int)0x81800005), odd.Pack());
     }
 
     [Theory]

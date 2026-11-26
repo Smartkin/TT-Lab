@@ -72,7 +72,6 @@ TT_Lab.AssetData.Cutscenes.CutsceneMusic.HasTrack editable desc=- orientation=Le
 TT_Lab.AssetData.Cutscenes.CutsceneMusic.Track editable desc=- orientation=Left hint=3fbdf84e params={TEXT_FIELD_NUMBER_RANGE=Int32[0,1023]}
 TT_Lab.AssetData.Cutscenes.CutsceneMusic.Loops editable desc=- orientation=Left hint=598d93c2
 TT_Lab.AssetData.Cutscenes.CutsceneMusic.PlaysOn editable desc=- orientation=Left caption="Plays on" hint=61447217
-TT_Lab.AssetData.Cutscenes.CutsceneMusic.LevelMusic editable desc=- orientation=Left caption="Level music" hint=65419d17
 TT_Lab.AssetData.Cutscenes.CutsceneShot (type) desc=- orientation=Left
 TT_Lab.AssetData.Cutscenes.CutsceneShot.Name editable desc=- orientation=Left
 TT_Lab.AssetData.Cutscenes.CutsceneShot.Start editable desc=- orientation=Left hint=cbf0a0e1

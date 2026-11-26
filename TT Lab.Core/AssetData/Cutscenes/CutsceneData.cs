@@ -119,8 +119,7 @@ internal sealed class CutsceneData : AbstractAssetData
             Number = number,
             Track = Music.HasTrack ? Music.Track : null,
             Loops = Music.HasTrack && Music.Loops,
-            PlaysOn = Music.HasTrack && Music.PlaysOn,
-            PausesLevelMusic = Music.LevelMusic == CutsceneLevelMusic.Paused
+            PlaysOn = Music.HasTrack && Music.PlaysOn
         }.Pack();
     }
 
@@ -144,8 +143,9 @@ internal sealed class CutsceneData : AbstractAssetData
 }
 
 /// <summary>
-/// What plays while the cutscene does: a track of the version's music bank or none, looping or not, faded out at the end or playing on, and
-/// what the level's own music does meanwhile
+/// What plays while the cutscene does: a track of the version's music bank or none, looping or not, faded out at the end or playing on. The
+/// level's own music plays on under it, at a quarter of its volume while a script's CutsceneStart holds (the game can't pause one music slot
+/// and go on with it later, only fade it out and start it over)
 /// </summary>
 [JsonObject(MemberSerialization = MemberSerialization.OptIn)]
 internal sealed class CutsceneMusic
@@ -166,25 +166,6 @@ internal sealed class CutsceneMusic
     [JsonProperty(Required = Required.Always)]
     [Editable(Caption = "Plays on", Hint = "The track goes on after the cutscene's end instead of fading out")]
     public Boolean PlaysOn { get; set; }
-
-    [JsonProperty(Required = Required.Always)]
-    [Editable(Caption = "Level music", Hint = "What the level's own music does while the cutscene plays")]
-    public CutsceneLevelMusic LevelMusic { get; set; }
-}
-
-/// <summary>
-/// What the level's music does while a cutscene plays
-/// </summary>
-internal enum CutsceneLevelMusic
-{
-    /// <summary>
-    /// It plays on at a quarter of its volume, the game's way (CutsceneStart's volumes)
-    /// </summary>
-    Quieter,
-    /// <summary>
-    /// It's faded out at the cutscene's start and back in at its end
-    /// </summary>
-    Paused
 }
 
 /// <summary>

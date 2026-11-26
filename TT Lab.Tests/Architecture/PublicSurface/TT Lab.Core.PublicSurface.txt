@@ -517,6 +517,7 @@ public const string TT_Lab.Project.Links.LinkExtractors.Profile = "profile"
 public static void TT_Lab.Project.Links.LinkExtractors.Register(string, TT_Lab.Project.Links.ILinkExtractor)
 public const string TT_Lab.Project.Links.LinkExtractors.Script = "script"
 public const string TT_Lab.Project.Links.LinkExtractors.ScriptChild = "script-child"
+public const string TT_Lab.Project.Links.LinkExtractors.ScriptCutscene = "script-cutscene"
 public const string TT_Lab.Project.Links.LinkExtractors.ScriptObject = "script-object"
 public const string TT_Lab.Project.Links.LinkExtractors.ScriptParticle = "script-particle"
 public const string TT_Lab.Project.Links.LinkExtractors.ScriptSurface = "script-surface"

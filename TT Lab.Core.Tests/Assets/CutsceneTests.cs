@@ -55,7 +55,7 @@ public sealed class CutsceneTests : IDisposable
             Frames = 321,
             QueuingObject = new LabURI("res://PS2/GameObject/QUEUER"),
             PlaysOnce = true,
-            Music = new CutsceneMusic { HasTrack = true, Track = 12, Loops = true, LevelMusic = CutsceneLevelMusic.Paused },
+            Music = new CutsceneMusic { HasTrack = true, Track = 12, Loops = true },
             Actors =
             [
                 new CutsceneActor
@@ -74,7 +74,7 @@ public sealed class CutsceneTests : IDisposable
         read.PopulateFrom(json);
 
         Assert.Equal(json, JsonConvert.SerializeObject(read, Formatting.Indented));
-        Assert.Equal((321, true, 12, CutsceneLevelMusic.Paused), (read.Frames, read.PlaysOnce, read.Music.Track, read.Music.LevelMusic));
+        Assert.Equal((321, true, 12, true), (read.Frames, read.PlaysOnce, read.Music.Track, read.Music.Loops));
         Assert.Equal(CutsceneInterpolation.Constant, read.Actors[0].X.Keys[1].Interpolation);
         Assert.Equal(new byte[] { 1, 2, 3 }, read.Actors[0].Clips[0].Kept);
         Assert.Equal(new byte[] { 9, 8 }, read.Kept!.Parts[0]);
@@ -145,14 +145,14 @@ public sealed class CutsceneTests : IDisposable
         var data = new CutsceneData(AddCutscene("A"));
         Assert.Equal(new TwinCutsceneWord { Number = 4, Track = null }.Pack(), data.WordOf(4));
 
-        data.Music = new CutsceneMusic { HasTrack = true, Track = 7, Loops = true, PlaysOn = true, LevelMusic = CutsceneLevelMusic.Paused };
+        data.Music = new CutsceneMusic { HasTrack = true, Track = 7, Loops = true, PlaysOn = true };
         var word = TwinCutsceneWord.Decode(data.WordOf(9));
 
-        Assert.Equal((9, (int?)7, true, true, true, true), (word.Number, word.Track, word.Loops, word.PlaysOn, word.PausesLevelMusic, word.IsTtLabs));
+        Assert.Equal((9, (int?)7, true, true, true), (word.Number, word.Track, word.Loops, word.PlaysOn, word.IsTtLabs));
         // Without a track nothing loops or plays on
         data.Music.HasTrack = false;
         var silent = TwinCutsceneWord.Decode(data.WordOf(9));
-        Assert.Equal(((int?)null, false, false, true), (silent.Track, silent.Loops, silent.PlaysOn, silent.PausesLevelMusic));
+        Assert.Equal(((int?)null, false, false), (silent.Track, silent.Loops, silent.PlaysOn));
     }
 
     [Fact]
