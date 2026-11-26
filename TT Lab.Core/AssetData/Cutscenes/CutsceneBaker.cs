@@ -1,0 +1,581 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using GlmSharp;
+using TT_Lab.AssetData.Code;
+using TT_Lab.AssetData.Graphics;
+using TT_Lab.AssetData.Graphics.TlModel;
+using TT_Lab.Assets;
+using TT_Lab.Assets.Code;
+using TT_Lab.Extensions;
+using Twinsanity.TwinsanityInterchange.Common.Animation;
+using Twinsanity.TwinsanityInterchange.Common.Cutscenes;
+using static Twinsanity.TwinsanityInterchange.Common.Animation.Enums;
+
+namespace TT_Lab.AssetData.Cutscenes;
+
+/// <summary>
+/// What a cutscene's parts are (<see cref="TwinCutscene"/>, the game's <c>CutScene\_nnn_ppp.cts</c>): its frames cut into parts of 150 before a
+/// shorter last one (<see cref="TwinCutscene.WrittenFrames"/>), and in every part an instance track per actor, the camera's shots and the
+/// cuts. The keyed values are sampled at every frame of the part and the one after it (the game reads the next frame whatever the share of
+/// the way it's at), the visibility stepping, turns and the field of view in radians, the end values the last frame's. The actors' bodies are
+/// their clips sampled the way the game plays an animation (frames at the animation's rate, angle by angle between them, the last frame
+/// blending into the first while it loops), crossfaded where clips overlap and holding the last pose where none plays, baked into the
+/// 150 frames every part's joints are played for at 25 a second (past the cutscene's end the last pose): a frame a clip plays on its own on
+/// one of its animation's frames (an animation of 25 frames a second) keeps that frame's values, the others the game's Euler angles chosen
+/// over the part (<see cref="TlmAnimationFrames.ChooseAngles"/>). Blend shapes for an OGI with a blend skin, of its clips' facial
+/// animations. Sound and emitter tracks aren't written. What the game can't play is refused, saying why
+/// </summary>
+internal static class CutsceneBaker
+{
+    // The cut the camera takes its next shot at, a cut's value above 0 (4096ths)
+    private const Int16 Cut = 4096;
+    private const Int32 ChannelsPerJoint = 9;
+    // The joints whose 9 channels a frame's values (10 bits of the layout) hold
+    public const Int32 MostJoints = TwinCutsceneBlock<Int16>.MostValuesAFrame / ChannelsPerJoint;
+    private const Int32 MostShapes = 15;
+
+    /// <summary>
+    /// The parts' files of the cutscene of the number: the kept file's when what's baked is what was baked of it as it was unpacked
+    /// </summary>
+    /// <exception cref="InvalidOperationException">What the game can't play, which the message says</exception>
+    public static IReadOnlyList<Byte[]> PartFiles(CutsceneData data, Int32 number)
+    {
+        var baked = Bake(data, number).Select(part => part.ToBytes()).ToList();
+        if (data.Kept is { } kept && kept.Parts.Count > 0 && kept.BakedHash == HashOf(baked))
+        {
+            return kept.Parts;
+        }
+
+        return baked;
+    }
+
+    /// <summary>
+    /// The SHA-256 of the parts, in hex: what a kept file is written back for while the cutscene still bakes into it
+    /// </summary>
+    public static String HashOf(IEnumerable<Byte[]> parts)
+    {
+        using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var part in parts)
+        {
+            sha.AppendData(BitConverter.GetBytes(part.Length));
+            sha.AppendData(part);
+        }
+
+        return Convert.ToHexString(sha.GetHashAndReset());
+    }
+
+    /// <summary>
+    /// The cutscene's parts with the number
+    /// </summary>
+    /// <exception cref="InvalidOperationException">What the game can't play, which the message says</exception>
+    public static IReadOnlyList<TwinCutscene> Bake(CutsceneData data, Int32 number)
+    {
+        if (number is < 0 or >= TwinCutsceneWord.MostCutscenes)
+        {
+            throw new InvalidOperationException($"A cutscene's number is 0 to {TwinCutsceneWord.MostCutscenes - 1}, not {number}");
+        }
+
+        if (data.Frames < 1)
+        {
+            throw new InvalidOperationException("It has no frames");
+        }
+
+        if (data.Frames > CutsceneData.MostFrames || TwinCutscene.WrittenFrames(data.Frames) > CutsceneData.MostFrames)
+        {
+            throw new InvalidOperationException($"It has {data.Frames} frames, the game's files count them in 16 bits ({CutsceneData.MostFrames - 1} at most)");
+        }
+
+        if (data.Actors.Count > CutsceneData.MostActors)
+        {
+            throw new InvalidOperationException($"It has {data.Actors.Count} actors, the game has room for {CutsceneData.MostActors} tracks");
+        }
+
+        var shots = data.Camera.InOrder();
+        if (shots.Count == 0)
+        {
+            throw new InvalidOperationException("Its camera has no shot, the game plays the first one from the start");
+        }
+
+        if (shots.Count > CutsceneData.MostShots)
+        {
+            throw new InvalidOperationException($"Its camera has {shots.Count} shots, its file counts them in a byte");
+        }
+
+        var frames = data.WrittenFrames;
+        var bodies = Bodies(data);
+        var parts = TwinCutscene.PartFramesOf(frames);
+        var result = new List<TwinCutscene>(parts.Count);
+        var partStart = 0;
+        for (var part = 0; part < parts.Count; part++)
+        {
+            var cutscene = new TwinCutscene
+            {
+                Frames = (UInt16)frames,
+                PartFrames = (UInt16)parts[part],
+                Number = (UInt16)number,
+                Part = (UInt16)part,
+                Camera = CameraTrack(shots, frames, partStart, parts[part])
+            };
+            for (var actor = 0; actor < data.Actors.Count; actor++)
+            {
+                cutscene.InstanceTracks.Add(InstanceTrack(data.Actors[actor], bodies[actor], frames, partStart, parts[part]));
+            }
+
+            result.Add(cutscene);
+            partStart += parts[part];
+        }
+
+        return result;
+    }
+
+    // Every actor's OGI and clips, refused where the game can't play them: the OGI is the queuing object's in the actor's slot, and the game
+    // gives it an animator (more than one joint or an exit point)
+    private static List<ActorBody> Bodies(CutsceneData data)
+    {
+        if (data.Actors.Count == 0)
+        {
+            return [];
+        }
+
+        var assets = AssetManager.Get();
+        if (data.QueuingObject == LabURI.Empty || !assets.DoesAssetExist(data.QueuingObject) || assets.GetAsset(data.QueuingObject) is not GameObject queuing)
+        {
+            throw new InvalidOperationException("It has actors and no queuing object, whose model slots they're played through");
+        }
+
+        var slots = ((IAsset)queuing).GetData<GameObjectData>().ModelSlots;
+        var bodies = new List<ActorBody>(data.Actors.Count);
+        foreach (var actor in data.Actors)
+        {
+            var name = ActorName(data, actor);
+            if (actor.ModelSlot < 0 || actor.ModelSlot >= slots.Count)
+            {
+                throw new InvalidOperationException($"{name} plays model slot {actor.ModelSlot} of {queuing.Name}, which has {slots.Count} model slots");
+            }
+
+            var slot = slots[actor.ModelSlot];
+            if (slot.Ogi == LabURI.Empty)
+            {
+                throw new InvalidOperationException($"{name} plays model slot {actor.ModelSlot} of {queuing.Name}, which is empty");
+            }
+
+            if (actor.Ogi != slot.Ogi)
+            {
+                throw new InvalidOperationException($"{name} is {Named(assets, actor.Ogi)}, model slot {actor.ModelSlot} of {queuing.Name} has {Named(assets, slot.Ogi)}");
+            }
+
+            var ogi = assets.GetAsset(actor.Ogi).GetData<OGIData>();
+            if (!ogi.GetsAnimator)
+            {
+                throw new InvalidOperationException($"{name}'s {Named(assets, actor.Ogi)} has one joint and no exit points: the game gives it no animator and draws only its rigid models");
+            }
+
+            if (ogi.Joints.Count > MostJoints)
+            {
+                throw new InvalidOperationException($"{name}'s {Named(assets, actor.Ogi)} has {ogi.Joints.Count} joints, a cutscene's joints hold {MostJoints} at most");
+            }
+
+            var clips = new List<(CutsceneClip Clip, AnimationData Animation)>();
+            foreach (var clip in actor.Clips.Where(clip => clip.Length > 0).OrderBy(clip => clip.Start))
+            {
+                var animation = clip.KeptAnimation() ?? ogi.Animations.FirstOrDefault(candidate => candidate.ID == clip.Animation)
+                    ?? throw new InvalidOperationException($"{name} plays animation 0x{clip.Animation:X} of {Named(assets, actor.Ogi)}, which hasn't got it");
+                clips.Add((clip, animation));
+            }
+
+            var shapes = ogi.BlendSkin == LabURI.Empty ? 0 : Math.Clamp(assets.GetAssetData<BlendSkinData>(ogi.BlendSkin).BlendsAmount, 0, MostShapes);
+            bodies.Add(new ActorBody(ogi, clips, shapes));
+        }
+
+        return bodies;
+    }
+
+    private static string ActorName(CutsceneData data, CutsceneActor actor)
+    {
+        var index = data.Actors.IndexOf(actor);
+        return string.IsNullOrEmpty(actor.Name) ? $"Actor {index}" : $"Actor {index} ({actor.Name})";
+    }
+
+    private static string Named(AssetManager assets, LabURI uri) => assets.DoesAssetExist(uri) ? assets.GetAsset(uri).Name : uri.ToString();
+
+    private static TwinCutsceneInstanceTrack InstanceTrack(CutsceneActor actor, ActorBody body, Int32 frames, Int32 partStart, Int32 partFrames)
+    {
+        var rows = Enumerable.Range(partStart, partFrames + 1).Select(frame => ActorValues(actor, frame)).ToList();
+        var shapes = body.Shapes > 0 ? new List<Int16[]>(TwinCutscene.AnimationFrames) : null;
+        var joints = JointsOf(body, frames, partStart, shapes);
+        return new TwinCutsceneInstanceTrack
+        {
+            ModelSlot = (UInt16)actor.ModelSlot,
+            Values = TwinCutsceneFloats.OfFrames(rows),
+            EndValues = TwinCutsceneFloats.OfFrames([ActorValues(actor, frames - 1)]),
+            Joints = joints,
+            BlendShapes = shapes == null ? null : FacialBlock(shapes, body.Shapes),
+            Unused40 = shapes == null ? null : new TwinCutsceneShorts()
+        };
+    }
+
+    // x, y, z, the turns about x, y and z in radians and shown above a half
+    private static Single[] ActorValues(CutsceneActor actor, Int32 frame)
+    {
+        return
+        [
+            actor.X.ValueAt(frame, 0), actor.Y.ValueAt(frame, 0), actor.Z.ValueAt(frame, 0),
+            Radians(actor.TurnX.ValueAt(frame, 0)), Radians(actor.TurnY.ValueAt(frame, 0)), Radians(actor.TurnZ.ValueAt(frame, 0)),
+            actor.Visible.ValueAt(frame, 1, steps: true) > 0.5f ? 1.0f : 0.0f
+        ];
+    }
+
+    private static Single Radians(Single degrees) => degrees * MathF.PI / 180;
+
+    // Every shot's values over the part where it can be on (the frame before its cut too: the game takes the next shot as soon as the cuts it
+    // blends go above 0), one row of its first values where it can't; the cuts 4096 at every shot's first frame but the first one's
+    private static TwinCutsceneCameraTrack CameraTrack(IReadOnlyList<(CutsceneShot Shot, Int32 Start)> shots, Int32 frames, Int32 partStart, Int32 partFrames)
+    {
+        var partEnd = partStart + partFrames;
+        var track = new TwinCutsceneCameraTrack();
+        for (var index = 0; index < shots.Count; index++)
+        {
+            var (shot, start) = shots[index];
+            var end = index + 1 < shots.Count ? shots[index + 1].Start : frames;
+            var shown = start - 1 <= partEnd && end >= partStart;
+            track.Shots.Add(TwinCutsceneFloats.OfFrames(shown
+                ? Enumerable.Range(partStart, partFrames + 1).Select(frame => ShotValues(shot, frame)).ToList()
+                : [ShotValues(shot, start)]));
+        }
+
+        var cuts = shots.Skip(1).Select(shot => shot.Start).ToHashSet();
+        track.Cuts = TwinCutsceneShorts.OfFrames(Enumerable.Range(partStart, partFrames + 1).Select(frame => new[] { cuts.Contains(frame) ? Cut : (Int16)0 }).ToList());
+        var last = frames - 1;
+        var lastShot = shots.Last(shot => shot.Start <= last).Shot;
+        track.EndValues = TwinCutsceneFloats.OfFrames([ShotValues(lastShot, last)]);
+        return track;
+    }
+
+    // x, y, z, the turns about x, y and z and the field of view, in radians
+    private static Single[] ShotValues(CutsceneShot shot, Int32 frame)
+    {
+        return
+        [
+            shot.X.ValueAt(frame, 0), shot.Y.ValueAt(frame, 0), shot.Z.ValueAt(frame, 0),
+            Radians(shot.TurnX.ValueAt(frame, 0)), Radians(shot.TurnY.ValueAt(frame, 0)), Radians(shot.TurnZ.ValueAt(frame, 0)),
+            Radians(shot.FieldOfView.ValueAt(frame, CutsceneData.DefaultFieldOfView))
+        ];
+    }
+
+    // The part's 150 frames of every joint of the OGI, an animation's main data, and the blend shapes' weights of each frame into shapes
+    private static TwinCutsceneShorts JointsOf(ActorBody body, Int32 frames, Int32 partStart, List<Int16[]>? shapes)
+    {
+        var jointCount = body.Ogi.Joints.Count;
+        var samples = new FrameSample[TwinCutscene.AnimationFrames];
+        for (var frame = 0; frame < samples.Length; frame++)
+        {
+            samples[frame] = body.SampleAt(Math.Min(partStart + frame, frames - 1));
+            shapes?.Add(samples[frame].Weights(body.Shapes));
+        }
+
+        var animation = new TwinAnimation { TotalFrames = TwinCutscene.AnimationFrames };
+        var animated = Enumerable.Range(0, samples.Length).Select(_ => new List<Transformation>()).ToList();
+        for (var joint = 0; joint < jointCount; joint++)
+        {
+            var values = JointValues(body, samples, joint, out var additional, out var independent);
+            var settings = new JointSettings
+            {
+                IndependentScaling = independent,
+                UseAdditionalRotation = additional,
+                TransformationIndex = (UInt16)animation.StaticTransformations.Count,
+                AnimationTransformationIndex = (UInt16)animated[0].Count
+            };
+            var choices = new TransformType[ChannelsPerJoint];
+            for (var channel = 0; channel < ChannelsPerJoint; channel++)
+            {
+                if (values.All(frameValues => frameValues[channel] == values[0][channel]))
+                {
+                    choices[channel] = TransformType.Static;
+                    animation.StaticTransformations.Add(new Transformation { PureValue = values[0][channel] });
+                    continue;
+                }
+
+                choices[channel] = TransformType.Animated;
+                for (var frame = 0; frame < values.Length; frame++)
+                {
+                    animated[frame].Add(new Transformation { PureValue = values[frame][channel] });
+                }
+            }
+
+            settings.TranslateX = choices[0];
+            settings.TranslateY = choices[1];
+            settings.TranslateZ = choices[2];
+            settings.RotateX = choices[3];
+            settings.RotateY = choices[4];
+            settings.RotateZ = choices[5];
+            settings.ScaleX = choices[6];
+            settings.ScaleY = choices[7];
+            settings.ScaleZ = choices[8];
+            animation.JointSettings.Add(settings);
+        }
+
+        foreach (var frameValues in animated)
+        {
+            var transformation = new AnimatedTransformation((UInt16)frameValues.Count);
+            transformation.Transforms.AddRange(frameValues);
+            animation.AnimatedTransformations.Add(transformation);
+        }
+
+        return TwinCutsceneShorts.OfAnimationData(BytesOf(animation.Write));
+    }
+
+    // A joint's raw values of every frame: the frames a clip plays on its own on an animation's frame keep its values while the joint turns by
+    // its additional rotation as the part does (the part turns by it when every frame's animation does), the others are the poses made the
+    // game's values, their angles chosen over the part so that the game's blends between them follow their turns
+    private static Int16[][] JointValues(ActorBody body, FrameSample[] samples, Int32 joint, out bool additional, out bool independent)
+    {
+        var poses = samples.Select(sample => sample.Joints[joint]).ToArray();
+        additional = poses.All(pose => pose.UsesAdditionalRotation);
+        independent = poses[0].IndependentScaling;
+        var turnsWith = additional;
+        var additionalRotation = AdditionalRotationOf(body.Ogi, joint);
+        var inverse = glm.Inverse(additionalRotation);
+        var values = new Int16[poses.Length][];
+        var kept = new vec3?[poses.Length];
+        var turns = new quat[poses.Length];
+        for (var frame = 0; frame < poses.Length; frame++)
+        {
+            var pose = poses[frame];
+            if (pose.Raw is { } raw && pose.UsesAdditionalRotation == turnsWith)
+            {
+                values[frame] = (Int16[])raw.Clone();
+                var angles = new vec3(ToAngle(raw[3]), ToAngle(raw[4]), ToAngle(raw[5]));
+                kept[frame] = angles;
+                turns[frame] = new quat(angles);
+                continue;
+            }
+
+            values[frame] =
+            [
+                TlmAnimations.ToRawValue(pose.Translation.x), TlmAnimations.ToRawValue(pose.Translation.y), TlmAnimations.ToRawValue(pose.Translation.z), 0, 0, 0,
+                TlmAnimations.ToRawValue(pose.Scale.x), TlmAnimations.ToRawValue(pose.Scale.y), TlmAnimations.ToRawValue(pose.Scale.z)
+            ];
+            turns[frame] = turnsWith ? inverse * pose.Rotation : pose.Rotation;
+        }
+
+        if (kept.All(angles => angles != null))
+        {
+            return values;
+        }
+
+        var chosen = kept.All(angles => angles == null) && turns.All(turn => turn == turns[0])
+            ? Enumerable.Repeat(TlmAnimationFrames.ChooseAngles([turns[0]], [null])[0], turns.Length).ToArray()
+            : TlmAnimationFrames.ChooseAngles(turns, kept);
+        for (var frame = 0; frame < values.Length; frame++)
+        {
+            if (kept[frame] != null)
+            {
+                continue;
+            }
+
+            var angles = chosen[frame];
+            values[frame][3] = TlmAnimations.ToRawRotation(WithinRawRange(angles.x));
+            values[frame][4] = TlmAnimations.ToRawRotation(WithinRawRange(angles.y));
+            values[frame][5] = TlmAnimations.ToRawRotation(WithinRawRange(angles.z));
+        }
+
+        return values;
+    }
+
+    // Whole turns come off an angle before its raw value overflows (TlmAnimations)
+    private static Single WithinRawRange(Single angle)
+    {
+        const Single turn = MathF.PI * 2;
+        return Math.Abs(angle) < turn * 7 ? angle : angle - MathF.Round(angle / turn) * turn;
+    }
+
+    private static Single ToAngle(Int16 raw) => raw / 4096.0f * MathF.PI * 2;
+
+    private static quat AdditionalRotationOf(OGIData ogi, Int32 joint)
+    {
+        var rotation = ogi.Joints[joint].AdditionalAnimationRotation;
+        return new quat(rotation.X, rotation.Y, rotation.Z, rotation.W);
+    }
+
+    private static TwinCutsceneShorts FacialBlock(IReadOnlyList<Int16[]> weights, Int32 shapes)
+    {
+        var facial = new TwinMorphAnimation { TotalFrames = (UInt16)weights.Count };
+        var settings = new MorphJointSettings { FacialShapesAmount = (Byte)shapes };
+        var animated = Enumerable.Range(0, weights.Count).Select(_ => new List<Transformation>()).ToList();
+        for (var shape = 0; shape < shapes; shape++)
+        {
+            if (weights.All(frame => frame[shape] == weights[0][shape]))
+            {
+                settings.AnimationMorph[shape] = TransformType.Static;
+                facial.StaticTransformations.Add(new Transformation { PureValue = weights[0][shape] });
+                continue;
+            }
+
+            settings.AnimationMorph[shape] = TransformType.Animated;
+            for (var frame = 0; frame < weights.Count; frame++)
+            {
+                animated[frame].Add(new Transformation { PureValue = weights[frame][shape] });
+            }
+        }
+
+        facial.JointSettings.Add(settings);
+        foreach (var frameValues in animated)
+        {
+            var transformation = new AnimatedTransformation((UInt16)frameValues.Count);
+            transformation.Transforms.AddRange(frameValues);
+            facial.AnimatedTransformations.Add(transformation);
+        }
+
+        return TwinCutsceneShorts.OfAnimationData(BytesOf(facial.Write));
+    }
+
+    private static Byte[] BytesOf(Action<BinaryWriter> write)
+    {
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        write(writer);
+        writer.Flush();
+        return stream.ToArray();
+    }
+
+    // A joint at a frame: its pose (the joint's local translation, rotation with the additional one and scale), the raw values of the
+    // animation's frame it's on when a clip plays it on its own there, and its animation's settings
+    private readonly record struct JointPose(vec3 Translation, quat Rotation, vec3 Scale, Int16[]? Raw, bool UsesAdditionalRotation, bool IndependentScaling);
+
+    private sealed class FrameSample(JointPose[] joints, Single[]? weights)
+    {
+        public JointPose[] Joints { get; } = joints;
+
+        // The raw weights of the facial animation, 0 for shapes it hasn't got
+        public Int16[] Weights(Int32 shapes)
+        {
+            var result = new Int16[shapes];
+            for (var shape = 0; shape < shapes && weights != null && shape < weights.Length; shape++)
+            {
+                result[shape] = (Int16)Math.Clamp(Math.Round(weights[shape]), Int16.MinValue, Int16.MaxValue);
+            }
+
+            return result;
+        }
+
+        public static FrameSample Blend(FrameSample from, FrameSample to, Single share)
+        {
+            var joints = from.Joints.Select((pose, joint) =>
+            {
+                var other = to.Joints[joint];
+                return new JointPose(vec3.Lerp(pose.Translation, other.Translation, share), GlmExtensions.SLerpSafe(pose.Rotation, other.Rotation, share), vec3.Lerp(pose.Scale, other.Scale, share),
+                    null, pose.UsesAdditionalRotation && other.UsesAdditionalRotation, pose.IndependentScaling);
+            }).ToArray();
+            Single[]? weights = null;
+            if (from.WeightsOrNull != null || to.WeightsOrNull != null)
+            {
+                var a = from.WeightsOrNull ?? [];
+                var b = to.WeightsOrNull ?? [];
+                weights = Enumerable.Range(0, Math.Max(a.Length, b.Length))
+                    .Select(shape => (shape < a.Length ? a[shape] : 0) * (1 - share) + (shape < b.Length ? b[shape] : 0) * share).ToArray();
+            }
+
+            return new FrameSample(joints, weights);
+        }
+
+        public Single[]? WeightsOrNull => weights;
+    }
+
+    // An actor's OGI, its clips by their starts and the shapes of its blend skin, 0 without one
+    private sealed class ActorBody(OGIData ogi, List<(CutsceneClip Clip, AnimationData Animation)> clips, Int32 shapes)
+    {
+        public OGIData Ogi { get; } = ogi;
+        public Int32 Shapes { get; } = shapes;
+
+        // The clips playing at the frame crossfaded in their starts' order, each fading in over its overlap with the ones before it; where none
+        // plays, the last pose one played (the first clip's first one before any did), the rest pose without clips
+        public FrameSample SampleAt(Int32 frame)
+        {
+            var playing = clips.Where(entry => entry.Clip.Start <= frame && frame < entry.Clip.End).ToList();
+            if (playing.Count == 0)
+            {
+                var ended = clips.Where(entry => entry.Clip.End <= frame).OrderBy(entry => entry.Clip.End).LastOrDefault();
+                if (ended.Clip != null)
+                {
+                    return Sample(ended, ended.Clip.End - 1);
+                }
+
+                return clips.Count > 0 ? Sample(clips[0], clips[0].Clip.Start) : Rest();
+            }
+
+            var sample = Sample(playing[0], frame);
+            var overlapEnd = playing[0].Clip.End;
+            foreach (var entry in playing.Skip(1))
+            {
+                var end = Math.Min(overlapEnd, entry.Clip.End);
+                var share = (Single)(frame - entry.Clip.Start + 1) / (end - entry.Clip.Start + 1);
+                sample = FrameSample.Blend(sample, Sample(entry, frame), share);
+                overlapEnd = Math.Max(overlapEnd, entry.Clip.End);
+            }
+
+            return sample;
+        }
+
+        // The clip at a frame of the timeline: the animation's frame it's on at its rate, trimmed, looping while the clip plays on past its
+        // trimmed end (the last frame blending into the first), holding the last frame on its last cycle
+        private FrameSample Sample((CutsceneClip Clip, AnimationData Animation) entry, Int32 frame)
+        {
+            var (clip, animation) = entry;
+            var total = Math.Max((Int32)animation.TotalFrames, 1);
+            var first = Math.Clamp(clip.TrimStart, 0, total - 1);
+            var span = Math.Clamp(total - first - Math.Max(clip.TrimEnd, 0), 1, total - first);
+            var fps = animation.DefaultFPS == 0 ? CutsceneData.FramesPerSecond : animation.DefaultFPS;
+            var position = (Double)(frame - clip.Start) * fps / CutsceneData.FramesPerSecond;
+            var length = (Double)clip.Length * fps / CutsceneData.FramesPerSecond;
+            var cycle = Math.Floor(position / span);
+            var local = position - cycle * span;
+            var at = Math.Clamp((Int32)Math.Floor(local), 0, span - 1);
+            var share = (Single)Math.Clamp(local - at, 0, 1);
+            var loopsOn = (cycle + 1) * span < length;
+            var next = at + 1 < span ? at + 1 : loopsOn ? 0 : at;
+            return Sample(animation, first + at, first + next, share);
+        }
+
+        private FrameSample Sample(AnimationData animation, Int32 frame, Int32 next, Single share)
+        {
+            var frames = animation.MainAnimation.AnimatedTransformations.Count;
+            var settings = animation.MainAnimation.JointSettings;
+            var joints = new JointPose[Ogi.Joints.Count];
+            for (var joint = 0; joint < joints.Length; joint++)
+            {
+                if (joint >= settings.Count)
+                {
+                    joints[joint] = RestOf(joint);
+                    continue;
+                }
+
+                var (translation, rotation, scale) = animation.GetJointPose(joint, Ogi, frame, next, share);
+                var raw = share == 0 || frame == next ? TlmAnimations.GetRawValues(animation, joint, frames == 0 ? -1 : Math.Min(frame, frames - 1)) : null;
+                joints[joint] = new JointPose(translation, rotation, scale, raw, settings[joint].UseAdditionalRotation, settings[joint].IndependentScaling);
+            }
+
+            Single[]? weights = null;
+            if (animation.FacialAnimation.JointSettings.Count > 0)
+            {
+                var facialFrames = animation.FacialAnimation.AnimatedTransformations.Count;
+                var from = TlmAnimations.GetFacialRawValues(animation.FacialAnimation, facialFrames == 0 ? -1 : Math.Min(frame, facialFrames - 1));
+                var to = TlmAnimations.GetFacialRawValues(animation.FacialAnimation, facialFrames == 0 ? -1 : Math.Min(next, facialFrames - 1));
+                weights = from.Select((weight, shape) => weight + (to[shape] - weight) * share).ToArray();
+            }
+
+            return new FrameSample(joints, weights);
+        }
+
+        private FrameSample Rest() => new(Enumerable.Range(0, Ogi.Joints.Count).Select(RestOf).ToArray(), null);
+
+        private JointPose RestOf(Int32 joint)
+        {
+            var rest = Ogi.Joints[joint];
+            return new JointPose(new vec3(rest.LocalTranslation.X, rest.LocalTranslation.Y, rest.LocalTranslation.Z),
+                new quat(rest.LocalRotation.X, rest.LocalRotation.Y, rest.LocalRotation.Z, rest.LocalRotation.W), vec3.Ones, null, false, false);
+        }
+    }
+}

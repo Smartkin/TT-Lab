@@ -59,6 +59,8 @@ internal sealed partial class PcPackager
     private ConcurrentDictionary<(string Uri, string? Level), DocumentData> _materials = new();
     private readonly ConcurrentQueue<IAsset> _untaken = new();
     private readonly List<IAsset> _unknown = [];
+    // Every cutscene's parts by their paths, with the cutscene and its number
+    private readonly Dictionary<string, (string Cutscene, uint Number)> _cutsceneParts = new(StringComparer.Ordinal);
 
     // An entry's kind, what it holds and the entries it's drawn or played with
     private sealed record EntryData(string Kind, Content Content, IReadOnlyList<string> Links);
@@ -119,6 +121,7 @@ internal sealed partial class PcPackager
         MakeObjects();
         MakeOtherDocuments();
         MakeRawItems();
+        MakeCutscenes();
         var levels = MakeLevels();
         return Finish(levels);
     }
