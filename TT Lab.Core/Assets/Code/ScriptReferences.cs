@@ -18,13 +18,14 @@ using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 namespace TT_Lab.Assets.Code;
 
 /// <summary>
-/// What a reference of a script finds: a behaviour graph, a game object or a collision surface of the project, or a particle system of the
-/// default chunk (its particles and the system's index), with the value it compiles to
+/// What a reference of a script finds: a behaviour graph, a game object, a collision surface or a cutscene of the project, or a particle
+/// system of the default chunk (its particles and the system's index), with the value it compiles to
 /// </summary>
 /// <param name="Kind">What the reference names</param>
 /// <param name="Asset">The asset found, the default chunk's particles for a particle system</param>
 /// <param name="SystemIndex">A particle system's index among the default chunk's, none for the other kinds</param>
-/// <param name="Value">What the reference compiles to: the asset's ID as the build writes it, a particle system's index</param>
+/// <param name="Value">What the reference compiles to: the asset's ID as the build writes it, a particle system's index, a cutscene's
+/// QueueObjectVideo word (its number and music, <see cref="Cutscenes.CutsceneNumbers"/>)</param>
 internal sealed record ScriptTarget(AgentLabReferenceKind Kind, IAsset Asset, int? SystemIndex, long Value)
 {
     /// <summary>
@@ -136,6 +137,12 @@ internal static class ScriptReferences
     /// </summary>
     public const string ObjectKeyPrefix = "ref:object:";
 
+    /// <summary>
+    /// The build cache's key of a cutscene a chunk's scripts queue: QueueObjectVideo's word of it (its number and its music), after the
+    /// prefix its URI
+    /// </summary>
+    public const string CutsceneKeyPrefix = "ref:cutscene:";
+
     private static readonly ConditionalWeakTable<AssetManager, ScopeIndexes> Indexes = new();
 
     /// <summary>
@@ -175,6 +182,11 @@ internal static class ScriptReferences
                 : new ScriptTarget(kind, systems.Asset, (int)value, value) { SystemName = systems.Names[(int)value] };
         }
 
+        if (kind == AgentLabReferenceKind.Cutscene)
+        {
+            return CutsceneOf(requester, value) is { } cutscene ? TargetOf(kind, cutscene) : null;
+        }
+
         if (value is < 0 or > UInt32.MaxValue)
         {
             return null;
@@ -205,6 +217,11 @@ internal static class ScriptReferences
         if (TargetOf(requester, kind, value) != null || (kind == AgentLabReferenceKind.Behaviour && IsLinearBehaviour(AssetManager.Get(), requester, value)))
         {
             return null;
+        }
+
+        if (kind == AgentLabReferenceKind.Cutscene)
+        {
+            return FormattableString.Invariant($"No cutscene of the {AssetVersions.Describe(VersionOf(requester))} version has the number {CutsceneNumberOf(value)}");
         }
 
         return FormattableString.Invariant($"No {Noun(kind)} has the ID {value} in {ScopeName(AssetManager.Get(), requester, kind)}");
@@ -393,6 +410,7 @@ internal static class ScriptReferences
             AgentLabReferenceKind.CollisionSurface => new(SurfaceKeyPrefix + target.Asset.URI, target.Value.ToString(CultureInfo.InvariantCulture)),
             AgentLabReferenceKind.ParticleSystem when target.SystemName != null => new($"{ParticleKeyPrefix}{target.Asset.URI}:{target.SystemName}",
                 target.Value.ToString(CultureInfo.InvariantCulture)),
+            AgentLabReferenceKind.Cutscene => new(CutsceneKeyPrefix + target.Asset.URI, target.Value.ToString(CultureInfo.InvariantCulture)),
             _ => null
         };
     }
@@ -406,6 +424,7 @@ internal static class ScriptReferences
         cache.TrackValues(SurfaceKeyPrefix, CurrentIdOf<CollisionSurface>);
         cache.TrackValues(ParticleKeyPrefix, CurrentParticleValue);
         cache.TrackValues(ObjectKeyPrefix, CurrentIdOf<GameObject>);
+        cache.TrackValues(CutsceneKeyPrefix, CurrentWordOf);
         cache.TrackValues(Factory.ScriptChunkResources.LegacyModeKey, _ => Factory.ScriptChunkResources.CurrentLegacyModeValue());
     }
 
@@ -421,6 +440,23 @@ internal static class ScriptReferences
             var labUri = new LabURI(uri);
             return assets.DoesAssetExist(labUri) && assets.GetAsset(labUri) is T asset ? asset.ExportTwinID.ToString(CultureInfo.InvariantCulture) : null;
         }
+    }
+
+    /// <summary>
+    /// What a value key of a cutscene's URI is now: QueueObjectVideo's word of it (its number and its music), none once it's gone or has no
+    /// number
+    /// </summary>
+    internal static string? CurrentWordOf(string uri)
+    {
+        var assets = AssetManager.Get();
+        Cutscenes.Cutscene? cutscene;
+        using (assets.Unrecorded())
+        {
+            var labUri = new LabURI(uri);
+            cutscene = assets.DoesAssetExist(labUri) ? assets.GetAsset(labUri) as Cutscenes.Cutscene : null;
+        }
+
+        return cutscene != null && WordOf(cutscene) is { } word ? word.ToString(CultureInfo.InvariantCulture) : null;
     }
 
     /// <summary>
@@ -473,6 +509,11 @@ internal static class ScriptReferences
             return new NameAnswer(systems.UniqueNameOf(value) is { } name && AgentLabFormat.CanBeReference(name) ? name : null, true);
         }
 
+        if (kind == AgentLabReferenceKind.Cutscene)
+        {
+            return CutsceneOf(requester, value) is { } cutscene ? new NameAnswer(NameOrUri(AssetManager.Get(), requester, kind, cutscene, cutscene), true) : new NameAnswer(null, false);
+        }
+
         if (value is < 0 or > UInt32.MaxValue)
         {
             return new NameAnswer(null, false);
@@ -503,7 +544,7 @@ internal static class ScriptReferences
         var matches = Candidates(index, requester, name, out var all);
         if (matches.Count == 1)
         {
-            return ScriptLookup.Found(Found(assets, kind, matches[0]));
+            return WhyNotQueued(kind, matches[0]) is { } unnumbered ? ScriptLookup.NotFound(unnumbered) : ScriptLookup.Found(Found(assets, kind, matches[0]));
         }
 
         if (all.Count == 0)
@@ -554,6 +595,11 @@ internal static class ScriptReferences
             }
         }
 
+        if (WhyNotQueued(kind, asset) is { } unnumbered)
+        {
+            return ScriptLookup.NotFound(unnumbered);
+        }
+
         var warning = requester != null && !assets.IsInScopeOf(requester, asset)
             ? $"{text} is {Article(kind)} of {PackageName(assets, asset.HomePackage())}, which {PackageName(assets, requester.Package)} doesn't depend on"
             : null;
@@ -600,7 +646,44 @@ internal static class ScriptReferences
         return TargetOf(kind, asset);
     }
 
-    private static ScriptTarget TargetOf(AgentLabReferenceKind kind, IAsset asset) => new(kind, asset, null, asset.ExportTwinID);
+    // A cutscene past the numbers a version has can't be queued
+    private static string? WhyNotQueued(AgentLabReferenceKind kind, IAsset asset)
+    {
+        return kind == AgentLabReferenceKind.Cutscene && asset is Cutscenes.Cutscene cutscene && Cutscenes.CutsceneNumbers.NumberOf(cutscene) == null
+            ? FormattableString.Invariant($"{asset.InvariantName} has no number: a version numbers {Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneWord.MostCutscenes} cutscenes")
+            : null;
+    }
+
+    private static ScriptTarget TargetOf(AgentLabReferenceKind kind, IAsset asset) =>
+        new(kind, asset, null, kind == AgentLabReferenceKind.Cutscene ? WordOf((Cutscenes.Cutscene)asset) ?? 0 : asset.ExportTwinID);
+
+    // QueueObjectVideo's word of the cutscene: its number among its version's and its music, none past the numbers a version has
+    private static long? WordOf(Cutscenes.Cutscene cutscene)
+    {
+        if (Cutscenes.CutsceneNumbers.NumberOf(cutscene) is not { } number)
+        {
+            return null;
+        }
+
+        using (AssetManager.Get().Unrecorded())
+        {
+            return ((IAsset)cutscene).GetData<AssetData.Cutscenes.CutsceneData>().WordOf(number);
+        }
+    }
+
+    // The number a word queues, TT Lab's or the retail game's
+    private static long CutsceneNumberOf(long value) => Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneWord.NumberOf(unchecked((Int32)value));
+
+    // The requester's version's cutscene of the number the word queues (TT Lab's word or the retail game's), none for a word of no 32 bits
+    private static Cutscenes.Cutscene? CutsceneOf(IAsset? requester, long value)
+    {
+        if (value is < Int32.MinValue or > UInt32.MaxValue)
+        {
+            return null;
+        }
+
+        return Cutscenes.CutsceneNumbers.WithNumber(VersionOf(requester), (Int32)CutsceneNumberOf(value));
+    }
 
     // The name of what's named when that finds it, or what was found by the value (a variant of the same ID), from the requester's script,
     // else its URI
@@ -695,6 +778,12 @@ internal static class ScriptReferences
 
     private static string DescriptionOf(AssetManager assets, AgentLabReferenceKind kind, IAsset asset)
     {
+        if (kind == AgentLabReferenceKind.Cutscene)
+        {
+            var number = asset is Cutscenes.Cutscene cutscene ? Cutscenes.CutsceneNumbers.NumberOf(cutscene) : null;
+            return $"{Noun(kind)} {asset.InvariantName} of {PackageName(assets, asset.HomePackage())}, {(number is { } given ? FormattableString.Invariant($"number {given}") : "no number")}";
+        }
+
         var id = kind == AgentLabReferenceKind.CollisionSurface ? asset.ID.ToString(CultureInfo.InvariantCulture) : $"0x{asset.ID:X}";
         return $"{Noun(kind)} {asset.InvariantName} of {PackageName(assets, asset.HomePackage())}, ID {id}";
     }
@@ -721,6 +810,7 @@ internal static class ScriptReferences
         {
             AgentLabReferenceKind.Object => typeof(GameObject),
             AgentLabReferenceKind.CollisionSurface => typeof(CollisionSurface),
+            AgentLabReferenceKind.Cutscene => typeof(Cutscenes.Cutscene),
             _ => typeof(BehaviourGraph)
         };
     }
@@ -732,6 +822,7 @@ internal static class ScriptReferences
             AgentLabReferenceKind.Object => "object",
             AgentLabReferenceKind.CollisionSurface => "collision surface",
             AgentLabReferenceKind.ParticleSystem => "particle system",
+            AgentLabReferenceKind.Cutscene => "cutscene",
             _ => "behaviour"
         };
     }
@@ -771,7 +862,7 @@ internal static class ScriptReferences
         public ScopeIndexes(AssetManager assets)
         {
             _assets = assets;
-            _byKind = Enumerable.Range(0, 3).Select(_ => new ConcurrentDictionary<object, Lazy<ScopeIndex>>()).ToArray();
+            _byKind = Enumerable.Range(0, 4).Select(_ => new ConcurrentDictionary<object, Lazy<ScopeIndex>>()).ToArray();
             assets.Added += (_, asset) => Changed(asset);
             assets.Removed += (_, asset) => Changed(asset);
         }
@@ -790,6 +881,7 @@ internal static class ScriptReferences
             {
                 AgentLabReferenceKind.Object => 1,
                 AgentLabReferenceKind.CollisionSurface => 2,
+                AgentLabReferenceKind.Cutscene => 3,
                 _ => 0
             };
         }
@@ -814,6 +906,9 @@ internal static class ScriptReferences
                 case CollisionSurface or LevelChunk:
                     Drop(SlotOf(AgentLabReferenceKind.CollisionSurface));
                     break;
+                case Cutscenes.Cutscene:
+                    Drop(SlotOf(AgentLabReferenceKind.Cutscene));
+                    break;
             }
         }
 
@@ -828,6 +923,7 @@ internal static class ScriptReferences
                 {
                     AgentLabReferenceKind.Object => InScope<GameObject>(requester),
                     AgentLabReferenceKind.CollisionSurface => InScope<CollisionSurface>(requester),
+                    AgentLabReferenceKind.Cutscene => InScope<Cutscenes.Cutscene>(requester),
                     _ => InScope<BehaviourGraph>(requester)
                 };
                 if (kind == AgentLabReferenceKind.CollisionSurface)

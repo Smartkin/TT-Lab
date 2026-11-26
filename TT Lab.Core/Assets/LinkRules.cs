@@ -447,6 +447,11 @@ internal static class LinkRules
     };
 
     /// <summary>
+    /// A cutscene a script queues (QueueObjectVideo), of the script's version: a version numbers its own
+    /// </summary>
+    public static FieldRule ScriptCutscene { get; } = new() { Kind = typeof(Cutscenes.Cutscene) };
+
+    /// <summary>
     /// What a script's reference of the kind takes, of the version of the game of the script's asset (a script runs on its own version's
     /// commands): none for a particle system, which is named among the default chunk's systems, not an asset
     /// </summary>
@@ -457,6 +462,7 @@ internal static class LinkRules
             Twinsanity.AgentLab.AgentLabReferenceKind.Behaviour => ScriptChild,
             Twinsanity.AgentLab.AgentLabReferenceKind.Object => ScriptObject,
             Twinsanity.AgentLab.AgentLabReferenceKind.CollisionSurface => ScriptSurface,
+            Twinsanity.AgentLab.AgentLabReferenceKind.Cutscene => ScriptCutscene,
             _ => null
         };
         return rule == null ? null : rule with { Version = version };

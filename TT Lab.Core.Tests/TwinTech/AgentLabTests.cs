@@ -466,7 +466,7 @@ public class AgentLabTests
         var namedResult = AgentLabCompiler.CompileCommands(named, options);
 
         Assert.False(namedResult.CompilerStatus.IsError, $"{namedResult.CompilerStatus.Message}\n{LineOf(named, namedResult.CompilerStatus.Line)}");
-        Assert.All(new[] { "object_", "particle_", "surface_" }, name => Assert.Contains(name, named));
+        Assert.All(new[] { "object_", "particle_", "surface_", "cutscene_" }, name => Assert.Contains(name, named));
         Assert.Equal(PackBytes(result.Get<ITwinBehaviourCommandPack>()), PackBytes(namedResult.Get<ITwinBehaviourCommandPack>()));
     }
 

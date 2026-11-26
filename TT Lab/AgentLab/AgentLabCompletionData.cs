@@ -31,7 +31,8 @@ internal sealed class AgentLabCompletionData(AgentLabCompletionItem item) : ICom
         [AgentLabCompletionKind.Behaviour] = ("B", new SolidColorBrush(Color.Parse("#4EC9B0"))),
         [AgentLabCompletionKind.Object] = ("O", new SolidColorBrush(Color.Parse("#4EC9B0"))),
         [AgentLabCompletionKind.CollisionSurface] = ("G", new SolidColorBrush(Color.Parse("#B5CEA8"))),
-        [AgentLabCompletionKind.ParticleSystem] = ("X", new SolidColorBrush(Color.Parse("#D7BA7D")))
+        [AgentLabCompletionKind.ParticleSystem] = ("X", new SolidColorBrush(Color.Parse("#D7BA7D"))),
+        [AgentLabCompletionKind.Cutscene] = ("M", new SolidColorBrush(Color.Parse("#3AC0A8")))
     };
     private static readonly (string Badge, IBrush Brush) DefaultBadge = ("?", Brushes.Gray);
 

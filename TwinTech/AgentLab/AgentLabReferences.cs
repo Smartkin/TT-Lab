@@ -26,7 +26,12 @@ public enum AgentLabReferenceKind
     /// <summary>
     /// A particle system of the default chunk by its index
     /// </summary>
-    ParticleSystem
+    ParticleSystem,
+    /// <summary>
+    /// A recorded cutscene by what QueueObjectVideo's word packs of it: its number among its version's and its music's settings
+    /// (<see cref="Twinsanity.TwinsanityInterchange.Common.Cutscenes.TwinCutsceneWord"/>)
+    /// </summary>
+    Cutscene
 }
 
 /// <summary>
@@ -67,6 +72,7 @@ public sealed class AgentLabReferenceSpec
     private const string ObjectKindName = "object";
     private const string SurfaceKindName = "surface";
     private const string ParticleKindName = "particle";
+    private const string CutsceneKindName = "cutscene";
     private const string BehaviourKindName = "behaviour";
 
     // None and Any as the definitions wrote them, null for a spec made of numbers
@@ -190,7 +196,7 @@ public sealed class AgentLabReferenceSpec
         ArgumentNullException.ThrowIfNull(definition);
         if (!TryParseKind(definition.Kind, out var kind))
         {
-            throw new InvalidDataException($"A reference names {Describe(definition.Kind)}, not object, surface or particle");
+            throw new InvalidDataException($"A reference names {Describe(definition.Kind)}, not object, surface, particle or cutscene");
         }
 
         var none = ValueOf(definition.None, "none");
@@ -217,7 +223,7 @@ public sealed class AgentLabReferenceSpec
     }
 
     /// <summary>
-    /// How the definitions name a kind after an int and their JSON's <c>Kind</c>: object, surface, particle, and behaviour for a
+    /// How the definitions name a kind after an int and their JSON's <c>Kind</c>: object, surface, particle, cutscene, and behaviour for a
     /// state's child behaviour, which no definition refers to
     /// </summary>
     public static string KindName(AgentLabReferenceKind kind)
@@ -227,12 +233,13 @@ public sealed class AgentLabReferenceSpec
             AgentLabReferenceKind.Object => ObjectKindName,
             AgentLabReferenceKind.CollisionSurface => SurfaceKindName,
             AgentLabReferenceKind.ParticleSystem => ParticleKindName,
+            AgentLabReferenceKind.Cutscene => CutsceneKindName,
             _ => BehaviourKindName
         };
     }
 
     /// <summary>
-    /// The kind a definition names: object, surface or particle
+    /// The kind a definition names: object, surface, particle or cutscene
     /// </summary>
     public static bool TryParseKind(string name, out AgentLabReferenceKind kind)
     {
@@ -246,6 +253,9 @@ public sealed class AgentLabReferenceSpec
                 return true;
             case ParticleKindName:
                 kind = AgentLabReferenceKind.ParticleSystem;
+                return true;
+            case CutsceneKindName:
+                kind = AgentLabReferenceKind.Cutscene;
                 return true;
             default:
                 kind = default;

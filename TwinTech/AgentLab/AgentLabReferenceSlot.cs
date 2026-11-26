@@ -219,6 +219,7 @@ internal sealed class AgentLabReferenceSlot
             AgentLabReferenceKind.Object => "an object's name",
             AgentLabReferenceKind.CollisionSurface => "a collision surface's name",
             AgentLabReferenceKind.ParticleSystem => "a particle system's name",
+            AgentLabReferenceKind.Cutscene => "a cutscene's name",
             _ => "a behaviour's name"
         };
     }
@@ -230,11 +231,17 @@ internal sealed class AgentLabReferenceSlot
             AgentLabReferenceKind.Object => "Object",
             AgentLabReferenceKind.CollisionSurface => "Collision surface",
             AgentLabReferenceKind.ParticleSystem => "Particle system",
+            AgentLabReferenceKind.Cutscene => "Cutscene",
             _ => "Behaviour"
         };
     }
 
-    private static string ValueWord(AgentLabReferenceKind kind) => kind == AgentLabReferenceKind.ParticleSystem ? "index" : "ID";
+    private static string ValueWord(AgentLabReferenceKind kind) => kind switch
+    {
+        AgentLabReferenceKind.ParticleSystem => "index",
+        AgentLabReferenceKind.Cutscene => "word",
+        _ => "ID"
+    };
 
     public override string ToString() => $"{Place} {Spec}";
 }

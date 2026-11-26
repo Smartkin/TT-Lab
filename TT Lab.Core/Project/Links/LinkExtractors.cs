@@ -76,9 +76,14 @@ public static class LinkExtractors
     public const string ScriptParticle = "script-particle";
 
     /// <summary>
+    /// The kind of a script's reference to a cutscene (QueueObjectVideo's)
+    /// </summary>
+    public const string ScriptCutscene = "script-cutscene";
+
+    /// <summary>
     /// The kinds of what scripts and command packs refer to
     /// </summary>
-    internal static IReadOnlyList<string> ScriptKinds { get; } = [ScriptChild, ScriptObject, ScriptSurface, ScriptParticle];
+    internal static IReadOnlyList<string> ScriptKinds { get; } = [ScriptChild, ScriptObject, ScriptSurface, ScriptParticle, ScriptCutscene];
 
     /// <summary>
     /// Whether links of the kind are in scripts or command packs: their own kind's, a reference's of no known kind
@@ -96,6 +101,7 @@ public static class LinkExtractors
             Twinsanity.AgentLab.AgentLabReferenceKind.Object => ScriptObject,
             Twinsanity.AgentLab.AgentLabReferenceKind.CollisionSurface => ScriptSurface,
             Twinsanity.AgentLab.AgentLabReferenceKind.ParticleSystem => ScriptParticle,
+            Twinsanity.AgentLab.AgentLabReferenceKind.Cutscene => ScriptCutscene,
             _ => Script
         };
     }
@@ -111,6 +117,7 @@ public static class LinkExtractors
             ScriptObject => Twinsanity.AgentLab.AgentLabReferenceKind.Object,
             ScriptSurface => Twinsanity.AgentLab.AgentLabReferenceKind.CollisionSurface,
             ScriptParticle => Twinsanity.AgentLab.AgentLabReferenceKind.ParticleSystem,
+            ScriptCutscene => Twinsanity.AgentLab.AgentLabReferenceKind.Cutscene,
             _ => null
         };
     }

@@ -151,7 +151,7 @@ internal sealed class AgentLabCodeCompletion : IDisposable
     private static bool IsNamedValue(AgentLabCompletionItem item)
     {
         return item.Kind is AgentLabCompletionKind.State or AgentLabCompletionKind.ControlPacket or AgentLabCompletionKind.EnumValue or AgentLabCompletionKind.Behaviour
-                   or AgentLabCompletionKind.Object or AgentLabCompletionKind.CollisionSurface or AgentLabCompletionKind.ParticleSystem
+                   or AgentLabCompletionKind.Object or AgentLabCompletionKind.CollisionSurface or AgentLabCompletionKind.ParticleSystem or AgentLabCompletionKind.Cutscene
                || item is { Kind: AgentLabCompletionKind.Keyword, Text: "none" or "any" };
     }
 

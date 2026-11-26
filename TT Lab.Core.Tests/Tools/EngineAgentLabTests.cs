@@ -212,7 +212,7 @@ public sealed class EngineAgentLabTests
             "\"701\": { \"Name\": \"D\", \"Parameter\": \"id\", \"ParameterReference\": { \"Kind\": \"object\", \"CountedBy\": \"id\" } }"));
 
         Assert.Contains("Field on is a bool: only an int field refers to something", messages);
-        Assert.Contains("A reference names planet, not object, surface or particle", messages);
+        Assert.Contains("A reference names planet, not object, surface, particle or cutscene", messages);
         Assert.Contains("Argument 0 is single: only an int32 or hex word refers to something", messages);
         Assert.Contains("Argument 1 is packed: its fields refer to what they name (their Reference)", messages);
         Assert.Contains("CountedBy nothing names no parameter of A", messages);

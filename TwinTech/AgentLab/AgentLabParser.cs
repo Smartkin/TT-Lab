@@ -324,7 +324,7 @@ public class AgentLabParser : IDisposable
 
         if (type.Type != AgentLabToken.TokenType.IntegerType)
         {
-            throw Error($"Only an int refers to an object, a surface or a particle system, not {type.Type}");
+            throw Error($"Only an int refers to an object, a surface, a particle system or a cutscene, not {type.Type}");
         }
 
         var first = _currentToken;
@@ -337,10 +337,10 @@ public class AgentLabParser : IDisposable
     {
         EatToken(AgentLabToken.TokenType.Less);
         var kindToken = _currentToken;
-        var kind = DefinitionWord("an object, a surface or a particle system");
+        var kind = DefinitionWord("an object, a surface, a particle system or a cutscene");
         if (!AgentLabReferenceSpec.TryParseKind(kind, out var referenceKind))
         {
-            throw new AgentLabSyntaxException($"An int refers to an object, a surface or a particle system, not {kind}", kindToken);
+            throw new AgentLabSyntaxException($"An int refers to an object, a surface, a particle system or a cutscene, not {kind}", kindToken);
         }
 
         var reference = new AgentLabReferenceDef { Kind = kind };

@@ -3302,6 +3302,9 @@
 			"Name": "QueueObjectVideo",
 			"Arguments": [ "int32", "single" ],
 			"ArgumentNames": [ "cutscene", "unused2" ],
+			"ArgumentReferences": {
+				"0": { "Kind": "cutscene" }
+			},
 			"Unread": [ 1 ]
 		},
 		"181": {
