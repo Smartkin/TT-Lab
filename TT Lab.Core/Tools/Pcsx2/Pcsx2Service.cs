@@ -267,7 +267,7 @@ internal sealed class Pcsx2Service : IDisposable
 
             chunks.AddRange(LoadedChunksOf(_session).Select(path => FindChunk(project, path)).OfType<LevelChunk>());
             BuildChunks(project, chunks.Distinct().ToList());
-            changed.AddRange(DevFolder(project).CopyBuiltFiles(project.GetBuildFilesPath(GamePlatform.PS2)));
+            changed.AddRange(DevFolder(project).CopyBuiltFiles(project.GetBuildFilesPath(GamePlatform.PS2), GamesOwnFiles(project)));
         }, cancellation.Token);
         // What got into the folder counts whether the rest was built or not (the development build put in before the chunks failed): the game
         // booted again, by this reload or a later one, boots it. Its symbols moved with what changed, the game booted again is driven through
@@ -618,11 +618,24 @@ internal sealed class Pcsx2Service : IDisposable
             Log.WriteLine($"Took {extracted} files out of the archive in {archive} into {folder.FolderPath}");
         }
 
-        folder.CopyBuiltFiles(project.GetBuildFilesPath(GamePlatform.PS2));
+        folder.CopyBuiltFiles(project.GetBuildFilesPath(GamePlatform.PS2), GamesOwnFiles(project));
         folder.CopySoundBanks(project.DiscContentPathPS2!);
         if (levelSelect != null)
         {
             folder.WriteFile(LevelSelectPath, Encoding.Latin1.GetBytes(levelSelect));
+        }
+    }
+
+    // The files of the game's own archive (the disc folder's, which builds never write), none without one
+    private static HashSet<string> GamesOwnFiles(TT_Lab.Project.Project project)
+    {
+        try
+        {
+            return project.DiscContentPathPS2 is { } disc ? Pcsx2DevFolder.ArchiveFiles(disc) : [];
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException)
+        {
+            return [];
         }
     }
 

@@ -117,6 +117,7 @@ internal static class UsageCaptions
             Twinsanity.AgentLab.AgentLabReferenceKind.Object => "Object",
             Twinsanity.AgentLab.AgentLabReferenceKind.CollisionSurface => "Collision surface",
             Twinsanity.AgentLab.AgentLabReferenceKind.ParticleSystem => "Particle system",
+            Twinsanity.AgentLab.AgentLabReferenceKind.Cutscene => "Cutscene",
             _ => "Asset"
         };
         if (!location.IsName)

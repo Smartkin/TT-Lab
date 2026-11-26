@@ -104,6 +104,8 @@ REFERENCES = {
         f"ids{slot}": dict({"Kind": "particle"}, **({"None": "0xFFFF"} if slot in (1, 2) else {}), CountedBy="count.ids")
         for slot in range(12)
     },
+    # The cutscene's number and music, TT Lab's packing of the word (TwinCutsceneWord): the patched game's reading of it
+    "QueueObjectVideoCommand": {"cutscene": {"Kind": "cutscene"}},
     "SetSkateControllerIdsCommand": {
         f"ids{slot}": dict({"Kind": "particle"}, **({"None": "0xFFFF"} if slot < 8 else {}), CountedBy="counts.ids")
         for slot in range(12)

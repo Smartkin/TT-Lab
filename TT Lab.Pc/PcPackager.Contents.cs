@@ -7,14 +7,17 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Newtonsoft.Json.Linq;
 using Twinsanity.TwinsanityInterchange.Common.AgentLab;
+using Twinsanity.TwinsanityInterchange.Common.Cutscenes;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Code.Behaviour;
+using TT_Lab.AssetData.Cutscenes;
 using TT_Lab.AssetData.Global;
 using TT_Lab.AssetData.Graphics.TlModel;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
+using TT_Lab.Assets.Cutscenes;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Graphics;
 using TT_Lab.Assets.Instance;
@@ -22,6 +25,7 @@ using TT_Lab.Assets.Raw;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Pc.Documents;
 using TT_Lab.Pc.Packaging;
+using GamePlatform = TT_Lab.Project.Project.GamePlatform;
 
 namespace TT_Lab.Pc;
 
@@ -329,6 +333,49 @@ internal sealed partial class PcPackager
     private void MakeRawItems()
     {
         MakePlain(_made.OfType<RawItem>().ToList(), "Raw items", 0.86, 0.87, PcKinds.RawItem, PcKinds.BinaryExtension, true, item => ((IAsset)item).GetData<AssetData.RawItemData>().GetBytes());
+    }
+
+    // A cutscene's parts at the game's paths of its number (CutScene/_nnn_ppp.cts), the bytes a build of the PS2 version writes: the port's player reads
+    // them by the number QueueObjectVideo's word queues
+    private void MakeCutscenes()
+    {
+        var cutscenes = _made.OfType<Cutscene>().ToList();
+        if (cutscenes.Count == 0)
+        {
+            return;
+        }
+
+        var numbers = CutsceneNumbers.Of(GamePlatform.PS2);
+        var made = new (int Number, IReadOnlyList<byte[]> Parts)?[cutscenes.Count];
+        ForEach(Enumerable.Range(0, cutscenes.Count).ToList(), "Cutscenes", 0.87, 0.88, index => cutscenes[index].URI, index =>
+        {
+            var cutscene = cutscenes[index];
+            var number = numbers.GetValueOrDefault(cutscene)
+                         ?? throw new InvalidOperationException($"the PS2 version has numbers for {TwinCutsceneWord.MostCutscenes} cutscenes, the cutscenes past them have none");
+            made[index] = (number, CutsceneBaker.PartFiles(((IAsset)cutscene).GetData<CutsceneData>(), number));
+        });
+        for (var index = 0; index < cutscenes.Count; index++)
+        {
+            if (made[index] is not var (number, parts))
+            {
+                continue;
+            }
+
+            var paths = parts.Select((_, part) => $"{TwinCutscene.Folder}/{TwinCutscene.FileName(number, part)}").ToList();
+            if (paths.Select(path => _book.Take(path)).OfType<string>().FirstOrDefault() is { } taken)
+            {
+                Problem($"{cutscenes[index].URI}: {taken} is another file's");
+                continue;
+            }
+
+            for (var part = 0; part < parts.Count; part++)
+            {
+                SetEntry(paths[part], PcKinds.Cutscene, Add(parts[part]));
+                _cutsceneParts[paths[part]] = (cutscenes[index].URI, (uint)number);
+            }
+
+            _paths.Set(cutscenes[index].URI, null, paths[0]);
+        }
     }
 
     // Read the way the build writes them
