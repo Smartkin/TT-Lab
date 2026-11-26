@@ -195,8 +195,18 @@ public sealed class CutsceneBakeTests : IDisposable
         AssertClose([3.95f, 0, 0, 0, 0, 0, MathF.PI / 6], parts[1].Camera.EndValues.ChannelsAt(0));
     }
 
+    // The game plays a part's 150 frames of joints once over its 6 seconds: frame j at the timeline's j * 150 / 149
+    private static double TimelineFrameOf(int jointFrame) => jointFrame * 150.0 / 149;
+
+    // A raw value a share of the way from an animation's frame to the next, the way the baker rounds a pose's translation
+    private static void AssertBetween(short[] from, short[] to, double share, short[] baked, int channel = 0)
+    {
+        var expected = from[channel] + (to[channel] - from[channel]) * share;
+        Assert.InRange(baked[channel], expected - 1, expected + 1);
+    }
+
     [Fact]
-    public void AClipAtItsAnimationsRateCopiesItsFrames()
+    public void JointFramesAreThePosesWhereTheGameShowsThem()
     {
         var data = NewCutscene(60, new CutsceneClip { Animation = WalkId, Start = 0, Length = 40 });
 
@@ -204,14 +214,23 @@ public sealed class CutsceneBakeTests : IDisposable
 
         var walk = Animation(WalkId);
         Assert.Equal(Joints, joints.MainAnimation.JointSettings.Count);
-        for (var frame = 0; frame < TwinCutscene.AnimationFrames; frame++)
+        for (var joint = 0; joint < Joints; joint++)
         {
-            for (var joint = 0; joint < Joints; joint++)
-            {
-                // Past its end the clip holds its last frame, so does the cutscene past its own
-                Assert.Equal(Raw(walk, joint, Math.Min(frame, 39)), Raw(joints, joint, frame));
-            }
+            // On the animation's own frames the frame's values: the part's first, and past the clip's end its last frame held, the
+            // cutscene's end too
+            Assert.Equal(Raw(walk, joint, 0), Raw(joints, joint, 0));
+            Assert.Equal(Raw(walk, joint, 39), Raw(joints, joint, 39));
+            Assert.Equal(Raw(walk, joint, 39), Raw(joints, joint, 149));
         }
+
+        // Between them a share of the way, frame 10 of the part shown at 10.07
+        foreach (var frame in new[] { 1, 10, 25, 38 })
+        {
+            var at = TimelineFrameOf(frame);
+            AssertBetween(Raw(walk, 0, (int)at), Raw(walk, 0, (int)at + 1), at - (int)at, Raw(joints, 0, frame));
+        }
+
+        Assert.NotEqual(Raw(walk, 0, 38), Raw(joints, 0, 38));
     }
 
     [Fact]
@@ -222,17 +241,21 @@ public sealed class CutsceneBakeTests : IDisposable
         var looped = JointsOf(Read(CutsceneBaker.Bake(NewCutscene(150, new CutsceneClip { Animation = WalkId, Start = 10, Length = 100, TrimStart = 5, TrimEnd = 15 }), 0)[0]).InstanceTracks[0].Joints);
         var quick = JointsOf(Read(CutsceneBaker.Bake(NewCutscene(150, new CutsceneClip { Animation = FastId, Start = 0, Length = 20 }), 0)[0]).InstanceTracks[0].Joints);
 
-        // Frames 5 to 24 of the animation, again and again: before it starts the clip's first pose
+        // Frames 5 to 24 of the animation, again and again: before it starts the clip's first pose, the last frame blending into the first
         Assert.Equal(Raw(walk, 1, 5), Raw(looped, 1, 0));
-        Assert.Equal(Raw(walk, 1, 5), Raw(looped, 1, 10));
-        Assert.Equal(Raw(walk, 1, 24), Raw(looped, 1, 29));
-        Assert.Equal(Raw(walk, 1, 5), Raw(looped, 1, 30));
-        Assert.Equal(Raw(walk, 1, 12), Raw(looped, 1, 97));
-        // At 50 frames a second every other frame of the animation's, the last one held once it ends
+        var shown = TimelineFrameOf(29) - 10;
+        AssertBetween(Raw(walk, 0, 24), Raw(walk, 0, 5), shown - 19, Raw(looped, 0, 29));
+        shown = TimelineFrameOf(30) - 10 - 20;
+        AssertBetween(Raw(walk, 0, 5), Raw(walk, 0, 6), shown, Raw(looped, 0, 30));
+        shown = TimelineFrameOf(100) - 10 - 80;
+        AssertBetween(Raw(walk, 0, 15), Raw(walk, 0, 16), shown - 10, Raw(looped, 0, 100));
+        // Once it's over its last pose: the trimmed animation's last frame, the clip doesn't go on into the first
+        Assert.Equal(Raw(walk, 1, 24), Raw(looped, 1, 120));
+        // At 50 frames a second two of the animation's a frame, the last one held once it ends
         Assert.Equal(Raw(fast, 2, 0), Raw(quick, 2, 0));
-        Assert.Equal(Raw(fast, 2, 18), Raw(quick, 2, 9));
-        Assert.Equal(Raw(fast, 2, 38), Raw(quick, 2, 19));
-        Assert.Equal(Raw(fast, 2, 38), Raw(quick, 2, 100));
+        var fastAt = TimelineFrameOf(5) * 2;
+        AssertBetween(Raw(fast, 0, (int)fastAt), Raw(fast, 0, (int)fastAt + 1), fastAt - (int)fastAt, Raw(quick, 0, 5));
+        Assert.Equal(Raw(fast, 2, 38), Raw(quick, 2, 25));
     }
 
     [Fact]
@@ -244,13 +267,15 @@ public sealed class CutsceneBakeTests : IDisposable
 
         var walk = Animation(WalkId);
         var fast = Animation(FastId);
-        Assert.Equal(Raw(walk, 0, 29), Raw(joints, 0, 29));
+        var before = TimelineFrameOf(29);
+        AssertBetween(Raw(walk, 0, 29), Raw(walk, 0, 30), before - 29, Raw(joints, 0, 29));
         // A share of the way from the first to the second over the overlap, their own values on either side of it
         var middle = Raw(joints, 0, 35);
         var from = Raw(walk, 0, 35);
         var to = Raw(fast, 0, 10);
-        Assert.InRange(middle[0], Math.Min(from[0], to[0]) + 1, Math.Max(from[0], to[0]) - 1);
-        Assert.Equal(Raw(fast, 0, 20), Raw(joints, 0, 40));
+        Assert.InRange(middle[0], Math.Min(from[0], to[0]) + 30, Math.Max(from[0], to[0]) - 30);
+        var after = (TimelineFrameOf(45) - 30) * 2;
+        AssertBetween(Raw(fast, 0, (int)after), Raw(fast, 0, (int)after + 1), after - (int)after, Raw(joints, 0, 45));
         // Where no clip plays it holds the last pose played
         Assert.Equal(Raw(fast, 0, 38), Raw(joints, 0, 80));
     }
@@ -264,7 +289,15 @@ public sealed class CutsceneBakeTests : IDisposable
 
         Assert.NotNull(track.BlendShapes);
         Assert.Equal((150, 2), (track.BlendShapes!.Frames, track.BlendShapes.Channels));
-        Assert.Equal(new[] { FaceWeight(12, 0), FaceWeight(12, 1) }, track.BlendShapes.ChannelsAt(12));
+        Assert.Equal(new[] { FaceWeight(0, 0), FaceWeight(0, 1) }, track.BlendShapes.ChannelsAt(0));
+        // Where the game shows the joints' frame 12, at the timeline's 12.08
+        var at = TimelineFrameOf(12);
+        for (var shape = 0; shape < 2; shape++)
+        {
+            var expected = FaceWeight(12, shape) + (FaceWeight(13, shape) - FaceWeight(12, shape)) * (at - 12);
+            Assert.InRange(track.BlendShapes.ChannelsAt(12)[shape], expected - 1, expected + 1);
+        }
+
         Assert.Equal(new[] { FaceWeight(29, 0), FaceWeight(29, 1) }, track.BlendShapes.ChannelsAt(100));
 
         // An OGI without a blend skin has none
@@ -274,6 +307,20 @@ public sealed class CutsceneBakeTests : IDisposable
         var parts = CutsceneBaker.Bake(data, 0).Select(Read).ToList();
         Assert.Null(parts[0].InstanceTracks[1].BlendShapes);
         Assert.Equal((ushort)2, parts[0].InstanceTracks[1].ModelSlot);
+    }
+
+    // The second part's joints go on from where the first's ended: its frame 0 is the timeline's 150, the first's last
+    [Fact]
+    public void PartsJointsMeetAtTheirBoundary()
+    {
+        var data = NewCutscene(300, new CutsceneClip { Animation = WalkId, Start = 0, Length = 300 });
+
+        var parts = CutsceneBaker.Bake(data, 0).Select(part => JointsOf(Read(part).InstanceTracks[0].Joints)).ToList();
+
+        var walk = Animation(WalkId);
+        // 150 frames of the timeline are 3 times through the 40 frames and 30 more: frame 30 of the animation, as it is
+        Assert.Equal(Raw(walk, 1, 30), Raw(parts[0], 1, 149));
+        Assert.Equal(Raw(walk, 1, 30), Raw(parts[1], 1, 0));
     }
 
     [Fact]
@@ -306,7 +353,14 @@ public sealed class CutsceneBakeTests : IDisposable
         Assert.Contains("the game has room for 32 tracks", Why(() => data.Actors = Enumerable.Range(0, 33).Select(_ => data.Actors[0]).ToList()));
         Assert.Contains("16 bits", Why(() => data.Frames = 70000));
         Assert.Contains("no shot", Why(() => data.Camera.Shots.Clear()));
-        Assert.Contains("Shot 2 (Third) starts 1 frames after the cut before it", Why(() => data.Camera.Shots.AddRange([new CutsceneShot { Start = 10 }, new CutsceneShot { Name = "Third", Start = 11 }])));
+        // The game blends the cuts from a frame into the next: two cuts closer than 3 frames are one
+        Assert.Contains("Shot 2 (Third) starts 2 frames after the cut before it", Why(() => data.Camera.Shots.AddRange([new CutsceneShot { Start = 10 }, new CutsceneShot { Name = "Third", Start = 12 }])));
+        Assert.Contains("Shot 1 starts at frame -1, its 60 frames are 0 to 59", Why(() => data.Camera.Shots.Add(new CutsceneShot { Start = -1 })));
+        Assert.Contains("Shot 1 starts at frame 60, its 60 frames are 0 to 59", Why(() => data.Camera.Shots.Add(new CutsceneShot { Start = 60 })));
+        Assert.Contains("Shot 1 (Twin) starts at frame 0 like Shot 0", Why(() => data.Camera.Shots.Add(new CutsceneShot { Name = "Twin" })));
+        var spaced = NewCutscene(60);
+        spaced.Camera.Shots.AddRange([new CutsceneShot { Start = 10 }, new CutsceneShot { Start = 13 }]);
+        Assert.Equal(3, CutsceneBaker.Bake(spaced, 0)[0].Camera.Shots.Count);
         Assert.Contains("number is 0 to 999", Assert.Throws<InvalidOperationException>(() => CutsceneBaker.Bake(NewCutscene(10), 1000)).Message);
 
         // A model of one joint and no exit points gets no animator: the game draws its rigid models alone

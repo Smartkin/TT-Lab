@@ -23,9 +23,10 @@ namespace TT_Lab.AssetData.Cutscenes;
 /// the way it's at), the visibility stepping, turns and the field of view in radians, the end values the last frame's. The actors' bodies are
 /// their clips sampled the way the game plays an animation (frames at the animation's rate, angle by angle between them, the last frame
 /// blending into the first while it loops), crossfaded where clips overlap and holding the last pose where none plays, baked into the
-/// 150 frames every part's joints are played for at 25 a second (past the cutscene's end the last pose): a frame a clip plays on its own on
-/// one of its animation's frames (an animation of 25 frames a second) keeps that frame's values, the others the game's Euler angles chosen
-/// over the part (<see cref="TlmAnimationFrames.ChooseAngles"/>). Blend shapes for an OGI with a blend skin, of its clips' facial
+/// 150 frames every part's joints are played for, once over the part's 6 seconds (frame j at the timeline's j * 150 / 149, past the
+/// cutscene's end the last pose): a frame a clip plays on its own on one of its animation's frames keeps that frame's values (the part's
+/// first and last of an animation of 25 frames a second), the others the game's Euler angles chosen over the part
+/// (<see cref="TlmAnimationFrames.ChooseAngles"/>). Blend shapes for an OGI with a blend skin, of its clips' facial
 /// animations. Sound and emitter tracks aren't written. What the game can't play is refused, saying why
 /// </summary>
 internal static class CutsceneBaker
@@ -104,17 +105,7 @@ internal static class CutsceneBaker
             throw new InvalidOperationException($"Its camera has {shots.Count} shots, its file counts them in a byte");
         }
 
-        // The camera takes the next shot where the cuts go above 0: a cut right after another is no rise, and every shot after it would be
-        // the one before it
-        for (var index = 2; index < shots.Count; index++)
-        {
-            var gap = shots[index].Start - shots[index - 1].Start;
-            if (gap < 2)
-            {
-                var name = string.IsNullOrEmpty(shots[index].Shot.Name) ? $"Shot {index}" : $"Shot {index} ({shots[index].Shot.Name})";
-                throw new InvalidOperationException($"{name} starts {gap} frames after the cut before it: the game takes a cut once a frame without one went by, 2 frames after the last at least");
-            }
-        }
+        CheckShots(data, shots);
 
         var frames = data.WrittenFrames;
         var bodies = Bodies(data);
@@ -141,6 +132,44 @@ internal static class CutsceneBaker
         }
 
         return result;
+    }
+
+    // Every shot starts within the cutscene, at a frame of its own. The camera takes the next shot where the cuts it blends from a frame into
+    // the next go above 0, and they're 0 only where a frame and the next are, on whole frames of a clock that runs in real time: two cuts
+    // closer than 3 frames are one rise, the game would miss the second and play every later shot one behind
+    public const Int32 LeastFramesBetweenCuts = 3;
+
+    private static void CheckShots(CutsceneData data, IReadOnlyList<(CutsceneShot Shot, Int32 Start)> shots)
+    {
+        var starts = new Dictionary<Int32, CutsceneShot>();
+        foreach (var shot in data.Camera.Shots)
+        {
+            if (shot.Start < 0 || shot.Start >= data.Frames)
+            {
+                throw new InvalidOperationException($"{ShotName(data, shot)} starts at frame {shot.Start}, its {data.Frames} frames are 0 to {data.Frames - 1}");
+            }
+
+            if (!starts.TryAdd(shot.Start, shot))
+            {
+                throw new InvalidOperationException($"{ShotName(data, shot)} starts at frame {shot.Start} like {ShotName(data, starts[shot.Start])}: the camera cuts to one shot at a time");
+            }
+        }
+
+        for (var index = 2; index < shots.Count; index++)
+        {
+            var gap = shots[index].Start - shots[index - 1].Start;
+            if (gap < LeastFramesBetweenCuts)
+            {
+                throw new InvalidOperationException($"{ShotName(data, shots[index].Shot)} starts {gap} frames after the cut before it: the game blends the cuts from a frame into the " +
+                                                    $"next and misses a cut less than {LeastFramesBetweenCuts} frames after another");
+            }
+        }
+    }
+
+    private static string ShotName(CutsceneData data, CutsceneShot shot)
+    {
+        var index = data.Camera.Shots.IndexOf(shot);
+        return string.IsNullOrEmpty(shot.Name) ? $"Shot {index}" : $"Shot {index} ({shot.Name})";
     }
 
     // Every actor's OGI and clips, refused where the game can't play them: the OGI is the queuing object's in the actor's slot, and the game
@@ -277,14 +306,19 @@ internal static class CutsceneBaker
         ];
     }
 
-    // The part's 150 frames of every joint of the OGI, an animation's main data, and the blend shapes' weights of each frame into shapes
+    // The game plays a part's 150 frames of joints once over the part's 6 seconds (the animation's rate and frames forced, SetAnimationData's
+    // (frames - 1) * through): its 149 steps over 150 frames of the timeline, frame j at j * 150 / 149
+    private const Double TimelineFramesAJointFrame = (Double)TwinCutscene.AnimationFrames / (TwinCutscene.AnimationFrames - 1);
+
+    // The part's 150 frames of every joint of the OGI, an animation's main data, and the blend shapes' weights of each frame into shapes:
+    // each the pose at the timeline's frame the game shows it at, the cutscene's last past its end
     private static TwinCutsceneShorts JointsOf(ActorBody body, Int32 frames, Int32 partStart, List<Int16[]>? shapes)
     {
         var jointCount = body.Ogi.Joints.Count;
         var samples = new FrameSample[TwinCutscene.AnimationFrames];
         for (var frame = 0; frame < samples.Length; frame++)
         {
-            samples[frame] = body.SampleAt(Math.Min(partStart + frame, frames - 1));
+            samples[frame] = body.SampleAt(Math.Min(partStart + frame * TimelineFramesAJointFrame, frames - 1));
             shapes?.Add(samples[frame].Weights(body.Shapes));
         }
 
@@ -504,7 +538,7 @@ internal static class CutsceneBaker
 
         // The clips playing at the frame crossfaded in their starts' order, each fading in over its overlap with the ones before it; where none
         // plays, the last pose one played (the first clip's first one before any did), the rest pose without clips
-        public FrameSample SampleAt(Int32 frame)
+        public FrameSample SampleAt(Double frame)
         {
             var playing = clips.Where(entry => entry.Clip.Start <= frame && frame < entry.Clip.End).ToList();
             if (playing.Count == 0)
@@ -523,7 +557,7 @@ internal static class CutsceneBaker
             foreach (var entry in playing.Skip(1))
             {
                 var end = Math.Min(overlapEnd, entry.Clip.End);
-                var share = (Single)(frame - entry.Clip.Start + 1) / (end - entry.Clip.Start + 1);
+                var share = (Single)((frame - entry.Clip.Start + 1) / (end - entry.Clip.Start + 1));
                 sample = FrameSample.Blend(sample, Sample(entry, frame), share);
                 overlapEnd = Math.Max(overlapEnd, entry.Clip.End);
             }
@@ -533,15 +567,22 @@ internal static class CutsceneBaker
 
         // The clip at a frame of the timeline: the animation's frame it's on at its rate, trimmed, looping while the clip plays on past its
         // trimmed end (the last frame blending into the first), holding the last frame on its last cycle
-        private FrameSample Sample((CutsceneClip Clip, AnimationData Animation) entry, Int32 frame)
+        private FrameSample Sample((CutsceneClip Clip, AnimationData Animation) entry, Double frame)
         {
             var (clip, animation) = entry;
             var total = Math.Max((Int32)animation.TotalFrames, 1);
             var first = Math.Clamp(clip.TrimStart, 0, total - 1);
             var span = Math.Clamp(total - first - Math.Max(clip.TrimEnd, 0), 1, total - first);
             var fps = animation.DefaultFPS == 0 ? CutsceneData.FramesPerSecond : animation.DefaultFPS;
-            var position = (Double)(frame - clip.Start) * fps / CutsceneData.FramesPerSecond;
+            var position = (frame - clip.Start) * fps / CutsceneData.FramesPerSecond;
             var length = (Double)clip.Length * fps / CutsceneData.FramesPerSecond;
+            // A sample on one of the animation's frames is that frame (exact copies), whatever the doubles' rounding made of it
+            var rounded = Math.Round(position);
+            if (Math.Abs(position - rounded) < 1e-6)
+            {
+                position = rounded;
+            }
+
             var cycle = Math.Floor(position / span);
             var local = position - cycle * span;
             var at = Math.Clamp((Int32)Math.Floor(local), 0, span - 1);
