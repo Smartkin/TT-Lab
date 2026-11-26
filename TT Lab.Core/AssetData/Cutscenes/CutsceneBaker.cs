@@ -104,6 +104,18 @@ internal static class CutsceneBaker
             throw new InvalidOperationException($"Its camera has {shots.Count} shots, its file counts them in a byte");
         }
 
+        // The camera takes the next shot where the cuts go above 0: a cut right after another is no rise, and every shot after it would be
+        // the one before it
+        for (var index = 2; index < shots.Count; index++)
+        {
+            var gap = shots[index].Start - shots[index - 1].Start;
+            if (gap < 2)
+            {
+                var name = string.IsNullOrEmpty(shots[index].Shot.Name) ? $"Shot {index}" : $"Shot {index} ({shots[index].Shot.Name})";
+                throw new InvalidOperationException($"{name} starts {gap} frames after the cut before it: the game takes a cut once a frame without one went by, 2 frames after the last at least");
+            }
+        }
+
         var frames = data.WrittenFrames;
         var bodies = Bodies(data);
         var parts = TwinCutscene.PartFramesOf(frames);

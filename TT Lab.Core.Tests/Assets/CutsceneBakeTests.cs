@@ -306,6 +306,7 @@ public sealed class CutsceneBakeTests : IDisposable
         Assert.Contains("the game has room for 32 tracks", Why(() => data.Actors = Enumerable.Range(0, 33).Select(_ => data.Actors[0]).ToList()));
         Assert.Contains("16 bits", Why(() => data.Frames = 70000));
         Assert.Contains("no shot", Why(() => data.Camera.Shots.Clear()));
+        Assert.Contains("Shot 2 (Third) starts 1 frames after the cut before it", Why(() => data.Camera.Shots.AddRange([new CutsceneShot { Start = 10 }, new CutsceneShot { Name = "Third", Start = 11 }])));
         Assert.Contains("number is 0 to 999", Assert.Throws<InvalidOperationException>(() => CutsceneBaker.Bake(NewCutscene(10), 1000)).Message);
 
         // A model of one joint and no exit points gets no animator: the game draws its rigid models alone
