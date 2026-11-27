@@ -101,7 +101,8 @@ public sealed class CutsceneUnpackTests : IDisposable
     // A release whose beach has an instance of an object playing its graph, which queues the cutscene (by its name, its number as the retail
     // game would, through a pack of a command sequence the object lists, or not at all), the cutscene baked into the disc's files with the
     // rest. Of the global package, the instance in the default chunk
-    private FakeRelease Release(GamePlatform platform, Queuing queuing = Queuing.ByName, bool crossfades = false, bool secondQueuer = false, bool global = false)
+    private FakeRelease Release(GamePlatform platform, Queuing queuing = Queuing.ByName, bool crossfades = false, bool secondQueuer = false, bool global = false,
+        bool bySpawnScript = false)
     {
         var release = FakeRelease.Make(platform, ["beach"], prepare: (project, chunks, levels) =>
         {
@@ -153,11 +154,12 @@ public sealed class CutsceneUnpackTests : IDisposable
             var queuer = project.Add(new GameObject(), "QUEUER", ObjectId, package);
             queuer.SetData(new GameObjectData(queuer)
             {
-                Name = "QUEUER", ModelSlots = [new ModelSlot { Ogi = ogi.URI, Animation = (ushort)WalkId }], BehaviourSlots = slots, FloatProperties = [1], IntProperties = [0, 255]
+                Name = "QUEUER", ModelSlots = [new ModelSlot { Ogi = ogi.URI, Animation = (ushort)WalkId }], BehaviourSlots = bySpawnScript ? [] : slots, FloatProperties = [1],
+                IntProperties = [0, 255]
             });
             var beach = global ? project.AssetManager.GetAllAssetsOf<LevelChunk>().Single(chunk => chunk.AdditionalPath == "startup/default") : levels["beach"];
             var instance = project.Add(new ObjectInstance { Chunk = beach.AdditionalPath!, LayoutID = 0 }, "Instance 0", 0, package);
-            instance.SetData(new ObjectInstanceData(instance) { ObjectId = queuer.URI, IntProperties = [0, 255] });
+            instance.SetData(new ObjectInstanceData(instance) { ObjectId = queuer.URI, IntProperties = [0, 255], SpawnScript = bySpawnScript ? graph.URI : LabURI.Empty });
             beach.ChunkResources.Add(instance.URI);
             var cutscene = project.Add(new Cutscene(), "INTRO", 0, package);
             cutscene.SetData(Cutscene(cutscene, queuer, ogi, crossfades));
@@ -673,6 +675,20 @@ public sealed class CutsceneUnpackTests : IDisposable
 
         var data = DataOf(project);
         Assert.Equal(project.AssetManager.GetAllAssetsOf<GameObject>().Single(gameObject => gameObject.ID == ObjectId).URI, data.QueuingObject);
+        Assert.Equal((true, 7, true), (data.Music.HasTrack, data.Music.Track, data.Music.Loops));
+    }
+
+    // Queued by the spawn script of an instance of the object, the cutscene editor's queuing instance started at the level's start: the object
+    // queues it (no object listed the graph, and the cutscene had no queuing object)
+    [Fact]
+    public void AnInstancesSpawnScriptQueuingItGivesItsObject()
+    {
+        var project = Unpack(Release(GamePlatform.PS2, bySpawnScript: true).Disc);
+
+        var data = DataOf(project);
+        var queuer = project.AssetManager.GetAllAssetsOf<GameObject>().Single(gameObject => gameObject.ID == ObjectId);
+        Assert.Equal(queuer.URI, data.QueuingObject);
+        Assert.Equal(project.AssetManager.GetAllAssetsOf<ObjectInstance>().Single(instance => instance.References.Contains(queuer.URI)).URI, data.PreviewInstance);
         Assert.Equal((true, 7, true), (data.Music.HasTrack, data.Music.Track, data.Music.Loops));
     }
 
