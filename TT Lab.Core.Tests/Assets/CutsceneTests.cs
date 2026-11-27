@@ -66,7 +66,7 @@ public sealed class CutsceneTests : IDisposable
                 }
             ],
             Camera = new CutsceneCamera { Shots = [new CutsceneShot { Name = "Wide", Start = 0, FieldOfView = CutsceneChannel.Of(50) }] },
-            Kept = new CutsceneKeptFile { Parts = [[9, 8]], BakedHash = "AB" }
+            Kept = new CutsceneKeptFile { Parts = [[9, 8]], DataHash = "AB" }
         };
 
         var json = JsonConvert.SerializeObject(data, Formatting.Indented);

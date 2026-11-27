@@ -1,8 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData.Code;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
@@ -98,8 +102,7 @@ internal sealed class CutsceneData : AbstractAssetData
     public CutsceneCamera Camera { get; set; } = new();
 
     /// <summary>
-    /// The parts of the game's files an unpacked cutscene was made of, written back while what the build bakes of the cutscene is what it baked
-    /// as it was unpacked
+    /// The parts of the game's files an unpacked cutscene was made of, written back while the cutscene is what it was unpacked as
     /// </summary>
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
     public CutsceneKeptFile? Kept { get; set; }
@@ -121,6 +124,29 @@ internal sealed class CutsceneData : AbstractAssetData
             Loops = Music.HasTrack && Music.Loops,
             PlaysOn = Music.HasTrack && Music.PlaysOn
         }.Pack();
+    }
+
+    /// <summary>
+    /// The SHA-256 of the number and the values the game's files are made of, in hex: the data's JSON without what they don't hold (the kept
+    /// file, the music and plays once, which QueueObjectVideo's word and the scripts have, the preview, the actors' and shots' names). An
+    /// unpacked cutscene's parts are written back while it's what it was unpacked as (<see cref="CutsceneKeptFile.DataHash"/>)
+    /// </summary>
+    public String FilesHashOf(Int32 number)
+    {
+        var json = JObject.FromObject(this);
+        foreach (var unwritten in new[] { nameof(Kept), nameof(Music), nameof(PlaysOnce), nameof(PreviewChunk), nameof(PreviewInstance) })
+        {
+            json.Remove(unwritten);
+        }
+
+        var named = (json[nameof(Actors)]?.Children<JObject>() ?? []).Concat(json[nameof(Camera)]?[nameof(CutsceneCamera.Shots)]?.Children<JObject>() ?? []);
+        foreach (var element in named)
+        {
+            element.Remove(nameof(CutsceneActor.Name));
+        }
+
+        var text = number.ToString(CultureInfo.InvariantCulture) + "\n" + json.ToString(Formatting.None);
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     }
 
     protected override void Dispose(Boolean disposing)
@@ -498,8 +524,8 @@ internal sealed class CutsceneShot
 }
 
 /// <summary>
-/// What an unpacked cutscene's file was: its parts' bytes, written as they are while the cutscene bakes into what it baked into when it was
-/// unpacked (the SHA-256 of the baked parts, <see cref="CutsceneBaker.HashOf"/>)
+/// What an unpacked cutscene's file was: its parts' bytes, written as they are while the cutscene's values the files hold are what unpacking
+/// made of them and its number the one it had (<see cref="CutsceneData.FilesHashOf"/>), whatever a bake of them would give or refuse
 /// </summary>
 [JsonObject(MemberSerialization = MemberSerialization.OptIn)]
 internal sealed class CutsceneKeptFile
@@ -508,5 +534,5 @@ internal sealed class CutsceneKeptFile
     public List<Byte[]> Parts { get; set; } = [];
 
     [JsonProperty(Required = Required.Always)]
-    public String BakedHash { get; set; } = string.Empty;
+    public String DataHash { get; set; } = string.Empty;
 }

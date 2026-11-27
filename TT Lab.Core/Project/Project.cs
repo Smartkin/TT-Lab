@@ -1044,7 +1044,7 @@ public partial class Project : IProject
         behaviourResolver.FinalizeResolve();
         gameObjectResolver.FinalizeResolve();
         // In the scripts' scope before they're decompiled: they name the cutscenes they queue
-        foreach (var cutscene in cutscenes.MakeAssets(globalPackage))
+        foreach (var cutscene in cutscenes.MakeAssets(platformPackage))
         {
             assets.Add(cutscene.URI, cutscene);
         }

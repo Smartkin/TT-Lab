@@ -23,8 +23,8 @@ namespace TT_Lab.AssetData.Cutscenes;
 /// queuing object, the music and the preview chunk are the first script's queuing the number, an actor's OGI the queuing object's in the
 /// track's slot. An actor's body is a clip of one of its OGI's animations from the start where baking it gives the part files' joints and
 /// blend shapes exactly (no clip, one looping to the end, one played once), else a clip kept in the cutscene for each part, the part's own
-/// data played the game's way (<see cref="CutsceneBaker.KeptFramesPerSecond"/>). The disc's parts are kept with the hash of what TT Lab
-/// bakes of it as it's unpacked, which a build writes back while it still bakes into that (<see cref="CutsceneData.Kept"/>)
+/// data played the game's way (<see cref="CutsceneBaker.KeptFramesPerSecond"/>). The disc's parts are kept with the hash of what the
+/// cutscene was unpacked as, which a build writes back while it's still that, unbaked (<see cref="CutsceneData.Kept"/>)
 /// </summary>
 internal static class CutsceneUnpacking
 {
@@ -78,22 +78,21 @@ internal static class CutsceneUnpacking
         data.Camera = new CutsceneCamera { Shots = shots };
         var slots = queuing == null ? [] : ((IAsset)queuing).GetData<GameObjectData>().ModelSlots;
         data.Actors = Enumerable.Range(0, parts[0].InstanceTracks.Count).Select(track => Actor(timeline, track, slots, data.Frames)).ToList();
-        data.Kept = new CutsceneKeptFile { Parts = [..unpacked.Parts], BakedHash = BakedHashOf(data, owner, unpacked.Number) };
+        // Hashed as a build reads it, its data's JSON read again
+        data.Kept = new CutsceneKeptFile { Parts = [..unpacked.Parts], DataHash = ((CutsceneData)data.CopyFor(owner)).FilesHashOf(unpacked.Number) };
+        WarnIfRefused(data, owner, unpacked.Number);
     }
 
-    // What TT Lab bakes of the cutscene as a build reads it (its data's JSON read again), none when the game can't play it as it is, which
-    // the build refuses until it's fixed
-    private static string BakedHashOf(CutsceneData data, Cutscene owner, Int32 number)
+    // Unedited, the disc's parts are built whatever they hold; edited, they're baked, which the game's limits can refuse
+    private static void WarnIfRefused(CutsceneData data, Cutscene owner, Int32 number)
     {
         try
         {
-            var read = (CutsceneData)data.CopyFor(owner);
-            return CutsceneBaker.HashOf(CutsceneBaker.Bake(read, number).Select(part => part.ToBytes()));
+            CutsceneBaker.Bake(data, number);
         }
         catch (InvalidOperationException ex)
         {
-            Log.WriteLine($"{owner.Name} can't be built as it is, the build refuses it until it's fixed: {ex.Message}", Log.LogType.Warning);
-            return string.Empty;
+            Log.WriteLine($"{owner.Name} is built as the disc has it while it's unedited, edited the build refuses it until it's fixed: {ex.Message}", Log.LogType.Warning);
         }
     }
 

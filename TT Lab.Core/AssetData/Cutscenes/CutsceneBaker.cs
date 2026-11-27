@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using GlmSharp;
 using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Graphics;
@@ -39,33 +38,22 @@ internal static class CutsceneBaker
     private const Int32 MostShapes = 15;
 
     /// <summary>
-    /// The parts' files of the cutscene of the number: the kept file's when what's baked is what was baked of it as it was unpacked
+    /// The parts' files of the cutscene of the number: the kept file's while the cutscene is what it was unpacked as (<see cref="KeptParts"/>),
+    /// else baked
     /// </summary>
-    /// <exception cref="InvalidOperationException">What the game can't play, which the message says</exception>
+    /// <exception cref="InvalidOperationException">What the game can't play of an edited cutscene, which the message says</exception>
     public static IReadOnlyList<Byte[]> PartFiles(CutsceneData data, Int32 number)
     {
-        var baked = Bake(data, number).Select(part => part.ToBytes()).ToList();
-        if (data.Kept is { } kept && kept.Parts.Count > 0 && kept.BakedHash == HashOf(baked))
-        {
-            return kept.Parts;
-        }
-
-        return baked;
+        return KeptParts(data, number) ?? Bake(data, number).Select(part => part.ToBytes()).ToList();
     }
 
     /// <summary>
-    /// The SHA-256 of the parts, in hex: what a kept file is written back for while the cutscene still bakes into it
+    /// An unpacked cutscene's parts as the disc had them while its values the files hold and its number are what it was unpacked with, whatever
+    /// a bake would give or refuse; none once it's edited or renumbered, or of a cutscene that wasn't unpacked
     /// </summary>
-    public static String HashOf(IEnumerable<Byte[]> parts)
+    public static IReadOnlyList<Byte[]>? KeptParts(CutsceneData data, Int32 number)
     {
-        using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        foreach (var part in parts)
-        {
-            sha.AppendData(BitConverter.GetBytes(part.Length));
-            sha.AppendData(part);
-        }
-
-        return Convert.ToHexString(sha.GetHashAndReset());
+        return data.Kept is { Parts.Count: > 0 } kept && kept.DataHash == data.FilesHashOf(number) ? kept.Parts : null;
     }
 
     /// <summary>

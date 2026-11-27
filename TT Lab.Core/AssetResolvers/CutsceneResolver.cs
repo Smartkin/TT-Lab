@@ -18,7 +18,8 @@ namespace TT_Lab.AssetResolvers;
 /// <summary>
 /// The recorded cutscenes of a version being unpacked: the parts of the disc's <c>CutScene\_nnn_ppp.cts</c> files and the scripts of its
 /// chunks that queue them (QueueObjectVideo's word, <see cref="TwinCutsceneWord.Decode"/>), with the objects running each script. Once
-/// every chunk is read each number's parts become a cutscene of the version's global package (<see cref="MakeAssets"/>), named after its
+/// every chunk is read each number's parts become a cutscene of the version's level package (<see cref="MakeAssets"/>, where the objects
+/// queuing it and their OGIs are), named after its
 /// number and keeping it, in the scripts' scope before they're decompiled so they name it; what it's made of is worked out once the
 /// version's other assets are written and merged (<see cref="CutsceneUnpacking"/>)
 /// </summary>
@@ -135,11 +136,11 @@ internal sealed class CutsceneResolver
     }
 
     /// <summary>
-    /// A cutscene of the global package for each number whose parts join, named after its number, keeping it, holding what the disc has of it
+    /// A cutscene of the package (the version's level package) for each number whose parts join, named after its number, keeping it, holding what the disc has of it
     /// until it's written (<see cref="Cutscene.Unpacked"/>), its music the first script's queuing it already: QueueObjectVideo's word compiles
     /// with it
     /// </summary>
-    public List<Cutscene> MakeAssets(Package globalPackage)
+    public List<Cutscene> MakeAssets(Package package)
     {
         var cutscenes = new List<Cutscene>();
         foreach (var (number, files) in _parts.OrderBy(entry => entry.Key))
@@ -168,7 +169,7 @@ internal sealed class CutsceneResolver
                 Log.WriteLine($"Cutscene {number} is queued by {queue.Describe()} and {string.Join(", ", others)}: {name} takes the first one's queuing object and music", Log.LogType.Warning);
             }
 
-            var cutscene = new Cutscene(globalPackage.URI, name)
+            var cutscene = new Cutscene(package.URI, name)
             {
                 FolderInPackage = TwinCutscene.Folder,
                 KeptNumber = number,

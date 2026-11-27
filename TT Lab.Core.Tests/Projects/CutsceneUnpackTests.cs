@@ -245,8 +245,9 @@ public sealed class CutsceneUnpackTests : IDisposable
 
         var assets = project.AssetManager;
         var cutscene = assets.GetAllAssetsOf<Cutscene>().Single();
-        Assert.Equal(("CUTSCENE_000", 0, RetailPackages.UriOf(platform, true)), (cutscene.Name, cutscene.KeptNumber, cutscene.Package));
-        Assert.Equal($"{RetailPackages.UriOf(platform, true)}/{TwinCutscene.Folder}/CUTSCENE_000", cutscene.URI.ToString());
+        // The level package's, where its queuing object and OGIs are
+        Assert.Equal(("CUTSCENE_000", 0, RetailPackages.UriOf(platform, false)), (cutscene.Name, cutscene.KeptNumber, cutscene.Package));
+        Assert.Equal($"{RetailPackages.UriOf(platform, false)}/{TwinCutscene.Folder}/CUTSCENE_000", cutscene.URI.ToString());
         var data = ((IAsset)cutscene).GetData<CutsceneData>();
         var queuer = assets.GetAllAssetsOf<GameObject>().Single(gameObject => gameObject.ID == ObjectId);
         var ogi = assets.GetAllAssetsOf<OGI>().Single(model => model.ID == OgiId);
@@ -277,7 +278,11 @@ public sealed class CutsceneUnpackTests : IDisposable
         var graph = assets.GetAllAssetsOf<BehaviourGraph>().Single(script => script.ID == GraphId);
         Assert.Contains("QueueObjectVideo(CUTSCENE_000);", ((IAsset)graph).GetData<BehaviourGraphData>().Graph);
 
-        // Built as it is, the disc's files; an edit bakes it anew
+        // Built as it is, the disc's files, so is it with other music or names, which the files don't hold; an edit bakes it anew
+        project.BuildFiles(platform, CancellationToken.None);
+        Assert.Equal(disc, Built(project, platform));
+        data.Music.Track = 3;
+        data.Actors[0].Name = "Someone";
         project.BuildFiles(platform, CancellationToken.None);
         Assert.Equal(disc, Built(project, platform));
         data.Actors[0].X.Keys[50].Value += 1;
@@ -369,11 +374,13 @@ public sealed class CutsceneUnpackTests : IDisposable
         Assert.Contains(warnings, line => line.Contains("Cutscene 0 is queued by COM_PLAY_CUTSCENE of QUEUER", StringComparison.Ordinal) && line.Contains("of OTHER", StringComparison.Ordinal));
     }
 
-    // No script queues it: no queuing object, its actors keep their slots and the build refuses it until it has one
+    // No script queues it: no queuing object and its actors keep their slots. Unedited it's built as the disc has it, edited the build refuses
+    // it until it has one
     [Fact]
-    public void ACutsceneNoScriptQueuesHasNoQueuingObjectAndIsntBuilt()
+    public void ACutsceneNoScriptQueuesHasNoQueuingObjectAndIsntBakedUntilItHasOne()
     {
-        var project = Unpack(Release(GamePlatform.PS2, Queuing.Nothing).Disc);
+        var release = Release(GamePlatform.PS2, Queuing.Nothing);
+        var project = Unpack(release.Disc);
 
         var cutscene = project.AssetManager.GetAllAssetsOf<Cutscene>().Single();
         var data = ((IAsset)cutscene).GetData<CutsceneData>();
@@ -381,10 +388,54 @@ public sealed class CutsceneUnpackTests : IDisposable
         var actor = Assert.Single(data.Actors);
         Assert.Equal((0, LabURI.Empty), (actor.ModelSlot, actor.Ogi));
         Assert.Equal(2, actor.Clips.Count(clip => clip.Kept != null));
-        Assert.Equal(string.Empty, data.Kept!.BakedHash);
+        project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+        Assert.Equal(PartsOn(release.Disc), Built(project, GamePlatform.PS2));
+        data.Actors[0].Y = CutsceneChannel.Of(2);
         var refused = Assert.Throws<BuildException>(() => project.BuildFiles(GamePlatform.PS2, CancellationToken.None));
         Assert.Equal("CUTSCENE_000", refused.What);
         Assert.Contains("no queuing object", refused.Message);
+    }
+
+    // The disc's PS2 files with the cutscene's parts changed
+    private FakeDisc Changed(FakeDisc disc, Func<TwinCutscene, TwinCutscene> change)
+    {
+        var copy = new FakeDisc(GamePlatform.PS2);
+        _disposables.Add(copy);
+        foreach (var record in PS2BD.ReadRecords(Path.Combine(disc.Folder, "Crash6", "Crash.BH")))
+        {
+            var bytes = PS2BD.ReadFile(Path.Combine(disc.Folder, "Crash6", "Crash.BD"), record);
+            copy.Add(record.Path, record.Path.StartsWith(TwinCutscene.Folder + "\\", StringComparison.Ordinal) ? change(TwinCutscene.FromBytes(bytes)).ToBytes() : bytes);
+        }
+
+        return copy;
+    }
+
+    // Whatever an unedited cutscene holds it builds back byte for byte: a third shot cut to 2 frames after the second, which the game misses
+    // and TT Lab's bake refuses, only refused once it's edited
+    [Fact]
+    public void AnUneditedCutsceneBuildsBackWhatTheBakeWouldRefuse()
+    {
+        var disc = Changed(Release(GamePlatform.PS2).Disc, part =>
+        {
+            part.Camera.Shots.Add(part.Camera.Shots[1]);
+            if (part.Part == 0)
+            {
+                var cuts = Enumerable.Range(0, part.PartFrames + 1).Select(frame => new[] { frame is SecondShot or SecondShot + 2 ? (short)4096 : (short)0 }).ToList();
+                part.Camera.Cuts = TwinCutsceneShorts.OfFrames(cuts);
+            }
+
+            return part;
+        });
+
+        var project = Unpack(disc);
+
+        var data = ((IAsset)project.AssetManager.GetAllAssetsOf<Cutscene>().Single()).GetData<CutsceneData>();
+        Assert.Equal([0, SecondShot, SecondShot + 2], data.Camera.Shots.Select(shot => shot.Start));
+        project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+        Assert.Equal(PartsOn(disc), Built(project, GamePlatform.PS2));
+        data.Camera.Shots[0].Z = CutsceneChannel.Of(-6);
+        var refused = Assert.Throws<BuildException>(() => project.BuildFiles(GamePlatform.PS2, CancellationToken.None));
+        Assert.Contains("less than 3 frames", refused.Message);
     }
 
     // The same disc without its cutscene's files unpacks into the same files but the cutscene's and the script naming it, which writes its number

@@ -115,15 +115,17 @@ internal static class CutsceneFiles
         RemoveStaleParts(folder, written);
     }
 
-    // The parts' files of the cutscene of the number, its length's count of them; none for a length the game can't have, which baking refuses
+    // The parts' files of the cutscene of the number, its length's count of them (an unedited unpacked one's the disc's); none for a length
+    // the game can't have, which baking refuses
     private static List<String> OutputsOf(String folder, CutsceneData data, Int32 number)
     {
-        if (data.Frames is < 1 or > CutsceneData.MostFrames || data.WrittenFrames > CutsceneData.MostFrames)
+        var kept = CutsceneBaker.KeptParts(data, number)?.Count;
+        if (kept == null && (data.Frames is < 1 or > CutsceneData.MostFrames || data.WrittenFrames > CutsceneData.MostFrames))
         {
             return [];
         }
 
-        var parts = TwinCutscene.PartFramesOf(data.WrittenFrames).Count;
+        var parts = kept ?? TwinCutscene.PartFramesOf(data.WrittenFrames).Count;
         return Enumerable.Range(0, parts).Select(part => Path.GetFullPath(Path.Combine(folder, TwinCutscene.FileName(number, part)))).ToList();
     }
 

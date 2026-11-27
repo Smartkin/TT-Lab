@@ -369,18 +369,28 @@ public sealed class CutsceneBakeTests : IDisposable
         Assert.Contains("has one joint and no exit points", Why(() => data.Actors[0] = new CutsceneActor { Ogi = rigid.URI, ModelSlot = 2 }));
     }
 
+    // An unpacked cutscene's parts are written as they were while it's what it was unpacked as, without baking: what the game can't take of
+    // an edited one (cuts 2 frames apart) included. What the files don't hold (music, the preview, names) is no edit
     [Fact]
-    public void AnUnpackedFileIsWrittenAsItWasWhileTheCutsceneBakesIntoWhatItBakedInto()
+    public void AnUnpackedFileIsWrittenAsItWasWhileItsWhatItWasUnpackedAs()
     {
         var data = NewCutscene(200, new CutsceneClip { Animation = WalkId, Start = 0, Length = 40 });
-        var baked = CutsceneBaker.Bake(data, 3).Select(part => part.ToBytes()).ToList();
-        data.Kept = new CutsceneKeptFile { Parts = [[1, 2, 3], [4, 5]], BakedHash = CutsceneBaker.HashOf(baked) };
+        data.Camera.Shots.AddRange([new CutsceneShot { Start = 100 }, new CutsceneShot { Start = 102 }]);
+        data.Kept = new CutsceneKeptFile { Parts = [[1, 2, 3], [4, 5]], DataHash = data.FilesHashOf(3) };
 
         Assert.Equal(new[] { new byte[] { 1, 2, 3 }, new byte[] { 4, 5 } }, CutsceneBaker.PartFiles(data, 3));
-        // Another number or an edit bakes it anew
-        Assert.Equal(baked.Count, CutsceneBaker.PartFiles(data, 4).Count);
-        Assert.NotEqual(new byte[] { 1, 2, 3 }, CutsceneBaker.PartFiles(data, 4)[0]);
+        data.Music.Track = 9;
+        data.PlaysOnce = true;
+        data.Actors[0].Name = "Coco";
+        data.Camera.Shots[0].Name = "Wide";
+        Assert.Equal(new[] { new byte[] { 1, 2, 3 }, new byte[] { 4, 5 } }, CutsceneBaker.PartFiles(data, 3));
+
+        // Another number or an edit bakes it, and what the game can't take is refused then
+        Assert.Contains("less than 3 frames", Assert.Throws<InvalidOperationException>(() => CutsceneBaker.PartFiles(data, 4)).Message);
+        data.Camera.Shots.RemoveAt(2);
+        data.Kept.DataHash = data.FilesHashOf(3);
         data.Actors[0].X = CutsceneChannel.Of(1);
-        Assert.NotEqual(new byte[] { 1, 2, 3 }, CutsceneBaker.PartFiles(data, 3)[0]);
+        Assert.Null(CutsceneBaker.KeptParts(data, 3));
+        Assert.Equal(CutsceneBaker.Bake(data, 3).Select(part => part.ToBytes()), CutsceneBaker.PartFiles(data, 3));
     }
 }
