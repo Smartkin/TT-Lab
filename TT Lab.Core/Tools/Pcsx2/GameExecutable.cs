@@ -95,6 +95,12 @@ internal static class GameExecutable
         var headerCount = BinaryPrimitives.ReadUInt16LittleEndian(elf[0x2c..]);
         for (var i = 0; i < headerCount; i++)
         {
+            // An ELF's magic with other bytes past it isn't an executable
+            if (headerSize < 0x20 || headersOffset + (i + 1L) * headerSize > elf.Length)
+            {
+                throw new InvalidDataException("The executable's program headers aren't in the file");
+            }
+
             var header = elf[(Int32)(headersOffset + i * headerSize)..];
             var type = BinaryPrimitives.ReadUInt32LittleEndian(header);
             var offset = BinaryPrimitives.ReadUInt32LittleEndian(header[4..]);
@@ -102,7 +108,8 @@ internal static class GameExecutable
             var fileSize = BinaryPrimitives.ReadUInt32LittleEndian(header[16..]);
             if (type == 1 && address >= virtualAddress && address < virtualAddress + fileSize)
             {
-                return (Int32)(offset + address - virtualAddress);
+                var at = (Int64)offset + address - virtualAddress;
+                return at + 4 <= elf.Length ? (Int32)at : throw new InvalidDataException($"The executable's segment loaded at {address:X} isn't in the file");
             }
         }
 

@@ -1817,7 +1817,8 @@ public partial class Project : IProject
     /// <summary>
     /// Makes the PS2 version's disc image of the disc's files with the archive of the build's files (<paramref name="archivesFolder"/>,
     /// Crash6/Crash.BH and BD in the disc's case) and the replacements (a path on the disc to the file put there) in their place, put
-    /// together in <paramref name="stagingFolder"/>. The disc's folder isn't written
+    /// together in <paramref name="stagingFolder"/>, the disc's executable with the recorded cutscenes' fixes when the build has cutscenes
+    /// and nothing replaces it (<see cref="Tools.Pcsx2.CutscenePatch.ForImage"/>). The disc's folder isn't written
     /// </summary>
     internal void WritePs2Image(string discFolder, string archivesFolder, string stagingFolder, string imagePath, IReadOnlyDictionary<string, string>? replacements = null,
         CancellationToken ct = default)
@@ -1830,7 +1831,9 @@ public partial class Project : IProject
         var phaseTimer = Stopwatch.StartNew();
         var header = OnDisc(discFolder, "Crash6/Crash.BH");
         var data = OnDisc(discFolder, "Crash6/Crash.BD");
-        var replaced = (replacements ?? new Dictionary<string, string>()).Select(replacement => (Path: OnDisc(discFolder, replacement.Key), File: replacement.Value)).ToList();
+        // A build with recorded cutscenes plays them with the retail executable's fixes, unless an engine's executable takes its place
+        replacements = Tools.Pcsx2.CutscenePatch.ForImage(discFolder, archivesFolder, stagingFolder, replacements);
+        var replaced = replacements.Select(replacement => (Path: OnDisc(discFolder, replacement.Key), File: replacement.Value)).ToList();
         // Before the archive and the image, which take their time
         var missing = replaced.FirstOrDefault(replacement => !System.IO.File.Exists(replacement.File));
         if (missing.File != null)

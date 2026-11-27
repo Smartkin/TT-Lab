@@ -7,7 +7,9 @@ using TT_Lab.Mods;
 using TT_Lab.Mods.Install;
 using TT_Lab.Patching;
 using TT_Lab.Project;
+using TT_Lab.Project.Build;
 using TT_Lab.Tests.Support;
+using TT_Lab.Tools.Pcsx2;
 using Twinsanity.AgentLab;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives;
 using CollisionSurface = TT_Lab.Assets.Instance.CollisionSurface;
@@ -298,6 +300,54 @@ public sealed class ModInstallerTests : IDisposable
         {
             manager.CloseProject();
             Directory.SetCurrentDirectory(directory);
+        }
+    }
+
+    // What a build of a recorded cutscene writes (the cutscene asset's own build is the project's), for the PS2 version
+    private sealed class CutsceneFileStep : BuildStep
+    {
+        public override string Id => "tests/cutscene-file";
+
+        public override string Name => "A recorded cutscene's file";
+
+        public override void FilesWritten(BuildRun run)
+        {
+            if (run.Platform == GamePlatform.PS2)
+            {
+                var file = Path.Combine(run.FilesFolder, "CutScene", "_000_000.cts");
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllBytes(file, [1, 2, 3]);
+            }
+        }
+    }
+
+    // An image install whose build has a recorded cutscene gets the disc's executable with the cutscenes' fixes, of the retail CRC; the
+    // others keep the disc's (ModsAreInstalledOnAPs2Disc)
+    [Fact]
+    public async Task AnImageWithCutscenesGetsTheExecutablesFixes()
+    {
+        using var release = FakeRelease.Make(GamePlatform.PS2, ["beach"], executable: TestElf.CutsceneRetail(GameRelease.Pal));
+        MakeMods(release);
+        var retail = File.ReadAllBytes(Path.Combine(release.Folder, release.Record.Executable));
+        var step = new CutsceneFileStep();
+        BuildSteps.Register(step);
+        try
+        {
+            await new ModInstaller { MakePs2Image = MakeIso }.RunAsync(Request(release, Plan(release, "b.top")));
+
+            using (var image = DiscSource.Open(Output))
+            {
+                var installed = Read(image, release.Record.Executable);
+                Assert.Equal(CutscenePatch.Apply(GameRelease.Pal, retail), installed);
+                Assert.Equal(GameRelease.Pal.Crc, TT_Lab.Tools.Pcsx2.GameExecutable.Crc(installed));
+                Assert.Equal([1, 2, 3], FromArchive(image, "CutScene\\_000_000.cts", out _));
+            }
+
+            Assert.Equal(retail, File.ReadAllBytes(Path.Combine(release.Folder, release.Record.Executable)));
+        }
+        finally
+        {
+            BuildSteps.Remove(step.Id);
         }
     }
 
