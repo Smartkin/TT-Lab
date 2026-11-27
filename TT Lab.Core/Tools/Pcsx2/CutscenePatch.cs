@@ -23,6 +23,11 @@ internal static class CutscenePatch
 {
     public const string ResourceName = "TT_Lab.Tools.Pcsx2.CutscenePatch.json";
 
+    // The version of the fixes the C++ of the decomp's tt-lab branch promises (its g_TtLabCutscenesVersion), what an engine's executable
+    // playing TT Lab's cutscenes needs
+    public const UInt32 EngineVersion = 1;
+    public const string EngineVersionSymbol = "g_TtLabCutscenesVersion";
+
     private static readonly Lazy<IReadOnlyDictionary<string, ReleasePatch>> Patches = new(Load);
 
     internal readonly record struct PatchedWord(UInt32 Address, UInt32 Retail, UInt32 Patched);
@@ -37,6 +42,40 @@ internal static class CutscenePatch
         return Patches.Value.TryGetValue(release.Name, out var patch)
             ? patch
             : throw new InvalidDataException($"The recorded cutscenes' fixes are only made for {GameRelease.Supported}, not {release.Name}");
+    }
+
+    /// <summary>
+    /// Why an engine's executable (a project's engine build, an engine mod's) plays recorded cutscenes without the fixes TT Lab's cutscenes
+    /// need, none when it has them or nothing tells (an executable without symbols)
+    /// </summary>
+    public static string? WhyEngineLacksFixes(string executable)
+    {
+        ElfFile elf;
+        try
+        {
+            elf = ElfFile.Read(executable);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or IndexOutOfRangeException)
+        {
+            return null;
+        }
+
+        if (!elf.HasSymbols)
+        {
+            return null;
+        }
+
+        var name = Path.GetFileName(executable);
+        if (elf.FindSymbol(EngineVersionSymbol) is not { IsDefined: true } symbol || !elf.TryReadWord(symbol.Value, out var version))
+        {
+            return $"{name} is of an engine without TT Lab's cutscenes' fixes (it has no {EngineVersionSymbol}), its cutscenes play the retail game's way " +
+                   "(the music, skipping, ending them): update the engine sources to the pinned commit, or rebuild the mod with them";
+        }
+
+        return version < EngineVersion
+            ? $"{name} is of an engine of an older version of TT Lab's cutscenes' fixes ({EngineVersionSymbol} {version}, TT Lab's cutscenes need {EngineVersion}): " +
+              "update the engine sources to the pinned commit, or rebuild the mod with them"
+            : null;
     }
 
     /// <summary>
@@ -142,8 +181,14 @@ internal static class CutscenePatch
 
         var systemCnf = DiscPath.Find(discFolder, "SYSTEM.CNF") ?? throw new FileNotFoundException($"The disc folder {discFolder} has no SYSTEM.CNF");
         var (name, _) = GameRelease.ReadSystemCnf(File.ReadAllText(systemCnf));
-        if (replacements.Keys.Any(path => string.Equals(path.Replace('\\', '/').TrimStart('/'), name, StringComparison.OrdinalIgnoreCase)))
+        var engine = replacements.FirstOrDefault(replacement => string.Equals(replacement.Key.Replace('\\', '/').TrimStart('/'), name, StringComparison.OrdinalIgnoreCase));
+        if (engine.Key != null)
         {
+            if (WhyEngineLacksFixes(engine.Value) is { } why)
+            {
+                Log.WriteLine(why, Log.LogType.Warning);
+            }
+
             return replacements;
         }
 

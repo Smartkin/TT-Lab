@@ -6,8 +6,8 @@ using Twinsanity.TwinsanityInterchange.Common;
 namespace TT_Lab.Tests.Tools;
 
 // The recorded cutscenes' fixes of the PS2 releases' executables (CutscenePatch): where they go in each release, the CRC they keep, the
-// executables they refuse, and Play and Build ISO putting them in only for builds with CutScene\*.cts files. Made-up executables of the
-// releases' words where the fixes go
+// executables they refuse, Play putting them in for a project's cutscenes and Build ISO for builds with CutScene\*.cts files, and the
+// engines' executables that play cutscenes without them. Made-up executables of the releases' words where the fixes go
 public sealed class CutscenePatchTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("TTLabCutscenePatch_").FullName;
@@ -67,7 +67,7 @@ public sealed class CutscenePatchTests : IDisposable
     [Fact]
     public void ExecutablesOfNoReleaseOrOtherCodeAreRefused()
     {
-        Assert.Same(GameRelease.Ntsc100, CutscenePatch.ReleaseOf(TestElf.CutsceneRetail(GameRelease.Ntsc100)));
+        Assert.Same(GameRelease.Ntsc200, CutscenePatch.ReleaseOf(TestElf.CutsceneRetail(GameRelease.Ntsc200)));
         Assert.Throws<InvalidDataException>(() => CutscenePatch.ReleaseOf(TinyIso.BalancedExecutable(0x12345678)));
         // Another release's, and the release's CRC with other code where the fixes go
         Assert.Throws<InvalidDataException>(() => CutscenePatch.Apply(GameRelease.Pal, TestElf.CutsceneRetail(GameRelease.Ntsc200)));
@@ -123,33 +123,75 @@ public sealed class CutscenePatchTests : IDisposable
         return disc;
     }
 
-    // Play puts the fixes into the executable it patches once the folder it plays has cutscenes (a reload making the first one boots the
-    // game again); the executable keeps the CRC of Play's patch
-    [Theory]
-    [InlineData("NTSC 1.00")]
-    [InlineData("NTSC 2.00")]
-    public void PlayPutsTheFixesInOnlyWhenItsFolderHasCutscenes(string name)
+    // Play puts the fixes into the executable it patches when the project's builds write cutscenes (Pcsx2Service.HasCutscenes, see
+    // CutsceneBuildTests), not when its folder has part files: an earlier build's or archive's stay there. A reload that changes it boots the
+    // game again; the executable keeps the CRC of Play's patch
+    [Fact]
+    public void PlayPutsTheFixesInForTheProjectsCutscenesNotItsFoldersFiles()
     {
-        var release = Release(name);
+        var release = GameRelease.Ntsc200;
         var retail = TestElf.CutsceneRetail(release);
         var disc = MakeDisc(release, retail);
         var project = new TT_Lab.Project.Project("Play", _root, disc, null);
         var folder = new Pcsx2DevFolder(Path.Combine(project.ProjectPath, "build", "pcsx2"));
         const string beach = "Levels\\Earth\\Hub\\Beach";
+        Write(Path.Combine(project.GetBuildFilesPath(TT_Lab.Project.Project.GamePlatform.PS2), "CutScene", "_000_000.cts"), 1, 2, 3);
 
         Pcsx2Service.PrepareToBoot(project, folder, release, beach, []);
 
         Assert.Equal(GameExecutable.Patch(release, retail, beach), File.ReadAllBytes(folder.ExecutablePath(release)));
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(Path.Combine(folder.FolderPath, "CUTSCENE", "_000_000.CTS")));
+        Assert.True(Pcsx2DevFolder.IsReadAtBoot(Pcsx2DevFolder.GamePath(release.Executable)));
+    }
 
-        Write(Path.Combine(project.GetBuildFilesPath(TT_Lab.Project.Project.GamePlatform.PS2), "CutScene", "_000_000.cts"), 1, 2, 3);
-        Pcsx2Service.PrepareToBoot(project, folder, release, beach, []);
+    [Theory]
+    [InlineData("PAL 1.01")]
+    [InlineData("NTSC 2.00")]
+    public void PlaysExecutableHasTheFixesWithCutscenes(string name)
+    {
+        var release = Release(name);
+        var retail = TestElf.CutsceneRetail(release);
+        var disc = MakeDisc(release, retail);
+        var folder = new Pcsx2DevFolder(Path.Combine(_root, "build", "pcsx2"));
+        const string beach = "Levels\\Earth\\Hub\\Beach";
+
+        Assert.True(folder.WriteExecutable(release, disc, beach, cutscenes: true));
 
         var played = File.ReadAllBytes(folder.ExecutablePath(release));
         Assert.Equal(GameExecutable.Patch(release, CutscenePatch.Apply(release, retail), beach), played);
         Assert.Equal(release.PatchedCrc, GameExecutable.Crc(played));
-        Assert.Equal([1, 2, 3], File.ReadAllBytes(Path.Combine(folder.FolderPath, "CUTSCENE", "_000_000.CTS")));
-        Assert.False(folder.WriteExecutable(release, disc, beach));
-        Assert.True(Pcsx2DevFolder.IsReadAtBoot(Pcsx2DevFolder.GamePath(release.Executable)));
+        Assert.False(folder.WriteExecutable(release, disc, beach, cutscenes: true));
+        // The last cutscene gone, the game boots without them again
+        Assert.True(folder.WriteExecutable(release, disc, beach));
+        Assert.Equal(GameExecutable.Patch(release, retail, beach), File.ReadAllBytes(folder.ExecutablePath(release)));
+    }
+
+    // An engine's executable (a project's engine build, an engine mod's) of a decomp before TT Lab's cutscenes' fixes plays them the retail
+    // game's way: one with symbols but without g_TtLabCutscenesVersion, or of an older version, is warned about; one without symbols can't tell
+    [Fact]
+    public void EnginesWithoutTheFixesAreToldApart()
+    {
+        string Engine(string file, byte[] bytes)
+        {
+            var path = Path.Combine(_root, file);
+            Write(path, bytes);
+            return path;
+        }
+
+        const uint at = 0x2DAC2C;
+        var symbols = new Dictionary<string, uint> { [CutscenePatch.EngineVersionSymbol] = at, ["main"] = 0x100100 };
+        Assert.Null(CutscenePatch.WhyEngineLacksFixes(Engine("current.elf", TestElf.Make(symbols, new Dictionary<uint, uint> { [at] = CutscenePatch.EngineVersion }))));
+        Assert.Null(CutscenePatch.WhyEngineLacksFixes(Engine("newer.elf", TestElf.Make(symbols, new Dictionary<uint, uint> { [at] = CutscenePatch.EngineVersion + 1 }))));
+        Assert.Null(CutscenePatch.WhyEngineLacksFixes(Engine("stripped.elf", TestElf.Make(new Dictionary<string, uint> { ["main"] = 0x100100 }, symbolTable: false))));
+        Assert.Null(CutscenePatch.WhyEngineLacksFixes(Engine("bytes.elf", [6, 7, 8])));
+        Assert.Null(CutscenePatch.WhyEngineLacksFixes(Path.Combine(_root, "missing.elf")));
+
+        var old = CutscenePatch.WhyEngineLacksFixes(Engine("old.elf", TestElf.Make(new Dictionary<string, uint> { ["main"] = 0x100100 })));
+        Assert.Equal("old.elf is of an engine without TT Lab's cutscenes' fixes (it has no g_TtLabCutscenesVersion), its cutscenes play the retail game's way " +
+                     "(the music, skipping, ending them): update the engine sources to the pinned commit, or rebuild the mod with them", old);
+        var older = CutscenePatch.WhyEngineLacksFixes(Engine("older.elf", TestElf.Make(symbols, new Dictionary<uint, uint> { [at] = 0 })));
+        Assert.Equal("older.elf is of an engine of an older version of TT Lab's cutscenes' fixes (g_TtLabCutscenesVersion 0, TT Lab's cutscenes need 1): " +
+                     "update the engine sources to the pinned commit, or rebuild the mod with them", older);
     }
 
     // Build ISO (and the ModManager's image installs, through the same WritePs2Image) put the disc's executable with the fixes on the staged
@@ -185,6 +227,33 @@ public sealed class CutscenePatchTests : IDisposable
         project.WritePs2Image(disc, built, staging, image, new Dictionary<string, string> { [release.Executable] = engine });
 
         Assert.Equal([6, 7, 8], File.ReadAllBytes(staged));
+
+        // One of a decomp before the fixes is warned about
+        var warnings = new List<string>();
+        void Listener(string line, Log.LogType type)
+        {
+            if (type == Log.LogType.Warning && line[Log.TextStart(line)..].StartsWith("engine.elf ", StringComparison.Ordinal))
+            {
+                lock (warnings)
+                {
+                    warnings.Add(line);
+                }
+            }
+        }
+
+        Write(engine, TestElf.Make(new Dictionary<string, uint> { ["main"] = 0x100100 }));
+        Log.LineWritten += Listener;
+        try
+        {
+            project.WritePs2Image(disc, built, staging, image, new Dictionary<string, string> { [release.Executable] = engine });
+        }
+        finally
+        {
+            Log.LineWritten -= Listener;
+        }
+
+        Assert.Equal(File.ReadAllBytes(engine), File.ReadAllBytes(staged));
+        Assert.Contains("has no g_TtLabCutscenesVersion", Assert.Single(warnings));
     }
 
     // Unknown executables are refused when a build has cutscenes, and left alone when it doesn't

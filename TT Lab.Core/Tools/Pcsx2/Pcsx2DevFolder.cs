@@ -28,9 +28,9 @@ internal sealed class Pcsx2DevFolder(string path)
 
     /// <summary>
     /// The disc's executable (<see cref="GameRelease.Detect"/>) patched to start in the chunk, with the recorded cutscenes' fixes
-    /// (<see cref="CutscenePatch"/>) when the folder has cutscenes: whether it changed
+    /// (<see cref="CutscenePatch"/>) when the version's builds write cutscenes: whether it changed
     /// </summary>
-    public bool WriteExecutable(GameRelease release, string discContentPath, string startChunk)
+    public bool WriteExecutable(GameRelease release, string discContentPath, string startChunk, bool cutscenes = false)
     {
         if (release.IsDevelopmentBuild)
         {
@@ -38,7 +38,7 @@ internal sealed class Pcsx2DevFolder(string path)
         }
 
         var retail = File.ReadAllBytes(DiscPath.Find(discContentPath, release.Executable)!);
-        if (CutscenePatch.HasCutscenes(FolderPath))
+        if (cutscenes)
         {
             retail = CutscenePatch.Apply(release, retail);
         }

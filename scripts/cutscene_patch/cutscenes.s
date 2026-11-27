@@ -245,9 +245,9 @@ CutsceneQueueMusic:
     sd      $a0, 0x0($sp)
     sd      $a1, 0x8($sp)
     sd      $a2, 0x10($sp)
-    sd      $a3, 0x18($sp)
-    jal     EndCutscene
     sd      $ra, 0x20($sp)
+    jal     EndCutscene
+    sd      $a3, 0x18($sp)
     ld      $a0, 0x0($sp)
     ld      $a1, 0x8($sp)
     ld      $a2, 0x10($sp)

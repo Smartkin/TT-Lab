@@ -12,6 +12,7 @@ using System.Text;
 using TT_Lab.AssetData.Global;
 using TT_Lab.AssetData.Instance;
 using TT_Lab.Assets;
+using TT_Lab.Assets.Cutscenes;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Global;
 using TT_Lab.Hosting;
@@ -269,8 +270,10 @@ internal sealed class Pcsx2Service : IDisposable
             BuildChunks(project, chunks.Distinct().ToList());
             var folder = DevFolder(project);
             changed.AddRange(folder.CopyBuiltFiles(project.GetBuildFilesPath(GamePlatform.PS2), GamesOwnFiles(project)));
-            // A cutscene built for the first time gives the retail executable the cutscenes' fixes, which boots the game again
-            if (!launch.Release.IsDevelopmentBuild && folder.WriteExecutable(launch.Release, project.DiscContentPathPS2!, launch.StartChunk))
+            // A cutscene built for the first time (or the last one gone) changes the retail executable's cutscenes' fixes, which boots the
+            // game again
+            if (!launch.Release.IsDevelopmentBuild &&
+                folder.WriteExecutable(launch.Release, project.DiscContentPathPS2!, launch.StartChunk, HasCutscenes(project)))
             {
                 changed.Add(Pcsx2DevFolder.GamePath(launch.Release.Executable));
             }
@@ -617,14 +620,20 @@ internal sealed class Pcsx2Service : IDisposable
 
         folder.CopyBuiltFiles(project.GetBuildFilesPath(GamePlatform.PS2), GamesOwnFiles(project));
         folder.CopySoundBanks(project.DiscContentPathPS2!);
-        // After the files: the retail executable gets the recorded cutscenes' fixes when the folder has cutscenes
         if (release.IsDevelopmentBuild)
         {
-            folder.WriteDevelopmentBuild(developmentElf ?? throw new ArgumentNullException(nameof(developmentElf), "A development build plays its own executable"), startChunk);
+            var elf = developmentElf ?? throw new ArgumentNullException(nameof(developmentElf), "A development build plays its own executable");
+            // Engine sources of a pin before the cutscenes' fixes play the cutscenes the retail game's way
+            if (HasCutscenes(project) && CutscenePatch.WhyEngineLacksFixes(elf) is { } why)
+            {
+                Log.WriteLine(why, Log.LogType.Warning);
+            }
+
+            folder.WriteDevelopmentBuild(elf, startChunk);
         }
         else
         {
-            folder.WriteExecutable(release, project.DiscContentPathPS2!, startChunk);
+            folder.WriteExecutable(release, project.DiscContentPathPS2!, startChunk, HasCutscenes(project));
         }
 
         if (levelSelect != null)
@@ -632,6 +641,12 @@ internal sealed class Pcsx2Service : IDisposable
             folder.WriteFile(LevelSelectPath, Encoding.Latin1.GetBytes(levelSelect));
         }
     }
+
+    // Whether the PS2 version's builds write cutscenes (what the retail executable gets the cutscenes' fixes for), not whether Play's folder
+    // has them: it keeps the part files of an archive or a build made with cutscenes after the project's are gone. Cutscenes are numbered
+    // among the opened project's, another project has none
+    internal static bool HasCutscenes(TT_Lab.Project.Project project) =>
+        ReferenceEquals(ProjectContext.Current, project) && CutsceneFiles.Built(project, GamePlatform.PS2).Count > 0;
 
     // The files of the game's own archive (the disc folder's, which builds never write), none without one
     private static HashSet<string> GamesOwnFiles(TT_Lab.Project.Project project)

@@ -186,6 +186,26 @@ public sealed class CutsceneBuildTests : IDisposable
         Assert.Contains("model slot 3 of QUEUER, which has 1 model slots", failure.Message);
     }
 
+    // Play gives the retail executable the cutscenes' fixes when the project's builds write cutscenes, whatever its folder keeps of earlier
+    // builds and archives
+    [Fact]
+    public void PlayDecidesOnTheFixesByTheProjectsCutscenes()
+    {
+        Assert.False(TT_Lab.Tools.Pcsx2.Pcsx2Service.HasCutscenes(Project));
+        Directory.CreateDirectory(Folder());
+        File.WriteAllBytes(Path.Combine(Folder(), "_000_000.cts"), [1]);
+        Assert.False(TT_Lab.Tools.Pcsx2.Pcsx2Service.HasCutscenes(Project));
+
+        var intro = AddCutscene("INTRO", 40);
+        Assert.True(TT_Lab.Tools.Pcsx2.Pcsx2Service.HasCutscenes(Project));
+        // Of a package no build takes, it's none
+        Project.Ps2Package.Enabled = false;
+        Assert.False(TT_Lab.Tools.Pcsx2.Pcsx2Service.HasCutscenes(Project));
+        Project.Ps2Package.Enabled = true;
+        _project.AssetManager.RemoveAsset(intro);
+        Assert.False(TT_Lab.Tools.Pcsx2.Pcsx2Service.HasCutscenes(Project));
+    }
+
     [Fact]
     public void AVersionBuildsAThousandCutscenesAtMost()
     {
