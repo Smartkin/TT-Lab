@@ -50,11 +50,13 @@ public sealed class FakeRelease : IDisposable
     /// <param name="fill">Puts the game's items into a chunk's resource file before it goes on the disc, by the level's name ("Default" for the
     /// default chunk)</param>
     /// <param name="prepare">Makes assets of the test project before it's built (its levels by their names), whose files go on the disc</param>
-    /// <param name="executable">The PS2 executable in place of the made-up one (of the PAL release's CRC)</param>
+    /// <param name="executable">The executable in place of the made-up one (of the PAL release's CRC, Xbox PAL's certificate)</param>
     public static FakeRelease Make(GamePlatform platform, string[] levels, Action<string, ITwinSection>? fill = null,
         Action<TestProject, TestChunks, IReadOnlyDictionary<string, LevelChunk>>? prepare = null, byte[]? executable = null)
     {
-        var disc = executable == null ? new FakeDisc(platform) : new FakeDisc(platform, DiscRelease.Ps2Pal101, executable: executable);
+        var disc = executable == null
+            ? new FakeDisc(platform)
+            : new FakeDisc(platform, platform == GamePlatform.Xbox ? DiscRelease.XboxPal : DiscRelease.Ps2Pal101, executable: executable);
         try
         {
             using (var project = new TestProject())

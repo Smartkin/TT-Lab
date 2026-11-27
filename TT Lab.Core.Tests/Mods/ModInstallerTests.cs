@@ -10,6 +10,7 @@ using TT_Lab.Project;
 using TT_Lab.Project.Build;
 using TT_Lab.Tests.Support;
 using TT_Lab.Tools.Pcsx2;
+using TT_Lab.Tools.Xbox;
 using Twinsanity.AgentLab;
 using Twinsanity.TwinsanityInterchange.Implementations.PS2.Archives;
 using CollisionSurface = TT_Lab.Assets.Instance.CollisionSurface;
@@ -312,12 +313,9 @@ public sealed class ModInstallerTests : IDisposable
 
         public override void FilesWritten(BuildRun run)
         {
-            if (run.Platform == GamePlatform.PS2)
-            {
-                var file = Path.Combine(run.FilesFolder, "CutScene", "_000_000.cts");
-                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-                File.WriteAllBytes(file, [1, 2, 3]);
-            }
+            var file = Path.Combine(run.FilesFolder, "CutScene", "_000_000.cts");
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllBytes(file, [1, 2, 3]);
         }
     }
 
@@ -341,6 +339,33 @@ public sealed class ModInstallerTests : IDisposable
                 Assert.Equal(CutscenePatch.Apply(GameRelease.Pal, retail), installed);
                 Assert.Equal(GameRelease.Pal.Crc, TT_Lab.Tools.Pcsx2.GameExecutable.Crc(installed));
                 Assert.Equal([1, 2, 3], FromArchive(image, "CutScene\\_000_000.cts", out _));
+            }
+
+            Assert.Equal(retail, File.ReadAllBytes(Path.Combine(release.Folder, release.Record.Executable)));
+        }
+        finally
+        {
+            BuildSteps.Remove(step.Id);
+        }
+    }
+
+    // An Xbox image install whose build has a recorded cutscene gets the disc's default.xbe with the cutscenes' fixes (ModsAreInstalledOnAnXboxDisc)
+    [Fact]
+    public async Task AnXboxImageWithCutscenesGetsTheExecutablesFixes()
+    {
+        using var release = FakeRelease.Make(GamePlatform.Xbox, ["beach"], executable: TestXbe.CutsceneRetail(DiscRelease.XboxPal));
+        MakeMods(release);
+        var retail = File.ReadAllBytes(Path.Combine(release.Folder, release.Record.Executable));
+        var step = new CutsceneFileStep();
+        BuildSteps.Register(step);
+        try
+        {
+            await new ModInstaller().RunAsync(Request(release, Plan(release, "b.top")));
+
+            using (var image = DiscSource.Open(Output))
+            {
+                Assert.Equal(XboxCutscenePatch.Apply(retail), Read(image, "default.xbe"));
+                Assert.Equal([1, 2, 3], Read(image, "CutScene/_000_000.cts"));
             }
 
             Assert.Equal(retail, File.ReadAllBytes(Path.Combine(release.Folder, release.Record.Executable)));

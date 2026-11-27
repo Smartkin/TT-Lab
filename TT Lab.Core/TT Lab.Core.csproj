@@ -68,6 +68,8 @@
         <EmbeddedResource Include="Tools/Pcsx2/LevelSelectPal.pnach" LogicalName="TT_Lab.Tools.Pcsx2.LevelSelectPal.pnach" />
         <!-- The recorded cutscenes' fixes of the PS2 releases, which scripts/cutscene_patch/make_cutscene_patch.py writes -->
         <EmbeddedResource Include="Tools/Pcsx2/CutscenePatch.json" LogicalName="TT_Lab.Tools.Pcsx2.CutscenePatch.json" />
+        <!-- The same fixes of the Xbox releases' default.xbe, which scripts/cutscene_patch/make_xbox_cutscene_patch.py writes -->
+        <EmbeddedResource Include="Tools/Xbox/XboxCutscenePatch.json" LogicalName="TT_Lab.Tools.Xbox.XboxCutscenePatch.json" />
         <!-- The engine's pins and the decomp's requirements lock, which scripts/fetch_tools.py and update_pins.py read and write too -->
         <EmbeddedResource Include="Tools/Engine/engine-pins.json" LogicalName="TT_Lab.Tools.Engine.engine-pins.json" />
         <EmbeddedResource Include="Tools/Engine/decomp-requirements.lock" LogicalName="TT_Lab.Tools.Engine.decomp-requirements.lock" />
