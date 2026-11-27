@@ -63,7 +63,8 @@ internal sealed class CutsceneData : AbstractAssetData
     /// The chunk the editor plays the cutscene in, never built
     /// </summary>
     [JsonProperty(Required = Required.Always)]
-    [Editable(Caption = "Preview chunk", Hint = "The chunk the editor shows the cutscene in. Nothing of it is built")]
+    // The editor shows the chunk of a graph of its own: the cutscene's document doesn't edit it
+    [Editable(Caption = "Preview chunk", Hint = "The chunk the editor shows the cutscene in. Nothing of it is built", MaxLinkGraphDepth = 1)]
     [EditorParam(EditorParams.BrowseType, typeof(LevelChunk))]
     [EditorParam(EditorParams.IncludeEmpty, true)]
     [OnReferenceDeleted(DeletedReferenceAction.Clear)]

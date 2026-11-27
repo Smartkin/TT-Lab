@@ -159,8 +159,8 @@ public sealed class AssetCreationEntriesTests : IDisposable
         Assert.Equal(["Folder"], Offered(_package.GetPackageFolder()));
         Assert.Equal(["Folder", "Chunk"], Offered(levels));
         Assert.Equal(["Folder", "Chunk"], Offered(AddFolder(levels, "earth")));
-        Assert.Equal(["Folder", "Game Object", "Game Model", "Behaviour", "Sound Effect", "Skydome"], Offered(graphics));
-        Assert.Equal(["Folder", "Game Object", "Game Model", "Behaviour", "Sound Effect", "Skydome"], Offered(AddFolder(graphics, "Props")));
+        Assert.Equal(["Folder", "Game Object", "Game Model", "Behaviour", "Sound Effect", "Skydome", "Cutscene"], Offered(graphics));
+        Assert.Equal(["Folder", "Game Object", "Game Model", "Behaviour", "Sound Effect", "Skydome", "Cutscene"], Offered(AddFolder(graphics, "Props")));
         // Folders only for chunks make them where chunks can be
         Assert.Equal(["Folder", "Chunk"], Offered(AddFolder(levels, "hub", FolderMark.ChunksOnly)));
         Assert.Equal(["Folder"], Offered(AddFolder(graphics, "Chunks", FolderMark.ChunksOnly)));
@@ -172,7 +172,7 @@ public sealed class AssetCreationEntriesTests : IDisposable
         Assert.Equal(["Folder"], Offered(AddFolder(graphics, "Kept", FolderMark.Locked)));
         // Each one of its kind of asset, previewed with its icon
         var models = Dialogue(graphics).CreatableAssets;
-        Assert.Equal([typeof(Folder), typeof(GameObject), typeof(OGI), typeof(BehaviourGraph), typeof(SoundEffect), typeof(Skydome)], models.Select(model => model.AssetType));
+        Assert.Equal([typeof(Folder), typeof(GameObject), typeof(OGI), typeof(BehaviourGraph), typeof(SoundEffect), typeof(Skydome), typeof(TT_Lab.Assets.Cutscenes.Cutscene)], models.Select(model => model.AssetType));
         Assert.NotNull(models[1].IconPath);
     }
 
@@ -215,7 +215,7 @@ public sealed class AssetCreationEntriesTests : IDisposable
                 made = creation;
                 return AssetDataFactory.CreateGameObjectData(creation.Asset);
             });
-            Assert.Equal(["Folder", "Plugin's Game Object", "Game Model", "Behaviour", "Sound Effect", "Skydome"], Offered(graphics));
+            Assert.Equal(["Folder", "Plugin's Game Object", "Game Model", "Behaviour", "Sound Effect", "Skydome", "Cutscene"], Offered(graphics));
 
             var dialogue = Dialogue(graphics);
             dialogue.SelectedCreationModel = dialogue.CreatableAssets.Single(model => model.DisplayName == "Plugin's Game Object");
@@ -234,7 +234,7 @@ public sealed class AssetCreationEntriesTests : IDisposable
             AssetCreationEntries.Register(original);
         }
 
-        Assert.Equal(["Folder", "Game Object", "Game Model", "Behaviour", "Sound Effect", "Skydome"], Offered(graphics));
+        Assert.Equal(["Folder", "Game Object", "Game Model", "Behaviour", "Sound Effect", "Skydome", "Cutscene"], Offered(graphics));
     }
 
     // A plugin's kind of a chunk's instances is offered where TT Lab's are: the dialogue of a chunk's folders of instances, the scene's menu
@@ -447,7 +447,7 @@ public sealed class AssetCreationEntriesTests : IDisposable
         Assert.Throws<ArgumentException>(() => AssetCreationEntries.Register(AssetCreationPlace.Normal, "Marker", typeof(Marker), _ => AssetCreationStatus.Success, viewportOrder: 1));
         Assert.Throws<ArgumentException>(() => AssetCreationEntries.Register(AssetCreationPlace.ChunkInstances, "Object", typeof(GameObject), _ => AssetCreationStatus.Success, viewportOrder: 1));
         Assert.DoesNotContain(AssetCreationEntries.In(AssetCreationPlace.Normal), entry => entry.DisplayName is "Asset" or "Text" or " " or "Marker");
-        Assert.Equal(["Game Object", "Game Model", "Behaviour", "Sound Effect", "Skydome"], AssetCreationEntries.In(AssetCreationPlace.Normal).Select(entry => entry.DisplayName));
+        Assert.Equal(["Game Object", "Game Model", "Behaviour", "Sound Effect", "Skydome", "Cutscene"], AssetCreationEntries.In(AssetCreationPlace.Normal).Select(entry => entry.DisplayName));
         // Which only the scene makes, with a viewport order and a creator it doesn't await
         Assert.Throws<ArgumentException>(() => AssetCreationEntries.Register(AssetCreationPlace.Chunk, "Note", typeof(Note), _ => AssetCreationStatus.Success));
         Assert.Throws<ArgumentException>(() => AssetCreationEntries.Register(AssetCreationPlace.Chunk, "Note", typeof(Note), _ => Task.FromResult(AssetCreationStatus.Success)));

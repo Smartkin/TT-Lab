@@ -173,8 +173,11 @@ internal partial class ViewportViewModel
     // Objects only get picked in their own mode, placed meshes only while the scenery mode edits them
     private bool IsPickable(ViewportObject viewportObject)
     {
-        return viewportObject.Render.IsVisible && viewportObject.Render.IsSelectable && viewportObject.Mode == EditMode && !IsEditingTriangles;
+        return viewportObject.Render.IsVisible && viewportObject.Render.IsSelectable && viewportObject.Mode == EditMode && !IsEditingTriangles && IsDocumentsOwn(viewportObject);
     }
+
+    // What's shown of another graph's nodes (the chunk a cutscene plays in) is only shown, never picked or edited
+    private bool IsDocumentsOwn(ViewportObject viewportObject) => _document == null || viewportObject.Property.Graph == null || viewportObject.Property.Graph == _document.PropertyGraph;
 
     // The scenery's resource node in the chunk's document and its data
     private (PropertyNode Node, Scenery Asset, SceneryData Data)? FindScenery()

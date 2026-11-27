@@ -52,6 +52,7 @@ public sealed class ViewportCoverageTests
         { typeof(SaveIconData), typeof(SaveIconDataObjects) },
         { typeof(MaterialData), typeof(MaterialDataObjects) },
         { typeof(SkydomeData), typeof(SkydomeDataObjects) },
+        { typeof(TT_Lab.AssetData.Cutscenes.CutsceneData), typeof(CutsceneDataObjects) },
     };
 
     // The object's property is the node its provider was given

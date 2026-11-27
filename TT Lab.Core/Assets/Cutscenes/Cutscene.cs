@@ -2,6 +2,7 @@ using System;
 using Newtonsoft.Json;
 using TT_Lab.AssetData;
 using TT_Lab.AssetData.Cutscenes;
+using TT_Lab.Attributes;
 
 namespace TT_Lab.Assets.Cutscenes;
 
@@ -11,6 +12,7 @@ namespace TT_Lab.Assets.Cutscenes;
 /// (<see cref="CutsceneData"/>), baked into the game's parts by the build (<see cref="CutsceneBaker"/>), which numbers the cutscenes of a
 /// version (<see cref="CutsceneNumbers"/>)
 /// </summary>
+[SupportsViewport]
 internal sealed class Cutscene : SerializableAsset
 {
     // A cutscene is no item of a chunk's

@@ -105,18 +105,29 @@ internal class SoundWaveform : Control
     private void BuildColumns()
     {
         var width = Math.Max(1, (int)Bounds.Width);
-        _minimums = new float[width];
-        _maximums = new float[width];
         var samples = Samples;
         if (samples == null || samples.Length == 0)
         {
+            _minimums = new float[width];
+            _maximums = new float[width];
             return;
         }
 
-        for (var column = 0; column < width; column++)
+        (_minimums, _maximums) = Columns(samples, width);
+    }
+
+    /// <summary>
+    /// The samples' lowest and highest values in columns of the given count (as fractions of the 16 bit range), what a waveform draws
+    /// </summary>
+    internal static (float[] Min, float[] Max) Columns(short[] samples, int columns)
+    {
+        columns = Math.Max(1, columns);
+        var minimums = new float[columns];
+        var maximums = new float[columns];
+        for (var column = 0; column < columns; column++)
         {
-            var from = (int)((long)column * samples.Length / width);
-            var to = Math.Max(from + 1, (int)((long)(column + 1) * samples.Length / width));
+            var from = (int)((long)column * samples.Length / columns);
+            var to = Math.Max(from + 1, (int)((long)(column + 1) * samples.Length / columns));
             short min = 0;
             short max = 0;
             for (var i = from; i < Math.Min(to, samples.Length); i++)
@@ -125,10 +136,17 @@ internal class SoundWaveform : Control
                 max = Math.Max(max, samples[i]);
             }
 
-            _minimums[column] = min / 32768f;
-            _maximums[column] = max / 32767f;
+            minimums[column] = min / 32768f;
+            maximums[column] = max / 32767f;
         }
+
+        return (minimums, maximums);
     }
+
+    /// <summary>
+    /// The peaks of every so many samples (a column of <see cref="Columns"/> each)
+    /// </summary>
+    internal static (float[] Min, float[] Max) Peaks(short[] samples, int bucket) => Columns(samples, (samples.Length + Math.Max(bucket, 1) - 1) / Math.Max(bucket, 1));
 
     public override void Render(DrawingContext context)
     {

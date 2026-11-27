@@ -35,7 +35,18 @@ internal abstract partial class TabbedEditorViewModel : Document
 
     [Reactive] private GridLength _viewportWidth = new(0);
 
+    // A cutscene's tab is its editor: the inspector of the selection, the viewport and the timeline under it
+    [Reactive(SetModifier = AccessModifier.Private)]
+    private Editors.Cutscenes.CutsceneEditorViewModel? _cutsceneEditor;
+
     public bool HasViewport { get; }
+
+    /// <summary>
+    /// What the tab shows of the document and the viewport side by side, none for a cutscene's, whose editor lays them out
+    /// </summary>
+    public DocumentViewModel? PlainDocument => _asset is Assets.Cutscenes.Cutscene ? null : Document;
+
+    public ViewportViewModel? PlainViewport => _asset is Assets.Cutscenes.Cutscene ? null : Viewport;
 
     public ReactiveCommand<Unit, Unit> SaveCommand { get; }
     public ReactiveCommand<Unit, Unit> CloseCommand { get; }
@@ -64,6 +75,8 @@ internal abstract partial class TabbedEditorViewModel : Document
 
         // Whichever document it has, being made again gives it another
         this.WhenAnyValue(x => x.Document!.IsDirty).Subscribe(_ => ChangeDisplayName());
+        this.WhenAnyValue(x => x.Document).Subscribe(_ => this.RaisePropertyChanged(nameof(PlainDocument)));
+        this.WhenAnyValue(x => x.Viewport).Subscribe(_ => this.RaisePropertyChanged(nameof(PlainViewport)));
         // What Blender changed of the asset in a document no tab showed, the tab takes it over with its history
         _creationTask = StartLoading(Tools.Blender.LinkedDocuments.HandOver(asset));
     }
@@ -105,6 +118,18 @@ internal abstract partial class TabbedEditorViewModel : Document
                 if (HasViewport)
                 {
                     Viewport!.Init(Document);
+                }
+
+                if (_asset is Assets.Cutscenes.Cutscene)
+                {
+                    var made = document;
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (Document == made)
+                        {
+                            CutsceneEditor = new Editors.Cutscenes.CutsceneEditorViewModel(made, Viewport);
+                        }
+                    });
                 }
 
                 ChangeDisplayName();
@@ -171,6 +196,8 @@ internal abstract partial class TabbedEditorViewModel : Document
             kept = new KeptState(view, Document.Inspector?.Property.Path, Document.Carry(reread, rereadNames));
         }
 
+        CutsceneEditor?.Dispose();
+        CutsceneEditor = null;
         Viewport?.Close();
         _creationTask.Dispose();
         IsLoaded = false;
@@ -274,6 +301,7 @@ internal abstract partial class TabbedEditorViewModel : Document
             ForgetUnplacedInstances(chunk);
         }
         
+        CutsceneEditor?.Dispose();
         Viewport?.Close();
         Document?.Close();
         _creationTask.Dispose();
@@ -308,6 +336,15 @@ internal abstract partial class TabbedEditorViewModel : Document
         foreach (var uri in Document.PropertyGraph.Tracker.ExploredUris)
         {
             yield return uri;
+        }
+
+        // What a cutscene's preview chunk shows, which its graph of its own read
+        if (CutsceneEditor?.Preview?.Stage?.Graph is { } preview)
+        {
+            foreach (var uri in preview.Tracker.ExploredUris)
+            {
+                yield return uri;
+            }
         }
     }
 

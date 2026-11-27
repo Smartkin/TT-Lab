@@ -33,6 +33,7 @@ internal sealed record PresenceActivity(string Details, string? State, DateTime?
     {
         LevelChunk => "Editing chunk...",
         OGI or SaveIcon => "Looking at a model...",
+        TT_Lab.Assets.Cutscenes.Cutscene => "Directing a cutscene...",
         BehaviourGraph or BehaviourCommandsSequence => "Labbing new behavior...",
         Texture => "Swapping textures...",
         Skydome => "Admiring the Skydome...",

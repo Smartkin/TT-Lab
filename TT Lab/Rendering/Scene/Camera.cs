@@ -10,10 +10,29 @@ internal class Camera(RenderContext context) : Renderable(context, "Scene Camera
 {
     private mat4 _projectionMatrix = mat4.Perspective(glm.Radians(60.0f), 1.0f, 1.0f, 100000.0f);
     private readonly RenderContext _context = context;
-    private readonly float _fov = 60.0f;
+    private const float EditorFov = 60.0f;
+    private float _fov = EditorFov;
     private readonly float _zNear = 0.05f;
     private readonly float _zFar = 100000.0f;
     private vec2 _viewportResolution = vec2.Zero;
+
+    /// <summary>
+    /// The field of view from the frame's top to its bottom, radians (looking through a cutscene's camera), the editor's own without one
+    /// </summary>
+    public void SetFieldOfView(float? fieldOfView)
+    {
+        var degrees = fieldOfView == null ? EditorFov : glm.Degrees(fieldOfView.Value);
+        if (degrees == _fov)
+        {
+            return;
+        }
+
+        _fov = degrees;
+        if (_viewportResolution.x > 0 && _viewportResolution.y > 0)
+        {
+            SetResolution(_viewportResolution);
+        }
+    }
 
     public void SetResolution(vec2 resolution)
     {

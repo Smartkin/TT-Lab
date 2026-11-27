@@ -271,6 +271,16 @@ public sealed record ViewportObject(EditableObject Render, string DocumentName, 
     public PropertyNode? DuplicatedElement { get; init; }
 
     /// <summary>
+    /// Kept up to date by the editor that made it (a cutscene's actors and camera): changes of the document neither move nor rebuild it
+    /// </summary>
+    internal bool IsKeptByItsEditor { get; init; }
+
+    /// <summary>
+    /// What a drag of it is named in the history, its asset's name or the document name without one
+    /// </summary>
+    internal string? StepName { get; init; }
+
+    /// <summary>
     /// Anything the visuals depend on besides the transform. A link stands for what it links as well, wherever that gets changed (an
     /// instance's object through another instance's link or in its own editor)
     /// </summary>
