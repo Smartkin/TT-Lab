@@ -124,10 +124,15 @@ internal sealed class CreationWriter(AssetManager assetManager, MemoryGate gate)
         foreach (var cutscene in cutscenes)
         {
             Log.WriteLine($"Unpacking cutscene {cutscene.KeptNumber}...");
-            cutscene.Unpacked!.Redirect(merged);
+            var unpacked = cutscene.Unpacked!;
+            unpacked.Redirect(merged);
             using (new AssetDataScope())
             {
-                Import(cutscene);
+                if (!Import(cutscene))
+                {
+                    // Never written half made: the disc's parts as they are
+                    CutsceneUnpacking.KeepAsTheyAre((CutsceneData)cutscene.GetData(), cutscene, unpacked, $"Cutscene {unpacked.Number} didn't unpack");
+                }
             }
 
             // Written whatever it got: the scripts name it

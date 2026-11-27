@@ -52,10 +52,11 @@ public sealed class CutsceneUnpackTests : IDisposable
         }
     }
 
-    private enum Queuing
+    public enum Queuing
     {
         ByName,
         ByNumber,
+        BySequence,
         Nothing
     }
 
@@ -98,12 +99,13 @@ public sealed class CutsceneUnpackTests : IDisposable
     }
 
     // A release whose beach has an instance of an object playing its graph, which queues the cutscene (by its name, its number as the retail
-    // game would or not at all), the cutscene baked into the disc's files with the rest
-    private FakeRelease Release(GamePlatform platform, Queuing queuing = Queuing.ByName, bool crossfades = false, bool secondQueuer = false)
+    // game would, through a pack of a command sequence the object lists, or not at all), the cutscene baked into the disc's files with the
+    // rest. Of the global package, the instance in the default chunk
+    private FakeRelease Release(GamePlatform platform, Queuing queuing = Queuing.ByName, bool crossfades = false, bool secondQueuer = false, bool global = false)
     {
         var release = FakeRelease.Make(platform, ["beach"], prepare: (project, chunks, levels) =>
         {
-            var package = chunks.Package;
+            var package = global ? chunks.Global : chunks.Package;
             var ogi = project.Add(new OGI(), "Walker", OgiId, package);
             ogi.SetData(new OGIData(ogi)
             {
@@ -133,18 +135,33 @@ public sealed class CutsceneUnpackTests : IDisposable
                 Graph = "behaviour COM_PLAY_CUTSCENE {\n   starter {\n      assigner = {\n         AssignType = ME;\n      }\n   }\n   state S() {\n" +
                         $"      if CutsceneFinished() > 0.5 {{\n         {queue}         execute S;\n      }}\n   }}\n}}\n"
             });
+            List<IAsset> saved = [];
+            List<LabURI> slots = [graph.URI];
+            if (queuing == Queuing.BySequence)
+            {
+                var library = project.Add(new BehaviourCommandsSequence(), "Library", 0x30, package);
+                library.BehaviourGraphLinks[570] = new LabURI($"{package.URI}/{nameof(BehaviourGraph)}/570/{library.ID}");
+                project.AssetManager.TryAddAsset(library.BehaviourGraphLinks[570], library);
+                library.SetData(new BehaviourCommandsSequenceData(library)
+                {
+                    Code = "[InstanceType(Pickup)]\n[GlobalIndex(5)]\nlibrary L {\n   behaviour PUP_STATE_IDLE {\n         QueueObjectVideo(INTRO);\n   }\n   ClearTrail();\n}\n"
+                });
+                slots.Add(library.BehaviourGraphLinks[570]);
+                saved.Add(library);
+            }
+
             var queuer = project.Add(new GameObject(), "QUEUER", ObjectId, package);
             queuer.SetData(new GameObjectData(queuer)
             {
-                Name = "QUEUER", ModelSlots = [new ModelSlot { Ogi = ogi.URI, Animation = (ushort)WalkId }], BehaviourSlots = [graph.URI], FloatProperties = [1], IntProperties = [0, 255]
+                Name = "QUEUER", ModelSlots = [new ModelSlot { Ogi = ogi.URI, Animation = (ushort)WalkId }], BehaviourSlots = slots, FloatProperties = [1], IntProperties = [0, 255]
             });
-            var beach = levels["beach"];
+            var beach = global ? project.AssetManager.GetAllAssetsOf<LevelChunk>().Single(chunk => chunk.AdditionalPath == "startup/default") : levels["beach"];
             var instance = project.Add(new ObjectInstance { Chunk = beach.AdditionalPath!, LayoutID = 0 }, "Instance 0", 0, package);
             instance.SetData(new ObjectInstanceData(instance) { ObjectId = queuer.URI, IntProperties = [0, 255] });
             beach.ChunkResources.Add(instance.URI);
             var cutscene = project.Add(new Cutscene(), "INTRO", 0, package);
             cutscene.SetData(Cutscene(cutscene, queuer, ogi, crossfades));
-            List<IAsset> saved = [ogi, graph, queuer, instance, cutscene];
+            saved.AddRange([ogi, graph, queuer, instance, cutscene]);
             if (secondQueuer)
             {
                 var other = project.Add(new GameObject(), "OTHER", ObjectId + 1, package);
@@ -466,6 +483,212 @@ public sealed class CutsceneUnpackTests : IDisposable
         data.Camera.Shots[0].Z = CutsceneChannel.Of(-6);
         var refused = Assert.Throws<BuildException>(() => project.BuildFiles(GamePlatform.PS2, CancellationToken.None));
         Assert.Contains("less than 3 frames", refused.Message);
+    }
+
+    private static CutsceneData DataOf(TT_Lab.Project.Project project) => ((IAsset)project.AssetManager.GetAllAssetsOf<Cutscene>().Single()).GetData<CutsceneData>();
+
+    private static OGIData OgiOf(TT_Lab.Project.Project project) => ((IAsset)project.AssetManager.GetAllAssetsOf<OGI>().Single(model => model.ID == OgiId)).GetData<OGIData>();
+
+    // A fourth joint under the third: the model replaced or retargeted
+    private static void AddJoint(OGIData ogi)
+    {
+        ogi.Joints[2].ChildCount = 1;
+        ogi.Joints.Add(new TwinJoint
+        {
+            Index = 3, ParentIndex = 2, Id = 255, LocalTranslation = new Vector4(0, 0.5f, 0, 1), LocalRotation = new Vector4(0, 0, 0, 1),
+            WorldTranslation = new Vector4(0, 1.5f, 0, 1), AdditionalAnimationRotation = new Vector4(0, 0, 0, 1)
+        });
+    }
+
+    // The warnings logged while unpacking the disc into a project
+    private (TT_Lab.Project.Project Project, List<string> Warnings) UnpackHearing(FakeDisc disc)
+    {
+        var warnings = new List<string>();
+        void Heard(string line, Log.LogType type)
+        {
+            if (type == Log.LogType.Warning)
+            {
+                lock (warnings)
+                {
+                    warnings.Add(line);
+                }
+            }
+        }
+
+        Log.LineWritten += Heard;
+        try
+        {
+            return (Unpack(disc), warnings);
+        }
+        finally
+        {
+            Log.LineWritten -= Heard;
+        }
+    }
+
+    // What the bake reads of an actor's OGI is part of what the cutscene is: another skeleton bakes it again, the matched clip on the new joints
+    [Fact]
+    public void AnotherSkeletonOfTheActorsOgiBakesItAgain()
+    {
+        var release = Release(GamePlatform.PS2);
+        var project = Unpack(release.Disc);
+        var data = DataOf(project);
+
+        AddJoint(OgiOf(project));
+
+        Assert.Null(CutsceneBaker.KeptParts(data, 0));
+        project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+        Assert.Equal(4, TwinCutscene.FromBytes(Built(project, GamePlatform.PS2)["_000_000.cts"]).InstanceTracks[0].Joints.Joints.Count);
+    }
+
+    // A kept clip is of the disc's skeleton: on another one the game would read joints' settings past the track's, the bake refuses it
+    [Fact]
+    public void AKeptClipOnAnotherSkeletonIsRefused()
+    {
+        var release = Release(GamePlatform.PS2, crossfades: true);
+        var project = Unpack(release.Disc);
+        project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+        Assert.Equal(PartsOn(release.Disc), Built(project, GamePlatform.PS2));
+
+        AddJoint(OgiOf(project));
+
+        Assert.Null(CutsceneBaker.KeptParts(DataOf(project), 0));
+        var refused = Assert.Throws<BuildException>(() => project.BuildFiles(GamePlatform.PS2, CancellationToken.None));
+        Assert.Contains("clip kept at frame 0 has 3 joints", refused.Message);
+    }
+
+    // The queuing object's slot is what the track plays: emptied, the cutscene is edited and the bake refuses it
+    [Fact]
+    public void EmptyingTheQueuingObjectsSlotIsAnEdit()
+    {
+        var project = Unpack(Release(GamePlatform.PS2).Disc);
+        var queuer = project.AssetManager.GetAllAssetsOf<GameObject>().Single(gameObject => gameObject.ID == ObjectId);
+
+        ((IAsset)queuer).GetData<GameObjectData>().ModelSlots[0].Ogi = LabURI.Empty;
+
+        Assert.Null(CutsceneBaker.KeptParts(DataOf(project), 0));
+        Assert.Contains("which is empty", Assert.Throws<BuildException>(() => project.BuildFiles(GamePlatform.PS2, CancellationToken.None)).Message);
+    }
+
+    // The game reads the next part after every part of 150 frames or more, whatever the cutscene's frames say: 300 frames in parts of 150, 150
+    // and 1 are three parts
+    [Fact]
+    public void ThePartsTheGameReadsAreTheCutscenesWhateverItsFrames()
+    {
+        var project = Unpack(Release(GamePlatform.PS2).Disc);
+        var data = DataOf(project);
+        data.Frames = 300;
+        data.Actors[0].Clips = [new CutsceneClip { Animation = WalkId, Start = 0, Length = 300 }];
+        var parts = CutsceneBaker.Bake(data, 7);
+        Assert.Equal([150, 150, 1], parts.Select(part => (int)part.PartFrames));
+        var resolver = new TT_Lab.AssetResolvers.CutsceneResolver();
+        foreach (var part in parts)
+        {
+            part.Frames = 300;
+            var bytes = part.ToBytes();
+            resolver.AddPart($"{TwinCutscene.Folder}\\{TwinCutscene.FileName(7, part.Part)}", () => bytes);
+        }
+
+        var unpacked = resolver.MakeAssets(project.GlobalPackagePS2, project.Ps2Package).Single().Unpacked!;
+
+        Assert.Null(unpacked.Problem);
+        Assert.Equal(parts.Select(part => part.ToBytes()), unpacked.ReadParts());
+    }
+
+    public enum Mismatch
+    {
+        HeadersPart,
+        HeadersNumber,
+        ModelSlots
+    }
+
+    // Parts the game wouldn't read as the cutscene they're named of (a header naming another next file, a track of another slot) are kept as
+    // they are, built back as the disc has them, the file named in a warning
+    [Theory]
+    [InlineData(Mismatch.HeadersPart)]
+    [InlineData(Mismatch.HeadersNumber)]
+    [InlineData(Mismatch.ModelSlots)]
+    public void PartsTheGameDoesntReadAsOneCutsceneAreKeptAsTheyAre(Mismatch mismatch)
+    {
+        var disc = Changed(Release(GamePlatform.PS2).Disc, part =>
+        {
+            if (part.Part == 1)
+            {
+                switch (mismatch)
+                {
+                    case Mismatch.HeadersPart:
+                        part.Part = 5;
+                        break;
+                    case Mismatch.HeadersNumber:
+                        part.Number = 9;
+                        break;
+                    default:
+                        part.InstanceTracks[0].ModelSlot = 3;
+                        break;
+                }
+            }
+
+            return part;
+        });
+
+        var (project, warnings) = UnpackHearing(disc);
+
+        var data = DataOf(project);
+        Assert.Empty(data.Actors);
+        Assert.Empty(data.Camera.Shots);
+        Assert.Contains(warnings, line => line.Contains("_000_001.cts", StringComparison.Ordinal) && line.Contains("keeps the disc's parts as they are", StringComparison.Ordinal));
+        project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+        Assert.Equal(PartsOn(disc), Built(project, GamePlatform.PS2));
+    }
+
+    // Parts that don't read into a cutscene (a track's channels past its values) are never made half a cutscene: kept as they are, named
+    [Fact]
+    public void PartsThatDontReadIntoACutsceneAreKeptAsTheyAre()
+    {
+        var disc = Changed(Release(GamePlatform.PS2).Disc, part =>
+        {
+            if (part.Part == 0)
+            {
+                part.InstanceTracks[0].Values.Joints[0].FrameIndex = 1000;
+            }
+
+            return part;
+        });
+
+        var (project, warnings) = UnpackHearing(disc);
+
+        var data = DataOf(project);
+        Assert.Empty(data.Actors);
+        Assert.NotEmpty(data.Kept!.DataHash);
+        Assert.Contains(warnings, line => line.Contains("_000_000.cts doesn't read into a cutscene", StringComparison.Ordinal));
+        project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+        Assert.Equal(PartsOn(disc), Built(project, GamePlatform.PS2));
+    }
+
+    // A command sequence's pack an object lists queuing it gives it the object and its word's music
+    [Fact]
+    public void ACommandSequenceQueuingItGivesItsObjectAndMusic()
+    {
+        var project = Unpack(Release(GamePlatform.PS2, Queuing.BySequence).Disc);
+
+        var data = DataOf(project);
+        Assert.Equal(project.AssetManager.GetAllAssetsOf<GameObject>().Single(gameObject => gameObject.ID == ObjectId).URI, data.QueuingObject);
+        Assert.Equal((true, 7, true), (data.Music.HasTrack, data.Music.Track, data.Music.Loops));
+    }
+
+    // Queued by the default chunk's scripts alone, it's the global package's, which they name it in
+    [Fact]
+    public void ACutsceneOnlyTheDefaultChunksScriptsQueueIsTheGlobalPackages()
+    {
+        var release = Release(GamePlatform.PS2, global: true);
+        var project = Unpack(release.Disc);
+
+        var cutscene = project.AssetManager.GetAllAssetsOf<Cutscene>().Single();
+        Assert.Equal(RetailPackages.UriOf(GamePlatform.PS2, true), cutscene.Package);
+        var graph = project.AssetManager.GetAllAssetsOf<BehaviourGraph>().Single(script => script.ID == GraphId);
+        Assert.Contains("QueueObjectVideo(CUTSCENE_000);", ((IAsset)graph).GetData<BehaviourGraphData>().Graph);
+        project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+        Assert.Equal(PartsOn(release.Disc), Built(project, GamePlatform.PS2));
     }
 
     // The same disc without its cutscene's files unpacks into the same files but the cutscene's and the script naming it, which writes its number

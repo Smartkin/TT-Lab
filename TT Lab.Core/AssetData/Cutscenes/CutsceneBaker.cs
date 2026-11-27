@@ -207,23 +207,43 @@ internal static class CutsceneBaker
                 throw new InvalidOperationException($"{name}'s {Named(assets, actor.Ogi)} has {ogi.Joints.Count} joints, a cutscene's joints hold {MostJoints} at most");
             }
 
-            bodies.Add(BodyOf(ogi, actor.Clips, clip => $"{name} plays animation 0x{clip.Animation:X} of {Named(assets, actor.Ogi)}, which hasn't got it"));
+            bodies.Add(BodyOf(ogi, actor.Clips, clip => $"{name} plays animation 0x{clip.Animation:X} of {Named(assets, actor.Ogi)}, which hasn't got it",
+                (clip, what, kept, has) => $"{name}'s clip kept at frame {clip.Start} has {kept} {what}, {Named(assets, actor.Ogi)} has {has}: the game would play it on another skeleton"));
         }
 
         return bodies;
     }
 
-    // The OGI's body playing the clips, by their starts, and the shapes of its blend skin
-    private static ActorBody BodyOf(OGIData ogi, IEnumerable<CutsceneClip> clipsPlayed, Func<CutsceneClip, string> missing)
+    // The OGI's body playing the clips, by their starts, and the shapes of its blend skin. A kept clip is of the joints and shapes the disc's
+    // model had: the game reads a joint's settings past the track's with no check, so one of another count than the OGI's is refused
+    private static ActorBody BodyOf(OGIData ogi, IEnumerable<CutsceneClip> clipsPlayed, Func<CutsceneClip, string> missing,
+        Func<CutsceneClip, string, Int32, Int32, string>? otherSkeleton = null)
     {
+        var shapes = ShapesOf(ogi);
         var clips = new List<(CutsceneClip Clip, AnimationData Animation)>();
         foreach (var clip in clipsPlayed.Where(clip => clip.Length > 0).OrderBy(clip => clip.Start))
         {
-            var animation = clip.KeptAnimation() ?? ogi.Animations.FirstOrDefault(candidate => candidate.ID == clip.Animation) ?? throw new InvalidOperationException(missing(clip));
+            var kept = clip.KeptAnimation();
+            if (kept != null)
+            {
+                var joints = kept.MainAnimation.JointSettings.Count;
+                var keptShapes = kept.FacialAnimation.JointSettings.Count > 0 ? kept.FacialAnimation.JointSettings[0].FacialShapesAmount : 0;
+                if (joints != ogi.Joints.Count)
+                {
+                    throw new InvalidOperationException(otherSkeleton?.Invoke(clip, "joints", joints, ogi.Joints.Count) ?? $"A kept clip of {joints} joints on an OGI of {ogi.Joints.Count}");
+                }
+
+                if (keptShapes != shapes)
+                {
+                    throw new InvalidOperationException(otherSkeleton?.Invoke(clip, "blend shapes", keptShapes, shapes) ?? $"A kept clip of {keptShapes} blend shapes on an OGI of {shapes}");
+                }
+            }
+
+            var animation = kept ?? ogi.Animations.FirstOrDefault(candidate => candidate.ID == clip.Animation) ?? throw new InvalidOperationException(missing(clip));
             clips.Add((clip, animation));
         }
 
-        return new ActorBody(ogi, clips, ShapesOf(ogi));
+        return new ActorBody(ogi, clips, shapes);
     }
 
     /// <summary>

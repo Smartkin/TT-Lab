@@ -6,7 +6,6 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using TT_Lab.AssetData.Code;
 using TT_Lab.Assets;
 using TT_Lab.Assets.Code;
@@ -127,48 +126,97 @@ internal sealed class CutsceneData : AbstractAssetData
     }
 
     /// <summary>
-    /// The SHA-256 of the number and the values the game's files are made of, in hex: the data's JSON without what they don't hold (the kept
-    /// file, the music and plays once, which QueueObjectVideo's word and the scripts have, the preview, the actors' and shots' names), and the
-    /// animations its clips of the actors' OGIs play as a build reads them (the OGIs read through the asset manager, so a build depends on
-    /// them; kept clips depend on nothing). An unpacked cutscene's parts are written back while it's what it was unpacked as
+    /// The SHA-256 of the number and everything the game's files are made of, in hex: the data's JSON without what they don't hold (the kept
+    /// file, the music and plays once, which QueueObjectVideo's word and the scripts have, the preview, the actors' and shots' names, the kept
+    /// clips' bytes, taken as they are), and of each actor what baking reads of its slot and OGI: the queuing object's OGI in the slot, the
+    /// OGI's joints (their count, rest poses and additional rotations), whether it gets an animator, its blend skin's shapes, and every clip's
+    /// animation (a kept clip's bytes, the OGI's animation of a clip's ID as a build reads it). The objects and OGIs are read through the
+    /// asset manager, so a build depends on them. An unpacked cutscene's parts are written back while it's what it was unpacked as
     /// (<see cref="CutsceneKeptFile.DataHash"/>)
     /// </summary>
     public String FilesHashOf(Int32 number)
     {
-        var json = JObject.FromObject(this);
-        foreach (var unwritten in new[] { nameof(Kept), nameof(Music), nameof(PlaysOnce), nameof(PreviewChunk), nameof(PreviewInstance) })
-        {
-            json.Remove(unwritten);
-        }
-
-        var named = (json[nameof(Actors)]?.Children<JObject>() ?? []).Concat(json[nameof(Camera)]?[nameof(CutsceneCamera.Shots)]?.Children<JObject>() ?? []);
-        foreach (var element in named)
-        {
-            element.Remove(nameof(CutsceneActor.Name));
-        }
-
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        sha.AppendData(Encoding.UTF8.GetBytes(number.ToString(CultureInfo.InvariantCulture) + "\n" + json.ToString(Formatting.None)));
-        foreach (var (actor, clip) in Actors.SelectMany(actor => actor.Clips.Where(clip => clip.Kept == null).Select(clip => (actor, clip))))
+        AppendText(sha, number.ToString(CultureInfo.InvariantCulture));
+        AppendText(sha, JsonConvert.SerializeObject(this, FilesSettings));
+        var assets = AssetManager.Get();
+        var slots = QueuingObject != LabURI.Empty && assets.DoesAssetExist(QueuingObject) && assets.GetAsset(QueuingObject) is GameObject queuing
+            ? ((IAsset)queuing).GetData<GameObjectData>().ModelSlots
+            : null;
+        foreach (var actor in Actors)
         {
-            var animation = AnimationBytesOf(actor.Ogi, clip.Animation);
-            sha.AppendData(BitConverter.GetBytes(animation?.Length ?? -1));
-            sha.AppendData(animation ?? []);
+            AppendText(sha, slots == null ? "no queuing object" : actor.ModelSlot >= 0 && actor.ModelSlot < slots.Count ? slots[actor.ModelSlot].Ogi.ToString() : $"past {slots.Count}");
+            var ogi = actor.Ogi != LabURI.Empty && assets.DoesAssetExist(actor.Ogi) ? assets.GetAsset(actor.Ogi).GetData<OGIData>() : null;
+            AppendOgi(sha, ogi);
+            foreach (var clip in actor.Clips)
+            {
+                AppendBytes(sha, clip.Kept ?? ogi?.Animations.FirstOrDefault(animation => animation.ID == clip.Animation)?.GetItemSource());
+            }
         }
 
         return Convert.ToHexString(sha.GetHashAndReset());
     }
 
-    // The OGI's animation of the ID as the build bakes it (AnimationData.GetItemSource), none without the OGI or the animation
-    private static Byte[]? AnimationBytesOf(LabURI ogi, UInt32 id)
+    // The data's JSON without what the game's files don't hold and without the kept clips' bytes, which are hashed as they are
+    private static readonly JsonSerializerSettings FilesSettings = new() { ContractResolver = new FilesContract() };
+
+    private sealed class FilesContract : Newtonsoft.Json.Serialization.DefaultContractResolver
     {
-        var assets = AssetManager.Get();
-        if (ogi == LabURI.Empty || !assets.DoesAssetExist(ogi))
+        protected override Newtonsoft.Json.Serialization.JsonProperty CreateProperty(System.Reflection.MemberInfo member, MemberSerialization memberSerialization)
         {
-            return null;
+            var property = base.CreateProperty(member, memberSerialization);
+            var unwritten = member.DeclaringType == typeof(CutsceneData) && member.Name is nameof(Kept) or nameof(Music) or nameof(PlaysOnce) or nameof(PreviewChunk) or nameof(PreviewInstance)
+                            || (member.DeclaringType == typeof(CutsceneActor) || member.DeclaringType == typeof(CutsceneShot)) && member.Name == nameof(CutsceneActor.Name)
+                            || member.DeclaringType == typeof(CutsceneClip) && member.Name == nameof(CutsceneClip.Kept);
+            if (unwritten)
+            {
+                property.ShouldSerialize = _ => false;
+            }
+
+            return property;
+        }
+    }
+
+    // What baking reads of an OGI: its joints' count, rest poses and additional rotations, whether it gets an animator and its blend skin's shapes
+    private static void AppendOgi(IncrementalHash sha, OGIData? ogi)
+    {
+        if (ogi == null)
+        {
+            AppendText(sha, "no OGI");
+            return;
         }
 
-        return assets.GetAsset(ogi).GetData<OGIData>().Animations.FirstOrDefault(animation => animation.ID == id)?.GetItemSource();
+        Int32 shapes;
+        try
+        {
+            shapes = CutsceneBaker.ShapesOf(ogi);
+        }
+        catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or ArgumentException)
+        {
+            shapes = -1;
+        }
+
+        sha.AppendData(BitConverter.GetBytes(ogi.Joints.Count));
+        sha.AppendData(BitConverter.GetBytes(ogi.GetsAnimator));
+        sha.AppendData(BitConverter.GetBytes(shapes));
+        foreach (var joint in ogi.Joints)
+        {
+            foreach (var vector in new[] { joint.LocalTranslation, joint.LocalRotation, joint.AdditionalAnimationRotation })
+            {
+                foreach (var value in new[] { vector.X, vector.Y, vector.Z, vector.W })
+                {
+                    sha.AppendData(BitConverter.GetBytes(BitConverter.SingleToInt32Bits(value)));
+                }
+            }
+        }
+    }
+
+    private static void AppendText(IncrementalHash sha, string text) => AppendBytes(sha, Encoding.UTF8.GetBytes(text));
+
+    private static void AppendBytes(IncrementalHash sha, Byte[]? bytes)
+    {
+        sha.AppendData(BitConverter.GetBytes(bytes?.Length ?? -1));
+        sha.AppendData(bytes ?? []);
     }
 
     protected override void Dispose(Boolean disposing)

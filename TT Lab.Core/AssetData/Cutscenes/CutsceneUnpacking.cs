@@ -51,11 +51,46 @@ internal static class CutsceneUnpacking
     }
 
     /// <summary>
-    /// Fills the data of an unpacked cutscene, reading its queuing object's and OGIs' data, and keeps its parts with the hash of what it bakes into
+    /// Fills the data of an unpacked cutscene, reading its queuing object's and OGIs' data, and keeps its parts with the hash of what it's made
+    /// of. Parts that don't make a cutscene the game plays as one (<see cref="UnpackedCutscene.Problem"/>), or that don't read into one, make a
+    /// cutscene of nothing but them, built back as they are while it's unedited: never one half made
     /// </summary>
     public static void Fill(CutsceneData data, Cutscene owner, UnpackedCutscene unpacked)
     {
-        var parts = unpacked.Parts.Select(TwinCutscene.FromBytes).ToList();
+        var bytes = unpacked.ReadParts();
+        if (unpacked.Problem != null)
+        {
+            KeepAsTheyAre(data, owner, unpacked, unpacked.Problem, bytes);
+            return;
+        }
+
+        CutsceneData made;
+        try
+        {
+            made = Make(owner, unpacked, bytes);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            KeepAsTheyAre(data, owner, unpacked, $"{TwinCutscene.Folder}\\{TwinCutscene.FileName(unpacked.Number, 0)} doesn't read into a cutscene ({ex.Message})", bytes);
+            return;
+        }
+
+        data.Frames = made.Frames;
+        data.QueuingObject = made.QueuingObject;
+        data.Music = made.Music;
+        data.PlaysOnce = made.PlaysOnce;
+        data.PreviewChunk = made.PreviewChunk;
+        data.PreviewInstance = made.PreviewInstance;
+        data.Camera = made.Camera;
+        data.Actors = made.Actors;
+        data.Kept = made.Kept;
+        WarnIfRefused(data, owner, unpacked.Number);
+    }
+
+    // The whole cutscene of the parts, hashed as a build reads it (its data's JSON read again)
+    private static CutsceneData Make(Cutscene owner, UnpackedCutscene unpacked, List<Byte[]> bytes)
+    {
+        var parts = bytes.Select(TwinCutscene.FromBytes).ToList();
         var timeline = new Timeline(parts);
         var assets = AssetManager.Get();
         var name = owner.Name;
@@ -69,6 +104,7 @@ internal static class CutsceneUnpacking
             Log.WriteLine($"No object runs {unpacked.Queue.Describe()}, which queues cutscene {unpacked.Number}: {name} has no queuing object", Log.LogType.Warning);
         }
 
+        var data = new CutsceneData(owner);
         var shots = Shots(timeline, name);
         data.Frames = LengthOf(timeline.Written, shots);
         data.QueuingObject = queuing?.URI ?? LabURI.Empty;
@@ -78,9 +114,36 @@ internal static class CutsceneUnpacking
         data.Camera = new CutsceneCamera { Shots = shots };
         var slots = queuing == null ? [] : ((IAsset)queuing).GetData<GameObjectData>().ModelSlots;
         data.Actors = Enumerable.Range(0, parts[0].InstanceTracks.Count).Select(track => Actor(timeline, track, slots, data.Frames)).ToList();
-        // Hashed as a build reads it, its data's JSON read again
-        data.Kept = new CutsceneKeptFile { Parts = [..unpacked.Parts], DataHash = ((CutsceneData)data.CopyFor(owner)).FilesHashOf(unpacked.Number) };
-        WarnIfRefused(data, owner, unpacked.Number);
+        data.Kept = new CutsceneKeptFile { Parts = bytes, DataHash = ((CutsceneData)data.CopyFor(owner)).FilesHashOf(unpacked.Number) };
+        return data;
+    }
+
+    // A cutscene of the disc's parts alone: its length the files' (none read, a frame), the queuing object and music of the script queuing it,
+    // no actors and no shots, written back as it is while it's unedited
+    public static void KeepAsTheyAre(CutsceneData data, Cutscene owner, UnpackedCutscene unpacked, string why, List<Byte[]>? read = null)
+    {
+        var bytes = read ?? unpacked.ReadParts();
+        Log.WriteLine($"{why}: {owner.Name} keeps the disc's parts as they are, built back as the disc has them while it's unedited", Log.LogType.Warning);
+        Int32 frames;
+        try
+        {
+            frames = TwinCutscene.FromBytes(bytes[0]).Frames;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException)
+        {
+            frames = 1;
+        }
+
+        var assets = AssetManager.Get();
+        data.Frames = Math.Max(frames, 1);
+        data.QueuingObject = unpacked.Queue?.Object is { } queuer && assets.DoesAssetExist(queuer) && assets.GetAsset(queuer) is GameObject ? queuer : LabURI.Empty;
+        data.Music = MusicOf(unpacked.Queue?.Word);
+        data.PlaysOnce = false;
+        data.PreviewChunk = LabURI.Empty;
+        data.PreviewInstance = LabURI.Empty;
+        data.Camera = new CutsceneCamera();
+        data.Actors = [];
+        data.Kept = new CutsceneKeptFile { Parts = bytes, DataHash = ((CutsceneData)data.CopyFor(owner)).FilesHashOf(unpacked.Number) };
     }
 
     // Unedited, the disc's parts are built whatever they hold; edited, they're baked, which the game's limits can refuse
