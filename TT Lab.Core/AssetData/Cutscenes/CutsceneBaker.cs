@@ -84,7 +84,11 @@ internal static class CutsceneBaker
     /// </summary>
     public static String? WhyRefused(CutsceneData data) => WhyRefused(data, QueuingSlots(data), 0);
 
-    // With the queuing object's model slots' OGIs given (a copy of them), none without a queuing object
+    /// <summary>
+    /// Why the build refuses the cutscene of the queuing object's model slots' OGIs given (a copy of them), none without a queuing object
+    /// </summary>
+    public static String? WhyRefused(CutsceneData data, IReadOnlyList<LabURI>? slots) => WhyRefused(data, slots, 0);
+
     private static String? WhyRefused(CutsceneData data, IReadOnlyList<LabURI>? slots, Int32 number)
     {
         try

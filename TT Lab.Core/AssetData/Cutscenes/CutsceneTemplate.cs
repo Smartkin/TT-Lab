@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using TT_Lab.Tools.Pcsx2;
 
 namespace TT_Lab.AssetData.Cutscenes;
 
@@ -23,10 +22,9 @@ internal static class CutsceneTemplate
     private const String ScreenFade = "0.5";
 
     /// <summary>
-    /// The command showing the cutscene's camera. Kept in one place: on NTSC 1.00 the cutscene camera freezes the chunk (being looked into), a
-    /// release may need another way once the cause is known
+    /// The command showing the cutscene's camera (NTSC 1.00 freezes with it, the build refuses cutscenes of that release)
     /// </summary>
-    public static String ShowCutsceneCamera(GameRelease? release = null) => "ToggleCutsceneCamera({shown = 2}, 0.0);";
+    public const String ShowCutsceneCamera = "ToggleCutsceneCamera({shown = 2}, 0.0);";
 
     /// <summary>
     /// The command giving the follow camera back, reset behind the player
@@ -37,7 +35,7 @@ internal static class CutsceneTemplate
     /// The template's script for a behaviour of the name queuing the cutscene of the name (both written as the script names them), the
     /// cutscene's frames giving its timeout
     /// </summary>
-    public static String Script(String behaviour, String cutscene, Int32 frames, GameRelease? release = null)
+    public static String Script(String behaviour, String cutscene, Int32 frames)
     {
         var timeout = (frames / (Double)CutsceneData.FramesPerSecond + TimeoutSlack).ToString("0.0###", CultureInfo.InvariantCulture);
         return $$"""
@@ -89,7 +87,7 @@ internal static class CutsceneTemplate
                              CutsceneStart({{ScreenFade}});
                              QueueObjectVideo({{cutscene}});
                              StartObjectVideo();
-                             {{ShowCutsceneCamera(release)}}
+                             {{ShowCutsceneCamera}}
                              execute Playing;
                          }
                      }

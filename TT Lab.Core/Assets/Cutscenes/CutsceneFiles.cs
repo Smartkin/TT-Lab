@@ -60,6 +60,32 @@ internal static class CutsceneFiles
     }
 
     /// <summary>
+    /// Everything that keeps a build from writing the cutscene, as the build and the baker refuse it, the editor's list of why: no build writing
+    /// it, no number left in its version, and what the game can't play of it (<see cref="CutsceneBaker.WhyRefused"/>, of the queuing
+    /// object's slots given, its own read without them)
+    /// </summary>
+    public static IReadOnlyList<string> Refusals(TT_Lab.Project.Project project, Cutscene cutscene, CutsceneData data, IReadOnlyList<LabURI>? slots = null, bool slotsGiven = false)
+    {
+        var refusals = new List<string>();
+        if (WhyNotBuilt(project, cutscene) is { } notBuilt)
+        {
+            refusals.Add(notBuilt);
+        }
+
+        if (CutsceneNumbers.NumberOf(cutscene) == null)
+        {
+            refusals.Add($"the {AssetVersions.Describe(project.VersionOf(cutscene))} version has numbers for {TwinCutsceneWord.MostCutscenes} cutscenes, its cutscenes past them can't be queued");
+        }
+
+        if ((slotsGiven ? CutsceneBaker.WhyRefused(data, slots) : CutsceneBaker.WhyRefused(data)) is { } unplayable)
+        {
+            refusals.Add(unplayable);
+        }
+
+        return refusals;
+    }
+
+    /// <summary>
     /// Writes the version's cutscenes into the build folder and takes the parts nothing writes out of it
     /// </summary>
     /// <exception cref="BuildException">A cutscene the game can't play, or past the numbers a version has, naming it</exception>
