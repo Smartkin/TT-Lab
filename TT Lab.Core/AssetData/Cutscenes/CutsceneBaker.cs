@@ -99,8 +99,23 @@ internal static class CutsceneBaker
     /// </summary>
     /// <param name="slots">The queuing object's model slots' OGIs (a copy), none without a queuing object</param>
     /// <param name="cache">The joints already baked of the same clips, kept across bakes</param>
-    public static CutscenePreviewBake BakeForPreview(CutsceneData data, IReadOnlyList<LabURI>? slots, CutsceneJointCache? cache = null)
+    /// <param name="number">The cutscene's number: an unpacked one still as it was plays its kept parts, which the build writes</param>
+    public static CutscenePreviewBake BakeForPreview(CutsceneData data, IReadOnlyList<LabURI>? slots, CutsceneJointCache? cache = null, Int32? number = null)
     {
+        var shots = data.Camera.InOrder();
+        if (number is { } given && KeptParts(data, given) is { Count: > 0 } kept)
+        {
+            var keptParts = kept.Select(TwinCutscene.FromBytes).ToList();
+            // Unpacking makes an actor of every instance track in its order
+            var tracks = Enumerable.Range(0, Math.Min(keptParts[0].InstanceTracks.Count, data.Actors.Count)).ToList();
+            foreach (var part in keptParts)
+            {
+                part.InstanceTracks = part.InstanceTracks.Take(tracks.Count).ToList();
+            }
+
+            return new CutscenePreviewBake(keptParts, tracks, shots.Take(keptParts[0].Camera.Shots.Count).Select(shot => shot.Shot).ToList(), null);
+        }
+
         var refusal = WhyRefused(data, slots, 0);
         var frames = Math.Clamp(data.Frames, 1, CutsceneData.MostFrames - 1);
         var bodies = new List<(Int32 Actor, ActorBody Body)>();
@@ -112,10 +127,10 @@ internal static class CutsceneBaker
             }
         }
 
-        var shots = data.Camera.InOrder().Where(shot => shot.Start < frames).Take(CutsceneData.MostShots).ToList();
+        var played = shots.Where(shot => shot.Start < frames).Take(CutsceneData.MostShots).ToList();
         var copy = new CutsceneData { Frames = frames };
-        var parts = Make(copy, 0, shots, bodies, cache, data);
-        return new CutscenePreviewBake(parts, bodies.Select(entry => entry.Actor).ToList(), shots.Select(shot => shot.Shot).ToList(), refusal);
+        var parts = Make(copy, 0, played, bodies, cache, data);
+        return new CutscenePreviewBake(parts, bodies.Select(entry => entry.Actor).ToList(), played.Select(shot => shot.Shot).ToList(), refusal);
     }
 
     // What the build refuses before it looks at the actors

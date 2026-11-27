@@ -331,11 +331,12 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
         copy.PopulateFrom(JsonConvert.SerializeObject(Data));
         var slots = QueuingDataNode?.GetValue() is GameObjectData queuing ? queuing.ModelSlots.Select(slot => slot.Ogi).ToList() : null;
         var project = TT_Lab.Project.ProjectContext.Current as TT_Lab.Project.Project;
+        var number = project == null ? null : CutsceneNumbers.NumberOf(Cutscene);
         Task.Run(() =>
         {
             try
             {
-                var bake = CutsceneBaker.BakeForPreview(copy, slots, _jointCache);
+                var bake = CutsceneBaker.BakeForPreview(copy, slots, _jointCache, number);
                 // What the build refuses of it, the same list it would give
                 var refusals = project == null ? (bake.Refusal == null ? [] : [bake.Refusal]) : CutsceneFiles.Refusals(project, Cutscene, copy, slots, slotsGiven: true);
                 return (Bake: bake, Refusals: refusals);
@@ -624,7 +625,7 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
         {
             var animation = clip.KeptAnimation() ?? ogi?.Animations.FirstOrDefault(candidate => candidate.ID == clip.Animation);
             var name = animation == null ? $"0x{clip.Animation:X} (missing)" : string.IsNullOrEmpty(animation.Name) ? $"0x{clip.Animation:X}" : animation.Name;
-            return new TimelineClip(index, name, clip.Start, clip.Length, CutsceneEdits.CycleOf(animation, clip.TrimStart, clip.TrimEnd), animation == null);
+            return new TimelineClip(index, name, clip.Start, clip.Length, CutsceneEdits.CycleOf(animation, clip.TrimStart, clip.TrimEnd, clip.Kept != null), animation == null);
         }).ToList();
     }
 
@@ -938,7 +939,7 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
         }
 
         var animation = AnimationOf(actor, value);
-        var fps = animation?.DefaultFPS is > 0 ? animation.DefaultFPS : CutsceneData.FramesPerSecond;
+        var fps = CutsceneEdits.FramesPerSecondOf(animation, value.Kept != null);
         var end = originalStart + originalLength;
         start = Math.Clamp(start, Math.Max(0, originalStart - (int)Math.Floor(originalTrim * (double)CutsceneData.FramesPerSecond / fps)), end - 1);
         var trim = Math.Max(0, originalTrim + (int)Math.Round((start - originalStart) * (double)fps / CutsceneData.FramesPerSecond));

@@ -78,29 +78,61 @@ internal static class CutsceneFiles
     }
 
     /// <summary>
-    /// Everything that keeps a build from writing the cutscene, as the build and the baker refuse it, the editor's list of why: no build writing
-    /// it, no number left in its version, and what the game can't play of it (<see cref="CutsceneBaker.WhyRefused"/>, of the queuing
-    /// object's slots given, its own read without them)
+    /// Everything that keeps a build from writing the cutscene, as the build and the baker refuse it, the editor's list of why: the version's
+    /// builds taking no cutscenes (<see cref="WhyNoCutscenes"/>, NTSC 1.00), no build writing it, no number left in its version, and what the
+    /// game can't play of it (<see cref="CutsceneBaker.WhyRefused"/>, of the queuing object's slots given, its own read without them), but for
+    /// an unpacked one still as it was, whose kept parts the build writes whatever a bake would refuse
     /// </summary>
     public static IReadOnlyList<string> Refusals(TT_Lab.Project.Project project, Cutscene cutscene, CutsceneData data, IReadOnlyList<LabURI>? slots = null, bool slotsGiven = false)
     {
         var refusals = new List<string>();
-        if (WhyNotBuilt(project, cutscene) is { } notBuilt)
+        if (WhyNoCutscenes(project, project.VersionOf(cutscene)) is { } none)
+        {
+            refusals.Add(none);
+        }
+        else if (WhyNotBuilt(project, cutscene) is { } notBuilt)
         {
             refusals.Add(notBuilt);
         }
 
-        if (CutsceneNumbers.NumberOf(cutscene) == null)
+        var number = CutsceneNumbers.NumberOf(cutscene);
+        if (number == null)
         {
             refusals.Add($"the {AssetVersions.Describe(project.VersionOf(cutscene))} version has numbers for {TwinCutsceneWord.MostCutscenes} cutscenes, its cutscenes past them can't be queued");
         }
 
-        if ((slotsGiven ? CutsceneBaker.WhyRefused(data, slots) : CutsceneBaker.WhyRefused(data)) is { } unplayable)
+        if ((number is not { } given || CutsceneBaker.KeptParts(data, given) == null) &&
+            (slotsGiven ? CutsceneBaker.WhyRefused(data, slots) : CutsceneBaker.WhyRefused(data)) is { } unplayable)
         {
             refusals.Add(unplayable);
         }
 
         return refusals;
+    }
+
+    /// <summary>
+    /// What a cutscene playing once does to its chunk's persistent flags (Q19), none when it does nothing: its queuing instance (the one it's
+    /// previewed at) has a persistent flag, and the game hands a chunk's flag slots out in the order it makes the instances (layout by layout,
+    /// each in its instances' order), so the flagged instances made after it get the next slot each and games saved before keep their flags
+    /// in the old slots
+    /// </summary>
+    public static string? FlagSlotWarning(CutsceneData data, string name)
+    {
+        var assets = AssetManager.Get();
+        if (!data.PlaysOnce || data.PreviewInstance == LabURI.Empty || !assets.DoesAssetExist(data.PreviewInstance) ||
+            assets.GetAsset(data.PreviewInstance) is not Instance.ObjectInstance instance || !HasFlag(instance) ||
+            data.PreviewChunk == LabURI.Empty || !assets.DoesAssetExist(data.PreviewChunk) || assets.GetAsset(data.PreviewChunk) is not LevelChunk chunk)
+        {
+            return null;
+        }
+
+        var later = chunk.ChunkResources.Where(assets.DoesAssetExist).Select(assets.GetAsset).OfType<Instance.ObjectInstance>()
+            .Count(other => other != instance && (other.LayoutID > instance.LayoutID || other.LayoutID == instance.LayoutID && other.ID > instance.ID) && HasFlag(other));
+        return later == 0
+            ? null
+            : $"{name} plays once through {instance.Alias}'s persistent flag: {chunk.Alias}'s {later} flagged instances made after it get the next slot each, games saved before keep their flags in the old slots";
+
+        static bool HasFlag(IAsset each) => each.GetData<AssetData.Instance.ObjectInstanceData>().StateFlags.HasFlag(Twinsanity.TwinsanityInterchange.Enumerations.Enums.InstanceState.PersistentFlag);
     }
 
     /// <summary>
@@ -135,6 +167,15 @@ internal static class CutsceneFiles
                 try
                 {
                     var data = assets.GetAsset(cutscene.URI).GetData<CutsceneData>();
+                    // A warning, nothing the parts are made of
+                    using (assets.Unrecorded())
+                    {
+                        if (FlagSlotWarning(data, cutscene.Name) is { } shifted)
+                        {
+                            Log.WriteLine(shifted, Log.LogType.Warning);
+                        }
+                    }
+
                     // Worked out once a build: the data's hash reads the OGIs its actors are
                     var kept = CutsceneBaker.KeptParts(data, given);
                     var outputs = OutputsOf(folder, data, kept, given);

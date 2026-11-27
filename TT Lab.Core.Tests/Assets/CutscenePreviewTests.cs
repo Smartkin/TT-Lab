@@ -7,7 +7,10 @@ using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Code.Resolvers;
 using TT_Lab.Assets.Cutscenes;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Discs;
+using TT_Lab.Mods;
 using TT_Lab.Tests.Support;
+using Twinsanity.TwinsanityInterchange.Common.Cutscenes;
 using Twinsanity.AgentLab;
 using Twinsanity.TwinsanityInterchange.Common;
 using Twinsanity.TwinsanityInterchange.Common.Animation;
@@ -262,5 +265,62 @@ public sealed class CutscenePreviewTests : IDisposable
         Assert.False(status.IsError, status.Message);
         Assert.Contains("Delay = 22.0;", script);
         Assert.Contains("QueueObjectVideo(CUT);", script);
+    }
+
+    // An unpacked cutscene still as it was plays its kept parts, which the build writes whatever a bake would give; edited it's baked again
+    [Fact]
+    public void AnUneditedUnpackedCutscenePlaysItsKeptParts()
+    {
+        var data = NewCutscene(200);
+        var kept = CutsceneBaker.Bake(data, 3);
+        // The disc's parts: the actor somewhere a bake of the data wouldn't put it
+        kept[0].InstanceTracks[0].Values = TwinCutsceneFloats.OfFrames(Enumerable.Range(0, 151).Select(frame => new float[] { 7, 0, 0, 0, 0, 0, 1 }).ToList());
+        data.Kept = new CutsceneKeptFile { Parts = kept.Select(part => part.ToBytes()).ToList(), DataHash = data.FilesHashOf(3) };
+
+        var preview = CutsceneBaker.BakeForPreview(data, Slots(data), number: 3);
+
+        Assert.Equal(7, new CutscenePlayback(preview).At(10).Actors[0].Position.x);
+        Assert.Null(preview.Refusal);
+        data.Actors[0].X.Keys.Add(new CutsceneKey { Frame = 0, Value = 1 });
+        var edited = new CutscenePlayback(CutsceneBaker.BakeForPreview(data, Slots(data), number: 3)).At(10).Actors[0].Position.x;
+        Assert.Equal(data.Actors[0].X.ValueAt(10, 0), edited, 3);
+    }
+
+    // What the editor lists of why a cutscene won't build: a PS2 project of NTSC 1.00 takes none
+    [Fact]
+    public void TheEditorListsWhatTheBuildRefuses()
+    {
+        var data = NewCutscene(200);
+        _cutscene.SetData(data);
+        Assert.Empty(CutsceneFiles.Refusals(_project.Project, _cutscene, data));
+
+        _project.Project.RecordRelease(new ReleaseRecord("PS2", DiscRelease.Ps2Ntsc100, "PS2 NTSC 1.00", "SLUS_209.09", new string('e', 64), new string('f', 64)));
+
+        Assert.Equal([CutsceneFiles.WhyNoCutscenes(_project.Project, TT_Lab.Project.Project.GamePlatform.PS2)!], CutsceneFiles.Refusals(_project.Project, _cutscene, data));
+    }
+
+    // Playing once through its instance's persistent flag shifts the flag slots of the chunk's flagged instances made after it
+    [Fact]
+    public void APlayedOnceCutsceneWarnsAboutTheFlagSlotsItShifts()
+    {
+        var queued = AddObject("QUEUED", 0x50, ITwinObject.ObjectType.GenericObject, LabURI.Empty);
+        var instance = AddInstance("Queuing", "levels/beach", queued);
+        var before = AddInstance("Before", "levels/beach", queued);
+        var after = AddInstance("After", "levels/beach", queued);
+        (instance.ID, before.ID, after.ID) = (5, 2, 9);
+        var flagged = Twinsanity.TwinsanityInterchange.Enumerations.Enums.InstanceState.PersistentFlag;
+        ((IAsset)instance).GetData<ObjectInstanceData>().StateFlags = flagged;
+        ((IAsset)before).GetData<ObjectInstanceData>().StateFlags = flagged;
+        var chunk = AddChunk("levels/beach", instance, before, after);
+        var data = NewCutscene(100);
+        data.PreviewChunk = chunk.URI;
+        data.PreviewInstance = instance.URI;
+        data.PlaysOnce = true;
+
+        Assert.Null(CutsceneFiles.FlagSlotWarning(data, "CUT"));
+        ((IAsset)after).GetData<ObjectInstanceData>().StateFlags = flagged;
+        Assert.Contains("1 flagged instances made after it", CutsceneFiles.FlagSlotWarning(data, "CUT"));
+        data.PlaysOnce = false;
+        Assert.Null(CutsceneFiles.FlagSlotWarning(data, "CUT"));
     }
 }

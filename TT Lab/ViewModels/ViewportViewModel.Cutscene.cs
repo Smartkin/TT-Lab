@@ -77,6 +77,8 @@ internal partial class ViewportViewModel
                 {
                     camera.LocalTransform = before;
                 }
+
+                ShowEditorVisuals();
             }
 
             return false;
@@ -88,9 +90,96 @@ internal partial class ViewportViewModel
             _viewBeforeLookingThrough = camera.LocalTransform;
         }
 
+        HideEditorVisuals();
+
         camera.SetFieldOfView(looking.FieldOfView);
         camera.LocalTransform = looking.View;
         return true;
+    }
+
+    // What the game draws: the rest (trigger boxes, positions, paths, cameras, icons, hulls, the gizmo, the cursor and the grids) is the
+    // editor's, left out while looking through a cutscene's camera the way a prefab's picture leaves it out (PreviewRender)
+    private static readonly HashSet<ViewportObjectCategory> GameCategories =
+    [
+        ViewportObjectCategory.Scenery, ViewportObjectCategory.DynamicScenery, ViewportObjectCategory.Skydome, ViewportObjectCategory.LinkedScenery,
+        ViewportObjectCategory.Instances, ViewportObjectCategory.Particles,
+    ];
+
+    private readonly List<Rendering.Renderable> _hiddenWhileLooking = [];
+    private readonly List<Rendering.Objects.OGI> _hullsHiddenWhileLooking = [];
+    private bool? _editorPrimitivesBeforeLooking;
+
+    // On the render thread every frame while looking through: what got made meanwhile is left out too
+    private void HideEditorVisuals()
+    {
+        if (_renderer != null && _editorPrimitivesBeforeLooking == null)
+        {
+            _editorPrimitivesBeforeLooking = _renderer.DrawEditorPrimitives;
+            _renderer.DrawEditorPrimitives = false;
+        }
+
+        foreach (var viewportObject in _viewportObjects)
+        {
+            if (!GameCategories.Contains(viewportObject.Category))
+            {
+                Hide(viewportObject.Render);
+                continue;
+            }
+
+            HideEditorParts(viewportObject.Render);
+        }
+    }
+
+    private void Hide(Rendering.Renderable renderable)
+    {
+        if (renderable.IsVisible)
+        {
+            renderable.IsVisible = false;
+            _hiddenWhileLooking.Add(renderable);
+        }
+    }
+
+    // A game object's icons and its model's collision hulls are the editor's
+    private void HideEditorParts(Rendering.Renderable renderable)
+    {
+        foreach (var child in renderable.Children)
+        {
+            if (child is Rendering.Scene.Billboard)
+            {
+                Hide(child);
+                continue;
+            }
+
+            if (child is Rendering.Objects.OGI { ShowHulls: true } model)
+            {
+                model.ShowHulls = false;
+                _hullsHiddenWhileLooking.Add(model);
+            }
+
+            HideEditorParts(child);
+        }
+    }
+
+    private void ShowEditorVisuals()
+    {
+        if (_renderer != null && _editorPrimitivesBeforeLooking is { } drawn)
+        {
+            _renderer.DrawEditorPrimitives = drawn;
+        }
+
+        _editorPrimitivesBeforeLooking = null;
+        foreach (var renderable in _hiddenWhileLooking)
+        {
+            renderable.IsVisible = true;
+        }
+
+        foreach (var model in _hullsHiddenWhileLooking)
+        {
+            model.ShowHulls = true;
+        }
+
+        _hiddenWhileLooking.Clear();
+        _hullsHiddenWhileLooking.Clear();
     }
 
     /// <summary>

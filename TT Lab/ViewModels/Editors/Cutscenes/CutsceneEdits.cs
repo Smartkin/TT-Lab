@@ -172,7 +172,7 @@ internal static class CutsceneEdits
     /// <summary>
     /// The timeline's frames one cycle of the animation's trimmed frames lasts, at its rate
     /// </summary>
-    public static int CycleOf(AnimationData? animation, int trimStart, int trimEnd)
+    public static int CycleOf(AnimationData? animation, int trimStart, int trimEnd, bool kept = false)
     {
         if (animation == null)
         {
@@ -181,9 +181,14 @@ internal static class CutsceneEdits
 
         var total = Math.Max((int)animation.TotalFrames, 1);
         var span = Math.Clamp(total - Math.Max(trimStart, 0) - Math.Max(trimEnd, 0), 1, total);
-        var fps = animation.DefaultFPS == 0 ? CutsceneData.FramesPerSecond : animation.DefaultFPS;
-        return Math.Max(1, (int)Math.Round(span * (double)CutsceneData.FramesPerSecond / fps));
+        return Math.Max(1, (int)Math.Round(span * (double)CutsceneData.FramesPerSecond / FramesPerSecondOf(animation, kept)));
     }
+
+    /// <summary>
+    /// The rate a clip plays its animation's frames at: the animation's, a kept clip's the game's part rate (<see cref="CutsceneBaker.KeptFramesPerSecond"/>)
+    /// </summary>
+    public static double FramesPerSecondOf(AnimationData? animation, bool kept) =>
+        kept ? CutsceneBaker.KeptFramesPerSecond : animation?.DefaultFPS is > 0 ? animation.DefaultFPS : CutsceneData.FramesPerSecond;
 
     /// <summary>
     /// A shot cut to at the frame, keyed where the camera is there
