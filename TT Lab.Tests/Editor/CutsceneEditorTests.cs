@@ -428,6 +428,32 @@ public sealed class CutsceneEditorTests : IDisposable
         LinkedDocuments.Forget(chunk.URI);
     }
 
+    // Started by the level's start, the queuing instance goes where the chunk keeps its object instances, but not into the crates' layout
+    // (the beach's most): the build brings neither the object nor the spawn script of an instance there into the chunk, the queuing object
+    // and the template weren't built and the cutscene never played. The game's global objects still go there
+    [AvaloniaFact]
+    public async Task TheQueuingInstanceStaysOutOfTheCratesLayout()
+    {
+        var chunk = CreateChunk("beach");
+        MakeLayoutInstance(chunk, typeof(ObjectInstance), "CrateA", Enums.Layouts.LAYER_6);
+        MakeLayoutInstance(chunk, typeof(ObjectInstance), "CrateB", Enums.Layouts.LAYER_6);
+        var levelObject = _project.Add(new GameObject(), "LEVEL_QUEUER", 0x31, _project.Project.Ps2Package);
+        levelObject.SetData(new GameObjectData(levelObject) { ModelSlots = [new ModelSlot()] });
+        Data.QueuingObject = levelObject.URI;
+        Data.PreviewChunk = chunk.URI;
+        Assert.Equal((int)Enums.Layouts.LAYER_1, ViewportViewModel.ObjectInstanceLayoutFor(levelObject, chunk));
+        Assert.Equal((int)Enums.Layouts.LAYER_6, ViewportViewModel.ObjectInstanceLayoutFor(_queuing, chunk));
+        var (_, editor) = Open();
+        CutsceneDialogues.Ask = (_, _, _) => Task.FromResult<int?>(1);
+        CutsceneDialogues.OpenChunk = _ => Task.CompletedTask;
+
+        await CutsceneQueuing.PlaceInstanceAsync(editor);
+
+        Assert.Equal((int)Enums.Layouts.LAYER_1, AssetManager.Get().GetAsset(Data.PreviewInstance).LayoutID);
+        editor.Dispose();
+        LinkedDocuments.Forget(chunk.URI);
+    }
+
     // Plays once follows onto the queuing instance in its own step: a persistent flag the template tests, kept in the chunk's saved store the
     // cutscene's end writes it into
     [AvaloniaFact]
