@@ -17,7 +17,9 @@ namespace TT_Lab.Tools.Pcsx2;
 /// before its request, a request no player takes starts the cutscene silent, DISC ERROR only counts a late part, a part being read is
 /// never freed, CancelVideo, a second 180 and QueueVideo end a cutscene at once with its characters given back, pausing during the first
 /// part's read doesn't queue it again, and nothing is skippable. The patch keeps the executable's CRC the retail one's (a word of its
-/// code balances it), so PCSX2's settings of the game still apply. The decomp's tt-lab branch has the same in C++ (TT_LAB_CUTSCENES)
+/// code balances it), so PCSX2's settings of the game still apply. Only PAL 1.01 and NTSC 2.00 have it: NTSC 1.00 stops when a cutscene's
+/// camera plays (the unmodified game too), which builds refuse (<c>CutsceneFiles</c>). The decomp's tt-lab branch has the same in C++
+/// (TT_LAB_CUTSCENES)
 /// </summary>
 internal static class CutscenePatch
 {
@@ -41,7 +43,7 @@ internal static class CutscenePatch
     {
         return Patches.Value.TryGetValue(release.Name, out var patch)
             ? patch
-            : throw new InvalidDataException($"The recorded cutscenes' fixes are only made for {GameRelease.Supported}, not {release.Name}");
+            : throw new InvalidDataException($"The recorded cutscenes' fixes are only made for {string.Join(" and ", Patches.Value.Keys)}, not {release.Name}");
     }
 
     /// <summary>

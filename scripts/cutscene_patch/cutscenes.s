@@ -1,6 +1,7 @@
 # The recorded cutscenes' fixes TT Lab patches into the PS2 releases' executables when a build has CutScene\*.cts files
-# (scripts/cutscene_patch/make_cutscene_patch.py assembles it for PAL 1.01, NTSC 1.00 and NTSC 2.00 into
-# TT Lab.Core/Tools/Pcsx2/CutscenePatch.json). The decomp's tt-lab branch has the same in C++ (TT_LAB_CUTSCENES).
+# (scripts/cutscene_patch/make_cutscene_patch.py assembles it for PAL 1.01 and NTSC 2.00 into
+# TT Lab.Core/Tools/Pcsx2/CutscenePatch.json; NTSC 1.00 plays no cutscenes, its game stops once a cutscene's camera is shown).
+# The decomp's tt-lab branch has the same in C++ (TT_LAB_CUTSCENES).
 #
 # QueueObjectVideo's word (180): without bit 24 it's the cutscene's number, track 1, faded at the end (retail). With it, bits 0-9
 # are the number, 10-19 the music track, 20 no music, 21 the track loops, 22 it plays on after the end, 23 the level music paused

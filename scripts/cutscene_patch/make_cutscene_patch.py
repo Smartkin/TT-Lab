@@ -3,9 +3,10 @@
 executables (CutscenePatch.cs), of cutscenes.s: assembled and linked with ps2dev's binutils once per release, at the release's
 addresses. Run it while developing TT Lab after changing cutscenes.s, never in CI (it needs the game's executables).
 
-    make_cutscene_patch.py --pal SLES_525.68 --ntsc100 SLUS_209.09 --ntsc200 SLUS_209.09 [--ps2dev /usr/local/ps2dev]
+    make_cutscene_patch.py --pal SLES_525.68 --ntsc200 SLUS_209.09 [--ps2dev /usr/local/ps2dev]
 
-The cutscene module (PAL 0x29a068-0x29f620) is at a fixed offset in each NTSC release, the same code but for its calls and data
+NTSC 1.00 gets none: its game stops a frame after a cutscene's camera is shown (ToggleCutsceneCamera's cutscene rig while a
+cutscene plays, the retail executable too), so TT Lab builds no cutscenes for it. The cutscene module (PAL 0x29a068-0x29f620) is at a fixed offset in each NTSC release, the same code but for its calls and data
 addresses; so is the never called SetWobble command's ParseTokens the code goes into (RETAIL_BUGS: no command's ParseTokens is
 called). Every function the code calls outside the module is read from a call of the module's, and checked to be the PAL one's
 code in the release. Every word replaced has to be what the PAL release has there (but for call targets and data addresses), and
@@ -30,7 +31,6 @@ LOAD_OFFSET = 0x1000
 # The releases: GameRelease's name, the executable's CRC, the cutscene module's offset from PAL's and the commands' (the cave's)
 RELEASES = [
     ("PAL 1.01", "pal", 0x1510E1D1, 0, 0),
-    ("NTSC 1.00", "ntsc100", 0xB318AA3C, -0xA38, -0x920),
     ("NTSC 2.00", "ntsc200", 0x8CFAB4EA, -0x858, -0x790),
 ]
 
@@ -232,13 +232,12 @@ def patch_release(pal, release, release_crc, module_offset, cave_offset, ps2dev)
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--pal", required=True)
-    parser.add_argument("--ntsc100", required=True)
     parser.add_argument("--ntsc200", required=True)
     parser.add_argument("--ps2dev", default=os.environ.get("PS2DEV", "/usr/local/ps2dev"))
     parser.add_argument("--out", default=OUTPUT)
     arguments = parser.parse_args()
     executables = {}
-    for key in ("pal", "ntsc100", "ntsc200"):
+    for key in ("pal", "ntsc200"):
         with open(getattr(arguments, key), "rb") as file:
             executables[key] = file.read()
 

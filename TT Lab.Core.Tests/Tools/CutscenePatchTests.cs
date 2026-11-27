@@ -6,20 +6,20 @@ using Twinsanity.TwinsanityInterchange.Common;
 namespace TT_Lab.Tests.Tools;
 
 // The recorded cutscenes' fixes of the PS2 releases' executables (CutscenePatch): where they go in each release, the CRC they keep, the
-// executables they refuse, Play putting them in for a project's cutscenes and Build ISO for builds with CutScene\*.cts files, and the
-// engines' executables that play cutscenes without them. Made-up executables of the releases' words where the fixes go
+// executables they refuse (NTSC 1.00 has none: its game stops when a cutscene's camera plays, and builds refuse its cutscenes, see
+// CutsceneBuildTests), Play putting them in for a project's cutscenes and Build ISO for builds with CutScene\*.cts files, and the engines'
+// executables that play cutscenes without them. Made-up executables of the releases' words where the fixes go
 public sealed class CutscenePatchTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("TTLabCutscenePatch_").FullName;
 
     public void Dispose() => Directory.Delete(_root, true);
 
-    // Each release's QueueObjectMovie, StartReadCutscene (the cutscene module, PAL less 0xA38 in NTSC 1.00 and 0x858 in 2.00) and the never
-    // called ParseTokens of SetWobble the code goes into (654 words)
+    // Each release's QueueObjectMovie, StartReadCutscene (the cutscene module, PAL less 0x858 in NTSC 2.00) and the never called ParseTokens
+    // of SetWobble the code goes into (654 words)
     public static TheoryData<string, uint, uint, uint> Releases => new()
     {
         { GameRelease.Pal.Name, 0x29E5F8, 0x29AA10, 0x21BF48 },
-        { GameRelease.Ntsc100.Name, 0x29DBC0, 0x299FD8, 0x21B628 },
         { GameRelease.Ntsc200.Name, 0x29DDA0, 0x29A1B8, 0x21B7B8 }
     };
 
@@ -62,6 +62,14 @@ public sealed class CutscenePatchTests : IDisposable
         var musicReady = words.Single(word => word.Address == startReadCutscene + 0x24);
         Assert.Equal(3u, musicReady.Patched >> 26);
         Assert.InRange(Target(musicReady.Patched), cave, caveEnd - 4);
+    }
+
+    [Fact]
+    public void NtscOneHundredHasNoFixes()
+    {
+        var refusal = Assert.Throws<InvalidDataException>(() => CutscenePatch.Of(GameRelease.Ntsc100));
+        Assert.Equal("The recorded cutscenes' fixes are only made for PAL 1.01 and NTSC 2.00, not NTSC 1.00", refusal.Message);
+        Assert.Throws<InvalidDataException>(() => CutscenePatch.Apply(GameRelease.Ntsc100, TestElf.WithCrc(TestElf.RetailLike(GameRelease.Ntsc100), GameRelease.Ntsc100.Crc)));
     }
 
     [Fact]

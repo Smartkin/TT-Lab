@@ -7,6 +7,8 @@ using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Cutscenes;
 using TT_Lab.Assets.Global;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Discs;
+using TT_Lab.Mods;
 using TT_Lab.Project;
 using TT_Lab.Project.Build;
 using TT_Lab.Tests.Support;
@@ -184,6 +186,47 @@ public sealed class CutsceneBuildTests : IDisposable
 
         Assert.Equal("BROKEN", failure.What);
         Assert.Contains("model slot 3 of QUEUER, which has 1 model slots", failure.Message);
+    }
+
+    // NTSC 1.00 stops when a cutscene's camera plays, the unmodified game too: every build of a project of it refuses its PS2 cutscenes (the
+    // whole build, BuildFiles and the ModManager's installs through it, Play's), and its scripts are told why one can't be queued
+    [Fact]
+    public void ProjectsOfNtscOneHundredBuildNoCutscenes()
+    {
+        var intro = AddCutscene("INTRO", 40);
+        var xbox = AddCutscene("XBOX_ONE", 40, Project.XboxPackage, save: false);
+        Project.XboxPackage.Enabled = true;
+        Project.RecordRelease(new ReleaseRecord("PS2", DiscRelease.Ps2Ntsc100, "PS2 NTSC 1.00", "SLUS_209.09", new string('e', 64), new string('f', 64)));
+        const string why = "the project's PS2 version is NTSC 1.00, which stops when a cutscene's camera plays (the unmodified game too): cutscenes need PAL 1.01 or NTSC 2.00";
+
+        var whole = Assert.Throws<BuildException>(() => Project.BuildFiles(GamePlatform.PS2, CancellationToken.None));
+        var play = Assert.Throws<BuildException>(() => Project.PackStartupAndLanguage(GamePlatform.PS2, Project.CreateFactory(GamePlatform.PS2)));
+
+        Assert.All([whole, play], failure => Assert.Equal("INTRO", failure.What));
+        Assert.All([whole, play], failure => Assert.EndsWith(why, failure.Message));
+        Assert.Empty(Parts());
+        Assert.Equal($"INTRO can't be built: {why}", CutsceneFiles.WhyNotBuilt(Project, intro));
+        // The Xbox version's are built, and without cutscenes the PS2 version builds
+        Assert.Null(CutsceneFiles.WhyNotBuilt(Project, xbox));
+        var cache = BuildCache.Load(Project.ProjectPath, _project.AssetManager);
+        CutsceneFiles.Write(Project, GamePlatform.Xbox, Project.CreateFactory(GamePlatform.Xbox), cache, Project.GetBuildFilesPath(GamePlatform.Xbox));
+        Assert.Equal(["_000_000.cts"], Parts(GamePlatform.Xbox));
+        _project.AssetManager.RemoveAsset(intro);
+        Project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+    }
+
+    [Theory]
+    [InlineData(DiscRelease.Ps2Pal101)]
+    [InlineData(DiscRelease.Ps2Ntsc200)]
+    public void TheOtherReleasesBuildCutscenes(string release)
+    {
+        var intro = AddCutscene("INTRO", 40);
+        Project.RecordRelease(new ReleaseRecord("PS2", release, release, "SLUS_209.09", new string('e', 64), new string('f', 64)));
+
+        Project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+
+        Assert.Equal(["_000_000.cts"], Parts());
+        Assert.Null(CutsceneFiles.WhyNotBuilt(Project, intro));
     }
 
     // Play gives the retail executable the cutscenes' fixes when the project's builds write cutscenes, whatever its folder keeps of earlier
