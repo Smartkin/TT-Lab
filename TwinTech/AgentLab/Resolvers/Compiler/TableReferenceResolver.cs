@@ -60,6 +60,7 @@ public sealed class TableReferenceResolver : IReferenceResolver
             AgentLabReferenceKind.Object => "object",
             AgentLabReferenceKind.CollisionSurface => "collision surface",
             AgentLabReferenceKind.ParticleSystem => "particle system",
+            AgentLabReferenceKind.Cutscene => "cutscene",
             _ => "behaviour"
         };
     }

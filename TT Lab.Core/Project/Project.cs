@@ -1643,12 +1643,23 @@ public partial class Project : IProject
         cache.Save();
 
         Log.WriteLine($"Finished writing Startup in {phaseTimer.Elapsed}");
+        phaseTimer.Restart();
+        try
+        {
+            TT_Lab.Assets.Cutscenes.CutsceneFiles.Write(this, platform, factory, cache, filesPath, ct);
+        }
+        finally
+        {
+            cache.Save();
+        }
+
+        Log.WriteLine($"Finished writing the cutscenes in {phaseTimer.Elapsed}");
         Log.WriteLine("Finished writing main archive files!");
     }
 
     /// <summary>
     /// Writes the version's files the game reads besides its levels, but for the Extras menu's pictures: the language's files, the default
-    /// chunk and the startup's other files. Playing a chunk builds them with it, the game reads the default chunk and the startup's files
+    /// chunk, the startup's other files and the cutscenes. Playing a chunk builds them with it, the game reads the default chunk and the startup's files
     /// only as it boots
     /// </summary>
     internal void PackStartupAndLanguage(GamePlatform platform, ITwinItemFactory factory)
@@ -1670,6 +1681,8 @@ public partial class Project : IProject
             var startupPath = System.IO.Path.Combine(filesPath, "Startup");
             BuildChunk(factory, cache, DefaultChunkOf(platform), startupPath, true, platform);
             WriteStartupFiles(factory, cache, globalPackage, startupPath, ref total, ref written);
+            // The game reads a cutscene's parts when a script queues it, whichever chunk plays
+            TT_Lab.Assets.Cutscenes.CutsceneFiles.Write(this, platform, factory, cache, filesPath);
             succeeded = true;
         }
         finally
@@ -2064,14 +2077,24 @@ public partial class Project : IProject
     // package's after the ones it depends on: chunks are made in the levels folder of any package, and the ones made in it were never built
     internal List<Folder> GetLevelsFolders(GamePlatform platform)
     {
-        return (from packageUri in BasePackage.Dependencies.Append(BasePackage.URI).Distinct()
-                where GetPlatform(packageUri) == platform
-                let package = AssetManager.GetAsset<Package>(packageUri)
-                where package.Enabled
+        return (from package in BuiltPackages(platform)
                 let folder = package.GetPackageFolder().Children.Where(AssetManager.DoesAssetExist).Select(AssetManager.GetAsset).OfType<Folder>()
                     .FirstOrDefault(child => child.Alias == Folder.LevelsFolderName)
                 where folder != null
                 select folder).ToList();
+    }
+
+    /// <summary>
+    /// The packages a build of the version takes, in its order: the ones the project's own package depends on and that one, enabled, of the
+    /// version. Their levels are built (<see cref="GetLevelsFolders"/>) and their cutscenes
+    /// </summary>
+    internal List<Package> BuiltPackages(GamePlatform platform)
+    {
+        return (from packageUri in BasePackage.Dependencies.Append(BasePackage.URI).Distinct()
+                where GetPlatform(packageUri) == platform
+                let package = AssetManager.GetAsset<Package>(packageUri)
+                where package.Enabled
+                select package).ToList();
     }
 
     // The chunks that changed since the last build with the files they're written to (jobs), and every chunk the build has by its cache key

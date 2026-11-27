@@ -1324,6 +1324,7 @@ What reads links out of holders (`ILinkExtractor`), by the kind of links: TT Lab
 - `public static void Register(string, TT_Lab.Project.Links.ILinkExtractor)`: Adds the extractor of a kind of links, owned by the plugin registering it (call it from its core part's entry point). A plugin's kind is its ID and a '/' first (`smartkin.notes/links`); a plugin can't take a kind TT Lab or another plugin has, which is refused with a warning naming both. Safe from any thread
 - `public const string Script = "script"`: TT Lab's kind of the links in behaviour graphs' and command sequences' scripts, URIs written in them
 - `public const string ScriptChild = "script-child"`: The kind of a script's reference to the behaviour a state runs
+- `public const string ScriptCutscene = "script-cutscene"`: The kind of a script's reference to a cutscene (QueueObjectVideo's)
 - `public const string ScriptObject = "script-object"`: The kind of a script's reference to a game object
 - `public const string ScriptParticle = "script-particle"`: The kind of a script's reference to a particle system of the default chunk's particles
 - `public const string ScriptSurface = "script-surface"`: The kind of a script's reference to a collision surface

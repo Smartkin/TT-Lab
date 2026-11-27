@@ -37,6 +37,7 @@ internal static class BlueprintLook
     public static readonly Color ObjectReference = Color.FromRgb(0x3C, 0x6C, 0xF0);
     public static readonly Color SurfaceReference = Color.FromRgb(0xA0, 0x68, 0x3A);
     public static readonly Color ParticleReference = Color.FromRgb(0xF2, 0x7A, 0xC8);
+    public static readonly Color CutsceneReference = Color.FromRgb(0x3A, 0xC0, 0xA8);
     public static readonly Color BehaviourReference = Color.FromRgb(0xC8, 0x36, 0xE2);
     public static readonly Color Text = Color.FromRgb(0xB8, 0xAE, 0x9C);
 
@@ -67,6 +68,7 @@ internal static class BlueprintLook
                 nameof(AgentLabReferenceKind.Object) => ObjectReference,
                 nameof(AgentLabReferenceKind.CollisionSurface) => SurfaceReference,
                 nameof(AgentLabReferenceKind.ParticleSystem) => ParticleReference,
+                nameof(AgentLabReferenceKind.Cutscene) => CutsceneReference,
                 _ => BehaviourReference
             },
             _ => Text
@@ -119,6 +121,7 @@ internal static class BlueprintLook
                 nameof(AgentLabReferenceKind.Object) => "Object reference",
                 nameof(AgentLabReferenceKind.CollisionSurface) => "Collision surface reference",
                 nameof(AgentLabReferenceKind.ParticleSystem) => "Particle system reference",
+                nameof(AgentLabReferenceKind.Cutscene) => "Cutscene reference",
                 _ => "Behaviour reference"
             },
             BlueprintPinKind.Packet => "Control packet",

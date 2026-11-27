@@ -41,6 +41,7 @@ Contents are in it once: a picture that 20 levels have is one entry. (What's at 
 | `CollisionSurface/<Name>.json`, `InstanceTemplate/<Name>.json`, `DefaultParticles/<Name>.json` | The startup chunk's: [JSON entries](#json-entries) |
 | `Startup/...`, `Language/...`, `Extras/...` | The disc's own files at their paths on it: [pictures, fonts](#pictures-and-fonts) and texts. A text (`.txt`) is the game's as it is, Latin-1, with `~` for a new line and the characters the fonts draw as buttons. `Startup/Frontend.json` is the menus' sounds, `Startup/Crash.tlm` the save's icon |
 | `RawItem/<Name>.bin` | An item of a chunk nothing reads yet, as its bytes. The game has none |
+| `CutScene/_<nnn>_<ppp>.cts` | [A recorded cutscene's](#cutscenes) parts, the game's own files at its paths |
 | `<Package>/...` | What a project's own packages (a mod's) add, at their assets' paths in TT Lab: `MyMod/GameObject/CRAB.json` |
 | `Tables.json` | [What the game keeps in its executable](#the-executables-tables) |
 | `Index.json` | [Every entry](#the-index) |
@@ -291,7 +292,7 @@ A character is at its code less `FirstCharacter`, `null` when the font has no gl
 }
 ```
 
-`Kind` is the entry's folder for the game's, and `Starter`, `CommandPack` and `DiscFile` for what those are. Starters and skies have no IDs here: a level's table has its starters' by theirs, and nothing finds a sky by one. `Levels` are the levels with the entry in their own table, or reached through it: what's the default chunk's is every level's, and only `default` is listed for it.
+`Kind` is the entry's folder for the game's, and `Starter`, `CommandPack`, `DiscFile` and `Cutscene` for what those are (a cutscene's `IDs` its number). Starters and skies have no IDs here: a level's table has its starters' by theirs, and nothing finds a sky by one. `Levels` are the levels with the entry in their own table, or reached through it: what's the default chunk's is every level's, and only `default` is listed for it.
 
 ## Audio
 
@@ -316,6 +317,12 @@ A character is at its code less `FirstCharacter`, `null` when the font has no gl
 The banks are `Music` and one per language of the disc (`manifest.json`'s `Languages`: `English`, `French`, `German`, `Italian` and `Spanish` on the PAL disc, `American` on the NTSC ones), each with the same 143 indexes. The game plays a track of the music bank, and when that entry's `Kind` is `InVoiceBank` the same index of the language's bank instead (`StartTrack`). That's why those entries have no file. Files are 16 bit PCM WAV at the bank's rates, named `<index:000>[ <name>].wav`, a mono track's name is the one in its bank.
 
 Records of one bank that are the same samples share a file: every `undefined` entry is the one placeholder record the banks have at the indexes they don't use, so `File` is the first index's for all of them. `Loop` is `{"Start", "Length"}` in samples when the track's ADPCM flags have a loop, which the file's `smpl` chunk has too. None of the retail tracks has one: the game loops a track by the `loops` bit of the request playing it, from its start. `StreamValue` is where an interleaved track's data ends in its last block in bytes, which the WAV already ends at, kept for reference. Sound effects aren't here, they're the package's.
+
+## Cutscenes
+
+A recorded cutscene (the decomp's video controller, `cutscenereader.cpp`) is its parts' files as a build writes them, at the game's paths: `CutScene/_<nnn>_<ppp>.cts`, `nnn` its number and `ppp` the part, both in three digits, every part but the last 150 frames long (25 a second) and the last fewer (a cutscene of whole parts gets a frame more). Nothing has a header of the converter's: they're the bytes the game reads, its instance tracks (a model slot of the queuing object each, its position, turn and visibility a frame at a time, the joints' and blend shapes' animation data played 150 frames at 25 a second whatever the part's length), the camera's shots and cuts, no sound or emitter tracks. Positions are in the space of the instance that queued the cutscene, turns and the field of view in radians.
+
+A script queues a cutscene with `QueueObjectVideo`'s word, which the port reads the way the game TT Lab patches does: with bit 24 set (what TT Lab's compiler writes) bits 0-9 are the number, 10-19 the music bank's track, bit 20 no music, 21 the track loops, 22 it plays on after the end and 23 the level's music is paused meanwhile (faded out and back in) rather than played on quietly; without bit 24 the whole word is the number, track 1, faded out at the end, as the retail game has it. A cutscene starts once its first part is read and its track is prepared (none: at once). Numbers are the PS2 version's, every cutscene of the project's packages the lowest free one by its URI, an unpacked one keeping its own.
 
 ## Videos
 

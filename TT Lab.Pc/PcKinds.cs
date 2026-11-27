@@ -30,6 +30,8 @@ internal static class PcKinds
     public const string DefaultParticles = "DefaultParticles";
     public const string Skydome = "Skydome";
     public const string RawItem = "RawItem";
+    // A cutscene's parts, at the game's paths of their number (CutScene/_nnn_ppp.cts)
+    public const string Cutscene = "Cutscene";
     // The disc's own files and what's told of the package itself
     public const string DiscFile = "DiscFile";
     public const string Package = "Package";
@@ -90,7 +92,8 @@ internal static class PcKinds
         [typeof(PTC)] = DiscFile,
         [typeof(UiSoundLibrary)] = DiscFile,
         [typeof(TextFile)] = DiscFile,
-        [typeof(SaveIcon)] = DiscFile
+        [typeof(SaveIcon)] = DiscFile,
+        [typeof(TT_Lab.Assets.Cutscenes.Cutscene)] = Cutscene
     };
 
     // Files of the levels' own and what's in them

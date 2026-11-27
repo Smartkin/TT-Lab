@@ -66,6 +66,8 @@ internal static partial class AssetRelocation
         public Package? PackageCopy { get; set; }
         // A copied asset's folder, where the copy is listed
         public Folder? Listing { get; set; }
+        // The numbers the plan's cutscene copies took, which no cutscene has until they're in the project
+        public HashSet<int> CutsceneNumbers { get; } = [];
     }
 
     /// <summary>
@@ -528,6 +530,16 @@ internal static partial class AssetRelocation
         }
 
         Apply(asset, copy.Place, copy.Uri);
+        // A copy of a cutscene is another cutscene of the version, of a number of its own
+        if (asset is Cutscenes.Cutscene cutscene)
+        {
+            cutscene.KeptNumber = Cutscenes.CutsceneNumbers.Free(OpenedProject!.VersionOf(original), taken: plan.CutsceneNumbers);
+            if (cutscene.KeptNumber is { } number)
+            {
+                plan.CutsceneNumbers.Add(number);
+            }
+        }
+
         if (asset is BehaviourCommandsSequence sequence)
         {
             foreach (var key in sequence.BehaviourGraphLinks.Keys.ToList())

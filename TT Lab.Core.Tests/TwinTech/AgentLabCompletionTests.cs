@@ -792,7 +792,8 @@ public class AgentLabCompletionTests
         var quoted = new AgentLabCompletionItem("a crate", AgentLabCompletionKind.Object, "object a crate", AgentLabFormat.Reference("a crate"));
         Assert.Equal(("a crate", "\"a crate\""), (quoted.Text, quoted.InsertText));
         Assert.Equal("none", new AgentLabCompletionItem("none", AgentLabCompletionKind.Keyword, "none", null).InsertText);
-        Assert.Equal([AgentLabCompletionKind.Behaviour, AgentLabCompletionKind.Object, AgentLabCompletionKind.CollisionSurface, AgentLabCompletionKind.ParticleSystem],
+        Assert.Equal([AgentLabCompletionKind.Behaviour, AgentLabCompletionKind.Object, AgentLabCompletionKind.CollisionSurface, AgentLabCompletionKind.ParticleSystem,
+            AgentLabCompletionKind.Cutscene],
             Enum.GetValues<AgentLabReferenceKind>().Select(AgentLabCompletion.CompletionKindOf));
     }
 }

@@ -307,9 +307,14 @@ internal static partial class AssetRelocation
     }
 
     // Behaviours and objects are found by their names: what moving can make a name find another of
-    private static bool IsNamedByScripts(IAsset asset) => asset is BehaviourGraph or GameObject && !asset.IsInternal;
+    private static bool IsNamedByScripts(IAsset asset) => asset is BehaviourGraph or GameObject or Cutscenes.Cutscene && !asset.IsInternal;
 
-    private static string ScriptKindOf(IAsset asset) => asset is GameObject ? LinkExtractors.ScriptObject : LinkExtractors.ScriptChild;
+    private static string ScriptKindOf(IAsset asset) => asset switch
+    {
+        GameObject => LinkExtractors.ScriptObject,
+        Cutscenes.Cutscene => LinkExtractors.ScriptCutscene,
+        _ => LinkExtractors.ScriptChild
+    };
 
     // What a name of a script finds now, from the script's holder, of what moving or copying can make it find another of or nothing: a
     // behaviour, an object, a collision surface (the default chunk's, which a script moved to a package of another scope may not see). A

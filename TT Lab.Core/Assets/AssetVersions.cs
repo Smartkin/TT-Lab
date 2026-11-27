@@ -19,7 +19,7 @@ internal static class AssetVersions
     public static bool IsVersionBound(Type type)
     {
         return type.IsAssignableTo(typeof(GameObject)) || type.IsAssignableTo(typeof(ObjectInstance)) || type.IsAssignableTo(typeof(Behaviour))
-               || type.IsAssignableTo(typeof(BehaviourCommandsSequence));
+               || type.IsAssignableTo(typeof(BehaviourCommandsSequence)) || type.IsAssignableTo(typeof(Cutscenes.Cutscene));
     }
 
     public static bool IsVersionBound(IAsset asset) => IsVersionBound(asset.GetType());
@@ -40,8 +40,13 @@ internal static class AssetVersions
 
         var user = project.GetPlatform(package);
         var own = project.VersionOf(used);
-        return user == own
-            ? null
+        if (user == own)
+        {
+            return null;
+        }
+
+        return used is Cutscenes.Cutscene
+            ? $"{used.Alias} is the {Describe(own)} version's: a version numbers and builds its own cutscenes, the {Describe(user)} version can't queue it"
             : $"{used.Alias} is the {Describe(own)} version's: game objects, their instances and behaviours can't be used by the {Describe(user)} version, some behaviour commands differ";
     }
 }

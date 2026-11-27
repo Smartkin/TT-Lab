@@ -105,6 +105,8 @@ public class AgentLabDefinitionsTests
         sites.AddRange([(69, 2, "id", "<object, any = 0xFFFF>"), (80, 9, "object", "<object, none = 0xFFFF, spawns>"), (164, 0, "object", "<object, any = 0xFFFF, whole>")]);
         sites.AddRange([(167, 0, "surface", "<surface>"), (171, 0, "objectId", "<object, none = 0xFF>"), (512, 0, "first", "<object, none = 0xFFFF, spawns>")]);
         sites.AddRange([(512, 0, "second", "<object, none = 0xFFFF, spawns>"), (548, 5, "id", "<object, spawns>"), (577, 2, "object", "<object, any = 0>")]);
+        // QueueObjectVideo's word is the cutscene TT Lab numbers and the music it packs with the number (TwinCutsceneWord)
+        sites.Add((180, 0, null, "<cutscene>"));
         foreach (var command in new[] { 557, 564, 565 })
         {
             for (var slot = 0; slot < 6; slot++)
@@ -375,7 +377,7 @@ public class AgentLabDefinitionsTests
     }
 
     [Theory]
-    [InlineData("action A(int<objects> id) : 0;", "An int refers to an object, a surface or a particle system, not objects", 1, 14)]
+    [InlineData("action A(int<objects> id) : 0;", "An int refers to an object, a surface, a particle system or a cutscene, not objects", 1, 14)]
     [InlineData("action A(int<object, nothing = 1> id) : 0;", "A reference takes none, any, whole, spawns, countedBy or hanging, not nothing", 1, 22)]
     [InlineData("action A(int<particle, spawns> id) : 0;", "Only an object is spawned, not a particle", 1, 24)]
     [InlineData("action A(int<object, spawns, spawns> id) : 0;", "The reference's spawns is given twice", 1, 30)]
@@ -385,9 +387,9 @@ public class AgentLabDefinitionsTests
     [InlineData("action A(int<object, any = -0x80000001> id) : 0;", "The any of id, -0x80000001, doesn't fit it", 1, 13)]
     [InlineData("action A(f { int<object, none = 0x10000> id : 16, int rest : 16 }) : 0;", "The none of id, 0x10000, doesn't fit it", 1, 17)]
     [InlineData("action A(f { int<object, any = -1> id : 16, int rest : 16 }) : 0;", "The any of id, -1, doesn't fit it", 1, 17)]
-    [InlineData("action A(float<object> speed) : 0;", "Only an int refers to an object, a surface or a particle system, not FloatType", 1, 15)]
-    [InlineData("action A(f { bool<object> on, int rest : 31 }) : 0;", "Only an int refers to an object, a surface or a particle system, not BooleanType", 1, 18)]
-    [InlineData("action A(f { sint<object> id : 16, int rest : 16 }) : 0;", "Only an int refers to an object, a surface or a particle system, not SignedIntegerType", 1, 18)]
+    [InlineData("action A(float<object> speed) : 0;", "Only an int refers to an object, a surface, a particle system or a cutscene, not FloatType", 1, 15)]
+    [InlineData("action A(f { bool<object> on, int rest : 31 }) : 0;", "Only an int refers to an object, a surface, a particle system or a cutscene, not BooleanType", 1, 18)]
+    [InlineData("action A(f { sint<object> id : 16, int rest : 16 }) : 0;", "Only an int refers to an object, a surface, a particle system or a cutscene, not SignedIntegerType", 1, 18)]
     [InlineData("action A(~int<object> id) : 0;", "The game never reads id, it can't refer to anything", 1, 23)]
     [InlineData("action A(f { ~int<object> id : 16, int rest : 16 }) : 0;", "The game never reads id, it can't refer to anything", 1, 27)]
     [InlineData("action A(int<object id) : 0;", "A reference ends with >, not Identifier", 1, 21)]
@@ -465,8 +467,8 @@ public class AgentLabDefinitionsTests
     [Fact]
     public void ReferencesTheDefinitionsCantHaveHaveNoSpec()
     {
-        Assert.Contains("not object, surface or particle", Assert.Throws<InvalidDataException>(() => new AgentLabReferenceDef { Kind = "objects" }.ToSpec()).Message);
-        Assert.Contains("not object, surface or particle", Assert.Throws<InvalidDataException>(() => new AgentLabReferenceDef { Kind = "behaviour" }.ToSpec()).Message);
+        Assert.Contains("not object, surface, particle or cutscene", Assert.Throws<InvalidDataException>(() => new AgentLabReferenceDef { Kind = "objects" }.ToSpec()).Message);
+        Assert.Contains("not object, surface, particle or cutscene", Assert.Throws<InvalidDataException>(() => new AgentLabReferenceDef { Kind = "behaviour" }.ToSpec()).Message);
         Assert.Contains("compared whole", Assert.Throws<InvalidDataException>(() => new AgentLabReferenceDef { Kind = "particle", Whole = true }.ToSpec()).Message);
         Assert.Equal("Only an object is spawned, not a surface", Assert.Throws<InvalidDataException>(() => new AgentLabReferenceDef { Kind = "surface", Spawns = true }.ToSpec()).Message);
         Assert.Throws<ArgumentException>(() => new AgentLabReferenceSpec(AgentLabReferenceKind.ParticleSystem, spawns: true));

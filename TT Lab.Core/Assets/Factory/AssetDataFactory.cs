@@ -429,6 +429,40 @@ internal static class AssetDataFactory
         return AssetCreationStatus.Success;
     }
 
+    // A cutscene of 5 seconds with a shot behind the queuing instance looking at it, no actors and no music, keeping the lowest number its
+    // version has free (CutsceneNumbers). The game's packages are read-only: a project adds cutscenes in its own package or a mod's
+    public static AssetCreationStatus CreateCutsceneData(IAsset asset)
+    {
+        if (RetailPackages.IsRetail(asset.Package))
+        {
+            Log.WriteLine($"Cutscenes are made in the project's own package or a mod's, {asset.Package?.GetPackageName()} is the game's. Cutscene wasn't created.", Log.LogType.Error);
+            return AssetCreationStatus.Failed;
+        }
+
+        var cutscene = (Cutscenes.Cutscene)asset;
+        cutscene.KeptNumber ??= Cutscenes.CutsceneNumbers.Free(ProjectContext.Current!.VersionOf(asset), cutscene);
+        if (cutscene.KeptNumber == null)
+        {
+            Log.WriteLine($"Every number of the version is a cutscene's: {asset.Name} has none, the build refuses it", Log.LogType.Warning);
+        }
+
+        var shot = new AssetData.Cutscenes.CutsceneShot
+        {
+            Name = "Shot 1",
+            X = AssetData.Cutscenes.CutsceneChannel.Of(0.0f),
+            Y = AssetData.Cutscenes.CutsceneChannel.Of(1.5f),
+            Z = AssetData.Cutscenes.CutsceneChannel.Of(-5.0f),
+            TurnX = AssetData.Cutscenes.CutsceneChannel.Of(0.0f),
+            TurnY = AssetData.Cutscenes.CutsceneChannel.Of(0.0f),
+            TurnZ = AssetData.Cutscenes.CutsceneChannel.Of(0.0f),
+            FieldOfView = AssetData.Cutscenes.CutsceneChannel.Of(AssetData.Cutscenes.CutsceneData.DefaultFieldOfView)
+        };
+        var data = new AssetData.Cutscenes.CutsceneData(asset) { Frames = AssetData.Cutscenes.CutsceneData.FramesPerSecond * 5 };
+        data.Camera.Shots.Add(shot);
+        asset.SetData(data);
+        return AssetCreationStatus.Success;
+    }
+
     public static AssetCreationStatus CreateBehaviourSequenceData(IAsset asset)
     {
         asset.SetData(new BehaviourCommandsSequenceData(asset));

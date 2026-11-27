@@ -44,6 +44,16 @@ internal sealed partial class PcPackager
             }
         }
 
+        // Every part of a cutscene is the cutscene's, found by its number
+        foreach (var (path, (cutscene, number)) in _cutsceneParts)
+        {
+            if (entries.TryGetValue(path, out var part))
+            {
+                part.Uris.TryAdd(cutscene, new SortedSet<string>(StringComparer.Ordinal));
+                part.Ids.Add(number);
+            }
+        }
+
         foreach (var level in _levels.Where(level => levels.ContainsKey(level.Path)))
         {
             foreach (var path in UsedBy(level))

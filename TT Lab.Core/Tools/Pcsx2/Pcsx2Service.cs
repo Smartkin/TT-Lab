@@ -268,7 +268,7 @@ internal sealed class Pcsx2Service : IDisposable
             chunks.AddRange(LoadedChunksOf(_session).Select(path => FindChunk(project, path)).OfType<LevelChunk>());
             BuildChunks(project, chunks.Distinct().ToList());
             var folder = DevFolder(project);
-            changed.AddRange(folder.CopyBuiltFiles(project.GetBuildFilesPath(GamePlatform.PS2)));
+            changed.AddRange(folder.CopyBuiltFiles(project.GetBuildFilesPath(GamePlatform.PS2), GamesOwnFiles(project)));
             // A cutscene built for the first time gives the retail executable the cutscenes' fixes, which boots the game again
             if (!launch.Release.IsDevelopmentBuild && folder.WriteExecutable(launch.Release, project.DiscContentPathPS2!, launch.StartChunk))
             {
@@ -615,7 +615,7 @@ internal sealed class Pcsx2Service : IDisposable
             Log.WriteLine($"Took {extracted} files out of the archive in {archive} into {folder.FolderPath}");
         }
 
-        folder.CopyBuiltFiles(project.GetBuildFilesPath(GamePlatform.PS2));
+        folder.CopyBuiltFiles(project.GetBuildFilesPath(GamePlatform.PS2), GamesOwnFiles(project));
         folder.CopySoundBanks(project.DiscContentPathPS2!);
         // After the files: the retail executable gets the recorded cutscenes' fixes when the folder has cutscenes
         if (release.IsDevelopmentBuild)
@@ -630,6 +630,19 @@ internal sealed class Pcsx2Service : IDisposable
         if (levelSelect != null)
         {
             folder.WriteFile(LevelSelectPath, Encoding.Latin1.GetBytes(levelSelect));
+        }
+    }
+
+    // The files of the game's own archive (the disc folder's, which builds never write), none without one
+    private static HashSet<string> GamesOwnFiles(TT_Lab.Project.Project project)
+    {
+        try
+        {
+            return project.DiscContentPathPS2 is { } disc ? Pcsx2DevFolder.ArchiveFiles(disc) : [];
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException)
+        {
+            return [];
         }
     }
 

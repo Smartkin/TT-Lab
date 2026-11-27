@@ -69,7 +69,11 @@ public enum AgentLabCompletionKind
     /// <summary>
     /// Particle system of the default chunk a command reads the index of
     /// </summary>
-    ParticleSystem
+    ParticleSystem,
+    /// <summary>
+    /// Recorded cutscene QueueObjectVideo queues
+    /// </summary>
+    Cutscene
 }
 
 /// <summary>
@@ -632,6 +636,7 @@ public static class AgentLabCompletion
             AgentLabReferenceKind.Object => AgentLabCompletionKind.Object,
             AgentLabReferenceKind.CollisionSurface => AgentLabCompletionKind.CollisionSurface,
             AgentLabReferenceKind.ParticleSystem => AgentLabCompletionKind.ParticleSystem,
+            AgentLabReferenceKind.Cutscene => AgentLabCompletionKind.Cutscene,
             _ => AgentLabCompletionKind.Behaviour
         };
     }
