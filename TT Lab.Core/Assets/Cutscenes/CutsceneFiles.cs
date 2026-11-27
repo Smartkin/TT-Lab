@@ -78,6 +78,74 @@ internal static class CutsceneFiles
     }
 
     /// <summary>
+    /// Everything that keeps a build from writing the cutscene, as the build and the baker refuse it, the editor's list of why: the version's
+    /// builds taking no cutscenes (<see cref="WhyNoCutscenes"/>, NTSC 1.00), no build writing it, no number left in its version, and what the
+    /// game can't play of it (<see cref="CutsceneBaker.WhyRefused(CutsceneData, IReadOnlyList{LabURI})"/>, of the queuing object's slots given, its own read without them), but for
+    /// an unpacked one still as it was, whose kept parts the build writes whatever a bake would refuse
+    /// </summary>
+    public static IReadOnlyList<string> Refusals(TT_Lab.Project.Project project, Cutscene cutscene, CutsceneData data, IReadOnlyList<LabURI>? slots = null, bool slotsGiven = false)
+    {
+        var refusals = new List<string>();
+        if (WhyNoCutscenes(project, project.VersionOf(cutscene)) is { } none)
+        {
+            refusals.Add(none);
+        }
+        else if (WhyNotBuilt(project, cutscene) is { } notBuilt)
+        {
+            refusals.Add(notBuilt);
+        }
+
+        var number = CutsceneNumbers.NumberOf(cutscene);
+        if (number == null)
+        {
+            refusals.Add($"the {AssetVersions.Describe(project.VersionOf(cutscene))} version has numbers for {TwinCutsceneWord.MostCutscenes} cutscenes, its cutscenes past them can't be queued");
+        }
+
+        if ((number is not { } given || CutsceneBaker.KeptParts(data, given) == null) &&
+            (slotsGiven ? CutsceneBaker.WhyRefused(data, slots) : CutsceneBaker.WhyRefused(data)) is { } unplayable)
+        {
+            refusals.Add(unplayable);
+        }
+
+        return refusals;
+    }
+
+    /// <summary>
+    /// What a cutscene playing once does to its chunk's persistent flags (Q19), none when it does nothing: its queuing instance (the one it's
+    /// previewed at) has a persistent flag in the chunk's saved store (<see cref="PlaysOnceFlags"/>), and the game hands a chunk's flag slots
+    /// out in the order it makes the instances (layout by layout, each in its instances' order), so the instances made after it keeping a
+    /// flag in the saved store get the next slot each and games saved before keep their flags in the old slots (the other store is cleared
+    /// whenever the chunk loads)
+    /// </summary>
+    public static string? FlagSlotWarning(CutsceneData data, string name)
+    {
+        var assets = AssetManager.Get();
+        if (!data.PlaysOnce || data.PreviewInstance == LabURI.Empty || !assets.DoesAssetExist(data.PreviewInstance) ||
+            assets.GetAsset(data.PreviewInstance) is not Instance.ObjectInstance instance || !HasFlag(instance) ||
+            data.PreviewChunk == LabURI.Empty || !assets.DoesAssetExist(data.PreviewChunk) || assets.GetAsset(data.PreviewChunk) is not LevelChunk chunk)
+        {
+            return null;
+        }
+
+        var later = chunk.ChunkResources.Where(assets.DoesAssetExist).Select(assets.GetAsset).OfType<Instance.ObjectInstance>()
+            .Count(other => other != instance && (other.LayoutID > instance.LayoutID || other.LayoutID == instance.LayoutID && other.ID > instance.ID) && HasFlag(other));
+        return later == 0
+            ? null
+            : $"{name} plays once through {instance.Alias}'s persistent flag: {chunk.Alias}'s {later} instances made after it keeping a flag in the saved store get the next slot each, games saved before keep their flags in the old slots";
+
+        static bool HasFlag(IAsset each) => each.GetData<AssetData.Instance.ObjectInstanceData>().StateFlags.HasFlag(PlaysOnceFlags);
+    }
+
+    /// <summary>
+    /// The queuing instance's state bits Plays once gives it: a persistent flag (bit 6, which gets the instance a slot) kept in the chunk's
+    /// saved store (bit 7). The template's IsLoadZoneStateSet reads the saved store only with bit 7 (the decomp's conditionchecks.cpp), the
+    /// cutscene's natural end always writes it (cutsceneplayer.cpp): with bit 6 alone the cutscene played every time. 323 of the 472
+    /// flagged instances of the retail levels have both
+    /// </summary>
+    public const Twinsanity.TwinsanityInterchange.Enumerations.Enums.InstanceState PlaysOnceFlags =
+        Twinsanity.TwinsanityInterchange.Enumerations.Enums.InstanceState.PersistentFlag | Twinsanity.TwinsanityInterchange.Enumerations.Enums.InstanceState.FlagInChunkStore;
+
+    /// <summary>
     /// Writes the version's cutscenes into the build folder and takes the parts nothing writes out of it
     /// </summary>
     /// <exception cref="BuildException">A cutscene the game can't play, or past the numbers a version has, or of a version whose builds
@@ -109,6 +177,20 @@ internal static class CutsceneFiles
                 try
                 {
                     var data = assets.GetAsset(cutscene.URI).GetData<CutsceneData>();
+                    // A warning, nothing the parts are made of
+                    using (assets.Unrecorded())
+                    {
+                        if (FlagSlotWarning(data, cutscene.Name) is { } shifted)
+                        {
+                            Log.WriteLine(shifted, Log.LogType.Warning);
+                        }
+
+                        if (CutsceneTemplate.TimeoutWarning(cutscene, data) is { } cancelled)
+                        {
+                            Log.WriteLine(cancelled, Log.LogType.Warning);
+                        }
+                    }
+
                     // Worked out once a build: the data's hash reads the OGIs its actors are
                     var kept = CutsceneBaker.KeptParts(data, given);
                     var outputs = OutputsOf(folder, data, kept, given);

@@ -13,14 +13,18 @@
         <KeyBinding Command="{Binding SaveCommand}" Gesture="Ctrl+S"/>
         <KeyBinding Command="{Binding CloseCommand}" Gesture="Ctrl+W"/>
     </UserControl.KeyBindings>
-    <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="2*"/>
-            <ColumnDefinition Width="5"/>
-            <ColumnDefinition Width="{Binding ViewportWidth}"/>
-        </Grid.ColumnDefinitions>
-        <ContentControl Grid.Column="0" Content="{Binding Document}"/>
-        <GridSplitter Grid.Column="1" IsVisible="{Binding HasViewport}" ShowsPreview="True"/>
-        <ContentControl Grid.Column="2" IsVisible="{Binding HasViewport}" Content="{Binding Viewport}"/>
-    </Grid>
+    <Panel>
+        <Grid IsVisible="{Binding CutsceneEditor, Converter={x:Static ObjectConverters.IsNull}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*"/>
+                <ColumnDefinition Width="5"/>
+                <ColumnDefinition Width="{Binding ViewportWidth}"/>
+            </Grid.ColumnDefinitions>
+            <ContentControl Grid.Column="0" Content="{Binding PlainDocument}"/>
+            <GridSplitter Grid.Column="1" IsVisible="{Binding HasViewport}" ShowsPreview="True"/>
+            <ContentControl Grid.Column="2" IsVisible="{Binding HasViewport}" Content="{Binding PlainViewport}"/>
+        </Grid>
+        <!-- A cutscene's tab: the inspector of the selection, the viewport over the timeline -->
+        <ContentControl Content="{Binding CutsceneEditor}" IsVisible="{Binding CutsceneEditor, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+    </Panel>
 </UserControl>

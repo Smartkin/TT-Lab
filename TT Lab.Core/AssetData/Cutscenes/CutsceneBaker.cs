@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using GlmSharp;
 using TT_Lab.AssetData.Code;
 using TT_Lab.AssetData.Graphics;
@@ -62,6 +63,79 @@ internal static class CutsceneBaker
     /// <exception cref="InvalidOperationException">What the game can't play, which the message says</exception>
     public static IReadOnlyList<TwinCutscene> Bake(CutsceneData data, Int32 number)
     {
+        Check(data, number);
+        var bodies = Bodies(data, QueuingSlots(data));
+        return Make(data, number, data.Camera.InOrder(), bodies.Select((body, actor) => (actor, body)).ToList(), null);
+    }
+
+    /// <summary>
+    /// Why the build refuses the cutscene, none when it doesn't: what <see cref="Bake"/> would throw, found without baking the actors' joints
+    /// </summary>
+    public static String? WhyRefused(CutsceneData data) => WhyRefused(data, QueuingSlots(data), 0);
+
+    /// <summary>
+    /// Why the build refuses the cutscene of the queuing object's model slots' OGIs given (a copy of them), none without a queuing object
+    /// </summary>
+    public static String? WhyRefused(CutsceneData data, IReadOnlyList<LabURI>? slots) => WhyRefused(data, slots, 0);
+
+    private static String? WhyRefused(CutsceneData data, IReadOnlyList<LabURI>? slots, Int32 number)
+    {
+        try
+        {
+            Check(data, number);
+            Bodies(data, slots);
+            return null;
+        }
+        catch (InvalidOperationException exception)
+        {
+            return exception.Message;
+        }
+    }
+
+    /// <summary>
+    /// What the editor plays of the cutscene: its parts as the build bakes them, but for what the build refuses, which is left out (an actor
+    /// whose OGI can't be had, no camera without shots) or baked as it is (shots too close, a slot that isn't the actor's), and why the
+    /// build refuses it. The data is read as it is, give it a copy the editors don't change meanwhile
+    /// </summary>
+    /// <param name="slots">The queuing object's model slots' OGIs (a copy), none without a queuing object</param>
+    /// <param name="cache">The joints already baked of the same clips, kept across bakes</param>
+    /// <param name="number">The cutscene's number: an unpacked one still as it was plays its kept parts, which the build writes</param>
+    public static CutscenePreviewBake BakeForPreview(CutsceneData data, IReadOnlyList<LabURI>? slots, CutsceneJointCache? cache = null, Int32? number = null)
+    {
+        var shots = data.Camera.InOrder();
+        if (number is { } given && KeptParts(data, given) is { Count: > 0 } kept)
+        {
+            var keptParts = kept.Select(TwinCutscene.FromBytes).ToList();
+            // Unpacking makes an actor of every instance track in its order
+            var tracks = Enumerable.Range(0, Math.Min(keptParts[0].InstanceTracks.Count, data.Actors.Count)).ToList();
+            foreach (var part in keptParts)
+            {
+                part.InstanceTracks = part.InstanceTracks.Take(tracks.Count).ToList();
+            }
+
+            return new CutscenePreviewBake(keptParts, tracks, shots.Take(keptParts[0].Camera.Shots.Count).Select(shot => shot.Shot).ToList(), null);
+        }
+
+        var refusal = WhyRefused(data, slots, 0);
+        var frames = Math.Clamp(data.Frames, 1, CutsceneData.MostFrames - 1);
+        var bodies = new List<(Int32 Actor, ActorBody Body)>();
+        for (var actor = 0; actor < data.Actors.Count && actor < CutsceneData.MostActors; actor++)
+        {
+            if (BodyOf(data, data.Actors[actor], lenient: true) is { } body)
+            {
+                bodies.Add((actor, body));
+            }
+        }
+
+        var played = shots.Where(shot => shot.Start < frames).Take(CutsceneData.MostShots).ToList();
+        var copy = new CutsceneData { Frames = frames };
+        var parts = Make(copy, 0, played, bodies, cache, data);
+        return new CutscenePreviewBake(parts, bodies.Select(entry => entry.Actor).ToList(), played.Select(shot => shot.Shot).ToList(), refusal);
+    }
+
+    // What the build refuses before it looks at the actors
+    private static void Check(CutsceneData data, Int32 number)
+    {
         if (number is < 0 or >= TwinCutsceneWord.MostCutscenes)
         {
             throw new InvalidOperationException($"A cutscene's number is 0 to {TwinCutsceneWord.MostCutscenes - 1}, not {number}");
@@ -94,9 +168,14 @@ internal static class CutsceneBaker
         }
 
         CheckShots(data, shots);
+    }
 
+    // The parts of the bodies' actors (of the data the actors are of, the data baked without it), a camera without shots none
+    private static IReadOnlyList<TwinCutscene> Make(CutsceneData data, Int32 number, IReadOnlyList<(CutsceneShot Shot, Int32 Start)> shots,
+        IReadOnlyList<(Int32 Actor, ActorBody Body)> bodies, CutsceneJointCache? cache, CutsceneData? actorsOf = null)
+    {
+        var actors = (actorsOf ?? data).Actors;
         var frames = data.WrittenFrames;
-        var bodies = Bodies(data);
         var parts = TwinCutscene.PartFramesOf(frames);
         var result = new List<TwinCutscene>(parts.Count);
         var partStart = 0;
@@ -108,11 +187,11 @@ internal static class CutsceneBaker
                 PartFrames = (UInt16)parts[part],
                 Number = (UInt16)number,
                 Part = (UInt16)part,
-                Camera = CameraTrack(shots, frames, partStart, parts[part])
+                Camera = shots.Count == 0 ? new TwinCutsceneCameraTrack() : CameraTrack(shots, frames, partStart, parts[part])
             };
-            for (var actor = 0; actor < data.Actors.Count; actor++)
+            foreach (var (actor, body) in bodies)
             {
-                cutscene.InstanceTracks.Add(InstanceTrack(data.Actors[actor], bodies[actor], frames, partStart, parts[part]));
+                cutscene.InstanceTracks.Add(InstanceTrack(actors[actor], body, frames, partStart, parts[part], cache));
             }
 
             result.Add(cutscene);
@@ -160,9 +239,21 @@ internal static class CutsceneBaker
         return string.IsNullOrEmpty(shot.Name) ? $"Shot {index}" : $"Shot {index} ({shot.Name})";
     }
 
+    // The OGIs of the queuing object's model slots, none without a queuing object
+    private static IReadOnlyList<LabURI>? QueuingSlots(CutsceneData data)
+    {
+        var assets = AssetManager.Get();
+        if (data.QueuingObject == LabURI.Empty || !assets.DoesAssetExist(data.QueuingObject) || assets.GetAsset(data.QueuingObject) is not GameObject queuing)
+        {
+            return null;
+        }
+
+        return ((IAsset)queuing).GetData<GameObjectData>().ModelSlots.Select(slot => slot.Ogi).ToList();
+    }
+
     // Every actor's OGI and clips, refused where the game can't play them: the OGI is the queuing object's in the actor's slot, and the game
     // gives it an animator (more than one joint or an exit point)
-    private static List<ActorBody> Bodies(CutsceneData data)
+    private static List<ActorBody> Bodies(CutsceneData data, IReadOnlyList<LabURI>? slots)
     {
         if (data.Actors.Count == 0)
         {
@@ -170,54 +261,85 @@ internal static class CutsceneBaker
         }
 
         var assets = AssetManager.Get();
-        if (data.QueuingObject == LabURI.Empty || !assets.DoesAssetExist(data.QueuingObject) || assets.GetAsset(data.QueuingObject) is not GameObject queuing)
+        if (slots == null)
         {
             throw new InvalidOperationException("It has actors and no queuing object, whose model slots they're played through");
         }
 
-        var slots = ((IAsset)queuing).GetData<GameObjectData>().ModelSlots;
+        var queuingName = Named(assets, data.QueuingObject);
         var bodies = new List<ActorBody>(data.Actors.Count);
         foreach (var actor in data.Actors)
         {
             var name = ActorName(data, actor);
             if (actor.ModelSlot < 0 || actor.ModelSlot >= slots.Count)
             {
-                throw new InvalidOperationException($"{name} plays model slot {actor.ModelSlot} of {queuing.Name}, which has {slots.Count} model slots");
+                throw new InvalidOperationException($"{name} plays model slot {actor.ModelSlot} of {queuingName}, which has {slots.Count} model slots");
             }
 
             var slot = slots[actor.ModelSlot];
-            if (slot.Ogi == LabURI.Empty)
+            if (slot == LabURI.Empty)
             {
-                throw new InvalidOperationException($"{name} plays model slot {actor.ModelSlot} of {queuing.Name}, which is empty");
+                throw new InvalidOperationException($"{name} plays model slot {actor.ModelSlot} of {queuingName}, which is empty");
             }
 
-            if (actor.Ogi != slot.Ogi)
+            if (actor.Ogi != slot)
             {
-                throw new InvalidOperationException($"{name} is {Named(assets, actor.Ogi)}, model slot {actor.ModelSlot} of {queuing.Name} has {Named(assets, slot.Ogi)}");
+                throw new InvalidOperationException($"{name} is {Named(assets, actor.Ogi)}, model slot {actor.ModelSlot} of {queuingName} has {Named(assets, slot)}");
             }
 
-            var ogi = assets.GetAsset(actor.Ogi).GetData<OGIData>();
-            if (!ogi.GetsAnimator)
-            {
-                throw new InvalidOperationException($"{name}'s {Named(assets, actor.Ogi)} has one joint and no exit points: the game gives it no animator and draws only its rigid models");
-            }
-
-            if (ogi.Joints.Count > MostJoints)
-            {
-                throw new InvalidOperationException($"{name}'s {Named(assets, actor.Ogi)} has {ogi.Joints.Count} joints, a cutscene's joints hold {MostJoints} at most");
-            }
-
-            bodies.Add(BodyOf(ogi, actor.Clips, clip => $"{name} plays animation 0x{clip.Animation:X} of {Named(assets, actor.Ogi)}, which hasn't got it",
-                (clip, what, kept, has) => $"{name}'s clip kept at frame {clip.Start} has {kept} {what}, {Named(assets, actor.Ogi)} has {has}: the game would play it on another skeleton"));
+            bodies.Add(BodyOf(data, actor, lenient: false)!);
         }
 
         return bodies;
     }
 
+    // The actor's OGI and clips, refused where the game can't play them. Lenient (the editor's preview), none for an OGI the game can't play
+    // or that can't be had, and the clips the game couldn't play (an animation the OGI hasn't got, a kept clip of another skeleton) left out
+    private static ActorBody? BodyOf(CutsceneData data, CutsceneActor actor, bool lenient)
+    {
+        var assets = AssetManager.Get();
+        var name = ActorName(data, actor);
+        if (actor.Ogi == LabURI.Empty || !assets.DoesAssetExist(actor.Ogi))
+        {
+            return lenient ? null : throw new InvalidOperationException($"{name} has no OGI");
+        }
+
+        var ogi = assets.GetAsset(actor.Ogi).GetData<OGIData>();
+        if (!ogi.GetsAnimator)
+        {
+            return lenient ? null : throw new InvalidOperationException($"{name}'s {Named(assets, actor.Ogi)} has one joint and no exit points: the game gives it no animator and draws only its rigid models");
+        }
+
+        if (ogi.Joints.Count > MostJoints)
+        {
+            return lenient ? null : throw new InvalidOperationException($"{name}'s {Named(assets, actor.Ogi)} has {ogi.Joints.Count} joints, a cutscene's joints hold {MostJoints} at most");
+        }
+
+        if (!lenient)
+        {
+            return BodyOf(ogi, actor.Clips, clip => $"{name} plays animation 0x{clip.Animation:X} of {Named(assets, actor.Ogi)}, which hasn't got it",
+                (clip, what, kept, has) => $"{name}'s clip kept at frame {clip.Start} has {kept} {what}, {Named(assets, actor.Ogi)} has {has}: the game would play it on another skeleton", actor.Ogi);
+        }
+
+        var playable = actor.Clips.Where(clip =>
+        {
+            try
+            {
+                BodyOf(ogi, [clip], _ => string.Empty);
+                return true;
+            }
+            catch (InvalidOperationException)
+            {
+                return false;
+            }
+        }).ToList();
+        return BodyOf(ogi, playable, _ => string.Empty, null, actor.Ogi);
+    }
+
     // The OGI's body playing the clips, by their starts, and the shapes of its blend skin. A kept clip is of the joints and shapes the disc's
     // model had: the game reads a joint's settings past the track's with no check, so one of another count than the OGI's is refused
     private static ActorBody BodyOf(OGIData ogi, IEnumerable<CutsceneClip> clipsPlayed, Func<CutsceneClip, string> missing,
-        Func<CutsceneClip, string, Int32, Int32, string>? otherSkeleton = null)
+        Func<CutsceneClip, string, Int32, Int32, string>? otherSkeleton = null, LabURI? uri = null)
     {
         var shapes = ShapesOf(ogi);
         var clips = new List<(CutsceneClip Clip, AnimationData Animation)>();
@@ -243,7 +365,7 @@ internal static class CutsceneBaker
             clips.Add((clip, animation));
         }
 
-        return new ActorBody(ogi, clips, shapes);
+        return new ActorBody(uri ?? LabURI.Empty, ogi, clips, shapes);
     }
 
     /// <summary>
@@ -285,20 +407,27 @@ internal static class CutsceneBaker
 
     private static string Named(AssetManager assets, LabURI uri) => assets.DoesAssetExist(uri) ? assets.GetAsset(uri).Name : uri.ToString();
 
-    private static TwinCutsceneInstanceTrack InstanceTrack(CutsceneActor actor, ActorBody body, Int32 frames, Int32 partStart, Int32 partFrames)
+    private static TwinCutsceneInstanceTrack InstanceTrack(CutsceneActor actor, ActorBody body, Int32 frames, Int32 partStart, Int32 partFrames, CutsceneJointCache? cache)
     {
         var rows = Enumerable.Range(partStart, partFrames + 1).Select(frame => ActorValues(actor, frame)).ToList();
-        var shapes = body.Shapes > 0 ? new List<Int16[]>(TwinCutscene.AnimationFrames) : null;
-        var joints = JointsOf(body, frames, partStart, shapes);
+        var (joints, blendShapes) = cache != null ? cache.Of(body.Key, body.Ogi, frames, partStart, () => BodyBlocks(body, frames, partStart)) : BodyBlocks(body, frames, partStart);
         return new TwinCutsceneInstanceTrack
         {
             ModelSlot = (UInt16)actor.ModelSlot,
             Values = TwinCutsceneFloats.OfFrames(rows),
             EndValues = TwinCutsceneFloats.OfFrames([ActorValues(actor, frames - 1)]),
             Joints = joints,
-            BlendShapes = shapes == null ? null : FacialBlock(shapes, body.Shapes),
-            Unused40 = shapes == null ? null : new TwinCutsceneShorts()
+            BlendShapes = blendShapes,
+            Unused40 = blendShapes == null ? null : new TwinCutsceneShorts()
         };
+    }
+
+    // The part's joints and blend shapes of the body
+    private static (TwinCutsceneShorts Joints, TwinCutsceneShorts? BlendShapes) BodyBlocks(ActorBody body, Int32 frames, Int32 partStart)
+    {
+        var shapes = body.Shapes > 0 ? new List<Int16[]>(TwinCutscene.AnimationFrames) : null;
+        var joints = JointsOf(body, frames, partStart, shapes);
+        return (joints, shapes == null ? null : FacialBlock(shapes, body.Shapes));
     }
 
     // x, y, z, the turns about x, y and z in radians and shown above a half
@@ -574,10 +703,17 @@ internal static class CutsceneBaker
     }
 
     // An actor's OGI, its clips by their starts and the shapes of its blend skin, 0 without one
-    private sealed class ActorBody(OGIData ogi, List<(CutsceneClip Clip, AnimationData Animation)> clips, Int32 shapes)
+    private sealed class ActorBody(LabURI uri, OGIData ogi, List<(CutsceneClip Clip, AnimationData Animation)> clips, Int32 shapes)
     {
+        public LabURI Uri { get; } = uri;
         public OGIData Ogi { get; } = ogi;
         public Int32 Shapes { get; } = shapes;
+
+        // What the body's joints are made of: its OGI, its clips and the animations they play
+        public String Key => String.Join(";", clips.Select(entry =>
+            $"{entry.Clip.Animation:X}:{entry.Clip.Start}:{entry.Clip.Length}:{entry.Clip.TrimStart}:{entry.Clip.TrimEnd}:{entry.Animation.TotalFrames}:{entry.Animation.DefaultFPS}:" +
+            (entry.Clip.Kept is { } kept ? Convert.ToHexString(SHA256.HashData(kept)) : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(entry.Animation).ToString()))) +
+            $"|{Uri}|{Shapes}|{Ogi.Joints.Count}";
 
         // The clips playing at the frame crossfaded in their starts' order, each fading in over its overlap with the ones before it; where none
         // plays, the last pose one played (the first clip's first one before any did), the rest pose without clips
@@ -675,3 +811,58 @@ internal static class CutsceneBaker
         }
     }
 }
+
+/// <summary>
+/// What the editor plays of a cutscene (<see cref="CutsceneBaker.BakeForPreview"/>): the parts, the actor each instance track is of, the shots in
+/// the camera track's order, and why the build refuses it
+/// </summary>
+internal sealed record CutscenePreviewBake(IReadOnlyList<TwinCutscene> Parts, IReadOnlyList<Int32> TrackActors, IReadOnlyList<CutsceneShot> Shots, String? Refusal);
+
+/// <summary>
+/// The joints and blend shapes the preview baked of an actor's clips in a part, kept while the same clips play the same OGI's animations
+/// there: moving a key bakes only the values again
+/// </summary>
+internal sealed class CutsceneJointCache
+{
+    private const Int32 MostEntries = 1024;
+    private readonly Dictionary<String, (OGIData Ogi, TwinCutsceneShorts Joints, TwinCutsceneShorts? BlendShapes)> _entries = new();
+    private readonly object _lock = new();
+
+    public Int32 Count
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _entries.Count;
+            }
+        }
+    }
+
+    internal (TwinCutsceneShorts Joints, TwinCutsceneShorts? BlendShapes) Of(String body, OGIData ogi, Int32 frames, Int32 partStart,
+        Func<(TwinCutsceneShorts Joints, TwinCutsceneShorts? BlendShapes)> bake)
+    {
+        var key = $"{body}|{frames}|{partStart}";
+        lock (_lock)
+        {
+            if (_entries.TryGetValue(key, out var entry) && ReferenceEquals(entry.Ogi, ogi))
+            {
+                return (entry.Joints, entry.BlendShapes);
+            }
+        }
+
+        var baked = bake();
+        lock (_lock)
+        {
+            if (_entries.Count >= MostEntries)
+            {
+                _entries.Clear();
+            }
+
+            _entries[key] = (ogi, baked.Joints, baked.BlendShapes);
+        }
+
+        return baked;
+    }
+}
+

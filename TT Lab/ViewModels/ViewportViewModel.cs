@@ -154,6 +154,8 @@ internal partial class ViewportViewModel : ReactiveObject
     private Renderer? _renderer;
 
     private bool _isChunkViewport = false;
+    // A chunk's scene or a cutscene's: the camera flies and the gizmo edits, the chunk's tools are the chunk's alone
+    private bool _isSceneViewport;
     private bool _isOgiViewer;
     private bool _showsSkeletons;
     private bool _cullsLods;
@@ -275,6 +277,8 @@ internal partial class ViewportViewModel : ReactiveObject
     public bool IsWorldSpace => TransformSpace == TransformLocality.WORLD;
     public string TransformSpaceName => IsWorldSpace ? "World" : "Local";
     public bool IsChunkViewport => _isChunkViewport;
+    public bool IsSceneViewport => _isSceneViewport;
+    public bool IsCutsceneViewport => _isSceneViewport && !_isChunkViewport;
     public SnapStep TranslationSnap { get; }
     public SnapStep RotationSnap { get; }
     public SnapStep ScaleSnap { get; }
@@ -291,7 +295,10 @@ internal partial class ViewportViewModel : ReactiveObject
     {
         _document = document;
         _isChunkViewport = document.DocumentModel is LevelChunk;
+        _isSceneViewport = _isChunkViewport || document.DocumentModel is TT_Lab.Assets.Cutscenes.Cutscene;
         this.RaisePropertyChanged(nameof(IsChunkViewport));
+        this.RaisePropertyChanged(nameof(IsSceneViewport));
+        this.RaisePropertyChanged(nameof(IsCutsceneViewport));
         // A chunk's scene would draw every instance's skeleton, only the models' own viewers take the preference
         _isOgiViewer = document.DocumentModel is TT_Lab.Assets.Code.OGI;
         if (_isOgiViewer)
@@ -516,7 +523,7 @@ internal partial class ViewportViewModel : ReactiveObject
 
     private void OnMouseDown(IMouse mouse, MouseButton button)
     {
-        if (_editingContext == null || _scene == null || !_isChunkViewport)
+        if (_editingContext == null || _scene == null || !_isSceneViewport)
         {
             return;
         }
@@ -1196,7 +1203,7 @@ internal partial class ViewportViewModel : ReactiveObject
     /// <summary>
     /// Where a chunk's camera is, a single asset's viewer frames what it shows again
     /// </summary>
-    internal mat4? CurrentView => _isChunkViewport && _renderInit ? _scene?.Camera.LocalTransform : null;
+    internal mat4? CurrentView => _isSceneViewport && _renderInit ? _scene?.Camera.LocalTransform : null;
 
     internal void KeepView(mat4 view) => _keptView = view;
 
@@ -1213,11 +1220,11 @@ internal partial class ViewportViewModel : ReactiveObject
         _renderer.RegisterForRendering(_scene!, true);
         _renderer.RegisterForUpdating(_scene!);
 
-        if (_isChunkViewport && _keptView is { } view)
+        if (_isSceneViewport && _keptView is { } view)
         {
             _scene!.Camera.LocalTransform = view;
         }
-        else if (_isChunkViewport)
+        else if (_isSceneViewport)
         {
             var camForward = -_scene!.Camera.GetForward();
             _scene.Camera.Translate(camForward * -5);
@@ -1229,6 +1236,7 @@ internal partial class ViewportViewModel : ReactiveObject
 
         CanRender = true;
         this.RaisePropertyChanged(nameof(CanRender));
+        TellSceneReady();
 
         // What got inspected before the scene had its objects (a chunk made again keeps what it inspected) gets selected now, then what the
         // building read of data replaced meanwhile is made again, reselected
@@ -1354,6 +1362,12 @@ internal partial class ViewportViewModel : ReactiveObject
 
         foreach (var viewportObject in _viewportObjects)
         {
+            // What an editor of its own keeps up to date (a cutscene's actors and camera)
+            if (viewportObject.IsKeptByItsEditor)
+            {
+                continue;
+            }
+
             // Links to other resources have their whole data below them, pointing one to another resource replaces it
             if (viewportObject.Property == change.Node || replaced != null && IsWithin(changed, viewportObject.Property))
             {
@@ -1925,7 +1939,7 @@ internal partial class ViewportViewModel : ReactiveObject
 
     private void OnMouseScroll(IMouse mouse, ScrollWheel wheel)
     {
-        if (_isChunkViewport || _scene == null || !_renderInit || wheel.Y == 0)
+        if (_isSceneViewport || _scene == null || !_renderInit || wheel.Y == 0)
         {
             return;
         }
@@ -1935,7 +1949,7 @@ internal partial class ViewportViewModel : ReactiveObject
 
     private void DrawFloorGrid(PrimitiveRenderer renderer, FrameCamera camera)
     {
-        if (!_isChunkViewport && _renderInit)
+        if (!_isSceneViewport && _renderInit)
         {
             _floorGrid.Draw(renderer, camera);
         }
@@ -2004,7 +2018,7 @@ internal partial class ViewportViewModel : ReactiveObject
             return;
         }
 
-        var selectionInfo = !_isChunkViewport ? string.Empty
+        var selectionInfo = !_isSceneViewport ? string.Empty
             : _editingContext?.SelectionCount > 1 ? $"{_editingContext.SelectionCount} selected, {_editingContext.SelectedRenderable?.Describe()}"
             : _editingContext?.SelectedRenderable is { IsSelected: true } selected ? selected.Describe() : string.Empty;
         if (selectionInfo != SelectionInfo)
@@ -2021,9 +2035,15 @@ internal partial class ViewportViewModel : ReactiveObject
         var camForward = -_scene.Camera.GetForward();
         var camLeft = -_scene.Camera.GetLeft();
         var fast = _keyboard.IsKeyPressed(Key.ShiftLeft) || _keyboard.IsKeyPressed(Key.ShiftRight);
-        if (!_isChunkViewport)
+        if (!_isSceneViewport)
         {
             MoveOrbitCamera(camLeft, (float)delta * (fast ? 3.0f : 1.0f));
+            return;
+        }
+
+        // Looking through a cutscene's camera, the camera is the shot's
+        if (ApplyLookThrough())
+        {
             return;
         }
 
@@ -2081,7 +2101,13 @@ internal partial class ViewportViewModel : ReactiveObject
 
     private void KeyboardOnKeyDown(IKeyboard keyboard, Key key, int scanCode)
     {
-        if (_scene == null || _editingContext == null || !_isChunkViewport)
+        if (_scene == null || _editingContext == null || !_isSceneViewport)
+        {
+            return;
+        }
+
+        // A cutscene's objects are no resources: the tools and deselecting are all it has of the scene's keys
+        if (!_isChunkViewport && (IsControlPressed() || key == Key.Delete))
         {
             return;
         }
@@ -2238,7 +2264,13 @@ internal partial class ViewportViewModel : ReactiveObject
         if (mouse.IsButtonPressed(MouseButton.Right))
         {
             var delta = (_prevMousePosition - mousePos).FromSystem() * 0.2f;
-            if (!_isChunkViewport)
+            if (_lookThrough != null)
+            {
+                _prevMousePosition = mousePos;
+                return;
+            }
+
+            if (!_isSceneViewport)
             {
                 if (_scene != null && _renderInit)
                 {
@@ -2252,7 +2284,7 @@ internal partial class ViewportViewModel : ReactiveObject
             var camera = _scene!.Camera;
             camera.LocalTransform = FlyCamera.Look(camera.LocalTransform, glm.Radians(-delta.x), 0.05f * delta.y);
         }
-        else if (!mouse.IsButtonPressed(MouseButton.Left) && _scene != null && _isChunkViewport)
+        else if (!mouse.IsButtonPressed(MouseButton.Left) && _scene != null && _isSceneViewport)
         {
             _editingContext?.UpdateGizmoHover(_scene.Camera.GetFrameCamera(), new vec2(mousePos.X, mousePos.Y));
         }

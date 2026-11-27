@@ -19,7 +19,8 @@ internal partial class ViewportViewModel
 
     private void BeginDragStep()
     {
-        var name = SelectedObject == _trianglePivot && _selectedTriangles.Length > 0 ? (_selectedTriangles.Length > 1 ? $"{_selectedTriangles.Length} collision triangles" : "a collision triangle")
+        var name = SelectedObject?.StepName is { } stepName ? stepName
+            : SelectedObject == _trianglePivot && _selectedTriangles.Length > 0 ? (_selectedTriangles.Length > 1 ? $"{_selectedTriangles.Length} collision triangles" : "a collision triangle")
             : SelectedObject?.DuplicatedElement?.GetValue() is AssetData.Instance.Scenery.SceneryPlacement ? (SelectionCount > 1 ? $"{SelectionCount} meshes" : "a mesh")
             : (SelectedObject?.Property.Find("[data]")?.GetValue() as IAsset)?.Alias ?? SelectedObject?.DocumentName ?? "the selection";
         var verb = ActiveTool switch

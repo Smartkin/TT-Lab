@@ -146,6 +146,11 @@ internal static class LinkedDocuments
 
     private static TabbedEditorViewModel? TabOf(IAsset asset) => Tabs().FirstOrDefault(tab => tab.EditableResource == asset.URI);
 
+    /// <summary>
+    /// Whether a tab of the asset is open, loaded or loading
+    /// </summary>
+    public static bool IsInTab(IAsset asset) => TabOf(asset) != null;
+
     private static IEnumerable<TabbedEditorViewModel> TabsShowing(IAsset asset)
     {
         var chunk = LevelChunk.Owning(asset);

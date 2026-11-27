@@ -127,6 +127,7 @@ public static class AssetCreationEntries
         Register(AssetCreationPlace.Normal, "Behaviour", typeof(BehaviourGraph), creation => AssetDataFactory.CreateBehaviourData(creation.Asset));
         Register(AssetCreationPlace.Normal, "Sound Effect", typeof(SoundEffect), CreateSoundEffectAsync);
         Register(AssetCreationPlace.Normal, "Skydome", typeof(Skydome), creation => AssetDataFactory.CreateSkydomeData(creation.Asset));
+        Register(AssetCreationPlace.Normal, "Cutscene", typeof(TT_Lab.Assets.Cutscenes.Cutscene), TT_Lab.ViewModels.Editors.Cutscenes.CutsceneQueuing.CreateCutsceneAsync);
         // The scene's menu has them in their viewport order: object instances, positions, triggers, cameras, AI positions, AI paths and paths.
         // It makes object instances of the chunk's default object, AI paths between two AI positions and paths of four points its own way
         // (ViewportViewModel.CreateResource)

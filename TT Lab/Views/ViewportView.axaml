@@ -44,9 +44,9 @@
         </Style>
     </UserControl.Styles>
     <DockPanel>
-        <Border x:Name="Toolbar" DockPanel.Dock="Top" IsVisible="{Binding IsChunkViewport}" Background="#FF26262A" BorderBrush="#FF3F3F46" BorderThickness="0,0,0,1" Padding="4,2">
+        <Border x:Name="Toolbar" DockPanel.Dock="Top" IsVisible="{Binding IsSceneViewport}" Background="#FF26262A" BorderBrush="#FF3F3F46" BorderThickness="0,0,0,1" Padding="4,2">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Classes="tool">
+                <Button DockPanel.Dock="Right" Classes="tool" IsVisible="{Binding IsChunkViewport}">
                     <ToolTip.Tip>
                         <StackPanel Spacing="2">
                             <TextBlock FontWeight="Bold" Text="Viewport controls"/>
@@ -64,7 +64,7 @@
                     <TextBlock Text="?" FontWeight="Bold"/>
                 </Button>
                 <!-- Playing the chunk in PCSX2, what it uses is in Preferences > Direct Game Launch -->
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" IsVisible="{Binding IsChunkViewport}">
                     <Button x:Name="EditSceneryInBlender" Classes="tool" Command="{Binding EditSceneryInBlenderCommand}" IsVisible="{Binding HasSceneryToEdit}"
                             ToolTip.Tip="Edit the scenery in Blender: its blend file opens in Blender (a new one or an existing one the first time), linked to TT Lab, saving it writes the scenery as a step of this scene">
                         <Button.ContextFlyout>
@@ -102,6 +102,7 @@
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="2">
                     <!-- What the viewport edits: instances, or the scenery's meshes and collision -->
+                    <StackPanel Orientation="Horizontal" Spacing="2" IsVisible="{Binding IsChunkViewport}">
                     <Button x:Name="InstancesMode" Classes="tool" Classes.active="{Binding IsInstanceMode}" Command="{Binding SetEditModeCommand}"
                             CommandParameter="{x:Static interfaces:ViewportEditMode.Instances}" ToolTip.Tip="Edit the chunk's instances and the parts of its resources">
                         <TextBlock Text="Instances"/>
@@ -111,6 +112,7 @@
                         <TextBlock Text="Scenery"/>
                     </Button>
                     <Border Classes="separator"/>
+                    </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="2" IsVisible="{Binding IsSceneryMode}">
                         <Button x:Name="EditMeshes" Classes="tool" Classes.active="{Binding IsEditingMeshes}" Command="{Binding EditMeshesCommand}"
                                 ToolTip.Tip="Pick the scenery's placed meshes, move, turn, scale, duplicate and delete them, make placeholders and collision of them">
@@ -213,7 +215,7 @@
                             </Flyout>
                         </Button.Flyout>
                     </Button>
-                    <Button x:Name="LodCulling" Classes="tool" Classes.active="{Binding CullsLods}" Command="{Binding ToggleLodCullingCommand}"
+                    <Button x:Name="LodCulling" Classes="tool" IsVisible="{Binding IsChunkViewport}" Classes.active="{Binding CullsLods}" Command="{Binding ToggleLodCullingCommand}"
                             ToolTip.Tip="Leave out the scenery's levels of detail farther away than the game draws them, like the game does. They switch to their simpler meshes with the distance either way">
                         <PathIcon Data="M1,7 L9,7 L9,17 L1,17 Z M11,9 L17,9 L17,15 L11,15 Z M19,10.5 L23,10.5 L23,13.5 L19,13.5 Z"/>
                     </Button>
@@ -222,6 +224,8 @@
         </Border>
         <Grid Margin="5">
             <controls:Viewport x:Name="ViewportControl" Host="{Binding Host}"/>
+            <!-- Looking through a cutscene's camera, what's outside the game's 4:3 frame is dimmed -->
+            <controls:GameFrameMask Frame="{Binding GameFrame}" IsHitTestVisible="False"/>
             <!-- Dragging on the scene selects everything within the rectangle -->
             <Canvas IsHitTestVisible="False" IsVisible="{Binding IsRubberBanding}">
                 <Border Canvas.Left="{Binding RubberBand.X}" Canvas.Top="{Binding RubberBand.Y}" Width="{Binding RubberBand.Width}" Height="{Binding RubberBand.Height}"

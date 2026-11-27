@@ -111,9 +111,14 @@ internal class OGI : Renderable, IPrimitiveRenderable, ILightAnchor
         }
 
         jointNode.SetPose(position, rotation, scale);
-        skinBuffer?.SetBoneMatrix(jointIndex, defaultSkeleton.Bones[jointIndex].GetBoneMatrix());
-        blendSkinBuffer?.SetBoneMatrix(jointIndex, defaultSkeleton.Bones[jointIndex].GetBoneMatrix());
+        var boneMatrix = ModelBoneMatrix(defaultSkeleton.Bones[jointIndex]);
+        skinBuffer?.SetBoneMatrix(jointIndex, boneMatrix);
+        blendSkinBuffer?.SetBoneMatrix(jointIndex, boneMatrix);
     }
+
+    // The skins are drawn with the model's matrix after their bones': a bone's matrix is of the model's space, else a model placed anywhere but
+    // the origin (a cutscene's actor) was drawn placed twice
+    private mat4 ModelBoneMatrix(TwinBone bone) => WorldTransform.Inverse * bone.GetBoneMatrix();
 
     public void SetInheritScaleForJoint(int jointIndex, bool inherit)
     {
@@ -132,8 +137,9 @@ internal class OGI : Renderable, IPrimitiveRenderable, ILightAnchor
 
         foreach (var (jointIndex, bone) in defaultSkeleton.Bones)
         {
-            skinBuffer?.SetBoneMatrix(jointIndex, bone.GetBoneMatrix());
-            blendSkinBuffer?.SetBoneMatrix(jointIndex, bone.GetBoneMatrix());
+            var boneMatrix = ModelBoneMatrix(bone);
+            skinBuffer?.SetBoneMatrix(jointIndex, boneMatrix);
+            blendSkinBuffer?.SetBoneMatrix(jointIndex, boneMatrix);
         }
 
         blendSkinBuffer?.ResetShapeWeights();
