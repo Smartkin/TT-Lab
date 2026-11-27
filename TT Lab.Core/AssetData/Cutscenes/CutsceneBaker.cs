@@ -219,20 +219,55 @@ internal static class CutsceneBaker
                 throw new InvalidOperationException($"{name}'s {Named(assets, actor.Ogi)} has {ogi.Joints.Count} joints, a cutscene's joints hold {MostJoints} at most");
             }
 
-            var clips = new List<(CutsceneClip Clip, AnimationData Animation)>();
-            foreach (var clip in actor.Clips.Where(clip => clip.Length > 0).OrderBy(clip => clip.Start))
-            {
-                var animation = clip.KeptAnimation() ?? ogi.Animations.FirstOrDefault(candidate => candidate.ID == clip.Animation)
-                    ?? throw new InvalidOperationException($"{name} plays animation 0x{clip.Animation:X} of {Named(assets, actor.Ogi)}, which hasn't got it");
-                clips.Add((clip, animation));
-            }
-
-            var shapes = ogi.BlendSkin == LabURI.Empty ? 0 : Math.Clamp(assets.GetAssetData<BlendSkinData>(ogi.BlendSkin).BlendsAmount, 0, MostShapes);
-            bodies.Add(new ActorBody(ogi, clips, shapes));
+            bodies.Add(BodyOf(ogi, actor.Clips, clip => $"{name} plays animation 0x{clip.Animation:X} of {Named(assets, actor.Ogi)}, which hasn't got it"));
         }
 
         return bodies;
     }
+
+    // The OGI's body playing the clips, by their starts, and the shapes of its blend skin
+    private static ActorBody BodyOf(OGIData ogi, IEnumerable<CutsceneClip> clipsPlayed, Func<CutsceneClip, string> missing)
+    {
+        var clips = new List<(CutsceneClip Clip, AnimationData Animation)>();
+        foreach (var clip in clipsPlayed.Where(clip => clip.Length > 0).OrderBy(clip => clip.Start))
+        {
+            var animation = clip.KeptAnimation() ?? ogi.Animations.FirstOrDefault(candidate => candidate.ID == clip.Animation) ?? throw new InvalidOperationException(missing(clip));
+            clips.Add((clip, animation));
+        }
+
+        return new ActorBody(ogi, clips, ShapesOf(ogi));
+    }
+
+    /// <summary>
+    /// The blend shapes an actor of the OGI has in the game's files: its blend skin's, none without one
+    /// </summary>
+    public static Int32 ShapesOf(OGIData ogi)
+    {
+        return ogi.BlendSkin == LabURI.Empty ? 0 : Math.Clamp(AssetManager.Get().GetAssetData<BlendSkinData>(ogi.BlendSkin).BlendsAmount, 0, MostShapes);
+    }
+
+    /// <summary>
+    /// The joints and blend shapes (none for an OGI without a blend skin) of every part of a cutscene of the written frames an actor of the OGI
+    /// playing the clips has, a part at a time: what <see cref="Bake"/> writes of its body
+    /// </summary>
+    public static IEnumerable<(TwinCutsceneShorts Joints, TwinCutsceneShorts? BlendShapes)> BodyParts(OGIData ogi, IReadOnlyList<CutsceneClip> clips, Int32 writtenFrames)
+    {
+        var body = BodyOf(ogi, clips, clip => $"The OGI hasn't got animation 0x{clip.Animation:X}");
+        var partStart = 0;
+        foreach (var partFrames in TwinCutscene.PartFramesOf(writtenFrames))
+        {
+            var shapes = body.Shapes > 0 ? new List<Int16[]>(TwinCutscene.AnimationFrames) : null;
+            var joints = JointsOf(body, writtenFrames, partStart, shapes);
+            yield return (joints, shapes == null ? null : FacialBlock(shapes, body.Shapes));
+            partStart += partFrames;
+        }
+    }
+
+    /// <summary>
+    /// The rate a kept clip (<see cref="CutsceneClip.Kept"/>, a part's joints of an unpacked cutscene) plays its frames at: the game's own
+    /// part's, 150 frames over its 149 steps of 150 frames of the timeline, so a kept clip at a part's start bakes into what it was
+    /// </summary>
+    public const Double KeptFramesPerSecond = (Double)CutsceneData.FramesPerSecond * (TwinCutscene.AnimationFrames - 1) / TwinCutscene.AnimationFrames;
 
     private static string ActorName(CutsceneData data, CutsceneActor actor)
     {
@@ -269,7 +304,7 @@ internal static class CutsceneBaker
         ];
     }
 
-    private static Single Radians(Single degrees) => degrees * MathF.PI / 180;
+    internal static Single Radians(Single degrees) => degrees * MathF.PI / 180;
 
     // Every shot's values over the part where it can be on (the frame before its cut too: the game takes the next shot as soon as the cuts it
     // blends go above 0), one row of its first values where it can't; the cuts 4096 at every shot's first frame but the first one's
@@ -566,14 +601,14 @@ internal static class CutsceneBaker
         }
 
         // The clip at a frame of the timeline: the animation's frame it's on at its rate, trimmed, looping while the clip plays on past its
-        // trimmed end (the last frame blending into the first), holding the last frame on its last cycle
+        // trimmed end (the last frame blending into the first), holding the last frame on its last cycle; a kept clip at the game's part rate
         private FrameSample Sample((CutsceneClip Clip, AnimationData Animation) entry, Double frame)
         {
             var (clip, animation) = entry;
             var total = Math.Max((Int32)animation.TotalFrames, 1);
             var first = Math.Clamp(clip.TrimStart, 0, total - 1);
             var span = Math.Clamp(total - first - Math.Max(clip.TrimEnd, 0), 1, total - first);
-            var fps = animation.DefaultFPS == 0 ? CutsceneData.FramesPerSecond : animation.DefaultFPS;
+            Double fps = clip.Kept != null ? KeptFramesPerSecond : animation.DefaultFPS == 0 ? CutsceneData.FramesPerSecond : animation.DefaultFPS;
             var position = (frame - clip.Start) * fps / CutsceneData.FramesPerSecond;
             var length = (Double)clip.Length * fps / CutsceneData.FramesPerSecond;
             // A sample on one of the animation's frames is that frame (exact copies), whatever the doubles' rounding made of it
