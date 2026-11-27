@@ -88,7 +88,7 @@ internal sealed class CutsceneData : AbstractAssetData
     public CutsceneMusic Music { get; set; } = new();
 
     [JsonProperty(Required = Required.Always)]
-    [Editable(Caption = "Plays once", Hint = "The queuing instance remembers the cutscene played to its end (its persistent flag) and its script doesn't play it again; stopped, the player dying or restarting at a checkpoint, it plays again")]
+    [Editable(Caption = "Plays once", Hint = "The queuing instance remembers the cutscene played to its end (its persistent flag) and its script doesn't play it again until a new game. Restarting from a checkpoint while it plays skips it too: the game doesn't start the flagged instance's script again")]
     public Boolean PlaysOnce { get; set; }
 
     [JsonProperty(Required = Required.Always)]

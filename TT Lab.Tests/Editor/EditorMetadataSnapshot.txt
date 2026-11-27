@@ -60,7 +60,7 @@ TT_Lab.AssetData.Cutscenes.CutsceneData.QueuingObject editable desc=- orientatio
 TT_Lab.AssetData.Cutscenes.CutsceneData.PreviewChunk editable desc=- orientation=Left caption="Preview chunk" hint=292c0e62 depth=1 params={URI_LINK_FIELD_BROWSE_INCLUDE_EMPTY=true, URI_LINK_FIELD_BROWSE_TYPE_NAME=LevelChunk}
 TT_Lab.AssetData.Cutscenes.CutsceneData.PreviewInstance editable desc=- orientation=Left caption="Preview instance" hint=7810b8ab params={URI_LINK_FIELD_BROWSE_INCLUDE_EMPTY=true, URI_LINK_FIELD_BROWSE_TYPE_NAME=ObjectInstance} reactors={PlaysOnce:[PlaysOnceChange]}
 TT_Lab.AssetData.Cutscenes.CutsceneData.Music editable desc=- orientation=Left hint=3436be89
-TT_Lab.AssetData.Cutscenes.CutsceneData.PlaysOnce editable desc=- orientation=Left caption="Plays once" hint=ce75b32d
+TT_Lab.AssetData.Cutscenes.CutsceneData.PlaysOnce editable desc=- orientation=Left caption="Plays once" hint=ae919997
 TT_Lab.AssetData.Cutscenes.CutsceneData.Actors editable desc=- orientation=Left hint=8a996689 elements params={DOCUMENT_COLLECTION_MAX_COUNT=Int32:32} reactors={QueuingObject:[QueuingObjectChange]}
 TT_Lab.AssetData.Cutscenes.CutsceneData.Camera editable desc=- orientation=Left
 TT_Lab.AssetData.Cutscenes.CutsceneKey (type) desc=- orientation=Left
