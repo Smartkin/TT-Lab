@@ -454,6 +454,35 @@ public sealed class CutsceneEditorTests : IDisposable
         editor.Dispose();
     }
 
+    // Plays once ticked after the queuing instance was placed gives it its flags in the cutscene's step, and saving the cutscene leaves the
+    // instance to its chunk's scene, whose placement isn't saved yet: it wrote the instance into the chunk's file
+    [AvaloniaFact]
+    public async Task SavingTheCutsceneLeavesItsUnsavedQueuingInstanceToTheChunk()
+    {
+        var chunk = CreateChunk("beach");
+        Data.PreviewChunk = chunk.URI;
+        var (document, editor) = Open();
+        CutsceneDialogues.Ask = (_, _, _) => Task.FromResult<int?>(1);
+        CutsceneDialogues.OpenChunk = _ => Task.CompletedTask;
+        await CutsceneQueuing.PlaceInstanceAsync(editor);
+        var instance = (SerializableAsset)AssetManager.Get().GetAsset(Data.PreviewInstance);
+        var scene = LinkedDocuments.Find(chunk)!.Document;
+
+        document.PropertyGraph.Find("Root.AssetData.PlaysOnce")!.SetValue(true);
+        Dispatcher.UIThread.RunJobs();
+        document.Save();
+
+        Assert.Equal(CutsceneFiles.PlaysOnceFlags, ((IAsset)instance).GetData<ObjectInstanceData>().StateFlags & CutsceneFiles.PlaysOnceFlags);
+        Assert.True(instance.IsUnsaved);
+        Assert.False(AssetFiles.HasMetadata(instance));
+        Assert.True(scene.IsDirty);
+        scene.Save();
+        Assert.False(instance.IsUnsaved);
+        Assert.True(AssetFiles.HasMetadata(instance));
+        editor.Dispose();
+        LinkedDocuments.Forget(chunk.URI);
+    }
+
     // Actors added before the cutscene has a queuing object have no slot; given one, it gets their models in its slots and they their slots,
     // in the step giving it
     [AvaloniaFact]
