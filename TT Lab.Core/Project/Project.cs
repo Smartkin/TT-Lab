@@ -792,7 +792,8 @@ public partial class Project : IProject
             return;
         }
 
-        UnpackAssets(GamePlatform.Xbox, GetXboxDiscFiles(DiscContentPathXbox), GlobalPackageXbox, XboxPackage, gate);
+        // The cutscenes are loose in a folder of their own, which the PS2 version's archive has like any other
+        UnpackAssets(GamePlatform.Xbox, [..GetXboxDiscFiles(DiscContentPathXbox), ..CutsceneResolver.LooseParts(DiscContentPathXbox)], GlobalPackageXbox, XboxPackage, gate);
     }
 
     /// <summary>
@@ -869,6 +870,12 @@ public partial class Project : IProject
 
         Log.WriteLine("Reading chunks...");
         var chunks = new ChunkReader(platform, files.Where(file => IsChunkPath(file.Path, resourceExtension, sceneryExtension)).ToList(), gate);
+        // Read through the gate when they're needed, never held
+        var cutscenes = new CutsceneResolver(gate);
+        foreach (var part in files.Where(file => CutsceneResolver.IsPart(file.Path, out _, out _)))
+        {
+            cutscenes.AddPart(part.Path, part.Read);
+        }
 
         var gameObjectResolver = new GameObjectResolver(scripts);
         var behaviourResolver = new BehaviourResolver(scripts);
@@ -1010,6 +1017,10 @@ public partial class Project : IProject
             }
 
             ResolverManager.PerformResolve(isDefault ? globalPackage : platformPackage, pathLow[..^4], chunk, assetResolver!);
+            if (isRm)
+            {
+                cutscenes.AddScripts(pathLow[..^4], chunk, gameObjectResolver, isDefault);
+            }
 
             // For default, we just gonna dump everything instantly because it can't cross-reference resources
             if (isDefault)
@@ -1033,7 +1044,12 @@ public partial class Project : IProject
         behaviourSequenceResolver.FinalizeResolve();
         behaviourResolver.FinalizeResolve();
         gameObjectResolver.FinalizeResolve();
-        
+        // In the scripts' scope before they're decompiled: they name the cutscenes they queue
+        foreach (var cutscene in cutscenes.MakeAssets(globalPackage, platformPackage))
+        {
+            assets.Add(cutscene.URI, cutscene);
+        }
+
         AssetManager.AddAllAssets(assets);
         
         ResolverManager.Stop();

@@ -24,6 +24,12 @@ internal sealed class Cutscene : SerializableAsset
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
     public Int32? KeptNumber { get; set; }
 
+    /// <summary>
+    /// What the disc has of a cutscene being unpacked, until it's written: it's made of the OGIs and objects its version's other assets became
+    /// once they're written and merged (<see cref="AssetData.Cutscenes.CutsceneUnpacking"/>)
+    /// </summary>
+    internal AssetResolvers.UnpackedCutscene? Unpacked { get; set; }
+
     public Cutscene()
     {
         Raw = false;

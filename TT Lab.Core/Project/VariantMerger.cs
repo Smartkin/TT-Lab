@@ -33,6 +33,11 @@ internal sealed class VariantMerger(AssetManager assetManager, string assetsPath
 
     private readonly Dictionary<LabURI, LabURI> _merged = new();
 
+    /// <summary>
+    /// The variants merged into their assets, each with the asset it became: what was found as a variant before the merge is the asset now
+    /// </summary>
+    public IReadOnlyDictionary<LabURI, LabURI> Merged => _merged;
+
     public int Merge()
     {
         var chunks = assetManager.GetAllAssetsOf<LevelChunk>().Where(chunk => !string.IsNullOrEmpty(chunk.AdditionalPath))

@@ -109,7 +109,9 @@ internal static class CutsceneFiles
                 try
                 {
                     var data = assets.GetAsset(cutscene.URI).GetData<CutsceneData>();
-                    var outputs = OutputsOf(folder, data, given);
+                    // Worked out once a build: the data's hash reads the OGIs its actors are
+                    var kept = CutsceneBaker.KeptParts(data, given);
+                    var outputs = OutputsOf(folder, data, kept, given);
                     factory.Run?.Wrote(outputs);
                     written.UnionWith(outputs);
                     if (outputs.Count > 0 && cache.IsUpToDate(key, outputs))
@@ -119,7 +121,7 @@ internal static class CutsceneFiles
                     }
 
                     Log.WriteLine($"Writing cutscene {cutscene.Name} as number {given}...");
-                    var parts = CutsceneBaker.PartFiles(data, given);
+                    var parts = kept ?? CutsceneBaker.Bake(data, given).Select(part => part.ToBytes()).ToList();
                     Directory.CreateDirectory(folder);
                     for (var part = 0; part < parts.Count; part++)
                     {
@@ -138,15 +140,16 @@ internal static class CutsceneFiles
         RemoveStaleParts(folder, written);
     }
 
-    // The parts' files of the cutscene of the number, its length's count of them; none for a length the game can't have, which baking refuses
-    private static List<String> OutputsOf(String folder, CutsceneData data, Int32 number)
+    // The parts' files of the cutscene of the number, its length's count of them (an unedited unpacked one's the disc's); none for a length
+    // the game can't have, which baking refuses
+    private static List<String> OutputsOf(String folder, CutsceneData data, IReadOnlyList<Byte[]>? kept, Int32 number)
     {
-        if (data.Frames is < 1 or > CutsceneData.MostFrames || data.WrittenFrames > CutsceneData.MostFrames)
+        if (kept == null && (data.Frames is < 1 or > CutsceneData.MostFrames || data.WrittenFrames > CutsceneData.MostFrames))
         {
             return [];
         }
 
-        var parts = TwinCutscene.PartFramesOf(data.WrittenFrames).Count;
+        var parts = kept?.Count ?? TwinCutscene.PartFramesOf(data.WrittenFrames).Count;
         return Enumerable.Range(0, parts).Select(part => Path.GetFullPath(Path.Combine(folder, TwinCutscene.FileName(number, part)))).ToList();
     }
 
