@@ -32,6 +32,8 @@ internal sealed class CutsceneTimeline : Control
     public static readonly StyledProperty<TimelineWaveform?> WaveformProperty = AvaloniaProperty.Register<CutsceneTimeline, TimelineWaveform?>(nameof(Waveform));
 
     internal const double Gutter = 170.0;
+    // Room before frame 0, so its keys show whole
+    private const double Margin = 8.0;
     private const double RulerHeight = 26.0;
     private const double LaneHeight = 22.0;
     private const double CurveHeight = 150.0;
@@ -159,9 +161,9 @@ internal sealed class CutsceneTimeline : Control
 
     private Rect CurveRect => new(Gutter, LanesBottom + Inset, Math.Max(Bounds.Width - Gutter - Inset, 1), Math.Max(CurveHeight - 2 * Inset, 1));
 
-    public double FrameX(double frame) => Gutter + (frame - FirstFrame) * PixelsPerFrame;
+    public double FrameX(double frame) => Gutter + Margin + (frame - FirstFrame) * PixelsPerFrame;
 
-    public double FrameAt(double x) => FirstFrame + (x - Gutter) / Math.Max(PixelsPerFrame, 1e-6);
+    public double FrameAt(double x) => FirstFrame + (x - Gutter - Margin) / Math.Max(PixelsPerFrame, 1e-6);
 
     private double LaneTop(int lane) => RulerHeight + lane * LaneHeight - _laneOffset;
 

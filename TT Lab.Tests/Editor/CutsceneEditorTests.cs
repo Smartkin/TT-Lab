@@ -1,4 +1,8 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using GlmSharp;
 using TT_Lab.AssetData.Code;
@@ -10,6 +14,7 @@ using TT_Lab.Assets.Code;
 using TT_Lab.Assets.Cutscenes;
 using TT_Lab.Assets.Factory;
 using TT_Lab.Assets.Instance;
+using TT_Lab.Controls;
 using TT_Lab.ServiceProviders;
 using TT_Lab.Tests.Support;
 using TT_Lab.ViewModels;
@@ -376,6 +381,54 @@ public sealed class CutsceneEditorTests : IDisposable
         Dispatcher.UIThread.RunJobs();
 
         Assert.True(((IAsset)instance).GetData<ObjectInstanceData>().StateFlags.HasFlag(Enums.InstanceState.PersistentFlag));
+        editor.Dispose();
+    }
+
+    private static void Render()
+    {
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // The timeline driven with the mouse: a key dragged along its lane is one step, the ruler moves the playhead, Ctrl and the wheel zooms
+    [AvaloniaFact]
+    public void TheTimelineDragsKeysAndScrubs()
+    {
+        var (document, editor) = Open();
+        var position = LaneOf(editor, TimelineLaneKind.Position);
+        editor.AddKey(position, 20);
+        var timeline = new CutsceneTimeline
+        {
+            Editor = editor, [!CutsceneTimeline.LanesProperty] = new Avalonia.Data.Binding(nameof(editor.Lanes)) { Source = editor },
+            [!CutsceneTimeline.SelectionProperty] = new Avalonia.Data.Binding(nameof(editor.Selection)) { Source = editor },
+            [!CutsceneTimeline.FrameProperty] = new Avalonia.Data.Binding(nameof(editor.Frame)) { Source = editor },
+            [!CutsceneTimeline.PixelsPerFrameProperty] = new Avalonia.Data.Binding(nameof(editor.PixelsPerFrame)) { Source = editor },
+            [!CutsceneTimeline.FirstFrameProperty] = new Avalonia.Data.Binding(nameof(editor.FirstFrame)) { Source = editor },
+        };
+        var window = new Window { Content = timeline, Width = 1000, Height = 500 };
+        window.Show();
+        Render();
+        var lane = 26 + position * 22 + 11;
+
+        window.MouseMove(new Point(timeline.FrameX(20), lane));
+        window.MouseDown(new Point(timeline.FrameX(20), lane), MouseButton.Left);
+        window.MouseMove(new Point(timeline.FrameX(25), lane));
+        window.MouseMove(new Point(timeline.FrameX(32), lane));
+        window.MouseUp(new Point(timeline.FrameX(32), lane), MouseButton.Left);
+
+        Assert.Equal([32], Data.Actors[0].X.Keys.Select(key => key.Frame));
+        Assert.Equal(new TimelineSelection(position, 32), editor.Selection);
+        document.History.Undo();
+        Assert.Equal([20], Data.Actors[0].X.Keys.Select(key => key.Frame));
+
+        window.MouseDown(new Point(timeline.FrameX(50), 10), MouseButton.Left);
+        window.MouseUp(new Point(timeline.FrameX(50), 10), MouseButton.Left);
+        Assert.Equal(50, editor.Frame);
+        var pixels = editor.PixelsPerFrame;
+        window.MouseWheel(new Point(timeline.FrameX(50), lane), new Vector(0, 1), RawInputModifiers.Control);
+        Assert.True(editor.PixelsPerFrame > pixels);
+        window.Close();
         editor.Dispose();
     }
 }

@@ -67,12 +67,15 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
         Cutscene = (Cutscene)document.DocumentModel;
         DataNode = document.PropertyGraph.Root.FindChild($".{nameof(SerializableAsset.AssetData)}")!;
         Music = new CutsceneMusicViewModel(this);
-        _timer = new DispatcherTimer(TimeSpan.FromSeconds(1.0 / 60), DispatcherPriority.Render, (_, _) => Advance());
-        _bakeTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(40), DispatcherPriority.Background, (_, _) =>
+        // Made stopped: the constructor taking a handler starts the timer, which played the cutscene as soon as its editor opened
+        _timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromSeconds(1.0 / 60) };
+        _timer.Tick += (_, _) => Advance();
+        _bakeTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(40) };
+        _bakeTimer.Tick += (_, _) =>
         {
-            _bakeTimer!.Stop();
+            _bakeTimer.Stop();
             Bake();
-        });
+        };
         if (viewport != null)
         {
             Preview = new CutscenePreview(this, viewport);
@@ -303,6 +306,18 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
         Preview.MakeObjects();
     }
 
+    // The queuing instance draws its object's first model slot in the game, which a queuing object made for its cutscenes keeps empty: TT Lab
+    // draws an instance's first model it has, an actor's
+    private IEnumerable<LabURI> QueuingInstanceIfUnseen()
+    {
+        if (Data.PreviewInstance == LabURI.Empty || QueuingDataNode?.GetValue() is not GameObjectData queuing || queuing.ModelSlots.FirstOrDefault()?.Ogi is { } first && first != LabURI.Empty)
+        {
+            return [];
+        }
+
+        return [Data.PreviewInstance];
+    }
+
     /// <summary>
     /// The instance of the preview chunk the actor of the OGI takes over, none when it's a copy
     /// </summary>
@@ -371,7 +386,7 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
 
         var moment = Playback.At(Frame);
         Preview.Show(moment, Origin, LooksThroughCamera);
-        Preview.HideTakenOver(Data.Actors.Select(actor => TakenOverBy(actor.Ogi)).OfType<LabURI>());
+        Preview.HideTakenOver(Data.Actors.Select(actor => TakenOverBy(actor.Ogi)).OfType<LabURI>().Concat(QueuingInstanceIfUnseen()));
         if (LooksThroughCamera && moment.Camera is { } camera)
         {
             var world = CutsceneView.PlaceOf(Origin, camera.Position, camera.Turns);
@@ -1033,7 +1048,9 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
         }
 
         var asset = AssetManager.Get().GetAsset(ogi);
-        var animation = asset.GetData<OGIData>().Animations.FirstOrDefault();
+        // An idle to start from where the model has one
+        var animations = asset.GetData<OGIData>().Animations;
+        var animation = animations.FirstOrDefault(each => each.Name?.Contains("Idle", StringComparison.OrdinalIgnoreCase) == true) ?? animations.FirstOrDefault();
         Document.History.CloseStep();
         using (Document.History.BeginGroup($"Added the actor {asset.Alias}"))
         {
