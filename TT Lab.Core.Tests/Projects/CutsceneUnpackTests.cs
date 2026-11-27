@@ -159,7 +159,8 @@ public sealed class CutsceneUnpackTests : IDisposable
             });
             var beach = global ? project.AssetManager.GetAllAssetsOf<LevelChunk>().Single(chunk => chunk.AdditionalPath == "startup/default") : levels["beach"];
             var instance = project.Add(new ObjectInstance { Chunk = beach.AdditionalPath!, LayoutID = 0 }, "Instance 0", 0, package);
-            instance.SetData(new ObjectInstanceData(instance) { ObjectId = queuer.URI, IntProperties = [0, 255], SpawnScript = bySpawnScript ? graph.URI : LabURI.Empty });
+            instance.SetData(new ObjectInstanceData(instance) { ObjectId = queuer.URI, IntProperties = [0, 255], SpawnScript = bySpawnScript ? graph.URI : LabURI.Empty,
+                StateFlags = bySpawnScript ? CutsceneFiles.PlaysOnceFlags : 0 });
             beach.ChunkResources.Add(instance.URI);
             var cutscene = project.Add(new Cutscene(), "INTRO", 0, package);
             cutscene.SetData(Cutscene(cutscene, queuer, ogi, crossfades));
@@ -679,7 +680,7 @@ public sealed class CutsceneUnpackTests : IDisposable
     }
 
     // Queued by the spawn script of an instance of the object, the cutscene editor's queuing instance started at the level's start: the object
-    // queues it (no object listed the graph, and the cutscene had no queuing object)
+    // queues it (no object listed the graph, and the cutscene had no queuing object), and the instance's persistent flag is Plays once
     [Fact]
     public void AnInstancesSpawnScriptQueuingItGivesItsObject()
     {
@@ -690,6 +691,8 @@ public sealed class CutsceneUnpackTests : IDisposable
         Assert.Equal(queuer.URI, data.QueuingObject);
         Assert.Equal(project.AssetManager.GetAllAssetsOf<ObjectInstance>().Single(instance => instance.References.Contains(queuer.URI)).URI, data.PreviewInstance);
         Assert.Equal((true, 7, true), (data.Music.HasTrack, data.Music.Track, data.Music.Loops));
+        Assert.True(data.PlaysOnce);
+        Assert.False(DataOf(Unpack(Release(GamePlatform.PS2).Disc)).PlaysOnce);
     }
 
     // Queued by the default chunk's scripts alone, it's the global package's, which they name it in

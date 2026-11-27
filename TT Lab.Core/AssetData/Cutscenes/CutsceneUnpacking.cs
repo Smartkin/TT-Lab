@@ -109,8 +109,10 @@ internal static class CutsceneUnpacking
         data.Frames = LengthOf(timeline.Written, shots);
         data.QueuingObject = queuing?.URI ?? LabURI.Empty;
         data.Music = MusicOf(unpacked.Queue?.Word);
-        data.PlaysOnce = false;
         (data.PreviewChunk, data.PreviewInstance) = PreviewOf(owner, unpacked.Queue, queuing);
+        // The persistent flag the editor's Plays once gives the queuing instance (the template ends at once when it's set): it came back off
+        data.PlaysOnce = data.PreviewInstance != LabURI.Empty &&
+                         (assets.GetAssetData<TT_Lab.AssetData.Instance.ObjectInstanceData>(data.PreviewInstance).StateFlags & CutsceneFiles.PlaysOnceFlags) == CutsceneFiles.PlaysOnceFlags;
         data.Camera = new CutsceneCamera { Shots = shots };
         var slots = queuing == null ? [] : ((IAsset)queuing).GetData<GameObjectData>().ModelSlots;
         data.Actors = Enumerable.Range(0, parts[0].InstanceTracks.Count).Select(track => Actor(timeline, track, slots, data.Frames)).ToList();
