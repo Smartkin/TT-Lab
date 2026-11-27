@@ -128,8 +128,10 @@ internal sealed class CutsceneData : AbstractAssetData
 
     /// <summary>
     /// The SHA-256 of the number and the values the game's files are made of, in hex: the data's JSON without what they don't hold (the kept
-    /// file, the music and plays once, which QueueObjectVideo's word and the scripts have, the preview, the actors' and shots' names). An
-    /// unpacked cutscene's parts are written back while it's what it was unpacked as (<see cref="CutsceneKeptFile.DataHash"/>)
+    /// file, the music and plays once, which QueueObjectVideo's word and the scripts have, the preview, the actors' and shots' names), and the
+    /// animations its clips of the actors' OGIs play as a build reads them (the OGIs read through the asset manager, so a build depends on
+    /// them; kept clips depend on nothing). An unpacked cutscene's parts are written back while it's what it was unpacked as
+    /// (<see cref="CutsceneKeptFile.DataHash"/>)
     /// </summary>
     public String FilesHashOf(Int32 number)
     {
@@ -145,8 +147,28 @@ internal sealed class CutsceneData : AbstractAssetData
             element.Remove(nameof(CutsceneActor.Name));
         }
 
-        var text = number.ToString(CultureInfo.InvariantCulture) + "\n" + json.ToString(Formatting.None);
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+        using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        sha.AppendData(Encoding.UTF8.GetBytes(number.ToString(CultureInfo.InvariantCulture) + "\n" + json.ToString(Formatting.None)));
+        foreach (var (actor, clip) in Actors.SelectMany(actor => actor.Clips.Where(clip => clip.Kept == null).Select(clip => (actor, clip))))
+        {
+            var animation = AnimationBytesOf(actor.Ogi, clip.Animation);
+            sha.AppendData(BitConverter.GetBytes(animation?.Length ?? -1));
+            sha.AppendData(animation ?? []);
+        }
+
+        return Convert.ToHexString(sha.GetHashAndReset());
+    }
+
+    // The OGI's animation of the ID as the build bakes it (AnimationData.GetItemSource), none without the OGI or the animation
+    private static Byte[]? AnimationBytesOf(LabURI ogi, UInt32 id)
+    {
+        var assets = AssetManager.Get();
+        if (ogi == LabURI.Empty || !assets.DoesAssetExist(ogi))
+        {
+            return null;
+        }
+
+        return assets.GetAsset(ogi).GetData<OGIData>().Animations.FirstOrDefault(animation => animation.ID == id)?.GetItemSource();
     }
 
     protected override void Dispose(Boolean disposing)

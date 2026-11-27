@@ -292,6 +292,32 @@ public sealed class CutsceneUnpackTests : IDisposable
         Assert.Equal(CutsceneBaker.Bake(data, 0).Select(part => part.ToBytes()), edited.Values);
     }
 
+    // The clip matched to Walk stands for it: Walk edited, the cutscene is baked again and so is the beach playing it
+    [Fact]
+    public void EditingTheAnimationAClipStandsForBakesTheCutsceneAgain()
+    {
+        var release = Release(GamePlatform.PS2);
+        var disc = PartsOn(release.Disc);
+        var project = Unpack(release.Disc);
+        project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+        Assert.Equal(disc, Built(project, GamePlatform.PS2));
+        var beach = Path.Combine(project.GetBuildFilesPath(GamePlatform.PS2), "Levels", "earth", "beach.rm2");
+        var old = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(beach, old);
+
+        var ogi = project.AssetManager.GetAllAssetsOf<OGI>().Single(model => model.ID == OgiId);
+        var walk = ((IAsset)ogi).GetData<OGIData>().Animations.Single(animation => animation.ID == WalkId);
+        // Loaded edited, the build takes it for changed (the game's packages are never written)
+        walk.MainAnimation.AnimatedTransformations[5].Transforms[0].PureValue += 100;
+        project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
+
+        var data = ((IAsset)project.AssetManager.GetAllAssetsOf<Cutscene>().Single()).GetData<CutsceneData>();
+        Assert.Null(CutsceneBaker.KeptParts(data, 0));
+        Assert.NotEqual(disc["_000_000.cts"], Built(project, GamePlatform.PS2)["_000_000.cts"]);
+        Assert.Equal(CutsceneBaker.Bake(data, 0).Select(part => part.ToBytes()), Built(project, GamePlatform.PS2).Values);
+        Assert.NotEqual(old, File.GetLastWriteTimeUtc(beach));
+    }
+
     // A word without TT Lab's bit is the retail game's: the whole word the number, track 1, faded out at the end
     [Fact]
     public void AScriptsRetailWordQueuesTheNumberWithTrack1()
@@ -321,6 +347,10 @@ public sealed class CutsceneUnpackTests : IDisposable
         Assert.All(clips, clip => Assert.NotNull(clip.Kept));
         project.BuildFiles(GamePlatform.PS2, CancellationToken.None);
         Assert.Equal(disc, Built(project, GamePlatform.PS2));
+        // Kept clips depend on no animation
+        var ogi = project.AssetManager.GetAllAssetsOf<OGI>().Single(model => model.ID == OgiId);
+        ((IAsset)ogi).GetData<OGIData>().Animations.Single(animation => animation.ID == WalkId).MainAnimation.AnimatedTransformations[5].Transforms[0].PureValue += 100;
+        Assert.NotNull(CutsceneBaker.KeptParts(data, 0));
 
         data.Camera.Shots[0].Z = CutsceneChannel.Of(-5);
         var rebaked = CutsceneBaker.Bake(data, 0);

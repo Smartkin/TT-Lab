@@ -384,6 +384,12 @@ public sealed class CutsceneBakeTests : IDisposable
         data.Actors[0].Name = "Coco";
         data.Camera.Shots[0].Name = "Wide";
         Assert.Equal(new[] { new byte[] { 1, 2, 3 }, new byte[] { 4, 5 } }, CutsceneBaker.PartFiles(data, 3));
+        // A clip of the OGI's animation stands for it: the animation edited, the parts aren't the cutscene any more
+        var walk = Animation(WalkId).MainAnimation.AnimatedTransformations[5].Transforms[0];
+        walk.PureValue += 100;
+        Assert.Null(CutsceneBaker.KeptParts(data, 3));
+        walk.PureValue -= 100;
+        Assert.NotNull(CutsceneBaker.KeptParts(data, 3));
 
         // Another number or an edit bakes it, and what the game can't take is refused then
         Assert.Contains("less than 3 frames", Assert.Throws<InvalidOperationException>(() => CutsceneBaker.PartFiles(data, 4)).Message);
