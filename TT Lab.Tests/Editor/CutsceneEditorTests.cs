@@ -454,8 +454,9 @@ public sealed class CutsceneEditorTests : IDisposable
         editor.Dispose();
     }
 
-    // Plays once ticked after the queuing instance was placed gives it its flags in the cutscene's step, and saving the cutscene leaves the
-    // instance to its chunk's scene, whose placement isn't saved yet: it wrote the instance into the chunk's file
+    // Plays once ticked after the queuing instance was placed gives it its flags in the cutscene's step, which the chunk's scene shows (its
+    // inspector kept showing the flags it had), and saving the cutscene leaves the instance to the scene, whose placement isn't saved yet:
+    // it wrote the instance into the chunk's file
     [AvaloniaFact]
     public async Task SavingTheCutsceneLeavesItsUnsavedQueuingInstanceToTheChunk()
     {
@@ -467,9 +468,17 @@ public sealed class CutsceneEditorTests : IDisposable
         await CutsceneQueuing.PlaceInstanceAsync(editor);
         var instance = (SerializableAsset)AssetManager.Get().GetAsset(Data.PreviewInstance);
         var scene = LinkedDocuments.Find(chunk)!.Document;
+        var sceneFlags = scene.FindChunkResource(instance.URI)!.FindChild($".{nameof(SerializableAsset.AssetData)}")!.FindChild($".{nameof(ObjectInstanceData.StateFlags)}")!;
+        var shown = 0;
+        sceneFlags.Changed += () => shown++;
 
         document.PropertyGraph.Find("Root.AssetData.PlaysOnce")!.SetValue(true);
         Dispatcher.UIThread.RunJobs();
+        Assert.True(shown > 0);
+        shown = 0;
+        document.History.Undo();
+        Assert.True(shown > 0);
+        document.History.Redo();
         document.Save();
 
         Assert.Equal(CutsceneFiles.PlaysOnceFlags, ((IAsset)instance).GetData<ObjectInstanceData>().StateFlags & CutsceneFiles.PlaysOnceFlags);

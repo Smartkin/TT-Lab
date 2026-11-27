@@ -231,6 +231,7 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
             Music.Refresh();
         }
 
+        ShowInTheChunksScene(change.Node);
         _bakeTimer.Stop();
         _bakeTimer.Start();
         if (change.Node == DataNode.FindChild($".{nameof(CutsceneData.PreviewChunk)}") && Viewport != null)
@@ -243,6 +244,20 @@ internal sealed partial class CutsceneEditorViewModel : ReactiveObject, IDisposa
         {
             Preview.MakeObjects();
         }
+    }
+
+    // The queuing instance is its chunk's, which the chunk's scene shows: what the cutscene changes of it (Plays once's flags, their undo and
+    // redo) the scene's nodes show again, its inspector kept showing the flags it had
+    private void ShowInTheChunksScene(PropertyNode changed)
+    {
+        if (DataNode.FindChild($".{nameof(CutsceneData.PreviewInstance)}")?.FindChild("[data]") is not { Target: IAsset instance } instanceData ||
+            changed == instanceData || !IsWithin(changed, instanceData) || LevelChunk.Owning(instance) is not { } chunk ||
+            Tools.Blender.LinkedDocuments.Find(chunk)?.Document is not { } scene || scene == Document)
+        {
+            return;
+        }
+
+        scene.PropertyGraph.Follow(instance, [changed.Path[instanceData.Path.Length..]]);
     }
 
     /// <summary>
