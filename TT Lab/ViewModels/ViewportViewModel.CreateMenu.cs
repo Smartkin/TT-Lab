@@ -351,7 +351,28 @@ internal partial class ViewportViewModel
             _editingContext.SetCursorCoordinates(hit);
         }
 
-        return CreateObjectInstance(gameObject, DefaultLayoutFor(typeof(ObjectInstance), chunk));
+        return CreateObjectInstance(gameObject, ObjectInstanceLayoutFor(gameObject, chunk));
+    }
+
+    /// <summary>
+    /// The layout a new instance of the object goes into: the one the chunk keeps most of its object instances in, the crates' (layout 5,
+    /// <see cref="Constants.LEVEL_LAYOUT_6_SECTION"/>) only for an object of the version's global package. The build brings neither the object
+    /// nor the spawn script of an instance there into the chunk (the game's are the default chunk's crates), and the beach keeps most of its
+    /// object instances there: a level's own object placed in it, a cutscene's queuing object, was never built and its instance did nothing
+    /// </summary>
+    internal static int ObjectInstanceLayoutFor(IAsset gameObject, LevelChunk chunk)
+    {
+        var layout = DefaultLayoutFor(typeof(ObjectInstance), chunk);
+        return layout == Constants.LEVEL_LAYOUT_6_SECTION && !IsGlobalObject(gameObject) ? Constants.LEVEL_LAYOUT_1_SECTION : layout;
+    }
+
+    /// <summary>
+    /// Whether the object is of one of the project's global packages, the default chunk's
+    /// </summary>
+    internal static bool IsGlobalObject(IAsset gameObject)
+    {
+        var home = gameObject.HomePackage();
+        return ProjectContext.Current is TT_Lab.Project.Project project && (home == project.GlobalPackagePS2?.URI || home == project.GlobalPackageXbox?.URI);
     }
 
     // The object dragged over the scene is shown where letting it go puts its instance, like a prefab of an instance of it

@@ -428,6 +428,32 @@ public sealed class CutsceneEditorTests : IDisposable
         LinkedDocuments.Forget(chunk.URI);
     }
 
+    // Started by the level's start, the queuing instance goes where the chunk keeps its object instances, but not into the crates' layout
+    // (the beach's most): the build brings neither the object nor the spawn script of an instance there into the chunk, the queuing object
+    // and the template weren't built and the cutscene never played. The game's global objects still go there
+    [AvaloniaFact]
+    public async Task TheQueuingInstanceStaysOutOfTheCratesLayout()
+    {
+        var chunk = CreateChunk("beach");
+        MakeLayoutInstance(chunk, typeof(ObjectInstance), "CrateA", Enums.Layouts.LAYER_6);
+        MakeLayoutInstance(chunk, typeof(ObjectInstance), "CrateB", Enums.Layouts.LAYER_6);
+        var levelObject = _project.Add(new GameObject(), "LEVEL_QUEUER", 0x31, _project.Project.Ps2Package);
+        levelObject.SetData(new GameObjectData(levelObject) { ModelSlots = [new ModelSlot()] });
+        Data.QueuingObject = levelObject.URI;
+        Data.PreviewChunk = chunk.URI;
+        Assert.Equal((int)Enums.Layouts.LAYER_1, ViewportViewModel.ObjectInstanceLayoutFor(levelObject, chunk));
+        Assert.Equal((int)Enums.Layouts.LAYER_6, ViewportViewModel.ObjectInstanceLayoutFor(_queuing, chunk));
+        var (_, editor) = Open();
+        CutsceneDialogues.Ask = (_, _, _) => Task.FromResult<int?>(1);
+        CutsceneDialogues.OpenChunk = _ => Task.CompletedTask;
+
+        await CutsceneQueuing.PlaceInstanceAsync(editor);
+
+        Assert.Equal((int)Enums.Layouts.LAYER_1, AssetManager.Get().GetAsset(Data.PreviewInstance).LayoutID);
+        editor.Dispose();
+        LinkedDocuments.Forget(chunk.URI);
+    }
+
     // Plays once follows onto the queuing instance in its own step: a persistent flag the template tests, kept in the chunk's saved store the
     // cutscene's end writes it into
     [AvaloniaFact]
@@ -452,6 +478,44 @@ public sealed class CutsceneEditorTests : IDisposable
         document.History.Redo();
         Assert.Equal(CutsceneFiles.PlaysOnceFlags, flags());
         editor.Dispose();
+    }
+
+    // Plays once ticked after the queuing instance was placed gives it its flags in the cutscene's step, which the chunk's scene shows (its
+    // inspector kept showing the flags it had), and saving the cutscene leaves the instance to the scene, whose placement isn't saved yet:
+    // it wrote the instance into the chunk's file
+    [AvaloniaFact]
+    public async Task SavingTheCutsceneLeavesItsUnsavedQueuingInstanceToTheChunk()
+    {
+        var chunk = CreateChunk("beach");
+        Data.PreviewChunk = chunk.URI;
+        var (document, editor) = Open();
+        CutsceneDialogues.Ask = (_, _, _) => Task.FromResult<int?>(1);
+        CutsceneDialogues.OpenChunk = _ => Task.CompletedTask;
+        await CutsceneQueuing.PlaceInstanceAsync(editor);
+        var instance = (SerializableAsset)AssetManager.Get().GetAsset(Data.PreviewInstance);
+        var scene = LinkedDocuments.Find(chunk)!.Document;
+        var sceneFlags = scene.FindChunkResource(instance.URI)!.FindChild($".{nameof(SerializableAsset.AssetData)}")!.FindChild($".{nameof(ObjectInstanceData.StateFlags)}")!;
+        var shown = 0;
+        sceneFlags.Changed += () => shown++;
+
+        document.PropertyGraph.Find("Root.AssetData.PlaysOnce")!.SetValue(true);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(shown > 0);
+        shown = 0;
+        document.History.Undo();
+        Assert.True(shown > 0);
+        document.History.Redo();
+        document.Save();
+
+        Assert.Equal(CutsceneFiles.PlaysOnceFlags, ((IAsset)instance).GetData<ObjectInstanceData>().StateFlags & CutsceneFiles.PlaysOnceFlags);
+        Assert.True(instance.IsUnsaved);
+        Assert.False(AssetFiles.HasMetadata(instance));
+        Assert.True(scene.IsDirty);
+        scene.Save();
+        Assert.False(instance.IsUnsaved);
+        Assert.True(AssetFiles.HasMetadata(instance));
+        editor.Dispose();
+        LinkedDocuments.Forget(chunk.URI);
     }
 
     // Actors added before the cutscene has a queuing object have no slot; given one, it gets their models in its slots and they their slots,

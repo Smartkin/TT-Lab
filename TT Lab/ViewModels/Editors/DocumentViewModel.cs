@@ -836,7 +836,8 @@ public partial class DocumentViewModel : ReactiveObject
             }
 
             DocumentModel.Save();
-            foreach (var asset in _changedAssets.Where(asset => asset != DocumentModel && !asset.MarkedForDeletion && asset is not SerializableAsset { OverriddenAsset: not null }))
+            foreach (var asset in _changedAssets.Where(asset => asset != DocumentModel && !asset.MarkedForDeletion && asset is not SerializableAsset { OverriddenAsset: not null } &&
+                                                                 !IsSavedWithItsChunk(asset)))
             {
                 asset.Save();
             }
@@ -865,6 +866,14 @@ public partial class DocumentViewModel : ReactiveObject
         History.MarkSaved();
         IsDirty = false;
         Saved?.Invoke(this);
+    }
+
+    // An instance placed in a chunk and not saved yet is written with the chunk (LevelChunk.Save), by the chunk's scene that placed it: a
+    // cutscene's Plays once ticked after its queuing instance was placed changed the instance's flags in the cutscene's step, and saving the
+    // cutscene wrote the instance into the chunk's file while the placement was still an unsaved step of the chunk's scene
+    private bool IsSavedWithItsChunk(IAsset asset)
+    {
+        return asset is SerializableAsset { IsUnsaved: true } && LevelChunk.Owning(asset) is { } chunk && chunk != DocumentModel;
     }
 
     internal void Undo()

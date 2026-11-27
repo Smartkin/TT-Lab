@@ -13,6 +13,7 @@ using Twinsanity.TwinsanityInterchange.Enumerations;
 using Twinsanity.TwinsanityInterchange.Interfaces;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code;
 using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Code.AgentLab;
+using Twinsanity.TwinsanityInterchange.Interfaces.Items.RM.Layout;
 
 namespace TT_Lab.AssetResolvers;
 
@@ -129,7 +130,9 @@ internal sealed class CutsceneResolver(MemoryGate? gate = null)
         var queuingGraphs = graphs.Where(graph => WordsOf(graph.Value).Count > 0).ToList();
         if (queuingGraphs.Count > 0)
         {
-            var runs = gameObjects.ToDictionary(gameObject => gameObject, gameObject => GraphsRunBy(gameObject, graphs, startedGraphs));
+            var spawned = SpawnScriptsOf(chunk);
+            var runs = gameObjects.ToDictionary(gameObject => gameObject,
+                gameObject => GraphsRunBy(gameObject, graphs, startedGraphs, spawned.TryGetValue(gameObject.GetID(), out var scripts) ? scripts : []));
             foreach (var (id, graph) in queuingGraphs)
             {
                 Queue(graph.GetName(), gameObjects.Where(gameObject => runs[gameObject].Contains(id)).ToList(), WordsOf(graph));
@@ -301,13 +304,15 @@ internal sealed class CutsceneResolver(MemoryGate? gate = null)
 
     private static string FileOf(Int32 number, Int32 part) => $"{TwinCutscene.Folder}\\{TwinCutscene.FileName(number, part)}";
 
-    // The graphs an object runs: the ones it lists, starts with its slots, its trigger messages and its starters, and their states' children
-    private static HashSet<UInt32> GraphsRunBy(ITwinObject gameObject, IReadOnlyDictionary<UInt32, ITwinBehaviourGraph> graphs, IReadOnlyDictionary<UInt32, UInt32> startedGraphs)
+    // The graphs an object runs: the ones it lists, starts with its slots, its trigger messages and its starters, the spawn scripts of its
+    // instances, and their states' children
+    private static HashSet<UInt32> GraphsRunBy(ITwinObject gameObject, IReadOnlyDictionary<UInt32, ITwinBehaviourGraph> graphs, IReadOnlyDictionary<UInt32, UInt32> startedGraphs,
+        IReadOnlyCollection<UInt16> spawnScripts)
     {
         UInt32 GraphOf(UInt32 id) => startedGraphs.TryGetValue(id, out var graph) ? graph : id;
 
         var listed = gameObject.RefBehaviours.Concat(gameObject.BehaviourSlots).Concat(gameObject.TriggerBehaviours.Select(message => message.Starter))
-            .Select(id => GraphOf(id)).ToList();
+            .Concat(spawnScripts).Select(id => GraphOf(id)).ToList();
         var run = new HashSet<UInt32>();
         var next = new Queue<UInt32>(listed);
         while (next.TryDequeue(out var id))
@@ -331,6 +336,34 @@ internal sealed class CutsceneResolver(MemoryGate? gate = null)
         }
 
         return run;
+    }
+
+    // The starters the chunk's instances of each object run as they start (a cutscene's queuing instance started at the level's start runs its
+    // template so, its object lists none of it: the cutscene had no queuing object)
+    private static Dictionary<UInt32, List<UInt16>> SpawnScriptsOf(ITwinSection chunk)
+    {
+        var spawned = new Dictionary<UInt32, List<UInt16>>();
+        for (var layout = Constants.LEVEL_LAYOUT_1_SECTION; layout <= Constants.LEVEL_LAYOUT_8_SECTION; layout++)
+        {
+            if (!chunk.ContainsItem((UInt32)layout) || chunk.GetItem<ITwinItem>((UInt32)layout) is not ITwinSection layoutSection ||
+                !layoutSection.ContainsItem(Constants.LAYOUT_INSTANCES_SECTION) || layoutSection.GetItem<ITwinItem>(Constants.LAYOUT_INSTANCES_SECTION) is not ITwinSection instances)
+            {
+                continue;
+            }
+
+            foreach (var instance in Enumerable.Range(0, instances.GetItemsAmount()).Select(i => instances.GetItem(i)).OfType<ITwinInstance>()
+                         .Where(instance => instance.SpawnScriptId != UInt16.MaxValue))
+            {
+                if (!spawned.TryGetValue(instance.ObjectId, out var scripts))
+                {
+                    spawned[instance.ObjectId] = scripts = [];
+                }
+
+                scripts.Add(instance.SpawnScriptId);
+            }
+        }
+
+        return spawned;
     }
 
     private static List<Int32> WordsOf(ITwinBehaviourGraph graph)

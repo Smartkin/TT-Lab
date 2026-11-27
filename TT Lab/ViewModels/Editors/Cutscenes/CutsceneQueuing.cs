@@ -179,8 +179,14 @@ internal static class CutsceneQueuing
         var at = editor.Viewport?.CursorPosition ?? vec3.Zero;
         var gameObject = assets.GetAsset(data.QueuingObject);
         var messageId = FreeMessageId(gameObject.GetData<GameObjectData>());
-        // The trigger refers to the instance among its own layout's instances: the build can't find one of another layout
-        var layout = ViewportViewModel.DefaultLayoutFor(byTrigger ? typeof(Trigger) : typeof(ObjectInstance), chunk);
+        // The trigger refers to the instance among its own layout's instances: the build can't find one of another layout. Not the crates'
+        // layout (the beach keeps most of its object instances there): the build brings its instances' objects and spawn scripts into no
+        // chunk, the queuing object and its template weren't built and the cutscene never played
+        var layout = byTrigger ? ViewportViewModel.DefaultLayoutFor(typeof(Trigger), chunk) : ViewportViewModel.ObjectInstanceLayoutFor(gameObject, chunk);
+        if (layout == Constants.LEVEL_LAYOUT_6_SECTION && !ViewportViewModel.IsGlobalObject(gameObject))
+        {
+            layout = Constants.LEVEL_LAYOUT_1_SECTION;
+        }
         var instance = MakeInstance(chunk, typeof(ObjectInstance), $"{gameObject.Name}_INSTANCE", layout, asset =>
         {
             var status = AssetDataFactory.CreateObjectInstanceData(asset);
