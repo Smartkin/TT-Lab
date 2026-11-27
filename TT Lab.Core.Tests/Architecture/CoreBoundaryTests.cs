@@ -44,7 +44,7 @@ public sealed class CoreBoundaryTests
     public void TheCoreEmbedsWhatItsOwnCodeReadsAlone()
     {
         Assert.Equal(["Media/boat_guy.png", "TT_Lab.Tools.Engine.decomp-requirements.lock", "TT_Lab.Tools.Engine.engine-pins.json",
-            "TT_Lab.Tools.Pcsx2.CutscenePatch.json", "TT_Lab.Tools.Pcsx2.LevelSelectPal.pnach"], Core.GetManifestResourceNames().Order(StringComparer.Ordinal));
+            "TT_Lab.Tools.Pcsx2.CutscenePatch.json", "TT_Lab.Tools.Pcsx2.LevelSelectPal.pnach", "TT_Lab.Tools.Xbox.XboxCutscenePatch.json"], Core.GetManifestResourceNames().Order(StringComparer.Ordinal));
     }
 
     private static bool IsForbidden(string name) => CoreBoundary.IsForbidden(name);
